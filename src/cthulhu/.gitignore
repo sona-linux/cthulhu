@@ -1,9 +1,0 @@
-Makefile
-Makefile.in
-cthulhu
-cthulhu-setup
-cthulhu_bin.py
-cthulhu_i18n.py
-cthulhu_platform.py
-*.pyc
-*~
