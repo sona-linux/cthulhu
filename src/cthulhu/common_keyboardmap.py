@@ -51,7 +51,7 @@ keymap = (
     ("BackSpace", defaultModifierMask, ORCA_MODIFIER_MASK,
     "bypassNextCommandHandler"),
 
-    ("q", defaultModifierMask, NO_MODIFIER_MASK,
+    ("q", defaultModifierMask, ORCA_MODIFIER_MASK,
     "shutdownHandler"),
 
 
