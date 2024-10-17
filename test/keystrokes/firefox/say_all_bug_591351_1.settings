@@ -3,7 +3,7 @@
     "keybindings": {}, 
     "profiles": {
         "default": {
-            "speechServerFactory": "orca.speechdispatcherfactory", 
+            "speechServerFactory": "cthulhu.speechdispatcherfactory", 
             "profile": [
                 "Default", 
                 "default"
@@ -94,7 +94,7 @@
         "magContrastLevelBlue": 0, 
         "magContrastLevelRed": 0, 
         "enableContractedBraille": false, 
-        "orcaModifierKeys": [
+        "cthulhuModifierKeys": [
             "Insert", 
             "KP_Insert"
         ], 

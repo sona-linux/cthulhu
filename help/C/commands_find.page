@@ -2,7 +2,7 @@
   <info>
     <link type="next" xref="commands_mouse" />
     <link type="guide" xref="commands#reviewing_screen_contents" />
-    <link type="seealso" xref="howto_orca_find" />
+    <link type="seealso" xref="howto_cthulhu_find" />
     <title type="sort">2. Orca Find</title>
     <title type="link">Orca Find</title>
     <desc>
@@ -18,7 +18,7 @@
   </info>
   <title>Orca Find Commands</title>
   <p>
-    <app>Orca</app>'s <link xref="howto_orca_find">Find feature</link> allows
+    <app>Orca</app>'s <link xref="howto_cthulhu_find">Find feature</link> allows
     you to search the <link xref="howto_flat_review">Flat Review</link> context
     for elements located within the current window.
   </p>

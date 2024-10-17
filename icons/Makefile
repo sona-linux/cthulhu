@@ -71,10 +71,10 @@ am__make_dryrun = (target_option=n; $(am__make_running_with_option))
 am__make_keepgoing = (target_option=k; $(am__make_running_with_option))
 am__rm_f = rm -f $(am__rm_f_notfound)
 am__rm_rf = rm -rf $(am__rm_f_notfound)
-pkgdatadir = $(datadir)/orca
-pkgincludedir = $(includedir)/orca
-pkglibdir = $(libdir)/orca
-pkglibexecdir = $(libexecdir)/orca
+pkgdatadir = $(datadir)/cthulhu
+pkgincludedir = $(includedir)/cthulhu
+pkglibdir = $(libdir)/cthulhu
+pkglibexecdir = $(libexecdir)/cthulhu
 am__cd = CDPATH="$${ZSH_VERSION+.}$(PATH_SEPARATOR)" && cd
 install_sh_DATA = $(install_sh) -c -m 644
 install_sh_PROGRAM = $(install_sh) -c
@@ -127,16 +127,16 @@ am__can_run_installinfo = \
 am__tagged_files = $(HEADERS) $(SOURCES) $(TAGS_FILES) $(LISP)
 am__DIST_COMMON = $(srcdir)/Makefile.in AUTHORS COPYING
 DISTFILES = $(DIST_COMMON) $(DIST_SOURCES) $(TEXINFOS) $(EXTRA_DIST)
-ACLOCAL = ${SHELL} '/home/storm/orcatmp/orca/missing' aclocal-1.17
+ACLOCAL = ${SHELL} '/home/storm/cthulhutmp/cthulhu/missing' aclocal-1.17
 AMTAR = $${TAR-tar}
 AM_DEFAULT_VERBOSITY = 1
 ATKBRIDGE_CFLAGS = -I/usr/include/at-spi2-atk/2.0 -I/usr/include/glib-2.0 -I/usr/lib/glib-2.0/include -I/usr/include/at-spi-2.0 -I/usr/include/libmount -I/usr/include/blkid -I/usr/include/sysprof-6 -pthread -I/usr/include/atk-1.0 -I/usr/include/dbus-1.0 -I/usr/lib/dbus-1.0/include
 ATKBRIDGE_LIBS = -latk-bridge-2.0
 ATSPI2_CFLAGS = -I/usr/include/at-spi-2.0 -I/usr/include/dbus-1.0 -I/usr/lib/dbus-1.0/include -I/usr/include/glib-2.0 -I/usr/lib/glib-2.0/include -I/usr/include/libmount -I/usr/include/blkid -I/usr/include/sysprof-6 -pthread
 ATSPI2_LIBS = -latspi -ldbus-1 -lglib-2.0
-AUTOCONF = ${SHELL} '/home/storm/orcatmp/orca/missing' autoconf
-AUTOHEADER = ${SHELL} '/home/storm/orcatmp/orca/missing' autoheader
-AUTOMAKE = ${SHELL} '/home/storm/orcatmp/orca/missing' automake-1.17
+AUTOCONF = ${SHELL} '/home/storm/cthulhutmp/cthulhu/missing' autoconf
+AUTOHEADER = ${SHELL} '/home/storm/cthulhutmp/cthulhu/missing' autoheader
+AUTOMAKE = ${SHELL} '/home/storm/cthulhutmp/cthulhu/missing' automake-1.17
 AWK = gawk
 CC = gcc
 CCDEPMODE = depmode=none
@@ -146,7 +146,7 @@ CPPFLAGS =
 CSCOPE = cscope
 CTAGS = ctags
 CYGPATH_W = echo
-DEFS = -DPACKAGE_NAME=\"orca\" -DPACKAGE_TARNAME=\"orca\" -DPACKAGE_VERSION=\"45.3\" -DPACKAGE_STRING=\"orca\ 45.3\" -DPACKAGE_BUGREPORT=\"https://gitlab.gnome.org/GNOME/orca/-/issues/\" -DPACKAGE_URL=\"\" -DPACKAGE=\"orca\" -DVERSION=\"45.3\" -DENABLE_NLS=1 -DHAVE_GETTEXT=1 -DHAVE_DCGETTEXT=1 -DGETTEXT_PACKAGE=\"orca\"
+DEFS = -DPACKAGE_NAME=\"cthulhu\" -DPACKAGE_TARNAME=\"cthulhu\" -DPACKAGE_VERSION=\"45.3\" -DPACKAGE_STRING=\"cthulhu\ 45.3\" -DPACKAGE_BUGREPORT=\"https://gitlab.gnome.org/GNOME/cthulhu/-/issues/\" -DPACKAGE_URL=\"\" -DPACKAGE=\"cthulhu\" -DVERSION=\"45.3\" -DENABLE_NLS=1 -DHAVE_GETTEXT=1 -DHAVE_DCGETTEXT=1 -DGETTEXT_PACKAGE=\"cthulhu\"
 DEPDIR = .deps
 ECHO_C = 
 ECHO_N = -n
@@ -154,7 +154,7 @@ ECHO_T =
 ETAGS = etags
 EXEEXT = 
 GETTEXT_MACRO_VERSION = 0.20
-GETTEXT_PACKAGE = orca
+GETTEXT_PACKAGE = cthulhu
 GMSGFMT = /usr/bin/msgfmt
 GMSGFMT_015 = /usr/bin/msgfmt
 GSTREAMER_CFLAGS = -I/usr/include/gstreamer-1.0 -I/usr/include/glib-2.0 -I/usr/lib/glib-2.0/include -I/usr/include/sysprof-6 -pthread
@@ -179,17 +179,17 @@ LTLIBICONV = -liconv
 LTLIBINTL = 
 LTLIBOBJS = 
 MAINT = 
-MAKEINFO = ${SHELL} '/home/storm/orcatmp/orca/missing' makeinfo
+MAKEINFO = ${SHELL} '/home/storm/cthulhutmp/cthulhu/missing' makeinfo
 MKDIR_P = /usr/bin/mkdir -p
 MSGFMT = /usr/bin/msgfmt
 MSGMERGE = /usr/bin/msgmerge
 MSGMERGE_FOR_MSGFMT_OPTION = --for-msgfmt
 OBJEXT = o
-PACKAGE = orca
-PACKAGE_BUGREPORT = https://gitlab.gnome.org/GNOME/orca/-/issues/
-PACKAGE_NAME = orca
-PACKAGE_STRING = orca 45.3
-PACKAGE_TARNAME = orca
+PACKAGE = cthulhu
+PACKAGE_BUGREPORT = https://gitlab.gnome.org/GNOME/cthulhu/-/issues/
+PACKAGE_NAME = cthulhu
+PACKAGE_STRING = cthulhu 45.3
+PACKAGE_TARNAME = cthulhu
 PACKAGE_URL = 
 PACKAGE_VERSION = 45.3
 PATH_SEPARATOR = :
@@ -218,10 +218,10 @@ XGETTEXT_EXTRA_OPTIONS =
 XMLLINT = xmllint
 YELP_LC_DIST = true
 YELP_LC_MEDIA_LINKS = true
-abs_builddir = /home/storm/orcatmp/orca/icons
-abs_srcdir = /home/storm/orcatmp/orca/icons
-abs_top_builddir = /home/storm/orcatmp/orca
-abs_top_srcdir = /home/storm/orcatmp/orca
+abs_builddir = /home/storm/cthulhutmp/cthulhu/icons
+abs_srcdir = /home/storm/cthulhutmp/cthulhu/icons
+abs_top_builddir = /home/storm/cthulhutmp/cthulhu
+abs_top_srcdir = /home/storm/cthulhutmp/cthulhu
 ac_ct_CC = gcc
 am__include = include
 am__leading_dot = .
@@ -250,7 +250,7 @@ host_vendor = pc
 htmldir = ${docdir}
 includedir = ${prefix}/include
 infodir = ${datarootdir}/info
-install_sh = ${SHELL} /home/storm/orcatmp/orca/install-sh
+install_sh = ${SHELL} /home/storm/cthulhutmp/cthulhu/install-sh
 libdir = ${exec_prefix}/lib
 libexecdir = ${exec_prefix}/libexec
 localedir = ${datarootdir}/locale
@@ -261,8 +261,8 @@ mandir = ${datarootdir}/man
 mkdir_p = $(MKDIR_P)
 oldincludedir = /usr/include
 pdfdir = ${docdir}
-pkgpyexecdir = ${pyexecdir}/orca
-pkgpythondir = ${pythondir}/orca
+pkgpyexecdir = ${pyexecdir}/cthulhu
+pkgpythondir = ${pythondir}/cthulhu
 prefix = /usr/local
 program_transform_name = s,x,x,
 psdir = ${docdir}
@@ -279,14 +279,14 @@ top_builddir = ..
 top_srcdir = ..
 hicolordir = $(datadir)/icons/hicolor
 app_icons = \
-	orca-16x16.png		\
-	orca-22x22.png		\
-	orca-24x24.png		\
-	orca-32x32.png		\
-	orca-48x48.png		\
-	orca-256x256.png	\
-	orca-scalable.svg 	\
-	orca-symbolic.svg
+	cthulhu-16x16.png		\
+	cthulhu-22x22.png		\
+	cthulhu-24x24.png		\
+	cthulhu-32x32.png		\
+	cthulhu-48x48.png		\
+	cthulhu-256x256.png	\
+	cthulhu-scalable.svg 	\
+	cthulhu-symbolic.svg
 
 gtk_update_icon_cache = gtk-update-icon-cache -f -t $(datadir)/icons/hicolor
 EXTRA_DIST = $(app_icons)
@@ -482,19 +482,19 @@ uninstall-am:
 
 install-data-local:
 	@-$(mkinstalldirs) $(DESTDIR)$(hicolordir)/16x16/apps
-	$(INSTALL_DATA) $(srcdir)/orca-16x16.png $(DESTDIR)$(hicolordir)/16x16/apps/orca.png
+	$(INSTALL_DATA) $(srcdir)/cthulhu-16x16.png $(DESTDIR)$(hicolordir)/16x16/apps/cthulhu.png
 	@-$(mkinstalldirs) $(DESTDIR)$(hicolordir)/22x22/apps
-	$(INSTALL_DATA) $(srcdir)/orca-22x22.png $(DESTDIR)$(hicolordir)/22x22/apps/orca.png
+	$(INSTALL_DATA) $(srcdir)/cthulhu-22x22.png $(DESTDIR)$(hicolordir)/22x22/apps/cthulhu.png
 	@-$(mkinstalldirs) $(DESTDIR)$(hicolordir)/24x24/apps
-	$(INSTALL_DATA) $(srcdir)/orca-24x24.png $(DESTDIR)$(hicolordir)/24x24/apps/orca.png
+	$(INSTALL_DATA) $(srcdir)/cthulhu-24x24.png $(DESTDIR)$(hicolordir)/24x24/apps/cthulhu.png
 	@-$(mkinstalldirs) $(DESTDIR)$(hicolordir)/32x32/apps
-	$(INSTALL_DATA) $(srcdir)/orca-32x32.png $(DESTDIR)$(hicolordir)/32x32/apps/orca.png
+	$(INSTALL_DATA) $(srcdir)/cthulhu-32x32.png $(DESTDIR)$(hicolordir)/32x32/apps/cthulhu.png
 	@-$(mkinstalldirs) $(DESTDIR)$(hicolordir)/48x48/apps
-	$(INSTALL_DATA) $(srcdir)/orca-48x48.png $(DESTDIR)$(hicolordir)/48x48/apps/orca.png
+	$(INSTALL_DATA) $(srcdir)/cthulhu-48x48.png $(DESTDIR)$(hicolordir)/48x48/apps/cthulhu.png
 	@-$(mkinstalldirs) $(DESTDIR)$(hicolordir)/scalable/apps
-	$(INSTALL_DATA) $(srcdir)/orca-scalable.svg $(DESTDIR)$(hicolordir)/scalable/apps/orca.svg
+	$(INSTALL_DATA) $(srcdir)/cthulhu-scalable.svg $(DESTDIR)$(hicolordir)/scalable/apps/cthulhu.svg
 	@-$(mkinstalldirs) $(DESTDIR)$(hicolordir)/symbolic/apps
-	$(INSTALL_DATA) $(srcdir)/orca-symbolic.svg $(DESTDIR)$(hicolordir)/symbolic/apps/orca-symbolic.svg
+	$(INSTALL_DATA) $(srcdir)/cthulhu-symbolic.svg $(DESTDIR)$(hicolordir)/symbolic/apps/cthulhu-symbolic.svg
 
 install-data-hook:
 	@-if test -z "$(DESTDIR)"; then \
@@ -506,13 +506,13 @@ install-data-hook:
 	fi
 
 uninstall-hook:
-	rm -f $(DESTDIR)$(hicolordir)/16x16/apps/orca.png
-	rm -f $(DESTDIR)$(hicolordir)/22x22/apps/orca.png
-	rm -f $(DESTDIR)$(hicolordir)/24x24/apps/orca.png
-	rm -f $(DESTDIR)$(hicolordir)/32x32/apps/orca.png
-	rm -f $(DESTDIR)$(hicolordir)/48x48/apps/orca.png
-	rm -f $(DESTDIR)$(hicolordir)/scalable/apps/orca.svg
-	rm -f $(DESTDIR)$(hicolordir)/symbolic/apps/orca-symbolic.svg
+	rm -f $(DESTDIR)$(hicolordir)/16x16/apps/cthulhu.png
+	rm -f $(DESTDIR)$(hicolordir)/22x22/apps/cthulhu.png
+	rm -f $(DESTDIR)$(hicolordir)/24x24/apps/cthulhu.png
+	rm -f $(DESTDIR)$(hicolordir)/32x32/apps/cthulhu.png
+	rm -f $(DESTDIR)$(hicolordir)/48x48/apps/cthulhu.png
+	rm -f $(DESTDIR)$(hicolordir)/scalable/apps/cthulhu.svg
+	rm -f $(DESTDIR)$(hicolordir)/symbolic/apps/cthulhu-symbolic.svg
 	@-if test -z "$(DESTDIR)"; then \
 		echo "Updating Gtk icon cache."; \
 		$(gtk_update_icon_cache); \

@@ -1,11 +1,11 @@
-# Greek translation for orca.
-# Copyright (C) 2011 orca's COPYRIGHT HOLDER
-# This file is distributed under the same license as the orca package.
+# Greek translation for cthulhu.
+# Copyright (C) 2011 cthulhu's COPYRIGHT HOLDER
+# This file is distributed under the same license as the cthulhu package.
 # Simos Xenitellis <simos@gnome.org>, 2011.
 # Dimitris Spingos (Δημήτρης Σπίγγος) <dmtrs32@gmail.com>, 2012, 2013, 2014, 2015.
 msgid ""
 msgstr ""
-"Project-Id-Version: orca master\n"
+"Project-Id-Version: cthulhu master\n"
 "POT-Creation-Date: 2015-09-25 00:09+0000\n"
 "PO-Revision-Date: 2015-09-27 12:16+0300\n"
 "Last-Translator: Dimitris Spingos (Δημήτρης Σπίγγος) <dmtrs32@gmail.com>\n"
@@ -44,7 +44,7 @@ msgstr "Εντολές για σελιδοδείκτες και ανάκτηση
 
 #. (itstool) path: credit/name
 #: C/commands_bookmarks.page:12 C/commands_braille.page:12
-#: C/commands_chat.page:12 C/commands_controlling_orca.page:11
+#: C/commands_chat.page:12 C/commands_controlling_cthulhu.page:11
 #: C/commands_debugging.page:10 C/commands_find.page:12
 #: C/commands_flat_review.page:12 C/commands_live_regions.page:12
 #: C/commands_mouse.page:13 C/commands.page:8 C/commands_profiles.page:12
@@ -55,11 +55,11 @@ msgstr "Εντολές για σελιδοδείκτες και ανάκτηση
 #: C/howto_flat_review.page:8 C/howto_forms.page:10 C/howto_key_bindings.page:8
 #: C/howto_keyboard_layout.page:8 C/howto_learn_modes.page:10
 #: C/howto_live_regions.page:10 C/howto_mouse_review.page:8
-#: C/howto_notifications.page:8 C/howto_orca_find.page:8
-#: C/howto_profiles.page:8 C/howto_setting_up_orca.page:12
+#: C/howto_notifications.page:8 C/howto_cthulhu_find.page:8
+#: C/howto_profiles.page:8 C/howto_setting_up_cthulhu.page:12
 #: C/howto_structural_navigation.page:12 C/howto_tables.page:10
 #: C/howto_text_attributes.page:10 C/howto_text_setup.page:8
-#: C/howto_the_orca_modifier.page:11 C/howto_toggling_caps_lock.page:8
+#: C/howto_the_cthulhu_modifier.page:11 C/howto_toggling_caps_lock.page:8
 #: C/howto_whereami.page:10 C/index.page:9 C/introduction.page:10
 #: C/preferences_braille.page:11 C/preferences_chat.page:11
 #: C/preferences_gecko.page:12 C/preferences_general.page:11
@@ -73,7 +73,7 @@ msgstr "Joanmarie Diggs"
 
 #. (itstool) path: license/p
 #: C/commands_bookmarks.page:16 C/commands_braille.page:16
-#: C/commands_chat.page:16 C/commands_controlling_orca.page:15
+#: C/commands_chat.page:16 C/commands_controlling_cthulhu.page:15
 #: C/commands_debugging.page:14 C/commands_find.page:16
 #: C/commands_flat_review.page:16 C/commands_live_regions.page:16
 #: C/commands_mouse.page:17 C/commands.page:12 C/commands_profiles.page:16
@@ -85,10 +85,10 @@ msgstr "Joanmarie Diggs"
 #: C/howto_key_bindings.page:12 C/howto_keyboard_layout.page:12
 #: C/howto_learn_modes.page:14 C/howto_live_regions.page:14
 #: C/howto_mouse_review.page:12 C/howto_notifications.page:12
-#: C/howto_orca_find.page:12 C/howto_profiles.page:12
-#: C/howto_setting_up_orca.page:16 C/howto_structural_navigation.page:16
+#: C/howto_cthulhu_find.page:12 C/howto_profiles.page:12
+#: C/howto_setting_up_cthulhu.page:16 C/howto_structural_navigation.page:16
 #: C/howto_tables.page:14 C/howto_text_attributes.page:14
-#: C/howto_text_setup.page:12 C/howto_the_orca_modifier.page:15
+#: C/howto_text_setup.page:12 C/howto_the_cthulhu_modifier.page:15
 #: C/howto_toggling_caps_lock.page:12 C/howto_whereami.page:14 C/index.page:13
 #: C/introduction.page:14 C/preferences_braille.page:15
 #: C/preferences_chat.page:15 C/preferences_gecko.page:16
@@ -326,34 +326,34 @@ msgstr ""
 "Ενεργοποίηση/απενεργοποίηση ιστορικών σχετικών με την αίθουσα : (ασύνδετο)"
 
 #. (itstool) path: info/title
-#: C/commands_controlling_orca.page:5
+#: C/commands_controlling_cthulhu.page:5
 msgctxt "sort"
 msgid "1. Controlling and Learning to Use Orca"
 msgstr "1. Έλεγχος και εκμάθηση χρήσης του Orca"
 
 #. (itstool) path: info/title
-#: C/commands_controlling_orca.page:6
+#: C/commands_controlling_cthulhu.page:6
 msgctxt "link"
 msgid "Controlling and Learning to Use Orca"
 msgstr "Έλεγχος και εκμάθηση χρήσης του Orca"
 
 #. (itstool) path: info/desc
-#: C/commands_controlling_orca.page:7
+#: C/commands_controlling_cthulhu.page:7
 msgid "Commands for interacting with <app>Orca</app>"
 msgstr "Εντολές για αλληλεπίδραση με το <app>Orca</app>"
 
 #. (itstool) path: page/title
-#: C/commands_controlling_orca.page:18
+#: C/commands_controlling_cthulhu.page:18
 msgid "Controlling and Learning to Use Orca"
 msgstr "Έλεγχος και εκμάθηση χρήσης του Orca"
 
 #. (itstool) path: section/title
-#: C/commands_controlling_orca.page:20
+#: C/commands_controlling_cthulhu.page:20
 msgid "Commands for Controlling <app>Orca</app>"
 msgstr "Εντολές για έλεγχο του <app>Orca</app>"
 
 #. (itstool) path: section/p
-#: C/commands_controlling_orca.page:21
+#: C/commands_controlling_cthulhu.page:21
 msgid ""
 "The following commands can be used to get into <app>Orca</app>'s Preferences "
 "dialogs, toggle <app>Orca</app> on and off, and bypass <app>Orca</app> "
@@ -365,7 +365,7 @@ msgstr ""
 "αποφύγετε συγκρούσεις συντομεύσεων μέσα στην εφαρμογή που προσπελάζετε."
 
 #. (itstool) path: item/p
-#: C/commands_controlling_orca.page:29
+#: C/commands_controlling_cthulhu.page:29
 msgid ""
 "Toggle <app>Orca</app> on and off in GNOME: <keyseq><key>Super</"
 "key><key>Alt</key><key>S</key></keyseq>."
@@ -374,7 +374,7 @@ msgstr ""
 "<keyseq><key>πλήκτρο λογότυπου</key><key>Alt</key><key>S</key></keyseq>."
 
 #. (itstool) path: note/p
-#: C/commands_controlling_orca.page:34
+#: C/commands_controlling_cthulhu.page:34
 msgid ""
 "If you are using <app>Orca</app> in another desktop environment in which "
 "there is no command to toggle <app>Orca</app> on and off, you may find the "
@@ -390,7 +390,7 @@ msgstr ""
 "πληροφορίες σχετικά με τη δέσμευση αδέσμευτων εντολών."
 
 #. (itstool) path: item/p
-#: C/commands_controlling_orca.page:44
+#: C/commands_controlling_cthulhu.page:44
 msgid ""
 "<link xref=\"preferences\">Orca Preferences</link> dialog: <keyseq><key>Orca "
 "Modifier</key><key>Space</key></keyseq>."
@@ -399,7 +399,7 @@ msgstr ""
 "<keyseq><key>τροποποιητής Orca</key><key>διάστημα</key></keyseq>."
 
 #. (itstool) path: item/p
-#: C/commands_controlling_orca.page:50
+#: C/commands_controlling_cthulhu.page:50
 msgid ""
 "Orca's Preferences dialog for the focused application: <keyseq><key>Ctrl</"
 "key><key>Orca Modifier</key><key>Space</key></keyseq>."
@@ -409,7 +409,7 @@ msgstr ""
 "keyseq>."
 
 #. (itstool) path: item/p
-#: C/commands_controlling_orca.page:56
+#: C/commands_controlling_cthulhu.page:56
 msgid ""
 "Pass the next command on to the current application: <keyseq><key>Orca "
 "Modifier</key><key>BackSpace</key></keyseq>"
@@ -418,13 +418,13 @@ msgstr ""
 "Orca</key><key>BackSpace</key></keyseq>"
 
 #. (itstool) path: section/title
-#: C/commands_controlling_orca.page:64
+#: C/commands_controlling_cthulhu.page:64
 msgid "Commands for Learning to Use <app>Orca</app>"
 msgstr "Εντολές για εκμάθηση χρήσης του <app>Orca</app>"
 
 #. (itstool) path: section/p
 #. (itstool) path: page/p
-#: C/commands_controlling_orca.page:65 C/howto_learn_modes.page:18
+#: C/commands_controlling_cthulhu.page:65 C/howto_learn_modes.page:18
 msgid ""
 "In Learn Mode, <app>Orca</app> will announce each keystroke you pressed "
 "along with any associated <app>Orca</app> command that keystroke is bound "
@@ -438,14 +438,14 @@ msgstr ""
 "εντολές που μπορείτε να χρησιμοποιήσετε στο <app>Orca</app>."
 
 #. (itstool) path: item/p
-#: C/commands_controlling_orca.page:73
+#: C/commands_controlling_cthulhu.page:73
 msgid "Enter learn mode: <keyseq><key>Orca Modifier</key><key>H</key></keyseq>"
 msgstr ""
 "Είσοδος στην κατάσταση εκμάθησης: <keyseq><key>τροποποιητής Orca</"
 "key><key>H</key></keyseq>"
 
 #. (itstool) path: item/p
-#: C/commands_controlling_orca.page:79
+#: C/commands_controlling_cthulhu.page:79
 msgid "Exit learn mode: <keyseq><key>Esc</key></keyseq>"
 msgstr "Έξοδος από την κατάσταση εκμάθησης: <keyseq><key>Esc</key></keyseq>"
 
@@ -516,11 +516,11 @@ msgstr "Εντολές εύρεσης Orca"
 #. (itstool) path: page/p
 #: C/commands_find.page:20
 msgid ""
-"<app>Orca</app>'s <link xref=\"howto_orca_find\">Find feature</link> allows "
+"<app>Orca</app>'s <link xref=\"howto_cthulhu_find\">Find feature</link> allows "
 "you to search the <link xref=\"howto_flat_review\">Flat Review</link> "
 "context for elements located within the current window."
 msgstr ""
-"Στο <app>Orca</app> το <link xref=\"howto_orca_find\">γνώρισμα εύρεσης</"
+"Στο <app>Orca</app> το <link xref=\"howto_cthulhu_find\">γνώρισμα εύρεσης</"
 "link> επιτρέπει την αναζήτηση του περιεχομένου <link xref=\"howto_flat_review"
 "\">γενικής επισκόπησης</link> για στοιχεία τοποθετημένα μέσα στο τρέχον "
 "παράθυρο."
@@ -531,12 +531,12 @@ msgid "Open the <app>Orca</app> Find dialog:"
 msgstr "Άνοιγμα του διαλόγου εύρεσης του <app>Orca</app>:"
 
 #. (itstool) path: item/p
-#: C/commands_find.page:30 C/howto_orca_find.page:30
+#: C/commands_find.page:30 C/howto_cthulhu_find.page:30
 msgid "Desktop: <keyseq><key>KP Delete</key></keyseq>"
 msgstr "Επιτραπέζιος: <keyseq><key>διαγραφή KP</key></keyseq>"
 
 #. (itstool) path: item/p
-#: C/commands_find.page:33 C/howto_orca_find.page:33
+#: C/commands_find.page:33 C/howto_cthulhu_find.page:33
 msgid ""
 "Laptop: <keyseq><key>Orca Modifier</key><key>Left Bracket</key></keyseq>"
 msgstr ""
@@ -2803,14 +2803,14 @@ msgid ""
 "<link xref=\"commands_flat_review\">navigated</link> by line, by word, by "
 "character, and by object. In addition, you can perform a left-click or right-"
 "click on the object being reviewed. Finally, you can use <link xref="
-"\"howto_orca_find\">Orca Find</link>, a Flat-Review-based feature to search "
+"\"howto_cthulhu_find\">Orca Find</link>, a Flat-Review-based feature to search "
 "the active window's contents."
 msgstr ""
 "Τα \"γενικά\" περιεχόμενα, γνωστά επίσης ως περιεχόμενο γενικής επισκόπησης, "
 "μπορούν να <link xref=\"commands_flat_review\">περιηγηθούν</link> ανά "
 "γραμμή, ανά λέξη, ανά χαρακτήρα και ανά αντικείμενο. Επιπλέον, μπορείτε να "
 "κάνετε αριστερό κλικ ή δεξιό κλικ στο επιθεωρούμενο αντικείμενο. Τελικά, "
-"μπορείτε να χρησιμοποιήσετε την <link xref=\"howto_orca_find\">εύρεση Orca</"
+"μπορείτε να χρησιμοποιήσετε την <link xref=\"howto_cthulhu_find\">εύρεση Orca</"
 "link>, ένα γνώρισμα με βάση επίπεδη επισκόπηση για αναζήτηση των "
 "περιεχομένων του ενεργού παραθύρου."
 
@@ -3043,7 +3043,7 @@ msgstr "Συνδέοντας μια ασύνδετη εντολή"
 
 #. (itstool) path: item/p
 #: C/howto_key_bindings.page:23 C/howto_key_bindings.page:60
-#: C/howto_keyboard_layout.page:45 C/howto_the_orca_modifier.page:53
+#: C/howto_keyboard_layout.page:45 C/howto_the_cthulhu_modifier.page:53
 msgid ""
 "Get into the <link xref=\"preferences\">Orca Preferences</link> dialog by "
 "pressing <keyseq><key>Orca Modifier</key><key>Space</key></keyseq>."
@@ -3055,7 +3055,7 @@ msgstr ""
 #. (itstool) path: item/p
 #: C/howto_key_bindings.page:29 C/howto_key_bindings.page:66
 #: C/howto_key_bindings.page:99 C/howto_key_bindings.page:121
-#: C/howto_the_orca_modifier.page:59
+#: C/howto_the_cthulhu_modifier.page:59
 msgid "Move to the <gui>Key Bindings</gui> page."
 msgstr "Μετάβαση στη σελίδα <gui>συνδυασμοί πλήκτρων</gui>."
 
@@ -3097,7 +3097,7 @@ msgstr ""
 #. (itstool) path: item/p
 #: C/howto_key_bindings.page:54 C/howto_key_bindings.page:86
 #: C/howto_key_bindings.page:108 C/howto_key_bindings.page:140
-#: C/howto_keyboard_layout.page:59 C/howto_the_orca_modifier.page:73
+#: C/howto_keyboard_layout.page:59 C/howto_the_cthulhu_modifier.page:73
 msgid "Press the <gui>Apply</gui> button."
 msgstr "Πάτημα στο κουμπί <gui>εφαρμογή</gui>."
 
@@ -3199,7 +3199,7 @@ msgstr ""
 
 #. (itstool) path: item/p
 #: C/howto_keyboard_layout.page:22 C/howto_text_setup.page:136
-#: C/howto_the_orca_modifier.page:33
+#: C/howto_the_cthulhu_modifier.page:33
 msgid ""
 "If you are using the Laptop layout, the default Orca Modifier will be "
 "<key>CapsLock</key>"
@@ -3209,7 +3209,7 @@ msgstr ""
 
 #. (itstool) path: item/p
 #: C/howto_keyboard_layout.page:28 C/howto_text_setup.page:142
-#: C/howto_the_orca_modifier.page:39
+#: C/howto_the_cthulhu_modifier.page:39
 msgid ""
 "If you are using the Desktop layout, the Orca Modifier will be both "
 "<key>Insert</key> and <key>KeyPad Insert</key>, the latter being the same "
@@ -3636,23 +3636,23 @@ msgstr ""
 "\"howto_key_bindings\">Εισαγωγή στους συνδυασμούς πλήκτρων</link>."
 
 #. (itstool) path: info/title
-#: C/howto_orca_find.page:5
+#: C/howto_cthulhu_find.page:5
 msgctxt "sort"
 msgid "3. Orca Find"
 msgstr "3. Εύρεση Orca"
 
 #. (itstool) path: info/desc
-#: C/howto_orca_find.page:6
+#: C/howto_cthulhu_find.page:6
 msgid "Searching a window for objects"
 msgstr "Αναζήτηση παραθύρου για αντικείμενα"
 
 #. (itstool) path: page/title
-#: C/howto_orca_find.page:15
+#: C/howto_cthulhu_find.page:15
 msgid "Orca Find"
 msgstr "Εύρεση Orca"
 
 #. (itstool) path: page/p
-#: C/howto_orca_find.page:16
+#: C/howto_cthulhu_find.page:16
 msgid ""
 "<app>Orca</app>'s Find feature is a <link xref=\"howto_flat_review\">Flat-"
 "Review</link>-based search designed to help you quickly locate objects that "
@@ -3664,12 +3664,12 @@ msgstr ""
 "ορατά στην οθόνη μες το τρέχον παράθυρο."
 
 #. (itstool) path: note/title
-#: C/howto_orca_find.page:23
+#: C/howto_cthulhu_find.page:23
 msgid "Activating Orca Find"
 msgstr "Ενεργοποίηση εύρεσης του Orca"
 
 #. (itstool) path: note/p
-#: C/howto_orca_find.page:24
+#: C/howto_cthulhu_find.page:24
 msgid ""
 "To open the Orca <gui>Find</gui> dialog, use the following command based on "
 "your chosen <link xref=\"howto_keyboard_layout\">keyboard layout</link>:"
@@ -3679,7 +3679,7 @@ msgstr ""
 "\">διάταξη πληκτρολογίου</link>:"
 
 #. (itstool) path: note/p
-#: C/howto_orca_find.page:38
+#: C/howto_cthulhu_find.page:38
 msgid ""
 "For a list of additional tasks you can perform, see the <link xref="
 "\"commands_find\">Orca Find commands</link>"
@@ -3688,23 +3688,23 @@ msgstr ""
 "xref=\"commands_find\">εντολές εύρεσης Orca</link>"
 
 #. (itstool) path: page/p
-#: C/howto_orca_find.page:43
+#: C/howto_cthulhu_find.page:43
 msgid "When you activate Orca Find, you will be placed in a dialog box."
 msgstr ""
 "Όταν ενεργοποιήσετε την εύρεση του Orca, θα βρεθείτε σε ένα πλαίσιο διαλόγου."
 
 #. (itstool) path: page/p
-#: C/howto_orca_find.page:46
+#: C/howto_cthulhu_find.page:46
 msgid "Here you can specify the following items:"
 msgstr "Εδώ μπορείτε να ορίσετε τα επόμενα στοιχεία:"
 
 #. (itstool) path: item/p
-#: C/howto_orca_find.page:51
+#: C/howto_cthulhu_find.page:51
 msgid "The text to find"
 msgstr "Το κείμενο εύρεσης"
 
 #. (itstool) path: item/p
-#: C/howto_orca_find.page:54
+#: C/howto_cthulhu_find.page:54
 msgid ""
 "The location from which to begin the search, which can either be the current "
 "location or the top of the window"
@@ -3713,12 +3713,12 @@ msgstr ""
 "η κορυφή του παραθύρου"
 
 #. (itstool) path: item/p
-#: C/howto_orca_find.page:58
+#: C/howto_cthulhu_find.page:58
 msgid "Default value of <gui>Start from</gui>: <gui>Current location</gui>"
 msgstr "Προεπιλεγμένη τιμή του <gui>έναρξη από</gui>: <gui>τρέχουσα θέση</gui>"
 
 #. (itstool) path: item/p
-#: C/howto_orca_find.page:63
+#: C/howto_cthulhu_find.page:63
 msgid ""
 "Whether or not capitalization should be taken into account when seeking a "
 "match"
@@ -3726,12 +3726,12 @@ msgstr ""
 "Εάν τα κεφαλαία γράμματα πρέπει να ληφθούν υπόψη κατά την αναζήτηση συμφωνίας"
 
 #. (itstool) path: item/p
-#: C/howto_orca_find.page:67
+#: C/howto_cthulhu_find.page:67
 msgid "Default value of <gui>Match case</gui>: not checked"
 msgstr "Προεπιλεγμένη τιμή του <gui>συμφωνία πεζών/κεφαλαίων</gui>: ασημείωτη"
 
 #. (itstool) path: item/p
-#: C/howto_orca_find.page:72
+#: C/howto_cthulhu_find.page:72
 msgid ""
 "Whether or not to limit matches to those which match the entire word or "
 "phrase"
@@ -3739,13 +3739,13 @@ msgstr ""
 "Εάν θα περιοριστούν οι συμφωνίες με αυτές που συμφωνούν όλη τη λέξη ή φράση"
 
 #. (itstool) path: item/p
-#: C/howto_orca_find.page:76
+#: C/howto_cthulhu_find.page:76
 msgid "Default value of <gui>Match entire word only</gui>: not checked"
 msgstr ""
 "Προεπιλεγμένη τιμή του <gui>συμφωνία μόνο ολόκληρης λέξης</gui>: ασημείωτη"
 
 #. (itstool) path: item/p
-#: C/howto_orca_find.page:81
+#: C/howto_cthulhu_find.page:81
 msgid ""
 "Whether Find should look down and/or to the right for the next match or up "
 "and/or to the left."
@@ -3754,12 +3754,12 @@ msgstr ""
 "συμφωνία ή επάνω και/ή στα αριστερά."
 
 #. (itstool) path: item/p
-#: C/howto_orca_find.page:85
+#: C/howto_cthulhu_find.page:85
 msgid "Default value of <gui>Search backwards</gui>: not checked"
 msgstr "Προεπιλεγμένη τιμή του <gui>αναζήτηση προς τα πίσω</gui>: ασημείωτη"
 
 #. (itstool) path: item/p
-#: C/howto_orca_find.page:90
+#: C/howto_cthulhu_find.page:90
 msgid ""
 "Whether or not Find should wrap around to the top/bottom of the window if "
 "there is no match found from the starting location in the direction of the "
@@ -3770,12 +3770,12 @@ msgstr ""
 "αναζήτησης."
 
 #. (itstool) path: item/p
-#: C/howto_orca_find.page:95
+#: C/howto_cthulhu_find.page:95
 msgid "Default value of <gui>Wrap around</gui>: checked"
 msgstr "Προεπιλεγμένη τιμή του <gui>αναδίπλωση ολόγυρα</gui>: σημειωμένο"
 
 #. (itstool) path: page/p
-#: C/howto_orca_find.page:100
+#: C/howto_cthulhu_find.page:100
 msgid ""
 "Having performed a search, you can quickly search for the next or previous "
 "match without having to return to the Orca Find dialog box."
@@ -3785,7 +3785,7 @@ msgstr ""
 "εύρεσης του Orca."
 
 #. (itstool) path: page/p
-#: C/howto_orca_find.page:104
+#: C/howto_cthulhu_find.page:104
 msgid ""
 "Because it is a <link xref=\"howto_flat_review\">Flat Review</link> feature, "
 "when there is a match, Flat Review will automatically be activated and the "
@@ -3963,29 +3963,29 @@ msgstr ""
 "<app>Orca</app>, θα χρησιμοποιηθεί η νεοεπιλεγμένη κατατομή."
 
 #. (itstool) path: info/title
-#: C/howto_setting_up_orca.page:6
+#: C/howto_setting_up_cthulhu.page:6
 msgctxt "sort"
 msgid "4. Orca Configuration"
 msgstr "4. Διαμόρφωση Orca"
 
 #. (itstool) path: info/title
-#: C/howto_setting_up_orca.page:7
+#: C/howto_setting_up_cthulhu.page:7
 msgctxt "link"
 msgid "Configuration"
 msgstr "Διαμόρφωση"
 
 #. (itstool) path: info/desc
-#: C/howto_setting_up_orca.page:8
+#: C/howto_setting_up_cthulhu.page:8
 msgid "Setting up <app>Orca</app>"
 msgstr "Ρύθμιση του <app>Orca</app>"
 
 #. (itstool) path: page/title
-#: C/howto_setting_up_orca.page:19
+#: C/howto_setting_up_cthulhu.page:19
 msgid "Orca Configuration"
 msgstr "Διαμόρφωση Orca"
 
 #. (itstool) path: section/p
-#: C/howto_setting_up_orca.page:21
+#: C/howto_setting_up_cthulhu.page:21
 msgid ""
 "If you want to configure <app>Orca</app>, you can do one of the following:"
 msgstr ""
@@ -3993,7 +3993,7 @@ msgstr ""
 "παρακάτω:"
 
 #. (itstool) path: item/p
-#: C/howto_setting_up_orca.page:27
+#: C/howto_setting_up_cthulhu.page:27
 msgid ""
 "Get into the <link xref=\"preferences\">Preferences</link> dialog by "
 "pressing <keyseq><key>Orca Modifier</key><key>Space</key> </keyseq> from "
@@ -4004,7 +4004,7 @@ msgstr ""
 "key> </keyseq> μέσα από οποιαδήποτε προσβάσιμη εφαρμογή."
 
 #. (itstool) path: item/p
-#: C/howto_setting_up_orca.page:34
+#: C/howto_setting_up_cthulhu.page:34
 msgid ""
 "Pass the <cmd>--text-setup</cmd> option to <app>Orca</app> to re-run "
 "<app>Orca</app>'s <link xref=\"howto_text_setup\">text-based setup</link>."
@@ -4628,10 +4628,10 @@ msgstr ""
 #. (itstool) path: item/p
 #: C/howto_text_setup.page:30
 msgid ""
-"Type <cmd>orca --text-setup</cmd> or <cmd>orca -t</cmd> and press "
+"Type <cmd>cthulhu --text-setup</cmd> or <cmd>cthulhu -t</cmd> and press "
 "<key>Return</key>."
 msgstr ""
-"Πληκτρολογήστε <cmd>orca --text-setup</cmd> ή <cmd>orca -t</cmd> και πατήστε "
+"Πληκτρολογήστε <cmd>cthulhu --text-setup</cmd> ή <cmd>cthulhu -t</cmd> και πατήστε "
 "<key>επιστροφή</key>."
 
 #. (itstool) path: page/p
@@ -4875,13 +4875,13 @@ msgstr ""
 "πρόσβαση είναι ενεργή."
 
 #. (itstool) path: info/title
-#: C/howto_the_orca_modifier.page:5
+#: C/howto_the_cthulhu_modifier.page:5
 msgctxt "sort"
 msgid "3. The Orca Modifier"
 msgstr "3. Ο τροποποιητής Orca"
 
 #. (itstool) path: info/desc
-#: C/howto_the_orca_modifier.page:6
+#: C/howto_the_cthulhu_modifier.page:6
 msgid ""
 "A key that works like <key>Shift</key>, <key>Ctrl</key>, and <key>Alt</key>"
 msgstr ""
@@ -4889,12 +4889,12 @@ msgstr ""
 "key>"
 
 #. (itstool) path: page/title
-#: C/howto_the_orca_modifier.page:18
+#: C/howto_the_cthulhu_modifier.page:18
 msgid "The Orca Modifier"
 msgstr "Ο τροποποιητής Orca"
 
 #. (itstool) path: page/p
-#: C/howto_the_orca_modifier.page:19
+#: C/howto_the_cthulhu_modifier.page:19
 msgid ""
 "Orca has a special modifier key that works like <key>Shift</key>, <key>Ctrl</"
 "key>, and <key>Alt</key>. It is designed specifically for performing "
@@ -4907,7 +4907,7 @@ msgstr ""
 "με τις εντολές των εφαρμογών που προσπελάζετε."
 
 #. (itstool) path: page/p
-#: C/howto_the_orca_modifier.page:26
+#: C/howto_the_cthulhu_modifier.page:26
 msgid ""
 "Which key the \"Orca Modifier\" is bound to will, by default, depend on "
 "whether you are using <app>Orca</app>'s Laptop keyboard layout or its "
@@ -4918,7 +4918,7 @@ msgstr ""
 "<app>Orca</app> ή τη διάταξη πληκτρολογίου του επιτραπέζιου:"
 
 #. (itstool) path: page/p
-#: C/howto_the_orca_modifier.page:46
+#: C/howto_the_cthulhu_modifier.page:46
 msgid ""
 "If you want to maintain your current keyboard layout but select a different "
 "modifier key, you can do so by performing the following steps:"
@@ -4928,39 +4928,39 @@ msgstr ""
 "εκτελώντας τα επόμενα βήματα:"
 
 #. (itstool) path: steps/title
-#: C/howto_the_orca_modifier.page:51
+#: C/howto_the_cthulhu_modifier.page:51
 msgid "Changing the Orca Modifier"
 msgstr "Αλλαγή του τροποποιητή Orca"
 
 #. (itstool) path: item/p
-#: C/howto_the_orca_modifier.page:62
+#: C/howto_the_cthulhu_modifier.page:62
 msgid "Move to the <gui>Screen Reader Modifier Key(s)</gui> combobox."
 msgstr ""
 "Μετάβαση στο σύνθετο πλαίσιο <gui>Πλήκτρα τροποποιητή αναγνώστη οθόνης Orca</"
 "gui>."
 
 #. (itstool) path: item/p
-#: C/howto_the_orca_modifier.page:65
+#: C/howto_the_cthulhu_modifier.page:65
 msgid "Arrow to the desired modifier. The available options are:"
 msgstr "Δείξτε τον επιθυμητό τροποποιητή. Οι διαθέσιμες επιλογές είναι:"
 
 #. (itstool) path: item/p
-#: C/howto_the_orca_modifier.page:67
+#: C/howto_the_cthulhu_modifier.page:67
 msgid "Insert, KP_Insert"
 msgstr "Εισαγωγή, εισαγωγή_KP"
 
 #. (itstool) path: item/p
-#: C/howto_the_orca_modifier.page:68
+#: C/howto_the_cthulhu_modifier.page:68
 msgid "KP_Insert"
 msgstr "Eισαγωγή_KP"
 
 #. (itstool) path: item/p
-#: C/howto_the_orca_modifier.page:69
+#: C/howto_the_cthulhu_modifier.page:69
 msgid "Insert"
 msgstr "Εισαγωγή"
 
 #. (itstool) path: item/p
-#: C/howto_the_orca_modifier.page:70
+#: C/howto_the_cthulhu_modifier.page:70
 msgid "Caps_Lock"
 msgstr "Caps_Lock"
 
@@ -5331,10 +5331,10 @@ msgstr ""
 #. (itstool) path: item/p
 #: C/introduction.page:52
 msgid ""
-"Type <cmd>orca</cmd>, along with any optional parameters, in a terminal "
+"Type <cmd>cthulhu</cmd>, along with any optional parameters, in a terminal "
 "window or within the <gui>Run</gui> dialog and then press <key>Return</key>."
 msgstr ""
-"Πληκτρολογήστε <cmd>orca</cmd>, μαζί με κάθε προαιρετική παράμετρο, σε ένα "
+"Πληκτρολογήστε <cmd>cthulhu</cmd>, μαζί με κάθε προαιρετική παράμετρο, σε ένα "
 "παράθυρο τερματικού ή μέσα στον διάλογο <gui>εκτέλεσης</gui> και έπειτα "
 "πατήστε <key>επιστροφή</key>."
 
@@ -6309,7 +6309,7 @@ msgid ""
 "which applies to all applications. An example of an Orca preference is key "
 "echo because key echo is something that applies to all applications."
 msgstr ""
-"Οι προτιμήσεις orca επιτρέπουν την προσαρμογή της λειτουργικότητας στο "
+"Οι προτιμήσεις cthulhu επιτρέπουν την προσαρμογή της λειτουργικότητας στο "
 "<app>Orca</app> που εφαρμόζεται σε όλες τις εφαρμογές. Ένα παράδειγμα της "
 "προτίμησης Orca είναι η ηχώ πλήκτρου επειδή η ηχώ πλήκτρου είναι κάτι που "
 "εφαρμόζεται σε όλες τις εφαρμογές."
@@ -6322,7 +6322,7 @@ msgid ""
 "and then set the key echo for Pidgin to be none. Having done so, <app>Orca</"
 "app> would always echo each word that you typed, unless you were in Pidgin."
 msgstr ""
-"Σημειώστε ότι οι προτιμήσεις orca μπορούν να προσαρμοστούν σε μια βάση για "
+"Σημειώστε ότι οι προτιμήσεις cthulhu μπορούν να προσαρμοστούν σε μια βάση για "
 "κάθε εφαρμογή. Για παράδειγμα, μπορείτε να ορίσετε την προεπιλεγμένη ηχώ "
 "πλήκτρου σε λέξεις και έπειτα να ορίσετε την ηχώ πλήκτρου για το Pidgin σε "
 "καμία. Έχοντας κάνει έτσι, το <app>Orca</app> θα ηχεί πάντοτε κάθε λέξη που "
@@ -6366,7 +6366,7 @@ msgid ""
 "application-specific preferences dialogs and only for those applications to "
 "which these options apply."
 msgstr ""
-"Αντίθετα με τις προτιμήσεις orca, υπάρχουν μοναδικές προτιμήσεις ανά "
+"Αντίθετα με τις προτιμήσεις cthulhu, υπάρχουν μοναδικές προτιμήσεις ανά "
 "εφαρμογή. Αυτές οι προτιμήσεις επιτρέπουν την προσαρμογή της "
 "λειτουργικότητας του <app>Orca</app> που εφαρμόζεται σε συγκεκριμένα "
 "περιβάλλοντα, όπως σε ιστοσελίδες ή σε εφαρμογές συζητήσεων. Ως αποτέλεσμα, "
@@ -7912,17 +7912,17 @@ msgstr "Προεπιλεγμένη τιμή: <gui>Πρόταση</gui>"
 
 #~ msgctxt "_"
 #~ msgid ""
-#~ "external ref='figures/orca-logo.png' "
+#~ "external ref='figures/cthulhu-logo.png' "
 #~ "md5='d8759cff4f184e7134cc5bcd6d32d839'"
 #~ msgstr ""
-#~ "external ref='figures/orca-logo.png' "
+#~ "external ref='figures/cthulhu-logo.png' "
 #~ "md5='d8759cff4f184e7134cc5bcd6d32d839'"
 
 #~ msgid ""
-#~ "<media type=\"image\" mime=\"image/png\" src=\"figures/orca-logo.png\"> "
+#~ "<media type=\"image\" mime=\"image/png\" src=\"figures/cthulhu-logo.png\"> "
 #~ "<app>Orca</app>'s logo </media> <app>Orca</app> Screen Reader"
 #~ msgstr ""
-#~ "<media type=\"image\" mime=\"image/png\" src=\"figures/orca-logo.png\"> "
+#~ "<media type=\"image\" mime=\"image/png\" src=\"figures/cthulhu-logo.png\"> "
 #~ "Λογότυπο του <app>Orca</app></media> Αναγνώστης οθόνης <app>Orca</app>"
 
 #~ msgid ""
@@ -7998,10 +7998,10 @@ msgstr "Προεπιλεγμένη τιμή: <gui>Πρόταση</gui>"
 
 #~ msgctxt "_"
 #~ msgid ""
-#~ "external ref='figures/orca_find.png' "
+#~ "external ref='figures/cthulhu_find.png' "
 #~ "md5='c57e798757d41146c96c263865c68610'"
 #~ msgstr ""
-#~ "external ref='figures/orca_find.png' "
+#~ "external ref='figures/cthulhu_find.png' "
 #~ "md5='c57e798757d41146c96c263865c68610'"
 
 #~ msgctxt "_"
@@ -8543,10 +8543,10 @@ msgstr "Προεπιλεγμένη τιμή: <gui>Πρόταση</gui>"
 #~ "app>."
 
 #~ msgid ""
-#~ "Type <cmd>orca -q</cmd> or <cmd>orca --quit</cmd> in a terminal window or "
+#~ "Type <cmd>cthulhu -q</cmd> or <cmd>cthulhu --quit</cmd> in a terminal window or "
 #~ "within the <gui>Run</gui> dialog and then press <key>Return</key>."
 #~ msgstr ""
-#~ "Πληκτρολογήστε <cmd>orca -q</cmd> ή <cmd>orca --quit</cmd> σε ένα "
+#~ "Πληκτρολογήστε <cmd>cthulhu -q</cmd> ή <cmd>cthulhu --quit</cmd> σε ένα "
 #~ "παράθυρο τερματικού ή μέσα στον διάλογο <gui>εκτέλεσης</gui> και έπειτα "
 #~ "πατήστε <key>επιστροφή</key>."
 
@@ -8628,7 +8628,7 @@ msgstr "Προεπιλεγμένη τιμή: <gui>Πρόταση</gui>"
 #~ "access help content, bring up the About dialog, and quit <app>Orca</app>."
 #~ msgstr ""
 #~ "Το κύριο παράθυρο του <app>Orca</app> παρέχει με γραφικό τρόπο την "
-#~ "εμφάνιση του διαλόγου <link xref=\"preferences\">προτιμήσεων του orca</"
+#~ "εμφάνιση του διαλόγου <link xref=\"preferences\">προτιμήσεων του cthulhu</"
 #~ "link>, πρόσβαση στο περιεχόμενο βοήθειας, προβολή του διαλόγου περί και "
 #~ "έξοδο από το <app>Orca</app>."
 

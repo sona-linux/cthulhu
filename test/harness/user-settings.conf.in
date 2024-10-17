@@ -2,7 +2,7 @@
     "pronunciations": {},
     "profiles": {
         "default": {
-            "speechServerFactory": "orca.speechdispatcherfactory",
+            "speechServerFactory": "cthulhu.speechdispatcherfactory",
             "profile": [
                 "Default",
                 "default"
@@ -47,7 +47,7 @@
         "enableSpeechIndentation": false,
         "skipBlankCells": false,
         "enableDiacriticalKeys": false,
-        "orcaModifierKeys": [
+        "cthulhuModifierKeys": [
             "Insert",
             "KP_Insert"
         ],

@@ -1,3 +1,3 @@
-import orca.scripts.toolkits.Gecko.script_settings
-orca.scripts.toolkits.Gecko.script_settings.arrowToLineBeginning = False
+import cthulhu.scripts.toolkits.Gecko.script_settings
+cthulhu.scripts.toolkits.Gecko.script_settings.arrowToLineBeginning = False
 

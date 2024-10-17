@@ -1,5 +1,5 @@
-orca-customizations.py
-orca-customizations.pyc
+cthulhu-customizations.py
+cthulhu-customizations.pyc
 user-settings.conf
 utils.pyc
 *.debug
@@ -7,4 +7,4 @@ utils.pyc
 *.braille
 *.out
 app-settings
-orca-scripts
+cthulhu-scripts

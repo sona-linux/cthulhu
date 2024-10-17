@@ -1,4 +1,4 @@
-from orca import settings_manager
+from cthulhu import settings_manager
 from json import load, dump
 from pprint import pprint
 

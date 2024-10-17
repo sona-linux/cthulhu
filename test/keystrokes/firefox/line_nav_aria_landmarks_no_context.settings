@@ -1,7 +1,7 @@
 {
     "general": {
         "enabledSpokenTextAttributes": "size:; family-name:; weight:400; indent:0; underline:none; strikethrough:false; justification:left; style:normal; paragraph-style:; text-spelling:none; fg-color:; bg-color:;",
-        "orcaModifierKeys": [
+        "cthulhuModifierKeys": [
             "Insert",
             "KP_Insert"
         ],
@@ -164,7 +164,7 @@
                 "default"
             ],
             "keybindings": {},
-            "speechServerFactory": "orca.speechdispatcherfactory"
+            "speechServerFactory": "cthulhu.speechdispatcherfactory"
         }
     },
     "pronunciations": {}

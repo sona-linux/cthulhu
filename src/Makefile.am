@@ -1,1 +1,1 @@
-SUBDIRS = orca
+SUBDIRS = cthulhu

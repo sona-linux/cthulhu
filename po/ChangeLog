@@ -122,7 +122,7 @@
 
 	* sv.po: Updated Swedish translation.
 
-2009-02-19  Gil Forcada  <gforcada@gnome.org>
+2009-02-19  Gil Fcthulhuda  <gfcthulhuda@gnome.org>
 
 	* ca.po: Updated Catalan translation.
 
@@ -180,7 +180,7 @@
 
 	* es.po: Updated Spanish translation by Francisco Javier Dorado Martinez
 
-2009-02-09  Gil Forcada  <gforcada@gnome.org>
+2009-02-09  Gil Fcthulhuda  <gfcthulhuda@gnome.org>
 
 	* ca.po: Updated Catalan translation.
 
@@ -206,7 +206,7 @@
 	* es.po: Updated Spanish translation by Francisco Javier Dorado
 	  Martinez
 
-2009-01-30  Gil Forcada  <gforcada@gnome.org>
+2009-01-30  Gil Fcthulhuda  <gfcthulhuda@gnome.org>
 
 	* ca.po: Updated Catalan translation.
 
@@ -286,7 +286,7 @@
 
 	* hu.po: Translation updated by Attila Hammer.
 
-2008-10-19  Gil Forcada  <gforcada@gnome.org>
+2008-10-19  Gil Fcthulhuda  <gfcthulhuda@gnome.org>
 
 	* ca.po: Updated Catalan translation.
 
@@ -705,7 +705,7 @@
 	* pt_BR.po: Brazilian Portuguese translation updated by Tiago Melo
 	Casal and (a little) myself.
 
-2008-02-25  Gil Forcada  <gforcada@gnome.org>
+2008-02-25  Gil Fcthulhuda  <gfcthulhuda@gnome.org>
 
 	* ca.po: Updated Catalan translation.
 
@@ -991,7 +991,7 @@
 	* es.po: Updated Spanish translation by Francisco Javier Dorado
 	Martinez
 
-2007-09-23  Gil Forcada  <gforcada@svn.gnome.org>
+2007-09-23  Gil Fcthulhuda  <gfcthulhuda@svn.gnome.org>
 
 	* ca.po: Updated Catalan translation by Joan Duran.
 
@@ -1008,7 +1008,7 @@
 
 	* sv.po: Updated Swedish translation.
 
-2007-09-16  Gil Forcada  <gforcada@svn.gnome.org>
+2007-09-16  Gil Fcthulhuda  <gfcthulhuda@svn.gnome.org>
 
 	* ca.po: Fixed a msgfmt error
 
@@ -1016,7 +1016,7 @@
 
 	* ja.po: Updated Japanese translation.
 
-2007-09-15  Gil Forcada  <gforcada@svn.gnome.org>
+2007-09-15  Gil Fcthulhuda  <gfcthulhuda@svn.gnome.org>
 
 	* ca.po: Updated Catalan translation.
 
@@ -1289,7 +1289,7 @@
 2007-03-13  Josep Puigdemont i Casamajó  <josep.puigdemont@gmail.com>
 
 	* ca.po: Updated Catalan translation by
-	Gil Forcada <gilforcada@guifi.net>.
+	Gil Fcthulhuda <gilfcthulhuda@guifi.net>.
 
 2007-03-11  Raphael Higino  <raphaelh@svn.gnome.org>
 
@@ -1503,7 +1503,7 @@
 2007-01-25  Josep Puigdemont i Casamajó  <josep.puigdemont@gmail.com>
 
 	* ca.po: Updated Catalan translation by
-	Gil Forcada <gilforcada@guifi.net>.
+	Gil Fcthulhuda <gilfcthulhuda@guifi.net>.
 
 2007-01-24  Kjartan Maraas  <kmaraas@gnome.org>
 
@@ -1830,7 +1830,7 @@
 2008-08-16  Josep Puigdemont i Casamajó  <josep.puigdemont@gmail.com>
 
 	* ca.po: Updated Catalan translation by
-	Gil Forcada <gilforcada@guifi.net>
+	Gil Fcthulhuda <gilfcthulhuda@guifi.net>
 
 2006-08-14  Žygimantas Beručka  <zygis@gnome.org>
 
@@ -1875,7 +1875,7 @@
 2006-08-10  Josep Puigdemont i Casamajó  <josep.puigdemont@gmail.com>
 
 	* ca.po: Added Catalan translation by
-	Gil Forcada <gilforcada@guifi.net>
+	Gil Fcthulhuda <gilfcthulhuda@guifi.net>
 
 2006-08-10  Francisco Javier F. Serrador  <serrador@openshine.com>
 
@@ -2312,7 +2312,7 @@
 
 	* sr.po, sr@Latn.po: Added Serbian translation.
 
-	* POTFILES.in: Added src/orca/metacity.py.
+	* POTFILES.in: Added src/cthulhu/metacity.py.
 
 2004-09-09  Ankit Patel <ankit@redhat.com>
 

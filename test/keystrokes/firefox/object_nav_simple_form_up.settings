@@ -79,7 +79,7 @@
         "enableActionKeys": true, 
         "enableModifierKeys": true, 
         "brailleLinkIndicator": 192, 
-        "orcaModifierKeys": [
+        "cthulhuModifierKeys": [
             "Insert", 
             "KP_Insert"
         ], 

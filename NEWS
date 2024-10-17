@@ -261,7 +261,7 @@ General:
 * Improve performance by checking for duplicate object events
 
 * Filter duplicate events when checking for double presses of the
-  orca modifier
+  cthulhu modifier
 
 New and updated translations (THANKS EVERYONE!!!):
 
@@ -1064,7 +1064,7 @@ General:
 
 New and updated translations (THANKS EVERYONE!!!):
 
-   ca            Catalan               Gil Forcada, Jordi Mas
+   ca            Catalan               Gil Fcthulhuda, Jordi Mas
    de            German                Tim Sabsch
    el            Greek                 Efstathios Iosifidis
    es            Spanish               Daniel Mustieles
@@ -2112,7 +2112,7 @@ General:
 
  * Add initial support for Smuxi (gnome frontend)
 
- * Restore X keyboard layout on orca segfault
+ * Restore X keyboard layout on cthulhu segfault
 
  * Add support for removing user profiles
 
@@ -2253,7 +2253,7 @@ General:
 
  * Check additional ancestry when trying to find current flat review location
 
- * Limit double-orca caps lock synthesis to within 0.5s
+ * Limit double-cthulhu caps lock synthesis to within 0.5s
 
  * Minimize looking for unrelated labels in gnome-shell (performance)
 
@@ -2317,10 +2317,10 @@ General:
 
  * Ensure the expanded state of tree rows is annnounced
 
- * Support synthesizing caps lock for double-orca support
+ * Support synthesizing caps lock for double-cthulhu support
    (requires AT-SPI2 2.30 or later)
 
- * Make double-orca presses perform the underlying key action
+ * Make double-cthulhu presses perform the underlying key action
 
  * Reduce chattiness in icon views
 
@@ -3115,7 +3115,7 @@ General:
  * Handle more instances of objects going defunct, apps becoming
    non-responsive, and apps creating duplicate accessible objects
 
- * Make the output of 'orca -l' more verbose to identify non-
+ * Make the output of 'cthulhu -l' more verbose to identify non-
    responsive apps
 
  * Ensure a script only registers one signal handler for clipboard
@@ -4087,7 +4087,7 @@ General:
 
   * Implement ability to use structural navigation commands during SayAll
 
-  * Remove clickCount from orca_state.py
+  * Remove clickCount from cthulhu_state.py
 
   * Move lastKeyEchoTime to speechdispatcherfactory.py
 
@@ -4260,7 +4260,7 @@ Other:
 
 New and updated translations (THANKS EVERYONE!!!):
 
-    ca            Catalan                     Gil Forcada
+    ca            Catalan                     Gil Fcthulhuda
     ca            Catalan (Valencian)         Carles Ferrando
     da            Danish                      Kenneth Nielsen
     fi            Finnish                     Jiri Grönroos
@@ -4716,7 +4716,7 @@ General:
 
   * Handle more cases for object:active-descendant:changed
 
-  * Fix for bug 721017 - orca has an automagic dependency on liblouis
+  * Fix for bug 721017 - cthulhu has an automagic dependency on liblouis
     for braille support
 
 New and updated translations (THANKS EVERYONE!!!):
@@ -4881,7 +4881,7 @@ General:
 
 New and updated translations (THANKS EVERYONE!!!):
 
-    ca            Catalan                     Gil Forcada
+    ca            Catalan                     Gil Fcthulhuda
     ca            Catalan (Valencian)         Carles Ferrando
     de            German                      Simon Bienlein
     el            Greek                       Dimitris Spingos,
@@ -4947,9 +4947,9 @@ General:
   * Remove the "outline" debugging tool. It was always a hack; now it also
     causes focus loss
 
-  * Fix for bug 703472 - Fix Makefiles so orca can be a noarch package
+  * Fix for bug 703472 - Fix Makefiles so cthulhu can be a noarch package
 
-  * Update orca executable for the recent python dir changes
+  * Update cthulhu executable for the recent python dir changes
 
   * Remove deprecated calls to GLib and GObject threads_init
 
@@ -5083,7 +5083,7 @@ General
   * Fix for bug 701743 - Orca's word echo does not echo first word typed
     in an empty libreoffice writer document
 
-  * Fix for bug 701549 - orca-autostart.desktop unconditionally enables
+  * Fix for bug 701549 - cthulhu-autostart.desktop unconditionally enables
     speech and braille
 
   * Add mapping from gnome-terminal-server to gnome-terminal
@@ -5170,7 +5170,7 @@ General
 New and updated translations (THANKS EVERYONE!!!):
 
     an            Aragonese                   Jorge Pérez Pérez
-    ca            Catalan                     Gil Forcada
+    ca            Catalan                     Gil Fcthulhuda
     ca            Catalan (Valencian)         Carles Ferrando
     de            German                      Mario Blättermann
     fi            Finnish                     Jiri Grönroos
@@ -5421,7 +5421,7 @@ General
 
   * Add a _getAll() method to structural_navigation.py
 
-  * Fix for bug 689486 - Broken links to gnome-user-docs in the orca help
+  * Fix for bug 689486 - Broken links to gnome-user-docs in the cthulhu help
 
   * Remove a missed call to str.decode()
 
@@ -5521,7 +5521,7 @@ General
 New and updated translations (THANKS EVERYONE!!!):
 
     bg            Bulgarian               Alexander Shopov
-    ca            Catalan                 Gil Forcada
+    ca            Catalan                 Gil Fcthulhuda
     ca            Catalan (Valencian)     Carles Ferrando
     cs            Czech                   Lucas Lommer
     de            German                  Simon Bienlein, Mario Blättermann
@@ -5720,7 +5720,7 @@ For users:
   * Fix for speech keybindings failing when no speech settings have
     been saved
 
-  * Remove the now-redundant 'orca -q/--quit' and 'orca -f/--forcequit'
+  * Remove the now-redundant 'cthulhu -q/--quit' and 'cthulhu -f/--forcequit'
     (pkill works reliably)
 
   * Ensure we eliminate replaced Orca processes
@@ -5736,7 +5736,7 @@ For translators (whom we love):
 
   * Add translator notes; provide more detail for vague ones
 
-  * Workaround for intltool not including translator notes for orca.in
+  * Workaround for intltool not including translator notes for cthulhu.in
 
   * Fix for bug 675522 - incorrect comment for translators
 
@@ -5874,7 +5874,7 @@ Orca and AT-SPI
 
   * Disable braille monitor if the import fails
 
-  * Ensure 'orca -t' works even without a Desktop
+  * Ensure 'cthulhu -t' works even without a Desktop
 
   * Fix for bug 673336 - Problems (re)binding commands with Caps_Lock
 
@@ -5925,7 +5925,7 @@ General
 
 New and updated translations (THANKS EVERYONE!!!):
 
-    ca            Catalan                Gil Forcada
+    ca            Catalan                Gil Fcthulhuda
     ca            Catalan (Valencian)    Carles Ferrando
     en_GB         British English        Bruce Cowan
     eu            Basque                 Inaki Larranaga Murgoitio
@@ -5967,11 +5967,11 @@ General
 
   * Fix for bug 670596 - Please don't present entry roles as text roles
 
-  * Remove the old settings migration code from orca.py
+  * Remove the old settings migration code from cthulhu.py
 
   * Fix for getListOfShortcuts() incorrectly eliminating commands
 
-  * Add an orca-customizations.py option to override the disabled main
+  * Add an cthulhu-customizations.py option to override the disabled main
     window
 
   * Fix for Orca not using the specified debug-file when debug flag is
@@ -6011,14 +6011,14 @@ General
 
   * Delete an old setting we no longer use (from the pyatspi1 port)
 
-  * Get rid of orca_state.focusHistory: We no longer use it but we
+  * Get rid of cthulhu_state.focusHistory: We no longer use it but we
     keep storing it
 
-  * Move input event handlers out of orca.py
+  * Move input event handlers out of cthulhu.py
 
-  * Fix for bug 596359 - Should set the process name to "orca"
+  * Fix for bug 596359 - Should set the process name to "cthulhu"
 
-  * Fix for bug 628473 - orca.py should use argparse instead of getopts
+  * Fix for bug 628473 - cthulhu.py should use argparse instead of getopts
 
   * Fix for bug 669632 - Orca does not present correct mnemonic for menu
     items
@@ -6289,7 +6289,7 @@ General:
     displayed in braille by Orca
 
   * Fix for bug 658781 - Some text not spoken at all since gobject
-    introspection changes in orca 3.1.9x.
+    introspection changes in cthulhu 3.1.9x.
 
   * Fix for bug 658993 - Two GtkGrid spacing issues
 
@@ -6390,7 +6390,7 @@ Gecko
 
 New and updated translations (THANKS EVERYONE!!!):
 
-    ca            Catalan              Gil Forcada 
+    ca            Catalan              Gil Fcthulhuda 
     de            German               Mario Blättermann
     es            Spanish              Gonzalo Sanhueza, Jorge González
     id            Indonesian           Andika Triwidada
@@ -6434,7 +6434,7 @@ General
 
   * Fix for bug #654111 - Need to map 'gtk' to GAIL toolkit script
 
-  * Fix for bug #634460 - Could orca provide date/time information
+  * Fix for bug #634460 - Could cthulhu provide date/time information
     within the debug files?
 
   * Fix for bug #654210 - Orca sometimes fails to present the default
@@ -6481,7 +6481,7 @@ General
 
   * Fix for bug 653634 - Orca welcome message is cut off
 
-  * Fix for bug 653624 - bash-ism causes error in orca startup script
+  * Fix for bug 653624 - bash-ism causes error in cthulhu startup script
 
   * Fix for bug 653514 - The ONLY magnification work Orca should be doing
     is handling caret and focus tracking
@@ -6583,7 +6583,7 @@ General:
 
   * Fix for bug #647547 - The braille monitor should be movable
 
-  * Fix for bug #647117 - orca autostarted in kde
+  * Fix for bug #647117 - cthulhu autostarted in kde
 
   * Fix for bug #646475 - Traceback seen with gnome-speech
 
@@ -6722,7 +6722,7 @@ Gecko:
 New and updated translations (THANKS EVERYONE!!!):
 
 
-    ca        Catalan                  Gil Forcada
+    ca        Catalan                  Gil Fcthulhuda
     es        Spanish                  Francisco Javier Dorado
     nb        Norwegian bokmål         Kjartan Maraas
     ug        Uyghur                   Abduxukur Abdurixit
@@ -6737,7 +6737,7 @@ General:
   * Fix for bug #642212 - Delay setting autostart until console UI is
     finished
 
-  * Fix for bug #642592 - Autostart orca if the screen-reader is enabled
+  * Fix for bug #642592 - Autostart cthulhu if the screen-reader is enabled
 
   * Fix for bug #642285 - Cannot launch Orca after performing a text
     setup
@@ -7025,7 +7025,7 @@ New and updated translations (THANKS EVERYONE!!!):
 General:
 
   * Fix for bug #631544 - Orca crashes at GDM login screen if GDM's 
-    .local/share/orca directory does not exist
+    .local/share/cthulhu directory does not exist
 
   * Fix for bug #628276 - Orca: Icons in Nautilus aren't using 
     localized role names
@@ -7034,7 +7034,7 @@ General:
 
 New and updated translations (THANKS EVERYONE!!!):
 
-    ca       Catalan                 Gil Forcada
+    ca       Catalan                 Gil Fcthulhuda
     cs       Czech                   Marek Černocký
     de       German                  Christian Kirbach
     et       Estonian                Ivar Smolin
@@ -7095,7 +7095,7 @@ General:
     locusOfFocus
 
   * Fix for bug #628569 - Orca preferences are not getting saved
-    permanently if a $HOME/.orca exists
+    permanently if a $HOME/.cthulhu exists
 
   * Fix for bug #628589 - Notification message list message is too long
 
@@ -7138,7 +7138,7 @@ General:
   * Fix for bug #628275 - Orca should be more forgiving when invalid
     options and arguments are specified
 
-  * Fix for bug #628256 - orca.die() should call sys.exit() rather than
+  * Fix for bug #628256 - cthulhu.die() should call sys.exit() rather than
     os._exit()
 
   * Fix for bug #628300 - Write the errors to the sdterr instead of
@@ -7205,7 +7205,7 @@ General:
 
   * Fix for bug #626640 - The Solaris user's PATH is hardcoded
 
-  * Fix for bug #626498 - Traceback seen in orca_gui_prefs.py when
+  * Fix for bug #626498 - Traceback seen in cthulhu_gui_prefs.py when
     trying to bind an unbound command
 
   * Fix for bug #626200 -  Modules should use script methods for
@@ -7308,7 +7308,7 @@ General:
   * Fix for bgo#373387 - Users should be able to lock/unlock the "Lock"
     modifier even if Caps Lock is the Orca modifier
 
-  * Fix for bgo#616585 - Numpad 0 can't work after launch and quit orca
+  * Fix for bgo#616585 - Numpad 0 can't work after launch and quit cthulhu
 
   * Fix for bgo#536827 - Provide configuration GUI option to set the
     Orca key/modifier
@@ -7511,11 +7511,11 @@ New and updated translations (THANKS EVERYONE!!!):
 General:
 
   * Fix for bgo#619046 - Opentts/sd does not accept '\r\n', prevent
-    orca from sending this sequence.
+    cthulhu from sending this sequence.
 
-  * Fix for bgo#619047 - I can not run orca with --debug-file flag
+  * Fix for bgo#619047 - I can not run cthulhu with --debug-file flag
 
-  * Fix for bgo#591034 - Caps_lock does not get re-enabled after orca
+  * Fix for bgo#591034 - Caps_lock does not get re-enabled after cthulhu
     shutdown and when switching from laptop to desktop layout.
 
   * Fix for bgo#618285 - Orca -q and --replace should quit gracefully
@@ -7529,7 +7529,7 @@ General:
 
   * Fix for bgo#618381 - Remove verbose keybinding code from default.py
 
-  * Fix for bgo#618311 - orca.in should use spaces rather than tabs.
+  * Fix for bgo#618311 - cthulhu.in should use spaces rather than tabs.
 
   * Fix for bgo#618192 - All application scripts should have their own
     directory
@@ -7573,7 +7573,7 @@ Braille:
     Writer Templates and Documents dialog
 
   * Fix for bgo#617976 - OO spreadsheet should present the equation on
-    the braille display when pressing orca+a
+    the braille display when pressing cthulhu+a
 
 Gecko:
 
@@ -7614,10 +7614,10 @@ OpenOffice:
 
 Eclipse:
 
-  * Fix for bgo#618589 - when debugging in eclipse, sometimes orca
+  * Fix for bgo#618589 - when debugging in eclipse, sometimes cthulhu
     reads the same line twice
 
-  * Fix for bgo#618303 - orca needs a custom script for eclipse
+  * Fix for bgo#618303 - cthulhu needs a custom script for eclipse
 
 Rhythmbox:
 
@@ -7671,7 +7671,7 @@ General:
 
   * Fix for bgo#594152 - positionInGroup includes non-showing objects
 
-  * Fix for bgo#614218 - In orca.desktop.in file the --replace
+  * Fix for bgo#614218 - In cthulhu.desktop.in file the --replace
     parameter is not present in the exec line
 
 Chat:
@@ -7740,7 +7740,7 @@ New and updated translations (THANKS EVERYONE!!!):
 
     bg          Bulgarian            Alexander Shopov
     bn          Bengali              Sadia Afroz and Jamil Ahmed
-    ca          Catalan              Gil Forcada
+    ca          Catalan              Gil Fcthulhuda
     cs          Czech                Marek Černocký and Petr Kovar
     da          Danish               Kenneth Nielsen
     el          Greek                Nikos Bakaoukas
@@ -7836,7 +7836,7 @@ General:
 
 * Sanity check to address the traceback reported in bgo#608319.
 
-* Fix for bgo#608680 - Please make orca's name translatable in the
+* Fix for bgo#608680 - Please make cthulhu's name translatable in the
   about dialog (thanks Gabor Kelemen!)
 
 Firefox:
@@ -7956,8 +7956,8 @@ New and updated translations (THANKS EVERYONE!!!):
 2.29.2 - 16-Nov-2009
 
 NOTE - as a result of work on bgo#598917, you must now use
-"orca --replace" if you want the new Orca process to kill any existing
-processes.  Prior to this, merely running "orca" would automatically
+"cthulhu --replace" if you want the new Orca process to kill any existing
+processes.  Prior to this, merely running "cthulhu" would automatically
 kill any existing processes.  The new behavior is more consistent with
 the way singleton instances are handled by many other applications.
 
@@ -7975,9 +7975,9 @@ General:
 
 * Fix for bgo#598917 -  Orca Multiple Instances
 
-  NOTE: you must now use "orca --replace" if you want the new Orca
+  NOTE: you must now use "cthulhu --replace" if you want the new Orca
   process to kill any existing Orca process. Prior to this, merely
-  running "orca" would automatically kill any existing processes.  The
+  running "cthulhu" would automatically kill any existing processes.  The
   new behavior is more consistent with the way singleton instances are
   handled by many other applications.
 
@@ -7988,7 +7988,7 @@ General:
 
 New and updated translations (THANKS EVERYONE!!!):
 
-    ca          Catalan              Gil Forcada
+    ca          Catalan              Gil Fcthulhuda
     hu          Hungarian            Attila Hammer and Gabor Kelemen
     nb          Norwegian bokmål     Kjartan Marass
     sl          Slovenian            Matej Urbančič
@@ -7999,7 +7999,7 @@ New and updated translations (THANKS EVERYONE!!!):
 
 General:
 
-* Fix for bgo#594022 - cannot launch orca preferences - GError:
+* Fix for bgo#594022 - cannot launch cthulhu preferences - GError:
   Duplicate object id 'renderer3'
 
 * Fix for bgo#595117 - Need to customize the presentation of the
@@ -8048,7 +8048,7 @@ Firefox:
 New and updated translations (THANKS EVERYONE!!!):
 
     bg          Bulgarian            Alexander Shopov
-    ca          Catalan              Gil Forcada
+    ca          Catalan              Gil Fcthulhuda
     ca@valencia Catalan (Valencian)  Carles Ferrando
     cs          Czech                Lucas Lommer and Petr Kovar
     da          Danish               Kenneth Nielsen
@@ -8079,10 +8079,10 @@ New and updated translations (THANKS EVERYONE!!!):
 General:
 
 * Fix for bgo#591282 - add a switch to activate debug when executing
-  orca
+  cthulhu
 
 * Fix for bgo#591289 - Need to remove duplicate speechTabLabel from
-  orca-setup.ui
+  cthulhu-setup.ui
 
 * Fix for bgo#591382 - Need to add "word_char" to
   text_attribute_names.py for localization
@@ -8172,7 +8172,7 @@ General:
   This fixes a 'jumping cursor' problem when deleting text in the
   middle of a long text area and also adds a _realignViewport method
   to braille.py.  The method works off new settings (you need to
-  hand-edit your ~/.orca/user-settings.py or ~/.orca/orca-customizations.py
+  hand-edit your ~/.cthulhu/user-settings.py or ~/.cthulhu/cthulhu-customizations.py
   file for now):
 
     ALIGN_BRAILLE_BY_EDGE   = 0
@@ -8230,7 +8230,7 @@ General:
 * Fix for bgo#590219 - Incorrect text displayed with Orca quit
   confirmation dialog when the user using non english locale
 
-* Fix for bgo#590378 - configure.in and orca.spec.in need updating for
+* Fix for bgo#590378 - configure.in and cthulhu.spec.in need updating for
   compile and runtime dependencies.
 
 * Fix for bgo#590382 - Orca should have a script for packagemanager
@@ -8296,7 +8296,7 @@ General:
 * Fix for bgo#589244 - Remove libgail-gnome usage, use gail in gtk+
   instead
 
-* Fix for bgo#589497 - orca shouldn't speak entering / leaving flat
+* Fix for bgo#589497 - cthulhu shouldn't speak entering / leaving flat
   review mode when verbosity is set to brief
 
 * Fix for bgo#589504 - Orca double speaks typed characters when input
@@ -8311,7 +8311,7 @@ Firefox:
 * Fix for bgo#586399 - Orca should provide support/access to "Mouse
   Overs" in web content.  See the following message for a complete
   description:
-  http://mail.gnome.org/archives/orca-list/2009-July/msg00186.html.
+  http://mail.gnome.org/archives/cthulhu-list/2009-July/msg00186.html.
 
 * Fix for bgo#588910 - Orca should support the spellcheck as you go in
   mozilla applications
@@ -8352,7 +8352,7 @@ General:
 
 * More work on bgo#575614 - Please add speakable characters: → and ←.
 
-* Fix for bgo#583199 - orca should not hang itself, or the desktop
+* Fix for bgo#583199 - cthulhu should not hang itself, or the desktop
   when brltty is killed. This fix allows BrlTTY to be killed,
   restarted, started before Orca, started after Orca, etc.  This
   requires a fix in BrlTTY that will appear in a to-be-released
@@ -8368,7 +8368,7 @@ General:
 
 * Provisional work on bgo#585417 - Allow pauses to be inserted in
   speech output.  This provides code that will modify the speech
-  formatting strings if orca.settings.useExperimentalSpeechProsody is
+  formatting strings if cthulhu.settings.useExperimentalSpeechProsody is
   True (the default value is True for this release).  This allows
   users to experiment with the prosody work Hammer Attila has done
   before we finally commit to it.
@@ -8452,9 +8452,9 @@ General:
   some areas, and has fixed a number of latent bugs.  It also enables
   finer granularity for switching voices and helps set us up for
   incorporating audio cues.  Please help us by testing with the latest
-  code and by reporting issues and suggestions at orca-list@gnome.org.
+  code and by reporting issues and suggestions at cthulhu-list@gnome.org.
 
-* Fix for bgo#583274 - portability for orca script (Thomas Klausner)
+* Fix for bgo#583274 - portability for cthulhu script (Thomas Klausner)
 
 * Fix for bgo#585017 - Orca should speak the toggled state of flat
   review mode
@@ -8477,7 +8477,7 @@ OpenOffice:
 New and updated translations (THANKS EVERYONE!!!):
 
   See also the overall translation status:
-  http://l10n.gnome.org/module/orca
+  http://l10n.gnome.org/module/cthulhu
 
     es       Spanish              Francisco Javier Dorado Martinez
     sv       Swedish              Daniel Nylander
@@ -8589,7 +8589,7 @@ Firefox:
 New and updated translations (THANKS EVERYONE!!!):
 
   See also the overall translation status:
-  http://l10n.gnome.org/module/orca
+  http://l10n.gnome.org/module/cthulhu
 
     hu       Hungarian            Attila Hammer and Gabor Kelemen
     ta       Tamil                drtvasudevan
@@ -8667,7 +8667,7 @@ OpenOffice:
 New and updated translations (THANKS EVERYONE!!!):
 
   See also the overall translation status:
-  http://l10n.gnome.org/module/orca
+  http://l10n.gnome.org/module/cthulhu
 
     bg       Bulgarian            Alexander Shopov
     ca       Catalan              Jordi Mas i Hernandez
@@ -8694,7 +8694,7 @@ Firefox:
 New and updated translations (THANKS EVERYONE!!!):
 
   See also the overall translation status:
-  http://l10n.gnome.org/module/orca
+  http://l10n.gnome.org/module/cthulhu
 
     da       Danish               Kenneth Nielsen
     de       German               Simon Bienlein and Mario Blättermann
@@ -8741,7 +8741,7 @@ General:
   icon for Main and Preferences windows.  This keeps the icon at the
   48x48 size that has been used to date, but makes sure it is used on
   all the windows shown by Orca.  If we decide to go from 48x48 to
-  16x16, we can change the new set_orca_icon method in orca_glade.py.
+  16x16, we can change the new set_cthulhu_icon method in cthulhu_glade.py.
 
 Pidgin:
 
@@ -8774,9 +8774,9 @@ Firefox:
 New and updated translations (THANKS EVERYONE!!!):
 
   See also the overall translation status:
-  http://l10n.gnome.org/module/orca
+  http://l10n.gnome.org/module/cthulhu
 
-    ca      Catalan              Gil Forcada
+    ca      Catalan              Gil Fcthulhuda
     en_GB   British English      Philip Withnall
     es      Spanish              Francisco Javier Dorado Martinez and
                                  Jorge Gonzalez
@@ -8839,9 +8839,9 @@ Firefox:
 New and updated translations (THANKS EVERYONE!!!):
 
   See also the overall translation status:
-  http://l10n.gnome.org/module/orca
+  http://l10n.gnome.org/module/cthulhu
 
-    ca       Catalan              Gil Forcada
+    ca       Catalan              Gil Fcthulhuda
     da       Danish               Kenneth Nielsen
     es       Spanish              Francisco Javier Dorado Martinez and
                                   Jorge Gonzalez
@@ -8859,7 +8859,7 @@ New and updated translations (THANKS EVERYONE!!!):
 
 General:
 
-* Fix for bug #553678 - orca can act badly at login time
+* Fix for bug #553678 - cthulhu can act badly at login time
 
 * Fix for bug #561548 - Orca locks up when closing some Pidgin
   conversations.
@@ -8914,7 +8914,7 @@ New and updated translations (THANKS EVERYONE!!!):
 
   NOTE - the fix for bug #569118 caused changes in every *.po file.
 
-    ca       Catalan              Gil Forcada
+    ca       Catalan              Gil Fcthulhuda
     es       Spanish              Francisco Javier Dorado Martinez and
                                   Jorge Gonzalez
     hu       Hungarian            Attila Hammer and Gabor Kelemen
@@ -8933,7 +8933,7 @@ General:
 
 * Fix for bug #562327 - Desktop tutor message order problem
 
-* Fix for bug #563171 - src/orca/flat_review.py:getZonesFromText
+* Fix for bug #563171 - src/cthulhu/flat_review.py:getZonesFromText
   should clip zones based on what text is visible
 
 * Fix for bug #563200 - Orca not spoken the character code 8222
@@ -9005,7 +9005,7 @@ Firefox:
 New and updated translations (THANKS EVERYONE!!!):
 
   See also the overall translation status:
-  http://l10n.gnome.org/module/orca
+  http://l10n.gnome.org/module/cthulhu
 
     he      Hebrew               Mark Krapivner
 
@@ -9020,7 +9020,7 @@ Firefox:
 New and updated translations (THANKS EVERYONE!!!):
 
   See also the overall translation status:
-  http://l10n.gnome.org/module/orca
+  http://l10n.gnome.org/module/cthulhu
 
     hu      Hungarian            Atilla Hammer and Gabor Kelemen
     sv      Swedish              Daniel Nylander
@@ -9067,7 +9067,7 @@ Firefox:
 * Fix for bug #554616 - Problems accessing subsequent lines of cells
   which contain line break tags in FF3 tables.
 
-* More work on bug #554831 - Google calendar unusable with orca.
+* More work on bug #554831 - Google calendar unusable with cthulhu.
   You can now arrow into the day grid.
 
 * Fix for bug #555055 - Orca should be able to navigate
@@ -9087,7 +9087,7 @@ Firefox:
 New and updated translations (THANKS EVERYONE!!!):
 
   See also the overall translation status:
-  http://l10n.gnome.org/module/orca
+  http://l10n.gnome.org/module/cthulhu
 
     de       German               Simon Bienlein Jochen Skulj
     es       Spanish              Francisco Javier Dorado Martinez
@@ -9123,10 +9123,10 @@ Firefox:
 New and updated translations (THANKS EVERYONE!!!):
 
   See also the overall translation status:
-  http://l10n.gnome.org/module/orca
+  http://l10n.gnome.org/module/cthulhu
 
     hu      Hungarian            Atilla Hammer and Gabor Kelemen
-    ca      Catalan              Gil Forcada
+    ca      Catalan              Gil Fcthulhuda
 
 ==========
 
@@ -9184,7 +9184,7 @@ Firefox:
 * Fix for bug #552887 - Orca gets stuck in graphical boxes on websites.
 
 * Started work on bug #554831 - Google calendar unusable with
-  orca. Please note that Google calendar is still unusable with
+  cthulhu. Please note that Google calendar is still unusable with
   Orca. This part of the fix just prevents a hang.
 
 * Workaround for bug #555466 - Orca should attempt to correct
@@ -9193,7 +9193,7 @@ Firefox:
 New and updated translations (THANKS EVERYONE!!!):
 
   See also the overall translation status:
-  http://l10n.gnome.org/module/orca
+  http://l10n.gnome.org/module/cthulhu
 
     da      Danish               Kenneth Nielsen
     it      Italian              Luca Ferretti
@@ -9211,8 +9211,8 @@ General:
 
 * Fix for bug #363793 - Add the ability to change the color of the
   flat review rectangle.  This support is 'under the covers' for now
-  and requires hand-editing of ~/.orca/user-settings.py or
-  ~/.orca/orca-customizations.py.
+  and requires hand-editing of ~/.cthulhu/user-settings.py or
+  ~/.cthulhu/cthulhu-customizations.py.
 
 * Fix for bug #403760 - Emacspeak speech factory doesn't always
   shutdown/restart correctly
@@ -9261,7 +9261,7 @@ Firefox/Thunderbird:
 New and updated translations (THANKS EVERYONE!!!):
 
   See also the overall translation status:
-  http://l10n.gnome.org/module/orca
+  http://l10n.gnome.org/module/cthulhu
 
     ar      Arabic               Youssef Chahibi and Djihed Afifi
     cs      Czech                Lucas Lommer and Petr Kovar
@@ -9400,7 +9400,7 @@ General:
 
 * Fix for bug #536985 - Orca no longer reads applets on the panel
 
-* Fix for bug #540123 – Tutor help messages with orca.  (Many many
+* Fix for bug #540123 – Tutor help messages with cthulhu.  (Many many
   thanks to Mesar Hameed for his hard work here and to Hammer Attila
   for testing)
 
@@ -9588,13 +9588,13 @@ Firefox:
 
   We'll add support for additional widgets over time.  In order to
   minimize verbosity, this state is not presented by default. To
-  change this setting, set orca.settings.presentRequiredState to
-  True in your user-settings.py or orca-customizations.py. In
+  change this setting, set cthulhu.settings.presentRequiredState to
+  True in your user-settings.py or cthulhu-customizations.py. In
   addition, we've added in support for customizing the strings
   used to present the required state. By default, "required" (or
   the localized form of it) will be used for both speech and
-  braille.  Modify orca.settings.brailleRequiredStateString and/or
-  orca.settings.speechRequiredStateString if you would prefer a
+  braille.  Modify cthulhu.settings.brailleRequiredStateString and/or
+  cthulhu.settings.speechRequiredStateString if you would prefer a
   different string.
 
 * Fix for bug #530783 - Orca speaks an image map link's shape as part
@@ -9619,7 +9619,7 @@ Firefox:
   whether or not we wrap around the document when structural
   navigation is used. The default value is True (i.e. do wrap). If
   you would prefer Orca not wrap, you can set it to False in your
-  user-settings.py or your orca-customizations.py.
+  user-settings.py or your cthulhu-customizations.py.
 
 * Fix for bug #542324 - When launch Firefox 3.0 and pressing
   CTRL+Orca+space key, In Orca application preferences/keybindings
@@ -9688,7 +9688,7 @@ General:
   'in'.
 
 * Fix for bug #529655 - After inputting an incorrect password on the
-  screensaver, orca can't speak the whole dialog.
+  screensaver, cthulhu can't speak the whole dialog.
 
 * Fix for bug #530368 - Only move focus if the event is for the
   focused/active window.
@@ -9740,7 +9740,7 @@ General:
 + Fix for bug #371637 - Orca repeats "Location:" info repeatedly in
   Nautilus File Browser Dialog.
 
-* Fix for bug #448817 - Being able to configure autostart from orca's
+* Fix for bug #448817 - Being able to configure autostart from cthulhu's
   settings.
 
 * Fix for bug #463646 - Orca doesn't announce the presence of
@@ -9761,7 +9761,7 @@ General:
 * Fix for bug #534383 - Orca mouse review traceback at startup.
 
 * Fix for bug #535747 - Do not assume
-  orca_state.lastNonModifierKeyEvent is non-None.
+  cthulhu_state.lastNonModifierKeyEvent is non-None.
 
 Evolution:
 
@@ -9835,7 +9835,7 @@ General:
   messages when switching applications.
 
 + Additional fix for bug #525831 - isn't properly handling SIGTERM.
-  Needed to fix this so orca_console_prefs would work again.
+  Needed to fix this so cthulhu_console_prefs would work again.
 
 * Fix for bug #528147 - Broke up multi-class scripts into packages.
 
@@ -9907,7 +9907,7 @@ General:
   translation
 
 * Fix for bug #522657 - this may take a while should be removed from
-  the orca prefs
+  the cthulhu prefs
 
 + Fix for bug #523082 - text-setup should not use speech if
   --disable=speech is used
@@ -9919,7 +9919,7 @@ General:
 
 * Fix for bug #523268 - refactor braille support of text attributes
 
-+ Fix for bug #523642 - orca_prefs.py:_writePronunciation should not
++ Fix for bug #523642 - cthulhu_prefs.py:_writePronunciation should not
   generate bad Python syntax
 
 + Fix for bug #523712 - Orca application specific preferences window
@@ -10003,7 +10003,7 @@ Firefox:
 
 New and updated translations (THANKS EVERYONE!!!):
 
-    ca      Catalan              Gil Forcada
+    ca      Catalan              Gil Fcthulhuda
     cs      Czech                Lucas Lommer, Martin Sukany and
                                  Petr Kovar
     da      Danish               Kenneth Nielsen
@@ -10083,7 +10083,7 @@ Firefox:
 * Fix for bug #517716 - Live regions being output on listitem changes
   for Bugzilla
 
-* Fix for bug #517752 - (ff3) more orca+left/right inconsistency
+* Fix for bug #517752 - (ff3) more cthulhu+left/right inconsistency
 
 * Fix for bug #518502 - Orca doesn't always speak wrapping
   announcement for link structural nav in FF3
@@ -10165,7 +10165,7 @@ Firefox:
 * Fix for bug #513217 - object navigation sticking on same line
   comboboxes
 
-* Fix for bug #513425 - orca object navigation is not consistent when
+* Fix for bug #513425 - cthulhu object navigation is not consistent when
   moving to the left/to the right
 
 * Fix for bug #514427 - Orca skips over headings at the end of
@@ -10260,7 +10260,7 @@ Firefox:
 * Partial fix for bug #511893 - Live region performance
   enhancements. Fix for navigation performance issue.
 
-* Fix for bug #512270 - orca crash on visiting www.gmail.com after login
+* Fix for bug #512270 - cthulhu crash on visiting www.gmail.com after login
 
 New and updated translations (THANKS EVERYONE!!!):
 
@@ -10354,10 +10354,10 @@ Firefox/Thunderbird:
   effects.  Please give us your feedback.  If you're unsure as to
   whether this change is responsible for a problem you are seeing, you
   can place the following two lines in your
-  ~/.orca/orca-customizations.py file:
+  ~/.cthulhu/cthulhu-customizations.py file:
 
-  import orca.Gecko
-  orca.Gecko.useNewLineNav = False
+  import cthulhu.Gecko
+  cthulhu.Gecko.useNewLineNav = False
 
   If True (the default), the new enhancements are used; if False, they
   are not.  If this change is responsible, let us know.
@@ -10766,7 +10766,7 @@ General:
 
 * Fix for bug #474958 - Orca has no onboard help.
 
-* Fix for bug #483018 - We should remove (or redefine) the orca speech
+* Fix for bug #483018 - We should remove (or redefine) the cthulhu speech
   change hotkeys.  Hot keys removed per discussion on Orca user's list.
 
 * Fix for bug #484428 - Orca should not speak role for list items when
@@ -10869,9 +10869,9 @@ General:
   Contact dialog
 
 * Fix for bug 462475 - crash due Non-ASCII characters in
-  ~/.orca/user-settings.py file
+  ~/.cthulhu/user-settings.py file
 
-* Fix for bug 464855 - orca speaks/brailles scroll bar arrows as
+* Fix for bug 464855 - cthulhu speaks/brailles scroll bar arrows as
   anonymous "push buttons"
 
 * Work on bug 465989 - Adding panel applets.  Manage the presentation
@@ -10934,7 +10934,7 @@ General:
 
 + Fix for bug 458150 - flat-review should present slider orientation
 
-+ Fix for bug 462627 - Refactor orca_prefs.py
++ Fix for bug 462627 - Refactor cthulhu_prefs.py
 
 + Fix for bug 464754 - Pronunciation dictionary checks should be
   case insensitive
@@ -11041,7 +11041,7 @@ New and updated translations (THANKS EVERYONE!!!):
     bg      Bulgarian            Alexander Shopov
     da      Danish               Kenneth Nielsen
     de      German               Jochen Skulj
-    ca      Catalan              Gil Forcada and Josep Puigdemont i Casamaj
+    ca      Catalan              Gil Fcthulhuda and Josep Puigdemont i Casamaj
     el      Greek                Nikos Charonitakis
     es      Spanish              Francisco Javier Dorado Martinez and
                                  Jorge Gonzalez
@@ -11143,7 +11143,7 @@ General:
   screen mag.
 
 * Tweak for the fix for bug 376515 - Add GUI support for the new
-  customizable text-attribute feature: avoid errors when ~/.orca is
+  customizable text-attribute feature: avoid errors when ~/.cthulhu is
   not present
 
 * Fix for bug 382601 and bug 400720 - Orca should indicate selected
@@ -11453,7 +11453,7 @@ General Orca:
 * Fix for bug 433146 - Add ability to configure app-unique settings
   via GUI
 
-* Fix for bug 434394 - orca -t causes traceback
+* Fix for bug 434394 - cthulhu -t causes traceback
 
 * Fix for bug 434948 - KP_Insert+Shift cannot be used as modifiers in
   an entry
@@ -11624,7 +11624,7 @@ New and updated translations (THANKS EVERYONE!!!):
 
 * Fix for bug 430726 to implement GNOME GOAL #4.
 
-* Updated orca man page.
+* Updated cthulhu man page.
 
 * Updated the user experience specifications.
 
@@ -11736,7 +11736,7 @@ New and updated translations (THANKS EVERYONE!!!):
 
 * New and updated translations (THANKS EVERYONE!!!):
 
-    ca      Catalan              Gil Forcada and Josep Puigdemont i Casamaj
+    ca      Catalan              Gil Fcthulhuda and Josep Puigdemont i Casamaj
     da      Danish               Peter Bach
     de      German               Hendrik Richter and Jochen Skulj
     en_GB   English/British      David Lodge and Gareth Owen
@@ -11777,7 +11777,7 @@ New and updated translations (THANKS EVERYONE!!!):
     ar      Arabic               Khaled Hosny and Djihed Afifi
     bg      Bulgarian            Alexander Shopov, Rostislav Raykov,
                                  Vladimir Petkov, and Iassen Pramatarov
-    ca      Catalan              Gil Forcada and Josep Puigdemont i Casamaj
+    ca      Catalan              Gil Fcthulhuda and Josep Puigdemont i Casamaj
     de      German               Hendrik Richter and Jochen Skulj
     dz      Dzongkha             Pema Geyleg
     en_GB   English/British      David Lodge and Gareth Owen
@@ -11818,7 +11818,7 @@ New and updated translations (THANKS EVERYONE!!!):
   support from the Galago support used by gnome-panel that prevent
   us from doing a more effect job here.
 
-* Fix for bug 407480 to prevent "orca --help" and other informative
+* Fix for bug 407480 to prevent "cthulhu --help" and other informative
   commands from killing other Orca processes that might be running.
 
 * Fix for bug 409708 to remove unnecessary code from Thunderbird
@@ -11891,7 +11891,7 @@ New and updated translations (THANKS EVERYONE!!!):
 * New and updated translations (THANKS EVERYONE!!!):
 
     ar      Arabic               Djihed Afifi and Khaled Hosny
-    ca      Catalan              Gil Forcada and Josep Puigdemont i Casamaj
+    ca      Catalan              Gil Fcthulhuda and Josep Puigdemont i Casamaj
     en_GB   English/British      David Lodge
     fr      French               Stéphane Raimbault, Robert-André Mauchin
                                  and Jonathan Ernst
@@ -11997,7 +11997,7 @@ the attributes of an AT-SPI object.
 * Fix for bug 387556: Make arrowing to end of line in OOo consistent
   with what happens in gedit (thanks Joanie!!!).
 
-* Fix for bug 388039: prevent stack trace when running orca -t.
+* Fix for bug 388039: prevent stack trace when running cthulhu -t.
 
 * Fix for bug 386267: In Evolution, Orca now speaks/brailles the
   unread status instead of the read status in the message summary
@@ -12035,7 +12035,7 @@ the attributes of an AT-SPI object.
   navigating in OOo Writer tables (many thanks to our Orca users
   for speaking up about this!).
 
-* Fix for bug 382495: orca --setup is now localized (thanks Takao!).
+* Fix for bug 382495: cthulhu --setup is now localized (thanks Takao!).
 
 * Fix for bug 382418: Orca now announces when you enter/leave a table
   in OOo Writer documents.
@@ -12062,7 +12062,7 @@ the attributes of an AT-SPI object.
   /etc/X11/gdm/modules/AccessKeyMouseEvents is something like the
   following, depending upon what you want Orca to do when it starts:
 
-  <Control>o  1 1000 10000  /bin/sh -c "GTK_MODULES=gail:atk-bridge ctrun -l child -i none orca -n -d main-window"
+  <Control>o  1 1000 10000  /bin/sh -c "GTK_MODULES=gail:atk-bridge ctrun -l child -i none cthulhu -n -d main-window"
 
 * Improved support for BrlTTY v3.8.  Orca will now first attempt to
   use the new Python bindings for BrlAPI 0.5 (which is what comes with
@@ -12119,7 +12119,7 @@ the attributes of an AT-SPI object.
   access.
 
 * Continued work on identifying (and resolving when possible) accessibility
-  issues in other applications.  Please do a search on the "orca" component
+  issues in other applications.  Please do a search on the "cthulhu" component
   at http://bugzilla.gnome.org for summaries containing the "[blocked]"
   string to get a list.
 
@@ -12164,7 +12164,7 @@ the attributes of an AT-SPI object.
 * Work on bug 363815: Implement the ability to have application
   specific settings.
 
-* Fix for bug 364452: make sure Orca's name shows up as "orca" and not
+* Fix for bug 364452: make sure Orca's name shows up as "cthulhu" and not
   "-c" in at-poke.
 
 * Fix for bug 319666: Orca now announces "0 items" when encountering
@@ -12195,7 +12195,7 @@ the attributes of an AT-SPI object.
 * Fix for bug 369292: gcalctool now speaks the new result when
   the "=" button is activated.
 
-* Fix for bug 337063: Orca now supports an alternate .orca location via
+* Fix for bug 337063: Orca now supports an alternate .cthulhu location via
   the -u and --user-prefs-dir command line options.
 
 * Fix for bug 365939: reading of message list in Evolution now provides
@@ -12438,7 +12438,7 @@ the attributes of an AT-SPI object.
   while in learn mode.
 
 * Fix for bug 347650: allow a script to determine if it is the active
-  script or not (compare self to orca_state.activeScript).
+  script or not (compare self to cthulhu_state.activeScript).
 
 * For for bug 354983: From Rodrigo Moya <rodrigo@novell.com> (THANKS!) - fill
   in dead code paths in brlmodule.c.
@@ -12450,7 +12450,7 @@ the attributes of an AT-SPI object.
 
 * Fix for bug 342602: StarOffice Writer table cell speaking order fixed.
 
-* Fix for bug 351826: change orca shell script from sh to bash to allow
+* Fix for bug 351826: change cthulhu shell script from sh to bash to allow
   it to better respond to "kill -HUP" signals.
 
 * Fix for bug 352866: add "-q" and "--quit" usage information
@@ -12491,8 +12491,8 @@ the attributes of an AT-SPI object.
 * Fix for bug 353237: prevent COMM_FAILURE messages when trying to get
   the object state (thanks Oana from Baum!).
 
-* Fix for bug 352866: add "-q" and "--quit" options to orca script to
-  allow one to more easily kill orca (thanks Javier from ONCE!).
+* Fix for bug 352866: add "-q" and "--quit" options to cthulhu script to
+  allow one to more easily kill cthulhu (thanks Javier from ONCE!).
 
 * Fix for bug 352240: prevent wrong object report for Java
   applications in case of different event ordering (thanks Oana from
@@ -12509,7 +12509,7 @@ the attributes of an AT-SPI object.
                                  Vladimir Petkov, and Iassen Pramatarov
     bn      Bengali              Runa Bhattacharjee
     bn_IN   Bengali              Runa Bhattacharjee
-    ca      Catalan              Gil Forcada and Josep Puigdemont i Casamaj
+    ca      Catalan              Gil Fcthulhuda and Josep Puigdemont i Casamaj
     cs      Czech                Miloslav Trmac
     cy      Welsh                Rhys Jones
     de      German               Hendrik Brandt
@@ -12566,11 +12566,11 @@ the attributes of an AT-SPI object.
 * For regression testing purposes, allow us to get what would have
 been spoken even if settings.speechServerFactory is None.
 
-* Improvements to the "orca" shell script.  Provides better
+* Improvements to the "cthulhu" shell script.  Provides better
 availability and also provides a better means for killing/restarting
 Orca.
 
-* New orca.desktop file and icon.
+* New cthulhu.desktop file and icon.
 
 * New latent support to allow the setting of the source and target
 displays for magnification.  If it exists,
@@ -12675,8 +12675,8 @@ speaks both cells in a row
 * Improvements to Yelp access.
 * Improvements to Firefox 2 chrome.  NOTE: we are targeting Firefox 3
   as the means for providing compelling access to web content.
-* The main 'orca' executable is now a shell script that launches the
-  Python process for orca.  It includes some utilities to clean up
+* The main 'cthulhu' executable is now a shell script that launches the
+  Python process for cthulhu.  It includes some utilities to clean up
   stray processes and latent support to automatically detect failures
   in Orca and restart it if necessary.  We will be improving this
   script prior to the GNOME 2.16 release.  Your testing and feedback
@@ -12701,10 +12701,10 @@ speaks both cells in a row
 * Defensive programming in the event that expected object specializations
   (e.g., text, component, selection, etc.) don't exist.  Thanks to Baum
   for this fix!
-* Created orca.desktop to add orca to menu items.
+* Created cthulhu.desktop to add cthulhu to menu items.
 * Migrated to LINGUAS model (http://live.gnome.org/GnomeGoals/PoLinguas).
 * Added additional testing and debugging utilities.  Also added
-  additional helper lines to ~/.orca/user-settings.py that make
+  additional helper lines to ~/.cthulhu/user-settings.py that make
   it more convenient to turn on/off various debugging and testing
   utilities.
 * Pychecker fixes and also eliminated circular imports in the python
@@ -12735,7 +12735,7 @@ speaks both cells in a row
   child.
 * Fix bug 348131 - make SayAll perform properly in Evolution.
 * Moved the Orca specific keybindings out of the init() routine in
-  orca.py over to the setupInputEventHandlers and getKeyBindings()
+  cthulhu.py over to the setupInputEventHandlers and getKeyBindings()
   routines in default.py.
 * Reworked how Orca handles "no focus."  It is much better now.
 * Added new keynames for various keys.
@@ -12768,15 +12768,15 @@ speaks both cells in a row
 * Addition of spoken indentation information for lines.
 * Adjustments to brief verbosity settings for speech.
 * Additional work on automatic reading of the entire row for a table cell,
-  which is controlled by the orca.settings.readTableCellRow property.
+  which is controlled by the cthulhu.settings.readTableCellRow property.
 * Additional work on the StarOffice script to better support
   configuration wizards.
 * Additional work on Evolution to better support configuration wizards.
 * Very preliminary support for the Java platform.
 * Moved a number of utilities from various places to util.py.
 * Moved http server support into its own module.  Note that
-  orca.settings.speechServerPort is now defunct and has been replaced
-  by orca.settings.httpServerPort.
+  cthulhu.settings.speechServerPort is now defunct and has been replaced
+  by cthulhu.settings.httpServerPort.
 * Fixes for reading table row and column headers.
 * Fix for bug 347054 to allow readTableCellRow and speechVerbosityLevel
   settings to be set properly from the configuration GUI.
@@ -12837,10 +12837,10 @@ speaks both cells in a row
   self-voicing application is present.
 * Addition of ability to turn Orca into a speech server that can
   accessed via simple HTTP commands (default port is 20433, but this
-  is customizable via orca.settings.speechServerPort).  This will
+  is customizable via cthulhu.settings.speechServerPort).  This will
   allow self-voicing applications to use Orca for their speech, thus
   letting them get the user's speech settings preferences.
-* Addition of orca.settings.enableBrailleGrouping (default=False).
+* Addition of cthulhu.settings.enableBrailleGrouping (default=False).
   NOTE: this represents a change in the UI for Orca - the behavior to
   date has been to always group menu items on the braille display.
   The system responsiveness was bad for large menus, however, so we
@@ -12848,9 +12848,9 @@ speaks both cells in a row
 * Addition of utility to report information on the currently active
   script.  This is primarily for helping script writers do debugging
   and is accessed by pressing Insert+F3.
-* Addition of orca.settings.cacheAccessibles (default=True) as a
+* Addition of cthulhu.settings.cacheAccessibles (default=True) as a
   means to turn the local caching of accessible objects on or off.
-  This is primarily an orca developer debugging feature.
+  This is primarily an cthulhu developer debugging feature.
 * Fix for bug 344218 - gnome-terminal would not be presented properly
   if it was started after Orca.
 * Fix for bug 343666: pressing buttons on braille displays could cause
@@ -12879,18 +12879,18 @@ speaks both cells in a row
 
 0.2.4 - 15-May-2006
 * Addition of text and GUI preferences configuration tools.
-  NOTE: 0.2.4 eliminates orca-setup and replaces it with the
+  NOTE: 0.2.4 eliminates cthulhu-setup and replaces it with the
   "--setup" (GUI or text, depending upon your environment),
   "--gui-setup" (GUI), "--text-setup" (text), "--no-setup"
   (bypass any automatic setup mechanism - useful for running
   with gdm accessible login) command line options to the
-  "orca" command.  You can also bring up the GUI while orca
+  "cthulhu" command.  You can also bring up the GUI while cthulhu
   is running by pressing Insert+space.
   WARNING: 0.2.4 also introduces an incompatible change to
-  the configuration file and requires you to "rm -rf ~/.orca"
-  and rerun orca setup.
+  the configuration file and requires you to "rm -rf ~/.cthulhu"
+  and rerun cthulhu setup.
 * Fix for bug 340662 - do not require the desktop to be running
-  to set up orca preferences.
+  to set up cthulhu preferences.
 * Addition of support for magnification similar to that in
   Gnopernicus.
 * Fix for bug 331512 - addition of key and word echo.  We need
@@ -12905,7 +12905,7 @@ speaks both cells in a row
 * Work on coping with CORBA COMM_FAILURES a little better.
 * Fix for bug 338097 - better support for the "planner"
   application.
-* Work for bug 338890 - add ""--version" option to orca to
+* Work for bug 338890 - add ""--version" option to cthulhu to
   output the version.  Orca also now uses the getopt facility
   to get command line options.
 * Fix for bug 340773 - focus events were interrupting the
@@ -12922,13 +12922,13 @@ speaks both cells in a row
   presented.
 * Fix for bug 338839 - allow speech to be enabled/disabled using
   Insert+s.
-* Fix for bug 339932 - shutdown orca better on Ctrl+C from
+* Fix for bug 339932 - shutdown cthulhu better on Ctrl+C from
   the command line.
 * Fix for bug 339927 - use floating point values for speech
   rate, gain, and pitch to provide finer granularity of settings.
 * Fix for bug 341415 - attempt to listen for AT-SPI events and
   present accessible information even if no accessible windows
-  are active when orca starts.
+  are active when cthulhu starts.
 * Work on bug 340849 - automatically enable desktop accessibility
   if needed and remind the user to log out and log back in for
   this to take effect.
@@ -12941,9 +12941,9 @@ speaks both cells in a row
   to be dynamically reloaded at run time.
 * Nascent support for configuration GUI (still needs work).
 * First pass at key and word echo (still needs work).
-* Added support for ~/.orca/orca-customizations.py, a file that will
+* Added support for ~/.cthulhu/cthulhu-customizations.py, a file that will
   not be overwritten, but will also be loaded if it exists.
-* New settings.orcaModifierKeys setting to allow the user to specify
+* New settings.cthulhuModifierKeys setting to allow the user to specify
   which key(s) are to be used as the Orca modifier key.
 * Refactor of script.py to include methods for getKeyBindings,
   getBrailleBindings, getInputEventHandlers, and getListeners to make it
@@ -13009,10 +13009,10 @@ speaks both cells in a row
 * Use EventDetails.host_application if it is available (Willie Walker)
 * Internationalize script mappings.
 * Some work with OOo and its new UNO<->ATK bridge (Willie Walker)
-* Allow scripts to be picked up from . directory where orca is run
+* Allow scripts to be picked up from . directory where cthulhu is run
   (Willie Walker).
 * Added braille monitor - add useBrailleMonitor=True to
-  ~/.orca/user-settings.py to enable it (Willie Walker)
+  ~/.cthulhu/user-settings.py to enable it (Willie Walker)
 * Many localizations also performed by a number of very enthusiastic
   folks: Francisco Javier F. Serrador, Adam Weinberger, Clytie Siddall
 * Add Insert+s option to manually tell speech to reset should something

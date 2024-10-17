@@ -37,9 +37,9 @@ sequence.append(KeyComboAction("<Alt><Shift>a"))
 sequence.append(PauseAction(5000))
 sequence.append(utils.AssertPresentationAction(
     "3. Alt+a for Activate button",
-    ["BRAILLE LINE:  'runorca.py application Clickables: 1 item found dialog'",
+    ["BRAILLE LINE:  'runcthulhu.py application Clickables: 1 item found dialog'",
      "     VISIBLE:  'Clickables: 1 item found dialog', cursor=1",
-     "BRAILLE LINE:  'runorca.py application Clickables: 1 item found dialog table Clickable column header Goodbye cruel static'",
+     "BRAILLE LINE:  'runcthulhu.py application Clickables: 1 item found dialog table Clickable column header Goodbye cruel static'",
      "     VISIBLE:  'Goodbye cruel static', cursor=1",
      "SPEECH OUTPUT: 'Clickables: 1 item found'",
      "SPEECH OUTPUT: 'table with 1 row 2 columns'",

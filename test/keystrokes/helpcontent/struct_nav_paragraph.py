@@ -83,11 +83,11 @@ sequence.append(utils.StartRecordingAction())
 sequence.append(KeyComboAction("p"))
 sequence.append(utils.AssertPresentationAction(
     "7. p for next paragraph",
-    ["BRAILLE LINE:  ' Type orca, along with any optional parameters, in a terminal window or within the Run dialog and then press Return.'",
-     "     VISIBLE:  'Type orca, along with any option', cursor=1",
-     "BRAILLE LINE:  ' Type orca, along with any optional parameters, in a terminal window or within the Run dialog and then press Return.'",
-     "     VISIBLE:  'Type orca, along with any option', cursor=1",
-     "SPEECH OUTPUT: 'Type orca, along with any optional parameters, in a terminal window or within the Run dialog and then press Return.'"]))
+    ["BRAILLE LINE:  ' Type cthulhu, along with any optional parameters, in a terminal window or within the Run dialog and then press Return.'",
+     "     VISIBLE:  'Type cthulhu, along with any option', cursor=1",
+     "BRAILLE LINE:  ' Type cthulhu, along with any optional parameters, in a terminal window or within the Run dialog and then press Return.'",
+     "     VISIBLE:  'Type cthulhu, along with any option', cursor=1",
+     "SPEECH OUTPUT: 'Type cthulhu, along with any optional parameters, in a terminal window or within the Run dialog and then press Return.'"]))
 
 sequence.append(utils.StartRecordingAction())
 sequence.append(KeyComboAction("<Shift>p"))

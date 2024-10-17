@@ -647,7 +647,7 @@ sequence.append(utils.StartRecordingAction())
 sequence.append(KeyComboAction("Down"))
 sequence.append(utils.AssertPresentationAction(
     "70. Line Down",
-    ["BRAILLE LINE:  'Saved Searches: My Bugs and Patches | All Orca | Firefox | open orca | Open RFEs'",
+    ["BRAILLE LINE:  'Saved Searches: My Bugs and Patches | All Orca | Firefox | open cthulhu | Open RFEs'",
      "     VISIBLE:  'Saved Searches: My Bugs and Patc', cursor=1",
      "SPEECH OUTPUT: 'Saved Searches:'",
      "SPEECH OUTPUT: 'My Bugs and Patches'",
@@ -659,7 +659,7 @@ sequence.append(utils.AssertPresentationAction(
      "SPEECH OUTPUT: 'Firefox'",
      "SPEECH OUTPUT: 'link.'",
      "SPEECH OUTPUT: '|'",
-     "SPEECH OUTPUT: 'open orca'",
+     "SPEECH OUTPUT: 'open cthulhu'",
      "SPEECH OUTPUT: 'link.'",
      "SPEECH OUTPUT: '|'",
      "SPEECH OUTPUT: 'Open RFEs'",

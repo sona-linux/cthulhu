@@ -1,7 +1,7 @@
 <page xmlns="http://projectmallard.org/1.0/" type="topic" id="introduction">
   <info>
     <link type="guide" xref="index#getting_started" />
-    <link type="next" xref="howto_setting_up_orca" />
+    <link type="next" xref="howto_setting_up_cthulhu" />
     <title type="sort">1. Welcome to Orca</title>
     <desc>
       Introducing the <app>Orca</app> screen reader
@@ -46,7 +46,7 @@
       </item>
       <item>
         <p>
-          Type <cmd>orca</cmd>, along with any optional parameters, in a
+          Type <cmd>cthulhu</cmd>, along with any optional parameters, in a
           terminal window or within the <gui>Run</gui> dialog and then press
           <key>Return</key>.
         </p>

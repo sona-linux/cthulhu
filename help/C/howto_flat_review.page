@@ -1,7 +1,7 @@
 <page xmlns="http://projectmallard.org/1.0/" type="topic" id="howto_flat_review">
   <info>
     <link type="guide" xref="index#reviewing"/>
-    <link type="next" xref="howto_orca_find" />
+    <link type="next" xref="howto_cthulhu_find" />
     <title type="sort">2. Flat Review</title>
     <desc>Examining a window spatially</desc>
     <credit type="author">
@@ -25,7 +25,7 @@
     <link xref="commands_flat_review">navigated</link> by line, by word, by
     character, and by object. In addition, you can perform a left-click or
     right-click on the object being reviewed. Finally, you can use
-    <link xref="howto_orca_find">Orca Find</link>, a Flat-Review-based feature
+    <link xref="howto_cthulhu_find">Orca Find</link>, a Flat-Review-based feature
     to search the active window's contents.
   </p>
   <p>

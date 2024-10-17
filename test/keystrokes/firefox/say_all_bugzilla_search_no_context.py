@@ -221,7 +221,7 @@ sequence.append(utils.AssertPresentationAction(
      "SPEECH OUTPUT: 'Firefox'",
      "SPEECH OUTPUT: 'link'",
      "SPEECH OUTPUT: '|'",
-     "SPEECH OUTPUT: 'open orca'",
+     "SPEECH OUTPUT: 'open cthulhu'",
      "SPEECH OUTPUT: 'link'",
      "SPEECH OUTPUT: '|'",
      "SPEECH OUTPUT: 'Open RFEs'",

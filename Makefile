@@ -72,10 +72,10 @@ am__make_dryrun = (target_option=n; $(am__make_running_with_option))
 am__make_keepgoing = (target_option=k; $(am__make_running_with_option))
 am__rm_f = rm -f $(am__rm_f_notfound)
 am__rm_rf = rm -rf $(am__rm_f_notfound)
-pkgdatadir = $(datadir)/orca
-pkgincludedir = $(includedir)/orca
-pkglibdir = $(libdir)/orca
-pkglibexecdir = $(libexecdir)/orca
+pkgdatadir = $(datadir)/cthulhu
+pkgincludedir = $(includedir)/cthulhu
+pkglibdir = $(libdir)/cthulhu
+pkglibexecdir = $(libexecdir)/cthulhu
 am__cd = CDPATH="$${ZSH_VERSION+.}$(PATH_SEPARATOR)" && cd
 install_sh_DATA = $(install_sh) -c -m 644
 install_sh_PROGRAM = $(install_sh) -c
@@ -240,16 +240,16 @@ am__distuninstallcheck_listfiles = $(distuninstallcheck_listfiles) \
 distcleancheck_listfiles = \
   find . \( -type f -a \! \
             \( -name .nfs* -o -name .smb* -o -name .__afs* \) \) -print
-ACLOCAL = ${SHELL} '/home/storm/orcatmp/orca/missing' aclocal-1.17
+ACLOCAL = ${SHELL} '/home/storm/cthulhutmp/cthulhu/missing' aclocal-1.17
 AMTAR = $${TAR-tar}
 AM_DEFAULT_VERBOSITY = 1
 ATKBRIDGE_CFLAGS = -I/usr/include/at-spi2-atk/2.0 -I/usr/include/glib-2.0 -I/usr/lib/glib-2.0/include -I/usr/include/at-spi-2.0 -I/usr/include/libmount -I/usr/include/blkid -I/usr/include/sysprof-6 -pthread -I/usr/include/atk-1.0 -I/usr/include/dbus-1.0 -I/usr/lib/dbus-1.0/include
 ATKBRIDGE_LIBS = -latk-bridge-2.0
 ATSPI2_CFLAGS = -I/usr/include/at-spi-2.0 -I/usr/include/dbus-1.0 -I/usr/lib/dbus-1.0/include -I/usr/include/glib-2.0 -I/usr/lib/glib-2.0/include -I/usr/include/libmount -I/usr/include/blkid -I/usr/include/sysprof-6 -pthread
 ATSPI2_LIBS = -latspi -ldbus-1 -lglib-2.0
-AUTOCONF = ${SHELL} '/home/storm/orcatmp/orca/missing' autoconf
-AUTOHEADER = ${SHELL} '/home/storm/orcatmp/orca/missing' autoheader
-AUTOMAKE = ${SHELL} '/home/storm/orcatmp/orca/missing' automake-1.17
+AUTOCONF = ${SHELL} '/home/storm/cthulhutmp/cthulhu/missing' autoconf
+AUTOHEADER = ${SHELL} '/home/storm/cthulhutmp/cthulhu/missing' autoheader
+AUTOMAKE = ${SHELL} '/home/storm/cthulhutmp/cthulhu/missing' automake-1.17
 AWK = gawk
 CC = gcc
 CCDEPMODE = depmode=none
@@ -259,7 +259,7 @@ CPPFLAGS =
 CSCOPE = cscope
 CTAGS = ctags
 CYGPATH_W = echo
-DEFS = -DPACKAGE_NAME=\"orca\" -DPACKAGE_TARNAME=\"orca\" -DPACKAGE_VERSION=\"45.3\" -DPACKAGE_STRING=\"orca\ 45.3\" -DPACKAGE_BUGREPORT=\"https://gitlab.gnome.org/GNOME/orca/-/issues/\" -DPACKAGE_URL=\"\" -DPACKAGE=\"orca\" -DVERSION=\"45.3\" -DENABLE_NLS=1 -DHAVE_GETTEXT=1 -DHAVE_DCGETTEXT=1 -DGETTEXT_PACKAGE=\"orca\"
+DEFS = -DPACKAGE_NAME=\"cthulhu\" -DPACKAGE_TARNAME=\"cthulhu\" -DPACKAGE_VERSION=\"45.3\" -DPACKAGE_STRING=\"cthulhu\ 45.3\" -DPACKAGE_BUGREPORT=\"https://gitlab.gnome.org/GNOME/cthulhu/-/issues/\" -DPACKAGE_URL=\"\" -DPACKAGE=\"cthulhu\" -DVERSION=\"45.3\" -DENABLE_NLS=1 -DHAVE_GETTEXT=1 -DHAVE_DCGETTEXT=1 -DGETTEXT_PACKAGE=\"cthulhu\"
 DEPDIR = .deps
 ECHO_C = 
 ECHO_N = -n
@@ -267,7 +267,7 @@ ECHO_T =
 ETAGS = etags
 EXEEXT = 
 GETTEXT_MACRO_VERSION = 0.20
-GETTEXT_PACKAGE = orca
+GETTEXT_PACKAGE = cthulhu
 GMSGFMT = /usr/bin/msgfmt
 GMSGFMT_015 = /usr/bin/msgfmt
 GSTREAMER_CFLAGS = -I/usr/include/gstreamer-1.0 -I/usr/include/glib-2.0 -I/usr/lib/glib-2.0/include -I/usr/include/sysprof-6 -pthread
@@ -292,17 +292,17 @@ LTLIBICONV = -liconv
 LTLIBINTL = 
 LTLIBOBJS = 
 MAINT = 
-MAKEINFO = ${SHELL} '/home/storm/orcatmp/orca/missing' makeinfo
+MAKEINFO = ${SHELL} '/home/storm/cthulhutmp/cthulhu/missing' makeinfo
 MKDIR_P = /usr/bin/mkdir -p
 MSGFMT = /usr/bin/msgfmt
 MSGMERGE = /usr/bin/msgmerge
 MSGMERGE_FOR_MSGFMT_OPTION = --for-msgfmt
 OBJEXT = o
-PACKAGE = orca
-PACKAGE_BUGREPORT = https://gitlab.gnome.org/GNOME/orca/-/issues/
-PACKAGE_NAME = orca
-PACKAGE_STRING = orca 45.3
-PACKAGE_TARNAME = orca
+PACKAGE = cthulhu
+PACKAGE_BUGREPORT = https://gitlab.gnome.org/GNOME/cthulhu/-/issues/
+PACKAGE_NAME = cthulhu
+PACKAGE_STRING = cthulhu 45.3
+PACKAGE_TARNAME = cthulhu
 PACKAGE_URL = 
 PACKAGE_VERSION = 45.3
 PATH_SEPARATOR = :
@@ -331,10 +331,10 @@ XGETTEXT_EXTRA_OPTIONS =
 XMLLINT = xmllint
 YELP_LC_DIST = true
 YELP_LC_MEDIA_LINKS = true
-abs_builddir = /home/storm/orcatmp/orca
-abs_srcdir = /home/storm/orcatmp/orca
-abs_top_builddir = /home/storm/orcatmp/orca
-abs_top_srcdir = /home/storm/orcatmp/orca
+abs_builddir = /home/storm/cthulhutmp/cthulhu
+abs_srcdir = /home/storm/cthulhutmp/cthulhu
+abs_top_builddir = /home/storm/cthulhutmp/cthulhu
+abs_top_srcdir = /home/storm/cthulhutmp/cthulhu
 ac_ct_CC = gcc
 am__include = include
 am__leading_dot = .
@@ -363,7 +363,7 @@ host_vendor = pc
 htmldir = ${docdir}
 includedir = ${prefix}/include
 infodir = ${datarootdir}/info
-install_sh = ${SHELL} /home/storm/orcatmp/orca/install-sh
+install_sh = ${SHELL} /home/storm/cthulhutmp/cthulhu/install-sh
 libdir = ${exec_prefix}/lib
 libexecdir = ${exec_prefix}/libexec
 localedir = ${datarootdir}/locale
@@ -374,8 +374,8 @@ mandir = ${datarootdir}/man
 mkdir_p = $(MKDIR_P)
 oldincludedir = /usr/include
 pdfdir = ${docdir}
-pkgpyexecdir = ${pyexecdir}/orca
-pkgpythondir = ${pythondir}/orca
+pkgpyexecdir = ${pyexecdir}/cthulhu
+pkgpythondir = ${pythondir}/cthulhu
 prefix = /usr/local
 program_transform_name = s,x,x,
 psdir = ${docdir}
@@ -396,11 +396,11 @@ DISTCHECK_CONFIGURE_FLAGS = \
 	--disable-scrollkeeper
 
 DISTCLEANFILES = \
-	orca-autostart.desktop
+	cthulhu-autostart.desktop
 
 gtk_update_icon_cache = gtk-update-icon-cache -f -t $(datadir)/icons/hicolor
 autostartdir = $(sysconfdir)/xdg/autostart
-autostart_in_files = orca-autostart.desktop.in
+autostart_in_files = cthulhu-autostart.desktop.in
 autostart_DATA = $(autostart_in_files:.desktop.in=.desktop)
 EXTRA_DIST = \
 	$(autostart_in_files) \

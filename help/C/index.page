@@ -19,7 +19,7 @@
   </info>
 
   <title>
-    <media type="image" mime="image/png" src="figures/orca-logo.png" its:translate="no">
+    <media type="image" mime="image/png" src="figures/cthulhu-logo.png" its:translate="no">
       <span its:translate="yes"><app>Orca</app>'s logo</span>
     </media>
     <app>Orca</app> Screen Reader

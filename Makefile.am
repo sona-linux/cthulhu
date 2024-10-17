@@ -6,7 +6,7 @@ DISTCHECK_CONFIGURE_FLAGS =     \
 	--disable-scrollkeeper
 
 DISTCLEANFILES =                \
-	orca-autostart.desktop
+	cthulhu-autostart.desktop
 
 README: README.md
 	cp $< $@
@@ -25,7 +25,7 @@ update-icon-cache:
 	fi
 
 autostartdir	 = $(sysconfdir)/xdg/autostart
-autostart_in_files = orca-autostart.desktop.in
+autostart_in_files = cthulhu-autostart.desktop.in
 autostart_DATA   = $(autostart_in_files:.desktop.in=.desktop)
 
 $(autostart_DATA): $(autostart_in_files)

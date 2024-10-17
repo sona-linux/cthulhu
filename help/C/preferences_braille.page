@@ -5,7 +5,7 @@
     <desc>
       Configuring <app>Orca</app>'s braille display support
     </desc>
-    <link type="guide" xref="preferences#orca" />
+    <link type="guide" xref="preferences#cthulhu" />
     <link type="next" xref="preferences_key_echo" />
     <credit type="author">
       <name>Joanmarie Diggs</name>

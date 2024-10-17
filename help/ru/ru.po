@@ -1,11 +1,11 @@
-# Russian translation for orca.
-# Copyright (C) 2019 orca's COPYRIGHT HOLDER
-# This file is distributed under the same license as the orca package.
+# Russian translation for cthulhu.
+# Copyright (C) 2019 cthulhu's COPYRIGHT HOLDER
+# This file is distributed under the same license as the cthulhu package.
 #
 # olesya_gerasimenko <gammaray@basealt.ru>, 2019.
 msgid ""
 msgstr ""
-"Project-Id-Version: orca master\n"
+"Project-Id-Version: cthulhu master\n"
 "POT-Creation-Date: 2023-08-13 06:05+0000\n"
 "PO-Revision-Date: 2023-08-14 00:42+1000\n"
 "Last-Translator: Ser82-png <asvmail.as@gmail.com>\n"
@@ -42,7 +42,7 @@ msgstr "Команды для добавления в закладки и пол
 
 #. (itstool) path: credit/name
 #: C/commands_bookmarks.page:12 C/commands_braille.page:12
-#: C/commands_chat.page:12 C/commands_controlling_orca.page:11
+#: C/commands_chat.page:12 C/commands_controlling_cthulhu.page:11
 #: C/commands_debugging.page:10 C/commands_find.page:12
 #: C/commands_flat_review.page:12 C/commands_live_regions.page:12
 #: C/commands_mouse.page:13 C/commands.page:8 C/commands_profiles.page:12
@@ -53,10 +53,10 @@ msgstr "Команды для добавления в закладки и пол
 #: C/howto_flat_review.page:8 C/howto_forms.page:10 C/howto_key_bindings.page:8
 #: C/howto_keyboard_layout.page:8 C/howto_learn_modes.page:10
 #: C/howto_live_regions.page:10 C/howto_mouse_review.page:8
-#: C/howto_notifications.page:8 C/howto_orca_find.page:8
-#: C/howto_profiles.page:8 C/howto_setting_up_orca.page:12
+#: C/howto_notifications.page:8 C/howto_cthulhu_find.page:8
+#: C/howto_profiles.page:8 C/howto_setting_up_cthulhu.page:12
 #: C/howto_structural_navigation.page:12 C/howto_tables.page:10
-#: C/howto_text_attributes.page:10 C/howto_the_orca_modifier.page:11
+#: C/howto_text_attributes.page:10 C/howto_the_cthulhu_modifier.page:11
 #: C/howto_toggling_caps_lock.page:8 C/howto_whereami.page:10 C/index.page:9
 #: C/introduction.page:10 C/preferences_braille.page:11
 #: C/preferences_chat.page:11 C/preferences_web.page:12
@@ -71,7 +71,7 @@ msgstr "Joanmarie Diggs"
 
 #. (itstool) path: license/p
 #: C/commands_bookmarks.page:16 C/commands_braille.page:16
-#: C/commands_chat.page:16 C/commands_controlling_orca.page:15
+#: C/commands_chat.page:16 C/commands_controlling_cthulhu.page:15
 #: C/commands_debugging.page:14 C/commands_find.page:16
 #: C/commands_flat_review.page:16 C/commands_live_regions.page:16
 #: C/commands_mouse.page:17 C/commands.page:12 C/commands_profiles.page:16
@@ -83,10 +83,10 @@ msgstr "Joanmarie Diggs"
 #: C/howto_key_bindings.page:12 C/howto_keyboard_layout.page:12
 #: C/howto_learn_modes.page:14 C/howto_live_regions.page:14
 #: C/howto_mouse_review.page:12 C/howto_notifications.page:12
-#: C/howto_orca_find.page:12 C/howto_profiles.page:12
-#: C/howto_setting_up_orca.page:16 C/howto_structural_navigation.page:16
+#: C/howto_cthulhu_find.page:12 C/howto_profiles.page:12
+#: C/howto_setting_up_cthulhu.page:16 C/howto_structural_navigation.page:16
 #: C/howto_tables.page:14 C/howto_text_attributes.page:14
-#: C/howto_the_orca_modifier.page:15 C/howto_toggling_caps_lock.page:12
+#: C/howto_the_cthulhu_modifier.page:15 C/howto_toggling_caps_lock.page:12
 #: C/howto_whereami.page:14 C/index.page:13 C/introduction.page:14
 #: C/preferences_braille.page:15 C/preferences_chat.page:15
 #: C/preferences_web.page:16 C/preferences_general.page:15
@@ -316,34 +316,34 @@ msgid "Enable/disable room-specific histories: (Unbound)"
 msgstr "Включить/отключить историю сообщений для каждой беседы: (Не задано)"
 
 #. (itstool) path: info/title
-#: C/commands_controlling_orca.page:5
+#: C/commands_controlling_cthulhu.page:5
 msgctxt "sort"
 msgid "1. Controlling and Learning to Use Orca"
 msgstr "1. Изучение Orca и управление программой"
 
 #. (itstool) path: info/title
-#: C/commands_controlling_orca.page:6
+#: C/commands_controlling_cthulhu.page:6
 msgctxt "link"
 msgid "Controlling and Learning to Use Orca"
 msgstr "Изучение Orca и управление программой"
 
 #. (itstool) path: info/desc
-#: C/commands_controlling_orca.page:7
+#: C/commands_controlling_cthulhu.page:7
 msgid "Commands for interacting with <app>Orca</app>"
 msgstr "Команды для работы с <app>Orca</app>"
 
 #. (itstool) path: page/title
-#: C/commands_controlling_orca.page:18
+#: C/commands_controlling_cthulhu.page:18
 msgid "Controlling and Learning to Use Orca"
 msgstr "Изучение Orca и управление программой"
 
 #. (itstool) path: section/title
-#: C/commands_controlling_orca.page:20
+#: C/commands_controlling_cthulhu.page:20
 msgid "Commands for Controlling <app>Orca</app>"
 msgstr "Команды для управления <app>Orca</app>"
 
 #. (itstool) path: section/p
-#: C/commands_controlling_orca.page:21
+#: C/commands_controlling_cthulhu.page:21
 msgid ""
 "The following commands can be used to get into <app>Orca</app>'s Preferences "
 "dialogs, toggle <app>Orca</app> on and off, and bypass <app>Orca</app> "
@@ -355,7 +355,7 @@ msgstr ""
 "используемого приложения."
 
 #. (itstool) path: item/p
-#: C/commands_controlling_orca.page:29
+#: C/commands_controlling_cthulhu.page:29
 msgid ""
 "Toggle <app>Orca</app> on and off in GNOME: <keyseq><key>Super</"
 "key><key>Alt</key><key>S</key></keyseq>."
@@ -364,7 +364,7 @@ msgstr ""
 "key><key>Alt</key><key>S</key></keyseq>."
 
 #. (itstool) path: note/p
-#: C/commands_controlling_orca.page:34
+#: C/commands_controlling_cthulhu.page:34
 msgid ""
 "If you are using <app>Orca</app> in another desktop environment in which "
 "there is no command to toggle <app>Orca</app> on and off, you may find the "
@@ -380,7 +380,7 @@ msgstr ""
 "сведений о привязке команд к клавишам."
 
 #. (itstool) path: item/p
-#: C/commands_controlling_orca.page:44
+#: C/commands_controlling_cthulhu.page:44
 msgid ""
 "<link xref=\"preferences\">Orca Preferences</link> dialog: <keyseq><key>Orca "
 "Modifier</key><key>Space</key></keyseq>."
@@ -389,7 +389,7 @@ msgstr ""
 "<keyseq><key>Модификатор Orca</key><key>Пробел</key></keyseq>."
 
 #. (itstool) path: item/p
-#: C/commands_controlling_orca.page:50
+#: C/commands_controlling_cthulhu.page:50
 msgid ""
 "Orca's Preferences dialog for the focused application: <keyseq><key>Ctrl</"
 "key><key>Orca Modifier</key><key>Space</key></keyseq>."
@@ -398,7 +398,7 @@ msgstr ""
 "<keyseq><key>Ctrl</key><key>Модификатор Orca</key><key>Пробел</key></keyseq>."
 
 #. (itstool) path: item/p
-#: C/commands_controlling_orca.page:56
+#: C/commands_controlling_cthulhu.page:56
 msgid ""
 "Pass the next command on to the current application: <keyseq><key>Orca "
 "Modifier</key><key>BackSpace</key></keyseq>"
@@ -407,13 +407,13 @@ msgstr ""
 "<keyseq><key>Модификатор Orca</key><key>Backspace</key></keyseq>"
 
 #. (itstool) path: section/title
-#: C/commands_controlling_orca.page:64
+#: C/commands_controlling_cthulhu.page:64
 msgid "Commands for Learning to Use <app>Orca</app>"
 msgstr "Команды для изучения <app>Orca</app>"
 
 #. (itstool) path: section/p
 #. (itstool) path: page/p
-#: C/commands_controlling_orca.page:65 C/howto_learn_modes.page:18
+#: C/commands_controlling_cthulhu.page:65 C/howto_learn_modes.page:18
 msgid ""
 "In Learn Mode, <app>Orca</app> will announce each keystroke you pressed "
 "along with any associated <app>Orca</app> command that keystroke is bound "
@@ -426,14 +426,14 @@ msgstr ""
 "использования команды <app>Orca</app>."
 
 #. (itstool) path: item/p
-#: C/commands_controlling_orca.page:73
+#: C/commands_controlling_cthulhu.page:73
 msgid "Enter Learn Mode: <keyseq><key>Orca Modifier</key><key>H</key></keyseq>"
 msgstr ""
 "Войти в режим изучения клавиатуры: <keyseq><key>Модификатор Orca</"
 "key><key>H</key></keyseq>"
 
 #. (itstool) path: item/p
-#: C/commands_controlling_orca.page:79
+#: C/commands_controlling_cthulhu.page:79
 msgid "Exit Learn Mode: <keyseq><key>Esc</key></keyseq>"
 msgstr "Выйти из режима изучения клавиатуры: <keyseq><key>Esc</key></keyseq>"
 
@@ -503,11 +503,11 @@ msgstr "Команды поиска Orca"
 #. (itstool) path: page/p
 #: C/commands_find.page:20
 msgid ""
-"<app>Orca</app>'s <link xref=\"howto_orca_find\">Find feature</link> allows "
+"<app>Orca</app>'s <link xref=\"howto_cthulhu_find\">Find feature</link> allows "
 "you to search the <link xref=\"howto_flat_review\">Flat Review</link> "
 "context for elements located within the current window."
 msgstr ""
-"Предоставляемая <app>Orca</app> <link xref=\"howto_orca_find\">функция "
+"Предоставляемая <app>Orca</app> <link xref=\"howto_cthulhu_find\">функция "
 "поиска</link> позволяет выполнять поиск элементов, находящихся в текущем "
 "окне, в режиме <link xref=\"howto_flat_review\">общего осмотра</link>."
 
@@ -517,12 +517,12 @@ msgid "Open the <app>Orca</app> Find dialog:"
 msgstr "Открыть диалоговое окно поиска <app>Orca</app>:"
 
 #. (itstool) path: item/p
-#: C/commands_find.page:30 C/howto_orca_find.page:30
+#: C/commands_find.page:30 C/howto_cthulhu_find.page:30
 msgid "Desktop: <keyseq><key>KP Delete</key></keyseq>"
 msgstr "Настольный компьютер: <keyseq><key>Delete на ЦК</key></keyseq>"
 
 #. (itstool) path: item/p
-#: C/commands_find.page:33 C/howto_orca_find.page:33
+#: C/commands_find.page:33 C/howto_cthulhu_find.page:33
 msgid ""
 "Laptop: <keyseq><key>Orca Modifier</key><key>Left Bracket</key></keyseq>"
 msgstr ""
@@ -2846,14 +2846,14 @@ msgid ""
 "<link xref=\"commands_flat_review\">navigated</link> by line, by word, by "
 "character, and by object. In addition, you can perform a left-click or right-"
 "click on the object being reviewed. Finally, you can use <link "
-"xref=\"howto_orca_find\">Orca Find</link>, a Flat-Review-based feature to "
+"xref=\"howto_cthulhu_find\">Orca Find</link>, a Flat-Review-based feature to "
 "search the active window's contents."
 msgstr ""
 "В «двумерном» содержимом, также известном как контекст общего осмотра, можно "
 "<link xref=\"commands_flat_review\">перемещаться</link> между строками, "
 "между словами, между символами и между объектами. Кроме того, по "
 "просматриваемому объекту можно щёлкнуть левой или правой кнопкой мыши. "
-"Наконец, можно использовать <link xref=\"howto_orca_find\">поиск Orca</"
+"Наконец, можно использовать <link xref=\"howto_cthulhu_find\">поиск Orca</"
 "link>; эта основанная на режиме общего осмотра функция позволяет выполнять "
 "поиск в содержимом активного окна."
 
@@ -3074,7 +3074,7 @@ msgstr ""
 #. (itstool) path: item/p
 #: C/howto_key_bindings.page:29 C/howto_key_bindings.page:66
 #: C/howto_key_bindings.page:98 C/howto_key_bindings.page:119
-#: C/howto_the_orca_modifier.page:59
+#: C/howto_the_cthulhu_modifier.page:59
 msgid "Move to the <gui>Key Bindings</gui> page."
 msgstr "Перейдите на вкладку <gui>Привязки клавиш</gui>."
 
@@ -3115,7 +3115,7 @@ msgstr ""
 #. (itstool) path: item/p
 #: C/howto_key_bindings.page:54 C/howto_key_bindings.page:86
 #: C/howto_key_bindings.page:107 C/howto_key_bindings.page:138
-#: C/howto_keyboard_layout.page:59 C/howto_the_orca_modifier.page:73
+#: C/howto_keyboard_layout.page:59 C/howto_the_cthulhu_modifier.page:73
 msgid "Press the <gui>Apply</gui> button."
 msgstr "Нажмите кнопку <gui>Применить</gui>."
 
@@ -3207,7 +3207,7 @@ msgstr ""
 "клавиша используется в качестве модификатора Orca."
 
 #. (itstool) path: item/p
-#: C/howto_keyboard_layout.page:22 C/howto_the_orca_modifier.page:33
+#: C/howto_keyboard_layout.page:22 C/howto_the_cthulhu_modifier.page:33
 msgid ""
 "If you are using the Laptop layout, the default Orca Modifier will be "
 "<key>CapsLock</key>"
@@ -3216,7 +3216,7 @@ msgstr ""
 "клавиша<key>CapsLock</key>"
 
 #. (itstool) path: item/p
-#: C/howto_keyboard_layout.page:28 C/howto_the_orca_modifier.page:39
+#: C/howto_keyboard_layout.page:28 C/howto_the_cthulhu_modifier.page:39
 msgid ""
 "If you are using the Desktop layout, the Orca Modifier will be both "
 "<key>Insert</key> and <key>KP_Insert</key>, the latter being the same key as "
@@ -3648,23 +3648,23 @@ msgstr ""
 "клавиш</link>."
 
 #. (itstool) path: info/title
-#: C/howto_orca_find.page:5
+#: C/howto_cthulhu_find.page:5
 msgctxt "sort"
 msgid "3. Orca Find"
 msgstr "3. Поиск Orca"
 
 #. (itstool) path: info/desc
-#: C/howto_orca_find.page:6
+#: C/howto_cthulhu_find.page:6
 msgid "Searching a window for objects"
 msgstr "Поиск объектов в окне"
 
 #. (itstool) path: page/title
-#: C/howto_orca_find.page:15
+#: C/howto_cthulhu_find.page:15
 msgid "Orca Find"
 msgstr "Поиск Orca"
 
 #. (itstool) path: page/p
-#: C/howto_orca_find.page:16
+#: C/howto_cthulhu_find.page:16
 msgid ""
 "<app>Orca</app>'s Find feature is a <link xref=\"howto_flat_review\">Flat-"
 "Review</link>-based search designed to help you quickly locate objects that "
@@ -3675,12 +3675,12 @@ msgstr ""
 "объекты, которые видны на экране в пределах текущего окна."
 
 #. (itstool) path: note/title
-#: C/howto_orca_find.page:23
+#: C/howto_cthulhu_find.page:23
 msgid "Activating Orca Find"
 msgstr "Включение поиска Orca"
 
 #. (itstool) path: note/p
-#: C/howto_orca_find.page:24
+#: C/howto_cthulhu_find.page:24
 msgid ""
 "To open the Orca <gui>Find</gui> dialog, use the following command based on "
 "your chosen <link xref=\"howto_keyboard_layout\">keyboard layout</link>:"
@@ -3690,7 +3690,7 @@ msgstr ""
 "xref=\"howto_keyboard_layout\">раскладкой клавиатуры</link>:"
 
 #. (itstool) path: note/p
-#: C/howto_orca_find.page:38
+#: C/howto_cthulhu_find.page:38
 msgid ""
 "For a list of additional tasks you can perform, see the <link "
 "xref=\"commands_find\">Orca Find commands</link>"
@@ -3699,22 +3699,22 @@ msgstr ""
 "<link xref=\"commands_find\">Команды поиска Orca</link>"
 
 #. (itstool) path: page/p
-#: C/howto_orca_find.page:43
+#: C/howto_cthulhu_find.page:43
 msgid "When you activate Orca Find, you will be placed in a dialog box."
 msgstr "При включении поиска Orca будет открыто диалоговое окно."
 
 #. (itstool) path: page/p
-#: C/howto_orca_find.page:46
+#: C/howto_cthulhu_find.page:46
 msgid "Here you can specify the following items:"
 msgstr "В нём можно указать следующее:"
 
 #. (itstool) path: item/p
-#: C/howto_orca_find.page:51
+#: C/howto_cthulhu_find.page:51
 msgid "The text to find"
 msgstr "Текст для поиска"
 
 #. (itstool) path: item/p
-#: C/howto_orca_find.page:54
+#: C/howto_cthulhu_find.page:54
 msgid ""
 "The location from which to begin the search, which can either be the current "
 "location or the top of the window"
@@ -3722,41 +3722,41 @@ msgstr ""
 "Место начала поиска (это может быть текущее положение или верхняя часть окна)"
 
 #. (itstool) path: item/p
-#: C/howto_orca_find.page:58
+#: C/howto_cthulhu_find.page:58
 msgid "Default value of <gui>Start from</gui>: <gui>Current location</gui>"
 msgstr ""
 "Значение по умолчанию для параметра <gui>Начать от</gui>: <gui>Текущее "
 "положение</gui>"
 
 #. (itstool) path: item/p
-#: C/howto_orca_find.page:63
+#: C/howto_cthulhu_find.page:63
 msgid ""
 "Whether or not capitalization should be taken into account when seeking a "
 "match"
 msgstr "Следует ли учитывать регистр при поиске соответствия"
 
 #. (itstool) path: item/p
-#: C/howto_orca_find.page:67
+#: C/howto_cthulhu_find.page:67
 msgid "Default value of <gui>Match case</gui>: not checked"
 msgstr ""
 "Значение по умолчанию для параметра <gui>Учитывать регистр</gui>: не отмечено"
 
 #. (itstool) path: item/p
-#: C/howto_orca_find.page:72
+#: C/howto_cthulhu_find.page:72
 msgid ""
 "Whether or not to limit matches to those which match the entire word or "
 "phrase"
 msgstr "Ограничивать ли поиск полными словами или фразами"
 
 #. (itstool) path: item/p
-#: C/howto_orca_find.page:76
+#: C/howto_cthulhu_find.page:76
 msgid "Default value of <gui>Match entire word only</gui>: not checked"
 msgstr ""
 "Значение по умолчанию для параметра <gui>Искать только полные слова</gui>: "
 "не отмечено"
 
 #. (itstool) path: item/p
-#: C/howto_orca_find.page:81
+#: C/howto_cthulhu_find.page:81
 msgid ""
 "Whether Find should look down and/or to the right for the next match or up "
 "and/or to the left."
@@ -3765,13 +3765,13 @@ msgstr ""
 "направлении вверх и/или влево."
 
 #. (itstool) path: item/p
-#: C/howto_orca_find.page:85
+#: C/howto_cthulhu_find.page:85
 msgid "Default value of <gui>Search backwards</gui>: not checked"
 msgstr ""
 "Значение по умолчанию для параметра <gui>Искать назад</gui>: не отмечено"
 
 #. (itstool) path: item/p
-#: C/howto_orca_find.page:90
+#: C/howto_cthulhu_find.page:90
 msgid ""
 "Whether or not Find should wrap around to the top/bottom of the window if "
 "there is no match found from the starting location in the direction of the "
@@ -3781,14 +3781,14 @@ msgstr ""
 "по направлению поиска не было найдено соответствие."
 
 #. (itstool) path: item/p
-#: C/howto_orca_find.page:95
+#: C/howto_cthulhu_find.page:95
 msgid "Default value of <gui>Wrap around</gui>: checked"
 msgstr ""
 "Значение по умолчанию для параметра <gui>Автоматически переходить к началу</"
 "gui>: отмечено"
 
 #. (itstool) path: page/p
-#: C/howto_orca_find.page:100
+#: C/howto_cthulhu_find.page:100
 msgid ""
 "Having performed a search, you can quickly search for the next or previous "
 "match without having to return to the Orca Find dialog box."
@@ -3797,7 +3797,7 @@ msgstr ""
 "перейти, не открывая диалоговое окно поиска Orca снова."
 
 #. (itstool) path: page/p
-#: C/howto_orca_find.page:104
+#: C/howto_cthulhu_find.page:104
 msgid ""
 "Because it is a <link xref=\"howto_flat_review\">Flat Review</link> feature, "
 "when there is a match, Flat Review will automatically be activated and the "
@@ -3971,41 +3971,41 @@ msgstr ""
 "использован только что выбранный профиль."
 
 #. (itstool) path: info/title
-#: C/howto_setting_up_orca.page:6
+#: C/howto_setting_up_cthulhu.page:6
 msgctxt "sort"
 msgid "4. Orca Configuration"
 msgstr "4. Конфигурация Orca"
 
 #. (itstool) path: info/title
-#: C/howto_setting_up_orca.page:7
+#: C/howto_setting_up_cthulhu.page:7
 msgctxt "link"
 msgid "Configuration"
 msgstr "Конфигурация"
 
 #. (itstool) path: info/desc
-#: C/howto_setting_up_orca.page:8
+#: C/howto_setting_up_cthulhu.page:8
 msgid "Setting up <app>Orca</app>"
 msgstr "Настройка <app>Orca</app>"
 
 #. (itstool) path: page/title
-#: C/howto_setting_up_orca.page:19
+#: C/howto_setting_up_cthulhu.page:19
 msgid "Orca Configuration"
 msgstr "Конфигурация Orca"
 
 #. (itstool) path: page/p
-#: C/howto_setting_up_orca.page:21
+#: C/howto_setting_up_cthulhu.page:21
 msgid ""
 "If you want to configure <app>Orca</app>, get into the <link "
 "xref=\"preferences\">Preferences</link> dialog by pressing <keyseq><key>Orca "
 "Modifier</key><key>Space</key></keyseq> from within any accessible "
-"application. Alternatively, you can type <cmd>orca</cmd> followed by either "
+"application. Alternatively, you can type <cmd>cthulhu</cmd> followed by either "
 "<cmd>-s</cmd> or <cmd>--setup</cmd> in a terminal window or within the "
 "<gui>Run</gui> dialog and then press <key>Return</key>."
 msgstr ""
 "Для настройки <app>Orca</app> необходимо открыть диалоговое окно <link "
 "xref=\"preferences\">Параметры</link>, нажав комбинацию клавиш "
 "<keyseq><key>Модификатор Orca</key><key>Пробел</key></keyseq> в любом "
-"доступном приложении. Либо можно ввести команду <cmd>orca</cmd> с параметром "
+"доступном приложении. Либо можно ввести команду <cmd>cthulhu</cmd> с параметром "
 "<cmd>-s</cmd> или <cmd>--setup</cmd> в окне терминала или в диалоговом окне "
 "<gui>Выполнить</gui> и затем нажать клавишу <key>Ввод</key>."
 
@@ -4588,13 +4588,13 @@ msgstr ""
 "ошибкой, <app>Orca</app> сообщает о наличии орфографической ошибки."
 
 #. (itstool) path: info/title
-#: C/howto_the_orca_modifier.page:5
+#: C/howto_the_cthulhu_modifier.page:5
 msgctxt "sort"
 msgid "3. The Orca Modifier"
 msgstr "3. Модификатор Orca"
 
 #. (itstool) path: info/desc
-#: C/howto_the_orca_modifier.page:6
+#: C/howto_the_cthulhu_modifier.page:6
 msgid ""
 "A key that works like <key>Shift</key>, <key>Ctrl</key>, and <key>Alt</key>"
 msgstr ""
@@ -4602,12 +4602,12 @@ msgstr ""
 "key>"
 
 #. (itstool) path: page/title
-#: C/howto_the_orca_modifier.page:18
+#: C/howto_the_cthulhu_modifier.page:18
 msgid "The Orca Modifier"
 msgstr "Модификатор Orca"
 
 #. (itstool) path: page/p
-#: C/howto_the_orca_modifier.page:19
+#: C/howto_the_cthulhu_modifier.page:19
 msgid ""
 "Orca has a special modifier key that works like <key>Shift</key>, <key>Ctrl</"
 "key>, and <key>Alt</key>. It is designed specifically for performing "
@@ -4620,7 +4620,7 @@ msgstr ""
 "приложений, в которых вы работаете."
 
 #. (itstool) path: page/p
-#: C/howto_the_orca_modifier.page:26
+#: C/howto_the_cthulhu_modifier.page:26
 msgid ""
 "Which key the \"Orca Modifier\" is bound to will, by default, depend on "
 "whether you are using <app>Orca</app>'s Laptop keyboard layout or its "
@@ -4631,7 +4631,7 @@ msgstr ""
 "компьютера) используется:"
 
 #. (itstool) path: page/p
-#: C/howto_the_orca_modifier.page:46
+#: C/howto_the_cthulhu_modifier.page:46
 msgid ""
 "If you want to maintain your current keyboard layout but select a different "
 "modifier key, you can do so by performing the following steps:"
@@ -4640,53 +4640,53 @@ msgstr ""
 "клавишу-модификатор, это можно сделать следующим образом:"
 
 #. (itstool) path: steps/title
-#: C/howto_the_orca_modifier.page:51
+#: C/howto_the_cthulhu_modifier.page:51
 msgid "Changing the Orca Modifier"
 msgstr "Изменение модификатора Orca"
 
 #. (itstool) path: item/p
-#: C/howto_the_orca_modifier.page:53
+#: C/howto_the_cthulhu_modifier.page:53
 msgid ""
 "Get into the <link xref=\"preferences\">Orca Preferences</link> dialog by "
 "pressing <keyseq><key>Orca Modifier</key><key>Space</key></keyseq>. "
 "Alternatively, you can start Orca with the preferences dialog open from a "
-"terminal: type <cmd>orca -s</cmd> and press <key>Return</key>."
+"terminal: type <cmd>cthulhu -s</cmd> and press <key>Return</key>."
 msgstr ""
 "Откройте диалоговое окно <link xref=\"preferences\">параметров Orca</link> с "
 "помощью комбинации клавиш <keyseq><key>Модификатор Orca</key><key>Пробел</"
 "key></keyseq>. Кроме того, вы можете запустить Orca с открытым диалогом "
-"параметров из терминала: введите <cmd>orca -s</cmd> и нажмите <key>Return</"
+"параметров из терминала: введите <cmd>cthulhu -s</cmd> и нажмите <key>Return</"
 "key>."
 
 #. (itstool) path: item/p
-#: C/howto_the_orca_modifier.page:62
+#: C/howto_the_cthulhu_modifier.page:62
 msgid "Move to the <gui>Screen Reader Modifier Key(s)</gui> combobox."
 msgstr "Перейдите к полю со списком <gui>Клавиши-модификаторы</gui>."
 
 #. (itstool) path: item/p
-#: C/howto_the_orca_modifier.page:65
+#: C/howto_the_cthulhu_modifier.page:65
 msgid "Arrow to the desired modifier. The available options are:"
 msgstr ""
 "С помощью клавиш со стрелками выберите нужный модификатор. Доступные "
 "варианты:"
 
 #. (itstool) path: item/p
-#: C/howto_the_orca_modifier.page:67
+#: C/howto_the_cthulhu_modifier.page:67
 msgid "Insert, KP_Insert"
 msgstr "Insert, Insert_на_ЦК"
 
 #. (itstool) path: item/p
-#: C/howto_the_orca_modifier.page:68
+#: C/howto_the_cthulhu_modifier.page:68
 msgid "KP_Insert"
 msgstr "Insert_на_ЦК"
 
 #. (itstool) path: item/p
-#: C/howto_the_orca_modifier.page:69
+#: C/howto_the_cthulhu_modifier.page:69
 msgid "Insert"
 msgstr "Insert"
 
 #. (itstool) path: item/p
-#: C/howto_the_orca_modifier.page:70
+#: C/howto_the_cthulhu_modifier.page:70
 msgid "Caps_Lock"
 msgstr "Caps_Lock"
 
@@ -5064,10 +5064,10 @@ msgstr ""
 #. (itstool) path: item/p
 #: C/introduction.page:48
 msgid ""
-"Type <cmd>orca</cmd>, along with any optional parameters, in a terminal "
+"Type <cmd>cthulhu</cmd>, along with any optional parameters, in a terminal "
 "window or within the <gui>Run</gui> dialog and then press <key>Return</key>."
 msgstr ""
-"Введите команду <cmd>orca</cmd> (вместе с любыми дополнительными "
+"Введите команду <cmd>cthulhu</cmd> (вместе с любыми дополнительными "
 "параметрами) в окне терминала или в диалоговом окне <gui>Выполнить</gui> и "
 "затем нажмите клавишу <key>Ввод</key>."
 

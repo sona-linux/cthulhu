@@ -1,14 +1,14 @@
 @YELP_HELP_RULES@
 
-HELP_ID = orca
+HELP_ID = cthulhu
 HELP_MEDIA = \
-	figures/orca-logo.png
+	figures/cthulhu-logo.png
 
 HELP_FILES = \
 	commands_bookmarks.page \
 	commands_braille.page \
 	commands_chat.page \
-	commands_controlling_orca.page \
+	commands_controlling_cthulhu.page \
 	commands_debugging.page \
 	commands_find.page \
 	commands_flat_review.page \
@@ -32,13 +32,13 @@ HELP_FILES = \
 	howto_live_regions.page \
 	howto_mouse_review.page \
 	howto_notifications.page \
-	howto_orca_find.page \
+	howto_cthulhu_find.page \
 	howto_profiles.page \
-	howto_setting_up_orca.page \
+	howto_setting_up_cthulhu.page \
 	howto_structural_navigation.page \
 	howto_tables.page \
 	howto_text_attributes.page \
-	howto_the_orca_modifier.page \
+	howto_the_cthulhu_modifier.page \
 	howto_toggling_caps_lock.page \
 	howto_whereami.page \
 	index.page \

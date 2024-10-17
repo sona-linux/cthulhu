@@ -1,19 +1,19 @@
 # List of source files containing translatable strings.
 # Please keep this file sorted alphabetically.
-orca-autostart.desktop.in
-src/orca/braille_rolenames.py
-src/orca/brltablenames.py
-src/orca/chnames.py
-src/orca/cmdnames.py
-src/orca/colornames.py
-src/orca/guilabels.py
-src/orca/keynames.py
-src/orca/keybindings.py
-src/orca/mathsymbols.py
-src/orca/messages.py
-src/orca/object_properties.py
-src/orca/orca-find.ui
-src/orca/orca-setup.ui
-src/orca/phonnames.py
-src/orca/text_attribute_names.py
-src/orca/tutorialgenerator.py
+cthulhu-autostart.desktop.in
+src/cthulhu/braille_rolenames.py
+src/cthulhu/brltablenames.py
+src/cthulhu/chnames.py
+src/cthulhu/cmdnames.py
+src/cthulhu/colornames.py
+src/cthulhu/guilabels.py
+src/cthulhu/keynames.py
+src/cthulhu/keybindings.py
+src/cthulhu/mathsymbols.py
+src/cthulhu/messages.py
+src/cthulhu/object_properties.py
+src/cthulhu/cthulhu-find.ui
+src/cthulhu/cthulhu-setup.ui
+src/cthulhu/phonnames.py
+src/cthulhu/text_attribute_names.py
+src/cthulhu/tutorialgenerator.py

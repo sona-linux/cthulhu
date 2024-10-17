@@ -13,7 +13,7 @@ sequence.append(KeyComboAction("<Control>Home"))
 sequence.append(PauseAction(3000))
 sequence.append(KeyComboAction("<Control>F"))
 sequence.append(PauseAction(3000))
-sequence.append(TypeAction("orca"))
+sequence.append(TypeAction("cthulhu"))
 
 sequence.append(utils.StartRecordingAction())
 sequence.append(KeyComboAction("Return"))

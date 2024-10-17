@@ -1,6 +1,6 @@
 <page xmlns="http://projectmallard.org/1.0/" type="guide" id="commands">
   <info>
-    <link type="next" xref="commands_controlling_orca" />
+    <link type="next" xref="commands_controlling_cthulhu" />
     <link type="guide" xref="index#quick_reference" />
     <title type="sort">4. <app>Orca</app>'s Commands</title>
     <title type="link">Commands</title>

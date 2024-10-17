@@ -2,5 +2,5 @@ try:
     import cProfile as myprofiler
 except:
     import profile as myprofiler
-import orca.orca
-myprofiler.run('orca.orca.main()', 'orcaprof')
+import cthulhu.cthulhu
+myprofiler.run('cthulhu.cthulhu.main()', 'cthulhuprof')

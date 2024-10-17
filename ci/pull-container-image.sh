@@ -12,7 +12,7 @@ CONTAINER_BUILDS=ci/container_builds.yml
 
 if [ ! -f $CONTAINER_BUILDS ]
 then
-    echo "Please run this from the toplevel source directory in orca"
+    echo "Please run this from the toplevel source directory in cthulhu"
     exit 1
 fi
 
@@ -20,7 +20,7 @@ tag=$(grep -e '^  BASE_TAG:' $CONTAINER_BUILDS | head -n 1 | sed -E 's/.*BASE_TA
 full_tag=x86_64-$tag
 echo full_tag=\"$full_tag\"
 
-image_name=registry.gitlab.gnome.org/gnome/orca/opensuse/tumbleweed:$full_tag
+image_name=registry.gitlab.gnome.org/gnome/cthulhu/opensuse/tumbleweed:$full_tag
 
 echo pulling image $image_name
 podman pull $image_name

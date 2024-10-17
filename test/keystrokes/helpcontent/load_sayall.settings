@@ -52,7 +52,7 @@
             "Default", 
             "default"
         ], 
-        "orcaModifierKeys": [
+        "cthulhuModifierKeys": [
             "Insert", 
             "KP_Insert"
         ], 
@@ -109,7 +109,7 @@
     }, 
     "profiles": {
         "default": {
-            "speechServerFactory": "orca.speechdispatcherfactory", 
+            "speechServerFactory": "cthulhu.speechdispatcherfactory", 
             "speechServerInfo": [
                 "Default Synthesizer", 
                 "default"

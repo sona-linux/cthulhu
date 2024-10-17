@@ -1,10 +1,10 @@
-m4_define([orca_version], [45.3])
+m4_define([cthulhu_version], [45.3])
 
 m4_define(pygobject_required_version, 3.18)
 m4_define(atspi_required_version, 2.48)
 m4_define(atkbridge_required_version, 2.26)
 
-AC_INIT([orca],[orca_version],[https://gitlab.gnome.org/GNOME/orca/-/issues/],[orca])
+AC_INIT([cthulhu],[cthulhu_version],[https://gitlab.gnome.org/GNOME/cthulhu/-/issues/],[cthulhu])
 
 AC_CONFIG_MACRO_DIR([m4])
 
@@ -84,46 +84,46 @@ po/Makefile.in
 help/Makefile
 icons/Makefile
 src/Makefile
-src/orca/Makefile
-src/orca/scripts/Makefile
-src/orca/scripts/apps/Makefile
-src/orca/scripts/apps/Banshee/Makefile
-src/orca/scripts/apps/Eclipse/Makefile
-src/orca/scripts/apps/epiphany/Makefile
-src/orca/scripts/apps/evince/Makefile
-src/orca/scripts/apps/evolution/Makefile
-src/orca/scripts/apps/gajim/Makefile
-src/orca/scripts/apps/gcalctool/Makefile
-src/orca/scripts/apps/gedit/Makefile
-src/orca/scripts/apps/gnome-documents/Makefile
-src/orca/scripts/apps/gnome-shell/Makefile
-src/orca/scripts/apps/kwin/Makefile
-src/orca/scripts/apps/notification-daemon/Makefile
-src/orca/scripts/apps/notify-osd/Makefile
-src/orca/scripts/apps/pidgin/Makefile
-src/orca/scripts/apps/soffice/Makefile
-src/orca/scripts/apps/SeaMonkey/Makefile
-src/orca/scripts/apps/smuxi-frontend-gnome/Makefile
-src/orca/scripts/apps/Thunderbird/Makefile
-src/orca/scripts/apps/xfwm4/Makefile
-src/orca/scripts/switcher/Makefile
-src/orca/scripts/terminal/Makefile
-src/orca/scripts/web/Makefile
-src/orca/scripts/toolkits/Makefile
-src/orca/scripts/toolkits/Chromium/Makefile
-src/orca/scripts/toolkits/Gecko/Makefile
-src/orca/scripts/toolkits/J2SE-access-bridge/Makefile
-src/orca/scripts/toolkits/clutter/Makefile
-src/orca/scripts/toolkits/GAIL/Makefile
-src/orca/scripts/toolkits/Qt/Makefile
-src/orca/scripts/toolkits/WebKitGtk/Makefile
-src/orca/scripts/toolkits/gtk/Makefile
-src/orca/backends/Makefile
-src/orca/orca_bin.py
-src/orca/orca_i18n.py
-src/orca/orca_platform.py
+src/cthulhu/Makefile
+src/cthulhu/scripts/Makefile
+src/cthulhu/scripts/apps/Makefile
+src/cthulhu/scripts/apps/Banshee/Makefile
+src/cthulhu/scripts/apps/Eclipse/Makefile
+src/cthulhu/scripts/apps/epiphany/Makefile
+src/cthulhu/scripts/apps/evince/Makefile
+src/cthulhu/scripts/apps/evolution/Makefile
+src/cthulhu/scripts/apps/gajim/Makefile
+src/cthulhu/scripts/apps/gcalctool/Makefile
+src/cthulhu/scripts/apps/gedit/Makefile
+src/cthulhu/scripts/apps/gnome-documents/Makefile
+src/cthulhu/scripts/apps/gnome-shell/Makefile
+src/cthulhu/scripts/apps/kwin/Makefile
+src/cthulhu/scripts/apps/notification-daemon/Makefile
+src/cthulhu/scripts/apps/notify-osd/Makefile
+src/cthulhu/scripts/apps/pidgin/Makefile
+src/cthulhu/scripts/apps/soffice/Makefile
+src/cthulhu/scripts/apps/SeaMonkey/Makefile
+src/cthulhu/scripts/apps/smuxi-frontend-gnome/Makefile
+src/cthulhu/scripts/apps/Thunderbird/Makefile
+src/cthulhu/scripts/apps/xfwm4/Makefile
+src/cthulhu/scripts/switcher/Makefile
+src/cthulhu/scripts/terminal/Makefile
+src/cthulhu/scripts/web/Makefile
+src/cthulhu/scripts/toolkits/Makefile
+src/cthulhu/scripts/toolkits/Chromium/Makefile
+src/cthulhu/scripts/toolkits/Gecko/Makefile
+src/cthulhu/scripts/toolkits/J2SE-access-bridge/Makefile
+src/cthulhu/scripts/toolkits/clutter/Makefile
+src/cthulhu/scripts/toolkits/GAIL/Makefile
+src/cthulhu/scripts/toolkits/Qt/Makefile
+src/cthulhu/scripts/toolkits/WebKitGtk/Makefile
+src/cthulhu/scripts/toolkits/gtk/Makefile
+src/cthulhu/backends/Makefile
+src/cthulhu/cthulhu_bin.py
+src/cthulhu/cthulhu_i18n.py
+src/cthulhu/cthulhu_platform.py
 ])
-AC_CONFIG_COMMANDS([default],[cp src/orca/orca_bin.py src/orca/orca],[])
+AC_CONFIG_COMMANDS([default],[cp src/cthulhu/cthulhu_bin.py src/cthulhu/cthulhu],[])
 AC_OUTPUT
 
 if test "x$brlapi_available" = "xno" ; then

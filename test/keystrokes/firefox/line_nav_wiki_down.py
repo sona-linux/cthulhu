@@ -505,17 +505,17 @@ sequence.append(utils.StartRecordingAction())
 sequence.append(KeyComboAction("Down"))
 sequence.append(utils.AssertPresentationAction(
     "48. Line Down",
-    ["BRAILLE LINE:  'The command to run orca is orca. You can enter this command by pressing Alt+F2'",
-     "     VISIBLE:  'The command to run orca is orca.', cursor=1",
-     "SPEECH OUTPUT: 'The command to run orca is orca. You can enter this command by pressing Alt+F2'"]))
+    ["BRAILLE LINE:  'The command to run cthulhu is cthulhu. You can enter this command by pressing Alt+F2'",
+     "     VISIBLE:  'The command to run cthulhu is cthulhu.', cursor=1",
+     "SPEECH OUTPUT: 'The command to run cthulhu is cthulhu. You can enter this command by pressing Alt+F2'"]))
 
 sequence.append(utils.StartRecordingAction())
 sequence.append(KeyComboAction("Down"))
 sequence.append(utils.AssertPresentationAction(
     "49. Line Down",
-    ["BRAILLE LINE:  'when logged in, waiting for a second or so, then typing orca and pressing return. Orca is'",
+    ["BRAILLE LINE:  'when logged in, waiting for a second or so, then typing cthulhu and pressing return. Orca is'",
      "     VISIBLE:  'when logged in, waiting for a se', cursor=1",
-     "SPEECH OUTPUT: 'when logged in, waiting for a second or so, then typing orca and pressing return. Orca is'"]))
+     "SPEECH OUTPUT: 'when logged in, waiting for a second or so, then typing cthulhu and pressing return. Orca is'"]))
 
 sequence.append(utils.StartRecordingAction())
 sequence.append(KeyComboAction("Down"))
@@ -792,11 +792,11 @@ sequence.append(utils.StartRecordingAction())
 sequence.append(KeyComboAction("Down"))
 sequence.append(utils.AssertPresentationAction(
     "79. Line Down",
-    ["BRAILLE LINE:  '• Mailing list: orca-list@gnome.org (Archives)'",
-     "     VISIBLE:  '• Mailing list: orca-list@gnome.', cursor=1",
+    ["BRAILLE LINE:  '• Mailing list: cthulhu-list@gnome.org (Archives)'",
+     "     VISIBLE:  '• Mailing list: cthulhu-list@gnome.', cursor=1",
      "SPEECH OUTPUT: '•.'",
      "SPEECH OUTPUT: 'Mailing list:'",
-     "SPEECH OUTPUT: 'orca-list@gnome.org'",
+     "SPEECH OUTPUT: 'cthulhu-list@gnome.org'",
      "SPEECH OUTPUT: 'link.'",
      "SPEECH OUTPUT: '('",
      "SPEECH OUTPUT: 'Archives'",
