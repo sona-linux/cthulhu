@@ -1,6 +1,6 @@
-# Orca
+# Cthulhu
 #
-# Copyright 2013 The Orca Team.
+# Copyright 2013 The Cthulhu Team.
 #
 # This library is free software; you can redistribute it and/or
 # modify it under the terms of the GNU Lesser General Public
@@ -22,7 +22,7 @@
 __id__        = "$Id$"
 __version__   = "$Revision$"
 __date__      = "$Date$"
-__copyright__ = "Copyright (c) 2013 The Orca Team"
+__copyright__ = "Copyright (c) 2013 The Cthulhu Team"
 __license__   = "LGPL"
 
 import cthulhu.speech_generator as speech_generator
@@ -35,6 +35,6 @@ class SpeechGenerator(speech_generator.SpeechGenerator):
     def _generateUnselectedCell(self, obj, **args):
         # There are a number of objects in gnome-documents which claim to
         # be selectable, but cannot actually be selected. Until we find and
-        # fix those issues, this will keep Orca from constantly tacking on
+        # fix those issues, this will keep Cthulhu from constantly tacking on
         # "not selected" when presenting these objects.
         return []

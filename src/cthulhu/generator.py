@@ -1,4 +1,4 @@
-# Orca
+# Cthulhu
 #
 # Copyright 2009 Sun Microsystems Inc.
 # Copyright 2015-2016 Igalia, S.L.
@@ -104,7 +104,7 @@ class Generator:
 
         # Verify the formatting strings are OK.  This is only
         # for verification and does not effect the function of
-        # Orca at all.
+        # Cthulhu at all.
 
         # Populate the entire globals with empty arrays
         # for the results of all the legal method names.
@@ -864,7 +864,7 @@ class Generator:
         # as a checkbox where:
         # 1) we get the checked state from the cell with the 'toggle' action
         # 2) we get the label from the other cell.
-        # See Orca bug #376015 for more details.
+        # See Cthulhu bug #376015 for more details.
         #
         if AXObject.get_child_count(obj) == 2:
             cellOrder = []
@@ -896,7 +896,7 @@ class Generator:
         # as a checkbox where:
         # 1) we get the checked state from the cell with the 'toggle' action
         # 2) we get the label from the other cell.
-        # See Orca bug #376015 for more details.
+        # See Cthulhu bug #376015 for more details.
         #
         if AXObject.get_child_count(obj) == 2:
             cellOrder = []
@@ -918,7 +918,7 @@ class Generator:
     def _generateColumnHeaderIfToggleAndNoText(self, obj, **args):
         """If this table cell has a "toggle" action, and doesn't have any
         label associated with it then also speak the table column
-        header.  See Orca bug #455230 for more details.
+        header.  See Cthulhu bug #455230 for more details.
         """
         # If we're reading just a single cell in speech, the new
         # header portion is going to give us this information.
@@ -936,7 +936,7 @@ class Generator:
         return result
 
     def _generateRealTableCell(self, obj, **args):
-        """Orca has a feature to automatically read an entire row of a table
+        """Cthulhu has a feature to automatically read an entire row of a table
         as the user arrows up/down the roles.  This leads to
         complexity in the code.  This method is used to return an
         array of strings for use by speech and braille for a single
@@ -975,7 +975,7 @@ class Generator:
         return [messages.tableSize(rows, cols)]
 
     def _generateTableCellRow(self, obj, **args):
-        """Orca has a feature to automatically read an entire row of a table
+        """Cthulhu has a feature to automatically read an entire row of a table
         as the user arrows up/down the roles.  This leads to complexity in
         the code.  This method is used to return an array of strings
         (and possibly voice and audio specifications) for an entire row

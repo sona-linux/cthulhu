@@ -2,7 +2,7 @@
   <info>
     <link type="guide" xref="index#reviewing"/>
     <link type="next" xref="howto_mouse_review" />
-    <title type="sort">3. Orca Find</title>
+    <title type="sort">3. Cthulhu Find</title>
     <desc>Searching a window for objects</desc>
     <credit type="author">
       <name>Joanmarie Diggs</name>
@@ -12,17 +12,17 @@
       <p>Creative Commons Share Alike 3.0</p>
     </license>
   </info>
-  <title>Orca Find</title>
+  <title>Cthulhu Find</title>
   <p>
-    <app>Orca</app>'s Find feature is a
+    <app>Cthulhu</app>'s Find feature is a
     <link xref="howto_flat_review">Flat-Review</link>-based search designed to
     help you quickly locate objects that are visible on-screen within the
     current window.
   </p>
   <note style="tip">
-    <title>Activating Orca Find</title>
+    <title>Activating Cthulhu Find</title>
       <p>
-        To open the Orca <gui>Find</gui> dialog, use the following command based
+        To open the Cthulhu <gui>Find</gui> dialog, use the following command based
         on your chosen <link xref="howto_keyboard_layout">keyboard layout</link>:
       </p>
       <list>
@@ -31,17 +31,17 @@
         </item>
         <item>
           <p>Laptop:
-            <keyseq><key>Orca Modifier</key><key>Left Bracket</key></keyseq>
+            <keyseq><key>Cthulhu Modifier</key><key>Left Bracket</key></keyseq>
           </p>
         </item>
       </list>
       <p>
         For a list of additional tasks you can perform, see the
-        <link xref="commands_find">Orca Find commands</link>
+        <link xref="commands_find">Cthulhu Find commands</link>
       </p>
   </note>
   <p>
-    When you activate Orca Find, you will be placed in a dialog box.
+    When you activate Cthulhu Find, you will be placed in a dialog box.
   </p>
   <p>
     Here you can specify the following items:
@@ -99,7 +99,7 @@
   </list>
   <p>
     Having performed a search, you can quickly search for the next or previous
-    match without having to return to the Orca Find dialog box.
+    match without having to return to the Cthulhu Find dialog box.
   </p>
   <p>
     Because it is a <link xref="howto_flat_review">Flat Review</link> feature,
@@ -107,6 +107,6 @@
     matching item or text will become the current review item. Note that focus
     within the application will not be modified, nor will the caret be
     repositioned. If you need to accomplish either, please see
-    <link xref="commands_mouse">Orca's Mouse/Pointer-Related Commands</link>.
+    <link xref="commands_mouse">Cthulhu's Mouse/Pointer-Related Commands</link>.
   </p>
 </page>

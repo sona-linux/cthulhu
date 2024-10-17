@@ -1,4 +1,4 @@
-# Orca
+# Cthulhu
 #
 # Copyright 2005-2009 Sun Microsystems Inc.
 #
@@ -17,7 +17,7 @@
 # Free Software Foundation, Inc., Franklin Street, Fifth Floor,
 # Boston MA  02110-1301 USA.
 
-"""Displays a GUI for the user to quit Orca."""
+"""Displays a GUI for the user to quit Cthulhu."""
 
 __id__        = "$Id$"
 __version__   = "$Revision$"
@@ -86,7 +86,7 @@ class GtkBuilderWrapper:
 
     def get_widget(self, attribute):
         """Return the requested widget. This routine has been introduced
-        (and calls to it made by the Orca GtkBuilder sub-classes), to prevent
+        (and calls to it made by the Cthulhu GtkBuilder sub-classes), to prevent
         "No class attribute" pychecker errors caused when using __getattr__.
 
         Arguments:

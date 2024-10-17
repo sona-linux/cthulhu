@@ -1,4 +1,4 @@
-# Orca
+# Cthulhu
 #
 # Copyright 2004-2009 Sun Microsystems Inc.
 # Copyright 2010 Joanmarie Diggs
@@ -201,7 +201,7 @@ class Script(script.Script):
 
         self.inputEventHandlers["shutdownHandler"] = \
             input_event.InputEventHandler(
-                cthulhu.quitOrca,
+                cthulhu.quitCthulhu,
                 cmdnames.QUIT_ORCA)
 
         self.inputEventHandlers["preferencesSettingsHandler"] = \
@@ -631,7 +631,7 @@ class Script(script.Script):
 
         try:
             if self.findCommandRun:
-                # Then the Orca Find dialog has just given up focus
+                # Then the Cthulhu Find dialog has just given up focus
                 # to the original window.  We don't want to speak
                 # the window title, current line, etc.
                 return
@@ -726,7 +726,7 @@ class Script(script.Script):
     ########################################################################
 
     def bypassNextCommand(self, inputEvent=None):
-        """Causes the next keyboard command to be ignored by Orca
+        """Causes the next keyboard command to be ignored by Cthulhu
         and passed along to the current application.
 
         Returns True to indicate the input event has been consumed.
@@ -739,7 +739,7 @@ class Script(script.Script):
 
     def findNext(self, inputEvent):
         """Searches forward for the next instance of the string
-        searched for via the Orca Find dialog.  Other than direction
+        searched for via the Cthulhu Find dialog.  Other than direction
         and the starting point, the search options initially specified
         (case sensitivity, window wrap, and full/partial match) are
         preserved.
@@ -755,7 +755,7 @@ class Script(script.Script):
 
     def findPrevious(self, inputEvent):
         """Searches backwards for the next instance of the string
-        searched for via the Orca Find dialog.  Other than direction
+        searched for via the Cthulhu Find dialog.  Other than direction
         and the starting point, the search options initially specified
         (case sensitivity, window wrap, and full/or partial match) are
         preserved.
@@ -2538,7 +2538,7 @@ class Script(script.Script):
 
     def find(self, query=None):
         """Searches for the specified query.  If no query is specified,
-        it searches for the query specified in the Orca Find dialog.
+        it searches for the query specified in the Cthulhu Find dialog.
 
         Arguments:
         - query: The search query to find.
@@ -2845,7 +2845,7 @@ class Script(script.Script):
             self._sayAllIsInterrupted = False
             self.utilities.clearCachedCommandState()
 
-        if not event.shouldEcho or event.isOrcaModified():
+        if not event.shouldEcho or event.isCthulhuModified():
             return False
 
         role = AXObject.get_role(cthulhu_state.locusOfFocus)
@@ -2862,7 +2862,7 @@ class Script(script.Script):
             return False
 
         braille.displayKeyEvent(event)
-        cthulhuModifierPressed = event.isOrcaModifier() and event.isPressedKey()
+        cthulhuModifierPressed = event.isCthulhuModifier() and event.isPressedKey()
         if event.isCharacterEchoable() and not cthulhuModifierPressed:
             return False
 

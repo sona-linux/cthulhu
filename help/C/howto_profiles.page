@@ -14,14 +14,14 @@
   </info>
   <title>Profiles</title>
   <p>
-    Orca's profiles allow you to save and load multiple configurations so
+    Cthulhu's profiles allow you to save and load multiple configurations so
     that you can quickly access the settings you need.
   </p>
   <steps>
     <title>Saving a New Profile</title>
     <item>
       <p>
-        Get into the <link xref="preferences">Orca Preferences</link> dialog box.
+        Get into the <link xref="preferences">Cthulhu Preferences</link> dialog box.
       </p>
     </item>
     <item>
@@ -49,7 +49,7 @@
     <title>Loading an Existing Profile</title>
     <item>
       <p>
-        Get into the <link xref="preferences">Orca Preferences</link> dialog box.
+        Get into the <link xref="preferences">Cthulhu Preferences</link> dialog box.
       </p>
     </item>
     <item>
@@ -98,7 +98,7 @@
     <title>Changing the <gui>Start-up Profile</gui></title>
     <item>
       <p>
-        Get into the <link xref="preferences">Orca Preferences</link> dialog box.
+        Get into the <link xref="preferences">Cthulhu Preferences</link> dialog box.
       </p>
     </item>
     <item>
@@ -108,7 +108,7 @@
       </p>
     </item>
     <item>
-      <p>Press the <gui>OK</gui> button. The next time you launch <app>Orca</app>,
+      <p>Press the <gui>OK</gui> button. The next time you launch <app>Cthulhu</app>,
          the newly-selected profile will be used.
       </p>
     </item>

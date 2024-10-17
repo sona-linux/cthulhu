@@ -1,4 +1,4 @@
-# Orca
+# Cthulhu
 #
 # Copyright 2005-2009 Sun Microsystems Inc.
 #
@@ -17,7 +17,7 @@
 # Free Software Foundation, Inc., Franklin Street, Fifth Floor,
 # Boston MA  02110-1301 USA.
 
-"""Displays a GUI for the Orca Find window"""
+"""Displays a GUI for the Cthulhu Find window"""
 
 __id__        = "$Id$"
 __version__   = "$Revision$"
@@ -38,10 +38,10 @@ from . import cthulhu_platform
 
 OS = None
 
-class OrcaFindGUI(cthulhu_gtkbuilder.GtkBuilderWrapper):
+class CthulhuFindGUI(cthulhu_gtkbuilder.GtkBuilderWrapper):
 
     def __init__(self, fileName, windowName):
-        """Initialize the Orca configuration GUI.
+        """Initialize the Cthulhu configuration GUI.
 
         Arguments:
         - fileName: name of the GtkBuilder file.
@@ -69,7 +69,7 @@ class OrcaFindGUI(cthulhu_gtkbuilder.GtkBuilderWrapper):
         self.activeScript = cthulhu_state.activeScript
 
     def showGUI(self):
-        """Show the Orca Find dialog. This assumes that the GUI has
+        """Show the Cthulhu Find dialog. This assumes that the GUI has
         already been created.
         """
 
@@ -233,7 +233,7 @@ def showFindUI():
                               cthulhu_platform.package,
                               "ui",
                               "cthulhu-find.ui")
-        OS = OrcaFindGUI(uiFile, "findDialog")
+        OS = CthulhuFindGUI(uiFile, "findDialog")
         OS.init()
 
     OS.showGUI()

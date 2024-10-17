@@ -1,7 +1,7 @@
-# Orca
+# Cthulhu
 #
 # Copyright 2004-2009 Sun Microsystems Inc.
-# Copyright 2010-2013 The Orca Team
+# Copyright 2010-2013 The Cthulhu Team
 #
 # This library is free software; you can redistribute it and/or
 # modify it under the terms of the GNU Lesser General Public
@@ -18,7 +18,7 @@
 # Free Software Foundation, Inc., Franklin Street, Fifth Floor,
 # Boston MA  02110-1301 USA.
 
-"""Command names which Orca presents in speech and/or braille. These
+"""Command names which Cthulhu presents in speech and/or braille. These
 have been put in their own module so that we can present them in
 the correct language when users change the synthesizer language
 on the fly without having to reload a bunch of modules."""
@@ -27,7 +27,7 @@ __id__        = "$Id$"
 __version__   = "$Revision$"
 __date__      = "$Date$"
 __copyright__ = "Copyright (c) 2004-2009 Sun Microsystems Inc." \
-                "Copyright (c) 2010-2013 The Orca Team"
+                "Copyright (c) 2010-2013 The Cthulhu Team"
 __license__   = "LGPL"
 
 from .cthulhu_i18n import _
@@ -36,43 +36,43 @@ from .cthulhu_i18n import _
 #  without clicking on it.             
 ROUTE_POINTER_TO_ITEM = _("Route the pointer to the current item")
 
-# Translators: the 'flat review' feature of Orca allows the blind user to
-# explore the text in a window in a 2D fashion.  That is, Orca treats all
+# Translators: the 'flat review' feature of Cthulhu allows the blind user to
+# explore the text in a window in a 2D fashion.  That is, Cthulhu treats all
 # the text from all objects in a window (e.g., buttons, labels, etc.) as a
 # sequence of words in a sequence of lines.  The flat review feature allows
 # the user to explore this text by the {previous,next} {line,word,character}.
 # Left click means to generate a left mouse button click on the current item.
 LEFT_CLICK_REVIEW_ITEM = _("Perform left click on current flat review item")
 
-# Translators: the 'flat review' feature of Orca allows the blind user to
-# explore the text in a window in a 2D fashion.  That is, Orca treats all
+# Translators: the 'flat review' feature of Cthulhu allows the blind user to
+# explore the text in a window in a 2D fashion.  That is, Cthulhu treats all
 # the text from all objects in a window (e.g., buttons, labels, etc.) as a
 # sequence of words in a sequence of lines.  The flat review feature allows
 # the user to explore this text by the {previous,next} {line,word,character}.
 # Right click means to generate a right mouse button click on the current item.
 RIGHT_CLICK_REVIEW_ITEM = _("Perform right click on current flat review item")
 
-# Translators: the Orca "SayAll" command allows the user to press a key and have
+# Translators: the Cthulhu "SayAll" command allows the user to press a key and have
 # the entire document in a window be automatically spoken to the user. If the
 # user presses any key during a SayAll operation, the speech will be interrupted
 # and the cursor will be positioned at the point where the speech was interrupted.
 SAY_ALL = _("Speak entire document")
 
-# Translators: the 'flat review' feature of Orca allows the user to explore the
-# text in a window in a 2D fashion. That is, Orca treats all the text from all
+# Translators: the 'flat review' feature of Cthulhu allows the user to explore the
+# text in a window in a 2D fashion. That is, Cthulhu treats all the text from all
 # objects in a window (e.g., buttons, labels, etc.) as a sequence of words in a
 # sequence of lines. The flat review feature allows the user to explore this text
 # by the {previous,next} {line,word,character}. This string is the name of a command
-# which causes Orca to speak the entire contents of the window using flat review.
+# which causes Cthulhu to speak the entire contents of the window using flat review.
 SAY_ALL_FLAT_REVIEW = _("Speak entire window using flat review")
 
-# Translators: the "Where Am I" feature of Orca allows a user to press a key and
+# Translators: the "Where Am I" feature of Cthulhu allows a user to press a key and
 # then have information about their current context spoken and brailled to them.
 # For example, the information may include the name of the current pushbutton
 # with focus as well as its mnemonic.
 WHERE_AM_I_BASIC = _("Perform the basic Where Am I operation")
 
-# Translators: the "Where Am I" feature of Orca allows a user to press a key and
+# Translators: the "Where Am I" feature of Cthulhu allows a user to press a key and
 # then have information about their current context spoken and brailled to them.
 # For example, the information may include the name of the current pushbutton
 # with focus as well as its mnemonic.
@@ -103,101 +103,101 @@ PRESENT_STATUS_BAR = _("Present the status bar")
 # displayed in braille.
 PRESENT_TITLE = _("Present the title bar")
 
-# Translators: the Orca "Find" dialog allows a user to search for text in a
+# Translators: the Cthulhu "Find" dialog allows a user to search for text in a
 # window and then move focus to that text. For example, they may want to find
 # the "OK" button.
 SHOW_FIND_GUI = _("Open the Find dialog")
 
-# Translators: Orca has a command which presents a menu with accessible actions
+# Translators: Cthulhu has a command which presents a menu with accessible actions
 # that can be performed on the current object. This is the name of that command.
 SHOW_ACTIONS_MENU = _("Show actions menu")
 
-# Translators: the Orca "Find" dialog allows a user to search for text in a
+# Translators: the Cthulhu "Find" dialog allows a user to search for text in a
 # window and then move focus to that text. For example, they may want to find
 # the "OK" button. This string is used for finding the next occurrence of a
 # string.
 FIND_NEXT = _("Search for the next instance of a string")
 
-# Translators: the Orca "Find" dialog allows a user to search for text in a
+# Translators: the Cthulhu "Find" dialog allows a user to search for text in a
 # window and then move focus to that text. For example, they may want to find
 # the "OK" button. This string is used for finding the previous occurrence of a
 # string.
 FIND_PREVIOUS = _("Search for the previous instance of a string")
 
-# Translators: the 'flat review' feature of Orca allows the blind user to
-# explore the text in a window in a 2D fashion.  That is, Orca treats all
+# Translators: the 'flat review' feature of Cthulhu allows the blind user to
+# explore the text in a window in a 2D fashion.  That is, Cthulhu treats all
 # the text from all objects in a window (e.g., buttons, labels, etc.) as a
 # sequence of words in a sequence of lines.  The flat review feature allows
 # the user to explore this text by the {previous,next} {line,word,character}.
 TOGGLE_FLAT_REVIEW = _("Enter and exit flat review mode")
 
-# Translators: the 'flat review' feature of Orca allows the blind user to
-# explore the text in a window in a 2D fashion.  That is, Orca treats all
+# Translators: the 'flat review' feature of Cthulhu allows the blind user to
+# explore the text in a window in a 2D fashion.  That is, Cthulhu treats all
 # the text from all objects in a window (e.g., buttons, labels, etc.) as a
 # sequence of words in a sequence of lines.  The flat review feature allows
 # the user to explore this text by the {previous,next} {line,word,character}.
 # This switch allows the user to restrict the flat review function to a specific object.
 TOGGLE_RESTRICT_FLAT_REVIEW = _("Toggle restricting flat review to the current object")
 
-# Translators: the 'flat review' feature of Orca allows the blind user to
-# explore the text in a window in a 2D fashion.  That is, Orca treats all
+# Translators: the 'flat review' feature of Cthulhu allows the blind user to
+# explore the text in a window in a 2D fashion.  That is, Cthulhu treats all
 # the text from all objects in a window (e.g., buttons, labels, etc.) as a
 # sequence of words in a sequence of lines.  The flat review feature allows
 # the user to explore this text by the {previous,next} {line,word,character}.
 # The home position is the beginning of the content in the window.
 REVIEW_HOME = _("Move flat review to the home position")
 
-# Translators: the 'flat review' feature of Orca allows the blind user to
-# explore the text in a window in a 2D fashion.  That is, Orca treats all
+# Translators: the 'flat review' feature of Cthulhu allows the blind user to
+# explore the text in a window in a 2D fashion.  That is, Cthulhu treats all
 # the text from all objects in a window (e.g., buttons, labels, etc.) as a
 # sequence of words in a sequence of lines.  The flat review feature allows
 # the user to explore this text by the {previous,next} {line,word,character}.
 # The home position is the last bit of information in the window.
 REVIEW_END = _("Move flat review to the end position")
 
-# Translators: the 'flat review' feature of Orca allows the blind user to
-# explore the text in a window in a 2D fashion.  That is, Orca treats all
+# Translators: the 'flat review' feature of Cthulhu allows the blind user to
+# explore the text in a window in a 2D fashion.  That is, Cthulhu treats all
 # the text from all objects in a window (e.g., buttons, labels, etc.) as a
 # sequence of words in a sequence of lines.  The flat review feature allows
 # the user to explore this text by the {previous,next} {line,word,character}.
 REVIEW_PREVIOUS_LINE = \
     _("Move flat review to the beginning of the previous line")
 
-# Translators: the 'flat review' feature of Orca allows the blind user to
-# explore the text in a window in a 2D fashion.  That is, Orca treats all
+# Translators: the 'flat review' feature of Cthulhu allows the blind user to
+# explore the text in a window in a 2D fashion.  That is, Cthulhu treats all
 # the text from all objects in a window (e.g., buttons, labels, etc.) as a
 # sequence of words in a sequence of lines.  The flat review feature allows
 # the user to explore this text by the {previous,next} {line,word,character}.
 REVIEW_CURRENT_LINE = _("Speak the current flat review line")
 
-# Translators: the 'flat review' feature of Orca allows the blind user to
-# explore the text in a window in a 2D fashion.  That is, Orca treats all
+# Translators: the 'flat review' feature of Cthulhu allows the blind user to
+# explore the text in a window in a 2D fashion.  That is, Cthulhu treats all
 # the text from all objects in a window (e.g., buttons, labels, etc.) as a
 # sequence of words in a sequence of lines.  The flat review feature allows
 # the user to explore this text by the {previous,next} {line,word,character}.
-# This particular command will cause Orca to spell the current line character
+# This particular command will cause Cthulhu to spell the current line character
 # by character.
 REVIEW_SPELL_CURRENT_LINE = _("Spell the current flat review line")
 
-# Translators: the 'flat review' feature of Orca allows the blind user to
-# explore the text in a window in a 2D fashion.  That is, Orca treats all
+# Translators: the 'flat review' feature of Cthulhu allows the blind user to
+# explore the text in a window in a 2D fashion.  That is, Cthulhu treats all
 # the text from all objects in a window (e.g., buttons, labels, etc.) as a
 # sequence of words in a sequence of lines.  The flat review feature allows
 # the user to explore this text by the {previous,next} {line,word,character}.
-# This particular command will cause Orca to spell the current line character
+# This particular command will cause Cthulhu to spell the current line character
 # by character phonetically, saying "Alpha" for "a", "Bravo" for "b" and so on.
 REVIEW_PHONETIC_CURRENT_LINE = \
     _("Phonetically spell the current flat review line")
 
-# Translators: the 'flat review' feature of Orca allows the blind user to
-# explore the text in a window in a 2D fashion.  That is, Orca treats all
+# Translators: the 'flat review' feature of Cthulhu allows the blind user to
+# explore the text in a window in a 2D fashion.  That is, Cthulhu treats all
 # the text from all objects in a window (e.g., buttons, labels, etc.) as a
 # sequence of words in a sequence of lines.  The flat review feature allows
 # the user to explore this text by the {previous,next} {line,word,character}.
 REVIEW_NEXT_LINE = _("Move flat review to the beginning of the next line")
 
-# Translators: the 'flat review' feature of Orca allows the blind user to
-# explore the text in a window in a 2D fashion.  That is, Orca treats all
+# Translators: the 'flat review' feature of Cthulhu allows the blind user to
+# explore the text in a window in a 2D fashion.  That is, Cthulhu treats all
 # the text from all objects in a window (e.g., buttons, labels, etc.) as a
 # sequence of words in a sequence of lines.  The flat review feature allows
 # the user to explore this text by the {previous,next} {line,word,character}.
@@ -205,36 +205,36 @@ REVIEW_NEXT_LINE = _("Move flat review to the beginning of the next line")
 # will wrap across lines if necessary).
 REVIEW_PREVIOUS_ITEM = _("Move flat review to the previous item or word")
 
-# Translators: the 'flat review' feature of Orca allows the blind user to
-# explore the text in a window in a 2D fashion.  That is, Orca treats all
+# Translators: the 'flat review' feature of Cthulhu allows the blind user to
+# explore the text in a window in a 2D fashion.  That is, Cthulhu treats all
 # the text from all objects in a window (e.g., buttons, labels, etc.) as a
 # sequence of words in a sequence of lines.  The flat review feature allows
 # the user to explore this text by the {previous,next} {line,word,character}.
 # This command will speak the current word or item.
 REVIEW_CURRENT_ITEM = _("Speak the current flat review item or word")
 
-# Translators: the 'flat review' feature of Orca allows the blind user to
-# explore the text in a window in a 2D fashion.  That is, Orca treats all
+# Translators: the 'flat review' feature of Cthulhu allows the blind user to
+# explore the text in a window in a 2D fashion.  That is, Cthulhu treats all
 # the text from all objects in a window (e.g., buttons, labels, etc.) as a
 # sequence of words in a sequence of lines.  The flat review feature allows
 # the user to explore this text by the {previous,next} {line,word,character}.
-# This particular command will cause Orca to spell the current word or item
+# This particular command will cause Cthulhu to spell the current word or item
 # character by character.
 REVIEW_SPELL_CURRENT_ITEM = _("Spell the current flat review item or word")
 
-# Translators: the 'flat review' feature of Orca allows the blind user to
-# explore the text in a window in a 2D fashion.  That is, Orca treats all
+# Translators: the 'flat review' feature of Cthulhu allows the blind user to
+# explore the text in a window in a 2D fashion.  That is, Cthulhu treats all
 # the text from all objects in a window (e.g., buttons, labels, etc.) as a
 # sequence of words in a sequence of lines.  The flat review feature allows
 # the user to explore this text by the {previous,next} {line,word,character}.
-# This particular command will cause Orca to spell the current word or item
+# This particular command will cause Cthulhu to spell the current word or item
 # character by character phonetically, saying "Alpha" for "a", "Bravo" for "b"
 # and so on.
 REVIEW_PHONETIC_CURRENT_ITEM = \
     _("Phonetically spell the current flat review item or word")
 
-# Translators: the 'flat review' feature of Orca allows the blind user to
-# explore the text in a window in a 2D fashion.  That is, Orca treats all
+# Translators: the 'flat review' feature of Cthulhu allows the blind user to
+# explore the text in a window in a 2D fashion.  That is, Cthulhu treats all
 # the text from all objects in a window (e.g., buttons, labels, etc.) as a
 # sequence of words in a sequence of lines.  The flat review feature allows
 # the user to explore this text by the {previous,next} {line,word,character}.
@@ -242,8 +242,8 @@ REVIEW_PHONETIC_CURRENT_ITEM = \
 # will wrap across lines if necessary).
 REVIEW_NEXT_ITEM = _("Move flat review to the next item or word")
 
-# Translators: the 'flat review' feature of Orca allows the blind user to
-# explore the text in a window in a 2D fashion.  That is, Orca treats all
+# Translators: the 'flat review' feature of Cthulhu allows the blind user to
+# explore the text in a window in a 2D fashion.  That is, Cthulhu treats all
 # the text from all objects in a window (e.g., buttons, labels, etc.) as a
 # sequence of words in a sequence of lines.  The flat review feature allows
 # the user to explore this text by the {previous,next} {line,word,character}.
@@ -251,8 +251,8 @@ REVIEW_NEXT_ITEM = _("Move flat review to the next item or word")
 # line upward on the screen.
 REVIEW_ABOVE = _("Move flat review to the word above the current word")
 
-# Translators: the 'flat review' feature of Orca allows the blind user to
-# explore the text in a window in a 2D fashion.  That is, Orca treats all
+# Translators: the 'flat review' feature of Cthulhu allows the blind user to
+# explore the text in a window in a 2D fashion.  That is, Cthulhu treats all
 # the text from all objects in a window (e.g., buttons, labels, etc.) as a
 # sequence of words in a sequence of lines.  The flat review feature allows
 # the user to explore this text by the {previous,next} {line,word,character}.
@@ -261,8 +261,8 @@ REVIEW_ABOVE = _("Move flat review to the word above the current word")
 # will speak the text associated with the object.
 REVIEW_CURRENT_ACCESSIBLE = _("Speak the current flat review object")
 
-# Translators: the 'flat review' feature of Orca allows the blind user to
-# explore the text in a window in a 2D fashion.  That is, Orca treats all
+# Translators: the 'flat review' feature of Cthulhu allows the blind user to
+# explore the text in a window in a 2D fashion.  That is, Cthulhu treats all
 # the text from all objects in a window (e.g., buttons, labels, etc.) as a
 # sequence of words in a sequence of lines.  The flat review feature allows
 # the user to explore this text by the {previous,next} {line,word,character}.
@@ -270,8 +270,8 @@ REVIEW_CURRENT_ACCESSIBLE = _("Speak the current flat review object")
 # line downward on the screen.
 REVIEW_BELOW = _("Move flat review to the word below the current word")
 
-# Translators: the 'flat review' feature of Orca allows the blind user to
-# explore the text in a window in a 2D fashion.  That is, Orca treats all
+# Translators: the 'flat review' feature of Cthulhu allows the blind user to
+# explore the text in a window in a 2D fashion.  That is, Cthulhu treats all
 # the text from all objects in a window (e.g., buttons, labels, etc.) as a
 # sequence of words in a sequence of lines.  The flat review feature allows
 # the user to explore this text by the {previous,next} {line,word,character}.
@@ -279,36 +279,36 @@ REVIEW_BELOW = _("Move flat review to the word below the current word")
 # will wrap across lines if necessary).
 REVIEW_PREVIOUS_CHARACTER = _("Move flat review to the previous character")
 
-# Translators: the 'flat review' feature of Orca allows the blind user to
-# explore the text in a window in a 2D fashion.  That is, Orca treats all
+# Translators: the 'flat review' feature of Cthulhu allows the blind user to
+# explore the text in a window in a 2D fashion.  That is, Cthulhu treats all
 # the text from all objects in a window (e.g., buttons, labels, etc.) as a
 # sequence of words in a sequence of lines.  The flat review feature allows
 # the user to explore this text by the {previous,next} {line,word,character}.
 # This command will speak the current character
 REVIEW_CURRENT_CHARACTER = _("Speak the current flat review character")
 
-# Translators: the 'flat review' feature of Orca allows the blind user to
-# explore the text in a window in a 2D fashion.  That is, Orca treats all
+# Translators: the 'flat review' feature of Cthulhu allows the blind user to
+# explore the text in a window in a 2D fashion.  That is, Cthulhu treats all
 # the text from all objects in a window (e.g., buttons, labels, etc.) as a
 # sequence of words in a sequence of lines.  The flat review feature allows
 # the user to explore this text by the {previous,next} {line,word,character}.
-# This particular command will cause Orca to present the character phonetically,
+# This particular command will cause Cthulhu to present the character phonetically,
 # saying "Alpha" for "a", "Bravo" for "b" and so on.
 REVIEW_SPELL_CURRENT_CHARACTER = \
     _("Phonetically speak the current flat review character")
 
-# Translators: the 'flat review' feature of Orca allows the blind user to
-# explore the text in a window in a 2D fashion.  That is, Orca treats all
+# Translators: the 'flat review' feature of Cthulhu allows the blind user to
+# explore the text in a window in a 2D fashion.  That is, Cthulhu treats all
 # the text from all objects in a window (e.g., buttons, labels, etc.) as a
 # sequence of words in a sequence of lines.  The flat review feature allows
 # the user to explore this text by the {previous,next} {line,word,character}.
-# This particular command will cause Orca to present the character's unicode
+# This particular command will cause Cthulhu to present the character's unicode
 # value.
 REVIEW_UNICODE_CURRENT_CHARACTER = \
     _("Speak unicode value of the current flat review character")
 
-# Translators: the 'flat review' feature of Orca allows the blind user to
-# explore the text in a window in a 2D fashion.  That is, Orca treats all
+# Translators: the 'flat review' feature of Cthulhu allows the blind user to
+# explore the text in a window in a 2D fashion.  That is, Cthulhu treats all
 # the text from all objects in a window (e.g., buttons, labels, etc.) as a
 # sequence of words in a sequence of lines.  The flat review feature allows
 # the user to explore this text by the {previous,next} {line,word,character}.
@@ -316,24 +316,24 @@ REVIEW_UNICODE_CURRENT_CHARACTER = \
 # will wrap across lines if necessary).
 REVIEW_NEXT_CHARACTER = _("Move flat review to the next character")
 
-# Translators: the 'flat review' feature of Orca allows the blind user to
-# explore the text in a window in a 2D fashion.  That is, Orca treats all
+# Translators: the 'flat review' feature of Cthulhu allows the blind user to
+# explore the text in a window in a 2D fashion.  That is, Cthulhu treats all
 # the text from all objects in a window (e.g., buttons, labels, etc.) as a
 # sequence of words in a sequence of lines.  The flat review feature allows
 # the user to explore this text by the {previous,next} {line,word,character}.
 # This command will move to and present the end of the line.
 REVIEW_END_OF_LINE = _("Move flat review to the end of the line")
 
-# Translators: the 'flat review' feature of Orca allows the blind user to
-# explore the text in a window in a 2D fashion.  That is, Orca treats all
+# Translators: the 'flat review' feature of Cthulhu allows the blind user to
+# explore the text in a window in a 2D fashion.  That is, Cthulhu treats all
 # the text from all objects in a window (e.g., buttons, labels, etc.) as a
 # sequence of words in a sequence of lines.  The flat review feature allows
 # the user to explore this text by the {previous,next} {line,word,character}.
 # The bottom left is the bottom left of the window currently being reviewed.
 REVIEW_BOTTOM_LEFT = _("Move flat review to the bottom left")
 
-# Translators: the 'flat review' feature of Orca allows the blind user to
-# explore the text in a window in a 2D fashion.  That is, Orca treats all
+# Translators: the 'flat review' feature of Cthulhu allows the blind user to
+# explore the text in a window in a 2D fashion.  That is, Cthulhu treats all
 # the text from all objects in a window (e.g., buttons, labels, etc.) as a
 # sequence of words in a sequence of lines.  The flat review feature allows
 # the user to explore this text by the {previous,next} {line,word,character}.
@@ -341,8 +341,8 @@ REVIEW_BOTTOM_LEFT = _("Move flat review to the bottom left")
 # clipboard.
 FLAT_REVIEW_COPY = _("Copy the contents under flat review to the clipboard")
 
-# Translators: the 'flat review' feature of Orca allows the blind user to
-# explore the text in a window in a 2D fashion.  That is, Orca treats all
+# Translators: the 'flat review' feature of Cthulhu allows the blind user to
+# explore the text in a window in a 2D fashion.  That is, Cthulhu treats all
 # the text from all objects in a window (e.g., buttons, labels, etc.) as a
 # sequence of words in a sequence of lines.  The flat review feature allows
 # the user to explore this text by the {previous,next} {line,word,character}.
@@ -351,8 +351,8 @@ FLAT_REVIEW_COPY = _("Copy the contents under flat review to the clipboard")
 FLAT_REVIEW_APPEND = \
     _("Append the contents under flat review to the clipboard")
 
-# Translators: the 'flat review' feature of Orca allows the blind user to
-# explore the text in a window in a 2D fashion.  That is, Orca treats all
+# Translators: the 'flat review' feature of Cthulhu allows the blind user to
+# explore the text in a window in a 2D fashion.  That is, Cthulhu treats all
 # the text from all objects in a window (e.g., buttons, labels, etc.) as a
 # sequence of words in a sequence of lines.  The flat review feature allows
 # the user to explore this text by the {previous,next} {line,word,character}.
@@ -375,20 +375,20 @@ READ_CHAR_ATTRIBUTES = \
 
 # Translators: a refreshable braille display is an external hardware device that
 # presents braille characters to the user. There are a limited number of cells
-# on the display (typically 40 cells).  Orca provides the feature to build up a
+# on the display (typically 40 cells).  Cthulhu provides the feature to build up a
 # longer logical line and allow the user to press buttons on the braille display
 # so they can pan left and right over this line.
 PAN_BRAILLE_LEFT = _("Pan the braille display to the left")
 
 # Translators: a refreshable braille display is an external hardware device that
 # presents braille characters to the user. There are a limited number of cells
-# on the display (typically 40 cells).  Orca provides the feature to build up a
+# on the display (typically 40 cells).  Cthulhu provides the feature to build up a
 # longer logical line and allow the user to press buttons on the braille display
 # so they can pan left and right over this line.
 PAN_BRAILLE_RIGHT = _("Pan the braille display to the right")
 
-# Translators: the 'flat review' feature of Orca allows the blind user to
-# explore the text in a window in a 2D fashion.  That is, Orca treats all
+# Translators: the 'flat review' feature of Cthulhu allows the blind user to
+# explore the text in a window in a 2D fashion.  That is, Cthulhu treats all
 # the text from all objects in a window (e.g., buttons, labels, etc.) as a
 # sequence of words in a sequence of lines.  The flat review feature allows
 # the user to explore this text by the {previous,next} {line,word,character}.
@@ -414,10 +414,10 @@ PROCESS_BRAILLE_CUT_BEGIN = _("Mark the beginning of a text selection")
 # Translators: this is used to indicate the end point of a text selection.
 PROCESS_BRAILLE_CUT_LINE = _("Mark the end of a text selection")
 
-# Translators: Orca has a "Learn Mode" that will allow the user to type any key
+# Translators: Cthulhu has a "Learn Mode" that will allow the user to type any key
 # on the keyboard and hear what the effects of that key would be. The effects
-# might be what Orca would do if it had a handler for the particular key
-# combination, or they might just be to echo the name of the key if Orca doesn't
+# might be what Cthulhu would do if it had a handler for the particular key
+# combination, or they might just be to echo the name of the key if Cthulhu doesn't
 # have a handler.
 ENTER_LEARN_MODE = _("Enter learn mode.  Press escape to exit learn mode")
 
@@ -445,67 +445,67 @@ INCREASE_SPEECH_VOLUME = _("Increase the speech volume")
 # speech synthesis engine will generate speech.
 DECREASE_SPEECH_VOLUME = _("Decrease the speech volume")
 
-# Translators: Orca allows the user to turn speech synthesis on or off.
+# Translators: Cthulhu allows the user to turn speech synthesis on or off.
 #  We call it 'silencing'.
 TOGGLE_SPEECH = _("Toggle the silencing of speech")
 
-# Translators: Orca's verbosity levels control how much (or how little)
-# Orca will speak when presenting objects as the user navigates within
+# Translators: Cthulhu's verbosity levels control how much (or how little)
+# Cthulhu will speak when presenting objects as the user navigates within
 # applications and reads content. The levels can be toggled via command.
 # This string describes that command.
 TOGGLE_SPEECH_VERBOSITY = _("Toggle speech verbosity level")
 
 # Translators: this string is associated with the keyboard shortcut to quit
-# Orca.
+# Cthulhu.
 QUIT_ORCA = _("Quit the screen reader")
 
 # Translators: the preferences configuration dialog is the dialog that allows
-# users to set their preferences for Orca.
+# users to set their preferences for Cthulhu.
 SHOW_PREFERENCES_GUI = _("Display the preferences configuration dialog")
 
 # Translators: the preferences configuration dialog is the dialog that allows
-# users to set their preferences for a specific application within Orca.
+# users to set their preferences for a specific application within Cthulhu.
 SHOW_APP_PREFERENCES_GUI = \
     _("Display the application preferences configuration dialog")
 
-# Translators: Orca allows the user to enable/disable speaking of indentation
+# Translators: Cthulhu allows the user to enable/disable speaking of indentation
 # and justification.
 TOGGLE_SPOKEN_INDENTATION_AND_JUSTIFICATION = \
     _("Toggle the speaking of indentation and justification")
 
-# Translators: Orca has a setting through which users can control how a number is
+# Translators: Cthulhu has a setting through which users can control how a number is
 # spoken. The options are digits ("1 2 3") and words ("one hundred and twenty
-# three"). This string to be translated refers to an Orca command for quickly
+# three"). This string to be translated refers to an Cthulhu command for quickly
 # toggling between the two options.
 CHANGE_NUMBER_STYLE = _("Change spoken number style")
 
-# Translators: Orca allows users to cycle through punctuation levels. None,
+# Translators: Cthulhu allows users to cycle through punctuation levels. None,
 # some, most, or all, punctuation will be spoken.
 CYCLE_PUNCTUATION_LEVEL = _("Cycle to the next speaking of punctuation level")
 
-# Translators: Orca allows users to cycle through the speech synthesizers
+# Translators: Cthulhu allows users to cycle through the speech synthesizers
 # available on their system, such as espeak, voxin, mbrola, etc. This string
 # is the description of the command.
 CYCLE_SYNTHESIZER = _("Cycle to the next speech synthesizer")
 
-# Translators: Orca has a feature whereby users can set up different "profiles,"
+# Translators: Cthulhu has a feature whereby users can set up different "profiles,"
 # which are collection of settings which apply to a given task, such as a
 # "Spanish" profile which would use Spanish text-to-speech and Spanish braille
 # and selected when reading Spanish content. This string to be translated refers
-# to an Orca command which makes it possible for users to quickly cycle amongst
+# to an Cthulhu command which makes it possible for users to quickly cycle amongst
 # their saved profiles without having to get into a GUI.
 CYCLE_SETTINGS_PROFILE = _("Cycle to the next settings profile")
 
-# Translators: Orca uses Speech Dispatcher to present content to users via text-
+# Translators: Cthulhu uses Speech Dispatcher to present content to users via text-
 # to-speech. Speech Dispatcher has a feature to control how capital letters are
 # presented: Do nothing at all, say the word 'capital' prior to presenting a
 # capital letter, or play a tone which Speech Dispatcher refers to as a sound
-# 'icon'. This string to be translated refers to an Orca command which makes it
+# 'icon'. This string to be translated refers to an Cthulhu command which makes it
 # possible for users to quickly cycle amongst these alternatives without having
 # to get into a GUI.
 CYCLE_CAPITALIZATION_STYLE = _("Cycle to the next capitalization style")
 
-# Translators: Orca has an "echo" setting which allows the user to configure
+# Translators: Cthulhu has an "echo" setting which allows the user to configure
 # what is spoken in response to a key press. Given a user who typed "Hello
 # world.":
 # - key echo: "H e l l o space w o r l d period"
@@ -517,9 +517,9 @@ CYCLE_CAPITALIZATION_STYLE = _("Cycle to the next capitalization style")
 # choose which type of echo is being used.
 CYCLE_KEY_ECHO = _("Cycle to the next key echo level")
 
-# Translators: this is a debug message that Orca users will not normally see. It
+# Translators: this is a debug message that Cthulhu users will not normally see. It
 # describes a debug routine that allows the user to adjust the level of debug
-# information that Orca generates at run time.
+# information that Cthulhu generates at run time.
 CYCLE_DEBUG_LEVEL = _("Cycle the debug level at run time")
 
 # Translators: this command announces information regarding the relationship of
@@ -554,58 +554,58 @@ BOOKMARK_ADD = _("Add bookmark")
 # to disk.
 BOOKMARK_SAVE = _("Save bookmarks")
 
-# Translators: Orca allows the item under the pointer to be spoken. This toggles
+# Translators: Cthulhu allows the item under the pointer to be spoken. This toggles
 # the feature without the need to get into a GUI.
 MOUSE_REVIEW_TOGGLE = _("Toggle mouse review mode")
 
-# Translators: Orca has a command to present the current time in speech and in
+# Translators: Cthulhu has a command to present the current time in speech and in
 # braille.
 PRESENT_CURRENT_TIME = _("Present current time")
 
-# Translators: Orca has a command to present the current date in speech and in
+# Translators: Cthulhu has a command to present the current date in speech and in
 # braille.
 PRESENT_CURRENT_DATE = _("Present current date")
 
-# Translators: Orca has a command to present the pixel size and location of
+# Translators: Cthulhu has a command to present the pixel size and location of
 # the current object. This string is how this command is described in the list
 # of keyboard shortcuts.
 PRESENT_SIZE_AND_POSITION = _("Present size and location of current object")
 
-# Translators: Orca normally intercepts all keyboard commands and only passes
-# them along to the current application when they are not Orca commands. This
+# Translators: Cthulhu normally intercepts all keyboard commands and only passes
+# them along to the current application when they are not Cthulhu commands. This
 # command causes the next command issued to be passed along to the current
-# application, bypassing Orca's interception of it.
+# application, bypassing Cthulhu's interception of it.
 BYPASS_NEXT_COMMAND = \
     _("Pass the next command on to the current application")
 
-# Translators: Orca has a command to review previous chat room messages in
+# Translators: Cthulhu has a command to review previous chat room messages in
 # speech and braille. This string to be translated is associated with the
 # keyboard commands used to review those previous messages.
 CHAT_PREVIOUS_MESSAGE = _("Speak and braille a previous chat room message")
 
 # Translators: In chat applications, it is often possible to see that a "buddy"
 # is typing currently (e.g. via a keyboard icon or status text). Some users like
-# to have this typing status announced by Orca; others find that announcement
-# unpleasant. Therefore, it is a setting in Orca. This string to be translated
+# to have this typing status announced by Cthulhu; others find that announcement
+# unpleasant. Therefore, it is a setting in Cthulhu. This string to be translated
 # is associated with the command to toggle typing status presentation on or off.
 CHAT_TOGGLE_BUDDY_TYPING = \
     _("Toggle whether we announce when our buddies are typing")
 
-# Translators: Orca has a command to review previous chat room messages in
+# Translators: Cthulhu has a command to review previous chat room messages in
 # speech and braille. Some users prefer to have this message history combined
 # (e.g. the last ten messages which came in, no matter what room they came
 # from). Other users prefer to have specific room history (e.g. the last ten
-# messages from #a11y). Therefore, this is a setting in Orca. This string to be
+# messages from #a11y). Therefore, this is a setting in Cthulhu. This string to be
 # translated is associated with the command to toggle specific room history on
 # or off.
 CHAT_TOGGLE_MESSAGE_HISTORIES = \
     _("Toggle whether we provide chat room specific message " \
       "histories")
 
-# Translators: In chat applications, Orca automatically presents incoming
+# Translators: In chat applications, Cthulhu automatically presents incoming
 # messages in speech and braille. If a user is in multiple conversations or
 # channels at the same time, it can be confusing to know what room or channel
-# a given message came from just from hearing/reading it. For this reason, Orca
+# a given message came from just from hearing/reading it. For this reason, Cthulhu
 # has an option to present the name of the room first ("#a11y <joanie> hello!"
 # instead of "<joanie> hello!"). This string to be translated is associated with
 # the command to toggle room name presentation on or off.
@@ -679,19 +679,19 @@ BRAILLE_CUT_BEGIN = _("Cut Begin")
 # consoles, the act of copying text is erroneously called a "cut" operation.
 BRAILLE_CUT_LINE = _("Cut Line")
 
-# Translators: this is a command which causes Orca to present the last received
+# Translators: this is a command which causes Cthulhu to present the last received
 # notification message.
 NOTIFICATION_MESSAGES_LAST = _("Present last notification message")
 
-# Translators: this is a command which causes Orca to present a list of all the
+# Translators: this is a command which causes Cthulhu to present a list of all the
 # notification messages received.
 NOTIFICATION_MESSAGES_LIST = _("Present notification messages list")
 
-# Translators: this is a command which causes Orca to present the previous
+# Translators: this is a command which causes Cthulhu to present the previous
 # notification message.
 NOTIFICATION_MESSAGES_PREVIOUS = _("Present previous notification message")
 
-# Translators: this is a command which causes Orca to present the next
+# Translators: this is a command which causes Cthulhu to present the next
 # notification message.
 NOTIFICATION_MESSAGES_NEXT = _("Present next notification message")
 
@@ -732,13 +732,13 @@ CARET_NAVIGATION_NEXT_OBJECT = _("Go to the next object")
 CARET_NAVIGATION_PREV_OBJECT = _("Go to the previous object")
 
 # Translators: this is for causing a collapsed combo box which was reached
-# by Orca's caret navigation to be expanded.
+# by Cthulhu's caret navigation to be expanded.
 CARET_NAVIGATION_EXPAND_COMBO_BOX = \
     _("Cause the current combo box to be expanded")
 
 # Translators: Gecko native caret navigation is where Firefox (or Thunderbird)
 # itself controls how the arrow keys move the caret around HTML content. It's
-# often broken, so Orca needs to provide its own support. As such, Orca offers
+# often broken, so Cthulhu needs to provide its own support. As such, Cthulhu offers
 # the user the ability to toggle which application is controlling the caret.
 CARET_NAVIGATION_TOGGLE = \
     _("Switch between native and screen-reader caret navigation")
@@ -747,7 +747,7 @@ CARET_NAVIGATION_TOGGLE = \
 # updated, e.g. stock ticker. http://www.w3.org/TR/wai-aria/terms#def_liveregion
 # The "politeness" level is an indication of when the user wishes to be notified
 # about a change to live region content. Examples include: never ("off"), when
-# idle ("polite"), and when there is a change ("assertive"). Orca has several
+# idle ("polite"), and when there is a change ("assertive"). Cthulhu has several
 # features to facilitate accessing live regions. This string refers to a command
 # to cycle through the different "politeness" levels.
 LIVE_REGIONS_ADVANCE_POLITENESS = _("Advance live region politeness setting")
@@ -756,7 +756,7 @@ LIVE_REGIONS_ADVANCE_POLITENESS = _("Advance live region politeness setting")
 # updated, e.g. stock ticker. http://www.w3.org/TR/wai-aria/terms#def_liveregion
 # The "politeness" level is an indication of when the user wishes to be notified
 # about a change to live region content. Examples include: never ("off"), when
-# idle ("polite"), and when there is a change ("assertive"). Orca has several
+# idle ("polite"), and when there is a change ("assertive"). Cthulhu has several
 # features to facilitate accessing live regions. This string refers to a command
 # to turn off live regions by default.
 LIVE_REGIONS_SET_POLITENESS_OFF = \
@@ -770,12 +770,12 @@ LIVE_REGIONS_REVIEW = _("Review live region announcement")
 
 # Translators: A live region is an area of a web page that is periodically
 # updated, e.g. stock ticker. http://www.w3.org/TR/wai-aria/terms#def_liveregion
-# This string refers to an Orca command which allows the user to toggle whether
-# or not Orca pays attention to changes in live regions. Note that turning off
+# This string refers to an Cthulhu command which allows the user to toggle whether
+# or not Cthulhu pays attention to changes in live regions. Note that turning off
 # monitoring of live events is NOT the same as turning the politeness level
 # to "off". The user can opt to have no notifications presented (politeness
 # level of "off") and still manually review recent updates to live regions via
-# Orca commands for doing so -- as long as the monitoring of live regions is
+# Cthulhu commands for doing so -- as long as the monitoring of live regions is
 # enabled.
 LIVE_REGIONS_MONITOR = _("Monitor live regions")
 
@@ -786,29 +786,29 @@ LIVE_REGIONS_MONITOR = _("Monitor live regions")
 # mouse over and return the user to the object he/she was in.
 MOUSE_OVER_MOVE = _("Move focus into and away from the current mouse over")
 
-# Translators: Orca allows you to dynamically define which row of a spreadsheet
+# Translators: Cthulhu allows you to dynamically define which row of a spreadsheet
 # or table should be treated as containing column headers. This string refers to
 # the command to set the row.
 DYNAMIC_COLUMN_HEADER_SET = _("Set the row to use as dynamic column headers")
 
-# Translators: Orca allows you to dynamically define which row of a spreadsheet
+# Translators: Cthulhu allows you to dynamically define which row of a spreadsheet
 # or table should be treated as containing column headers. This string refers to
 # the command to unset the row so it is no longer treated as if it contained
 # column headers.
 DYNAMIC_COLUMN_HEADER_CLEAR = _("Clear the dynamic column headers")
 
-# Translators: Orca allows you to dynamically define which column of a
+# Translators: Cthulhu allows you to dynamically define which column of a
 # spreadsheet or table should be treated as containing row headers. This
 # string refers to the command to set the column.
 DYNAMIC_ROW_HEADER_SET = _("Set the column to use as dynamic row headers")
 
-# Translators: Orca allows you to dynamically define which column of a
+# Translators: Cthulhu allows you to dynamically define which column of a
 # spreadsheet or table should be treated as containing column headers. This
 # string refers to the command to unset the column so it is no longer treated
 # as if it contained row headers.
 DYNAMIC_ROW_HEADER_CLEAR = _("Clear the dynamic row headers")
 
-# Translators: This string refers to an Orca command. The "input line" refers
+# Translators: This string refers to an Cthulhu command. The "input line" refers
 # to the place where one enters formulas for a spreadsheet.
 PRESENT_INPUT_LINE = _("Present the contents of the input line")
 
@@ -1084,20 +1084,20 @@ TABLE_CELL_RIGHT = _("Go right one cell")
 # Translators: this is for navigating among table cells in a document.
 TABLE_CELL_UP = _("Go up one cell")
 
-# Translators: When presenting the content of a line on a web page, Orca by
+# Translators: When presenting the content of a line on a web page, Cthulhu by
 # default presents the full line, including any links or form fields on that
 # line, in order to reflect the on-screen layout as seen by sighted users.
 # Not all users like this presentation, however, and prefer to have objects
 # treated as if they were on individual lines, such as is done by Windows
 # screen readers, so that unrelated objects (e.g. links in a navbar) are not
 # all jumbled together. As a result, this is now configurable. If layout mode
-# is enabled, Orca will present the full line as it appears on the screen; if
-# it is disabled, Orca will treat each object as if it were on a separate line,
-# both for presentation and navigation. This string is associated with the Orca
+# is enabled, Cthulhu will present the full line as it appears on the screen; if
+# it is disabled, Cthulhu will treat each object as if it were on a separate line,
+# both for presentation and navigation. This string is associated with the Cthulhu
 # command to manually toggle layout mode on/off.
 TOGGLE_LAYOUT_MODE = _("Toggle layout mode")
 
-# Translators: Orca has a number of commands that override the default
+# Translators: Cthulhu has a number of commands that override the default
 # behavior within an application. For instance, on a web page, "h" moves
 # you to the next heading. What should happen when you press an "h" in
 # an entry on a web page depends: If you want to resume reading content,
@@ -1105,34 +1105,34 @@ TOGGLE_LAYOUT_MODE = _("Toggle layout mode")
 # should not move you to the next heading. Similarly, if you are
 # at the bottom of an entry and press Down arrow, should you leave the
 # entry? Again, it depends on if you want to resume reading content or
-# if you are editing the text in the entry. Because Orca doesn't know
-# what you want to do, it has two modes: In browse mode, Orca treats
-# key presses as commands to read the content; in focus mode, Orca treats
+# if you are editing the text in the entry. Because Cthulhu doesn't know
+# what you want to do, it has two modes: In browse mode, Cthulhu treats
+# key presses as commands to read the content; in focus mode, Cthulhu treats
 # key presses as something that should be handled by the focused widget.
-# This string is associated with the Orca command to manually switch
+# This string is associated with the Cthulhu command to manually switch
 # between these two modes.
 TOGGLE_PRESENTATION_MODE = _("Switch between browse mode and focus mode")
 
 # Translators: (Please see the previous, detailed translator notes about
-# Focus mode and Browse mode.) In order to minimize the amount of work Orca
-# users need to do to switch between focus mode and browse mode, Orca attempts
+# Focus mode and Browse mode.) In order to minimize the amount of work Cthulhu
+# users need to do to switch between focus mode and browse mode, Cthulhu attempts
 # to automatically switch to the mode which is appropriate to the current
 # web element. Sometimes, however, this automatic mode switching is not what
 # the user wants. A good example being web apps which have their own keyboard
-# navigation and use interaction model. As a result, Orca has a command which
+# navigation and use interaction model. As a result, Cthulhu has a command which
 # enables setting a "sticky" focus mode which disables all automatic toggling.
-# This string is associated with the Orca command to enable sticky focus mode.
+# This string is associated with the Cthulhu command to enable sticky focus mode.
 SET_FOCUS_MODE_STICKY = _("Enable sticky focus mode")
 
 # Translators: (Please see the previous, detailed translator notes about
-# Focus mode and Browse mode.) In order to minimize the amount of work Orca
-# users need to do to switch between focus mode and browse mode, Orca attempts
+# Focus mode and Browse mode.) In order to minimize the amount of work Cthulhu
+# users need to do to switch between focus mode and browse mode, Cthulhu attempts
 # to automatically switch to the mode which is appropriate to the current
 # web element. Sometimes, however, this automatic mode switching is not what
 # the user wants. A good example being web apps which have their own keyboard
-# navigation and use interaction model. As a result, Orca has a command which
+# navigation and use interaction model. As a result, Cthulhu has a command which
 # enables setting a "sticky" browse mode which disables all automatic toggling.
-# This string is associated with the Orca command to enable sticky browse mode.
+# This string is associated with the Cthulhu command to enable sticky browse mode.
 SET_BROWSE_MODE_STICKY = _("Enable sticky browse mode")
 
 # Translators: this is for navigating among unvisited links in a document.

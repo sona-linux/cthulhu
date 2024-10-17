@@ -1,7 +1,7 @@
-# Orca
+# Cthulhu
 #
 # Copyright 2005-2009 Sun Microsystems Inc.
-# Copyright 2010 Orca Team.
+# Copyright 2010 Cthulhu Team.
 # Copyright 2014-2015 Igalia, S.L.
 #
 # This library is free software; you can redistribute it and/or
@@ -23,7 +23,7 @@ __id__        = "$Id$"
 __version__   = "$Revision$"
 __date__      = "$Date$"
 __copyright__ = "Copyright (c) 2005-2009 Sun Microsystems Inc." \
-                "Copyright (c) 2010 Orca Team." \
+                "Copyright (c) 2010 Cthulhu Team." \
                 "Copyright (c) 2014-2015 Igalia, S.L."
 __license__   = "LGPL"
 
@@ -526,7 +526,7 @@ class Script(default.Script):
     def consumesKeyboardEvent(self, keyboardEvent):
         """Returns True if the script will consume this keyboard event."""
 
-        # We need to do this here. Orca caret and structural navigation
+        # We need to do this here. Cthulhu caret and structural navigation
         # often result in the user being repositioned without our getting
         # a corresponding AT-SPI event. Without an AT-SPI event, script.py
         # won't know to dump the generator cache. See bgo#618827.

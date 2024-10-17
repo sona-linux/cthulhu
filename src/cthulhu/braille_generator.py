@@ -1,4 +1,4 @@
-# Orca
+# Cthulhu
 #
 # Copyright 2005-2009 Sun Microsystems Inc.
 #
@@ -263,7 +263,7 @@ class BrailleGenerator(generator.Generator):
         that the object is contained in).  If the 'priorObj' attribute
         of the args dictionary is set, only the differences in
         ancestry between the 'priorObj' and the current obj will be
-        computed.  The 'priorObj' is typically set by Orca to be the
+        computed.  The 'priorObj' is typically set by Cthulhu to be the
         previous object with focus.
         """
         result = []

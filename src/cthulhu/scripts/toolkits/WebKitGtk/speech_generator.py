@@ -1,4 +1,4 @@
-# Orca
+# Cthulhu
 #
 # Copyright (C) 2010 Joanmarie Diggs
 # Copyright (C) 2011-2012 Igalia, S.L.
@@ -148,7 +148,7 @@ class SpeechGenerator(speech_generator.SpeechGenerator):
         that the object is contained in).  If the 'priorObj' attribute
         of the args dictionary is set, only the differences in
         ancestry between the 'priorObj' and the current obj will be
-        computed.  The 'priorObj' is typically set by Orca to be the
+        computed.  The 'priorObj' is typically set by Cthulhu to be the
         previous object with focus.
         """
 

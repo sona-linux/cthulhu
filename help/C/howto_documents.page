@@ -17,9 +17,9 @@
   <title>Documents</title>
   <p>
     To read the contents of any document, use the application's built-in caret
-    navigation mode. As you navigate within the text of the document, <app>Orca</app>
+    navigation mode. As you navigate within the text of the document, <app>Cthulhu</app>
     will present your new location. As a result, you are likely already familiar with
-    how to read a document using <app>Orca</app>. For instance:
+    how to read a document using <app>Cthulhu</app>. For instance:
   </p>
   <list>
     <item>
@@ -55,13 +55,13 @@
   <p>
     In addition to reading a document by caret navigation, you may find it helpful
     to read, spell, and obtain the Unicode value for the current text. You can do
-    these things through <app>Orca</app>'s <link xref="howto_flat_review">Flat
+    these things through <app>Cthulhu</app>'s <link xref="howto_flat_review">Flat
     Review feature</link>.
   </p>
   <p>
-    Finally, in order to have <app>Orca</app> speak the entire document from your
+    Finally, in order to have <app>Cthulhu</app> speak the entire document from your
     present location, use the Say All command. It, along with a more complete
-    listing of <app>Orca</app>'s commands for accessing document text, can
+    listing of <app>Cthulhu</app>'s commands for accessing document text, can
     be found in the <link xref="commands_reading">Reading Commands</link> guide.
   </p>
 </page>

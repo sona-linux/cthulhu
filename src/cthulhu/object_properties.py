@@ -1,7 +1,7 @@
-# Orca
+# Cthulhu
 #
 # Copyright 2004-2009 Sun Microsystems Inc.
-# Copyright 2010-2013 The Orca Team
+# Copyright 2010-2013 The Cthulhu Team
 #
 # This library is free software; you can redistribute it and/or
 # modify it under the terms of the GNU Lesser General Public
@@ -26,7 +26,7 @@ __id__        = "$Id$"
 __version__   = "$Revision$"
 __date__      = "$Date$"
 __copyright__ = "Copyright (c) 2004-2009 Sun Microsystems Inc." \
-                "Copyright (c) 2010-2013 The Orca Team"
+                "Copyright (c) 2010-2013 The Cthulhu Team"
 __license__   = "LGPL"
 
 from .cthulhu_i18n import _, C_
@@ -49,7 +49,7 @@ GROUP_INDEX_SPEECH = _("%(index)d of %(total)d")
 # size is unknown. Examples include unlimited scrolling news/article feeds
 # on social media sites, and message lists on services such as gmail where
 # you're currently viewing messages 1-100 out of some huge, unspecified
-# number. Normally Orca announces both the position of the item and the
+# number. Normally Cthulhu announces both the position of the item and the
 # total number (e.g. "3 of 5"). This is the corresponding message for the
 # unknown-count scenario.
 GROUP_INDEX_TOTAL_UNKNOWN_SPEECH = _("item %(index)d")
@@ -83,7 +83,7 @@ NODE_LEVEL_BRAILLE = _("TREE LEVEL %d")
 # This relationship will be presented for the object containing the details, e.g.
 # when arrowing into or out of it. The string substitution is for the object to
 # which the detailed information applies. For instance, when navigating into
-# the details for an image named Pythagorean Theorem, Orca would present:
+# the details for an image named Pythagorean Theorem, Cthulhu would present:
 # "details for Pythagorean Theorem image".
 # See https://w3c.github.io/aria/#aria-details
 RELATION_DETAILS_FOR = _("details for %s")
@@ -98,7 +98,7 @@ RELATION_DETAILS_FOR = _("details for %s")
 # the user the type of object where the details can be found so that they can
 # more quickly navigate to it. The string substitution is for the object to
 # which the detailed information applies. For instance, when navigating to
-# a password field which has details in a list named "Requirements", Orca would
+# a password field which has details in a list named "Requirements", Cthulhu would
 # present: "has details in Requirements list".
 # See https://w3c.github.io/aria/#aria-details
 RELATION_HAS_DETAILS = _("has details in %s")

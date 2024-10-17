@@ -1,4 +1,4 @@
-# Orca
+# Cthulhu
 #
 # Copyright 2005-2008 Sun Microsystems Inc.
 #
@@ -17,7 +17,7 @@
 # Free Software Foundation, Inc., Franklin Street, Fifth Floor,
 # Boston MA  02110-1301 USA.
 
-"""Provides the default implementation for bookmarks in Orca."""
+"""Provides the default implementation for bookmarks in Cthulhu."""
 
 import pickle
 import os

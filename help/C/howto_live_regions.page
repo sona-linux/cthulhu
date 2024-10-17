@@ -34,10 +34,10 @@
     </p>
   </section>
   <section id="cthulhu_support">
-    <title><app>Orca</app>'s Support for Live Regions</title>
+    <title><app>Cthulhu</app>'s Support for Live Regions</title>
     <p>
       Because you might not agree with the politeness level specified by the
-      author whose page you are viewing, <app>Orca</app> provides a number of
+      author whose page you are viewing, <app>Cthulhu</app> provides a number of
       <link xref="commands_live_regions">live region commands</link> which
       allow you to modify the level of any or all of the regions on a page.
       In addition, you can:

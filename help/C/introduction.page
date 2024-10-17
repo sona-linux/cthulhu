@@ -2,9 +2,9 @@
   <info>
     <link type="guide" xref="index#getting_started" />
     <link type="next" xref="howto_setting_up_cthulhu" />
-    <title type="sort">1. Welcome to Orca</title>
+    <title type="sort">1. Welcome to Cthulhu</title>
     <desc>
-      Introducing the <app>Orca</app> screen reader
+      Introducing the <app>Cthulhu</app> screen reader
     </desc>
     <credit type="author">
       <name>Joanmarie Diggs</name>
@@ -14,33 +14,33 @@
       <p>Creative Commons Share Alike 3.0</p>
     </license>
   </info>
-  <title>Welcome to Orca</title>
+  <title>Welcome to Cthulhu</title>
   <p>
-    <app>Orca</app> is a free, open source, flexible, and extensible
+    <app>Cthulhu</app> is a free, open source, flexible, and extensible
     screen reader that provides access to the graphical desktop via
     speech and refreshable braille.
   </p>
   <p>
-    <app>Orca</app> works with applications and toolkits that support
+    <app>Cthulhu</app> works with applications and toolkits that support
     the Assistive Technology Service Provider Interface (AT-SPI), which
     is the primary assistive technology infrastructure for Linux and
     Solaris. Applications and toolkits supporting the AT-SPI include
     Gtk+, Qt, Java Swing, LibreOffice, Gecko, WebKitGtk, and Chrome/Chromium.
   </p>
   <section id="launching">
-    <title>Launching <app>Orca</app></title>
-    <p>To launch <app>Orca</app>:</p>
+    <title>Launching <app>Cthulhu</app></title>
+    <p>To launch <app>Cthulhu</app>:</p>
     <list>
       <item>
         <p>
-          The method for configuring <app>Orca</app> to be launched
+          The method for configuring <app>Cthulhu</app> to be launched
           automatically as your preferred screen reader will depend upon
           which desktop environment you use.
         </p>
       </item>
       <item>
         <p>
-          To toggle <app>Orca</app> on and off in GNOME, press
+          To toggle <app>Cthulhu</app> on and off in GNOME, press
           <keyseq><key>Super</key><key>Alt</key><key>S</key></keyseq>.
         </p>
       </item>
@@ -56,7 +56,7 @@
     <section id="loadtime">
       <title>Load-Time Options</title>
       <p>
-        The following options can be specified when launching <app>Orca</app>
+        The following options can be specified when launching <app>Cthulhu</app>
 	in a terminal window or within the <gui>Run</gui> dialog:
       </p>
       <list>
@@ -66,7 +66,7 @@
         <item>
           <p>
             <cmd>-v</cmd>, <cmd>--version</cmd>: Show the version of
-            <app>Orca</app>
+            <app>Cthulhu</app>
           </p>
         </item>
         <item>
@@ -107,12 +107,12 @@
         <item>
             <p>
               <cmd>-p</cmd>, <cmd>--profile=<em>filename</em></cmd>:
-              Import a profile from a given <app>Orca</app> profile file
+              Import a profile from a given <app>Cthulhu</app> profile file
             </p>
         </item>
         <item>
           <p>
-            <cmd>-r</cmd>, <cmd>--replace</cmd>: Replace a currently-running <app>Orca</app>
+            <cmd>-r</cmd>, <cmd>--replace</cmd>: Replace a currently-running <app>Cthulhu</app>
           </p>
         </item>
         <item>

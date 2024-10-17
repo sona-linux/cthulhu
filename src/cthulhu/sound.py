@@ -1,6 +1,6 @@
-# Orca
+# Cthulhu
 #
-# Copyright 2016 Orca Team.
+# Copyright 2016 Cthulhu Team.
 #
 # This library is free software; you can redistribute it and/or
 # modify it under the terms of the GNU Lesser General Public
@@ -22,7 +22,7 @@
 __id__        = "$Id:$"
 __version__   = "$Revision:$"
 __date__      = "$Date:$"
-__copyright__ = "Copyright (c) 2016 Orca Team"
+__copyright__ = "Copyright (c) 2016 Cthulhu Team"
 __license__   = "LGPL"
 
 import gi

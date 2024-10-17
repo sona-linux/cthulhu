@@ -23,9 +23,9 @@
   <section id="obtaining">
     <title>Obtaining Formatting Information</title>
     <p>
-      When you press <keyseq><key>Orca Modifier</key><key>F</key>
-      </keyseq>, <app>Orca</app> will speak known text attribute
-      information about an object. In addition, <app>Orca</app> 
+      When you press <keyseq><key>Cthulhu Modifier</key><key>F</key>
+      </keyseq>, <app>Cthulhu</app> will speak known text attribute
+      information about an object. In addition, <app>Cthulhu</app> 
       will optionally indicate text attributes in braille by
       "underlining" them as you navigate a document.
     </p>
@@ -33,9 +33,9 @@
       Because the number of text attributes is large, and not everyone cares
       about every attribute, the <link xref="preferences_text_attributes">
       Text Attributes page of the preferences dialog</link> allows you to
-      customize which text attributes <app>Orca</app> will present in speech,
+      customize which text attributes <app>Cthulhu</app> will present in speech,
       along with the order in which they should be presented, and which ones
-      <app>Orca</app> will indicate in braille.
+      <app>Cthulhu</app> will indicate in braille.
     </p>
     <p>
       Because the <link xref="preferences_text_attributes">Text Attributes
@@ -59,12 +59,12 @@
       In addition to accessing the presence of spelling errors as a text
       attribute, if you have key echo and/or word echo enabled and type a
       word which is misspelled, when the spelling error indication appears,
-      <app>Orca</app> will announce "misspelled" so that you can immediately go
+      <app>Cthulhu</app> will announce "misspelled" so that you can immediately go
       back and correct the error.
     </p>
     <p>
       Finally, when you are navigating within a document and the caret moves
-      into a word which is misspelled, <app>Orca</app> will announce the
+      into a word which is misspelled, <app>Cthulhu</app> will announce the
       presence of the spelling error.
     </p>
   </section>

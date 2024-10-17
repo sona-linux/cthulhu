@@ -1,4 +1,4 @@
-# Orca
+# Cthulhu
 #
 # Copyright 2004-2009 Sun Microsystems Inc.
 #
@@ -17,7 +17,7 @@
 # Free Software Foundation, Inc., Franklin Street, Fifth Floor,
 # Boston MA  02110-1301 USA.
 
-"""Manages the formatting settings for Orca."""
+"""Manages the formatting settings for Cthulhu."""
 
 __id__        = "$Id:$"
 __version__   = "$Revision:$"
@@ -51,7 +51,7 @@ formatting = {
 
     ####################################################################
     #                                                                  #
-    # Strings Orca includes on its own (versus getting them from the   #
+    # Strings Cthulhu includes on its own (versus getting them from the   #
     # application.                                                     #
     #                                                                  #
     ####################################################################
@@ -428,7 +428,7 @@ formatting = {
             # states is CHECKED. If it is, then add that in to the list of
             # speech utterances. Note that we can't tell if this is a "check
             # menu item" that is currently unchecked and speak that state.
-            # See Orca bug #433398 for more details.
+            # See Cthulhu bug #433398 for more details.
             #
             'focused': 'labelOrName + radioState + roleName + availability + positionInList',
             'unfocused': 'labelOrName + radioState + roleName + availability + ' + MNEMONIC + ' + accelerator + positionInList',

@@ -26,7 +26,7 @@
     <item>
       <p>
         Monitor live regions:
-        <keyseq><key>Orca Modifier</key><key>Shift</key><key>Backslash</key></keyseq>
+        <keyseq><key>Cthulhu Modifier</key><key>Shift</key><key>Backslash</key></keyseq>
       </p>
     </item>
     <item>
@@ -55,7 +55,7 @@
     <item>
       <p>
         Review live region announcements:
-        <keyseq><key>Orca Modifier</key><key>F1</key></keyseq> through <key>F9</key>
+        <keyseq><key>Cthulhu Modifier</key><key>F1</key></keyseq> through <key>F9</key>
       </p>
     </item>
 </list>

@@ -31,9 +31,9 @@ sequence.append(utils.StartRecordingAction())
 sequence.append(KeyComboAction("<Shift>Down"))
 sequence.append(utils.AssertPresentationAction(
     "2. Shift Down",
-    ["BRAILLE LINE:  'Orca is a free, open source, flexible, extensible, and'",
+    ["BRAILLE LINE:  'Cthulhu is a free, open source, flexible, extensible, and'",
      "     VISIBLE:  'rce, flexible, extensible, and', cursor=32",
-     "SPEECH OUTPUT: 'Orca is a free, open source, flexible, extensible, and '",
+     "SPEECH OUTPUT: 'Cthulhu is a free, open source, flexible, extensible, and '",
      "SPEECH OUTPUT: 'selected' voice=system"]))
 
 sequence.append(utils.StartRecordingAction())
@@ -58,9 +58,9 @@ sequence.append(utils.StartRecordingAction())
 sequence.append(KeyComboAction("<Shift>Down"))
 sequence.append(utils.AssertPresentationAction(
     "5. Shift Down",
-    ["BRAILLE LINE:  'synthesis, braille, and magnification, Orca helps provide'",
-     "     VISIBLE:  'nification, Orca helps provide', cursor=32",
-     "SPEECH OUTPUT: 'synthesis, braille, and magnification, Orca helps provide '",
+    ["BRAILLE LINE:  'synthesis, braille, and magnification, Cthulhu helps provide'",
+     "     VISIBLE:  'nification, Cthulhu helps provide', cursor=32",
+     "SPEECH OUTPUT: 'synthesis, braille, and magnification, Cthulhu helps provide '",
      "SPEECH OUTPUT: 'selected' voice=system"]))
 
 sequence.append(utils.StartRecordingAction())
@@ -76,9 +76,9 @@ sequence.append(utils.StartRecordingAction())
 sequence.append(KeyComboAction("<Shift>Down"))
 sequence.append(utils.AssertPresentationAction(
     "7. Shift Down",
-    ["BRAILLE LINE:  '(e.g., the GNOME desktop). The development of Orca has'",
-     "     VISIBLE:  '). The development of Orca has', cursor=32",
-     "SPEECH OUTPUT: '(e.g., the GNOME desktop). The development of Orca has '",
+    ["BRAILLE LINE:  '(e.g., the GNOME desktop). The development of Cthulhu has'",
+     "     VISIBLE:  '). The development of Cthulhu has', cursor=32",
+     "SPEECH OUTPUT: '(e.g., the GNOME desktop). The development of Cthulhu has '",
      "SPEECH OUTPUT: 'selected' voice=system"]))
 
 sequence.append(utils.StartRecordingAction())
@@ -139,9 +139,9 @@ sequence.append(utils.StartRecordingAction())
 sequence.append(KeyComboAction("<Shift>Down"))
 sequence.append(utils.AssertPresentationAction(
     "14. Shift Down",
-    ["BRAILLE LINE:  'Please join and participate on the Orca mailing list (archives): it's a helpful, kind, and'",
+    ["BRAILLE LINE:  'Please join and participate on the Cthulhu mailing list (archives): it's a helpful, kind, and'",
      "     VISIBLE:  'se join and participate on the O', cursor=32",
-     "SPEECH OUTPUT: 'Please join and participate on the Orca mailing list  (archives ): it's a helpful, kind, and'",
+     "SPEECH OUTPUT: 'Please join and participate on the Cthulhu mailing list  (archives ): it's a helpful, kind, and'",
      "SPEECH OUTPUT: 'selected' voice=system"]))
 
 sequence.append(utils.StartRecordingAction())
@@ -166,9 +166,9 @@ sequence.append(utils.StartRecordingAction())
 sequence.append(KeyComboAction("<Shift>Down"))
 sequence.append(utils.AssertPresentationAction(
     "17. Shift Down",
-    ["BRAILLE LINE:  'Darragh Ó Héiligh has created several audio guides for Orca. This is a fantastic'",
+    ["BRAILLE LINE:  'Darragh Ó Héiligh has created several audio guides for Cthulhu. This is a fantastic'",
      "     VISIBLE:  'Darragh Ó Héiligh has created se', cursor=1",
-     "SPEECH OUTPUT: 'Darragh Ó Héiligh  has created several audio guides for Orca. This is a fantastic'",
+     "SPEECH OUTPUT: 'Darragh Ó Héiligh  has created several audio guides for Cthulhu. This is a fantastic'",
      "SPEECH OUTPUT: 'selected' voice=system"]))
 
 sequence.append(utils.StartRecordingAction())
@@ -202,18 +202,18 @@ sequence.append(utils.StartRecordingAction())
 sequence.append(KeyComboAction("<Shift>Down"))
 sequence.append(utils.AssertPresentationAction(
     "21. Shift Down",
-    ["BRAILLE LINE:  '• Review of Fedora 7 and the Orca screen reader for the Gnome graphical desktop'",
-     "     VISIBLE:  'Review of Fedora 7 and the Orca ', cursor=1",
-     "SPEECH OUTPUT: 'Review of Fedora 7 and the Orca screen reader for the Gnome graphical desktop'",
+    ["BRAILLE LINE:  '• Review of Fedora 7 and the Cthulhu screen reader for the Gnome graphical desktop'",
+     "     VISIBLE:  'Review of Fedora 7 and the Cthulhu ', cursor=1",
+     "SPEECH OUTPUT: 'Review of Fedora 7 and the Cthulhu screen reader for the Gnome graphical desktop'",
      "SPEECH OUTPUT: 'selected' voice=system"]))
 
 sequence.append(utils.StartRecordingAction())
 sequence.append(KeyComboAction("<Shift>Down"))
 sequence.append(utils.AssertPresentationAction(
     "22. Shift Down",
-    ["BRAILLE LINE:  '• Guide to installing the latest versions of Firefox and Orca'",
+    ["BRAILLE LINE:  '• Guide to installing the latest versions of Firefox and Cthulhu'",
      "     VISIBLE:  'Guide to installing the latest v', cursor=1",
-     "SPEECH OUTPUT: 'Guide to installing the latest versions of Firefox and Orca'",
+     "SPEECH OUTPUT: 'Guide to installing the latest versions of Firefox and Cthulhu'",
      "SPEECH OUTPUT: 'selected' voice=system"]))
 
 sequence.append(utils.StartRecordingAction())
@@ -229,9 +229,9 @@ sequence.append(utils.StartRecordingAction())
 sequence.append(KeyComboAction("<Shift>Down"))
 sequence.append(utils.AssertPresentationAction(
     "24. Shift Down",
-    ["BRAILLE LINE:  'As of GNOME 2.16, Orca is a part of the GNOME platform. As a result, Orca is already'",
-     "     VISIBLE:  '. As a result, Orca is already', cursor=32",
-     "SPEECH OUTPUT: 'As of GNOME 2.16, Orca is a part of the GNOME platform. As a result, Orca is already '",
+    ["BRAILLE LINE:  'As of GNOME 2.16, Cthulhu is a part of the GNOME platform. As a result, Cthulhu is already'",
+     "     VISIBLE:  '. As a result, Cthulhu is already', cursor=32",
+     "SPEECH OUTPUT: 'As of GNOME 2.16, Cthulhu is a part of the GNOME platform. As a result, Cthulhu is already '",
      "SPEECH OUTPUT: 'selected' voice=system"]))
 
 sequence.append(utils.StartRecordingAction())
@@ -258,15 +258,15 @@ sequence.append(utils.AssertPresentationAction(
     "27. Shift Up",
     ["BRAILLE LINE:  'provided by default on a number of operating system distributions, including Open'",
      "     VISIBLE:  'provided by default on a number ', cursor=0",
-     "SPEECH OUTPUT: 'As of GNOME 2.16, Orca is a part of the GNOME platform. As a result, Orca is already '",
+     "SPEECH OUTPUT: 'As of GNOME 2.16, Cthulhu is a part of the GNOME platform. As a result, Cthulhu is already '",
      "SPEECH OUTPUT: 'unselected' voice=system"]))
 
 sequence.append(utils.StartRecordingAction())
 sequence.append(KeyComboAction("<Shift>Up"))
 sequence.append(utils.AssertPresentationAction(
     "28. Shift Up",
-    ["BRAILLE LINE:  'As of GNOME 2.16, Orca is a part of the GNOME platform. As a result, Orca is already'",
-     "     VISIBLE:  'As of GNOME 2.16, Orca is a part', cursor=1",
+    ["BRAILLE LINE:  'As of GNOME 2.16, Cthulhu is a part of the GNOME platform. As a result, Cthulhu is already'",
+     "     VISIBLE:  'As of GNOME 2.16, Cthulhu is a part', cursor=1",
      "SPEECH OUTPUT: 'Download/Installation'",
      "SPEECH OUTPUT: 'unselected' voice=system"]))
 
@@ -276,24 +276,24 @@ sequence.append(utils.AssertPresentationAction(
     "29. Shift Up",
     ["BRAILLE LINE:  'Download/Installation h1'",
      "     VISIBLE:  'Download/Installation h1', cursor=1",
-     "SPEECH OUTPUT: 'Guide to installing the latest versions of Firefox and Orca'",
+     "SPEECH OUTPUT: 'Guide to installing the latest versions of Firefox and Cthulhu'",
      "SPEECH OUTPUT: 'unselected' voice=system"]))
 
 sequence.append(utils.StartRecordingAction())
 sequence.append(KeyComboAction("<Shift>Up"))
 sequence.append(utils.AssertPresentationAction(
     "30. Shift Up",
-    ["BRAILLE LINE:  '• Guide to installing the latest versions of Firefox and Orca'",
+    ["BRAILLE LINE:  '• Guide to installing the latest versions of Firefox and Cthulhu'",
      "     VISIBLE:  'Guide to installing the latest v', cursor=1",
-     "SPEECH OUTPUT: 'Review of Fedora 7 and the Orca screen reader for the Gnome graphical desktop'",
+     "SPEECH OUTPUT: 'Review of Fedora 7 and the Cthulhu screen reader for the Gnome graphical desktop'",
      "SPEECH OUTPUT: 'unselected' voice=system"]))
 
 sequence.append(utils.StartRecordingAction())
 sequence.append(KeyComboAction("<Shift>Up"))
 sequence.append(utils.AssertPresentationAction(
     "31. Shift Up",
-    ["BRAILLE LINE:  '• Review of Fedora 7 and the Orca screen reader for the Gnome graphical desktop'",
-     "     VISIBLE:  'Review of Fedora 7 and the Orca ', cursor=1",
+    ["BRAILLE LINE:  '• Review of Fedora 7 and the Cthulhu screen reader for the Gnome graphical desktop'",
+     "     VISIBLE:  'Review of Fedora 7 and the Cthulhu ', cursor=1",
      "SPEECH OUTPUT: 'Walk through of the installation of Ubuntu 7.4. Very helpful tutorial'",
      "SPEECH OUTPUT: 'unselected' voice=system"]))
 
@@ -321,14 +321,14 @@ sequence.append(utils.AssertPresentationAction(
     "34. Shift Up",
     ["BRAILLE LINE:  'contribution (THANKS!)!!! The audio guides can be found at'",
      "     VISIBLE:  'contribution (THANKS!)!!! The au', cursor=0",
-     "SPEECH OUTPUT: 'Darragh Ó Héiligh  has created several audio guides for Orca. This is a fantastic'",
+     "SPEECH OUTPUT: 'Darragh Ó Héiligh  has created several audio guides for Cthulhu. This is a fantastic'",
      "SPEECH OUTPUT: 'unselected' voice=system"]))
 
 sequence.append(utils.StartRecordingAction())
 sequence.append(KeyComboAction("<Shift>Up"))
 sequence.append(utils.AssertPresentationAction(
     "35. Shift Up",
-    ["BRAILLE LINE:  'Darragh Ó Héiligh has created several audio guides for Orca. This is a fantastic'",
+    ["BRAILLE LINE:  'Darragh Ó Héiligh has created several audio guides for Cthulhu. This is a fantastic'",
      "     VISIBLE:  'Darragh Ó Héiligh has created se', cursor=1",
      "SPEECH OUTPUT: 'Audio Guides'",
      "SPEECH OUTPUT: 'unselected' voice=system"]))

@@ -1,4 +1,4 @@
-# Orca
+# Cthulhu
 #
 # Copyright 2005-2008 Sun Microsystems Inc.
 # Copyright 2016-2023 Igalia, S.L.
@@ -194,7 +194,7 @@ class LearnModePresenter:
         return True
 
     def list_cthulhu_shortcuts(self, script, event=None):
-        """Shows a simple gui listing Orca's bound commands."""
+        """Shows a simple gui listing Cthulhu's bound commands."""
 
         if event is None:
             event = cthulhu_state.lastNonModifierKeyEvent
@@ -249,7 +249,7 @@ class LearnModePresenter:
             bindings[guilabels.KB_GROUP_ACTIONS] = bound
             items += len(bound)
 
-            title = messages.shortcutsFoundOrca(items)
+            title = messages.shortcutsFoundCthulhu(items)
         else:
             app_name = AXObject.get_name(script.app) or messages.APPLICATION_NO_NAME
             bound = script.getAppKeyBindings().getBoundBindings()
@@ -269,7 +269,7 @@ class LearnModePresenter:
         return True
 
     def show_help(self, script=None, event=None, page=""):
-        """Displays Orca's documentation."""
+        """Displays Cthulhu's documentation."""
 
         self.quit(script, event)
         uri = "help:cthulhu"

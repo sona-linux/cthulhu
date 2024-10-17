@@ -1,4 +1,4 @@
-# Orca
+# Cthulhu
 #
 # Copyright (C) 2013-2014 Igalia, S.L.
 #
@@ -67,7 +67,7 @@ class Script(default.Script):
     def onFocus(self, event):
         """Callback for focus: accessibility events."""
 
-        # NOTE: This event type is deprecated and Orca should no longer use it.
+        # NOTE: This event type is deprecated and Cthulhu should no longer use it.
         # This callback remains just to handle bugs in applications and toolkits
         # that fail to reliably emit object:state-changed:focused events.
         if self.utilities.isLayoutOnly(event.source):

@@ -60,7 +60,7 @@
     </columns>
     <data>
       <row>
-        <col id="0" translatable="yes" context="ProgressBar" comments="Translators: Orca has a setting which determines which progress bar updates should be announced. Choosing All means that Orca will present progress bar updates regardless of what application and window they happen to be in.">All</col>
+        <col id="0" translatable="yes" context="ProgressBar" comments="Translators: Cthulhu has a setting which determines which progress bar updates should be announced. Choosing All means that Cthulhu will present progress bar updates regardless of what application and window they happen to be in.">All</col>
       </row>
       <row>
         <col id="0" translatable="yes">Application</col>
@@ -637,7 +637,7 @@
                             <property name="can_focus">False</property>
                             <child>
                               <object class="GtkCheckButton" id="speakProgressBarUpdatesCheckButton">
-                                <property name="label" translatable="yes" comments="Translators: This is an option in the Preferences dialog box related to the presentation of progress bar updates. If this checkbox is checked, Orca will periodically speak the current percentage.">_Speak updates</property>
+                                <property name="label" translatable="yes" comments="Translators: This is an option in the Preferences dialog box related to the presentation of progress bar updates. If this checkbox is checked, Cthulhu will periodically speak the current percentage.">_Speak updates</property>
                                 <property name="visible">True</property>
                                 <property name="can_focus">True</property>
                                 <property name="receives_default">False</property>
@@ -656,7 +656,7 @@
                             </child>
                             <child>
                               <object class="GtkCheckButton" id="brailleProgressBarUpdatesCheckButton">
-                                <property name="label" translatable="yes" comments="Translators: This is an option in the Preferences dialog box related to the presentation of progress bar updates. If this checkbox is checked, Orca will periodically display the current percentage in braille.">_Braille updates</property>
+                                <property name="label" translatable="yes" comments="Translators: This is an option in the Preferences dialog box related to the presentation of progress bar updates. If this checkbox is checked, Cthulhu will periodically display the current percentage in braille.">_Braille updates</property>
                                 <property name="visible">True</property>
                                 <property name="can_focus">True</property>
                                 <property name="receives_default">False</property>
@@ -711,7 +711,7 @@
                                   <object class="GtkLabel" id="progressBarVerbosityLabel">
                                     <property name="visible">True</property>
                                     <property name="can_focus">False</property>
-                                    <property name="label" translatable="yes" comments="Translators: Orca has a setting which determines which progress bar updates should be announced. The options are all progress bars, only progress bars in the active application, or only progress bars in the current window.">Applies to:</property>
+                                    <property name="label" translatable="yes" comments="Translators: Cthulhu has a setting which determines which progress bar updates should be announced. The options are all progress bars, only progress bars in the active application, or only progress bars in the current window.">Applies to:</property>
                                     <property name="use_underline">True</property>
                                     <property name="mnemonic_widget">progressBarVerbosity</property>
                                     <property name="xalign">0</property>
@@ -747,7 +747,7 @@
                             </child>
                             <child>
                               <object class="GtkCheckButton" id="beepProgressBarUpdatesCheckButton">
-                                <property name="label" translatable="yes" comments="Translators: This is an option in the Preferences dialog box related to the presentation of progress bar updates. If this checkbox is checked, Orca will periodically emit beeps which increase in pitch as the value of the progress bar increases.">Bee_p updates</property>
+                                <property name="label" translatable="yes" comments="Translators: This is an option in the Preferences dialog box related to the presentation of progress bar updates. If this checkbox is checked, Cthulhu will periodically emit beeps which increase in pitch as the value of the progress bar increases.">Bee_p updates</property>
                                 <property name="visible">True</property>
                                 <property name="can_focus">True</property>
                                 <property name="receives_default">False</property>
@@ -772,7 +772,7 @@
                       <object class="GtkLabel" id="progressBarUpdatesLabel">
                         <property name="visible">True</property>
                         <property name="can_focus">False</property>
-                        <property name="label" translatable="yes" comments="Translators: This is a label in the Preferences dialog box. It applies to several options related to which progress bars Orca should speak and how often Orca should speak them.">Progress Bar Updates</property>
+                        <property name="label" translatable="yes" comments="Translators: This is a label in the Preferences dialog box. It applies to several options related to which progress bars Cthulhu should speak and how often Cthulhu should speak them.">Progress Bar Updates</property>
                         <attributes>
                           <attribute name="weight" value="bold"/>
                         </attributes>
@@ -802,7 +802,7 @@
                             <property name="can_focus">False</property>
                             <child>
                               <object class="GtkCheckButton" id="rewindAndFastForwardInSayAllCheckButton">
-                                <property name="label" translatable="yes" comments="Translators: Orca has a Say All feature which speaks the entire document. Normally, pressing any key will interrupt Say All presentation. However, if rewind and fast forward is enabled, Up Arrow and Down Arrow can be used within Say All to quickly move within the document to re-hear something which was just read or skip past something of no interest.">Enable _rewind and fast forward in Say All</property>
+                                <property name="label" translatable="yes" comments="Translators: Cthulhu has a Say All feature which speaks the entire document. Normally, pressing any key will interrupt Say All presentation. However, if rewind and fast forward is enabled, Up Arrow and Down Arrow can be used within Say All to quickly move within the document to re-hear something which was just read or skip past something of no interest.">Enable _rewind and fast forward in Say All</property>
                                 <property name="visible">True</property>
                                 <property name="can_focus">True</property>
                                 <property name="receives_default">False</property>
@@ -818,7 +818,7 @@
                             </child>
                             <child>
                               <object class="GtkCheckButton" id="structNavInSayAllCheckButton">
-                                <property name="label" translatable="yes" comments="Translators: Orca has a Say All feature which speaks the entire document. Normally, pressing any key will interrupt Say All presentation. However, if structural navigation is enabled for Say All, users can use commands such as H/Shift+H to jump to the next/previous heading, P/Shift+P to jump to the next/previous paragraph, T/Shift+T to jump to the next/previous table, and so on. Thus this setting is like fast forward and rewind, but with semantic awareness for web documents and similar content.">Enable _structural navigation in Say All</property>
+                                <property name="label" translatable="yes" comments="Translators: Cthulhu has a Say All feature which speaks the entire document. Normally, pressing any key will interrupt Say All presentation. However, if structural navigation is enabled for Say All, users can use commands such as H/Shift+H to jump to the next/previous heading, P/Shift+P to jump to the next/previous paragraph, T/Shift+T to jump to the next/previous table, and so on. Thus this setting is like fast forward and rewind, but with semantic awareness for web documents and similar content.">Enable _structural navigation in Say All</property>
                                 <property name="visible">True</property>
                                 <property name="can_focus">True</property>
                                 <property name="receives_default">False</property>
@@ -844,7 +844,7 @@
                                     <property name="name">-`</property>
                                     <property name="visible">True</property>
                                     <property name="can_focus">False</property>
-                                    <property name="label" translatable="yes" comments="Translators: Say all by refers to the way that Orca will say (speak) an amount of text -- in particular, where Orca where insert pauses. There are currently two choices (supplied by a combo box to the right of this label): say all by sentence and say all by line.  If Orca were speaking a work of fiction, it would probably be best to do say all by sentence so it sounds more natural. If Orca were speaking something like a page of computer commands, doing a say all by line would work better.">Say All B_y:</property>
+                                    <property name="label" translatable="yes" comments="Translators: Say all by refers to the way that Cthulhu will say (speak) an amount of text -- in particular, where Cthulhu where insert pauses. There are currently two choices (supplied by a combo box to the right of this label): say all by sentence and say all by line.  If Cthulhu were speaking a work of fiction, it would probably be best to do say all by sentence so it sounds more natural. If Cthulhu were speaking something like a page of computer commands, doing a say all by line would work better.">Say All B_y:</property>
                                     <property name="use_underline">True</property>
                                     <property name="mnemonic_widget">sayAllStyle</property>
                                     <property name="xalign">0</property>
@@ -883,7 +883,7 @@
                             </child>
                             <child>
                               <object class="GtkCheckButton" id="sayAllContextBlockquoteCheckButton">
-                                <property name="label" translatable="yes" comments="Translators: Orca has a Say All feature which speaks the entire document. Some users want to hear additional information about what is being spoken. If this checkbox is checked, Orca will announce that a blockquote has been entered before speaking the text. At the end of the text, Orca will announce that the blockquote is being exited.">Announce block_quotes in Say All</property>
+                                <property name="label" translatable="yes" comments="Translators: Cthulhu has a Say All feature which speaks the entire document. Some users want to hear additional information about what is being spoken. If this checkbox is checked, Cthulhu will announce that a blockquote has been entered before speaking the text. At the end of the text, Cthulhu will announce that the blockquote is being exited.">Announce block_quotes in Say All</property>
                                 <property name="visible">True</property>
                                 <property name="can_focus">True</property>
                                 <property name="receives_default">False</property>
@@ -900,7 +900,7 @@
                             </child>
                             <child>
                               <object class="GtkCheckButton" id="sayAllContextListCheckButton">
-                                <property name="label" translatable="yes" comments="Translators: Orca has a Say All feature which speaks the entire document. Some users want to hear additional information about what is being spoken. If this checkbox is checked, Orca will announce that a list with x items has been entered before speaking the content of that list. At the end of the list content, Orca will announce that the list is being exited.">Announce li_sts in Say All</property>
+                                <property name="label" translatable="yes" comments="Translators: Cthulhu has a Say All feature which speaks the entire document. Some users want to hear additional information about what is being spoken. If this checkbox is checked, Cthulhu will announce that a list with x items has been entered before speaking the content of that list. At the end of the list content, Cthulhu will announce that the list is being exited.">Announce li_sts in Say All</property>
                                 <property name="visible">True</property>
                                 <property name="can_focus">True</property>
                                 <property name="receives_default">False</property>
@@ -917,7 +917,7 @@
                             </child>
                             <child>
                               <object class="GtkCheckButton" id="sayAllContextTableCheckButton">
-                                <property name="label" translatable="yes" comments="Translators: Orca has a Say All feature which speaks the entire document. Some users want to hear additional information about what is being spoken. If this checkbox is checked, Orca will announce that a table with x rows and y columns has been entered before speaking the content of that table. At the end of the table content, Orca will announce that the table is being exited.">Announce _tables in Say All</property>
+                                <property name="label" translatable="yes" comments="Translators: Cthulhu has a Say All feature which speaks the entire document. Some users want to hear additional information about what is being spoken. If this checkbox is checked, Cthulhu will announce that a table with x rows and y columns has been entered before speaking the content of that table. At the end of the table content, Cthulhu will announce that the table is being exited.">Announce _tables in Say All</property>
                                 <property name="visible">True</property>
                                 <property name="can_focus">True</property>
                                 <property name="receives_default">False</property>
@@ -934,7 +934,7 @@
                             </child>
                             <child>
                               <object class="GtkCheckButton" id="sayAllContextPanelCheckButton">
-                                <property name="label" translatable="yes" comments="Translators: Orca has a Say All feature which speaks the entire document. Some users want to hear additional information about what is being spoken. If this checkbox is checked, Orca will announce that a panel has been entered before speaking the new location. At the end of the panel contents, Orca will announce that the panel is being exited. A panel is a generic container of objects, such as a group of related form fields.">Announce _panels in Say All</property>
+                                <property name="label" translatable="yes" comments="Translators: Cthulhu has a Say All feature which speaks the entire document. Some users want to hear additional information about what is being spoken. If this checkbox is checked, Cthulhu will announce that a panel has been entered before speaking the new location. At the end of the panel contents, Cthulhu will announce that the panel is being exited. A panel is a generic container of objects, such as a group of related form fields.">Announce _panels in Say All</property>
                                 <property name="visible">True</property>
                                 <property name="can_focus">True</property>
                                 <property name="receives_default">False</property>
@@ -951,7 +951,7 @@
                             </child>
                             <child>
                               <object class="GtkCheckButton" id="sayAllContextNonLandmarkFormCheckButton">
-                                <property name="label" translatable="yes" comments="Translators: Orca has a Say All feature which speaks the entire document. Some users want to hear additional information about what is being spoken. If this checkbox is checked, Orca will announce that a form has been entered before speaking the contents of that form. At the end of the form, Orca will announce that the form is being exited.">Announce _forms in Say All</property>
+                                <property name="label" translatable="yes" comments="Translators: Cthulhu has a Say All feature which speaks the entire document. Some users want to hear additional information about what is being spoken. If this checkbox is checked, Cthulhu will announce that a form has been entered before speaking the contents of that form. At the end of the form, Cthulhu will announce that the form is being exited.">Announce _forms in Say All</property>
                                 <property name="visible">True</property>
                                 <property name="can_focus">True</property>
                                 <property name="receives_default">False</property>
@@ -968,7 +968,7 @@
                             </child>
                             <child>
                               <object class="GtkCheckButton" id="sayAllContextLandmarkCheckButton">
-                                <property name="label" translatable="yes" comments="Translators: Orca has a Say All feature which speaks the entire document. Some users want to hear additional information about what is being spoken. If this checkbox is checked, Orca will announce when an ARIA landmark has been entered or exited. ARIA landmarks are the W3C defined HTML tag attribute 'role' used to identify important part of webpage like banners, main context, search, etc.">Announce land_marks in Say All</property>
+                                <property name="label" translatable="yes" comments="Translators: Cthulhu has a Say All feature which speaks the entire document. Some users want to hear additional information about what is being spoken. If this checkbox is checked, Cthulhu will announce when an ARIA landmark has been entered or exited. ARIA landmarks are the W3C defined HTML tag attribute 'role' used to identify important part of webpage like banners, main context, search, etc.">Announce land_marks in Say All</property>
                                 <property name="visible">True</property>
                                 <property name="can_focus">True</property>
                                 <property name="receives_default">False</property>
@@ -1260,7 +1260,7 @@
                                 <property name="visible">True</property>
                                 <property name="can_focus">False</property>
                                 <property name="xalign">1</property>
-                                <property name="label" translatable="yes" comments="Translators: Having multiple voice types in Orca makes it possible for the user to more quickly identify properties of text non-visually, such as the fact that text is written in capital letters or is a link; or that text is actually visible on the screen as opposed to an Orca-specific message. The available voice types in Orca include: default, uppercase, hyperlink, and system -- each of which can be configured by the user to sound the way he/she finds most helpful. This string is displayed in the label for the combo box in which the user selects a voice type to configure.">_Voice type:</property>
+                                <property name="label" translatable="yes" comments="Translators: Having multiple voice types in Cthulhu makes it possible for the user to more quickly identify properties of text non-visually, such as the fact that text is written in capital letters or is a link; or that text is actually visible on the screen as opposed to an Cthulhu-specific message. The available voice types in Cthulhu include: default, uppercase, hyperlink, and system -- each of which can be configured by the user to sound the way he/she finds most helpful. This string is displayed in the label for the combo box in which the user selects a voice type to configure.">_Voice type:</property>
                                 <property name="use_underline">True</property>
                                 <property name="justify">right</property>
                                 <property name="mnemonic_widget">voiceTypesCombo</property>
@@ -1274,7 +1274,7 @@
                               <object class="GtkLabel" id="capitalizationStyleLabel">
                                 <property name="visible">True</property>
                                 <property name="can_focus">False</property>
-                                <property name="label" translatable="yes" comments="Translators: Orca uses Speech Dispatcher to present content to users via text-to-speech. Speech Dispatcher has a feature to control how capital letters are presented: Do nothing at all; say the word 'capital' prior to presenting a capital letter (which Speech Dispatcher refers to as 'spell'), or play a tone (which Speech Dispatcher refers to as a sound 'icon'). Orca refers to these things as 'capitalization style'. This string is the text of the label through which users can choose which of style they would prefer.">_Capitalization style:</property>
+                                <property name="label" translatable="yes" comments="Translators: Cthulhu uses Speech Dispatcher to present content to users via text-to-speech. Speech Dispatcher has a feature to control how capital letters are presented: Do nothing at all; say the word 'capital' prior to presenting a capital letter (which Speech Dispatcher refers to as 'spell'), or play a tone (which Speech Dispatcher refers to as a sound 'icon'). Cthulhu refers to these things as 'capitalization style'. This string is the text of the label through which users can choose which of style they would prefer.">_Capitalization style:</property>
                                 <property name="use_underline">True</property>
                                 <property name="justify">right</property>
                                 <property name="mnemonic_widget">capitalizationStyle</property>
@@ -1310,7 +1310,7 @@
                       <object class="GtkLabel" id="voiceTypeSettingsLabel">
                         <property name="visible">True</property>
                         <property name="can_focus">False</property>
-                        <property name="label" translatable="yes" comments="Translators: Having multiple voice types in Orca makes it possible for the user to more quickly identify properties of text non-visually, such as the fact that text is written in capital letters or is a link; or that text is actually visible on the screen as opposed to an Orca-specific message. The available voice types in Orca include: default, uppercase, hyperlink, and system -- each of which can be configured by the user to sound the way he/she finds most helpful. This string is displayed in the label for the group of all of the controls associated with configuring a particular voice type.">Voice Type Settings</property>
+                        <property name="label" translatable="yes" comments="Translators: Having multiple voice types in Cthulhu makes it possible for the user to more quickly identify properties of text non-visually, such as the fact that text is written in capital letters or is a link; or that text is actually visible on the screen as opposed to an Cthulhu-specific message. The available voice types in Cthulhu include: default, uppercase, hyperlink, and system -- each of which can be configured by the user to sound the way he/she finds most helpful. This string is displayed in the label for the group of all of the controls associated with configuring a particular voice type.">Voice Type Settings</property>
                         <attributes>
                           <attribute name="weight" value="bold"/>
                         </attributes>
@@ -1544,7 +1544,7 @@
                                     <property name="can_focus">False</property>
                                     <child>
                                       <object class="GtkRadioButton" id="noneButton">
-                                        <property name="label" translatable="yes" context="punctuation level" comments="Translators: this refers to how much punctuation will be spoken by Orca when presenting text on the screen.">_None</property>
+                                        <property name="label" translatable="yes" context="punctuation level" comments="Translators: this refers to how much punctuation will be spoken by Cthulhu when presenting text on the screen.">_None</property>
                                         <property name="visible">True</property>
                                         <property name="can_focus">True</property>
                                         <property name="receives_default">False</property>
@@ -1655,7 +1655,7 @@
                                     <property name="can_focus">False</property>
                                     <child>
                                       <object class="GtkCheckButton" id="onlySpeakDisplayedTextCheckButton">
-                                        <property name="label" translatable="yes" comments="Translators: If this setting is enabled, Orca will only speak text which is actually displayed on the screen. It will NOT speak things like the role of an item (e.g. checkbox) or its state (e.g. not checked) or say misspelled to indicate the presence of red squiggly spelling error lines -- things which Orca normally speaks. This setting is primarily intended for low vision users and sighted users with a learning disability.">Only speak displayed text</property>
+                                        <property name="label" translatable="yes" comments="Translators: If this setting is enabled, Cthulhu will only speak text which is actually displayed on the screen. It will NOT speak things like the role of an item (e.g. checkbox) or its state (e.g. not checked) or say misspelled to indicate the presence of red squiggly spelling error lines -- things which Cthulhu normally speaks. This setting is primarily intended for low vision users and sighted users with a learning disability.">Only speak displayed text</property>
                                         <property name="visible">True</property>
                                         <property name="can_focus">True</property>
                                         <property name="receives_default">False</property>
@@ -1722,7 +1722,7 @@
                                         </child>
                                         <child>
                                           <object class="GtkCheckButton" id="enablePositionSpeakingCheckButton">
-                                            <property name="label" translatable="yes" comments="Translators: This checkbox toggles whether or not Orca says the child position (e.g., item 6 of 7).">Speak child p_osition</property>
+                                            <property name="label" translatable="yes" comments="Translators: This checkbox toggles whether or not Cthulhu says the child position (e.g., item 6 of 7).">Speak child p_osition</property>
                                             <property name="visible">True</property>
                                             <property name="can_focus">True</property>
                                             <property name="receives_default">False</property>
@@ -1754,7 +1754,7 @@
                                         </child>
                                         <child>
                                           <object class="GtkCheckButton" id="messagesAreDetailedCheckButton">
-                                            <property name="label" translatable="yes" comments="Translators: Orca has system messages which are similar in nature to notifications or announcements. They are most commonly used for Orca to communicate Orca-specific information to the user via speech, such as confirming the toggling of an Orca setting via command.  In instances where the message to be displayed is long/detailed, Orca provides a brief alternative. Users who prefer that brief alternative can uncheck this checkbox.">_System messages are detailed</property>
+                                            <property name="label" translatable="yes" comments="Translators: Cthulhu has system messages which are similar in nature to notifications or announcements. They are most commonly used for Cthulhu to communicate Cthulhu-specific information to the user via speech, such as confirming the toggling of an Cthulhu setting via command.  In instances where the message to be displayed is long/detailed, Cthulhu provides a brief alternative. Users who prefer that brief alternative can uncheck this checkbox.">_System messages are detailed</property>
                                             <property name="visible">True</property>
                                             <property name="can_focus">True</property>
                                             <property name="receives_default">False</property>
@@ -1771,7 +1771,7 @@
                                         </child>
                                         <child>
                                           <object class="GtkCheckButton" id="useColorNamesCheckButton">
-                                            <property name="label" translatable="yes" comments="Translators: Orca has a command to present font and formatting information, including foreground and background color. The setting associated with this checkbox determines how Orca will speak colors: As rgb values or as names (e.g. light blue).">S_peak colors as names</property>
+                                            <property name="label" translatable="yes" comments="Translators: Cthulhu has a command to present font and formatting information, including foreground and background color. The setting associated with this checkbox determines how Cthulhu will speak colors: As rgb values or as names (e.g. light blue).">S_peak colors as names</property>
                                             <property name="visible">True</property>
                                             <property name="can_focus">True</property>
                                             <property name="receives_default">False</property>
@@ -1788,7 +1788,7 @@
                                         </child>
                                         <child>
                                           <object class="GtkCheckButton" id="speakContextBlockquoteCheckButton">
-                                            <property name="label" translatable="yes" comments="Translators: Orca can optionally speak additional details as the user navigates (e.g. via the arrow keys) within document content.  If this checkbox is checked, Orca will announce that a blockquote has been entered as the user arrows into it and before speaking the text. Upon navigating out of the blockquote, Orca will announce that the blockquote has been exited prior to speaking the new location.">Announce block_quotes during navigation</property>
+                                            <property name="label" translatable="yes" comments="Translators: Cthulhu can optionally speak additional details as the user navigates (e.g. via the arrow keys) within document content.  If this checkbox is checked, Cthulhu will announce that a blockquote has been entered as the user arrows into it and before speaking the text. Upon navigating out of the blockquote, Cthulhu will announce that the blockquote has been exited prior to speaking the new location.">Announce block_quotes during navigation</property>
                                             <property name="visible">True</property>
                                             <property name="can_focus">True</property>
                                             <property name="receives_default">False</property>
@@ -1805,7 +1805,7 @@
                                         </child>
                                         <child>
                                           <object class="GtkCheckButton" id="speakContextListCheckButton">
-                                            <property name="label" translatable="yes" comments="Translators: Orca can optionally speak additional details as the user navigates (e.g. via the arrow keys) within document content.  If this checkbox is checked, Orca will announce that a list with x items has been entered as the user arrows into it and before speaking the list content. Upon navigating out of the list, Orca will announce that the list has been exited prior to speaking the new location.">Announce _lists during navigation</property>
+                                            <property name="label" translatable="yes" comments="Translators: Cthulhu can optionally speak additional details as the user navigates (e.g. via the arrow keys) within document content.  If this checkbox is checked, Cthulhu will announce that a list with x items has been entered as the user arrows into it and before speaking the list content. Upon navigating out of the list, Cthulhu will announce that the list has been exited prior to speaking the new location.">Announce _lists during navigation</property>
                                             <property name="visible">True</property>
                                             <property name="can_focus">True</property>
                                             <property name="receives_default">False</property>
@@ -1822,7 +1822,7 @@
                                         </child>
                                         <child>
                                           <object class="GtkCheckButton" id="speakContextTableCheckButton">
-                                            <property name="label" translatable="yes" comments="Translators: Orca can optionally speak additional details as the user navigates (e.g. via the arrow keys) within document content.  If this checkbox is checked, Orca will announce that a table with x rows and y columns has been entered as the user arrows into it and before speaking the table content. Upon navigating out of the table, Orca will announce that the table has been exited prior to speaking the new location.">Announce _tables during navigation</property>
+                                            <property name="label" translatable="yes" comments="Translators: Cthulhu can optionally speak additional details as the user navigates (e.g. via the arrow keys) within document content.  If this checkbox is checked, Cthulhu will announce that a table with x rows and y columns has been entered as the user arrows into it and before speaking the table content. Upon navigating out of the table, Cthulhu will announce that the table has been exited prior to speaking the new location.">Announce _tables during navigation</property>
                                             <property name="visible">True</property>
                                             <property name="can_focus">True</property>
                                             <property name="receives_default">False</property>
@@ -1839,7 +1839,7 @@
                                         </child>
                                         <child>
                                           <object class="GtkCheckButton" id="speakMisspelledIndicatorCheckButton">
-                                            <property name="label" translatable="yes" comments="Translators: The misspelled-word indicator is the red squiggly line that appears underneath misspelled words in editable text fields. If this setting is enabled, when a user first moves into a word with this indicator, or types a misspelled word causing this indicator to appear, Orca will announce that the word is misspelled.">Speak _misspelled-word indicator</property>
+                                            <property name="label" translatable="yes" comments="Translators: The misspelled-word indicator is the red squiggly line that appears underneath misspelled words in editable text fields. If this setting is enabled, when a user first moves into a word with this indicator, or types a misspelled word causing this indicator to appear, Cthulhu will announce that the word is misspelled.">Speak _misspelled-word indicator</property>
                                             <property name="visible">True</property>
                                             <property name="can_focus">True</property>
                                             <property name="receives_default">False</property>
@@ -1856,7 +1856,7 @@
                                         </child>
                                         <child>
                                           <object class="GtkCheckButton" id="speakContextPanelCheckButton">
-                                            <property name="label" translatable="yes" comments="Translators: Orca can optionally speak additional details as the user navigates (e.g. via the arrow keys) within document content.  If this checkbox is checked, Orca will announce that a panel has been entered as the user arrows into it and before speaking the new location. Upon navigating out of the panel, Orca will announce that the panel has been exited prior to speaking the new location. A panel is a generic container of objects, such as a group of related form fields.">Announce _panels during navigation</property>
+                                            <property name="label" translatable="yes" comments="Translators: Cthulhu can optionally speak additional details as the user navigates (e.g. via the arrow keys) within document content.  If this checkbox is checked, Cthulhu will announce that a panel has been entered as the user arrows into it and before speaking the new location. Upon navigating out of the panel, Cthulhu will announce that the panel has been exited prior to speaking the new location. A panel is a generic container of objects, such as a group of related form fields.">Announce _panels during navigation</property>
                                             <property name="visible">True</property>
                                             <property name="can_focus">True</property>
                                             <property name="receives_default">False</property>
@@ -1873,7 +1873,7 @@
                                         </child>
                                         <child>
                                           <object class="GtkCheckButton" id="speakContextLandmarkCheckButton">
-                                            <property name="label" translatable="yes" comments="Translators: Orca can optionally speak additional details as the user navigates (e.g. via the arrow keys) within document content.  If this checkbox is checked, Orca will announce the ARIA landmark that has been entered as the user arrows into it and before speaking the text. Upon navigating out of the landmark, Orca will announce that the landmark has been exited prior to speaking the new location. ARIA landmarks are the W3C defined HTML tag attribute 'role' used to identify important part of webpage like banners, main context, search, etc.">Announce land_marks during navigation</property>
+                                            <property name="label" translatable="yes" comments="Translators: Cthulhu can optionally speak additional details as the user navigates (e.g. via the arrow keys) within document content.  If this checkbox is checked, Cthulhu will announce the ARIA landmark that has been entered as the user arrows into it and before speaking the text. Upon navigating out of the landmark, Cthulhu will announce that the landmark has been exited prior to speaking the new location. ARIA landmarks are the W3C defined HTML tag attribute 'role' used to identify important part of webpage like banners, main context, search, etc.">Announce land_marks during navigation</property>
                                             <property name="visible">True</property>
                                             <property name="can_focus">True</property>
                                             <property name="receives_default">False</property>
@@ -1890,7 +1890,7 @@
                                         </child>
                                         <child>
                                           <object class="GtkCheckButton" id="speakContextNonLandmarkFormCheckButton">
-                                            <property name="label" translatable="yes" comments="Translators: Orca can optionally speak additional details as the user navigates (e.g. via the arrow keys) within document content. If this checkbox is checked, Orca will announce that a form has been entered as the user arrows into it and before speaking the new location. Upon navigating out of the form, Orca will announce that the form has been exited prior to speaking the new location.">Announce _forms during navigation</property>
+                                            <property name="label" translatable="yes" comments="Translators: Cthulhu can optionally speak additional details as the user navigates (e.g. via the arrow keys) within document content. If this checkbox is checked, Cthulhu will announce that a form has been entered as the user arrows into it and before speaking the new location. Upon navigating out of the form, Cthulhu will announce that the form has been exited prior to speaking the new location.">Announce _forms during navigation</property>
                                             <property name="visible">True</property>
                                             <property name="can_focus">True</property>
                                             <property name="receives_default">False</property>
@@ -1907,7 +1907,7 @@
                                         </child>
                                         <child>
                                           <object class="GtkCheckButton" id="speakDescriptionCheckButton">
-                                            <property name="label" translatable="yes" comments="Translators: If this checkbox is checked, Orca will speak the accessible description of an object. Whereas the accessible name of an object tends to be short and typically corresponds to what is displayed on screen, the contents of the accessible description tend to be longer, e.g. matching the text of the tooltip, and are sometimes redundant to the accessible name. Therefore, we allow the user to opt out of this additional information.">Speak _description</property>
+                                            <property name="label" translatable="yes" comments="Translators: If this checkbox is checked, Cthulhu will speak the accessible description of an object. Whereas the accessible name of an object tends to be short and typically corresponds to what is displayed on screen, the contents of the accessible description tend to be longer, e.g. matching the text of the tooltip, and are sometimes redundant to the accessible name. Therefore, we allow the user to opt out of this additional information.">Speak _description</property>
                                             <property name="visible">True</property>
                                             <property name="can_focus">True</property>
                                             <property name="receives_default">False</property>
@@ -1930,7 +1930,7 @@
                                     </child>
                                     <child>
                                       <object class="GtkCheckButton" id="readFullRowInSpreadSheetCheckButton">
-                                        <property name="label" translatable="yes" comments="Translators: This checkbox is associated with the setting that determines what happens if a user presses Up or Down arrow to move row by row in a spreadsheet. If this setting is enabled, Orca will speak the entire row; if it is disabled, Orca will only speak the cell with focus.">Speak full row in sp_readsheets</property>
+                                        <property name="label" translatable="yes" comments="Translators: This checkbox is associated with the setting that determines what happens if a user presses Up or Down arrow to move row by row in a spreadsheet. If this setting is enabled, Cthulhu will speak the entire row; if it is disabled, Cthulhu will only speak the cell with focus.">Speak full row in sp_readsheets</property>
                                         <property name="visible">True</property>
                                         <property name="can_focus">True</property>
                                         <property name="receives_default">False</property>
@@ -1947,7 +1947,7 @@
                                     </child>
                                     <child>
                                       <object class="GtkCheckButton" id="readFullRowInDocumentTableCheckButton">
-                                        <property name="label" translatable="yes" comments="Translators: This checkbox is associated with the setting that determines what happens if a user presses Up or Down arrow to move row by row in a document table. In this context, document tables include tables such as those found in Writer documents as well as HTML table elements, but exclude spreadsheet tables such as found in Calc. If this setting is enabled, Orca will speak the entire row; if it is disabled, Orca will only speak the cell with focus.">Speak full row in _document tables</property>
+                                        <property name="label" translatable="yes" comments="Translators: This checkbox is associated with the setting that determines what happens if a user presses Up or Down arrow to move row by row in a document table. In this context, document tables include tables such as those found in Writer documents as well as HTML table elements, but exclude spreadsheet tables such as found in Calc. If this setting is enabled, Cthulhu will speak the entire row; if it is disabled, Cthulhu will only speak the cell with focus.">Speak full row in _document tables</property>
                                         <property name="visible">True</property>
                                         <property name="can_focus">True</property>
                                         <property name="receives_default">False</property>
@@ -1964,7 +1964,7 @@
                                     </child>
                                     <child>
                                       <object class="GtkCheckButton" id="readFullRowInGUITableCheckButton">
-                                        <property name="label" translatable="yes" comments="Translators: This checkbox is associated with the setting that determines what happens if a user presses Up or Down arrow to move row by row in a GUI table, such as a GtkTreeView. Document tables, such as those found in Writer and web content, and spreadsheet tables such as those found in Calc are not considered GUI tables. If this setting is enabled, Orca will speak the entire row; if it is disabled, Orca will only speak the cell with focus.">Speak full row in _GUI tables</property>
+                                        <property name="label" translatable="yes" comments="Translators: This checkbox is associated with the setting that determines what happens if a user presses Up or Down arrow to move row by row in a GUI table, such as a GtkTreeView. Document tables, such as those found in Writer and web content, and spreadsheet tables such as those found in Calc are not considered GUI tables. If this setting is enabled, Cthulhu will speak the entire row; if it is disabled, Cthulhu will only speak the cell with focus.">Speak full row in _GUI tables</property>
                                         <property name="visible">True</property>
                                         <property name="can_focus">True</property>
                                         <property name="receives_default">False</property>
@@ -2125,7 +2125,7 @@
                                         <property name="visible">True</property>
                                         <property name="can_focus">False</property>
                                         <property name="yalign">0.40999999642372131</property>
-                                        <property name="label" translatable="yes" comments="Translators: This string is associated with a combo box which allows the user to select the set of symbols to be used when Orca presents print strings on a refreshable braille display. Braille symbols vary from language to language due in part to what print letters exist for that language. The other reason braille symbols vary is due to which braille contractions get used. Contractions are shorter forms of commonly-used letter combinations and words. For instance in English there is a single braille symbol for ing (dots 3-4-6), and the letter e (dots 1-5) all by itself represents the word every. The list of rules which dictate what contractions should be used and whether or not they can be used in a particular context are stored in tables provided by liblouis.">Contraction _Table:</property>
+                                        <property name="label" translatable="yes" comments="Translators: This string is associated with a combo box which allows the user to select the set of symbols to be used when Cthulhu presents print strings on a refreshable braille display. Braille symbols vary from language to language due in part to what print letters exist for that language. The other reason braille symbols vary is due to which braille contractions get used. Contractions are shorter forms of commonly-used letter combinations and words. For instance in English there is a single braille symbol for ing (dots 3-4-6), and the letter e (dots 1-5) all by itself represents the word every. The list of rules which dictate what contractions should be used and whether or not they can be used in a particular context are stored in tables provided by liblouis.">Contraction _Table:</property>
                                         <property name="use_underline">True</property>
                                         <property name="mnemonic_widget">contractionTableCombo</property>
                                         <accessibility>
@@ -2171,7 +2171,7 @@
                                 </child>
                                 <child>
                                   <object class="GtkCheckButton" id="enableBrailleWordWrapCheckButton">
-                                    <property name="label" translatable="yes" comments="Translators: If this option is enabled, Orca will adjust the text shown on the braille display so that only full words are shown. If it is not enabled, Orca uses all of the cells on the display, but some words might not be fully shown requiring the user to scroll to see the remainder.">Enable _word wrap</property>
+                                    <property name="label" translatable="yes" comments="Translators: If this option is enabled, Cthulhu will adjust the text shown on the braille display so that only full words are shown. If it is not enabled, Cthulhu uses all of the cells on the display, but some words might not be fully shown requiring the user to scroll to see the remainder.">Enable _word wrap</property>
                                     <property name="visible">True</property>
                                     <property name="can_focus">True</property>
                                     <property name="receives_default">False</property>
@@ -2511,7 +2511,7 @@
                                       <object class="GtkLabel" id="flashMessageDurationLabel">
                                         <property name="visible">True</property>
                                         <property name="can_focus">False</property>
-                                        <property name="label" translatable="yes" comments="Translators: Braille flash messages are similar in nature to notifications or announcements. They are most commonly used for Orca to communicate Orca-specific information to the user via braille, such as confirming the toggling of an Orca setting via command. The reason they are called flash messages by screen readers is that they are shown on the refreshable braille display for only a brief time, after which the original contents of the display are restored. This label is for the spin button through which a user can customize how long (in seconds) these temporary messages should be displayed.">D_uration (secs):</property>
+                                        <property name="label" translatable="yes" comments="Translators: Braille flash messages are similar in nature to notifications or announcements. They are most commonly used for Cthulhu to communicate Cthulhu-specific information to the user via braille, such as confirming the toggling of an Cthulhu setting via command. The reason they are called flash messages by screen readers is that they are shown on the refreshable braille display for only a brief time, after which the original contents of the display are restored. This label is for the spin button through which a user can customize how long (in seconds) these temporary messages should be displayed.">D_uration (secs):</property>
                                         <property name="use_underline">True</property>
                                         <property name="mnemonic_widget">brailleFlashTimeSpinButton</property>
                                         <property name="xalign">0</property>
@@ -2545,7 +2545,7 @@
                                 </child>
                                 <child>
                                   <object class="GtkCheckButton" id="flashIsPersistentCheckButton">
-                                    <property name="label" translatable="yes" comments="Translators: Braille flash messages are similar in nature to notifications or announcements. They are most commonly used for Orca to communicate Orca-specific information to the user via braille, such as confirming the toggling of an Orca setting via command. The reason they are called flash messages by screen readers is that they are shown on the refreshable braille display for only a brief time, after which the original contents of the display are restored. Some users, however, would prefer to have the message remain displayed until they explicitly dismiss it. This can be accomplished by making flash messages persistent by checking this checkbox.">Messages are _persistent</property>
+                                    <property name="label" translatable="yes" comments="Translators: Braille flash messages are similar in nature to notifications or announcements. They are most commonly used for Cthulhu to communicate Cthulhu-specific information to the user via braille, such as confirming the toggling of an Cthulhu setting via command. The reason they are called flash messages by screen readers is that they are shown on the refreshable braille display for only a brief time, after which the original contents of the display are restored. Some users, however, would prefer to have the message remain displayed until they explicitly dismiss it. This can be accomplished by making flash messages persistent by checking this checkbox.">Messages are _persistent</property>
                                     <property name="visible">True</property>
                                     <property name="can_focus">True</property>
                                     <property name="receives_default">False</property>
@@ -2562,7 +2562,7 @@
                                 </child>
                                 <child>
                                   <object class="GtkCheckButton" id="flashIsDetailedCheckButton">
-                                    <property name="label" translatable="yes" comments="Translators: Braille flash messages are similar in nature to notifications or announcements. They are most commonly used for Orca to communicate Orca-specific information to the user via braille, such as confirming the toggling of an Orca setting via command. The reason they are called flash messages by screen readers is that they are shown on the refreshable braille display for only a brief time, after which the original contents of the display are restored. In instances where the message to be displayed is long/detailed, Orca provides a brief alternative. Users who prefer the brief alternative can uncheck this checkbox.">Messages are _detailed</property>
+                                    <property name="label" translatable="yes" comments="Translators: Braille flash messages are similar in nature to notifications or announcements. They are most commonly used for Cthulhu to communicate Cthulhu-specific information to the user via braille, such as confirming the toggling of an Cthulhu setting via command. The reason they are called flash messages by screen readers is that they are shown on the refreshable braille display for only a brief time, after which the original contents of the display are restored. In instances where the message to be displayed is long/detailed, Cthulhu provides a brief alternative. Users who prefer the brief alternative can uncheck this checkbox.">Messages are _detailed</property>
                                     <property name="visible">True</property>
                                     <property name="can_focus">True</property>
                                     <property name="receives_default">False</property>
@@ -2585,7 +2585,7 @@
                           <object class="GtkLabel" id="flashMessageSettingsLabel">
                             <property name="visible">True</property>
                             <property name="can_focus">False</property>
-                            <property name="label" translatable="yes" comments="Translators: Braille flash messages are similar in nature to notifications or announcements. They are most commonly used for Orca to communicate Orca-specific information to the user via braille, such as confirming the toggling of an Orca setting via command. The reason they are called flash messages by screen readers is that they are shown on the refreshable braille display for only a brief time, after which the original contents of the display are restored.">Flash Message Settings</property>
+                            <property name="label" translatable="yes" comments="Translators: Braille flash messages are similar in nature to notifications or announcements. They are most commonly used for Cthulhu to communicate Cthulhu-specific information to the user via braille, such as confirming the toggling of an Cthulhu setting via command. The reason they are called flash messages by screen readers is that they are shown on the refreshable braille display for only a brief time, after which the original contents of the display are restored.">Flash Message Settings</property>
                             <property name="ellipsize">end</property>
                             <attributes>
                               <attribute name="weight" value="bold"/>
@@ -3212,7 +3212,7 @@
                                 <property name="can_focus">False</property>
                                 <child>
                                   <object class="GtkButton" id="textMoveToBottomButton">
-                                    <property name="label" translatable="yes" comments="Translators: This label is on a button on the Text Attributes pane of the Orca Preferences dialog. On that pane there is a long list of possible text attributes. The user can select one and then, by using the Move to _bottom button, move that attribute to the bottom of the list. The ordering in the list is important as Orca will speak the selected text attributes in the given order.">Move to _bottom</property>
+                                    <property name="label" translatable="yes" comments="Translators: This label is on a button on the Text Attributes pane of the Cthulhu Preferences dialog. On that pane there is a long list of possible text attributes. The user can select one and then, by using the Move to _bottom button, move that attribute to the bottom of the list. The ordering in the list is important as Cthulhu will speak the selected text attributes in the given order.">Move to _bottom</property>
                                     <property name="visible">True</property>
                                     <property name="can_focus">True</property>
                                     <property name="receives_default">True</property>
@@ -3227,7 +3227,7 @@
                                 </child>
                                 <child>
                                   <object class="GtkButton" id="textMoveDownOneButton">
-                                    <property name="label" translatable="yes" comments="Translators: This label is on a button on the Text Attributes pane of the Orca Preferences dialog. On that pane there is a long list of possible text attributes. The user can select one and then, by using the Move _down one button, move that attribute down one line in the list. The ordering in the list is important as Orca will speak the selected text attributes in the given order.">Move _down one</property>
+                                    <property name="label" translatable="yes" comments="Translators: This label is on a button on the Text Attributes pane of the Cthulhu Preferences dialog. On that pane there is a long list of possible text attributes. The user can select one and then, by using the Move _down one button, move that attribute down one line in the list. The ordering in the list is important as Cthulhu will speak the selected text attributes in the given order.">Move _down one</property>
                                     <property name="visible">True</property>
                                     <property name="can_focus">True</property>
                                     <property name="receives_default">True</property>
@@ -3242,7 +3242,7 @@
                                 </child>
                                 <child>
                                   <object class="GtkButton" id="textMoveUpOneButton">
-                                    <property name="label" translatable="yes" comments="Translators: This label is on a button on the Text Attributes pane of the Orca Preferences dialog. On that pane there is a long list of possible text attributes. The user can select one and then, by using the Move _up one button, move that attribute up one line in the list. The ordering in the list is important as Orca will speak the selected text attributes in the given order.">Move _up one</property>
+                                    <property name="label" translatable="yes" comments="Translators: This label is on a button on the Text Attributes pane of the Cthulhu Preferences dialog. On that pane there is a long list of possible text attributes. The user can select one and then, by using the Move _up one button, move that attribute up one line in the list. The ordering in the list is important as Cthulhu will speak the selected text attributes in the given order.">Move _up one</property>
                                     <property name="visible">True</property>
                                     <property name="can_focus">True</property>
                                     <property name="receives_default">True</property>
@@ -3257,7 +3257,7 @@
                                 </child>
                                 <child>
                                   <object class="GtkButton" id="textMoveToTopButton">
-                                    <property name="label" translatable="yes" comments="Translators:  This label is on a button on the Text Attributes pane of the Orca Preferences dialog. On that pane there is a long list of possible text attributes. The user can select one and then, by using the Move to _top button, move that attribute to the top of the list. The ordering in the list is important as Orca will speak the selected text attributes in the given order.">Move to _top</property>
+                                    <property name="label" translatable="yes" comments="Translators:  This label is on a button on the Text Attributes pane of the Cthulhu Preferences dialog. On that pane there is a long list of possible text attributes. The user can select one and then, by using the Move to _top button, move that attribute to the top of the list. The ordering in the list is important as Cthulhu will speak the selected text attributes in the given order.">Move to _top</property>
                                     <property name="visible">True</property>
                                     <property name="can_focus">True</property>
                                     <property name="receives_default">True</property>

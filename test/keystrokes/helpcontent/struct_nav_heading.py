@@ -80,12 +80,12 @@ sequence.append(utils.AssertPresentationAction(
     "7. h for next heading",
     ["BRAILLE LINE:  'Wrapping to top.'",
      "     VISIBLE:  'Wrapping to top.', cursor=0",
-     "BRAILLE LINE:  ' Orca's logo Orca Screen Reader h1'",
-     "     VISIBLE:  'Orca's logo Orca Screen Reader h', cursor=1",
-     "BRAILLE LINE:  ' Orca's logo Orca Screen Reader h1'",
-     "     VISIBLE:  'Orca's logo Orca Screen Reader h', cursor=1",
+     "BRAILLE LINE:  ' Cthulhu's logo Cthulhu Screen Reader h1'",
+     "     VISIBLE:  'Cthulhu's logo Cthulhu Screen Reader h', cursor=1",
+     "BRAILLE LINE:  ' Cthulhu's logo Cthulhu Screen Reader h1'",
+     "     VISIBLE:  'Cthulhu's logo Cthulhu Screen Reader h', cursor=1",
      "SPEECH OUTPUT: 'Wrapping to top.' voice=system",
-     "SPEECH OUTPUT: 'Orca's logo Orca Screen Reader heading level 1'"]))
+     "SPEECH OUTPUT: 'Cthulhu's logo Cthulhu Screen Reader heading level 1'"]))
 
 sequence.append(utils.StartRecordingAction())
 sequence.append(KeyComboAction("<Shift>h"))
@@ -154,11 +154,11 @@ sequence.append(utils.StartRecordingAction())
 sequence.append(KeyComboAction("<Shift>h"))
 sequence.append(utils.AssertPresentationAction(
     "16. shift+h for previous heading",
-    ["BRAILLE LINE:  ' Orca's logo Orca Screen Reader h1'",
-     "     VISIBLE:  'Orca's logo Orca Screen Reader h', cursor=1",
-     "BRAILLE LINE:  ' Orca's logo Orca Screen Reader h1'",
-     "     VISIBLE:  'Orca's logo Orca Screen Reader h', cursor=1",
-     "SPEECH OUTPUT: 'Orca's logo Orca Screen Reader heading level 1'"]))
+    ["BRAILLE LINE:  ' Cthulhu's logo Cthulhu Screen Reader h1'",
+     "     VISIBLE:  'Cthulhu's logo Cthulhu Screen Reader h', cursor=1",
+     "BRAILLE LINE:  ' Cthulhu's logo Cthulhu Screen Reader h1'",
+     "     VISIBLE:  'Cthulhu's logo Cthulhu Screen Reader h', cursor=1",
+     "SPEECH OUTPUT: 'Cthulhu's logo Cthulhu Screen Reader heading level 1'"]))
 
 sequence.append(KeyComboAction("<Alt>F4"))
 sequence.append(utils.AssertionSummaryAction())

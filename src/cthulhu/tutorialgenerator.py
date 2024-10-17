@@ -1,4 +1,4 @@
-# Orca
+# Cthulhu
 #
 # Copyright 2008-2009 Sun Microsystems Inc.
 #
@@ -542,7 +542,7 @@ class TutorialGenerator:
         # as a checkbox where:
         # 1) we get the checked state from the cell with the 'toggle' action
         # 2) we get the label from the other cell.
-        # See Orca bug #376015 for more details.
+        # See Cthulhu bug #376015 for more details.
         #
         if AXObject.get_child_count(obj) == 2:
             cellOrder = []

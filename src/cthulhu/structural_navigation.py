@@ -1,7 +1,7 @@
-# Orca
+# Cthulhu
 #
 # Copyright 2005-2009 Sun Microsystems Inc.
-# Copyright 2010-2013 The Orca Team
+# Copyright 2010-2013 The Cthulhu Team
 #
 # This library is free software; you can redistribute it and/or
 # modify it under the terms of the GNU Lesser General Public
@@ -24,7 +24,7 @@ __id__ = "$Id$"
 __version__   = "$Revision$"
 __date__      = "$Date$"
 __copyright__ = "Copyright (c) 2005-2009 Sun Microsystems Inc." \
-                "Copyright (c) 2010-2013 The Orca Team"
+                "Copyright (c) 2010-2013 The Cthulhu Team"
 __license__   = "LGPL"
 
 import gi

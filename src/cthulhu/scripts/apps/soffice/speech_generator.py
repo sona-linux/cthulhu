@@ -1,4 +1,4 @@
-# Orca
+# Cthulhu
 #
 # Copyright 2005-2009 Sun Microsystems Inc.
 #
@@ -438,7 +438,7 @@ class SpeechGenerator(speech_generator.SpeechGenerator):
     def _generateEndOfTableIndicator(self, obj, **args):
         """Returns an array of strings (and possibly voice and audio
         specifications) indicating that this cell is the last cell
-        in the table. Overridden here because Orca keeps saying "end
+        in the table. Overridden here because Cthulhu keeps saying "end
         of table" in certain lists (e.g. the Templates and Documents
         dialog).
         """

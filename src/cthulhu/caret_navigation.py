@@ -1,4 +1,4 @@
-# Orca
+# Cthulhu
 #
 # Copyright 2013-2015 Igalia, S.L.
 # Author: Joanmarie Diggs <jdiggs@igalia.com>
@@ -18,7 +18,7 @@
 # Free Software Foundation, Inc., Franklin Street, Fifth Floor,
 # Boston MA  02110-1301 USA.
 
-"""Provides an Orca-controlled caret for text content."""
+"""Provides an Cthulhu-controlled caret for text content."""
 
 __id__ = "$Id$"
 __version__ = "$Revision$"

@@ -1,6 +1,6 @@
 #!/usr/bin/python
 
-"""Test of navigation by same-page links on the Orca wiki."""
+"""Test of navigation by same-page links on the Cthulhu wiki."""
 
 from macaroon.playback import *
 import utils
@@ -31,9 +31,9 @@ sequence.append(utils.StartRecordingAction())
 sequence.append(KeyComboAction("Down"))
 sequence.append(utils.AssertPresentationAction(
     "Line Down to read the text under the About heading",
-    ["BRAILLE LINE:  'Orca is a free, open source, flexible, extensible, and'",
-     "     VISIBLE:  'Orca is a free, open source, fle', cursor=1",
-     "SPEECH OUTPUT: 'Orca is a free, open source, flexible, extensible, and'"]))
+    ["BRAILLE LINE:  'Cthulhu is a free, open source, flexible, extensible, and'",
+     "     VISIBLE:  'Cthulhu is a free, open source, fle', cursor=1",
+     "SPEECH OUTPUT: 'Cthulhu is a free, open source, flexible, extensible, and'"]))
 
 sequence.append(utils.AssertionSummaryAction())
 sequence.start()

@@ -1,4 +1,4 @@
-# Mouse reviewer for Orca
+# Mouse reviewer for Cthulhu
 #
 # Copyright 2008 Eitan Isaacson
 # Copyright 2016 Igalia, S.L.

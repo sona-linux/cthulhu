@@ -14,15 +14,15 @@
   </info>
   <title>Keybindings</title>
   <p>
-    Orca has many commands, some of which are bound to a keystroke, others
-    of which are unbound. You can bind, rebind, and unbind <app>Orca</app>'s
+    Cthulhu has many commands, some of which are bound to a keystroke, others
+    of which are unbound. You can bind, rebind, and unbind <app>Cthulhu</app>'s
     commands by following the steps below.</p>
   <steps>
     <title>Binding an Unbound Command</title>
     <item>
       <p>
-        Get into the <link xref="preferences">Orca Preferences</link> dialog
-        by pressing <keyseq><key>Orca Modifier</key><key>Space</key></keyseq>.
+        Get into the <link xref="preferences">Cthulhu Preferences</link> dialog
+        by pressing <keyseq><key>Cthulhu Modifier</key><key>Space</key></keyseq>.
       </p>
     </item>
     <item>
@@ -58,8 +58,8 @@
     <title>Changing Existing Bindings</title>
     <item>
       <p>
-        Get into the <link xref="preferences">Orca Preferences</link> dialog by
-        pressing <keyseq><key>Orca Modifier</key><key>Space</key></keyseq>.
+        Get into the <link xref="preferences">Cthulhu Preferences</link> dialog by
+        pressing <keyseq><key>Cthulhu Modifier</key><key>Space</key></keyseq>.
       </p>
     </item>
     <item>
@@ -90,8 +90,8 @@
     <title>Restoring Original Bindings</title>
     <item>
       <p>
-        Get into the <link xref="preferences">Orca Preferences</link> dialog by
-        pressing <keyseq><key>Orca Modifier</key><key>Space</key></keyseq>.
+        Get into the <link xref="preferences">Cthulhu Preferences</link> dialog by
+        pressing <keyseq><key>Cthulhu Modifier</key><key>Space</key></keyseq>.
       </p>
     </item>
     <item>
@@ -111,8 +111,8 @@
     <title>Unbinding Bound Commands</title>
     <item>
       <p>
-        Get into the <link xref="preferences">Orca Preferences</link> dialog by
-        pressing <keyseq><key>Orca Modifier</key><key>Space</key></keyseq>.
+        Get into the <link xref="preferences">Cthulhu Preferences</link> dialog by
+        pressing <keyseq><key>Cthulhu Modifier</key><key>Space</key></keyseq>.
       </p>
     </item>
     <item>

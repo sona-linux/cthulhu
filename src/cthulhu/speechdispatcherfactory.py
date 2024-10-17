@@ -17,7 +17,7 @@
 # Free Software Foundation, Inc., Franklin Street, Fifth Floor,
 # Boston MA  02110-1301 USA.
 
-"""Provides an Orca speech server for Speech Dispatcher backend."""
+"""Provides an Cthulhu speech server for Speech Dispatcher backend."""
 
 __id__ = "$Id$"
 __version__   = "$Revision$"
@@ -160,7 +160,7 @@ class SpeechServer(speechserver.SpeechServer):
         self._lastKeyEchoTime = None
 
     def _init(self):
-        self._client = client = speechd.SSIPClient('Orca', component=self._id)
+        self._client = client = speechd.SSIPClient('Cthulhu', component=self._id)
         client.set_priority(speechd.Priority.MESSAGE)
         if self._id != self.DEFAULT_SERVER_ID:
             client.set_output_module(self._id)
@@ -779,7 +779,7 @@ class SpeechServer(speechserver.SpeechServer):
     def list_output_modules(self):
         """Return names of available output modules as a tuple of strings.
 
-        This method is not a part of Orca speech API, but is used internally
+        This method is not a part of Cthulhu speech API, but is used internally
         by the Speech Dispatcher backend.
         
         The returned tuple can be empty if the information can not be

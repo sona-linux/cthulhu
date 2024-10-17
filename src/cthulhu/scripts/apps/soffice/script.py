@@ -1,7 +1,7 @@
-# Orca
+# Cthulhu
 #
 # Copyright 2005-2009 Sun Microsystems Inc.
-# Copyright 2010-2013 The Orca Team.
+# Copyright 2010-2013 The Cthulhu Team.
 #
 # This library is free software; you can redistribute it and/or
 # modify it under the terms of the GNU Lesser General Public
@@ -24,7 +24,7 @@ __id__        = "$Id$"
 __version__   = "$Revision$"
 __date__      = "$Date$"
 __copyright__ = "Copyright (c) 2005-2009 Sun Microsystems Inc." \
-                "Copyright (c) 2010-2013 The Orca Team."
+                "Copyright (c) 2010-2013 The Cthulhu Team."
 __license__   = "LGPL"
 
 import gi
@@ -685,7 +685,7 @@ class Script(default.Script):
     def onFocus(self, event):
         """Callback for focus: accessibility events."""
 
-        # NOTE: This event type is deprecated and Orca should no longer use it.
+        # NOTE: This event type is deprecated and Cthulhu should no longer use it.
         # This callback remains just to handle bugs in applications and toolkits
         # during the remainder of the unstable (3.11) development cycle.
 

@@ -1,4 +1,4 @@
-# Orca
+# Cthulhu
 #
 # Copyright 2005-2008 Sun Microsystems Inc.
 # Copyright 2016-2023 Igalia, S.L.
@@ -97,7 +97,7 @@ class FlatReviewPresenter:
         # cases the object of interest will not be in the flat review context because it
         # is represented by descendant text objects. setCurrentToZoneWithObject checks
         # for this condition and if it can find a zone whose ancestor is the object of
-        # interest, it will set the current zone to the descendant, causing Orca to
+        # interest, it will set the current zone to the descendant, causing Cthulhu to
         # present the text at the location of the object of interest.
         mode, obj = cthulhu.getActiveModeAndObjectOfInterest()
         obj = obj or cthulhu_state.locusOfFocus

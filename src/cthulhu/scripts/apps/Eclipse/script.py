@@ -1,4 +1,4 @@
-# Orca
+# Cthulhu
 #
 # Copyright 2010 Informal Informatica LTDA.
 # Author: Jose Vilmar <vilmar@informal.com.br>
@@ -81,7 +81,7 @@ class Script(GAIL.Script):
     def onFocus(self, event):
         """Callback for focus: accessibility events."""
 
-        # NOTE: This event type is deprecated and Orca should no longer use it.
+        # NOTE: This event type is deprecated and Cthulhu should no longer use it.
         # This callback remains just to handle bugs in applications and toolkits.
         if AXUtilities.is_panel(event.source):
             cthulhu.setLocusOfFocus(event, event.source)

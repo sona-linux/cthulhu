@@ -16,9 +16,9 @@
   </info>
   <title>Filling out forms</title>
   <p>
-    When interacting with web pages and other documents using <app>Orca</app>,
+    When interacting with web pages and other documents using <app>Cthulhu</app>,
     you are interacting with the document itself; not a buffered copy of that
-    document. <app>Orca</app>'s browse and focus modes let you switch between
+    document. <app>Cthulhu</app>'s browse and focus modes let you switch between
     reading and filling out forms.
   </p>
   <section id="navigating_amongst_form_fields">
@@ -35,7 +35,7 @@
       </item>
       <item>
         <p>
-          Use <app>Orca</app>'s <link xref="commands_structural_navigation#forms">
+          Use <app>Cthulhu</app>'s <link xref="commands_structural_navigation#forms">
           structural navigation commands for forms</link>.
         </p>
       </item>
@@ -48,9 +48,9 @@
    </list>
    <note style="tip">
      <p>
-       In order to use <app>Orca</app>'s caret navigation or structural navigation
+       In order to use <app>Cthulhu</app>'s caret navigation or structural navigation
        commands to navigate to a form field, you must be in browse mode. If you are
-       in focus mode, you can switch to browse mode by pressing <keyseq><key>Orca
+       in focus mode, you can switch to browse mode by pressing <keyseq><key>Cthulhu
        Modifier</key><key>A</key></keyseq>.
      </p>
    </note>
@@ -70,7 +70,7 @@
       </item>
       <item>
         <p>
-          Use <app>Orca</app>'s <link xref="commands_structural_navigation#forms">
+          Use <app>Cthulhu</app>'s <link xref="commands_structural_navigation#forms">
           structural navigation commands for forms</link> to move to the next or
           previous form field.
         </p>
@@ -84,9 +84,9 @@
     </list>
    <note style="tip">
      <p>
-       In order to use <app>Orca</app>'s caret navigation or structural navigation
+       In order to use <app>Cthulhu</app>'s caret navigation or structural navigation
        commands to exit a form field, you must be in browse mode. If you are in
-       focus mode, you can switch to browse mode by pressing <keyseq><key>Orca
+       focus mode, you can switch to browse mode by pressing <keyseq><key>Cthulhu
        Modifier</key><key>A</key></keyseq>.
      </p>
    </note>

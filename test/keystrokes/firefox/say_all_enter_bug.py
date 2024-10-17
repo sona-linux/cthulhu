@@ -107,7 +107,7 @@ sequence.append(utils.AssertPresentationAction(
      "SPEECH OUTPUT: 'leaving form.'",
      "SPEECH OUTPUT: 'form'",
      "SPEECH OUTPUT: 'Saved Searches:'",
-     "SPEECH OUTPUT: 'All Orca'",
+     "SPEECH OUTPUT: 'All Cthulhu'",
      "SPEECH OUTPUT: 'link'",
      "SPEECH OUTPUT: '|'",
      "SPEECH OUTPUT: 'Firefox'",

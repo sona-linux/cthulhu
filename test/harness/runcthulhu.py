@@ -1,6 +1,6 @@
 #!/usr/bin/python3
 
-# N.B. Orca's only use of dbus-python is this logger service which is only
+# N.B. Cthulhu's only use of dbus-python is this logger service which is only
 # used by the regression tests. It does not introduce a dependency, is not
 # encountered by end users, and will be removed in favor for pygi once bugs
 # 656325 and 656330 are resolved.
@@ -21,15 +21,15 @@ class LoggerService(dbus.service.Object):
         self._filePrefix = filePrefix
 
         DBusGMainLoop(set_as_default=True)
-        busname = dbus.service.BusName('org.gnome.Orca', bus=dbus.SessionBus())
-        dbus.service.Object.__init__(self, busname, '/org/gnome/Orca')
+        busname = dbus.service.BusName('org.gnome.Cthulhu', bus=dbus.SessionBus())
+        dbus.service.Object.__init__(self, busname, '/org/gnome/Cthulhu')
 
-    @dbus.service.method(dbus_interface='org.gnome.Orca.Logger', in_signature='', out_signature='')
+    @dbus.service.method(dbus_interface='org.gnome.Cthulhu.Logger', in_signature='', out_signature='')
     def startRecording(self):
         for name in self._logNames:
             self._logger.clearLog(name)
 
-    @dbus.service.method(dbus_interface='org.gnome.Orca.Logger', in_signature='', out_signature='s')
+    @dbus.service.method(dbus_interface='org.gnome.Cthulhu.Logger', in_signature='', out_signature='s')
     def stopRecording(self):
         contents = ''
         for name in self._logNames:

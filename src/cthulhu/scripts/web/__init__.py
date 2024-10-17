@@ -1,7 +1,7 @@
-# Orca
+# Cthulhu
 #
 # Copyright 2005-2009 Sun Microsystems Inc.
-# Copyright 2010 Orca Team.
+# Copyright 2010 Cthulhu Team.
 # Copyright 2014-2015 Igalia, S.L.
 #
 # This library is free software; you can redistribute it and/or

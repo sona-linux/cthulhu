@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-# Orca
+# Cthulhu
 #
 # Copyright 2004-2008 Sun Microsystems Inc.
 #
@@ -790,10 +790,10 @@ chnames['\ue00c'] = _("black diamond")
 # This character appears in the accessible text of documents and serves as
 # indication of the presence of an object within the text (e.g. an image
 # or form field inside a paragraph). In an application which has full
-# accessibility support for embedded objects, Orca should present the object
+# accessibility support for embedded objects, Cthulhu should present the object
 # and NOT speak this character. However, for applications where this support
-# is missing, the user can arrow to this character and Orca should not be
-# silent. This string is what Orca will speak to the user should this occur.
+# is missing, the user can arrow to this character and Cthulhu should not be
+# silent. This string is what Cthulhu will speak to the user should this occur.
 # More information about this character can be found at:
 # * http://www.fileformat.info/info/unicode/char/fffc/index.htm
 # * http://en.wikipedia.org/wiki/Specials_(Unicode_block)

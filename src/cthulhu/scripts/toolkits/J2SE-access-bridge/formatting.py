@@ -1,4 +1,4 @@
-# Orca
+# Cthulhu
 #
 # Copyright 2006-2009 Sun Microsystems Inc.
 # Copyright 2010 Joanmarie Diggs

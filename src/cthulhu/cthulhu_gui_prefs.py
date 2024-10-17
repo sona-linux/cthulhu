@@ -1,4 +1,4 @@
-# Orca
+# Cthulhu
 #
 # Copyright 2005-2009 Sun Microsystems Inc.
 #
@@ -17,7 +17,7 @@
 # Free Software Foundation, Inc., Franklin Street, Fifth Floor,
 # Boston MA  02110-1301 USA.
 
-"""Displays a GUI for the user to set Orca preferences."""
+"""Displays a GUI for the user to set Cthulhu preferences."""
 
 __id__        = "$Id$"
 __version__   = "$Revision$"
@@ -93,10 +93,10 @@ if louis and not tablesdir:
  DATE_FORMAT_ABBREVIATED_MD, DATE_FORMAT_ABBREVIATED_DMY,
  DATE_FORMAT_ABBREVIATED_MDY, DATE_FORMAT_ABBREVIATED_YMD) = list(range(16))
 
-class OrcaSetupGUI(cthulhu_gtkbuilder.GtkBuilderWrapper):
+class CthulhuSetupGUI(cthulhu_gtkbuilder.GtkBuilderWrapper):
 
     def __init__(self, fileName, windowName, prefsDict):
-        """Initialize the Orca configuration GUI.
+        """Initialize the Cthulhu configuration GUI.
 
         Arguments:
         - fileName: name of the GtkBuilder file.
@@ -155,7 +155,7 @@ class OrcaSetupGUI(cthulhu_gtkbuilder.GtkBuilderWrapper):
         self.script = None
 
     def init(self, script):
-        """Initialize the Orca configuration GUI. Read the users current
+        """Initialize the Cthulhu configuration GUI. Read the users current
         set of preferences and set the GUI state to match. Setup speech
         support and populate the combo box lists on the Speech Tab pane
         accordingly.
@@ -384,7 +384,7 @@ class OrcaSetupGUI(cthulhu_gtkbuilder.GtkBuilderWrapper):
         return voiceACSS
 
     def writeUserPreferences(self):
-        """Write out the user's generic Orca preferences.
+        """Write out the user's generic Cthulhu preferences.
         """
         pronunciationDict = self.getModelDict(self.pronunciationModel)
         keyBindingsDict = self.getKeyBindingsModelDict(self.keyBindingsModel)
@@ -980,7 +980,7 @@ class OrcaSetupGUI(cthulhu_gtkbuilder.GtkBuilderWrapper):
         #
         # *        = The name of the combobox
         # *Model   = the name of the comobox model
-        # *Choices = the Orca/speech python objects
+        # *Choices = the Cthulhu/speech python objects
         # *Choice  = a value from *Choices
         #
         # Where * = speechSystems, speechServers, speechLanguages, speechFamilies
@@ -1801,7 +1801,7 @@ class OrcaSetupGUI(cthulhu_gtkbuilder.GtkBuilderWrapper):
         self.get_widget("sayAllContextTableCheckButton").set_active(
             prefs.get("sayAllContextTable", settings.sayAllContextTable))
 
-        # Orca User Profiles
+        # Cthulhu User Profiles
         #
         self.profilesCombo = self.get_widget('availableProfilesComboBox1')
         self.startingProfileCombo = self.get_widget('availableProfilesComboBox2')
@@ -1836,7 +1836,7 @@ class OrcaSetupGUI(cthulhu_gtkbuilder.GtkBuilderWrapper):
         """Get available user profiles."""
         return _settingsManager.availableProfiles()
 
-    def _updateOrcaModifier(self):
+    def _updateCthulhuModifier(self):
         combobox = self.get_widget("cthulhuModifierComboBox")
         keystring = ", ".join(self.prefsDict["cthulhuModifierKeys"])
         combobox.set_active(self.getComboBoxIndex(combobox, keystring))
@@ -1917,7 +1917,7 @@ class OrcaSetupGUI(cthulhu_gtkbuilder.GtkBuilderWrapper):
         return modelDict
 
     def showGUI(self):
-        """Show the Orca configuration GUI window. This assumes that
+        """Show the Cthulhu configuration GUI window. This assumes that
         the GUI has already been created.
         """
 
@@ -2166,7 +2166,7 @@ class OrcaSetupGUI(cthulhu_gtkbuilder.GtkBuilderWrapper):
             debug.printException(debug.LEVEL_SEVERE)
 
     def _populateKeyBindings(self, clearModel=True):
-        """Fills the TreeView with the list of Orca keybindings
+        """Fills the TreeView with the list of Cthulhu keybindings
 
         Arguments:
         - clearModel: if True, initially clear out the key bindings model.
@@ -2181,7 +2181,7 @@ class OrcaSetupGUI(cthulhu_gtkbuilder.GtkBuilderWrapper):
 
         appName = AXObject.get_name(self.script.app)
         iterApp = self._createNode(appName)
-        iterOrca = self._createNode(guilabels.KB_GROUP_DEFAULT)
+        iterCthulhu = self._createNode(guilabels.KB_GROUP_DEFAULT)
         iterUnbound = self._createNode(guilabels.KB_GROUP_UNBOUND)
         iterNotificationPresenter = self._createNode(guilabels.KB_GROUP_NOTIFICATIONS)
         iterFlatReviewPresenter = self._createNode(guilabels.KB_GROUP_FLAT_REVIEW)
@@ -2239,7 +2239,7 @@ class OrcaSetupGUI(cthulhu_gtkbuilder.GtkBuilderWrapper):
                     elif not defKeyBindings.hasKeyBinding(kb, "description"):
                         self._insertRow(handl, kb, iterApp)
                     elif kb.keysymstring:
-                        self._insertRow(handl, kb, iterOrca)
+                        self._insertRow(handl, kb, iterCthulhu)
                     else:
                         self._insertRow(handl, kb, iterUnbound)
                     self.kbindings.add(kb)
@@ -2250,7 +2250,7 @@ class OrcaSetupGUI(cthulhu_gtkbuilder.GtkBuilderWrapper):
         if not self.keyBindingsModel.iter_has_child(iterUnbound):
             self.keyBindingsModel.remove(iterUnbound)
 
-        self._updateOrcaModifier()
+        self._updateCthulhuModifier()
         self._markModified()
         iterBB = self._createNode(guilabels.KB_GROUP_BRAILLE)
         self.bbindings = self.script.getBrailleBindings()
@@ -2269,7 +2269,7 @@ class OrcaSetupGUI(cthulhu_gtkbuilder.GtkBuilderWrapper):
 
     def _cleanupSpeechServers(self):
         """Remove unwanted factories and drivers for the current active
-        factory, when the user dismisses the Orca Preferences dialog."""
+        factory, when the user dismisses the Cthulhu Preferences dialog."""
 
         for workingFactory in self.workingFactories:
             if not (workingFactory == self.speechSystemsChoice):
@@ -2894,8 +2894,8 @@ class OrcaSetupGUI(cthulhu_gtkbuilder.GtkBuilderWrapper):
             return True
 
         string, modifiers, clickCount = self._capturedKey
-        isOrcaModifier = modifiers & keybindings.ORCA_MODIFIER_MASK
-        if isOrcaModifier:
+        isCthulhuModifier = modifiers & keybindings.ORCA_MODIFIER_MASK
+        if isCthulhuModifier:
             eventState |= keybindings.ORCA_MODIFIER_MASK
             self._capturedKey = [eventString, eventState, clickCount + 1]
 
@@ -2918,8 +2918,8 @@ class OrcaSetupGUI(cthulhu_gtkbuilder.GtkBuilderWrapper):
         if not keyName or keyName in ["Return", "Escape"]:
             return False
 
-        isOrcaModifier = modifiers & keybindings.ORCA_MODIFIER_MASK
-        if keyName in ["Delete", "BackSpace"] and not isOrcaModifier:
+        isCthulhuModifier = modifiers & keybindings.ORCA_MODIFIER_MASK
+        if keyName in ["Delete", "BackSpace"] and not isCthulhuModifier:
             editable.set_text("")
             self._presentMessage(messages.KB_DELETED)
             self._capturedKey = []
@@ -3027,7 +3027,7 @@ class OrcaSetupGUI(cthulhu_gtkbuilder.GtkBuilderWrapper):
            generated as the result of a radio button getting selected
            (as opposed to a radio button losing the selection), set the
            'keyboardLayout' preference to the new value. Also set the
-           matching list of Orca modifier keys
+           matching list of Cthulhu modifier keys
 
         Arguments:
         - widget: the component that generated the signal.

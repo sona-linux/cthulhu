@@ -5,7 +5,7 @@
     <title type="sort">1. Web Navigation</title>
     <title type="link">Web Navigation</title>
     <desc>
-      Configuring <app>Orca</app>'s support for <app>Firefox</app>,
+      Configuring <app>Cthulhu</app>'s support for <app>Firefox</app>,
       <app>Thunderbird</app>, and <app>Chrome</app>/<app>Chromium</app>
     </desc>
     <credit type="author">
@@ -21,14 +21,14 @@
     <title>Page Navigation</title>
     <p>
       The <gui>Page Navigation</gui> group of controls make it possible for you
-      to customize how <app>Orca</app> presents, and allow you to interact with,
+      to customize how <app>Cthulhu</app> presents, and allow you to interact with,
       text and other content.
     </p>
     <section id="page_navigation_control_caret">
       <title>Control caret navigation</title>
       <p>
-        This checkbox toggles <app>Orca</app>'s caret navigation on and off.
-        When it is on, <app>Orca</app> takes control of the caret as you arrow
+        This checkbox toggles <app>Cthulhu</app>'s caret navigation on and off.
+        When it is on, <app>Cthulhu</app> takes control of the caret as you arrow
         around within a page; when it is off, the browser's native caret navigation is
         active.
       </p>
@@ -39,19 +39,19 @@
         <title>This setting can be toggled on the fly</title>
         <p>
           To toggle this setting on the fly without saving it, use
-          <keyseq><key>Orca Modifier</key><key>F12</key></keyseq>.
+          <keyseq><key>Cthulhu Modifier</key><key>F12</key></keyseq>.
         </p>
        </note>
     </section>
     <section id="page_navigation_focus_caret">
       <title>Automatic focus mode during caret navigation</title>
       <p>
-        If this checkbox is checked, <app>Orca</app> will automatically turn on
+        If this checkbox is checked, <app>Cthulhu</app> will automatically turn on
         focus mode when you use caret navigation commands to navigate to a form
         field. For example, pressing <key>Down</key> would allow you to move
-        into an entry but once you had done so, Orca would switch to focus mode
+        into an entry but once you had done so, Cthulhu would switch to focus mode
         and subsequent presses of <key>Down</key> would be controlled by the web
-        browser and not by Orca. If this checkbox is not checked, <app>Orca</app>
+        browser and not by Cthulhu. If this checkbox is not checked, <app>Cthulhu</app>
         would continue to control what happens when you press <key>Down</key>,
         thus making it possible to arrow out of the entry and continue reading.
       </p>
@@ -62,7 +62,7 @@
         <title>Manually switching between browse mode and focus mode</title>
         <p>
           In order to start or stop interacting with the focused form field,
-          use <keyseq><key>Orca Modifier</key><key>A</key></keyseq> to switch
+          use <keyseq><key>Cthulhu Modifier</key><key>A</key></keyseq> to switch
           between browse mode and focus mode.
         </p>
        </note>
@@ -70,7 +70,7 @@
     <section id="page_navigation_structural">
       <title>Enable structural navigation</title>
       <p>
-        This checkbox toggles <app>Orca</app>'s
+        This checkbox toggles <app>Cthulhu</app>'s
         <link xref="howto_structural_navigation">Structural Navigation</link>
         on and off. Structural Navigation allows you to navigate by elements
         such as headings, links, and form fields.
@@ -82,19 +82,19 @@
         <title>This setting can be toggled on the fly</title>
         <p>
           To toggle this setting on the fly without saving it, use
-          <keyseq><key>Orca Modifier</key><key>Z</key></keyseq>.
+          <keyseq><key>Cthulhu Modifier</key><key>Z</key></keyseq>.
         </p>
        </note>
     </section>
     <section id="page_navigation_focus_structural">
       <title>Automatic focus mode during structural navigation</title>
       <p>
-        If this checkbox is checked, <app>Orca</app> will automatically turn on
+        If this checkbox is checked, <app>Cthulhu</app> will automatically turn on
         focus mode when you use structural navigation commands to navigate to a
         form field. For example, pressing <key>E</key> to move to the next entry
         would move focus there and also turn focus mode on so that your next press
         of <key>E</key> would type an "e" into that entry. If this checkbox is not
-        checked, then <app>Orca</app> will leave you in browse mode and your next
+        checked, then <app>Cthulhu</app> will leave you in browse mode and your next
         press of <key>E</key> would move you to the next entry on the page.
       </p>
       <p>
@@ -104,7 +104,7 @@
         <title>Manually switching between browse mode and focus mode</title>
         <p>
           In order to start or stop interacting with the focused form field,
-          use <keyseq><key>Orca Modifier</key><key>A</key></keyseq> to switch
+          use <keyseq><key>Cthulhu Modifier</key><key>A</key></keyseq> to switch
           between browse mode and focus mode.
         </p>
        </note>
@@ -112,12 +112,12 @@
     <section id="page_navigation_focus_native">
       <title>Automatic focus mode during native navigation</title>
       <p>
-        If this checkbox is checked, <app>Orca</app> will automatically turn on
+        If this checkbox is checked, <app>Cthulhu</app> will automatically turn on
         focus mode when you use native browser navigation commands to navigate to a
         form field. For example, pressing <key>Tab</key> to move to the next entry
         would move focus there and also turn focus mode on so that your next press
         of <key>E</key> would type an "e" into that entry. If this checkbox is not
-        checked, then <app>Orca</app> will leave you in browse mode and your next
+        checked, then <app>Cthulhu</app> will leave you in browse mode and your next
         press of <key>E</key> would move you to the next entry on the page.
       </p>
       <p>
@@ -127,7 +127,7 @@
         <title>Manually switching between browse mode and focus mode</title>
         <p>
           In order to start or stop interacting with the focused form field,
-          use <keyseq><key>Orca Modifier</key><key>A</key></keyseq> to switch
+          use <keyseq><key>Cthulhu Modifier</key><key>A</key></keyseq> to switch
           between browse mode and focus mode.
         </p>
        </note>
@@ -135,7 +135,7 @@
     <section id="page_navigation_speak">
       <title>Automatically start speaking a page when it is first loaded</title>
       <p>
-        If this checkbox is checked, <app>Orca</app> will perform a Say All on
+        If this checkbox is checked, <app>Cthulhu</app> will perform a Say All on
         the newly opened web page or email.
       </p>
       <p>
@@ -145,7 +145,7 @@
     <section id="page_navigation_summary">
       <title>Present summary of a page when it is first loaded</title>
       <p>
-        If this checkbox is checked, <app>Orca</app> will summarize details about the
+        If this checkbox is checked, <app>Cthulhu</app> will summarize details about the
         newly opened web page or email, such as the number of headings, landmarks,
         and links.
       </p>
@@ -156,9 +156,9 @@
     <section id="page_navigation_layout_mode">
       <title>Enable layout mode for content</title>
       <p>
-        If this checkbox is checked, <app>Orca</app>'s caret navigation will respect
+        If this checkbox is checked, <app>Cthulhu</app>'s caret navigation will respect
         the on-screen layout of the content and present the full line, including any
-        links or form fields on that line. If this checkbox is not checked, <app>Orca</app>
+        links or form fields on that line. If this checkbox is not checked, <app>Cthulhu</app>
         will treat objects such as links and form fields as if they were on separate
         lines, both for presentation and navigation.
       </p>
@@ -171,7 +171,7 @@
     <title>Table Options</title>
     <note>
       <p>
-        To learn more about <app>Orca</app>'s options for navigating within
+        To learn more about <app>Cthulhu</app>'s options for navigating within
         tables, please see <link xref="preferences_table_navigation">Table
 	Navigation Preferences</link>.
       </p>
@@ -181,13 +181,13 @@
     <title>Find Options</title>
     <p>
       The <gui>Find Options</gui> group of controls make it possible for you to
-      customize how <app>Orca</app> presents the results of a search conducted
+      customize how <app>Cthulhu</app> presents the results of a search conducted
       using the application's built-in search functionality.
     </p>
     <section id="find_options_speak_during_find">
       <title>Speak results during find</title>
       <p>
-         If this checkbox is checked, <app>Orca</app> will read the line which
+         If this checkbox is checked, <app>Cthulhu</app> will read the line which
          matches your current search query.
       </p>
       <p>
@@ -197,7 +197,7 @@
     <section id="find_options_speak_changed_lines_during_find">
       <title>Only speak changed lines during find</title>
       <p>
-          If this checkbox is checked, <app>Orca</app> will not present the
+          If this checkbox is checked, <app>Cthulhu</app> will not present the
           matching line if it is the same line as the previous match. This
           option is designed to prevent "chattiness" on a line with multiple
           instances of the string for which you are searching.
@@ -210,7 +210,7 @@
       <title>Minimum length of matched text</title>
       <p>
         This editable spin button is where you can specify the number of
-        characters which must match before <app>Orca</app> announces the
+        characters which must match before <app>Cthulhu</app> announces the
         matching line. This option is also designed to prevent "chattiness"
         as there are many matches when you first begin typing the string
         for which you are searching.

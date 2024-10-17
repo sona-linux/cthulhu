@@ -52,7 +52,7 @@ sequence.append(utils.AssertPresentationAction(
      "SPEECH OUTPUT: 'scrollable notebooks and hidden tabs.'",
      "SPEECH OUTPUT: 'image.'"]))
 
-# GtkTreeView swallows this keypress (for all users; not just Orca users).
+# GtkTreeView swallows this keypress (for all users; not just Cthulhu users).
 sequence.append(KeyComboAction("Left"))
 
 sequence.append(utils.StartRecordingAction())

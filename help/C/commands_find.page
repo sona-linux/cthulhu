@@ -3,8 +3,8 @@
     <link type="next" xref="commands_mouse" />
     <link type="guide" xref="commands#reviewing_screen_contents" />
     <link type="seealso" xref="howto_cthulhu_find" />
-    <title type="sort">2. Orca Find</title>
-    <title type="link">Orca Find</title>
+    <title type="sort">2. Cthulhu Find</title>
+    <title type="link">Cthulhu Find</title>
     <desc>
       Commands for searching window contents
     </desc>
@@ -16,21 +16,21 @@
       <p>Creative Commons Share Alike 3.0</p>
     </license>
   </info>
-  <title>Orca Find Commands</title>
+  <title>Cthulhu Find Commands</title>
   <p>
-    <app>Orca</app>'s <link xref="howto_cthulhu_find">Find feature</link> allows
+    <app>Cthulhu</app>'s <link xref="howto_cthulhu_find">Find feature</link> allows
     you to search the <link xref="howto_flat_review">Flat Review</link> context
     for elements located within the current window.
   </p>
   <list>
     <item>
-      <p>Open the <app>Orca</app> Find dialog:</p>
+      <p>Open the <app>Cthulhu</app> Find dialog:</p>
       <list>
         <item>
           <p>Desktop: <keyseq><key>KP Delete</key></keyseq></p>
         </item>
         <item>
-          <p>Laptop: <keyseq><key>Orca Modifier</key><key>Left Bracket</key></keyseq></p>
+          <p>Laptop: <keyseq><key>Cthulhu Modifier</key><key>Left Bracket</key></keyseq></p>
         </item>
       </list>
     </item>
@@ -40,13 +40,13 @@
         <item>
           <p>
             Desktop:
-            <keyseq><key>Orca Modifier</key><key>KP Delete</key></keyseq>
+            <keyseq><key>Cthulhu Modifier</key><key>KP Delete</key></keyseq>
           </p>
         </item>
         <item>
           <p>
             Laptop:
-            <keyseq><key>Orca Modifier</key><key>Right Bracket</key></keyseq>
+            <keyseq><key>Cthulhu Modifier</key><key>Right Bracket</key></keyseq>
           </p>
         </item>
       </list>
@@ -58,7 +58,7 @@
           <p>
             Desktop:
             <keyseq>
-              <key>Orca Modifier</key><key>Shift</key><key>KP Delete</key>
+              <key>Cthulhu Modifier</key><key>Shift</key><key>KP Delete</key>
             </keyseq>
           </p>
         </item>
@@ -66,7 +66,7 @@
           <p>
             Laptop:
             <keyseq>
-              <key>Orca Modifier</key><key>Ctrl</key><key>Right Bracket</key>
+              <key>Cthulhu Modifier</key><key>Ctrl</key><key>Right Bracket</key>
             </keyseq>
           </p>
         </item>

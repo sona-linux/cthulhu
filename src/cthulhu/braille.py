@@ -1,4 +1,4 @@
-# Orca
+# Cthulhu
 #
 # Copyright 2005-2009 Sun Microsystems Inc.
 #
@@ -1764,7 +1764,7 @@ def processRoutingKey(event):
     return True
 
 def _processBrailleEvent(event):
-    """Handles BrlTTY command events.  This passes commands on to Orca for
+    """Handles BrlTTY command events.  This passes commands on to Cthulhu for
     processing.
 
     Arguments:

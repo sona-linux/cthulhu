@@ -5,7 +5,7 @@
     <title type="sort">3. Chat</title>
     <title type="link">Chat</title>
     <desc>
-      Configuring <app>Orca</app>'s support for IM and IRC
+      Configuring <app>Cthulhu</app>'s support for IM and IRC
     </desc>
     <credit type="author">
       <name>Joanmarie Diggs</name>
@@ -17,14 +17,14 @@
   </info>
   <title>Chat Preferences</title>
   <p>
-    The following options allow you to customize how <app>Orca</app>
+    The following options allow you to customize how <app>Cthulhu</app>
     behaves when providing access to instant messaging and internet
     relay chat clients.
   </p>
   <section id="speak_name">
     <title>Speak Chat Room name</title>
     <p>
-      If this checkbox is checked, <app>Orca</app> will prefix incoming messages
+      If this checkbox is checked, <app>Cthulhu</app> will prefix incoming messages
       with the name of the room or buddy they came from, unless they came from
       the currently-focused conversation.
     </p>
@@ -35,8 +35,8 @@
   <section id="announce_typing">
     <title>Announce when your buddies are typing</title>
     <p>
-      If this checkbox is checked, and if <app>Orca</app> has sufficient
-      information identifying that your buddy is typing, <app>Orca</app> will
+      If this checkbox is checked, and if <app>Cthulhu</app> has sufficient
+      information identifying that your buddy is typing, <app>Cthulhu</app> will
      announce changes in typing status.
     </p>
     <p>
@@ -46,7 +46,7 @@
   <section id="message_histories">
     <title>Provide chat room specific message histories</title>
     <p>
-      If this checkbox is checked, <app>Orca</app>'s commands for reviewing
+      If this checkbox is checked, <app>Cthulhu</app>'s commands for reviewing
       recent messages will only apply to the currently-focused conversation.
       Otherwise, the history will contain the most recent messages regardless
       of which conversation they came from.
@@ -59,7 +59,7 @@
     <title>Speak messages from</title>
     <p>
       This group of radio buttons allows you to control under what circumstances
-      <app>Orca</app> will present an incoming message to you. Your choices are:
+      <app>Cthulhu</app> will present an incoming message to you. Your choices are:
     </p>
     <list>
       <item>

@@ -1,6 +1,6 @@
-# Orca
+# Cthulhu
 #
-# Copyright 2011 The Orca Team.
+# Copyright 2011 The Cthulhu Team.
 #
 # This library is free software; you can redistribute it and/or
 # modify it under the terms of the GNU Lesser General Public
@@ -22,7 +22,7 @@
 __id__        = "$Id$"
 __version__   = "$Revision$"
 __date__      = "$Date$"
-__copyright__ = "Copyright (c) 2011 The Orca Team."
+__copyright__ = "Copyright (c) 2011 The Cthulhu Team."
 __license__   = "LGPL"
 
 import cthulhu.scripts.default as default

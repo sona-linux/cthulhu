@@ -18,14 +18,14 @@
   </info>
   <title>Where Am I Commands</title>
   <p>
-    <app>Orca</app>'s Where Am I feature gives you context-sensitive details
+    <app>Cthulhu</app>'s Where Am I feature gives you context-sensitive details
     about your present location. For instance, in tables, Where Am I will give
     you details about the table cell you are in, but in text it will present
     the current line along with any text which happens to be selected. The full
-    list of what you can expect <app>Orca</app> to present can be found in the
+    list of what you can expect <app>Cthulhu</app> to present can be found in the
     <link xref="howto_whereami">Introduction to Where Am I</link>.
   </p>
-  <p><app>Orca</app> provides the following Where Am I commands:</p>
+  <p><app>Cthulhu</app> provides the following Where Am I commands:</p>
   <list>
     <item>
       <p>Perform basic Where Am I:</p>
@@ -34,7 +34,7 @@
           <p>Desktop: <key>KP Enter</key></p>
         </item>
         <item>
-          <p>Laptop: <keyseq><key>Orca Modifier</key><key>Return</key></keyseq></p>
+          <p>Laptop: <keyseq><key>Cthulhu Modifier</key><key>Return</key></keyseq></p>
         </item>
       </list>
     </item>
@@ -46,7 +46,7 @@
         </item>
         <item>
           <p>
-            Laptop: <keyseq><key>Orca Modifier</key><key>Return</key></keyseq>
+            Laptop: <keyseq><key>Cthulhu Modifier</key><key>Return</key></keyseq>
             (double-clicked)
           </p>
         </item>
@@ -54,7 +54,7 @@
     </item>
   </list>
   <p>
-    In addition to the dedicated Where Am I commands, <app>Orca</app> has
+    In addition to the dedicated Where Am I commands, <app>Cthulhu</app> has
     additional commands related to obtaining information about your present location:
   </p>
   <list>
@@ -63,12 +63,12 @@
       <list>
         <item>
           <p>
-            Desktop: <keyseq><key>Orca Modifier</key><key>KP Enter</key></keyseq>
+            Desktop: <keyseq><key>Cthulhu Modifier</key><key>KP Enter</key></keyseq>
           </p>
         </item>
         <item>
           <p>
-            Laptop: <keyseq><key>Orca Modifier</key><key>Slash</key></keyseq>
+            Laptop: <keyseq><key>Cthulhu Modifier</key><key>Slash</key></keyseq>
           </p>
         </item>
       </list>
@@ -78,13 +78,13 @@
       <list>
         <item>
           <p>
-            Desktop: <keyseq><key>Orca Modifier</key><key>KP Enter</key></keyseq>
+            Desktop: <keyseq><key>Cthulhu Modifier</key><key>KP Enter</key></keyseq>
             (double-clicked)
           </p>
         </item>
         <item>
           <p>
-            Laptop: <keyseq><key>Orca Modifier</key><key>Slash</key></keyseq>
+            Laptop: <keyseq><key>Cthulhu Modifier</key><key>Slash</key></keyseq>
             (double-clicked)
           </p>
         </item>

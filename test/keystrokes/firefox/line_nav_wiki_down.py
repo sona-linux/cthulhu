@@ -53,7 +53,7 @@ sequence.append(utils.StartRecordingAction())
 sequence.append(KeyComboAction("Down"))
 sequence.append(utils.AssertPresentationAction(
     "3. Line Down",
-    ["BRAILLE LINE:  'Home RecentChanges FindPage HelpContents Orca'",
+    ["BRAILLE LINE:  'Home RecentChanges FindPage HelpContents Cthulhu'",
      "     VISIBLE:  'Home RecentChanges FindPage Help', cursor=1",
      "SPEECH OUTPUT: 'Home'",
      "SPEECH OUTPUT: 'link.'",
@@ -63,7 +63,7 @@ sequence.append(utils.AssertPresentationAction(
      "SPEECH OUTPUT: 'link.'",
      "SPEECH OUTPUT: 'HelpContents'",
      "SPEECH OUTPUT: 'link.'",
-     "SPEECH OUTPUT: 'Orca'",
+     "SPEECH OUTPUT: 'Cthulhu'",
      "SPEECH OUTPUT: 'link.'"]))
 
 sequence.append(utils.StartRecordingAction())
@@ -118,17 +118,17 @@ sequence.append(utils.StartRecordingAction())
 sequence.append(KeyComboAction("Down"))
 sequence.append(utils.AssertPresentationAction(
     "7. Line Down",
-    ["BRAILLE LINE:  'Welcome to Orca! h1'",
-     "     VISIBLE:  'Welcome to Orca! h1', cursor=1",
-     "SPEECH OUTPUT: 'Welcome to Orca! heading level 1'"]))
+    ["BRAILLE LINE:  'Welcome to Cthulhu! h1'",
+     "     VISIBLE:  'Welcome to Cthulhu! h1', cursor=1",
+     "SPEECH OUTPUT: 'Welcome to Cthulhu! heading level 1'"]))
 
 sequence.append(utils.StartRecordingAction())
 sequence.append(KeyComboAction("Down"))
 sequence.append(utils.AssertPresentationAction(
     "8. Line Down",
-    ["BRAILLE LINE:  'Orca Logo'",
-     "     VISIBLE:  'Orca Logo', cursor=1",
-     "SPEECH OUTPUT: 'Orca Logo link.'"]))
+    ["BRAILLE LINE:  'Cthulhu Logo'",
+     "     VISIBLE:  'Cthulhu Logo', cursor=1",
+     "SPEECH OUTPUT: 'Cthulhu Logo link.'"]))
 
 sequence.append(utils.StartRecordingAction())
 sequence.append(KeyComboAction("Down"))
@@ -152,10 +152,10 @@ sequence.append(utils.StartRecordingAction())
 sequence.append(KeyComboAction("Down"))
 sequence.append(utils.AssertPresentationAction(
     "11. Line Down",
-    ["BRAILLE LINE:  '1. Welcome to Orca!'",
-     "     VISIBLE:  '1. Welcome to Orca!', cursor=1",
+    ["BRAILLE LINE:  '1. Welcome to Cthulhu!'",
+     "     VISIBLE:  '1. Welcome to Cthulhu!', cursor=1",
      "SPEECH OUTPUT: '1.'",
-     "SPEECH OUTPUT: 'Welcome to Orca!'",
+     "SPEECH OUTPUT: 'Welcome to Cthulhu!'",
      "SPEECH OUTPUT: 'link.'"]))
 
 sequence.append(utils.StartRecordingAction())
@@ -240,9 +240,9 @@ sequence.append(utils.StartRecordingAction())
 sequence.append(KeyComboAction("Down"))
 sequence.append(utils.AssertPresentationAction(
     "20. Line Down",
-    ["BRAILLE LINE:  'Orca is a free, open source, flexible, extensible, and'",
-     "     VISIBLE:  'Orca is a free, open source, fle', cursor=1",
-     "SPEECH OUTPUT: 'Orca is a free, open source, flexible, extensible, and'"]))
+    ["BRAILLE LINE:  'Cthulhu is a free, open source, flexible, extensible, and'",
+     "     VISIBLE:  'Cthulhu is a free, open source, fle', cursor=1",
+     "SPEECH OUTPUT: 'Cthulhu is a free, open source, flexible, extensible, and'"]))
 
 sequence.append(utils.StartRecordingAction())
 sequence.append(KeyComboAction("Down"))
@@ -264,9 +264,9 @@ sequence.append(utils.StartRecordingAction())
 sequence.append(KeyComboAction("Down"))
 sequence.append(utils.AssertPresentationAction(
     "23. Line Down",
-    ["BRAILLE LINE:  'synthesis, braille, and magnification, Orca helps provide'",
+    ["BRAILLE LINE:  'synthesis, braille, and magnification, Cthulhu helps provide'",
      "     VISIBLE:  'synthesis, braille, and magnific', cursor=1",
-     "SPEECH OUTPUT: 'synthesis, braille, and magnification, Orca helps provide'"]))
+     "SPEECH OUTPUT: 'synthesis, braille, and magnification, Cthulhu helps provide'"]))
 
 sequence.append(utils.StartRecordingAction())
 sequence.append(KeyComboAction("Down"))
@@ -280,9 +280,9 @@ sequence.append(utils.StartRecordingAction())
 sequence.append(KeyComboAction("Down"))
 sequence.append(utils.AssertPresentationAction(
     "25. Line Down",
-    ["BRAILLE LINE:  '(e.g., the GNOME desktop). The development of Orca has'",
+    ["BRAILLE LINE:  '(e.g., the GNOME desktop). The development of Cthulhu has'",
      "     VISIBLE:  '(e.g., the GNOME desktop). The d', cursor=1",
-     "SPEECH OUTPUT: '(e.g., the GNOME desktop). The development of Orca has'"]))
+     "SPEECH OUTPUT: '(e.g., the GNOME desktop). The development of Cthulhu has'"]))
 
 sequence.append(utils.StartRecordingAction())
 sequence.append(KeyComboAction("Down"))
@@ -351,10 +351,10 @@ sequence.append(utils.StartRecordingAction())
 sequence.append(KeyComboAction("Down"))
 sequence.append(utils.AssertPresentationAction(
     "32. Line Down",
-    ["BRAILLE LINE:  'Please join and participate on the Orca mailing list (archives): it's a helpful, kind, and'",
+    ["BRAILLE LINE:  'Please join and participate on the Cthulhu mailing list (archives): it's a helpful, kind, and'",
      "     VISIBLE:  'Please join and participate on t', cursor=1",
      "SPEECH OUTPUT: 'Please join and participate on the'",
-     "SPEECH OUTPUT: 'Orca mailing list'",
+     "SPEECH OUTPUT: 'Cthulhu mailing list'",
      "SPEECH OUTPUT: 'link.'",
      "SPEECH OUTPUT: '('",
      "SPEECH OUTPUT: 'archives'",
@@ -381,11 +381,11 @@ sequence.append(utils.StartRecordingAction())
 sequence.append(KeyComboAction("Down"))
 sequence.append(utils.AssertPresentationAction(
     "35. Line Down",
-    ["BRAILLE LINE:  'Darragh Ó Héiligh has created several audio guides for Orca. This is a fantastic'",
+    ["BRAILLE LINE:  'Darragh Ó Héiligh has created several audio guides for Cthulhu. This is a fantastic'",
      "     VISIBLE:  'Darragh Ó Héiligh has created se', cursor=1",
      "SPEECH OUTPUT: 'Darragh Ó Héiligh'",
      "SPEECH OUTPUT: 'link.'",
-     "SPEECH OUTPUT: 'has created several audio guides for Orca. This is a fantastic'"]))
+     "SPEECH OUTPUT: 'has created several audio guides for Cthulhu. This is a fantastic'"]))
 
 sequence.append(utils.StartRecordingAction())
 sequence.append(KeyComboAction("Down"))
@@ -419,20 +419,20 @@ sequence.append(utils.StartRecordingAction())
 sequence.append(KeyComboAction("Down"))
 sequence.append(utils.AssertPresentationAction(
     "39. Line Down",
-    ["BRAILLE LINE:  '• Review of Fedora 7 and the Orca screen reader for the Gnome graphical desktop'",
+    ["BRAILLE LINE:  '• Review of Fedora 7 and the Cthulhu screen reader for the Gnome graphical desktop'",
      "     VISIBLE:  '• Review of Fedora 7 and the Orc', cursor=1",
      "SPEECH OUTPUT: '•.'",
-     "SPEECH OUTPUT: 'Review of Fedora 7 and the Orca screen reader for the Gnome graphical desktop'",
+     "SPEECH OUTPUT: 'Review of Fedora 7 and the Cthulhu screen reader for the Gnome graphical desktop'",
      "SPEECH OUTPUT: 'link.'"]))
 
 sequence.append(utils.StartRecordingAction())
 sequence.append(KeyComboAction("Down"))
 sequence.append(utils.AssertPresentationAction(
     "40. Line Down",
-    ["BRAILLE LINE:  '• Guide to installing the latest versions of Firefox and Orca'",
+    ["BRAILLE LINE:  '• Guide to installing the latest versions of Firefox and Cthulhu'",
      "     VISIBLE:  '• Guide to installing the latest', cursor=1",
      "SPEECH OUTPUT: '•.'",
-     "SPEECH OUTPUT: 'Guide to installing the latest versions of Firefox and Orca'",
+     "SPEECH OUTPUT: 'Guide to installing the latest versions of Firefox and Cthulhu'",
      "SPEECH OUTPUT: 'link.'"]))
 
 sequence.append(utils.StartRecordingAction())
@@ -447,9 +447,9 @@ sequence.append(utils.StartRecordingAction())
 sequence.append(KeyComboAction("Down"))
 sequence.append(utils.AssertPresentationAction(
     "42. Line Down",
-    ["BRAILLE LINE:  'As of GNOME 2.16, Orca is a part of the GNOME platform. As a result, Orca is already'",
-     "     VISIBLE:  'As of GNOME 2.16, Orca is a part', cursor=1",
-     "SPEECH OUTPUT: 'As of GNOME 2.16, Orca is a part of the GNOME platform. As a result, Orca is already'"]))
+    ["BRAILLE LINE:  'As of GNOME 2.16, Cthulhu is a part of the GNOME platform. As a result, Cthulhu is already'",
+     "     VISIBLE:  'As of GNOME 2.16, Cthulhu is a part', cursor=1",
+     "SPEECH OUTPUT: 'As of GNOME 2.16, Cthulhu is a part of the GNOME platform. As a result, Cthulhu is already'"]))
 
 sequence.append(utils.StartRecordingAction())
 sequence.append(KeyComboAction("Down"))
@@ -489,9 +489,9 @@ sequence.append(utils.StartRecordingAction())
 sequence.append(KeyComboAction("Down"))
 sequence.append(utils.AssertPresentationAction(
     "46. Line Down",
-    ["BRAILLE LINE:  'distributions as well as installing Orca directly from source.'",
+    ["BRAILLE LINE:  'distributions as well as installing Cthulhu directly from source.'",
      "     VISIBLE:  'distributions as well as install', cursor=1",
-     "SPEECH OUTPUT: 'distributions as well as installing Orca directly from source.'"]))
+     "SPEECH OUTPUT: 'distributions as well as installing Cthulhu directly from source.'"]))
 
 sequence.append(utils.StartRecordingAction())
 sequence.append(KeyComboAction("Down"))
@@ -513,9 +513,9 @@ sequence.append(utils.StartRecordingAction())
 sequence.append(KeyComboAction("Down"))
 sequence.append(utils.AssertPresentationAction(
     "49. Line Down",
-    ["BRAILLE LINE:  'when logged in, waiting for a second or so, then typing cthulhu and pressing return. Orca is'",
+    ["BRAILLE LINE:  'when logged in, waiting for a second or so, then typing cthulhu and pressing return. Cthulhu is'",
      "     VISIBLE:  'when logged in, waiting for a se', cursor=1",
-     "SPEECH OUTPUT: 'when logged in, waiting for a second or so, then typing cthulhu and pressing return. Orca is'"]))
+     "SPEECH OUTPUT: 'when logged in, waiting for a second or so, then typing cthulhu and pressing return. Cthulhu is'"]))
 
 sequence.append(utils.StartRecordingAction())
 sequence.append(KeyComboAction("Down"))
@@ -549,30 +549,30 @@ sequence.append(utils.StartRecordingAction())
 sequence.append(KeyComboAction("Down"))
 sequence.append(utils.AssertPresentationAction(
     "53. Line Down",
-    ["BRAILLE LINE:  'You may sometimes wish to control Orca itself, such as bringing up the Orca'",
+    ["BRAILLE LINE:  'You may sometimes wish to control Cthulhu itself, such as bringing up the Cthulhu'",
      "     VISIBLE:  'You may sometimes wish to contro', cursor=1",
-     "SPEECH OUTPUT: 'You may sometimes wish to control Orca itself, such as bringing up the'",
-     "SPEECH OUTPUT: 'Orca'",
+     "SPEECH OUTPUT: 'You may sometimes wish to control Cthulhu itself, such as bringing up the'",
+     "SPEECH OUTPUT: 'Cthulhu'",
      "SPEECH OUTPUT: 'link.'"]))
 
 sequence.append(utils.StartRecordingAction())
 sequence.append(KeyComboAction("Down"))
 sequence.append(utils.AssertPresentationAction(
     "54. Line Down",
-    ["BRAILLE LINE:  'Configuration GUI (accessed by pressing Insert+Space when Orca is running) and for'",
+    ["BRAILLE LINE:  'Configuration GUI (accessed by pressing Insert+Space when Cthulhu is running) and for'",
      "     VISIBLE:  'Configuration GUI (accessed by p', cursor=1",
      "SPEECH OUTPUT: 'Configuration GUI'",
      "SPEECH OUTPUT: 'link.'",
-     "SPEECH OUTPUT: '(accessed by pressing Insert+Space when Orca is running) and for'"]))
+     "SPEECH OUTPUT: '(accessed by pressing Insert+Space when Cthulhu is running) and for'"]))
 
 sequence.append(utils.StartRecordingAction())
 sequence.append(KeyComboAction("Down"))
 sequence.append(utils.AssertPresentationAction(
     "55. Line Down",
-    ["BRAILLE LINE:  'using flat review mode to examine a window. Refer to Orca Keyboard Commands \\(Laptop'",
+    ["BRAILLE LINE:  'using flat review mode to examine a window. Refer to Cthulhu Keyboard Commands \\(Laptop'",
      "     VISIBLE:  'using flat review mode to examin', cursor=1",
      "SPEECH OUTPUT: 'using flat review mode to examine a window. Refer to'",
-     "SPEECH OUTPUT: 'Orca Keyboard Commands'",
+     "SPEECH OUTPUT: 'Cthulhu Keyboard Commands'",
      "SPEECH OUTPUT: 'link.'",
      "SPEECH OUTPUT: '\\(Laptop'",
      "SPEECH OUTPUT: 'link.'"]))
@@ -581,12 +581,12 @@ sequence.append(utils.StartRecordingAction())
 sequence.append(KeyComboAction("Down"))
 sequence.append(utils.AssertPresentationAction(
     "56. Line Down",
-    ["BRAILLE LINE:  'Layout\\) for more information on Orca-specific keyboard commands. The Orca'",
+    ["BRAILLE LINE:  'Layout\\) for more information on Cthulhu-specific keyboard commands. The Cthulhu'",
      "     VISIBLE:  'Layout\\) for more information on ', cursor=1",
      "SPEECH OUTPUT: 'Layout\\)'",
      "SPEECH OUTPUT: 'link.'",
-     "SPEECH OUTPUT: 'for more information on Orca-specific keyboard commands. The'",
-     "SPEECH OUTPUT: 'Orca'",
+     "SPEECH OUTPUT: 'for more information on Cthulhu-specific keyboard commands. The'",
+     "SPEECH OUTPUT: 'Cthulhu'",
      "SPEECH OUTPUT: 'link.'"]))
 
 sequence.append(utils.StartRecordingAction())
@@ -603,9 +603,9 @@ sequence.append(utils.StartRecordingAction())
 sequence.append(KeyComboAction("Down"))
 sequence.append(utils.AssertPresentationAction(
     "58. Line Down",
-    ["BRAILLE LINE:  'of Orca key bindings.'",
-     "     VISIBLE:  'of Orca key bindings.', cursor=1",
-     "SPEECH OUTPUT: 'of Orca key bindings.'"]))
+    ["BRAILLE LINE:  'of Cthulhu key bindings.'",
+     "     VISIBLE:  'of Cthulhu key bindings.', cursor=1",
+     "SPEECH OUTPUT: 'of Cthulhu key bindings.'"]))
 
 sequence.append(utils.StartRecordingAction())
 sequence.append(KeyComboAction("Down"))
@@ -630,9 +630,9 @@ sequence.append(utils.StartRecordingAction())
 sequence.append(KeyComboAction("Down"))
 sequence.append(utils.AssertPresentationAction(
     "61. Line Down",
-    ["BRAILLE LINE:  'Orca is designed to work with applications and toolkits that support the assistive'",
-     "     VISIBLE:  'Orca is designed to work with ap', cursor=1",
-     "SPEECH OUTPUT: 'Orca is designed to work with applications and toolkits that support the assistive'"]))
+    ["BRAILLE LINE:  'Cthulhu is designed to work with applications and toolkits that support the assistive'",
+     "     VISIBLE:  'Cthulhu is designed to work with ap', cursor=1",
+     "SPEECH OUTPUT: 'Cthulhu is designed to work with applications and toolkits that support the assistive'"]))
 
 sequence.append(utils.StartRecordingAction())
 sequence.append(KeyComboAction("Down"))
@@ -657,9 +657,9 @@ sequence.append(utils.StartRecordingAction())
 sequence.append(KeyComboAction("Down"))
 sequence.append(utils.AssertPresentationAction(
     "64. Line Down",
-    ["BRAILLE LINE:  'than others, however, and the Orca community continually works to provide compelling'",
+    ["BRAILLE LINE:  'than others, however, and the Cthulhu community continually works to provide compelling'",
      "     VISIBLE:  'than others, however, and the Or', cursor=1",
-     "SPEECH OUTPUT: 'than others, however, and the Orca community continually works to provide compelling'"]))
+     "SPEECH OUTPUT: 'than others, however, and the Cthulhu community continually works to provide compelling'"]))
 
 sequence.append(utils.StartRecordingAction())
 sequence.append(KeyComboAction("Down"))
@@ -684,9 +684,9 @@ sequence.append(utils.StartRecordingAction())
 sequence.append(KeyComboAction("Down"))
 sequence.append(utils.AssertPresentationAction(
     "67. Line Down",
-    ["BRAILLE LINE:  'various applications that can be accessed with Orca as well as tips and tricks for using'",
+    ["BRAILLE LINE:  'various applications that can be accessed with Cthulhu as well as tips and tricks for using'",
      "     VISIBLE:  'various applications that can be', cursor=1",
-     "SPEECH OUTPUT: 'various applications that can be accessed with Orca as well as tips and tricks for using'"]))
+     "SPEECH OUTPUT: 'various applications that can be accessed with Cthulhu as well as tips and tricks for using'"]))
 
 sequence.append(utils.StartRecordingAction())
 sequence.append(KeyComboAction("Down"))
@@ -822,11 +822,11 @@ sequence.append(utils.StartRecordingAction())
 sequence.append(KeyComboAction("Down"))
 sequence.append(utils.AssertPresentationAction(
     "81. Line Down",
-    ["BRAILLE LINE:  '• Design documents: Orca Documentation Series'",
-     "     VISIBLE:  '• Design documents: Orca Documen', cursor=1",
+    ["BRAILLE LINE:  '• Design documents: Cthulhu Documentation Series'",
+     "     VISIBLE:  '• Design documents: Cthulhu Documen', cursor=1",
      "SPEECH OUTPUT: '•.'",
      "SPEECH OUTPUT: 'Design documents:'",
-     "SPEECH OUTPUT: 'Orca Documentation Series'",
+     "SPEECH OUTPUT: 'Cthulhu Documentation Series'",
      "SPEECH OUTPUT: 'link.'"]))
 
 sequence.append(utils.StartRecordingAction())
@@ -871,9 +871,9 @@ sequence.append(utils.StartRecordingAction())
 sequence.append(KeyComboAction("Down"))
 sequence.append(utils.AssertPresentationAction(
     "86. Line Down",
-    ["BRAILLE LINE:  'The information on this page and the other Orca-related pages on this site are distributed'",
+    ["BRAILLE LINE:  'The information on this page and the other Cthulhu-related pages on this site are distributed'",
      "     VISIBLE:  'The information on this page and', cursor=1",
-     "SPEECH OUTPUT: 'The information on this page and the other Orca-related pages on this site are distributed'"]))
+     "SPEECH OUTPUT: 'The information on this page and the other Cthulhu-related pages on this site are distributed'"]))
 
 sequence.append(utils.StartRecordingAction())
 sequence.append(KeyComboAction("Down"))
@@ -912,9 +912,9 @@ sequence.append(utils.StartRecordingAction())
 sequence.append(KeyComboAction("Down"))
 sequence.append(utils.AssertPresentationAction(
     "91. Line Down",
-    ["BRAILLE LINE:  'Orca (last edited 2007-12-07 22:09:22 by WillieWalker)'",
-     "     VISIBLE:  'Orca (last edited 2007-12-07 22:', cursor=1",
-     "SPEECH OUTPUT: 'Orca (last edited 2007-12-07 22:09:22 by'",
+    ["BRAILLE LINE:  'Cthulhu (last edited 2007-12-07 22:09:22 by WillieWalker)'",
+     "     VISIBLE:  'Cthulhu (last edited 2007-12-07 22:', cursor=1",
+     "SPEECH OUTPUT: 'Cthulhu (last edited 2007-12-07 22:09:22 by'",
      "SPEECH OUTPUT: 'WillieWalker'",
      "SPEECH OUTPUT: 'link.'",
      "SPEECH OUTPUT: ')'"]))

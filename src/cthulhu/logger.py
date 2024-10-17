@@ -1,4 +1,4 @@
-# Orca
+# Cthulhu
 #
 # Copyright 2008 Sun Microsystems Inc.
 # Copyright 2012 Igalia, S.L.

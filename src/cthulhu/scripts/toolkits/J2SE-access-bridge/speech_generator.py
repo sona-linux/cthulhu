@@ -1,4 +1,4 @@
-# Orca
+# Cthulhu
 #
 # Copyright 2005-2009 Sun Microsystems Inc.
 # Copyright 2010 Joanmarie Diggs
@@ -69,7 +69,7 @@ class SpeechGenerator(speech_generator.SpeechGenerator):
         of the args dictionary is set, only the differences in
         ancestry between the 'priorObj' and the current obj will be
         computed.  Otherwise, no ancestry will be computed.  The
-        'priorObj' is typically set by Orca to be the previous object
+        'priorObj' is typically set by Cthulhu to be the previous object
         with focus.
         """
         result = []

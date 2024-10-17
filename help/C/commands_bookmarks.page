@@ -18,39 +18,39 @@
   </info>
   <title>Bookmark Commands</title>
   <p>
-    <app>Orca</app> provides several commands which can be used to "bookmark"
+    <app>Cthulhu</app> provides several commands which can be used to "bookmark"
     a given object for the purpose of navigating back to it later.
   </p>
   <list>
     <item>
       <p>
-        Save a bookmark to the numbered slot: <keyseq><key>Orca Modifier</key>
+        Save a bookmark to the numbered slot: <keyseq><key>Cthulhu Modifier</key>
         <key>Alt</key><key>1</key></keyseq>-<key>6</key>
       </p>
     </item>
     <item>
       <p>
         Save the defined bookmarks for the application or page:
-        <keyseq><key>Orca Modifier</key><key>Alt</key><key>B</key></keyseq>
+        <keyseq><key>Cthulhu Modifier</key><key>Alt</key><key>B</key></keyseq>
       </p>
     </item>
     <item>
       <p>
-        Go to a specific, numbered bookmark: <keyseq><key>Orca Modifier</key>
+        Go to a specific, numbered bookmark: <keyseq><key>Cthulhu Modifier</key>
         <key>1</key></keyseq>-<key>6</key>
       </p>
     </item>
     <item>
       <p>
         Go to the previous bookmark for the application or page:
-        <keyseq><key>Orca Modifier</key><key>Shift</key><key>B</key>
+        <keyseq><key>Cthulhu Modifier</key><key>Shift</key><key>B</key>
         </keyseq>
       </p>
     </item>
     <item>
       <p>
         Go to the next bookmark for the application or page:
-        <keyseq><key>Orca Modifier</key><key>B</key></keyseq>
+        <keyseq><key>Cthulhu Modifier</key><key>B</key></keyseq>
       </p>
     </item>
   </list>

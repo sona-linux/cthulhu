@@ -1,4 +1,4 @@
-# Orca
+# Cthulhu
 #
 # Copyright 2023 Igalia, S.L.
 # Author: Joanmarie Diggs <jdiggs@igalia.com>
@@ -40,7 +40,7 @@ except Exception as error:
     CAIRO_AVAILABLE = False
 
 class Highlighter:
-    """Base class of all highlighters supported by Orca."""
+    """Base class of all highlighters supported by Cthulhu."""
 
     HIGHLIGHT = "highlight"
     RECTANGLE = "rectangle"

@@ -21,10 +21,10 @@
   <p>
     The term "text attributes" refers to all of the font, style, alignment,
     and other formatting associated with a given character or series of
-    characters. <app>Orca</app>'s <gui>Text Attributes</gui> page allows you
-    to customize which text attributes <app>Orca</app> will present in speech,
+    characters. <app>Cthulhu</app>'s <gui>Text Attributes</gui> page allows you
+    to customize which text attributes <app>Cthulhu</app> will present in speech,
     along with the order in which they should be presented, and which ones
-    <app>Orca</app> will indicate in braille.
+    <app>Cthulhu</app> will indicate in braille.
   </p>
   <section id="table">
     <title>The text attributes table</title>
@@ -42,14 +42,14 @@
       <item>
         <p>
           <gui>Speak</gui>: Check this checkbox if you would like
-          <app>Orca</app> to speak this attribute when you press
-          <keyseq><key>Orca Modifier</key><key>F</key></keyseq>.
+          <app>Cthulhu</app> to speak this attribute when you press
+          <keyseq><key>Cthulhu Modifier</key><key>F</key></keyseq>.
         </p>
       </item>
       <item>
         <p>
           <gui>Mark in braille</gui>: Check this checkbox if you would
-          like <app>Orca</app> to "underline" this attribute on your
+          like <app>Cthulhu</app> to "underline" this attribute on your
           braille display.
         </p>
       </item>
@@ -60,7 +60,7 @@
         </p>
         <p>
           For example, by default the "underline" text attribute has a
-          value of "none". This causes <app>Orca</app> to inform you
+          value of "none". This causes <app>Cthulhu</app> to inform you
           about underlined text as long as the text is actually underlined.
           If you always want this attribute to be spoken irrespective of
           whether or not the text is underlined, the <gui>Present unless</gui>

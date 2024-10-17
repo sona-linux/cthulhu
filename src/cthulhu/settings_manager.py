@@ -1,4 +1,4 @@
-# Orca
+# Cthulhu
 #
 # Copyright 2010 Consorcio Fernando de los Rios.
 # Author: Javier Hernandez Antunez <jhernandez@emergya.es>
@@ -136,7 +136,7 @@ class SettingsManager(object):
         self.pronunciations = self.defaultPronunciations.copy()
         self.keybindings = self.defaultKeybindings.copy()
 
-        # If this is the first time we launch Orca, there is no user settings
+        # If this is the first time we launch Cthulhu, there is no user settings
         # yet, so we need to create the user config directories and store the
         # initial default settings
         #
@@ -389,7 +389,7 @@ class SettingsManager(object):
 
     def isScreenReaderServiceEnabled(self):
         """Returns True if the screen reader service is enabled. Note that
-        this does not necessarily mean that Orca (or any other screen reader)
+        this does not necessarily mean that Cthulhu (or any other screen reader)
         is running at the moment."""
 
         msg = 'SETTINGS MANAGER: Is screen reader service enabled? '

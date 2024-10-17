@@ -18,7 +18,7 @@ sequence.append(utils.StartRecordingAction())
 sequence.append(KeyComboAction("<Control>Tab"))
 sequence.append(utils.AssertPresentationAction(
     "1. Push button initial focus",
-    ["KNOWN ISSUE: The widgets on the toolbar no longer have accessible names, so Orca cannot present them.",
+    ["KNOWN ISSUE: The widgets on the toolbar no longer have accessible names, so Cthulhu cannot present them.",
      "BRAILLE LINE:  'gtk3-demo-application application Application Class frame push button'",
      "     VISIBLE:  'push button', cursor=1",
      "SPEECH OUTPUT: 'push button'"]))

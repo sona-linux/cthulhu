@@ -1,4 +1,4 @@
-# Orca
+# Cthulhu
 #
 # Copyright 2005-2008 Sun Microsystems Inc.
 # Copyright 2011-2016 Igalia, S.L.
@@ -89,14 +89,14 @@ class KeyboardEvent(InputEvent):
     duplicateCount = 0
     cthulhuModifierPressed = False
 
-    # Whether last press of the Orca modifier was alone
-    lastOrcaModifierAlone = False
-    lastOrcaModifierAloneTime = None
-    # Whether the current press of the Orca modifier is alone
-    currentOrcaModifierAlone = False
-    currentOrcaModifierAloneTime = None
+    # Whether last press of the Cthulhu modifier was alone
+    lastCthulhuModifierAlone = False
+    lastCthulhuModifierAloneTime = None
+    # Whether the current press of the Cthulhu modifier is alone
+    currentCthulhuModifierAlone = False
+    currentCthulhuModifierAloneTime = None
     # When the second cthulhu press happened
-    secondOrcaModifierTime = None
+    secondCthulhuModifierTime = None
     # Sticky modifiers state, to be applied to the next keyboard event
     cthulhuStickyModifiers = 0
 
@@ -257,7 +257,7 @@ class KeyboardEvent(InputEvent):
         self._consume_reason = None
         self._did_consume = None
         self._result_reason = None
-        self._bypassOrca = None
+        self._bypassCthulhu = None
         self._is_kp_with_numlock = False
 
         # Some implementors don't populate this field at all. More often than not,
@@ -305,22 +305,22 @@ class KeyboardEvent(InputEvent):
         role = AXObject.get_role(self._obj)
         _mayEcho = _isPressed or role == Atspi.Role.TERMINAL
 
-        if KeyboardEvent.stickyKeys and not self.isOrcaModifier() \
-           and not KeyboardEvent.lastOrcaModifierAlone:
+        if KeyboardEvent.stickyKeys and not self.isCthulhuModifier() \
+           and not KeyboardEvent.lastCthulhuModifierAlone:
             doubleEvent = self._getDoubleClickCandidate()
             if doubleEvent and \
                doubleEvent.modifiers & keybindings.ORCA_MODIFIER_MASK:
-                # this is the second event of a double-click, and sticky Orca
+                # this is the second event of a double-click, and sticky Cthulhu
                 # affected the first, so copy over the modifiers to the second
                 KeyboardEvent.cthulhuStickyModifiers = doubleEvent.modifiers
 
-        if not self.isOrcaModifier():
+        if not self.isCthulhuModifier():
             if KeyboardEvent.cthulhuModifierPressed:
-                KeyboardEvent.currentOrcaModifierAlone = False
-                KeyboardEvent.currentOrcaModifierAloneTime = None
+                KeyboardEvent.currentCthulhuModifierAlone = False
+                KeyboardEvent.currentCthulhuModifierAloneTime = None
             else:
-                KeyboardEvent.lastOrcaModifierAlone = False
-                KeyboardEvent.lastOrcaModifierAloneTime = None
+                KeyboardEvent.lastCthulhuModifierAlone = False
+                KeyboardEvent.lastCthulhuModifierAloneTime = None
 
         if self.isNavigationKey():
             self.keyType = KeyboardEvent.TYPE_NAVIGATION
@@ -331,28 +331,28 @@ class KeyboardEvent(InputEvent):
         elif self.isModifierKey():
             self.keyType = KeyboardEvent.TYPE_MODIFIER
             self.shouldEcho = _mayEcho and settings.enableModifierKeys
-            if self.isOrcaModifier() and not self.is_duplicate:
+            if self.isCthulhuModifier() and not self.is_duplicate:
                 now = time.time()
-                if KeyboardEvent.lastOrcaModifierAlone:
+                if KeyboardEvent.lastCthulhuModifierAlone:
                     if _isPressed:
-                        KeyboardEvent.secondOrcaModifierTime = now
-                    if (KeyboardEvent.secondOrcaModifierTime <
-                        KeyboardEvent.lastOrcaModifierAloneTime + 0.5):
+                        KeyboardEvent.secondCthulhuModifierTime = now
+                    if (KeyboardEvent.secondCthulhuModifierTime <
+                        KeyboardEvent.lastCthulhuModifierAloneTime + 0.5):
                         # double-cthulhu, let the real action happen
-                        self._bypassOrca = True
+                        self._bypassCthulhu = True
                     if not _isPressed:
-                        KeyboardEvent.lastOrcaModifierAlone = False
-                        KeyboardEvent.lastOrcaModifierAloneTime = False
+                        KeyboardEvent.lastCthulhuModifierAlone = False
+                        KeyboardEvent.lastCthulhuModifierAloneTime = False
                 else:
                     KeyboardEvent.cthulhuModifierPressed = _isPressed
                     if _isPressed:
-                        KeyboardEvent.currentOrcaModifierAlone = True
-                        KeyboardEvent.currentOrcaModifierAloneTime = now
+                        KeyboardEvent.currentCthulhuModifierAlone = True
+                        KeyboardEvent.currentCthulhuModifierAloneTime = now
                     else:
-                        KeyboardEvent.lastOrcaModifierAlone = \
-                            KeyboardEvent.currentOrcaModifierAlone
-                        KeyboardEvent.lastOrcaModifierAloneTime = \
-                            KeyboardEvent.currentOrcaModifierAloneTime
+                        KeyboardEvent.lastCthulhuModifierAlone = \
+                            KeyboardEvent.currentCthulhuModifierAlone
+                        KeyboardEvent.lastCthulhuModifierAloneTime = \
+                            KeyboardEvent.currentCthulhuModifierAloneTime
         elif self.isFunctionKey():
             self.keyType = KeyboardEvent.TYPE_FUNCTION
             self.shouldEcho = _mayEcho and settings.enableFunctionKeys
@@ -575,7 +575,7 @@ class KeyboardEvent(InputEvent):
         if self.event_string not in lockingKeys:
             return False
 
-        if not cthulhu_state.bypassNextCommand and not self._bypassOrca:
+        if not cthulhu_state.bypassNextCommand and not self._bypassCthulhu:
             return self.event_string not in settings.cthulhuModifierKeys
 
         return True
@@ -586,7 +586,7 @@ class KeyboardEvent(InputEvent):
         if self.keyType:
             return self.keyType == KeyboardEvent.TYPE_MODIFIER
 
-        if self.isOrcaModifier():
+        if self.isCthulhuModifier():
             return True
 
         return self.event_string in \
@@ -605,8 +605,8 @@ class KeyboardEvent(InputEvent):
 
         return self.event_string.isnumeric()
 
-    def isOrcaModifier(self, checkBypassMode=True):
-        """Return True if this is the Orca modifier key."""
+    def isCthulhuModifier(self, checkBypassMode=True):
+        """Return True if this is the Cthulhu modifier key."""
 
         if checkBypassMode and cthulhu_state.bypassNextCommand:
             return False
@@ -621,8 +621,8 @@ class KeyboardEvent(InputEvent):
 
         return False
 
-    def isOrcaModified(self):
-        """Return True if this key is Orca modified."""
+    def isCthulhuModified(self):
+        """Return True if this key is Cthulhu modified."""
 
         if cthulhu_state.bypassNextCommand:
             return False
@@ -788,9 +788,9 @@ class KeyboardEvent(InputEvent):
             return True, 'In Learn Mode'
 
         if self.isModifierKey():
-            if not self.isOrcaModifier():
-                return False, 'Non-Orca modifier not in Learn Mode'
-            return True, 'Orca modifier'
+            if not self.isCthulhuModifier():
+                return False, 'Non-Cthulhu modifier not in Learn Mode'
+            return True, 'Cthulhu modifier'
 
         if not self._handler:
             return False, 'No handler'
@@ -870,7 +870,7 @@ class KeyboardEvent(InputEvent):
     def _process(self):
         """Processes this input event."""
 
-        if self._bypassOrca:
+        if self._bypassCthulhu:
             if (self.event_string == "Caps_Lock" \
                 or self.event_string == "Shift_Lock") \
                and self.type == Atspi.EventType.KEY_PRESSED_EVENT:
@@ -897,8 +897,8 @@ class KeyboardEvent(InputEvent):
         if cthulhu_state.capturingKeys:
             return False, 'Capturing keys'
 
-        if self.isOrcaModifier():
-            return True, 'Orca modifier'
+        if self.isCthulhuModifier():
+            return True, 'Cthulhu modifier'
 
         if cthulhu_state.bypassNextCommand:
             if not self.isModifierKey():

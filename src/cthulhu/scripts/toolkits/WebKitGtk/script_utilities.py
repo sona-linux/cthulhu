@@ -1,4 +1,4 @@
-# Orca
+# Cthulhu
 #
 # Copyright (C) 2010 Joanmarie Diggs
 # Copyright (C) 2011-2012 Igalia, S.L.

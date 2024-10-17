@@ -1,4 +1,4 @@
-# Orca
+# Cthulhu
 #
 # Copyright 2010 Consorcio Fernando de los Rios.
 # Author: Javier Hernandez Antunez <jhernandez@emergya.es>
@@ -37,10 +37,10 @@ from . import cthulhu_state
 OS = None
 newProfile = None
 
-class OrcaProfileGUI(Gtk.Dialog):
+class CthulhuProfileGUI(Gtk.Dialog):
 
     def __init__(self):
-        """Initialize the Orca profile configuration GUI."""
+        """Initialize the Cthulhu profile configuration GUI."""
 
         Gtk.Dialog.__init__(self)
         self.set_title(guilabels.PROFILE_SAVE_AS_TITLE)
@@ -125,7 +125,7 @@ def showProfileUI(prefsDialog=None):
     newProfile = None
 
     if not OS:
-        OS = OrcaProfileGUI()
+        OS = CthulhuProfileGUI()
         OS.init()
 
     OS.showGUI(prefsDialog)

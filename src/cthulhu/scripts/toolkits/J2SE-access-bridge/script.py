@@ -1,4 +1,4 @@
-# Orca
+# Cthulhu
 #
 # Copyright 2006-2009 Sun Microsystems Inc.
 # Copyright 2010 Joanmarie Diggs
@@ -59,7 +59,7 @@ class Script(default.Script):
 
         # Some objects which issue descendant changed events lack
         # STATE_MANAGES_DESCENDANTS. As a result, onSelectionChanged
-        # doesn't ignore these objects. That in turn causes Orca to
+        # doesn't ignore these objects. That in turn causes Cthulhu to
         # double-speak some items and/or set the locusOfFocus to a
         # parent it shouldn't. See bgo#616582. [[[TODO - JD: remove
         # this hack if and when we get a fix for that bug]]]

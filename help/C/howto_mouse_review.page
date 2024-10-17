@@ -14,21 +14,21 @@
   </info>
   <title>Mouse Review</title>
   <p>
-    <app>Orca</app>'s Mouse Review feature causes <app>Orca</app> to present
-    the object under the mouse pointer. Unlike <app>Orca</app>'s
+    <app>Cthulhu</app>'s Mouse Review feature causes <app>Cthulhu</app> to present
+    the object under the mouse pointer. Unlike <app>Cthulhu</app>'s
     <link xref="howto_flat_review">Flat Review</link> feature, Mouse Review
-    is not limited to the active window; instead, <app>Orca</app> will attempt
+    is not limited to the active window; instead, <app>Cthulhu</app> will attempt
     to identify what accessible object, if any, is visually under the pointer
     as you move the mouse. If you have moved the pointer over an accessible
-    object with information to present, <app>Orca</app> will present that object
+    object with information to present, <app>Cthulhu</app> will present that object
     and its information to you.
   </p>
   <p>
-    Because enabling Mouse Review causes <app>Orca</app> to listen for, and then
+    Because enabling Mouse Review causes <app>Cthulhu</app> to listen for, and then
     process, all changes in the position of the Mouse Pointer, this feature is
     disabled by default. To have it always enabled, check the <gui>Speak object
     under mouse</gui> checkbox found on the
-    <link xref="preferences_general">General page of <app>Orca</app>'s
+    <link xref="preferences_general">General page of <app>Cthulhu</app>'s
     Preferences dialog</link>. In addition, you will find an unbound command
     named <gui>Toggle mouse review mode</gui> on the
     <link xref="preferences_key_bindings">Key Bindings page</link> of that same

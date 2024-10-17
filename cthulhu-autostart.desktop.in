@@ -1,6 +1,6 @@
 [Desktop Entry]
 Type=Application
-Name=Orca Screen Reader
+Name=Cthulhu Screen Reader
 Exec=cthulhu
 NoDisplay=true
 AutostartCondition=GSettings org.gnome.desktop.a11y.applications screen-reader-enabled

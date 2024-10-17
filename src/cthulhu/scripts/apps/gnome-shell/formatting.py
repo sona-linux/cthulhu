@@ -1,4 +1,4 @@
-# Orca
+# Cthulhu
 #
 # Copyright 2013 Igalia, S.L.
 #

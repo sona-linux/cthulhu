@@ -1,4 +1,4 @@
-# Orca
+# Cthulhu
 #
 # Copyright 2010 Joanmarie Diggs, Mesar Hameed.
 #
@@ -44,7 +44,7 @@ keymap = (
 
     # We want the user to be able to combine modifiers with the
     # mouse click (e.g. to Shift+Click and select), therefore we
-    # do not "care" about the modifiers (other than the Orca
+    # do not "care" about the modifiers (other than the Cthulhu
     # modifier).
     #
 

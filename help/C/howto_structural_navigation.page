@@ -18,7 +18,7 @@
   </info>
   <title>Structural Navigation</title>
   <p>
-    <app>Orca</app>'s Structural Navigation feature allows you to navigate
+    <app>Cthulhu</app>'s Structural Navigation feature allows you to navigate
     amongst elements in a document. The types of elements by which you can
     navigate include:
   </p>
@@ -39,7 +39,7 @@
       <title>Supported Applications</title>
       <p>
         Currently, Structural Navigation is fully implemented for web content,
-        including the help content you are reading now. <app>Orca</app>'s
+        including the help content you are reading now. <app>Cthulhu</app>'s
         Structural Navigation support for table cells has also been implemented
         for <app>OpenOffice Writer</app> and <app>LibreOffice Writer</app>.
         Implementing the remainder of the Structural Navigation objects to
@@ -67,13 +67,13 @@
         <p>
           On the other hand, in editable documents such as those found in
           <app>OpenOffice</app> and <app>LibreOffice</app>, it is far more
-          difficult for <app>Orca</app> to accurately predict what you expect
+          difficult for <app>Cthulhu</app> to accurately predict what you expect
           to have happen as a result of pressing 'H'. Therefore, before you
           can use any Structural Navigation command in an editable document,
           you must first toggle Structural Navigation on by pressing
-          <keyseq><key>Orca Modifier</key><key>Z</key></keyseq>.
+          <keyseq><key>Cthulhu Modifier</key><key>Z</key></keyseq>.
           When you are finished navigating and ready to resume writing, press
-          <keyseq><key>Orca Modifier</key><key>Z</key></keyseq> again to toggle
+          <keyseq><key>Cthulhu Modifier</key><key>Z</key></keyseq> again to toggle
           Structural Navigation off.
         </p>
       </section>
@@ -81,7 +81,7 @@
   <section id="settings">
     <title>Available Settings</title>
     <p>
-      In addition to the aforementioned commands, <app>Orca</app> has a number
+      In addition to the aforementioned commands, <app>Cthulhu</app> has a number
       of configurable options available specifically for applications in which
       there is structural navigation support.
     </p>
@@ -89,16 +89,16 @@
       <title>Configuring Structural Navigation</title>
       <item>
         <p>
-          Give focus to an application for which <app>Orca</app> has
+          Give focus to an application for which <app>Cthulhu</app> has
           Structural Navigation support.
         </p>
       </item>
       <item>
         <p>
-          Get into the <link xref="preferences">Orca Preferences</link>
+          Get into the <link xref="preferences">Cthulhu Preferences</link>
           dialog box for the current application by pressing
           <keyseq>
-            <key>Ctrl</key><key>Orca Modifier</key><key>Space</key>
+            <key>Ctrl</key><key>Cthulhu Modifier</key><key>Space</key>
           </keyseq>.
         </p>
       </item>

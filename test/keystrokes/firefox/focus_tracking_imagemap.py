@@ -1,6 +1,6 @@
 #!/usr/bin/python
 
-"""Test of Orca output when tabbing on a page with imagemaps."""
+"""Test of Cthulhu output when tabbing on a page with imagemaps."""
 
 from macaroon.playback import *
 import utils

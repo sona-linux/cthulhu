@@ -14,19 +14,19 @@
   </info>
   <title>Keyboard Layout</title>
   <p>
-    Orca has two keyboard layouts: Desktop (i.e. with a numeric keypad) and
-    Laptop. The layout you choose impacts which key is used as the Orca Modifier.
+    Cthulhu has two keyboard layouts: Desktop (i.e. with a numeric keypad) and
+    Laptop. The layout you choose impacts which key is used as the Cthulhu Modifier.
   </p>
   <list>
     <item>
       <p>
-        If you are using the Laptop layout, the default Orca Modifier will be
+        If you are using the Laptop layout, the default Cthulhu Modifier will be
        <key>CapsLock</key>
       </p>
     </item>
     <item>
       <p>
-        If you are using the Desktop layout, the Orca Modifier will be both
+        If you are using the Desktop layout, the Cthulhu Modifier will be both
         <key>Insert</key> and <key>KP_Insert</key>, the latter being the
         same key as <key>KP_0</key>.
       </p>
@@ -34,7 +34,7 @@
   </list>
   <p>
     The layout also determines the keystrokes associated with a number of
-    <app>Orca</app>'s commands, especially in the areas of Flat Review,
+    <app>Cthulhu</app>'s commands, especially in the areas of Flat Review,
     Where Am I, and Say All.
   </p>
   <steps>
@@ -43,8 +43,8 @@
     </title>
     <item>
       <p>
-        Get into the <link xref="preferences">Orca Preferences</link> dialog
-        by pressing <keyseq><key>Orca Modifier</key><key>Space</key></keyseq>.
+        Get into the <link xref="preferences">Cthulhu Preferences</link> dialog
+        by pressing <keyseq><key>Cthulhu Modifier</key><key>Space</key></keyseq>.
       </p>
     </item>
     <item>

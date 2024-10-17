@@ -8,7 +8,7 @@
     <title type="sort">2. Table Navigation</title>
     <title type="link">Table Navigation</title>
     <desc>
-      Configuring <app>Orca</app>'s navigation within tables
+      Configuring <app>Cthulhu</app>'s navigation within tables
     </desc>
     <credit type="author">
       <name>Joanmarie Diggs</name>
@@ -20,7 +20,7 @@
   </info>
   <title>Table Navigation Preferences</title>
   <p>
-    The following options allow you to customize how <app>Orca</app>
+    The following options allow you to customize how <app>Cthulhu</app>
     behaves when navigating within a table in
     <link xref="howto_structural_navigation">Structural-Navigation</link>-enabled
     applications.
@@ -28,7 +28,7 @@
   <section id="speak_cell_coordinates">
     <title>Speak cell coordinates</title>
     <p>
-      If this checkbox is checked, <app>Orca</app> will announce the coordinates
+      If this checkbox is checked, <app>Cthulhu</app> will announce the coordinates
       of each cell you navigate to.
     </p>
     <p>
@@ -38,7 +38,7 @@
   <section id="speak_multiple_cell_spans">
     <title>Speak multiple cell spans</title>
     <p>
-      If this checkbox is checked, <app>Orca</app> will announce how many rows
+      If this checkbox is checked, <app>Cthulhu</app> will announce how many rows
       and/or columns a cell spans when it spans more than one.
     </p>
     <p>
@@ -48,7 +48,7 @@
   <section id="announce_cell_header">
     <title>Announce cell header</title>
     <p>
-      If this checkbox is checked, <app>Orca</app> will announce changes in the
+      If this checkbox is checked, <app>Cthulhu</app> will announce changes in the
       header if the headers for the current cell can be determined.
     </p>
     <p>
@@ -58,8 +58,8 @@
   <section id="skip_blank_cells">
     <title>Skip blank cells</title>
     <p>
-      If this checkbox is checked, <app>Orca</app> will skip blank cells when
-      you are using <app>Orca</app>'s table structural navigation commands to
+      If this checkbox is checked, <app>Cthulhu</app> will skip blank cells when
+      you are using <app>Cthulhu</app>'s table structural navigation commands to
       access the table.
     </p>
     <p>

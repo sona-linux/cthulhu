@@ -108,7 +108,7 @@ msgstr "Könyvjelzőkkel kapcsolatos parancsok"
 #. (itstool) path: page/p
 #: C/commands_bookmarks.page:20
 msgid ""
-"<app>Orca</app> provides several commands which can be used to \"bookmark\" a "
+"<app>Cthulhu</app> provides several commands which can be used to \"bookmark\" a "
 "given object for the purpose of navigating back to it later."
 msgstr ""
 "Az <app>Orka</app> számos paranccsal rendelkezik egy objektum könyvjelzővel "
@@ -118,7 +118,7 @@ msgstr ""
 #. (itstool) path: item/p
 #: C/commands_bookmarks.page:26
 msgid ""
-"Save a bookmark to the numbered slot: <keyseq><key>Orca Modifier</key> "
+"Save a bookmark to the numbered slot: <keyseq><key>Cthulhu Modifier</key> "
 "<key>Alt</key><key>1</key></keyseq>-<key>6</key>"
 msgstr ""
 "Könyvjelző elhelyezése a megadott sorszámú helyre: <keyseq><key>Orka módosító</"
@@ -127,7 +127,7 @@ msgstr ""
 #. (itstool) path: item/p
 #: C/commands_bookmarks.page:32
 msgid ""
-"Save the defined bookmarks for the application or page: <keyseq><key>Orca "
+"Save the defined bookmarks for the application or page: <keyseq><key>Cthulhu "
 "Modifier</key><key>Alt</key><key>B</key></keyseq>"
 msgstr ""
 "Az aktuális alkalmazáshoz vagy oldalhoz megadott könyvjelzők mentése: "
@@ -136,7 +136,7 @@ msgstr ""
 #. (itstool) path: item/p
 #: C/commands_bookmarks.page:38
 msgid ""
-"Go to a specific, numbered bookmark: <keyseq><key>Orca Modifier</key> <key>1</"
+"Go to a specific, numbered bookmark: <keyseq><key>Cthulhu Modifier</key> <key>1</"
 "key></keyseq>-<key>6</key>"
 msgstr ""
 "Ugrás a megadott számú könyvjelzőre: <keyseq><key>Orka módosító</key><key>1-"
@@ -145,7 +145,7 @@ msgstr ""
 #. (itstool) path: item/p
 #: C/commands_bookmarks.page:44
 msgid ""
-"Go to the previous bookmark for the application or page: <keyseq><key>Orca "
+"Go to the previous bookmark for the application or page: <keyseq><key>Cthulhu "
 "Modifier</key><key>Shift</key><key>B</key> </keyseq>"
 msgstr ""
 "Ugrás az adott alkalmazás vagy oldal előző könyvjelzőjére: <keyseq><key>Orka "
@@ -154,7 +154,7 @@ msgstr ""
 #. (itstool) path: item/p
 #: C/commands_bookmarks.page:51
 msgid ""
-"Go to the next bookmark for the application or page: <keyseq><key>Orca "
+"Go to the next bookmark for the application or page: <keyseq><key>Cthulhu "
 "Modifier</key><key>B</key></keyseq>"
 msgstr ""
 "Ugrás az adott alkalmazás vagy oldal következő könyvjelzőjére: "
@@ -185,7 +185,7 @@ msgstr "Braille parancsok"
 #. (itstool) path: page/p
 #: C/commands_braille.page:20
 msgid ""
-"The following commands allow you to control <app>Orca</app> from your "
+"The following commands allow you to control <app>Cthulhu</app> from your "
 "refreshable braille display rather than your keyboard:"
 msgstr ""
 "A következő parancsok lehetővé teszik, hogy az <app>Orkát</app> egy frissíthető "
@@ -278,7 +278,7 @@ msgstr "Csevegéssel kapcsolatos billentyűparancsok"
 #: C/commands_chat.page:20
 msgid ""
 "The following commands can be used to access information in the instant "
-"messaging and internet relay chat clients supported by <app>Orca</app>. You "
+"messaging and internet relay chat clients supported by <app>Cthulhu</app>. You "
 "will notice that several of these commands are \"unbound.\" Please see <link "
 "xref=\"howto_key_bindings\">Modifying Keybindings</link> for information on how "
 "to bind these commands to keystrokes."
@@ -292,7 +292,7 @@ msgstr ""
 #. (itstool) path: item/p
 #: C/commands_chat.page:30
 msgid ""
-"Present previous chat room messages: <keyseq><key>Orca Modifier</key><key>F1</"
+"Present previous chat room messages: <keyseq><key>Cthulhu Modifier</key><key>F1</"
 "key></keyseq> through <key>F9</key>"
 msgstr ""
 "A csevegőszoba korábbi csevegési üzeneteinek megjelenítése: <keyseq><key>Orka "
@@ -323,35 +323,35 @@ msgstr ""
 #. (itstool) path: info/title
 #: C/commands_controlling_cthulhu.page:5
 msgctxt "sort"
-msgid "1. Controlling and Learning to Use Orca"
+msgid "1. Controlling and Learning to Use Cthulhu"
 msgstr "1. Az Orka irányítása és használatának megtanulása"
 
 #. (itstool) path: info/title
 #: C/commands_controlling_cthulhu.page:6
 msgctxt "link"
-msgid "Controlling and Learning to Use Orca"
+msgid "Controlling and Learning to Use Cthulhu"
 msgstr "Az Orka irányítása, és használatának megtanulása"
 
 #. (itstool) path: info/desc
 #: C/commands_controlling_cthulhu.page:7
-msgid "Commands for interacting with <app>Orca</app>"
+msgid "Commands for interacting with <app>Cthulhu</app>"
 msgstr "Parancsok az <app>Orka</app> kezeléséhez"
 
 #. (itstool) path: page/title
 #: C/commands_controlling_cthulhu.page:18
-msgid "Controlling and Learning to Use Orca"
+msgid "Controlling and Learning to Use Cthulhu"
 msgstr "Az Orka irányítása, és használatának megtanulása"
 
 #. (itstool) path: section/title
 #: C/commands_controlling_cthulhu.page:20
-msgid "Commands for Controlling <app>Orca</app>"
+msgid "Commands for Controlling <app>Cthulhu</app>"
 msgstr "Parancsok az <app>Orka</app> irányításához"
 
 #. (itstool) path: section/p
 #: C/commands_controlling_cthulhu.page:21
 msgid ""
-"The following commands can be used to get into <app>Orca</app>'s Preferences "
-"dialogs, toggle <app>Orca</app> on and off, and bypass <app>Orca</app> commands "
+"The following commands can be used to get into <app>Cthulhu</app>'s Preferences "
+"dialogs, toggle <app>Cthulhu</app> on and off, and bypass <app>Cthulhu</app> commands "
 "to avoid shortcut conflicts within the application being accessed."
 msgstr ""
 "A következő billentyűparancsok segítségével megnyithatja az <app>Orka</app> "
@@ -362,7 +362,7 @@ msgstr ""
 #. (itstool) path: item/p
 #: C/commands_controlling_cthulhu.page:29
 msgid ""
-"Toggle <app>Orca</app> on and off in GNOME: <keyseq><key>Super</key><key>Alt</"
+"Toggle <app>Cthulhu</app> on and off in GNOME: <keyseq><key>Super</key><key>Alt</"
 "key><key>S</key></keyseq>."
 msgstr ""
 "Az <app>Orka</app> képernyőolvasó be- vagy kikapcsolása a GNOME asztali "
@@ -371,9 +371,9 @@ msgstr ""
 #. (itstool) path: note/p
 #: C/commands_controlling_cthulhu.page:34
 msgid ""
-"If you are using <app>Orca</app> in another desktop environment in which there "
-"is no command to toggle <app>Orca</app> on and off, you may find the command to "
-"quit <app>Orca</app> helpful. This command is unbound by default. Please see "
+"If you are using <app>Cthulhu</app> in another desktop environment in which there "
+"is no command to toggle <app>Cthulhu</app> on and off, you may find the command to "
+"quit <app>Cthulhu</app> helpful. This command is unbound by default. Please see "
 "<link xref=\"howto_key_bindings\">Modifying Keybindings</link> for information "
 "on how to bind unbound commands."
 msgstr ""
@@ -388,7 +388,7 @@ msgstr ""
 #. (itstool) path: item/p
 #: C/commands_controlling_cthulhu.page:44
 msgid ""
-"<link xref=\"preferences\">Orca Preferences</link> dialog: <keyseq><key>Orca "
+"<link xref=\"preferences\">Cthulhu Preferences</link> dialog: <keyseq><key>Cthulhu "
 "Modifier</key><key>Space</key></keyseq>."
 msgstr ""
 "Az <link xref=\"preferences\">Orka beállítások párbeszédablak</link> "
@@ -397,8 +397,8 @@ msgstr ""
 #. (itstool) path: item/p
 #: C/commands_controlling_cthulhu.page:50
 msgid ""
-"Orca's Preferences dialog for the focused application: <keyseq><key>Ctrl</"
-"key><key>Orca Modifier</key><key>Space</key></keyseq>."
+"Cthulhu's Preferences dialog for the focused application: <keyseq><key>Ctrl</"
+"key><key>Cthulhu Modifier</key><key>Space</key></keyseq>."
 msgstr ""
 "Az Orka alkalmazásbeállító párbeszédablak megnyitása a fókuszban levő "
 "alkalmazáshoz: <keyseq><key>Orka módosító</key><key>Ctrl</key><key>Szóköz</"
@@ -407,7 +407,7 @@ msgstr ""
 #. (itstool) path: item/p
 #: C/commands_controlling_cthulhu.page:56
 msgid ""
-"Pass the next command on to the current application: <keyseq><key>Orca "
+"Pass the next command on to the current application: <keyseq><key>Cthulhu "
 "Modifier</key><key>BackSpace</key></keyseq>"
 msgstr ""
 "A következő billentyűparancs átadása az aktuális alkalmazásnak: "
@@ -415,16 +415,16 @@ msgstr ""
 
 #. (itstool) path: section/title
 #: C/commands_controlling_cthulhu.page:64
-msgid "Commands for Learning to Use <app>Orca</app>"
+msgid "Commands for Learning to Use <app>Cthulhu</app>"
 msgstr "Parancsok az <app>Orka</app> használatának megtanulásához"
 
 #. (itstool) path: section/p
 #. (itstool) path: page/p
 #: C/commands_controlling_cthulhu.page:65 C/howto_learn_modes.page:18
 msgid ""
-"In Learn Mode, <app>Orca</app> will announce each keystroke you pressed along "
-"with any associated <app>Orca</app> command that keystroke is bound to. In this "
-"mode, you can also get a list of shortcuts containing all the <app>Orca</app> "
+"In Learn Mode, <app>Cthulhu</app> will announce each keystroke you pressed along "
+"with any associated <app>Cthulhu</app> command that keystroke is bound to. In this "
+"mode, you can also get a list of shortcuts containing all the <app>Cthulhu</app> "
 "commands you can use."
 msgstr ""
 "A tanuló módban az <app>Orka</app> kimondja az Ön által lenyomott "
@@ -434,7 +434,7 @@ msgstr ""
 
 #. (itstool) path: item/p
 #: C/commands_controlling_cthulhu.page:73
-msgid "Enter Learn Mode: <keyseq><key>Orca Modifier</key><key>H</key></keyseq>"
+msgid "Enter Learn Mode: <keyseq><key>Cthulhu Modifier</key><key>H</key></keyseq>"
 msgstr ""
 "Belépés a tanuló módba: <keyseq><key>Orka módosító</key><key>H</key></keyseq>"
 
@@ -490,13 +490,13 @@ msgstr ""
 #. (itstool) path: info/title
 #: C/commands_find.page:6
 msgctxt "sort"
-msgid "2. Orca Find"
+msgid "2. Cthulhu Find"
 msgstr "2. Keresés az Orkával"
 
 #. (itstool) path: info/title
 #: C/commands_find.page:7
 msgctxt "link"
-msgid "Orca Find"
+msgid "Cthulhu Find"
 msgstr "Az Orka keresés"
 
 #. (itstool) path: info/desc
@@ -506,13 +506,13 @@ msgstr "Parancsok az ablaktartalom kereséséhez"
 
 #. (itstool) path: page/title
 #: C/commands_find.page:19
-msgid "Orca Find Commands"
+msgid "Cthulhu Find Commands"
 msgstr "Az Orka keresés billentyűparancsai"
 
 #. (itstool) path: page/p
 #: C/commands_find.page:20
 msgid ""
-"<app>Orca</app>'s <link xref=\"howto_cthulhu_find\">Find feature</link> allows you "
+"<app>Cthulhu</app>'s <link xref=\"howto_cthulhu_find\">Find feature</link> allows you "
 "to search the <link xref=\"howto_flat_review\">Flat Review</link> context for "
 "elements located within the current window."
 msgstr ""
@@ -522,7 +522,7 @@ msgstr ""
 
 #. (itstool) path: item/p
 #: C/commands_find.page:27
-msgid "Open the <app>Orca</app> Find dialog:"
+msgid "Open the <app>Cthulhu</app> Find dialog:"
 msgstr "Az <app>Orka</app> Keresés párbeszédablakának megnyitása:"
 
 #. (itstool) path: item/p
@@ -532,7 +532,7 @@ msgstr "Asztali kiosztás: <keyseq><key>Numpad Del</key></keyseq>"
 
 #. (itstool) path: item/p
 #: C/commands_find.page:33 C/howto_cthulhu_find.page:33
-msgid "Laptop: <keyseq><key>Orca Modifier</key><key>Left Bracket</key></keyseq>"
+msgid "Laptop: <keyseq><key>Cthulhu Modifier</key><key>Left Bracket</key></keyseq>"
 msgstr ""
 "Laptop kiosztás: <keyseq><key>Orka módosító</key><key>Nyitó szögletes</key></"
 "keyseq>"
@@ -544,13 +544,13 @@ msgstr "A karakterlánc következő előfordulásának keresése:"
 
 #. (itstool) path: item/p
 #: C/commands_find.page:41
-msgid "Desktop: <keyseq><key>Orca Modifier</key><key>KP Delete</key></keyseq>"
+msgid "Desktop: <keyseq><key>Cthulhu Modifier</key><key>KP Delete</key></keyseq>"
 msgstr ""
 "Asztali kiosztás: <keyseq><key>Orka módosító</key><key>Numpad Del</key></keyseq>"
 
 #. (itstool) path: item/p
 #: C/commands_find.page:47
-msgid "Laptop: <keyseq><key>Orca Modifier</key><key>Right Bracket</key></keyseq>"
+msgid "Laptop: <keyseq><key>Cthulhu Modifier</key><key>Right Bracket</key></keyseq>"
 msgstr ""
 "Laptop kiosztás: <keyseq><key>Orka módosító</key><key>Záró szögletes zárójel</"
 "key></keyseq>"
@@ -563,7 +563,7 @@ msgstr "A karakterlánc előző előfordulásának keresése:"
 #. (itstool) path: item/p
 #: C/commands_find.page:58
 msgid ""
-"Desktop: <keyseq> <key>Orca Modifier</key><key>Shift</key><key>KP Delete</key> "
+"Desktop: <keyseq> <key>Cthulhu Modifier</key><key>Shift</key><key>KP Delete</key> "
 "</keyseq>"
 msgstr ""
 "Asztali kiosztás: <keyseq><key>Orka módosító</key><key>Shift</key><key>Numpad "
@@ -572,7 +572,7 @@ msgstr ""
 #. (itstool) path: item/p
 #: C/commands_find.page:66
 msgid ""
-"Laptop: <keyseq> <key>Orca Modifier</key><key>Ctrl</key><key>Right Bracket</"
+"Laptop: <keyseq> <key>Cthulhu Modifier</key><key>Ctrl</key><key>Right Bracket</"
 "key> </keyseq>"
 msgstr ""
 "Laptop kiosztás: <keyseq><key>Orka módosító</key><key>Ctrl</key><key>Záró "
@@ -603,7 +603,7 @@ msgstr "Az egyszerű áttekintés parancsai"
 #. (itstool) path: page/p
 #: C/commands_flat_review.page:20
 msgid ""
-"Orca's <link xref=\"howto_flat_review\">Flat Review</link> commands are "
+"Cthulhu's <link xref=\"howto_flat_review\">Flat Review</link> commands are "
 "designed for spatially reviewing elements displayed on the screen. They also "
 "provide a means for reading the current line, word, and character when "
 "navigating in the text of a document. Most of these commands are \"bound\" to "
@@ -631,14 +631,14 @@ msgstr "Az egyszerű áttekintés mozgatása a kezdő pozícióra:"
 
 #. (itstool) path: item/p
 #: C/commands_flat_review.page:34
-msgid "Desktop: <keyseq><key>Orca Modifier</key><key>KP 7</key></keyseq>"
+msgid "Desktop: <keyseq><key>Cthulhu Modifier</key><key>KP 7</key></keyseq>"
 msgstr ""
 "Asztali kiosztás: <keyseq><key>Orka módosító</key><key>Numpad 7</key></keyseq>"
 
 #. (itstool) path: item/p
 #: C/commands_flat_review.page:35
 msgid ""
-"Laptop: <keyseq><key>Orca Modifier</key><key>Ctrl</key><key>U</key></keyseq>"
+"Laptop: <keyseq><key>Cthulhu Modifier</key><key>Ctrl</key><key>U</key></keyseq>"
 msgstr ""
 "Laptop kiosztás: <keyseq><key>Orka módosító</key><key>Ctrl</key><key>U</key></"
 "keyseq>"
@@ -655,7 +655,7 @@ msgstr "Asztali kiosztás: <keyseq><key>Numpad 7</key></keyseq>"
 
 #. (itstool) path: item/p
 #: C/commands_flat_review.page:42
-msgid "Laptop: <keyseq><key>Orca Modifier</key><key>U</key></keyseq>"
+msgid "Laptop: <keyseq><key>Cthulhu Modifier</key><key>U</key></keyseq>"
 msgstr "Laptop kiosztás: <keyseq><key>Orka módosító</key><key>U</key></keyseq>"
 
 # Megjegyzés: a current line nem jó fordítás lenne aktuális sorként, mivel itt az egyszerű áttekintés használatakor az aktuális sor kimondása történik.
@@ -672,7 +672,7 @@ msgstr "Asztali kiosztás: <keyseq><key>Numpad 8</key></keyseq>"
 
 #. (itstool) path: item/p
 #: C/commands_flat_review.page:49 C/commands_reading.page:54
-msgid "Laptop: <keyseq><key>Orca Modifier</key><key>I</key></keyseq>"
+msgid "Laptop: <keyseq><key>Cthulhu Modifier</key><key>I</key></keyseq>"
 msgstr "Laptop kiosztás: <keyseq><key>Orka módosító</key><key>I</key></keyseq>"
 
 #. (itstool) path: item/p
@@ -690,7 +690,7 @@ msgstr ""
 #. (itstool) path: item/p
 #: C/commands_flat_review.page:55
 msgid ""
-"Laptop: <keyseq><key>Orca Modifier</key><key>I</key></keyseq> (double-clicked)"
+"Laptop: <keyseq><key>Cthulhu Modifier</key><key>I</key></keyseq> (double-clicked)"
 msgstr ""
 "Laptop kiosztás: <keyseq><key>Orka módosító</key><key>I</key></keyseq> (kétszer "
 "gyorsan megnyomva)"
@@ -710,7 +710,7 @@ msgstr ""
 #. (itstool) path: item/p
 #: C/commands_flat_review.page:61
 msgid ""
-"Laptop: <keyseq><key>Orca Modifier</key><key>I</key></keyseq> (triple-clicked)"
+"Laptop: <keyseq><key>Cthulhu Modifier</key><key>I</key></keyseq> (triple-clicked)"
 msgstr ""
 "Laptop kiosztás: <keyseq><key>Orka módosító</key><key>I</key></keyseq> "
 "(háromszor gyorsan megnyomva)"
@@ -727,7 +727,7 @@ msgstr "Asztali kiosztás: <keyseq><key>Numpad 9</key></keyseq>"
 
 #. (itstool) path: item/p
 #: C/commands_flat_review.page:67
-msgid "Laptop: <keyseq><key>Orca Modifier</key><key>O</key></keyseq>"
+msgid "Laptop: <keyseq><key>Cthulhu Modifier</key><key>O</key></keyseq>"
 msgstr "Laptop kiosztás: <keyseq><key>Orka módosító</key><key>O</key></keyseq>"
 
 #. (itstool) path: item/p
@@ -737,14 +737,14 @@ msgstr "Az egyszerű áttekintés mozgatása a záró pozícióra:"
 
 #. (itstool) path: item/p
 #: C/commands_flat_review.page:72
-msgid "Desktop: <keyseq><key>Orca Modifier</key><key>KP 9</key></keyseq>"
+msgid "Desktop: <keyseq><key>Cthulhu Modifier</key><key>KP 9</key></keyseq>"
 msgstr ""
 "Asztali kiosztás: <keyseq><key>Orka módosító</key><key>Numpad 9</key></keyseq>"
 
 #. (itstool) path: item/p
 #: C/commands_flat_review.page:73
 msgid ""
-"Laptop: <keyseq><key>Orca Modifier</key><key>Ctrl</key><key>O</key></keyseq>"
+"Laptop: <keyseq><key>Cthulhu Modifier</key><key>Ctrl</key><key>O</key></keyseq>"
 msgstr ""
 "Laptop kiosztás: <keyseq><key>Orka módosító</key><key>Ctrl</key><key>O</key></"
 "keyseq>"
@@ -761,14 +761,14 @@ msgstr "Az egyszerű áttekintés mozgatása a jelenlegi szó fölötti szóra:"
 
 #. (itstool) path: item/p
 #: C/commands_flat_review.page:83
-msgid "Desktop: <keyseq><key>Orca Modifier</key><key>KP 4</key></keyseq>"
+msgid "Desktop: <keyseq><key>Cthulhu Modifier</key><key>KP 4</key></keyseq>"
 msgstr ""
 "Asztali kiosztás: <keyseq><key>Orka módosító</key><key>Numpad 4</key></keyseq>"
 
 #. (itstool) path: item/p
 #: C/commands_flat_review.page:84
 msgid ""
-"Laptop: <keyseq><key>Orca Modifier</key><key>Ctrl</key><key>J</key></keyseq>"
+"Laptop: <keyseq><key>Cthulhu Modifier</key><key>Ctrl</key><key>J</key></keyseq>"
 msgstr ""
 "Laptop kiosztás: <keyseq><key>Orka módosító</key><key>Ctrl</key><key>J</key></"
 "keyseq>"
@@ -785,7 +785,7 @@ msgstr "Asztali kiosztás: <keyseq><key>Numpad 4</key></keyseq>"
 
 #. (itstool) path: item/p
 #: C/commands_flat_review.page:90
-msgid "Laptop: <keyseq><key>Orca Modifier</key><key>J</key></keyseq>"
+msgid "Laptop: <keyseq><key>Cthulhu Modifier</key><key>J</key></keyseq>"
 msgstr "Laptop kiosztás: <keyseq><key>Orka módosító</key><key>J</key></keyseq>"
 
 # Megjegyzés: Ugyanaz a probléma, mint a current line rövidített fogalmazásnál, ha lehet maradjon a hosszabb fordítás.
@@ -801,7 +801,7 @@ msgstr "Asztali kiosztás: <keyseq><key>Numpad 5</key></keyseq>"
 
 #. (itstool) path: item/p
 #: C/commands_flat_review.page:96 C/commands_reading.page:69
-msgid "Laptop: <keyseq><key>Orca Modifier</key><key>K</key></keyseq>"
+msgid "Laptop: <keyseq><key>Cthulhu Modifier</key><key>K</key></keyseq>"
 msgstr "Laptop kiosztás: <keyseq><key>Orka módosító</key><key>K</key></keyseq>"
 
 # Megjegyzés: maradjon a hosszabb fordítást, lásd az előző current line és current word rövidített fogalmazással kapcsolatos megjegyzéseket.
@@ -820,7 +820,7 @@ msgstr ""
 #. (itstool) path: item/p
 #: C/commands_flat_review.page:102 C/commands_reading.page:84
 msgid ""
-"Laptop: <keyseq><key>Orca Modifier</key><key>K</key></keyseq> (double-clicked)"
+"Laptop: <keyseq><key>Cthulhu Modifier</key><key>K</key></keyseq> (double-clicked)"
 msgstr ""
 "Laptop kiosztás: <keyseq><key>Orka módosító</key><key>K</key></keyseq> (kétszer "
 "gyorsan megnyomva)"
@@ -840,7 +840,7 @@ msgstr ""
 #. (itstool) path: item/p
 #: C/commands_flat_review.page:108 C/commands_reading.page:100
 msgid ""
-"Laptop: <keyseq><key>Orca Modifier</key><key>K</key></keyseq> (triple-clicked)"
+"Laptop: <keyseq><key>Cthulhu Modifier</key><key>K</key></keyseq> (triple-clicked)"
 msgstr ""
 "Laptop kiosztás: <keyseq><key>Orka módosító</key><key>K</key></keyseq> "
 "(háromszor gyorsan megnyomva)"
@@ -857,7 +857,7 @@ msgstr "Asztali kiosztás: <keyseq><key>Numpad 6</key></keyseq>"
 
 #. (itstool) path: item/p
 #: C/commands_flat_review.page:114
-msgid "Laptop: <keyseq><key>Orca Modifier</key><key>L</key></keyseq>"
+msgid "Laptop: <keyseq><key>Cthulhu Modifier</key><key>L</key></keyseq>"
 msgstr "Laptop kiosztás: <keyseq><key>Orka módosító</key><key>L</key></keyseq>"
 
 #. (itstool) path: item/p
@@ -867,14 +867,14 @@ msgstr "Az egyszerű áttekintés mozgatása az aktuális szó alatti szóra:"
 
 #. (itstool) path: item/p
 #: C/commands_flat_review.page:119
-msgid "Desktop: <keyseq><key>Orca Modifier</key><key>KP 6</key></keyseq>"
+msgid "Desktop: <keyseq><key>Cthulhu Modifier</key><key>KP 6</key></keyseq>"
 msgstr ""
 "Asztali kiosztás: <keyseq><key>Orka módosító</key><key>Numpad 6</key></keyseq>"
 
 #. (itstool) path: item/p
 #: C/commands_flat_review.page:120
 msgid ""
-"Laptop: <keyseq><key>Orca Modifier</key><key>Ctrl</key><key>L</key></keyseq>"
+"Laptop: <keyseq><key>Cthulhu Modifier</key><key>Ctrl</key><key>L</key></keyseq>"
 msgstr ""
 "Laptop kiosztás: <keyseq><key>Orka módosító</key><key>Ctrl</key><key>L</key></"
 "keyseq>"
@@ -897,7 +897,7 @@ msgstr "Asztali kiosztás: <keyseq><key>Numpad 1</key></keyseq>"
 
 #. (itstool) path: item/p
 #: C/commands_flat_review.page:131
-msgid "Laptop: <keyseq><key>Orca Modifier</key><key>M</key></keyseq>"
+msgid "Laptop: <keyseq><key>Cthulhu Modifier</key><key>M</key></keyseq>"
 msgstr "Laptop kiosztás: <keyseq><key>Orka módosító</key><key>M</key></keyseq>"
 
 # Megjegyzés, Itt is maradjon a hosszú fordítás, mivel ez a funkció is az egyszerű áttekintésre vonatkozik.
@@ -913,7 +913,7 @@ msgstr "Asztali kiosztás: <keyseq><key>Numpad 2</key></keyseq>"
 
 #. (itstool) path: item/p
 #: C/commands_flat_review.page:137 C/commands_reading.page:116
-msgid "Laptop: <keyseq><key>Orca Modifier</key><key>Comma</key></keyseq>"
+msgid "Laptop: <keyseq><key>Cthulhu Modifier</key><key>Comma</key></keyseq>"
 msgstr ""
 "Laptop kiosztás: <keyseq><key>Orka módosító</key><key>Vessző</key></keyseq>"
 
@@ -932,7 +932,7 @@ msgstr ""
 #. (itstool) path: item/p
 #: C/commands_flat_review.page:143 C/commands_reading.page:131
 msgid ""
-"Laptop: <keyseq><key>Orca Modifier</key><key>Comma</key></keyseq> (double-"
+"Laptop: <keyseq><key>Cthulhu Modifier</key><key>Comma</key></keyseq> (double-"
 "clicked)"
 msgstr ""
 "Laptop kiosztás: <keyseq><key>Orka módosító</key><key>Vessző</key></keyseq> "
@@ -953,7 +953,7 @@ msgstr ""
 #. (itstool) path: item/p
 #: C/commands_flat_review.page:149 C/commands_reading.page:147
 msgid ""
-"Laptop: <keyseq><key>Orca Modifier</key><key>Comma</key></keyseq> (triple-"
+"Laptop: <keyseq><key>Cthulhu Modifier</key><key>Comma</key></keyseq> (triple-"
 "clicked)"
 msgstr ""
 "Laptop kiosztás: <keyseq><key>Orka módosító</key><key>Vessző</key></keyseq> "
@@ -972,7 +972,7 @@ msgstr "Asztali kiosztás: <keyseq><key>Numpad 3</key></keyseq>"
 
 #. (itstool) path: item/p
 #: C/commands_flat_review.page:155
-msgid "Laptop: <keyseq><key>Orca Modifier</key><key>Period</key></keyseq>"
+msgid "Laptop: <keyseq><key>Cthulhu Modifier</key><key>Period</key></keyseq>"
 msgstr "Laptop kiosztás: <keyseq><key>Orka módosító</key><key>Pont</key></keyseq>"
 
 #. (itstool) path: item/p
@@ -982,14 +982,14 @@ msgstr "Az egyszerű áttekintés mozgatása az aktuális sor végére:"
 
 #. (itstool) path: item/p
 #: C/commands_flat_review.page:160
-msgid "Desktop: <keyseq><key>Orca Modifier</key><key>KP 1</key></keyseq>"
+msgid "Desktop: <keyseq><key>Cthulhu Modifier</key><key>KP 1</key></keyseq>"
 msgstr ""
 "Asztali kiosztás: <keyseq><key>Orka módosító</key><key>Numpad 1</key></keyseq>"
 
 #. (itstool) path: item/p
 #: C/commands_flat_review.page:161
 msgid ""
-"Laptop: <keyseq><key>Orca Modifier</key><key>Ctrl</key><key>M</key></keyseq>"
+"Laptop: <keyseq><key>Cthulhu Modifier</key><key>Ctrl</key><key>M</key></keyseq>"
 msgstr ""
 "Laptop kiosztás: <keyseq><key>Orka módosító</key><key>Ctrl</key><key>M</key></"
 "keyseq>"
@@ -1006,14 +1006,14 @@ msgstr "Egyszerű áttekintés be/ki (frissíti a környezetet):"
 
 #. (itstool) path: item/p
 #: C/commands_flat_review.page:171
-msgid "Desktop: <keyseq><key>Orca Modifier</key><key>KP Subtract</key></keyseq>"
+msgid "Desktop: <keyseq><key>Cthulhu Modifier</key><key>KP Subtract</key></keyseq>"
 msgstr ""
 "Asztali kiosztás: <keyseq><key>Orka módosító</key><key>Numpad mínusz</key></"
 "keyseq>"
 
 #. (itstool) path: item/p
 #: C/commands_flat_review.page:172
-msgid "Laptop: <keyseq><key>Orca Modifier</key><key>P</key></keyseq>"
+msgid "Laptop: <keyseq><key>Cthulhu Modifier</key><key>P</key></keyseq>"
 msgstr "Laptop kiosztás: <keyseq><key>Orka módosító</key><key>P</key></keyseq>"
 
 #. (itstool) path: item/p
@@ -1023,14 +1023,14 @@ msgstr "Az aktuális objektum vagy felületi elem kimondatása:"
 
 #. (itstool) path: item/p
 #: C/commands_flat_review.page:177
-msgid "Desktop: <keyseq><key>Orca Modifier</key><key>KP 5</key></keyseq>"
+msgid "Desktop: <keyseq><key>Cthulhu Modifier</key><key>KP 5</key></keyseq>"
 msgstr ""
 "Asztali kiosztás: <keyseq><key>Orka módosító</key><key>Numpad 5</key></keyseq>"
 
 #. (itstool) path: item/p
 #: C/commands_flat_review.page:178
 msgid ""
-"Laptop: <keyseq><key>Orca Modifier</key><key>Ctrl</key><key>K</key></keyseq>"
+"Laptop: <keyseq><key>Cthulhu Modifier</key><key>Ctrl</key><key>K</key></keyseq>"
 msgstr ""
 "Laptop kiosztás: <keyseq><key>Orka módosító</key><key>Ctrl</key><key>K</key></"
 "keyseq>"
@@ -1050,7 +1050,7 @@ msgstr "Asztali kiosztás: <key>Numpad plusz</key> (kétszer gyorsan megnyomva)"
 #. (itstool) path: item/p
 #: C/commands_flat_review.page:184
 msgid ""
-"Laptop: <keyseq><key>Orca Modifier</key><key>Semicolon</key></keyseq> (double-"
+"Laptop: <keyseq><key>Cthulhu Modifier</key><key>Semicolon</key></keyseq> (double-"
 "clicked)"
 msgstr ""
 "Laptop kiosztás: <keyseq><key>Orka módosító</key><key>Pontosvessző</key></"
@@ -1104,7 +1104,7 @@ msgstr ""
 #. (itstool) path: item/p
 #: C/commands_live_regions.page:27
 msgid ""
-"Monitor live regions: <keyseq><key>Orca Modifier</key><key>Shift</"
+"Monitor live regions: <keyseq><key>Cthulhu Modifier</key><key>Shift</"
 "key><key>Backslash</key></keyseq>"
 msgstr ""
 "Élő régiók megjelenítése: <keyseq><key>Orka módosító</key><key>Shift</"
@@ -1144,7 +1144,7 @@ msgstr ""
 #. (itstool) path: item/p
 #: C/commands_live_regions.page:56
 msgid ""
-"Review live region announcements: <keyseq><key>Orca Modifier</key><key>F1</"
+"Review live region announcements: <keyseq><key>Cthulhu Modifier</key><key>F1</"
 "key></keyseq> through <key>F9</key>"
 msgstr ""
 "Élő régiók áttekintése: <keyseq><key>Orka módosító</key><key>F1-től</key></"
@@ -1175,7 +1175,7 @@ msgstr "Egérmutatóval kapcsolatos parancsok"
 #. (itstool) path: page/p
 #: C/commands_mouse.page:21
 msgid ""
-"<app>Orca</app> provides several commands which can be used to manipulate the "
+"<app>Cthulhu</app> provides several commands which can be used to manipulate the "
 "mouse pointer and read the contents under it. All of the commands are \"bound\" "
 "to keystrokes with one exception: Toggling Mouse Review Mode. Please see <link "
 "xref=\"howto_key_bindings\">Modifying Keybindings</link> for information on how "
@@ -1196,7 +1196,7 @@ msgid ""
 "Below you will see several references to \"KP\". All \"KP\" keys are located on "
 "the numeric keypad. You will also notice that there are different keystrokes "
 "depending upon whether you are using a desktop or a laptop -- or more "
-"accurately, whether you are using <app>Orca</app>'s Desktop keyboard layout or "
+"accurately, whether you are using <app>Cthulhu</app>'s Desktop keyboard layout or "
 "its Laptop keyboard layout. For additional information, please see the <link "
 "xref=\"howto_keyboard_layout\">Keyboard Layout</link> topic."
 msgstr ""
@@ -1220,7 +1220,7 @@ msgstr "Asztali kiosztás: <keyseq><key>Numpad per</key></keyseq>"
 
 #. (itstool) path: item/p
 #: C/commands_mouse.page:44
-msgid "Laptop: <keyseq><key>Orca Modifier</key><key>7</key></keyseq>"
+msgid "Laptop: <keyseq><key>Cthulhu Modifier</key><key>7</key></keyseq>"
 msgstr "Laptop kiosztás: <keyseq><key>Orka módosító</key><key>7</key></keyseq>"
 
 #. (itstool) path: item/p
@@ -1235,7 +1235,7 @@ msgstr "Asztali kiosztás: <keyseq><key>Numpad csillag</key></keyseq>"
 
 #. (itstool) path: item/p
 #: C/commands_mouse.page:51
-msgid "Laptop: <keyseq><key>Orca Modifier</key><key>8</key></keyseq>"
+msgid "Laptop: <keyseq><key>Cthulhu Modifier</key><key>8</key></keyseq>"
 msgstr "Laptop kiosztás: <keyseq><key>Orka módosító</key><key>8</key></keyseq>"
 
 #. (itstool) path: item/p
@@ -1245,13 +1245,13 @@ msgstr "A mutató átirányítása az aktuális elemhez:"
 
 #. (itstool) path: item/p
 #: C/commands_mouse.page:57
-msgid "Desktop: <keyseq><key>Orca Modifier</key><key>KP Divide</key></keyseq>"
+msgid "Desktop: <keyseq><key>Cthulhu Modifier</key><key>KP Divide</key></keyseq>"
 msgstr ""
 "Asztali kiosztás: <keyseq><key>Orka módosító</key><key>Numpad per</key></keyseq>"
 
 #. (itstool) path: item/p
 #: C/commands_mouse.page:58
-msgid "Laptop: <keyseq><key>Orca Modifier</key><key>9</key></keyseq>"
+msgid "Laptop: <keyseq><key>Cthulhu Modifier</key><key>9</key></keyseq>"
 msgstr "Laptop kiosztás: <keyseq><key>Orka módosító</key><key>9</key></keyseq>"
 
 #. (itstool) path: item/p
@@ -1262,14 +1262,14 @@ msgstr ""
 
 #. (itstool) path: item/p
 #: C/commands_mouse.page:64
-msgid "Desktop: <keyseq><key>Orca Modifier</key><key>KP Multiply</key></keyseq>"
+msgid "Desktop: <keyseq><key>Cthulhu Modifier</key><key>KP Multiply</key></keyseq>"
 msgstr ""
 "Asztali kiosztás: <keyseq><key>Orka módosító</key><key>Numpad csillag</key></"
 "keyseq>"
 
 #. (itstool) path: item/p
 #: C/commands_mouse.page:65
-msgid "Laptop: <keyseq><key>Orca Modifier</key><key>0</key></keyseq>"
+msgid "Laptop: <keyseq><key>Cthulhu Modifier</key><key>0</key></keyseq>"
 msgstr "Laptop kiosztás: <keyseq><key>Orka módosító</key><key>0</key></keyseq>"
 
 #. (itstool) path: item/p
@@ -1282,7 +1282,7 @@ msgstr ""
 #. (itstool) path: info/title
 #: C/commands.page:5
 msgctxt "sort"
-msgid "4. <app>Orca</app>'s Commands"
+msgid "4. <app>Cthulhu</app>'s Commands"
 msgstr "4. Az <app>Orka</app> billentyűparancsai"
 
 #. (itstool) path: info/title
@@ -1293,7 +1293,7 @@ msgstr "Parancsok"
 
 #. (itstool) path: page/title
 #: C/commands.page:15
-msgid "<app>Orca</app>'s Commands"
+msgid "<app>Cthulhu</app>'s Commands"
 msgstr "Az <app>Orka</app> billentyűparancsai"
 
 #. (itstool) path: section/title
@@ -1401,7 +1401,7 @@ msgstr "Felolvasással kapcsolatos parancsok"
 #: C/commands_reading.page:22
 msgid ""
 "In addition to the caret navigation commands which are part of GNOME, "
-"<app>Orca</app> provides a number of commands which you can use to read a "
+"<app>Cthulhu</app> provides a number of commands which you can use to read a "
 "document."
 msgstr ""
 "A GNOME részét képező mutatónavigációval kapcsolatos billentyűparancsokon túl "
@@ -1416,7 +1416,7 @@ msgstr "A jelenlegi elem helyének felolvasása"
 #. (itstool) path: section/p
 #: C/commands_reading.page:40
 msgid ""
-"The following <app>Orca</app> <link xref=\"commands_flat_review\">Flat Review "
+"The following <app>Cthulhu</app> <link xref=\"commands_flat_review\">Flat Review "
 "Commands</link> can be used to read your current location:"
 msgstr ""
 "A következő <app>Orka</app> <link xref=\"commands_flat_review\">egyszerű "
@@ -1468,7 +1468,7 @@ msgstr "A felolvasás parancs"
 #. (itstool) path: section/p
 #: C/commands_reading.page:158
 msgid ""
-"Orca's Say All command will cause <app>Orca</app> to speak the entire document "
+"Cthulhu's Say All command will cause <app>Cthulhu</app> to speak the entire document "
 "beginning from your current location."
 msgstr ""
 "Az <app>Orka</app> felolvasás parancsa lehetőséget ad a dokumentum "
@@ -1481,7 +1481,7 @@ msgstr "Asztali kiosztás: <key>Numpad plusz</key>"
 
 #. (itstool) path: item/p
 #: C/commands_reading.page:167
-msgid "Laptop: <keyseq><key>Orca Modifier</key><key>Semicolon</key></keyseq>"
+msgid "Laptop: <keyseq><key>Cthulhu Modifier</key><key>Semicolon</key></keyseq>"
 msgstr ""
 "Laptop kiosztás: <keyseq><key>Orka módosító</key><key>Pontosvessző</key></"
 "keyseq>"
@@ -1494,10 +1494,10 @@ msgstr "Szövegattribútumokkal és a kijelölt szöveggel kapcsolatos parancsok
 #. (itstool) path: section/p
 #: C/commands_reading.page:175
 msgid ""
-"<app>Orca</app> has a dedicated command for obtaining the attributes of the "
-"text at the caret location. In addition, if you use <app>Orca</app>'s Where Am "
+"<app>Cthulhu</app> has a dedicated command for obtaining the attributes of the "
+"text at the caret location. In addition, if you use <app>Cthulhu</app>'s Where Am "
 "I commands from within a text object in which text has been selected, "
-"<app>Orca</app> will announce the selected text. <app>Orca</app>'s command to "
+"<app>Cthulhu</app> will announce the selected text. <app>Cthulhu</app>'s command to "
 "speak the current selection will also perform this function in a text object."
 msgstr ""
 "Az <app>Orka</app> rendelkezik egy billentyűparanccsal a kurzor pillanatnyi "
@@ -1513,7 +1513,7 @@ msgstr ""
 #. (itstool) path: item/p
 #: C/commands_reading.page:185
 msgid ""
-"Present the text attributes: <keyseq><key>Orca Modifier</key><key>F</key></"
+"Present the text attributes: <keyseq><key>Cthulhu Modifier</key><key>F</key></"
 "keyseq>"
 msgstr ""
 "A szöveges attribútumok ismertetése: <keyseq><key>Orka módosító</key><key>F</"
@@ -1531,7 +1531,7 @@ msgstr "Asztali kiosztás: <key>Numpad Enter</key>"
 
 #. (itstool) path: item/p
 #: C/commands_reading.page:199 C/commands_where_am_i.page:37
-msgid "Laptop: <keyseq><key>Orca Modifier</key><key>Return</key></keyseq>"
+msgid "Laptop: <keyseq><key>Cthulhu Modifier</key><key>Return</key></keyseq>"
 msgstr ""
 "Laptop kiosztás: <keyseq><key>Orka módosító</key><key>Enter</key></keyseq>"
 
@@ -1548,7 +1548,7 @@ msgstr "Asztali kiosztás: <key>Numpad Enter</key> (kétszer gyorsan megnyomva)"
 #. (itstool) path: item/p
 #: C/commands_reading.page:214 C/commands_where_am_i.page:48
 msgid ""
-"Laptop: <keyseq><key>Orca Modifier</key><key>Return</key></keyseq> (double-"
+"Laptop: <keyseq><key>Cthulhu Modifier</key><key>Return</key></keyseq> (double-"
 "clicked)"
 msgstr ""
 "Laptop kiosztás: <keyseq><key>Orka módosító</key><key>Enter</key></keyseq> "
@@ -1557,7 +1557,7 @@ msgstr ""
 #. (itstool) path: item/p
 #: C/commands_reading.page:222
 msgid ""
-"Speak current selection: <keyseq><key>Orca Modifier</key><key>Shift</"
+"Speak current selection: <keyseq><key>Cthulhu Modifier</key><key>Shift</"
 "key><key>Up</key></keyseq>"
 msgstr ""
 "A jelenleg kijelölt objektum kimondása: <keyseq><key>Orka módosító</"
@@ -1571,10 +1571,10 @@ msgstr "Részletes információ egy hivatkozásról"
 #. (itstool) path: section/p
 #: C/commands_reading.page:231
 msgid ""
-"If you are on a link, <app>Orca</app>'s Basic Where Am I command can be used to "
+"If you are on a link, <app>Cthulhu</app>'s Basic Where Am I command can be used to "
 "announce the details associated with the link such as the link type, if the "
 "link is visited, the site description, and file size. If you would instead "
-"prefer a dedicated command for this purpose, you can bind <app>Orca</app>'s "
+"prefer a dedicated command for this purpose, you can bind <app>Cthulhu</app>'s "
 "Speak Link Details command to a keystroke. Please see <link xref="
 "\"howto_key_bindings\"> Modifying Keybindings</link> for information on how to "
 "do so."
@@ -1602,7 +1602,7 @@ msgstr "A böngészőmód és a fókuszmód"
 #. (itstool) path: section/p
 #: C/commands_reading.page:247
 msgid ""
-"<app>Orca</app>'s Browse and Focus modes let you switch between reading and "
+"<app>Cthulhu</app>'s Browse and Focus modes let you switch between reading and "
 "interacting with web content."
 msgstr ""
 "Az <app>Orka</app> böngésző- és fókuszmódjának segítségével váltani tud a "
@@ -1611,7 +1611,7 @@ msgstr ""
 #. (itstool) path: item/p
 #: C/commands_reading.page:253
 msgid ""
-"Switch between browse mode and focus mode: <keyseq><key>Orca Modifier</"
+"Switch between browse mode and focus mode: <keyseq><key>Cthulhu Modifier</"
 "key><key>A</key></keyseq>"
 msgstr ""
 "Váltás a böngészőmód és a fókuszmód között: <keyseq><key>Orka módosító</"
@@ -1620,7 +1620,7 @@ msgstr ""
 #. (itstool) path: item/p
 #: C/commands_reading.page:259
 msgid ""
-"Enable sticky focus mode: <keyseq><key>Orca Modifier</key><key>A</key></keyseq> "
+"Enable sticky focus mode: <keyseq><key>Cthulhu Modifier</key><key>A</key></keyseq> "
 "(double-clicked)"
 msgstr ""
 "A rögzített fókuszmód engedélyezése: <keyseq><key>Orka módosító</key><key>A</"
@@ -1629,7 +1629,7 @@ msgstr ""
 #. (itstool) path: item/p
 #: C/commands_reading.page:265
 msgid ""
-"Enable sticky browse mode: <keyseq><key>Orca Modifier</key><key>A</key></"
+"Enable sticky browse mode: <keyseq><key>Cthulhu Modifier</key><key>A</key></"
 "keyseq> (triple-clicked)"
 msgstr ""
 "A rögzített böngészőmód engedélyezése: <keyseq><key>Orka módosító</key><key>A</"
@@ -1643,9 +1643,9 @@ msgstr "Elrendezésmód be- és kikapcsolása"
 #. (itstool) path: section/p
 #: C/commands_reading.page:274
 msgid ""
-"When Layout mode is enabled, <app>Orca</app>'s caret navigation will respect "
+"When Layout mode is enabled, <app>Cthulhu</app>'s caret navigation will respect "
 "the on-screen layout of the content and present the full line, including any "
-"links or form fields on that line. When Layout mode is disabled, <app>Orca</"
+"links or form fields on that line. When Layout mode is disabled, <app>Cthulhu</"
 "app> will treat objects such as links and form fields as if they were on "
 "separate lines, both for presentation and navigation."
 msgstr ""
@@ -1658,7 +1658,7 @@ msgstr ""
 #. (itstool) path: section/p
 #: C/commands_reading.page:281
 msgid ""
-"<app>Orca</app> provides a command to switch between Layout mode and Object "
+"<app>Cthulhu</app> provides a command to switch between Layout mode and Object "
 "mode. This command is unbound by default. Please see <link xref="
 "\"howto_key_bindings\">Modifying Keybindings</link> for information on how to "
 "bind unbound commands."
@@ -1690,7 +1690,7 @@ msgstr "Beszéd"
 
 #. (itstool) path: info/desc
 #: C/commands_speech_settings.page:8
-msgid "Commands for customizing <app>Orca</app>'s output"
+msgid "Commands for customizing <app>Cthulhu</app>'s output"
 msgstr "Parancsok az <app>Orka</app> kimenetének testreszabásához"
 
 #. (itstool) path: page/title
@@ -1701,7 +1701,7 @@ msgstr "Beszédbeállításokkal kapcsolatos parancsok"
 #. (itstool) path: page/p
 #: C/commands_speech_settings.page:20
 msgid ""
-"The following commands can be used to customize <app>Orca</app>'s speech "
+"The following commands can be used to customize <app>Cthulhu</app>'s speech "
 "output. You will notice that a number of these commands are \"unbound.\" Please "
 "see <link xref=\"howto_key_bindings\">Modifying Keybindings</link> for "
 "information on how to bind these commands to keystrokes."
@@ -1715,7 +1715,7 @@ msgstr ""
 #. (itstool) path: item/p
 #: C/commands_speech_settings.page:29
 msgid ""
-"Enable/disable speech: <keyseq><key>Orca Modifier</key><key>S</key></keyseq>"
+"Enable/disable speech: <keyseq><key>Cthulhu Modifier</key><key>S</key></keyseq>"
 msgstr ""
 "A beszéd engedélyezése vagy letiltása: <keyseq><key>Orka módosító</key><key>S</"
 "key></keyseq>"
@@ -1723,7 +1723,7 @@ msgstr ""
 #. (itstool) path: item/p
 #: C/commands_speech_settings.page:34 C/commands_table.page:51
 msgid ""
-"Toggle between cell and row reading in a table: <keyseq><key>Orca Modifier</"
+"Toggle between cell and row reading in a table: <keyseq><key>Cthulhu Modifier</"
 "key><key>F11</key></keyseq>"
 msgstr ""
 "Váltás a táblázat aktuális cellájának vagy sorának felolvasása között: "
@@ -1732,7 +1732,7 @@ msgstr ""
 #. (itstool) path: item/p
 #: C/commands_speech_settings.page:40
 msgid ""
-"Toggle between verbose and brief verbosity levels: <keyseq><key>Orca Modifier</"
+"Toggle between verbose and brief verbosity levels: <keyseq><key>Cthulhu Modifier</"
 "key><key>V</key></keyseq>"
 msgstr ""
 "Váltás a részletes és tömör részletességi szintek között: <keyseq><key>Orka "
@@ -1836,7 +1836,7 @@ msgstr "A strukturált Orka navigáció billentyűparancsai"
 #: C/commands_structural_navigation.page:20
 msgid ""
 "The following commands can be used to navigate by headings, links, and other "
-"elements found in applications for which <app>Orca</app> provides structural "
+"elements found in applications for which <app>Cthulhu</app> provides structural "
 "navigation support."
 msgstr ""
 "A következő parancsok segítségével a címsorok, hivatkozások és más elemek "
@@ -1846,7 +1846,7 @@ msgstr ""
 #. (itstool) path: item/p
 #: C/commands_structural_navigation.page:27
 msgid ""
-"Enable/disable Structural Navigation keys: <keyseq><key>Orca Modifier</"
+"Enable/disable Structural Navigation keys: <keyseq><key>Cthulhu Modifier</"
 "key><key>Z</key></keyseq>"
 msgstr ""
 "A strukturált Orka navigáció engedélyezése vagy letiltása: <keyseq><key>Orka "
@@ -2439,7 +2439,7 @@ msgstr "Táblázatnavigációval kapcsolatos parancsok"
 #. (itstool) path: page/p
 #: C/commands_table.page:20
 msgid ""
-"Orca's support for navigation by table cell is part of its <link xref="
+"Cthulhu's support for navigation by table cell is part of its <link xref="
 "\"commands_structural_navigation#tables\">Structural Navigation commands</"
 "link>. In addition you can:"
 msgstr ""
@@ -2451,7 +2451,7 @@ msgstr ""
 #. (itstool) path: item/p
 #: C/commands_table.page:27
 msgid ""
-"Set dynamic row headers to current column: <keyseq><key>Orca Modifier</"
+"Set dynamic row headers to current column: <keyseq><key>Cthulhu Modifier</"
 "key><key>C</key></keyseq>"
 msgstr ""
 "Dinamikus sorfejlécek beállítása az aktuális oszlopra: <keyseq><key>Orka "
@@ -2460,7 +2460,7 @@ msgstr ""
 #. (itstool) path: item/p
 #: C/commands_table.page:33
 msgid ""
-"Set dynamic column headers to current row: <keyseq><key>Orca Modifier</"
+"Set dynamic column headers to current row: <keyseq><key>Cthulhu Modifier</"
 "key><key>R</key></keyseq>"
 msgstr ""
 "Dinamikus oszlopfejlécek beállítása az aktuális sorra: <keyseq><key>Orka "
@@ -2469,7 +2469,7 @@ msgstr ""
 #. (itstool) path: item/p
 #: C/commands_table.page:39
 msgid ""
-"Clear dynamic row headers: <keyseq><key>Orca Modifier</key><key>C</key></"
+"Clear dynamic row headers: <keyseq><key>Cthulhu Modifier</key><key>C</key></"
 "keyseq> (double-clicked)"
 msgstr ""
 "Dinamikus sorfejlécek törlése: <keyseq><key>Orka módosító</key><key>C</key></"
@@ -2478,7 +2478,7 @@ msgstr ""
 #. (itstool) path: item/p
 #: C/commands_table.page:45
 msgid ""
-"Clear dynamic column headers: <keyseq><key>Orca Modifier</key><key>R</key></"
+"Clear dynamic column headers: <keyseq><key>Cthulhu Modifier</key><key>R</key></"
 "keyseq> (double-clicked)"
 msgstr ""
 "Dinamikus oszlopfejlécek törlése: <keyseq><key>Orka módosító</key><key>R</key></"
@@ -2522,14 +2522,14 @@ msgstr "Dátum és idő lekérdezése"
 
 #. (itstool) path: item/p
 #: C/commands_time_date_notifications.page:28
-msgid "Present the time: <keyseq><key>Orca Modifier</key><key>T</key></keyseq>"
+msgid "Present the time: <keyseq><key>Cthulhu Modifier</key><key>T</key></keyseq>"
 msgstr ""
 "Az idő lekérdezése: <keyseq><key>Orka módosító></key><key>T</key></keyseq>"
 
 #. (itstool) path: item/p
 #: C/commands_time_date_notifications.page:33
 msgid ""
-"Present the date: <keyseq><key>Orca Modifier</key><key>T</key></keyseq> (double-"
+"Present the date: <keyseq><key>Cthulhu Modifier</key><key>T</key></keyseq> (double-"
 "clicked)"
 msgstr ""
 "Dátum lekérdezése: <keyseq><key>Orka módosító></key><key>T</key></keyseq> "
@@ -2543,7 +2543,7 @@ msgstr "Az értesítési üzenetek áttekintése"
 #. (itstool) path: section/p
 #: C/commands_time_date_notifications.page:42
 msgid ""
-"Orca has three unbound commands for accessing previously-displayed <link xref="
+"Cthulhu has three unbound commands for accessing previously-displayed <link xref="
 "\"howto_notifications\">notification messages</link>. Please see <link xref="
 "\"howto_key_bindings\">Modifying Keybindings</link> for information on how to "
 "bind these commands to keystrokes."
@@ -2605,11 +2605,11 @@ msgstr "A hol vagyok művelet parancsai"
 #. (itstool) path: page/p
 #: C/commands_where_am_i.page:20
 msgid ""
-"<app>Orca</app>'s Where Am I feature gives you context-sensitive details about "
+"<app>Cthulhu</app>'s Where Am I feature gives you context-sensitive details about "
 "your present location. For instance, in tables, Where Am I will give you "
 "details about the table cell you are in, but in text it will present the "
 "current line along with any text which happens to be selected. The full list of "
-"what you can expect <app>Orca</app> to present can be found in the <link xref="
+"what you can expect <app>Cthulhu</app> to present can be found in the <link xref="
 "\"howto_whereami\">Introduction to Where Am I</link>."
 msgstr ""
 "Az <app>Orka</app> hol vagyok művelete helyzetérzékeny információt közöl az "
@@ -2622,13 +2622,13 @@ msgstr ""
 
 #. (itstool) path: page/p
 #: C/commands_where_am_i.page:28
-msgid "<app>Orca</app> provides the following Where Am I commands:"
+msgid "<app>Cthulhu</app> provides the following Where Am I commands:"
 msgstr "Az <app>Orka</app> a következő hol vagyok parancsokat biztosítja:"
 
 #. (itstool) path: page/p
 #: C/commands_where_am_i.page:56
 msgid ""
-"In addition to the dedicated Where Am I commands, <app>Orca</app> has "
+"In addition to the dedicated Where Am I commands, <app>Cthulhu</app> has "
 "additional commands related to obtaining information about your present "
 "location:"
 msgstr ""
@@ -2644,14 +2644,14 @@ msgstr "A címsor kimondatása:"
 
 #. (itstool) path: item/p
 #: C/commands_where_am_i.page:65
-msgid "Desktop: <keyseq><key>Orca Modifier</key><key>KP Enter</key></keyseq>"
+msgid "Desktop: <keyseq><key>Cthulhu Modifier</key><key>KP Enter</key></keyseq>"
 msgstr ""
 "Asztali kiosztás: <keyseq><key>Orka módosító</key><key>Numpad Enter</key></"
 "keyseq>"
 
 #. (itstool) path: item/p
 #: C/commands_where_am_i.page:70
-msgid "Laptop: <keyseq><key>Orca Modifier</key><key>Slash</key></keyseq>"
+msgid "Laptop: <keyseq><key>Cthulhu Modifier</key><key>Slash</key></keyseq>"
 msgstr "Laptop kiosztás: <keyseq><key>Orka módosító</key><key>Per</key></keyseq>"
 
 # Megjegyzés: Itt is átírtam a fordítást, hasonló okból.
@@ -2663,7 +2663,7 @@ msgstr "Az állapotsor kimondatása:"
 #. (itstool) path: item/p
 #: C/commands_where_am_i.page:80
 msgid ""
-"Desktop: <keyseq><key>Orca Modifier</key><key>KP Enter</key></keyseq> (double-"
+"Desktop: <keyseq><key>Cthulhu Modifier</key><key>KP Enter</key></keyseq> (double-"
 "clicked)"
 msgstr ""
 "Asztali kiosztás: <keyseq><key>Orka módosító</key><key>Numpad Enter</key></"
@@ -2672,7 +2672,7 @@ msgstr ""
 #. (itstool) path: item/p
 #: C/commands_where_am_i.page:86
 msgid ""
-"Laptop: <keyseq><key>Orca Modifier</key><key>Slash</key></keyseq> (double-"
+"Laptop: <keyseq><key>Cthulhu Modifier</key><key>Slash</key></keyseq> (double-"
 "clicked)"
 msgstr ""
 "Laptop kiosztás: <keyseq><key>Orka módosító</key><key>Per</key></keyseq> "
@@ -2704,7 +2704,7 @@ msgstr "Könyvjelzők"
 #. (itstool) path: page/p
 #: C/howto_bookmarks.page:15
 msgid ""
-"<app>Orca</app>'s Bookmarks support allows you to indicate that an object is of "
+"<app>Cthulhu</app>'s Bookmarks support allows you to indicate that an object is of "
 "interest. It includes the following features:"
 msgstr ""
 "Az <app>Orka</app> könyvjelzők funkciója lehetővé teszi az érdekes objektumok "
@@ -2715,8 +2715,8 @@ msgstr ""
 #: C/howto_bookmarks.page:21
 msgid ""
 "You are not limited to a single object: You can set up to six bookmarks per "
-"environment. You can also save bookmarks so that they will persist from Orca "
-"session to Orca session."
+"environment. You can also save bookmarks so that they will persist from Cthulhu "
+"session to Cthulhu session."
 msgstr ""
 "A könyvjelzők nincsenek egy objektumra korlátozva: Hat könyvjelzőt állíthat be "
 "környezetenként. Elmentheti a könyvjelzőket, így ezek megmaradnak minden Orka "
@@ -2787,9 +2787,9 @@ msgstr "Dokumentumok kezelése"
 #: C/howto_documents.page:18
 msgid ""
 "To read the contents of any document, use the application's built-in caret "
-"navigation mode. As you navigate within the text of the document, <app>Orca</"
+"navigation mode. As you navigate within the text of the document, <app>Cthulhu</"
 "app> will present your new location. As a result, you are likely already "
-"familiar with how to read a document using <app>Orca</app>. For instance:"
+"familiar with how to read a document using <app>Cthulhu</app>. For instance:"
 msgstr ""
 "A dokumentumok tartalmának elolvasásához használja az alkalmazások beépített "
 "mutatónavigációs módját. Ahogyan a dokumentum szövegében navigál, az <app>Orka</"
@@ -2851,7 +2851,7 @@ msgstr ""
 msgid ""
 "In addition to reading a document by caret navigation, you may find it helpful "
 "to read, spell, and obtain the Unicode value for the current text. You can do "
-"these things through <app>Orca</app>'s <link xref=\"howto_flat_review\">Flat "
+"these things through <app>Cthulhu</app>'s <link xref=\"howto_flat_review\">Flat "
 "Review feature</link>."
 msgstr ""
 "Ha egy dokumentumot a mutatónavigációval olvas, hasznos lehet az aktuális "
@@ -2862,9 +2862,9 @@ msgstr ""
 #. (itstool) path: page/p
 #: C/howto_documents.page:61
 msgid ""
-"Finally, in order to have <app>Orca</app> speak the entire document from your "
+"Finally, in order to have <app>Cthulhu</app> speak the entire document from your "
 "present location, use the Say All command. It, along with a more complete "
-"listing of <app>Orca</app>'s commands for accessing document text, can be found "
+"listing of <app>Cthulhu</app>'s commands for accessing document text, can be found "
 "in the <link xref=\"commands_reading\">Reading Commands</link> guide."
 msgstr ""
 "Végezetül, az <app>Orka</app> a felolvasás parancs segítségével képes "
@@ -2892,8 +2892,8 @@ msgstr "Az egyszerű áttekintés"
 #. (itstool) path: page/p
 #: C/howto_flat_review.page:16
 msgid ""
-"<app>Orca</app>'s Flat Review feature allows you to spatially review the "
-"contents, both text and widgets, of the active window. In this mode, <app>Orca</"
+"<app>Cthulhu</app>'s Flat Review feature allows you to spatially review the "
+"contents, both text and widgets, of the active window. In this mode, <app>Cthulhu</"
 "app> treats the window as if it were a two-dimensional sheet of text, "
 "eliminating any notion of widget hierarchy or other logical grouping within the "
 "window."
@@ -2912,7 +2912,7 @@ msgid ""
 "The \"flattened\" contents, also known as the Flat Review context, can be <link "
 "xref=\"commands_flat_review\">navigated</link> by line, by word, by character, "
 "and by object. In addition, you can perform a left-click or right-click on the "
-"object being reviewed. Finally, you can use <link xref=\"howto_cthulhu_find\">Orca "
+"object being reviewed. Finally, you can use <link xref=\"howto_cthulhu_find\">Cthulhu "
 "Find</link>, a Flat-Review-based feature to search the active window's contents."
 msgstr ""
 "A képernyőn megjelenő információkat az <link xref=\"commands_flat_review"
@@ -2949,7 +2949,7 @@ msgstr ""
 #: C/howto_flat_review.page:40
 msgid ""
 "Finally, Flat Review by its nature is a mode that cannot be used at the same "
-"time that <app>Orca</app> is tracking focus. Thus if you are in Flat Review and "
+"time that <app>Cthulhu</app> is tracking focus. Thus if you are in Flat Review and "
 "then use the application's navigation commands to move the caret or to give "
 "focus to another object, you will automatically leave Flat Review."
 msgstr ""
@@ -2978,9 +2978,9 @@ msgstr "Űrlapok kitöltése"
 #. (itstool) path: page/p
 #: C/howto_forms.page:18
 msgid ""
-"When interacting with web pages and other documents using <app>Orca</app>, you "
+"When interacting with web pages and other documents using <app>Cthulhu</app>, you "
 "are interacting with the document itself; not a buffered copy of that document. "
-"<app>Orca</app>'s browse and focus modes let you switch between reading and "
+"<app>Cthulhu</app>'s browse and focus modes let you switch between reading and "
 "filling out forms."
 msgstr ""
 "Amikor az <app>Orka</app> segítségével dolgozik egy weboldallal vagy "
@@ -3013,7 +3013,7 @@ msgstr ""
 #. (itstool) path: item/p
 #: C/howto_forms.page:37
 msgid ""
-"Use <app>Orca</app>'s <link xref=\"commands_structural_navigation#forms\"> "
+"Use <app>Cthulhu</app>'s <link xref=\"commands_structural_navigation#forms\"> "
 "structural navigation commands for forms</link>."
 msgstr ""
 "Használhatja az <app>Orka</app> strukturált navigációját az <link xref="
@@ -3031,9 +3031,9 @@ msgstr ""
 #. (itstool) path: note/p
 #: C/howto_forms.page:50
 msgid ""
-"In order to use <app>Orca</app>'s caret navigation or structural navigation "
+"In order to use <app>Cthulhu</app>'s caret navigation or structural navigation "
 "commands to navigate to a form field, you must be in browse mode. If you are in "
-"focus mode, you can switch to browse mode by pressing <keyseq><key>Orca "
+"focus mode, you can switch to browse mode by pressing <keyseq><key>Cthulhu "
 "Modifier</key><key>A</key></keyseq>."
 msgstr ""
 "Függetlenül attól, hogy az <app>Orka</app> mutatónavigációját vagy strukturált "
@@ -3068,7 +3068,7 @@ msgstr ""
 #. (itstool) path: item/p
 #: C/howto_forms.page:72
 msgid ""
-"Use <app>Orca</app>'s <link xref=\"commands_structural_navigation#forms\"> "
+"Use <app>Cthulhu</app>'s <link xref=\"commands_structural_navigation#forms\"> "
 "structural navigation commands for forms</link> to move to the next or previous "
 "form field."
 msgstr ""
@@ -3088,9 +3088,9 @@ msgstr ""
 #. (itstool) path: note/p
 #: C/howto_forms.page:86
 msgid ""
-"In order to use <app>Orca</app>'s caret navigation or structural navigation "
+"In order to use <app>Cthulhu</app>'s caret navigation or structural navigation "
 "commands to exit a form field, you must be in browse mode. If you are in focus "
-"mode, you can switch to browse mode by pressing <keyseq><key>Orca Modifier</"
+"mode, you can switch to browse mode by pressing <keyseq><key>Cthulhu Modifier</"
 "key><key>A</key></keyseq>."
 msgstr ""
 "Ahhoz, hogy egy űrlapmezőből ki tudjon lépni az <app>Orka</app> "
@@ -3118,8 +3118,8 @@ msgstr "Billentyűtársítások"
 #. (itstool) path: page/p
 #: C/howto_key_bindings.page:16
 msgid ""
-"Orca has many commands, some of which are bound to a keystroke, others of which "
-"are unbound. You can bind, rebind, and unbind <app>Orca</app>'s commands by "
+"Cthulhu has many commands, some of which are bound to a keystroke, others of which "
+"are unbound. You can bind, rebind, and unbind <app>Cthulhu</app>'s commands by "
 "following the steps below."
 msgstr ""
 "Az <app>Orka</app> rengeteg funkciót tartalmaz. Sok funkciónak van előre "
@@ -3137,8 +3137,8 @@ msgstr "Billentyűtársítás hozzárendelése egy nem kiosztott funkcióhoz"
 #: C/howto_key_bindings.page:92 C/howto_key_bindings.page:113
 #: C/howto_keyboard_layout.page:45
 msgid ""
-"Get into the <link xref=\"preferences\">Orca Preferences</link> dialog by "
-"pressing <keyseq><key>Orca Modifier</key><key>Space</key></keyseq>."
+"Get into the <link xref=\"preferences\">Cthulhu Preferences</link> dialog by "
+"pressing <keyseq><key>Cthulhu Modifier</key><key>Space</key></keyseq>."
 msgstr ""
 "Az <link xref=\"preferences\">Orka beállítások</link> párbeszédpanel "
 "megnyitásához nyomja meg az <keyseq><key>Orka módosító</key><key>Szóköz</key></"
@@ -3277,8 +3277,8 @@ msgstr "Billentyűzetkiosztás"
 #. (itstool) path: page/p
 #: C/howto_keyboard_layout.page:16
 msgid ""
-"Orca has two keyboard layouts: Desktop (i.e. with a numeric keypad) and Laptop. "
-"The layout you choose impacts which key is used as the Orca Modifier."
+"Cthulhu has two keyboard layouts: Desktop (i.e. with a numeric keypad) and Laptop. "
+"The layout you choose impacts which key is used as the Cthulhu Modifier."
 msgstr ""
 "Az Orka két billentyűzetkiosztással rendelkezik, ezek az asztali (numerikus "
 "billentyűzettel rendelkező) és a laptop. Az Ön által választott "
@@ -3288,7 +3288,7 @@ msgstr ""
 #. (itstool) path: item/p
 #: C/howto_keyboard_layout.page:22 C/howto_the_cthulhu_modifier.page:33
 msgid ""
-"If you are using the Laptop layout, the default Orca Modifier will be "
+"If you are using the Laptop layout, the default Cthulhu Modifier will be "
 "<key>CapsLock</key>"
 msgstr ""
 "Ha a laptop kiosztást használja, az alapértelmezett Orka módosítóbillentyű a "
@@ -3297,7 +3297,7 @@ msgstr ""
 #. (itstool) path: item/p
 #: C/howto_keyboard_layout.page:28 C/howto_the_cthulhu_modifier.page:39
 msgid ""
-"If you are using the Desktop layout, the Orca Modifier will be both "
+"If you are using the Desktop layout, the Cthulhu Modifier will be both "
 "<key>Insert</key> and <key>KP_Insert</key>, the latter being the same key as "
 "<key>KP_0</key>."
 msgstr ""
@@ -3309,7 +3309,7 @@ msgstr ""
 #: C/howto_keyboard_layout.page:35
 msgid ""
 "The layout also determines the keystrokes associated with a number of "
-"<app>Orca</app>'s commands, especially in the areas of Flat Review, Where Am I, "
+"<app>Cthulhu</app>'s commands, especially in the areas of Flat Review, Where Am I, "
 "and Say All."
 msgstr ""
 "A választott billentyűzetkiosztás meghatároz számos <app>Orka</app> parancshoz "
@@ -3339,7 +3339,7 @@ msgstr "5. Az <app>Orka</app> tanuló mód"
 
 #. (itstool) path: info/desc
 #: C/howto_learn_modes.page:6
-msgid "Discovering <app>Orca</app>'s commands"
+msgid "Discovering <app>Cthulhu</app>'s commands"
 msgstr "Az <app>Orka</app> parancsainak felfedezése"
 
 #. (itstool) path: page/title
@@ -3355,7 +3355,7 @@ msgstr "A tanuló mód használata"
 #. (itstool) path: item/p
 #: C/howto_learn_modes.page:27 C/howto_learn_modes.page:45
 msgid ""
-"Get into Learn Mode by pressing <keyseq><key>Orca Modifier</key> <key>H</key></"
+"Get into Learn Mode by pressing <keyseq><key>Cthulhu Modifier</key> <key>H</key></"
 "keyseq>."
 msgstr ""
 "A tanuló mód eléréséhez nyomja meg az <keyseq><key>Orka módosító</key><key>H</"
@@ -3364,7 +3364,7 @@ msgstr ""
 #. (itstool) path: item/p
 #: C/howto_learn_modes.page:33
 msgid ""
-"Press any key or keystroke. <app>Orca</app> will announce the keys and any "
+"Press any key or keystroke. <app>Cthulhu</app> will announce the keys and any "
 "associated command."
 msgstr ""
 "Nyomjon le egy billentyűkombinációt. Az <app>Orka</app> fel fogja olvasni a "
@@ -3383,7 +3383,7 @@ msgstr "A billentyűparancsok listájának megjelenítése"
 #. (itstool) path: item/p
 #: C/howto_learn_modes.page:51
 msgid ""
-"Press <key>F2</key> if you want a list of shortcuts that apply <app>Orca</app>-"
+"Press <key>F2</key> if you want a list of shortcuts that apply <app>Cthulhu</app>-"
 "wide, or press <key>F3</key> if you want a list of shortcuts that are "
 "specifically for the application with focus."
 msgstr ""
@@ -3460,14 +3460,14 @@ msgstr ""
 
 #. (itstool) path: section/title
 #: C/howto_live_regions.page:37
-msgid "<app>Orca</app>'s Support for Live Regions"
+msgid "<app>Cthulhu</app>'s Support for Live Regions"
 msgstr "Az <app>Orka</app> élő régió támogatása"
 
 #. (itstool) path: section/p
 #: C/howto_live_regions.page:38
 msgid ""
 "Because you might not agree with the politeness level specified by the author "
-"whose page you are viewing, <app>Orca</app> provides a number of <link xref="
+"whose page you are viewing, <app>Cthulhu</app> provides a number of <link xref="
 "\"commands_live_regions\">live region commands</link> which allow you to modify "
 "the level of any or all of the regions on a page. In addition, you can:"
 msgstr ""
@@ -3516,13 +3516,13 @@ msgstr "Áttekintés egérrel"
 #. (itstool) path: page/p
 #: C/howto_mouse_review.page:16
 msgid ""
-"<app>Orca</app>'s Mouse Review feature causes <app>Orca</app> to present the "
-"object under the mouse pointer. Unlike <app>Orca</app>'s <link xref="
+"<app>Cthulhu</app>'s Mouse Review feature causes <app>Cthulhu</app> to present the "
+"object under the mouse pointer. Unlike <app>Cthulhu</app>'s <link xref="
 "\"howto_flat_review\">Flat Review</link> feature, Mouse Review is not limited "
-"to the active window; instead, <app>Orca</app> will attempt to identify what "
+"to the active window; instead, <app>Cthulhu</app> will attempt to identify what "
 "accessible object, if any, is visually under the pointer as you move the mouse. "
 "If you have moved the pointer over an accessible object with information to "
-"present, <app>Orca</app> will present that object and its information to you."
+"present, <app>Cthulhu</app> will present that object and its information to you."
 msgstr ""
 "Az <app>Orka</app> áttekintés egérrel funkciója lehetőséget ad az egér alatti "
 "objektumok ismertetésére. Az <app>Orka</app> <link xref=\"howto_flat_review"
@@ -3536,11 +3536,11 @@ msgstr ""
 #. (itstool) path: page/p
 #: C/howto_mouse_review.page:26
 msgid ""
-"Because enabling Mouse Review causes <app>Orca</app> to listen for, and then "
+"Because enabling Mouse Review causes <app>Cthulhu</app> to listen for, and then "
 "process, all changes in the position of the Mouse Pointer, this feature is "
 "disabled by default. To have it always enabled, check the <gui>Speak object "
 "under mouse</gui> checkbox found on the <link xref=\"preferences_general"
-"\">General page of <app>Orca</app>'s Preferences dialog</link>. In addition, "
+"\">General page of <app>Cthulhu</app>'s Preferences dialog</link>. In addition, "
 "you will find an unbound command named <gui>Toggle mouse review mode</gui> on "
 "the <link xref=\"preferences_key_bindings\">Key Bindings page</link> of that "
 "same dialog box. By binding this command, as described in the <link xref="
@@ -3616,10 +3616,10 @@ msgstr ""
 msgid ""
 "Because notifications are intended to present information to users without "
 "interrupting what the user is doing, these messages tend to appear and "
-"disappear relatively quickly. They are also not focusable. While <app>Orca</"
+"disappear relatively quickly. They are also not focusable. While <app>Cthulhu</"
 "app> will present these messages to you as they come in, it is far too easy to "
-"interrupt <app>Orca</app>'s announcement accidentally by continuing to type or "
-"to change focus. For this reason, <app>Orca</app> has three commands which you "
+"interrupt <app>Cthulhu</app>'s announcement accidentally by continuing to type or "
+"to change focus. For this reason, <app>Cthulhu</app> has three commands which you "
 "can use to access previously-displayed notification messages:"
 msgstr ""
 "Mivel az értesítéseket arra tervezték, hogy az információk megjelenítésekor a "
@@ -3708,7 +3708,7 @@ msgstr ""
 #. (itstool) path: page/p
 #: C/howto_notifications.page:63
 msgid ""
-"Each of <app>Orca</app>'s notification review commands is unbound by default. "
+"Each of <app>Cthulhu</app>'s notification review commands is unbound by default. "
 "You can bind any or all of them to the shortcut or shortcuts you choose. How to "
 "do so is described in the <link xref=\"howto_key_bindings\">Introduction to Key "
 "Bindings</link>."
@@ -3722,7 +3722,7 @@ msgstr ""
 #. (itstool) path: info/title
 #: C/howto_cthulhu_find.page:5
 msgctxt "sort"
-msgid "3. Orca Find"
+msgid "3. Cthulhu Find"
 msgstr "3. Az Orka keresés"
 
 #. (itstool) path: info/desc
@@ -3732,13 +3732,13 @@ msgstr "Objektumok keresése ablakokban"
 
 #. (itstool) path: page/title
 #: C/howto_cthulhu_find.page:15
-msgid "Orca Find"
+msgid "Cthulhu Find"
 msgstr "Az Orka keresés"
 
 #. (itstool) path: page/p
 #: C/howto_cthulhu_find.page:16
 msgid ""
-"<app>Orca</app>'s Find feature is a <link xref=\"howto_flat_review\">Flat-"
+"<app>Cthulhu</app>'s Find feature is a <link xref=\"howto_flat_review\">Flat-"
 "Review</link>-based search designed to help you quickly locate objects that are "
 "visible on-screen within the current window."
 msgstr ""
@@ -3748,13 +3748,13 @@ msgstr ""
 
 #. (itstool) path: note/title
 #: C/howto_cthulhu_find.page:23
-msgid "Activating Orca Find"
+msgid "Activating Cthulhu Find"
 msgstr "Az Orka keresés párbeszédablak aktiválása"
 
 #. (itstool) path: note/p
 #: C/howto_cthulhu_find.page:24
 msgid ""
-"To open the Orca <gui>Find</gui> dialog, use the following command based on "
+"To open the Cthulhu <gui>Find</gui> dialog, use the following command based on "
 "your chosen <link xref=\"howto_keyboard_layout\">keyboard layout</link>:"
 msgstr ""
 "Ha meg szeretné nyitni az Orka <gui>Keresés</gui> párbeszédablakát, a "
@@ -3765,14 +3765,14 @@ msgstr ""
 #: C/howto_cthulhu_find.page:38
 msgid ""
 "For a list of additional tasks you can perform, see the <link xref="
-"\"commands_find\">Orca Find commands</link>"
+"\"commands_find\">Cthulhu Find commands</link>"
 msgstr ""
 "Ha meg szeretné nézni a végrehajtható keresési feladatok listáját, olvassa el "
 "<link xref=\"commands_find\">Az Orka keresési parancsai</link> fejezetet."
 
 #. (itstool) path: page/p
 #: C/howto_cthulhu_find.page:43
-msgid "When you activate Orca Find, you will be placed in a dialog box."
+msgid "When you activate Cthulhu Find, you will be placed in a dialog box."
 msgstr "Ha aktiválja az Orka keresés funkciót, egy párbeszédablakba fog kerülni."
 
 #. (itstool) path: page/p
@@ -3862,7 +3862,7 @@ msgstr "A <gui>Körbe</gui> jelölőnégyzet alapbeállítása: bejelölve."
 #: C/howto_cthulhu_find.page:100
 msgid ""
 "Having performed a search, you can quickly search for the next or previous "
-"match without having to return to the Orca Find dialog box."
+"match without having to return to the Cthulhu Find dialog box."
 msgstr ""
 "Ha végrehajtott egy keresést, gyorsan megkeresheti az előző vagy következő "
 "találatot anélkül, hogy újra aktiválnia kellene az Orka keresés "
@@ -3876,7 +3876,7 @@ msgid ""
 "matching item or text will become the current review item. Note that focus "
 "within the application will not be modified, nor will the caret be "
 "repositioned. If you need to accomplish either, please see <link xref="
-"\"commands_mouse\">Orca's Mouse/Pointer-Related Commands</link>."
+"\"commands_mouse\">Cthulhu's Mouse/Pointer-Related Commands</link>."
 msgstr ""
 "Mivel az Orka keresés egy <link xref=\"howto_flat_review\">Egyszerű áttekintés</"
 "link> funkció, ha van találat a keresett kifejezésre, akkor az egyszerű "
@@ -3906,7 +3906,7 @@ msgstr "Profilok"
 #. (itstool) path: page/p
 #: C/howto_profiles.page:16
 msgid ""
-"Orca's profiles allow you to save and load multiple configurations so that you "
+"Cthulhu's profiles allow you to save and load multiple configurations so that you "
 "can quickly access the settings you need."
 msgstr ""
 "Az Orka profiljai lehetővé teszik, hogy gyorsan menthessen és betölthessen "
@@ -3921,7 +3921,7 @@ msgstr "Új profil mentése"
 #. (itstool) path: item/p
 #: C/howto_profiles.page:23 C/howto_profiles.page:51 C/howto_profiles.page:100
 msgid ""
-"Get into the <link xref=\"preferences\">Orca Preferences</link> dialog box."
+"Get into the <link xref=\"preferences\">Cthulhu Preferences</link> dialog box."
 msgstr "Nyissa meg az <link xref=\"preferences\">Orka Beállítások</link> ablakát."
 
 #. (itstool) path: item/p
@@ -4047,7 +4047,7 @@ msgstr ""
 #. (itstool) path: item/p
 #: C/howto_profiles.page:111
 msgid ""
-"Press the <gui>OK</gui> button. The next time you launch <app>Orca</app>, the "
+"Press the <gui>OK</gui> button. The next time you launch <app>Cthulhu</app>, the "
 "newly-selected profile will be used."
 msgstr ""
 "Nyomja meg az <gui>OK</gui> gombot. Az <app>Orka</app> következő indításakor az "
@@ -4056,7 +4056,7 @@ msgstr ""
 #. (itstool) path: info/title
 #: C/howto_setting_up_cthulhu.page:6
 msgctxt "sort"
-msgid "4. Orca Configuration"
+msgid "4. Cthulhu Configuration"
 msgstr "4. Az Orka beállítása"
 
 #. (itstool) path: info/title
@@ -4067,19 +4067,19 @@ msgstr "Beállítások"
 
 #. (itstool) path: info/desc
 #: C/howto_setting_up_cthulhu.page:8
-msgid "Setting up <app>Orca</app>"
+msgid "Setting up <app>Cthulhu</app>"
 msgstr "Az <app>Orka</app> kiinduló és későbbi beállítása"
 
 #. (itstool) path: page/title
 #: C/howto_setting_up_cthulhu.page:19
-msgid "Orca Configuration"
+msgid "Cthulhu Configuration"
 msgstr "Az Orka beállítása"
 
 #. (itstool) path: page/p
 #: C/howto_setting_up_cthulhu.page:21
 msgid ""
-"If you want to configure <app>Orca</app>, get into the <link xref=\"preferences"
-"\">Preferences</link> dialog by pressing <keyseq><key>Orca Modifier</"
+"If you want to configure <app>Cthulhu</app>, get into the <link xref=\"preferences"
+"\">Preferences</link> dialog by pressing <keyseq><key>Cthulhu Modifier</"
 "key><key>Space</key></keyseq> from within any accessible application. "
 "Alternatively, you can type <cmd>cthulhu</cmd> followed by either <cmd>-s</cmd> or "
 "<cmd>--setup</cmd> in a terminal window or within the <gui>Run</gui> dialog and "
@@ -4114,7 +4114,7 @@ msgstr "Strukturált navigáció"
 #. (itstool) path: page/p
 #: C/howto_structural_navigation.page:20
 msgid ""
-"<app>Orca</app>'s Structural Navigation feature allows you to navigate amongst "
+"<app>Cthulhu</app>'s Structural Navigation feature allows you to navigate amongst "
 "elements in a document. The types of elements by which you can navigate include:"
 msgstr ""
 "Az <app>Orka</app> strukturált navigáció funkciója lehetővé teszi a gyors "
@@ -4167,7 +4167,7 @@ msgstr "Támogatott alkalmazások"
 #: C/howto_structural_navigation.page:40
 msgid ""
 "Currently, Structural Navigation is fully implemented for web content, "
-"including the help content you are reading now. <app>Orca</app>'s Structural "
+"including the help content you are reading now. <app>Cthulhu</app>'s Structural "
 "Navigation support for table cells has also been implemented for "
 "<app>OpenOffice Writer</app> and <app>LibreOffice Writer</app>. Implementing "
 "the remainder of the Structural Navigation objects to these office suites "
@@ -4223,11 +4223,11 @@ msgstr ""
 msgid ""
 "On the other hand, in editable documents such as those found in "
 "<app>OpenOffice</app> and <app>LibreOffice</app>, it is far more difficult for "
-"<app>Orca</app> to accurately predict what you expect to have happen as a "
+"<app>Cthulhu</app> to accurately predict what you expect to have happen as a "
 "result of pressing 'H'. Therefore, before you can use any Structural Navigation "
 "command in an editable document, you must first toggle Structural Navigation on "
-"by pressing <keyseq><key>Orca Modifier</key><key>Z</key></keyseq>. When you are "
-"finished navigating and ready to resume writing, press <keyseq><key>Orca "
+"by pressing <keyseq><key>Cthulhu Modifier</key><key>Z</key></keyseq>. When you are "
+"finished navigating and ready to resume writing, press <keyseq><key>Cthulhu "
 "Modifier</key><key>Z</key></keyseq> again to toggle Structural Navigation off."
 msgstr ""
 "Más a helyzet akkor, ha egy szerkeszthető dokumentummal dolgozik az "
@@ -4250,7 +4250,7 @@ msgstr "Az elérhető beállítások"
 #. (itstool) path: section/p
 #: C/howto_structural_navigation.page:83
 msgid ""
-"In addition to the aforementioned commands, <app>Orca</app> has a number of "
+"In addition to the aforementioned commands, <app>Cthulhu</app> has a number of "
 "configurable options available specifically for applications in which there is "
 "structural navigation support."
 msgstr ""
@@ -4266,7 +4266,7 @@ msgstr "A strukturált Orka navigáció beállítása"
 #. (itstool) path: item/p
 #: C/howto_structural_navigation.page:91
 msgid ""
-"Give focus to an application for which <app>Orca</app> has Structural "
+"Give focus to an application for which <app>Cthulhu</app> has Structural "
 "Navigation support."
 msgstr ""
 "Hozza fókuszba azt az alkalmazást, amelyhez az <app>Orka</app> támogatja a "
@@ -4275,8 +4275,8 @@ msgstr ""
 #. (itstool) path: item/p
 #: C/howto_structural_navigation.page:97
 msgid ""
-"Get into the <link xref=\"preferences\">Orca Preferences</link> dialog box for "
-"the current application by pressing <keyseq> <key>Ctrl</key><key>Orca Modifier</"
+"Get into the <link xref=\"preferences\">Cthulhu Preferences</link> dialog box for "
+"the current application by pressing <keyseq> <key>Ctrl</key><key>Cthulhu Modifier</"
 "key><key>Space</key> </keyseq>."
 msgstr ""
 "Nyomja le az <keyseq><key>Orka módosító</key><key>Ctrl</key><key>Szóköz</key></"
@@ -4314,7 +4314,7 @@ msgstr "Navigálás a táblázatokban, dinamikus fejlécek beállítása és tö
 #. (itstool) path: page/p
 #: C/howto_tables.page:18
 msgid ""
-"<app>Orca</app> provides several features specifically designed to improve "
+"<app>Cthulhu</app> provides several features specifically designed to improve "
 "access to tables found in web pages and other documents: configurable cell "
 "versus row reading, <link xref=\"howto_structural_navigation\">Structural "
 "Navigation</link> and Dynamic Headers."
@@ -4335,11 +4335,11 @@ msgstr "Az aktuális cella vagy sor felolvasása"
 #: C/howto_tables.page:26
 msgid ""
 "Consider the process of examining the list of messages in your Inbox. In order "
-"to have Orca announce the sender, subject, date, and presence of attachments "
-"you would need <app>Orca</app> to speak the row. On the other hand, when "
+"to have Cthulhu announce the sender, subject, date, and presence of attachments "
+"you would need <app>Cthulhu</app> to speak the row. On the other hand, when "
 "navigating amongst rows in a spreadsheet, hearing the full row may not be "
 "desired if for no other reason than the sheer number of cells in each row. Thus "
-"in that case, you would want <app>Orca</app> to only speak the cell with focus. "
+"in that case, you would want <app>Cthulhu</app> to only speak the cell with focus. "
 "Similar situations occur in document tables."
 msgstr ""
 "Tegyük fel, hogy át kell tekintenie a beérkezett üzenetek mappában levő "
@@ -4354,7 +4354,7 @@ msgstr ""
 #. (itstool) path: section/p
 #: C/howto_tables.page:36
 msgid ""
-"<app>Orca</app> allows you to customize whether only the cell should be read, "
+"<app>Cthulhu</app> allows you to customize whether only the cell should be read, "
 "or if the full row should be, for GUI tables, document tables, and "
 "spreadsheets. Because these settings are independent of one another, you do not "
 "have to choose one table reading mode to fit multiple types of tables."
@@ -4369,9 +4369,9 @@ msgstr ""
 #. (itstool) path: section/p
 #: C/howto_tables.page:43
 msgid ""
-"You can set each of <app>Orca</app>'s table reading preferences <app>Orca</app> "
+"You can set each of <app>Cthulhu</app>'s table reading preferences <app>Cthulhu</app> "
 "wide as well as on an application-by-application basis. How to do each is "
-"described in the guide on <link xref=\"preferences\"><app>Orca</app>'s "
+"described in the guide on <link xref=\"preferences\"><app>Cthulhu</app>'s "
 "preferences dialogs</link>. The settings can be found on the <link xref="
 "\"preferences_speech\"> <gui>Speech</gui> page</link>."
 msgstr ""
@@ -4383,9 +4383,9 @@ msgstr ""
 #. (itstool) path: section/p
 #: C/howto_tables.page:50
 msgid ""
-"Lastly, there is also an <app>Orca</app> command which allows you to toggle "
+"Lastly, there is also an <app>Cthulhu</app> command which allows you to toggle "
 "cell versus row reading on the fly for the currently-active table: "
-"<keyseq><key>Orca Modifier</key><key>F11</key></keyseq>."
+"<keyseq><key>Cthulhu Modifier</key><key>F11</key></keyseq>."
 msgstr ""
 "Végezetül: létezik egy Orka gyorsbillentyű, mellyel menet közben válthat az "
 "aktuális cella vagy a teljes sor felolvasása mód között a pillanatnyilag "
@@ -4396,7 +4396,7 @@ msgstr ""
 #. (itstool) path: section/p
 #: C/howto_tables.page:58
 msgid ""
-"<app>Orca</app>'s <link xref=\"commands_structural_navigation#tables\">table "
+"<app>Cthulhu</app>'s <link xref=\"commands_structural_navigation#tables\">table "
 "Structural Navigation commands</link> make it possible for you to quickly "
 "locate tables, jump immediately to a table's first or last cell, and move to "
 "the next cell in any direction."
@@ -4411,7 +4411,7 @@ msgstr ""
 #: C/howto_tables.page:64
 msgid ""
 "As you navigate amongst and within tables using Structural Navigation, "
-"<app>Orca</app> will announce additional details to help you understand your "
+"<app>Cthulhu</app> will announce additional details to help you understand your "
 "position, such as the dimensions of the table you just entered and the fact "
 "that you have reached the edge of the table in the direction you are moving."
 msgstr ""
@@ -4424,7 +4424,7 @@ msgstr ""
 #. (itstool) path: section/p
 #: C/howto_tables.page:71
 msgid ""
-"In addition, <app>Orca</app> provides configurable <link xref="
+"In addition, <app>Cthulhu</app> provides configurable <link xref="
 "\"preferences_table_navigation\">presentation options</link> which work in "
 "conjunction with Structural Navigation and allow you to control whether or not "
 "cell coordinates are presented, multiple cell spans are indicated, and cell "
@@ -4463,7 +4463,7 @@ msgid ""
 "correctly marked those cells as headers is hard to say. In many cases, the text "
 "was simply formatted to be larger and/or bold. And even if the table is "
 "correctly marked up, that is no guarantee that the application or toolkit "
-"exposes that text as header information to assistive technologies. <app>Orca</"
+"exposes that text as header information to assistive technologies. <app>Cthulhu</"
 "app>'s Dynamic Header support makes it possible to overcome these challenges."
 msgstr ""
 "Sok olyan táblázattal találkozhat, amelynél a táblázat valamelyik sorában vagy "
@@ -4490,7 +4490,7 @@ msgstr ""
 #. (itstool) path: item/p
 #: C/howto_tables.page:108
 msgid ""
-"Press <keyseq><key>Orca Modifier</key><key>R</key></keyseq> to tell <app>Orca</"
+"Press <keyseq><key>Cthulhu Modifier</key><key>R</key></keyseq> to tell <app>Cthulhu</"
 "app> that the current row is the one with the headers."
 msgstr ""
 "Nyomja le az <keyseq><key>Orka módosító</key><key>R</key></keyseq> "
@@ -4511,7 +4511,7 @@ msgstr ""
 #. (itstool) path: item/p
 #: C/howto_tables.page:122
 msgid ""
-"Press <keyseq><key>Orca Modifier</key><key>C</key></keyseq> to tell <app>Orca</"
+"Press <keyseq><key>Cthulhu Modifier</key><key>C</key></keyseq> to tell <app>Cthulhu</"
 "app> that the current column is the one with the headers."
 msgstr ""
 "Nyomja le az <keyseq><key>Orka módosító</key><key>C</key></keyseq> "
@@ -4522,8 +4522,8 @@ msgstr ""
 #: C/howto_tables.page:128
 msgid ""
 "Having set either the column headers or the row headers, you should find that "
-"as you navigate amongst the cells, <app>Orca</app> will present each header "
-"that has changed. Or to put it another way, <app>Orca</app> will not present "
+"as you navigate amongst the cells, <app>Cthulhu</app> will present each header "
+"that has changed. Or to put it another way, <app>Cthulhu</app> will not present "
 "the column header over and over again as you move up or down within the current "
 "column. Likewise, it will not present the row header over and over again as you "
 "move left or right within the current row. However, if you change rows and "
@@ -4545,9 +4545,9 @@ msgstr ""
 #: C/howto_tables.page:140
 msgid ""
 "To clear headers, simply double-click the command you used to set them. Thus "
-"double-clicking <keyseq><key>Orca Modifier</key><key>R</key></keyseq> tells "
-"<app>Orca</app> there are no column headers. Double-clicking <keyseq><key>Orca "
-"Modifier</key><key>C</key></keyseq> tells <app>Orca</app> there are no row "
+"double-clicking <keyseq><key>Cthulhu Modifier</key><key>R</key></keyseq> tells "
+"<app>Cthulhu</app> there are no column headers. Double-clicking <keyseq><key>Cthulhu "
+"Modifier</key><key>C</key></keyseq> tells <app>Cthulhu</app> there are no row "
 "headers."
 msgstr ""
 "Ha törölni szeretné a fejléceket, egyszerűen nyomja meg kétszer egymás után a "
@@ -4591,9 +4591,9 @@ msgstr "Formázási információk lekérdezése"
 #. (itstool) path: section/p
 #: C/howto_text_attributes.page:25
 msgid ""
-"When you press <keyseq><key>Orca Modifier</key><key>F</key> </keyseq>, "
-"<app>Orca</app> will speak known text attribute information about an object. In "
-"addition, <app>Orca</app> will optionally indicate text attributes in braille "
+"When you press <keyseq><key>Cthulhu Modifier</key><key>F</key> </keyseq>, "
+"<app>Cthulhu</app> will speak known text attribute information about an object. In "
+"addition, <app>Cthulhu</app> will optionally indicate text attributes in braille "
 "by \"underlining\" them as you navigate a document."
 msgstr ""
 "Ha lenyomja az <keyseq><key>Orka módosító</key><key>F</key></keyseq> "
@@ -4608,8 +4608,8 @@ msgid ""
 "Because the number of text attributes is large, and not everyone cares about "
 "every attribute, the <link xref=\"preferences_text_attributes\"> Text "
 "Attributes page of the preferences dialog</link> allows you to customize which "
-"text attributes <app>Orca</app> will present in speech, along with the order in "
-"which they should be presented, and which ones <app>Orca</app> will indicate in "
+"text attributes <app>Cthulhu</app> will present in speech, along with the order in "
+"which they should be presented, and which ones <app>Cthulhu</app> will indicate in "
 "braille."
 msgstr ""
 "Mivel a szöveges attribútumok száma elég nagy és általában nincs szükség minden "
@@ -4664,7 +4664,7 @@ msgstr ""
 msgid ""
 "In addition to accessing the presence of spelling errors as a text attribute, "
 "if you have key echo and/or word echo enabled and type a word which is "
-"misspelled, when the spelling error indication appears, <app>Orca</app> will "
+"misspelled, when the spelling error indication appears, <app>Cthulhu</app> will "
 "announce \"misspelled\" so that you can immediately go back and correct the "
 "error."
 msgstr ""
@@ -4678,7 +4678,7 @@ msgstr ""
 #: C/howto_text_attributes.page:65
 msgid ""
 "Finally, when you are navigating within a document and the caret moves into a "
-"word which is misspelled, <app>Orca</app> will announce the presence of the "
+"word which is misspelled, <app>Cthulhu</app> will announce the presence of the "
 "spelling error."
 msgstr ""
 "Végül, ha egy dokumentumban navigál a kurzorral, és a kurzor egy hibás szóhoz "
@@ -4687,7 +4687,7 @@ msgstr ""
 #. (itstool) path: info/title
 #: C/howto_the_cthulhu_modifier.page:5
 msgctxt "sort"
-msgid "3. The Orca Modifier"
+msgid "3. The Cthulhu Modifier"
 msgstr "3. Az Orka módosítóbillentyű"
 
 #. (itstool) path: info/desc
@@ -4699,14 +4699,14 @@ msgstr ""
 
 #. (itstool) path: page/title
 #: C/howto_the_cthulhu_modifier.page:18
-msgid "The Orca Modifier"
+msgid "The Cthulhu Modifier"
 msgstr "Az Orka módosítóbillentyű"
 
 #. (itstool) path: page/p
 #: C/howto_the_cthulhu_modifier.page:19
 msgid ""
-"Orca has a special modifier key that works like <key>Shift</key>, <key>Ctrl</"
-"key>, and <key>Alt</key>. It is designed specifically for performing <app>Orca</"
+"Cthulhu has a special modifier key that works like <key>Shift</key>, <key>Ctrl</"
+"key>, and <key>Alt</key>. It is designed specifically for performing <app>Cthulhu</"
 "app> commands and doing so without introducing conflicts with the commands of "
 "the applications you are accessing."
 msgstr ""
@@ -4719,8 +4719,8 @@ msgstr ""
 #. (itstool) path: page/p
 #: C/howto_the_cthulhu_modifier.page:26
 msgid ""
-"Which key the \"Orca Modifier\" is bound to will, by default, depend on whether "
-"you are using <app>Orca</app>'s Laptop keyboard layout or its Desktop keyboard "
+"Which key the \"Cthulhu Modifier\" is bound to will, by default, depend on whether "
+"you are using <app>Cthulhu</app>'s Laptop keyboard layout or its Desktop keyboard "
 "layout:"
 msgstr ""
 "Hogy mely billentyű lesz az „Orka módosítóbillentyű”, főként attól függ, hogy "
@@ -4737,15 +4737,15 @@ msgstr ""
 
 #. (itstool) path: steps/title
 #: C/howto_the_cthulhu_modifier.page:51
-msgid "Changing the Orca Modifier"
+msgid "Changing the Cthulhu Modifier"
 msgstr "Az Orka módosítóbillentyű megváltoztatása"
 
 #. (itstool) path: item/p
 #: C/howto_the_cthulhu_modifier.page:53
 msgid ""
-"Get into the <link xref=\"preferences\">Orca Preferences</link> dialog by "
-"pressing <keyseq><key>Orca Modifier</key><key>Space</key></keyseq>. "
-"Alternatively, you can start Orca with the preferences dialog open from a "
+"Get into the <link xref=\"preferences\">Cthulhu Preferences</link> dialog by "
+"pressing <keyseq><key>Cthulhu Modifier</key><key>Space</key></keyseq>. "
+"Alternatively, you can start Cthulhu with the preferences dialog open from a "
 "terminal: type <cmd>cthulhu -s</cmd> and press <key>Return</key>."
 msgstr ""
 "Az <link xref=\"preferences\">Orka beállítások</link> párbeszédpanel "
@@ -4801,7 +4801,7 @@ msgstr "7. A nagybetűzár az Orka laptop kiosztásnál"
 
 #. (itstool) path: info/desc
 #: C/howto_toggling_caps_lock.page:6
-msgid "Toggling it when it is the <key>Orca Modifier</key>"
+msgid "Toggling it when it is the <key>Cthulhu Modifier</key>"
 msgstr "Átváltás, ha ez az <key>Orka módosítóbillentyű</key>"
 
 #. (itstool) path: page/title
@@ -4812,10 +4812,10 @@ msgstr "A nagybetűzár az Orka laptop kiosztásnál"
 #. (itstool) path: page/p
 #: C/howto_toggling_caps_lock.page:16
 msgid ""
-"Orca has two keyboard layouts: Desktop and Laptop. The layout you choose "
-"impacts which key is used as the Orca Modifier. If you are using the Laptop "
-"layout, the default Orca Modifier will be <key>CapsLock</key>. If you are using "
-"<app>Orca</app>'s Laptop Layout and want to lock or unlock <key>CapsLock</key>, "
+"Cthulhu has two keyboard layouts: Desktop and Laptop. The layout you choose "
+"impacts which key is used as the Cthulhu Modifier. If you are using the Laptop "
+"layout, the default Cthulhu Modifier will be <key>CapsLock</key>. If you are using "
+"<app>Cthulhu</app>'s Laptop Layout and want to lock or unlock <key>CapsLock</key>, "
 "you can do so by either pressing <key>CapsLock</key> twice (requires at-spi2 "
 "version 2.32 or later), or by performing the following steps:"
 msgstr ""
@@ -4839,8 +4839,8 @@ msgstr "A nagybetűzár átváltása az Orka laptop kiosztásnál"
 #. (itstool) path: item/p
 #: C/howto_toggling_caps_lock.page:28
 msgid ""
-"Press the Bypass command, <keyseq><key>Orca Modifier</key><key>BackSpace</key> "
-"</keyseq>, to tell <app>Orca</app> that the next command should be ignored."
+"Press the Bypass command, <keyseq><key>Cthulhu Modifier</key><key>BackSpace</key> "
+"</keyseq>, to tell <app>Cthulhu</app> that the next command should be ignored."
 msgstr ""
 "Nyomja le az <keyseq><key>Orka módosító</key><key>BackSpace</key></keyseq> "
 "billentyűkombinációt, ezzel jelezheti az <app>Orka</app> számára, hogy a "
@@ -4874,7 +4874,7 @@ msgstr "Hol vagyok művelet"
 #: C/howto_whereami.page:18
 msgid ""
 "In addition to dedicated commands for reading the title bar and the status bar, "
-"Orca provides two context-sensitive Where Am I commands: Basic Where Am I and "
+"Cthulhu provides two context-sensitive Where Am I commands: Basic Where Am I and "
 "Detailed Where Am I. Basic Where Am I is implemented for all objects. Detailed "
 "Where Am I is implemented just for those objects for which there is a "
 "significant amount of information you may wish to know, but likely will not "
@@ -4893,7 +4893,7 @@ msgid ""
 "The best way to become familiar with what Where Am I will present is to give "
 "the <link xref=\"commands_where_am_i\">Where Am I commands</link> a try. "
 "However, to give you a better idea of the context-sensitive nature of "
-"<app>Orca</app>'s Where Am I feature, consider the following:"
+"<app>Cthulhu</app>'s Where Am I feature, consider the following:"
 msgstr ""
 "A legjobb módszer a hol vagyok művelettel való ismerkedésre <link xref="
 "\"commands_where_am_i\">A hol vagyok művelet billentyűparancsainak</link> "
@@ -5003,10 +5003,10 @@ msgstr ""
 #. (itstool) path: item/p
 #: C/howto_whereami.page:95
 msgid ""
-"If you are in the spell checker of an application where <app>Orca</app> "
+"If you are in the spell checker of an application where <app>Cthulhu</app> "
 "provides enhanced support, a basic Where Am I will repeat the error respecting "
 "your <link xref=\"preferences_spellcheck\">spell check preferences</link>. A "
-"detailed Where Am I will cause <app>Orca</app> to present the full details of "
+"detailed Where Am I will cause <app>Cthulhu</app> to present the full details of "
 "the error."
 msgstr ""
 "Ha egy olyan alkalmazás helyesírás-ellenőrzőjét használja, melyhez az "
@@ -5019,7 +5019,7 @@ msgstr ""
 #. (itstool) path: page/p
 #: C/howto_whereami.page:104
 msgid ""
-"And so on. Again, the goal of <app>Orca</app>'s Where Am I is to provide you "
+"And so on. Again, the goal of <app>Cthulhu</app>'s Where Am I is to provide you "
 "with the details you are most likely interested in knowing about the object you "
 "are currently in. To give Where Am I a try, see the list of <link xref="
 "\"commands_where_am_i\">Where Am I commands</link>."
@@ -5032,19 +5032,19 @@ msgstr ""
 #. (itstool) path: info/title
 #: C/index.page:6
 msgctxt "text"
-msgid "Orca Screen Reader"
+msgid "Cthulhu Screen Reader"
 msgstr "Orka képernyőolvasó"
 
 #. (itstool) path: info/title
 #: C/index.page:7
 msgctxt "link"
-msgid "Introduction to the <app>Orca</app> Screen Reader"
+msgid "Introduction to the <app>Cthulhu</app> Screen Reader"
 msgstr "Az <app>Orka</app> képernyőolvasó bemutatása"
 
 #. (itstool) path: info/desc
 #: C/index.page:16
 msgid ""
-"Orca is a free, open source, flexible, and extensible screen reader that "
+"Cthulhu is a free, open source, flexible, and extensible screen reader that "
 "provides access to the graphical desktop via speech and refreshable braille."
 msgstr ""
 "Az <app>Orka</app> egy rugalmas, nyílt forráskódú, bővíthető és hatékony "
@@ -5054,12 +5054,12 @@ msgstr ""
 
 #. (itstool) path: media/span
 #: C/index.page:23
-msgid "<app>Orca</app>'s logo"
+msgid "<app>Cthulhu</app>'s logo"
 msgstr "<app>Orka</app> logó"
 
 #. (itstool) path: page/title
 #: C/index.page:21
-msgid "<_:media-1/> <app>Orca</app> Screen Reader"
+msgid "<_:media-1/> <app>Cthulhu</app> Screen Reader"
 msgstr "<_:media-1/> <app>Orka</app> képernyőolvasó"
 
 #. (itstool) path: note/title
@@ -5091,23 +5091,23 @@ msgstr "Rövid referencia"
 #. (itstool) path: info/title
 #: C/introduction.page:5
 msgctxt "sort"
-msgid "1. Welcome to Orca"
+msgid "1. Welcome to Cthulhu"
 msgstr "1. Üdvözöljük az Orkában"
 
 #. (itstool) path: info/desc
 #: C/introduction.page:6
-msgid "Introducing the <app>Orca</app> screen reader"
+msgid "Introducing the <app>Cthulhu</app> screen reader"
 msgstr "Az <app>Orka</app> képernyőolvasó bemutatása"
 
 #. (itstool) path: page/title
 #: C/introduction.page:17
-msgid "Welcome to Orca"
+msgid "Welcome to Cthulhu"
 msgstr "Üdvözöljük az Orkában"
 
 #. (itstool) path: page/p
 #: C/introduction.page:18
 msgid ""
-"<app>Orca</app> is a free, open source, flexible, and extensible screen reader "
+"<app>Cthulhu</app> is a free, open source, flexible, and extensible screen reader "
 "that provides access to the graphical desktop via speech and refreshable "
 "braille."
 msgstr ""
@@ -5119,7 +5119,7 @@ msgstr ""
 #. (itstool) path: page/p
 #: C/introduction.page:23
 msgid ""
-"<app>Orca</app> works with applications and toolkits that support the Assistive "
+"<app>Cthulhu</app> works with applications and toolkits that support the Assistive "
 "Technology Service Provider Interface (AT-SPI), which is the primary assistive "
 "technology infrastructure for Linux and Solaris. Applications and toolkits "
 "supporting the AT-SPI include Gtk+, Qt, Java Swing, LibreOffice, Gecko, "
@@ -5135,18 +5135,18 @@ msgstr ""
 
 #. (itstool) path: section/title
 #: C/introduction.page:31
-msgid "Launching <app>Orca</app>"
+msgid "Launching <app>Cthulhu</app>"
 msgstr "Az <app>Orka</app> elindítása"
 
 #. (itstool) path: section/p
 #: C/introduction.page:32
-msgid "To launch <app>Orca</app>:"
+msgid "To launch <app>Cthulhu</app>:"
 msgstr "Az <app>Orka</app> elindításához tegye a következőket:"
 
 #. (itstool) path: item/p
 #: C/introduction.page:35
 msgid ""
-"The method for configuring <app>Orca</app> to be launched automatically as your "
+"The method for configuring <app>Cthulhu</app> to be launched automatically as your "
 "preferred screen reader will depend upon which desktop environment you use."
 msgstr ""
 "Az <app>Orka</app> automatikus elindulását attól függően más és más módon "
@@ -5155,7 +5155,7 @@ msgstr ""
 #. (itstool) path: item/p
 #: C/introduction.page:42
 msgid ""
-"To toggle <app>Orca</app> on and off in GNOME, press <keyseq><key>Super</"
+"To toggle <app>Cthulhu</app> on and off in GNOME, press <keyseq><key>Super</"
 "key><key>Alt</key><key>S</key></keyseq>."
 msgstr ""
 "Ha a GNOME asztali környezet használata közben szeretné be- vagy kikapcsolni az "
@@ -5180,7 +5180,7 @@ msgstr "Betöltéssel kapcsolatos opciók"
 #. (itstool) path: section/p
 #: C/introduction.page:58
 msgid ""
-"The following options can be specified when launching <app>Orca</app> in a "
+"The following options can be specified when launching <app>Cthulhu</app> in a "
 "terminal window or within the <gui>Run</gui> dialog:"
 msgstr ""
 "Az <app>Orka</app> elindításakor a következő opciókat használhatja a terminál "
@@ -5193,7 +5193,7 @@ msgstr "<cmd>-h</cmd>, <cmd>--help</cmd>: Megjelenít egy súgóüzenetet"
 
 #. (itstool) path: item/p
 #: C/introduction.page:67
-msgid "<cmd>-v</cmd>, <cmd>--version</cmd>: Show the version of <app>Orca</app>"
+msgid "<cmd>-v</cmd>, <cmd>--version</cmd>: Show the version of <app>Cthulhu</app>"
 msgstr ""
 "<cmd>-v</cmd>, <cmd>--version</cmd>: Megjeleníti az <app>Orka</app> verziószámát"
 
@@ -5249,7 +5249,7 @@ msgstr ""
 #: C/introduction.page:108
 msgid ""
 "<cmd>-p</cmd>, <cmd>--profile=<em>filename</em></cmd>: Import a profile from a "
-"given <app>Orca</app> profile file"
+"given <app>Cthulhu</app> profile file"
 msgstr ""
 "<cmd>-p</cmd>, <cmd>--profile=<em>fájlnév</em></cmd>: Profil importálása a "
 "megadott <app>Orka</app> profilfájlból"
@@ -5257,7 +5257,7 @@ msgstr ""
 #. (itstool) path: item/p
 #: C/introduction.page:114
 msgid ""
-"<cmd>-r</cmd>, <cmd>--replace</cmd>: Replace a currently-running <app>Orca</app>"
+"<cmd>-r</cmd>, <cmd>--replace</cmd>: Replace a currently-running <app>Cthulhu</app>"
 msgstr ""
 "<cmd>-r</cmd>, <cmd>--replace</cmd>: Lecseréli a jelenleg futó <app>Orka</app> "
 "folyamatot"
@@ -5293,7 +5293,7 @@ msgstr "3. Braille"
 
 #. (itstool) path: info/desc
 #: C/preferences_braille.page:5
-msgid "Configuring <app>Orca</app>'s braille display support"
+msgid "Configuring <app>Cthulhu</app>'s braille display support"
 msgstr "Az <app>Orka</app> Braille támogatásának konfigurálása"
 
 #. (itstool) path: page/title
@@ -5309,8 +5309,8 @@ msgstr "Braille támogatás engedélyezése"
 #. (itstool) path: section/p
 #: C/preferences_braille.page:21
 msgid ""
-"This check box toggles whether or not <app>Orca</app> will make use of a "
-"braille display. If BrlTTY is not running, <app>Orca</app> will recover "
+"This check box toggles whether or not <app>Cthulhu</app> will make use of a "
+"braille display. If BrlTTY is not running, <app>Cthulhu</app> will recover "
 "gracefully and will not communicate with the braille display."
 msgstr ""
 "Ezzel a jelölőnégyzettel megadhatja, hogy az <app>Orka</app> használja-e a "
@@ -5339,7 +5339,7 @@ msgstr "Alapbeállítás: nincs bejelölve"
 #. (itstool) path: note/p
 #: C/preferences_braille.page:31
 msgid ""
-"If you configure BrlTTY later on, you need to restart <app>Orca</app> in order "
+"If you configure BrlTTY later on, you need to restart <app>Cthulhu</app> in order "
 "to use braille."
 msgstr ""
 "Ha a BrlTTY programot később konfigurálja, akkor újra kell indítania az "
@@ -5353,9 +5353,9 @@ msgstr "Szótörés engedélyezése"
 #. (itstool) path: section/p
 #: C/preferences_braille.page:39
 msgid ""
-"If <gui>Enable word wrap</gui> is checked, <app>Orca</app> will adjust the text "
+"If <gui>Enable word wrap</gui> is checked, <app>Cthulhu</app> will adjust the text "
 "so that only full words are shown on the braille display. If it is not checked, "
-"<app>Orca</app> will use all of the cells on the display so that more text can "
+"<app>Cthulhu</app> will use all of the cells on the display so that more text can "
 "be shown at once."
 msgstr ""
 "Ha a <gui>Szótörés engedélyezése</gui> jelölőnégyzet be van jelölve, az "
@@ -5371,9 +5371,9 @@ msgstr "Irodalmi Braille támogatás engedélyezése"
 #. (itstool) path: section/p
 #: C/preferences_braille.page:51
 msgid ""
-"Orca supports contracted braille via the liblouis project. Because many distros "
+"Cthulhu supports contracted braille via the liblouis project. Because many distros "
 "include liblouis, you will likely automatically have access to contracted "
-"braille support in <app>Orca</app>."
+"braille support in <app>Cthulhu</app>."
 msgstr ""
 "Az <app>Orka</app> a liblouis projekt segítségével támogatja az irodalmi "
 "Braille-t. Mivel a legtöbb disztribúció már alapértelmezetten tartalmazza a "
@@ -5423,7 +5423,7 @@ msgstr "A sor vége szimbólum letiltása"
 #. (itstool) path: section/p
 #: C/preferences_braille.page:81
 msgid ""
-"Checking this checkbox tells <app>Orca</app> to not present the \"$l\" string "
+"Checking this checkbox tells <app>Cthulhu</app> to not present the \"$l\" string "
 "at the end of a line of text."
 msgstr ""
 "Ha ez a jelölőnégyzet be van jelölve, az <app>Orka</app> a sorok végén nem "
@@ -5461,8 +5461,8 @@ msgstr "Kiválasztás és hivatkozásjelzők"
 #: C/preferences_braille.page:103
 msgid ""
 "The <gui>Selection Indicator</gui> and <gui>Hyperlink Indicator</gui> radio "
-"button groups allow you to configure <app>Orca</app>'s behavior when displaying "
-"selected text and hyperlinks. By default, when you encounter either, <app>Orca</"
+"button groups allow you to configure <app>Cthulhu</app>'s behavior when displaying "
+"selected text and hyperlinks. By default, when you encounter either, <app>Cthulhu</"
 "app> will \"underline\" that text on your braille display with Dots 7 and 8. If "
 "you would prefer, you can change the indicator to only be Dot 7, only be Dot 8, "
 "or not be present at all."
@@ -5510,7 +5510,7 @@ msgstr "Frissülő üzenetek beállításai"
 msgid ""
 "Flash messages are similar in nature to notifications or announcements: They "
 "are shown on your refreshable braille display for a brief time, after which the "
-"original contents of the braille display are restored. <app>Orca</app> has "
+"original contents of the braille display are restored. <app>Cthulhu</app> has "
 "several settings you can use to control flash message presentation."
 msgstr ""
 "A frissülő üzenetek működése nagyon hasonlít az értesítések vagy az egyéb "
@@ -5528,8 +5528,8 @@ msgstr "Frissülő üzenetek engedélyezése"
 #. (itstool) path: section/p
 #: C/preferences_braille.page:136
 msgid ""
-"If <gui>Enable flash messages</gui> is checked, <app>Orca</app> will present "
-"messages to you in braille. If you prefer to only have <app>Orca</app>'s "
+"If <gui>Enable flash messages</gui> is checked, <app>Cthulhu</app> will present "
+"messages to you in braille. If you prefer to only have <app>Cthulhu</app>'s "
 "messages spoken, you should uncheck this checkbox."
 msgstr ""
 "Ha a <gui>Frissülő üzenetek engedélyezése</gui> jelölőnégyzet be van jelölve, "
@@ -5570,9 +5570,9 @@ msgstr "Részletes üzenetek engedélyezése"
 #. (itstool) path: section/p
 #: C/preferences_braille.page:147
 msgid ""
-"If <gui>Messages are detailed</gui> is checked, <app>Orca</app> will present "
-"detailed messages to you in braille. For instance, if you use <app>Orca</app>'s "
-"command to change echo, <app>Orca</app> might display \"Echo set to word.\" If "
+"If <gui>Messages are detailed</gui> is checked, <app>Cthulhu</app> will present "
+"detailed messages to you in braille. For instance, if you use <app>Cthulhu</app>'s "
+"command to change echo, <app>Cthulhu</app> might display \"Echo set to word.\" If "
 "you would prefer shorter messages, such as simply \"word,\" you should uncheck "
 "this checkbox."
 msgstr ""
@@ -5612,7 +5612,7 @@ msgstr "Üzenet megjelenítés időtartama másodpercben"
 #. (itstool) path: section/p
 #: C/preferences_braille.page:172
 msgid ""
-"The amount of time <app>Orca</app> will wait before removing the message and "
+"The amount of time <app>Cthulhu</app> will wait before removing the message and "
 "restoring the original contents of your display can be set in the <gui> "
 "Duration (secs)</gui> spin button. Note that the value of this setting will be "
 "ignored if you have enabled persistent flash messages."
@@ -5636,7 +5636,7 @@ msgstr "3. Csevegés"
 
 #. (itstool) path: info/desc
 #: C/preferences_chat.page:7
-msgid "Configuring <app>Orca</app>'s support for IM and IRC"
+msgid "Configuring <app>Cthulhu</app>'s support for IM and IRC"
 msgstr "Az <app>Orka</app> azonnaliüzenő- és IRC-támogatásának konfigurálása"
 
 #. (itstool) path: page/title
@@ -5647,7 +5647,7 @@ msgstr "A csevegéssel kapcsolatos beállítások"
 #. (itstool) path: page/p
 #: C/preferences_chat.page:19
 msgid ""
-"The following options allow you to customize how <app>Orca</app> behaves when "
+"The following options allow you to customize how <app>Cthulhu</app> behaves when "
 "providing access to instant messaging and internet relay chat clients."
 msgstr ""
 "A következő beállítások segítségével személyre szabhatja az <app>Orka</app> "
@@ -5664,7 +5664,7 @@ msgstr "Csevegőszoba nevének felolvasása"
 #. (itstool) path: section/p
 #: C/preferences_chat.page:26
 msgid ""
-"If this checkbox is checked, <app>Orca</app> will prefix incoming messages with "
+"If this checkbox is checked, <app>Cthulhu</app> will prefix incoming messages with "
 "the name of the room or buddy they came from, unless they came from the "
 "currently-focused conversation."
 msgstr ""
@@ -5680,8 +5680,8 @@ msgstr "Értesítés, amikor a partnerek gépelnek"
 #. (itstool) path: section/p
 #: C/preferences_chat.page:37
 msgid ""
-"If this checkbox is checked, and if <app>Orca</app> has sufficient information "
-"identifying that your buddy is typing, <app>Orca</app> will announce changes in "
+"If this checkbox is checked, and if <app>Cthulhu</app> has sufficient information "
+"identifying that your buddy is typing, <app>Cthulhu</app> will announce changes in "
 "typing status."
 msgstr ""
 "Ha ez a jelölőnégyzet be van jelölve, és az <app>Orka</app> képes felismerni, "
@@ -5696,7 +5696,7 @@ msgstr "A csevegőszoba üzenetelőzményeinek megjelenítése"
 #. (itstool) path: section/p
 #: C/preferences_chat.page:48
 msgid ""
-"If this checkbox is checked, <app>Orca</app>'s commands for reviewing recent "
+"If this checkbox is checked, <app>Cthulhu</app>'s commands for reviewing recent "
 "messages will only apply to the currently-focused conversation. Otherwise, the "
 "history will contain the most recent messages regardless of which conversation "
 "they came from."
@@ -5716,7 +5716,7 @@ msgstr "Üzenetek kimondása"
 #: C/preferences_chat.page:60
 msgid ""
 "This group of radio buttons allows you to control under what circumstances "
-"<app>Orca</app> will present an incoming message to you. Your choices are:"
+"<app>Cthulhu</app> will present an incoming message to you. Your choices are:"
 msgstr ""
 "Ezeknek a választógomboknak a segítségével megadhatja, hogy mely csatornákból "
 "legyenek felolvasva a beérkezett üzenetek. A következő lehetőségek közül "
@@ -5757,7 +5757,7 @@ msgstr "Webes navigáció"
 #. (itstool) path: info/desc
 #: C/preferences_web.page:7
 msgid ""
-"Configuring <app>Orca</app>'s support for <app>Firefox</app>, <app>Thunderbird</"
+"Configuring <app>Cthulhu</app>'s support for <app>Firefox</app>, <app>Thunderbird</"
 "app>, and <app>Chrome</app>/<app>Chromium</app>"
 msgstr ""
 "Az <app>Orka</app> <app>Firefox</app>, <app>Thunderbird</app>és <app>Chrome</"
@@ -5778,7 +5778,7 @@ msgstr "Oldalnavigáció"
 #: C/preferences_web.page:22
 msgid ""
 "The <gui>Page Navigation</gui> group of controls make it possible for you to "
-"customize how <app>Orca</app> presents, and allow you to interact with, text "
+"customize how <app>Cthulhu</app> presents, and allow you to interact with, text "
 "and other content."
 msgstr ""
 "Az <gui>Oldalnavigáció</gui> alatti vezérlőelemek segítségével személyre "
@@ -5792,8 +5792,8 @@ msgstr "Mutatónavigáció irányítása"
 #. (itstool) path: section/p
 #: C/preferences_web.page:29
 msgid ""
-"This checkbox toggles <app>Orca</app>'s caret navigation on and off. When it is "
-"on, <app>Orca</app> takes control of the caret as you arrow around within a "
+"This checkbox toggles <app>Cthulhu</app>'s caret navigation on and off. When it is "
+"on, <app>Cthulhu</app> takes control of the caret as you arrow around within a "
 "page; when it is off, the browser's native caret navigation is active."
 msgstr ""
 "Ez a jelölőnégyzet be- vagy kikapcsolja az <app>Orka</app> mutatónavigációt. Ha "
@@ -5809,7 +5809,7 @@ msgstr "A beállítás menet közben módosítható"
 #. (itstool) path: note/p
 #: C/preferences_web.page:40
 msgid ""
-"To toggle this setting on the fly without saving it, use <keyseq><key>Orca "
+"To toggle this setting on the fly without saving it, use <keyseq><key>Cthulhu "
 "Modifier</key><key>F12</key></keyseq>."
 msgstr ""
 "A két beállítás közötti gyors váltáshoz nyomja meg az <keyseq><key>Orka "
@@ -5824,12 +5824,12 @@ msgstr "A fókuszmód automatikus bekapcsolása a mutatónavigáció használata
 #. (itstool) path: section/p
 #: C/preferences_web.page:48
 msgid ""
-"If this checkbox is checked, <app>Orca</app> will automatically turn on focus "
+"If this checkbox is checked, <app>Cthulhu</app> will automatically turn on focus "
 "mode when you use caret navigation commands to navigate to a form field. For "
 "example, pressing <key>Down</key> would allow you to move into an entry but "
-"once you had done so, Orca would switch to focus mode and subsequent presses of "
-"<key>Down</key> would be controlled by the web browser and not by Orca. If this "
-"checkbox is not checked, <app>Orca</app> would continue to control what happens "
+"once you had done so, Cthulhu would switch to focus mode and subsequent presses of "
+"<key>Down</key> would be controlled by the web browser and not by Cthulhu. If this "
+"checkbox is not checked, <app>Cthulhu</app> would continue to control what happens "
 "when you press <key>Down</key>, thus making it possible to arrow out of the "
 "entry and continue reading."
 msgstr ""
@@ -5852,7 +5852,7 @@ msgstr "Manuális váltás a böngészőmód és a fókuszmód között"
 #: C/preferences_web.page:63 C/preferences_web.page:105 C/preferences_web.page:128
 msgid ""
 "In order to start or stop interacting with the focused form field, use "
-"<keyseq><key>Orca Modifier</key><key>A</key></keyseq> to switch between browse "
+"<keyseq><key>Cthulhu Modifier</key><key>A</key></keyseq> to switch between browse "
 "mode and focus mode."
 msgstr ""
 "Annak érdekében, hogy meg tudjon kezdeni vagy be tudjon fejezni egy műveletet "
@@ -5868,7 +5868,7 @@ msgstr "Strukturált navigáció engedélyezése"
 #. (itstool) path: section/p
 #: C/preferences_web.page:72
 msgid ""
-"This checkbox toggles <app>Orca</app>'s <link xref=\"howto_structural_navigation"
+"This checkbox toggles <app>Cthulhu</app>'s <link xref=\"howto_structural_navigation"
 "\">Structural Navigation</link> on and off. Structural Navigation allows you to "
 "navigate by elements such as headings, links, and form fields."
 msgstr ""
@@ -5880,7 +5880,7 @@ msgstr ""
 #. (itstool) path: note/p
 #: C/preferences_web.page:83
 msgid ""
-"To toggle this setting on the fly without saving it, use <keyseq><key>Orca "
+"To toggle this setting on the fly without saving it, use <keyseq><key>Cthulhu "
 "Modifier</key><key>Z</key></keyseq>."
 msgstr ""
 "A beállítás ideiglenes be- vagy kikapcsolásához nyomja meg az <keyseq><key>Orka "
@@ -5896,11 +5896,11 @@ msgstr ""
 #. (itstool) path: section/p
 #: C/preferences_web.page:91
 msgid ""
-"If this checkbox is checked, <app>Orca</app> will automatically turn on focus "
+"If this checkbox is checked, <app>Cthulhu</app> will automatically turn on focus "
 "mode when you use structural navigation commands to navigate to a form field. "
 "For example, pressing <key>E</key> to move to the next entry would move focus "
 "there and also turn focus mode on so that your next press of <key>E</key> would "
-"type an \"e\" into that entry. If this checkbox is not checked, then <app>Orca</"
+"type an \"e\" into that entry. If this checkbox is not checked, then <app>Cthulhu</"
 "app> will leave you in browse mode and your next press of <key>E</key> would "
 "move you to the next entry on the page."
 msgstr ""
@@ -5922,12 +5922,12 @@ msgstr "A fókuszmód automatikus bekapcsolása a natív navigáció használata
 #. (itstool) path: section/p
 #: C/preferences_web.page:114
 msgid ""
-"If this checkbox is checked, <app>Orca</app> will automatically turn on focus "
+"If this checkbox is checked, <app>Cthulhu</app> will automatically turn on focus "
 "mode when you use native browser navigation commands to navigate to a form "
 "field. For example, pressing <key>Tab</key> to move to the next entry would "
 "move focus there and also turn focus mode on so that your next press of <key>E</"
 "key> would type an \"e\" into that entry. If this checkbox is not checked, then "
-"<app>Orca</app> will leave you in browse mode and your next press of <key>E</"
+"<app>Cthulhu</app> will leave you in browse mode and your next press of <key>E</"
 "key> would move you to the next entry on the page."
 msgstr ""
 "Ha ez a jelölőnégyzet be van jelölve, az <app>Orka</app> automatikusan "
@@ -5948,7 +5948,7 @@ msgstr "A weblap automatikus felolvasása, amint befejeződött a letöltése"
 #. (itstool) path: section/p
 #: C/preferences_web.page:137
 msgid ""
-"If this checkbox is checked, <app>Orca</app> will perform a Say All on the "
+"If this checkbox is checked, <app>Cthulhu</app> will perform a Say All on the "
 "newly opened web page or email."
 msgstr ""
 "Ha ez a jelölőnégyzet be van jelölve, az <app>Orka</app> fel fogja olvasni az "
@@ -5968,7 +5968,7 @@ msgstr "Összefoglaló megjelenítése egy lap első betöltésekor"
 #. (itstool) path: section/p
 #: C/preferences_web.page:147
 msgid ""
-"If this checkbox is checked, <app>Orca</app> will summarize details about the "
+"If this checkbox is checked, <app>Cthulhu</app> will summarize details about the "
 "newly opened web page or email, such as the number of headings, landmarks, and "
 "links."
 msgstr ""
@@ -5985,9 +5985,9 @@ msgstr "Az elrendezésmód engedélyezése a tartalom megjelenítésekor"
 #. (itstool) path: section/p
 #: C/preferences_web.page:158
 msgid ""
-"If this checkbox is checked, <app>Orca</app>'s caret navigation will respect "
+"If this checkbox is checked, <app>Cthulhu</app>'s caret navigation will respect "
 "the on-screen layout of the content and present the full line, including any "
-"links or form fields on that line. If this checkbox is not checked, <app>Orca</"
+"links or form fields on that line. If this checkbox is not checked, <app>Cthulhu</"
 "app> will treat objects such as links and form fields as if they were on "
 "separate lines, both for presentation and navigation."
 msgstr ""
@@ -6005,7 +6005,7 @@ msgstr "Táblázatnavigáció beállításai"
 #. (itstool) path: note/p
 #: C/preferences_web.page:173
 msgid ""
-"To learn more about <app>Orca</app>'s options for navigating within tables, "
+"To learn more about <app>Cthulhu</app>'s options for navigating within tables, "
 "please see <link xref=\"preferences_table_navigation\">Table Navigation "
 "Preferences</link>."
 msgstr ""
@@ -6024,7 +6024,7 @@ msgstr "Keresési feltételek"
 #: C/preferences_web.page:182
 msgid ""
 "The <gui>Find Options</gui> group of controls make it possible for you to "
-"customize how <app>Orca</app> presents the results of a search conducted using "
+"customize how <app>Cthulhu</app> presents the results of a search conducted using "
 "the application's built-in search functionality."
 msgstr ""
 "A <gui>Keresési feltételek</gui> beállítócsoport vezérlőelemeivel személyre "
@@ -6039,7 +6039,7 @@ msgstr "Keresés eredményének felolvasása"
 #. (itstool) path: section/p
 #: C/preferences_web.page:189
 msgid ""
-"If this checkbox is checked, <app>Orca</app> will read the line which matches "
+"If this checkbox is checked, <app>Cthulhu</app> will read the line which matches "
 "your current search query."
 msgstr ""
 "Ha ez a jelölőnégyzet be van jelölve, az <app>Orka</app> fel fogja olvasni azt "
@@ -6053,7 +6053,7 @@ msgstr "Csak a megváltozott sorok felolvasása a keresés során"
 #. (itstool) path: section/p
 #: C/preferences_web.page:199
 msgid ""
-"If this checkbox is checked, <app>Orca</app> will not present the matching line "
+"If this checkbox is checked, <app>Cthulhu</app> will not present the matching line "
 "if it is the same line as the previous match. This option is designed to "
 "prevent \"chattiness\" on a line with multiple instances of the string for "
 "which you are searching."
@@ -6071,7 +6071,7 @@ msgstr "A keresett szöveg minimális hossza"
 #: C/preferences_web.page:211
 msgid ""
 "This editable spin button is where you can specify the number of characters "
-"which must match before <app>Orca</app> announces the matching line. This "
+"which must match before <app>Cthulhu</app> announces the matching line. This "
 "option is also designed to prevent \"chattiness\" as there are many matches "
 "when you first begin typing the string for which you are searching."
 msgstr ""
@@ -6100,7 +6100,7 @@ msgstr "Általános beállítások"
 
 #. (itstool) path: info/desc
 #: C/preferences_general.page:5
-msgid "Configuring <app>Orca</app>'s fundamental behaviors"
+msgid "Configuring <app>Cthulhu</app>'s fundamental behaviors"
 msgstr "Az <app>Orka</app> általános beállításainak megadása"
 
 #. (itstool) path: page/title
@@ -6112,7 +6112,7 @@ msgstr "Általános beállítások"
 #. (itstool) path: info/desc
 #: C/preferences_general.page:21
 msgid ""
-"Preferences dialog box option to select which <app>Orca</app> keyboard layout "
+"Preferences dialog box option to select which <app>Cthulhu</app> keyboard layout "
 "to use, desktop or laptop."
 msgstr ""
 "Megadhatja, hogy az <app>Orkát</app> asztali vagy laptop "
@@ -6123,8 +6123,8 @@ msgstr ""
 msgid ""
 "The <gui>Keyboard Layout</gui> radio button group allows you to specify if you "
 "will be working on a desktop (i.e. with a numeric keypad) or laptop keyboard. "
-"Which layout you choose will determine both the <key>Orca Modifier</key> as "
-"well as a number of keyboard shortcuts for performing <app>Orca</app> commands."
+"Which layout you choose will determine both the <key>Cthulhu Modifier</key> as "
+"well as a number of keyboard shortcuts for performing <app>Cthulhu</app> commands."
 msgstr ""
 "A <gui>Billentyűzetkiosztás</gui> választógombcsoport segítségével megadható, "
 "hogy asztali billentyűzeten vagy hordozható számítógépen dolgozik-e. A "
@@ -6153,7 +6153,7 @@ msgstr "Buboréksúgók megjelenítése"
 #. (itstool) path: section/p
 #: C/preferences_general.page:45
 msgid ""
-"When checked, this option will tell <app>Orca</app> to present information "
+"When checked, this option will tell <app>Cthulhu</app> to present information "
 "about tooltips when they appear as the result of mouse hovering. Specific "
 "actions to force tooltips to appear, such as pressing <keyseq> <key>Ctrl</"
 "key><key>F1</key></keyseq> when an object has focus, will always result in "
@@ -6180,9 +6180,9 @@ msgstr "Az egér alatti objektum felolvasása"
 #. (itstool) path: section/p
 #: C/preferences_general.page:64
 msgid ""
-"When checked, this option will tell <app>Orca</app> to present information "
+"When checked, this option will tell <app>Cthulhu</app> to present information "
 "about the object under the mouse pointer as you move it around the screen using "
-"<app>Orca</app>'s <link xref=\"howto_mouse_review\">Mouse Review</link> feature."
+"<app>Cthulhu</app>'s <link xref=\"howto_mouse_review\">Mouse Review</link> feature."
 msgstr ""
 "Ha ez a jelölőnégyzet be van jelölve, az <app>Orka</app> fel fogja olvasni az "
 "egér alatti objektumot, amikor az <app>Orka</app> <link xref="
@@ -6193,7 +6193,7 @@ msgstr ""
 #: C/preferences_general.page:76
 msgid ""
 "Preferences dialog box options for customizing the time and date formats used "
-"by <app>Orca</app>."
+"by <app>Cthulhu</app>."
 msgstr ""
 "Megadhatja, hogy az <app>Orkában</app> milyen idő és dátumformátumot szeretne "
 "használni."
@@ -6207,7 +6207,7 @@ msgstr "Dátum- és időformátum"
 #: C/preferences_general.page:82
 msgid ""
 "The <gui>Time Format</gui> and <gui>Date Format</gui> combo boxes allow you to "
-"specify how <app>Orca</app> will speak and braille the time and the date."
+"specify how <app>Cthulhu</app> will speak and braille the time and the date."
 msgstr ""
 "Az <gui>Időformátum</gui> és <gui>Dátumformátum</gui> kombinált listamezők "
 "segítségével beállíthatja, hogy az <app>Orka</app> hogyan mondja ki és "
@@ -6236,7 +6236,7 @@ msgstr "Navigáció a felolvasás közben"
 #. (itstool) path: section/p
 #: C/preferences_general.page:99
 msgid ""
-"<app>Orca</app>'s Say All feature speaks document content from your present "
+"<app>Cthulhu</app>'s Say All feature speaks document content from your present "
 "location to the end of the document. By default, pressing any key will "
 "interrupt Say All's presentation. However, if you check the <gui>Enable rewind "
 "and fast forward in Say All</gui> checkbox, <key>Up</key> and <key>Down</key> "
@@ -6286,7 +6286,7 @@ msgstr ""
 #. (itstool) path: section/p
 #: C/preferences_general.page:125
 msgid ""
-"<app>Orca</app> can optionally provide more information about the document "
+"<app>Cthulhu</app> can optionally provide more information about the document "
 "content being spoken, such as announcing when you are entering and leaving a "
 "blockquote, list, table, or other container. Whether or not these announcements "
 "are made can be configured independently through the following checkboxes:"
@@ -6330,7 +6330,7 @@ msgstr "Táblázatok bejelentése felolvasás közben"
 #. (itstool) path: note/p
 #: C/preferences_general.page:144
 msgid ""
-"Whether or not <app>Orca</app> makes these announcements during navigation is "
+"Whether or not <app>Cthulhu</app> makes these announcements during navigation is "
 "also configurable. You will find similar checkboxes on the <gui>Speech</gui> "
 "page. For more information, see <link xref=\"preferences_speech#spoken_context"
 "\">Spoken Context</link>."
@@ -6344,7 +6344,7 @@ msgstr ""
 #. (itstool) path: info/desc
 #: C/preferences_general.page:154
 msgid ""
-"Preferences dialog box option for customizing <app>Orca</app>'s Say All "
+"Preferences dialog box option for customizing <app>Cthulhu</app>'s Say All "
 "presentation."
 msgstr ""
 "Beállítás a mondat vagy teljes sor kimondása közti váltásra felolvasáskor."
@@ -6357,7 +6357,7 @@ msgstr "Kimondás"
 #. (itstool) path: section/p
 #: C/preferences_general.page:160
 msgid ""
-"The <gui>Say All By</gui> combo box allows you to specify whether <app>Orca</"
+"The <gui>Say All By</gui> combo box allows you to specify whether <app>Cthulhu</"
 "app> speaks a sentence at a time or a line at a time when doing a \"Say All\" "
 "of a document."
 msgstr ""
@@ -6398,7 +6398,7 @@ msgstr ""
 #. (itstool) path: item/p
 #: C/preferences_general.page:189
 msgid ""
-"The <gui>Load</gui> button will cause <app>Orca</app> to load the profile "
+"The <gui>Load</gui> button will cause <app>Cthulhu</app> to load the profile "
 "indicated in the <gui>Active Profile</gui> combo box."
 msgstr ""
 "A <gui>Betöltés</gui> gomb megnyomásakor az <app>Orka</app> betölti az "
@@ -6418,7 +6418,7 @@ msgstr ""
 #: C/preferences_general.page:201
 msgid ""
 "The <gui>Start-up Profile</gui> combo box allows you to select the profile "
-"which should be automatically loaded each time you launch <app>Orca</app>."
+"which should be automatically loaded each time you launch <app>Cthulhu</app>."
 msgstr ""
 "A <gui>Kezdeti profil</gui> kombinált listamezőben kiválaszthatja az <app>Orka</"
 "app> minden indításakor automatikusan betöltendő profilt."
@@ -6436,7 +6436,7 @@ msgstr "Folyamatjelző frissítésének kimondása"
 #. (itstool) path: section/p
 #: C/preferences_general.page:213
 msgid ""
-"If the <gui>Speak updates</gui> checkbox is checked <app>Orca</app> will "
+"If the <gui>Speak updates</gui> checkbox is checked <app>Cthulhu</app> will "
 "periodically speak the status of progress bars."
 msgstr ""
 "Ha a <gui>Folyamatjelző frissítésének kimondása</gui> jelölőnégyzet be van "
@@ -6451,7 +6451,7 @@ msgstr "Folyamatjelző frissítésének megjelenítése a Braille-kijelzőn"
 #. (itstool) path: section/p
 #: C/preferences_general.page:223
 msgid ""
-"If the <gui>Braille updates</gui> checkbox is checked <app>Orca</app> will "
+"If the <gui>Braille updates</gui> checkbox is checked <app>Cthulhu</app> will "
 "periodically display the status of progress bars on your refreshable braille "
 "display."
 msgstr ""
@@ -6467,7 +6467,7 @@ msgstr "Hangjelzés a folyamatjelző frissülésekor"
 #. (itstool) path: section/p
 #: C/preferences_general.page:234
 msgid ""
-"If the <gui>Beep updates</gui> checkbox is checked <app>Orca</app> will "
+"If the <gui>Beep updates</gui> checkbox is checked <app>Cthulhu</app> will "
 "periodically emit beeps which increase in pitch as the value of the progress "
 "bar increases."
 msgstr ""
@@ -6512,7 +6512,7 @@ msgstr ""
 #. (itstool) path: section/p
 #: C/preferences_general.page:260
 msgid ""
-"Choosing <gui>All</gui> will result in <app>Orca</app> presenting updates for "
+"Choosing <gui>All</gui> will result in <app>Cthulhu</app> presenting updates for "
 "all progress bars, regardless of where the progress bars are located."
 msgstr ""
 "Ha a <gui>Mindent</gui> lehetőséget választja, az <app>Orka</app> minden "
@@ -6521,7 +6521,7 @@ msgstr ""
 #. (itstool) path: section/p
 #: C/preferences_general.page:265
 msgid ""
-"Choosing <gui>Application</gui> will result in <app>Orca</app> presenting "
+"Choosing <gui>Application</gui> will result in <app>Cthulhu</app> presenting "
 "updates from progress bars in the active application, even if they are not in "
 "the active window."
 msgstr ""
@@ -6532,7 +6532,7 @@ msgstr ""
 #. (itstool) path: section/p
 #: C/preferences_general.page:270
 msgid ""
-"Choosing <gui>Window</gui> will result in <app>Orca</app> only presenting "
+"Choosing <gui>Window</gui> will result in <app>Cthulhu</app> only presenting "
 "updates for progress bars in the active window."
 msgstr ""
 "Ha az <gui>Ablak</gui> lehetőséget választja, az <app>Orka</app> csak az aktív "
@@ -6546,31 +6546,31 @@ msgstr "Alapbeállítás: <gui>Alkalmazás</gui>"
 #. (itstool) path: info/title
 #: C/preferences_introduction.page:3
 msgctxt "sort"
-msgid "0. Introduction to <app>Orca</app>'s Preferences"
+msgid "0. Introduction to <app>Cthulhu</app>'s Preferences"
 msgstr "0. Az <app>Orka</app> beállításainak bemutatása"
 
 #. (itstool) path: info/title
 #: C/preferences_introduction.page:4
 msgctxt "link"
-msgid "Introduction to <app>Orca</app>'s Preferences"
+msgid "Introduction to <app>Cthulhu</app>'s Preferences"
 msgstr "Az <app>Orka</app> beállításainak bemutatása"
 
 #. (itstool) path: page/title
 #: C/preferences_introduction.page:15
-msgid "Introduction to <app>Orca</app>'s Preferences"
+msgid "Introduction to <app>Cthulhu</app>'s Preferences"
 msgstr "Az <app>Orka</app> beállításainak bemutatása"
 
 # Megjegyzés: Megváltoztattam az eredeti fordítást, így a főoldalon is jól fog megjelenni
 #. (itstool) path: section/title
 #: C/preferences_introduction.page:17 C/preferences.page:16
-msgid "Orca Preferences"
+msgid "Cthulhu Preferences"
 msgstr "Az Orka beállításai"
 
 #. (itstool) path: section/p
 #: C/preferences_introduction.page:18
 msgid ""
-"Orca preferences allow you to customize functionality in <app>Orca</app> which "
-"applies to all applications. An example of an Orca preference is echo because "
+"Cthulhu preferences allow you to customize functionality in <app>Cthulhu</app> which "
+"applies to all applications. An example of an Cthulhu preference is echo because "
 "echo is something that applies to all applications."
 msgstr ""
 "Az Orka beállításai lehetővé teszik az <app>Orka</app> funkcióinak "
@@ -6581,9 +6581,9 @@ msgstr ""
 #. (itstool) path: section/p
 #: C/preferences_introduction.page:23
 msgid ""
-"Note that Orca preferences can be customized on an application-by-application "
+"Note that Cthulhu preferences can be customized on an application-by-application "
 "basis. For instance you can set the default echo to words and then set the echo "
-"for Pidgin to be none. Having done so, <app>Orca</app> would always echo each "
+"for Pidgin to be none. Having done so, <app>Cthulhu</app> would always echo each "
 "word that you typed, unless you were in Pidgin."
 msgstr ""
 "Megjegyzés: Az Orka beállításai alkalmazásonként is személyre szabhatók. "
@@ -6600,7 +6600,7 @@ msgstr "Gyorsbillentyűk az Orka beállító párbeszédablakok megnyitásához"
 #. (itstool) path: item/p
 #: C/preferences_introduction.page:33
 msgid ""
-"<keyseq><key>Orca Modifier</key><key>Space</key></keyseq>: <app>Orca</app>'s "
+"<keyseq><key>Cthulhu Modifier</key><key>Space</key></keyseq>: <app>Cthulhu</app>'s "
 "Preferences"
 msgstr ""
 "<keyseq><key>Orka módosító</key><key>Szóköz</key></keyseq>: Megnyitja az "
@@ -6609,8 +6609,8 @@ msgstr ""
 #. (itstool) path: item/p
 #: C/preferences_introduction.page:39
 msgid ""
-"<keyseq><key>Ctrl</key><key>Orca Modifier</key><key>Space</key> </keyseq>: "
-"<app>Orca</app>'s Preferences for the current application"
+"<keyseq><key>Ctrl</key><key>Cthulhu Modifier</key><key>Space</key> </keyseq>: "
+"<app>Cthulhu</app>'s Preferences for the current application"
 msgstr ""
 "<keyseq><key>Orka módosító</key><key>Ctrl</key><key>Szóköz</key></keyseq>: "
 "Megnyitja az <app>Orka</app> alkalmazásbeállító párbeszédablakát az aktuális "
@@ -6624,8 +6624,8 @@ msgstr "Alkalmazásfüggő beállítások"
 #. (itstool) path: section/p
 #: C/preferences_introduction.page:50
 msgid ""
-"In contrast to Orca preferences, there are application-unique preferences. "
-"These preferences allow you to customize <app>Orca</app> functionality that "
+"In contrast to Cthulhu preferences, there are application-unique preferences. "
+"These preferences allow you to customize <app>Cthulhu</app> functionality that "
 "only applies in certain environments, such as on web pages or in chat "
 "applications. As a result, you will only find these options available in the "
 "application-specific preferences dialogs and only for those applications to "
@@ -6652,7 +6652,7 @@ msgstr "Billentyűtársítások"
 
 #. (itstool) path: info/desc
 #: C/preferences_key_bindings.page:8
-msgid "Configuring <app>Orca</app>'s keyboard shortcuts"
+msgid "Configuring <app>Cthulhu</app>'s keyboard shortcuts"
 msgstr "Az <app>Orka</app> billentyűparancsainak konfigurálása"
 
 #. (itstool) path: page/title
@@ -6662,14 +6662,14 @@ msgstr "Billentyűtársítások beállításai"
 
 #. (itstool) path: section/title
 #: C/preferences_key_bindings.page:21
-msgid "Orca Modifier Keys"
+msgid "Cthulhu Modifier Keys"
 msgstr "Orka módosítóbillentyűk"
 
 #. (itstool) path: section/p
 #: C/preferences_key_bindings.page:22
 msgid ""
 "The <gui>Screen Reader Modifier Key(s)</gui> combo box allows you to select "
-"which key or keys will serve as the Orca Modifier. The available options are:"
+"which key or keys will serve as the Cthulhu Modifier. The available options are:"
 msgstr ""
 "A <gui>Képernyőolvasó módosítóbillentyűk</gui> kombinált listamezőben "
 "kiválaszthatja, hogy mely billentyűt vagy billentyűket kívánja Orka "
@@ -6707,7 +6707,7 @@ msgstr "A billentyűtársítások táblázat"
 #. (itstool) path: section/p
 #: C/preferences_key_bindings.page:39
 msgid ""
-"The key bindings table provides a list of <app>Orca</app> operations and the "
+"The key bindings table provides a list of <app>Cthulhu</app> operations and the "
 "keys that are bound to them."
 msgstr ""
 "A billentyűtársítások táblázat a különböző <app>Orka</app> műveletek és az "
@@ -6716,7 +6716,7 @@ msgstr ""
 #. (itstool) path: item/p
 #: C/preferences_key_bindings.page:45
 msgid ""
-"The <gui>Command</gui> column contains a description of the <app>Orca</app> "
+"The <gui>Command</gui> column contains a description of the <app>Cthulhu</app> "
 "command to be performed."
 msgstr ""
 "A <gui>Parancs</gui> oszlop az adott <app>Orka</app> művelet leírását "
@@ -6726,7 +6726,7 @@ msgstr ""
 #: C/preferences_key_bindings.page:51
 msgid ""
 "The <gui>Key Binding</gui> column contains the keyboard shortcut currently "
-"assigned to the <app>Orca</app> command. You can modify the value of this "
+"assigned to the <app>Cthulhu</app> command. You can modify the value of this "
 "column by pressing <key>Return</key>, pressing the keys for the new binding, "
 "and pressing <key>Return</key> again."
 msgstr ""
@@ -6751,7 +6751,7 @@ msgstr ""
 #. (itstool) path: section/p
 #: C/preferences_key_bindings.page:66
 msgid ""
-"Beneath the list of <app>Orca</app> keybindings, you will find a group of "
+"Beneath the list of <app>Cthulhu</app> keybindings, you will find a group of "
 "\"unbound\" commands. These are commands which we feel will be very useful for "
 "some users, but not needed by most users. Rather than \"use up\" a keystroke "
 "for such commands, we have left them unassigned by default. At the end of the "
@@ -6795,7 +6795,7 @@ msgstr "Billentyűvisszhang engedélyezése"
 #. (itstool) path: section/p
 #: C/preferences_key_echo.page:21
 msgid ""
-"Orca's key echo setting controls what happens each time you press a key. To "
+"Cthulhu's key echo setting controls what happens each time you press a key. To "
 "enable key echo, check the \"Enable key echo\" checkbox. Doing so causes "
 "additional checkboxes to become available through which you can choose exactly "
 "which keys should and should not be echoed to best suit your needs."
@@ -6923,7 +6923,7 @@ msgstr "Navigációs billentyűk engedélyezése"
 msgid ""
 "This option controls whether or not <key>Left</key>, <key>Right</key>, <key>Up</"
 "key>, and <key>Down</key> should be spoken when pressed. This option also "
-"applies to any key combination in which <key>Orca Modifier</key> is being held "
+"applies to any key combination in which <key>Cthulhu Modifier</key> is being held "
 "down, for instance when flat review is being used."
 msgstr ""
 "Ez a beállítás szabályozza, hogy a <key>Balra</key>, <key>Jobbra</key>, "
@@ -6953,7 +6953,7 @@ msgstr "Karakterenkénti visszhang engedélyezése"
 
 #. (itstool) path: section/p
 #: C/preferences_key_echo.page:129
-msgid "Enabling this option causes Orca to echo the character you just typed."
+msgid "Enabling this option causes Cthulhu to echo the character you just typed."
 msgstr ""
 "Ha ez a jelölőnégyzet be van jelölve, a begépelt karakterek kimondásra kerülnek."
 
@@ -6976,7 +6976,7 @@ msgstr ""
 #. (itstool) path: item/p
 #: C/preferences_key_echo.page:141
 msgid ""
-"Key echo causes <app>Orca</app> to announce what you just <em> pressed</em>."
+"Key echo causes <app>Cthulhu</app> to announce what you just <em> pressed</em>."
 msgstr ""
 "A billentyűvisszhang lehetőség segítségével az <app>Orka</app> képes kimondani, "
 "milyen billentyűt <em>nyomott le</em>."
@@ -6984,7 +6984,7 @@ msgstr ""
 #. (itstool) path: item/p
 #: C/preferences_key_echo.page:147
 msgid ""
-"Character echo causes <app>Orca</app> to announce what was just <em>inserted</"
+"Character echo causes <app>Cthulhu</app> to announce what was just <em>inserted</"
 "em>."
 msgstr ""
 "A karakterenkénti visszhang lehetőséget teremt az <app>Orka</app> számára, hogy "
@@ -7010,7 +7010,7 @@ msgstr "Billentyű- és karakterenkénti visszhang engedélyezése"
 #: C/preferences_key_echo.page:162
 msgid ""
 "If you like key echo and you frequently type accented characters, consider "
-"enabling both. <app>Orca</app>'s character echo logic attempts to filter out "
+"enabling both. <app>Cthulhu</app>'s character echo logic attempts to filter out "
 "characters which were spoken as a result of key echo, thus minimizing the "
 "likelihood of \"double speaking\" as you type."
 msgstr ""
@@ -7028,9 +7028,9 @@ msgstr "Szavankénti és mondatonkénti visszhang engedélyezése"
 #. (itstool) path: section/p
 #: C/preferences_key_echo.page:173
 msgid ""
-"Checking the <gui>Enable echo by word</gui> checkbox causes <app>Orca</app> to "
+"Checking the <gui>Enable echo by word</gui> checkbox causes <app>Cthulhu</app> to "
 "echo the word you just typed. Similarly, checking the <gui>Enable echo by "
-"sentence</gui> checkbox causes <app>Orca</app> to echo the sentence you just "
+"sentence</gui> checkbox causes <app>Cthulhu</app> to echo the sentence you just "
 "typed."
 msgstr ""
 "Ha bejelöli a <gui>Szavankénti visszhang engedélyezése</gui> jelölőnégyzetet, "
@@ -7048,7 +7048,7 @@ msgstr "Az Orka beállításai"
 
 #. (itstool) path: page/title
 #: C/preferences.page:14
-msgid "<app>Orca</app>'s Preferences Dialogs"
+msgid "<app>Cthulhu</app>'s Preferences Dialogs"
 msgstr "Az <app>Orka</app> beállító párbeszédablakai"
 
 #. (itstool) path: info/title
@@ -7094,8 +7094,8 @@ msgstr ""
 #. (itstool) path: page/p
 #: C/preferences_pronunciation.page:26
 msgid ""
-"The <gui>Pronunciation</gui> page of the <app>Orca</app> preferences dialog "
-"allows you to add, edit, and delete entries in <app>Orca</app>'s pronunciation "
+"The <gui>Pronunciation</gui> page of the <app>Cthulhu</app> preferences dialog "
+"allows you to add, edit, and delete entries in <app>Cthulhu</app>'s pronunciation "
 "dictionary."
 msgstr ""
 "Az <app>Orka</app> grafikus beállító párbeszédpanel <gui>Kiejtés</gui> lapja "
@@ -7217,7 +7217,7 @@ msgstr "Beszéd engedélyezése"
 #. (itstool) path: section/p
 #: C/preferences_speech.page:21
 msgid ""
-"The <gui>Enable speech</gui> check box controls whether or not <app>Orca</app> "
+"The <gui>Enable speech</gui> check box controls whether or not <app>Cthulhu</app> "
 "will make use of a speech synthesizer. Braille-only users will likely want to "
 "uncheck this checkbox."
 msgstr ""
@@ -7230,7 +7230,7 @@ msgstr ""
 msgid ""
 "The <gui>Verbosity</gui> setting determines the amount of information that will "
 "be spoken in various situations. For example, if it is set to verbose, and you "
-"arrow into a word that is misspelled, <app>Orca</app> will announce that the "
+"arrow into a word that is misspelled, <app>Cthulhu</app> will announce that the "
 "word is misspelled. When the level is set to brief, this announcement will not "
 "be made."
 msgstr ""
@@ -7289,7 +7289,7 @@ msgstr "Néhány"
 #: C/preferences_speech.page:66
 msgid ""
 "Choosing a punctuation level of <gui>Some</gui> causes all of the previously-"
-"mentioned symbols to be spoken. In addition, <app>Orca</app> will speak known "
+"mentioned symbols to be spoken. In addition, <app>Cthulhu</app> will speak known "
 "mathematical symbols, currency symbols, and \"^\", \"@\", \"/\", \"&amp;\", \"#"
 "\"."
 msgstr ""
@@ -7307,7 +7307,7 @@ msgstr "Legtöbb"
 #: C/preferences_speech.page:75
 msgid ""
 "Choosing a punctuation level of <gui>Most</gui> causes all of the previous-"
-"mentioned symbols to be spoken. In addition, <app>Orca</app> will speak all "
+"mentioned symbols to be spoken. In addition, <app>Cthulhu</app> will speak all "
 "other known punctuation symbols <em>other than</em> \"!\", \"'\", \",\", \".\", "
 "\"?\"."
 msgstr ""
@@ -7323,7 +7323,7 @@ msgstr "Mindent"
 #. (itstool) path: section/p
 #: C/preferences_speech.page:84
 msgid ""
-"Choosing a punctuation level of <gui>All</gui>, as expected, causes <app>Orca</"
+"Choosing a punctuation level of <gui>All</gui>, as expected, causes <app>Cthulhu</"
 "app> to speak all known punctuation symbols."
 msgstr ""
 "Ha a <gui>Mindent</gui> központozási szintet választja, az <app>Orka</app> "
@@ -7339,7 +7339,7 @@ msgstr "Kimondott szövegkörnyezet"
 msgid ""
 "The following items control the presentation of a variety of supplemental, "
 "\"system\" information about the item with focus. Because the associated text "
-"does not appear on screen, this information is presented in <app>Orca</app>'s "
+"does not appear on screen, this information is presented in <app>Cthulhu</app>'s "
 "System voice."
 msgstr ""
 "A következő kiegészítő lehetőségekkel irányíthatja a fókuszban levő objektumról "
@@ -7355,7 +7355,7 @@ msgstr "Csak a képernyőn megjelenő szöveg kimondása"
 #. (itstool) path: section/p
 #: C/preferences_speech.page:100
 msgid ""
-"Checking this checkbox causes <app>Orca</app> to only speak actual text "
+"Checking this checkbox causes <app>Cthulhu</app> to only speak actual text "
 "displayed on screen. This option is intended primarily for low vision users and "
 "users with a visual learning disability."
 msgstr ""
@@ -7380,9 +7380,9 @@ msgstr "Üres sorok felolvasása"
 #. (itstool) path: section/p
 #: C/preferences_speech.page:117
 msgid ""
-"If the <gui>Speak blank lines</gui> checkbox is checked, <app>Orca</app> will "
+"If the <gui>Speak blank lines</gui> checkbox is checked, <app>Cthulhu</app> will "
 "say \"blank\" each time you arrow to a blank line. If it is unchecked, "
-"<app>Orca</app> will say nothing when you move to a blank line."
+"<app>Cthulhu</app> will say nothing when you move to a blank line."
 msgstr ""
 "Ha az <gui>Üres sorok felolvasása</gui> jelölőnégyzet be van jelölve, az "
 "<app>Orka</app> egy „üres” szót fog mondani, amikor egy üres sorra lép. Ha ez a "
@@ -7399,7 +7399,7 @@ msgstr "Behúzás és igazítás felolvasása"
 msgid ""
 "When working with code or editing other documents it is often desirable to be "
 "aware of justification and indentation. Checking the <gui>Speak indentation and "
-"justification</gui> checkbox will cause <app>Orca</app> to announce this "
+"justification</gui> checkbox will cause <app>Cthulhu</app> to announce this "
 "information."
 msgstr ""
 "Ha kódot vagy szövegeket szerkeszt, gyakran szüksége lehet az igazítás vagy a "
@@ -7418,7 +7418,7 @@ msgid ""
 "The misspelled-word indicator is the red squiggly line that appears underneath "
 "misspelled words in editable text fields. If <gui>Speak misspelled-word "
 "indicator</gui> is checked, when you navigate into a word with this indicator, "
-"or type a word incorrectly causing this indicator to appear, <app>Orca</app> "
+"or type a word incorrectly causing this indicator to appear, <app>Cthulhu</app> "
 "will speak \"misspelled.\""
 msgstr ""
 "A hibásan írt szó jelölés a cikk-cakkos piros vonal, mely a hibásan írt szavak "
@@ -7435,7 +7435,7 @@ msgstr "Gyorsbillentyűk felolvasása"
 #. (itstool) path: section/p
 #: C/preferences_speech.page:154
 msgid ""
-"If the <gui>Speak object mnemonics</gui> checkbox is checked, <app>Orca</app> "
+"If the <gui>Speak object mnemonics</gui> checkbox is checked, <app>Cthulhu</app> "
 "will announce the mnemonic associated with the object with focus (such as "
 "<keyseq><key>Alt</key><key>O</key> </keyseq> for an <gui>OK</gui> button)."
 msgstr ""
@@ -7456,7 +7456,7 @@ msgstr "Pozícióadatok kimondásának engedélyezése"
 #. (itstool) path: section/p
 #: C/preferences_speech.page:166
 msgid ""
-"Checking the <gui>Speak child position</gui> checkbox will cause <app>Orca</"
+"Checking the <gui>Speak child position</gui> checkbox will cause <app>Cthulhu</"
 "app> to announce the position of the focused item in menus, lists, and trees (e."
 "g. \"9 of 16\")."
 msgstr ""
@@ -7476,7 +7476,7 @@ msgstr "Oktatói üzenetek kimondásának engedélyezése"
 #: C/preferences_speech.page:177
 msgid ""
 "If the <gui>Speak tutorial messages</gui> checkbox is checked, as you move "
-"amongst objects in an interface, <app>Orca</app> will provide additional "
+"amongst objects in an interface, <app>Cthulhu</app> will provide additional "
 "information, such as how to interact with the currently-focused object."
 msgstr ""
 "Ha ez a jelölőnégyzet be van jelölve és mozog a kezelőfelület komponensei "
@@ -7492,7 +7492,7 @@ msgstr "Leírás felolvasása"
 #: C/preferences_speech.page:189
 msgid ""
 "If the <gui>Speak description</gui> checkbox is checked, as you move amongst "
-"objects in an interface, <app>Orca</app> will speak the accessible description "
+"objects in an interface, <app>Cthulhu</app> will speak the accessible description "
 "in addition to the accessible name of the object."
 msgstr ""
 "Ha a <gui>Leírás felolvasása</gui> jelölőnégyzet be van jelölve és mozog a "
@@ -7508,9 +7508,9 @@ msgstr "Részletes rendszerüzenetek engedélyezése"
 #. (itstool) path: section/p
 #: C/preferences_speech.page:201
 msgid ""
-"If <gui>System messages are detailed</gui> is checked, <app>Orca</app> will "
-"present detailed messages to you in speech. For instance, if you use <app>Orca</"
-"app>'s command to change echo, <app>Orca</app> might speak \"Echo set to word."
+"If <gui>System messages are detailed</gui> is checked, <app>Cthulhu</app> will "
+"present detailed messages to you in speech. For instance, if you use <app>Cthulhu</"
+"app>'s command to change echo, <app>Cthulhu</app> might speak \"Echo set to word."
 "\" If you would prefer shorter messages, such as simply \"word,\" you should "
 "uncheck this checkbox."
 msgstr ""
@@ -7530,7 +7530,7 @@ msgstr "A színek kimondása színnevekkel"
 #. (itstool) path: section/p
 #: C/preferences_speech.page:214
 msgid ""
-"If <gui>Speak colors as names</gui> is checked, <app>Orca</app> will describe "
+"If <gui>Speak colors as names</gui> is checked, <app>Cthulhu</app> will describe "
 "colors, looking for the closest approximate. For instance, RGB 0, 27, 51 would "
 "be spoken as \"midnight blue.\" If you would prefer to hear the exact RGB "
 "value, you should uncheck this checkbox."
@@ -7549,7 +7549,7 @@ msgstr "Idézetblokkok bejelentése navigálás közben"
 #. (itstool) path: section/p
 #: C/preferences_speech.page:226
 msgid ""
-"If <gui>Announce blockquotes during navigation</gui> is checked, <app>Orca</"
+"If <gui>Announce blockquotes during navigation</gui> is checked, <app>Cthulhu</"
 "app> will tell you when you navigate into or out of a blockquote. Note that "
 "this setting is independent of whether or not this announcement is made during "
 "Say All. See <link xref=\"preferences_general#say_all_announce_context"
@@ -7571,7 +7571,7 @@ msgstr "Űrlapok bejelentése navigálás közben"
 #. (itstool) path: section/p
 #: C/preferences_speech.page:240
 msgid ""
-"If <gui>Announce forms during navigation</gui> is checked, <app>Orca</app> will "
+"If <gui>Announce forms during navigation</gui> is checked, <app>Cthulhu</app> will "
 "tell you when you navigate into or out of a form. Note that this setting is "
 "specific to forms which are not ARIA landmarks. You can configure the "
 "presentation of ARIA landmarks through the <gui>Announce landmarks during "
@@ -7599,7 +7599,7 @@ msgstr "Jelölők bejelentése navigálás közben"
 #. (itstool) path: section/p
 #: C/preferences_speech.page:257
 msgid ""
-"If <gui>Announce landmarks during navigation</gui> is checked, <app>Orca</app> "
+"If <gui>Announce landmarks during navigation</gui> is checked, <app>Cthulhu</app> "
 "will tell you when you navigate into or out of an ARIA landmark. Note that this "
 "setting is independent of whether or not this announcement is made during Say "
 "All. See <link xref=\"preferences_general#say_all_announce_context\">Announce "
@@ -7621,7 +7621,7 @@ msgstr "Listák bejelentése navigálás közben"
 #. (itstool) path: section/p
 #: C/preferences_speech.page:271
 msgid ""
-"If <gui>Announce lists during navigation</gui> is checked, <app>Orca</app> will "
+"If <gui>Announce lists during navigation</gui> is checked, <app>Cthulhu</app> will "
 "tell you when you navigate into or out of a list. Note that this setting is "
 "independent of whether or not this announcement is made during Say All. See "
 "<link xref=\"preferences_general#say_all_announce_context\">Announce Contextual "
@@ -7643,7 +7643,7 @@ msgstr "Panelek bejelentése navigálás közben"
 #. (itstool) path: section/p
 #: C/preferences_speech.page:285
 msgid ""
-"If <gui>Announce panels during navigation</gui> is checked, <app>Orca</app> "
+"If <gui>Announce panels during navigation</gui> is checked, <app>Cthulhu</app> "
 "will tell you when you navigate into or out of a panel. Note that this setting "
 "is independent of whether or not this announcement is made during Say All. See "
 "<link xref=\"preferences_general#say_all_announce_context\">Announce Contextual "
@@ -7665,7 +7665,7 @@ msgstr "Táblázatok bejelentése navigálás közben"
 #. (itstool) path: section/p
 #: C/preferences_speech.page:299
 msgid ""
-"If <gui>Announce tables during navigation</gui> is checked, <app>Orca</app> "
+"If <gui>Announce tables during navigation</gui> is checked, <app>Cthulhu</app> "
 "will tell you when you navigate into or out of a table. Note that this setting "
 "is independent of whether or not this announcement is made during Say All. See "
 "<link xref=\"preferences_general#say_all_announce_context\">Announce Contextual "
@@ -7688,7 +7688,7 @@ msgstr "A teljes sor kimondása a grafikus táblázatokban"
 #: C/preferences_speech.page:313
 msgid ""
 "If <gui>Speak full row in GUI tables</gui> is checked, as you arrow up and down "
-"in application tables such as the list of messages in your Inbox, <app>Orca</"
+"in application tables such as the list of messages in your Inbox, <app>Cthulhu</"
 "app> will speak the entire row. If you would prefer to hear only the cell with "
 "focus, you should uncheck this checkbox."
 msgstr ""
@@ -7708,7 +7708,7 @@ msgstr "A teljes sor kimondása a dokumentum táblázatokban"
 msgid ""
 "If <gui>Speak full row in document tables</gui> is checked, as you arrow up and "
 "down in tables such as those found in <app>Writer</app> and web documents, "
-"<app>Orca</app> will speak the entire row. If you would prefer to hear only the "
+"<app>Cthulhu</app> will speak the entire row. If you would prefer to hear only the "
 "cell with focus, you should uncheck this checkbox."
 msgstr ""
 "Ha be van jelölve <gui>A teljes sor kimondása a dokumentum táblázatokban</gui> "
@@ -7726,7 +7726,7 @@ msgstr "A teljes sor kimondása a táblázatkezelőkben"
 #: C/preferences_speech.page:337
 msgid ""
 "If <gui>Speak full row in spreadsheets</gui> is checked, as you arrow up and "
-"down in spreadsheets, <app>Orca</app> will speak the entire row. If you would "
+"down in spreadsheets, <app>Cthulhu</app> will speak the entire row. If you would "
 "prefer to hear only the cell with focus, you should uncheck this checkbox."
 msgstr ""
 "Ha be van jelölve <gui>A teljes sor kimondása a táblázatkezelőkben</gui> "
@@ -7749,7 +7749,7 @@ msgstr "Helyesírás-ellenőrzés"
 
 #. (itstool) path: info/desc
 #: C/preferences_spellcheck.page:6
-msgid "Configuring <app>Orca</app>'s support for Spell Check"
+msgid "Configuring <app>Cthulhu</app>'s support for Spell Check"
 msgstr "Az <app>Orka</app> helyesírás-ellenőrzés támogatásának konfigurálása"
 
 #. (itstool) path: page/title
@@ -7761,7 +7761,7 @@ msgstr "Helyesírás-ellenőrzéssel kapcsolatos beállítások"
 #. (itstool) path: page/p
 #: C/preferences_spellcheck.page:18
 msgid ""
-"<app>Orca</app> tries to provide a consistent user experience when interacting "
+"<app>Cthulhu</app> tries to provide a consistent user experience when interacting "
 "with application spell checkers. For applications where this enhanced support "
 "has been provided, you will find several options which you can adjust to get "
 "the verbosity level that works best for you."
@@ -7784,9 +7784,9 @@ msgstr ""
 msgid ""
 "If you normally want very little verbosity when using a spell checker, but "
 "occasionally need detailed information about a given error, you can disable "
-"these options. When you need additional details, just use <app>Orca</app>'s "
+"these options. When you need additional details, just use <app>Cthulhu</app>'s "
 "detailed <link xref=\"howto_whereami\">Where Am I</link> command to have "
-"<app>Orca</app> present the current error as if all of these options were "
+"<app>Cthulhu</app> present the current error as if all of these options were "
 "enabled."
 msgstr ""
 "Ha általában kevés információt szeretne hallani a helyesírás-ellenőrzés "
@@ -7805,7 +7805,7 @@ msgstr "A hibás szó betűzése"
 #. (itstool) path: section/p
 #: C/preferences_spellcheck.page:37
 msgid ""
-"If this checkbox is checked, <app>Orca</app> will spell out the misspelled word "
+"If this checkbox is checked, <app>Cthulhu</app> will spell out the misspelled word "
 "after speaking it."
 msgstr ""
 "Ha ez a jelölőnégyzet be van jelölve, az <app>Orka</app> a hibás szó kimondása "
@@ -7819,7 +7819,7 @@ msgstr "Javítási javaslat betűzése"
 #. (itstool) path: section/p
 #: C/preferences_spellcheck.page:47
 msgid ""
-"If this checkbox is checked, <app>Orca</app> will spell out the suggested "
+"If this checkbox is checked, <app>Cthulhu</app> will spell out the suggested "
 "correction after speaking it."
 msgstr ""
 "Ha ez a jelölőnégyzet be van jelölve, az <app>Orka</app> a javítási javaslat "
@@ -7833,7 +7833,7 @@ msgstr "A hiba szövegkörnyezetének felolvasása"
 #. (itstool) path: section/p
 #: C/preferences_spellcheck.page:57
 msgid ""
-"If this checkbox is checked, <app>Orca</app> will speak the sentence or line "
+"If this checkbox is checked, <app>Cthulhu</app> will speak the sentence or line "
 "from the document in which the error is found."
 msgstr ""
 "Ha ez a jelölőnégyzet be van jelölve, az <app>Orka</app> a dokumentumból fel "
@@ -7847,7 +7847,7 @@ msgstr "2. Táblázatnavigáció"
 
 #. (itstool) path: info/desc
 #: C/preferences_table_navigation.page:10
-msgid "Configuring <app>Orca</app>'s navigation within tables"
+msgid "Configuring <app>Cthulhu</app>'s navigation within tables"
 msgstr "Az <app>Orka</app> táblázatnavigációval kapcsolatos beállításai"
 
 #. (itstool) path: page/title
@@ -7858,7 +7858,7 @@ msgstr "A táblázatnavigáció beállításai"
 #. (itstool) path: page/p
 #: C/preferences_table_navigation.page:22
 msgid ""
-"The following options allow you to customize how <app>Orca</app> behaves when "
+"The following options allow you to customize how <app>Cthulhu</app> behaves when "
 "navigating within a table in <link xref=\"howto_structural_navigation"
 "\">Structural-Navigation</link>-enabled applications."
 msgstr ""
@@ -7875,7 +7875,7 @@ msgstr "Cellakoordináták felolvasása"
 #. (itstool) path: section/p
 #: C/preferences_table_navigation.page:30
 msgid ""
-"If this checkbox is checked, <app>Orca</app> will announce the coordinates of "
+"If this checkbox is checked, <app>Cthulhu</app> will announce the coordinates of "
 "each cell you navigate to."
 msgstr ""
 "Ha ez a jelölőnégyzet be van jelölve, az <app>Orka</app> ki fogja mondani annak "
@@ -7889,7 +7889,7 @@ msgstr "Cella kiterjedésének felolvasása"
 #. (itstool) path: section/p
 #: C/preferences_table_navigation.page:40
 msgid ""
-"If this checkbox is checked, <app>Orca</app> will announce how many rows and/or "
+"If this checkbox is checked, <app>Cthulhu</app> will announce how many rows and/or "
 "columns a cell spans when it spans more than one."
 msgstr ""
 "Ha ez a jelölőnégyzet be van jelölve, az <app>Orka</app> ki fogja mondani, hogy "
@@ -7904,7 +7904,7 @@ msgstr "Cellafejléc felolvasása"
 #. (itstool) path: section/p
 #: C/preferences_table_navigation.page:50
 msgid ""
-"If this checkbox is checked, <app>Orca</app> will announce changes in the "
+"If this checkbox is checked, <app>Cthulhu</app> will announce changes in the "
 "header if the headers for the current cell can be determined."
 msgstr ""
 "Ha ez a jelölőnégyzet be van jelölve, az <app>Orka</app> ki fogja mondani a "
@@ -7918,8 +7918,8 @@ msgstr "Üres cellák kihagyása"
 #. (itstool) path: section/p
 #: C/preferences_table_navigation.page:60
 msgid ""
-"If this checkbox is checked, <app>Orca</app> will skip blank cells when you are "
-"using <app>Orca</app>'s table structural navigation commands to access the "
+"If this checkbox is checked, <app>Cthulhu</app> will skip blank cells when you are "
+"using <app>Cthulhu</app>'s table structural navigation commands to access the "
 "table."
 msgstr ""
 "Ha ez a jelölőnégyzet be van jelölve, az <app>Orka</app> ki fogja hagyni az "
@@ -7954,9 +7954,9 @@ msgstr "Szövegattribútumok beállításai"
 msgid ""
 "The term \"text attributes\" refers to all of the font, style, alignment, and "
 "other formatting associated with a given character or series of characters. "
-"<app>Orca</app>'s <gui>Text Attributes</gui> page allows you to customize which "
-"text attributes <app>Orca</app> will present in speech, along with the order in "
-"which they should be presented, and which ones <app>Orca</app> will indicate in "
+"<app>Cthulhu</app>'s <gui>Text Attributes</gui> page allows you to customize which "
+"text attributes <app>Cthulhu</app> will present in speech, along with the order in "
+"which they should be presented, and which ones <app>Cthulhu</app> will indicate in "
 "braille."
 msgstr ""
 "A „szövegattribútumok” kifejezés egy karakter vagy karaktersorozat "
@@ -7989,8 +7989,8 @@ msgstr "<gui>Attribútumnév</gui>: A szöveges attribútum neve."
 #. (itstool) path: item/p
 #: C/preferences_text_attributes.page:43
 msgid ""
-"<gui>Speak</gui>: Check this checkbox if you would like <app>Orca</app> to "
-"speak this attribute when you press <keyseq><key>Orca Modifier</key><key>F</"
+"<gui>Speak</gui>: Check this checkbox if you would like <app>Cthulhu</app> to "
+"speak this attribute when you press <keyseq><key>Cthulhu Modifier</key><key>F</"
 "key></keyseq>."
 msgstr ""
 "<gui>Felolvasás</gui>: Jelölje be ezt a jelölőnégyzetet, ha azt szeretné, hogy "
@@ -8000,7 +8000,7 @@ msgstr ""
 #. (itstool) path: item/p
 #: C/preferences_text_attributes.page:50
 msgid ""
-"<gui>Mark in braille</gui>: Check this checkbox if you would like <app>Orca</"
+"<gui>Mark in braille</gui>: Check this checkbox if you would like <app>Cthulhu</"
 "app> to \"underline\" this attribute on your braille display."
 msgstr ""
 "<gui>Braille jelölés</gui>: Jelölje be ezt a jelölőnégyzetet, ha azt szeretné, "
@@ -8019,7 +8019,7 @@ msgstr ""
 #: C/preferences_text_attributes.page:61
 msgid ""
 "For example, by default the \"underline\" text attribute has a value of \"none"
-"\". This causes <app>Orca</app> to inform you about underlined text as long as "
+"\". This causes <app>Cthulhu</app> to inform you about underlined text as long as "
 "the text is actually underlined. If you always want this attribute to be spoken "
 "irrespective of whether or not the text is underlined, the <gui>Present unless</"
 "gui> column should be empty for underline. In addition, you should be sure that "
@@ -8165,7 +8165,7 @@ msgstr "Hang"
 # Hangtípus, Személy, Beszédsebesség, Hangmagasság, Hangerő, Személy és néhány más beállítás.
 #. (itstool) path: info/desc
 #: C/preferences_voice.page:7
-msgid "Configuring the voice used by <app>Orca</app>"
+msgid "Configuring the voice used by <app>Cthulhu</app>"
 msgstr "Az <app>Orka</app> által használt hang beállításainak megadása"
 
 #. (itstool) path: page/title
@@ -8188,7 +8188,7 @@ msgstr "Hangtípus"
 msgid ""
 "This combo box makes it possible for you to use different voices so that you "
 "can better distinguish uppercase and linked text from other text, and on-screen "
-"text from text added by <app>Orca</app>."
+"text from text added by <app>Cthulhu</app>."
 msgstr ""
 "Ebben a kombinált listamezőben a különböző szövegtípusokhoz más és más "
 "hangkaraktert rendelhet, így lehetősége van például jobban megkülönböztetni a "
@@ -8270,7 +8270,7 @@ msgstr "Nagybetű jelzési stílus"
 #: C/preferences_voice.page:64
 msgid ""
 "This combo box allows you to choose which Speech Dispatcher capitalization "
-"indication styles you wish to use in addition to <app>Orca</app>'s "
+"indication styles you wish to use in addition to <app>Cthulhu</app>'s "
 "capitalization voice. The options, which are named using Speech Dispatcher's "
 "terminology, are:"
 msgstr ""
@@ -8299,7 +8299,7 @@ msgstr "<gui>Nincs</gui>"
 #. (itstool) path: note/p
 #: C/preferences_voice.page:77
 msgid ""
-"<app>Orca</app> also has a command to cycle through the available "
+"<app>Cthulhu</app> also has a command to cycle through the available "
 "capitalization styles. See <link xref=\"commands_speech_settings\"> Speech "
 "Settings Commands</link> for more information."
 msgstr ""
@@ -8340,10 +8340,10 @@ msgstr "A beszéd megállítása szüneteknél"
 #. (itstool) path: section/p
 #: C/preferences_voice.page:99
 msgid ""
-"Depending on the enabled speech settings, <app>Orca</app> may have quite a bit "
+"Depending on the enabled speech settings, <app>Cthulhu</app> may have quite a bit "
 "to say about a particular object such as its name, its role, its state, its "
 "mnemonic, its tutorial message, and so on. Checking the <gui>Break speech into "
-"chunks between pauses</gui> checkbox will cause <app>Orca</app> to insert brief "
+"chunks between pauses</gui> checkbox will cause <app>Cthulhu</app> to insert brief "
 "pauses in between each of these pieces of information."
 msgstr ""
 "A különböző engedélyezett beszédbeállításoktól függően az <app>Orka</app> sok "
@@ -8365,7 +8365,7 @@ msgid ""
 "\"word\" consisting of several words with alternating case, such as "
 "\"MultiCaseString.\" Speech synthesizers do not always pronounce such multicase "
 "strings correctly. Checking the <gui>Speak multicase strings as words</gui> "
-"checkbox will cause <app>Orca</app> to break a word like \"MultiCaseString\" "
+"checkbox will cause <app>Cthulhu</app> to break a word like \"MultiCaseString\" "
 "into separate words (\"Multi,\" \"Case,\" and \"String\") prior to passing it "
 "along to the speech synthesizer."
 msgstr ""
@@ -8385,7 +8385,7 @@ msgstr "Számok kimondása számjegyenként"
 #. (itstool) path: section/p
 #: C/preferences_voice.page:128
 msgid ""
-"Checking the <gui>Speak numbers as digits</gui> checkbox will cause <app>Orca</"
+"Checking the <gui>Speak numbers as digits</gui> checkbox will cause <app>Cthulhu</"
 "app> to break a number like \"123\" into separate digits (\"1,\" \"2,\" and "
 "\"3\") prior to passing it along to the speech synthesizer."
 msgstr ""
@@ -8394,8 +8394,8 @@ msgstr ""
 "„3” alakban adja át a beszédszintetizátornak."
 
 #~ msgid ""
-#~ "Next and previous form field: <keyseq><key>Orca Modifier</key><key>Tab</"
-#~ "key></keyseq> and <keyseq><key>Orca Modifier</key><key>Shift</key><key>Tab</"
+#~ "Next and previous form field: <keyseq><key>Cthulhu Modifier</key><key>Tab</"
+#~ "key></keyseq> and <keyseq><key>Cthulhu Modifier</key><key>Shift</key><key>Tab</"
 #~ "key></keyseq>"
 #~ msgstr ""
 #~ "Ugrás a következő vagy az előző űrlapmezőre: <keyseq><key>Orka módosító</"
@@ -8412,7 +8412,7 @@ msgstr ""
 #~ "In the lists that follow, you will see several references to \"KP\". All \"KP"
 #~ "\" keys are located on the numeric keypad. You will also notice that there "
 #~ "are different keystrokes depending upon whether you are using a desktop or a "
-#~ "laptop -- or more accurately, whether you are using <app>Orca</app>'s "
+#~ "laptop -- or more accurately, whether you are using <app>Cthulhu</app>'s "
 #~ "Desktop keyboard layout or its Laptop keyboard layout. For additional "
 #~ "information, please see the <link xref=\"howto_keyboard_layout\">Keyboard "
 #~ "Layout</link> topic."

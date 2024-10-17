@@ -1,4 +1,4 @@
-# Orca
+# Cthulhu
 #
 # Copyright 2012 Igalia, S.L.
 #
@@ -19,7 +19,7 @@
 # Free Software Foundation, Inc., Franklin Street, Fifth Floor,
 # Boston MA  02110-1301 USA.
 
-"""Displays a GUI for Orca navigation list dialogs"""
+"""Displays a GUI for Cthulhu navigation list dialogs"""
 
 __id__        = "$Id$"
 __version__   = "$Revision$"
@@ -35,7 +35,7 @@ from . import cthulhu_state
 from .ax_event_synthesizer import AXEventSynthesizer
 from .ax_object import AXObject
 
-class OrcaNavListGUI:
+class CthulhuNavListGUI:
 
     def __init__(self, title, columnHeaders, rows, selectedRow):
         self._tree = None
@@ -185,5 +185,5 @@ class OrcaNavListGUI:
         return obj, max(0, offset)
 
 def showUI(title='', columnHeaders=[], rows=[()], selectedRow=0):
-    gui = OrcaNavListGUI(title, columnHeaders, rows, selectedRow)
+    gui = CthulhuNavListGUI(title, columnHeaders, rows, selectedRow)
     gui.showGUI()

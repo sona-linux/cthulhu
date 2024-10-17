@@ -1,6 +1,6 @@
-# Orca
+# Cthulhu
 #
-# Copyright 2011. Orca Team.
+# Copyright 2011. Cthulhu Team.
 # Author: Joanmarie Diggs <joanmarie.diggs@gmail.com>
 #
 # This library is free software; you can redistribute it and/or
@@ -21,7 +21,7 @@
 __id__        = "$Id$"
 __version__   = "$Revision$"
 __date__      = "$Date$"
-__copyright__ = "Copyright (c) 2011. Orca Team."
+__copyright__ = "Copyright (c) 2011. Cthulhu Team."
 __license__   = "LGPL"
 
 import gi
@@ -251,7 +251,7 @@ class EventManager:
 
         # TODO - JD: For now we won't ask for the name. Simply asking for the name should
         # not break anything, and should be a reliable way to quickly identify defunct
-        # objects. But apparently the mere act of asking for the name causes Orca to stop
+        # objects. But apparently the mere act of asking for the name causes Cthulhu to stop
         # presenting Eclipse (and possibly other) applications. This might be an AT-SPI2
         # issue, but until we know for certain....
         #name = Atspi.Accessible.get_name(event.source)

@@ -1,4 +1,4 @@
-# Orca
+# Cthulhu
 #
 # Copyright 2005-2009 Sun Microsystems Inc.
 # Copyright 2010 Joanmarie Diggs, Mesar Hameed
@@ -61,7 +61,7 @@ lastNonModifierKeyEvent = None
 #
 lastInputEvent = None
 
-# Used to determine if the user wishes Orca to pass the next command
+# Used to determine if the user wishes Cthulhu to pass the next command
 # along to the current application rather than consuming it.
 #
 bypassNextCommand = False
@@ -70,7 +70,7 @@ bypassNextCommand = False
 #
 searchQuery = None
 
-# Handle to the Orca Preferences Glade GUI object.
+# Handle to the Cthulhu Preferences Glade GUI object.
 #
 cthulhuOS = None
 

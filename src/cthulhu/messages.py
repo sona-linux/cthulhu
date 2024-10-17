@@ -1,7 +1,7 @@
-# Orca
+# Cthulhu
 #
 # Copyright 2004-2009 Sun Microsystems Inc.
-# Copyright 2010-2013 The Orca Team
+# Copyright 2010-2013 The Cthulhu Team
 #
 # This library is free software; you can redistribute it and/or
 # modify it under the terms of the GNU Lesser General Public
@@ -18,7 +18,7 @@
 # Free Software Foundation, Inc., Franklin Street, Fifth Floor,
 # Boston MA  02110-1301 USA.
 
-"""Messages which Orca presents in speech and/or braille. These
+"""Messages which Cthulhu presents in speech and/or braille. These
 have been put in their own module so that we can present them in
 the correct language when users change the synthesizer language
 on the fly without having to reload a bunch of modules."""
@@ -27,7 +27,7 @@ __id__        = "$Id$"
 __version__   = "$Revision$"
 __date__      = "$Date$"
 __copyright__ = "Copyright (c) 2004-2009 Sun Microsystems Inc." \
-                "Copyright (c) 2010-2013 The Orca Team"
+                "Copyright (c) 2010-2013 The Cthulhu Team"
 __license__   = "LGPL"
 
 from .cthulhu_i18n import _, C_, ngettext
@@ -45,35 +45,35 @@ BLANK = _("blank")
 # Translators: This refers to font weight.
 BOLD = _("bold")
 
-# Translators: Orca has a feature in which users can store/save a particular
+# Translators: Cthulhu has a feature in which users can store/save a particular
 # location in an application window and return to it later by pressing a
 # keystroke. These stored/saved locations are "bookmarks". This string is 
 # presented to the user when a new bookmark has been entered into the list
 # of bookmarks.
 BOOKMARK_ENTERED = _("bookmark entered")
 
-# Translators: Orca has a feature in which users can store/save a particular
+# Translators: Cthulhu has a feature in which users can store/save a particular
 # location in an application window and return to it later by pressing a
 # keystroke. These stored/saved locations are "bookmarks". This string is 
 # presented to the user when the active list of bookmarks have been saved to
 # disk.
 BOOKMARKS_SAVED = _("bookmarks saved")
 
-# Translators: Orca has a feature in which users can store/save a particular
+# Translators: Cthulhu has a feature in which users can store/save a particular
 # location in an application window and return to it later by pressing a
 # keystroke. These stored/saved locations are "bookmarks". This string is 
 # presented to the user when an error was encountered, preventing the active
 # list of bookmarks being saved to disk.
 BOOKMARKS_SAVED_FAILURE = _("bookmarks could not be saved")
 
-# Translators: Orca has a feature in which users can store/save a particular
+# Translators: Cthulhu has a feature in which users can store/save a particular
 # location in an application window and return to it later by pressing a
 # keystroke. These stored/saved locations are "bookmarks". This string is
 # presented to the user when they try to go to a bookmark, but don't have
 # any bookmarks.
 BOOKMARKS_NOT_FOUND = _("No bookmarks found.")
 
-# Translators: Orca has a feature in which users can store/save a particular
+# Translators: Cthulhu has a feature in which users can store/save a particular
 # location in an application window and return to it later by pressing a
 # keystroke. These stored/saved locations are "bookmarks". This string is
 # presented to the user when they try to go to a bookmark at a particular
@@ -81,86 +81,86 @@ BOOKMARKS_NOT_FOUND = _("No bookmarks found.")
 # that index.
 BOOKMARK_NOT_FOUND = _("Bookmark not found.")
 
-# Translators: Orca normally intercepts all keyboard commands and only passes
-# them along to the current application when they are not Orca commands. This
+# Translators: Cthulhu normally intercepts all keyboard commands and only passes
+# them along to the current application when they are not Cthulhu commands. This
 # command causes the next command issued to be passed along to the current
-# application, bypassing Orca's interception of it.
+# application, bypassing Cthulhu's interception of it.
 BYPASS_MODE_ENABLED = _("Bypass mode enabled.")
 
-# Translators: this is an indication that Orca is unable to obtain the display/
+# Translators: this is an indication that Cthulhu is unable to obtain the display/
 # results area of the calculator being used (e.g. gcalctool).
 CALCULATOR_DISPLAY_NOT_FOUND = _("Unable to get calculator display")
 
-# Translators: Orca uses Speech Dispatcher to present content to users via
+# Translators: Cthulhu uses Speech Dispatcher to present content to users via
 # text-to-speech. Speech Dispatcher has a feature to control how capital
 # letters are presented: Do nothing at all, say the word 'capital' prior to
 # presenting a capital letter, or play a tone which Speech Dispatcher refers
 # to as a sound 'icon'. This string to be translated refers to the brief/
-# non-verbose output presented in response to the use of an Orca command which
+# non-verbose output presented in response to the use of an Cthulhu command which
 # makes it possible for users to quickly cycle amongst these alternatives
 # without having to get into a GUI.
 CAPITALIZATION_ICON_BRIEF = C_("capitalization style", "icon")
 
-# Translators: Orca uses Speech Dispatcher to present content to users via
+# Translators: Cthulhu uses Speech Dispatcher to present content to users via
 # text-to-speech. Speech Dispatcher has a feature to control how capital
 # letters are presented: Do nothing at all, say the word 'capital' prior to
 # presenting a capital letter, or play a tone which Speech Dispatcher refers
 # to as a sound 'icon'. This string to be translated refers to the full/verbose
-# output presented in response to the use of an Orca command which makes it
+# output presented in response to the use of an Cthulhu command which makes it
 # possible for users to quickly cycle amongst these alternatives without having
 # to get into a GUI.
 CAPITALIZATION_ICON_FULL = _("Capitalization style set to icon.")
 
-# Translators: Orca uses Speech Dispatcher to present content to users via
+# Translators: Cthulhu uses Speech Dispatcher to present content to users via
 # text-to-speech. Speech Dispatcher has a feature to control how capital
 # letters are presented: Do nothing at all, say the word 'capital' prior to
 # presenting a capital letter, or play a tone which Speech Dispatcher refers
 # to as a sound 'icon'. This string to be translated refers to the brief/
-# non-verbose output presented in response to the use of an Orca command which
+# non-verbose output presented in response to the use of an Cthulhu command which
 # makes it possible for users to quickly cycle amongst these alternatives
 # without having to get into a GUI.
 CAPITALIZATION_NONE_BRIEF = C_("capitalization style", "none")
 
-# Translators: Orca uses Speech Dispatcher to present content to users via
+# Translators: Cthulhu uses Speech Dispatcher to present content to users via
 # text-to-speech. Speech Dispatcher has a feature to control how capital
 # letters are presented: Do nothing at all, say the word 'capital' prior to
 # presenting a capital letter, or play a tone which Speech Dispatcher refers
 # to as a sound 'icon'. This string to be translated refers to the full/verbose
-# output presented in response to the use of an Orca command which makes it
+# output presented in response to the use of an Cthulhu command which makes it
 # possible for users to quickly cycle amongst these alternatives without having
 # to get into a GUI.
 CAPITALIZATION_NONE_FULL = _("Capitalization style set to none.")
 
-# Translators: Orca uses Speech Dispatcher to present content to users via
+# Translators: Cthulhu uses Speech Dispatcher to present content to users via
 # text-to-speech. Speech Dispatcher has a feature to control how capital
 # letters are presented: Do nothing at all, say the word 'capital' prior to
 # presenting a capital letter, or play a tone which Speech Dispatcher refers
 # to as a sound 'icon'. This string to be translated refers to the brief/
-# non-verbose output presented in response to the use of an Orca command which
+# non-verbose output presented in response to the use of an Cthulhu command which
 # makes it possible for users to quickly cycle amongst these alternatives
 # without having to get into a GUI.
 CAPITALIZATION_SPELL_BRIEF = C_("capitalization style", "spell")
 
-# Translators: Orca uses Speech Dispatcher to present content to users via
+# Translators: Cthulhu uses Speech Dispatcher to present content to users via
 # text-to-speech. Speech Dispatcher has a feature to control how capital
 # letters are presented: Do nothing at all, say the word 'capital' prior to
 # presenting a capital letter, or play a tone which Speech Dispatcher refers
 # to as a sound 'icon'. This string to be translated refers to the full/verbose
-# output presented in response to the use of an Orca command which makes it
+# output presented in response to the use of an Cthulhu command which makes it
 # possible for users to quickly cycle amongst these alternatives without having
 # to get into a GUI.
 CAPITALIZATION_SPELL_FULL = _("Capitalization style set to spell.")
 
 # Translators: Native application caret navigation does not always work as the
-# Orca user wants. As such, Orca offers the user the ability to toggle between
-# the application controlling the caret and Orca controlling it. This message
+# Cthulhu user wants. As such, Cthulhu offers the user the ability to toggle between
+# the application controlling the caret and Cthulhu controlling it. This message
 # is presented to indicate that the application's native caret navigation is
-# active / not being overridden by Orca.
+# active / not being overridden by Cthulhu.
 CARET_CONTROL_APP = _("The application is controlling the caret.")
 
 # Translators: Gecko native caret navigation is where Firefox (or Thunderbird)
 # itself controls how the arrow keys move the caret around HTML content. It's
-# often broken, so Orca needs to provide its own support. As such, Orca offers
+# often broken, so Cthulhu needs to provide its own support. As such, Cthulhu offers
 # the user the ability to toggle which application is controlling the caret.
 CARET_CONTROL_ORCA = _("The screen reader is controlling the caret.")
 
@@ -194,62 +194,62 @@ CELL_RANGE_UNSELECTED = C_("cell", "%s through %s unselected")
 CELL_UNSELECTED = C_("cell", "%s unselected")
 
 # Translators: This is the description of command line option '-d, --disable'
-# which allows the user to specify an option to disable as Orca is started.
+# which allows the user to specify an option to disable as Cthulhu is started.
 CLI_DISABLE_OPTION = _("Prevent use of option")
 
 # Translators: this is the description of command line option '-e, --enable'
-# which allows the user to specify an option to enable as Orca is started.
+# which allows the user to specify an option to enable as Cthulhu is started.
 CLI_ENABLE_OPTION = _("Force use of option")
 
 # Translators: This string indicates to the user what should be provided when
 # using the '-e, --enable' or '-d, --disable' command line options.
 CLI_OPTION = _("OPTION")
 
-# Translators: This string appears when using 'Orca -h' at the command line.
-# It serves as a sort of title and is followed by a detailed list of Orca's
+# Translators: This string appears when using 'Cthulhu -h' at the command line.
+# It serves as a sort of title and is followed by a detailed list of Cthulhu's
 # optional command-line arguments.
 CLI_OPTIONAL_ARGUMENTS = _("Optional arguments")
 
-# Translators: This string appears when using 'Orca -h' at the command line.
-# It is followed by a brief list of Orca's optional command-line arguments.
+# Translators: This string appears when using 'Cthulhu -h' at the command line.
+# It is followed by a brief list of Cthulhu's optional command-line arguments.
 CLI_USAGE = _("Usage: ")
 
-# Translators: This message is displayed when the user starts Orca from the
+# Translators: This message is displayed when the user starts Cthulhu from the
 # command line and includes an invalid option or argument. After the message,
 # the list of invalid items, as typed by the user, is displayed.
 CLI_INVALID_OPTIONS = _("The following are not valid: ")
 
 # Translators: This is the description of command line option '-l, --list-apps'
 # which prints the names of running applications which can be seen by assistive
-# technologies such as Orca and Accerciser.
+# technologies such as Cthulhu and Accerciser.
 CLI_LIST_APPS = _("Print the known running applications")
 
 # Translators: This is the description of command line option '-p, --profile'
 # which allows you to specify a profile to be loaded. A profile stores a group
-# of Orca settings configured by the user for a particular purpose, such as a
+# of Cthulhu settings configured by the user for a particular purpose, such as a
 # 'Spanish' profile which would include Spanish braille and text-to-speech.
-# An Orca settings file contains one or more profiles.
+# An Cthulhu settings file contains one or more profiles.
 CLI_LOAD_PROFILE = _("Load profile")
 
 # Translators: This message is presented to the user when the specified profile
-# could not be loaded. A profile stores a group of Orca settings configured for
+# could not be loaded. A profile stores a group of Cthulhu settings configured for
 # a particular purpose, such as a Spanish profile which would include Spanish
 # braille and Spanish text-to-speech. The string substituted in is the user-
 # provided profile name.
 CLI_LOAD_PROFILE_ERROR = _("Profile could not be loaded: %s")
 
-# Translators: This message is presented to the user who attempts to launch Orca
+# Translators: This message is presented to the user who attempts to launch Cthulhu
 # from some other environment than the graphical desktop.
 CLI_NO_DESKTOP_ERROR = \
     _("Cannot start the screen reader because it cannot connect to the Desktop.")
 
-# Translators: This message is presented to the user who attempts to launch Orca
+# Translators: This message is presented to the user who attempts to launch Cthulhu
 # but the launch fails due to an error related to the settings manager.
 CLI_SETTINGS_MANAGER_ERROR = \
     _("Could not activate the settings manager. Exiting.")
 
 # Translators: This message is presented to the user when he/she tries to launch
-# Orca, but Orca is already running.
+# Cthulhu, but Cthulhu is already running.
 CLI_OTHER_ORCAS_ERROR = \
     _('Another screen reader process is already running for this ' \
       'session.\nRun “cthulhu --replace” to replace that ' \
@@ -269,11 +269,11 @@ CLI_LOAD_PREFS = _("Use alternate directory for user preferences")
 CLI_PREFS_DIR = _("DIR")
 
 # Translators: This is the description of command line option '-v, --version'
-# which prints the version of Orca. E.g. '1.23.4'.
+# which prints the version of Cthulhu. E.g. '1.23.4'.
 CLI_VERSION = _("Version of this application")
 
 # Translators: This is the description of command line option '-r, --replace'
-# which tells Orca to replace any existing Orca process that might be running.
+# which tells Cthulhu to replace any existing Cthulhu process that might be running.
 CLI_REPLACE = _("Replace a currently running instance of this screen reader")
 
 # Translators: this is the description of command line option '-h, --help'
@@ -281,7 +281,7 @@ CLI_REPLACE = _("Replace a currently running instance of this screen reader")
 CLI_HELP = _("Show this help message and exit")
 
 # Translators: This is the description of command line option '--debug' which
-# causes debugging output for Orca to be sent to a file. The YYYY-MM-DD-HH:MM:SS
+# causes debugging output for Cthulhu to be sent to a file. The YYYY-MM-DD-HH:MM:SS
 # portion of the string indicates the file name will be formed from the current
 # date and time with 'debug' in front and '.out' at the end. The 'debug' and
 # '.out' portions of this string should not be translated (i.e. it should always
@@ -299,30 +299,30 @@ CLI_DEBUG_FILE_NAME = _("FILE")
 
 # Translators: This is the description of command line option '-t, --text-setup'
 # that will initially display a list of questions in text form, that the user
-# will need to answer, before Orca will startup. For this to happen properly,
-# Orca will need to be run from a terminal window.
+# will need to answer, before Cthulhu will startup. For this to happen properly,
+# Cthulhu will need to be run from a terminal window.
 CLI_SETUP = _("Set up user preferences (text version)")
 
 # Translators: This is the description of command line option '-s, --setup'
-# that will place the user in Orca's GUI preferences dialog.
+# that will place the user in Cthulhu's GUI preferences dialog.
 CLI_GUI_SETUP = _("Set up user preferences (GUI version)")
 
-# Translators: This text is the description displayed when Orca is launched
+# Translators: This text is the description displayed when Cthulhu is launched
 # from the command line and the help text is displayed.
 CLI_EPILOG = _("Report bugs to cthulhu-list@gnome.org.")
 
-# Translators: Orca normal speaks the text which was just deleted from a
+# Translators: Cthulhu normal speaks the text which was just deleted from a
 # document via command. Depending on the circumstances, that might be a
 # large string. Therefore, if the text which has just been deleted from a
-# document matches the clipboard contents, Orca will indicate that fact
+# document matches the clipboard contents, Cthulhu will indicate that fact
 # instead of presenting the full string which was just deleted. This message
 # is the full/verbose indication.
 CLIPBOARD_CUT_FULL = _("Cut selection to clipboard.")
 
-# Translators: Orca normal speaks the text which was just deleted from a
+# Translators: Cthulhu normal speaks the text which was just deleted from a
 # document via command. Depending on the circumstances, that might be a
 # large string. Therefore, if the text which has just been deleted from a
-# document matches the clipboard contents, Orca will indicate that fact
+# document matches the clipboard contents, Cthulhu will indicate that fact
 # instead of presenting the full string which was just deleted. This message
 # is the brief indication.
 CLIPBOARD_CUT_BRIEF = C_("clipboard", "cut")
@@ -335,37 +335,37 @@ CLIPBOARD_COPIED_FULL = _("Copied selection to clipboard.")
 # of the clipboard have changed and match the current selection.
 CLIPBOARD_COPIED_BRIEF = C_("clipboard", "copied")
 
-# Translators: Orca normal speaks the text which was just inserted into a
+# Translators: Cthulhu normal speaks the text which was just inserted into a
 # document via command. Depending on the circumstances, that might be a
 # large string. Therefore, if the text which has just been inserted into a
-# document matches the clipboard contents, Orca will indicate that fact
+# document matches the clipboard contents, Cthulhu will indicate that fact
 # instead of presenting the full string which was just inserted. This message
 # is the full/verbose indication.
 CLIPBOARD_PASTED_FULL = _("Pasted contents from clipboard.")
 
-# Translators: Orca normal speaks the text which was just inserted into a
+# Translators: Cthulhu normal speaks the text which was just inserted into a
 # document via command. Depending on the circumstances, that might be a
 # large string. Therefore, if the text which has just been inserted into a
-# document matches the clipboard contents, Orca will indicate that fact
+# document matches the clipboard contents, Cthulhu will indicate that fact
 # instead of presenting the full string which was just inserted. This message
 # is the brief indication.
 CLIPBOARD_PASTED_BRIEF = C_("clipboard", "pasted")
 
 # Translators: In chat applications, it is often possible to see that a "buddy"
 # is typing currently (e.g. via a keyboard icon or status text). Some users like
-# to have this typing status announced by Orca; others find that announcement
-# unpleasant. Therefore, it is a setting in Orca. This string to be translated
+# to have this typing status announced by Cthulhu; others find that announcement
+# unpleasant. Therefore, it is a setting in Cthulhu. This string to be translated
 # is presented when the value of the setting is toggled.
 CHAT_BUDDY_TYPING_OFF = _("Do not announce when your buddies are typing.")
 
 # Translators: In chat applications, it is often possible to see that a "buddy"
 # is typing currently (e.g. via a keyboard icon or status text). Some users like
-# to have this typing status announced by Orca; others find that announcement
-# unpleasant. Therefore, it is a setting in Orca. This string to be translated
+# to have this typing status announced by Cthulhu; others find that announcement
+# unpleasant. Therefore, it is a setting in Cthulhu. This string to be translated
 # is presented when the value of the setting is toggled.
 CHAT_BUDDY_TYPING_ON = _("announce when your buddies are typing.")
 
-# Translators: In chat applications, Orca automatically presents incoming
+# Translators: In chat applications, Cthulhu automatically presents incoming
 # messages in speech and braille. If a user is in multiple conversations or
 # channels at the same time, it can be confusing to know what room or channel
 # a given message came from just from hearing/reading it. This string to be
@@ -379,38 +379,38 @@ CHAT_MESSAGE_FROM_ROOM = _("Message from chat room %s")
 # label on the tab is the string substitution.
 CHAT_NEW_TAB = _("New chat tab %s")
 
-# Translators: In chat applications, Orca automatically presents incoming
+# Translators: In chat applications, Cthulhu automatically presents incoming
 # messages in speech and braille. If a user is in multiple conversations or
 # channels at the same time, it can be confusing to know what room or channel
-# a given message came from just from hearing/reading it. For this reason, Orca
+# a given message came from just from hearing/reading it. For this reason, Cthulhu
 # has an option to present the name of the room first ("#a11y <joanie> hello!"
 # instead of "<joanie> hello!"). This string to be translated is presented when
 # the value of the setting is toggled.
 CHAT_ROOM_NAME_PREFIX_OFF = _("Do not speak chat room name.")
 
-# Translators: In chat applications, Orca automatically presents incoming
+# Translators: In chat applications, Cthulhu automatically presents incoming
 # messages in speech and braille. If a user is in multiple conversations or
 # channels at the same time, it can be confusing to know what room or channel
-# a given message came from just from hearing/reading it. For this reason, Orca
+# a given message came from just from hearing/reading it. For this reason, Cthulhu
 # has an option to present the name of the room first ("#a11y <joanie> hello!"
 # instead of "<joanie> hello!"). This string to be translated is presented when
 # the value of the setting is toggled.
 CHAT_ROOM_NAME_PREFIX_ON = _("speak chat room name.")
 
-# Translators: Orca has a command to review previous chat room messages in
+# Translators: Cthulhu has a command to review previous chat room messages in
 # speech and braille. Some users prefer to have this message history combined
 # (e.g. the last ten messages which came in, no matter what room they came
 # from). Other users prefer to have specific room history (e.g. the last ten
-# messages from #a11y). Therefore, this is a setting in Orca. This string to be
+# messages from #a11y). Therefore, this is a setting in Cthulhu. This string to be
 # translated is presented when the value of the setting is toggled.
 CHAT_SEPARATE_HISTORIES_OFF = \
     _("Do not provide chat room specific message histories.")
 
-# Translators: Orca has a command to review previous chat room messages in
+# Translators: Cthulhu has a command to review previous chat room messages in
 # speech and braille. Some users prefer to have this message history combined
 # (e.g. the last ten messages which came in, no matter what room they came
 # from). Other users prefer to have specific room history (e.g. the last ten
-# messages from #a11y). Therefore, this is a setting in Orca. This string to be
+# messages from #a11y). Therefore, this is a setting in Cthulhu. This string to be
 # translated is presented when the value of the setting is toggled.
 CHAT_SEPARATE_HISTORIES_ON = _("Provide chat room specific message histories.")
 
@@ -470,9 +470,9 @@ CONTENT_SUGGESTION_END = C_("content", "suggestion end")
 
 # Translators: This is for navigating document content by moving to the start
 # or end of a container. Examples of containers include tables, lists, and
-# blockquotes. When moving to the end of a container, Orca attempts to place
+# blockquotes. When moving to the end of a container, Cthulhu attempts to place
 # the caret at the content which follows that container. If this is cannot be
-# done (e.g. because the container is the last element on the page), Orca will
+# done (e.g. because the container is the last element on the page), Cthulhu will
 # instead present this message as an indication that the container was not
 # exited as expected.
 CONTAINER_END = _("End of container.")
@@ -501,8 +501,8 @@ DEFAULT_BUTTON_IS = _("Default button is %s")
 DEFAULT_BUTTON_IS_GRAYED = _("Default button is %s. Grayed")
 
 # Translators: The "default" button in a dialog box is the button that gets
-# activated when Enter is pressed anywhere within that dialog box. Orca has
-# a command to present the default button. This is the message Orca will
+# activated when Enter is pressed anywhere within that dialog box. Cthulhu has
+# a command to present the default button. This is the message Cthulhu will
 # present if it could not find the default button.
 DEFAULT_BUTTON_NOT_FOUND = _("Default button not found")
 
@@ -524,60 +524,60 @@ DIGITS_SUPERSCRIPT =  _(" superscript %s")
 DIALOG_NOT_IN_A = _("Not in a dialog")
 
 # Translators: when the user selects (highlights) or unselects text in a
-# document, Orca will speak information about what they have selected or
+# document, Cthulhu will speak information about what they have selected or
 # unselected. This message is presented when the user selects the entire
 # document by pressing Ctrl+A.
 DOCUMENT_SELECTED_ALL = _("entire document selected")
 
 # Translators: when the user selects (highlights) or unselects text in a
-# document, Orca will speak information about what they have selected or
+# document, Cthulhu will speak information about what they have selected or
 # unselected. This message is presented when the entire document had been
 # selected but the user presses a key (e.g. an arrow key) causing the
 # selection to be completely removed.
 DOCUMENT_UNSELECTED_ALL = _("entire document unselected")
 
 # Translators: when the user selects (highlights) or unselects text in a
-# document, Orca will speak information about what they have selected or
+# document, Cthulhu will speak information about what they have selected or
 # unselected. This message is presented when the user selects from the
 # current location to the end of the document by pressing Ctrl+Shift+End.
 DOCUMENT_SELECTED_DOWN = _("document selected from cursor position")
 
 # Translators: when the user selects (highlights) or unselects text in a
-# document, Orca will speak information about what they have selected or
+# document, Cthulhu will speak information about what they have selected or
 # unselected. This message is presented when the user unselects previously
 # selected text by pressing Ctrl+Shift+End.
 DOCUMENT_UNSELECTED_DOWN = _("document unselected from cursor position")
 
 # Translators: when the user selects (highlights) or unselects text in a
-# document, Orca will speak information about what they have selected or
+# document, Cthulhu will speak information about what they have selected or
 # unselected. This message is presented when the user selects from the
 # current location to the start of the document by pressing Ctrl+Shift+Home.
 DOCUMENT_SELECTED_UP = _("document selected to cursor position")
 
 # Translators: when the user selects (highlights) or unselects text in a
-# document, Orca will speak information about what they have selected or
+# document, Cthulhu will speak information about what they have selected or
 # unselected. This message is presented when the user unselects previously
 # selected text by pressing Ctrl+Shift+Home.
 DOCUMENT_UNSELECTED_UP = _("document unselected to cursor position")
 
-# Translators: Orca allows you to dynamically define which row of a spreadsheet
+# Translators: Cthulhu allows you to dynamically define which row of a spreadsheet
 # or table should be treated as containing column headers. This message is
 # presented when the user sets the row to a particular row number.
 DYNAMIC_COLUMN_HEADER_SET = _("Dynamic column header set for row %d")
 
-# Translators: Orca allows you to dynamically define which row of a spreadsheet
+# Translators: Cthulhu allows you to dynamically define which row of a spreadsheet
 # or table should be treated as containing column headers. This message is
 # presented when the user unsets the row so it is no longer treated as if it
 # contained column headers.
 DYNAMIC_COLUMN_HEADER_CLEARED = _("Dynamic column header cleared.")
 
-# Translators: Orca allows you to dynamically define which column of a
+# Translators: Cthulhu allows you to dynamically define which column of a
 # spreadsheet or table should be treated as containing column headers. This
 # message is presented when the user sets the column to a particular column
 # number.
 DYNAMIC_ROW_HEADER_SET = _("Dynamic row header set for column %s")
 
-# Translators: Orca allows you to dynamically define which column of a
+# Translators: Cthulhu allows you to dynamically define which column of a
 # spreadsheet or table should be treated as containing column headers. This
 # message is presented when the user unsets the column so it is no longer
 # treated as if it contained row headers.
@@ -597,54 +597,54 @@ FILE_SIZE_MB = _("%.2f megabytes")
 # search to indicate there were no matches.
 FILES_NOT_FOUND = _("No files found.")
 
-# Translators: the 'flat review' feature of Orca allows the blind user to
-# explore the text in a window in a 2D fashion.  That is, Orca treats all
+# Translators: the 'flat review' feature of Cthulhu allows the blind user to
+# explore the text in a window in a 2D fashion.  That is, Cthulhu treats all
 # the text from all objects in a window (e.g., buttons, labels, etc.) as a
 # sequence of words in a sequence of lines.  This message is presented to
 # let the user know that he/she successfully appended the contents under
 # flat review onto the existing contents of the clipboard.
 FLAT_REVIEW_APPENDED = _("Appended contents to clipboard.")
 
-# Translators: the 'flat review' feature of Orca allows the blind user to
-# explore the text in a window in a 2D fashion.  That is, Orca treats all
+# Translators: the 'flat review' feature of Cthulhu allows the blind user to
+# explore the text in a window in a 2D fashion.  That is, Cthulhu treats all
 # the text from all objects in a window (e.g., buttons, labels, etc.) as a
 # sequence of words in a sequence of lines.  This message is presented to
 # let the user know that he/she successfully copied the contents under flat
 # review to the clipboard.
 FLAT_REVIEW_COPIED = _("Copied contents to clipboard.")
 
-# Translators: the 'flat review' feature of Orca allows the blind user to
-# explore the text in a window in a 2D fashion.  That is, Orca treats all
+# Translators: the 'flat review' feature of Cthulhu allows the blind user to
+# explore the text in a window in a 2D fashion.  That is, Cthulhu treats all
 # the text from all objects in a window (e.g., buttons, labels, etc.) as a
 # sequence of words in a sequence of lines.  This message is presented to
 # let the user know that he/she attempted to use a flat review command when
 # not using flat review.
 FLAT_REVIEW_NOT_IN = _("Not using flat review.")
 
-# Translators: the 'flat review' feature of Orca allows the blind user to
-# explore the text in a window in a 2D fashion.  That is, Orca treats all
+# Translators: the 'flat review' feature of Cthulhu allows the blind user to
+# explore the text in a window in a 2D fashion.  That is, Cthulhu treats all
 # the text from all objects in a window (e.g., buttons, labels, etc.) as a
 # sequence of words in a sequence of lines.  This message is presented to
 # let the user know he/she just entered flat review.
 FLAT_REVIEW_START = _("Entering flat review.")
 
-# Translators: the 'flat review' feature of Orca allows the blind user to
-# explore the text in a window in a 2D fashion.  That is, Orca treats all
+# Translators: the 'flat review' feature of Cthulhu allows the blind user to
+# explore the text in a window in a 2D fashion.  That is, Cthulhu treats all
 # the text from all objects in a window (e.g., buttons, labels, etc.) as a
 # sequence of words in a sequence of lines.  This message is presented to
 # let the user know he/she just entered flat review.
 FLAT_REVIEW_STOP = _("Leaving flat review.")
 
-# Translators: the 'flat review' feature of Orca allows the blind user to
-# explore the text in a window in a 2D fashion.  That is, Orca treats all
+# Translators: the 'flat review' feature of Cthulhu allows the blind user to
+# explore the text in a window in a 2D fashion.  That is, Cthulhu treats all
 # the text from all objects in a window (e.g., buttons, labels, etc.) as a
 # sequence of words in a sequence of lines.  This message is presented to
 # let the user know that flat review is being restricted to the current
 # object of interest.
 FLAT_REVIEW_RESTRICTED = _("Flat review restricted to the current object")
 
-# Translators: the 'flat review' feature of Orca allows the blind user to
-# explore the text in a window in a 2D fashion.  That is, Orca treats all
+# Translators: the 'flat review' feature of Cthulhu allows the blind user to
+# explore the text in a window in a 2D fashion.  That is, Cthulhu treats all
 # the text from all objects in a window (e.g., buttons, labels, etc.) as a
 # sequence of words in a sequence of lines.  This message is presented to
 # let the user know that flat review is unrestricted,
@@ -691,31 +691,31 @@ IMAGE_MAP_LINK = _("image map link")
 KB_ALREADY_BOUND = _("The key entered is already bound to %s")
 
 # Translators: This is a spoken and/or brailled message letting the user know
-# that Orca has recorded a new key combination (e.g. Alt+Ctrl+g) as a result of
+# that Cthulhu has recorded a new key combination (e.g. Alt+Ctrl+g) as a result of
 # their input. The string substituted in is the new key combination.
 KB_CAPTURED = _("Key captured: %s. Press enter to confirm.")
 
 # Translators: This is a spoken and/or brailled message letting the user know
-# that Orca has assigned a new key combination (e.g. Alt+Ctrl+g) as a result of
+# that Cthulhu has assigned a new key combination (e.g. Alt+Ctrl+g) as a result of
 # their input. The string substituted in is the new key combination.
 KB_CAPTURED_CONFIRMATION = _("The new key is: %s")
 
 # Translators: This is a spoken and/or brailled message letting the user know
-# Orca is about to delete an existing key combination (e.g. Alt+Ctrl+g) as a
+# Cthulhu is about to delete an existing key combination (e.g. Alt+Ctrl+g) as a
 # result of their input.
 KB_DELETED = _("Key binding deleted. Press enter to confirm.")
 
 # Translators: This is a spoken and/or brailled message letting the user know
-# Orca has deleted an existing key combination (e.g. Alt+Ctrl+g) as a result of
+# Cthulhu has deleted an existing key combination (e.g. Alt+Ctrl+g) as a result of
 # their input.
 KB_DELETED_CONFIRMATION = _("The keybinding has been removed.")
 
 # Translators: This is a spoken and/or brailled message asking the user to press
 # a new key combination (e.g., Alt+Ctrl+g) to create a new key binding for an
-# Orca command.
+# Cthulhu command.
 KB_ENTER_NEW_KEY = _("enter new key")
 
-# Translators: Orca has an "echo" setting which allows the user to configure
+# Translators: Cthulhu has an "echo" setting which allows the user to configure
 # what is spoken in response to a key press. Given a user who typed "Hello
 # world.":
 # - key echo: "H e l l o space w o r l d period"
@@ -729,7 +729,7 @@ KB_ENTER_NEW_KEY = _("enter new key")
 # is cycling amongst the various echo options.
 KEY_ECHO_KEY_BRIEF = C_("key echo", "key")
 
-# Translators: Orca has an "echo" setting which allows the user to configure
+# Translators: Cthulhu has an "echo" setting which allows the user to configure
 # what is spoken in response to a key press. Given a user who typed "Hello
 # world.":
 # - key echo: "H e l l o space w o r l d period"
@@ -741,7 +741,7 @@ KEY_ECHO_KEY_BRIEF = C_("key echo", "key")
 # echo and can cycle through the various levels quickly via a command.
 KEY_ECHO_KEY_FULL = _("Echo set to key.")
 
-# Translators: Orca has an "echo" setting which allows the user to configure
+# Translators: Cthulhu has an "echo" setting which allows the user to configure
 # what is spoken in response to a key press. Given a user who typed "Hello
 # world.":
 # - key echo: "H e l l o space w o r l d period"
@@ -755,7 +755,7 @@ KEY_ECHO_KEY_FULL = _("Echo set to key.")
 # is cycling amongst the various echo options.
 KEY_ECHO_NONE_BRIEF = C_("key echo", "None")
 
-# Translators: Orca has an "echo" setting which allows the user to configure
+# Translators: Cthulhu has an "echo" setting which allows the user to configure
 # what is spoken in response to a key press. Given a user who typed "Hello
 # world.":
 # - key echo: "H e l l o space w o r l d period"
@@ -767,7 +767,7 @@ KEY_ECHO_NONE_BRIEF = C_("key echo", "None")
 # echo and can cycle through the various levels quickly via a command.
 KEY_ECHO_NONE_FULL = _("Echo set to None.")
 
-# Translators: Orca has an "echo" setting which allows the user to configure
+# Translators: Cthulhu has an "echo" setting which allows the user to configure
 # what is spoken in response to a key press. Given a user who typed "Hello
 # world.":
 # - key echo: "H e l l o space w o r l d period"
@@ -781,7 +781,7 @@ KEY_ECHO_NONE_FULL = _("Echo set to None.")
 # is cycling amongst the various echo options.
 KEY_ECHO_KEY_AND_WORD_BRIEF = C_("key echo", "key and word")
 
-# Translators: Orca has an "echo" setting which allows the user to configure
+# Translators: Cthulhu has an "echo" setting which allows the user to configure
 # what is spoken in response to a key press. Given a user who typed "Hello
 # world.":
 # - key echo: "H e l l o space w o r l d period"
@@ -793,7 +793,7 @@ KEY_ECHO_KEY_AND_WORD_BRIEF = C_("key echo", "key and word")
 # echo and can cycle through the various levels quickly via a command.
 KEY_ECHO_KEY_AND_WORD_FULL = _("Echo set to key and word.")
 
-# Translators: Orca has an "echo" setting which allows the user to configure
+# Translators: Cthulhu has an "echo" setting which allows the user to configure
 # what is spoken in response to a key press. Given a user who typed "Hello
 # world.":
 # - key echo: "H e l l o space w o r l d period"
@@ -807,7 +807,7 @@ KEY_ECHO_KEY_AND_WORD_FULL = _("Echo set to key and word.")
 # is cycling amongst the various echo options.
 KEY_ECHO_SENTENCE_BRIEF = C_("key echo", "sentence")
 
-# Translators: Orca has an "echo" setting which allows the user to configure
+# Translators: Cthulhu has an "echo" setting which allows the user to configure
 # what is spoken in response to a key press. Given a user who typed "Hello
 # world.":
 # - key echo: "H e l l o space w o r l d period"
@@ -819,7 +819,7 @@ KEY_ECHO_SENTENCE_BRIEF = C_("key echo", "sentence")
 # echo and can cycle through the various levels quickly via a command.
 KEY_ECHO_SENTENCE_FULL = _("Echo set to sentence.")
 
-# Translators: Orca has an "echo" setting which allows the user to configure
+# Translators: Cthulhu has an "echo" setting which allows the user to configure
 # what is spoken in response to a key press. Given a user who typed "Hello
 # world.":
 # - key echo: "H e l l o space w o r l d period"
@@ -833,7 +833,7 @@ KEY_ECHO_SENTENCE_FULL = _("Echo set to sentence.")
 # is cycling amongst the various echo options.
 KEY_ECHO_WORD_BRIEF = C_("key echo", "word")
 
-# Translators: Orca has an "echo" setting which allows the user to configure
+# Translators: Cthulhu has an "echo" setting which allows the user to configure
 # what is spoken in response to a key press. Given a user who typed "Hello
 # world.":
 # - key echo: "H e l l o space w o r l d period"
@@ -845,7 +845,7 @@ KEY_ECHO_WORD_BRIEF = C_("key echo", "word")
 # echo and can cycle through the various levels quickly via a command.
 KEY_ECHO_WORD_FULL = _("Echo set to word.")
 
-# Translators: Orca has an "echo" setting which allows the user to configure
+# Translators: Cthulhu has an "echo" setting which allows the user to configure
 # what is spoken in response to a key press. Given a user who typed "Hello
 # world.":
 # - key echo: "H e l l o space w o r l d period"
@@ -859,7 +859,7 @@ KEY_ECHO_WORD_FULL = _("Echo set to word.")
 # is cycling amongst the various echo options.
 KEY_ECHO_WORD_AND_SENTENCE_BRIEF = C_("key echo", "word and sentence")
 
-# Translators: Orca has an "echo" setting which allows the user to configure
+# Translators: Cthulhu has an "echo" setting which allows the user to configure
 # what is spoken in response to a key press. Given a user who typed "Hello
 # world.":
 # - key echo: "H e l l o space w o r l d period"
@@ -1034,7 +1034,7 @@ MATH_ENCLOSURE_MADRUWB = C_("math enclosure", "an arabic factorial symbol")
 MATH_ENCLOSURE_AND = C_("math enclosure", "and")
 
 # Translators: This phrase is spoken to inform the user that what is about to
-# be said is part of a mathematical fraction. For instance, given x+1/y+2, Orca
+# be said is part of a mathematical fraction. For instance, given x+1/y+2, Cthulhu
 # would say "fraction start, x+1 over y+2, fraction end."
 MATH_FRACTION_START = _("fraction start")
 
@@ -1050,17 +1050,17 @@ MATH_FRACTION_START = _("fraction start")
 MATH_FRACTION_WITHOUT_BAR_START = _("fraction without bar, start")
 
 # Translators: This word refers to the line separating the numerator from the
-# denominator in a mathematical fraction. For instance, given x+1/y+2, Orca
+# denominator in a mathematical fraction. For instance, given x+1/y+2, Cthulhu
 # would would say "fraction start, x+1 over y+2, fraction end."
 MATH_FRACTION_LINE = C_("math fraction", "over")
 
 # Translators: This phrase is spoken to inform the user that the last spoken
 # phrase is the end of a mathematical fraction. For instance, given x+1/y+2,
-# Orca would would say "fraction start, x+1 over y+2, fraction end."
+# Cthulhu would would say "fraction start, x+1 over y+2, fraction end."
 MATH_FRACTION_END = _("fraction end")
 
 # Translators: This phrase is spoken to inform the user that what is about to
-# be spoken is a square root. For instance, for √9 Orca would say "square root
+# be spoken is a square root. For instance, for √9 Cthulhu would say "square root
 # of 9, root end" (assuming the user settings indicate that root endings should
 # be spoken). Note that the radicand, which follows the "of", is unknown and
 # might not even be a simple string; it might be the square root of another
@@ -1068,7 +1068,7 @@ MATH_FRACTION_END = _("fraction end")
 MATH_SQUARE_ROOT_OF = _("square root of")
 
 # Translators: This phrase is spoken to inform the user that what is about to
-# be spoken is a cube root. For instance, for the cube root of 9 Orca would
+# be spoken is a cube root. For instance, for the cube root of 9 Cthulhu would
 # say "cube root of 9, root end" (assuming the user settings indicate that root
 # endings should  be spoken). Note that the radicand, which follows the "of",
 # is unknown and might not even be a simple string; it might be the cube root
@@ -1077,7 +1077,7 @@ MATH_CUBE_ROOT_OF = _("cube root of")
 
 # Translators: This phrase is spoken to inform the user that what is about to
 # be spoken is an nth root. https://en.wikipedia.org/wiki/Nth_root. For instance,
-# for the fourth root of 9, Orca would say "fourth root of 9, root end" (assuming
+# for the fourth root of 9, Cthulhu would say "fourth root of 9, root end" (assuming
 # the user settings indicate that root endings should be spoken). Note that the
 # index, which precedes this string, is unknown and might not even be a simple
 # expression like "fourth"; the index might instead be a fraction.
@@ -1094,7 +1094,7 @@ MATH_ROOT_START = _("root start")
 
 # Translators: This phrase is spoken to inform the user that the last spoken
 # phrase is the end of a mathematical root (square root, cube root, nth root).
-# For instance, for the cube root of 9, Orca would say "cube root of 9, root
+# For instance, for the cube root of 9, Cthulhu would say "cube root of 9, root
 # end" (assuming the user settings indicate that root endings should be spoken).
 MATH_ROOT_END = _("root end")
 
@@ -1153,7 +1153,7 @@ MATH_TABLE_END = C_("math table", "table end")
 # mathematical table.
 MATH_NESTED_TABLE_END = C_("math table", "nested table end")
 
-# Translators: Inaccessible means that the application cannot be read by Orca.
+# Translators: Inaccessible means that the application cannot be read by Cthulhu.
 # This usually means the application is not friendly to the assistive technology
 # infrastructure.
 INACCESSIBLE = _("inaccessible")
@@ -1178,18 +1178,18 @@ INDENTATION_JUSTIFICATION_ON_BRIEF = \
 INDENTATION_JUSTIFICATION_ON_FULL = \
     _("Speaking of indentation and justification enabled.")
 
-# Translators: Orca has a "Learn Mode" that will allow the user to type any key
+# Translators: Cthulhu has a "Learn Mode" that will allow the user to type any key
 # on the keyboard and hear what the effects of that key would be.  The effects
-# might be what Orca would do if it had a handler for the particular key
-# combination, or they might just be to echo the name of the key if Orca doesn't
+# might be what Cthulhu would do if it had a handler for the particular key
+# combination, or they might just be to echo the name of the key if Cthulhu doesn't
 # have a handler. This message is what is presented on the braille display when
 # entering Learn Mode.
 LEARN_MODE_START_BRAILLE = _("Learn mode.  Press escape to exit.")
 
-# Translators: Orca has a "Learn Mode" that will allow the user to type any key
+# Translators: Cthulhu has a "Learn Mode" that will allow the user to type any key
 # on the keyboard and hear what the effects of that key would be.  The effects
-# might be what Orca would do if it had a handler for the particular key
-# combination, or they might just be to echo the name of the key if Orca doesn't
+# might be what Cthulhu would do if it had a handler for the particular key
+# combination, or they might just be to echo the name of the key if Cthulhu doesn't
 # have a handler. This message is what is spoken to the user when entering Learn
 # Mode.
 LEARN_MODE_START_SPEECH = \
@@ -1460,47 +1460,47 @@ LEAVING_SUGGESTION = C_("role", "leaving suggestion.")
 LEAVING_TOC = C_("role", "leaving table of contents.")
 
 # Translators: when the user selects (highlights) or unselects text in a
-# document, Orca will speak information about what they have selected or
+# document, Cthulhu will speak information about what they have selected or
 # unselected. This message is presented when the user selects from the
 # current location to the end of the line by pressing Shift+Down.
 LINE_SELECTED_DOWN = _("line selected down from cursor position")
 
 # Translators: when the user selects (highlights) or unselects text in a
-# document, Orca will speak information about what they have selected or
+# document, Cthulhu will speak information about what they have selected or
 # unselected. This message is presented when the user selects from the
 # current location to the start of the line by pressing Shift+Up.
 LINE_SELECTED_UP = _("line selected up from cursor position")
 
 # Translators: when the user selects (highlights) or unselects text in a
-# document, Orca will speak information about what they have selected or
+# document, Cthulhu will speak information about what they have selected or
 # unselected. This message is presented when the user unselects previously
 # selected text from the current location to the end of the paragraph by
 # pressing Shift+Down.
 LINE_UNSELECTED_DOWN = _("line unselected down from cursor position")
 
 # Translators: when the user selects (highlights) or unselects text in a
-# document, Orca will speak information about what they have selected or
+# document, Cthulhu will speak information about what they have selected or
 # unselected. This message is presented when the user unselects previously
 # selected text from the current location to the start of the paragraph by
 # pressing Shift+Up.
 LINE_UNSELECTED_UP = _("line unselected up from cursor position")
 
-# Translators: Orca has a "Learn Mode" that will allow the user to type any key
+# Translators: Cthulhu has a "Learn Mode" that will allow the user to type any key
 # on the keyboard and hear what the effects of that key would be.  The effects
-# might be what Orca would do if it had a handler for the particular key
-# combination, or they might just be to echo the name of the key if Orca doesn't
+# might be what Cthulhu would do if it had a handler for the particular key
+# combination, or they might just be to echo the name of the key if Cthulhu doesn't
 # have a handler. This message is what is presented in speech and braille when
 # exiting Learn Mode.
 LEARN_MODE_STOP = _("Exiting learn mode.")
 
 # Translators: when the user selects (highlights) or unselects text in a
-# document, Orca will speak information about what they have selected or
+# document, Cthulhu will speak information about what they have selected or
 # unselected. This message is presented when the user selects from the
 # current location to the start of the line by pressing Ctrl+Shift+Page_Up.
 LINE_SELECTED_LEFT = _("line selected from start to previous cursor position")
 
 # Translators: when the user selects (highlights) or unselects text in a
-# document, Orca will speak information about what they have selected or
+# document, Cthulhu will speak information about what they have selected or
 # unselected. This message is presented when the user selects from the
 # current location to the end of the line by pressing Ctrl+Shift+Page_Down.
 LINE_SELECTED_RIGHT = _("line selected to end from previous cursor position")
@@ -1542,9 +1542,9 @@ LIST_NAVIGATION = \
 # updated, e.g. stock ticker. http://www.w3.org/TR/wai-aria/terms#def_liveregion
 # The "politeness" level is an indication of when the user wishes to be notified
 # about a change to live region content. Examples include: never ("off"), when
-# idle ("polite"), and when there is a change ("assertive"). Orca has several
+# idle ("polite"), and when there is a change ("assertive"). Cthulhu has several
 # features to facilitate accessing live regions. This message is presented to
-# inform the user that Orca's live region's "politeness" level has changed to
+# inform the user that Cthulhu's live region's "politeness" level has changed to
 # "off" for all of the live regions.
 LIVE_REGIONS_ALL_OFF = _("All live regions set to off")
 
@@ -1552,9 +1552,9 @@ LIVE_REGIONS_ALL_OFF = _("All live regions set to off")
 # updated, e.g. stock ticker. http://www.w3.org/TR/wai-aria/terms#def_liveregion
 # The "politeness" level is an indication of when the user wishes to be notified
 # about a change to live region content. Examples include: never ("off"), when
-# idle ("polite"), and when there is a change ("assertive"). Orca has several
+# idle ("polite"), and when there is a change ("assertive"). Cthulhu has several
 # features to facilitate accessing live regions. This message is presented to
-# inform the user that Orca's live region's "politeness" level for all live
+# inform the user that Cthulhu's live region's "politeness" level for all live
 # regions has been restored to their original values.
 LIVE_REGIONS_ALL_RESTORED = _("live regions politeness levels restored")
 
@@ -1562,7 +1562,7 @@ LIVE_REGIONS_ALL_RESTORED = _("live regions politeness levels restored")
 # updated, e.g. stock ticker. http://www.w3.org/TR/wai-aria/terms#def_liveregion
 # The "politeness" level is an indication of when the user wishes to be notified
 # about a change to live region content. Examples include: never ("off"), when
-# idle ("polite"), and when there is a change ("assertive"). Orca has several
+# idle ("polite"), and when there is a change ("assertive"). Cthulhu has several
 # features to facilitate accessing live regions. This message is presented to
 # inform the user of the "politeness" level for the current live region.
 LIVE_REGIONS_LEVEL = _("politeness level %s")
@@ -1571,9 +1571,9 @@ LIVE_REGIONS_LEVEL = _("politeness level %s")
 # updated, e.g. stock ticker. http://www.w3.org/TR/wai-aria/terms#def_liveregion
 # The "politeness" level is an indication of when the user wishes to be notified
 # about a change to live region content. Examples include: never ("off"), when
-# idle ("polite"), and when there is a change ("assertive"). Orca has several
+# idle ("polite"), and when there is a change ("assertive"). Cthulhu has several
 # features to facilitate accessing live regions. This message is presented to
-# inform the user that Orca's live region's "politeness" level has changed for
+# inform the user that Cthulhu's live region's "politeness" level has changed for
 # the current live region.
 LIVE_REGIONS_LEVEL_ASSERTIVE = _("setting live region to assertive")
 
@@ -1581,9 +1581,9 @@ LIVE_REGIONS_LEVEL_ASSERTIVE = _("setting live region to assertive")
 # updated, e.g. stock ticker. http://www.w3.org/TR/wai-aria/terms#def_liveregion
 # The "politeness" level is an indication of when the user wishes to be notified
 # about a change to live region content. Examples include: never ("off"), when
-# idle ("polite"), and when there is a change ("assertive"). Orca has several
+# idle ("polite"), and when there is a change ("assertive"). Cthulhu has several
 # features to facilitate accessing live regions. This message is presented to
-# inform the user that Orca's live region's "politeness" level has changed for
+# inform the user that Cthulhu's live region's "politeness" level has changed for
 # the current live region.
 LIVE_REGIONS_LEVEL_OFF = _("setting live region to off")
 
@@ -1591,9 +1591,9 @@ LIVE_REGIONS_LEVEL_OFF = _("setting live region to off")
 # updated, e.g. stock ticker. http://www.w3.org/TR/wai-aria/terms#def_liveregion
 # The "politeness" level is an indication of when the user wishes to be notified
 # about a change to live region content. Examples include: never ("off"), when
-# idle ("polite"), and when there is a change ("assertive"). Orca has several
+# idle ("polite"), and when there is a change ("assertive"). Cthulhu has several
 # features to facilitate accessing live regions. This message is presented to
-# inform the user that Orca's live region's "politeness" level has changed for
+# inform the user that Cthulhu's live region's "politeness" level has changed for
 # the current live region.
 LIVE_REGIONS_LEVEL_POLITE = _("setting live region to polite")
 
@@ -1601,56 +1601,56 @@ LIVE_REGIONS_LEVEL_POLITE = _("setting live region to polite")
 # updated, e.g. stock ticker. http://www.w3.org/TR/wai-aria/terms#def_liveregion
 # The "politeness" level is an indication of when the user wishes to be notified
 # about a change to live region content. Examples include: never ("off"), when
-# idle ("polite"), and when there is a change ("assertive"). Orca has several
+# idle ("polite"), and when there is a change ("assertive"). Cthulhu has several
 # features to facilitate accessing live regions. This message is presented to
-# inform the user that Orca's live region's "politeness" level has changed for
+# inform the user that Cthulhu's live region's "politeness" level has changed for
 # the current live region.
 LIVE_REGIONS_LEVEL_RUDE = _("setting live region to rude")
 
 # Translators: A live region is an area of a web page that is periodically
 # updated, e.g. stock ticker. http://www.w3.org/TR/wai-aria/terms#def_liveregion
-# Orca has several features to facilitate accessing live regions. This message
-# is presented in response to a command that toggles whether or not Orca pays
+# Cthulhu has several features to facilitate accessing live regions. This message
+# is presented in response to a command that toggles whether or not Cthulhu pays
 # attention to changes in live regions. Note that turning off monitoring of live
 # events is NOT the same as turning the politeness level to "off". The user can
 # opt to have no notifications presented (politeness level of "off") and still
-# manually review recent updates to live regions via Orca commands for doing so
+# manually review recent updates to live regions via Cthulhu commands for doing so
 # -- as long as the monitoring of live regions is enabled.
 LIVE_REGIONS_MONITORING_OFF = _("Live regions monitoring off")
 
 # Translators: A live region is an area of a web page that is periodically
 # updated, e.g. stock ticker. http://www.w3.org/TR/wai-aria/terms#def_liveregion
-# Orca has several features to facilitate accessing live regions. This message
-# is presented in response to a command that toggles whether or not Orca pays
+# Cthulhu has several features to facilitate accessing live regions. This message
+# is presented in response to a command that toggles whether or not Cthulhu pays
 # attention to changes in live regions. Note that turning off monitoring of live
 # events is NOT the same as turning the politeness level to "off". The user can
 # opt to have no notifications presented (politeness level of "off") and still
-# manually review recent updates to live regions via Orca commands for doing so
+# manually review recent updates to live regions via Cthulhu commands for doing so
 # -- as long as the monitoring of live regions is enabled.
 LIVE_REGIONS_MONITORING_ON = _("Live regions monitoring on")
 
 # Translators: A live region is an area of a web page that is periodically
 # updated, e.g. stock ticker. http://www.w3.org/TR/wai-aria/terms#def_liveregion
-# Orca has several features to facilitate accessing live regions. This message
+# Cthulhu has several features to facilitate accessing live regions. This message
 # is presented to inform the user that a cached message is not available for the
 # the current live region.
 LIVE_REGIONS_NO_MESSAGE = _("no live message saved")
 
 # Translators: A live region is an area of a web page that is periodically
 # updated, e.g. stock ticker. http://www.w3.org/TR/wai-aria/terms#def_liveregion
-# Orca has several features to facilitate accessing live regions. This message
-# is presented to inform the user that Orca's live region features have been
+# Cthulhu has several features to facilitate accessing live regions. This message
+# is presented to inform the user that Cthulhu's live region features have been
 # turned off.
 LIVE_REGIONS_OFF = _("Live region support is off")
 
-# Translators: Orca has a command that allows the user to move the mouse pointer
+# Translators: Cthulhu has a command that allows the user to move the mouse pointer
 # to the current object. This is a brief message which will be presented if for
-# some reason Orca cannot identify/find the current location.
+# some reason Cthulhu cannot identify/find the current location.
 LOCATION_NOT_FOUND_BRIEF = C_("location", "Not found")
 
-# Translators: Orca has a command that allows the user to move the mouse pointer
+# Translators: Cthulhu has a command that allows the user to move the mouse pointer
 # to the current object. This is a detailed message which will be presented if
-# for some reason Orca cannot identify/find the current location.
+# for some reason Cthulhu cannot identify/find the current location.
 LOCATION_NOT_FOUND_FULL = _("Could not find current location.")
 
 # Translators: This string is used to present the state of a locking key, such
@@ -1671,17 +1671,17 @@ LOCKING_KEY_STATE_ON = C_("locking key state", "on")
 # line which indicates that a given word is not spelled correctly.
 MISSPELLED = _("misspelled")
 
-# Translators: Orca tries to provide more compelling output of the spell check
+# Translators: Cthulhu tries to provide more compelling output of the spell check
 # dialog in some applications. The first thing it does is let the user know
 # what the misspelled word is.
 MISSPELLED_WORD = _("Misspelled word: %s")
 
-# Translators: Orca tries to provide more compelling output of the spell check
+# Translators: Cthulhu tries to provide more compelling output of the spell check
 # dialog in some applications. The second thing it does is give the phrase
 # containing the misspelled word in the document. This is known as the context.
 MISSPELLED_WORD_CONTEXT = _("Context is %s")
 
-# Translators: Orca has a number of commands that override the default
+# Translators: Cthulhu has a number of commands that override the default
 # behavior within an application. For instance, on a web page, "h" moves
 # you to the next heading. What should happen when you press an "h" in
 # an entry on a web page depends: If you want to resume reading content,
@@ -1689,14 +1689,14 @@ MISSPELLED_WORD_CONTEXT = _("Context is %s")
 # should not move you to the next heading. Similarly, if you are
 # at the bottom of an entry and press Down arrow, should you leave the
 # entry? Again, it depends on if you want to resume reading content or
-# if you are editing the text in the entry. Because Orca doesn't know
-# what you want to do, it has two modes: In browse mode, Orca treats
-# key presses as commands to read the content; in focus mode, Orca treats
+# if you are editing the text in the entry. Because Cthulhu doesn't know
+# what you want to do, it has two modes: In browse mode, Cthulhu treats
+# key presses as commands to read the content; in focus mode, Cthulhu treats
 # key presses as something that should be handled by the focused widget.
-# This string is the message presented when Orca switches to browse mode.
+# This string is the message presented when Cthulhu switches to browse mode.
 MODE_BROWSE = _("Browse mode")
 
-# Translators: Orca has a number of commands that override the default
+# Translators: Cthulhu has a number of commands that override the default
 # behavior within an application. For instance, on a web page, "h" moves
 # you to the next heading. What should happen when you press an "h" in
 # an entry on a web page depends: If you want to resume reading content,
@@ -1704,14 +1704,14 @@ MODE_BROWSE = _("Browse mode")
 # should not move you to the next heading. Similarly, if you are
 # at the bottom of an entry and press Down arrow, should you leave the
 # entry? Again, it depends on if you want to resume reading content or
-# if you are editing the text in the entry. Because Orca doesn't know
-# what you want to do, it has two modes: In browse mode, Orca treats
-# key presses as commands to read the content; in focus mode, Orca treats
+# if you are editing the text in the entry. Because Cthulhu doesn't know
+# what you want to do, it has two modes: In browse mode, Cthulhu treats
+# key presses as commands to read the content; in focus mode, Cthulhu treats
 # key presses as something that should be handled by the focused widget.
-# This string is the message presented when Orca switches to focus mode.
+# This string is the message presented when Cthulhu switches to focus mode.
 MODE_FOCUS = _("Focus mode")
 
-# Translators: Orca has a number of commands that override the default
+# Translators: Cthulhu has a number of commands that override the default
 # behavior within an application. For instance, on a web page, "h" moves
 # you to the next heading. What should happen when you press an "h" in
 # an entry on a web page depends: If you want to resume reading content,
@@ -1719,9 +1719,9 @@ MODE_FOCUS = _("Focus mode")
 # should not move you to the next heading. Similarly, if you are
 # at the bottom of an entry and press Down arrow, should you leave the
 # entry? Again, it depends on if you want to resume reading content or
-# if you are editing the text in the entry. Because Orca doesn't know
-# what you want to do, it has two modes: In browse mode, Orca treats
-# key presses as commands to read the content; in focus mode, Orca treats
+# if you are editing the text in the entry. Because Cthulhu doesn't know
+# what you want to do, it has two modes: In browse mode, Cthulhu treats
+# key presses as commands to read the content; in focus mode, Cthulhu treats
 # key presses as something that should be handled by the focused widget.
 # This string is a tutorial message presented to the user who has just
 # navigated to a widget in browse mode to inform them of the keystroke
@@ -1731,51 +1731,51 @@ MODE_FOCUS = _("Focus mode")
 MODE_FOCUS_TUTORIAL = _("To enable focus mode press %s.")
 
 # Translators: (Please see the previous, detailed translator notes about
-# Focus mode and Browse mode.) In order to minimize the amount of work Orca
-# users need to do to switch between focus mode and browse mode, Orca attempts
+# Focus mode and Browse mode.) In order to minimize the amount of work Cthulhu
+# users need to do to switch between focus mode and browse mode, Cthulhu attempts
 # to automatically switch to the mode which is appropriate to the current
 # web element. Sometimes, however, this automatic mode switching is not what
 # the user wants. A good example being web apps which have their own keyboard
-# navigation and use interaction model. As a result, Orca has a command which
+# navigation and use interaction model. As a result, Cthulhu has a command which
 # enables setting a "sticky" focus mode which disables all automatic toggling.
-# This string is the message presented when Orca switches to sticky focus mode.
+# This string is the message presented when Cthulhu switches to sticky focus mode.
 MODE_FOCUS_IS_STICKY = _("Focus mode is sticky.")
 
 # Translators: (Please see the previous, detailed translator notes about
-# Focus mode and Browse mode.) In order to minimize the amount of work Orca
-# users need to do to switch between focus mode and browse mode, Orca attempts
+# Focus mode and Browse mode.) In order to minimize the amount of work Cthulhu
+# users need to do to switch between focus mode and browse mode, Cthulhu attempts
 # to automatically switch to the mode which is appropriate to the current
 # web element. Sometimes, however, this automatic mode switching is not what
 # the user wants. A good example being web apps which have their own keyboard
-# navigation and use interaction model. As a result, Orca has a command which
+# navigation and use interaction model. As a result, Cthulhu has a command which
 # enables setting a "sticky" browse mode which disables all automatic toggling.
-# This string is the message presented when Orca switches to sticky browse mode.
+# This string is the message presented when Cthulhu switches to sticky browse mode.
 MODE_BROWSE_IS_STICKY = _("Browse mode is sticky.")
 
-# Translators: When presenting the content of a line on a web page, Orca by
+# Translators: When presenting the content of a line on a web page, Cthulhu by
 # default presents the full line, including any links or form fields on that
 # line, in order to reflect the on-screen layout as seen by sighted users.
 # Not all users like this presentation, however, and prefer to have objects
 # treated as if they were on individual lines, such as is done by Windows
 # screen readers, so that unrelated objects (e.g. links in a navbar) are not
 # all jumbled together. As a result, this is now configurable. If layout mode
-# is enabled, Orca will present the full line as it appears on the screen; if
-# it is disabled, Orca will treat each object as if it were on a separate line,
+# is enabled, Cthulhu will present the full line as it appears on the screen; if
+# it is disabled, Cthulhu will treat each object as if it were on a separate line,
 # both for presentation and navigation. This string is presented when the user
-# switches to layout mode via an Orca command.
+# switches to layout mode via an Cthulhu command.
 MODE_LAYOUT = _("Layout mode.")
 
-# Translators: When presenting the content of a line on a web page, Orca by
+# Translators: When presenting the content of a line on a web page, Cthulhu by
 # default presents the full line, including any links or form fields on that
 # line, in order to reflect the on-screen layout as seen by sighted users.
 # Not all users like this presentation, however, and prefer to have objects
 # treated as if they were on individual lines, such as is done by Windows
 # screen readers, so that unrelated objects (e.g. links in a navbar) are not
 # all jumbled together. As a result, this is now configurable. If layout mode
-# is enabled, Orca will present the full line as it appears on the screen; if
-# it is disabled, Orca will treat each object as if it were on a separate line,
+# is enabled, Cthulhu will present the full line as it appears on the screen; if
+# it is disabled, Cthulhu will treat each object as if it were on a separate line,
 # both for presentation and navigation. This string is presented when the user
-# toggles layout mode off via an Orca command and switches to the aforementioned
+# toggles layout mode off via an Cthulhu command and switches to the aforementioned
 # object-based presentation.
 MODE_OBJECT = _("Object mode.")
 
@@ -1784,22 +1784,22 @@ MODE_OBJECT = _("Object mode.")
 MOUSE_MOVED_SUCCESS = _("Pointer moved to object.")
 
 # Translators: Hovering the mouse over certain objects on a web page causes a 
-# new object to appear such as a pop-up menu. Orca has a command will move the
+# new object to appear such as a pop-up menu. Cthulhu has a command will move the
 # user to the object which just appeared as a result of the user hovering the
-# mouse. If this command fails, Orca will present this message.
+# mouse. If this command fails, Cthulhu will present this message.
 MOUSE_OVER_NOT_FOUND = _("Mouse over object not found.")
 
-# Translators: Orca has a feature to speak the item under the pointer. This feature,
+# Translators: Cthulhu has a feature to speak the item under the pointer. This feature,
 # known as mouse review, can be enabled and disabled via command. The following is
-# the message which Orca will present when mouse review is toggled off via command.
+# the message which Cthulhu will present when mouse review is toggled off via command.
 MOUSE_REVIEW_DISABLED = _("Mouse review disabled.")
 
-# Translators: Orca has a feature to speak the item under the pointer. This feature,
+# Translators: Cthulhu has a feature to speak the item under the pointer. This feature,
 # known as mouse review, can be enabled and disabled via command. The following is
-# the message which Orca will present when mouse review is toggled on via command.
+# the message which Cthulhu will present when mouse review is toggled on via command.
 MOUSE_REVIEW_ENABLED = _("Mouse review enabled.")
 
-# Translators: Orca has a command that presents a list of structural navigation
+# Translators: Cthulhu has a command that presents a list of structural navigation
 # objects in a dialog box so that users can navigate more quickly than they
 # could with native keyboard navigation. This is a message that will be
 # presented to the user when an error (such as the operation timing out) kept us
@@ -1841,13 +1841,13 @@ NAVIGATOR_SIMPLIFIED_DISABLED = _("Simplified navigation disabled.")
 # list that's inside another list).
 NESTING_LEVEL = _("Nesting level %d")
 
-# Translators: Orca has a command that moves the mouse pointer to the current
+# Translators: Cthulhu has a command that moves the mouse pointer to the current
 # location on a web page. If moving the mouse pointer caused an item to appear
 # such as a pop-up menu, we want to present that fact.
 NEW_ITEM_ADDED = _("New item has been added")
 
-# Translators: Orca has a command which presents a menu with accessible actions
-# that can be performed on the current object. This is the message that Orca
+# Translators: Cthulhu has a command which presents a menu with accessible actions
+# that can be performed on the current object. This is the message that Cthulhu
 # presents when the object has no actions. The string substitution will be the
 # name of the object if it has a name (e.g. "OK" or "Close") or it's accessible,
 # localized rolename if it does not.
@@ -1981,13 +1981,13 @@ NO_MORE_UNVISITED_LINKS = _("No more unvisited links.")
 # the user if no more visited links can be found.
 NO_MORE_VISITED_LINKS = _("No more visited links.")
 
-# Translators: Orca has a dedicated command to speak the currently-selected
-# text. This message is what Orca will present if the user performs this
+# Translators: Cthulhu has a dedicated command to speak the currently-selected
+# text. This message is what Cthulhu will present if the user performs this
 # command when no text is selected.
 NO_SELECTED_TEXT = _("No selected text.")
 
-# Translators: Orca has a dedicated command to speak detailed information
-# about the currently-focused link. This message is what Orca will present
+# Translators: Cthulhu has a dedicated command to speak detailed information
+# about the currently-focused link. This message is what Cthulhu will present
 # if the user performs this command when not on a link.
 NOT_ON_A_LINK = _("Not on a link.")
 
@@ -2007,30 +2007,30 @@ NOTIFICATION_LIST_TOP = C_("notification", "Top")
 # is empty.
 NOTIFICATION_NO_MESSAGES = _("No notification messages")
 
-# Translators: Orca has a setting through which users can control how a number is
+# Translators: Cthulhu has a setting through which users can control how a number is
 # spoken. The options are digits ("1 2 3") and words ("one hundred and twenty
-# three"). There is an associated Orca command for quickly toggling between the
+# three"). There is an associated Cthulhu command for quickly toggling between the
 # two options. This string to be translated is the brief message spoken when the
 # user has enabled speaking numbers as digits.
 NUMBER_STYLE_DIGITS_BRIEF = C_("number style", "digits")
 
-# Translators: Orca has a setting through which users can control how a number is
+# Translators: Cthulhu has a setting through which users can control how a number is
 # spoken. The options are digits ("1 2 3") and words ("one hundred and twenty
-# three"). There is an associated Orca command for quickly toggling between the
+# three"). There is an associated Cthulhu command for quickly toggling between the
 # two options. This string to be translated is the verbose message spoken when
 # the user has enabled speaking numbers as digits.
 NUMBER_STYLE_DIGITS_FULL = _("Speak numbers as digits.")
 
-# Translators: Orca has a setting through which users can control how a number is
+# Translators: Cthulhu has a setting through which users can control how a number is
 # spoken. The options are digits ("1 2 3") and words ("one hundred and twenty
-# three"). There is an associated Orca command for quickly toggling between the
+# three"). There is an associated Cthulhu command for quickly toggling between the
 # two options. This string to be translated is the brief message spoken when the
 # user has enabled speaking numbers as words.
 NUMBER_STYLE_WORDS_BRIEF = C_("number style", "words")
 
-# Translators: Orca has a setting through which users can control how a number is
+# Translators: Cthulhu has a setting through which users can control how a number is
 # spoken. The options are digits ("1 2 3") and words ("one hundred and twenty
-# three"). There is an associated Orca command for quickly toggling between the
+# three"). There is an associated Cthulhu command for quickly toggling between the
 # two options. This string to be translated is the verbose message spoken when
 # the user has enabled speaking numbers as words.
 NUMBER_STYLE_WORDS_FULL = _("Speak numbers as words.")
@@ -2058,7 +2058,7 @@ PAGE_LOADING_END = _("Finished loading.")
 # object which has just finished loading (most likely the page's title).
 PAGE_LOADING_END_NAMED = _("Finished loading %s.")
 
-# Translators: When the user loads a new web page, they can optionally have Orca
+# Translators: When the user loads a new web page, they can optionally have Cthulhu
 # automatically summarize details about the page, such as the number of elements
 # (landmarks, forms, links, tables, etc.). The following string precedes the
 # presentation of the summary. The string substitution is a list of items, such
@@ -2066,60 +2066,60 @@ PAGE_LOADING_END_NAMED = _("Finished loading %s.")
 PAGE_SUMMARY_PREFIX = _("Page has %s.")
 
 # Translators: when the user selects (highlights) or unselects text in a
-# document, Orca will speak information about what they have selected or
+# document, Cthulhu will speak information about what they have selected or
 # unselected. This message is presented when the user selects from the
 # current location to the end of the page by pressing Shift+Page_Down.
 PAGE_SELECTED_DOWN = _("page selected from cursor position")
 
 # Translators: when the user selects (highlights) or unselects text in a
-# document, Orca will speak information about what they have selected or
+# document, Cthulhu will speak information about what they have selected or
 # unselected. This message is presented when the user selects from the
 # current location to the start of the page by pressing Shift+Page_Up.
 PAGE_SELECTED_UP = _("page selected to cursor position")
 
 # Translators: when the user selects (highlights) or unselects text in a
-# document, Orca will speak information about what they have selected or
+# document, Cthulhu will speak information about what they have selected or
 # unselected. This message is presented when the user unselects a previously
 # selected page by pressing Shift+Page_Down.
 PAGE_UNSELECTED_DOWN = _("page unselected from cursor position")
 
 # Translators: when the user selects (highlights) or unselects text in a
-# document, Orca will speak information about what they have selected or
+# document, Cthulhu will speak information about what they have selected or
 # unselected. This message is presented when the user unselects a previously
 # selected page by pressing Shift+Page_Up.
 PAGE_UNSELECTED_UP = _("page unselected to cursor position")
 
 # Translators: when the user selects (highlights) or unselects text in a
-# document, Orca will speak information about what they have selected or
+# document, Cthulhu will speak information about what they have selected or
 # unselected. This message is presented when the user selects from the
 # current location to the end of the paragraph by pressing Ctrl+Shift+Down.
 PARAGRAPH_SELECTED_DOWN = _("paragraph selected down from cursor position")
 
 # Translators: when the user selects (highlights) or unselects text in a
-# document, Orca will speak information about what they have selected or
+# document, Cthulhu will speak information about what they have selected or
 # unselected. This message is presented when the user selects from the
 # current location to the start of the paragraph by pressing Ctrl+Shift+UP.
 PARAGRAPH_SELECTED_UP = _("paragraph selected up from cursor position")
 
 # Translators: when the user selects (highlights) or unselects text in a
-# document, Orca will speak information about what they have selected or
+# document, Cthulhu will speak information about what they have selected or
 # unselected. This message is presented when the user unselects previously
 # selected text from the current location to the end of the paragraph by
 # pressing Ctrl+Shift+Down.
 PARAGRAPH_UNSELECTED_DOWN = _("paragraph unselected down from cursor position")
 
 # Translators: when the user selects (highlights) or unselects text in a
-# document, Orca will speak information about what they have selected or
+# document, Cthulhu will speak information about what they have selected or
 # unselected. This message is presented when the user unselects previously
 # selected text from the current location to the start of the paragraph by
 # pressing Ctrl+Shift+UP.
 PARAGRAPH_UNSELECTED_UP = _("paragraph unselected up from cursor position")
 
 # Translators: This message appears in a warning dialog when the user performs
-# the command to get into Orca's preferences dialog when the preferences dialog
+# the command to get into Cthulhu's preferences dialog when the preferences dialog
 # is already open.
 PREFERENCES_WARNING_DIALOG = \
-    _('You already have an instance of an Orca preferences dialog ' \
+    _('You already have an instance of an Cthulhu preferences dialog ' \
       'open.\nPlease close it before opening a new one.')
 
 # Translators: This message is an indication of the position of the focused
@@ -2201,28 +2201,28 @@ SEARCHING = _("Searching.")
 # user has been completed.
 SEARCH_COMPLETE = _("Search complete.")
 
-# Translators: This message is presented to the user when Orca's preferences
+# Translators: This message is presented to the user when Cthulhu's preferences
 # have been reloaded.
 SETTINGS_RELOADED = _("Screen reader settings reloaded.")
 
-# Translators: Orca has a dedicated command to speak the currently-selected
-# text. This message is spoken by Orca before speaking the text which is
+# Translators: Cthulhu has a dedicated command to speak the currently-selected
+# text. This message is spoken by Cthulhu before speaking the text which is
 # selected. The string substitution is for the selected text.
 SELECTED_TEXT_IS = _("Selected text is: %s")
 
-# Translators: Orca normal speaks the text which was just deleted from a
+# Translators: Cthulhu normal speaks the text which was just deleted from a
 # document via command. Depending on the circumstances, that might be a
 # large string. Therefore, if the text which has just been deleted from a
-# document matches the previously-selected contents, Orca will indicate that
+# document matches the previously-selected contents, Cthulhu will indicate that
 # fact instead of presenting the full string which was just deleted.
 SELECTION_DELETED = _("Selection deleted.")
 
-# Translators: Orca normal speaks the text which was just inserted into a
+# Translators: Cthulhu normal speaks the text which was just inserted into a
 # document via command. Depending on the circumstances, that might be a
 # large string. Therefore, if the text which has just been inserted into a
 # document is also already selected, it is likely that the insertion is
 # due to having been restored (e.g. the user selected text, deleted it,
-# and then pressed Ctrl+Z to undo that deletion). In this instance, Orca
+# and then pressed Ctrl+Z to undo that deletion). In this instance, Cthulhu
 # will indicate the restoration rather than presenting the full string
 # which was just inserted.
 SELECTION_RESTORED = _("Selection restored.")
@@ -2232,13 +2232,13 @@ SELECTION_RESTORED = _("Selection restored.")
 # without holding down the shift key.
 SELECTION_REMOVED = _("Text unselected.")
 
-# Translators: Orca has a command which presents the size and position of the
+# Translators: Cthulhu has a command which presents the size and position of the
 # current object in pixels. This string refers to the brief/non-verbose output
 # presented in response to the command. The string substitutions are all for
 # quantities (in pixels).
 SIZE_AND_POSITION_BRIEF = _("Size: %d, %d. Location: %d, %d.")
 
-# Translators: Orca has a command which presents the size and position of the
+# Translators: Cthulhu has a command which presents the size and position of the
 # current object in pixels. This string refers to the full/verbose output
 # presented in response to the command. The string substitutions are all for
 # quantities (in pixels).
@@ -2270,15 +2270,15 @@ SPEECH_LOUDER = _("louder.")
 # Translators: This string announces speech volume change.
 SPEECH_SOFTER  = _("softer.")
 
-# Translators: Orca's verbosity levels control how much (or how little)
-# Orca will speak when presenting objects as the user navigates within
+# Translators: Cthulhu's verbosity levels control how much (or how little)
+# Cthulhu will speak when presenting objects as the user navigates within
 # applications and reads content. The two levels are "brief" and "verbose".
 # The following string is a message spoken to the user upon toggling
 # this setting via command.
 SPEECH_VERBOSITY_BRIEF = C_("Speech", "Verbosity level: brief")
 
-# Translators: Orca's verbosity levels control how much (or how little)
-# Orca will speak when presenting objects as the user navigates within
+# Translators: Cthulhu's verbosity levels control how much (or how little)
+# Cthulhu will speak when presenting objects as the user navigates within
 # applications and reads content. The two levels are "brief" and "verbose".
 # The following string is a message spoken to the user upon toggling
 # this setting via command.
@@ -2290,26 +2290,26 @@ SPEECH_VERBOSITY_VERBOSE = C_("Speech", "Verbosity level: verbose")
 # turns into "Open dot dot dot".
 SPOKEN_ELLIPSIS = _(" dot dot dot")
 
-# Translators: This message is presented to the user when Orca is launched.
+# Translators: This message is presented to the user when Cthulhu is launched.
 START_ORCA = _("Cthulhu welcomes you.")
 
-# Translators: This message is presented to the user when Orca is quit.
+# Translators: This message is presented to the user when Cthulhu is quit.
 STOP_ORCA = _("Cthulhu lerks beneath the waves.")
 
 # Translators: This message means speech synthesis is not installed or working.
 SPEECH_UNAVAILABLE = _("Speech is unavailable.")
 
-# Translators: Orca has a command to present the contents of the status bar.
-# This is a brief message which will be presented if Orca cannot find the
+# Translators: Cthulhu has a command to present the contents of the status bar.
+# This is a brief message which will be presented if Cthulhu cannot find the
 # status bar (e.g. because there isn't one).
 STATUS_BAR_NOT_FOUND_BRIEF = C_("status bar", "Not found")
 
-# Translators: Orca has a command to present the contents of the status bar.
-# This is a detailed message which will be presented if Orca cannot find the
+# Translators: Cthulhu has a command to present the contents of the status bar.
+# This is a detailed message which will be presented if Cthulhu cannot find the
 # status bar (e.g. because there isn't one).
 STATUS_BAR_NOT_FOUND_FULL = _("Status bar not found")
 
-# Translators: the Orca "Find" dialog allows a user to search for text in a
+# Translators: the Cthulhu "Find" dialog allows a user to search for text in a
 # window and then move focus to that text.  For example, they may want to find
 # the "OK" button.  This message lets them know a string they were searching
 # for was not found.
@@ -2320,7 +2320,7 @@ STRING_NOT_FOUND = _("string not found")
 # Shift H to the previous heading, T to the next table, and so on. Some users
 # prefer to turn this off to use Firefox's search when typing feature. This
 # message is presented when the user toggles the structural navigation feature
-# of Orca. It should be a brief informative message.            
+# of Cthulhu. It should be a brief informative message.            
 STRUCTURAL_NAVIGATION_KEYS_OFF = _("Structural navigation keys off.")
 
 # Translators: The structural navigation keys are designed to move the caret
@@ -2328,11 +2328,11 @@ STRUCTURAL_NAVIGATION_KEYS_OFF = _("Structural navigation keys off.")
 # Shift H to the previous heading, T to the next table, and so on. Some users
 # prefer to turn this off to use Firefox's search when typing feature. This
 # message is presented when the user toggles the structural navigation feature
-# of Orca. It should be a brief informative message.            
+# of Cthulhu. It should be a brief informative message.            
 STRUCTURAL_NAVIGATION_KEYS_ON = _("Structural navigation keys on.")
 
-# Translators: Orca has a command that allows the user to move to the next
-# structural navigation object. In Orca, "structural navigation" refers to
+# Translators: Cthulhu has a command that allows the user to move to the next
+# structural navigation object. In Cthulhu, "structural navigation" refers to
 # quickly moving through a document by jumping amongst objects of a given
 # type, such as from link to link, or from heading to heading, or from form
 # field to form field. This is a brief message which will be presented to the
@@ -2475,11 +2475,11 @@ TABLE_ROW_RANGE_UNSELECTED = _("Rows %s through %s unselected")
 # substitution is the row label (e.g. "2").
 TABLE_ROW_UNSELECTED = _("Row %s unselected")
 
-# Translators: when the user selects (highlights) text in a document, Orca lets
+# Translators: when the user selects (highlights) text in a document, Cthulhu lets
 # them know.
 TEXT_SELECTED = C_("text", "selected")
 
-# Translators: when the user unselects (un-highlights) text in a document, Orca
+# Translators: when the user unselects (un-highlights) text in a document, Cthulhu
 # lets them know.
 TEXT_UNSELECTED = C_("text", "unselected")
 
@@ -2489,12 +2489,12 @@ TIME_FORMAT_24_HM  = "%H:%M"
 TIME_FORMAT_12_HM  = "%I:%M %p"
 TIME_FORMAT_12_HMS = "%I:%M:%S %p"
 
-# Translators: Orca has a feature to speak the time when the user presses a
+# Translators: Cthulhu has a feature to speak the time when the user presses a
 # shortcut key. This is one of the alternative formats that the user may wish
 # it to be presented with.
 TIME_FORMAT_24_HMS_WITH_WORDS = _("%H hours, %M minutes and %S seconds")
 
-# Translators: Orca has a feature to speak the time when the user presses a
+# Translators: Cthulhu has a feature to speak the time when the user presses a
 # shortcut key. This is one of the alternative formats that the user may wish
 # it to be presented with.
 TIME_FORMAT_24_HM_WITH_WORDS = _("%H hours and %M minutes")
@@ -2511,7 +2511,7 @@ UNDO = C_("command", "undo")
 # used in a document resulting in a change to that document's contents.
 REDO = C_("command", "redo")
 
-# Translators: This message presents the Orca version number.
+# Translators: This message presents the Cthulhu version number.
 VERSION = _("Screen reader version %s.") % version
 
 # Translators: This is presented when the user has navigated to a line with only
@@ -2624,7 +2624,7 @@ def landmarkCount(count, onlyIfFound=True):
     return ngettext("%d landmark", "%d landmarks", count) % count
 
 def itemsFound(count):
-    # Translators: Orca has several commands that search for, and present a list
+    # Translators: Cthulhu has several commands that search for, and present a list
     # of, objects based on one or more criteria. This is a message that will be
     # presented to the user to indicate how many matching items were found.
     return ngettext("%d item found", "%d items found", count) % count
@@ -2646,7 +2646,7 @@ def listItemCount(count):
         # size is unknown. Examples include unlimited scrolling news/article feeds
         # on social media sites, and message lists on services such as gmail where
         # you're currently viewing messages 1-100 out of some huge, unspecified
-        # number. Normally Orca announces "list with n items" when the count is
+        # number. Normally Cthulhu announces "list with n items" when the count is
         # known. This is the corresponding message for the unknown-count scenario.
         return _("List of unknown size")
 
@@ -2658,7 +2658,7 @@ def feedArticleCount(count):
         # Translators: This message describes a news/article feed whose size is
         # unknown, such as can be found on social media sites that have unlimited
         # scrolling, adding and/or removing items as the user moves up or down.
-        # Normally Orca announces "feed with n articles" when the count is known.
+        # Normally Cthulhu announces "feed with n articles" when the count is known.
         # This is the corresponding message for the unknown-count scenario.
         return _("Feed of unknown size")
 
@@ -2734,7 +2734,7 @@ def pixelCount(nPixels):
     return ngettext("%d pixel", "%d pixels", nPixels) % nPixels
 
 def repeatedCharCount(repeatChar, count):
-    # Translators: Orca will tell you how many characters are repeated on a line
+    # Translators: Cthulhu will tell you how many characters are repeated on a line
     # of text. For example: "22 space characters". The %d is the number and the
     # %s is the spoken word for the character.
     return ngettext("%(count)d %(repeatChar)s character",
@@ -2748,9 +2748,9 @@ def selectedItemsCount(selected, total):
                     "%(index)d of %(total)d items selected",
                     total) % {"index" : selected, "total" : total}
 
-def shortcutsFoundOrca(count):
+def shortcutsFoundCthulhu(count):
     # Translators: This message is presented when the user is in a list of
-    # shortcuts associated with Orca commands which are not specific to the
+    # shortcuts associated with Cthulhu commands which are not specific to the
     # current application. It appears as the title of the dialog containing
     # the list.
     return ngettext("%d Screen reader default shortcut found.",
@@ -2759,7 +2759,7 @@ def shortcutsFoundOrca(count):
 
 def shortcutsFoundApp(count, appName):
     # Translators: This message is presented when the user is in a list of
-    # shortcuts associated with Orca commands specific to the current
+    # shortcuts associated with Cthulhu commands specific to the current
     # application. It appears as the title of the dialog containing the list.
     return ngettext("%(count)d Screen reader shortcut for %(application)s found.",
                     "%(count)d Screen reader shortcuts for %(application)s found.",
@@ -2787,7 +2787,7 @@ def tableSize(nRows, nColumns):
         if nColumns == -1:
             # Translators: This message describes a table for which both the
             # number of rows and the number of columns are unknown. Normally
-            # Orca announces the table dimensions (e.g. "table with 100 rows
+            # Cthulhu announces the table dimensions (e.g. "table with 100 rows
             # 15 columns"). When both counts are unknown, it presents this.
             return _("table of unknown size")
 

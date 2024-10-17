@@ -18,12 +18,12 @@ sequence.append(utils.StartRecordingAction())
 sequence.append(KeyComboAction("k"))
 sequence.append(utils.AssertPresentationAction(
     "1. k for next link",
-    ["BRAILLE LINE:  ' Welcome to Orca'",
-     "     VISIBLE:  ' Welcome to Orca', cursor=2",
-     "BRAILLE LINE:  ' Welcome to Orca'",
-     "     VISIBLE:  ' Welcome to Orca', cursor=2",
-     "SPEECH OUTPUT: 'Welcome to Orca",
-     "Introducing the Orca screen reader",
+    ["BRAILLE LINE:  ' Welcome to Cthulhu'",
+     "     VISIBLE:  ' Welcome to Cthulhu', cursor=2",
+     "BRAILLE LINE:  ' Welcome to Cthulhu'",
+     "     VISIBLE:  ' Welcome to Cthulhu', cursor=2",
+     "SPEECH OUTPUT: 'Welcome to Cthulhu",
+     "Introducing the Cthulhu screen reader",
      " link'"]))
 
 sequence.append(KeyComboAction("Return"))
@@ -35,12 +35,12 @@ sequence.append(utils.AssertPresentationAction(
     "2. l for next list",
     ["BRAILLE LINE:  'List with 3 items'",
      "     VISIBLE:  'List with 3 items', cursor=0",
-     "BRAILLE LINE:  ' The method for configuring Orca to be launched automatically as your preferred screen reader will depend upon which desktop environment you use. For instance, in GNOME 3.x this option can be found in the Universal Access Control Center panel on the Seeing page.'",
-     "     VISIBLE:  ' The method for configuring Orca', cursor=0",
-     "BRAILLE LINE:  ' The method for configuring Orca to be launched automatically as your preferred screen reader will depend upon which desktop environment you use. For instance, in GNOME 3.x this option can be found in the Universal Access Control Center panel on the Seeing page.'",
-     "     VISIBLE:  ' The method for configuring Orca', cursor=0",
+     "BRAILLE LINE:  ' The method for configuring Cthulhu to be launched automatically as your preferred screen reader will depend upon which desktop environment you use. For instance, in GNOME 3.x this option can be found in the Universal Access Control Center panel on the Seeing page.'",
+     "     VISIBLE:  ' The method for configuring Cthulhu', cursor=0",
+     "BRAILLE LINE:  ' The method for configuring Cthulhu to be launched automatically as your preferred screen reader will depend upon which desktop environment you use. For instance, in GNOME 3.x this option can be found in the Universal Access Control Center panel on the Seeing page.'",
+     "     VISIBLE:  ' The method for configuring Cthulhu', cursor=0",
      "SPEECH OUTPUT: 'List with 3 items'",
-     "SPEECH OUTPUT: '\u2022 The method for configuring Orca to be launched automatically as '"]))
+     "SPEECH OUTPUT: '\u2022 The method for configuring Cthulhu to be launched automatically as '"]))
 
 sequence.append(utils.StartRecordingAction())
 sequence.append(KeyComboAction("l"))
@@ -74,12 +74,12 @@ sequence.append(utils.AssertPresentationAction(
     "5. shift+l for previous list",
     ["BRAILLE LINE:  'List with 3 items'",
      "     VISIBLE:  'List with 3 items', cursor=0",
-     "BRAILLE LINE:  ' The method for configuring Orca to be launched automatically as your preferred screen reader will depend upon which desktop environment you use. For instance, in GNOME 3.x this option can be found in the Universal Access Control Center panel on the Seeing page.'",
-     "     VISIBLE:  ' The method for configuring Orca', cursor=0",
-     "BRAILLE LINE:  ' The method for configuring Orca to be launched automatically as your preferred screen reader will depend upon which desktop environment you use. For instance, in GNOME 3.x this option can be found in the Universal Access Control Center panel on the Seeing page.'",
-     "     VISIBLE:  ' The method for configuring Orca', cursor=0",
+     "BRAILLE LINE:  ' The method for configuring Cthulhu to be launched automatically as your preferred screen reader will depend upon which desktop environment you use. For instance, in GNOME 3.x this option can be found in the Universal Access Control Center panel on the Seeing page.'",
+     "     VISIBLE:  ' The method for configuring Cthulhu', cursor=0",
+     "BRAILLE LINE:  ' The method for configuring Cthulhu to be launched automatically as your preferred screen reader will depend upon which desktop environment you use. For instance, in GNOME 3.x this option can be found in the Universal Access Control Center panel on the Seeing page.'",
+     "     VISIBLE:  ' The method for configuring Cthulhu', cursor=0",
      "SPEECH OUTPUT: 'List with 3 items'",
-     "SPEECH OUTPUT: '\u2022 The method for configuring Orca to be launched automatically as '"]))
+     "SPEECH OUTPUT: '\u2022 The method for configuring Cthulhu to be launched automatically as '"]))
 
 sequence.append(utils.StartRecordingAction())
 sequence.append(KeyComboAction("<Shift>l"))

@@ -16,7 +16,7 @@
   </info>
   <title>Tables</title>
   <p>
-    <app>Orca</app> provides several features specifically designed to improve
+    <app>Cthulhu</app> provides several features specifically designed to improve
     access to tables found in web pages and other documents: configurable cell
     versus row reading, <link xref="howto_structural_navigation">Structural
     Navigation</link> and Dynamic Headers.
@@ -25,51 +25,51 @@
     <title>Cell Versus Row Reading</title>
     <p>
       Consider the process of examining the list of messages in your Inbox.
-      In order to have Orca announce the sender, subject, date, and presence
-      of attachments you would need <app>Orca</app> to speak the row. On the
+      In order to have Cthulhu announce the sender, subject, date, and presence
+      of attachments you would need <app>Cthulhu</app> to speak the row. On the
       other hand, when navigating amongst rows in a spreadsheet, hearing the
       full row may not be desired if for no other reason than the sheer number
-      of cells in each row. Thus in that case, you would want <app>Orca</app>
+      of cells in each row. Thus in that case, you would want <app>Cthulhu</app>
       to only speak the cell with focus. Similar situations occur in document
       tables.
     </p>
     <p>
-      <app>Orca</app> allows you to customize whether only the cell should be
+      <app>Cthulhu</app> allows you to customize whether only the cell should be
       read, or if the full row should be, for GUI tables, document tables,
       and spreadsheets. Because these settings are independent of one another,
       you do not have to choose one table reading mode to fit multiple types of
       tables.
     </p>
     <p>
-      You can set each of <app>Orca</app>'s table reading preferences <app>Orca</app>
+      You can set each of <app>Cthulhu</app>'s table reading preferences <app>Cthulhu</app>
       wide as well as on an application-by-application basis. How to do each is
-      described in the guide on <link xref="preferences"><app>Orca</app>'s preferences
+      described in the guide on <link xref="preferences"><app>Cthulhu</app>'s preferences
       dialogs</link>. The settings can be found on the <link xref="preferences_speech">
       <gui>Speech</gui> page</link>.
     </p>
     <p>
-      Lastly, there is also an <app>Orca</app> command which allows you to toggle
+      Lastly, there is also an <app>Cthulhu</app> command which allows you to toggle
       cell versus row reading on the fly for the currently-active table:
-      <keyseq><key>Orca Modifier</key><key>F11</key></keyseq>.
+      <keyseq><key>Cthulhu Modifier</key><key>F11</key></keyseq>.
     </p>
   </section>
   <section id="structural_navigation">
     <title>Structural Navigation</title>
     <p>
-      <app>Orca</app>'s <link xref="commands_structural_navigation#tables">table
+      <app>Cthulhu</app>'s <link xref="commands_structural_navigation#tables">table
       Structural Navigation commands</link> make it possible for you to quickly
       locate tables, jump immediately to a table's first or last cell, and
       move to the next cell in any direction.
     </p>
     <p>
       As you navigate amongst and within tables using Structural Navigation,
-      <app>Orca</app> will announce additional details to help you understand
+      <app>Cthulhu</app> will announce additional details to help you understand
       your position, such as the dimensions of the table you just entered and
       the fact that you have reached the edge of the table in the direction you
       are moving.
     </p>
     <p>
-      In addition, <app>Orca</app> provides configurable
+      In addition, <app>Cthulhu</app> provides configurable
       <link xref="preferences_table_navigation">presentation options</link>
       which work in conjunction with Structural Navigation and allow you to
       control whether or not cell coordinates are presented, multiple cell spans
@@ -94,7 +94,7 @@
       cases, the text was simply formatted to be larger and/or bold. And even if
       the table is correctly marked up, that is no guarantee that the application
       or toolkit exposes that text as header information to assistive technologies.
-      <app>Orca</app>'s Dynamic Header support makes it possible to overcome these
+      <app>Cthulhu</app>'s Dynamic Header support makes it possible to overcome these
       challenges.
     </p>
     <steps>
@@ -106,8 +106,8 @@
       </item>
       <item>
         <p>
-          Press <keyseq><key>Orca Modifier</key><key>R</key></keyseq> to tell
-          <app>Orca</app> that the current row is the one with the headers.
+          Press <keyseq><key>Cthulhu Modifier</key><key>R</key></keyseq> to tell
+          <app>Cthulhu</app> that the current row is the one with the headers.
         </p>
       </item>
     </steps>
@@ -120,15 +120,15 @@
       </item>
       <item>
         <p>
-          Press <keyseq><key>Orca Modifier</key><key>C</key></keyseq> to tell
-          <app>Orca</app> that the current column is the one with the headers.
+          Press <keyseq><key>Cthulhu Modifier</key><key>C</key></keyseq> to tell
+          <app>Cthulhu</app> that the current column is the one with the headers.
         </p>
       </item>
     </steps>
     <p>
       Having set either the column headers or the row headers, you should find
-      that as you navigate amongst the cells, <app>Orca</app> will present each
-      header that has changed. Or to put it another way, <app>Orca</app> will
+      that as you navigate amongst the cells, <app>Cthulhu</app> will present each
+      header that has changed. Or to put it another way, <app>Cthulhu</app> will
       not present the column header over and over again as you move up or down
       within the current column. Likewise, it will not present the row header
       over and over again as you move left or right within the current row.
@@ -139,9 +139,9 @@
     </p>
     <p>
       To clear headers, simply double-click the command you used to set them.
-      Thus double-clicking <keyseq><key>Orca Modifier</key><key>R</key></keyseq>
-      tells <app>Orca</app> there are no column headers. Double-clicking 
-      <keyseq><key>Orca Modifier</key><key>C</key></keyseq> tells <app>Orca</app>
+      Thus double-clicking <keyseq><key>Cthulhu Modifier</key><key>R</key></keyseq>
+      tells <app>Cthulhu</app> there are no column headers. Double-clicking 
+      <keyseq><key>Cthulhu Modifier</key><key>C</key></keyseq> tells <app>Cthulhu</app>
       there are no row headers.
     </p>
   </section>

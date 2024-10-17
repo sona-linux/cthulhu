@@ -1,4 +1,4 @@
-# Orca
+# Cthulhu
 #
 # Copyright 2006-2008 Sun Microsystems Inc.
 #
@@ -18,7 +18,7 @@
 # Boston MA  02110-1301 USA.
 
 """Punctuation Verbosity settings.
-The Orca punctuation settings are broken up into 4 modes.
+The Cthulhu punctuation settings are broken up into 4 modes.
 
 These modes are None, Some, Most and All.
 

@@ -45,12 +45,12 @@ msgstr ""
 
 #: C/index.page:3(info/title)
 msgctxt "text"
-msgid "Orca Screen Reader"
-msgstr "Bralnik zaslona Orca"
+msgid "Cthulhu Screen Reader"
+msgstr "Bralnik zaslona Cthulhu"
 
 #: C/index.page:4(info/title)
 msgctxt "link"
-msgid "Introduction to the <app>Orca</app> Screen Reader"
+msgid "Introduction to the <app>Cthulhu</app> Screen Reader"
 msgstr "Uvod v Bralnik zaslona <app>Orka</app>"
 
 #: C/index.page:6(credit/name) C/commands_bookmarks.page:12(credit/name)
@@ -148,7 +148,7 @@ msgstr "Creative Commons deljenje pod enakimi pogoji 3.0"
 #: C/index.page:13(page/title)
 msgid ""
 "<media type=\"image\" mime=\"image/png\" src=\"figures/cthulhu-logo.png\"> "
-"<app>Orca</app>'s logo </media> <app>Orca</app> Screen Reader"
+"<app>Cthulhu</app>'s logo </media> <app>Cthulhu</app> Screen Reader"
 msgstr ""
 "<media type=\"image\" mime=\"image/png\" src=\"figures/cthulhu-logo.png"
 "\"><app>Orkin</app> logotip </media>Bralnik zaslona <app>Orka</app>"
@@ -201,7 +201,7 @@ msgstr "Ukazi zaznamkov"
 
 #: C/commands_bookmarks.page:22(item/p)
 msgid ""
-"Save a bookmark to the numbered slot: <keyseq><key>Orca Modifier</key> "
+"Save a bookmark to the numbered slot: <keyseq><key>Cthulhu Modifier</key> "
 "<key>Alt</key><key>1</key></keyseq>-<key>6</key>"
 msgstr ""
 "Shrani zaznamek na oštevilčeno mesto: <keyseq><key>Pomožna tipka Orka</"
@@ -209,7 +209,7 @@ msgstr ""
 
 #: C/commands_bookmarks.page:28(item/p)
 msgid ""
-"Save the defined bookmarks for the application or page: <keyseq><key>Orca "
+"Save the defined bookmarks for the application or page: <keyseq><key>Cthulhu "
 "Modifier</key><key>Alt</key><key>B</key></keyseq>"
 msgstr ""
 "Shrani določene zaznamke za program ali stran<keyseq><key>Pomožna tipka "
@@ -217,7 +217,7 @@ msgstr ""
 
 #: C/commands_bookmarks.page:34(item/p)
 msgid ""
-"Go to a specific, numbered bookmark: <keyseq><key>Orca Modifier</key> "
+"Go to a specific, numbered bookmark: <keyseq><key>Cthulhu Modifier</key> "
 "<key>1</key></keyseq>-<key>6</key>"
 msgstr ""
 "Pojdi na določen, oštevilčen zaznamek: <keyseq><key>Pomožna tipka Orka</"
@@ -225,7 +225,7 @@ msgstr ""
 
 #: C/commands_bookmarks.page:40(item/p)
 msgid ""
-"Go to the previous bookmark for the application or page: <keyseq><key>Orca "
+"Go to the previous bookmark for the application or page: <keyseq><key>Cthulhu "
 "Modifier</key><key>Shift</key><key>B</key> </keyseq>"
 msgstr ""
 "Pojdi na predhodni zaznamek za program ali stran: <keyseq><key>Pomožna tipka "
@@ -234,7 +234,7 @@ msgstr ""
 #: C/commands_bookmarks.page:47(item/p)
 msgid ""
 "Go to the next/previous bookmark for the application or page: "
-"<keyseq><key>Orca Modifier</key><key>B</key></keyseq>"
+"<keyseq><key>Cthulhu Modifier</key><key>B</key></keyseq>"
 msgstr ""
 "Pojdite na naslednji/predhodni zaznamek za program ali stran: "
 "<keyseq><key>Pomožna tipka Orka</key><key>B</key></keyseq>"
@@ -270,7 +270,7 @@ msgstr "Ukazi Braillove pisave"
 
 #: C/commands_braille.page:20(page/p)
 msgid ""
-"The following commands allow you to control <app>Orca</app> from your "
+"The following commands allow you to control <app>Cthulhu</app> from your "
 "refreshable braille display rather than your keyboard:"
 msgstr ""
 "Naslednji ukazi vam omogočajo nadzor <app>Orke</app> iz vašega osvežljivega "
@@ -345,7 +345,7 @@ msgstr "Ukazi klepeta"
 #: C/commands_chat.page:20(page/p)
 msgid ""
 "The following commands can be used to access information in the instant "
-"messaging and internet relay chat clients supported by <app>Orca</app>. You "
+"messaging and internet relay chat clients supported by <app>Cthulhu</app>. You "
 "will notice that several of these commands are \"unbound.\" Please see <link "
 "xref=\"howto_key_bindings\">Modifying Keybindings</link> for information on "
 "how to bind these commands to keystrokes."
@@ -358,7 +358,7 @@ msgstr ""
 
 #: C/commands_chat.page:30(item/p)
 msgid ""
-"Present previous chat room messages: <keyseq><key>Orca Modifier</"
+"Present previous chat room messages: <keyseq><key>Cthulhu Modifier</"
 "key><key>F1</key></keyseq> through <key>F9</key>"
 msgstr ""
 "Prisotna predhodna sporočila klepetalnice: <keyseq><key>Pomožna tipka Orka</"
@@ -378,30 +378,30 @@ msgstr "Omogoči/onemogoči za sobo določene zgodovine: (Nedoločeno)"
 
 #: C/commands_controlling_cthulhu.page:5(info/title)
 msgctxt "sort"
-msgid "1. Controlling and Learning to Use Orca"
+msgid "1. Controlling and Learning to Use Cthulhu"
 msgstr "1. Nadziranje in učenje uporabe Orke"
 
 #: C/commands_controlling_cthulhu.page:6(info/title)
 msgctxt "link"
-msgid "Controlling and Learning to Use Orca"
+msgid "Controlling and Learning to Use Cthulhu"
 msgstr "Nadziranje in učenje uporabe Orke"
 
 #: C/commands_controlling_cthulhu.page:7(info/desc)
-msgid "Commands for interacting with <app>Orca</app>"
+msgid "Commands for interacting with <app>Cthulhu</app>"
 msgstr "Ukazi za sporazumevanje z <app>Orko</app>"
 
 #: C/commands_controlling_cthulhu.page:18(page/title)
-msgid "Controlling and Learning to Use Orca"
+msgid "Controlling and Learning to Use Cthulhu"
 msgstr "Nadziranje in učenje uporabe Orke"
 
 #: C/commands_controlling_cthulhu.page:20(section/title)
-msgid "Commands for Controlling <app>Orca</app>"
+msgid "Commands for Controlling <app>Cthulhu</app>"
 msgstr "Ukazi za nadziranje <app>Orke</app>"
 
 #: C/commands_controlling_cthulhu.page:21(section/p)
 msgid ""
-"The following commands can be used to get into <app>Orca</app>'s Preferences "
-"dialogs, quit <app>Orca</app>, and bypass <app>Orca</app> commands to avoid "
+"The following commands can be used to get into <app>Cthulhu</app>'s Preferences "
+"dialogs, quit <app>Cthulhu</app>, and bypass <app>Cthulhu</app> commands to avoid "
 "shortcut conflicts within the application being accessed."
 msgstr ""
 "Naslednje ukaze lahko uporabite za vstop v pogovorna okna Možnosti "
@@ -410,7 +410,7 @@ msgstr ""
 
 #: C/commands_controlling_cthulhu.page:28(item/p)
 msgid ""
-"<link xref=\"preferences\">Orca Preferences</link> dialog: <keyseq><key>Orca "
+"<link xref=\"preferences\">Cthulhu Preferences</link> dialog: <keyseq><key>Cthulhu "
 "Modifier</key><key>Space</key></keyseq>."
 msgstr ""
 "Pogovorno okno <link xref=\"preferences\">Možnosti Orke</link>: "
@@ -418,39 +418,39 @@ msgstr ""
 
 #: C/commands_controlling_cthulhu.page:34(item/p)
 msgid ""
-"Orca's Preferences dialog for the focused application: <keyseq><key>Ctrl</"
-"key><key>Orca Modifier</key><key>Space</key></keyseq>."
+"Cthulhu's Preferences dialog for the focused application: <keyseq><key>Ctrl</"
+"key><key>Cthulhu Modifier</key><key>Space</key></keyseq>."
 msgstr ""
 "Pogovorno okno možnosti Okre za program v žarišču: <keyseq><key>Ctrl</"
 "key><key>Pomožna tipka Orka</key><key>Preslednica</key></keyseq>."
 
 #: C/commands_controlling_cthulhu.page:40(item/p)
 msgid ""
-"Quit <app>Orca</app>: <keyseq><key>Orca Modifier</key><key>Q</key></keyseq>."
+"Quit <app>Cthulhu</app>: <keyseq><key>Cthulhu Modifier</key><key>Q</key></keyseq>."
 msgstr ""
 "Končanje <app>Orke</app>: <keyseq><key>Pomožna tipka Orka</key><key>Q</key></"
 "keyseq>."
 
 #: C/commands_controlling_cthulhu.page:46(item/p)
 msgid ""
-"Pass the next command on to the current application: <keyseq><key>Orca "
+"Pass the next command on to the current application: <keyseq><key>Cthulhu "
 "Modifier</key><key>BackSpace</key></keyseq>"
 msgstr ""
 "Podajanje naslednjega ukaza trenutnemu programu:  <keyseq><key>Pomožna tipka "
 "Orka</key><key>Vračalka</key></keyseq>"
 
 #: C/commands_controlling_cthulhu.page:54(section/title)
-msgid "Commands for Learning to Use <app>Orca</app>"
+msgid "Commands for Learning to Use <app>Cthulhu</app>"
 msgstr "Ukazi za učenje uporabe <app>Orke</app>"
 
 #: C/commands_controlling_cthulhu.page:55(section/p)
 #: C/howto_learn_modes.page:18(page/p)
 msgid ""
-"Orca has two modes for learning more about <app>Orca</app>'s commands: Learn "
-"Mode and List Shortcuts Mode. In Learn Mode, <app>Orca</app> will announce "
-"each keystroke you pressed along with any associated <app>Orca</app> command "
+"Cthulhu has two modes for learning more about <app>Cthulhu</app>'s commands: Learn "
+"Mode and List Shortcuts Mode. In Learn Mode, <app>Cthulhu</app> will announce "
+"each keystroke you pressed along with any associated <app>Cthulhu</app> command "
 "that keystroke is bound to. List Shortcuts Mode provides you with a list of "
-"all the <app>Orca</app> commands you can use."
+"all the <app>Cthulhu</app> commands you can use."
 msgstr ""
 "Orka ima dva načina za podrobnejše učenje o <app>Orkinih</app> ukazih:  "
 "način učenja in način seznama bližnjic. V načinu učenja bo <app>Orka</app> "
@@ -459,13 +459,13 @@ msgstr ""
 "zagotavlja seznam vseh ukazov <app>Orka</app>, ki jih lahko uporabite."
 
 #: C/commands_controlling_cthulhu.page:64(item/p)
-msgid "Enter learn mode: <keyseq><key>Orca Modifier</key><key>H</key></keyseq>"
+msgid "Enter learn mode: <keyseq><key>Cthulhu Modifier</key><key>H</key></keyseq>"
 msgstr ""
-"Vstop v način učenja:  <keyseq><key>Orca Modifier</key><key>H</key></keyseq> "
+"Vstop v način učenja:  <keyseq><key>Cthulhu Modifier</key><key>H</key></keyseq> "
 
 #: C/commands_controlling_cthulhu.page:70(item/p)
 msgid ""
-"Enter list shortcuts mode: <keyseq><key>Orca Modifier</key><key>H</key></"
+"Enter list shortcuts mode: <keyseq><key>Cthulhu Modifier</key><key>H</key></"
 "keyseq> (double-clicked)"
 msgstr ""
 "Vstop v način seznama bližnjic: <keyseq><key>Pomožna tipka Orka</key><key>H</"
@@ -497,7 +497,7 @@ msgstr "Ukazi razhroščevanja"
 #: C/commands_debugging.page:20(item/p)
 msgid ""
 "Report information on the currently active script: <keyseq><key>Ctrl</"
-"key><key>Alt</key><key>Orca Modifier</key> <key>Home</key></keyseq>"
+"key><key>Alt</key><key>Cthulhu Modifier</key> <key>Home</key></keyseq>"
 msgstr ""
 "Poročanje podrobnosti o trenutno dejavnem skriptu: <keyseq><key>Krmilka</"
 "key><key>Izmenjalka</key><key>Pomožna tipka Orka</key><key>Domov</key></"
@@ -505,7 +505,7 @@ msgstr ""
 
 #: C/commands_debugging.page:28(note/p)
 msgid ""
-"In order for the next three commands to be of use, <app>Orca</app> needs to "
+"In order for the next three commands to be of use, <app>Cthulhu</app> needs to "
 "be started from a virtual console or via gnome-terminal. Output is sent to "
 "the console only (i.e., it is not sent to speech or braille)."
 msgstr ""
@@ -516,17 +516,17 @@ msgstr ""
 #: C/commands_debugging.page:36(item/p)
 msgid ""
 "Print a debug listing of all known applications to the console where "
-"<app>Orca</app> is running: <keyseq> <key>Ctrl</key><key>Alt</key><key>Orca "
+"<app>Cthulhu</app> is running: <keyseq> <key>Ctrl</key><key>Alt</key><key>Cthulhu "
 "Modifier</key><key>End</key> </keyseq>"
 msgstr ""
 "Tisk podrobnosti razhroščevanja o vseh znanih programih v konzolo, v kateri "
-"teče <app>Orca</app>: <keyseq><key>Krmilka</key><key>Izmenjalka</"
+"teče <app>Cthulhu</app>: <keyseq><key>Krmilka</key><key>Izmenjalka</"
 "key><key>Pomožna tipka Orka</key><key>Konec</key></keyseq>"
 
 #: C/commands_debugging.page:45(item/p)
 msgid ""
 "Print debug information about the ancestry of the object with focus: "
-"<keyseq> <key>Ctrl</key><key>Alt</key><key>Orca Modifier</key><key>Page Up</"
+"<keyseq> <key>Ctrl</key><key>Alt</key><key>Cthulhu Modifier</key><key>Page Up</"
 "key> </keyseq>"
 msgstr ""
 "Tisk podrobnosti razhroščevanja o nadrejenih predmetih predmeta s "
@@ -536,7 +536,7 @@ msgstr ""
 #: C/commands_debugging.page:53(item/p)
 msgid ""
 "Print debug information about the hierarchy of the application with focus: "
-"<keyseq> <key>Ctrl</key><key>Alt</key><key>Orca Modifier</key><key>Page "
+"<keyseq> <key>Ctrl</key><key>Alt</key><key>Cthulhu Modifier</key><key>Page "
 "Down</key> </keyseq>"
 msgstr ""
 "Tisk podrobnosti razhroščevanja o hierarhiji programa s pozornostjo: "
@@ -545,12 +545,12 @@ msgstr ""
 
 #: C/commands_find.page:6(info/title)
 msgctxt "sort"
-msgid "2. Orca Find"
+msgid "2. Cthulhu Find"
 msgstr "2. Iskanje z Orko"
 
 #: C/commands_find.page:7(info/title)
 msgctxt "link"
-msgid "Orca Find"
+msgid "Cthulhu Find"
 msgstr "Iskanje z Orko"
 
 #: C/commands_find.page:8(info/desc)
@@ -558,12 +558,12 @@ msgid "Commands for searching window contents"
 msgstr "Ukazi za iskanje vsebine okna"
 
 #: C/commands_find.page:19(page/title)
-msgid "Orca Find Commands"
+msgid "Cthulhu Find Commands"
 msgstr "Orkini ukazi iskanja"
 
 #: C/commands_find.page:20(page/p)
 msgid ""
-"<app>Orca</app>'s <link xref=\"howto_cthulhu_find\">Find feature</link> allows "
+"<app>Cthulhu</app>'s <link xref=\"howto_cthulhu_find\">Find feature</link> allows "
 "you to search the <link xref=\"howto_flat_review\">Flat Review</link> "
 "context for elements located within the current window."
 msgstr ""
@@ -572,7 +572,7 @@ msgstr ""
 "pregleda</link> za predmete, ki se nahajajo v trenutnem oknu."
 
 #: C/commands_find.page:27(item/p)
-msgid "Open the <app>Orca</app> Find dialog:"
+msgid "Open the <app>Cthulhu</app> Find dialog:"
 msgstr "Odprita pogovorno okno iskanja <app>Orka</app>:"
 
 #: C/commands_find.page:30(item/p) C/howto_cthulhu_find.page:30(item/p)
@@ -581,7 +581,7 @@ msgstr "Namizni računalnik: <keyseq><key>NT Izbriši</key></keyseq>"
 
 #: C/commands_find.page:33(item/p) C/howto_cthulhu_find.page:33(item/p)
 msgid ""
-"Laptop: <keyseq><key>Orca Modifier</key><key>Left Bracket</key></keyseq>"
+"Laptop: <keyseq><key>Cthulhu Modifier</key><key>Left Bracket</key></keyseq>"
 msgstr ""
 "Prenosnik: <keyseq><key>Spremenilna tipka Orka</key><key>Levi uklepaj</key></"
 "keyseq> "
@@ -591,14 +591,14 @@ msgid "Move flat review to the next instance of a string:"
 msgstr "Premakni ploski pregled na naslednji primerek niza:"
 
 #: C/commands_find.page:41(item/p)
-msgid "Desktop: <keyseq><key>Orca Modifier</key><key>KP Delete</key></keyseq>"
+msgid "Desktop: <keyseq><key>Cthulhu Modifier</key><key>KP Delete</key></keyseq>"
 msgstr ""
 "Namizni računalnik: <keyseq><key>Spremenilna tipka Orka</key><key>KP "
 "Izbriši</key></keyseq>"
 
 #: C/commands_find.page:47(item/p)
 msgid ""
-"Laptop: <keyseq><key>Orca Modifier</key><key>Right Bracket</key></keyseq>"
+"Laptop: <keyseq><key>Cthulhu Modifier</key><key>Right Bracket</key></keyseq>"
 msgstr ""
 "Prenosnik: <keyseq><key>Spremenilna tipka Orka</key><key>Desni zaklepaj</"
 "key></keyseq>"
@@ -609,7 +609,7 @@ msgstr "Premakni ploski pregled na predhodni primerek niza:"
 
 #: C/commands_find.page:58(item/p)
 msgid ""
-"Desktop: <keyseq> <key>Orca Modifier</key><key>Shift</key><key>KP Delete</"
+"Desktop: <keyseq> <key>Cthulhu Modifier</key><key>Shift</key><key>KP Delete</"
 "key> </keyseq>"
 msgstr ""
 "Namizni računalnik: <keyseq><key>Spremenilna tipka Orka</key><key>Dvigalka</"
@@ -617,7 +617,7 @@ msgstr ""
 
 #: C/commands_find.page:66(item/p)
 msgid ""
-"Laptop: <keyseq> <key>Orca Modifier</key><key>Ctrl</key><key>Right Bracket</"
+"Laptop: <keyseq> <key>Cthulhu Modifier</key><key>Ctrl</key><key>Right Bracket</"
 "key> </keyseq>"
 msgstr ""
 "Prenosnik: <keyseq><key>Spremenilna tipka Orka</key><key>Krmilka</"
@@ -643,7 +643,7 @@ msgstr "Ukazi ploskega pregleda"
 
 #: C/commands_flat_review.page:20(page/p)
 msgid ""
-"Orca's <link xref=\"howto_flat_review\">Flat Review</link> commands are "
+"Cthulhu's <link xref=\"howto_flat_review\">Flat Review</link> commands are "
 "designed for spatially reviewing elements displayed on the screen. They also "
 "provide a means for reading the current line, word, and character when "
 "navigating in the text of a document."
@@ -662,14 +662,14 @@ msgid "First line (The \"home\" position):"
 msgstr "Prva vrstica (Položaj \"domov\"):"
 
 #: C/commands_flat_review.page:32(item/p)
-msgid "Desktop: <keyseq><key>Orca Modifier</key><key>KP 7</key></keyseq>"
+msgid "Desktop: <keyseq><key>Cthulhu Modifier</key><key>KP 7</key></keyseq>"
 msgstr ""
 "Namizni računalnik: <keyseq><key>Spremenilna tipka Orka</key><key>KP 7</"
 "key></keyseq>"
 
 #: C/commands_flat_review.page:33(item/p)
 msgid ""
-"Laptop: <keyseq><key>Orca Modifier</key><key>Ctrl</key><key>U</key></keyseq>"
+"Laptop: <keyseq><key>Cthulhu Modifier</key><key>Ctrl</key><key>U</key></keyseq>"
 msgstr ""
 "Prenosnik: <keyseq><key>Spremenilna tipka Orka</key><key>Ctrl</key><key>U</"
 "key></keyseq>"
@@ -683,7 +683,7 @@ msgid "Desktop: <keyseq><key>KP 7</key></keyseq>"
 msgstr "Namizje: <keyseq><key>KP 7</key></keyseq>"
 
 #: C/commands_flat_review.page:40(item/p)
-msgid "Laptop: <keyseq><key>Orca Modifier</key><key>U</key></keyseq>"
+msgid "Laptop: <keyseq><key>Cthulhu Modifier</key><key>U</key></keyseq>"
 msgstr ""
 "Prenosnik: <keyseq><key>Spremenilna tipka Orka</key><key>U</key></keyseq>"
 
@@ -696,7 +696,7 @@ msgid "Desktop: <keyseq><key>KP 8</key></keyseq>"
 msgstr "Namizje: <keyseq><key>KP 8</key></keyseq>"
 
 #: C/commands_flat_review.page:47(item/p) C/commands_reading.page:54(item/p)
-msgid "Laptop: <keyseq><key>Orca Modifier</key><key>I</key></keyseq>"
+msgid "Laptop: <keyseq><key>Cthulhu Modifier</key><key>I</key></keyseq>"
 msgstr ""
 "Prenosnik: <keyseq><key>Spremenilna tipka Orka</key><key>I</key></keyseq>"
 
@@ -711,7 +711,7 @@ msgstr ""
 
 #: C/commands_flat_review.page:53(item/p)
 msgid ""
-"Laptop: <keyseq><key>Orca Modifier</key><key>I</key></keyseq> (double-"
+"Laptop: <keyseq><key>Cthulhu Modifier</key><key>I</key></keyseq> (double-"
 "clicked)"
 msgstr ""
 "Prenosnik: <keyseq><key>Spremenilna tipka Orka</key><key>I</key></keyseq> "
@@ -728,7 +728,7 @@ msgstr ""
 
 #: C/commands_flat_review.page:59(item/p)
 msgid ""
-"Laptop: <keyseq><key>Orca Modifier</key><key>I</key></keyseq> (triple-"
+"Laptop: <keyseq><key>Cthulhu Modifier</key><key>I</key></keyseq> (triple-"
 "clicked)"
 msgstr ""
 "Prenosnik: <keyseq><key>Spremenilna tipka Orka</key><key>I</key></keyseq> "
@@ -743,7 +743,7 @@ msgid "Desktop: <keyseq><key>KP 9</key></keyseq>"
 msgstr "Namizje: <keyseq><key>KP 9</key></keyseq>"
 
 #: C/commands_flat_review.page:65(item/p)
-msgid "Laptop: <keyseq><key>Orca Modifier</key><key>O</key></keyseq>"
+msgid "Laptop: <keyseq><key>Cthulhu Modifier</key><key>O</key></keyseq>"
 msgstr ""
 "Prenosnik: <keyseq><key>Spremenilna tipka Orka</key><key>O</key></keyseq>"
 
@@ -752,14 +752,14 @@ msgid "Last line (The \"end\" position):"
 msgstr "Zadnja vrstica (Položaj \"konec\"):"
 
 #: C/commands_flat_review.page:70(item/p)
-msgid "Desktop: <keyseq><key>Orca Modifier</key><key>KP 9</key></keyseq>"
+msgid "Desktop: <keyseq><key>Cthulhu Modifier</key><key>KP 9</key></keyseq>"
 msgstr ""
 "Namizni računalnik: <keyseq><key>Spremenilna tipka Orka</key><key>KP 9</"
 "key></keyseq>"
 
 #: C/commands_flat_review.page:71(item/p)
 msgid ""
-"Laptop: <keyseq><key>Orca Modifier</key><key>Ctrl</key><key>O</key></keyseq>"
+"Laptop: <keyseq><key>Cthulhu Modifier</key><key>Ctrl</key><key>O</key></keyseq>"
 msgstr ""
 "Prenosnik: <keyseq><key>Spremenilna tipka Orka</key><key>Ctrl</key><key>O</"
 "key></keyseq>"
@@ -773,14 +773,14 @@ msgid "Word above:"
 msgstr "Beseda zgoraj:"
 
 #: C/commands_flat_review.page:81(item/p)
-msgid "Desktop: <keyseq><key>Orca Modifier</key><key>KP 4</key></keyseq>"
+msgid "Desktop: <keyseq><key>Cthulhu Modifier</key><key>KP 4</key></keyseq>"
 msgstr ""
 "Namizni računalnik: <keyseq><key>Spremenilna tipka Orka</key><key>KP 4</"
 "key></keyseq>"
 
 #: C/commands_flat_review.page:82(item/p)
 msgid ""
-"Laptop: <keyseq><key>Orca Modifier</key><key>Ctrl</key><key>J</key></keyseq>"
+"Laptop: <keyseq><key>Cthulhu Modifier</key><key>Ctrl</key><key>J</key></keyseq>"
 msgstr ""
 "Prenosnik: <keyseq><key>Spremenilna tipka Orka</key><key>Ctrl</key><key>J</"
 "key></keyseq>"
@@ -794,7 +794,7 @@ msgid "Desktop: <keyseq><key>KP 4</key></keyseq>"
 msgstr "Namizje: <keyseq><key>KP 4</key></keyseq>"
 
 #: C/commands_flat_review.page:88(item/p)
-msgid "Laptop: <keyseq><key>Orca Modifier</key><key>J</key></keyseq>"
+msgid "Laptop: <keyseq><key>Cthulhu Modifier</key><key>J</key></keyseq>"
 msgstr ""
 "Prenosnik: <keyseq><key>Spremenilna tipka Orka</key><key>J</key></keyseq>"
 
@@ -807,7 +807,7 @@ msgid "Desktop: <keyseq><key>KP 5</key></keyseq>"
 msgstr "Namizje: <keyseq><key>KP 5</key></keyseq>"
 
 #: C/commands_flat_review.page:94(item/p) C/commands_reading.page:69(item/p)
-msgid "Laptop: <keyseq><key>Orca Modifier</key><key>K</key></keyseq>"
+msgid "Laptop: <keyseq><key>Cthulhu Modifier</key><key>K</key></keyseq>"
 msgstr ""
 "Prenosnik: <keyseq><key>Spremenilna tipka Orka</key><key>K</key></keyseq>"
 
@@ -822,7 +822,7 @@ msgstr ""
 
 #: C/commands_flat_review.page:100(item/p) C/commands_reading.page:84(item/p)
 msgid ""
-"Laptop: <keyseq><key>Orca Modifier</key><key>K</key></keyseq> (double-"
+"Laptop: <keyseq><key>Cthulhu Modifier</key><key>K</key></keyseq> (double-"
 "clicked)"
 msgstr ""
 "Prenosnik: <keyseq><key>Spremenilna tipka Orka</key><key>K</key></keyseq> "
@@ -839,7 +839,7 @@ msgstr ""
 
 #: C/commands_flat_review.page:106(item/p) C/commands_reading.page:100(item/p)
 msgid ""
-"Laptop: <keyseq><key>Orca Modifier</key><key>K</key></keyseq> (triple-"
+"Laptop: <keyseq><key>Cthulhu Modifier</key><key>K</key></keyseq> (triple-"
 "clicked)"
 msgstr ""
 "Prenosnik: <keyseq><key>Spremenilna tipka Orka</key><key>K</key></keyseq> "
@@ -854,7 +854,7 @@ msgid "Desktop: <keyseq><key>KP 6</key></keyseq>"
 msgstr "Namizje: <keyseq><key>KP 6</key></keyseq>"
 
 #: C/commands_flat_review.page:112(item/p)
-msgid "Laptop: <keyseq><key>Orca Modifier</key><key>L</key></keyseq>"
+msgid "Laptop: <keyseq><key>Cthulhu Modifier</key><key>L</key></keyseq>"
 msgstr ""
 "Prenosnik: <keyseq><key>Spremenilna tipka Orka</key><key>L</key></keyseq>"
 
@@ -863,14 +863,14 @@ msgid "Word below:"
 msgstr "Beseda spodaj:"
 
 #: C/commands_flat_review.page:117(item/p)
-msgid "Desktop: <keyseq><key>Orca Modifier</key><key>KP 6</key></keyseq>"
+msgid "Desktop: <keyseq><key>Cthulhu Modifier</key><key>KP 6</key></keyseq>"
 msgstr ""
 "Namizni računalnik: <keyseq><key>Spremenilna tipka Orka</key><key>KP 6</"
 "key></keyseq>"
 
 #: C/commands_flat_review.page:118(item/p)
 msgid ""
-"Laptop: <keyseq><key>Orca Modifier</key><key>Ctrl</key><key>L</key></keyseq>"
+"Laptop: <keyseq><key>Cthulhu Modifier</key><key>Ctrl</key><key>L</key></keyseq>"
 msgstr ""
 "Prenosnik: <keyseq><key>Spremenilna tipka Orka</key><key>Ctrl</key><key>L</"
 "key></keyseq>"
@@ -888,7 +888,7 @@ msgid "Desktop: <keyseq><key>KP 1</key></keyseq>"
 msgstr "Namizje: <keyseq><key>KP 1</key></keyseq>"
 
 #: C/commands_flat_review.page:129(item/p)
-msgid "Laptop: <keyseq><key>Orca Modifier</key><key>M</key></keyseq>"
+msgid "Laptop: <keyseq><key>Cthulhu Modifier</key><key>M</key></keyseq>"
 msgstr ""
 "Prenosnik: <keyseq><key>Spremenilna tipka Orka</key><key>M</key></keyseq>"
 
@@ -901,7 +901,7 @@ msgid "Desktop: <keyseq><key>KP 2</key></keyseq>"
 msgstr "Namizje: <keyseq><key>KP 2</key></keyseq>"
 
 #: C/commands_flat_review.page:135(item/p) C/commands_reading.page:116(item/p)
-msgid "Laptop: <keyseq><key>Orca Modifier</key><key>Comma</key></keyseq>"
+msgid "Laptop: <keyseq><key>Cthulhu Modifier</key><key>Comma</key></keyseq>"
 msgstr ""
 "Prenosnik: <keyseq><key>Spremenilna tipka Orka</key><key>Vejica</key></"
 "keyseq>"
@@ -916,7 +916,7 @@ msgstr "Namizje: <keyseq><key>KP 2</key></keyseq> (dvakrat kliknjeno)"
 
 #: C/commands_flat_review.page:141(item/p) C/commands_reading.page:131(item/p)
 msgid ""
-"Laptop: <keyseq><key>Orca Modifier</key><key>Comma</key></keyseq> (double-"
+"Laptop: <keyseq><key>Cthulhu Modifier</key><key>Comma</key></keyseq> (double-"
 "clicked)"
 msgstr ""
 "Prenosnik: <keyseq><key>Spremenilna tipka Orka</key><key>Vejica</key></"
@@ -933,7 +933,7 @@ msgstr ""
 
 #: C/commands_flat_review.page:147(item/p) C/commands_reading.page:147(item/p)
 msgid ""
-"Laptop: <keyseq><key>Orca Modifier</key><key>Comma</key></keyseq> (triple-"
+"Laptop: <keyseq><key>Cthulhu Modifier</key><key>Comma</key></keyseq> (triple-"
 "clicked)"
 msgstr ""
 "Prenosnik: <keyseq><key>Spremenilna tipka Orka</key><key>Vejica</key></"
@@ -948,7 +948,7 @@ msgid "Desktop: <keyseq><key>KP 3</key></keyseq>"
 msgstr "Namizje: <keyseq><key>KP 3</key></keyseq>"
 
 #: C/commands_flat_review.page:153(item/p)
-msgid "Laptop: <keyseq><key>Orca Modifier</key><key>Period</key></keyseq>"
+msgid "Laptop: <keyseq><key>Cthulhu Modifier</key><key>Period</key></keyseq>"
 msgstr ""
 "Prenosnik: <keyseq><key>Spremenilna tipka Orka</key><key>Pika</key></keyseq>"
 
@@ -957,14 +957,14 @@ msgid "Last character on current line:"
 msgstr "Zadnji znak v trenutni vrstici:"
 
 #: C/commands_flat_review.page:158(item/p)
-msgid "Desktop: <keyseq><key>Orca Modifier</key><key>KP 1</key></keyseq>"
+msgid "Desktop: <keyseq><key>Cthulhu Modifier</key><key>KP 1</key></keyseq>"
 msgstr ""
 "Namizni računalnik: <keyseq><key>Spremenilna tipka Orka</key><key>KP 1</"
 "key></keyseq>"
 
 #: C/commands_flat_review.page:159(item/p)
 msgid ""
-"Laptop: <keyseq><key>Orca Modifier</key><key>Ctrl</key><key>M</key></keyseq>"
+"Laptop: <keyseq><key>Cthulhu Modifier</key><key>Ctrl</key><key>M</key></keyseq>"
 msgstr ""
 "Prenosnik: <keyseq><key>Spremenilna tipka Orka</key><key>Ctrl</key><key>M</"
 "key></keyseq>"
@@ -979,13 +979,13 @@ msgstr "Preklopi ploski pregled (osveži vsebino ploskega pregleda):"
 
 #: C/commands_flat_review.page:169(item/p)
 msgid ""
-"Desktop: <keyseq><key>Orca Modifier</key><key>KP Subtract</key></keyseq>"
+"Desktop: <keyseq><key>Cthulhu Modifier</key><key>KP Subtract</key></keyseq>"
 msgstr ""
 "Namizje: <keyseq><key>Spremenilna tipka Orka</key><key>KP Odštej</key></"
 "keyseq>"
 
 #: C/commands_flat_review.page:170(item/p)
-msgid "Laptop: <keyseq><key>Orca Modifier</key><key>P</key></keyseq>"
+msgid "Laptop: <keyseq><key>Cthulhu Modifier</key><key>P</key></keyseq>"
 msgstr ""
 "Prenosnik: <keyseq><key>Spremenilna tipka Orka</key><key>P</key></keyseq> "
 
@@ -994,14 +994,14 @@ msgid "Review current item/widget:"
 msgstr "Pregled trenutnega predmeta/gradnika:"
 
 #: C/commands_flat_review.page:175(item/p)
-msgid "Desktop: <keyseq><key>Orca Modifier</key><key>KP 5</key></keyseq>"
+msgid "Desktop: <keyseq><key>Cthulhu Modifier</key><key>KP 5</key></keyseq>"
 msgstr ""
 "Namizni računalnik: <keyseq><key>Spremenilna tipka Orka</key><key>KP 5</"
 "key></keyseq> "
 
 #: C/commands_flat_review.page:176(item/p)
 msgid ""
-"Laptop: <keyseq><key>Orca Modifier</key><key>Ctrl</key><key>K</key></keyseq>"
+"Laptop: <keyseq><key>Cthulhu Modifier</key><key>Ctrl</key><key>K</key></keyseq>"
 msgstr ""
 "Prenosnik: <keyseq><key>Spremenilna tipka Orka</key><key>Ctrl</key><key>K</"
 "key></keyseq>"
@@ -1030,7 +1030,7 @@ msgstr "Ukazi samodejno posodobljenega predela"
 
 #: C/commands_live_regions.page:23(item/p)
 msgid ""
-"Monitor live regions: <keyseq><key>Orca Modifier</key><key>Shift</"
+"Monitor live regions: <keyseq><key>Cthulhu Modifier</key><key>Shift</"
 "key><key>Backslash</key></keyseq>"
 msgstr ""
 "Nadziraj samodejno posodobljena področja: <keyseq><key>Spremenilna tipka "
@@ -1069,7 +1069,7 @@ msgstr ""
 
 #: C/commands_live_regions.page:52(item/p)
 msgid ""
-"Review live region announcements: <keyseq><key>Orca Modifier</key><key>F1</"
+"Review live region announcements: <keyseq><key>Cthulhu Modifier</key><key>F1</"
 "key></keyseq> through <key>F9</key>"
 msgstr ""
 "Pregled oznanitev samodejno posodobljenih področij: <keyseq><key>Spremenilna "
@@ -1095,7 +1095,7 @@ msgstr "Ukazi povezani z miško/kazalnikom"
 
 #: C/commands_mouse.page:21(page/p)
 msgid ""
-"<app>Orca</app> provides several commands which can be used to manipulate "
+"<app>Cthulhu</app> provides several commands which can be used to manipulate "
 "the mouse pointer and read the contents under it. All of the commands are "
 "\"bound\" to keystrokes with one exception: Toggling Mouse Review Mode. "
 "Please see <link xref=\"howto_key_bindings\">Modifying Keybindings</link> "
@@ -1112,7 +1112,7 @@ msgid ""
 "In the list that follows, you will see several references to \"KP\". All \"KP"
 "\" keys are located on the numeric keypad. You will also notice that there "
 "are different keystrokes depending upon whether you are using a desktop or a "
-"laptop -- or more accurately, whether you are using <app>Orca</app>'s "
+"laptop -- or more accurately, whether you are using <app>Cthulhu</app>'s "
 "Desktop keyboard layout or its Laptop keyboard layout. For additional "
 "information, please see the <link xref=\"howto_keyboard_layout\">Keyboard "
 "Layout</link> topic."
@@ -1134,7 +1134,7 @@ msgid "Desktop: <keyseq><key>KP Divide</key></keyseq>"
 msgstr "Namizje: <keyseq><key>NT Deli</key></keyseq>"
 
 #: C/commands_mouse.page:44(item/p)
-msgid "Laptop: <keyseq><key>Orca Modifier</key><key>7</key></keyseq>"
+msgid "Laptop: <keyseq><key>Cthulhu Modifier</key><key>7</key></keyseq>"
 msgstr ""
 "Prenosnik: <keyseq><key>Spremenilna tipka Orka</key><key>7</key></keyseq>"
 
@@ -1147,7 +1147,7 @@ msgid "Desktop: <keyseq><key>KP Multiply</key></keyseq>"
 msgstr "Namizje: <keyseq><key>NT Množi</key></keyseq>"
 
 #: C/commands_mouse.page:51(item/p)
-msgid "Laptop: <keyseq><key>Orca Modifier</key><key>8</key></keyseq>"
+msgid "Laptop: <keyseq><key>Cthulhu Modifier</key><key>8</key></keyseq>"
 msgstr ""
 "Prenosnik: <keyseq><key>Spremenilna tipka Orka</key><key>8</key></keyseq>"
 
@@ -1156,12 +1156,12 @@ msgid "Route pointer to current item:"
 msgstr "Premakni kazalnik na trenutni predmet:"
 
 #: C/commands_mouse.page:57(item/p)
-msgid "Desktop: <keyseq><key>Orca Modifier</key><key>KP Divide</key></keyseq>"
+msgid "Desktop: <keyseq><key>Cthulhu Modifier</key><key>KP Divide</key></keyseq>"
 msgstr ""
 "Namizje: <keyseq><key>Spremenilna tipka Orka</key><key>NT Deli</key></keyseq>"
 
 #: C/commands_mouse.page:58(item/p)
-msgid "Laptop: <keyseq><key>Orca Modifier</key><key>9</key></keyseq>"
+msgid "Laptop: <keyseq><key>Cthulhu Modifier</key><key>9</key></keyseq>"
 msgstr ""
 "Prenosnik: <keyseq><key>Spremenilna tipka Orka</key><key>9</key></keyseq>"
 
@@ -1171,13 +1171,13 @@ msgstr "Premakni žarišče v ali stran od trenutne miške preko (le splet):"
 
 #: C/commands_mouse.page:64(item/p)
 msgid ""
-"Desktop: <keyseq><key>Orca Modifier</key><key>KP Multiply</key></keyseq>"
+"Desktop: <keyseq><key>Cthulhu Modifier</key><key>KP Multiply</key></keyseq>"
 msgstr ""
 "Namizje: <keyseq><key>Spremenilna tipka Orka</key><key>NT Množi</key></"
 "keyseq>"
 
 #: C/commands_mouse.page:65(item/p)
-msgid "Laptop: <keyseq><key>Orca Modifier</key><key>0</key></keyseq>"
+msgid "Laptop: <keyseq><key>Cthulhu Modifier</key><key>0</key></keyseq>"
 msgstr ""
 "Prenosnik: <keyseq><key>Spremenilna tipka Orka</key><key>0</key></keyseq>"
 
@@ -1187,7 +1187,7 @@ msgstr "Omogoči/onemogoči način pregleda miške: (Nedoločeno)"
 
 #: C/commands.page:5(info/title)
 msgctxt "sort"
-msgid "4. <app>Orca</app>'s Commands"
+msgid "4. <app>Cthulhu</app>'s Commands"
 msgstr "4. Ukazi <app>Orke</app>"
 
 #: C/commands.page:6(info/title)
@@ -1196,7 +1196,7 @@ msgid "Commands"
 msgstr "Ukazi"
 
 #: C/commands.page:15(page/title)
-msgid "<app>Orca</app>'s Commands"
+msgid "<app>Cthulhu</app>'s Commands"
 msgstr "Ukazi <app>Orke</app>"
 
 #: C/commands.page:20(section/title)
@@ -1236,7 +1236,7 @@ msgstr "Branje ukazov"
 #: C/commands_reading.page:22(page/p)
 msgid ""
 "In addition to the caret navigation commands which are part of GNOME, "
-"<app>Orca</app> provides a number of commands which you can use to read a "
+"<app>Cthulhu</app> provides a number of commands which you can use to read a "
 "document."
 msgstr ""
 "Poleg ukazov krmarjenja kazalke, ki so del GNOME, <app>Orka</app> zagotavlja "
@@ -1247,7 +1247,7 @@ msgid ""
 "In the lists that follow, you will see several references to \"KP\". All \"KP"
 "\" keys are located on the numeric keypad. You will also notice that there "
 "are different keystrokes depending upon whether you are using a desktop or a "
-"laptop -- or more accurately, whether you are using <app>Orca</app>'s "
+"laptop -- or more accurately, whether you are using <app>Cthulhu</app>'s "
 "Desktop keyboard layout or its Laptop keyboard layout. For additional "
 "information, please see the <link xref=\"howto_keyboard_layout\">Keyboard "
 "Layout</link> topic."
@@ -1266,7 +1266,7 @@ msgstr "Branje vašega trenutnega mesta"
 
 #: C/commands_reading.page:40(section/p)
 msgid ""
-"The following <app>Orca</app> <link xref=\"commands_flat_review\">Flat "
+"The following <app>Cthulhu</app> <link xref=\"commands_flat_review\">Flat "
 "Review Commands</link> can be used to read your current location:"
 msgstr ""
 "Za branje svojega trenutnega mesta lahko uporabite naslednje <app>Orkine</"
@@ -1306,7 +1306,7 @@ msgstr "Reci vse"
 
 #: C/commands_reading.page:158(section/p)
 msgid ""
-"Orca's Say All command will cause <app>Orca</app> to speak the entire "
+"Cthulhu's Say All command will cause <app>Cthulhu</app> to speak the entire "
 "document beginning from your current location."
 msgstr ""
 "Orkin ukaz Reci vse določi, da <app>Orka</app> izgovori celoten dokument od "
@@ -1317,7 +1317,7 @@ msgid "Desktop: <key>KP Plus</key>"
 msgstr "Namizni računalnik: <key>KP plus</key>"
 
 #: C/commands_reading.page:167(item/p)
-msgid "Laptop: <keyseq><key>Orca Modifier</key><key>Semicolon</key></keyseq>"
+msgid "Laptop: <keyseq><key>Cthulhu Modifier</key><key>Semicolon</key></keyseq>"
 msgstr ""
 "Prenosnik: <keyseq><key>Spremenilna tipka Orka</key><key>Podpičje</key></"
 "keyseq>"
@@ -1328,10 +1328,10 @@ msgstr "Atributi besedila in izbranega besedila"
 
 #: C/commands_reading.page:175(section/p)
 msgid ""
-"Orca has a dedicated command for obtaining the attributes of the text at the "
-"caret location. In addition, if you use <app>Orca</app>'s Where Am I "
+"Cthulhu has a dedicated command for obtaining the attributes of the text at the "
+"caret location. In addition, if you use <app>Cthulhu</app>'s Where Am I "
 "commands from within a text object in which text has been selected, "
-"<app>Orca</app> will announce the selected text."
+"<app>Cthulhu</app> will announce the selected text."
 msgstr ""
 "Orka ima namenski ukaz za pridobivanje atributov besedila na mestu kazalke. "
 "Poleg tega lahko v predmetu besedila v katerem je bilo izbrano besedilo "
@@ -1340,7 +1340,7 @@ msgstr ""
 
 #: C/commands_reading.page:183(item/p)
 msgid ""
-"Present the text attributes: <keyseq><key>Orca Modifier</key><key>F</key></"
+"Present the text attributes: <keyseq><key>Cthulhu Modifier</key><key>F</key></"
 "keyseq>"
 msgstr ""
 "Predstavi atribute besedila: <keyseq><key>Spremenilna tipka Orka</"
@@ -1355,7 +1355,7 @@ msgid "Desktop: <key>KP Enter</key>"
 msgstr "Namizje: <key>Vnos KP</key>"
 
 #: C/commands_reading.page:197(item/p) C/commands_where_am_i.page:37(item/p)
-msgid "Laptop: <keyseq><key>Orca Modifier</key><key>Return</key></keyseq>"
+msgid "Laptop: <keyseq><key>Cthulhu Modifier</key><key>Return</key></keyseq>"
 msgstr ""
 "Prenosnik: <keyseq><key>Spremenilna tipka</key><key>Vnosna tipka</key></"
 "keyseq>"
@@ -1370,7 +1370,7 @@ msgstr "Namizni računalnik: <key>KP Vnosna tipka</key> (dvakrat kliknjeno)"
 
 #: C/commands_reading.page:212(item/p) C/commands_where_am_i.page:48(item/p)
 msgid ""
-"Laptop: <keyseq><key>Orca Modifier</key><key>Return</key></keyseq> (double-"
+"Laptop: <keyseq><key>Cthulhu Modifier</key><key>Return</key></keyseq> (double-"
 "clicked)"
 msgstr ""
 "Prenosnik: <keyseq><key>Spremenilna tipka Orka</key><key>Vnosna tipka</key></"
@@ -1388,7 +1388,7 @@ msgid "Speech"
 msgstr "Govor"
 
 #: C/commands_speech_settings.page:8(info/desc)
-msgid "Commands for customizing <app>Orca</app>'s output"
+msgid "Commands for customizing <app>Cthulhu</app>'s output"
 msgstr "Ukazi za prilagajanje <app>Orkinega</app> izhoda"
 
 #: C/commands_speech_settings.page:19(page/title)
@@ -1397,7 +1397,7 @@ msgstr "Ukazi nastavitev govora"
 
 #: C/commands_speech_settings.page:20(page/p)
 msgid ""
-"The following commands can be used to customize <app>Orca</app>'s speech "
+"The following commands can be used to customize <app>Cthulhu</app>'s speech "
 "output. You will notice that a number of these commands are \"unbound.\" "
 "Please see <link xref=\"howto_key_bindings\">Modifying Keybindings</link> "
 "for information on how to bind these commands to keystrokes."
@@ -1409,14 +1409,14 @@ msgstr ""
 
 #: C/commands_speech_settings.page:29(item/p)
 msgid ""
-"Enable/disable speech: <keyseq><key>Orca Modifier</key><key>S</key></keyseq>"
+"Enable/disable speech: <keyseq><key>Cthulhu Modifier</key><key>S</key></keyseq>"
 msgstr ""
 "Omogoči/onemogoči govor: <keyseq><key>Spremenilna tipka Orka</key><key>S</"
 "key></keyseq>"
 
 #: C/commands_speech_settings.page:34(item/p) C/commands_table.page:51(item/p)
 msgid ""
-"Toggle between cell and row reading in a table: <keyseq><key>Orca Modifier</"
+"Toggle between cell and row reading in a table: <keyseq><key>Cthulhu Modifier</"
 "key><key>F11</key></keyseq>"
 msgstr ""
 "Preklopite med branjem celice in vrstice v razpredelnici: "
@@ -1471,7 +1471,7 @@ msgstr "Ukazi strukturnega krmarjenja"
 #: C/commands_structural_navigation.page:20(page/p)
 msgid ""
 "The following commands can be used to navigate by headings, links, and other "
-"elements found in applications for which <app>Orca</app> provides structural "
+"elements found in applications for which <app>Cthulhu</app> provides structural "
 "navigation support."
 msgstr ""
 "Naslednje ukaze lahko uporabite za krmarjenje po glavah, povezavah in drugih "
@@ -1480,7 +1480,7 @@ msgstr ""
 
 #: C/commands_structural_navigation.page:27(item/p)
 msgid ""
-"Enable/disable Structural Navigation keys: <keyseq><key>Orca Modifier</"
+"Enable/disable Structural Navigation keys: <keyseq><key>Cthulhu Modifier</"
 "key><key>Z</key></keyseq>"
 msgstr ""
 "Onomogoči/onemogoči tipke strukturnega krmarjenja: <keyseq><key>Spremenilna "
@@ -1552,8 +1552,8 @@ msgstr "Obrazci"
 
 #: C/commands_structural_navigation.page:91(item/p)
 msgid ""
-"Next and previous form field: <keyseq><key>Orca Modifier</key><key>Tab</"
-"key></keyseq> and <keyseq><key>Orca Modifier</key><key>Shift</key><key>Tab</"
+"Next and previous form field: <keyseq><key>Cthulhu Modifier</key><key>Tab</"
+"key></keyseq> and <keyseq><key>Cthulhu Modifier</key><key>Shift</key><key>Tab</"
 "key></keyseq>"
 msgstr ""
 "Naslednje in predhodno polje obrazca: <keyseq><key>Spremenilna tipka Orka</"
@@ -1602,8 +1602,8 @@ msgstr ""
 
 #: C/commands_structural_navigation.page:133(item/p)
 msgid ""
-"Next and previous object (to exit field): <keyseq><key>Orca Modifier</"
-"key><key>Right</key></keyseq> and <keyseq><key>Orca Modifier</key><key>Left</"
+"Next and previous object (to exit field): <keyseq><key>Cthulhu Modifier</"
+"key><key>Right</key></keyseq> and <keyseq><key>Cthulhu Modifier</key><key>Left</"
 "key></keyseq>"
 msgstr ""
 "Naslednji in predhodni predmet (za izhod iz polja): <keyseq><key>Spremenilna "
@@ -1786,7 +1786,7 @@ msgstr "Ukazi krmarjenja po razpredelnicah"
 
 #: C/commands_table.page:20(page/p)
 msgid ""
-"Orca's support for navigation by table cell is part of its <link xref="
+"Cthulhu's support for navigation by table cell is part of its <link xref="
 "\"commands_structural_navigation#tables\">Structural Navigation commands</"
 "link>. In addition you can:"
 msgstr ""
@@ -1796,7 +1796,7 @@ msgstr ""
 
 #: C/commands_table.page:27(item/p)
 msgid ""
-"Set dynamic row headers to current column: <keyseq><key>Orca Modifier</"
+"Set dynamic row headers to current column: <keyseq><key>Cthulhu Modifier</"
 "key><key>C</key></keyseq>"
 msgstr ""
 "Nastavite dinamične glave vrstic za trenuten stolpec: "
@@ -1804,7 +1804,7 @@ msgstr ""
 
 #: C/commands_table.page:33(item/p)
 msgid ""
-"Set dynamic column headers to current row: <keyseq><key>Orca Modifier</"
+"Set dynamic column headers to current row: <keyseq><key>Cthulhu Modifier</"
 "key><key>R</key></keyseq>"
 msgstr ""
 "Nastavite dinamične vrstice stolpcev za trenutno vrstico: "
@@ -1812,7 +1812,7 @@ msgstr ""
 
 #: C/commands_table.page:39(item/p)
 msgid ""
-"Clear dynamic row headers: <keyseq><key>Orca Modifier</key><key>C</key></"
+"Clear dynamic row headers: <keyseq><key>Cthulhu Modifier</key><key>C</key></"
 "keyseq> (double-clicked)"
 msgstr ""
 "Počistite dinamične glave vrstci: <keyseq><key>Spremenilna tipka Orka</"
@@ -1820,7 +1820,7 @@ msgstr ""
 
 #: C/commands_table.page:45(item/p)
 msgid ""
-"Clear dynamic column headers: <keyseq><key>Orca Modifier</key><key>R</key></"
+"Clear dynamic column headers: <keyseq><key>Cthulhu Modifier</key><key>R</key></"
 "keyseq> (double-clicked)"
 msgstr ""
 "Počistite dinamične glave stolpcev: <keyseq><key>Spremenilna tipka Orka</"
@@ -1857,13 +1857,13 @@ msgid "Obtaining the Time and Date"
 msgstr "Pridobivanje datuma in časa"
 
 #: C/commands_time_date_notifications.page:28(item/p)
-msgid "Present the time: <keyseq><key>Orca Modifier</key><key>T</key></keyseq>"
+msgid "Present the time: <keyseq><key>Cthulhu Modifier</key><key>T</key></keyseq>"
 msgstr ""
 "Predstavi čas: <keyseq><key>Spremenilna tipka Orka</key><key>T</key></keyseq>"
 
 #: C/commands_time_date_notifications.page:33(item/p)
 msgid ""
-"Present the date: <keyseq><key>Orca Modifier</key><key>T</key></keyseq> "
+"Present the date: <keyseq><key>Cthulhu Modifier</key><key>T</key></keyseq> "
 "(double-clicked)"
 msgstr ""
 "Predstavi datum: <keyseq><key>Spremenilna tipka Orka</key><key>T</key></"
@@ -1875,7 +1875,7 @@ msgstr "Pregled sporočil obvestil "
 
 #: C/commands_time_date_notifications.page:42(section/p)
 msgid ""
-"Orca has three unbound commands for accessing previously-displayed <link "
+"Cthulhu has three unbound commands for accessing previously-displayed <link "
 "xref=\"howto_notifications\">notification messages</link>. Please see <link "
 "xref=\"howto_key_bindings\">Modifying Keybindings</link> for information on "
 "how to bind these commands to keystrokes."
@@ -1917,11 +1917,11 @@ msgstr "Ukazi opravila kje sem"
 
 #: C/commands_where_am_i.page:20(page/p)
 msgid ""
-"<app>Orca</app>'s Where Am I feature gives you context-sensitive details "
+"<app>Cthulhu</app>'s Where Am I feature gives you context-sensitive details "
 "about your present location. For instance, in tables, Where Am I will give "
 "you details about the table cell you are in, but in text it will present the "
 "current line along with any text which happens to be selected. The full list "
-"of what you can expect <app>Orca</app> to present can be found in the <link "
+"of what you can expect <app>Cthulhu</app> to present can be found in the <link "
 "xref=\"howto_whereami\">Introduction to Where Am I</link>."
 msgstr ""
 "<app>Orkina</app> zmožnost Kje sem, vam da na vsebino občutljive podrobnosti "
@@ -1932,12 +1932,12 @@ msgstr ""
 "\"howto_whereami\">Uvod v Kje sem jaz</link>."
 
 #: C/commands_where_am_i.page:28(page/p)
-msgid "<app>Orca</app> provides the following Where Am I commands:"
-msgstr "<app>Orca</app> zagotavlja naslednje ukaze Kje sem:"
+msgid "<app>Cthulhu</app> provides the following Where Am I commands:"
+msgstr "<app>Cthulhu</app> zagotavlja naslednje ukaze Kje sem:"
 
 #: C/commands_where_am_i.page:56(page/p)
 msgid ""
-"In addition to the dedicated Where Am I commands, <app>Orca</app> has two "
+"In addition to the dedicated Where Am I commands, <app>Cthulhu</app> has two "
 "additional commands related to obtaining your present location:"
 msgstr ""
 "Poleg nameskih ukazov Kje sem ima <app>Orka</app> dva dodatna ukaza povezana "
@@ -1948,13 +1948,13 @@ msgid "Present the title bar:"
 msgstr "Predstavi naslovno vrstico:"
 
 #: C/commands_where_am_i.page:65(item/p)
-msgid "Desktop: <keyseq><key>Orca Modifier</key><key>KP Enter</key></keyseq>"
+msgid "Desktop: <keyseq><key>Cthulhu Modifier</key><key>KP Enter</key></keyseq>"
 msgstr ""
 "Namizni računalnik: <keyseq><key>Spremenilna tipka Orka</key><key>NT "
 "Vnašalka</key></keyseq>"
 
 #: C/commands_where_am_i.page:70(item/p)
-msgid "Laptop: <keyseq><key>Orca Modifier</key><key>Slash</key></keyseq>"
+msgid "Laptop: <keyseq><key>Cthulhu Modifier</key><key>Slash</key></keyseq>"
 msgstr ""
 "Prenosnik: <keyseq><key>Spremenilna tipka Orka</key><key>Poševnica</key></"
 "keyseq>"
@@ -1965,7 +1965,7 @@ msgstr "Pokaži vrstico stanja:"
 
 #: C/commands_where_am_i.page:80(item/p)
 msgid ""
-"Desktop: <keyseq><key>Orca Modifier</key><key>KP Enter</key></keyseq> "
+"Desktop: <keyseq><key>Cthulhu Modifier</key><key>KP Enter</key></keyseq> "
 "(double-clicked)"
 msgstr ""
 "Namizni računalnik: <keyseq><key>Spremenilna tipka Orka</key><key>NT "
@@ -1973,7 +1973,7 @@ msgstr ""
 
 #: C/commands_where_am_i.page:86(item/p)
 msgid ""
-"Laptop: <keyseq><key>Orca Modifier</key><key>Slash</key></keyseq> (double-"
+"Laptop: <keyseq><key>Cthulhu Modifier</key><key>Slash</key></keyseq> (double-"
 "clicked)"
 msgstr ""
 "Prenosnik: <keyseq><key>Spremenilna tipka Orka</key><key>Poševnica</key></"
@@ -1994,7 +1994,7 @@ msgstr "Zaznamki"
 
 #: C/howto_bookmarks.page:15(page/p)
 msgid ""
-"<app>Orca</app>'s Bookmarks support allows you to indicate that an object is "
+"<app>Cthulhu</app>'s Bookmarks support allows you to indicate that an object is "
 "of interest. It includes the following features:"
 msgstr ""
 "<app>Orkina</app> podpora zaznamkov vam omogoča označbo zanimive predmete. "
@@ -2003,8 +2003,8 @@ msgstr ""
 #: C/howto_bookmarks.page:21(item/p)
 msgid ""
 "You are not limited to a single object: You can set up to six bookmarks per "
-"environment. You can also save bookmarks so that they will persist from Orca "
-"session to Orca session."
+"environment. You can also save bookmarks so that they will persist from Cthulhu "
+"session to Cthulhu session."
 msgstr ""
 "Niste omejeni na posamezen predmet. Nastavite lahko do šest zaznamkov na "
 "okolje. Zaznamke lahko tudi shranite tako da se ohranijo med Orkinimi sejami."
@@ -2073,9 +2073,9 @@ msgstr "Dokumenti"
 #: C/howto_documents.page:18(page/p)
 msgid ""
 "To read the contents of any document, use the application's built-in caret "
-"navigation mode. As you navigate within the text of the document, <app>Orca</"
+"navigation mode. As you navigate within the text of the document, <app>Cthulhu</"
 "app> will present your new location. As a result, you are likely already "
-"familiar with how to read a document using <app>Orca</app>. For instance:"
+"familiar with how to read a document using <app>Cthulhu</app>. For instance:"
 msgstr ""
 "Za branje vsebine poljubnega dokumenta uporabite vgrajen način krmarjenja "
 "programa. Ko krmarite po besedilu dokumenta, vam bo <app>Orka</app> "
@@ -2123,15 +2123,15 @@ msgstr ""
 msgid ""
 "In addition to reading a document by caret navigation, you may find it "
 "helpful to read, spell, and obtain the Unicode value for the current text. "
-"You can do these things through <app>Orca</app>'s <link xref="
+"You can do these things through <app>Cthulhu</app>'s <link xref="
 "\"howto_flat_review\">Flat Review feature</link>."
 msgstr ""
 
 #: C/howto_documents.page:59(page/p)
 msgid ""
-"Finally, in order to have <app>Orca</app> speak the entire document from "
+"Finally, in order to have <app>Cthulhu</app> speak the entire document from "
 "your present location, use the SayAll command. It, along with a more "
-"complete listing of <app>Orca</app>'s commands for accessing document text, "
+"complete listing of <app>Cthulhu</app>'s commands for accessing document text, "
 "can be found in the <link xref=\"commands_reading\">Reading Commands</link> "
 "guide."
 msgstr ""
@@ -2151,9 +2151,9 @@ msgstr "Ploski pregled"
 
 #: C/howto_flat_review.page:16(page/p)
 msgid ""
-"<app>Orca</app>'s Flat Review feature allows you to spatially review the "
+"<app>Cthulhu</app>'s Flat Review feature allows you to spatially review the "
 "contents, both text and widgets, of the active window. In this mode, "
-"<app>Orca</app> treats the window as if it were a two-dimensional sheet of "
+"<app>Cthulhu</app> treats the window as if it were a two-dimensional sheet of "
 "text, eliminating any notion of widget hierarchy or other logical grouping "
 "within the window."
 msgstr ""
@@ -2168,7 +2168,7 @@ msgid ""
 "<link xref=\"commands_flat_review\">navigated</link> by line, by word, by "
 "character, and by object. In addition, you can perform a left-click or right-"
 "click on the object being reviewed. Finally, you can use <link xref="
-"\"howto_cthulhu_find\">Orca Find</link>, a Flat-Review-based feature to search "
+"\"howto_cthulhu_find\">Cthulhu Find</link>, a Flat-Review-based feature to search "
 "the active window's contents."
 msgstr ""
 "Po \"ploski\" vsebini, poznani tudi kot vsebini ploskega pregleda lahko "
@@ -2198,7 +2198,7 @@ msgstr ""
 #: C/howto_flat_review.page:40(page/p)
 msgid ""
 "Finally, Flat Review by its nature is a mode that cannot be used at the same "
-"time that <app>Orca</app> is tracking focus. Thus if you are in Flat Review "
+"time that <app>Cthulhu</app> is tracking focus. Thus if you are in Flat Review "
 "and then use the application's navigation commands to move the caret or to "
 "give focus to another object, you will automatically leave Flat Review."
 msgstr ""
@@ -2222,7 +2222,7 @@ msgstr "Izpolnjevanje obrazcev"
 
 #: C/howto_forms.page:18(page/p)
 msgid ""
-"When interacting with web pages and other documents using <app>Orca</app>, "
+"When interacting with web pages and other documents using <app>Cthulhu</app>, "
 "you are interacting with the document itself; not a buffered copy of that "
 "document. Thus there is no special mode to get into or out of when you wish "
 "to fill out a form. Instead, simply navigate to each field whose contents "
@@ -2249,7 +2249,7 @@ msgstr ""
 
 #: C/howto_forms.page:39(item/p)
 msgid ""
-"Use <app>Orca</app>'s <link xref=\"commands_structural_navigation#forms\"> "
+"Use <app>Cthulhu</app>'s <link xref=\"commands_structural_navigation#forms\"> "
 "structural navigation commands for forms</link>."
 msgstr ""
 "Uporabite <app>Orkine</app> <link xref=\"commands_structural_navigation#forms"
@@ -2257,8 +2257,8 @@ msgstr ""
 
 #: C/howto_forms.page:45(item/p)
 msgid ""
-"Depending on the form, you may also be able to use <app>Orca</app>'s caret "
-"navigation commands, in other words, the arrow keys when <app>Orca</app> is "
+"Depending on the form, you may also be able to use <app>Cthulhu</app>'s caret "
+"navigation commands, in other words, the arrow keys when <app>Cthulhu</app> is "
 "controlling the caret."
 msgstr ""
 
@@ -2268,7 +2268,7 @@ msgstr "Izhod iz polj obrazca"
 
 #: C/howto_forms.page:55(section/p)
 msgid ""
-"Because there is no special mode in <app>Orca</app> for interacting with "
+"Because there is no special mode in <app>Cthulhu</app> for interacting with "
 "forms, the most frequently-asked question is how to exit a focused form "
 "field. For this, too, you have several options:"
 msgstr ""
@@ -2283,13 +2283,13 @@ msgstr ""
 #: C/howto_forms.page:70(item/p)
 #, fuzzy
 #| msgid ""
-#| "Next and previous form field: <keyseq><key>Orca Modifier</key><key>Tab</"
-#| "key></keyseq> and <keyseq><key>Orca Modifier</key><key>Shift</"
+#| "Next and previous form field: <keyseq><key>Cthulhu Modifier</key><key>Tab</"
+#| "key></keyseq> and <keyseq><key>Cthulhu Modifier</key><key>Shift</"
 #| "key><key>Tab</key></keyseq>"
 msgid ""
-"Use <app>Orca</app>'s <link xref=\"commands_structural_navigation#forms\"> "
+"Use <app>Cthulhu</app>'s <link xref=\"commands_structural_navigation#forms\"> "
 "structural navigation</link> to move to the next/previous form field: "
-"<keyseq><key>Orca Modifier</key><key>Tab</key></keyseq>/<keyseq> <key>Orca "
+"<keyseq><key>Cthulhu Modifier</key><key>Tab</key></keyseq>/<keyseq> <key>Cthulhu "
 "Modifier</key><key>Shift</key><key>Tab</key></keyseq>."
 msgstr ""
 "Naslednje in predhodno polje obrazca: <keyseq><key>Spremenilna tipka Orka</"
@@ -2298,9 +2298,9 @@ msgstr ""
 
 #: C/howto_forms.page:78(item/p)
 msgid ""
-"Use <app>Orca</app>'s commands for moving to the next/previous object or "
-"chunk of text: <keyseq><key>Orca Modifier</key><key>Right</key> </keyseq>/"
-"<keyseq><key>Orca Modifier</key><key>Left</key></keyseq>."
+"Use <app>Cthulhu</app>'s commands for moving to the next/previous object or "
+"chunk of text: <keyseq><key>Cthulhu Modifier</key><key>Right</key> </keyseq>/"
+"<keyseq><key>Cthulhu Modifier</key><key>Left</key></keyseq>."
 msgstr ""
 "Uporabite <app>Orkina</app> ukaza za pomik na naslednji oz. predhodni "
 "predmet ali del besedila: <keyseq><key>Spremenilna tipka Orka</"
@@ -2310,7 +2310,7 @@ msgstr ""
 #: C/howto_forms.page:85(item/p)
 msgid ""
 "If you are not in a list or combo box, you can use caret navigation commands "
-"to arrow out of the form field, as long as <app>Orca</app> is controlling "
+"to arrow out of the form field, as long as <app>Cthulhu</app> is controlling "
 "the caret."
 msgstr ""
 
@@ -2329,8 +2329,8 @@ msgstr "Tipkovne bližnjice"
 
 #: C/howto_key_bindings.page:16(page/p)
 msgid ""
-"Orca has many commands, some of which are bound to a keystroke, others of "
-"which are unbound. You can bind, rebind, and unbind <app>Orca</app>'s "
+"Cthulhu has many commands, some of which are bound to a keystroke, others of "
+"which are unbound. You can bind, rebind, and unbind <app>Cthulhu</app>'s "
 "commands by following the steps below."
 msgstr ""
 "Orka ima veliko ukazov. Nekateri od njih imajo tipkovne bližnjice, drugi ne. "
@@ -2345,8 +2345,8 @@ msgstr "Vezava nedoločnega ukaza"
 #: C/howto_keyboard_layout.page:45(item/p)
 #: C/howto_the_cthulhu_modifier.page:53(item/p)
 msgid ""
-"Get into the <link xref=\"preferences\">Orca Preferences</link> dialog by "
-"pressing <keyseq><key>Orca Modifier</key><key>Space</key></keyseq>."
+"Get into the <link xref=\"preferences\">Cthulhu Preferences</link> dialog by "
+"pressing <keyseq><key>Cthulhu Modifier</key><key>Space</key></keyseq>."
 msgstr ""
 "Pojdite v pogovorno okno <link xref=\"preferences\">Možnosti Orka</link> s "
 "pritiskom na <keyseq><key>Spremenilna tipka Orka</key><key>Preslednica</"
@@ -2414,8 +2414,8 @@ msgstr "Obnavljanje izvornih tipkovnih bližnjic"
 
 #: C/howto_key_bindings.page:92(item/p) C/howto_key_bindings.page:114(item/p)
 msgid ""
-"Get into the <link xref=\"preferences\">Orca Preferences</link> dialog by "
-"pressing <keyseq><key>Orca Modifier</key><key>Space</key> </keyseq>."
+"Get into the <link xref=\"preferences\">Cthulhu Preferences</link> dialog by "
+"pressing <keyseq><key>Cthulhu Modifier</key><key>Space</key> </keyseq>."
 msgstr ""
 "Pojdite v pogovorno okno <link xref=\"preferences\">Možnosti Orka</link> s "
 "pritiskom na <keyseq><key>Spremenilna tipka Orka</key><key>Preslednica</"
@@ -2472,8 +2472,8 @@ msgstr "Razporeditev tipkovnice"
 
 #: C/howto_keyboard_layout.page:16(page/p)
 msgid ""
-"Orca has two keyboard layouts: Desktop (i.e. with a numeric keypad) and "
-"Laptop. The layout you choose impacts which key is used as the Orca Modifier."
+"Cthulhu has two keyboard layouts: Desktop (i.e. with a numeric keypad) and "
+"Laptop. The layout you choose impacts which key is used as the Cthulhu Modifier."
 msgstr ""
 "Orka ima dve razporeditvi tipkovnice: namizni računalnik (s številčno "
 "tipkovnico) in prenosnik. Izbrana razporeditev vpliva na to, katera tipka je "
@@ -2482,7 +2482,7 @@ msgstr ""
 #: C/howto_keyboard_layout.page:22(item/p) C/howto_text_setup.page:136(item/p)
 #: C/howto_the_cthulhu_modifier.page:33(item/p)
 msgid ""
-"If you are using the Laptop layout, the default Orca Modifier will be "
+"If you are using the Laptop layout, the default Cthulhu Modifier will be "
 "<key>CapsLock</key>"
 msgstr ""
 "V primeru da uporabljate razporeditev prenosnika, bo privzeta spremenilna "
@@ -2491,7 +2491,7 @@ msgstr ""
 #: C/howto_keyboard_layout.page:28(item/p) C/howto_text_setup.page:142(item/p)
 #: C/howto_the_cthulhu_modifier.page:39(item/p)
 msgid ""
-"If you are using the Desktop layout, the Orca Modifier will be both "
+"If you are using the Desktop layout, the Cthulhu Modifier will be both "
 "<key>Insert</key> and <key>KeyPad Insert</key>, the latter being the same "
 "key as <key>KeyPad 0</key>."
 msgstr ""
@@ -2502,7 +2502,7 @@ msgstr ""
 #: C/howto_keyboard_layout.page:35(page/p) C/howto_text_setup.page:149(item/p)
 msgid ""
 "The layout also determines the keystrokes associated with a number of "
-"<app>Orca</app>'s commands, especially in the areas of Flat Review, Where Am "
+"<app>Cthulhu</app>'s commands, especially in the areas of Flat Review, Where Am "
 "I, and Say All."
 msgstr ""
 "Razporeditev določi tudi kateri pritiski tipk so povezani s številnimi "
@@ -2528,7 +2528,7 @@ msgid "5. The \"Learn\" Modes"
 msgstr "5. \"Učni\" načini delovanja"
 
 #: C/howto_learn_modes.page:6(info/desc)
-msgid "Discovering <app>Orca</app>'s commands"
+msgid "Discovering <app>Cthulhu</app>'s commands"
 msgstr "Odkrivanje <app>Orkinih</app> ukazov"
 
 #: C/howto_learn_modes.page:17(page/title)
@@ -2541,7 +2541,7 @@ msgstr "Uporaba učnega načina"
 
 #: C/howto_learn_modes.page:29(item/p)
 msgid ""
-"Get into Learn Mode by pressing <keyseq><key>Orca Modifier</key> <key>H</"
+"Get into Learn Mode by pressing <keyseq><key>Cthulhu Modifier</key> <key>H</"
 "key></keyseq>."
 msgstr ""
 "V način učenja vstopite s pritiskom <keyseq><key>spremenilne tipke Orka</"
@@ -2549,7 +2549,7 @@ msgstr ""
 
 #: C/howto_learn_modes.page:35(item/p)
 msgid ""
-"Press any key or keystroke. <app>Orca</app> will announce the keys and any "
+"Press any key or keystroke. <app>Cthulhu</app> will announce the keys and any "
 "associated command."
 msgstr ""
 "Pritisnite tipko ali kombinacijo tipk. <app>Orka</app> bo oznanila tipke in "
@@ -2565,7 +2565,7 @@ msgstr "Uporaba seznama načina bližnjic"
 
 #: C/howto_learn_modes.page:47(item/p)
 msgid ""
-"Get into List Shortcuts Mode by pressing <keyseq><key>Orca Modifier</key> "
+"Get into List Shortcuts Mode by pressing <keyseq><key>Cthulhu Modifier</key> "
 "<key>H</key></keyseq> twice quickly."
 msgstr ""
 "V način seznama bližnjic vstopite s hitrim dvakratnim pritiskom  "
@@ -2573,7 +2573,7 @@ msgstr ""
 
 #: C/howto_learn_modes.page:53(item/p)
 msgid ""
-"Press <key>1</key> if you want a list of shortcuts that apply <app>Orca</"
+"Press <key>1</key> if you want a list of shortcuts that apply <app>Cthulhu</"
 "app>-wide, or press <key>2</key> if you want a list of shortcuts that are "
 "specifically for the application with focus."
 msgstr ""
@@ -2643,13 +2643,13 @@ msgstr ""
 "\"agresiva\" in \"nesramna\"."
 
 #: C/howto_live_regions.page:37(section/title)
-msgid "<app>Orca</app>'s Support for Live Regions"
+msgid "<app>Cthulhu</app>'s Support for Live Regions"
 msgstr "<app>Orkina</app> podpora za samodejno posodobljene predele."
 
 #: C/howto_live_regions.page:38(section/p)
 msgid ""
 "Because you might not agree with the politeness level specified by the "
-"author whose page you are viewing, <app>Orca</app> provides a number of "
+"author whose page you are viewing, <app>Cthulhu</app> provides a number of "
 "<link xref=\"commands_live_regions\">live region commands</link> which allow "
 "you to modify the level of any or all of the regions on a page. In addition, "
 "you can:"
@@ -2695,13 +2695,13 @@ msgstr "Pregled miške"
 
 #: C/howto_mouse_review.page:16(page/p)
 msgid ""
-"<app>Orca</app>'s Mouse Review feature causes <app>Orca</app> to present the "
-"object under the mouse pointer. Unlike <app>Orca</app>'s <link xref="
+"<app>Cthulhu</app>'s Mouse Review feature causes <app>Cthulhu</app> to present the "
+"object under the mouse pointer. Unlike <app>Cthulhu</app>'s <link xref="
 "\"howto_flat_review\">Flat Review</link> feature, Mouse Review is not "
-"limited to the active window; instead, <app>Orca</app> will attempt to "
+"limited to the active window; instead, <app>Cthulhu</app> will attempt to "
 "identify what accessible object, if any, is visually under the pointer as "
 "you move the mouse. If you have moved the pointer over an accessible object "
-"with information to present, <app>Orca</app> will present that object and "
+"with information to present, <app>Cthulhu</app> will present that object and "
 "its information to you."
 msgstr ""
 "<app>Orkina</app> zmožnost pregleda miške <app>Orki</app> omogoča "
@@ -2715,11 +2715,11 @@ msgstr ""
 
 #: C/howto_mouse_review.page:26(page/p)
 msgid ""
-"Because enabling Mouse Review causes <app>Orca</app> to listen for, and then "
+"Because enabling Mouse Review causes <app>Cthulhu</app> to listen for, and then "
 "process, all changes in the position of the Mouse Pointer, this feature is "
 "disabled by default. To have it always enabled, check the <gui>Speak object "
 "under mouse</gui> checkbox found on the <link xref=\"preferences_general"
-"\">General page of <app>Orca</app>'s Preferences dialog</link>. In addition, "
+"\">General page of <app>Cthulhu</app>'s Preferences dialog</link>. In addition, "
 "you will find an unbound command named <gui>Toggle mouse review mode</gui> "
 "on the <link xref=\"preferences_key_bindings\">Key Bindings page</link> of "
 "that same dialog box. By binding this command, as described in the <link "
@@ -2785,10 +2785,10 @@ msgstr ""
 msgid ""
 "Because notifications are intended to present information to users without "
 "interrupting what the user is doing, these messages tend to appear and "
-"disappear relatively quickly. They are also not focusable. While <app>Orca</"
+"disappear relatively quickly. They are also not focusable. While <app>Cthulhu</"
 "app> will present these messages to you as they come in, it is far too easy "
-"to interrupt <app>Orca</app>'s announcement accidentally by continuing to "
-"type or to change focus. For this reason, <app>Orca</app> has three commands "
+"to interrupt <app>Cthulhu</app>'s announcement accidentally by continuing to "
+"type or to change focus. For this reason, <app>Cthulhu</app> has three commands "
 "which you can use to access previously-displayed notification messages:"
 msgstr ""
 "Ker so obvestila namenjena predstavljanju podatkov uporabnikov brez "
@@ -2855,7 +2855,7 @@ msgstr "Najbolj nedavno prejeto sporočilo je na vrhu seznama."
 
 #: C/howto_notifications.page:63(page/p)
 msgid ""
-"Each of <app>Orca</app>'s notification review commands is unbound by "
+"Each of <app>Cthulhu</app>'s notification review commands is unbound by "
 "default. You can bind any or all of them to the shortcut or shortcuts you "
 "choose. How to do so is described in the <link xref=\"howto_key_bindings"
 "\">Introduction to Key Bindings</link>."
@@ -2878,7 +2878,7 @@ msgstr ""
 
 #: C/howto_cthulhu_find.page:5(info/title)
 msgctxt "sort"
-msgid "3. Orca Find"
+msgid "3. Cthulhu Find"
 msgstr "3. Iskanje z Orko"
 
 #: C/howto_cthulhu_find.page:6(info/desc)
@@ -2886,12 +2886,12 @@ msgid "Searching a window for objects"
 msgstr "Iskanje predmetov v oknu"
 
 #: C/howto_cthulhu_find.page:15(page/title)
-msgid "Orca Find"
+msgid "Cthulhu Find"
 msgstr "Orkino iskanje"
 
 #: C/howto_cthulhu_find.page:16(page/p)
 msgid ""
-"<app>Orca</app>'s Find feature is a <link xref=\"howto_flat_review\">Flat-"
+"<app>Cthulhu</app>'s Find feature is a <link xref=\"howto_flat_review\">Flat-"
 "Review</link>-based search designed to help you quickly locate objects that "
 "are visible on-screen within the current window."
 msgstr ""
@@ -2900,12 +2900,12 @@ msgstr ""
 "predmete, ki so vidni na zaslonu v trenutnem oknu."
 
 #: C/howto_cthulhu_find.page:23(note/title)
-msgid "Activating Orca Find"
+msgid "Activating Cthulhu Find"
 msgstr "Omogočanje Okrinega iskanja"
 
 #: C/howto_cthulhu_find.page:24(note/p)
 msgid ""
-"To open the Orca <gui>Find</gui> dialog, use the following command based on "
+"To open the Cthulhu <gui>Find</gui> dialog, use the following command based on "
 "your chosen <link xref=\"howto_keyboard_layout\">keyboard layout</link>:"
 msgstr ""
 "Za odprtje Orkinega pogovornega okna <gui>Iskanja</gui> uporabite naslednji "
@@ -2915,17 +2915,17 @@ msgstr ""
 #: C/howto_cthulhu_find.page:38(note/p)
 msgid ""
 "For a list of additional tasks you can perform, see the <link xref="
-"\"commands_find\">Orca Find commands</link>"
+"\"commands_find\">Cthulhu Find commands</link>"
 msgstr ""
 "Za seznam dodatnih nalog, ki jih lahko izvedete, si oglejte <link xref="
 "\"commands_find\">Orkine ukaze iskanja</link>"
 
 #: C/howto_cthulhu_find.page:43(page/p)
-msgid "When you activate Orca Find, you will be placed in a dialog box."
+msgid "When you activate Cthulhu Find, you will be placed in a dialog box."
 msgstr "Ko omogočite Orkino iskanje, boste bili postavljeni v pogovorno polje."
 
 #: C/howto_cthulhu_find.page:47(figure/title)
-msgid "<app>Orca</app>'s Find Dialog"
+msgid "<app>Cthulhu</app>'s Find Dialog"
 msgstr "<app>Orkino</app> pogovorno okno iskanja"
 
 #: C/howto_cthulhu_find.page:52(page/p)
@@ -2995,7 +2995,7 @@ msgstr "Privzeta vrednost <gui>Oblivanja okoli</gui>: izbrano"
 #: C/howto_cthulhu_find.page:106(page/p)
 msgid ""
 "Having performed a search, you can quickly search for the next or previous "
-"match without having to return to the Orca Find dialog box."
+"match without having to return to the Cthulhu Find dialog box."
 msgstr ""
 "Ko boste izvedli iskanje, lahko hitro iščete naslednje ali predhodno "
 "ujemanje brez vračanja nazaj v pogovorno polje iskanja Orke."
@@ -3007,7 +3007,7 @@ msgid ""
 "matching item or text will become the current review item. Note that focus "
 "within the application will not be modified, nor will the caret be "
 "repositioned. If you need to accomplish either, please see <link xref="
-"\"commands_mouse\">Orca's Mouse/Pointer-Related Commands</link>."
+"\"commands_mouse\">Cthulhu's Mouse/Pointer-Related Commands</link>."
 msgstr ""
 "Ker je to zmožnost <link xref=\"howto_flat_review\">ploskega pregleda</"
 "link>, bo ob ujemanju ploski pregled samodejno omogočen in ujemajoč predmet "
@@ -3089,7 +3089,7 @@ msgstr "Profili"
 
 #: C/howto_profiles.page:16(page/p)
 msgid ""
-"Orca's profiles allow you to save and load multiple configurations so that "
+"Cthulhu's profiles allow you to save and load multiple configurations so that "
 "you can quickly access the settings you need."
 msgstr ""
 "Orkini profili vam omogočajo shranjevanje in nalaganje več nastavitev zato, "
@@ -3102,7 +3102,7 @@ msgstr "Vzdrževanje več nastavitev"
 #: C/howto_profiles.page:24(figure/desc)
 msgid ""
 "These options appear at the bottom of the <gui>General</gui> page of the "
-"<app>Orca</app> preferences dialog."
+"<app>Cthulhu</app> preferences dialog."
 msgstr ""
 "Te možnosti se pojavijo na dnu strani <gui>Splošno</gui> <app>Orkinega</app> "
 "pogovornega okna možnosti."
@@ -3114,7 +3114,7 @@ msgstr "Shranjevanje novega profila"
 #: C/howto_profiles.page:33(item/p) C/howto_profiles.page:64(item/p)
 #: C/howto_profiles.page:119(item/p)
 msgid ""
-"Get into the <link xref=\"preferences\">Orca Preferences</link> dialog box."
+"Get into the <link xref=\"preferences\">Cthulhu Preferences</link> dialog box."
 msgstr ""
 "Pojdite v pogovorno polje <link xref=\"preferences\">Možnosti Orka</link>"
 
@@ -3211,7 +3211,7 @@ msgstr ""
 
 #: C/howto_profiles.page:130(item/p)
 msgid ""
-"Press the <gui>OK</gui> button. The next time you launch <app>Orca</app>, "
+"Press the <gui>OK</gui> button. The next time you launch <app>Cthulhu</app>, "
 "the newly-selected profile will be used."
 msgstr ""
 "Pritisnite gumb <gui>V redu</gui>. Ob naslednjem zagonu <app>Orke</app> bo "
@@ -3219,8 +3219,8 @@ msgstr ""
 
 #: C/howto_setting_up_cthulhu.page:6(info/title)
 msgctxt "sort"
-msgid "3. Orca Configuration"
-msgstr "3. Prilagoditev programa Orca"
+msgid "3. Cthulhu Configuration"
+msgstr "3. Prilagoditev programa Cthulhu"
 
 #: C/howto_setting_up_cthulhu.page:7(info/title)
 msgctxt "link"
@@ -3228,11 +3228,11 @@ msgid "Configuration"
 msgstr "Prilagoditev"
 
 #: C/howto_setting_up_cthulhu.page:8(info/desc)
-msgid "Setting up <app>Orca</app> initially and in the future"
+msgid "Setting up <app>Cthulhu</app> initially and in the future"
 msgstr "Začetno nastavljanje nastavljanje <app>Orke</app> v prihodnje"
 
 #: C/howto_setting_up_cthulhu.page:19(page/title)
-msgid "Orca Configuration"
+msgid "Cthulhu Configuration"
 msgstr "Nastavitev Orka"
 
 #: C/howto_setting_up_cthulhu.page:21(section/title)
@@ -3241,7 +3241,7 @@ msgstr "Začetna nastavitev"
 
 #: C/howto_setting_up_cthulhu.page:22(section/p)
 msgid ""
-"When you run <app>Orca</app> for the first time, it will automatically enter "
+"When you run <app>Cthulhu</app> for the first time, it will automatically enter "
 "setup mode. Depending on your active session's configuration, one of two "
 "things will occur:"
 msgstr ""
@@ -3251,8 +3251,8 @@ msgstr ""
 #: C/howto_setting_up_cthulhu.page:29(item/p)
 msgid ""
 "If accessibility support has already been enabled for your session, you will "
-"be placed in the <app>Orca</app> <link xref=\"preferences\">Preferences</"
-"link> dialog box where you can customize <app>Orca</app> completely and then "
+"be placed in the <app>Cthulhu</app> <link xref=\"preferences\">Preferences</"
+"link> dialog box where you can customize <app>Cthulhu</app> completely and then "
 "use it immediately."
 msgstr ""
 "V primeru da je bila za vašo sejo podpora dostopnosti že omogočena, boste "
@@ -3263,7 +3263,7 @@ msgstr ""
 #: C/howto_setting_up_cthulhu.page:38(item/p)
 msgid ""
 "If accessibility support has not already been enabled for your session, "
-"<app>Orca</app>'s <link xref=\"howto_text_setup\">text-based setup</link> "
+"<app>Cthulhu</app>'s <link xref=\"howto_text_setup\">text-based setup</link> "
 "will be launched instead. The text-based setup allows you to configure the "
 "most fundamental settings and enable accessibility support for your session. "
 "You will need to log out and log back in for the new settings to take effect."
@@ -3275,12 +3275,12 @@ msgstr ""
 "imele nove nastavitve učinek se boste morali odjaviti in znova prijaviti."
 
 #: C/howto_setting_up_cthulhu.page:50(section/title)
-msgid "Configuring <app>Orca</app> in the Future"
+msgid "Configuring <app>Cthulhu</app> in the Future"
 msgstr "Nastavljanje <app>Orke</app> v prihodnje"
 
 #: C/howto_setting_up_cthulhu.page:51(section/p)
 msgid ""
-"If you want to configure <app>Orca</app> in the future, you can do one of "
+"If you want to configure <app>Cthulhu</app> in the future, you can do one of "
 "the following:"
 msgstr ""
 "V primeru da boste želeli v prihodnosti <app>Orko</app> nastaviti, lahko "
@@ -3288,7 +3288,7 @@ msgstr ""
 
 #: C/howto_setting_up_cthulhu.page:57(item/p)
 msgid ""
-"Pass the <cmd>--setup</cmd> option to <app>Orca</app> the next time you run "
+"Pass the <cmd>--setup</cmd> option to <app>Cthulhu</app> the next time you run "
 "it to automatically be placed in the <link xref=\"preferences\">Preferences</"
 "link> dialog box."
 msgstr ""
@@ -3298,8 +3298,8 @@ msgstr ""
 
 #: C/howto_setting_up_cthulhu.page:64(item/p)
 msgid ""
-"Pass the <cmd>--text-setup</cmd> option to <app>Orca</app> to re-run "
-"<app>Orca</app>'s <link xref=\"howto_text_setup\">text-based setup</link>."
+"Pass the <cmd>--text-setup</cmd> option to <app>Cthulhu</app> to re-run "
+"<app>Cthulhu</app>'s <link xref=\"howto_text_setup\">text-based setup</link>."
 msgstr ""
 "<app>Orki</app> podajte možnost <cmd>--text-setup</cmd> za ponoven zagon "
 "<app>Orkinih</app> <link xref=\"howto_text_setup\">na besedilu osnovanih "
@@ -3308,8 +3308,8 @@ msgstr ""
 #: C/howto_setting_up_cthulhu.page:71(item/p)
 msgid ""
 "Get into the <link xref=\"preferences\">Preferences</link> dialog box by "
-"pressing the <gui>Preferences</gui> button in the <app>Orca</app> main "
-"window or by pressing <keyseq><key>Orca Modifier</key><key>Space</key> </"
+"pressing the <gui>Preferences</gui> button in the <app>Cthulhu</app> main "
+"window or by pressing <keyseq><key>Cthulhu Modifier</key><key>Space</key> </"
 "keyseq> from within any accessible application."
 msgstr ""
 "Pojdite v pogovorno polje <link xref=\"preferences\">Možnosti</link> s "
@@ -3333,7 +3333,7 @@ msgstr "Strukturno krmarjenje"
 
 #: C/howto_structural_navigation.page:20(page/p)
 msgid ""
-"<app>Orca</app>'s Structural Navigation feature allows you to navigate "
+"<app>Cthulhu</app>'s Structural Navigation feature allows you to navigate "
 "amongst elements in a document. The types of elements by which you can "
 "navigate include:"
 msgstr ""
@@ -3378,7 +3378,7 @@ msgstr "Podprti programi"
 #: C/howto_structural_navigation.page:40(section/p)
 msgid ""
 "Currently, Structural Navigation is fully implemented for web content, "
-"including the help content you are reading now. <app>Orca</app>'s Structural "
+"including the help content you are reading now. <app>Cthulhu</app>'s Structural "
 "Navigation support for table cells has also been implemented for "
 "<app>OpenOffice Writer</app> and <app>LibreOffice Writer</app>. Implementing "
 "the remainder of the Structural Navigation objects to these office suites "
@@ -3428,12 +3428,12 @@ msgstr ""
 msgid ""
 "On the other hand, in editable documents such as those found in "
 "<app>OpenOffice</app> and <app>LibreOffice</app>, it is far more difficult "
-"for <app>Orca</app> to accurately predict what you expect to have happen as "
+"for <app>Cthulhu</app> to accurately predict what you expect to have happen as "
 "a result of pressing 'H'. Therefore, before you can use any Structural "
 "Navigation command in an editable document, you must first toggle Structural "
-"Navigation on by pressing <keyseq><key>Orca Modifier</key><key>Z</key></"
+"Navigation on by pressing <keyseq><key>Cthulhu Modifier</key><key>Z</key></"
 "keyseq>. When you are finished navigating and ready to resume writing, press "
-"<keyseq><key>Orca Modifier</key><key>Z</key></keyseq> again to toggle "
+"<keyseq><key>Cthulhu Modifier</key><key>Z</key></keyseq> again to toggle "
 "Structural Navigation off."
 msgstr ""
 "Na drugi strani pa v uredljivih dokumentih kot so tisti v <app>OpenOffice</"
@@ -3452,7 +3452,7 @@ msgstr "Razpoložljive nastavitve"
 
 #: C/howto_structural_navigation.page:83(section/p)
 msgid ""
-"In addition to the aforementioned commands, <app>Orca</app> has a number of "
+"In addition to the aforementioned commands, <app>Cthulhu</app> has a number of "
 "configurable options available specifically for applications in which there "
 "is structural navigation support."
 msgstr ""
@@ -3466,7 +3466,7 @@ msgstr "Nastavljanje strukturnega krmarjenja"
 
 #: C/howto_structural_navigation.page:91(item/p)
 msgid ""
-"Give focus to an application for which <app>Orca</app> has Structural "
+"Give focus to an application for which <app>Cthulhu</app> has Structural "
 "Navigation support."
 msgstr ""
 "Da žarišče programu za katerega ima <app>Orka</app> podporo strukturnega "
@@ -3474,12 +3474,12 @@ msgstr ""
 
 #: C/howto_structural_navigation.page:97(item/p)
 msgid ""
-"Get into the <link xref=\"preferences\">Orca Preferences</link> dialog box "
-"for the current application by pressing: <keyseq> <key>Ctrl</key><key>Orca "
+"Get into the <link xref=\"preferences\">Cthulhu Preferences</link> dialog box "
+"for the current application by pressing: <keyseq> <key>Ctrl</key><key>Cthulhu "
 "Modifier</key><key>Space</key> </keyseq>"
 msgstr ""
 "<link xref=\"preferences\">Možnosti Orka</link> za trenuten program lahko "
-"odprete s pritiskom: <keyseq><key>Krmilka</key><key>Pomožna tipka Orca</"
+"odprete s pritiskom: <keyseq><key>Krmilka</key><key>Pomožna tipka Cthulhu</"
 "key><key>Preslednica</key></keyseq>"
 
 #: C/howto_structural_navigation.page:106(item/p)
@@ -3505,7 +3505,7 @@ msgstr "Krmarjenje in nastavljanje dinamičnih glav"
 
 #: C/howto_tables.page:18(page/p)
 msgid ""
-"<app>Orca</app> provides several features specifically designed to improve "
+"<app>Cthulhu</app> provides several features specifically designed to improve "
 "access to tables found in web pages and other documents: configurable cell "
 "versus row reading, <link xref=\"howto_structural_navigation\">Structural "
 "Navigation</link> and Dynamic Headers."
@@ -3522,11 +3522,11 @@ msgstr "Branje celic ali vrstic"
 #: C/howto_tables.page:26(section/p)
 msgid ""
 "Consider the process of examining the list of messages in your Inbox. In "
-"order to have Orca announce the sender, subject, date, and presence of "
-"attachments you would need <app>Orca</app> to speak the row. On the other "
+"order to have Cthulhu announce the sender, subject, date, and presence of "
+"attachments you would need <app>Cthulhu</app> to speak the row. On the other "
 "hand, when navigating amongst rows in a spreadsheet, hearing the full row "
 "may not be desired if for no other reason than the sheer number of cells in "
-"each row. Thus in that case, you would want <app>Orca</app> to only speak "
+"each row. Thus in that case, you would want <app>Cthulhu</app> to only speak "
 "the cell with focus. Similar situations occur in document tables."
 msgstr ""
 "Razmislite o opravilu preučevanja sporočil v vašem dohodnem predalu. Da Orka "
@@ -3540,18 +3540,18 @@ msgstr ""
 #: C/howto_tables.page:36(section/p)
 #, fuzzy
 #| msgid ""
-#| "<app>Orca</app> allows you to customize whether only the cell should be "
-#| "read, or if the full row should be. You can set this preference Orca wide "
+#| "<app>Cthulhu</app> allows you to customize whether only the cell should be "
+#| "read, or if the full row should be. You can set this preference Cthulhu wide "
 #| "as well as on an application-by-application basis. How to do each is "
-#| "described in the guide on <link xref=\"preferences\"><app>Orca</app>'s "
+#| "described in the guide on <link xref=\"preferences\"><app>Cthulhu</app>'s "
 #| "preferences dialogs</link>. The setting can be found in the <gui>Table "
 #| "Rows</gui> radio button group on the <link xref=\"preferences_speech"
 #| "\"><gui>Speech</gui> page</link>."
 msgid ""
-"<app>Orca</app> allows you to customize whether only the cell should be "
-"read, or if the full row should be. You can set this preference Orca wide as "
+"<app>Cthulhu</app> allows you to customize whether only the cell should be "
+"read, or if the full row should be. You can set this preference Cthulhu wide as "
 "well as on an application-by-application basis. How to do each is described "
-"in the guide on <link xref=\"preferences\"><app>Orca</app>'s preferences "
+"in the guide on <link xref=\"preferences\"><app>Cthulhu</app>'s preferences "
 "dialogs</link>. The setting can be found in the <gui>Table Rows</gui> radio "
 "button group on the <link xref=\"preferences_speech\"> <gui>Speech</gui> "
 "page</link>."
@@ -3565,8 +3565,8 @@ msgstr ""
 
 #: C/howto_tables.page:45(section/p)
 msgid ""
-"In addition, there is an <app>Orca</app> command which allows you to toggle "
-"this setting on the fly: <keyseq><key>Orca Modifier</key> <key>F11</key></"
+"In addition, there is an <app>Cthulhu</app> command which allows you to toggle "
+"this setting on the fly: <keyseq><key>Cthulhu Modifier</key> <key>F11</key></"
 "keyseq>."
 msgstr ""
 "Poleg tega obstaja ukaz <app>Orka</app>, ki vam omogoča sprotno nastavljanje "
@@ -3574,7 +3574,7 @@ msgstr ""
 
 #: C/howto_tables.page:53(section/p)
 msgid ""
-"<app>Orca</app>'s <link xref=\"commands_structural_navigation#tables\">table "
+"<app>Cthulhu</app>'s <link xref=\"commands_structural_navigation#tables\">table "
 "Structural Navigation commands</link> make it possible for you to quickly "
 "locate tables, jump immediately to a table's first or last cell, and move to "
 "the next cell in any direction."
@@ -3587,7 +3587,7 @@ msgstr ""
 #: C/howto_tables.page:59(section/p)
 msgid ""
 "As you navigate amongst and within tables using Structural Navigation, "
-"<app>Orca</app> will announce additional details to help you understand your "
+"<app>Cthulhu</app> will announce additional details to help you understand your "
 "position, such as the dimensions of the table you just entered and the fact "
 "that you have reached the edge of the table in the direction you are moving."
 msgstr ""
@@ -3598,7 +3598,7 @@ msgstr ""
 
 #: C/howto_tables.page:66(section/p)
 msgid ""
-"In addition, <app>Orca</app> provides configurable <link xref="
+"In addition, <app>Cthulhu</app> provides configurable <link xref="
 "\"preferences_table_navigation\">presentation options</link> which work in "
 "conjunction with Structural Navigation and allow you to control whether or "
 "not cell coordinates are presented, multiple cell spans are indicated, and "
@@ -3634,7 +3634,7 @@ msgid ""
 "the text was simply formatted to be larger and/or bold. And even if the "
 "table is correctly marked up, that is no guarantee that the application or "
 "toolkit exposes that text as header information to assistive technologies. "
-"<app>Orca</app>'s Dynamic Header support makes it possible to overcome these "
+"<app>Cthulhu</app>'s Dynamic Header support makes it possible to overcome these "
 "challenges."
 msgstr ""
 "Veliko razpredelnic ima celice, ki služijo kot glava za vrstico ali stolpec. "
@@ -3654,8 +3654,8 @@ msgstr "Premaknite se na vrstico, ki vsebuje vse glave stolpcev."
 
 #: C/howto_tables.page:103(item/p)
 msgid ""
-"Press <keyseq><key>Orca Modifier</key><key>R</key></keyseq> to tell "
-"<app>Orca</app> that the current row is the one with the headers."
+"Press <keyseq><key>Cthulhu Modifier</key><key>R</key></keyseq> to tell "
+"<app>Cthulhu</app> that the current row is the one with the headers."
 msgstr ""
 "Pritisnite <keyseq><key>spremenilno tipko Orka</key><key>R</key></keyseq>. "
 "To <app>Orki</app> pove, da trenutna vrstica vsebuje glave."
@@ -3670,8 +3670,8 @@ msgstr "Premaknite se na stolpec, ki vsebuje vse glave vrstic."
 
 #: C/howto_tables.page:117(item/p)
 msgid ""
-"Press <keyseq><key>Orca Modifier</key><key>C</key></keyseq> to tell "
-"<app>Orca</app> that the current column is the one with the headers."
+"Press <keyseq><key>Cthulhu Modifier</key><key>C</key></keyseq> to tell "
+"<app>Cthulhu</app> that the current column is the one with the headers."
 msgstr ""
 "Pritisnite <keyseq><key>spremenilno tipko Orka</key><key>C</key></keyseq>. "
 "To <app>Orki</app> pove, da trenutni stolpec vsebuje glave."
@@ -3679,8 +3679,8 @@ msgstr ""
 #: C/howto_tables.page:123(section/p)
 msgid ""
 "Having set either the column headers or the row headers, you should find "
-"that as you navigate amongst the cells, <app>Orca</app> will present each "
-"header that has changed. Or to put it another way, <app>Orca</app> will not "
+"that as you navigate amongst the cells, <app>Cthulhu</app> will present each "
+"header that has changed. Or to put it another way, <app>Cthulhu</app> will not "
 "present the column header over and over again as you move up or down within "
 "the current column. Likewise, it will not present the row header over and "
 "over again as you move left or right within the current row. However, if you "
@@ -3700,9 +3700,9 @@ msgstr ""
 #: C/howto_tables.page:135(section/p)
 msgid ""
 "To clear headers, simply double-click the command you used to set them. Thus "
-"double-clicking <keyseq><key>Orca Modifier</key><key>R</key></keyseq> tells "
-"<app>Orca</app> there are no column headers. Double-clicking "
-"<keyseq><key>Orca Modifier</key><key>C</key></keyseq> tells <app>Orca</app> "
+"double-clicking <keyseq><key>Cthulhu Modifier</key><key>R</key></keyseq> tells "
+"<app>Cthulhu</app> there are no column headers. Double-clicking "
+"<keyseq><key>Cthulhu Modifier</key><key>C</key></keyseq> tells <app>Cthulhu</app> "
 "there are no row headers."
 msgstr ""
 "Za čiščenje glav enostavno dvokliknite ukaz, ki ste ga uporabili za njihovo "
@@ -3739,9 +3739,9 @@ msgstr "Pridobivanje podatkov o oblikovanju"
 
 #: C/howto_text_attributes.page:25(section/p)
 msgid ""
-"When you press <keyseq><key>Orca Modifier</key><key>F</key> </keyseq>, "
-"<app>Orca</app> will speak known text attribute information about an object. "
-"In addition, <app>Orca</app> will optionally indicate text attributes in "
+"When you press <keyseq><key>Cthulhu Modifier</key><key>F</key> </keyseq>, "
+"<app>Cthulhu</app> will speak known text attribute information about an object. "
+"In addition, <app>Cthulhu</app> will optionally indicate text attributes in "
 "braille by \"underlining\" them as you navigate a document."
 msgstr ""
 "Ko pritisnete <keyseq><key>Spremenilna tipka Orka</key><key>F</key></"
@@ -3754,8 +3754,8 @@ msgid ""
 "Because the number of text attributes is large, and not everyone cares about "
 "every attribute, the <link xref=\"preferences_text_attributes\"> Text "
 "Attributes page of the preferences dialog</link> allows you to customize "
-"which text attributes <app>Orca</app> will present in speech, along with the "
-"order in which they should be presented, and which ones <app>Orca</app> will "
+"which text attributes <app>Cthulhu</app> will present in speech, along with the "
+"order in which they should be presented, and which ones <app>Cthulhu</app> will "
 "indicate in braille."
 msgstr ""
 "Ker je atributov besedila veliko in vseh vsi atributi ne zanimajo, vam <link "
@@ -3800,7 +3800,7 @@ msgstr ""
 msgid ""
 "In addition to accessing the presence of spelling errors as a text "
 "attribute, if you have key echo and/or word echo enabled and type a word "
-"which is misspelled, when the spelling error indication appears, <app>Orca</"
+"which is misspelled, when the spelling error indication appears, <app>Cthulhu</"
 "app> will announce \"misspelled\" so that you can immediately go back and "
 "correct the error."
 msgstr ""
@@ -3812,7 +3812,7 @@ msgstr ""
 #: C/howto_text_attributes.page:65(section/p)
 msgid ""
 "Finally, when you are navigating within a document and the caret moves into "
-"a word which is misspelled, <app>Orca</app> will announce the presence of "
+"a word which is misspelled, <app>Cthulhu</app> will announce the presence of "
 "the spelling error."
 msgstr ""
 "Ko krmarite po dokumentu in se kazalka premakne na napačno črkovano besedo, "
@@ -3820,7 +3820,7 @@ msgstr ""
 
 #: C/howto_text_setup.page:3(info/desc)
 msgid ""
-"A feature which allows you to perform basic configuration of <app>Orca</app> "
+"A feature which allows you to perform basic configuration of <app>Cthulhu</app> "
 "even if the graphical desktop is not running."
 msgstr ""
 "Zmožnost, ki vam omogoča izvajanje osnovnih nastavitev <app>Orke</app> tudi "
@@ -3832,15 +3832,15 @@ msgstr "Uporaba nastavitev besedila"
 
 #: C/howto_text_setup.page:16(page/p)
 msgid ""
-"Orca has a text setup feature which allows you to perform basic "
-"configuration of <app>Orca</app> even if the graphical desktop is not "
+"Cthulhu has a text setup feature which allows you to perform basic "
+"configuration of <app>Cthulhu</app> even if the graphical desktop is not "
 "running."
 msgstr ""
 "Orka ima zmožnost nastavitev besedila, ki vam omogoča izvajanje osnovne "
 "nastavitve <app>Orke</app> tudi če grafično namizje ne teče."
 
 #: C/howto_text_setup.page:21(steps/title)
-msgid "Launching <app>Orca</app>'s Text-Only Guided Setup"
+msgid "Launching <app>Cthulhu</app>'s Text-Only Guided Setup"
 msgstr "Zaganjanje <app>Orkinih</app> nastavitev vodenih le z besedilom"
 
 #: C/howto_text_setup.page:23(item/p)
@@ -3904,7 +3904,7 @@ msgid ""
 "supported with more being added regularly. Type in the number of your "
 "language choice (e.g., <cmd>7</cmd> for American English) and press "
 "<key>Return</key>. You do not need to wait for the entire list to be spoken. "
-"In addition, <app>Orca</app> attempts to make your default language the "
+"In addition, <app>Cthulhu</app> attempts to make your default language the "
 "first choice, so in many cases you can simply type <cmd>1</cmd> and press "
 "<key>Return</key> without having to listen to the full list of voices."
 msgstr ""
@@ -3923,7 +3923,7 @@ msgstr "Ali želite omogočiti odmev po besedi?"
 
 #: C/howto_text_setup.page:69(item/p)
 msgid ""
-"This option causes <app>Orca</app> to speak words as you finish typing them. "
+"This option causes <app>Cthulhu</app> to speak words as you finish typing them. "
 "Type <cmd>y</cmd> or <cmd>n</cmd> and press <key>Return</key>."
 msgstr ""
 "Ta možnost povzroči, da <app>Orka</app> izgovori besede, ko končate z "
@@ -3936,7 +3936,7 @@ msgstr "Ali želite omogočiti odmev tipk?"
 
 #: C/howto_text_setup.page:76(item/p)
 msgid ""
-"This option causes <app>Orca</app> to speak all keys as they are pressed. "
+"This option causes <app>Cthulhu</app> to speak all keys as they are pressed. "
 "Type <cmd>y</cmd> or <cmd>n</cmd> and press <key>Return</key>."
 msgstr ""
 "Ta možnost povzroči, da <app>Orka</app> izgovori vse tipke ob njihovem "
@@ -4030,8 +4030,8 @@ msgstr "Izberite želen razpored tipkovnice."
 
 #: C/howto_text_setup.page:130(item/p)
 msgid ""
-"Orca has two keyboard layouts: Desktop and Laptop. The layout you choose "
-"impacts which key is used as the Orca Modifier."
+"Cthulhu has two keyboard layouts: Desktop and Laptop. The layout you choose "
+"impacts which key is used as the Cthulhu Modifier."
 msgstr ""
 "Orka ima dve razporeditvi tipkovnice: namizni računalnik in prenosnik. "
 "Izbrana razporeditev vpliva na to katera tipka je uporabljena kot "
@@ -4053,7 +4053,7 @@ msgstr "Omogoči Braillovo pisavo"
 msgid ""
 "This functionality assumes a BrlTTY-compatible device is available. Type "
 "<cmd>y</cmd> or <cmd>n</cmd> and press <key>Return</key>. Note that you can "
-"usually just enter <cmd>y</cmd> here; <app>Orca</app> will recover "
+"usually just enter <cmd>y</cmd> here; <app>Cthulhu</app> will recover "
 "gracefully and function even if it cannot find BrlTTY."
 msgstr ""
 "Ta zmožnost predpostavlja, da imate na voljo z BrlTTY združljivo napravo. "
@@ -4068,7 +4068,7 @@ msgstr "Omogoči Braillov monitor"
 
 #: C/howto_text_setup.page:170(item/p)
 msgid ""
-"Orca's Braille Monitor is an on-screen braille representation. This is "
+"Cthulhu's Braille Monitor is an on-screen braille representation. This is "
 "mostly for sighted developers who need to verify BrlTTY output, but may also "
 "be useful in other situations, such as visually diagnosing or verifying "
 "braille output. Type <cmd>y</cmd> or <cmd>n</cmd> and press <key>Return</"
@@ -4081,12 +4081,12 @@ msgstr ""
 "<cmd>n</cmd> in pritisnite <key>Vnosno tipko</key>."
 
 #: C/howto_text_setup.page:178(item/p)
-msgid "Automatically start <app>Orca</app> when you log in"
+msgid "Automatically start <app>Cthulhu</app> when you log in"
 msgstr "Samodejno zaženi program <app>Orka</app> ob prijavi"
 
 #: C/howto_text_setup.page:179(item/p)
 msgid ""
-"Type <cmd>y</cmd> if you want <app>Orca</app> automatically launched for you "
+"Type <cmd>y</cmd> if you want <app>Cthulhu</app> automatically launched for you "
 "or <cmd>n</cmd> if you do not, and press <key>Return</key>."
 msgstr ""
 "Vpišite <cmd>y</cmd>, če želite, da se <app>Orka</app> za vas samodejno "
@@ -4095,12 +4095,12 @@ msgstr ""
 
 #: C/howto_text_setup.page:185(page/p)
 msgid ""
-"That's it. <app>Orca</app> is now ready for use. If accessibility was not "
-"yet enabled, <app>Orca</app> does so now and asks you to logout and back in "
+"That's it. <app>Cthulhu</app> is now ready for use. If accessibility was not "
+"yet enabled, <app>Cthulhu</app> does so now and asks you to logout and back in "
 "for the services to start. Type <cmd>y</cmd> and press <key>Return</key> to "
 "restart your login session. If, on the other hand, accessibility was already "
 "enabled, you will simply be prompted to press <key>Return</key> after which "
-"<app>Orca</app> will be launched for you."
+"<app>Cthulhu</app> will be launched for you."
 msgstr ""
 "To je vse. <app>Orka</app> je sedaj pripravljena na uporabo. V primeru da "
 "dostopnost še ni bila omogočena, bo <app>Orka</app> to storila za vas in vas "
@@ -4111,7 +4111,7 @@ msgstr ""
 
 #: C/howto_the_cthulhu_modifier.page:5(info/title)
 msgctxt "sort"
-msgid "4. The Orca Modifier"
+msgid "4. The Cthulhu Modifier"
 msgstr "4. Pomožne tipke Orka"
 
 #: C/howto_the_cthulhu_modifier.page:6(info/desc)
@@ -4121,14 +4121,14 @@ msgstr ""
 "Ključ deluje kot <key>Dvigalka</key>, <key>Ctrl</key> in <key>Alt</key>"
 
 #: C/howto_the_cthulhu_modifier.page:18(page/title)
-msgid "The Orca Modifier"
+msgid "The Cthulhu Modifier"
 msgstr "Pomožne tipke Orka"
 
 #: C/howto_the_cthulhu_modifier.page:19(page/p)
 msgid ""
-"Orca has a special modifier key that works like <key>Shift</key>, <key>Ctrl</"
+"Cthulhu has a special modifier key that works like <key>Shift</key>, <key>Ctrl</"
 "key>, and <key>Alt</key>. It is designed specifically for performing "
-"<app>Orca</app> commands and doing so without introducing conflicts with the "
+"<app>Cthulhu</app> commands and doing so without introducing conflicts with the "
 "commands of the applications you are accessing."
 msgstr ""
 "Orka ima posebno spremenilno tipko, ki deluje kot <key>Dvigalka</key>, "
@@ -4137,8 +4137,8 @@ msgstr ""
 
 #: C/howto_the_cthulhu_modifier.page:26(page/p)
 msgid ""
-"Which key the \"Orca Modifier\" is bound to will, by default, depend on "
-"whether you are using <app>Orca</app>'s Laptop keyboard layout or its "
+"Which key the \"Cthulhu Modifier\" is bound to will, by default, depend on "
+"whether you are using <app>Cthulhu</app>'s Laptop keyboard layout or its "
 "Desktop keyboard layout:"
 msgstr ""
 "Katera tipka je privzeto \"Spremenila tipka Orka\" je odvisno od tega ali "
@@ -4154,11 +4154,11 @@ msgstr ""
 "izbrati drugo spremenilno tipko, uporabite naslednje korake:"
 
 #: C/howto_the_cthulhu_modifier.page:51(steps/title)
-msgid "Changing the Orca Modifier"
+msgid "Changing the Cthulhu Modifier"
 msgstr "Spreminjanje pomožnih tipk Orka"
 
 #: C/howto_the_cthulhu_modifier.page:62(item/p)
-msgid "Move to the <gui>Orca Modifier Key(s)</gui> combobox."
+msgid "Move to the <gui>Cthulhu Modifier Key(s)</gui> combobox."
 msgstr "Premaknite se na spustno polje <gui>spremenilne tipke Orka</gui>."
 
 #: C/howto_the_cthulhu_modifier.page:65(item/p)
@@ -4191,7 +4191,7 @@ msgid "7. CapsLock in Laptop Layout"
 msgstr "7. CapsLock v razporeditvi prenosnika"
 
 #: C/howto_toggling_caps_lock.page:6(info/desc)
-msgid "Toggling it when it is the <key>Orca Modifier</key>"
+msgid "Toggling it when it is the <key>Cthulhu Modifier</key>"
 msgstr "Preklapljanje ko je <key>Spremenilna tipka Orka</key>"
 
 #: C/howto_toggling_caps_lock.page:15(page/title)
@@ -4200,10 +4200,10 @@ msgstr "CapsLock v razporeditvi prenosnika."
 
 #: C/howto_toggling_caps_lock.page:16(page/p)
 msgid ""
-"Orca has two keyboard layouts: Desktop and Laptop. The layout you choose "
-"impacts which key is used as the Orca Modifier. If you are using the Laptop "
-"layout, the default Orca Modifier will be <key>CapsLock</key>. If you are "
-"using <app>Orca</app>'s Laptop Layout and want to lock or unlock "
+"Cthulhu has two keyboard layouts: Desktop and Laptop. The layout you choose "
+"impacts which key is used as the Cthulhu Modifier. If you are using the Laptop "
+"layout, the default Cthulhu Modifier will be <key>CapsLock</key>. If you are "
+"using <app>Cthulhu</app>'s Laptop Layout and want to lock or unlock "
 "<key>CapsLock</key>, you can do so by performing the following steps:"
 msgstr ""
 "Orka ima dve razporeditvi tipkovnice: Namizni računalnik in prenosnik. "
@@ -4219,8 +4219,8 @@ msgstr "Preklapljanje CapsLock v razporeditvi prenosnika."
 
 #: C/howto_toggling_caps_lock.page:26(item/p)
 msgid ""
-"Press the Bypass command, <keyseq><key>Orca Modifier</key><key>BackSpace</"
-"key> </keyseq>, to tell <app>Orca</app> that the next command should be "
+"Press the Bypass command, <keyseq><key>Cthulhu Modifier</key><key>BackSpace</"
+"key> </keyseq>, to tell <app>Cthulhu</app> that the next command should be "
 "ignored."
 msgstr ""
 "Pritisnite ukaz Obidi, <keyseq><key>Spremenilna tipka Orka</"
@@ -4248,7 +4248,7 @@ msgstr "KjeSemJaz"
 #: C/howto_whereami.page:18(page/p)
 msgid ""
 "In addition to dedicated commands for reading the title bar and the status "
-"bar, Orca provides two context-sensitive Where Am I commands: Basic Where Am "
+"bar, Cthulhu provides two context-sensitive Where Am I commands: Basic Where Am "
 "I and Detailed Where Am I. Basic Where Am I is implemented for all objects. "
 "Detailed Where Am I is implemented just for those objects for which there is "
 "a significant amount of information you may wish to know, but likely will "
@@ -4265,7 +4265,7 @@ msgid ""
 "The best way to become familiar with what Where Am I will present is to give "
 "the <link xref=\"commands_where_am_i\">Where Am I commands</link> a try. "
 "However, to give you a better idea of the context-sensitive nature of "
-"<app>Orca</app>'s Where Am I feature, consider the following:"
+"<app>Cthulhu</app>'s Where Am I feature, consider the following:"
 msgstr ""
 "Najboljši način za spoznavanje ukazov <link xref=\"commands_where_am_i\">Kje "
 "sem</link> je preizkušanje. Da bi imeli boljšo idejo o na vsebino občutljivi "
@@ -4360,7 +4360,7 @@ msgstr ""
 
 #: C/howto_whereami.page:95(page/p)
 msgid ""
-"And so on. Again, the goal of <app>Orca</app>'s Where Am I is to provide you "
+"And so on. Again, the goal of <app>Cthulhu</app>'s Where Am I is to provide you "
 "with the details you are most likely interested in knowing about the object "
 "you are currently in. To give Where Am I a try, see the list of <link xref="
 "\"commands_where_am_i\">Where Am I commands</link>."
@@ -4372,20 +4372,20 @@ msgstr ""
 
 #: C/introduction.page:5(info/title)
 msgctxt "sort"
-msgid "1. Welcome to Orca"
+msgid "1. Welcome to Cthulhu"
 msgstr "1. Dobrodošli v Orki"
 
 #: C/introduction.page:6(info/desc)
-msgid "Introducing the <app>Orca</app> screen reader"
+msgid "Introducing the <app>Cthulhu</app> screen reader"
 msgstr "Uvod v bralnik zaslona <app>Orka</app>"
 
 #: C/introduction.page:17(page/title)
-msgid "Welcome to Orca"
+msgid "Welcome to Cthulhu"
 msgstr "Dobrodošli v Orki"
 
 #: C/introduction.page:18(page/p)
 msgid ""
-"<app>Orca</app> is a free, open source, flexible, and extensible screen "
+"<app>Cthulhu</app> is a free, open source, flexible, and extensible screen "
 "reader that provides access to the graphical desktop via speech and "
 "refreshable braille."
 msgstr ""
@@ -4395,7 +4395,7 @@ msgstr ""
 
 #: C/introduction.page:23(page/p)
 msgid ""
-"<app>Orca</app> works with applications and toolkits that support the "
+"<app>Cthulhu</app> works with applications and toolkits that support the "
 "Assistive Technology Service Provider Interface (AT-SPI), which is the "
 "primary assistive technology infrastructure for Linux and Solaris. "
 "Applications and toolkits supporting the AT-SPI include the GNOME Gtk+ "
@@ -4410,11 +4410,11 @@ msgstr ""
 "SPI za zbirko orodij KDE Qt je trenutno v razvoju."
 
 #: C/introduction.page:33(section/title)
-msgid "Launching <app>Orca</app>"
+msgid "Launching <app>Cthulhu</app>"
 msgstr "Zaganjanje <app>Orke</app>"
 
 #: C/introduction.page:34(section/p)
-msgid "To launch <app>Orca</app>:"
+msgid "To launch <app>Cthulhu</app>:"
 msgstr "Za zagon <app>Orke</app>:"
 
 #: C/introduction.page:37(item/p)
@@ -4429,11 +4429,11 @@ msgstr ""
 #: C/introduction.page:44(item/p)
 #, fuzzy
 #| msgid ""
-#| "Configure <app>Orca</app> to be launched automatically as your preferred "
+#| "Configure <app>Cthulhu</app> to be launched automatically as your preferred "
 #| "screen reader by choosing this option in GNOME's <gui>Assistive "
 #| "Technology Preferences</gui> dialog."
 msgid ""
-"The method for configuring <app>Orca</app> to be launched automatically as "
+"The method for configuring <app>Cthulhu</app> to be launched automatically as "
 "your preferred screen reader will depend upon which desktop environment you "
 "use. For instance, in GNOME 3.x this option can be found in the Universal "
 "Access Control Center panel on the <gui>Seeing</gui> page."
@@ -4443,17 +4443,17 @@ msgstr ""
 "tehnologij dostopnosti</gui>."
 
 #: C/introduction.page:55(section/title)
-msgid "Quitting <app>Orca</app>"
+msgid "Quitting <app>Cthulhu</app>"
 msgstr "Končanje <app>Orce</app>"
 
 #: C/introduction.page:56(section/p)
-msgid "To quit <app>Orca</app>:"
+msgid "To quit <app>Cthulhu</app>:"
 msgstr "Za končanje <app>Orke</app>:"
 
 #: C/introduction.page:59(item/p)
 msgid ""
-"Press <keyseq><key>Orca Modifier</key><key>Q</key></keyseq>. This command "
-"works whether the <app>Orca</app> main window is enabled or not."
+"Press <keyseq><key>Cthulhu Modifier</key><key>Q</key></keyseq>. This command "
+"works whether the <app>Cthulhu</app> main window is enabled or not."
 msgstr ""
 "Pritisnite <keyseq><key>Spremenilno tipko Orka</key><key>Q</key></keyseq>. "
 "Ta ukaz deluje ne glede na to ali je <app>Orkino</app> glavno okno omogočeno "
@@ -4464,7 +4464,7 @@ msgid "Load-Time Options"
 msgstr "Možnosti časa nalaganja"
 
 #: C/introduction.page:69(section/p)
-msgid "The following options can be specified when launching <app>Orca</app>:"
+msgid "The following options can be specified when launching <app>Cthulhu</app>:"
 msgstr "Ob zaganjanju <app>Orke</app> lahko navedete naslednje ukaze:"
 
 #: C/introduction.page:74(item/p)
@@ -4473,7 +4473,7 @@ msgstr "<cmd>-h</cmd>, <cmd>--help</cmd>: Pokaže sporočilo pomoči"
 
 #: C/introduction.page:77(item/p)
 msgid ""
-"<cmd>-v</cmd>, <cmd>--version</cmd>: Show the version of <app>Orca</app>"
+"<cmd>-v</cmd>, <cmd>--version</cmd>: Show the version of <app>Cthulhu</app>"
 msgstr "<cmd>-v</cmd>, <cmd>--version</cmd>: pokaži različico <app>Orke</app>"
 
 #: C/introduction.page:83(item/p)
@@ -4523,13 +4523,13 @@ msgstr ""
 #: C/introduction.page:119(item/p)
 msgid ""
 "<cmd>-i</cmd>, <cmd>--import-file=<em>filename</em></cmd>: Import a profile "
-"from a given <app>Orca</app> profile file"
+"from a given <app>Cthulhu</app> profile file"
 msgstr ""
 "<cmd>-i</cmd>, <cmd>--import-file=<em>imedatoteke</em></cmd>: uvozi profil "
 "iz dane datoteke profila <app>Orka</app>"
 
 #: C/introduction.page:125(item/p)
-msgid "<cmd>--replace</cmd>: Replace a currently-running <app>Orca</app>"
+msgid "<cmd>--replace</cmd>: Replace a currently-running <app>Cthulhu</app>"
 msgstr "<cmd>--replace</cmd>: zamenja trenutno delujočo <app>Orko</app>"
 
 #: C/introduction.page:130(item/p)
@@ -4648,7 +4648,7 @@ msgid "3. Braille"
 msgstr "3. Brajica"
 
 #: C/preferences_braille.page:5(info/desc)
-msgid "Configuring <app>Orca</app>'s braille display support"
+msgid "Configuring <app>Cthulhu</app>'s braille display support"
 msgstr "Nastavljanje <app>Orkine</app> podpore Braillovega zaslona"
 
 #: C/preferences_braille.page:18(page/title)
@@ -4661,8 +4661,8 @@ msgstr "Omogoči podporo Braillovi pisavi"
 
 #: C/preferences_braille.page:22(section/p)
 msgid ""
-"This check box toggles whether or not <app>Orca</app> will make use of a "
-"braille display. If BrlTTY is not running, <app>Orca</app> will recover "
+"This check box toggles whether or not <app>Cthulhu</app> will make use of a "
+"braille display. If BrlTTY is not running, <app>Cthulhu</app> will recover "
 "gracefully and will not communicate with the braille display."
 msgstr ""
 "Izbirno polje preklopi ali bo <app>Orka</app> uporabljala Braillov zaslon. V "
@@ -4691,17 +4691,17 @@ msgstr "Prikazana vrednost: ni izbrano"
 
 #: C/preferences_braille.page:32(note/p)
 msgid ""
-"If you configure BrlTTY later on, you need to restart <app>Orca</app> in "
+"If you configure BrlTTY later on, you need to restart <app>Cthulhu</app> in "
 "order to use braille."
 msgstr ""
-"V primeru, da BrlTTY nastavite kasneje, boste morali za to, da <app>Orca</"
+"V primeru, da BrlTTY nastavite kasneje, boste morali za to, da <app>Cthulhu</"
 "app> uporablja Braillovo pisavo znova zagnati."
 
 #: C/preferences_braille.page:41(section/p)
 msgid ""
-"Orca's braille monitor provides an on-screen representation of what takes "
+"Cthulhu's braille monitor provides an on-screen representation of what takes "
 "place on the braille display. This feature is mostly for demonstration "
-"purposes, but is also useful for <app>Orca</app> developers who do not have "
+"purposes, but is also useful for <app>Cthulhu</app> developers who do not have "
 "access to a braille display."
 msgstr ""
 "Orkin braillov zaslon zagotavlja zaslonsko predstavitev dogajanja na "
@@ -4715,9 +4715,9 @@ msgstr "Omogoči skrčen zapis braillove pisave"
 
 #: C/preferences_braille.page:54(section/p)
 msgid ""
-"Orca supports contracted braille via the liblouis project. Because many "
+"Cthulhu supports contracted braille via the liblouis project. Because many "
 "distros include liblouis, you will likely automatically have access to "
-"contracted braille support in <app>Orca</app>."
+"contracted braille support in <app>Cthulhu</app>."
 msgstr ""
 "Orka podpira skrajšano Braillovo pisavo preko projekta liblouis. Ker veliko "
 "distribucij vključuje liblouis, boste verjetno v <app>Orki</app> samodejno "
@@ -4759,7 +4759,7 @@ msgstr "Onemogoči simbol za konec vrstice"
 
 #: C/preferences_braille.page:86(section/p)
 msgid ""
-"Checking this checkbox tells <app>Orca</app> to not present the \"$l\" "
+"Checking this checkbox tells <app>Cthulhu</app> to not present the \"$l\" "
 "string at the end of a line of text."
 msgstr ""
 "Izbrano izbirno polje določi, da <app>Orka</app> ne predstavi niza \"$l\" na "
@@ -4794,9 +4794,9 @@ msgstr "Kazalniki izbire in hipepovezav"
 #: C/preferences_braille.page:110(section/p)
 msgid ""
 "The <gui>Selection Indicator</gui> and <gui>Hyperlink Indicator</gui> radio "
-"button groups allow you to configure <app>Orca</app>'s behavior when "
+"button groups allow you to configure <app>Cthulhu</app>'s behavior when "
 "displaying selected text and hyperlinks. By default, when you encounter "
-"either, <app>Orca</app> will \"underline\" that text on your braille display "
+"either, <app>Cthulhu</app> will \"underline\" that text on your braille display "
 "with Dots 7 and 8. If you would prefer, you can change the indicator to only "
 "be Dot 7, only be Dot 8, or not be present at all."
 msgstr ""
@@ -4846,7 +4846,7 @@ msgid "3. Chat"
 msgstr "3. Klepet"
 
 #: C/preferences_chat.page:6(info/desc)
-msgid "Configuring <app>Orca's</app> support for IM and IRC"
+msgid "Configuring <app>Cthulhu's</app> support for IM and IRC"
 msgstr "Nastavljanje <app>Orkine</app> podpore za HS in IRC"
 
 #: C/preferences_chat.page:17(page/title)
@@ -4855,7 +4855,7 @@ msgstr "Možnosti klepeta"
 
 #: C/preferences_chat.page:19(page/p)
 msgid ""
-"The following options allow you to customize how <app>Orca</app> behaves "
+"The following options allow you to customize how <app>Cthulhu</app> behaves "
 "when providing access to instant messaging and internet relay chat clients."
 msgstr ""
 "Naslednje možnosti vam omogočajo prilagoditev <app>Orkinegaa</app> obnašanja "
@@ -4867,7 +4867,7 @@ msgstr "Izgovori ime klepetalnice"
 
 #: C/preferences_chat.page:26(section/p)
 msgid ""
-"If this checkbox is checked, <app>Orca</app> will prefix incoming messages "
+"If this checkbox is checked, <app>Cthulhu</app> will prefix incoming messages "
 "with the name of the room or buddy they came from, unless they came from the "
 "currently-focused conversation."
 msgstr ""
@@ -4881,8 +4881,8 @@ msgstr "Oznani, kadar vaši prijatelji tipkajo"
 
 #: C/preferences_chat.page:37(section/p)
 msgid ""
-"If this checkbox is checked, and if <app>Orca</app> has sufficient "
-"information identifying that your buddy is typing, <app>Orca</app> will "
+"If this checkbox is checked, and if <app>Cthulhu</app> has sufficient "
+"information identifying that your buddy is typing, <app>Cthulhu</app> will "
 "announce changes in typing status."
 msgstr ""
 "V primeru da je to izbirno polje izbrano in ima <app>Orka</app> dovolj "
@@ -4895,7 +4895,7 @@ msgstr "Zagotovi zgodovine za klepetalnico določenih sporočil"
 
 #: C/preferences_chat.page:48(section/p)
 msgid ""
-"If this checkbox is checked, <app>Orca</app>'s commands for reviewing recent "
+"If this checkbox is checked, <app>Cthulhu</app>'s commands for reviewing recent "
 "messages will only apply to the currently-focused conversation. Otherwise, "
 "the history will contain the most recent messages regardless of which "
 "conversation they came from."
@@ -4912,7 +4912,7 @@ msgstr "Izgovori sporočila od"
 #: C/preferences_chat.page:60(section/p)
 msgid ""
 "This group of radio buttons allows you to control under what circumstances "
-"<app>Orca</app> will present an incoming message to you. Your choices are:"
+"<app>Cthulhu</app> will present an incoming message to you. Your choices are:"
 msgstr ""
 "Ta skupina izbirnih gumbov vam omogoča nadzor v katerih okoliščinah vam bo "
 "<app>Orka</app> predstavila dohodno sporočilo. Vaše izbire so:"
@@ -4971,7 +4971,7 @@ msgstr "Krmarjenje Gecka"
 
 #: C/preferences_gecko.page:7(info/desc)
 msgid ""
-"Configuring <app>Orca</app>'s support for <app>Firefox</app> and "
+"Configuring <app>Cthulhu</app>'s support for <app>Firefox</app> and "
 "<app>Thunderbird</app>"
 msgstr ""
 "Nastavljanje <app>Orkine</app> podpore za <app>Firefox</app> in "
@@ -4988,7 +4988,7 @@ msgstr "Krmarjenje po strani"
 #: C/preferences_gecko.page:23(section/p)
 msgid ""
 "The <gui>Page Navigation</gui> group of controls make it possible for you to "
-"customize how <app>Orca</app> presents, and allow you to interact with, text "
+"customize how <app>Cthulhu</app> presents, and allow you to interact with, text "
 "and other content."
 msgstr ""
 "Skupni nadzornikov <gui>Krmarjenje strani</gui> vam omogoča prilagajanje "
@@ -4996,13 +4996,13 @@ msgstr ""
 "vsebino."
 
 #: C/preferences_gecko.page:29(section/title)
-msgid "Use Orca Caret Navigation"
+msgid "Use Cthulhu Caret Navigation"
 msgstr "Uporabi krmarjenje kazalke Orka"
 
 #: C/preferences_gecko.page:30(section/p)
 msgid ""
-"This checkbox toggles <app>Orca</app>'s caret navigation on and off. When it "
-"is on, <app>Orca</app> takes control of the caret as you arrow around within "
+"This checkbox toggles <app>Cthulhu</app>'s caret navigation on and off. When it "
+"is on, <app>Cthulhu</app> takes control of the caret as you arrow around within "
 "a page; when it is off, Gecko's native caret navigation is active."
 msgstr ""
 "To izbirno polje vklopi in izklopi <app>Okrino</app> krmarjenje kazalke. Ko "
@@ -5033,19 +5033,19 @@ msgstr "To nastavitev lahko preklapljate sproti"
 
 #: C/preferences_gecko.page:41(note/p)
 msgid ""
-"To toggle this setting on the fly without saving it, use <keyseq><key>Orca "
+"To toggle this setting on the fly without saving it, use <keyseq><key>Cthulhu "
 "Modifier</key><key>F12</key></keyseq>."
 msgstr ""
 "Za sproten preklop te nastavitve brez shranjevanja uporabite "
 "<keyseq><key>Pomožna tipka Orka</key><key>F12</key></keyseq>"
 
 #: C/preferences_gecko.page:48(section/title)
-msgid "Use Orca Structural Navigation"
+msgid "Use Cthulhu Structural Navigation"
 msgstr "Uporabi strukturno krmarjenje Orka"
 
 #: C/preferences_gecko.page:49(section/p)
 msgid ""
-"This checkbox toggles <app>Orca</app>'s <link xref="
+"This checkbox toggles <app>Cthulhu</app>'s <link xref="
 "\"howto_structural_navigation\">Structural Navigation</link> on and off. "
 "Structural Navigation allows you to navigate by elements such as headings, "
 "links, and form fields."
@@ -5057,7 +5057,7 @@ msgstr ""
 
 #: C/preferences_gecko.page:60(note/p)
 msgid ""
-"To toggle this setting on the fly without saving it, use <keyseq><key>Orca "
+"To toggle this setting on the fly without saving it, use <keyseq><key>Cthulhu "
 "Modifier</key><key>Z</key></keyseq>."
 msgstr ""
 "Za sproten preklop te nastavitve brez shranjevanja uporabite "
@@ -5069,8 +5069,8 @@ msgstr "Prevzemi žarišče predmeta med krmarjenjem"
 
 #: C/preferences_gecko.page:68(section/p)
 msgid ""
-"If this checkbox is checked, <app>Orca</app> will perform an explicit focus "
-"grab as you navigate using the <app>Orca</app>-controlled caret. Doing this "
+"If this checkbox is checked, <app>Cthulhu</app> will perform an explicit focus "
+"grab as you navigate using the <app>Cthulhu</app>-controlled caret. Doing this "
 "was necessary in older versions of <app>Firefox</app> and <app>Thunderbird</"
 "app>."
 msgstr ""
@@ -5085,10 +5085,10 @@ msgstr "Postavi kazalko na začetek vrstice ob krmarjenju navpično"
 
 #: C/preferences_gecko.page:80(section/p)
 msgid ""
-"If this checkbox is checked, <app>Orca</app> will always move the caret to "
-"the beginning of the line when <app>Orca</app> is controlling the caret and "
+"If this checkbox is checked, <app>Cthulhu</app> will always move the caret to "
+"the beginning of the line when <app>Cthulhu</app> is controlling the caret and "
 "you press Up or Down Arrow to read the previous or next line. If this "
-"checkbox is not checked, <app>Orca</app> will attempt to keep the caret in "
+"checkbox is not checked, <app>Cthulhu</app> will attempt to keep the caret in "
 "the same horizontal position as you navigate Up or Down."
 msgstr ""
 "V primeru, da je to izbirno polje izbrano, bo <app>Orka</app> v primeru, ko "
@@ -5105,7 +5105,7 @@ msgstr "Možnosti iskanja"
 #: C/preferences_gecko.page:95(section/p)
 msgid ""
 "The <gui>Find Options</gui> group of controls make it possible for you to "
-"customize how <app>Orca</app> presents the results of a search conducted "
+"customize how <app>Cthulhu</app> presents the results of a search conducted "
 "using the application's built-in search functionality."
 msgstr ""
 "Skupina nadzornikom <gui>Možnosti iksanja</gui> vam omogočajo prilagajanje "
@@ -5118,7 +5118,7 @@ msgstr "Izgovori rezultate med iskanjem"
 
 #: C/preferences_gecko.page:102(section/p)
 msgid ""
-"If this checkbox is checked, <app>Orca</app> will read the line which "
+"If this checkbox is checked, <app>Cthulhu</app> will read the line which "
 "matches your current search query."
 msgstr ""
 "V primeru, da je izbrano to izbirno polje, bo <app>Orka</app> prebrala "
@@ -5130,7 +5130,7 @@ msgstr "Izgovori le spremenjene vrstice med iskanjem"
 
 #: C/preferences_gecko.page:112(section/p)
 msgid ""
-"If this checkbox is checked, <app>Orca</app> will not present the matching "
+"If this checkbox is checked, <app>Cthulhu</app> will not present the matching "
 "line if it is the same line as the previous match. This option is designed "
 "to prevent \"chattiness\" on a line with multiple instances of the string "
 "for which you are searching."
@@ -5147,7 +5147,7 @@ msgstr "Najmanjša dolžina ujemajočega se besedila"
 #: C/preferences_gecko.page:124(section/p)
 msgid ""
 "This editable spin button is where you can specify the number of characters "
-"which much match before <app>Orca</app> announces the matching line. This "
+"which much match before <app>Cthulhu</app> announces the matching line. This "
 "option is also designed to prevent \"chattiness\" as there are many matches "
 "when you first begin typing string for which you are searching."
 msgstr ""
@@ -5223,7 +5223,7 @@ msgid "General"
 msgstr "Splošno"
 
 #: C/preferences_general.page:5(info/desc)
-msgid "Configuring <app>Orca</app>'s fundamental behaviors"
+msgid "Configuring <app>Cthulhu</app>'s fundamental behaviors"
 msgstr "Nastavljanje <app>Orkinega</app> osnovnega obnašanja"
 
 #: C/preferences_general.page:18(page/title)
@@ -5232,7 +5232,7 @@ msgstr "Splošne možnosti"
 
 #: C/preferences_general.page:21(info/desc)
 msgid ""
-"Preferences dialog box option to select which <app>Orca</app> keyboard "
+"Preferences dialog box option to select which <app>Cthulhu</app> keyboard "
 "layout to use, desktop or laptop."
 msgstr ""
 "Možnost za izbiro razporeditve tipkovnice, ki jo bo uporabljala <app>Orka</"
@@ -5242,9 +5242,9 @@ msgstr ""
 msgid ""
 "The <gui>keyboard layout</gui> radio button group allows you to specify if "
 "you will be working on a desktop (i.e. with a numeric keypad) or laptop "
-"keyboard. Which layout you choose will determine both the <key>Orca "
+"keyboard. Which layout you choose will determine both the <key>Cthulhu "
 "Modifier</key> as well as a number of keyboard shortcuts for performing "
-"<app>Orca</app> commands."
+"<app>Cthulhu</app> commands."
 msgstr ""
 "Izbirni gumb <gui>razporeditev tipkovnice</gui> vam omogoča navedbo, če "
 "boste delali s tipkovnico namiznega računalnika (s številčno tipkovnico) ali "
@@ -5270,7 +5270,7 @@ msgstr "Prisotni orodni namigi"
 
 #: C/preferences_general.page:47(section/p)
 msgid ""
-"When checked, this option will tell <app>Orca</app> to present information "
+"When checked, this option will tell <app>Cthulhu</app> to present information "
 "about tooltips when they appear as the result of mouse hovering. Specific "
 "actions to force tooltips to appear, such as pressing <keyseq> <key>Ctrl</"
 "key><key>F1</key></keyseq> when an object has focus, will always result in "
@@ -5294,9 +5294,9 @@ msgstr "Izgovorite predmet pod miško"
 
 #: C/preferences_general.page:67(section/p)
 msgid ""
-"When checked, this option will tell <app>Orca</app> to present information "
+"When checked, this option will tell <app>Cthulhu</app> to present information "
 "about the object under the mouse pointer as you move it around the screen "
-"using <app>Orca</app>'s <link xref=\"howto_mouse_review\">Mouse Review</"
+"using <app>Cthulhu</app>'s <link xref=\"howto_mouse_review\">Mouse Review</"
 "link> feature."
 msgstr ""
 "Izbrana možnost določi, da <app>Orka</app> predstavi podatke o predmetu pod "
@@ -5306,7 +5306,7 @@ msgstr ""
 #: C/preferences_general.page:79(info/desc)
 msgid ""
 "Preferences dialog box options for customizing the time and date formats "
-"used by <app>Orca</app>."
+"used by <app>Cthulhu</app>."
 msgstr ""
 "Možnosti za prilagajanje prikaza datuma in časa, ki ju uporablja <app>Orka</"
 "app>."
@@ -5318,7 +5318,7 @@ msgstr "Prikaz časa in prikaz datuma"
 #: C/preferences_general.page:86(section/p)
 msgid ""
 "The <gui>Time Format</gui> and <gui>Date Format</gui> combo boxes allow you "
-"to specify how <app>Orca</app> will speak and braille the time and the date."
+"to specify how <app>Cthulhu</app> will speak and braille the time and the date."
 msgstr ""
 "Spustni polji <gui>Prikaz časa</gui> in <gui>Prikaz datuma</gui> vam "
 "omogočata navedbo ali <app>Orka</app> izgovori in v Braillovi pisavi prikaže "
@@ -5351,7 +5351,7 @@ msgstr ""
 
 #: C/preferences_general.page:116(item/p)
 msgid ""
-"The <gui>Load</gui> button will cause <app>Orca</app> to load the profile "
+"The <gui>Load</gui> button will cause <app>Cthulhu</app> to load the profile "
 "indicated in the <gui>Active Profile</gui> combo box."
 msgstr ""
 "Gumb <gui>Naloži</gui> povzroči, da <app>Orka</app> naloži profil nakazan v "
@@ -5368,34 +5368,34 @@ msgstr ""
 #: C/preferences_general.page:128(item/p)
 msgid ""
 "The <gui>Start-up Profile</gui> combo box allows you to select the profile "
-"which should be automatically loaded each time you launch <app>Orca</app>."
+"which should be automatically loaded each time you launch <app>Cthulhu</app>."
 msgstr ""
 "Spustno polje <gui>Zagonski profila</gui> vam omogoča izbiro profila, ki bo "
 "bil samodejno naložen, vsakič ko zaženete <app>Orko</app>."
 
 #: C/preferences_introduction.page:3(info/title)
 msgctxt "sort"
-msgid "0. Introduction to <app>Orca</app>'s Preferences"
+msgid "0. Introduction to <app>Cthulhu</app>'s Preferences"
 msgstr "0 Uvod v možnosti <app>Orke</app>"
 
 #: C/preferences_introduction.page:4(info/title)
 msgctxt "link"
-msgid "Introduction to <app>Orca</app>'s Preferences"
+msgid "Introduction to <app>Cthulhu</app>'s Preferences"
 msgstr "Uvod v možnosti <app>Orke</app>."
 
 #: C/preferences_introduction.page:15(page/title)
-msgid "Introduction to <app>Orca</app>'s Preferences"
+msgid "Introduction to <app>Cthulhu</app>'s Preferences"
 msgstr "Uvod v možnosti <app>Orke</app>."
 
 #: C/preferences_introduction.page:17(section/title)
 #: C/preferences.page:16(section/title)
-msgid "Orca Preferences"
+msgid "Cthulhu Preferences"
 msgstr "Možnosti Orke"
 
 #: C/preferences_introduction.page:18(section/p)
 msgid ""
-"Orca preferences allow you to customize functionality in <app>Orca</app> "
-"which applies to all applications. An example of an Orca preference is key "
+"Cthulhu preferences allow you to customize functionality in <app>Cthulhu</app> "
+"which applies to all applications. An example of an Cthulhu preference is key "
 "echo because key echo is something that applies to all applications."
 msgstr ""
 "Možnosti Orke vam omogočajo prilagajanje zmožnosti v <app>Orki</app>, ki so "
@@ -5404,9 +5404,9 @@ msgstr ""
 
 #: C/preferences_introduction.page:23(section/p)
 msgid ""
-"Note that Orca preferences can be customized on an application-by-"
+"Note that Cthulhu preferences can be customized on an application-by-"
 "application basis. For instance you can set the default key echo to words "
-"and then set the key echo for Pidgin to be none. Having done so, <app>Orca</"
+"and then set the key echo for Pidgin to be none. Having done so, <app>Cthulhu</"
 "app> would always echo each word that you typed, unless you were in Pidgin."
 msgstr ""
 "Možnosti Orke lahko prilagodite za posamezen program. Tako lahko na primer "
@@ -5420,7 +5420,7 @@ msgstr "Tipkovne bližnjice za vstop v pogovorno okno možnosti"
 
 #: C/preferences_introduction.page:33(item/p)
 msgid ""
-"<keyseq><key>Orca Modifier</key><key>Space</key></keyseq>: <app>Orca</app>'s "
+"<keyseq><key>Cthulhu Modifier</key><key>Space</key></keyseq>: <app>Cthulhu</app>'s "
 "Preferences"
 msgstr ""
 "<keyseq><key>Pomožna tipka Orka</key><key>Preslednica</key></keyseq>: "
@@ -5428,8 +5428,8 @@ msgstr ""
 
 #: C/preferences_introduction.page:39(item/p)
 msgid ""
-"<keyseq><key>Ctrl</key><key>Orca Modifier</key><key>Space</key> </keyseq>: "
-"<app>Orca</app>'s Preferences for the current application"
+"<keyseq><key>Ctrl</key><key>Cthulhu Modifier</key><key>Space</key> </keyseq>: "
+"<app>Cthulhu</app>'s Preferences for the current application"
 msgstr ""
 "<keyseq><key>Krmilka</key><key>Pomožna tipka Orka</key><key>Preslednica</"
 "key></keyseq>: možnosti <app>Orke</app>za trenuten program"
@@ -5441,8 +5441,8 @@ msgstr "Edinstvene možnosti programa"
 
 #: C/preferences_introduction.page:50(section/p)
 msgid ""
-"In contrast to Orca preferences, there are application-unique preferences. "
-"These preferences allow you to customize <app>Orca</app> functionality that "
+"In contrast to Cthulhu preferences, there are application-unique preferences. "
+"These preferences allow you to customize <app>Cthulhu</app> functionality that "
 "only applies in certain environments, such as on web pages or in chat "
 "applications. As a result, you will only find these options available in the "
 "application-specific preferences dialogs and only for those applications to "
@@ -5460,10 +5460,10 @@ msgstr ""
 #: C/preferences_key_bindings.page:22(media)
 msgctxt "_"
 msgid ""
-"external ref='figures/preferences_Orca_modifier_keys.png' "
+"external ref='figures/preferences_Cthulhu_modifier_keys.png' "
 "md5='e7f8a86f1476d63486769af2fdf34a9a'"
 msgstr ""
-"external ref='figures/preferences_Orca_modifier_keys.png' "
+"external ref='figures/preferences_Cthulhu_modifier_keys.png' "
 "md5='e7f8a86f1476d63486769af2fdf34a9a'"
 
 #. This is a reference to an external file such as an image or video. When
@@ -5490,7 +5490,7 @@ msgid "Key Bindings"
 msgstr "Tipkovne bližnjice"
 
 #: C/preferences_key_bindings.page:8(info/desc)
-msgid "Configuring <app>Orca</app>'s keyboard shortcuts"
+msgid "Configuring <app>Cthulhu</app>'s keyboard shortcuts"
 msgstr "Nastavljanje <app>Orkinih</app> tipkovnih bližnjic"
 
 #: C/preferences_key_bindings.page:19(page/title)
@@ -5498,13 +5498,13 @@ msgid "Key Bindings Preferences"
 msgstr "Možnosti tipkovne bližnjice"
 
 #: C/preferences_key_bindings.page:21(section/title)
-msgid "Orca Modifier Keys"
-msgstr "Orca pomožne tipke¸"
+msgid "Cthulhu Modifier Keys"
+msgstr "Cthulhu pomožne tipke¸"
 
 #: C/preferences_key_bindings.page:23(section/p)
 msgid ""
-"The <gui>Orca Modifier Keys</gui> combo box allows you to select which key "
-"or keys will serve as the Orca Modifier. The available options are:"
+"The <gui>Cthulhu Modifier Keys</gui> combo box allows you to select which key "
+"or keys will serve as the Cthulhu Modifier. The available options are:"
 msgstr ""
 "Spustno polje <gui>pomožne tipke Orka</gui> vam omogoča izbiro katera tipka "
 "ali tipke bodo služile kot pomožne tipke Orka. Razpoložljive možnosti so:"
@@ -5536,7 +5536,7 @@ msgstr "Razpredelnica tipkovnih bližnjic"
 
 #: C/preferences_key_bindings.page:41(section/p)
 msgid ""
-"The key bindings table provides a list of <app>Orca</app> operations and the "
+"The key bindings table provides a list of <app>Cthulhu</app> operations and the "
 "keys that are bound to them."
 msgstr ""
 "Razpredelnica tipkovnih bližnjic zagotavlja seznam operacij <app>Orke</app> "
@@ -5544,7 +5544,7 @@ msgstr ""
 
 #: C/preferences_key_bindings.page:47(item/p)
 msgid ""
-"The <gui>Function</gui> column is a description of the <app>Orca</app> "
+"The <gui>Function</gui> column is a description of the <app>Cthulhu</app> "
 "operation to be performed."
 msgstr ""
 "Stolpec <gui>Zmožnost</gui> je opis operacije <app>Orke</app>, ki bo "
@@ -5553,8 +5553,8 @@ msgstr ""
 #: C/preferences_key_bindings.page:53(item/p)
 msgid ""
 "The <gui>Key Binding</gui> is the primary way to invoke the function from "
-"the keyboard. Note that the key binding may include the word \"Orca\". This "
-"indicates that the <key>Orca Modifier</key> key should be held down along "
+"the keyboard. Note that the key binding may include the word \"Cthulhu\". This "
+"indicates that the <key>Cthulhu Modifier</key> key should be held down along "
 "with the other keys. You can modify the value of this column by pressing "
 "<key>Return</key>, pressing the keys for the new binding, and pressing "
 "<key>Return</key> again."
@@ -5590,7 +5590,7 @@ msgstr ""
 
 #: C/preferences_key_bindings.page:78(section/p)
 msgid ""
-"Beneath the list of <app>Orca</app> keybindings, you will find a group of "
+"Beneath the list of <app>Cthulhu</app> keybindings, you will find a group of "
 "\"unbound\" commands. These are commands which we feel will be very useful "
 "for some users, but not needed by most users. Rather than \"use up\" a "
 "keystroke for such commands, we have left them unassigned by default. At the "
@@ -5667,7 +5667,7 @@ msgstr "Omogoči odmev tipk"
 
 #: C/preferences_key_echo.page:22(section/p)
 msgid ""
-"Orca's key echo setting controls what happens each time you press a key. To "
+"Cthulhu's key echo setting controls what happens each time you press a key. To "
 "enable key echo, check the \"Enable key echo\" checkbox. Doing so causes "
 "additional checkboxes to become available through which you can choose "
 "exactly which keys should and should not be echoed to best suit your needs."
@@ -5717,7 +5717,7 @@ msgstr "Omogoči tipke krmarjenja"
 msgid ""
 "This option controls whether or not <key>Left</key>, <key>Right</key>, "
 "<key>Up</key>, and <key>Down</key> should be spoken when pressed. This "
-"option also applies to any key combination in which <key>Orca Modifier</key> "
+"option also applies to any key combination in which <key>Cthulhu Modifier</key> "
 "is being held down, for instance when flat review is being used."
 msgstr ""
 "Ta možnost nadzira ali so tipke <key>Levo</key>, <key>Desno</key>, "
@@ -5742,7 +5742,7 @@ msgid "Enable echo by character"
 msgstr "Omogoči odmev po znakih"
 
 #: C/preferences_key_echo.page:112(section/p)
-msgid "Enabling this option causes Orca to echo the character you just typed."
+msgid "Enabling this option causes Cthulhu to echo the character you just typed."
 msgstr ""
 "Omogočena možnost določi, da Orka odmeva znak, ki ste ga pravkar vnesli."
 
@@ -5759,14 +5759,14 @@ msgstr ""
 
 #: C/preferences_key_echo.page:124(item/p)
 msgid ""
-"Key echo causes <app>Orca</app> to announce what you just <em> pressed</em>."
+"Key echo causes <app>Cthulhu</app> to announce what you just <em> pressed</em>."
 msgstr ""
 "Odmev tipk povzroči, da <app>Orka</app> oznani kar ste ravnokar "
 "<em>pritisnili</em>."
 
 #: C/preferences_key_echo.page:130(item/p)
 msgid ""
-"Character echo causes <app>Orca</app> to announce what was just "
+"Character echo causes <app>Cthulhu</app> to announce what was just "
 "<em>inserted</em>."
 msgstr ""
 "Odmev znakov povzroči, da <app>Orka</app> oznani kaj je bilo pravkar "
@@ -5787,7 +5787,7 @@ msgstr "Omogočanje tako odmeva tipk kot odmeva znakov"
 #: C/preferences_key_echo.page:145(note/p)
 msgid ""
 "If you like key echo and you frequently type accented characters, consider "
-"enabling both. <app>Orca</app>'s character echo logic attempts to filter out "
+"enabling both. <app>Cthulhu</app>'s character echo logic attempts to filter out "
 "characters which were spoken as a result of key echo, thus minimizing the "
 "likelihood of \"double speaking\" as you type."
 msgstr ""
@@ -5802,9 +5802,9 @@ msgstr "Omogoči odmev po besedah in odmev po stavku"
 
 #: C/preferences_key_echo.page:157(section/p)
 msgid ""
-"Checking the <gui>Enable echo by word</gui> checkbox causes <app>Orca</app> "
+"Checking the <gui>Enable echo by word</gui> checkbox causes <app>Cthulhu</app> "
 "to echo the word you just typed. Similarly, checking the <gui>Enable echo by "
-"sentence</gui> checkbox causes <app>Orca</app> to echo the sentence you just "
+"sentence</gui> checkbox causes <app>Cthulhu</app> to echo the sentence you just "
 "typed."
 msgstr ""
 "Izbira izbirnega polja <gui>Omogoči odmev besed</gui> določi, da <app>Orka</"
@@ -5818,7 +5818,7 @@ msgid "Preferences"
 msgstr "Nastavitve"
 
 #: C/preferences.page:14(page/title)
-msgid "<app>Orca</app>'s Preferences Dialogs"
+msgid "<app>Cthulhu</app>'s Preferences Dialogs"
 msgstr "Pogovorna okna možnosti <app>Orke</app>"
 
 #. This is a reference to an external file such as an image or video. When
@@ -5865,8 +5865,8 @@ msgstr ""
 
 #: C/preferences_pronunciation.page:26(page/p)
 msgid ""
-"The <gui>Pronunciation</gui> page of the <app>Orca</app> preferences dialog "
-"allows you to add, edit, and delete entries in <app>Orca</app>'s "
+"The <gui>Pronunciation</gui> page of the <app>Cthulhu</app> preferences dialog "
+"allows you to add, edit, and delete entries in <app>Cthulhu</app>'s "
 "pronunciation dictionary."
 msgstr ""
 "Stran <gui>Izgovorjava</gui> možnosti <app>Orke</app> vam omogoča dodajanje, "
@@ -6121,7 +6121,7 @@ msgstr "Omogoči govor"
 
 #: C/preferences_speech.page:22(section/p)
 msgid ""
-"The <gui>Enable speech</gui> check box controls whether or not <app>Orca</"
+"The <gui>Enable speech</gui> check box controls whether or not <app>Cthulhu</"
 "app> will make use of a speech synthesizer. Braille-only users will likely "
 "want to uncheck this checkbox."
 msgstr ""
@@ -6165,7 +6165,7 @@ msgstr "Nastavitve glasu"
 msgid ""
 "This combo box makes it possible for you to use different voices so that you "
 "can better distinguish uppercase and linked text from other text, and on-"
-"screen text from text added by <app>Orca</app>."
+"screen text from text added by <app>Cthulhu</app>."
 msgstr ""
 "To spustno polje vam omogoča uporabo različnih glasov zato, da lahko lažje "
 "ločite velike črke in povezano besedilo od ostalega besedila in besedilo na "
@@ -6252,7 +6252,7 @@ msgstr "Nekatera"
 #: C/preferences_speech.page:103(section/p)
 msgid ""
 "Choosing a punctuation level of <gui>Some</gui> causes all of the previously-"
-"mentioned symbols to be spoken. In addition, <app>Orca</app> will speak "
+"mentioned symbols to be spoken. In addition, <app>Cthulhu</app> will speak "
 "known mathematical symbols, currency symbols, and \"^\", \"@\", \"/\", "
 "\"&amp;\", \"#\"."
 msgstr ""
@@ -6267,7 +6267,7 @@ msgstr "Večina"
 #: C/preferences_speech.page:112(section/p)
 msgid ""
 "Choosing a punctuation level of <gui>Most</gui> causes all of the previous-"
-"mentioned symbols to be spoken. In addition, <app>Orca</app> will speak all "
+"mentioned symbols to be spoken. In addition, <app>Cthulhu</app> will speak all "
 "other known punctuation symbols <em>other than</em> \"!\", \"'\", \",\", \"."
 "\", \"?\"."
 msgstr ""
@@ -6282,7 +6282,7 @@ msgstr "Vsa"
 #: C/preferences_speech.page:121(section/p)
 msgid ""
 "Choosing a punctuation level of <gui>All</gui>, as expected, causes "
-"<app>Orca</app> to speak all known punctuation symbols."
+"<app>Cthulhu</app> to speak all known punctuation symbols."
 msgstr ""
 "Izbira ravni ločil <gui>Vse</gui> določi, da <app>Orka</app> izgovori vse "
 "znane simbole ločil."
@@ -6295,7 +6295,7 @@ msgstr "Privzeta vrednost: <gui>Večina</gui>"
 msgid ""
 "The <gui>Verbosity</gui> setting determines the amount of information that "
 "will be spoken in various situations. For example, if it is set to verbose, "
-"and you arrow into a word that is misspelled, <app>Orca</app> will announce "
+"and you arrow into a word that is misspelled, <app>Cthulhu</app> will announce "
 "that the word is misspelled. When the level is set to brief, this "
 "announcement will not be made."
 msgstr ""
@@ -6321,7 +6321,7 @@ msgstr ""
 #: C/preferences_speech.page:152(section/p)
 msgid ""
 "Consider the process of examining the list of messages in your Inbox. In "
-"order to have <app>Orca</app> announce the sender, subject, date, and "
+"order to have <app>Cthulhu</app> announce the sender, subject, date, and "
 "presence of attachments you would need <gui>speak row</gui>. On the other "
 "hand, when navigating amongst rows in a spreadsheet, hearing the full row "
 "may not be desired. In that case, <gui>speak cell</gui> should instead be "
@@ -6347,7 +6347,7 @@ msgstr "Omogočeno"
 
 #: C/preferences_speech.page:169(section/p)
 msgid ""
-"If the <gui>Enabled</gui> checkbox is checked <app>Orca</app> will "
+"If the <gui>Enabled</gui> checkbox is checked <app>Cthulhu</app> will "
 "periodically present the status of progress bars."
 msgstr ""
 "V primeru, da je izbirno polje <gui>Omogočeno</gui> izbrano, bo <app>Orka</"
@@ -6382,7 +6382,7 @@ msgstr ""
 
 #: C/preferences_speech.page:194(section/p)
 msgid ""
-"Choosing <gui>All</gui> will result in <app>Orca</app> presenting updates "
+"Choosing <gui>All</gui> will result in <app>Cthulhu</app> presenting updates "
 "for all progress bars, regardless of where the progress bars are located."
 msgstr ""
 "Izbira <gui>Vse</gui> določi, da <app>Orka</app> predstavi posodobitve za "
@@ -6390,7 +6390,7 @@ msgstr ""
 
 #: C/preferences_speech.page:199(section/p)
 msgid ""
-"Choosing <gui>Application</gui> will result in <app>Orca</app> presenting "
+"Choosing <gui>Application</gui> will result in <app>Cthulhu</app> presenting "
 "updates from progress bars in the active application, even if they are not "
 "in the active window."
 msgstr ""
@@ -6399,7 +6399,7 @@ msgstr ""
 
 #: C/preferences_speech.page:204(section/p)
 msgid ""
-"Choosing <gui>Window</gui> will result in <app>Orca</app> only presenting "
+"Choosing <gui>Window</gui> will result in <app>Cthulhu</app> only presenting "
 "updates for progress bars in the active window."
 msgstr ""
 "Izbira <gui>Okno</gui> določi, da <app>Orka</app> predstavi le posodobitve "
@@ -6415,7 +6415,7 @@ msgstr "Izgovori le prikazano besedilo"
 
 #: C/preferences_speech.page:216(section/p)
 msgid ""
-"Checking this checkbox causes <app>Orca</app> to only speak actual text "
+"Checking this checkbox causes <app>Cthulhu</app> to only speak actual text "
 "displayed on screen. This option is intended primarily for low vision users "
 "and users with a visual learning disability."
 msgstr ""
@@ -6433,7 +6433,7 @@ msgid ""
 "a \"word\" consisting of several words with alternating case, such as "
 "\"MultiCaseString.\" Speech synthesizers do not always pronounce such "
 "multicase strings correctly. Checking the <gui>Speak multicase strings as "
-"words</gui> checkbox will cause <app>Orca</app> to break a word like "
+"words</gui> checkbox will cause <app>Cthulhu</app> to break a word like "
 "\"MultiCaseString\" into separate words (\"Multi,\" \"Case,\" and \"String"
 "\") prior to passing it along to the speech synthesizer."
 msgstr ""
@@ -6451,10 +6451,10 @@ msgstr "Razdeli govor na zloge med premori"
 
 #: C/preferences_speech.page:238(section/p)
 msgid ""
-"Depending on the enabled speech settings, <app>Orca</app> may have quite a "
+"Depending on the enabled speech settings, <app>Cthulhu</app> may have quite a "
 "bit to say about a particular object such as its name, its role, its state, "
 "its mnemonic, its tutorial message, and so on. Checking the <gui>Break "
-"speech into chunks between pauses</gui> checkbox will cause <app>Orca</app> "
+"speech into chunks between pauses</gui> checkbox will cause <app>Cthulhu</app> "
 "to insert brief pauses in between each of these pieces of information."
 msgstr ""
 "Glede na omogočene nastavitve govora lahko <app>Orka</app> o določenih "
@@ -6469,7 +6469,7 @@ msgstr "Reči vse od"
 
 #: C/preferences_speech.page:250(section/p)
 msgid ""
-"The <gui>Say All By</gui> combo box allows you to specify whether <app>Orca</"
+"The <gui>Say All By</gui> combo box allows you to specify whether <app>Cthulhu</"
 "app> speaks a sentence at a time or a line at a time when doing a \"Say All"
 "\" of a document."
 msgstr ""
@@ -6484,7 +6484,7 @@ msgstr "Podrobnosti o sistemu"
 msgid ""
 "The following items control the presentation of a variety of supplemental, "
 "\"system\" information about the item with focus. Because the associated "
-"text does not appear on screen, this information is presented in <app>Orca</"
+"text does not appear on screen, this information is presented in <app>Cthulhu</"
 "app>'s System voice."
 msgstr ""
 "Naslednji predmeti nadzirajo predstavitev dodatnih, \"sistemskih\" podatkov "
@@ -6509,9 +6509,9 @@ msgstr "Izgovorite prazne vrstice"
 
 #: C/preferences_speech.page:274(section/p)
 msgid ""
-"If the <gui>Speak blank lines</gui> checkbox is checked, <app>Orca</app> "
+"If the <gui>Speak blank lines</gui> checkbox is checked, <app>Cthulhu</app> "
 "will say \"blank\" each time you arrow to a blank line. If it is unchecked, "
-"<app>Orca</app> will say nothing when you move to a blank line."
+"<app>Cthulhu</app> will say nothing when you move to a blank line."
 msgstr ""
 "V primeru, da je izbirno polje <gui>Izgovori prazne vrstice</gui>, bo "
 "<app>Orka</app> rekla \"prazno\" vsakič, ko pridete do prazne vrstice. Če "
@@ -6526,7 +6526,7 @@ msgstr "Izgovarite zamik in poravnavo"
 msgid ""
 "When working with code or editing other documents it is often desirable to "
 "be aware of justification and indentation. Checking the <gui>Speak "
-"indentation and justification</gui> checkbox will cause <app>Orca</app> to "
+"indentation and justification</gui> checkbox will cause <app>Cthulhu</app> to "
 "announce this information."
 msgstr ""
 "Pri delu s kodo ali urejanju dokumentov je pogosto dobro vedeti, kje so "
@@ -6539,7 +6539,7 @@ msgstr "Izgovorite mnemotehniko predmeta"
 
 #: C/preferences_speech.page:292(section/p)
 msgid ""
-"If the <gui>Speak object mnemonics</gui> checkbox is checked, <app>Orca</"
+"If the <gui>Speak object mnemonics</gui> checkbox is checked, <app>Cthulhu</"
 "app> will announce the mnemonic associated with the object with focus (such "
 "as <keyseq><key>Alt</key><key>O</key> </keyseq> for an <gui>OK</gui> button)."
 msgstr ""
@@ -6554,7 +6554,7 @@ msgstr "Izgovorite položaj podrejenega predmeta"
 
 #: C/preferences_speech.page:301(section/p)
 msgid ""
-"Checking the <gui>Speak child position</gui> checkbox will cause <app>Orca</"
+"Checking the <gui>Speak child position</gui> checkbox will cause <app>Cthulhu</"
 "app> to announce the position of the focused item in menus, lists, and trees "
 "(e.g. \"9 of 16\")."
 msgstr ""
@@ -6569,7 +6569,7 @@ msgstr "Izgovorite sporočila vodnika"
 #: C/preferences_speech.page:309(section/p)
 msgid ""
 "If the <gui>Speak tutorial messages</gui> checkbox is checked, as you move "
-"amongst objects in an interface, <app>Orca</app> will provide additional "
+"amongst objects in an interface, <app>Cthulhu</app> will provide additional "
 "information, such as how to interact with the currently-focused object."
 msgstr ""
 "V primeru, da je izbirno polje <gui>Izgovori sporočila vodnika</gui> "
@@ -6596,7 +6596,7 @@ msgid "2. Table Navigation"
 msgstr "2. Krmarjenje po razpredelnici"
 
 #: C/preferences_table_navigation.page:10(info/desc)
-msgid "Configuring <app>Orca</app>'s navigation within tables"
+msgid "Configuring <app>Cthulhu</app>'s navigation within tables"
 msgstr "Nastavljanje krmarjenja <app>Orke</app> po razpredelnicah"
 
 #: C/preferences_table_navigation.page:21(page/title)
@@ -6605,7 +6605,7 @@ msgstr "Možnosti krmarjenja razpredelnice"
 
 #: C/preferences_table_navigation.page:23(page/p)
 msgid ""
-"The following option allows you to customize how <app>Orca</app> behaves "
+"The following option allows you to customize how <app>Cthulhu</app> behaves "
 "when navigating within a table in <link xref=\"howto_structural_navigation"
 "\">Structural-Navigation</link>-enabled applications."
 msgstr ""
@@ -6619,7 +6619,7 @@ msgstr "Izgovori koordinate celic"
 
 #: C/preferences_table_navigation.page:31(section/p)
 msgid ""
-"If this checkbox is checked, <app>Orca</app> will announce the coordinates "
+"If this checkbox is checked, <app>Cthulhu</app> will announce the coordinates "
 "of each cell you navigate to."
 msgstr ""
 "V primeru, da je to izbirno polje izbrano, bo <app>Orka</app> oznanila "
@@ -6631,7 +6631,7 @@ msgstr "Izgovori širino več celic"
 
 #: C/preferences_table_navigation.page:41(section/p)
 msgid ""
-"If this checkbox is checked, <app>Orca</app> will announce how many rows and/"
+"If this checkbox is checked, <app>Cthulhu</app> will announce how many rows and/"
 "or columns a cell spans when it spans more than one."
 msgstr ""
 "V primeru, da je to izbirno polje izbrano, bo <app>Orka</app> oznanila "
@@ -6643,7 +6643,7 @@ msgstr "Oznani glavo celice"
 
 #: C/preferences_table_navigation.page:51(section/p)
 msgid ""
-"If this checkbox is checked, <app>Orca</app> will announce changes in the "
+"If this checkbox is checked, <app>Cthulhu</app> will announce changes in the "
 "header if the headers for the current cell can be determined."
 msgstr ""
 "V primeru, da je izbrano to izbirno polje, bo <app>Orka</app> oznanila "
@@ -6655,8 +6655,8 @@ msgstr "Preskoči prazne celice"
 
 #: C/preferences_table_navigation.page:61(section/p)
 msgid ""
-"If this checkbox is checked, <app>Orca</app> will skip blank cells when you "
-"are using <app>Orca</app>'s table structural navigation commands to access "
+"If this checkbox is checked, <app>Cthulhu</app> will skip blank cells when you "
+"are using <app>Cthulhu</app>'s table structural navigation commands to access "
 "the table."
 msgstr ""
 "V primeru, da je to izbirno polje izbrano, bo <app>Orka</app> preskočila "
@@ -6724,10 +6724,10 @@ msgstr "Možnosti atributov besedila"
 msgid ""
 "The term \"text attributes\" refers to all of the font, style, alignment, "
 "and other formatting associated with a given character or series of "
-"characters. <app>Orca</app>'s <gui>Text Attributes</gui> page allows you to "
-"customize which text attributes <app>Orca</app> will present in speech, "
+"characters. <app>Cthulhu</app>'s <gui>Text Attributes</gui> page allows you to "
+"customize which text attributes <app>Cthulhu</app> will present in speech, "
 "along with the order in which they should be presented, and which ones "
-"<app>Orca</app> will indicate in braille."
+"<app>Cthulhu</app> will indicate in braille."
 msgstr ""
 "Naziv \"atributi besedila\" se sklicuje na pisavo, slog, poravnavo in drugo "
 "oblikovanje povezano z danim znakom ali njihovim zaporedjem. <app>Orkina</"
@@ -6755,8 +6755,8 @@ msgstr "<gui>Ime atributa</gui>: ime atributa besedila."
 
 #: C/preferences_text_attributes.page:44(item/p)
 msgid ""
-"<gui>Speak</gui>: Check this checkbox if you would like <app>Orca</app> to "
-"speak this attribute when you press <keyseq><key>Orca</key><key>F</key></"
+"<gui>Speak</gui>: Check this checkbox if you would like <app>Cthulhu</app> to "
+"speak this attribute when you press <keyseq><key>Cthulhu</key><key>F</key></"
 "keyseq>."
 msgstr ""
 "<gui>Govor</gui>: Izberite to izbirno polje, če želite da <app>Orka</app> "
@@ -6765,7 +6765,7 @@ msgstr ""
 
 #: C/preferences_text_attributes.page:51(item/p)
 msgid ""
-"<gui>Mark in braille</gui>: Check this checkbox if you would like <app>Orca</"
+"<gui>Mark in braille</gui>: Check this checkbox if you would like <app>Cthulhu</"
 "app> to \"underline\" this attribute on your braille display."
 msgstr ""
 "<gui>Označi v Braillovi pisavi</gui>: Izberite to izbirno polje, če želite, "
@@ -6782,7 +6782,7 @@ msgstr ""
 #: C/preferences_text_attributes.page:62(item/p)
 msgid ""
 "For example, by default the \"underline\" text attribute has a value of "
-"\"none\". This causes <app>Orca</app> to inform you about underlined text as "
+"\"none\". This causes <app>Cthulhu</app> to inform you about underlined text as "
 "long as the text is actually underlined. If you always want this attribute "
 "to be spoken irrespective of whether or not the text is underlined, the "
 "<gui>Present unless</gui> column should be empty for underline. In addition, "

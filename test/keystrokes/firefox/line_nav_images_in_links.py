@@ -29,9 +29,9 @@ sequence.append(utils.StartRecordingAction())
 sequence.append(KeyComboAction("Down"))
 sequence.append(utils.AssertPresentationAction(
     "2. Line Down",
-    ["BRAILLE LINE:  'Orca logo image'",
-     "     VISIBLE:  'Orca logo image', cursor=1",
-     "SPEECH OUTPUT: 'Orca logo image link'"]))
+    ["BRAILLE LINE:  'Cthulhu logo image'",
+     "     VISIBLE:  'Cthulhu logo image', cursor=1",
+     "SPEECH OUTPUT: 'Cthulhu logo image link'"]))
 
 sequence.append(utils.StartRecordingAction())
 sequence.append(KeyComboAction("Down"))
@@ -45,9 +45,9 @@ sequence.append(utils.StartRecordingAction())
 sequence.append(KeyComboAction("Down"))
 sequence.append(utils.AssertPresentationAction(
     "4. Line Down",
-    ["BRAILLE LINE:  'Orca logo showing a whale holding a white cane image'",
-     "     VISIBLE:  'Orca logo showing a whale holdin', cursor=1",
-     "SPEECH OUTPUT: 'Orca logo showing a whale holding a white cane image link'"]))
+    ["BRAILLE LINE:  'Cthulhu logo showing a whale holding a white cane image'",
+     "     VISIBLE:  'Cthulhu logo showing a whale holdin', cursor=1",
+     "SPEECH OUTPUT: 'Cthulhu logo showing a whale holding a white cane image link'"]))
 
 sequence.append(utils.StartRecordingAction())
 sequence.append(KeyComboAction("Down"))
@@ -61,9 +61,9 @@ sequence.append(utils.StartRecordingAction())
 sequence.append(KeyComboAction("Down"))
 sequence.append(utils.AssertPresentationAction(
     "6. Line Down",
-    ["BRAILLE LINE:  'Orca logo image'",
-     "     VISIBLE:  'Orca logo image', cursor=1",
-     "SPEECH OUTPUT: 'Orca logo image link Orca logo showing a whale holding a white cane'"]))
+    ["BRAILLE LINE:  'Cthulhu logo image'",
+     "     VISIBLE:  'Cthulhu logo image', cursor=1",
+     "SPEECH OUTPUT: 'Cthulhu logo image link Cthulhu logo showing a whale holding a white cane'"]))
 
 sequence.append(utils.StartRecordingAction())
 sequence.append(KeyComboAction("Down"))
@@ -127,9 +127,9 @@ sequence.append(utils.StartRecordingAction())
 sequence.append(KeyComboAction("Down"))
 sequence.append(utils.AssertPresentationAction(
     "14. Line Down",
-    ["BRAILLE LINE:  'Orca logo image foo image'",
-     "     VISIBLE:  'Orca logo image foo image', cursor=1",
-     "SPEECH OUTPUT: 'Orca logo image'",
+    ["BRAILLE LINE:  'Cthulhu logo image foo image'",
+     "     VISIBLE:  'Cthulhu logo image foo image', cursor=1",
+     "SPEECH OUTPUT: 'Cthulhu logo image'",
      "SPEECH OUTPUT: 'foo image link'"]))
 
 sequence.append(utils.StartRecordingAction())
@@ -371,9 +371,9 @@ sequence.append(utils.StartRecordingAction())
 sequence.append(KeyComboAction("Up"))
 sequence.append(utils.AssertPresentationAction(
     "42. Line Up",
-    ["BRAILLE LINE:  'Orca logo image foo image'",
-     "     VISIBLE:  'Orca logo image foo image', cursor=1",
-     "SPEECH OUTPUT: 'Orca logo image'",
+    ["BRAILLE LINE:  'Cthulhu logo image foo image'",
+     "     VISIBLE:  'Cthulhu logo image foo image', cursor=1",
+     "SPEECH OUTPUT: 'Cthulhu logo image'",
      "SPEECH OUTPUT: 'foo image link'"]))
 
 sequence.append(utils.StartRecordingAction())
@@ -438,9 +438,9 @@ sequence.append(utils.StartRecordingAction())
 sequence.append(KeyComboAction("Up"))
 sequence.append(utils.AssertPresentationAction(
     "50. Line Up",
-    ["BRAILLE LINE:  'Orca logo image'",
-     "     VISIBLE:  'Orca logo image', cursor=1",
-     "SPEECH OUTPUT: 'Orca logo image link Orca logo showing a whale holding a white cane'"]))
+    ["BRAILLE LINE:  'Cthulhu logo image'",
+     "     VISIBLE:  'Cthulhu logo image', cursor=1",
+     "SPEECH OUTPUT: 'Cthulhu logo image link Cthulhu logo showing a whale holding a white cane'"]))
 
 sequence.append(utils.StartRecordingAction())
 sequence.append(KeyComboAction("Up"))
@@ -454,9 +454,9 @@ sequence.append(utils.StartRecordingAction())
 sequence.append(KeyComboAction("Up"))
 sequence.append(utils.AssertPresentationAction(
     "52. Line Up",
-    ["BRAILLE LINE:  'Orca logo showing a whale holding a white cane image'",
-     "     VISIBLE:  'Orca logo showing a whale holdin', cursor=1",
-     "SPEECH OUTPUT: 'Orca logo showing a whale holding a white cane image link'"]))
+    ["BRAILLE LINE:  'Cthulhu logo showing a whale holding a white cane image'",
+     "     VISIBLE:  'Cthulhu logo showing a whale holdin', cursor=1",
+     "SPEECH OUTPUT: 'Cthulhu logo showing a whale holding a white cane image link'"]))
 
 sequence.append(utils.StartRecordingAction())
 sequence.append(KeyComboAction("Up"))
@@ -470,9 +470,9 @@ sequence.append(utils.StartRecordingAction())
 sequence.append(KeyComboAction("Up"))
 sequence.append(utils.AssertPresentationAction(
     "54. Line Up",
-    ["BRAILLE LINE:  'Orca logo image'",
-     "     VISIBLE:  'Orca logo image', cursor=1",
-     "SPEECH OUTPUT: 'Orca logo image link'"]))
+    ["BRAILLE LINE:  'Cthulhu logo image'",
+     "     VISIBLE:  'Cthulhu logo image', cursor=1",
+     "SPEECH OUTPUT: 'Cthulhu logo image link'"]))
 
 sequence.append(utils.StartRecordingAction())
 sequence.append(KeyComboAction("Up"))

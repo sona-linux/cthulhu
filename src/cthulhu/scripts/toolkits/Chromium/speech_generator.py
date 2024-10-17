@@ -1,4 +1,4 @@
-# Orca
+# Cthulhu
 #
 # Copyright 2018-2019 Igalia, S.L.
 #
@@ -22,7 +22,7 @@
 """Custom speech generator for Chromium."""
 
 # Please note: ATK support in Chromium needs much work. Until that work has been
-# done, Orca will not be able to provide access to Chromium. This generator is a
+# done, Cthulhu will not be able to provide access to Chromium. This generator is a
 # work in progress.
 
 __id__        = "$Id$"

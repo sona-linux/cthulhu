@@ -22,7 +22,7 @@ sequence.append(utils.AssertPresentationAction(
      "SPEECH OUTPUT: 'proof'",
      "SPEECH OUTPUT: 'link'",
      "SPEECH OUTPUT: '.'",
-     "SPEECH OUTPUT: 'I really think we need to get Attila to teach the Orca team some Hungarian.'",
+     "SPEECH OUTPUT: 'I really think we need to get Attila to teach the Cthulhu team some Hungarian.'",
      "SPEECH OUTPUT: 'Maybe one (really easy) phrase per bug comment.'",
      "SPEECH OUTPUT: 'separator'",
      "SPEECH OUTPUT: 'Foo'",

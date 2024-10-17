@@ -1,6 +1,6 @@
-# Orca
+# Cthulhu
 #
-# Copyright 2011. Orca Team.
+# Copyright 2011. Cthulhu Team.
 # Author: Joanmarie Diggs <joanmarie.diggs@gmail.com>
 #
 # This library is free software; you can redistribute it and/or
@@ -21,7 +21,7 @@
 __id__        = "$Id$"
 __version__   = "$Revision$"
 __date__      = "$Date$"
-__copyright__ = "Copyright (c) 2011. Orca Team."
+__copyright__ = "Copyright (c) 2011. Cthulhu Team."
 __license__   = "LGPL"
 
 import importlib

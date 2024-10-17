@@ -1,6 +1,6 @@
-# Orca
+# Cthulhu
 #
-# Copyright 2013 The Orca Team.
+# Copyright 2013 The Cthulhu Team.
 #
 # This library is free software; you can redistribute it and/or
 # modify it under the terms of the GNU Lesser General Public

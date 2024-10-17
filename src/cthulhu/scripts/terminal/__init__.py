@@ -1,4 +1,4 @@
-# Orca
+# Cthulhu
 #
 # Copyright 2016 Igalia, S.L.
 # Author: Joanmarie Diggs <jdiggs@igalia.com>

@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 
-# Contains settings that should apply to all runs of the Orca 
+# Contains settings that should apply to all runs of the Cthulhu 
 # test harness.
 
 import cthulhu.debug

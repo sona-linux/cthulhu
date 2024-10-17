@@ -1,12 +1,12 @@
-# Orca v45.3
+# Cthulhu v45.3
 
 ## Introduction
 
-Orca is a free, open source, flexible, and extensible screen reader
+Cthulhu is a free, open source, flexible, and extensible screen reader
 that provides access to the graphical desktop via user-customizable
 combinations of speech and/or braille.
 
-Orca works with applications and toolkits that support the assistive
+Cthulhu works with applications and toolkits that support the assistive
 technology service provider interface (AT-SPI), which is the primary
 assistive technology infrastructure for the Solaris and Linux
 operating environments.  Applications and toolkits supporting the
@@ -14,17 +14,17 @@ AT-SPI include the GNOME GTK+ toolkit, the Java platform's Swing
 toolkit, OpenOffice/LibreOffice, Gecko, and WebKitGtk.  AT-SPI support
 for the KDE Qt toolkit is currently being pursued.
 
-See also <http://wiki.gnome.org/Projects/Orca> for detailed information
-on Orca, including how to run Orca, how to communicate with the Orca user
+See also <http://wiki.gnome.org/Projects/Cthulhu> for detailed information
+on Cthulhu, including how to run Cthulhu, how to communicate with the Cthulhu user
 community, and where to log bugs and feature requests.
 
 ## Dependencies
 
-Orca v45.x is supported on GNOME 45.x only.  We highly suggest you
+Cthulhu v45.x is supported on GNOME 45.x only.  We highly suggest you
 use the latest releases of GNOME because they contain accessibility
-infrastructure and application bug fixes that help Orca work better.
+infrastructure and application bug fixes that help Cthulhu work better.
 
-Orca also has the following dependencies:
+Cthulhu also has the following dependencies:
 
 * Python 3         - Python platform
 * pygobject-3.0    - Python bindings for the GObject library
@@ -43,7 +43,7 @@ of AT-SPI2 and ATK for the GNOME 45.x release.
 
 ## NOTE FOR BRLTTY USERS:
 
-Orca depends upon the Python bindings for BrlAPI available in BrlTTY v4.5
+Cthulhu depends upon the Python bindings for BrlAPI available in BrlTTY v4.5
 or better.  You can determine if the Python bindings for BrlAPI are
 installed by running the following command:
 
@@ -53,22 +53,22 @@ python -c "import brlapi"
 
 If you get an error, the Python bindings for BrlAPI are not installed.
 
-## Running Orca
+## Running Cthulhu
 
-If you wish to modify your Orca preferences, you can press "Insert+space"
-while Orca is running.
+If you wish to modify your Cthulhu preferences, you can press "Insert+space"
+while Cthulhu is running.
 
-To get help while running Orca, press "Insert+H".  This will enable
+To get help while running Cthulhu, press "Insert+H".  This will enable
 "learn mode", which provides a spoken and brailled description of what
 various keyboard and braille input device actions will do.  To exit
 learn mode, press "Escape."  Finally, the preferences dialog contains
-a "Key Bindings" tab that lists the keyboard binding for Orca.
+a "Key Bindings" tab that lists the keyboard binding for Cthulhu.
 
-For more information, see the Orca documentation which is available
-within Orca as well as at: <https://help.gnome.org/users/cthulhu/stable/>
+For more information, see the Cthulhu documentation which is available
+within Cthulhu as well as at: <https://help.gnome.org/users/cthulhu/stable/>
 
-## Scripting Orca
+## Scripting Cthulhu
 
-So, you want to write a script for Orca?  The best thing to do is 
+So, you want to write a script for Cthulhu?  The best thing to do is 
 start by looking at other scripts under the src/cthulhu/scripts/ hierarchy
 of the source tree.

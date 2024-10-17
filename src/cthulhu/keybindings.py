@@ -1,4 +1,4 @@
-# Orca
+# Cthulhu
 #
 # Copyright 2005-2008 Sun Microsystems Inc.
 #
@@ -140,7 +140,7 @@ def getModifierNames(mods):
     if mods & ORCA_MODIFIER_MASK:
         if settings.keyboardLayout == settings.GENERAL_KEYBOARD_LAYOUT_DESKTOP:
             # Translators: this is presented in a GUI to represent the
-            # "insert" key when used as the Orca modifier.
+            # "insert" key when used as the Cthulhu modifier.
             text += _("Insert") + "+"
         else:
             # Translators: this is presented in a GUI to represent the
@@ -192,13 +192,13 @@ def getClickCountString(count):
     clicks, such as 'double click' and 'triple click'."""
 
     if count == 2:
-        # Translators: Orca keybindings support double
+        # Translators: Cthulhu keybindings support double
         # and triple "clicks" or key presses, similar to
         # using a mouse.
         #
         return _("double click")
     if count == 3:
-        # Translators: Orca keybindings support double
+        # Translators: Cthulhu keybindings support double
         # and triple "clicks" or key presses, similar to
         # using a mouse.
         #
@@ -271,7 +271,7 @@ class KeyBinding:
 
     def keyDefs(self):
         """ return a list of Atspi key definitions for the given binding.
-            This may return more than one binding if the Orca modifier is bound
+            This may return more than one binding if the Cthulhu modifier is bound
             to more than one key.
             If AT-SPI is older than 2.40, then this function will not work and
             will return an empty set.

@@ -1,6 +1,6 @@
 #!/usr/bin/python
 
-"""Test of Orca's presentation of Writer word navigation."""
+"""Test of Cthulhu's presentation of Writer word navigation."""
 
 from macaroon.playback import *
 import utils

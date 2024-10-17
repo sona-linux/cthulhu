@@ -1,6 +1,6 @@
-# Orca
+# Cthulhu
 #
-# Copyright 2013 The Orca Team.
+# Copyright 2013 The Cthulhu Team.
 #
 # Author: Joanmarie Diggs <jdiggs@igalia.com>
 #
@@ -24,7 +24,7 @@
 __id__        = "$Id$"
 __version__   = "$Revision$"
 __date__      = "$Date$"
-__copyright__ = "Copyright (c) 2013 The Orca Team."
+__copyright__ = "Copyright (c) 2013 The Cthulhu Team."
 __license__   = "LGPL"
 
 import cthulhu.keybindings as keybindings

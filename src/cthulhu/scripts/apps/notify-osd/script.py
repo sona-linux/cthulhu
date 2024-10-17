@@ -1,4 +1,4 @@
-# Orca
+# Cthulhu
 #
 # Copyright 2009 Eitan Isaacson
 #

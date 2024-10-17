@@ -308,7 +308,7 @@ msgid "Increases the speech pitch."
 msgstr ""
 
 #: src/cthulhu/default.py:209
-msgid "Quits Orca"
+msgid "Quits Cthulhu"
 msgstr ""
 
 #: src/cthulhu/default.py:213
@@ -329,7 +329,7 @@ msgstr ""
 
 #: src/cthulhu/default.py:229
 msgid ""
-"Prints a debug listing of all known applications to the console where Orca "
+"Prints a debug listing of all known applications to the console where Cthulhu "
 "is running."
 msgstr ""
 
@@ -340,7 +340,7 @@ msgstr ""
 #: src/cthulhu/default.py:237
 msgid ""
 "Prints debug information about the currently active application to the "
-"console where Orca is running."
+"console where Cthulhu is running."
 msgstr ""
 
 #: src/cthulhu/default.py:241
@@ -497,8 +497,8 @@ msgid "F 12"
 msgstr "F 12"
 
 #: src/cthulhu/cthulhu-setup.glade:8
-msgid "Orca Preferences"
-msgstr "Orca'র বৈশিষ্ট্য"
+msgid "Cthulhu Preferences"
+msgstr "Cthulhu'র বৈশিষ্ট্য"
 
 #: src/cthulhu/cthulhu-setup.glade:124
 msgid "_Enable speech"
@@ -809,12 +809,12 @@ msgid "Speech disabled."
 msgstr ""
 
 #: src/cthulhu/cthulhu.py:880
-msgid "Orca user settings reloaded."
+msgid "Cthulhu user settings reloaded."
 msgstr ""
 
 #: src/cthulhu/cthulhu.py:1006 src/cthulhu/cthulhu.py:1007
-msgid "Welcome to Orca."
-msgstr "Orca'য় স্বাগতম।"
+msgid "Welcome to Cthulhu."
+msgstr "Cthulhu'য় স্বাগতম।"
 
 #. [[[TODO: WDW - the timer stuff is an experiment to see if
 #. we can recover from hangs.  It's only experimental, so it's
@@ -857,7 +857,7 @@ msgstr "-n, --no-setup               Skip set up of user preferences"
 
 #: src/cthulhu/cthulhu.py:1134
 msgid ""
-"If Orca has not been previously set up by the user, Orca\n"
+"If Cthulhu has not been previously set up by the user, Cthulhu\n"
 "will automatically launch the preferences set up unless\n"
 "the -n or --no-setup option is used."
 msgstr ""
@@ -871,8 +871,8 @@ msgid "Speech is unavailable."
 msgstr ""
 
 #: src/cthulhu/cthulhu_console_prefs.py:97
-msgid "Welcome to Orca setup."
-msgstr "Orca'র বৈশিষ্ট্য স্থাপন ব্যবস্থায় স্বাগতম।"
+msgid "Welcome to Cthulhu setup."
+msgstr "Cthulhu'র বৈশিষ্ট্য স্থাপন ব্যবস্থায় স্বাগতম।"
 
 #: src/cthulhu/cthulhu_console_prefs.py:112
 msgid "Select desired speech system:"

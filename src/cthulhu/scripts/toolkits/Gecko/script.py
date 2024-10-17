@@ -1,7 +1,7 @@
-# Orca
+# Cthulhu
 #
 # Copyright 2005-2009 Sun Microsystems Inc.
-# Copyright 2010 Orca Team.
+# Copyright 2010 Cthulhu Team.
 # Copyright 2014-2015 Igalia, S.L.
 #
 # This library is free software; you can redistribute it and/or
@@ -23,7 +23,7 @@ __id__        = "$Id$"
 __version__   = "$Revision$"
 __date__      = "$Date$"
 __copyright__ = "Copyright (c) 2005-2009 Sun Microsystems Inc." \
-                "Copyright (c) 2010 Orca Team." \
+                "Copyright (c) 2010 Cthulhu Team." \
                 "Copyright (c) 2014-2015 Igalia, S.L."
 __license__   = "LGPL"
 
@@ -219,7 +219,7 @@ class Script(web.Script):
             debug.printMessage(debug.LEVEL_INFO, msg, True)
             return
 
-        # NOTE: This event type is deprecated and Orca should no longer use it.
+        # NOTE: This event type is deprecated and Cthulhu should no longer use it.
         # This callback remains just to handle bugs in applications and toolkits
         # in which object:state-changed:focused events are missing. And in the
         # case of Gecko dialogs, that seems to happen a lot.

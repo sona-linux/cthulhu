@@ -1,8 +1,8 @@
 # -*- coding: utf-8 -*-
-# Orca
+# Cthulhu
 #
 # Copyright 2006-2008 Sun Microsystems Inc.
-# Copyright 2011 The Orca Team.
+# Copyright 2011 The Cthulhu Team.
 #
 # This library is free software; you can redistribute it and/or
 # modify it under the terms of the GNU Lesser General Public
@@ -25,7 +25,7 @@ __id__        = "$Id$"
 __version__   = "$Revision$"
 __date__      = "$Date$"
 __copyright__ = "Copyright (c) 2005-2008 Sun Microsystems Inc." \
-                "Copyright (c) 2011 The Orca Team."
+                "Copyright (c) 2011 The Cthulhu Team."
 __license__   = "LGPL"
 
 import brlapi
@@ -156,7 +156,7 @@ class BrlCell(Gtk.Button):
 
 class BrlMon(Gtk.Window):
     """Displays a GUI braille monitor that mirrors what would be displayed
-    by Orca on a connected, configured, and enabled braille display. Cursor
+    by Cthulhu on a connected, configured, and enabled braille display. Cursor
     routing functionality is emulated by each cell being a push button.
     Panning and other functionality found on hardware braille displays will
     be added."""

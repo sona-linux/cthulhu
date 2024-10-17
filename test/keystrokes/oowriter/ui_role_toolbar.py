@@ -1,6 +1,6 @@
 #!/usr/bin/python
 
-"""Test of Orca's presentation of Writer toolbar buttons."""
+"""Test of Cthulhu's presentation of Writer toolbar buttons."""
 
 from macaroon.playback import *
 import utils

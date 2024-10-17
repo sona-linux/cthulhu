@@ -2,7 +2,7 @@
   <info>
     <link type="next" xref="commands_controlling_cthulhu" />
     <link type="guide" xref="index#quick_reference" />
-    <title type="sort">4. <app>Orca</app>'s Commands</title>
+    <title type="sort">4. <app>Cthulhu</app>'s Commands</title>
     <title type="link">Commands</title>
     <credit type="author">
       <name>Joanmarie Diggs</name>
@@ -12,7 +12,7 @@
       <p>Creative Commons Share Alike 3.0</p>
     </license>
   </info>
-  <title><app>Orca</app>'s Commands</title>
+  <title><app>Cthulhu</app>'s Commands</title>
   <section id="getting_started"  style="2column">
     <title>Getting Started</title>
   </section>

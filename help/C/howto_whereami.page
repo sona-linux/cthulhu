@@ -17,7 +17,7 @@
   <title>Where Am I</title>
   <p>
     In addition to dedicated commands for reading the title bar and the
-    status bar, Orca provides two context-sensitive Where Am I commands:
+    status bar, Cthulhu provides two context-sensitive Where Am I commands:
     Basic Where Am I and Detailed Where Am I. Basic Where Am I is implemented
     for all objects. Detailed Where Am I is implemented just for those objects
     for which there is a significant amount of information you may wish to know,
@@ -27,7 +27,7 @@
     The best way to become familiar with what Where Am I will present is to
     give the <link xref="commands_where_am_i">Where Am I commands</link> a
     try. However, to give you a better idea of the context-sensitive nature
-    of <app>Orca</app>'s Where Am I feature, consider the following:
+    of <app>Cthulhu</app>'s Where Am I feature, consider the following:
   </p>
   <p>
     For most widgets, you will at least be told the label and/or name, the
@@ -93,16 +93,16 @@
     </item>
     <item>
       <p>
-        If you are in the spell checker of an application where <app>Orca</app>
+        If you are in the spell checker of an application where <app>Cthulhu</app>
         provides enhanced support, a basic Where Am I will repeat the error
         respecting your <link xref="preferences_spellcheck">spell check
-        preferences</link>. A detailed Where Am I will cause <app>Orca</app> to
+        preferences</link>. A detailed Where Am I will cause <app>Cthulhu</app> to
         present the full details of the error.
       </p>
     </item>
   </list>
   <p>
-    And so on. Again, the goal of <app>Orca</app>'s Where Am I is to provide
+    And so on. Again, the goal of <app>Cthulhu</app>'s Where Am I is to provide
     you with the details you are most likely interested in knowing about the
     object you are currently in. To give Where Am I a try, see the list of
     <link xref="commands_where_am_i">Where Am I commands</link>.

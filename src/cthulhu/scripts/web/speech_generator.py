@@ -1,7 +1,7 @@
-# Orca
+# Cthulhu
 #
 # Copyright 2005-2009 Sun Microsystems Inc.
-# Copyright 2010-2011 Orca Team
+# Copyright 2010-2011 Cthulhu Team
 # Copyright 2011-2015 Igalia, S.L.
 #
 # This library is free software; you can redistribute it and/or
@@ -23,7 +23,7 @@ __id__        = "$Id$"
 __version__   = "$Revision$"
 __date__      = "$Date$"
 __copyright__ = "Copyright (c) 2005-2009 Sun Microsystems Inc." \
-                "Copyright (c) 2010-2011 Orca Team" \
+                "Copyright (c) 2010-2011 Cthulhu Team" \
                 "Copyright (c) 2011-2015 Igalia, S.L."
 __license__   = "LGPL"
 

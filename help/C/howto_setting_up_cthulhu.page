@@ -3,10 +3,10 @@
   <link type="seealso" xref="preferences" />
   <link type="guide" xref="index#getting_started" />
   <link type="next" xref="howto_the_cthulhu_modifier" />
-  <title type="sort">4. Orca Configuration</title>
+  <title type="sort">4. Cthulhu Configuration</title>
   <title type="link">Configuration</title>
     <desc>
-      Setting up <app>Orca</app>
+      Setting up <app>Cthulhu</app>
     </desc>
     <credit type="author">
       <name>Joanmarie Diggs</name>
@@ -16,12 +16,12 @@
       <p>Creative Commons Share Alike 3.0</p>
     </license>
   </info>
-  <title>Orca Configuration</title>
+  <title>Cthulhu Configuration</title>
 
       <p>
-        If you want to configure <app>Orca</app>, get into the
+        If you want to configure <app>Cthulhu</app>, get into the
         <link xref="preferences">Preferences</link> dialog by pressing
-        <keyseq><key>Orca Modifier</key><key>Space</key></keyseq> from
+        <keyseq><key>Cthulhu Modifier</key><key>Space</key></keyseq> from
         within any accessible application. Alternatively, you can type
         <cmd>cthulhu</cmd> followed by either <cmd>-s</cmd> or <cmd>--setup</cmd>
         in a terminal window or within the <gui>Run</gui> dialog and then press

@@ -1,6 +1,6 @@
-# Orca
+# Cthulhu
 #
-# Copyright (C) 2010-2011 The Orca Team
+# Copyright (C) 2010-2011 The Cthulhu Team
 # Copyright (C) 2011-2012 Igalia, S.L.
 #
 # Author: Joanmarie Diggs <jdiggs@igalia.com>
@@ -23,7 +23,7 @@
 __id__        = "$Id$"
 __version__   = "$Revision$"
 __date__      = "$Date$"
-__copyright__ = "Copyright (C) 2010-2011 The Orca Team" \
+__copyright__ = "Copyright (C) 2010-2011 The Cthulhu Team" \
                 "Copyright (C) 2011-2012 Igalia, S.L."
 __license__   = "LGPL"
 

@@ -1,8 +1,8 @@
 #!@PYTHON@
 #
-# Orca
+# Cthulhu
 #
-# Copyright 2010-2012 The Orca Team
+# Copyright 2010-2012 The Cthulhu Team
 # Copyright 2012 Igalia, S.L.
 #
 # This library is free software; you can redistribute it and/or
@@ -23,7 +23,7 @@
 __id__        = "$Id$"
 __version__   = "$Revision$"
 __date__      = "$Date$"
-__copyright__ = "Copyright (c) 2010-2012 The Orca Team" \
+__copyright__ = "Copyright (c) 2010-2012 The Cthulhu Team" \
                 "Copyright (c) 2012 Igalia, S.L."
 __license__   = "LGPL"
 
@@ -43,7 +43,7 @@ pythondir = pythondir.replace('${PYTHON_PREFIX}', '@PYTHON_PREFIX@')
 pythondir = pythondir.replace('${prefix}', '@prefix@')
 sys.path.insert(1, pythondir)
 
-# Do not import Orca here. It is imported in main(). The reason why is that
+# Do not import Cthulhu here. It is imported in main(). The reason why is that
 # start-up failures due to imports in cthulhu.py are not getting output, making
 # them challenging to debug when they cannot be reproduced locally.
 
@@ -195,8 +195,8 @@ def inGraphicalDesktop():
 
     return display is not None
 
-def otherOrcas():
-    """Returns the pid of any other instances of Orca owned by this user."""
+def otherCthulhus():
+    """Returns the pid of any other instances of Cthulhu owned by this user."""
 
     openFile = subprocess.Popen('pgrep -u %s -x cthulhu' % os.getuid(),
                                 shell=True,
@@ -209,13 +209,13 @@ def otherOrcas():
     return [p for p in cthulhus if p != pid]
 
 def cleanup(sigval):
-    """Tries to clean up any other running Orca instances owned by this user."""
+    """Tries to clean up any other running Cthulhu instances owned by this user."""
 
-    cthulhusToKill = otherOrcas()
+    cthulhusToKill = otherCthulhus()
     debug.printMessage(debug.LEVEL_INFO, "INFO: Cleaning up these PIDs: %s" % cthulhusToKill)
 
     def onTimeout(signum, frame):
-        cthulhusToKill = otherOrcas()
+        cthulhusToKill = otherCthulhus()
         debug.printMessage(debug.LEVEL_INFO, "INFO: Timeout cleaning up: %s" % cthulhusToKill)
         for pid in cthulhusToKill:
             os.kill(pid, signal.SIGKILL)
@@ -224,7 +224,7 @@ def cleanup(sigval):
         os.kill(pid, sigval)
     signal.signal(signal.SIGALRM, onTimeout)
     signal.alarm(2)
-    while otherOrcas():
+    while otherCthulhus():
         time.sleep(0.5)
 
 def main():
@@ -271,11 +271,11 @@ def main():
         cleanup(signal.SIGKILL)
         cthulhu.showPreferencesGUI()
 
-    if otherOrcas():
+    if otherCthulhus():
         print(messages.CLI_OTHER_ORCAS_ERROR)
         return 1
 
-    debug.printMessage(debug.LEVEL_INFO, "INFO: About to launch Orca.", True)
+    debug.printMessage(debug.LEVEL_INFO, "INFO: About to launch Cthulhu.", True)
     return cthulhu.main()
 
 if __name__ == "__main__":

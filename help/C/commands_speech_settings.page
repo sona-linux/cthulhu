@@ -6,7 +6,7 @@
     <title type="sort">2. Speech Settings</title>
     <title type="link">Speech</title>
     <desc>
-      Commands for customizing <app>Orca</app>'s output
+      Commands for customizing <app>Cthulhu</app>'s output
     </desc>
     <credit type="author">
       <name>Joanmarie Diggs</name>
@@ -18,7 +18,7 @@
   </info>
   <title>Speech Settings Commands</title>
   <p>
-    The following commands can be used to customize <app>Orca</app>'s
+    The following commands can be used to customize <app>Cthulhu</app>'s
     speech output. You will notice that a number of these commands are
     "unbound." Please see <link xref="howto_key_bindings">Modifying
     Keybindings</link> for information on how to bind these commands
@@ -27,19 +27,19 @@
   <list>
     <item>
       <p>
-        Enable/disable speech: <keyseq><key>Orca Modifier</key><key>S</key></keyseq>
+        Enable/disable speech: <keyseq><key>Cthulhu Modifier</key><key>S</key></keyseq>
       </p>
     </item>
     <item>
       <p>
         Toggle between cell and row reading in a table:
-        <keyseq><key>Orca Modifier</key><key>F11</key></keyseq>
+        <keyseq><key>Cthulhu Modifier</key><key>F11</key></keyseq>
       </p>
     </item>
     <item>
       <p>
         Toggle between verbose and brief verbosity levels:
-        <keyseq><key>Orca Modifier</key><key>V</key></keyseq>
+        <keyseq><key>Cthulhu Modifier</key><key>V</key></keyseq>
       </p>
     </item>
     <item>

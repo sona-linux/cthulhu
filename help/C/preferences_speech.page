@@ -20,7 +20,7 @@
     <title>Enable speech</title>
     <p>
       The <gui>Enable speech</gui> check box controls whether or not
-      <app>Orca</app> will make use of a speech synthesizer.
+      <app>Cthulhu</app> will make use of a speech synthesizer.
       Braille-only users will likely want to uncheck this checkbox.
     </p>
     <p>
@@ -32,7 +32,7 @@
     <p>
       The <gui>Verbosity</gui> setting determines the amount of information
       that will be spoken in various situations. For example, if it is set
-      to verbose, and you arrow into a word that is misspelled, <app>Orca</app>
+      to verbose, and you arrow into a word that is misspelled, <app>Cthulhu</app>
       will announce that the word is misspelled. When the level is set to brief,
       this announcement will not be made.
     </p>
@@ -65,7 +65,7 @@
       <title>Some</title>
       <p>
         Choosing a punctuation level of <gui>Some</gui> causes all of the
-        previously-mentioned symbols to be spoken. In addition, <app>Orca</app>
+        previously-mentioned symbols to be spoken. In addition, <app>Cthulhu</app>
         will speak known mathematical symbols, currency symbols, and "^", "@",
         "/", "&amp;", "#".
       </p>
@@ -74,7 +74,7 @@
       <title>Most</title>
       <p>
         Choosing a punctuation level of <gui>Most</gui> causes all of the
-        previous-mentioned symbols to be spoken. In addition, <app>Orca</app>
+        previous-mentioned symbols to be spoken. In addition, <app>Cthulhu</app>
         will speak all other known punctuation symbols <em>other than</em> "!",
         "'", ",", ".", "?".
       </p>
@@ -83,7 +83,7 @@
       <title>All</title>
       <p>
         Choosing a punctuation level of <gui>All</gui>, as expected, causes
-        <app>Orca</app> to speak all known punctuation symbols.
+        <app>Cthulhu</app> to speak all known punctuation symbols.
       </p>
     </section>
   </section>
@@ -93,12 +93,12 @@
       The following items control the presentation of a variety of
       supplemental, "system" information about the item with focus.
       Because the associated text does not appear on screen, this
-      information is presented in <app>Orca</app>'s System voice.
+      information is presented in <app>Cthulhu</app>'s System voice.
     </p>
     <section id="only_speak_displayed_text">
       <title>Only speak displayed text</title>
       <p>
-        Checking this checkbox causes <app>Orca</app> to only speak actual
+        Checking this checkbox causes <app>Cthulhu</app> to only speak actual
         text displayed on screen. This option is intended primarily for low
         vision users and users with a visual learning disability.
       </p>
@@ -116,8 +116,8 @@
       <title>Speak blank lines</title>
       <p>
         If the <gui>Speak blank lines</gui> checkbox is checked,
-        <app>Orca</app> will say "blank" each time you arrow to a blank
-        line. If it is unchecked, <app>Orca</app> will say nothing when
+        <app>Cthulhu</app> will say "blank" each time you arrow to a blank
+        line. If it is unchecked, <app>Cthulhu</app> will say nothing when
         you move to a blank line.
       </p>
       <p>
@@ -130,7 +130,7 @@
         When working with code or editing other documents it is often
         desirable to be aware of justification and indentation. Checking
         the <gui>Speak indentation and justification</gui> checkbox will
-        cause <app>Orca</app> to announce this information.
+        cause <app>Cthulhu</app> to announce this information.
       </p>
       <p>
         Default value: not checked
@@ -143,7 +143,7 @@
         underneath misspelled words in editable text fields. If <gui>Speak
         misspelled-word indicator</gui> is checked, when you navigate into
         a word with this indicator, or type a word incorrectly causing this
-        indicator to appear, <app>Orca</app> will speak "misspelled."
+        indicator to appear, <app>Cthulhu</app> will speak "misspelled."
       </p>
       <p>
         Default value: checked
@@ -153,7 +153,7 @@
      <title>Speak object mnemonics</title>
       <p>
         If the <gui>Speak object mnemonics</gui> checkbox is checked,
-        <app>Orca</app> will announce the mnemonic associated with the
+        <app>Cthulhu</app> will announce the mnemonic associated with the
         object with focus (such as <keyseq><key>Alt</key><key>O</key>
         </keyseq> for an <gui>OK</gui> button).
       </p>
@@ -165,7 +165,7 @@
       <title>Speak child position</title>
       <p>
         Checking the <gui>Speak child position</gui> checkbox will cause
-        <app>Orca</app> to announce the position of the focused item in
+        <app>Cthulhu</app> to announce the position of the focused item in
         menus, lists, and trees (e.g. "9 of 16").
       </p>
       <p>
@@ -176,7 +176,7 @@
       <title>Speak tutorial messages</title>
       <p>
         If the <gui>Speak tutorial messages</gui> checkbox is checked, as
-        you move amongst objects in an interface, <app>Orca</app> will
+        you move amongst objects in an interface, <app>Cthulhu</app> will
         provide additional information, such as how to interact with the
         currently-focused object.
       </p>
@@ -188,7 +188,7 @@
       <title>Speak description</title>
       <p>
         If the <gui>Speak description</gui> checkbox is checked, as
-        you move amongst objects in an interface, <app>Orca</app> will
+        you move amongst objects in an interface, <app>Cthulhu</app> will
         speak the accessible description in addition to the accessible
         name of the object.
       </p>
@@ -199,9 +199,9 @@
     <section id="system_messages_are_detailed">
       <title>System messages are detailed</title>
       <p>
-        If <gui>System messages are detailed</gui> is checked, <app>Orca</app> will
+        If <gui>System messages are detailed</gui> is checked, <app>Cthulhu</app> will
         present detailed messages to you in speech. For instance, if you use
-        <app>Orca</app>'s command to change echo, <app>Orca</app> might
+        <app>Cthulhu</app>'s command to change echo, <app>Cthulhu</app> might
         speak "Echo set to word." If you would prefer shorter messages,
         such as simply "word," you should uncheck this checkbox.
       </p>
@@ -212,7 +212,7 @@
     <section id="speak_colors_as_names">
       <title>Speak colors as names</title>
       <p>
-        If <gui>Speak colors as names</gui> is checked, <app>Orca</app> will
+        If <gui>Speak colors as names</gui> is checked, <app>Cthulhu</app> will
         describe colors, looking for the closest approximate. For instance,
         RGB 0, 27, 51 would be spoken as "midnight blue." If you would prefer
         to hear the exact RGB value, you should uncheck this checkbox.
@@ -225,7 +225,7 @@
       <title>Announce blockquotes during navigation</title>
       <p>
         If <gui>Announce blockquotes during navigation</gui> is checked,
-        <app>Orca</app> will tell you when you navigate into or out of a
+        <app>Cthulhu</app> will tell you when you navigate into or out of a
         blockquote. Note that this setting is independent of whether or not
         this announcement is made during Say All. See
         <link xref="preferences_general#say_all_announce_context">Announce
@@ -239,7 +239,7 @@
       <title>Announce forms during navigation</title>
       <p>
         If <gui>Announce forms during navigation</gui> is checked,
-        <app>Orca</app> will tell you when you navigate into or out of a
+        <app>Cthulhu</app> will tell you when you navigate into or out of a
         form. Note that this setting is specific to forms which are not
         ARIA landmarks. You can configure the presentation of ARIA landmarks
         through the <gui>Announce landmarks during navigation</gui> checkbox.
@@ -256,7 +256,7 @@
       <title>Announce landmarks during navigation</title>
       <p>
         If <gui>Announce landmarks during navigation</gui> is checked,
-        <app>Orca</app> will tell you when you navigate into or out of an
+        <app>Cthulhu</app> will tell you when you navigate into or out of an
         ARIA landmark. Note that this setting is independent of whether or not
         this announcement is made during Say All. See
         <link xref="preferences_general#say_all_announce_context">Announce
@@ -270,7 +270,7 @@
       <title>Announce lists during navigation</title>
       <p>
         If <gui>Announce lists during navigation</gui> is checked,
-        <app>Orca</app> will tell you when you navigate into or out of a
+        <app>Cthulhu</app> will tell you when you navigate into or out of a
         list. Note that this setting is independent of whether or not
         this announcement is made during Say All. See
         <link xref="preferences_general#say_all_announce_context">Announce
@@ -284,7 +284,7 @@
       <title>Announce panels during navigation</title>
       <p>
         If <gui>Announce panels during navigation</gui> is checked,
-        <app>Orca</app> will tell you when you navigate into or out of a
+        <app>Cthulhu</app> will tell you when you navigate into or out of a
         panel. Note that this setting is independent of whether or not
         this announcement is made during Say All. See
         <link xref="preferences_general#say_all_announce_context">Announce
@@ -298,7 +298,7 @@
       <title>Announce tables during navigation</title>
       <p>
         If <gui>Announce tables during navigation</gui> is checked,
-        <app>Orca</app> will tell you when you navigate into or out of a
+        <app>Cthulhu</app> will tell you when you navigate into or out of a
         table. Note that this setting is independent of whether or not
         this announcement is made during Say All. See
         <link xref="preferences_general#say_all_announce_context">Announce
@@ -313,7 +313,7 @@
       <p>
         If <gui>Speak full row in GUI tables</gui> is checked, as you arrow up
         and down in application tables such as the list of messages in your
-        Inbox, <app>Orca</app> will speak the entire row. If you would prefer
+        Inbox, <app>Cthulhu</app> will speak the entire row. If you would prefer
         to hear only the cell with focus, you should uncheck this checkbox.
       </p>
       <p>
@@ -325,7 +325,7 @@
       <p>
         If <gui>Speak full row in document tables</gui> is checked, as you arrow
         up and down in tables such as those found in <app>Writer</app> and web
-        documents, <app>Orca</app> will speak the entire row. If you would prefer
+        documents, <app>Cthulhu</app> will speak the entire row. If you would prefer
         to hear only the cell with focus, you should uncheck this checkbox.
       </p>
       <p>
@@ -336,7 +336,7 @@
       <title>Speak full row in spreadsheets</title>
       <p>
         If <gui>Speak full row in spreadsheets</gui> is checked, as you arrow
-        up and down in spreadsheets, <app>Orca</app> will speak the entire
+        up and down in spreadsheets, <app>Cthulhu</app> will speak the entire
         row. If you would prefer to hear only the cell with focus, you should
         uncheck this checkbox.
       </p>

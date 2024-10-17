@@ -1,6 +1,6 @@
-# Orca
+# Cthulhu
 #
-# Copyright 2023 The Orca Team
+# Copyright 2023 The Cthulhu Team
 # Author: Rynhardt Kruger <rynkruger@gmail.com>
 #
 # This library is free software; you can redistribute it and/or
@@ -23,7 +23,7 @@
 __id__        = "$Id$"
 __version__   = "$Revision$"
 __date__      = "$Date$"
-__copyright__ = "Copyright (c) 2023 The Orca Team"
+__copyright__ = "Copyright (c) 2023 The Cthulhu Team"
 __license__   = "LGPL"
 
 from . import cmdnames
@@ -214,7 +214,7 @@ class ObjectNavigator:
         self._navigator_focus = obj
 
     def update(self):
-        """Updates the navigator focus to Orca's object of interest."""
+        """Updates the navigator focus to Cthulhu's object of interest."""
 
         mode, region = cthulhu.getActiveModeAndObjectOfInterest()
         obj = region or cthulhu_state.locusOfFocus

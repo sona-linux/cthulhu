@@ -1,4 +1,4 @@
-# Orca
+# Cthulhu
 #
 # Copyright 2005-2009 Sun Microsystems Inc.
 #
@@ -973,7 +973,7 @@ class SpeechGenerator(generator.Generator):
         the previous row header.  Otherwise, an empty array is
         returned.  The previous row header is determined by looking at
         the row header for the 'priorObj' attribute of the args
-        dictionary.  The 'priorObj' is typically set by Orca to be the
+        dictionary.  The 'priorObj' is typically set by Cthulhu to be the
         previous object with focus.
         """
 
@@ -1002,7 +1002,7 @@ class SpeechGenerator(generator.Generator):
         the previous column header.  Otherwise, an empty array is
         returned.  The previous column header is determined by looking
         at the column header for the 'priorObj' attribute of the args
-        dictionary.  The 'priorObj' is typically set by Orca to be the
+        dictionary.  The 'priorObj' is typically set by Cthulhu to be the
         previous object with focus.
         """
 
@@ -1025,7 +1025,7 @@ class SpeechGenerator(generator.Generator):
         return self._generateColumnHeader(obj, **args)
 
     def _generateRealTableCell(self, obj, **args):
-        """Orca has a feature to automatically read an entire row of a table
+        """Cthulhu has a feature to automatically read an entire row of a table
         as the user arrows up/down the roles.  This leads to complexity in
         the code.  This method is used to return an array of strings
         (and possibly voice and audio specifications) for a single table
@@ -1586,7 +1586,7 @@ class SpeechGenerator(generator.Generator):
         object, or an empty array if the object is not a tree node or
         if the node level is not different from the 'priorObj'
         'priorObj' attribute of the args dictionary.  The 'priorObj'
-        is typically set by Orca to be the previous object with
+        is typically set by Cthulhu to be the previous object with
         focus.
         """
         if _settingsManager.getSetting('onlySpeakDisplayedText'):
@@ -1642,7 +1642,7 @@ class SpeechGenerator(generator.Generator):
         of the object, or an empty array if the object has no such
         label or if the radio button group is not different from the
         'priorObj' 'priorObj' attribute of the args dictionary.  The
-        'priorObj' is typically set by Orca to be the previous object
+        'priorObj' is typically set by Cthulhu to be the previous object
         with focus.
         """
 
@@ -2040,7 +2040,7 @@ class SpeechGenerator(generator.Generator):
         that the object is contained in).  If the 'priorObj' attribute
         of the args dictionary is set, only the differences in
         ancestry between the 'priorObj' and the current obj will be
-        computed.  The 'priorObj' is typically set by Orca to be the
+        computed.  The 'priorObj' is typically set by Cthulhu to be the
         previous object with focus.
         """
         result = []
@@ -2209,7 +2209,7 @@ class SpeechGenerator(generator.Generator):
         of the args dictionary is set, only the differences in
         ancestry between the 'priorObj' and the current obj will be
         computed.  Otherwise, no ancestry will be computed.  The
-        'priorObj' is typically set by Orca to be the previous object
+        'priorObj' is typically set by Cthulhu to be the previous object
         with focus.
         """
 

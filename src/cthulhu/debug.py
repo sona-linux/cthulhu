@@ -1,4 +1,4 @@
-# Orca
+# Cthulhu
 #
 # Copyright 2005-2008 Sun Microsystems Inc.
 #
@@ -17,7 +17,7 @@
 # Free Software Foundation, Inc., Franklin Street, Fifth Floor,
 # Boston MA  02110-1301 USA.
 
-"""Provides debug utilities for Orca.  Debugging is managed by a debug
+"""Provides debug utilities for Cthulhu.  Debugging is managed by a debug
 level, which is held in the debugLevel field.  All other methods take
 a debug level, which is compared to the current debug level to
 determine if the content should be output."""
@@ -55,14 +55,14 @@ LEVEL_OFF = 10000
 LEVEL_SEVERE = 1000
 
 # Used to describe events of interest to end users or system managers or which
-# indicate potential problems, but which Orca can deal with without crashing.
+# indicate potential problems, but which Cthulhu can deal with without crashing.
 #
 LEVEL_WARNING = 900
 
 # Used to indicate reasonably significant messages that make sense to end users
 # and system managers.
 #
-# For the purposes of Orca, LEVEL_INFO means display the text being sent to
+# For the purposes of Cthulhu, LEVEL_INFO means display the text being sent to
 # speech and braille.
 #
 LEVEL_INFO = 800
@@ -70,7 +70,7 @@ LEVEL_INFO = 800
 # Used to indicate static configuration information to assist in debugging
 # problems that may be associated with a particular configuration.
 #
-# For the purposes of Orca, LEVEL_CONFIGURATION means display the various
+# For the purposes of Cthulhu, LEVEL_CONFIGURATION means display the various
 # aspects of whether a particular feature (e.g., speech, braille, etc.)
 # is enabled or not as well as details about that feature.
 #
@@ -78,7 +78,7 @@ LEVEL_CONFIGURATION = 700
 
 # Used for lowest volume of detailed tracing information.
 #
-# For the purposes of Orca, this is braille and keyboard input, script
+# For the purposes of Cthulhu, this is braille and keyboard input, script
 # activation and deletion, locus of focus changes, and visual changes
 # to the locus of focus.
 #
@@ -86,14 +86,14 @@ LEVEL_FINE = 600
 
 # Used for medium volume of detailed tracing information.
 #
-# For the purposes of Orca, this is for debugging speech and braille
+# For the purposes of Cthulhu, this is for debugging speech and braille
 # generators and tracking the synthesis of device events.
 #
 LEVEL_FINER = 500
 
 # Used for maximum volume of detailed tracing information.
 #
-# For the purposes of Orca, this is for tracking all AT-SPI object
+# For the purposes of Cthulhu, this is for tracking all AT-SPI object
 # events.  NOTE that one can up the debug level of AT-SPI object
 # events by setting the eventDebugLevel.  In addition, one can filter
 # events by setting eventDebugFilter to a regular expression that

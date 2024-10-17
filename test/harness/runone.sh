@@ -7,7 +7,7 @@ echo 'application_name is the name of the application to run'
 echo '0 = start and stop cthulhu inside this shell script'
 echo '1 = assume cthulhu is already running'
 echo " " # for a blank line
-	echo 'See http://live.gnome.org/Orca/RegressionTesting for more info.'
+	echo 'See http://live.gnome.org/Cthulhu/RegressionTesting for more info.'
 
 exit 1
 }

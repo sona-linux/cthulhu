@@ -1,6 +1,6 @@
 #!/usr/bin/python
 
-"""Test of Orca's presentation of a combo box."""
+"""Test of Cthulhu's presentation of a combo box."""
 
 from macaroon.playback import *
 import utils

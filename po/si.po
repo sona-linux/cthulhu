@@ -19,7 +19,7 @@ msgstr ""
 "X-Generator: KBabel 1.11.4\n"
 
 #: ../cthulhu.desktop.in.h:1
-msgid "Orca Screen Reader and Magnifier"
+msgid "Cthulhu Screen Reader and Magnifier"
 msgstr ""
 
 #: ../cthulhu.desktop.in.h:2
@@ -28,24 +28,24 @@ msgstr ""
 
 #: ../src/cthulhu/app_gui_prefs.py:89
 #, python-format
-msgid "Orca Preferences for %s"
+msgid "Cthulhu Preferences for %s"
 msgstr ""
 
 #: ../src/cthulhu/app_gui_prefs.py:210
 msgid "No application has focus."
 msgstr ""
 
-#. Translators: Orca Preferences in this case, is a configuration GUI
+#. Translators: Cthulhu Preferences in this case, is a configuration GUI
 #. for allowing users to set application specific settings from within
-#. Orca for the application that currently has focus.
+#. Cthulhu for the application that currently has focus.
 #.
 #: ../src/cthulhu/app_gui_prefs.py:225
 #, python-format
-msgid "Starting Orca Preferences for %s. This may take a while."
+msgid "Starting Cthulhu Preferences for %s. This may take a while."
 msgstr ""
 
 #. Translators: this announces that a bookmark has been entered.
-#. Orca allows users to tell it to remember a particular spot in an
+#. Cthulhu allows users to tell it to remember a particular spot in an
 #. application window and provides keystrokes for the user to jump to
 #. those spots.  These spots are known as 'bookmarks'.
 #.
@@ -1204,9 +1204,9 @@ msgstr ""
 msgid "right-pointing arrowhead"
 msgstr ""
 
-#. Translators: the 'flat review' feature of Orca
+#. Translators: the 'flat review' feature of Cthulhu
 #. allows the blind user to explore the text in a
-#. window in a 2D fashion.  That is, Orca treats all
+#. window in a 2D fashion.  That is, Cthulhu treats all
 #. the text from all objects in a window (e.g.,
 #. buttons, labels, etc.) as a sequence of words in a
 #. sequence of lines.  The flat review feature allows
@@ -1218,9 +1218,9 @@ msgstr ""
 msgid "Performs left click on current flat review item."
 msgstr ""
 
-#. Translators: the 'flat review' feature of Orca
+#. Translators: the 'flat review' feature of Cthulhu
 #. allows the blind user to explore the text in a
-#. window in a 2D fashion.  That is, Orca treats all
+#. window in a 2D fashion.  That is, Cthulhu treats all
 #. the text from all objects in a window (e.g.,
 #. buttons, labels, etc.) as a sequence of words in a
 #. sequence of lines.  The flat review feature allows
@@ -1232,7 +1232,7 @@ msgstr ""
 msgid "Performs right click on current flat review item."
 msgstr ""
 
-#. Translators: the Orca "SayAll" command allows the
+#. Translators: the Cthulhu "SayAll" command allows the
 #. user to press a key and have the entire document in
 #. a window be automatically spoken to the user.  If
 #. the user presses any key during a SayAll operation,
@@ -1245,7 +1245,7 @@ msgstr ""
 msgid "Speaks entire document."
 msgstr ""
 
-#. Translators: the "Where am I" feature of Orca allows
+#. Translators: the "Where am I" feature of Cthulhu allows
 #. a user to press a key and then have information
 #. about their current context spoken and brailled to
 #. them.  For example, the information may include the
@@ -1256,16 +1256,16 @@ msgstr ""
 msgid "Performs the where am I operation."
 msgstr ""
 
-#. Translators: the Orca "Find" dialog allows a user to
+#. Translators: the Cthulhu "Find" dialog allows a user to
 #. search for text in a window and then move focus to
 #. that text.  For example, they may want to find the
 #. "OK" button.
 #.
 #: ../src/cthulhu/default.py:181
-msgid "Opens the Orca Find dialog."
+msgid "Opens the Cthulhu Find dialog."
 msgstr ""
 
-#. Translators: the Orca "Find" dialog allows a user to
+#. Translators: the Cthulhu "Find" dialog allows a user to
 #. search for text in a window and then move focus to
 #. that text.  For example, they may want to find the
 #. "OK" button.  This string is used for finding the
@@ -1275,7 +1275,7 @@ msgstr ""
 msgid "Searches for the next instance of a string."
 msgstr ""
 
-#. Translators: the Orca "Find" dialog allows a user to
+#. Translators: the Cthulhu "Find" dialog allows a user to
 #. search for text in a window and then move focus to
 #. that text.  For example, they may want to find the
 #. "OK" button.  This string is used for finding the
@@ -1285,9 +1285,9 @@ msgstr ""
 msgid "Searches for the previous instance of a string."
 msgstr ""
 
-#. Translators: the 'flat review' feature of Orca
+#. Translators: the 'flat review' feature of Cthulhu
 #. allows the blind user to explore the text in a
-#. window in a 2D fashion.  That is, Orca treats all
+#. window in a 2D fashion.  That is, Cthulhu treats all
 #. the text from all objects in a window (e.g.,
 #. buttons, labels, etc.) as a sequence of words in a
 #. sequence of lines.  The flat review feature allows
@@ -1298,9 +1298,9 @@ msgstr ""
 msgid "Enters and exits flat review mode."
 msgstr ""
 
-#. Translators: the 'flat review' feature of Orca
+#. Translators: the 'flat review' feature of Cthulhu
 #. allows the blind user to explore the text in a
-#. window in a 2D fashion.  That is, Orca treats all
+#. window in a 2D fashion.  That is, Cthulhu treats all
 #. the text from all objects in a window (e.g.,
 #. buttons, labels, etc.) as a sequence of words in a
 #. sequence of lines.  The flat review feature allows
@@ -1311,9 +1311,9 @@ msgstr ""
 msgid "Moves flat review to the beginning of the previous line."
 msgstr ""
 
-#. Translators: the 'flat review' feature of Orca
+#. Translators: the 'flat review' feature of Cthulhu
 #. allows the blind user to explore the text in a
-#. window in a 2D fashion.  That is, Orca treats all
+#. window in a 2D fashion.  That is, Cthulhu treats all
 #. the text from all objects in a window (e.g.,
 #. buttons, labels, etc.) as a sequence of words in a
 #. sequence of lines.  The flat review feature allows
@@ -1325,9 +1325,9 @@ msgstr ""
 msgid "Moves flat review to the home position."
 msgstr ""
 
-#. Translators: the 'flat review' feature of Orca
+#. Translators: the 'flat review' feature of Cthulhu
 #. allows the blind user to explore the text in a
-#. window in a 2D fashion.  That is, Orca treats all
+#. window in a 2D fashion.  That is, Cthulhu treats all
 #. the text from all objects in a window (e.g.,
 #. buttons, labels, etc.) as a sequence of words in a
 #. sequence of lines.  The flat review feature allows
@@ -1338,9 +1338,9 @@ msgstr ""
 msgid "Speaks the current flat review line."
 msgstr ""
 
-#. Translators: the 'flat review' feature of Orca
+#. Translators: the 'flat review' feature of Cthulhu
 #. allows the blind user to explore the text in a
-#. window in a 2D fashion.  That is, Orca treats all
+#. window in a 2D fashion.  That is, Cthulhu treats all
 #. the text from all objects in a window (e.g.,
 #. buttons, labels, etc.) as a sequence of words in a
 #. sequence of lines.  The flat review feature allows
@@ -1351,9 +1351,9 @@ msgstr ""
 msgid "Moves flat review to the beginning of the next line."
 msgstr ""
 
-#. Translators: the 'flat review' feature of Orca
+#. Translators: the 'flat review' feature of Cthulhu
 #. allows the blind user to explore the text in a
-#. window in a 2D fashion.  That is, Orca treats all
+#. window in a 2D fashion.  That is, Cthulhu treats all
 #. the text from all objects in a window (e.g.,
 #. buttons, labels, etc.) as a sequence of words in a
 #. sequence of lines.  The flat review feature allows
@@ -1365,9 +1365,9 @@ msgstr ""
 msgid "Moves flat review to the end position."
 msgstr ""
 
-#. Translators: the 'flat review' feature of Orca
+#. Translators: the 'flat review' feature of Cthulhu
 #. allows the blind user to explore the text in a
-#. window in a 2D fashion.  That is, Orca treats all
+#. window in a 2D fashion.  That is, Cthulhu treats all
 #. the text from all objects in a window (e.g.,
 #. buttons, labels, etc.) as a sequence of words in a
 #. sequence of lines.  The flat review feature allows
@@ -1380,9 +1380,9 @@ msgstr ""
 msgid "Moves flat review to the previous item or word."
 msgstr ""
 
-#. Translators: the 'flat review' feature of Orca
+#. Translators: the 'flat review' feature of Cthulhu
 #. allows the blind user to explore the text in a
-#. window in a 2D fashion.  That is, Orca treats all
+#. window in a 2D fashion.  That is, Cthulhu treats all
 #. the text from all objects in a window (e.g.,
 #. buttons, labels, etc.) as a sequence of words in a
 #. sequence of lines.  The flat review feature allows
@@ -1395,9 +1395,9 @@ msgstr ""
 msgid "Moves flat review to the word above the current word."
 msgstr ""
 
-#. Translators: the 'flat review' feature of Orca
+#. Translators: the 'flat review' feature of Cthulhu
 #. allows the blind user to explore the text in a
-#. window in a 2D fashion.  That is, Orca treats all
+#. window in a 2D fashion.  That is, Cthulhu treats all
 #. the text from all objects in a window (e.g.,
 #. buttons, labels, etc.) as a sequence of words in a
 #. sequence of lines.  The flat review feature allows
@@ -1410,9 +1410,9 @@ msgstr ""
 msgid "Speaks or spells the current flat review item or word."
 msgstr ""
 
-#. Translators: the 'flat review' feature of Orca
+#. Translators: the 'flat review' feature of Cthulhu
 #. allows the blind user to explore the text in a
-#. window in a 2D fashion.  That is, Orca treats all
+#. window in a 2D fashion.  That is, Cthulhu treats all
 #. the text from all objects in a window (e.g.,
 #. buttons, labels, etc.) as a sequence of words in a
 #. sequence of lines.  The flat review feature allows
@@ -1426,9 +1426,9 @@ msgstr ""
 msgid "Speaks the current flat review object."
 msgstr ""
 
-#. Translators: the 'flat review' feature of Orca
+#. Translators: the 'flat review' feature of Cthulhu
 #. allows the blind user to explore the text in a
-#. window in a 2D fashion.  That is, Orca treats all
+#. window in a 2D fashion.  That is, Cthulhu treats all
 #. the text from all objects in a window (e.g.,
 #. buttons, labels, etc.) as a sequence of words in a
 #. sequence of lines.  The flat review feature allows
@@ -1441,9 +1441,9 @@ msgstr ""
 msgid "Moves flat review to the next item or word."
 msgstr ""
 
-#. Translators: the 'flat review' feature of Orca
+#. Translators: the 'flat review' feature of Cthulhu
 #. allows the blind user to explore the text in a
-#. window in a 2D fashion.  That is, Orca treats all
+#. window in a 2D fashion.  That is, Cthulhu treats all
 #. the text from all objects in a window (e.g.,
 #. buttons, labels, etc.) as a sequence of words in a
 #. sequence of lines.  The flat review feature allows
@@ -1456,9 +1456,9 @@ msgstr ""
 msgid "Moves flat review to the word below the current word."
 msgstr ""
 
-#. Translators: the 'flat review' feature of Orca
+#. Translators: the 'flat review' feature of Cthulhu
 #. allows the blind user to explore the text in a
-#. window in a 2D fashion.  That is, Orca treats all
+#. window in a 2D fashion.  That is, Cthulhu treats all
 #. the text from all objects in a window (e.g.,
 #. buttons, labels, etc.) as a sequence of words in a
 #. sequence of lines.  The flat review feature allows
@@ -1471,9 +1471,9 @@ msgstr ""
 msgid "Moves flat review to the previous character."
 msgstr ""
 
-#. Translators: the 'flat review' feature of Orca
+#. Translators: the 'flat review' feature of Cthulhu
 #. allows the blind user to explore the text in a
-#. window in a 2D fashion.  That is, Orca treats all
+#. window in a 2D fashion.  That is, Cthulhu treats all
 #. the text from all objects in a window (e.g.,
 #. buttons, labels, etc.) as a sequence of words in a
 #. sequence of lines.  The flat review feature allows
@@ -1484,9 +1484,9 @@ msgstr ""
 msgid "Moves flat review to the end of the line."
 msgstr ""
 
-#. Translators: the 'flat review' feature of Orca
+#. Translators: the 'flat review' feature of Cthulhu
 #. allows the blind user to explore the text in a
-#. window in a 2D fashion.  That is, Orca treats all
+#. window in a 2D fashion.  That is, Cthulhu treats all
 #. the text from all objects in a window (e.g.,
 #. buttons, labels, etc.) as a sequence of words in a
 #. sequence of lines.  The flat review feature allows
@@ -1501,9 +1501,9 @@ msgstr ""
 msgid "Speaks the current flat review character."
 msgstr ""
 
-#. Translators: the 'flat review' feature of Orca
+#. Translators: the 'flat review' feature of Cthulhu
 #. allows the blind user to explore the text in a
-#. window in a 2D fashion.  That is, Orca treats all
+#. window in a 2D fashion.  That is, Cthulhu treats all
 #. the text from all objects in a window (e.g.,
 #. buttons, labels, etc.) as a sequence of words in a
 #. sequence of lines.  The flat review feature allows
@@ -1535,7 +1535,7 @@ msgstr ""
 #. Translators: a refreshable braille display is an
 #. external hardware device that presents braille
 #. character to the user.  There are a limited number
-#. of cells on the display (typically 40 cells).  Orca
+#. of cells on the display (typically 40 cells).  Cthulhu
 #. provides the feature to build up a longer logical
 #. line and allow the user to press buttons on the
 #. braille display so they can pan left and right over
@@ -1548,7 +1548,7 @@ msgstr ""
 #. Translators: a refreshable braille display is an
 #. external hardware device that presents braille
 #. character to the user.  There are a limited number
-#. of cells on the display (typically 40 cells).  Orca
+#. of cells on the display (typically 40 cells).  Cthulhu
 #. provides the feature to build up a longer logical
 #. line and allow the user to press buttons on the
 #. braille display so they can pan left and right over
@@ -1558,9 +1558,9 @@ msgstr ""
 msgid "Pans the braille display to the right."
 msgstr ""
 
-#. Translators: the 'flat review' feature of Orca
+#. Translators: the 'flat review' feature of Cthulhu
 #. allows the blind user to explore the text in a
-#. window in a 2D fashion.  That is, Orca treats all
+#. window in a 2D fashion.  That is, Cthulhu treats all
 #. the text from all objects in a window (e.g.,
 #. buttons, labels, etc.) as a sequence of words in a
 #. sequence of lines.  The flat review feature allows
@@ -1572,9 +1572,9 @@ msgstr ""
 msgid "Moves flat review to the bottom left."
 msgstr ""
 
-#. Translators: the 'flat review' feature of Orca
+#. Translators: the 'flat review' feature of Cthulhu
 #. allows the blind user to explore the text in a
-#. window in a 2D fashion.  That is, Orca treats all
+#. window in a 2D fashion.  That is, Cthulhu treats all
 #. the text from all objects in a window (e.g.,
 #. buttons, labels, etc.) as a sequence of words in a
 #. sequence of lines.  The flat review feature allows
@@ -1589,23 +1589,23 @@ msgstr ""
 msgid "Returns to object with keyboard focus."
 msgstr ""
 
-#. Translators: Orca has a "Learn Mode" that will allow
+#. Translators: Cthulhu has a "Learn Mode" that will allow
 #. the user to type any key on the keyboard and hear what
 #. the effects of that key would be.  The effects might
-#. be what Orca would do if it had a handler for the
+#. be what Cthulhu would do if it had a handler for the
 #. particular key combination, or they might just be to
-#. echo the name of the key if Orca doesn't have a handler.
+#. echo the name of the key if Cthulhu doesn't have a handler.
 #.
 #: ../src/cthulhu/default.py:553
 msgid "Enters learn mode.  Press escape to exit learn mode."
 msgstr ""
 
-#. Translators: Orca has a "Learn Mode" that will allow
+#. Translators: Cthulhu has a "Learn Mode" that will allow
 #. the user to type any key on the keyboard and hear what
 #. the effects of that key would be.  The effects might
-#. be what Orca would do if it had a handler for the
+#. be what Cthulhu would do if it had a handler for the
 #. particular key combination, or they might just be to
-#. echo the name of the key if Orca doesn't have a handler.
+#. echo the name of the key if Cthulhu doesn't have a handler.
 #.
 #: ../src/cthulhu/default.py:565
 msgid "Exits learn mode."
@@ -1642,12 +1642,12 @@ msgid "Increases the speech pitch."
 msgstr ""
 
 #: ../src/cthulhu/default.py:604
-msgid "Quits Orca"
+msgid "Quits Cthulhu"
 msgstr ""
 
 #. Translators: the preferences configuration dialog is
 #. the dialog that allows users to set their preferences
-#. for Orca.
+#. for Cthulhu.
 #.
 #: ../src/cthulhu/default.py:618
 msgid "Displays the preferences configuration dialog."
@@ -1655,13 +1655,13 @@ msgstr ""
 
 #. Translators: the application preferences configuration
 #. dialog is the dialog that allows users to set their
-#. preferences for a specific application within Orca.
+#. preferences for a specific application within Cthulhu.
 #.
 #: ../src/cthulhu/default.py:627
 msgid "Displays the application preferences configuration dialog."
 msgstr ""
 
-#. Translators: Orca allows the user to turn speech synthesis
+#. Translators: Cthulhu allows the user to turn speech synthesis
 #. on or off.  We call it 'silencing'.
 #.
 #: ../src/cthulhu/default.py:635
@@ -1790,13 +1790,13 @@ msgid "entire document selected"
 msgstr ""
 
 #. Translators: when the user selects (highlights) text in
-#. a document, Orca lets them know this.
+#. a document, Cthulhu lets them know this.
 #.
 #. Translators: this is in reference to a radio button being
 #. selected or not.
 #.
 #. Translators: when the user selects (highlights) text in
-#. a document, Orca lets them know this.
+#. a document, Cthulhu lets them know this.
 #.
 #. Translators: this is in reference to a radio button being
 #. selected or not.
@@ -1841,12 +1841,12 @@ msgstr ""
 msgid "%s %s pixels"
 msgstr ""
 
-#. Translators: Orca has a "Learn Mode" that will allow
+#. Translators: Cthulhu has a "Learn Mode" that will allow
 #. the user to type any key on the keyboard and hear what
 #. the effects of that key would be.  The effects might
-#. be what Orca would do if it had a handler for the
+#. be what Cthulhu would do if it had a handler for the
 #. particular key combination, or they might just be to
-#. echo the name of the key if Orca doesn't have a handler.
+#. echo the name of the key if Cthulhu doesn't have a handler.
 #. This text here is what is spoken to the user.
 #.
 #: ../src/cthulhu/default.py:3405
@@ -1855,12 +1855,12 @@ msgid ""
 "mode, press the escape key."
 msgstr ""
 
-#. Translators: Orca has a "Learn Mode" that will allow
+#. Translators: Cthulhu has a "Learn Mode" that will allow
 #. the user to type any key on the keyboard and hear what
 #. the effects of that key would be.  The effects might
-#. be what Orca would do if it had a handler for the
+#. be what Cthulhu would do if it had a handler for the
 #. particular key combination, or they might just be to
-#. echo the name of the key if Orca doesn't have a handler.
+#. echo the name of the key if Cthulhu doesn't have a handler.
 #. This text here is what is to be presented on the braille
 #. display.
 #.
@@ -1868,12 +1868,12 @@ msgstr ""
 msgid "Learn mode.  Press escape to exit."
 msgstr ""
 
-#. Translators: Orca has a "Learn Mode" that will allow
+#. Translators: Cthulhu has a "Learn Mode" that will allow
 #. the user to type any key on the keyboard and hear what
 #. the effects of that key would be.  The effects might
-#. be what Orca would do if it had a handler for the
+#. be what Cthulhu would do if it had a handler for the
 #. particular key combination, or they might just be to
-#. echo the name of the key if Orca doesn't have a handler.
+#. echo the name of the key if Cthulhu doesn't have a handler.
 #. Exiting learn mode puts the user back in normal operating
 #. mode.
 #.
@@ -1888,7 +1888,7 @@ msgstr ""
 msgid "white space"
 msgstr ""
 
-#. Translators: the Orca "Find" dialog allows a user to
+#. Translators: the Cthulhu "Find" dialog allows a user to
 #. search for text in a window and then move focus to
 #. that text.  For example, they may want to find the
 #. "OK" button.  This message lets them know a string
@@ -1898,7 +1898,7 @@ msgstr ""
 msgid "string not found"
 msgstr ""
 
-#. Translators: Orca will provide more compelling output of
+#. Translators: Cthulhu will provide more compelling output of
 #. the spell checking dialog in some applications.  The first
 #. thing it does is let them know what the misspelled word
 #. is.
@@ -1913,7 +1913,7 @@ msgstr ""
 msgid "Context is %s"
 msgstr ""
 
-#. Translators: Orca will tell you how many characters
+#. Translators: Cthulhu will tell you how many characters
 #. are repeated on a line of text.  For example: "22
 #. space characters".  The %d is the number and the %s
 #. is the spoken word for the character.
@@ -1926,7 +1926,7 @@ msgstr[0] ""
 msgstr[1] ""
 
 #. Translators: when the user selects (highlights) text in
-#. a document, Orca will speak information about what they
+#. a document, Cthulhu will speak information about what they
 #. have selected.
 #.
 #: ../src/cthulhu/default.py:5891
@@ -1934,7 +1934,7 @@ msgid "page selected from cursor position"
 msgstr ""
 
 #. Translators: when the user selects (highlights) text in
-#. a document, Orca will speak information about what they
+#. a document, Cthulhu will speak information about what they
 #. have selected.
 #.
 #: ../src/cthulhu/default.py:5899
@@ -1942,7 +1942,7 @@ msgid "page selected to cursor position"
 msgstr ""
 
 #. Translators: when the user selects (highlights) text in
-#. a document, Orca will speak information about what they
+#. a document, Cthulhu will speak information about what they
 #. have selected.
 #.
 #: ../src/cthulhu/default.py:5907
@@ -1950,7 +1950,7 @@ msgid "line selected down from cursor position"
 msgstr ""
 
 #. Translators: when the user selects (highlights) text in
-#. a document, Orca will speak information about what they
+#. a document, Cthulhu will speak information about what they
 #. have selected.
 #.
 #: ../src/cthulhu/default.py:5915
@@ -1958,7 +1958,7 @@ msgid "line selected up from cursor position"
 msgstr ""
 
 #. Translators: when the user selects (highlights) text in
-#. a document, Orca will speak information about what they
+#. a document, Cthulhu will speak information about what they
 #. have selected.
 #.
 #: ../src/cthulhu/default.py:5923
@@ -1966,7 +1966,7 @@ msgid "document selected to cursor position"
 msgstr ""
 
 #. Translators: when the user selects (highlights) text in
-#. a document, Orca will speak information about what they
+#. a document, Cthulhu will speak information about what they
 #. have selected.
 #.
 #: ../src/cthulhu/default.py:5931
@@ -1974,7 +1974,7 @@ msgid "document selected from cursor position"
 msgstr ""
 
 #. Translators: when the user unselects
-#. (unhighlights) text in a document, Orca lets
+#. (unhighlights) text in a document, Cthulhu lets
 #. them know this.
 #.
 #: ../src/cthulhu/default.py:5984 ../src/cthulhu/J2SE-access-bridge.py:85
@@ -1989,7 +1989,7 @@ msgstr ""
 msgid "Emacspeak Speech Services"
 msgstr ""
 
-#. Translators: the Orca "Find" dialog
+#. Translators: the Cthulhu "Find" dialog
 #. allows a user to search for text in a
 #. window and then move focus to that text.
 #. For example, they may want to find the
@@ -2002,7 +2002,7 @@ msgstr ""
 msgid "Wrapping to Bottom"
 msgstr ""
 
-#. Translators: the Orca "Find" dialog
+#. Translators: the Cthulhu "Find" dialog
 #. allows a user to search for text in a
 #. window and then move focus to that text.
 #. For example, they may want to find the
@@ -2195,7 +2195,7 @@ msgid "Goes to previous line."
 msgstr ""
 
 #. Translators: this is for causing a collapsed combo box
-#. which was reached by Orca's caret navigation to be expanded.
+#. which was reached by Cthulhu's caret navigation to be expanded.
 #.
 #: ../src/cthulhu/Gecko.py:1620
 msgid "Causes the current combo box to be expanded."
@@ -2445,13 +2445,13 @@ msgstr ""
 
 #. Translators: Gecko native caret navigation is where
 #. Firefox itself controls how the arrow keys move the caret
-#. around HTML content.  It's often broken, so Orca needs
-#. to provide its own support.  As such, Orca offers the user
+#. around HTML content.  It's often broken, so Cthulhu needs
+#. to provide its own support.  As such, Cthulhu offers the user
 #. the ability to switch between the Firefox mode and the
-#. Orca mode.
+#. Cthulhu mode.
 #.
 #: ../src/cthulhu/Gecko.py:1910
-msgid "Switches between Gecko native and Orca caret navigation."
+msgid "Switches between Gecko native and Cthulhu caret navigation."
 msgstr ""
 
 #. Translators: the structural navigation keys are designed
@@ -2467,21 +2467,21 @@ msgstr ""
 
 #. Translators: Gecko native caret navigation is where
 #. Firefox itself controls how the arrow keys move the caret
-#. around HTML content.  It's often broken, so Orca needs
-#. to provide its own support.  As such, Orca offers the user
+#. around HTML content.  It's often broken, so Cthulhu needs
+#. to provide its own support.  As such, Cthulhu offers the user
 #. the ability to switch between the Firefox mode and the
-#. Orca mode.
+#. Cthulhu mode.
 #.
 #: ../src/cthulhu/Gecko.py:2443
-msgid "Use _Orca Caret Navigation"
+msgid "Use _Cthulhu Caret Navigation"
 msgstr ""
 
-#. Translators: Orca provides keystrokes to navigate HTML content
+#. Translators: Cthulhu provides keystrokes to navigate HTML content
 #. in a structural manner: go to previous/next header, list item,
 #. table, etc.
 #.
 #: ../src/cthulhu/Gecko.py:2456
-msgid "Use Orca _Structural Navigation"
+msgid "Use Cthulhu _Structural Navigation"
 msgstr ""
 
 #. Translators: when the user arrows up and down in HTML content,
@@ -2495,7 +2495,7 @@ msgid "_Position cursor at start of line when navigating vertically"
 msgstr ""
 
 #. Translators: when the user loads a new page in Firefox, they
-#. can optionally tell Orca to automatically start reading a
+#. can optionally tell Cthulhu to automatically start reading a
 #. page from beginning to end.
 #.
 #: ../src/cthulhu/Gecko.py:2482
@@ -2503,21 +2503,21 @@ msgid "Automatically start speaking a page when it is first _loaded"
 msgstr ""
 
 #. Translators: this is the title of a panel holding options for
-#. how to navigate HTML content (e.g., Orca caret navigation,
+#. how to navigate HTML content (e.g., Cthulhu caret navigation,
 #. positioning of caret, etc.).
 #.
 #: ../src/cthulhu/Gecko.py:2494
 msgid "Page Navigation"
 msgstr ""
 
-#. Translators: this is an option to tell Orca whether or not it
+#. Translators: this is an option to tell Cthulhu whether or not it
 #. should speak table cell coordinates in HTML content.
 #.
 #: ../src/cthulhu/Gecko.py:2517
 msgid "Speak _cell coordinates"
 msgstr ""
 
-#. Translators: this is an option to tell Orca whether or not it
+#. Translators: this is an option to tell Cthulhu whether or not it
 #. should speak the span size of a table cell (e.g., how many
 #. rows and columns a particular table cell spans in a table).
 #.
@@ -2546,7 +2546,7 @@ msgstr ""
 msgid "Table Navigation"
 msgstr ""
 
-#. Translators: this is an option to allow users to have Orca
+#. Translators: this is an option to allow users to have Cthulhu
 #. automatically speak the line that contains the match while
 #. the user is still in Firefox's Find toolbar.
 #.
@@ -2564,7 +2564,7 @@ msgid "Onl_y speak changed lines during find"
 msgstr ""
 
 #. Translators: this option allows the user to specify the number
-#. of matched characters that must be present before Orca speaks
+#. of matched characters that must be present before Cthulhu speaks
 #. the line that contains the results from the Find toolbar.
 #.
 #: ../src/cthulhu/Gecko.py:2616
@@ -2838,10 +2838,10 @@ msgstr ""
 
 #. Translators: Gecko native caret navigation is where
 #. Firefox itself controls how the arrow keys move the caret
-#. around HTML content.  It's often broken, so Orca needs
-#. to provide its own support.  As such, Orca offers the user
+#. around HTML content.  It's often broken, so Cthulhu needs
+#. to provide its own support.  As such, Cthulhu offers the user
 #. the ability to switch between the Firefox mode and the
-#. Orca mode.
+#. Cthulhu mode.
 #.
 #: ../src/cthulhu/Gecko.py:8023
 msgid "Gecko is controlling the caret."
@@ -2849,13 +2849,13 @@ msgstr ""
 
 #. Translators: Gecko native caret navigation is where
 #. Firefox itself controls how the arrow keys move the caret
-#. around HTML content.  It's often broken, so Orca needs
-#. to provide its own support.  As such, Orca offers the user
+#. around HTML content.  It's often broken, so Cthulhu needs
+#. to provide its own support.  As such, Cthulhu offers the user
 #. the ability to switch between the Firefox mode and the
-#. Orca mode.
+#. Cthulhu mode.
 #.
 #: ../src/cthulhu/Gecko.py:8035
-msgid "Orca is controlling the caret."
+msgid "Cthulhu is controlling the caret."
 msgstr ""
 
 #. Translators: the structural navigation keys are designed
@@ -2865,7 +2865,7 @@ msgstr ""
 #. users prefer to turn this off to use Firefox's search
 #. when typing feature.  This message is sent to both the
 #. braille display and the speech synthesizer when the user
-#. toggles the structural navigation feature of Orca.
+#. toggles the structural navigation feature of Cthulhu.
 #. It should be a brief informative message.
 #.
 #: ../src/cthulhu/Gecko.py:8059
@@ -2879,7 +2879,7 @@ msgstr ""
 #. users prefer to turn this off to use Firefox's search
 #. when typing feature.  This message is sent to both the
 #. braille display and the speech synthesizer when the user
-#. toggles the structural navigation feature of Orca.
+#. toggles the structural navigation feature of Cthulhu.
 #. It should be a brief informative message.
 #.
 #: ../src/cthulhu/Gecko.py:8071
@@ -2949,7 +2949,7 @@ msgstr ""
 
 #: ../src/cthulhu/keybindings.py:152 ../src/cthulhu/cthulhu_gui_prefs.py:1589
 #: ../src/cthulhu/cthulhu_gui_prefs.py:1681
-msgid "Orca"
+msgid "Cthulhu"
 msgstr ""
 
 #. Translators: this is presented in a GUI to represent the
@@ -3125,7 +3125,7 @@ msgid "Speech is unavailable."
 msgstr ""
 
 #: ../src/cthulhu/cthulhu_console_prefs.py:140
-msgid "Welcome to Orca setup."
+msgid "Welcome to Cthulhu setup."
 msgstr ""
 
 #. Translators: the speech system represents what general
@@ -3183,14 +3183,14 @@ msgstr ""
 msgid "Select desired voice:"
 msgstr ""
 
-#. Translators: the word echo feature of Orca will speak the word
+#. Translators: the word echo feature of Cthulhu will speak the word
 #. prior to the caret when the user types a word delimiter.
 #.
 #: ../src/cthulhu/cthulhu_console_prefs.py:295
 msgid "Enable echo by word?  Enter y or n: "
 msgstr ""
 
-#. Translators: if key echo is enabled, Orca will speak the name of a key
+#. Translators: if key echo is enabled, Cthulhu will speak the name of a key
 #. as the user types on the keyboard.  If the user wants key echo, they
 #. will then be prompted for which classes of keys they want echoed.
 #.
@@ -3236,7 +3236,7 @@ msgstr ""
 
 #. Translators: we allow the user to choose between the desktop (i.e.,
 #. has a numeric keypad) and laptop (i.e., small and compact) keyboard
-#. layouts for how they might control Orca.
+#. layouts for how they might control Cthulhu.
 #.
 #: ../src/cthulhu/cthulhu_console_prefs.py:377
 msgid "Select desired keyboard layout."
@@ -3244,7 +3244,7 @@ msgstr ""
 
 #. Translators: we allow the user to choose between the desktop (i.e.,
 #. has a numeric keypad) and laptop (i.e., small and compact) keyboard
-#. layouts for how they might control Orca.
+#. layouts for how they might control Cthulhu.
 #.
 #: ../src/cthulhu/cthulhu_console_prefs.py:389
 msgid "1. Desktop"
@@ -3252,7 +3252,7 @@ msgstr ""
 
 #. Translators: we allow the user to choose between the desktop (i.e.,
 #. has a numeric keypad) and laptop (i.e., small and compact) keyboard
-#. layouts for how they might control Orca.
+#. layouts for how they might control Cthulhu.
 #.
 #: ../src/cthulhu/cthulhu_console_prefs.py:395
 msgid "2. Laptop"
@@ -3336,7 +3336,7 @@ msgid "Match _entire word only"
 msgstr ""
 
 #: ../src/cthulhu/cthulhu-find.glade.h:6
-msgid "Orca Find Dialog"
+msgid "Cthulhu Find Dialog"
 msgstr ""
 
 #: ../src/cthulhu/cthulhu-find.glade.h:7
@@ -3373,7 +3373,7 @@ msgstr "වටා එතුම (_W)"
 
 #. Translators: Function is a table column header where the
 #. cells in the column are a sentence that briefly describes
-#. what action Orca will take when the user invokes an Orca-specific
+#. what action Cthulhu will take when the user invokes an Cthulhu-specific
 #. keyboard command.
 #.
 #: ../src/cthulhu/cthulhu_gui_prefs.py:118
@@ -3382,7 +3382,7 @@ msgstr ""
 
 #. Translators: Key Binding is a table column header where
 #. the cells in the column represent keyboard combinations
-#. the user can press to invoke Orca commands.
+#. the user can press to invoke Cthulhu commands.
 #.
 #: ../src/cthulhu/cthulhu_gui_prefs.py:169
 msgid "Key Binding"
@@ -3390,7 +3390,7 @@ msgstr ""
 
 #. Translators: Alternate is a table column header where
 #. the cells in the column represent keyboard combinations
-#. the user can press to invoke Orca commands.  These
+#. the user can press to invoke Cthulhu commands.  These
 #. represent alternative key bindings that are used in
 #. addition to the key bindings in the "Key Bindings"
 #. column.
@@ -3407,21 +3407,21 @@ msgstr ""
 msgid "Modified"
 msgstr "වෙනස් කළ"
 
-#. Translators: this refers to the speech synthesis voice that Orca
+#. Translators: this refers to the speech synthesis voice that Cthulhu
 #. will use most of the time.
 #.
 #: ../src/cthulhu/cthulhu_gui_prefs.py:296 ../src/cthulhu/cthulhu_gui_prefs.py:342
 msgid "Default"
 msgstr "ප්‍රකෘතිය"
 
-#. Translators: this refers to the speech synthesis voice that Orca
+#. Translators: this refers to the speech synthesis voice that Cthulhu
 #. will use to speak capitalized words and letters.
 #.
 #: ../src/cthulhu/cthulhu_gui_prefs.py:302 ../src/cthulhu/cthulhu_gui_prefs.py:348
 msgid "Uppercase"
 msgstr ""
 
-#. Translators: this refers to the speech synthesis voice that Orca
+#. Translators: this refers to the speech synthesis voice that Cthulhu
 #. will use to speak text associated with hyperlinks in HTML content.
 #.
 #: ../src/cthulhu/cthulhu_gui_prefs.py:308 ../src/cthulhu/cthulhu_gui_prefs.py:358
@@ -3448,9 +3448,9 @@ msgstr ""
 #. Attribute Speak column (IS_SPOKEN).
 #.
 #. Translators: the "Speak" column consists of a single checkbox
-#. for each text attribute.  If the checkbox is checked, Orca
+#. for each text attribute.  If the checkbox is checked, Cthulhu
 #. will speak that attribute, if it is present, when the user
-#. presses Orca_Modifier+F.
+#. presses Cthulhu_Modifier+F.
 #.
 #: ../src/cthulhu/cthulhu_gui_prefs.py:953
 msgid "Speak"
@@ -3460,7 +3460,7 @@ msgstr ""
 #.
 #. Translators: The "Mark in braille" column consists of a single
 #. checkbox for each text attribute.  If the checkbox is checked,
-#. Orca will "underline" that attribute, if it is present, on
+#. Cthulhu will "underline" that attribute, if it is present, on
 #. the refreshable braille display.
 #.
 #: ../src/cthulhu/cthulhu_gui_prefs.py:971
@@ -3472,7 +3472,7 @@ msgstr ""
 #. Translators: The "Present Unless" column consists of an
 #. editable text field in which the user can specify the
 #. "default" (or not of interest) value for that attribute,
-#. such as "None" in the case of underline. Orca will only
+#. such as "None" in the case of underline. Cthulhu will only
 #. speak the attribute and/or mark it in braille if the
 #. appropriate checkboxes have been checked AND the attribute
 #. value is not the default.
@@ -3512,7 +3512,7 @@ msgid "Bilinear"
 msgstr ""
 
 #. Translators: this is an algorithm for tracking the mouse
-#. with the magnifier.  None means that Orca does nothing to
+#. with the magnifier.  None means that Cthulhu does nothing to
 #. track the mouse.
 #.
 #: ../src/cthulhu/cthulhu_gui_prefs.py:1325 ../src/cthulhu/cthulhu_gui_prefs.py:1345
@@ -3521,7 +3521,7 @@ msgid "None"
 msgstr "කිසිවක් නැත"
 
 #. Translators: this is an algorithm for tracking the mouse
-#. with the magnifier.  Centered means that Orca attempts to
+#. with the magnifier.  Centered means that Cthulhu attempts to
 #. keep the mouse in the center of the magnified window.
 #.
 #: ../src/cthulhu/cthulhu_gui_prefs.py:1343 ../src/cthulhu/cthulhu_gui_prefs.py:1368
@@ -3530,11 +3530,11 @@ msgid "Centered"
 msgstr ""
 
 #. Translators: this is an algorithm for tracking the mouse
-#. with the magnifier.  Proportional means that Orca attempts
+#. with the magnifier.  Proportional means that Cthulhu attempts
 #. to position the mouse in the magnifier window in a way
 #. such that it helps represent where on the desktop the mouse
 #. is.  For example, if the mouse is 25% from the left edge of
-#. the desktop, Orca positions the mouse 25% from the left edge
+#. the desktop, Cthulhu positions the mouse 25% from the left edge
 #. of the magnified region.
 #.
 #: ../src/cthulhu/cthulhu_gui_prefs.py:1355 ../src/cthulhu/cthulhu_gui_prefs.py:2499
@@ -3542,7 +3542,7 @@ msgid "Proportional"
 msgstr ""
 
 #. Translators: this is an algorithm for tracking the mouse
-#. with the magnifier.  Push means that Orca will not move
+#. with the magnifier.  Push means that Cthulhu will not move
 #. the magnified region until the mouse hits an edge of the
 #. magnified region.
 #.
@@ -3552,7 +3552,7 @@ msgstr ""
 
 #. Translators: an external braille device has buttons on it that
 #. permit the user to create input gestures from the braille device.
-#. The braille bindings are what determine the actions Orca will
+#. The braille bindings are what determine the actions Cthulhu will
 #. take when the user presses these buttons.
 #.
 #: ../src/cthulhu/cthulhu_gui_prefs.py:1628 ../src/cthulhu/cthulhu_gui_prefs.py:1705
@@ -3612,7 +3612,7 @@ msgid "M_ost"
 msgstr ""
 
 #. Translators: If this setting is chosen and the user is reading
-#. over an entire document, Orca will pause at the end of each
+#. over an entire document, Cthulhu will pause at the end of each
 #. line.
 #.
 #: ../src/cthulhu/cthulhu_gui_prefs.py:2143
@@ -3620,7 +3620,7 @@ msgid "Line"
 msgstr "රේඛාව"
 
 #. Translators: If this setting is chosen and the user is reading
-#. over an entire document, Orca will pause at the end of each
+#. over an entire document, Cthulhu will pause at the end of each
 #. sentence.
 #.
 #: ../src/cthulhu/cthulhu_gui_prefs.py:2149
@@ -3628,7 +3628,7 @@ msgid "Sentence"
 msgstr ""
 
 #. Translators: This refers to the amount of information
-#. Orca provides about a particular object that receives
+#. Cthulhu provides about a particular object that receives
 #. focus.
 #.
 #: ../src/cthulhu/cthulhu_gui_prefs.py:2169 ../src/cthulhu/cthulhu_gui_prefs.py:2257
@@ -3677,14 +3677,14 @@ msgstr ""
 msgid "_Desktop"
 msgstr ""
 
-#. Translators: Orca Preferences is the configuration GUI for Orca.
+#. Translators: Cthulhu Preferences is the configuration GUI for Cthulhu.
 #.
 #: ../src/cthulhu/cthulhu_gui_prefs.py:2945
-msgid "Starting Orca Preferences. This may take a while."
+msgid "Starting Cthulhu Preferences. This may take a while."
 msgstr ""
 
 #: ../src/cthulhu/cthulhu-mainwin.glade.h:1
-msgid "Orca Screen Reader / Magnifier"
+msgid "Cthulhu Screen Reader / Magnifier"
 msgstr ""
 
 #: ../src/cthulhu/cthulhu-mainwin.glade.h:2
@@ -3695,14 +3695,14 @@ msgstr "අභිප්‍රේත"
 msgid "Quit"
 msgstr "පිටවීම"
 
-#. Translators: this is what Orca speaks and brailles when it quits.
+#. Translators: this is what Cthulhu speaks and brailles when it quits.
 #.
 #: ../src/cthulhu/cthulhu.py:236 ../src/cthulhu/cthulhu.py:1202 ../src/cthulhu/cthulhu.py:1203
 msgid "Goodbye."
 msgstr ""
 
 #. Translators: this is a spoken prompt letting the user know
-#. Orca has recorded a new key combination (e.g., Alt+Ctrl+g)
+#. Cthulhu has recorded a new key combination (e.g., Alt+Ctrl+g)
 #. based upon their input.
 #.
 #: ../src/cthulhu/cthulhu.py:656
@@ -3729,16 +3729,16 @@ msgstr ""
 #. know when the preferences has been reloaded.
 #.
 #: ../src/cthulhu/cthulhu.py:911
-msgid "Orca user settings reloaded."
+msgid "Cthulhu user settings reloaded."
 msgstr ""
 
 #: ../src/cthulhu/cthulhu.py:1465
-msgid "Welcome to Orca."
+msgid "Welcome to Cthulhu."
 msgstr ""
 
 #: ../src/cthulhu/cthulhu-quit.glade.h:1
 msgid ""
-"<b><big>Quit Orca?</big></b>\n"
+"<b><big>Quit Cthulhu?</big></b>\n"
 "\n"
 "This will stop all speech output and screen magnification.\n"
 "\n"
@@ -3938,15 +3938,15 @@ msgid ""
 msgstr ""
 
 #: ../src/cthulhu/cthulhu-setup.glade.h:59
-msgid "Orca Modifier Keys"
+msgid "Cthulhu Modifier Keys"
 msgstr ""
 
 #: ../src/cthulhu/cthulhu-setup.glade.h:60
-msgid "Orca Preferences"
+msgid "Cthulhu Preferences"
 msgstr ""
 
 #: ../src/cthulhu/cthulhu-setup.glade.h:61
-msgid "Orca _Modifier Key(s):"
+msgid "Cthulhu _Modifier Key(s):"
 msgstr ""
 
 #: ../src/cthulhu/cthulhu-setup.glade.h:62
@@ -3958,7 +3958,7 @@ msgid "Pronunciation"
 msgstr ""
 
 #: ../src/cthulhu/cthulhu-setup.glade.h:64
-msgid "Quit Orca _without confirmation"
+msgid "Quit Cthulhu _without confirmation"
 msgstr ""
 
 #: ../src/cthulhu/cthulhu-setup.glade.h:65
@@ -3974,7 +3974,7 @@ msgid "Scale _factor:"
 msgstr ""
 
 #: ../src/cthulhu/cthulhu-setup.glade.h:68
-msgid "Show Orca _main window"
+msgid "Show Cthulhu _main window"
 msgstr ""
 
 #: ../src/cthulhu/cthulhu-setup.glade.h:69
@@ -5719,7 +5719,7 @@ msgstr ""
 msgid "calendar event"
 msgstr ""
 
-#. Translators: this tells Orca to act like 'biff', or let
+#. Translators: this tells Cthulhu to act like 'biff', or let
 #. the user know when new mail has arrived, even if Evolution
 #. doesn't have focus.
 #.
@@ -5727,7 +5727,7 @@ msgstr ""
 msgid "Toggle whether we present new mail if we are not the active script."
 msgstr ""
 
-#. Translators: this tells Orca to act like 'biff', or let
+#. Translators: this tells Cthulhu to act like 'biff', or let
 #. the user know when new mail has arrived, even if Evolution
 #. doesn't have focus.
 #.
@@ -5735,7 +5735,7 @@ msgstr ""
 msgid "present new mail if this script is not active."
 msgstr ""
 
-#. Translators: this tells Orca to act like 'biff', or let
+#. Translators: this tells Cthulhu to act like 'biff', or let
 #. the user know when new mail has arrived, even if Evolution
 #. doesn't have focus.
 #.
@@ -5832,7 +5832,7 @@ msgstr ""
 msgid "Speak and braille a previous chat room message."
 msgstr ""
 
-#. Translators: If this checkbox is checked, then Orca will speak
+#. Translators: If this checkbox is checked, then Cthulhu will speak
 #. the name of the chat room.
 #.
 #: ../src/cthulhu/scripts/gaim.py:206
@@ -5974,7 +5974,7 @@ msgid "Desk "
 msgstr ""
 
 #. Translators: inaccessible means that the application cannot
-#. be read by Orca.  This usually means the application is not
+#. be read by Cthulhu.  This usually means the application is not
 #. friendly to the assistive technology infrastructure.
 #.
 #: ../src/cthulhu/scripts/metacity.py:92
@@ -6044,14 +6044,14 @@ msgstr ""
 msgid "Speaks the contents of the input line."
 msgstr ""
 
-#. Translators: Orca allows you to dynamically define which
+#. Translators: Cthulhu allows you to dynamically define which
 #. row of a spreadsheet or table counts as column headers.
 #.
 #: ../src/cthulhu/scripts/StarOffice.py:828
 msgid "Set the row to use as dynamic column headers when speaking calc cells."
 msgstr ""
 
-#. Translators: Orca allows you to dynamically define which
+#. Translators: Cthulhu allows you to dynamically define which
 #. column of a spreadsheet or table counts as row headers.
 #.
 #: ../src/cthulhu/scripts/StarOffice.py:836
@@ -6060,7 +6060,7 @@ msgstr ""
 
 #. Checkbox for "Speak spread sheet cell coordinates".
 #.
-#. Translators: If checked, then Orca will speak the coordinates
+#. Translators: If checked, then Cthulhu will speak the coordinates
 #. of the current spread sheet cell. Coordinates are the row and
 #. column position within the spread sheet (i.e. A1, B1, C2 ...)
 #.
@@ -6085,28 +6085,28 @@ msgstr ""
 msgid "empty"
 msgstr ""
 
-#. Translators: Orca allows you to dynamically define which
+#. Translators: Cthulhu allows you to dynamically define which
 #. row of a spreadsheet or table counts as column headers.
 #.
 #: ../src/cthulhu/scripts/StarOffice.py:1249
 msgid "Dynamic column header cleared."
 msgstr ""
 
-#. Translators: Orca allows you to dynamically define which
+#. Translators: Cthulhu allows you to dynamically define which
 #. row of a spreadsheet or table counts as column headers.
 #.
 #: ../src/cthulhu/scripts/StarOffice.py:1259
 msgid "Dynamic column header set for row "
 msgstr ""
 
-#. Translators: Orca allows you to dynamically define which
+#. Translators: Cthulhu allows you to dynamically define which
 #. column of a spreadsheet or table counts as row headers.
 #.
 #: ../src/cthulhu/scripts/StarOffice.py:1316
 msgid "Dynamic row header cleared."
 msgstr ""
 
-#. Translators: Orca allows you to dynamically define which
+#. Translators: Cthulhu allows you to dynamically define which
 #. column of a spreadsheet or table counts as row headers.
 #.
 #: ../src/cthulhu/scripts/StarOffice.py:1326

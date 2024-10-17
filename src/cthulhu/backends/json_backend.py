@@ -1,4 +1,4 @@
-# Orca
+# Cthulhu
 #
 # Copyright 2010-2011 Consorcio Fernando de los Rios.
 # Author: Juanje Ojeda Croissier <jojeda@emergya.es>
@@ -19,7 +19,7 @@
 # Free Software Foundation, Inc., Franklin Street, Fifth Floor,
 # Boston MA  02110-1301 USA.
 
-"""JSON backend for Orca settings"""
+"""JSON backend for Cthulhu settings"""
 
 __id__        = "$Id$"
 __version__   = "$Revision$"

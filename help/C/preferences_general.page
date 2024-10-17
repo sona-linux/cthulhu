@@ -3,7 +3,7 @@
     <title type="sort">1. General</title>
     <title type="link">General</title>
     <desc>
-      Configuring <app>Orca</app>'s fundamental behaviors
+      Configuring <app>Cthulhu</app>'s fundamental behaviors
     </desc>
     <link type="guide" xref="preferences#cthulhu" />
     <link type="next" xref="preferences_voice" />
@@ -19,7 +19,7 @@
   <section id="keyboardlayout">
     <info>
       <desc>
-        Preferences dialog box option to select which <app>Orca</app> keyboard
+        Preferences dialog box option to select which <app>Cthulhu</app> keyboard
         layout to use, desktop or laptop.
       </desc>
     </info>
@@ -27,9 +27,9 @@
     <p>
       The <gui>Keyboard Layout</gui> radio button group allows you to specify if
       you will be working on a desktop (i.e. with a numeric keypad) or laptop
-      keyboard. Which layout you choose will determine both the <key>Orca
+      keyboard. Which layout you choose will determine both the <key>Cthulhu
       Modifier</key> as well as a number of keyboard shortcuts for performing
-      <app>Orca</app> commands.</p>
+      <app>Cthulhu</app> commands.</p>
     <p>
       Default value: <gui>Desktop</gui>
     </p>
@@ -43,7 +43,7 @@
     </info>
     <title>Present Tooltips</title>
     <p>
-      When checked, this option will tell <app>Orca</app> to present information
+      When checked, this option will tell <app>Cthulhu</app> to present information
       about tooltips when they appear as the result of mouse hovering. Specific
       actions to force tooltips to appear, such as pressing <keyseq>
       <key>Ctrl</key><key>F1</key></keyseq> when an object has focus, will
@@ -62,9 +62,9 @@
     </info>
     <title>Speak Object Under Mouse</title>
     <p>
-      When checked, this option will tell <app>Orca</app> to present
+      When checked, this option will tell <app>Cthulhu</app> to present
       information about the object under the mouse pointer as you move
-      it around the screen using <app>Orca</app>'s
+      it around the screen using <app>Cthulhu</app>'s
       <link xref="howto_mouse_review">Mouse Review</link> feature.
     </p>
     <p>
@@ -75,13 +75,13 @@
     <info>
       <desc>
         Preferences dialog box options for customizing the time and date
-        formats used by <app>Orca</app>.
+        formats used by <app>Cthulhu</app>.
       </desc>
     </info>
     <title>Time Format and Date Format</title>
     <p>
       The <gui>Time Format</gui> and <gui>Date Format</gui> combo boxes allow
-      you to specify how <app>Orca</app> will speak and braille the time and the
+      you to specify how <app>Cthulhu</app> will speak and braille the time and the
       date.
     </p>
     <p>
@@ -97,7 +97,7 @@
     </info>
     <title>Navigation in Say All</title>
     <p>
-        <app>Orca</app>'s Say All feature speaks document content from your
+        <app>Cthulhu</app>'s Say All feature speaks document content from your
         present location to the end of the document. By default, pressing any
         key will interrupt Say All's presentation. However, if you check the
         <gui>Enable rewind and fast forward in Say All</gui> checkbox,
@@ -123,7 +123,7 @@
   <section id="say_all_announce_context">
     <title>Announce Contextual Information in Say All</title>
     <p>
-      <app>Orca</app> can optionally provide more information about the document
+      <app>Cthulhu</app> can optionally provide more information about the document
       content being spoken, such as announcing when you are entering and leaving
       a blockquote, list, table, or other container. Whether or not these
       announcements are made can be configured independently through the following
@@ -142,7 +142,7 @@
     </p>
     <note style="note">
       <p>
-        Whether or not <app>Orca</app> makes these announcements during
+        Whether or not <app>Cthulhu</app> makes these announcements during
         navigation is also configurable. You will find similar checkboxes
         on the <gui>Speech</gui> page. For more information, see
         <link xref="preferences_speech#spoken_context">Spoken Context</link>.
@@ -152,14 +152,14 @@
   <section id="say_all_by">
    <info>
       <desc>
-        Preferences dialog box option for customizing <app>Orca</app>'s
+        Preferences dialog box option for customizing <app>Cthulhu</app>'s
 	Say All presentation.
       </desc>
    </info>
    <title>Say All By</title>
    <p>
       The <gui>Say All By</gui> combo box allows you to specify whether
-      <app>Orca</app> speaks a sentence at a time or a line at a time when
+      <app>Cthulhu</app> speaks a sentence at a time or a line at a time when
       doing a "Say All" of a document.
     </p>
     <p>
@@ -187,7 +187,7 @@
       </item>
       <item>
         <p>
-          The <gui>Load</gui> button will cause <app>Orca</app> to load the
+          The <gui>Load</gui> button will cause <app>Cthulhu</app> to load the
           profile indicated in the <gui>Active Profile</gui> combo box.
         </p>
       </item>
@@ -201,7 +201,7 @@
         <p>
           The <gui>Start-up Profile</gui> combo box allows you to select the
           profile which should be automatically loaded each time you launch
-          <app>Orca</app>.
+          <app>Cthulhu</app>.
         </p>
       </item>
     </list>
@@ -211,7 +211,7 @@
     <section id="progress_bar_updates_speak">
       <title>Speak updates</title>
       <p>
-        If the <gui>Speak updates</gui> checkbox is checked <app>Orca</app> will
+        If the <gui>Speak updates</gui> checkbox is checked <app>Cthulhu</app> will
         periodically speak the status of progress bars.
       </p>
       <p>
@@ -221,7 +221,7 @@
     <section id="progress_bar_updates_braille">
       <title>Braille updates</title>
       <p>
-        If the <gui>Braille updates</gui> checkbox is checked <app>Orca</app> will
+        If the <gui>Braille updates</gui> checkbox is checked <app>Cthulhu</app> will
         periodically display the status of progress bars on your refreshable braille
         display.
       </p>
@@ -232,7 +232,7 @@
     <section id="progress_bar_updates_beep">
       <title>Beep updates</title>
       <p>
-        If the <gui>Beep updates</gui> checkbox is checked <app>Orca</app> will
+        If the <gui>Beep updates</gui> checkbox is checked <app>Cthulhu</app> will
         periodically emit beeps which increase in pitch as the value of the progress
         bar increases.
       </p>
@@ -258,17 +258,17 @@
          <gui>Window</gui>.
       </p>
       <p>
-        Choosing <gui>All</gui> will result in <app>Orca</app> presenting
+        Choosing <gui>All</gui> will result in <app>Cthulhu</app> presenting
         updates for all progress bars, regardless of where the progress bars
         are located.
       </p>
       <p>
-        Choosing <gui>Application</gui> will result in <app>Orca</app>
+        Choosing <gui>Application</gui> will result in <app>Cthulhu</app>
         presenting updates from progress bars in the active application, even
         if they are not in the active window.
       </p>
       <p>
-         Choosing <gui>Window</gui> will result in <app>Orca</app> only
+         Choosing <gui>Window</gui> will result in <app>Cthulhu</app> only
          presenting updates for progress bars in the active window.
       </p>
       <p>

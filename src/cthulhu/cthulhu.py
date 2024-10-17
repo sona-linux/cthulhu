@@ -1,7 +1,7 @@
-# Orca
+# Cthulhu
 #
 # Copyright 2004-2009 Sun Microsystems Inc.
-# Copyright 2010-2011 The Orca Team
+# Copyright 2010-2011 The Cthulhu Team
 # Copyright 2012 Igalia, S.L.
 #
 # This library is free software; you can redistribute it and/or
@@ -19,13 +19,13 @@
 # Free Software Foundation, Inc., Franklin Street, Fifth Floor,
 # Boston MA  02110-1301 USA.
 
-"""The main module for the Orca screen reader."""
+"""The main module for the Cthulhu screen reader."""
 
 __id__        = "$Id$"
 __version__   = "$Revision$"
 __date__      = "$Date$"
 __copyright__ = "Copyright (c) 2004-2009 Sun Microsystems Inc." \
-                "Copyright (c) 2010-2011 The Orca Team" \
+                "Copyright (c) 2010-2011 The Cthulhu Team" \
                 "Copyright (c) 2012 Igalia, S.L."
 __license__   = "LGPL"
 
@@ -94,12 +94,12 @@ EXIT_CODE_HANG = 50
 _userSettings = None
 
 # A subset of the original Xmodmap info prior to our stomping on it.
-# Right now, this is just for the user's chosen Orca modifier(s).
+# Right now, this is just for the user's chosen Cthulhu modifier(s).
 #
 _originalXmodmap = ""
 _cthulhuModifiers = settings.DESKTOP_MODIFIER_KEYS + settings.LAPTOP_MODIFIER_KEYS
 _capsLockCleared = False
-_restoreOrcaKeys = False
+_restoreCthulhuKeys = False
 
 ########################################################################
 #                                                                      #
@@ -284,24 +284,24 @@ def deviceChangeHandler(deviceManager, device):
     if source == Gdk.InputSource.KEYBOARD:
         msg = "ORCA: Keyboard change detected, re-creating the xmodmap"
         debug.printMessage(debug.LEVEL_INFO, msg, True)
-        _createOrcaXmodmap()
+        _createCthulhuXmodmap()
 
 def updateKeyMap(keyboardEvent):
     """Unsupported convenience method to call sad hacks which should go away."""
 
-    global _restoreOrcaKeys
+    global _restoreCthulhuKeys
     if keyboardEvent.isPressedKey():
         return
 
     if keyboardEvent.event_string in settings.cthulhuModifierKeys \
        and cthulhu_state.bypassNextCommand:
         _restoreXmodmap()
-        _restoreOrcaKeys = True
+        _restoreCthulhuKeys = True
         return
 
-    if _restoreOrcaKeys and not cthulhu_state.bypassNextCommand:
-        _createOrcaXmodmap()
-        _restoreOrcaKeys = False
+    if _restoreCthulhuKeys and not cthulhu_state.bypassNextCommand:
+        _createCthulhuXmodmap()
+        _restoreCthulhuKeys = False
 
 def _setXmodmap(xkbmap):
     """Set the keyboard map using xkbcomp."""
@@ -309,8 +309,8 @@ def _setXmodmap(xkbmap):
         stdin=subprocess.PIPE, stdout=None, stderr=None)
     p.communicate(xkbmap)
 
-def _setCapsLockAsOrcaModifier(enable):
-    """Enable or disable use of the caps lock key as an Orca modifier key."""
+def _setCapsLockAsCthulhuModifier(enable):
+    """Enable or disable use of the caps lock key as an Cthulhu modifier key."""
     interpretCapsLineProg = re.compile(
         r'^\s*interpret\s+Caps[_+]Lock[_+]AnyOfOrNone\s*\(all\)\s*{\s*$', re.I)
     normalCapsLineProg = re.compile(
@@ -359,19 +359,19 @@ def _setCapsLockAsOrcaModifier(enable):
     if modified:
         _setXmodmap(bytes('\n'.join(lines), 'UTF-8'))
 
-def _createOrcaXmodmap():
-    """Makes an Orca-specific Xmodmap so that the keys behave as we
-    need them to do. This is especially the case for the Orca modifier.
+def _createCthulhuXmodmap():
+    """Makes an Cthulhu-specific Xmodmap so that the keys behave as we
+    need them to do. This is especially the case for the Cthulhu modifier.
     """
 
     global _capsLockCleared
 
     if "Caps_Lock" in settings.cthulhuModifierKeys \
        or "Shift_Lock" in settings.cthulhuModifierKeys:
-        _setCapsLockAsOrcaModifier(True)
+        _setCapsLockAsCthulhuModifier(True)
         _capsLockCleared = True
     elif _capsLockCleared:
-        _setCapsLockAsOrcaModifier(False)
+        _setCapsLockAsCthulhuModifier(False)
         _capsLockCleared = False
 
 def _storeXmodmap(keyList):
@@ -492,13 +492,13 @@ def loadUserSettings(script=None, inputEvent=None, skipReloadMessage=False):
     global _cthulhuModifiers
     custom = [k for k in settings.cthulhuModifierKeys if k not in _cthulhuModifiers]
     _cthulhuModifiers += custom
-    # Handle the case where a change was made in the Orca Preferences dialog.
+    # Handle the case where a change was made in the Cthulhu Preferences dialog.
     #
     if _originalXmodmap:
         _restoreXmodmap(_cthulhuModifiers)
 
     _storeXmodmap(_cthulhuModifiers)
-    _createOrcaXmodmap()
+    _createCthulhuXmodmap()
 
     _scriptManager.activate()
     _eventManager.activate()
@@ -523,13 +523,13 @@ def _showPreferencesUI(script, prefs):
                           "ui",
                           "cthulhu-setup.ui")
 
-    cthulhu_state.cthulhuOS = module.OrcaSetupGUI(uiFile, "cthulhuSetupWindow", prefs)
+    cthulhu_state.cthulhuOS = module.CthulhuSetupGUI(uiFile, "cthulhuSetupWindow", prefs)
     cthulhu_state.cthulhuOS.init(script)
     cthulhu_state.cthulhuOS.showGUI()
 
 def showAppPreferencesGUI(script=None, inputEvent=None):
     """Displays the user interface to configure the settings for a
-    specific applications within Orca and set up those app-specific
+    specific applications within Cthulhu and set up those app-specific
     user preferences using a GUI.
 
     Returns True to indicate the input event has been consumed.
@@ -545,7 +545,7 @@ def showAppPreferencesGUI(script=None, inputEvent=None):
     return True
 
 def showPreferencesGUI(script=None, inputEvent=None):
-    """Displays the user interface to configure Orca and set up
+    """Displays the user interface to configure Cthulhu and set up
     user preferences using a GUI.
 
     Returns True to indicate the input event has been consumed.
@@ -582,8 +582,8 @@ def mapModifier(keycode):
 
     return cthulhu_state.device.map_modifier(keycode)
 
-def quitOrca(script=None, inputEvent=None):
-    """Quit Orca. Check if the user wants to confirm this action.
+def quitCthulhu(script=None, inputEvent=None):
+    """Quit Cthulhu. Check if the user wants to confirm this action.
     If so, show the confirmation GUI otherwise just shutdown.
 
     Returns True to indicate the input event has been consumed.
@@ -594,7 +594,7 @@ def quitOrca(script=None, inputEvent=None):
     return True
 
 def showFindGUI(script=None, inputEvent=None):
-    """Displays the user interface to perform an Orca Find.
+    """Displays the user interface to perform an Cthulhu Find.
 
     Returns True to indicate the input event has been consumed.
     """
@@ -640,7 +640,7 @@ def init():
     _initialized = True
     # In theory, we can do this through dbus. In practice, it fails to
     # work sometimes. Until we know why, we need to leave this as-is
-    # so that we respond when gnome-control-center is used to stop Orca.
+    # so that we respond when gnome-control-center is used to stop Cthulhu.
     if a11yAppSettings:
         a11yAppSettings.connect('changed', onEnabledChanged)
 
@@ -649,7 +649,7 @@ def init():
     return True
 
 def start():
-    """Starts Orca."""
+    """Starts Cthulhu."""
 
     debug.printMessage(debug.LEVEL_INFO, 'ORCA: Starting', True)
 
@@ -701,7 +701,7 @@ def timeout(signum=None, frame=None):
     die(EXIT_CODE_HANG)
 
 def shutdown(script=None, inputEvent=None):
-    """Exits Orca.  Unregisters any event listeners and cleans up.
+    """Exits Cthulhu.  Unregisters any event listeners and cleans up.
 
     Returns True if the shutdown procedure ran or False if this module
     was never initialized.
@@ -805,11 +805,11 @@ def crashOnSignal(signum, frame):
     sys.exit(1)
 
 def main():
-    """The main entry point for Orca.  The exit codes for Orca will
+    """The main entry point for Cthulhu.  The exit codes for Cthulhu will
     loosely be based on signals, where the exit code will be the
-    signal used to terminate Orca (if a signal was used).  Otherwise,
+    signal used to terminate Cthulhu (if a signal was used).  Otherwise,
     an exit code of 0 means normal completion and an exit code of 50
-    means Orca exited because of a hang."""
+    means Cthulhu exited because of a hang."""
 
     msg = f"ORCA: Launching version {cthulhu_platform.version}"
     if cthulhu_platform.revision:

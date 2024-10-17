@@ -100,7 +100,7 @@
         ], 
         "enableMagCursor": true, 
         "speechRequiredStateString": "required", 
-        "quitOrcaNoConfirmation": false, 
+        "quitCthulhuNoConfirmation": false, 
         "skipBlankCells": false, 
         "magCursorColor": "#000000", 
         "enablePositionSpeaking": false, 

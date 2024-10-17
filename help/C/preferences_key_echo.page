@@ -19,7 +19,7 @@
   <section id="keyecho">
     <title>Enable key echo</title>
     <p>
-      Orca's key echo setting controls what happens each time you press
+      Cthulhu's key echo setting controls what happens each time you press
       a key. To enable key echo, check the "Enable key echo" checkbox.
       Doing so causes additional checkboxes to become available through
       which you can choose exactly which keys should and should not be
@@ -105,7 +105,7 @@
       <p>
         This option controls whether or not <key>Left</key>, <key>Right</key>,
         <key>Up</key>, and <key>Down</key> should be spoken when pressed. This
-        option also applies to any key combination in which <key>Orca
+        option also applies to any key combination in which <key>Cthulhu
         Modifier</key> is being held down, for instance when flat review is
         being used.
       </p>
@@ -127,7 +127,7 @@
   <section id="characterecho">
     <title>Enable echo by character</title>
     <p>
-      Enabling this option causes Orca to echo the character
+      Enabling this option causes Cthulhu to echo the character
       you just typed.
     </p>
     <p>
@@ -139,13 +139,13 @@
     <list>
       <item>
         <p>
-          Key echo causes <app>Orca</app> to announce what you just <em>
+          Key echo causes <app>Cthulhu</app> to announce what you just <em>
           pressed</em>.
         </p>
       </item>
       <item>
         <p>
-          Character echo causes <app>Orca</app> to announce what was just
+          Character echo causes <app>Cthulhu</app> to announce what was just
           <em>inserted</em>.
         </p>
       </item>
@@ -161,7 +161,7 @@
       <title>Enabling both key echo and character echo</title>
       <p>
         If you like key echo and you frequently type accented characters,
-        consider enabling both. <app>Orca</app>'s character echo logic
+        consider enabling both. <app>Cthulhu</app>'s character echo logic
         attempts to filter out characters which were spoken as a result
         of key echo, thus minimizing the likelihood of "double speaking"
         as you type.
@@ -172,9 +172,9 @@
     <title>Enable echo by word and Enable echo by sentence</title>
     <p>
       Checking the <gui>Enable echo by word</gui> checkbox causes
-      <app>Orca</app> to echo the word you just typed. Similarly,
+      <app>Cthulhu</app> to echo the word you just typed. Similarly,
       checking the <gui>Enable echo by sentence</gui> checkbox causes
-      <app>Orca</app> to echo the sentence you just typed.
+      <app>Cthulhu</app> to echo the sentence you just typed.
     </p>
     <p>
       Default value: not checked

@@ -13,7 +13,7 @@
   </info>
   <title>Bookmarks</title>
   <p>
-    <app>Orca</app>'s Bookmarks support allows you to indicate that an object
+    <app>Cthulhu</app>'s Bookmarks support allows you to indicate that an object
     is of interest. It includes the following features:
   </p>
   <list>
@@ -21,7 +21,7 @@
       <p>
         You are not limited to a single object: You can set up to six bookmarks
         per environment. You can also save bookmarks so that they will persist
-        from Orca session to Orca session.
+        from Cthulhu session to Cthulhu session.
       </p>
     </item>
     <item>

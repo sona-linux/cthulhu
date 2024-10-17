@@ -20,7 +20,7 @@
   <p>
     The following commands can be used to access information in the
     instant messaging and internet relay chat clients supported by
-    <app>Orca</app>. You will notice that several of these commands
+    <app>Cthulhu</app>. You will notice that several of these commands
     are "unbound." Please see <link xref="howto_key_bindings">Modifying
     Keybindings</link> for information on how to bind these commands to
     keystrokes.
@@ -29,7 +29,7 @@
     <item>
       <p>
         Present previous chat room messages:
-        <keyseq><key>Orca Modifier</key><key>F1</key></keyseq> through <key>F9</key>
+        <keyseq><key>Cthulhu Modifier</key><key>F1</key></keyseq> through <key>F9</key>
       </p>
     </item>
     <item>

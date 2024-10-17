@@ -1,7 +1,7 @@
 #!/usr/bin/python
 
 """Test to verify bug #462256 is still fixed.
-   Orca doesn't speak/braille anything when going to the 2nd screen in 
+   Cthulhu doesn't speak/braille anything when going to the 2nd screen in 
    the OOo Presentation startup wizard.
 """
 
