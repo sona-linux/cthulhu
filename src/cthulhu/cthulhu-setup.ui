@@ -124,7 +124,7 @@
   </object>
   <object class="GtkDialog" id="cthulhuSetupWindow">
     <property name="can_focus">False</property>
-    <property name="title" translatable="yes">Screen Reader Preferences</property>
+    <property name="title" translatable="yes">Cthulhu Preferences</property>
     <property name="type_hint">normal</property>
     <signal name="destroy" handler="windowDestroyed" swapped="no"/>
     <signal name="close" handler="windowClosed" swapped="no"/>

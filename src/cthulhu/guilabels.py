@@ -381,7 +381,7 @@ KB_GROUP_NOTIFICATIONS = _("Notification presenter")
 # title of Cthulhu's application-specific preferences dialog for an application.
 # The string substituted in is the accessible name of the application (e.g.
 # "Gedit", "Firefox", etc.
-PREFERENCES_APPLICATION_TITLE = _("Screen Reader Preferences for %s")
+PREFERENCES_APPLICATION_TITLE = _("Cthulhu Preferences for %s")
 
 # Translators: This is a table column header. This column consists of a single
 # checkbox. If the checkbox is checked, Cthulhu will indicate the associated item
