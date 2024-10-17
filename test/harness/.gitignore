@@ -1,0 +1,10 @@
+cthulhu-customizations.py
+cthulhu-customizations.pyc
+user-settings.conf
+utils.pyc
+*.debug
+*.speech
+*.braille
+*.out
+app-settings
+cthulhu-scripts

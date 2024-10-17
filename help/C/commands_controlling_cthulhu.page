@@ -1,0 +1,86 @@
+<page xmlns="http://projectmallard.org/1.0/" type="topic" id="commands_controlling_cthulhu">
+  <info>
+    <link type="next" xref="commands_where_am_i" />
+    <link type="guide" xref="commands#getting_started" />
+    <title type="sort">1. Controlling and Learning to Use Cthulhu</title>
+    <title type="link">Controlling and Learning to Use Cthulhu</title>
+    <desc>
+      Commands for interacting with <app>Cthulhu</app>
+    </desc>
+    <credit type="author">
+      <name>Joanmarie Diggs</name>
+      <email>joanied@gnome.org</email>
+    </credit>
+    <license>
+      <p>Creative Commons Share Alike 3.0</p>
+    </license>
+  </info>
+  <title>Controlling and Learning to Use Cthulhu</title>
+  <section id="controlling">
+    <title>Commands for Controlling <app>Cthulhu</app></title>
+    <p>
+      The following commands can be used to get into <app>Cthulhu</app>'s
+      Preferences dialogs, toggle <app>Cthulhu</app> on and off, and bypass
+      <app>Cthulhu</app> commands to avoid shortcut conflicts within the
+      application being accessed.
+    </p>
+    <list>
+      <item>
+        <p>
+          Toggle <app>Cthulhu</app> on and off in GNOME:
+          <keyseq><key>Super</key><key>Alt</key><key>S</key></keyseq>.
+        </p>
+        <note style="tip">
+           <p>
+             If you are using <app>Cthulhu</app> in another desktop environment in which
+             there is no command to toggle <app>Cthulhu</app> on and off, you may find the
+             command to quit <app>Cthulhu</app> helpful. This command is unbound by default.
+             Please see <link xref="howto_key_bindings">Modifying Keybindings</link> for
+             information on how to bind unbound commands.
+           </p>
+        </note>
+      </item>
+      <item>
+        <p>
+          <link xref="preferences">Cthulhu Preferences</link> dialog:
+          <keyseq><key>Cthulhu Modifier</key><key>Space</key></keyseq>.
+        </p>
+      </item>
+      <item>
+        <p>
+          Cthulhu's Preferences dialog for the focused application:
+          <keyseq><key>Ctrl</key><key>Cthulhu Modifier</key><key>Space</key></keyseq>.
+        </p>
+      </item>
+      <item>
+        <p>
+          Pass the next command on to the current application:
+          <keyseq><key>Cthulhu Modifier</key><key>BackSpace</key></keyseq>
+        </p>
+      </item>
+    </list>
+  </section>
+  <section id="learning">
+    <title>Commands for Learning to Use <app>Cthulhu</app></title>
+    <p>
+      In Learn Mode, <app>Cthulhu</app> will announce each keystroke you pressed
+      along with any associated <app>Cthulhu</app> command that keystroke is bound
+      to. In this mode, you can also get a list of shortcuts containing all the
+      <app>Cthulhu</app> commands you can use.
+    </p>
+    <list>
+      <item>
+        <p>
+          Enter Learn Mode:
+          <keyseq><key>Cthulhu Modifier</key><key>H</key></keyseq>
+        </p>
+      </item>
+      <item>
+        <p>
+          Exit Learn Mode:
+          <keyseq><key>Esc</key></keyseq>
+        </p>
+      </item>
+    </list>
+  </section>
+</page>
