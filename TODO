@@ -1,2 +1,6 @@
-All Cthulhu TODO's are maintained as RFE's and bugs in the GNOME bugzilla
-database:  http://bugzilla.gnome.org/buglist.cgi?query=product%3Acthulhu
+- Add Simple Orca Plugin System as native code for Cthulhu
+- Merge Chrys' plugin work.
+- Merge in sleep mode.
+- Add in system for Cthulhu to have self voicing option. Probably based on socat.
+- Add in ocrdesktop code so that Cthulhu has native ocr support.
+- Get rid of build systems. My hope is git clone and run so long as requirements are satisfied.
