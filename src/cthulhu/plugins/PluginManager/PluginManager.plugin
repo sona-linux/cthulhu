@@ -1,0 +1,14 @@
+[Plugin]
+Module=PluginManager
+Loader=python3
+Name=Plugin Manager
+Description=Activate and Deactivate plugins
+Authors=Chrys chrys@linux-a11y.org
+Website=
+Version=1.0
+Copyright=
+Builtin=true
+Hidden=true
+Depends=
+Icon=
+Help=

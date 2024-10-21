@@ -1,0 +1,6 @@
+[Plugin]
+Module=ByeCthulhu
+Loader=python3
+Name=Stop announcement for cthulhu
+Description=Test plugin for cthulhu
+Authors=Chrys chrys@linux-a11y.org
