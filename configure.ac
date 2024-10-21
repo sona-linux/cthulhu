@@ -118,6 +118,17 @@ src/cthulhu/scripts/toolkits/GAIL/Makefile
 src/cthulhu/scripts/toolkits/Qt/Makefile
 src/cthulhu/scripts/toolkits/WebKitGtk/Makefile
 src/cthulhu/scripts/toolkits/gtk/Makefile
+src/cthulhu/plugins/Makefile
+src/cthulhu/plugins/ByeCthulhu/Makefile
+src/cthulhu/plugins/HelloCthulhu/Makefile
+src/cthulhu/plugins/PluginManager/Makefile
+src/cthulhu/plugins/Clipboard/Makefile
+src/cthulhu/plugins/HelloWorld/Makefile
+src/cthulhu/plugins/CapsLockHack/Makefile
+src/cthulhu/plugins/SelfVoice/Makefile
+src/cthulhu/plugins/Date/Makefile
+src/cthulhu/plugins/Time/Makefile
+src/cthulhu/plugins/MouseReview/Makefile
 src/cthulhu/backends/Makefile
 src/cthulhu/cthulhu_bin.py
 src/cthulhu/cthulhu_i18n.py

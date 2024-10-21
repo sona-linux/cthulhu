@@ -115,6 +115,7 @@ userCustomizableSettings = [
     "presentDateFormat",
     "presentTimeFormat",
     "activeProfile",
+    "activePlugins",
     "startingProfile",
     "spellcheckSpellError",
     "spellcheckSpellSuggestion",
@@ -404,3 +405,6 @@ structNavInSayAll = False
 enableSadPidginHack = False
 presentChatRoomLast = False
 presentLiveRegionFromInactiveTab = False
+
+# Plugins
+activePlugins = ['Clipboard', 'MouseReview', 'Date', 'ByeCthulhu', 'Time', 'HelloCthulhu', 'HelloWorld', 'SelfVoice', 'PluginManager']

@@ -32,6 +32,7 @@ cthulhu_python_PYTHON = \
 	date_and_time_presenter.py \
 	debug.py \
 	desktop_keyboardmap.py \
+	dynamic_api_manager.py \
 	event_manager.py \
 	find.py \
 	flat_review.py \
@@ -63,14 +64,18 @@ cthulhu_python_PYTHON = \
 	cthulhu_i18n.py \
 	cthulhu_state.py \
 	phonnames.py \
+	plugin.py \
 	cthulhu_platform.py \
+	plugin_system_manager.py \
 	pronunciation_dict.py \
 	punctuation_settings.py \
+	resource_manager.py \
 	script.py \
 	script_manager.py \
 	script_utilities.py \
 	settings.py \
 	settings_manager.py \
+	signal_manager.py \
 	sound.py \
 	sound_generator.py \
 	speech_and_verbosity_manager.py \
@@ -81,14 +86,17 @@ cthulhu_python_PYTHON = \
 	speechserver.py \
 	structural_navigation.py \
 	text_attribute_names.py \
+	translation_context.py \
+	translation_manager.py \
 	tutorialgenerator.py \
 	where_am_i_presenter.py
 
 cthulhu_pythondir=$(pkgpythondir)
 
 SUBDIRS = \
-        scripts \
-        backends
+	backends \
+	scripts \
+	plugins
 
 ui_DATA = \
 	cthulhu-find.ui \
