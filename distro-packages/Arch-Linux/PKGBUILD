@@ -18,6 +18,7 @@ depends=(
   gtk3
   hicolor-icon-theme
   liblouis
+  libpeas
   libwnck3
   pango
   python
