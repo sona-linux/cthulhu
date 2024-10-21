@@ -1,0 +1,14 @@
+[Plugin]
+Module=ClassicPreferences
+Loader=python3
+Name=Classic Preferences UI
+Description=The classic preferences dialog
+Authors=Chrys chrys@linux-a11y.org
+Website=
+Version=1.0
+Copyright=
+Builtin=true
+Hidden=true
+Depends=
+Icon=
+Help=
