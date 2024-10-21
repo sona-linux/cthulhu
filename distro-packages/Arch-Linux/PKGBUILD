@@ -26,6 +26,7 @@ depends=(
   python-cairo
   python-gobject
   python-setproctitle
+  socat
   speech-dispatcher
   xorg-xkbcomp
   xorg-xmodmap
