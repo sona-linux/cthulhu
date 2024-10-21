@@ -1,4 +1,4 @@
-m4_define([cthulhu_version], [0.2])
+m4_define([cthulhu_version], [0.3])
 
 m4_define(pygobject_required_version, 3.18)
 m4_define(atspi_required_version, 2.48)
