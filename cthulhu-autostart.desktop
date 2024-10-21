@@ -1,59 +1,46 @@
 [Desktop Entry]
 Type=Application
 Name[an]=Lector de pantalla Cthulhu
-Name[ast]=Llector de pantalla d'Cthulhu
-Name[be]=Чытач з экрана Cthulhu
-Name[bg]=Cthulhu — екранен четец
-Name[bs]=Cthulhu čitač ekrana
+Name[ast]=Llector de pantalla Cthulhu
+Name[be]=ÐÑÑÐÑÑÐ Cthulhu
+Name[bg]=Cthulhu âÐÐÐ ÑÑÑName[bs]=Cthulhu ÄtaÄekrana
 Name[ca]=Lector de pantalla Cthulhu
-Name[cs]=Čtečka obrazovky Cthulhu
-Name[da]=Skærmlæseren Cthulhu
+Name[cs]=ÄeÄa obrazovky Cthulhu
+Name[da]=SkÃmlÃeren Cthulhu
 Name[de]=Cthulhu-Bildschirmleser
-Name[el]=Αναγνώστης οθόνης Cthulhu
+Name[el]=ÎÎÎÏÎ ÎÏÎ Cthulhu
 Name[en_GB]=Cthulhu Screen Reader
-Name[eo]=Ekranlegilo Orko
+Name[eo]=Ekranlegilo Cthulhu
 Name[es]=Lector de pantalla Cthulhu
 Name[eu]=Cthulhu pantaila-irakurlea
-Name[fa]=صفحه‌خوان اورکا
-Name[fi]=Cthulhu-näytönlukija
-Name[fr]=Lecteur d’écran Cthulhu
+Name[fa]=ØØâØ Cthulhu
+Name[fi]=Cthulhu-nÃtÃlukija
+Name[fr]=Lecteur dâran Cthulhu
 Name[gl]=Lector da pantalla Cthulhu
-Name[he]=מקריא המסך Cthulhu
-Name[hi]=Cthulhu स्क्रीन वाचक
-Name[hu]=Orka képernyőolvasó
-Name[id]=Pembaca Layar Cthulhu
-Name[is]=Cthulhu skjálestur
+Name[he]=××××× Cthulhu
+Name[hi]=Cthulhu àààà
+Name[hu]=Cthulhu kÃernyÅlvasÃName[id]=Pembaca Layar Cthulhu
+Name[is]=Cthulhu skjÃestur
 Name[it]=Lettore schermo Cthulhu
-Name[ka]=Cthulhu - ეკრანის მკითხველი
-Name[kk]=Cthulhu экраннан оқитын қолданбасы
-Name[lt]=Cthulhu ekrano skaityklė
-Name[lv]=Cthulhu ekrāna lasītājs
-Name[mk]=Cthulhu читач на екранот
-Name[nb]=Cthulhu skjermleser
-Name[ne]=ओर्का दृष्टि वाचक
-Name[nl]=Cthulhu schermlezer
+Name[ka]=Cthulhu - ááááááName[kk]=Cthulhu ÑÑÐÐ ÐÐÑ ÒÐÐÐÑ
+Name[lt]=Cthulhu ekrano skaityklÄName[lv]=Cthulhu ekrÄa lasÄÄs
+Name[mk]=Cthulhu ÑÑÑÐ ÐÑÐÑName[nb]=Cthulhu skjermleser
+Name[ne]=Cthulhu àà ààame[nl]=Cthulhu schermlezer
 Name[oc]=Lector d'ecran Cthulhu
-Name[pa]=ਓਰਕਾ ਸਕਰੀਨ ਰੀਡਰ
-Name[pl]=Czytnik ekranowy Cthulhu
-Name[pt]=Leitor de ecrã Cthulhu
+Name[pa]=Cthulhu ààààame[pl]=Czytnik ekranowy Cthulhu
+Name[pt]=Leitor de ecrÃCthulhu
 Name[pt_BR]=Leitor de tela Cthulhu
 Name[ro]=Cititorul de ecran Cthulhu
-Name[ru]=Экранный диктор Cthulhu
-Name[sl]=Zaslonski bralnik Orka
-Name[sr]=Читач екрана Орка
-Name[sv]=Cthulhu skärmläsare
-Name[ta]=ஆர்கா திரை படிப்பி 
-Name[te]=ఓర్కా తెరచదువరి
-Name[tg]=Хонандаи экрани Cthulhu
+Name[ru]=ÐÑÐÑ ÐÐÐ Cthulhu
+Name[sl]=Zaslonski bralnik Cthulhu
+Name[sr]=ÐÑÑÐÑÐ Cthulhu
+Name[sv]=Cthulhu skÃmlÃare
+Name[ta]=Cthulhu àààà 
+Name[te]=Cthulhu ààà
+Name[tg]=ÐÐÐÐ ÑÑÐ Cthulhu
 Name[tr]=Cthulhu Ekran Okuyucu
-Name[ug]=Cthulhu ئېكران ئوقۇغۇ
-Name[uk]=Інструмент читання з екрана «Cthulhu»
-Name[zh_CN]=Cthulhu 屏幕阅读器
-Name[zh_HK]=Cthulhu 螢幕閱讀器
-Name=Cthulhu Screen Reader
+Name[ug]=Cthulhu ØÙØ ØÙØ
+Name[uk]=ÐÑÑÐÐ ÑÑÐÑÐÐÑÐ ÂthulhuÂName[zh_CN]=Cthulhu åèName[zh_HK]=Cthulhu èèName=Cthulhu Screen Reader
 Exec=cthulhu
 NoDisplay=true
-AutostartCondition=GSettings org.gnome.desktop.a11y.applications screen-reader-enabled
 X-GNOME-AutoRestart=true
-#X-GNOME-Autostart-Phase=Initialization
-OnlyShowIn=GNOME;MATE;Unity;Cinnamon;
