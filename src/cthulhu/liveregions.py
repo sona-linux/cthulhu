@@ -168,7 +168,7 @@ class LiveRegionManager:
             keybindings.KeyBinding(
                 "backslash",
                 keybindings.defaultModifierMask,
-                keybindings.ORCA_SHIFT_MODIFIER_MASK,
+                keybindings.CTHULHU_SHIFT_MODIFIER_MASK,
                 self.inputEventHandlers.get("monitorLiveRegions")))
 
         for key in ["F1", "F2", "F3", "F4", "F5", "F6", "F7", "F8", "F9"]:
@@ -176,7 +176,7 @@ class LiveRegionManager:
                 keybindings.KeyBinding(
                     key,
                     keybindings.defaultModifierMask,
-                    keybindings.ORCA_MODIFIER_MASK,
+                    keybindings.CTHULHU_MODIFIER_MASK,
                     self.inputEventHandlers.get("reviewLiveAnnouncement")))
 
         return keyBindings

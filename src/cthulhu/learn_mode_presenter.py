@@ -94,7 +94,7 @@ class LearnModePresenter:
             keybindings.KeyBinding(
                 "h",
                 keybindings.defaultModifierMask,
-                keybindings.ORCA_MODIFIER_MASK,
+                keybindings.CTHULHU_MODIFIER_MASK,
                 self._handlers.get("enterLearnModeHandler")))
 
         return bindings

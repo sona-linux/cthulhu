@@ -1,7 +1,7 @@
-orca_python_PYTHON = \
+cthulhu_python_PYTHON = \
 	__init__.py \
 	CapsLockHack.plugin \
 	CapsLockHack.py
 
-orca_pythondir=$(pkgpythondir)/plugins/CapsLockHack
+cthulhu_pythondir=$(pkgpythondir)/plugins/CapsLockHack
 

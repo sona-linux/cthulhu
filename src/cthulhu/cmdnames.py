@@ -457,7 +457,7 @@ TOGGLE_SPEECH_VERBOSITY = _("Toggle speech verbosity level")
 
 # Translators: this string is associated with the keyboard shortcut to quit
 # Cthulhu.
-QUIT_ORCA = _("Quit the screen reader")
+QUIT_CTHULHU = _("Quit the screen reader")
 
 # Translators: the preferences configuration dialog is the dialog that allows
 # users to set their preferences for Cthulhu.

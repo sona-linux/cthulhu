@@ -49,7 +49,7 @@ class PluginType(IntEnum):
 
 
 class PluginSystemManager():
-    """Orca Plugin Manager to handle a set of plugins.
+    """Cthulhu Plugin Manager to handle a set of plugins.
     Attributes:
         DEFAULT_LOADERS (tuple): Default loaders used by the plugin manager. For
             possible values see
@@ -469,7 +469,7 @@ class APIHelper():
 
         currModifierMask = keybindings.NO_MODIFIER_MASK
         if cthulhuKey:
-            currModifierMask = currModifierMask | 1 << keybindings.MODIFIER_ORCA
+            currModifierMask = currModifierMask | 1 << keybindings.MODIFIER_CTHULHU
         if shiftKey:
             currModifierMask = currModifierMask | 1 << Atspi.ModifierType.SHIFT
         if altKey:

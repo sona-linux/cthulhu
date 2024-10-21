@@ -1,6 +1,6 @@
 # translation of cthulhu.HEAD.po to Español
 # Traducción de Cthulhu al Español
-# This file is distributed under the same license as the ORCA package.
+# This file is distributed under the same license as the CTHULHU package.
 # Copyright (C) 2005 GNOME Foundation.
 # 
 # Francisco Javier F. Serrador <serrador@cvs.gnome.org>, 2004, 2006.
@@ -15099,7 +15099,7 @@ msgstr ""
 #~ "detalles.\n"
 #~ "\n"
 #~ "Debería haber recibido una copia de la Licencia Pública General Reducida "
-#~ "de GNU junto con ORCA, de lo contrario, escriba a la Free Software "
+#~ "de GNU junto con CTHULHU, de lo contrario, escriba a la Free Software "
 #~ "Foundation, Inc, \n"
 #~ "Franklin Street, Fifth Floor, Boston, MA 02110-1301, EE. UU."
 

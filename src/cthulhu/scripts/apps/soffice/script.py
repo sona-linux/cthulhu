@@ -177,14 +177,14 @@ class Script(default.Script):
             keybindings.KeyBinding(
                 "a",
                 keybindings.defaultModifierMask,
-                keybindings.ORCA_MODIFIER_MASK,
+                keybindings.CTHULHU_MODIFIER_MASK,
                 self.inputEventHandlers["presentInputLineHandler"]))
 
         keyBindings.add(
             keybindings.KeyBinding(
                 "r",
                 keybindings.defaultModifierMask,
-                keybindings.ORCA_MODIFIER_MASK,
+                keybindings.CTHULHU_MODIFIER_MASK,
                 self.inputEventHandlers["setDynamicColumnHeadersHandler"],
                 1))
 
@@ -192,7 +192,7 @@ class Script(default.Script):
             keybindings.KeyBinding(
                 "r",
                 keybindings.defaultModifierMask,
-                keybindings.ORCA_MODIFIER_MASK,
+                keybindings.CTHULHU_MODIFIER_MASK,
                 self.inputEventHandlers["clearDynamicColumnHeadersHandler"],
                 2))
 
@@ -200,7 +200,7 @@ class Script(default.Script):
             keybindings.KeyBinding(
                 "c",
                 keybindings.defaultModifierMask,
-                keybindings.ORCA_MODIFIER_MASK,
+                keybindings.CTHULHU_MODIFIER_MASK,
                 self.inputEventHandlers["setDynamicRowHeadersHandler"],
                 1))
 
@@ -208,7 +208,7 @@ class Script(default.Script):
             keybindings.KeyBinding(
                 "c",
                 keybindings.defaultModifierMask,
-                keybindings.ORCA_MODIFIER_MASK,
+                keybindings.CTHULHU_MODIFIER_MASK,
                 self.inputEventHandlers["clearDynamicRowHeadersHandler"],
                 2))
 

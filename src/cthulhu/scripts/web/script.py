@@ -149,14 +149,14 @@ class Script(default.Script):
             keybindings.KeyBinding(
                 "a",
                 keybindings.defaultModifierMask,
-                keybindings.ORCA_MODIFIER_MASK,
+                keybindings.CTHULHU_MODIFIER_MASK,
                 self.inputEventHandlers.get("togglePresentationModeHandler")))
 
         keyBindings.add(
             keybindings.KeyBinding(
                 "a",
                 keybindings.defaultModifierMask,
-                keybindings.ORCA_MODIFIER_MASK,
+                keybindings.CTHULHU_MODIFIER_MASK,
                 self.inputEventHandlers.get("enableStickyFocusModeHandler"),
                 2))
 
@@ -164,7 +164,7 @@ class Script(default.Script):
             keybindings.KeyBinding(
                 "a",
                 keybindings.defaultModifierMask,
-                keybindings.ORCA_MODIFIER_MASK,
+                keybindings.CTHULHU_MODIFIER_MASK,
                 self.inputEventHandlers.get("enableStickyBrowseModeHandler"),
                 3))
 
@@ -186,7 +186,7 @@ class Script(default.Script):
             keybindings.KeyBinding(
                 key,
                 keybindings.defaultModifierMask,
-                keybindings.ORCA_MODIFIER_MASK,
+                keybindings.CTHULHU_MODIFIER_MASK,
                 self.inputEventHandlers.get("moveToMouseOverHandler")))
 
         return keyBindings

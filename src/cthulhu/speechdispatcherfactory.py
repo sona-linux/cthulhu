@@ -276,7 +276,7 @@ class SpeechServer(speechserver.SpeechServer):
 
         msg = (
             f"SPEECH DISPATCHER: {prefix}\n"
-            f"ORCA rate {self._current_voice_properties.get(ACSS.RATE)}, "
+            f"CTHULHU rate {self._current_voice_properties.get(ACSS.RATE)}, "
             f"pitch {self._current_voice_properties.get(ACSS.AVERAGE_PITCH)}, "
             f"volume {self._current_voice_properties.get(ACSS.GAIN)}, "
             f"language {self._get_language_and_dialect(family)[0]}, "

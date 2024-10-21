@@ -1,7 +1,7 @@
-orca_python_PYTHON = \
+cthulhu_python_PYTHON = \
 	__init__.py \
 	SelfVoice.plugin \
 	SelfVoice.py
 
-orca_pythondir=$(pkgpythondir)/plugins/SelfVoice
+cthulhu_pythondir=$(pkgpythondir)/plugins/SelfVoice
 

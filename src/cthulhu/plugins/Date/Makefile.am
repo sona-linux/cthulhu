@@ -1,7 +1,7 @@
-orca_python_PYTHON = \
+cthulhu_python_PYTHON = \
 	__init__.py \
 	Date.plugin \
 	Date.py
 
-orca_pythondir=$(pkgpythondir)/plugins/Date
+cthulhu_pythondir=$(pkgpythondir)/plugins/Date
 

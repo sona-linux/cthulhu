@@ -231,21 +231,21 @@ class SpeechAndVerbosityManager:
             keybindings.KeyBinding(
                 "s",
                 keybindings.defaultModifierMask,
-                keybindings.ORCA_MODIFIER_MASK,
+                keybindings.CTHULHU_MODIFIER_MASK,
                 self._handlers.get("toggleSilenceSpeechHandler")))
 
         bindings.add(
             keybindings.KeyBinding(
                 "v",
                 keybindings.defaultModifierMask,
-                keybindings.ORCA_MODIFIER_MASK,
+                keybindings.CTHULHU_MODIFIER_MASK,
                 self._handlers.get("toggleSpeechVerbosityHandler")))
 
         bindings.add(
             keybindings.KeyBinding(
                 "F11",
                 keybindings.defaultModifierMask,
-                keybindings.ORCA_MODIFIER_MASK,
+                keybindings.CTHULHU_MODIFIER_MASK,
                 self._handlers.get("toggleTableCellReadModeHandler")))
 
         return bindings

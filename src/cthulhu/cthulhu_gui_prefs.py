@@ -2878,7 +2878,7 @@ class CthulhuSetupGUI(cthulhu_gtkbuilder.GtkBuilderWrapper):
 
         cthulhuMods = settings.cthulhuModifierKeys
         if eventString in cthulhuMods:
-            self._capturedKey = ['', keybindings.ORCA_MODIFIER_MASK, 0]
+            self._capturedKey = ['', keybindings.CTHULHU_MODIFIER_MASK, 0]
             return False
 
         modifierKeys =  ['Alt_L', 'Alt_R', 'Control_L', 'Control_R',
@@ -2894,9 +2894,9 @@ class CthulhuSetupGUI(cthulhu_gtkbuilder.GtkBuilderWrapper):
             return True
 
         string, modifiers, clickCount = self._capturedKey
-        isCthulhuModifier = modifiers & keybindings.ORCA_MODIFIER_MASK
+        isCthulhuModifier = modifiers & keybindings.CTHULHU_MODIFIER_MASK
         if isCthulhuModifier:
-            eventState |= keybindings.ORCA_MODIFIER_MASK
+            eventState |= keybindings.CTHULHU_MODIFIER_MASK
             self._capturedKey = [eventString, eventState, clickCount + 1]
 
         return True
@@ -2918,7 +2918,7 @@ class CthulhuSetupGUI(cthulhu_gtkbuilder.GtkBuilderWrapper):
         if not keyName or keyName in ["Return", "Escape"]:
             return False
 
-        isCthulhuModifier = modifiers & keybindings.ORCA_MODIFIER_MASK
+        isCthulhuModifier = modifiers & keybindings.CTHULHU_MODIFIER_MASK
         if keyName in ["Delete", "BackSpace"] and not isCthulhuModifier:
             editable.set_text("")
             self._presentMessage(messages.KB_DELETED)
@@ -2983,7 +2983,7 @@ class CthulhuSetupGUI(cthulhu_gtkbuilder.GtkBuilderWrapper):
 
         mods = mods & Gdk.ModifierType.MODIFIER_MASK
         if mods & (1 << Atspi.ModifierType.SHIFTLOCK) \
-           and mods & keybindings.ORCA_MODIFIER_MASK:
+           and mods & keybindings.CTHULHU_MODIFIER_MASK:
             mods ^= (1 << Atspi.ModifierType.SHIFTLOCK)
 
         treeModel.set(myiter,

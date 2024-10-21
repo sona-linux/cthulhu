@@ -1,7 +1,7 @@
-orca_python_PYTHON = \
+cthulhu_python_PYTHON = \
 	__init__.py \
 	ByeCthulhu.plugin \
 	ByeCthulhu.py
 
-orca_pythondir=$(pkgpythondir)/plugins/ByeCthulhu
+cthulhu_pythondir=$(pkgpythondir)/plugins/ByeCthulhu
 

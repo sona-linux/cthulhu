@@ -58,16 +58,16 @@ class CapsLockHack(GObject.Object, Peas.Activatable, plugin.Plugin):
         settings = API.app.getDynamicApiManager().getAPI('Settings')
         time.sleep(3)
         while self.isActive():
-            if "Caps_Lock" in settings.orcaModifierKeys \
-              or "Shift_Lock" in settings.orcaModifierKeys:
-                self.setCapsLockAsOrcaModifier(True)
+            if "Caps_Lock" in settings.cthulhuModifierKeys \
+              or "Shift_Lock" in settings.cthulhuModifierKeys:
+                self.setCapsLockAsCthulhuModifier(True)
                 capsLockCleared = True
             elif capsLockCleared:
-                self.setCapsLockAsOrcaModifier(False)
+                self.setCapsLockAsCthulhuModifier(False)
                 capsLockCleared = False
             time.sleep(1)
 
-    def setCapsLockAsOrcaModifier(self, enable):
+    def setCapsLockAsCthulhuModifier(self, enable):
         originalXmodmap = None
         lines = None
         try:

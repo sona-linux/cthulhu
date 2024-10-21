@@ -43,19 +43,19 @@ from .cthulhu_i18n import _
 _keysymsCache = {}
 _keycodeCache = {}
 
-MODIFIER_ORCA = 8
+MODIFIER_CTHULHU = 8
 NO_MODIFIER_MASK              =  0
 ALT_MODIFIER_MASK             =  1 << Atspi.ModifierType.ALT
 CTRL_MODIFIER_MASK            =  1 << Atspi.ModifierType.CONTROL
-ORCA_MODIFIER_MASK            =  1 << MODIFIER_ORCA
-ORCA_ALT_MODIFIER_MASK        = (1 << MODIFIER_ORCA |
+CTHULHU_MODIFIER_MASK            =  1 << MODIFIER_CTHULHU
+CTHULHU_ALT_MODIFIER_MASK        = (1 << MODIFIER_CTHULHU |
                                  1 << Atspi.ModifierType.ALT)
-ORCA_CTRL_MODIFIER_MASK       = (1 << MODIFIER_ORCA |
+CTHULHU_CTRL_MODIFIER_MASK       = (1 << MODIFIER_CTHULHU |
                                  1 << Atspi.ModifierType.CONTROL)
-ORCA_CTRL_ALT_MODIFIER_MASK   = (1 << MODIFIER_ORCA |
+CTHULHU_CTRL_ALT_MODIFIER_MASK   = (1 << MODIFIER_CTHULHU |
                                  1 << Atspi.ModifierType.CONTROL |
                                  1 << Atspi.ModifierType.ALT)
-ORCA_SHIFT_MODIFIER_MASK      = (1 << MODIFIER_ORCA |
+CTHULHU_SHIFT_MODIFIER_MASK      = (1 << MODIFIER_CTHULHU |
                                  1 << Atspi.ModifierType.SHIFT)
 SHIFT_MODIFIER_MASK           =  1 << Atspi.ModifierType.SHIFT
 SHIFT_ALT_MODIFIER_MASK       = (1 << Atspi.ModifierType.SHIFT |
@@ -71,7 +71,7 @@ NON_LOCKING_MODIFIER_MASK     = (1 << Atspi.ModifierType.SHIFT |
                                  1 << Atspi.ModifierType.CONTROL |
                                  1 << Atspi.ModifierType.META2 |
                                  1 << Atspi.ModifierType.META3 |
-                                 1 << MODIFIER_ORCA)
+                                 1 << MODIFIER_CTHULHU)
 defaultModifierMask = NON_LOCKING_MODIFIER_MASK
 
 def getKeycode(keysym):
@@ -137,7 +137,7 @@ def getModifierNames(mods):
     """
 
     text = ""
-    if mods & ORCA_MODIFIER_MASK:
+    if mods & CTHULHU_MODIFIER_MASK:
         if settings.keyboardLayout == settings.GENERAL_KEYBOARD_LAYOUT_DESKTOP:
             # Translators: this is presented in a GUI to represent the
             # "insert" key when used as the Cthulhu modifier.
@@ -280,12 +280,12 @@ class KeyBinding:
         if not self.keycode:
             self.keycode = getKeycode(self.keysymstring)
 
-        if self.modifiers & ORCA_MODIFIER_MASK:
+        if self.modifiers & CTHULHU_MODIFIER_MASK:
             device = cthulhu_state.device
             if device is None:
                 return ret
             modList = []
-            otherMods = self.modifiers & ~ORCA_MODIFIER_MASK
+            otherMods = self.modifiers & ~CTHULHU_MODIFIER_MASK
             numLockMod = device.get_modifier(getKeycode("Num_Lock"))
             lockedMods = device.get_locked_modifiers()
             numLockOn = lockedMods & numLockMod

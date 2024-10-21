@@ -32,26 +32,26 @@ from . import keybindings
 
 # Storing values 
 defaultModifierMask = keybindings.defaultModifierMask
-ORCA_MODIFIER_MASK = keybindings.ORCA_MODIFIER_MASK
+CTHULHU_MODIFIER_MASK = keybindings.CTHULHU_MODIFIER_MASK
 NO_MODIFIER_MASK = keybindings.NO_MODIFIER_MASK
-ORCA_SHIFT_MODIFIER_MASK = keybindings.ORCA_SHIFT_MODIFIER_MASK
-ORCA_CTRL_MODIFIER_MASK = keybindings.ORCA_CTRL_MODIFIER_MASK
-ORCA_ALT_MODIFIER_MASK = keybindings.ORCA_ALT_MODIFIER_MASK
-ORCA_CTRL_ALT_MODIFIER_MASK = keybindings.ORCA_CTRL_ALT_MODIFIER_MASK
+CTHULHU_SHIFT_MODIFIER_MASK = keybindings.CTHULHU_SHIFT_MODIFIER_MASK
+CTHULHU_CTRL_MODIFIER_MASK = keybindings.CTHULHU_CTRL_MODIFIER_MASK
+CTHULHU_ALT_MODIFIER_MASK = keybindings.CTHULHU_ALT_MODIFIER_MASK
+CTHULHU_CTRL_ALT_MODIFIER_MASK = keybindings.CTHULHU_CTRL_ALT_MODIFIER_MASK
 SHIFT_ALT_MODIFIER_MASK = keybindings.SHIFT_ALT_MODIFIER_MASK
 
 keymap = (
 
-    ("space", defaultModifierMask, ORCA_MODIFIER_MASK,
+    ("space", defaultModifierMask, CTHULHU_MODIFIER_MASK,
     "preferencesSettingsHandler"),
 
-    ("space", defaultModifierMask, ORCA_CTRL_MODIFIER_MASK,
+    ("space", defaultModifierMask, CTHULHU_CTRL_MODIFIER_MASK,
     "appPreferencesSettingsHandler"),
 
-    ("BackSpace", defaultModifierMask, ORCA_MODIFIER_MASK,
+    ("BackSpace", defaultModifierMask, CTHULHU_MODIFIER_MASK,
     "bypassNextCommandHandler"),
 
-    ("q", defaultModifierMask, ORCA_MODIFIER_MASK,
+    ("q", defaultModifierMask, CTHULHU_MODIFIER_MASK,
     "shutdownHandler"),
 
 

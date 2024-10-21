@@ -683,7 +683,7 @@ class StructuralNavigation:
             keybindings.KeyBinding(
                 "z",
                 keybindings.defaultModifierMask,
-                keybindings.ORCA_MODIFIER_MASK,
+                keybindings.CTHULHU_MODIFIER_MASK,
                 self.inputEventHandlers["toggleStructuralNavigationHandler"]))
 
         for structuralNavigationObject in self.enabledObjects.values():

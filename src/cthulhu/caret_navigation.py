@@ -144,7 +144,7 @@ class CaretNavigation:
             keybindings.KeyBinding(
                 "F12",
                 keybindings.defaultModifierMask,
-                keybindings.ORCA_MODIFIER_MASK,
+                keybindings.CTHULHU_MODIFIER_MASK,
                 self._handlers.get("toggle_enabled")))
 
         bindings.add(
@@ -229,7 +229,7 @@ class CaretNavigation:
         _settings_manager = settings_manager.getManager()
         enabled = not _settings_manager.getSetting('caretNavigationEnabled')
         if enabled:
-            string = messages.CARET_CONTROL_ORCA
+            string = messages.CARET_CONTROL_CTHULHU
         else:
             string = messages.CARET_CONTROL_APP
 

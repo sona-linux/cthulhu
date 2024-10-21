@@ -120,14 +120,14 @@ class WhereAmIPresenter:
             keybindings.KeyBinding(
                 "f",
                 keybindings.defaultModifierMask,
-                keybindings.ORCA_MODIFIER_MASK,
+                keybindings.CTHULHU_MODIFIER_MASK,
                 self._handlers.get("readCharAttributesHandler")))
 
         bindings.add(
             keybindings.KeyBinding(
                 "e",
                 keybindings.defaultModifierMask,
-                keybindings.ORCA_MODIFIER_MASK,
+                keybindings.CTHULHU_MODIFIER_MASK,
                 self._handlers.get("present_default_button")))
 
         bindings.add(
@@ -141,7 +141,7 @@ class WhereAmIPresenter:
             keybindings.KeyBinding(
                 "KP_Enter",
                 keybindings.defaultModifierMask,
-                keybindings.ORCA_MODIFIER_MASK,
+                keybindings.CTHULHU_MODIFIER_MASK,
                 self._handlers.get("getTitleHandler"),
                 1))
 
@@ -149,7 +149,7 @@ class WhereAmIPresenter:
             keybindings.KeyBinding(
                 "KP_Enter",
                 keybindings.defaultModifierMask,
-                keybindings.ORCA_MODIFIER_MASK,
+                keybindings.CTHULHU_MODIFIER_MASK,
                 self._handlers.get("getStatusBarHandler"),
                 2))
 
@@ -180,7 +180,7 @@ class WhereAmIPresenter:
             keybindings.KeyBinding(
                 "Up",
                 keybindings.defaultModifierMask,
-                keybindings.ORCA_SHIFT_MODIFIER_MASK,
+                keybindings.CTHULHU_SHIFT_MODIFIER_MASK,
                 self._handlers.get("whereAmISelectionHandler")))
 
         return bindings
@@ -194,14 +194,14 @@ class WhereAmIPresenter:
             keybindings.KeyBinding(
                 "f",
                 keybindings.defaultModifierMask,
-                keybindings.ORCA_MODIFIER_MASK,
+                keybindings.CTHULHU_MODIFIER_MASK,
                 self._handlers.get("readCharAttributesHandler")))
 
         bindings.add(
             keybindings.KeyBinding(
                 "e",
                 keybindings.defaultModifierMask,
-                keybindings.ORCA_MODIFIER_MASK,
+                keybindings.CTHULHU_MODIFIER_MASK,
                 self._handlers.get("present_default_button")))
 
         bindings.add(
@@ -215,7 +215,7 @@ class WhereAmIPresenter:
             keybindings.KeyBinding(
                 "slash",
                 keybindings.defaultModifierMask,
-                keybindings.ORCA_MODIFIER_MASK,
+                keybindings.CTHULHU_MODIFIER_MASK,
                 self._handlers.get("getTitleHandler"),
                 1))
 
@@ -223,7 +223,7 @@ class WhereAmIPresenter:
             keybindings.KeyBinding(
                 "slash",
                 keybindings.defaultModifierMask,
-                keybindings.ORCA_MODIFIER_MASK,
+                keybindings.CTHULHU_MODIFIER_MASK,
                 self._handlers.get("getStatusBarHandler"),
                 2))
 
@@ -231,7 +231,7 @@ class WhereAmIPresenter:
             keybindings.KeyBinding(
                 "Return",
                 keybindings.defaultModifierMask,
-                keybindings.ORCA_MODIFIER_MASK,
+                keybindings.CTHULHU_MODIFIER_MASK,
                 self._handlers.get("whereAmIBasicHandler"),
                 1))
 
@@ -239,7 +239,7 @@ class WhereAmIPresenter:
             keybindings.KeyBinding(
                 "Return",
                 keybindings.defaultModifierMask,
-                keybindings.ORCA_MODIFIER_MASK,
+                keybindings.CTHULHU_MODIFIER_MASK,
                 self._handlers.get("whereAmIDetailedHandler"),
                 2))
 
@@ -254,7 +254,7 @@ class WhereAmIPresenter:
             keybindings.KeyBinding(
                 "Up",
                 keybindings.defaultModifierMask,
-                keybindings.ORCA_SHIFT_MODIFIER_MASK,
+                keybindings.CTHULHU_SHIFT_MODIFIER_MASK,
                 self._handlers.get("whereAmISelectionHandler")))
 
         return bindings

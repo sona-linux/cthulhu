@@ -132,7 +132,7 @@ OBJECT_NAVIGATOR = "object-navigator"
 SAY_ALL = "say-all"
 
 def getActiveModeAndObjectOfInterest():
-    tokens = ["ORCA: Active mode:", cthulhu_state.activeMode,
+    tokens = ["CTHULHU: Active mode:", cthulhu_state.activeMode,
               "Object of interest:", cthulhu_state.objOfInterest]
     debug.printTokens(debug.LEVEL_INFO, tokens, True)
     return cthulhu_state.activeMode, cthulhu_state.objOfInterest
@@ -150,42 +150,42 @@ def emitRegionChanged(obj, startOffset=None, endOffset=None, mode=None):
     try:
         obj.emit("mode-changed::" + mode, 1, "")
     except Exception:
-        msg = "ORCA: Exception emitting mode-changed notification"
+        msg = "CTHULHU: Exception emitting mode-changed notification"
         debug.printMessage(debug.LEVEL_INFO, msg, True)
 
     if mode != cthulhu_state.activeMode:
-        tokens = ["ORCA: Switching active mode from", cthulhu_state.activeMode, "to", mode]
+        tokens = ["CTHULHU: Switching active mode from", cthulhu_state.activeMode, "to", mode]
         debug.printTokens(debug.LEVEL_INFO, tokens, True)
         cthulhu_state.activeMode = mode
 
     try:
-        tokens = ["ORCA: Region of interest:", obj, "(", startOffset, ")", endOffset]
+        tokens = ["CTHULHU: Region of interest:", obj, "(", startOffset, ")", endOffset]
         debug.printTokens(debug.LEVEL_INFO, tokens, True)
         obj.emit("region-changed", startOffset, endOffset)
     except Exception:
-        msg = "ORCA: Exception emitting region-changed notification"
+        msg = "CTHULHU: Exception emitting region-changed notification"
         debug.printMessage(debug.LEVEL_INFO, msg, True)
 
     if obj != cthulhu_state.objOfInterest:
-        tokens = ["ORCA: Switching object of interest from", cthulhu_state.objOfInterest, "to", obj]
+        tokens = ["CTHULHU: Switching object of interest from", cthulhu_state.objOfInterest, "to", obj]
         debug.printTokens(debug.LEVEL_INFO, tokens, True)
         cthulhu_state.objOfInterest = obj
 
 def setActiveWindow(frame, app=None, alsoSetLocusOfFocus=False, notifyScript=False):
-    tokens = ["ORCA: Request to set active window to", frame]
+    tokens = ["CTHULHU: Request to set active window to", frame]
     if app is not None:
         tokens.extend(["in", app])
     debug.printTokens(debug.LEVEL_INFO, tokens, True)
 
     if frame == cthulhu_state.activeWindow:
-        msg = "ORCA: Setting activeWindow to existing activeWindow"
+        msg = "CTHULHU: Setting activeWindow to existing activeWindow"
         debug.printMessage(debug.LEVEL_INFO, msg, True)
     elif frame is None:
         cthulhu_state.activeWindow = None
     else:
         real_app, real_frame = AXObject.find_real_app_and_window_for(frame, app)
         if real_frame != frame:
-            tokens = ["ORCA: Correcting active window to", real_frame, "in", real_app]
+            tokens = ["CTHULHU: Correcting active window to", real_frame, "in", real_app]
             debug.printTokens(debug.LEVEL_INFO, tokens, True)
             cthulhu_state.activeWindow = real_frame
         else:
@@ -208,7 +208,7 @@ def setLocusOfFocus(event, obj, notifyScript=True, force=False):
     """
 
     if not force and obj == cthulhu_state.locusOfFocus:
-        msg = "ORCA: Setting locusOfFocus to existing locusOfFocus"
+        msg = "CTHULHU: Setting locusOfFocus to existing locusOfFocus"
         debug.printMessage(debug.LEVEL_INFO, msg, True)
         return
 
@@ -222,13 +222,13 @@ def setLocusOfFocus(event, obj, notifyScript=True, force=False):
         oldFocus = None
 
     if obj is None:
-        msg = "ORCA: New locusOfFocus is null (being cleared)"
+        msg = "CTHULHU: New locusOfFocus is null (being cleared)"
         debug.printMessage(debug.LEVEL_INFO, msg, True)
         cthulhu_state.locusOfFocus = None
         return
 
     if cthulhu_state.activeScript:
-        tokens = ["ORCA: Active script is:", cthulhu_state.activeScript]
+        tokens = ["CTHULHU: Active script is:", cthulhu_state.activeScript]
         debug.printTokens(debug.LEVEL_INFO, tokens, True)
         if cthulhu_state.activeScript.utilities.isZombie(obj):
             tokens = ["ERROR: New locusOfFocus (", obj, ") is zombie. Not updating."]
@@ -239,7 +239,7 @@ def setLocusOfFocus(event, obj, notifyScript=True, force=False):
             debug.printTokens(debug.LEVEL_INFO, tokens, True)
             return
 
-    tokens = ["ORCA: Changing locusOfFocus from", oldFocus, "to", obj, ". Notify:", notifyScript]
+    tokens = ["CTHULHU: Changing locusOfFocus from", oldFocus, "to", obj, ". Notify:", notifyScript]
     debug.printTokens(debug.LEVEL_INFO, tokens, True)
     cthulhu_state.locusOfFocus = obj
 
@@ -247,7 +247,7 @@ def setLocusOfFocus(event, obj, notifyScript=True, force=False):
         return
 
     if not cthulhu_state.activeScript:
-        msg = "ORCA: Cannot notify active script because there isn't one"
+        msg = "CTHULHU: Cannot notify active script because there isn't one"
         debug.printMessage(debug.LEVEL_INFO, msg, True)
         return
 
@@ -299,7 +299,7 @@ def deviceChangeHandler(deviceManager, device):
        so we have to re-apply"""
     source = device.get_source()
     if source == Gdk.InputSource.KEYBOARD:
-        msg = "ORCA: Keyboard change detected, re-creating the xmodmap"
+        msg = "CTHULHU: Keyboard change detected, re-creating the xmodmap"
         debug.printMessage(debug.LEVEL_INFO, msg, True)
         _createCthulhuXmodmap()
 
@@ -409,7 +409,7 @@ def _restoreXmodmap(keyList=[]):
       to restore the entire saved xmodmap.
     """
 
-    msg = "ORCA: Attempting to restore original xmodmap"
+    msg = "CTHULHU: Attempting to restore original xmodmap"
     debug.printMessage(debug.LEVEL_INFO, msg, True)
 
     global _capsLockCleared
@@ -418,7 +418,7 @@ def _restoreXmodmap(keyList=[]):
         stdin=subprocess.PIPE, stdout=None, stderr=None)
     p.communicate(_originalXmodmap)
 
-    msg = "ORCA: Original xmodmap restored"
+    msg = "CTHULHU: Original xmodmap restored"
     debug.printMessage(debug.LEVEL_INFO, msg, True)
 
 def setKeyHandling(new):
@@ -433,7 +433,7 @@ def loadUserSettings(script=None, inputEvent=None, skipReloadMessage=False):
     Returns True to indicate the input event has been consumed.
     """
 
-    debug.printMessage(debug.LEVEL_INFO, 'ORCA: Loading User Settings', True)
+    debug.printMessage(debug.LEVEL_INFO, 'CTHULHU: Loading User Settings', True)
 
     global _userSettings
 
@@ -473,7 +473,7 @@ def loadUserSettings(script=None, inputEvent=None, skipReloadMessage=False):
     _settingsManager.loadAppSettings(script)
 
     if _settingsManager.getSetting('enableSpeech'):
-        msg = 'ORCA: About to enable speech'
+        msg = 'CTHULHU: About to enable speech'
         debug.printMessage(debug.LEVEL_INFO, msg, True)
         try:
             speech.init()
@@ -482,20 +482,20 @@ def loadUserSettings(script=None, inputEvent=None, skipReloadMessage=False):
         except Exception:
             debug.printException(debug.LEVEL_SEVERE)
     else:
-        msg = 'ORCA: Speech is not enabled in settings'
+        msg = 'CTHULHU: Speech is not enabled in settings'
         debug.printMessage(debug.LEVEL_INFO, msg, True)
 
     if _settingsManager.getSetting('enableBraille'):
-        msg = 'ORCA: About to enable braille'
+        msg = 'CTHULHU: About to enable braille'
         debug.printMessage(debug.LEVEL_INFO, msg, True)
         try:
             braille.init(_processBrailleEvent)
         except Exception:
             debug.printException(debug.LEVEL_WARNING)
-            msg = 'ORCA: Could not initialize connection to braille.'
+            msg = 'CTHULHU: Could not initialize connection to braille.'
             debug.printMessage(debug.LEVEL_WARNING, msg, True)
     else:
-        msg = 'ORCA: Braille is not enabled in settings'
+        msg = 'CTHULHU: Braille is not enabled in settings'
         debug.printMessage(debug.LEVEL_INFO, msg, True)
 
 
@@ -526,7 +526,7 @@ def loadUserSettings(script=None, inputEvent=None, skipReloadMessage=False):
 
     cthulhuApp.getSignalManager().emitSignal('load-setting-completed')
 
-    debug.printMessage(debug.LEVEL_INFO, 'ORCA: User Settings Loaded', True)
+    debug.printMessage(debug.LEVEL_INFO, 'CTHULHU: User Settings Loaded', True)
 
     return True
 
@@ -641,12 +641,12 @@ def init():
     module has already been initialized.
     """
 
-    debug.printMessage(debug.LEVEL_INFO, 'ORCA: Initializing', True)
+    debug.printMessage(debug.LEVEL_INFO, 'CTHULHU: Initializing', True)
 
     global _initialized
 
     if _initialized and _settingsManager.isScreenReaderServiceEnabled():
-        debug.printMessage(debug.LEVEL_INFO, 'ORCA: Already initialized', True)
+        debug.printMessage(debug.LEVEL_INFO, 'CTHULHU: Already initialized', True)
         return False
 
     # Do not hang on initialization if we can help it.
@@ -667,14 +667,14 @@ def init():
     if a11yAppSettings:
         a11yAppSettings.connect('changed', onEnabledChanged)
 
-    debug.printMessage(debug.LEVEL_INFO, 'ORCA: Initialized', True)
+    debug.printMessage(debug.LEVEL_INFO, 'CTHULHU: Initialized', True)
 
     return True
 
 def start():
     """Starts Cthulhu."""
 
-    debug.printMessage(debug.LEVEL_INFO, 'ORCA: Starting', True)
+    debug.printMessage(debug.LEVEL_INFO, 'CTHULHU: Starting', True)
 
     if not _initialized:
         init()
@@ -698,10 +698,10 @@ def start():
     devmanager.connect("device-removed", deviceChangeHandler)
 
     Gdk.notify_startup_complete()
-    msg = 'ORCA: Startup complete notification made'
+    msg = 'CTHULHU: Startup complete notification made'
     debug.printMessage(debug.LEVEL_INFO, msg, True)
 
-    debug.printMessage(debug.LEVEL_INFO, 'ORCA: Starting Atspi main event loop', True)
+    debug.printMessage(debug.LEVEL_INFO, 'CTHULHU: Starting Atspi main event loop', True)
     Atspi.event_main()
 
 def die(exitCode=1):
@@ -730,7 +730,7 @@ def shutdown(script=None, inputEvent=None):
     was never initialized.
     """
 
-    debug.printMessage(debug.LEVEL_INFO, 'ORCA: Shutting down', True)
+    debug.printMessage(debug.LEVEL_INFO, 'CTHULHU: Shutting down', True)
 
     global _initialized
 
@@ -769,9 +769,9 @@ def shutdown(script=None, inputEvent=None):
     _initialized = False
     _restoreXmodmap(_cthulhuModifiers)
 
-    debug.printMessage(debug.LEVEL_INFO, 'ORCA: Quitting Atspi main event loop', True)
+    debug.printMessage(debug.LEVEL_INFO, 'CTHULHU: Quitting Atspi main event loop', True)
     Atspi.event_quit()
-    debug.printMessage(debug.LEVEL_INFO, 'ORCA: Shutdown complete', True)
+    debug.printMessage(debug.LEVEL_INFO, 'CTHULHU: Shutdown complete', True)
 
     return True
 
@@ -780,7 +780,7 @@ def shutdownOnSignal(signum, frame):
     global exitCount
 
     signalString = f'({signal.strsignal(signum)})'
-    msg = f"ORCA: Shutting down and exiting due to signal={signum} {signalString}"
+    msg = f"CTHULHU: Shutting down and exiting due to signal={signum} {signalString}"
     debug.printMessage(debug.LEVEL_INFO, msg, True)
 
     # Well...we'll try to exit nicely, but if we keep getting called,
@@ -818,7 +818,7 @@ def shutdownOnSignal(signum, frame):
 
 def crashOnSignal(signum, frame):
     signalString = f'({signal.strsignal(signum)})'
-    msg = f"ORCA: Shutting down and exiting due to signal={signum} {signalString}"
+    msg = f"CTHULHU: Shutting down and exiting due to signal={signum} {signalString}"
     debug.printMessage(debug.LEVEL_SEVERE, msg, True)
     debug.printStack(debug.LEVEL_SEVERE)
     _restoreXmodmap(_cthulhuModifiers)
@@ -831,7 +831,7 @@ def main():
     an exit code of 0 means normal completion and an exit code of 50
     means Cthulhu exited because of a hang."""
 
-    msg = f"ORCA: Launching version {cthulhu_platform.version}"
+    msg = f"CTHULHU: Launching version {cthulhu_platform.version}"
     if cthulhu_platform.revision:
         msg += f" (rev {cthulhu_platform.revision})"
 
@@ -859,13 +859,13 @@ def main():
     signal.signal(signal.SIGQUIT, shutdownOnSignal)
     signal.signal(signal.SIGSEGV, crashOnSignal)
 
-    debug.printMessage(debug.LEVEL_INFO, "ORCA: Enabling accessibility (if needed).", True)
+    debug.printMessage(debug.LEVEL_INFO, "CTHULHU: Enabling accessibility (if needed).", True)
     if not _settingsManager.isAccessibilityEnabled():
         _settingsManager.setAccessibility(True)
 
-    debug.printMessage(debug.LEVEL_INFO, "ORCA: Initializing.", True)
+    debug.printMessage(debug.LEVEL_INFO, "CTHULHU: Initializing.", True)
     init()
-    debug.printMessage(debug.LEVEL_INFO, "ORCA: Initialized.", True)
+    debug.printMessage(debug.LEVEL_INFO, "CTHULHU: Initialized.", True)
 
     script = cthulhu_state.activeScript
     cthulhuApp.getSignalManager().emitSignal('start-application-completed')
@@ -883,7 +883,7 @@ def main():
             _scriptManager.setActiveScript(script, "Launching.")
 
             focusedObject = AXUtilities.get_focused_object(window)
-            tokens = ["ORCA: Focused object is:", focusedObject]
+            tokens = ["CTHULHU: Focused object is:", focusedObject]
             debug.printTokens(debug.LEVEL_INFO, tokens, True)
             if focusedObject:
                 setLocusOfFocus(None, focusedObject)
@@ -892,11 +892,11 @@ def main():
                 _scriptManager.setActiveScript(script, "Found focused object.")
 
     try:
-        msg = "ORCA: Starting ATSPI registry."
+        msg = "CTHULHU: Starting ATSPI registry."
         debug.printMessage(debug.LEVEL_INFO, msg, True)
         start() # waits until we stop the registry
     except Exception:
-        msg = "ORCA: Exception starting ATSPI registry."
+        msg = "CTHULHU: Exception starting ATSPI registry."
         debug.printMessage(debug.LEVEL_SEVERE, msg, True)
         die(EXIT_CODE_HANG)
     return 0

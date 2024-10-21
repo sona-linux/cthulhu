@@ -32,13 +32,13 @@ from . import keybindings
 
 # Storing values 
 defaultModifierMask = keybindings.defaultModifierMask
-ORCA_MODIFIER_MASK = keybindings.ORCA_MODIFIER_MASK
+CTHULHU_MODIFIER_MASK = keybindings.CTHULHU_MODIFIER_MASK
 NO_MODIFIER_MASK = keybindings.NO_MODIFIER_MASK
-ORCA_SHIFT_MODIFIER_MASK = keybindings.ORCA_SHIFT_MODIFIER_MASK
+CTHULHU_SHIFT_MODIFIER_MASK = keybindings.CTHULHU_SHIFT_MODIFIER_MASK
 
 keymap = (
 
-    ("KP_Divide", defaultModifierMask, ORCA_MODIFIER_MASK, 
+    ("KP_Divide", defaultModifierMask, CTHULHU_MODIFIER_MASK, 
     "routePointerToItemHandler"),
 
     # We want the user to be able to combine modifiers with the
@@ -46,10 +46,10 @@ keymap = (
     # do not "care" about the modifiers -- unless it's the Cthulhu
     # modifier.
     #
-    ("KP_Divide", ORCA_MODIFIER_MASK, NO_MODIFIER_MASK,
+    ("KP_Divide", CTHULHU_MODIFIER_MASK, NO_MODIFIER_MASK,
     "leftClickReviewItemHandler"),
 
-    ("KP_Multiply", ORCA_MODIFIER_MASK, NO_MODIFIER_MASK,
+    ("KP_Multiply", CTHULHU_MODIFIER_MASK, NO_MODIFIER_MASK,
     "rightClickReviewItemHandler"),
 
     ("KP_Add", defaultModifierMask, NO_MODIFIER_MASK,
@@ -58,9 +58,9 @@ keymap = (
     ("KP_Delete", defaultModifierMask, NO_MODIFIER_MASK,
     "findHandler"),
 
-    ("KP_Delete", defaultModifierMask, ORCA_MODIFIER_MASK,
+    ("KP_Delete", defaultModifierMask, CTHULHU_MODIFIER_MASK,
     "findNextHandler"),
 
-    ("KP_Delete", defaultModifierMask, ORCA_SHIFT_MODIFIER_MASK,
+    ("KP_Delete", defaultModifierMask, CTHULHU_SHIFT_MODIFIER_MASK,
     "findPreviousHandler"),
 )

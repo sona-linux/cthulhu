@@ -272,7 +272,7 @@ def main():
         cthulhu.showPreferencesGUI()
 
     if otherCthulhus():
-        print(messages.CLI_OTHER_ORCAS_ERROR)
+        print(messages.CLI_OTHER_CTHULHUS_ERROR)
         return 1
 
     debug.printMessage(debug.LEVEL_INFO, "INFO: About to launch Cthulhu.", True)

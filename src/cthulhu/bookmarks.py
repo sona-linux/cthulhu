@@ -95,21 +95,21 @@ class Bookmarks:
             keybindings.KeyBinding(
                 "b",
                 keybindings.defaultModifierMask,
-                keybindings.ORCA_MODIFIER_MASK,
+                keybindings.CTHULHU_MODIFIER_MASK,
                 self._handlers.get("goToNextBookmark")))
 
         bindings.add(
             keybindings.KeyBinding(
                 "b",
                 keybindings.defaultModifierMask,
-                keybindings.ORCA_SHIFT_MODIFIER_MASK,
+                keybindings.CTHULHU_SHIFT_MODIFIER_MASK,
                 self._handlers.get("goToPrevBookmark")))
 
         bindings.add(
             keybindings.KeyBinding(
                 "b",
                 keybindings.defaultModifierMask,
-                keybindings.ORCA_ALT_MODIFIER_MASK,
+                keybindings.CTHULHU_ALT_MODIFIER_MASK,
                 self._handlers.get("saveBookmarks")))
 
         for i in range(6):
@@ -117,14 +117,14 @@ class Bookmarks:
                 keybindings.KeyBinding(
                     str(i + 1),
                     keybindings.defaultModifierMask,
-                    keybindings.ORCA_MODIFIER_MASK,
+                    keybindings.CTHULHU_MODIFIER_MASK,
                     self._handlers.get("goToBookmark")))
 
             bindings.add(
                 keybindings.KeyBinding(
                     str(i + 1),
                     keybindings.defaultModifierMask,
-                    keybindings.ORCA_ALT_MODIFIER_MASK,
+                    keybindings.CTHULHU_ALT_MODIFIER_MASK,
                     self._handlers.get("addBookmark")))
 
         return bindings

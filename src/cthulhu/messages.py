@@ -162,7 +162,7 @@ CARET_CONTROL_APP = _("The application is controlling the caret.")
 # itself controls how the arrow keys move the caret around HTML content. It's
 # often broken, so Cthulhu needs to provide its own support. As such, Cthulhu offers
 # the user the ability to toggle which application is controlling the caret.
-CARET_CONTROL_ORCA = _("The screen reader is controlling the caret.")
+CARET_CONTROL_CTHULHU = _("The screen reader is controlling the caret.")
 
 # Translators: this is the name of a cell in a spreadsheet.
 CELL = _("Cell %s")
@@ -250,7 +250,7 @@ CLI_SETTINGS_MANAGER_ERROR = \
 
 # Translators: This message is presented to the user when he/she tries to launch
 # Cthulhu, but Cthulhu is already running.
-CLI_OTHER_ORCAS_ERROR = \
+CLI_OTHER_CTHULHUS_ERROR = \
     _('Another screen reader process is already running for this ' \
       'session.\nRun “cthulhu --replace” to replace that ' \
       'process with a new one.')
@@ -2291,10 +2291,10 @@ SPEECH_VERBOSITY_VERBOSE = C_("Speech", "Verbosity level: verbose")
 SPOKEN_ELLIPSIS = _(" dot dot dot")
 
 # Translators: This message is presented to the user when Cthulhu is launched.
-START_ORCA = _("Cthulhu welcomes you.")
+START_CTHULHU = _("Cthulhu welcomes you.")
 
 # Translators: This message is presented to the user when Cthulhu is quit.
-STOP_ORCA = _("Cthulhu lerks beneath the waves.")
+STOP_CTHULHU = _("Cthulhu lerks beneath the waves.")
 
 # Translators: This message means speech synthesis is not installed or working.
 SPEECH_UNAVAILABLE = _("Speech is unavailable.")

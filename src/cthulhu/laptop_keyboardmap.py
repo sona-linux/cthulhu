@@ -32,14 +32,14 @@ from . import keybindings
 
 # Storing values 
 defaultModifierMask = keybindings.defaultModifierMask
-ORCA_MODIFIER_MASK = keybindings.ORCA_MODIFIER_MASK
+CTHULHU_MODIFIER_MASK = keybindings.CTHULHU_MODIFIER_MASK
 NO_MODIFIER_MASK = keybindings.NO_MODIFIER_MASK
-ORCA_SHIFT_MODIFIER_MASK = keybindings.ORCA_SHIFT_MODIFIER_MASK
-ORCA_CTRL_MODIFIER_MASK = keybindings.ORCA_CTRL_MODIFIER_MASK
+CTHULHU_SHIFT_MODIFIER_MASK = keybindings.CTHULHU_SHIFT_MODIFIER_MASK
+CTHULHU_CTRL_MODIFIER_MASK = keybindings.CTHULHU_CTRL_MODIFIER_MASK
 
 keymap = (
     
-    ("9", defaultModifierMask, ORCA_MODIFIER_MASK,
+    ("9", defaultModifierMask, CTHULHU_MODIFIER_MASK,
     "routePointerToItemHandler"),
 
     # We want the user to be able to combine modifiers with the
@@ -48,22 +48,22 @@ keymap = (
     # modifier).
     #
 
-    ("7", ORCA_MODIFIER_MASK, ORCA_MODIFIER_MASK,
+    ("7", CTHULHU_MODIFIER_MASK, CTHULHU_MODIFIER_MASK,
     "leftClickReviewItemHandler"),
 
-    ("8", ORCA_MODIFIER_MASK, ORCA_MODIFIER_MASK,
+    ("8", CTHULHU_MODIFIER_MASK, CTHULHU_MODIFIER_MASK,
     "rightClickReviewItemHandler"),
 
-    ("semicolon", defaultModifierMask, ORCA_MODIFIER_MASK,
+    ("semicolon", defaultModifierMask, CTHULHU_MODIFIER_MASK,
     "sayAllHandler", 1),
 
-    ("bracketleft", defaultModifierMask, ORCA_MODIFIER_MASK,
+    ("bracketleft", defaultModifierMask, CTHULHU_MODIFIER_MASK,
     "findHandler"),
 
-    ("bracketright", defaultModifierMask, ORCA_MODIFIER_MASK,
+    ("bracketright", defaultModifierMask, CTHULHU_MODIFIER_MASK,
     "findNextHandler"),
 
-    ("bracketright", defaultModifierMask, ORCA_CTRL_MODIFIER_MASK,
+    ("bracketright", defaultModifierMask, CTHULHU_CTRL_MODIFIER_MASK,
     "findPreviousHandler"),
 
 )

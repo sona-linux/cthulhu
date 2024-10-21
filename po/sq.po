@@ -1,6 +1,6 @@
 # Përkthimi i cthulhu.HEAD në shqip.
 # Copyright (C) 2007 Free Software Foundation, Inc.
-# This file is distributed under the same license as the ORCA package.
+# This file is distributed under the same license as the CTHULHU package.
 #
 # Laurent Dhima <laurenti@alblinux.net>, 2007.
 msgid ""

@@ -1,4 +1,4 @@
-# Mouse reviewer for Orca
+# Mouse reviewer for Cthulhu
 #
 # Copyright 2008 Eitan Isaacson
 # Copyright 2016 Igalia, S.L.
@@ -226,7 +226,7 @@ class _StringContext:
         voice = self._script.speechGenerator.voice(obj=self._obj, string=self._string)
         string = self._script.utilities.adjustForRepeats(self._string)
         # TODO
-        #orca.emitRegionChanged(self._obj, self._start, self._end, orca.MOUSE_REVIEW)
+        #cthulhu.emitRegionChanged(self._obj, self._start, self._end, cthulhu.MOUSE_REVIEW)
         emitRegionChanged(self._obj, self._start, self._end, "mouse-review")
 
 
@@ -398,7 +398,7 @@ class _ItemContext:
         if self._obj and self._obj != prior._obj and not self._isInlineChild(prior):
             priorObj = prior._obj or self._getContainer()
             # TODO
-            #orca.emitRegionChanged(self._obj, mode=orca.MOUSE_REVIEW)
+            #cthulhu.emitRegionChanged(self._obj, mode=cthulhu.MOUSE_REVIEW)
             emitRegionChanged(self._obj, mode="mouse-review")
             
             self._script.presentObject(self._obj, priorObj=priorObj, inMouseReview=True)

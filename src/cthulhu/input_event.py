@@ -309,7 +309,7 @@ class KeyboardEvent(InputEvent):
            and not KeyboardEvent.lastCthulhuModifierAlone:
             doubleEvent = self._getDoubleClickCandidate()
             if doubleEvent and \
-               doubleEvent.modifiers & keybindings.ORCA_MODIFIER_MASK:
+               doubleEvent.modifiers & keybindings.CTHULHU_MODIFIER_MASK:
                 # this is the second event of a double-click, and sticky Cthulhu
                 # affected the first, so copy over the modifiers to the second
                 KeyboardEvent.cthulhuStickyModifiers = doubleEvent.modifiers
@@ -395,7 +395,7 @@ class KeyboardEvent(InputEvent):
             KeyboardEvent.cthulhuModifierPressed = False
 
         if KeyboardEvent.cthulhuModifierPressed:
-            self.modifiers |= keybindings.ORCA_MODIFIER_MASK
+            self.modifiers |= keybindings.CTHULHU_MODIFIER_MASK
 
         if KeyboardEvent.stickyKeys:
             # apply all recorded sticky modifiers
@@ -482,7 +482,7 @@ class KeyboardEvent(InputEvent):
 
         if self.modifiers & keybindings.CTRL_MODIFIER_MASK \
            or self.modifiers & keybindings.ALT_MODIFIER_MASK \
-           or self.modifiers & keybindings.ORCA_MODIFIER_MASK:
+           or self.modifiers & keybindings.CTHULHU_MODIFIER_MASK:
             return False
 
         return True
@@ -627,7 +627,7 @@ class KeyboardEvent(InputEvent):
         if cthulhu_state.bypassNextCommand:
             return False
 
-        return self.modifiers & keybindings.ORCA_MODIFIER_MASK
+        return self.modifiers & keybindings.CTHULHU_MODIFIER_MASK
 
     def isKeyPadKeyWithNumlockOn(self):
         """Return True if this is a key pad key with numlock on."""

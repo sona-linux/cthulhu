@@ -7,7 +7,7 @@ from gi.repository import Peas
 import time
 
 
-class ByeOrca(GObject.Object, Peas.Activatable, plugin.Plugin):
+class ByeCthulhu(GObject.Object, Peas.Activatable, plugin.Plugin):
     #__gtype_name__ = 'ByeCthulhu'
 
     object = GObject.Property(type=GObject.Object)
@@ -24,4 +24,4 @@ class ByeOrca(GObject.Object, Peas.Activatable, plugin.Plugin):
         messages = app.getDynamicApiManager().getAPI('Messages')
         activeScript = app.getDynamicApiManager().getAPI('CthulhuState').activeScript
         activeScript.presentationInterrupt()
-        activeScript.presentMessage(messages.STOP_ORCA, resetStyles=False)
+        activeScript.presentMessage(messages.STOP_CTHULHU, resetStyles=False)

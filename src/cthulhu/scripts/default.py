@@ -202,7 +202,7 @@ class Script(script.Script):
         self.inputEventHandlers["shutdownHandler"] = \
             input_event.InputEventHandler(
                 cthulhu.quitCthulhu,
-                cmdnames.QUIT_ORCA)
+                cmdnames.QUIT_CTHULHU)
 
         self.inputEventHandlers["preferencesSettingsHandler"] = \
             input_event.InputEventHandler(
@@ -721,7 +721,7 @@ class Script(script.Script):
 
     ########################################################################
     #                                                                      #
-    # INPUT EVENT HANDLERS (AKA ORCA COMMANDS)                             #
+    # INPUT EVENT HANDLERS (AKA CTHULHU COMMANDS)                             #
     #                                                                      #
     ########################################################################
 

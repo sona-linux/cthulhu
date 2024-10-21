@@ -1,7 +1,7 @@
-orca_python_PYTHON = \
+cthulhu_python_PYTHON = \
 	__init__.py \
 	HelloWorld.plugin \
 	HelloWorld.py
 
-orca_pythondir=$(pkgpythondir)/plugins/HelloWorld
+cthulhu_pythondir=$(pkgpythondir)/plugins/HelloWorld
 

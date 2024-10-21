@@ -1,8 +1,8 @@
-orca_python_PYTHON = \
+cthulhu_python_PYTHON = \
 	__init__.py \
 	PluginManager.plugin \
 	PluginManager.py \
 	PluginManagerUi.py
 
-orca_pythondir=$(pkgpythondir)/plugins/PluginManager
+cthulhu_pythondir=$(pkgpythondir)/plugins/PluginManager
 

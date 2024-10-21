@@ -11255,7 +11255,7 @@ Firefox:
 
 * Fix for bug 445578 - Link preview information would be desirable for
   Firefox.  This is obtained when performing a "Where Am I" operation
-  (KP_Enter for desktop bindings, ORCA_MODIFIER+Return for laptop
+  (KP_Enter for desktop bindings, CTHULHU_MODIFIER+Return for laptop
   bindings).  Many thanks to new community member Scott Haeger for
   this functionality!
 
@@ -11439,7 +11439,7 @@ General Cthulhu:
   of tool tips
 
 * Fix for bug 372273 - Add ability to configure app-specific settings
-  via GUI. NOTE: Adjusted ORCA_MODIFIER+Control+Space to now bring
+  via GUI. NOTE: Adjusted CTHULHU_MODIFIER+Control+Space to now bring
   up the application-specific preferences dialog. The previous usage
   (reload user settings) is now gone.
 
@@ -11476,7 +11476,7 @@ Firefox:
   stylesheet results in bad behavior
 
 * Partial fix for bug 420540 - Firefox keyboard control wish list.
-  ORCA_MODIFIER+Z will now toggle the structural navigation keys
+  CTHULHU_MODIFIER+Z will now toggle the structural navigation keys
   on/off.
 
 * Fix for bug 422924 - Add more support for accessing HTML tables in
@@ -11493,8 +11493,8 @@ Firefox:
   of verbiage.  Therefore, these are all customizable settings.
 
 * Fix for bug 423427 - Need to add form field structural navigation in
-  Firefox.  ORCA_MODIFIER+Tab should move you to the next form field
-  and ORCA_MODIFIER+Shift+Tab should move you to the previous form
+  Firefox.  CTHULHU_MODIFIER+Tab should move you to the next form field
+  and CTHULHU_MODIFIER+Shift+Tab should move you to the previous form
   field.
 
 * Fix for bug 423435 - Cthulhu is too chatty when loading a page in

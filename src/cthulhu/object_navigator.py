@@ -68,42 +68,42 @@ class ObjectNavigator:
             keybindings.KeyBinding(
                 "Up",
                 keybindings.defaultModifierMask,
-                keybindings.ORCA_CTRL_MODIFIER_MASK,
+                keybindings.CTHULHU_CTRL_MODIFIER_MASK,
                 self._handlers.get("object_navigator_up")))
 
         bindings.add(
             keybindings.KeyBinding(
                 "Down",
                 keybindings.defaultModifierMask,
-                keybindings.ORCA_CTRL_MODIFIER_MASK,
+                keybindings.CTHULHU_CTRL_MODIFIER_MASK,
                 self._handlers.get("object_navigator_down")))
 
         bindings.add(
             keybindings.KeyBinding(
                 "Right",
                 keybindings.defaultModifierMask,
-                keybindings.ORCA_CTRL_MODIFIER_MASK,
+                keybindings.CTHULHU_CTRL_MODIFIER_MASK,
                 self._handlers.get("object_navigator_next")))
 
         bindings.add(
             keybindings.KeyBinding(
                 "Left",
                 keybindings.defaultModifierMask,
-                keybindings.ORCA_CTRL_MODIFIER_MASK,
+                keybindings.CTHULHU_CTRL_MODIFIER_MASK,
                 self._handlers.get("object_navigator_previous")))
 
         bindings.add(
             keybindings.KeyBinding(
                 "Return",
                 keybindings.defaultModifierMask,
-                keybindings.ORCA_CTRL_MODIFIER_MASK,
+                keybindings.CTHULHU_CTRL_MODIFIER_MASK,
                 self._handlers.get("object_navigator_perform_action")))
 
         bindings.add(
             keybindings.KeyBinding(
                 "s",
                 keybindings.defaultModifierMask,
-                keybindings.ORCA_CTRL_MODIFIER_MASK,
+                keybindings.CTHULHU_CTRL_MODIFIER_MASK,
                 self._handlers.get("object_navigator_toggle_simplify")))
 
         return bindings

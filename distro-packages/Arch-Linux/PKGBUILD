@@ -3,7 +3,7 @@
 pkgname=cthulhu
 pkgver=0.1
 pkgrel=1
-pkgdesc="Screen reader for individuals who are blind or visually impaired forked from Orca"
+pkgdesc="Screen reader for individuals who are blind or visually impaired forked from Cthulhu"
 url="https://git.stormux.org/storm/cthulhu"
 arch=(any)
 license=(LGPL)
@@ -36,7 +36,7 @@ makedepends=(
   yelp-tools
 )
 groups=(gnome)
-_commit=9e77d1baf9bd24b78d7499ad9b2e8bb80c9a0c81  # tags/ORCA_45_1^0
+_commit=9e77d1baf9bd24b78d7499ad9b2e8bb80c9a0c81  # tags/CTHULHU_45_1^0
 source=("git+https://git.stormux.org/storm/cthulhu.git")
 b2sums=('SKIP')
 

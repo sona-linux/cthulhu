@@ -79,7 +79,7 @@ class DateAndTimePresenter:
             keybindings.KeyBinding(
                 "t",
                 keybindings.defaultModifierMask,
-                keybindings.ORCA_MODIFIER_MASK,
+                keybindings.CTHULHU_MODIFIER_MASK,
                 self._handlers.get("presentTimeHandler"),
                 1))
 
@@ -87,7 +87,7 @@ class DateAndTimePresenter:
             keybindings.KeyBinding(
                 "t",
                 keybindings.defaultModifierMask,
-                keybindings.ORCA_MODIFIER_MASK,
+                keybindings.CTHULHU_MODIFIER_MASK,
                 self._handlers.get("presentDateHandler"),
                 2))
 

@@ -320,7 +320,7 @@ class FlatReviewPresenter:
             keybindings.KeyBinding(
                 "KP_Home",
                 keybindings.defaultModifierMask,
-                keybindings.ORCA_MODIFIER_MASK,
+                keybindings.CTHULHU_MODIFIER_MASK,
                 self._handlers.get("reviewHomeHandler")))
 
         bindings.add(
@@ -365,7 +365,7 @@ class FlatReviewPresenter:
             keybindings.KeyBinding(
                 "KP_Page_Up",
                 keybindings.defaultModifierMask,
-                keybindings.ORCA_MODIFIER_MASK,
+                keybindings.CTHULHU_MODIFIER_MASK,
                 self._handlers.get("reviewEndHandler")))
 
         bindings.add(
@@ -379,7 +379,7 @@ class FlatReviewPresenter:
             keybindings.KeyBinding(
                 "KP_Left",
                 keybindings.defaultModifierMask,
-                keybindings.ORCA_MODIFIER_MASK,
+                keybindings.CTHULHU_MODIFIER_MASK,
                 self._handlers.get("reviewAboveHandler")))
 
         bindings.add(
@@ -410,7 +410,7 @@ class FlatReviewPresenter:
             keybindings.KeyBinding(
                 "KP_Begin",
                 keybindings.defaultModifierMask,
-                keybindings.ORCA_MODIFIER_MASK,
+                keybindings.CTHULHU_MODIFIER_MASK,
                 self._handlers.get("reviewCurrentAccessibleHandler")))
 
         bindings.add(
@@ -424,7 +424,7 @@ class FlatReviewPresenter:
             keybindings.KeyBinding(
                 "KP_Right",
                 keybindings.defaultModifierMask,
-                keybindings.ORCA_MODIFIER_MASK,
+                keybindings.CTHULHU_MODIFIER_MASK,
                 self._handlers.get("reviewBelowHandler")))
 
         bindings.add(
@@ -438,7 +438,7 @@ class FlatReviewPresenter:
             keybindings.KeyBinding(
                 "KP_End",
                 keybindings.defaultModifierMask,
-                keybindings.ORCA_MODIFIER_MASK,
+                keybindings.CTHULHU_MODIFIER_MASK,
                 self._handlers.get("reviewEndOfLineHandler")))
 
         bindings.add(
@@ -511,14 +511,14 @@ class FlatReviewPresenter:
             keybindings.KeyBinding(
                 "p",
                 keybindings.defaultModifierMask,
-                keybindings.ORCA_MODIFIER_MASK,
+                keybindings.CTHULHU_MODIFIER_MASK,
                 self._handlers.get("toggleFlatReviewModeHandler")))
 
         bindings.add(
             keybindings.KeyBinding(
                 "semicolon",
                 keybindings.defaultModifierMask,
-                keybindings.ORCA_MODIFIER_MASK,
+                keybindings.CTHULHU_MODIFIER_MASK,
                 self._handlers.get("flatReviewSayAllHandler"),
                 2))
 
@@ -526,21 +526,21 @@ class FlatReviewPresenter:
             keybindings.KeyBinding(
                 "u",
                 keybindings.defaultModifierMask,
-                keybindings.ORCA_MODIFIER_MASK,
+                keybindings.CTHULHU_MODIFIER_MASK,
                 self._handlers.get("reviewPreviousLineHandler")))
 
         bindings.add(
             keybindings.KeyBinding(
                 "u",
                 keybindings.defaultModifierMask,
-                keybindings.ORCA_CTRL_MODIFIER_MASK,
+                keybindings.CTHULHU_CTRL_MODIFIER_MASK,
                 self._handlers.get("reviewHomeHandler")))
 
         bindings.add(
             keybindings.KeyBinding(
                 "i",
                 keybindings.defaultModifierMask,
-                keybindings.ORCA_MODIFIER_MASK,
+                keybindings.CTHULHU_MODIFIER_MASK,
                 self._handlers.get("reviewCurrentLineHandler"),
                 1))
 
@@ -548,7 +548,7 @@ class FlatReviewPresenter:
             keybindings.KeyBinding(
                 "i",
                 keybindings.defaultModifierMask,
-                keybindings.ORCA_MODIFIER_MASK,
+                keybindings.CTHULHU_MODIFIER_MASK,
                 self._handlers.get("reviewSpellCurrentLineHandler"),
                 2))
 
@@ -556,7 +556,7 @@ class FlatReviewPresenter:
             keybindings.KeyBinding(
                 "i",
                 keybindings.defaultModifierMask,
-                keybindings.ORCA_MODIFIER_MASK,
+                keybindings.CTHULHU_MODIFIER_MASK,
                 self._handlers.get("reviewPhoneticCurrentLineHandler"),
                 3))
 
@@ -564,35 +564,35 @@ class FlatReviewPresenter:
             keybindings.KeyBinding(
                 "o",
                 keybindings.defaultModifierMask,
-                keybindings.ORCA_MODIFIER_MASK,
+                keybindings.CTHULHU_MODIFIER_MASK,
                 self._handlers.get("reviewNextLineHandler")))
 
         bindings.add(
             keybindings.KeyBinding(
                 "o",
                 keybindings.defaultModifierMask,
-                keybindings.ORCA_CTRL_MODIFIER_MASK,
+                keybindings.CTHULHU_CTRL_MODIFIER_MASK,
                 self._handlers.get("reviewEndHandler")))
 
         bindings.add(
             keybindings.KeyBinding(
                 "j",
                 keybindings.defaultModifierMask,
-                keybindings.ORCA_MODIFIER_MASK,
+                keybindings.CTHULHU_MODIFIER_MASK,
                 self._handlers.get("reviewPreviousItemHandler")))
 
         bindings.add(
             keybindings.KeyBinding(
                 "j",
                 keybindings.defaultModifierMask,
-                keybindings.ORCA_CTRL_MODIFIER_MASK,
+                keybindings.CTHULHU_CTRL_MODIFIER_MASK,
                 self._handlers.get("reviewAboveHandler")))
 
         bindings.add(
             keybindings.KeyBinding(
                 "k",
                 keybindings.defaultModifierMask,
-                keybindings.ORCA_MODIFIER_MASK,
+                keybindings.CTHULHU_MODIFIER_MASK,
                 self._handlers.get("reviewCurrentItemHandler"),
                 1))
 
@@ -600,7 +600,7 @@ class FlatReviewPresenter:
             keybindings.KeyBinding(
                 "k",
                 keybindings.defaultModifierMask,
-                keybindings.ORCA_MODIFIER_MASK,
+                keybindings.CTHULHU_MODIFIER_MASK,
                 self._handlers.get("reviewSpellCurrentItemHandler"),
                 2))
 
@@ -608,7 +608,7 @@ class FlatReviewPresenter:
             keybindings.KeyBinding(
                 "k",
                 keybindings.defaultModifierMask,
-                keybindings.ORCA_MODIFIER_MASK,
+                keybindings.CTHULHU_MODIFIER_MASK,
                 self._handlers.get("reviewPhoneticCurrentItemHandler"),
                 3))
 
@@ -616,42 +616,42 @@ class FlatReviewPresenter:
             keybindings.KeyBinding(
                 "k",
                 keybindings.defaultModifierMask,
-                keybindings.ORCA_CTRL_MODIFIER_MASK,
+                keybindings.CTHULHU_CTRL_MODIFIER_MASK,
                 self._handlers.get("reviewCurrentAccessibleHandler")))
 
         bindings.add(
             keybindings.KeyBinding(
                 "l",
                 keybindings.defaultModifierMask,
-                keybindings.ORCA_MODIFIER_MASK,
+                keybindings.CTHULHU_MODIFIER_MASK,
                 self._handlers.get("reviewNextItemHandler")))
 
         bindings.add(
             keybindings.KeyBinding(
                 "l",
                 keybindings.defaultModifierMask,
-                keybindings.ORCA_CTRL_MODIFIER_MASK,
+                keybindings.CTHULHU_CTRL_MODIFIER_MASK,
                 self._handlers.get("reviewBelowHandler")))
 
         bindings.add(
             keybindings.KeyBinding(
                 "m",
                 keybindings.defaultModifierMask,
-                keybindings.ORCA_MODIFIER_MASK,
+                keybindings.CTHULHU_MODIFIER_MASK,
                 self._handlers.get("reviewPreviousCharacterHandler")))
 
         bindings.add(
             keybindings.KeyBinding(
                 "m",
                 keybindings.defaultModifierMask,
-                keybindings.ORCA_CTRL_MODIFIER_MASK,
+                keybindings.CTHULHU_CTRL_MODIFIER_MASK,
                 self._handlers.get("reviewEndOfLineHandler")))
 
         bindings.add(
             keybindings.KeyBinding(
                 "comma",
                 keybindings.defaultModifierMask,
-                keybindings.ORCA_MODIFIER_MASK,
+                keybindings.CTHULHU_MODIFIER_MASK,
                 self._handlers.get("reviewCurrentCharacterHandler"),
                 1))
 
@@ -659,7 +659,7 @@ class FlatReviewPresenter:
             keybindings.KeyBinding(
                 "comma",
                 keybindings.defaultModifierMask,
-                keybindings.ORCA_MODIFIER_MASK,
+                keybindings.CTHULHU_MODIFIER_MASK,
                 self._handlers.get("reviewSpellCurrentCharacterHandler"),
                 2))
 
@@ -667,7 +667,7 @@ class FlatReviewPresenter:
             keybindings.KeyBinding(
                 "comma",
                 keybindings.defaultModifierMask,
-                keybindings.ORCA_MODIFIER_MASK,
+                keybindings.CTHULHU_MODIFIER_MASK,
                 self._handlers.get("reviewUnicodeCurrentCharacterHandler"),
                 3))
 
@@ -675,7 +675,7 @@ class FlatReviewPresenter:
             keybindings.KeyBinding(
                 "period",
                 keybindings.defaultModifierMask,
-                keybindings.ORCA_MODIFIER_MASK,
+                keybindings.CTHULHU_MODIFIER_MASK,
                 self._handlers.get("reviewNextCharacterHandler")))
 
         bindings.add(

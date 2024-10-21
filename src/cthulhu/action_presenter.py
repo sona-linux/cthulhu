@@ -81,7 +81,7 @@ class ActionPresenter:
             keybindings.KeyBinding(
                 "a",
                 keybindings.defaultModifierMask,
-                keybindings.ORCA_SHIFT_MODIFIER_MASK,
+                keybindings.CTHULHU_SHIFT_MODIFIER_MASK,
                 self._handlers.get("show_actions_menu")))
 
         return bindings
