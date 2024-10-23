@@ -28,7 +28,6 @@ class SimplePluginSystem(GObject.Object, Peas.Activatable, plugin.Plugin):
         plugin.Plugin.__init__(self)
         self.plugin_list = []
         self.loaded = False
-        self.my_key_bindings = None
         self.plugin_repo = os.path.expanduser('~') + "/.local/share/cthulhu/simple-plugins-enabled/"
 
     def do_activate(self):
