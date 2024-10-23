@@ -7,3 +7,5 @@ Authors=Chrys <chrys@linux-a11y.org>;Storm Dragon <storm_dragon@stormux.org>
 Copyright=Copyright Â2024 Chrys, Storm Dragon
 Website=https://git.stormux.org/storm/cthulhu
 Version=1.0
+Builtin=true
+
