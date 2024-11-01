@@ -1,4 +1,4 @@
-m4_define([cthulhu_version], [0.3])
+m4_define([cthulhu_version], [0.4])
 
 m4_define(pygobject_required_version, 3.18)
 m4_define(atspi_required_version, 2.48)
@@ -28,6 +28,7 @@ PKG_CHECK_MODULES([PYGOBJECT], [pygobject-3.0 >= pygobject_required_version])
 PKG_CHECK_MODULES([ATSPI2], [atspi-2 >= atspi_required_version])
 PKG_CHECK_MODULES([ATKBRIDGE], [atk-bridge-2.0 >= atkbridge_required_version])
 PKG_CHECK_MODULES([GSTREAMER], [gstreamer-1.0], [gstreamer="yes"], [gstreamer="no"])
+PKG_CHECK_MODULES([LIBPEAS], [libpeas-1.0], [libpeas="yes"], [libpeas="no"])
 
 dnl Needed programs
 AC_PROG_INSTALL
@@ -156,6 +157,10 @@ fi
 if test "x$gstreamer" = "xno" ; then
 echo
 echo "NOTE: Sound support requires gstreamer-1.0."
+fi
+
+if test "$have_libpeas" = "no"; then
+  AC_MSG_ERROR([libpeas-1.0 >= 1.20 is required])
 fi
 
 echo
