@@ -539,7 +539,7 @@ def showPreferencesGUI(script=None, inputEvent=None):
                                                                                                                                                                           
     prefs = _settingsManager.getGeneralSettings(_settingsManager.profile)                                                                                                 
     script = _scriptManager.getDefaultScript()                                                                                                                            
-    _showPreferencesUI(script, prefs)                                                                                                                                     
+    showPreferencesGUI(script, prefs)                                                                                                                                     
                                                                                                                                                                           
     return True                                                                                                                                                           
 
