@@ -44,6 +44,11 @@ prepare() {
   NOCONFIGURE=1 ./autogen.sh
 }
 
+pkgver() {
+  cd cthulhu
+  grep "^version = " src/cthulhu/cthulhuVersion.py | sed 's/version = "\(.*\)"/\1/'
+}
+
 build() {
   cd cthulhu
   ./configure --prefix=/usr --sysconfdir=/etc --localstatedir=/var
