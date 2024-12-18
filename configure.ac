@@ -1,5 +1,5 @@
 m4_define([get_version], [m4_esyscmd_s([
-  grep "^version = " src/cthulhuVersion.py | sed 's/version = "\(.*\)"/\1/'
+  grep "^version = " src/cthulhu/cthulhuVersion.py | sed 's/version = "\(.*\)"/\1/'
 ])])
 m4_define([cthulhu_version], [get_version])
 
