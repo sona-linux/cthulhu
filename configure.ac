@@ -1,4 +1,7 @@
-m4_define([cthulhu_version], [0.4])
+m4_define([get_version], [m4_esyscmd_s([
+  grep "^version = " src/cthulhuVersion.py | sed 's/version = "\(.*\)"/\1/'
+])])
+m4_define([cthulhu_version], [get_version])
 
 m4_define(pygobject_required_version, 3.18)
 m4_define(atspi_required_version, 2.48)
