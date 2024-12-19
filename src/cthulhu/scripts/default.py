@@ -209,6 +209,16 @@ class Script(script.Script):
                 cthulhu.quitCthulhu,
                 cmdnames.QUIT_CTHULHU)
 
+        self.inputEventHandlers["preferencesSettingsHandler"] = \
+            input_event.InputEventHandler(
+                orca.showPreferencesGUI,
+                cmdnames.SHOW_PREFERENCES_GUI)
+
+        self.inputEventHandlers["appPreferencesSettingsHandler"] = \
+            input_event.InputEventHandler(
+                orca.showAppPreferencesGUI,
+                cmdnames.SHOW_APP_PREFERENCES_GUI)
+
         self.inputEventHandlers["cycleSettingsProfileHandler"] = \
             input_event.InputEventHandler(
                 Script.cycleSettingsProfile,
