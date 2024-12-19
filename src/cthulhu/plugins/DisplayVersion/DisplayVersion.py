@@ -45,7 +45,7 @@ class DisplayVersion(GObject.Object, Peas.Activatable, plugin.Plugin):
         self.registerGestureByString(
             self.speakText, 
             _(f'Cthulhu screen reader version {cthulhuVersion.version}-{cthulhuVersion.codeName}'), 
-            'kb:cthulhu+x'
+            'kb:cthulhu+shift+v'
         )
     
     def do_deactivate(self):
