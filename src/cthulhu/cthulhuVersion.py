@@ -24,4 +24,4 @@
 # Original source: https://gitlab.gnome.org/GNOME/orca
 
 version = "2024.12.18"
-codeName = "master"
+codeName = "stable"
