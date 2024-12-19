@@ -1,0 +1,6 @@
+[Plugin]
+Module=DisplayVersion
+Loader=python3
+Name=Display Version
+Description=Announce the current version of Cthulhu
+Authors=Storm Dragon <storm_dragon@stormux.org>
