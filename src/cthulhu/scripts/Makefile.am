@@ -1,4 +1,4 @@
-SUBDIRS = apps toolkits switcher terminal web
+SUBDIRS = apps toolkits sleepmode switcher terminal web
 
 cthulhu_python_PYTHON = \
 	__init__.py \
