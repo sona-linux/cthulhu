@@ -460,6 +460,9 @@ TOGGLE_SPEECH = _("Toggle the silencing of speech")
 # This string describes that command.
 TOGGLE_SPEECH_VERBOSITY = _("Toggle speech verbosity level")
 
+# Translators: this string is associated with the keyboard shortcut to toggle sleepmode
+TOGGLE_SLEEP_MODE = _("Toggle sleep mode")
+
 # Translators: this string is associated with the keyboard shortcut to quit
 # Cthulhu.
 QUIT_CTHULHU = _("Quit the screen reader")

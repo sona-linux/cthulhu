@@ -204,6 +204,11 @@ class Script(script.Script):
                 Script.processBrailleCutLine,
                 cmdnames.PROCESS_BRAILLE_CUT_LINE)
 
+        self.inputEventHandlers["toggleSleepModeHandler"] = \
+            input_event.InputEventHandler(
+                Script.toggleSleepMode,
+                cmdnames.TOGGLE_SLEEP_MODE)
+
         self.inputEventHandlers["shutdownHandler"] = \
             input_event.InputEventHandler(
                 cthulhu.quitCthulhu,
