@@ -204,6 +204,11 @@ class Script(script.Script):
                 Script.processBrailleCutLine,
                 cmdnames.PROCESS_BRAILLE_CUT_LINE)
 
+        self.inputEventHandlers["toggleSleepModeHandler"] = \
+            input_event.InputEventHandler(
+                Script.toggleSleepMode,
+                cmdnames.TOGGLE_SLEEP_MODE)
+
         self.inputEventHandlers["shutdownHandler"] = \
             input_event.InputEventHandler(
                 cthulhu.quitCthulhu,
@@ -731,6 +736,13 @@ class Script(script.Script):
     # INPUT EVENT HANDLERS (AKA CTHULHU COMMANDS)                             #
     #                                                                      #
     ########################################################################
+
+    def toggleSleepMode(self, input_event=None):
+        """Toggles between sleep mode and regular mode."""
+        script_manager = _scriptManager
+        sleepScript = script_manager.createScript("sleepmode", self.app)
+        script_manager.setActiveScript(sleepScript, "Sleep mode toggled")
+        return True
 
     def bypassNextCommand(self, inputEvent=None):
         """Causes the next keyboard command to be ignored by Cthulhu
