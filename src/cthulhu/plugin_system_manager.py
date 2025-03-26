@@ -41,7 +41,7 @@ try:
     PLUGGY_AVAILABLE = True
 except ImportError:
     PLUGGY_AVAILABLE = False
-    print("Warning: pluggy not available. Using fallback plugin system.")
+    print("Warning: Couldn't import pluggy. Plugins will not be available.")
 
 try:
     from gi.repository import GObject
