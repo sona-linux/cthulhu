@@ -1,6 +1,0 @@
-[Plugin]
-Module=HelloWorld
-Loader=python3
-Name=Hello World (python3)
-Description=Test plugin for cthulhu
-Authors=Chrys chrys@linux-a11y.org

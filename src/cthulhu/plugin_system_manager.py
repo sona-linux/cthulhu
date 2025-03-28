@@ -205,7 +205,7 @@ class PluginInfo:
         Returns:
             The plugin settings.
         """
-        return None  # To be implemented
+        return None # To be implemented
     
     def is_builtin(self):
         """Check if the plugin is built-in.
