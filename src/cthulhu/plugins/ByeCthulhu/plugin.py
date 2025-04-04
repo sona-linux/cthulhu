@@ -37,7 +37,8 @@ class ByeCthulhu(Plugin):
             signal_manager = self.app.getSignalManager()
             self._signal_handler_id = signal_manager.connectSignal(
                 "stop-application-completed", 
-                self.process
+                self.process,
+                "default"  # Add profile parameter
             )
         except Exception as e:
             logger.error(f"Error activating ByeCthulhu plugin: {e}")
@@ -54,9 +55,9 @@ class ByeCthulhu(Plugin):
             # Disconnect signal if we have an ID
             if self._signal_handler_id is not None:
                 signal_manager = self.app.getSignalManager()
-                signal_manager.disconnectSignal(
-                    "stop-application-completed",
-                    self._signal_handler_id
+                # Use disconnectSignalByFunction instead since disconnectSignal doesn't exist
+                signal_manager.disconnectSignalByFunction(
+                    self.process
                 )
                 self._signal_handler_id = None
         except Exception as e:
