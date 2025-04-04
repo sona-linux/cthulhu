@@ -1,6 +1,0 @@
-[Plugin]
-Module=HelloCthulhu
-Loader=python3
-Name=Cthulhu say hello
-Description=startup announcement for Cthulhu
-Authors=Chrys chrys@linux-a11y.org

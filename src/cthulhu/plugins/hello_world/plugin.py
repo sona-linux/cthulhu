@@ -20,6 +20,7 @@ class HelloWorld(Plugin):
     def __init__(self, *args, **kwargs):
         """Initialize the plugin."""
         super().__init__(*args, **kwargs)
+        print("Plugin hello world initialized.")
         logger.info("HelloWorld plugin initialized")
 
     @cthulhu_hookimpl
