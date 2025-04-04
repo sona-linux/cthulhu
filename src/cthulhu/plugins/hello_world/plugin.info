@@ -1,0 +1,8 @@
+name = Hello World
+version = 1.0.0
+description = Test plugin for Cthulhu
+authors = Storm Dragon storm_dragon@stormux.org
+website = https://stormux.org
+copyright = Copyright 2025
+builtin = false
+hidden = false
