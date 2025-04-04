@@ -113,7 +113,7 @@ class ResourceContext():
             self.settings[profile][application] = {}
         # add entry
         self.settings[profile][application][sub_setting_name] = entry
-        
+
         print('add', 'settings', self.getName(), profile, application, entry.getResourceText())
 
 
@@ -214,7 +214,7 @@ class ResourceContext():
             self.unregisterAllAPI()
         except Exception as e:
             print(e)
-        
+
     def unregisterAllAPI(self):
         dynamicApiManager = self.app.getDynamicApiManager()
         for application, value in self.getAPIs().copy().items():
@@ -226,7 +226,7 @@ class ResourceContext():
                 print('unregister api ', self.getName(), entry.getEntryType(), entry.getResourceText())
     def unregisterAllGestures(self):
         APIHelper = self.app.getAPIHelper()
-        
+
         for profile, profileValue in self.getGestures().copy().items():
             for application, applicationValue in profileValue.copy().items():
                 for gesture, entry in applicationValue.copy().items():
@@ -272,12 +272,12 @@ class ResourceManager():
     def removeResourceContext(self, contextName):
         if not contextName:
             return
-        
+
         try:
             self.resourceContextDict[contextName].unregisterAllResources()
         except:
             pass
-        
+
         # temp
         try:
             print('_________', 'summery', self.resourceContextDict[contextName].getName(), '_________')
@@ -302,7 +302,7 @@ class ResourceManager():
             return self.resourceContextDict[contextName]
         except KeyError:
             return None
-        
+
     def addAPI(self, application, api, contextName = None):
         if not contextName:
             return

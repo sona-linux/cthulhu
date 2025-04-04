@@ -270,6 +270,9 @@ class PluginSystemManager:
             plugin_instance = plugin_class()
             pluginInfo.instance = plugin_instance
 
+            # Ensure plugins have a reference to the app
+            plugin_instance.app = self.getApp()
+            
             if hasattr(plugin_instance, 'set_app'):
                 plugin_instance.set_app(self.getApp())
 
