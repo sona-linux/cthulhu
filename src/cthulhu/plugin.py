@@ -16,6 +16,7 @@ try:
     import pluggy
     cthulhu_hookimpl = pluggy.HookimplMarker("cthulhu")
     PLUGGY_AVAILABLE = True
+    logging.getLogger(__name__).info("Successfully imported pluggy")
 except ImportError:
     # Fallback if pluggy is not available
     def cthulhu_hookimpl(func=None, **kwargs):
@@ -29,7 +30,9 @@ except ImportError:
             return lambda f: f
         return func
     PLUGGY_AVAILABLE = False
-    logging.getLogger(__name__).info("Pluggy not available, plugins will be disabled")
+    logging.getLogger(__name__).warning("Pluggy not available, plugins will be disabled")
+    import traceback
+    logging.getLogger(__name__).debug(traceback.format_exc())
 
 logger = logging.getLogger(__name__)
 

@@ -1,0 +1,7 @@
+[Plugin]
+Name = Cthulhu say hello
+Module = HelloCthulhu
+Description = Startup announcement for Cthulhu
+Authors = Storm Dragon <storm_dragon@stormux.org>
+Version = 1.0
+Category = Interaction

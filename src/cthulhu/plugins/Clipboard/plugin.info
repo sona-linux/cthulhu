@@ -1,0 +1,7 @@
+[Plugin]
+Name = Clipboard
+Module = Clipboard
+Description = Present the content of the current clipboard
+Authors = Storm Dragon <storm_dragon@stormux.org>
+Version = 1.0
+Category = Utilities
