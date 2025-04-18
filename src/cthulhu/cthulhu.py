@@ -121,7 +121,7 @@ class APIHelper:
                 self._gestureBindings[contextName].append(binding)
             
                 # Register key grab at the system level
-                grab_ids = cthulhu.addKeyGrab(binding)
+                grab_ids = self.app.addKeyGrab(binding)
             
                 # For later removal
                 if grab_ids:
