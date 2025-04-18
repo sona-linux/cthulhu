@@ -24,4 +24,4 @@
 # Original source: https://gitlab.gnome.org/GNOME/orca
 
 version = "2025.04.18"
-codeName = "testing"
+codeName = "plugins"
