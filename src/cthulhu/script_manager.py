@@ -321,7 +321,7 @@ class ScriptManager:
     
         # Register plugin keybindings with the new active script
         from . import cthulhu
-        plugin_manager = cthulhu.getPluginSystemManager()
+        plugin_manager = cthulhu.cthulhuApp.getPluginSystemManager()
         if plugin_manager:
             plugin_manager.register_plugin_keybindings_with_active_script()
         
