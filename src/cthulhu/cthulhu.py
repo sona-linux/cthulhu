@@ -114,7 +114,7 @@ class APIHelper:
                 if grab_ids:
                     binding._grab_ids = grab_ids
 
-            _logger.info(f"Created binding: {binding.keysymstring} with modifiers {binding.modifiers}")
+            debug.printMessage(debug.LEVEL_INFO, f"Created binding: {binding.keysymstring} with modifiers {binding.modifiers}", True)
             return binding
 
         return None
