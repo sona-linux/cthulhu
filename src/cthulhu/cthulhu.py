@@ -103,17 +103,17 @@ class APIHelper:
                 # Store binding for later reference
             if contextName not in self._gestureBindings:
                 self._gestureBindings[contextName] = []
-                self._gestureBindings[contextName].append(binding)
+            self._gestureBindings[contextName].append(binding)  # This line should be outside the if block
 
-                # Register key grab at the system level
-                grab_ids = self.app.addKeyGrab(binding)
+            # Register key grab at the system level
+            grab_ids = self.app.addKeyGrab(binding)
 
-                # For later removal
-                if grab_ids:
-                    binding._grab_ids = grab_ids
+            # For later removal
+            if grab_ids:
+                binding._grab_ids = grab_ids
 
-                logger.info(f"Created binding: {binding.keysymstring} with modifiers {binding.modifiers}")
-                return binding
+            logger.info(f"Created binding: {binding.keysymstring} with modifiers {binding.modifiers}")
+            return binding
 
         return None
 
