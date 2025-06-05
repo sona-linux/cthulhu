@@ -49,27 +49,42 @@ class APIHelper:
 
     def registerGestureByString(self, function, name, gestureString, inputEventType='default', normalizer='cthulhu', learnModeEnabled=True, contextName=None):
         """Register a gesture by string."""
+        import logging
+        logger = logging.getLogger(__name__)
+        
+        logger.info(f"=== APIHelper.registerGestureByString called ===")
+        logger.info(f"gestureString: {gestureString}")
+        logger.info(f"name: {name}")
+        logger.info(f"contextName: {contextName}")
+        
         if not gestureString.startswith("kb:"):
+            logger.warning(f"Gesture string doesn't start with 'kb:': {gestureString}")
             return None
 
         # Extract the key portion from the gesture string
         key = gestureString.split(":", 1)[1]
+        logger.info(f"Extracted key: {key}")
 
         # Handle Cthulhu modifier specially
         if "cthulhu+" in key.lower():
             from . import keybindings
             key_parts = key.lower().split("+")
+            logger.info(f"Key parts: {key_parts}")
 
             # Start with the base Cthulhu modifier
             modifiers = keybindings.CTHULHU_MODIFIER_MASK
 
             # Extract the final key (without modifiers)
             final_key = key_parts[-1]
+            logger.info(f"Final key: {final_key}")
 
             # Check for additional modifiers and combine them properly
             if "shift" in key_parts:
                 # Use the pre-defined combined mask rather than trying to OR them
                 modifiers = keybindings.CTHULHU_SHIFT_MODIFIER_MASK
+                logger.info(f"Using CTHULHU_SHIFT_MODIFIER_MASK: {modifiers}")
+            else:
+                logger.info(f"Using CTHULHU_MODIFIER_MASK: {modifiers}")
 
             # Create a keybinding handler
             class GestureHandler:
@@ -79,6 +94,7 @@ class APIHelper:
 
                 def __call__(self, script, inputEvent):
                     try:
+                        logger.info(f"=== DisplayVersion keybinding handler called! ===")
                         return function(script, inputEvent)
                     except Exception as e:
                         import logging
@@ -86,6 +102,7 @@ class APIHelper:
                         return True
 
             handler = GestureHandler(function, name)
+            logger.info(f"Created handler: {handler}")
 
             # Create the binding object regardless of whether there's an active script
             # This allows plugins to define bindings that will work when a script becomes active
@@ -97,25 +114,35 @@ class APIHelper:
                 modifiers,
                 handler)
 
+            logger.info(f"Created binding: keysym={binding.keysymstring}, modifiers={binding.modifiers}, mask={binding.modifier_mask}")
+
             # Store binding for later reference
             if contextName not in self._gestureBindings:
                 self._gestureBindings[contextName] = []
             self._gestureBindings[contextName].append(binding)
+            logger.info(f"Stored binding in context '{contextName}'")
     
             # Only add to active script if one exists
             if cthulhu_state.activeScript:
+                logger.info(f"Adding binding to active script: {cthulhu_state.activeScript}")
                 bindings = cthulhu_state.activeScript.getKeyBindings()
                 bindings.add(binding)
                 
                 # Register key grab at the system level
                 grab_ids = self.app.addKeyGrab(binding)
+                logger.info(f"Key grab IDs: {grab_ids}")
                 
                 # For later removal
                 if grab_ids:
                     binding._grab_ids = grab_ids
+            else:
+                logger.warning("No active script available - binding stored for later registration")
 
             debug.printMessage(debug.LEVEL_INFO, f"Created binding: {binding.keysymstring} with modifiers {binding.modifiers}", True)
+            logger.info("=== APIHelper.registerGestureByString completed ===")
             return binding
+        else:
+            logger.warning(f"Key doesn't contain 'cthulhu+': {key}")
 
         return None
 
