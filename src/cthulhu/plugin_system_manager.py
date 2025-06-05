@@ -185,11 +185,17 @@ class PluginSystemManager:
                 # Check if binding already exists to avoid duplicates
                 if not active_script.getKeyBindings().hasKeyBinding(binding, "keysNoMask"):
                     active_script.getKeyBindings().add(binding)
+                    # Force recalculation of keycode if it wasn't set when device was None
+                    if not binding.keycode and binding.keysymstring:
+                        from . import keybindings
+                        binding.keycode = keybindings.getKeycode(binding.keysymstring)
                     # Register key grab at system level - this was missing!
                     from . import cthulhu
                     grab_ids = cthulhu.addKeyGrab(binding)
                     if grab_ids:
                         binding._grab_ids = grab_ids
+                    else:
+                        logger.warning(f"Failed to create key grab for {binding.keysymstring} - device may not be available")
 
     def _on_settings_changed(self, app=None):
         """Re-register all plugin keybindings when settings change."""
