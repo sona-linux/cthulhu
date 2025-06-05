@@ -323,7 +323,7 @@ class ScriptManager:
         from . import cthulhu
         plugin_manager = cthulhu.cthulhuApp.getPluginSystemManager()
         if plugin_manager:
-            # plugin_manager.register_plugin_keybindings_with_active_script()
+            pass  # plugin_manager.register_plugin_keybindings_with_active_script()
         
         tokens = ["SCRIPT MANAGER: Setting active script to", newScript, "reason:", reason]
         debug.printTokens(debug.LEVEL_INFO, tokens, True)
