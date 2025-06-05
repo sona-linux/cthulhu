@@ -407,6 +407,24 @@ class Script(script.Script):
         for keyBinding in bindings.keyBindings:
             keyBindings.add(keyBinding)
 
+        # Add plugin keybindings from APIHelper storage
+        try:
+            import cthulhu.cthulhu as cthulhu
+            api_helper = cthulhu.getCthulhu()
+            if api_helper and hasattr(api_helper, '_gestureBindings'):
+                with open('/tmp/extension_bindings_debug.log', 'a') as f:
+                    f.write(f"=== Adding plugin bindings in getExtensionBindings() ===\n")
+                    f.write(f"Available contexts: {list(api_helper._gestureBindings.keys())}\n")
+                
+                for context_name, context_bindings in api_helper._gestureBindings.items():
+                    for binding in context_bindings:
+                        keyBindings.add(binding)
+                        with open('/tmp/extension_bindings_debug.log', 'a') as f:
+                            f.write(f"Added plugin binding: {binding.keysymstring} modifiers={binding.modifiers} desc={binding.handler.description}\n")
+        except Exception as e:
+            import cthulhu.debug as debug
+            debug.printMessage(debug.LEVEL_WARNING, f"Failed to add plugin bindings: {e}", True)
+
         return keyBindings
 
     def getKeyBindings(self):

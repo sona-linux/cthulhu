@@ -665,7 +665,7 @@ def loadUserSettings(script=None, inputEvent=None, skipReloadMessage=False):
     _eventManager.activate()
 
     cthulhuApp.getSignalManager().emitSignal('load-setting-begin')
-    cthulhuApp.getPluginSystemManager().register_plugin_keybindings_with_active_script()
+    # cthulhuApp.getPluginSystemManager().register_plugin_keybindings_with_active_script()
 
     cthulhuApp.getSignalManager().emitSignal('load-setting-completed')
 
