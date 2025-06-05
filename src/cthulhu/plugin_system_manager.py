@@ -182,7 +182,14 @@ class PluginSystemManager:
             bindings = plugin.get_bindings()
             for binding in bindings.keyBindings:
                 logger.info(f"Adding binding: {binding.keysymstring} with modifiers {binding.modifiers}")
-                active_script.getKeyBindings().add(binding)
+                # Check if binding already exists to avoid duplicates
+                if not active_script.getKeyBindings().hasKeyBinding(binding, "keysNoMask"):
+                    active_script.getKeyBindings().add(binding)
+                    # Register key grab at system level - this was missing!
+                    from . import cthulhu
+                    grab_ids = cthulhu.addKeyGrab(binding)
+                    if grab_ids:
+                        binding._grab_ids = grab_ids
 
     def _on_settings_changed(self, app=None):
         """Re-register all plugin keybindings when settings change."""
