@@ -23,5 +23,5 @@
 # Fork of Orca Screen Reader (GNOME)
 # Original source: https://gitlab.gnome.org/GNOME/orca
 
-version = "2025.04.04"
-codeName = "testing"
+version = "2025.06.05"
+codeName = "plugins"
