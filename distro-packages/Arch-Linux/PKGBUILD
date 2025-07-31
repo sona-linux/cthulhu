@@ -2,36 +2,53 @@
 
 pkgname=cthulhu
 pkgver=2025.07.01
-pkgrel=1
-pkgdesc="Screen reader for individuals who are blind or visually impaired forked from Orca"
+pkgrel=2
+pkgdesc="Desktop-agnostic screen reader with plugin system, forked from Orca"
 url="https://git.stormux.org/storm/cthulhu"
 arch=(any)
 license=(LGPL)
 depends=(
+  # Core AT-SPI accessibility 
   at-spi2-core
-  brltty
+  python-atspi
   gobject-introspection-runtime
-  gsettings-desktop-schemas
+  python-gobject
+  python-cairo
+  gtk3
+  
+  # Audio and speech
+  speech-dispatcher
   gstreamer
   gst-plugins-base # playbin, audiotestsrc, basic decoders
   gst-plugins-good # pulsesink, more decoders
-  gtk3
-  hicolor-icon-theme
+  
+  # Braille support
+  brltty
   liblouis
+  
+  # Plugin system and D-Bus remote control
+  python-pluggy
+  python-dasbus
   libpeas
+  
+  # Desktop integration
+  gsettings-desktop-schemas
+  hicolor-icon-theme
   libwnck3
   pango
+  
+  # System utilities
   python
-  python-atspi
-  python-cairo
-  python-gobject
-  python-pluggy
   python-setproctitle
-  python-dasbus
-  socat
-  speech-dispatcher
+  socat # for self-voicing feature
   xorg-xkbcomp
   xorg-xmodmap
+)
+optdepends=(
+  'espeak-ng: Alternative TTS engine'
+  'festival: Alternative TTS engine' 
+  'flite: Lightweight TTS engine'
+  'espeak: Legacy TTS engine'
 )
 makedepends=(
   git
