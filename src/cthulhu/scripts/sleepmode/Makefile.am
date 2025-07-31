@@ -3,4 +3,4 @@ cthulhu_python_PYTHON = \
 	script.py \
 	script_utilities.py
 
-cthulhu_pythondir=$(pkgpythondir)/scripts/terminal
+cthulhu_pythondir=$(pkgpythondir)/scripts/sleepmode

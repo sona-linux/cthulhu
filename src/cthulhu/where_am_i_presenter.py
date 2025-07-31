@@ -486,8 +486,11 @@ class WhereAmIPresenter:
         script.presentationInterrupt()
         return self._do_where_am_i(script, event, False)
 
-_presenter = WhereAmIPresenter()
+_presenter = None
 def getPresenter():
     """Returns the Where Am I Presenter"""
-
+    
+    global _presenter
+    if _presenter is None:
+        _presenter = WhereAmIPresenter()
     return _presenter

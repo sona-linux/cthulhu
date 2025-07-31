@@ -552,8 +552,11 @@ class SpeechAndVerbosityManager:
         script.presentMessage(msg)
         return True
 
-_manager = SpeechAndVerbosityManager()
+_manager = None
 def getManager():
     """Returns the Speech and Verbosity Manager"""
-
+    
+    global _manager
+    if _manager is None:
+        _manager = SpeechAndVerbosityManager()
     return _manager

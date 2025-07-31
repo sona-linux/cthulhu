@@ -351,8 +351,11 @@ class CommandListGUI:
         self._gui.present_with_time(time_stamp)
 
 
-_presenter = LearnModePresenter()
+_presenter = None
 def getPresenter():
     """Returns the Learn Mode Presenter"""
-
+    
+    global _presenter
+    if _presenter is None:
+        _presenter = LearnModePresenter()
     return _presenter

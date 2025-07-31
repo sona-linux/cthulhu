@@ -36,8 +36,11 @@ import cthulhu.scripts.default as default
 import cthulhu.input_event as input_event
 import cthulhu.keybindings as keybindings
 import cthulhu.messages as messages
+import cthulhu.script_manager as script_manager
 from cthulhu.ax_object import AXObject
 from cthulhu.ax_utilities import AXUtilities
+
+_scriptManager = script_manager.getManager()
 
 class Script(default.Script):
     """The sleep-mode script."""
@@ -57,7 +60,9 @@ class Script(default.Script):
 
         # Present sleep mode status
         self.clearBraille()
-        self.presentMessage(messages.SLEEP_MODE_ENABLED_FOR % AXObject.get_name(self.app))
+        app_name = AXObject.get_name(self.app) if self.app else "unknown application"
+        message = messages.SLEEP_MODE_ENABLED_FOR % app_name
+        self.presentMessage(message)
 
     def deactivate(self):
         """Called when this script is deactivated."""
@@ -214,3 +219,7 @@ class Script(default.Script):
     def onWindowDeactivated(self, event):
         msg = "SLEEP MODE: Ignoring event."
         debug.printMessage(debug.LEVEL_INFO, msg, True)
+
+def getScript(app):
+    """Returns the script for the given application."""
+    return Script(app)

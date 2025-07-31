@@ -35,6 +35,8 @@ __license__   = "LGPL"
 
 import faulthandler
 
+from . import dbus_service
+
 class APIHelper:
     """Helper class for plugin API interactions, including keybindings."""
 
@@ -208,7 +210,8 @@ from . import sound
 from . import mouse_review
 from .ax_object import AXObject
 from .ax_utilities import AXUtilities
-from .input_event import BrailleEvent
+# Lazy import to avoid circular dependency
+# from .input_event import BrailleEvent
 from . import cmdnames
 from . import plugin_system_manager  # This will now be your pluggy-based implementation
 from . import guilabels
@@ -412,6 +415,8 @@ def _processBrailleEvent(event):
 
     # Braille key presses always interrupt speech.
     #
+    # Lazy import to avoid circular dependency
+    from .input_event import BrailleEvent
     event = BrailleEvent(event)
     if event.event['command'] not in braille.dontInteruptSpeechKeys:
         speech.stop()
@@ -801,6 +806,10 @@ def init():
         signal.signal(signal.SIGALRM, settings.timeoutCallback)
         signal.alarm(settings.timeoutTime)
 
+    # Activate settings manager before loading user settings
+    debug.printMessage(debug.LEVEL_INFO, 'CTHULHU: Activating settings manager', True)
+    _settingsManager.activate()
+
     loadUserSettings()
 
     if settings.timeoutCallback and (settings.timeoutTime > 0):
@@ -816,6 +825,16 @@ def init():
     debug.printMessage(debug.LEVEL_INFO, 'CTHULHU: Initialized', True)
 
     return True
+
+def _start_dbus_service():
+    """Starts the D-Bus remote controller service in an idle callback."""
+    debug.printMessage(debug.LEVEL_INFO, 'CTHULHU: Starting D-Bus remote controller', True)
+    try:
+        dbus_service.get_remote_controller().start()
+    except Exception as e:
+        msg = f"CTHULHU: Failed to start D-Bus service: {e}"
+        debug.printMessage(debug.LEVEL_SEVERE, msg, True)
+    return False  # Remove the idle callback
 
 def start():
     """Starts Cthulhu."""
@@ -848,6 +867,10 @@ def start():
     debug.printMessage(debug.LEVEL_INFO, msg, True)
 
     debug.printMessage(debug.LEVEL_INFO, 'CTHULHU: Starting Atspi main event loop', True)
+    
+    # Start D-Bus remote controller service after ATSPI is ready
+    GObject.idle_add(_start_dbus_service)
+    
     Atspi.event_main()
 
 def die(exitCode=1):
@@ -877,6 +900,10 @@ def shutdown(script=None, inputEvent=None):
     """
 
     debug.printMessage(debug.LEVEL_INFO, 'CTHULHU: Shutting down', True)
+
+    # Shutdown D-Bus remote controller service early
+    debug.printMessage(debug.LEVEL_INFO, 'CTHULHU: Shutting down D-Bus remote controller', True)
+    dbus_service.get_remote_controller().shutdown()
 
     global _initialized
 

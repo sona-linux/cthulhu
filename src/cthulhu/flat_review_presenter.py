@@ -1183,8 +1183,11 @@ class FlatReviewContextGUI:
         self._gui.present_with_time(time_stamp)
 
 
-_presenter = FlatReviewPresenter()
+_presenter = None
 def getPresenter():
     """Returns the Flat Review Presenter"""
-
+    
+    global _presenter
+    if _presenter is None:
+        _presenter = FlatReviewPresenter()
     return _presenter

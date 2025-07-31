@@ -321,8 +321,11 @@ class ObjectNavigator:
         return True
 
 
-_navigator = ObjectNavigator()
+_navigator = None
 def getNavigator():
     """Returns the Object Navigator"""
-
+    
+    global _navigator
+    if _navigator is None:
+        _navigator = ObjectNavigator()
     return _navigator

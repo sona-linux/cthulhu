@@ -31,6 +31,7 @@ cthulhu_python_PYTHON = \
 	common_keyboardmap.py \
 	cthulhuVersion.py \
 	date_and_time_presenter.py \
+	dbus_service.py \
 	debug.py \
 	desktop_keyboardmap.py \
 	dynamic_api_manager.py \

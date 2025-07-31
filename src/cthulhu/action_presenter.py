@@ -178,6 +178,9 @@ class ActionMenu(Gtk.Menu):
         self.popup_at_rect(window, rect, Gdk.Gravity.NORTH_WEST, Gdk.Gravity.NORTH_WEST, event)
 
 
-_presenter = ActionPresenter()
+_presenter = None
 def getPresenter():
+    global _presenter
+    if _presenter is None:
+        _presenter = ActionPresenter()
     return _presenter

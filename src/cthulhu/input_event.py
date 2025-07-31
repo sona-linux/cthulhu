@@ -34,6 +34,7 @@ __license__   = "LGPL"
 
 import gi
 gi.require_version("Atspi", "2.0")
+gi.require_version("Gdk", "3.0")
 from gi.repository import Atspi
 
 import math
@@ -55,6 +56,7 @@ from .ax_utilities import AXUtilities
 KEYBOARD_EVENT     = "keyboard"
 BRAILLE_EVENT      = "braille"
 MOUSE_BUTTON_EVENT = "mouse:button"
+REMOTE_CONTROLLER_EVENT = "remote controller"
 
 class InputEvent:
 
@@ -1057,6 +1059,13 @@ class MouseButtonEvent(InputEvent):
                 return
 
         self._clickCount = 1
+
+
+class RemoteControllerEvent(InputEvent):
+    """A simple input event whose main purpose is identification of the origin."""
+
+    def __init__(self):
+        super().__init__(REMOTE_CONTROLLER_EVENT)
 
 
 class InputEventHandler:

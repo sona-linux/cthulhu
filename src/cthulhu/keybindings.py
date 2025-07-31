@@ -32,10 +32,10 @@ __date__      = "$Date$"
 __copyright__ = "Copyright (c) 2005-2008 Sun Microsystems Inc."
 __license__   = "LGPL"
 
-from gi.repository import Gdk
-
 import gi
+gi.require_version('Gdk', '3.0')
 gi.require_version('Atspi', '2.0') 
+from gi.repository import Gdk
 from gi.repository import Atspi
 
 import functools

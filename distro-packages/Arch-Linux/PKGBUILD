@@ -27,6 +27,7 @@ depends=(
   python-gobject
   python-pluggy
   python-setproctitle
+  python-dasbus
   socat
   speech-dispatcher
   xorg-xkbcomp

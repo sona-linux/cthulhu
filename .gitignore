@@ -39,6 +39,15 @@ bld
 patch.*
 [0-9][0-9][0-9][0-9][-]*
 
+# Generated Python files
+src/cthulhu/cthulhu_bin.py
+src/cthulhu/cthulhu_i18n.py
+src/cthulhu/cthulhu_platform.py
+
+# Python bytecode
+*.pyc
+__pycache__/
+
 # /help
 /help/*.omf
 /help/*/*.page

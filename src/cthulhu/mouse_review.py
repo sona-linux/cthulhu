@@ -675,6 +675,9 @@ class MouseReviewer:
         debug.printMessage(debug.LEVEL_INFO, msg, False)
 
 
-_reviewer = MouseReviewer()
+_reviewer = None
 def getReviewer():
+    global _reviewer
+    if _reviewer is None:
+        _reviewer = MouseReviewer()
     return _reviewer
