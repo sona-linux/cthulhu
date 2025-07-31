@@ -48,6 +48,16 @@ src/cthulhu/cthulhu_platform.py
 *.pyc
 __pycache__/
 
+# Local build directory and artifacts
+local-build/
+debug-*.out
+*.gmo
+*.pot
+
+# Translation files
+po/stamp-po
+po/insert-header.sed
+
 # /help
 /help/*.omf
 /help/*/*.page
