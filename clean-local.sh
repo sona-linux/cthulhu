@@ -57,14 +57,17 @@ uninstall_local() {
         # Remove Python modules
         rm -rf "${LOCAL_PREFIX}/lib/python"*/site-packages/cthulhu*
         
-        # Remove data files but preserve user settings
+        # Remove data files but preserve user settings and UI files
         if [[ -d "${LOCAL_PREFIX}/share/cthulhu" ]]; then
-            # Backup user settings if they exist
+            # Backup user settings and UI files if they exist
             if [[ -f "${LOCAL_PREFIX}/share/cthulhu/user-settings.conf" ]]; then
                 cp "${LOCAL_PREFIX}/share/cthulhu/user-settings.conf" /tmp/cthulhu-user-settings.backup
             fi
             if [[ -f "${LOCAL_PREFIX}/share/cthulhu/cthulhu-customizations.py" ]]; then
                 cp "${LOCAL_PREFIX}/share/cthulhu/cthulhu-customizations.py" /tmp/cthulhu-customizations.backup
+            fi
+            if [[ -d "${LOCAL_PREFIX}/share/cthulhu/ui" ]]; then
+                cp -r "${LOCAL_PREFIX}/share/cthulhu/ui" /tmp/cthulhu-ui.backup
             fi
             
             # Remove the directory
@@ -77,6 +80,9 @@ uninstall_local() {
             fi
             if [[ -f /tmp/cthulhu-customizations.backup ]]; then
                 mv /tmp/cthulhu-customizations.backup "${LOCAL_PREFIX}/share/cthulhu/cthulhu-customizations.py"
+            fi
+            if [[ -d /tmp/cthulhu-ui.backup ]]; then
+                mv /tmp/cthulhu-ui.backup "${LOCAL_PREFIX}/share/cthulhu/ui"
             fi
         fi
         
