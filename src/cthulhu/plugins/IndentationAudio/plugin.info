@@ -1,9 +1,8 @@
-[Core]
-Name = IndentationAudio
-Module = IndentationAudio
-
-[Documentation]
-Description = Provides audio feedback for indentation level changes when navigating code or text
-Author = Stormux
-Version = 1.0.0
-Website = https://git.stormux.org/storm/cthulhu
+name = IndentationAudio
+version = 1.0.0
+description = Provides audio feedback for indentation level changes when navigating code or text
+authors = Stormux <storm_dragon@stormux.org>
+website = https://git.stormux.org/storm/cthulhu
+copyright = Copyright 2025
+builtin = false
+hidden = false

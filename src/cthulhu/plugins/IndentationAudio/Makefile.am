@@ -1,10 +1,6 @@
-indentationaudio_PYTHON = \
+cthulhu_python_PYTHON = \
 	__init__.py \
+	plugin.info \
 	plugin.py
 
-indentationaudiodir = $(pkgdatadir)/cthulhu/plugins/IndentationAudio
-
-indentationaudio_DATA = \
-	plugin.info
-
-EXTRA_DIST = $(indentationaudio_DATA)
+cthulhu_pythondir=$(pkgpythondir)/plugins/IndentationAudio
