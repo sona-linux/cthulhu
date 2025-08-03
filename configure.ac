@@ -133,6 +133,7 @@ src/cthulhu/scripts/toolkits/Qt/Makefile
 src/cthulhu/scripts/toolkits/WebKitGtk/Makefile
 src/cthulhu/scripts/toolkits/gtk/Makefile
 src/cthulhu/plugins/Makefile
+src/cthulhu/plugins/AIAssistant/Makefile
 src/cthulhu/plugins/ByeCthulhu/Makefile
 src/cthulhu/plugins/HelloCthulhu/Makefile
 src/cthulhu/plugins/Clipboard/Makefile

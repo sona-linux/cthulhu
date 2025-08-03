@@ -1815,6 +1815,10 @@ class CthulhuSetupGUI(cthulhu_gtkbuilder.GtkBuilderWrapper):
         self.__initProfileCombo()
         if self.script.app:
             self.get_widget('profilesFrame').set_sensitive(False)
+            
+        # AI Assistant settings
+        #
+        self._initAIState()
 
     def __initProfileCombo(self):
         """Adding available profiles and setting active as the active one"""
@@ -1841,6 +1845,66 @@ class CthulhuSetupGUI(cthulhu_gtkbuilder.GtkBuilderWrapper):
     def __getAvailableProfiles(self):
         """Get available user profiles."""
         return _settingsManager.availableProfiles()
+
+    def _initAIState(self):
+        """Initialize AI Assistant tab widgets with current settings."""
+        prefs = self.prefsDict
+        
+        # Store widget references
+        self.enableAICheckButton = self.get_widget("enableAICheckButton")
+        self.aiProviderCombo = self.get_widget("aiProviderCombo")
+        self.aiApiKeyEntry = self.get_widget("aiApiKeyEntry")
+        self.aiOllamaModelEntry = self.get_widget("aiOllamaModelEntry")
+        self.aiConfirmationCheckButton = self.get_widget("aiConfirmationCheckButton")
+        self.aiScreenshotQualityCombo = self.get_widget("aiScreenshotQualityCombo")
+        
+        # Set enable AI checkbox
+        enabled = prefs.get("aiAssistantEnabled", settings.aiAssistantEnabled)
+        self.enableAICheckButton.set_active(enabled)
+        
+        # Set provider combo
+        provider = prefs.get("aiProvider", settings.aiProvider)
+        providerIndex = 0  # Default to Claude
+        if provider == settings.AI_PROVIDER_CHATGPT:
+            providerIndex = 1
+        elif provider == settings.AI_PROVIDER_GEMINI:
+            providerIndex = 2
+        elif provider == settings.AI_PROVIDER_OLLAMA:
+            providerIndex = 3
+        self.aiProviderCombo.set_active(providerIndex)
+        
+        # Set API key file
+        apiKeyFile = prefs.get("aiApiKeyFile", settings.aiApiKeyFile)
+        self.aiApiKeyEntry.set_text(apiKeyFile)
+        
+        # Set Ollama model
+        ollamaModel = prefs.get("aiOllamaModel", settings.aiOllamaModel)
+        self.aiOllamaModelEntry.set_text(ollamaModel)
+        
+        # Set confirmation checkbox
+        confirmationRequired = prefs.get("aiConfirmationRequired", settings.aiConfirmationRequired)
+        self.aiConfirmationCheckButton.set_active(confirmationRequired)
+        
+        # Set screenshot quality combo
+        quality = prefs.get("aiScreenshotQuality", settings.aiScreenshotQuality)
+        qualityIndex = 1  # Default to medium
+        if quality == settings.AI_SCREENSHOT_QUALITY_LOW:
+            qualityIndex = 0
+        elif quality == settings.AI_SCREENSHOT_QUALITY_HIGH:
+            qualityIndex = 2
+        self.aiScreenshotQualityCombo.set_active(qualityIndex)
+        
+        # Enable/disable controls based on AI enabled state
+        self._updateAIControlsState(enabled)
+        
+    def _updateAIControlsState(self, enabled):
+        """Enable or disable AI controls based on AI enabled state."""
+        self.aiProviderCombo.set_sensitive(enabled)
+        self.aiApiKeyEntry.set_sensitive(enabled)
+        self.aiOllamaModelEntry.set_sensitive(enabled)
+        self.aiConfirmationCheckButton.set_sensitive(enabled)
+        self.aiScreenshotQualityCombo.set_sensitive(enabled)
+        self.get_widget("aiApiKeyBrowseButton").set_sensitive(enabled)
 
     def _updateCthulhuModifier(self):
         combobox = self.get_widget("cthulhuModifierComboBox")
@@ -3573,4 +3637,85 @@ class CthulhuSetupGUI(cthulhu_gtkbuilder.GtkBuilderWrapper):
         self._populateKeyBindings()
 
         self.__initProfileCombo()
+        
+    # AI Assistant signal handlers
+    
+    def enableAIToggled(self, widget):
+        """Enable AI Assistant checkbox toggled handler"""
+        enabled = widget.get_active()
+        self.prefsDict["aiAssistantEnabled"] = enabled
+        self._updateAIControlsState(enabled)
+        
+        # Auto-enable/disable the AIAssistant plugin based on preference
+        self._updateAIPluginState(enabled)
+    
+    def aiProviderChanged(self, widget):
+        """AI Provider combo box changed handler"""
+        providers = [settings.AI_PROVIDER_CLAUDE, settings.AI_PROVIDER_CHATGPT, 
+                    settings.AI_PROVIDER_GEMINI, settings.AI_PROVIDER_OLLAMA]
+        activeIndex = widget.get_active()
+        if 0 <= activeIndex < len(providers):
+            self.prefsDict["aiProvider"] = providers[activeIndex]
+    
+    def aiApiKeyChanged(self, widget):
+        """AI API key file entry changed handler"""
+        self.prefsDict["aiApiKeyFile"] = widget.get_text()
+    
+    def aiOllamaModelChanged(self, widget):
+        """AI Ollama model entry changed handler"""
+        self.prefsDict["aiOllamaModel"] = widget.get_text()
+    
+    def aiApiKeyBrowseClicked(self, widget):
+        """AI API key browse button clicked handler"""
+        dialog = Gtk.FileChooserDialog(
+            title="Select API Key File",
+            parent=self,
+            action=Gtk.FileChooserAction.OPEN
+        )
+        dialog.add_buttons(
+            Gtk.STOCK_CANCEL, Gtk.ResponseType.CANCEL,
+            Gtk.STOCK_OPEN, Gtk.ResponseType.OK
+        )
+        
+        response = dialog.run()
+        if response == Gtk.ResponseType.OK:
+            filename = dialog.get_filename()
+            self.aiApiKeyEntry.set_text(filename)
+            self.prefsDict["aiApiKeyFile"] = filename
+        
+        dialog.destroy()
+    
+    def aiConfirmationToggled(self, widget):
+        """AI confirmation required checkbox toggled handler"""
+        self.prefsDict["aiConfirmationRequired"] = widget.get_active()
+    
+    def aiScreenshotQualityChanged(self, widget):
+        """AI screenshot quality combo box changed handler"""
+        qualities = [settings.AI_SCREENSHOT_QUALITY_LOW, 
+                    settings.AI_SCREENSHOT_QUALITY_MEDIUM,
+                    settings.AI_SCREENSHOT_QUALITY_HIGH]
+        activeIndex = widget.get_active()
+        if 0 <= activeIndex < len(qualities):
+            self.prefsDict["aiScreenshotQuality"] = qualities[activeIndex]
+    
+    def _updateAIPluginState(self, enabled):
+        """Enable or disable the AIAssistant plugin in activePlugins list."""
+        try:
+            activePlugins = self.prefsDict.get("activePlugins", settings.activePlugins[:])
+            
+            if enabled:
+                # Add AIAssistant to active plugins if not already there
+                if "AIAssistant" not in activePlugins:
+                    activePlugins.insert(0, "AIAssistant")  # Add at beginning for priority
+                    self.prefsDict["activePlugins"] = activePlugins
+                    print(f"DEBUG: Added AIAssistant to activePlugins: {activePlugins}")
+            else:
+                # Remove AIAssistant from active plugins
+                if "AIAssistant" in activePlugins:
+                    activePlugins.remove("AIAssistant")
+                    self.prefsDict["activePlugins"] = activePlugins
+                    print(f"DEBUG: Removed AIAssistant from activePlugins: {activePlugins}")
+                    
+        except Exception as e:
+            print(f"DEBUG: Error updating AI plugin state: {e}")
 
