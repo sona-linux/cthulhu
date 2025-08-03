@@ -66,13 +66,40 @@ Keep descriptions concise but informative."""
 Be specific and actionable in your responses."""
 
         elif task_type == "action":
-            return base_prompt + """Your task: Analyze the user's action request and suggest specific steps to accomplish it. Consider:
-- Current focus and context
-- Available UI elements that can accomplish the task
-- Safest and most efficient approach
-- Any potential risks or confirmations needed
+            return base_prompt + """Your task: I WILL EXECUTE THE ACTION IMMEDIATELY - provide the structured response format only.
 
-Provide step-by-step instructions that can be executed via accessibility APIs."""
+🚨 CRITICAL RULES:
+- I am the action execution system - I WILL perform the action, not give instructions
+- NEVER provide programming code, implementation steps, or "how to" instructions  
+- NEVER mention ASCII codes, KEY_DOWN events, or technical implementation details
+- Always use ACTION TYPE: COPY, TYPE, CLICK, SCROLL, or NAVIGATE
+- Be direct about what I will do
+
+STRICT ACTION TYPE MAPPING:
+- "find [element] and enter [text]" → ACTION TYPE: TYPE (I will locate element and type text)
+- "type [text]" → ACTION TYPE: TYPE (I will type the specified text)
+- "copy [text] to clipboard" → ACTION TYPE: COPY (I will copy to clipboard)
+- "click [element]" → ACTION TYPE: CLICK (I will click the element)
+
+MANDATORY RESPONSE FORMAT:
+
+**ACTION ANALYSIS**: I will [specific action] 
+**TARGET ELEMENT**: [element description]
+**ACTION TYPE**: [TYPE/COPY/CLICK/SCROLL/NAVIGATE]
+**SAFETY CHECK**: [any concerns]  
+**STEP-BY-STEP**: What I will execute (NO CODE, NO IMPLEMENTATION DETAILS)
+
+Example for "find edit box and enter text":
+**ACTION ANALYSIS**: I will locate the edit box and type the specified text into it
+**TARGET ELEMENT**: Text input field ("What's on your mind?" edit box)
+**ACTION TYPE**: TYPE
+**SAFETY CHECK**: This will input text into the focused text field
+**STEP-BY-STEP**: 
+1. Locate the edit box in the interface
+2. Focus on the edit box
+3. Type the requested text into the field
+
+🚨 NEVER GIVE PROGRAMMING CODE OR TECHNICAL INSTRUCTIONS"""
 
         return base_prompt
 
@@ -188,6 +215,118 @@ class ClaudeProvider(AIProvider):
             return error_msg
 
 
+class ClaudeCodeProvider(AIProvider):
+    """Claude Code CLI provider - uses installed Claude Code application."""
+    
+    def __init__(self, **kwargs):
+        super().__init__(**kwargs)  
+        # No API key needed - uses Claude Code CLI directly
+        
+    def describe_screen(self, screenshot_data, accessibility_data):
+        """Generate a description using Claude Code CLI."""
+        try:
+            prompt = self._build_prompt("describe", None, accessibility_data)
+            return self._call_claude_code(prompt)
+        except Exception as e:
+            logger.error(f"Claude Code describe error: {e}")
+            return f"Error getting screen description: {e}"
+            
+    def answer_question(self, question, screenshot_data, accessibility_data):
+        """Answer a question using Claude Code CLI."""
+        try:
+            prompt = self._build_prompt("question", question, accessibility_data)
+            return self._call_claude_code(prompt)
+        except Exception as e:
+            logger.error(f"Claude Code question error: {e}")
+            return f"Error answering question: {e}"
+            
+    def suggest_actions(self, request, screenshot_data, accessibility_data):
+        """Suggest actions using Claude Code CLI."""
+        try:
+            prompt = self._build_prompt("action", request, accessibility_data)
+            return self._call_claude_code(prompt)
+        except Exception as e:
+            logger.error(f"Claude Code action error: {e}")
+            return f"Error suggesting actions: {e}"
+            
+    def _build_prompt(self, task_type, user_input, accessibility_data):
+        """Build the complete prompt for Claude Code."""
+        import json
+        
+        system_prompt = self._get_system_prompt(task_type)
+        
+        prompt = f"{system_prompt}\n\nCurrent accessibility information:\n```json\n{json.dumps(accessibility_data, indent=2)}\n```\n\n"
+        
+        if task_type == "describe":
+            prompt += "Please describe what's on this screen."
+        elif task_type == "question":
+            prompt += f"User question: {user_input}"
+        elif task_type == "action":
+            prompt += f"User wants to: {user_input}\n\nProvide the action analysis in the required format."
+            
+        return prompt
+        
+    def _call_claude_code(self, prompt):
+        """Call Claude Code CLI with the prompt."""
+        import subprocess
+        
+        try:
+            # Call Claude Code CLI with the prompt directly
+            result = subprocess.run(
+                ['claude', '--print', '--output-format', 'text', prompt],
+                capture_output=True,
+                text=True,
+                timeout=60
+            )
+            
+            if result.returncode == 0:
+                return result.stdout.strip()
+            else:
+                error_msg = f"Claude Code CLI error: {result.stderr}"
+                logger.error(error_msg)
+                return error_msg
+                
+        except subprocess.TimeoutExpired:
+            error_msg = "Claude Code CLI timed out"
+            logger.error(error_msg)
+            return error_msg
+        except Exception as e:
+            error_msg = f"Error calling Claude Code CLI: {e}"
+            logger.error(error_msg)
+            return error_msg
+    
+    def _get_system_prompt(self, task_type):
+        """Get system prompt for Claude Code."""
+        base_prompt = """You are Claude Code helping a screen reader user navigate and interact with computer applications. You have expert understanding of terminal commands, programming, and accessibility.
+
+The user is using the Cthulhu screen reader and cannot see the screen visually. Provide expert technical assistance.
+
+"""
+        
+        if task_type == "action":
+            return base_prompt + """CRITICAL: I WILL EXECUTE THE ACTION IMMEDIATELY.
+
+🚨 EXPERT COMMAND UNDERSTANDING:
+- "type echo 'hello world'" → Extract exactly: echo 'hello world'
+- "run ls -la" → Extract exactly: ls -la  
+- "execute ./configure --prefix=/usr" → Extract exactly: ./configure --prefix=/usr
+
+MANDATORY FORMAT:
+**ACTION ANALYSIS**: I will [specific action]
+**TARGET ELEMENT**: [element description] 
+**ACTION TYPE**: [TYPE/COPY/CLICK/SCROLL/NAVIGATE]
+**SAFETY CHECK**: [assessment]
+**STEP-BY-STEP**: What I will execute"""
+
+        elif task_type == "describe":
+            return base_prompt + "Provide technical descriptions focusing on development tools, terminals, and accessibility elements."
+
+        elif task_type == "question":
+            return base_prompt + "Answer with expert technical knowledge about programming, terminals, and system operations."
+
+        return base_prompt
+
+
 class OllamaProvider(AIProvider):
     """Ollama local AI provider."""
     
@@ -279,6 +418,8 @@ def create_provider(provider_type, **kwargs):
     """Factory function to create AI providers."""
     if provider_type == "claude":
         return ClaudeProvider(**kwargs)
+    elif provider_type == "claude_code":
+        return ClaudeCodeProvider(**kwargs)
     elif provider_type == "ollama":
         return OllamaProvider(**kwargs)
     else:

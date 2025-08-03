@@ -3458,10 +3458,11 @@
                     <property name="can_focus">False</property>
                     <property name="hexpand">True</property>
                     <items>
+                      <item translatable="yes">Claude Code (Enhanced)</item>
                       <item translatable="yes">Claude (Anthropic)</item>
                       <item translatable="yes">ChatGPT (OpenAI)</item>
                       <item translatable="yes">Gemini (Google)</item>
-                      <item translatable="yes">Ollama (Local)</item>
+                      <item translatable="yes">Ollama (Local - Free)</item>
                     </items>
                     <signal name="changed" handler="aiProviderChanged" swapped="no"/>
                   </object>
@@ -3504,13 +3505,14 @@
                       </packing>
                     </child>
                     <child>
-                      <object class="GtkButton" id="aiApiKeyBrowseButton">
-                        <property name="label" translatable="yes">_Browse...</property>
+                      <object class="GtkButton" id="aiGetClaudeKeyButton">
+                        <property name="label" translatable="yes">Get _Claude API Key</property>
                         <property name="visible">True</property>
                         <property name="can_focus">True</property>
                         <property name="receives_default">True</property>
                         <property name="use_underline">True</property>
-                        <signal name="clicked" handler="aiApiKeyBrowseClicked" swapped="no"/>
+                        <property name="tooltip_text" translatable="yes">Open browser to get Claude API key and save automatically</property>
+                        <signal name="clicked" handler="aiGetClaudeKeyClicked" swapped="no"/>
                       </object>
                       <packing>
                         <property name="expand">False</property>

@@ -1,7 +1,7 @@
 # Maintainer: Storm Dragon <storm_dragon@stormux.org>
 
 pkgname=cthulhu
-pkgver=2025.08.02
+pkgver=2025.08.03
 pkgrel=1
 pkgdesc="Desktop-agnostic screen reader with plugin system, forked from Orca"
 url="https://git.stormux.org/storm/cthulhu"
@@ -31,9 +31,10 @@ depends=(
   python-dasbus
   libpeas
   
-  # AI Assistant dependencies (for screenshots and HTTP requests)
+  # AI Assistant dependencies (for screenshots, HTTP requests, and actions)
   python-pillow
   python-requests
+  python-pyautogui
   
   # Desktop integration
   gsettings-desktop-schemas

@@ -198,6 +198,7 @@ CHAT_SPEAK_FOCUSED_CHANNEL = 2
 
 # AI Assistant constants
 AI_PROVIDER_CLAUDE = "claude"
+AI_PROVIDER_CLAUDE_CODE = "claude_code"
 AI_PROVIDER_CHATGPT = "chatgpt"
 AI_PROVIDER_GEMINI = "gemini" 
 AI_PROVIDER_OLLAMA = "ollama"
@@ -435,7 +436,7 @@ activePlugins = ['AIAssistant', 'DisplayVersion', 'PluginManager', 'HelloCthulhu
 
 # AI Assistant settings (disabled by default for opt-in behavior)
 aiAssistantEnabled = False
-aiProvider = AI_PROVIDER_CLAUDE
+aiProvider = AI_PROVIDER_CLAUDE_CODE
 aiApiKeyFile = ""
 aiOllamaModel = "llama3.2-vision"
 aiConfirmationRequired = True

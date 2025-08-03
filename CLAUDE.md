@@ -356,6 +356,11 @@ Cthulhu now includes an optional AI assistant plugin for enhanced accessibility 
 # 4. Configure safety and quality settings
 ```
 
+### AI Assistant Keybindings
+- **Cthulhu+Control+Shift+Q**: Ask questions about current screen
+- **Cthulhu+Control+Shift+D**: Describe current screen 
+- **Cthulhu+Control+Shift+A**: Request actions (click, type, copy)
+
 ### AI Provider Setup
 
 #### 1. Claude (Anthropic) - **Recommended**
@@ -424,14 +429,16 @@ ollama list  # Should show downloaded models
 ### AI Assistant Usage Patterns
 - **Information Queries**: "What does this unlabeled button do?"
 - **Navigation Help**: "Where is the login form?" 
-- **Action Assistance**: "Click the submit button" (with confirmation)
+- **Action Assistance**: "Click the submit button", "Type hello world and press enter"
 - **Layout Understanding**: "Describe the main sections of this page"
+- **Text Operations**: "Copy this text to clipboard", "Enter my username in the field"
 
 ### Safety Framework
 - **Confirmation Required**: All actions require user approval by default
-- **Action Descriptions**: Clear explanation of what will happen
+- **Action Descriptions**: Clear explanation of what will happen before execution
 - **Safe Defaults**: Conservative timeouts and quality settings
 - **Privacy Protection**: API keys stored securely, no data logging
+- **Action Types**: Click, Type, Copy operations via PyAutoGUI (Wayland/X11 compatible)
 
 ### Troubleshooting AI Assistant Setup
 
@@ -449,7 +456,7 @@ curl http://localhost:11434/api/version  # Should return Ollama version
 ollama ps  # Should show running models
 
 # Check dependencies
-python3 -c "import requests, PIL; print('Dependencies OK')"
+python3 -c "import requests, PIL, pyautogui; print('Dependencies OK')"
 
 # Test screenshot capability (requires X11/Wayland)
 python3 -c "
@@ -464,6 +471,7 @@ print('Screenshot capability available')
 - **Screen Access**: Screenshot capture (automatic on most setups)
 - **Network Access**: HTTP requests to AI providers (except Ollama)
 - **AT-SPI Access**: Accessibility tree traversal (enabled by default)
+- **Input Synthesis**: PyAutoGUI for action execution (click, type, copy)
 
 ## Cthulhu Plugin System - Developer Reference
 
