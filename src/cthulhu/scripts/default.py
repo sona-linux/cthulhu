@@ -723,12 +723,9 @@ class Script(script.Script):
         self.speechAndVerbosityManager.update_punctuation_level()
         self.speechAndVerbosityManager.update_capitalization_style()
 
-        # Gtk 4 requrns "GTK", while older versions return "gtk"
-        # TODO: move this to a toolkit-specific script
-        if self.app is not None and self.app.toolkitName == "GTK" and self.app.toolkitVersion > "4":
-            cthulhu.setKeyHandling(True)
-        else:
-            cthulhu.setKeyHandling(False)
+        # Use new InputEventManager for global keyboard capture by default
+        # Only fall back to legacy handling for problematic applications
+        cthulhu.setKeyHandling(True)
 
         self.addKeyGrabs()
 

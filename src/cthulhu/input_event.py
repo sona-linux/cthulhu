@@ -233,31 +233,34 @@ class KeyboardEvent(InputEvent):
                                 Gdk.KEY_Yacute,
                                 Gdk.KEY_yacute]
 
-    def __init__(self, event):
+    def __init__(self, pressed, keycode, keysym, modifiers, text):
         """Creates a new InputEvent of type KEYBOARD_EVENT.
 
         Arguments:
-        - event: the AT-SPI keyboard event
+        - pressed: True if key is pressed, False if released
+        - keycode: hardware keycode
+        - keysym: keysym value
+        - modifiers: modifier mask
+        - text: text representation of the key
         """
 
         super().__init__(KEYBOARD_EVENT)
-        self.id = event.id
-        self.type = event.type
-        self.hw_code = event.hw_code
-        self.modifiers = event.modifiers & Gdk.ModifierType.MODIFIER_MASK
-        if event.modifiers & (1 << Atspi.ModifierType.NUMLOCK):
+        self.id = keysym
+        self.type = Atspi.EventType.KEY_PRESSED_EVENT if pressed else Atspi.EventType.KEY_RELEASED_EVENT
+        self.hw_code = keycode
+        self.modifiers = modifiers & Gdk.ModifierType.MODIFIER_MASK
+        if modifiers & (1 << Atspi.ModifierType.NUMLOCK):
             self.modifiers |= (1 << Atspi.ModifierType.NUMLOCK)
-        self.event_string = event.event_string
-        self.keyval_name = Gdk.keyval_name(event.id)
-        if self.event_string  == "":
+        self.event_string = text
+        self.keyval_name = Gdk.keyval_name(keysym)
+        if self.event_string == "":
             self.event_string = self.keyval_name
-        self.timestamp = event.timestamp
-        self.is_duplicate = self in [cthulhu_state.lastInputEvent,
-                                     cthulhu_state.lastNonModifierKeyEvent]
-        self._script = cthulhu_state.activeScript
+        self.timestamp = time.time() * 1000  # Convert to milliseconds
+        self.is_duplicate = False  # Will be set by InputEventManager
+        self._script = None
         self._app = None
-        self._window = cthulhu_state.activeWindow
-        self._obj = cthulhu_state.locusOfFocus
+        self._window = None
+        self._obj = None
         self._handler = None
         self._consumer = None
         self._should_consume = None
@@ -283,33 +286,26 @@ class KeyboardEvent(InputEvent):
         # trying to heuristically hack around this just by looking at the event
         # is not reliable. Ditto regarding asking Gdk for the numlock state.
         if self.keyval_name.startswith("KP"):
-            if event.modifiers & (1 << Atspi.ModifierType.NUMLOCK):
+            if modifiers & (1 << Atspi.ModifierType.NUMLOCK):
                 self._is_kp_with_numlock = True
 
-        if self._script:
-            self._app = self._script.app
-            if not self._window:
-                cthulhu.setActiveWindow(self._script.utilities.activeWindow())
-                self._window = cthulhu_state.activeWindow
-                tokens = ["INPUT EVENT: Updated window and active window to", self._window]
-                debug.printTokens(debug.LEVEL_INFO, tokens, True)
+        self.keyType = None
+        self.shouldEcho = False
+        
+        # Initialize key type - will be refined later in _finalize_initialization
+        self._finalize_initialization()
 
-        if self._window and self._app != AXObject.get_application(self._window):
-            self._script = script_manager.getManager().getScript(
-                AXObject.get_application(self._window))
-            self._app = self._script.app
-            tokens = ["INPUT EVENT: Updated script to", self._script]
-            debug.printTokens(debug.LEVEL_INFO, tokens, True)
-
+    def _finalize_initialization(self):
+        """Finalize initialization after object creation.
+        This is separated to allow InputEventManager to set additional properties first."""
+        
         if self.is_duplicate:
             KeyboardEvent.duplicateCount += 1
         else:
             KeyboardEvent.duplicateCount = 0
 
-        self.keyType = None
-
-        _isPressed = event.type == Atspi.EventType.KEY_PRESSED_EVENT
-        role = AXObject.get_role(self._obj)
+        _isPressed = self.type == Atspi.EventType.KEY_PRESSED_EVENT
+        role = AXObject.get_role(self._obj) if self._obj else None
         _mayEcho = _isPressed or role == Atspi.Role.TERMINAL
 
         if KeyboardEvent.stickyKeys and not self.isCthulhuModifier() \
@@ -427,8 +423,15 @@ class KeyboardEvent(InputEvent):
             return lastEvent
         return None
 
-    def setClickCount(self):
-        """Updates the count of the number of clicks a user has made."""
+    def setClickCount(self, count=None):
+        """Updates the count of the number of clicks a user has made.
+        
+        If count is provided, sets the click count to that value.
+        Otherwise, calculates the click count based on event timing."""
+
+        if count is not None:
+            self._clickCount = count
+            return
 
         doubleEvent = self._getDoubleClickCandidate()
         if not doubleEvent:
@@ -736,6 +739,43 @@ class KeyboardEvent(InputEvent):
         """Returns the object believed to be associated with this key event."""
 
         return self._obj
+    
+    def setObject(self, obj):
+        """Sets the object believed to be associated with this key event."""
+        
+        self._obj = obj
+    
+    def getWindow(self):
+        """Returns the window associated with this key event."""
+        
+        return self._window
+    
+    def setWindow(self, window):
+        """Sets the window associated with this key event."""
+        
+        self._window = window
+    
+    def getScript(self):
+        """Returns the script associated with this key event."""
+        
+        return self._script
+    
+    def setScript(self, script):
+        """Sets the script associated with this key event."""
+        
+        self._script = script
+        if script:
+            self._app = script.app
+    
+    def getClickCount(self):
+        """Returns the click count for this event."""
+        
+        return self._clickCount
+    
+    def asSingleLineString(self):
+        """Returns a single-line string representation of this event."""
+        
+        return f"KeyboardEvent({self.keyval_name}, pressed={self.isPressedKey()}, modifiers={self.modifiers})"
 
     def getHandler(self):
         """Returns the handler associated with this key event."""

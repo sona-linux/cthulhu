@@ -28,6 +28,7 @@ __copyright__ = "Copyright (c) 2025 Stormux <storm_dragon@stormux.org>"
 __license__   = "LGPL"
 
 import enum
+import inspect
 from typing import Callable
 
 try:
@@ -56,6 +57,7 @@ class HandlerType(enum.Enum):
     """Enumeration of handler types for D-Bus methods."""
 
     COMMAND = enum.auto()
+    PARAMETERIZED_COMMAND = enum.auto()
     GETTER = enum.auto()
     SETTER = enum.auto()
 
@@ -85,6 +87,26 @@ def getter(func):
     func.dbus_getter_description = description
     return func
 
+def parameterized_command(func):
+    """Decorator to mark a method as a D-Bus parameterized command using its docstring.
+
+    Usage:
+        @parameterized_command
+        def get_voices_for_language(
+            self,
+            language,
+            variant='',
+            script=None,
+            event=None,
+            notify_user=False
+        ):
+            '''Returns a list of available voices for the specified language.'''
+            # method implementation
+    """
+    description = func.__doc__ or f"D-Bus parameterized command: {func.__name__}"
+    func.dbus_parameterized_command_description = description
+    return func
+
 def setter(func):
     """Decorator to mark a method as a D-Bus setter using its docstring.
 
@@ -98,6 +120,29 @@ def setter(func):
     func.dbus_setter_description = description
     return func
 
+def _extract_function_parameters(func: Callable) -> list[tuple[str, str]]:
+    """Extract parameter names and types from a function signature."""
+
+    sig = inspect.signature(func)
+    parameters = []
+
+    skip_params = {"self", "script", "event"}
+    for param_name, param in sig.parameters.items():
+        if param_name in skip_params:
+            continue
+
+        if param.annotation != inspect.Parameter.empty:
+            if hasattr(param.annotation, "__name__"):
+                type_str = param.annotation.__name__
+            else:
+                type_str = str(param.annotation).replace("typing.", "")
+        else:
+            type_str = "Any"
+        parameters.append((param_name, type_str))
+
+    return parameters
+
+
 class _HandlerInfo:
     """Stores processed information about a function exposed via D-Bus."""
 
@@ -106,12 +151,14 @@ class _HandlerInfo:
         python_function_name: str,
         description: str,
         action: Callable[..., bool],
-        handler_type: 'HandlerType' = HandlerType.COMMAND
+        handler_type: 'HandlerType' = HandlerType.COMMAND,
+        parameters: list[tuple[str, str]] | None = None
     ):
         self.python_function_name: str = python_function_name
         self.description: str = description
         self.action: Callable[..., bool] = action
         self.handler_type: HandlerType = handler_type
+        self.parameters: list[tuple[str, str]] = parameters or []
 
 
 if _dasbus_available:
@@ -125,23 +172,27 @@ if _dasbus_available:
             super().__init__()
             self._module_name = module_name
             self._commands: dict[str, _HandlerInfo] = {}
+            self._parameterized_commands: dict[str, _HandlerInfo] = {}
             self._getters: dict[str, _HandlerInfo] = {}
             self._setters: dict[str, _HandlerInfo] = {}
 
             for info in handlers_info:
                 handler_type = getattr(info, "handler_type", HandlerType.COMMAND)
-                normalized_name = self._normalize_handler_name(info.python_function_name)
+                normalized_name = self._normalize_handler_name(info.python_function_name, handler_type)
                 if handler_type == HandlerType.GETTER:
                     self._getters[normalized_name] = info
                 elif handler_type == HandlerType.SETTER:
                     self._setters[normalized_name] = info
+                elif handler_type == HandlerType.PARAMETERIZED_COMMAND:
+                    self._parameterized_commands[normalized_name] = info
                 else:
                     self._commands[normalized_name] = info
 
             msg = (
                 f"DBUS SERVICE: CthulhuModuleDBusInterface for {module_name} initialized "
-                f"with {len(self._commands)} commands, {len(self._getters)} getters, "
-                f"{len(self._setters)} setters."
+                f"with {len(self._commands)} command(s), "
+                f"{len(self._parameterized_commands)} parameterized command(s), "
+                f"{len(self._getters)} getter(s), {len(self._setters)} setter(s)."
             )
             debug.printMessage(debug.LEVEL_INFO, msg, True)
 
@@ -182,6 +233,16 @@ if _dasbus_available:
                 command_list.append((camel_case_name, info.description))
             return command_list
 
+        def ListParameterizedCommands(  # pylint: disable=invalid-name
+            self,
+        ) -> list[tuple[str, str, list[tuple[str, str]]]]:
+            """Returns a list of (command_name, description, parameters) for this module."""
+
+            command_list = []
+            for camel_case_name, info in self._parameterized_commands.items():
+                command_list.append((camel_case_name, info.description, info.parameters))
+            return command_list
+
         def ListRuntimeGetters(self) -> list[tuple[str, str]]: # pylint: disable=invalid-name
             """Returns a list of (getter_name, description) for this module."""
 
@@ -215,6 +276,30 @@ if _dasbus_available:
             debug.printMessage(debug.LEVEL_INFO, msg, True)
             return result
 
+        def ExecuteParameterizedCommand( # pylint: disable=invalid-name
+            self,
+            command_name: str,
+            parameters: dict[str, GLib.Variant],
+            notify_user: bool
+        ) -> GLib.Variant:
+            """Executes the named command with parameters and returns the result."""
+
+            handler_info = self._parameterized_commands.get(command_name)
+            if not handler_info:
+                msg = (
+                    f"DBUS SERVICE: Unknown parameterized command '{command_name}' for "
+                    f"'{self._module_name}'."
+                )
+                debug.printMessage(debug.LEVEL_WARNING, msg, True)
+                return GLib.Variant("b", False)
+
+            kwargs = {name: variant.unpack() for name, variant in parameters.items()}
+            kwargs["notify_user"] = notify_user
+            result = handler_info.action(**kwargs)
+            msg = f"DBUS SERVICE: Parameterized '{command_name}' in '{self._module_name}' executed."
+            debug.printMessage(debug.LEVEL_INFO, msg, True)
+            return self._to_variant(result)
+
         def for_publication(self):
             """Returns the D-Bus interface XML for publication."""
 
@@ -222,40 +307,51 @@ if _dasbus_available:
 
 
         @staticmethod
-        def _normalize_handler_name(function_name: str) -> str:
+        def _normalize_handler_name(
+            function_name: str,
+            handler_type: HandlerType = HandlerType.COMMAND
+        ) -> str:
             """Normalizes a Python function name for D-Bus exposure (getter/setter/command)."""
 
-            if function_name.startswith("get_") or function_name.startswith("set_"):
-                function_name = function_name[4:]
+            # Only strip prefixes for getters and setters, not for commands
+            if handler_type in (HandlerType.GETTER, HandlerType.SETTER):
+                if function_name.startswith("get_") or function_name.startswith("set_"):
+                    function_name = function_name[4:]
             return "".join(word.capitalize() for word in function_name.split("_"))
 
         @staticmethod
         def _to_variant(result):
             """Converts a Python value to a correctly-typed GLib.Variant for D-Bus marshalling."""
+
             if isinstance(result, bool):
                 return GLib.Variant("b", result)
-            elif isinstance(result, int):
+            if isinstance(result, int):
                 return GLib.Variant("i", result)
-            elif isinstance(result, float):
+            if isinstance(result, float):
                 return GLib.Variant("d", result)
-            elif isinstance(result, str):
+            if isinstance(result, str):
                 return GLib.Variant("s", result)
-            elif isinstance(result, dict):
+            if isinstance(result, dict):
                 return GLib.Variant(
                     "a{sv}", {str(k): GLib.Variant("v", v) for k, v in result.items()})
-            elif isinstance(result, list) or isinstance(result, tuple):
+            if isinstance(result, (list, tuple)):
                 if all(isinstance(x, str) for x in result):
                     return GLib.Variant("as", list(result))
-                elif all(isinstance(x, int) for x in result):
-                    return GLib.Variant("ax", list(result))
-                elif all(isinstance(x, bool) for x in result):
+                if all(isinstance(x, bool) for x in result):
                     return GLib.Variant("ab", list(result))
-                else:
-                    return GLib.Variant("av", [GLib.Variant("v", x) for x in result])
-            elif result is None:
+                if all(isinstance(x, int) for x in result):
+                    return GLib.Variant("ax", list(result))
+                if all(isinstance(x, (list, tuple)) for x in result):
+                    if not result:
+                        return GLib.Variant("av", [])
+                    first_len = len(result[0])
+                    converted = [tuple(str(item or "") for item in x) for x in result]
+                    signature = "(" + "s" * first_len + ")"
+                    return GLib.Variant(f"a{signature}", converted)
+                return GLib.Variant("av", [GLib.Variant("v", x) for x in result])
+            if result is None:
                 return GLib.Variant("v", GLib.Variant("s", ""))
-            else:
-                return GLib.Variant("s", str(result))
+            return GLib.Variant("s", str(result))
 
 
     @dbus_interface("org.stormux.Cthulhu.Service")
@@ -349,6 +445,22 @@ if _dasbus_available:
 
             return sorted(commands)
 
+        def ShowPreferences(self) -> bool: # pylint: disable=invalid-name
+            """Shows Cthulhu's preferences GUI."""
+
+            msg = "DBUS SERVICE: ShowPreferences called."
+            debug.printMessage(debug.LEVEL_INFO, msg, True)
+
+            manager = script_manager.getManager()
+            script = cthulhu_state.activeScript or manager.getDefaultScript()
+            if script is None:
+                msg = "DBUS SERVICE: No script available"
+                debug.printMessage(debug.LEVEL_WARNING, msg, True)
+                return False
+
+            script.showPreferencesGUI()
+            return True
+
         def PresentMessage(self, message: str) -> bool: # pylint: disable=invalid-name
             """Presents message to the user."""
 
@@ -420,6 +532,10 @@ class CthulhuRemoteController:
         self._bus: SessionMessageBus | None = None
         self._event_loop: EventLoop | None = None
         self._pending_registrations: dict[str, object] = {}
+        self._total_commands: int = 0
+        self._total_getters: int = 0
+        self._total_setters: int = 0
+        self._total_modules: int = 0
         self._dasbus_available = _dasbus_available
 
     def start(self) -> bool:
@@ -474,6 +590,7 @@ class CthulhuRemoteController:
         )
         debug.printMessage(debug.LEVEL_INFO, msg, True)
         self._process_pending_registrations()
+        self._print_registration_summary()
         return True
 
     def _process_pending_registrations(self) -> None:
@@ -523,6 +640,10 @@ class CthulhuRemoteController:
             return
 
         handlers_info = []
+        commands_count = 0
+        getters_count = 0
+        setters_count = 0
+
         for attr_name in dir(module_instance):
             attr = getattr(module_instance, attr_name)
             # Command
@@ -541,7 +662,31 @@ class CthulhuRemoteController:
                     handler_type=HandlerType.COMMAND
                 )
                 handlers_info.append(handler_info)
+                commands_count += 1
                 msg = f"REMOTE CONTROLLER: Found decorated command '{attr_name}': {description}"
+                debug.printMessage(debug.LEVEL_INFO, msg, True)
+            # Parameterized Command
+            elif callable(attr) and hasattr(attr, "dbus_parameterized_command_description"):
+                description = attr.dbus_parameterized_command_description
+                def _create_parameterized_wrapper(method=attr):
+                    def _wrapper(**kwargs):
+                        event = _get_input_event().RemoteControllerEvent()
+                        script = cthulhu_state.activeScript
+                        if script is None:
+                            manager = script_manager.getManager()
+                            script = manager.getDefaultScript()
+                        return method(script=script, event=event, **kwargs)
+                    return _wrapper
+                handler_info = _HandlerInfo(
+                    python_function_name=attr_name,
+                    description=description,
+                    action=_create_parameterized_wrapper(),
+                    handler_type=HandlerType.PARAMETERIZED_COMMAND,
+                    parameters=_extract_function_parameters(attr)
+                )
+                handlers_info.append(handler_info)
+                commands_count += 1
+                msg = f"REMOTE CONTROLLER: Found decorated parameterized command '{attr_name}': {description}"
                 debug.printMessage(debug.LEVEL_INFO, msg, True)
             # Getter
             elif callable(attr) and hasattr(attr, "dbus_getter_description"):
@@ -557,6 +702,7 @@ class CthulhuRemoteController:
                     handler_type=HandlerType.GETTER
                 )
                 handlers_info.append(handler_info)
+                getters_count += 1
                 msg = f"REMOTE CONTROLLER: Found decorated getter '{attr_name}': {description}"
                 debug.printMessage(debug.LEVEL_INFO, msg, True)
             # Setter
@@ -573,17 +719,23 @@ class CthulhuRemoteController:
                     handler_type=HandlerType.SETTER
                 )
                 handlers_info.append(handler_info)
+                setters_count += 1
                 msg = f"REMOTE CONTROLLER: Found decorated setter '{attr_name}': {description}"
                 debug.printMessage(debug.LEVEL_INFO, msg, True)
 
         if not handlers_info:
             return
 
+        self._total_commands += commands_count
+        self._total_getters += getters_count
+        self._total_setters += setters_count
+        self._total_modules += 1
+
         self._dbus_service_interface.add_module_interface(
             module_name, handlers_info, self._bus, self.OBJECT_PATH)
         msg = (
             f"REMOTE CONTROLLER: Successfully registered {len(handlers_info)} "
-            f"decorated commands/getters/setters for module {module_name}."
+            f"commands/getters/setters for module {module_name}."
         )
         debug.printMessage(debug.LEVEL_INFO, msg, True)
 
@@ -645,11 +797,45 @@ class CthulhuRemoteController:
         msg = "REMOTE CONTROLLER: D-Bus service shut down."
         debug.printMessage(debug.LEVEL_INFO, msg, True)
         self._pending_registrations.clear()
+        self._total_commands = 0
+        self._total_getters = 0
+        self._total_setters = 0
+        self._total_modules = 0
 
     def is_running(self) -> bool:
         """Checks if the D-Bus service is currently running."""
 
         return self._is_running
+
+    def _count_system_commands(self) -> int:
+        """Counts the system-wide D-Bus commands available on the main service interface."""
+
+        if not self._dbus_service_interface:
+            return 0
+
+        system_commands = 0
+        for attr_name in dir(self._dbus_service_interface):
+            if not attr_name.startswith("_") and attr_name[0].isupper():
+                attr = getattr(self._dbus_service_interface, attr_name)
+                if callable(attr) and hasattr(attr, "__doc__"):
+                    system_commands += 1
+        return system_commands
+
+    def _print_registration_summary(self) -> None:
+        """Prints a summary of all registered D-Bus handlers."""
+
+        system_commands_count = self._count_system_commands()
+        total_handlers = self._total_commands + self._total_getters + self._total_setters
+        msg = (
+            f"REMOTE CONTROLLER: Registration complete. Summary: "
+            f"{self._total_modules} modules, "
+            f"{self._total_commands} module commands, "
+            f"{self._total_getters} module getters, "
+            f"{self._total_setters} module setters, "
+            f"{system_commands_count} system commands. "
+            f"Total handlers: {total_handlers + system_commands_count}."
+        )
+        debug.printMessage(debug.LEVEL_INFO, msg, True)
 
 _remote_controller: CthulhuRemoteController = CthulhuRemoteController()
 

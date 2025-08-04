@@ -2039,11 +2039,14 @@ class CthulhuSetupGUI(cthulhu_gtkbuilder.GtkBuilderWrapper):
 
         try:
             ts = cthulhu_state.lastInputEvent.timestamp
+            # Ensure timestamp fits in 32-bit range for GTK
+            if ts > 4294967295:  # 2^32 - 1
+                ts = ts % 4294967296  # Wrap to 32-bit range
         except Exception:
             ts = 0
         if ts == 0:
             ts = Gtk.get_current_event_time()
-        cthulhuSetupWindow.present_with_time(ts)
+        cthulhuSetupWindow.present_with_time(int(ts))
 
         # We always want to re-order the text attributes page so that enabled
         # items are consistently at the top.
