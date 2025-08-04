@@ -33,6 +33,7 @@ __license__   = "LGPL"
 
 from cthulhu import debug
 from cthulhu import cthulhu
+from cthulhu import cthulhu_state
 from cthulhu.ax_object import AXObject
 from cthulhu.ax_utilities import AXUtilities
 from cthulhu.scripts import default
@@ -315,6 +316,17 @@ class Script(web.Script):
 
         if super().onSelectedChanged(event):
             return
+
+        if event.detail1 and not self.utilities.inDocumentContent(event.source):
+            # The popup for an input with autocomplete on is a listbox child of a nameless frame.
+            # It lives outside of the document and also doesn't fire selection-changed events.
+            if listbox := AXObject.get_parent(event.source, AXUtilities.is_list_box):
+                parent = AXObject.get_parent(listbox)
+                if AXUtilities.is_frame(parent) and not AXObject.get_name(parent):
+                    msg = "CHROMIUM: Event source believed to be in autocomplete popup"
+                    debug.printMessage(debug.LEVEL_INFO, msg, True)
+                    cthulhu_state.locusOfFocus = event.source
+                    return
 
         msg = "CHROMIUM: Passing along event to default script"
         debug.printMessage(debug.LEVEL_INFO, msg, True)
