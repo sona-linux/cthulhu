@@ -339,7 +339,9 @@ class KeyboardEvent(InputEvent):
                 if KeyboardEvent.lastCthulhuModifierAlone:
                     if _isPressed:
                         KeyboardEvent.secondCthulhuModifierTime = now
-                    if (KeyboardEvent.secondCthulhuModifierTime <
+                    if (KeyboardEvent.secondCthulhuModifierTime is not None and
+                        KeyboardEvent.lastCthulhuModifierAloneTime is not None and
+                        KeyboardEvent.secondCthulhuModifierTime <
                         KeyboardEvent.lastCthulhuModifierAloneTime + 0.5):
                         # double-cthulhu, let the real action happen
                         self._bypassCthulhu = True

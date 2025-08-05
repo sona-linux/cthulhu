@@ -191,10 +191,18 @@ class LearnModePresenter:
 
         handler = event.getHandler()
         if handler is None:
+            debug.printMessage(debug.LEVEL_INFO, "LEARN MODE PRESENTER: No handler found for event", True)
             return True
 
+        debug.printMessage(debug.LEVEL_INFO, f"LEARN MODE PRESENTER: Handler found: {handler}", True)
+        debug.printMessage(debug.LEVEL_INFO, f"LEARN MODE PRESENTER: Handler description: {getattr(handler, 'description', 'No description')}", True)
+        debug.printMessage(debug.LEVEL_INFO, f"LEARN MODE PRESENTER: Handler learnModeEnabled: {getattr(handler, 'learnModeEnabled', 'No learnModeEnabled')}", True)
+
         if handler.learnModeEnabled and handler.description:
+            debug.printMessage(debug.LEVEL_INFO, f"LEARN MODE PRESENTER: Presenting message: {handler.description}", True)
             cthulhu_state.activeScript.presentMessage(handler.description)
+        else:
+            debug.printMessage(debug.LEVEL_INFO, "LEARN MODE PRESENTER: Handler missing required properties for learn mode", True)
 
         return True
 
@@ -253,6 +261,23 @@ class LearnModePresenter:
             bound = script.getActionPresenter().get_bindings().getBoundBindings()
             bindings[guilabels.KB_GROUP_ACTIONS] = bound
             items += len(bound)
+
+            # Add plugin keybindings
+            try:
+                debug.printMessage(debug.LEVEL_INFO, "LEARN MODE PRESENTER: Getting plugin keybindings", True)
+                plugin_bindings = script.getPluginKeyBindings()
+                debug.printMessage(debug.LEVEL_INFO, f"LEARN MODE PRESENTER: Got plugin bindings object: {plugin_bindings}", True)
+                bound = plugin_bindings.getBoundBindings()
+                debug.printMessage(debug.LEVEL_INFO, f"LEARN MODE PRESENTER: Got {len(bound)} bound plugin keybindings", True)
+                if bound:
+                    bindings["Plugins"] = bound
+                    items += len(bound)
+                    debug.printMessage(debug.LEVEL_INFO, f"LEARN MODE PRESENTER: Added {len(bound)} plugin keybindings to learn mode", True)
+            except Exception as e:
+                msg = f"LEARN MODE PRESENTER: Could not get plugin keybindings: {e}"
+                debug.printMessage(debug.LEVEL_INFO, msg, True)
+                import traceback
+                debug.printMessage(debug.LEVEL_INFO, traceback.format_exc(), True)
 
             title = messages.shortcutsFoundCthulhu(items)
         else:

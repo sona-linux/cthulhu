@@ -180,6 +180,40 @@ class Script:
 
         return keybindings.KeyBindings()
 
+    def getPluginKeyBindings(self):
+        """Returns the plugin keybindings for this script."""
+        
+        from . import debug
+        debug.printMessage(debug.LEVEL_INFO, "SCRIPT: getPluginKeyBindings() called", True)
+        
+        plugin_bindings = keybindings.KeyBindings()
+        
+        # Get the plugin system manager
+        try:
+            from . import plugin_system_manager
+            manager = plugin_system_manager.getManager()
+            debug.printMessage(debug.LEVEL_INFO, f"SCRIPT: Plugin manager: {manager}", True)
+            if manager:
+                # Get all active plugins
+                active_plugins = manager.get_active_plugins()
+                debug.printMessage(debug.LEVEL_INFO, f"SCRIPT: Found {len(active_plugins)} active plugins", True)
+                for plugin in active_plugins:
+                    # Get bindings from each plugin
+                    bindings = plugin.get_bindings()
+                    debug.printMessage(debug.LEVEL_INFO, f"SCRIPT: Plugin {plugin.name} has bindings: {bindings}", True)
+                    if bindings:
+                        # Add each binding from the plugin to our collection
+                        for binding in bindings.keyBindings:
+                            plugin_bindings.add(binding)
+                            debug.printMessage(debug.LEVEL_INFO, f"SCRIPT: Added plugin binding: {binding.asString()}", True)
+        except Exception as e:
+            debug.printMessage(debug.LEVEL_INFO, f"Could not get plugin keybindings: {e}", True)
+            import traceback
+            debug.printMessage(debug.LEVEL_INFO, traceback.format_exc(), True)
+        
+        debug.printMessage(debug.LEVEL_INFO, f"SCRIPT: Returning {len(plugin_bindings.keyBindings)} plugin bindings", True)
+        return plugin_bindings
+
     def getBrailleBindings(self):
         """Defines the braille bindings for this script.
 

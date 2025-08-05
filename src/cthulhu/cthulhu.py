@@ -100,20 +100,21 @@ class APIHelper:
 
             # Create a keybinding handler
             class GestureHandler:
-                def __init__(self, function, description):
+                def __init__(self, function, description, learnModeEnabled=True):
                     self.function = function
                     self.description = description
+                    self.learnModeEnabled = learnModeEnabled
 
                 def __call__(self, script, inputEvent):
                     try:
-                        logger.info(f"=== DisplayVersion keybinding handler called! ===")
+                        logger.info(f"=== Plugin keybinding handler called! ===")
                         return function(script, inputEvent)
                     except Exception as e:
                         import logging
                         logging.getLogger(__name__).error(f"Error in keybinding handler: {e}")
                         return True
 
-            handler = GestureHandler(function, name)
+            handler = GestureHandler(function, name, learnModeEnabled)
             logger.info(f"Created handler: {handler}")
 
             # Create the binding object regardless of whether there's an active script

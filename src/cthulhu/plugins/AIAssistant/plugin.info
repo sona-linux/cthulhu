@@ -1,8 +1,7 @@
-name = AI Assistant
-version = 1.0.0
-description = AI-powered accessibility assistant for analyzing screens and taking actions
-authors = Stormux <storm_dragon@stormux.org>
-website = https://stormux.org
-copyright = Copyright 2025
-builtin = false
-hidden = false
+[Plugin]
+Name = AI Assistant
+Module = AIAssistant
+Description = AI-powered accessibility assistant for analyzing screens and taking actions
+Authors = Stormux <storm_dragon@stormux.org>
+Version = 1.0.0
+Category = Accessibility

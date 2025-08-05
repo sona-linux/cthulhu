@@ -435,7 +435,7 @@ presentLiveRegionFromInactiveTab = False
 activePlugins = ['AIAssistant', 'DisplayVersion', 'PluginManager', 'HelloCthulhu', 'ByeCthulhu']
 
 # AI Assistant settings (disabled by default for opt-in behavior)
-aiAssistantEnabled = False
+aiAssistantEnabled = True
 aiProvider = AI_PROVIDER_CLAUDE_CODE
 aiApiKeyFile = ""
 aiOllamaModel = "llama3.2-vision"

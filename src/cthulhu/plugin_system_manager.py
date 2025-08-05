@@ -395,9 +395,19 @@ class PluginSystemManager:
         """Get the list of active plugin names."""
         return self._active_plugins
 
+    def get_active_plugins(self):
+        """Get the list of active plugin instances."""
+        active_instances = []
+        for plugin_name in self._active_plugins:
+            if plugin_name in self._plugins:
+                plugin_info = self._plugins[plugin_name]
+                if plugin_info.loaded and plugin_info.instance:
+                    active_instances.append(plugin_info.instance)
+        return active_instances
+
     def setActivePlugins(self, activePlugins):
         """Set active plugins and sync their state."""
-        logger.info(f"=== PluginSystemManager.setActivePlugins called ===")
+        logger.info(f"PLUGIN SYSTEM: setActivePlugins called with: {activePlugins}")
         logger.info(f"Setting active plugins: {activePlugins}")
 
         # Make sure we have scanned for plugins first
