@@ -35,8 +35,9 @@ class PluginManager(Plugin):
         self._kb_binding = None
         self._dialog = None
         self._plugin_checkboxes = {}
+        self._activated = False
         
-        logger.info("PluginManager plugin initialized")
+        debug.printMessage(debug.LEVEL_INFO, "PluginManager: Plugin initialized", True)
     
     @cthulhu_hookimpl
     def activate(self, plugin=None):
@@ -44,17 +45,23 @@ class PluginManager(Plugin):
         if plugin is not None and plugin is not self:
             return
             
+        # Prevent duplicate activation
+        if self._activated:
+            debug.printMessage(debug.LEVEL_INFO, "PluginManager: Already activated, skipping", True)
+            return
+            
         try:
-            logger.info("=== PluginManager plugin activation starting ===")
+            debug.printMessage(debug.LEVEL_INFO, "PluginManager: Plugin activation starting", True)
             
             # Register keybinding for opening plugin manager (Cthulhu+Shift+P)
             self._register_keybinding()
             
-            logger.info("PluginManager plugin activated successfully")
+            self._activated = True
+            debug.printMessage(debug.LEVEL_INFO, "PluginManager: Plugin activated successfully", True)
             return True
             
         except Exception as e:
-            logger.error(f"Failed to activate PluginManager plugin: {e}")
+            debug.printMessage(debug.LEVEL_INFO, f"PluginManager: ERROR activating plugin: {e}", True)
             return False
     
     @cthulhu_hookimpl  
@@ -64,25 +71,26 @@ class PluginManager(Plugin):
             return
             
         try:
-            logger.info("=== PluginManager plugin deactivation starting ===")
+            debug.printMessage(debug.LEVEL_INFO, "PluginManager: Plugin deactivation starting", True)
             
             # Close dialog if open
             if self._dialog:
                 self._dialog.destroy()
                 self._dialog = None
             
-            logger.info("PluginManager plugin deactivated successfully")
+            self._activated = False
+            debug.printMessage(debug.LEVEL_INFO, "PluginManager: Plugin deactivated successfully", True)
             return True
             
         except Exception as e:
-            logger.error(f"Failed to deactivate PluginManager plugin: {e}")
+            debug.printMessage(debug.LEVEL_INFO, f"PluginManager: ERROR deactivating plugin: {e}", True)
             return False
     
     def _register_keybinding(self):
         """Register the Cthulhu+Shift+P keybinding for opening plugin manager."""
         try:
             if not self.app:
-                logger.error("PluginManager: No app reference available for keybinding")
+                debug.printMessage(debug.LEVEL_INFO, "PluginManager: ERROR - No app reference available for keybinding", True)
                 return
             
             # Register Cthulhu+Shift+P keybinding
@@ -96,13 +104,12 @@ class PluginManager(Plugin):
             )
             
             if self._kb_binding:
-                logger.info(f"PluginManager: Registered keybinding {gesture_string}")
                 debug.printMessage(debug.LEVEL_INFO, f"PluginManager: Registered keybinding {gesture_string}", True)
             else:
-                logger.error(f"PluginManager: Failed to register keybinding {gesture_string}")
+                debug.printMessage(debug.LEVEL_INFO, f"PluginManager: ERROR - Failed to register keybinding {gesture_string}", True)
                 
         except Exception as e:
-            logger.error(f"PluginManager: Error registering keybinding: {e}")
+            debug.printMessage(debug.LEVEL_INFO, f"PluginManager: ERROR registering keybinding: {e}", True)
     
     def _open_plugin_manager(self, script, inputEvent=None):
         """Open the plugin manager dialog."""

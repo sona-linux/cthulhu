@@ -135,7 +135,8 @@ class PluginSystemManager:
                 active_script = cthulhu_state.activeScript
                 for binding in bindings.keyBindings:
                     active_script.getKeyBindings().add(binding)
-                    grab_ids = self.app.addKeyGrab(binding)
+                    from . import cthulhu
+                    grab_ids = cthulhu.addKeyGrab(binding)
                     if grab_ids:
                         binding._grab_ids = grab_ids
 

@@ -76,7 +76,8 @@ class ActionList(Gtk.Window):
         self.set_skip_taskbar_hint(True)
         self.set_skip_pager_hint(True)
         self.set_type_hint(Gdk.WindowTypeHint.DIALOG)
-        self.set_window_position(Gtk.WindowPosition.MOUSE)
+        # Note: set_window_position is deprecated, using move() instead
+        self.move(100, 100)  # Position window at reasonable location
         self.set_default_size(400, 300)
 
         # Create scrolled window
@@ -158,9 +159,9 @@ class ActionPresenter:
         self._obj = None
         self._window = None
         
-        # Initialize handlers and bindings
+        # Initialize handlers
         self._handlers = self.get_handlers(True)
-        self._bindings = keybindings.KeyBindings()
+        # _bindings will be initialized lazily in get_bindings()
 
     def get_handlers(self, refresh: bool = False) -> dict:
         """Returns a dictionary of input event handlers."""
@@ -207,7 +208,7 @@ class ActionPresenter:
         self._bindings = keybindings.KeyBindings()
         self._bindings.add(keybindings.KeyBinding(
                 "a",
-                keybindings.DEFAULT_MODIFIER_MASK,
+                keybindings.defaultModifierMask,
                 keybindings.CTHULHU_SHIFT_MODIFIER_MASK,
                 self._handlers["show_actions_list"]))
 
@@ -221,7 +222,7 @@ class ActionPresenter:
         debug.printTokens(debug.LEVEL_INFO, tokens, True)
 
         reason = "Action Presenter list is being destroyed"
-        app = AXUtilities.get_application(self._obj)
+        app = AXObject.get_application(self._obj)
         script = script_manager.getManager().getScript(app, self._obj)
         script_manager.getManager().setActiveScript(script, reason)
 
@@ -247,48 +248,77 @@ class ActionPresenter:
         result = AXObject.do_named_action(self._obj, action)
         tokens = ["ACTION PRESENTER: Performing", action, "on", self._obj, "succeeded:", result]
         debug.printTokens(debug.LEVEL_INFO, tokens, True)
-
-        if not result:
-            full_message = messages.ACTION_NOT_PERFORMED % action
-            cthulhu.presentMessage(full_message)
-
-        self._gui.destroy()
+        
+        # Use idle_add for asynchronous destruction to allow action to complete
+        GLib.idle_add(self._gui.destroy)
 
     def present_with_time(self, obj, start_time: float) -> bool:
         """Presents accessible actions for the given object with timing."""
 
-        if self._gui is not None:
-            msg = "ACTION PRESENTER: GUI already exists."
-            debug.printMessage(debug.LEVEL_INFO, msg, True)
+        try:
+            debug.printMessage(debug.LEVEL_INFO, f"ACTION PRESENTER: present_with_time called with obj: {obj}", True)
+
+            if self._gui is not None:
+                msg = "ACTION PRESENTER: GUI already exists."
+                debug.printMessage(debug.LEVEL_INFO, msg, True)
+                return False
+
+            if obj is None:
+                debug.printMessage(debug.LEVEL_INFO, "ACTION PRESENTER: obj is None, using locusOfFocus", True)
+                obj = cthulhu_state.locusOfFocus
+
+            if obj is None:
+                debug.printMessage(debug.LEVEL_INFO, "ACTION PRESENTER: No object found, presenting NO_ACCESSIBLE_ACTIONS", True)
+                full_message = messages.NO_ACCESSIBLE_ACTIONS
+                cthulhu.presentMessage(full_message)
+                return False
+
+            debug.printMessage(debug.LEVEL_INFO, f"ACTION PRESENTER: Getting actions for object: {obj}", True)
+            actions = AXObject.get_action_names(obj)
+            debug.printMessage(debug.LEVEL_INFO, f"ACTION PRESENTER: Found {len(actions) if actions else 0} actions: {actions}", True)
+            
+            if not actions:
+                debug.printMessage(debug.LEVEL_INFO, "ACTION PRESENTER: No actions found, presenting NO_ACCESSIBLE_ACTIONS", True)
+                full_message = messages.NO_ACCESSIBLE_ACTIONS
+                cthulhu.presentMessage(full_message)
+                return False
+
+            debug.printMessage(debug.LEVEL_INFO, "ACTION PRESENTER: Creating GUI", True)
+            self._obj = obj
+            self._window = cthulhu_state.activeWindow
+
+            self._gui = ActionList(self)
+            self._gui.populate_actions(actions)
+
+            debug.printMessage(debug.LEVEL_INFO, "ACTION PRESENTER: GUI created successfully", True)
+            return True
+        except Exception as e:
+            debug.printMessage(debug.LEVEL_INFO, f"ACTION PRESENTER: ERROR in present_with_time: {e}", True)
+            import traceback
+            debug.printMessage(debug.LEVEL_INFO, f"ACTION PRESENTER: Traceback: {traceback.format_exc()}", True)
             return False
-
-        if obj is None:
-            obj = cthulhu_state.locusOfFocus
-
-        if obj is None:
-            full_message = messages.NO_ACCESSIBLE_ACTIONS
-            cthulhu.presentMessage(full_message)
-            return False
-
-        actions = AXObject.get_action_names(obj)
-        if not actions:
-            full_message = messages.NO_ACCESSIBLE_ACTIONS
-            cthulhu.presentMessage(full_message)
-            return False
-
-        self._obj = obj
-        self._window = cthulhu_state.activeWindow
-
-        self._gui = ActionList(self)
-        self._gui.populate_actions(actions)
-
-        return True
 
     def show_actions_list(self, script: script.Script = None, input_event: input_event.InputEvent = None) -> bool:
         """Shows the accessible actions list."""
 
-        start_time = time.time()
-        return self.present_with_time(input_event.get_object(), start_time)
+        try:
+            msg = f"ACTION PRESENTER: show_actions_list called! input_event: {input_event}"
+            debug.printMessage(debug.LEVEL_INFO, msg, True)
+
+            start_time = time.time()
+            
+            # Get object from input event if available, otherwise let present_with_time handle it
+            obj = input_event.getObject() if input_event else None
+            debug.printMessage(debug.LEVEL_INFO, f"ACTION PRESENTER: Object from input_event: {obj}", True)
+            
+            result = self.present_with_time(obj, start_time)
+            debug.printMessage(debug.LEVEL_INFO, f"ACTION PRESENTER: show_actions_list returning: {result}", True)
+            return result
+        except Exception as e:
+            debug.printMessage(debug.LEVEL_INFO, f"ACTION PRESENTER: ERROR in show_actions_list: {e}", True)
+            import traceback
+            debug.printMessage(debug.LEVEL_INFO, f"ACTION PRESENTER: Traceback: {traceback.format_exc()}", True)
+            return False
 
 
 _presenter = ActionPresenter()

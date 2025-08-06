@@ -142,14 +142,14 @@ class APIHelper:
                 bindings.add(binding)
                 
                 # Register key grab at the system level
-                grab_ids = self.app.addKeyGrab(binding)
+                grab_ids = addKeyGrab(binding)
                 logger.info(f"Key grab IDs: {grab_ids}")
                 
                 # For later removal
                 if grab_ids:
                     binding._grab_ids = grab_ids
             else:
-                logger.warning("No active script available - binding stored for later registration")
+                debug.printMessage(debug.LEVEL_INFO, "No active script available - binding stored for later registration", True)
 
             debug.printMessage(debug.LEVEL_INFO, f"Created binding: {binding.keysymstring} with modifiers {binding.modifiers}", True)
             logger.info("=== APIHelper.registerGestureByString completed ===")
@@ -674,17 +674,19 @@ def loadUserSettings(script=None, inputEvent=None, skipReloadMessage=False):
     _storeXmodmap(_cthulhuModifiers)
     _createCthulhuXmodmap()
 
-    activePlugins = list(_settingsManager.getSetting('activePlugins'))
-    cthulhuApp.getPluginSystemManager().setActivePlugins(activePlugins)
-
+    # Activate core systems FIRST before loading plugins
     _scriptManager.activate()
     _eventManager.activate()
-    
-    # Refresh keybindings to include plugin bindings (after script manager is active)
-    cthulhuApp.getPluginSystemManager().refresh_active_script_keybindings()
 
     cthulhuApp.getSignalManager().emitSignal('load-setting-begin')
-    # cthulhuApp.getPluginSystemManager().register_plugin_keybindings_with_active_script()
+
+    # NOW load plugins after script system is ready
+    activePlugins = list(_settingsManager.getSetting('activePlugins'))
+    debug.printMessage(debug.LEVEL_INFO, f'CTHULHU: Loading active plugins: {activePlugins}', True)
+    cthulhuApp.getPluginSystemManager().setActivePlugins(activePlugins)
+
+    # Refresh keybindings to include plugin bindings (after script manager is active)
+    cthulhuApp.getPluginSystemManager().refresh_active_script_keybindings()
 
     cthulhuApp.getSignalManager().emitSignal('load-setting-completed')
 

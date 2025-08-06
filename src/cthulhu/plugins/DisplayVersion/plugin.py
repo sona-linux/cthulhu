@@ -12,6 +12,7 @@
 import logging
 from cthulhu.plugin import Plugin, cthulhu_hookimpl
 from cthulhu import cthulhuVersion
+from cthulhu import debug
 
 logger = logging.getLogger(__name__)
 
@@ -21,8 +22,9 @@ class DisplayVersion(Plugin):
     def __init__(self, *args, **kwargs):
         """Initialize the plugin."""
         super().__init__(*args, **kwargs)
-        logger.info("DisplayVersion plugin initialized")
+        debug.printMessage(debug.LEVEL_INFO, "DisplayVersion: Plugin initialized", True)
         self._kb_binding = None
+        self._activated = False
     
     @cthulhu_hookimpl
     def activate(self, plugin=None):
@@ -31,32 +33,24 @@ class DisplayVersion(Plugin):
         if plugin is not None and plugin is not self:
             return
             
-        try:
-            logger.info("=== DisplayVersion plugin activation starting ===")
-            logger.info(f"Plugin name: {self.name}")
-            logger.info(f"App reference: {self.app}")
+        # Prevent duplicate activation
+        if self._activated:
+            debug.printMessage(debug.LEVEL_INFO, "DisplayVersion: Already activated, skipping", True)
+            return
             
-            # Also write to a debug file
-            with open('/tmp/displayversion_debug.log', 'a') as f:
-                f.write("=== DisplayVersion plugin activation starting ===\n")
-                f.write(f"Plugin name: {self.name}\n")
-                f.write(f"App reference: {self.app}\n")
+        try:
+            # Use debug.printMessage to ensure it goes to the main debug log
+            debug.printMessage(debug.LEVEL_INFO, "DisplayVersion: Plugin activation starting", True)
+            debug.printMessage(debug.LEVEL_INFO, f"DisplayVersion: Plugin name: {self.name}", True)
             
             # Check if we have access to the API helper
             if not self.app:
-                logger.error("DisplayVersion: No app reference available!")
+                debug.printMessage(debug.LEVEL_INFO, "DisplayVersion: ERROR - No app reference available!", True)
                 return
                 
-            api_helper = self.app.getAPIHelper()
-            if not api_helper:
-                logger.error("DisplayVersion: No API helper available!")
-                return
-                
-            logger.info(f"API helper: {api_helper}")
-            
             # Register keyboard shortcut
             gesture_string = 'kb:cthulhu+shift+v'
-            logger.info(f"DisplayVersion: Attempting to register gesture: {gesture_string}")
+            debug.printMessage(debug.LEVEL_INFO, f"DisplayVersion: Registering gesture: {gesture_string}", True)
             
             self._kb_binding = self.registerGestureByString(
                 self.speakText, 
@@ -64,30 +58,17 @@ class DisplayVersion(Plugin):
                 gesture_string
             )
             
-            logger.info(f"DisplayVersion: Registered keybinding result: {self._kb_binding}")
             if self._kb_binding:
-                logger.info(f"Binding keysymstring: {self._kb_binding.keysymstring}")
-                logger.info(f"Binding modifiers: {self._kb_binding.modifiers}")
-                logger.info(f"Binding modifier_mask: {self._kb_binding.modifier_mask}")
-                logger.info(f"Binding handler: {self._kb_binding.handler}")
-                
-                with open('/tmp/displayversion_debug.log', 'a') as f:
-                    f.write(f"SUCCESS: Keybinding created!\n")
-                    f.write(f"  keysymstring: {self._kb_binding.keysymstring}\n")
-                    f.write(f"  modifiers: {self._kb_binding.modifiers}\n")
-                    f.write(f"  modifier_mask: {self._kb_binding.modifier_mask}\n")
+                debug.printMessage(debug.LEVEL_INFO, f"DisplayVersion: Keybinding registered successfully", True)
             else:
-                logger.error("DisplayVersion: Failed to create keybinding!")
-                with open('/tmp/displayversion_debug.log', 'a') as f:
-                    f.write("ERROR: Failed to create keybinding!\n")
+                debug.printMessage(debug.LEVEL_INFO, "DisplayVersion: ERROR - Failed to create keybinding!", True)
                 
-            logger.info("=== DisplayVersion plugin activation completed ===")
-            with open('/tmp/displayversion_debug.log', 'a') as f:
-                f.write("=== DisplayVersion plugin activation completed ===\n\n")
+            self._activated = True
+            debug.printMessage(debug.LEVEL_INFO, "DisplayVersion: Plugin activation completed", True)
         except Exception as e:
-            logger.error(f"Error activating DisplayVersion plugin: {e}")
+            debug.printMessage(debug.LEVEL_INFO, f"DisplayVersion: ERROR activating plugin: {e}", True)
             import traceback
-            logger.error(traceback.format_exc())
+            debug.printMessage(debug.LEVEL_INFO, f"DisplayVersion: {traceback.format_exc()}", True)
     
     @cthulhu_hookimpl
     def deactivate(self, plugin=None):
@@ -96,12 +77,13 @@ class DisplayVersion(Plugin):
         if plugin is not None and plugin is not self:
             return
             
-        logger.info("Deactivating DisplayVersion plugin")
+        self._activated = False
+        debug.printMessage(debug.LEVEL_INFO, "DisplayVersion: Plugin deactivated", True)
     
     def speakText(self, script=None, inputEvent=None):
         """Speak the Cthulhu version when shortcut is pressed."""
         try:
-            logger.info("DisplayVersion plugin: speakText called")
+            debug.printMessage(debug.LEVEL_INFO, "DisplayVersion: speakText called", True)
             if self.app:
                 state = self.app.getDynamicApiManager().getAPI('CthulhuState')
                 if state.activeScript:
@@ -111,5 +93,5 @@ class DisplayVersion(Plugin):
                     )
             return True
         except Exception as e:
-            logger.error(f"Error in DisplayVersion speakText: {e}")
+            debug.printMessage(debug.LEVEL_INFO, f"DisplayVersion: ERROR in speakText: {e}", True)
             return False

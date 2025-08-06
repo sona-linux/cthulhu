@@ -44,7 +44,8 @@ class IndentationAudio(Plugin):
         self._tone_duration = 0.15  # Seconds
         self._max_frequency = 1200  # Cap frequency to avoid harsh sounds
         
-        logger.info("IndentationAudio plugin initialized")
+        self._activated = False
+        debug.printMessage(debug.LEVEL_INFO, "IndentationAudio: Plugin initialized", True)
     
     @cthulhu_hookimpl
     def activate(self, plugin=None):
@@ -52,8 +53,13 @@ class IndentationAudio(Plugin):
         if plugin is not None and plugin is not self:
             return
             
+        # Prevent duplicate activation
+        if self._activated:
+            debug.printMessage(debug.LEVEL_INFO, "IndentationAudio: Already activated, skipping", True)
+            return
+            
         try:
-            logger.info("=== IndentationAudio plugin activation starting ===")
+            debug.printMessage(debug.LEVEL_INFO, "IndentationAudio: Plugin activation starting", True)
             
             # Initialize sound player
             if SOUND_AVAILABLE:
@@ -69,11 +75,12 @@ class IndentationAudio(Plugin):
             # Connect to text caret movement events
             self._connect_to_events()
             
-            logger.info("IndentationAudio plugin activated successfully")
+            self._activated = True
+            debug.printMessage(debug.LEVEL_INFO, "IndentationAudio: Plugin activated successfully", True)
             return True
             
         except Exception as e:
-            logger.error(f"Failed to activate IndentationAudio plugin: {e}")
+            debug.printMessage(debug.LEVEL_INFO, f"IndentationAudio: ERROR activating plugin: {e}", True)
             return False
     
     @cthulhu_hookimpl  
@@ -83,7 +90,7 @@ class IndentationAudio(Plugin):
             return
             
         try:
-            logger.info("=== IndentationAudio plugin deactivation starting ===")
+            debug.printMessage(debug.LEVEL_INFO, "IndentationAudio: Plugin deactivation starting", True)
             
             # Disconnect from events
             self._disconnect_from_events()
@@ -91,11 +98,12 @@ class IndentationAudio(Plugin):
             # Clear tracking data
             self._last_indentation_level.clear()
             
-            logger.info("IndentationAudio plugin deactivated successfully")
+            self._activated = False
+            debug.printMessage(debug.LEVEL_INFO, "IndentationAudio: Plugin deactivated successfully", True)
             return True
             
         except Exception as e:
-            logger.error(f"Failed to deactivate IndentationAudio plugin: {e}")
+            debug.printMessage(debug.LEVEL_INFO, f"IndentationAudio: ERROR deactivating plugin: {e}", True)
             return False
     
     def _register_keybinding(self):
