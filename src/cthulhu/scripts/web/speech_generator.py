@@ -493,6 +493,7 @@ class SpeechGenerator(speech_generator.SpeechGenerator):
 
         setsize = self._script.utilities.getSetSize(AXObject.get_child(obj, 0))
         if setsize is None:
+            children = []
             if self._script.utilities.isDescriptionList(obj):
                 children = self._script.utilities.descriptionListTerms(obj)
             elif role in [Atspi.Role.LIST, Atspi.Role.LIST_BOX]:
