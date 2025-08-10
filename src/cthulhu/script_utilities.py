@@ -2490,6 +2490,39 @@ class Utilities:
 
         return child
 
+    def findChildAtOffset(self, obj, offset):
+        """Attempts to correct for off-by-one brokenness in hypertext implementations.
+        
+        We're seeing off-by-one errors in (at least) Chromium where the text
+        at a given offset is an embedded object character, but retrieving the
+        child at that offset returns None.
+        
+        This method handles this condition by checking for the child at the 
+        previous and next offsets. If there's a child, and its offset in parent 
+        matches the desired offset, return that child.
+        """
+        
+        if child := self.getChildAtOffset(obj, offset):
+            return child
+
+        if child_before := self.getChildAtOffset(obj, offset - 1):
+            offset_in_parent = self.characterOffsetInParent(child_before)
+            if offset_in_parent == offset:
+                tokens = [f"SCRIPT UTILITIES: Corrected child at offset {offset} in", obj, "is",
+                          child_before, f"at offset {offset - 1}"]
+                debug.printTokens(debug.LEVEL_INFO, tokens, True)
+                return child_before
+
+        if child_after := self.getChildAtOffset(obj, offset + 1):
+            offset_in_parent = self.characterOffsetInParent(child_after)
+            if offset_in_parent == offset:
+                tokens = [f"SCRIPT UTILITIES: Corrected child at offset {offset} in", obj, "is",
+                          child_after, f"at offset {offset + 1}"]
+                debug.printTokens(debug.LEVEL_INFO, tokens, True)
+                return child_after
+
+        return None
+
     def characterOffsetInParent(self, obj):
         """Returns the character offset of the embedded object
         character for this object in its parent's accessible text.
@@ -2582,7 +2615,7 @@ class Utilities:
         toBuild = list(string)
         for i, char in enumerate(toBuild):
             if char == self.EMBEDDED_OBJECT_CHARACTER:
-                child = self.getChildAtOffset(obj, i + startOffset)
+                child = self.findChildAtOffset(obj, i + startOffset)
                 result = self.expandEOCs(child)
                 if child and AXObject.get_role(child) in blockRoles:
                     result += " "
@@ -5440,14 +5473,14 @@ class Utilities:
                 if oldString.endswith(self.EMBEDDED_OBJECT_CHARACTER) and oldEnd == changeStart:
                     # There's a possibility that we have a link spanning multiple lines. If so,
                     # we want to present the continuation that just became selected.
-                    child = self.getChildAtOffset(obj, oldEnd - 1)
+                    child = self.findChildAtOffset(obj, oldEnd - 1)
                     self.handleTextSelectionChange(child, False)
             else:
                 changes.append([changeStart, changeEnd, messages.TEXT_UNSELECTED])
                 if newString.endswith(self.EMBEDDED_OBJECT_CHARACTER):
                     # There's a possibility that we have a link spanning multiple lines. If so,
                     # we want to present the continuation that just became unselected.
-                    child = self.getChildAtOffset(obj, newEnd - 1)
+                    child = self.findChildAtOffset(obj, newEnd - 1)
                     self.handleTextSelectionChange(child, False)
 
         speakMessage = speakMessage and not _settingsManager.getSetting('onlySpeakDisplayedText')
@@ -5463,7 +5496,7 @@ class Utilities:
                 self._script.speakMessage(message, interrupt=False)
 
             if endsWithChild:
-                child = self.getChildAtOffset(obj, end)
+                child = self.findChildAtOffset(obj, end)
                 self.handleTextSelectionChange(child, speakMessage)
 
         return True
