@@ -55,8 +55,26 @@ __pycache__/
 # Local build directory and artifacts
 local-build/
 debug-*.out
+debug.log
 *.gmo
 *.pot
+
+# Package artifacts
+*.pkg.tar.zst
+distro-packages/*/cthulhu/
+
+# Generated makefiles (should not be committed)
+Makefile
+Makefile.in
+
+# Sound files (if binary)
+sounds/
+
+# Test files that might be temporary
+test-dbus.sh
+test-local-meson.sh
+test_displayversion.py
+PORTING-NOTES.md
 
 # Translation files
 po/stamp-po
