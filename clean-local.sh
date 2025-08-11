@@ -55,10 +55,6 @@ if [[ $REPLY =~ ^[Yy]$ ]]; then
     fi
     
     # Remove data files
-    if [[ -d "$HOME/.local/share/cthulhu" ]]; then
-        rm -rf "$HOME/.local/share/cthulhu"
-        echo "  Removed: ~/.local/share/cthulhu/"
-    fi
     
     # Remove desktop files
     if [[ -f "$HOME/.local/share/applications/cthulhu-autostart.desktop" ]]; then
