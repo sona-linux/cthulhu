@@ -24,6 +24,7 @@ cthulhu_python_sources = files([
   'colornames.py',
   'common_keyboardmap.py',
   'cthulhuVersion.py',
+  'cthulhu_state.py',
   'date_and_time_presenter.py',
   'dbus_service.py',
   'debug.py',
