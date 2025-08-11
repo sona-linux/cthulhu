@@ -61,6 +61,7 @@ class AIAssistant(Plugin):
         self._ai_provider = None
         self._api_key = None
         self._ollama_model = None
+        self._ollama_endpoint = None
         self._settings_manager = settings_manager.getManager()
         
         # Plugin enabled state
@@ -153,14 +154,19 @@ class AIAssistant(Plugin):
             else:
                 self._api_key = None
                 
-            # Load Ollama model
+            # Load Ollama model and endpoint
             self._ollama_model = self._settings_manager.getSetting('aiOllamaModel')
             if not self._ollama_model:
                 self._ollama_model = settings.aiOllamaModel
                 
+            self._ollama_endpoint = self._settings_manager.getSetting('aiOllamaEndpoint')
+            if not self._ollama_endpoint:
+                self._ollama_endpoint = settings.aiOllamaEndpoint
+                
             logger.info(f"AI settings loaded: provider={self._provider_type}, "
                        f"api_key_configured={bool(self._api_key)}, "
-                       f"ollama_model={self._ollama_model}")
+                       f"ollama_model={self._ollama_model}, "
+                       f"ollama_endpoint={self._ollama_endpoint}")
                        
         except Exception as e:
             logger.error(f"Error loading AI settings: {e}")
@@ -195,16 +201,17 @@ class AIAssistant(Plugin):
         """Check if Ollama is available and has vision models."""
         try:
             import requests
-            # Check if Ollama is running
-            response = requests.get('http://localhost:11434/api/version', timeout=5)
+            # Check if Ollama is running at the configured endpoint
+            endpoint_url = f"{self._ollama_endpoint}/api/version"
+            response = requests.get(endpoint_url, timeout=5)
             if response.status_code == 200:
-                logger.info("Ollama service is available")
+                logger.info(f"Ollama service is available at {self._ollama_endpoint}")
                 return True
             else:
-                logger.warning("Ollama service not responding")
+                logger.warning(f"Ollama service not responding at {self._ollama_endpoint}")
                 return False
         except Exception as e:
-            logger.warning(f"Ollama not available: {e}")
+            logger.warning(f"Ollama not available at {self._ollama_endpoint}: {e}")
             return False
             
     def _check_claude_code_availability(self):
@@ -242,7 +249,7 @@ class AIAssistant(Plugin):
             elif self._provider_type == settings.AI_PROVIDER_CLAUDE_CODE:
                 self._ai_provider = create_provider("claude_code")
             elif self._provider_type == settings.AI_PROVIDER_OLLAMA:
-                self._ai_provider = create_provider("ollama", model=self._ollama_model)
+                self._ai_provider = create_provider("ollama", model=self._ollama_model, base_url=self._ollama_endpoint)
             else:
                 logger.error(f"Unsupported provider type: {self._provider_type}")
                 return False

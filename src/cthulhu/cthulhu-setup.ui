@@ -3572,6 +3572,34 @@
                   </packing>
                 </child>
                 <child>
+                  <object class="GtkLabel" id="aiOllamaEndpointLabel">
+                    <property name="visible">True</property>
+                    <property name="can_focus">False</property>
+                    <property name="halign">start</property>
+                    <property name="label" translatable="yes">Ollama _Endpoint:</property>
+                    <property name="use_underline">True</property>
+                    <property name="mnemonic_widget">aiOllamaEndpointEntry</property>
+                  </object>
+                  <packing>
+                    <property name="left_attach">0</property>
+                    <property name="top_attach">5</property>
+                  </packing>
+                </child>
+                <child>
+                  <object class="GtkEntry" id="aiOllamaEndpointEntry">
+                    <property name="visible">True</property>
+                    <property name="can_focus">True</property>
+                    <property name="hexpand">True</property>
+                    <property name="text">http://localhost:11434</property>
+                    <property name="placeholder_text" translatable="yes">Ollama API endpoint URL (e.g., http://192.168.1.100:11434)</property>
+                    <signal name="changed" handler="aiOllamaEndpointChanged" swapped="no"/>
+                  </object>
+                  <packing>
+                    <property name="left_attach">1</property>
+                    <property name="top_attach">5</property>
+                  </packing>
+                </child>
+                <child>
                   <object class="GtkLabel" id="aiScreenshotQualityLabel">
                     <property name="visible">True</property>
                     <property name="can_focus">False</property>
@@ -3582,7 +3610,7 @@
                   </object>
                   <packing>
                     <property name="left_attach">0</property>
-                    <property name="top_attach">5</property>
+                    <property name="top_attach">6</property>
                   </packing>
                 </child>
                 <child>
@@ -3600,7 +3628,7 @@
                   </object>
                   <packing>
                     <property name="left_attach">1</property>
-                    <property name="top_attach">5</property>
+                    <property name="top_attach">6</property>
                   </packing>
                 </child>
               </object>

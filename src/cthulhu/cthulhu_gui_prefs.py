@@ -1855,6 +1855,7 @@ class CthulhuSetupGUI(cthulhu_gtkbuilder.GtkBuilderWrapper):
         self.aiProviderCombo = self.get_widget("aiProviderCombo")
         self.aiApiKeyEntry = self.get_widget("aiApiKeyEntry")
         self.aiOllamaModelEntry = self.get_widget("aiOllamaModelEntry")
+        self.aiOllamaEndpointEntry = self.get_widget("aiOllamaEndpointEntry")
         self.aiConfirmationCheckButton = self.get_widget("aiConfirmationCheckButton")
         self.aiScreenshotQualityCombo = self.get_widget("aiScreenshotQualityCombo")
         
@@ -1883,6 +1884,10 @@ class CthulhuSetupGUI(cthulhu_gtkbuilder.GtkBuilderWrapper):
         ollamaModel = prefs.get("aiOllamaModel", settings.aiOllamaModel)
         self.aiOllamaModelEntry.set_text(ollamaModel)
         
+        # Set Ollama endpoint
+        ollamaEndpoint = prefs.get("aiOllamaEndpoint", settings.aiOllamaEndpoint)
+        self.aiOllamaEndpointEntry.set_text(ollamaEndpoint)
+        
         # Set confirmation checkbox
         confirmationRequired = prefs.get("aiConfirmationRequired", settings.aiConfirmationRequired)
         self.aiConfirmationCheckButton.set_active(confirmationRequired)
@@ -1904,6 +1909,7 @@ class CthulhuSetupGUI(cthulhu_gtkbuilder.GtkBuilderWrapper):
         self.aiProviderCombo.set_sensitive(enabled)
         self.aiApiKeyEntry.set_sensitive(enabled)
         self.aiOllamaModelEntry.set_sensitive(enabled)
+        self.aiOllamaEndpointEntry.set_sensitive(enabled)
         self.aiConfirmationCheckButton.set_sensitive(enabled)
         self.aiScreenshotQualityCombo.set_sensitive(enabled)
         try:
@@ -1929,8 +1935,10 @@ class CthulhuSetupGUI(cthulhu_gtkbuilder.GtkBuilderWrapper):
         except:
             pass  # Button might not exist
         
-        # Ollama model entry (only for Ollama)
-        self.aiOllamaModelEntry.set_sensitive(provider == settings.AI_PROVIDER_OLLAMA)
+        # Ollama model and endpoint entries (only for Ollama)
+        ollama_enabled = provider == settings.AI_PROVIDER_OLLAMA
+        self.aiOllamaModelEntry.set_sensitive(ollama_enabled)
+        self.aiOllamaEndpointEntry.set_sensitive(ollama_enabled)
         
         # Update labels based on provider
         if provider == settings.AI_PROVIDER_CLAUDE_CODE:
@@ -3700,6 +3708,10 @@ class CthulhuSetupGUI(cthulhu_gtkbuilder.GtkBuilderWrapper):
     def aiOllamaModelChanged(self, widget):
         """AI Ollama model entry changed handler"""
         self.prefsDict["aiOllamaModel"] = widget.get_text()
+    
+    def aiOllamaEndpointChanged(self, widget):
+        """AI Ollama endpoint entry changed handler"""
+        self.prefsDict["aiOllamaEndpoint"] = widget.get_text()
     
     def aiGetClaudeKeyClicked(self, widget):
         """Get Claude API Key button clicked handler"""

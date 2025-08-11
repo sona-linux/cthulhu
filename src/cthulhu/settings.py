@@ -153,6 +153,7 @@ userCustomizableSettings = [
     "aiProvider",
     "aiApiKeyFile",
     "aiOllamaModel",
+    "aiOllamaEndpoint",
     "aiConfirmationRequired",
     "aiActionTimeout",
     "aiScreenshotQuality",
@@ -439,6 +440,7 @@ aiAssistantEnabled = True
 aiProvider = AI_PROVIDER_CLAUDE_CODE
 aiApiKeyFile = ""
 aiOllamaModel = "llama3.2-vision"
+aiOllamaEndpoint = "http://localhost:11434"
 aiConfirmationRequired = True
 aiActionTimeout = 30
 aiScreenshotQuality = AI_SCREENSHOT_QUALITY_MEDIUM
