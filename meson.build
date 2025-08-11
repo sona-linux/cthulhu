@@ -112,9 +112,6 @@ gnome.post_install(
 summary += {'Install dir': python.find_installation('python3').get_install_dir()}
 
 subdir('docs')
-if get_option('help')
-  subdir('help')
-endif
 subdir('icons')
 subdir('po')
 subdir('src')
