@@ -1,7 +1,11 @@
+# Meson build artifacts
+_build/
+builddir/
+build/
+
+# Legacy autotools artifacts (if any remain)
 ABOUT-NLS
 INSTALL
-Makefile
-Makefile.in
 aclocal.m4
 autom4te.cache
 compile
