@@ -29,7 +29,6 @@ depends=(
   # Plugin system and D-Bus remote control
   python-pluggy
   python-dasbus
-  libpeas
   
   # AI Assistant dependencies (for screenshots, HTTP requests, and actions)
   python-pillow
