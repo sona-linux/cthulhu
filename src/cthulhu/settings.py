@@ -197,10 +197,8 @@ CHAT_SPEAK_ALL             = 0
 CHAT_SPEAK_ALL_IF_FOCUSED  = 1
 CHAT_SPEAK_FOCUSED_CHANNEL = 2
 
-# AI Assistant constants
-AI_PROVIDER_CLAUDE = "claude"
+# AI Assistant constants - simplified to providers that don't need complex API key management
 AI_PROVIDER_CLAUDE_CODE = "claude_code"
-AI_PROVIDER_CHATGPT = "chatgpt"
 AI_PROVIDER_GEMINI = "gemini" 
 AI_PROVIDER_OLLAMA = "ollama"
 

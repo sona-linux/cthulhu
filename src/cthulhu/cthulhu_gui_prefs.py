@@ -1868,14 +1868,10 @@ class CthulhuSetupGUI(cthulhu_gtkbuilder.GtkBuilderWrapper):
         # Set provider combo
         provider = prefs.get("aiProvider", settings.aiProvider)
         providerIndex = 0  # Default to Claude Code
-        if provider == settings.AI_PROVIDER_CLAUDE:
+        if provider == settings.AI_PROVIDER_GEMINI:
             providerIndex = 1
-        elif provider == settings.AI_PROVIDER_CHATGPT:
-            providerIndex = 2
-        elif provider == settings.AI_PROVIDER_GEMINI:
-            providerIndex = 3
         elif provider == settings.AI_PROVIDER_OLLAMA:
-            providerIndex = 4
+            providerIndex = 2
         self.aiProviderCombo.set_active(providerIndex)
         
         # Set API key file
@@ -1926,8 +1922,8 @@ class CthulhuSetupGUI(cthulhu_gtkbuilder.GtkBuilderWrapper):
     
     def _updateProviderControls(self, provider):
         """Update visibility/sensitivity of provider-specific controls."""
-        # API key controls (needed for Claude, ChatGPT, Gemini - not for Claude Code or Ollama)
-        api_key_needed = provider in [settings.AI_PROVIDER_CLAUDE, settings.AI_PROVIDER_CHATGPT, settings.AI_PROVIDER_GEMINI]
+        # API key controls (only needed for Gemini - not for Claude Code or Ollama)
+        api_key_needed = provider in [settings.AI_PROVIDER_GEMINI]
         self.aiApiKeyEntry.set_sensitive(api_key_needed)
         
         # Get Claude API Key button (only for Claude Code)
@@ -3695,8 +3691,7 @@ class CthulhuSetupGUI(cthulhu_gtkbuilder.GtkBuilderWrapper):
     
     def aiProviderChanged(self, widget):
         """AI Provider combo box changed handler"""
-        providers = [settings.AI_PROVIDER_CLAUDE_CODE, settings.AI_PROVIDER_CLAUDE, 
-                    settings.AI_PROVIDER_CHATGPT, settings.AI_PROVIDER_GEMINI, settings.AI_PROVIDER_OLLAMA]
+        providers = [settings.AI_PROVIDER_CLAUDE_CODE, settings.AI_PROVIDER_GEMINI, settings.AI_PROVIDER_OLLAMA]
         activeIndex = widget.get_active()
         if 0 <= activeIndex < len(providers):
             provider = providers[activeIndex]
