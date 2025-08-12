@@ -238,10 +238,23 @@ from . import translation_manager
 from . import resource_manager
 
 
-_eventManager = event_manager.getManager()
-_scriptManager = script_manager.getManager()
-_settingsManager = settings_manager.getManager()
-_logger = logger.getLogger()
+# Lazy initialization to avoid circular imports
+_eventManager = None
+_scriptManager = None
+_settingsManager = None
+_logger = None
+
+def _ensureManagers():
+    """Ensure managers are initialized (lazy initialization)."""
+    global _eventManager, _scriptManager, _settingsManager, _logger
+    if _eventManager is None:
+        _eventManager = event_manager.getManager()
+    if _scriptManager is None:
+        _scriptManager = script_manager.getManager()
+    if _settingsManager is None:
+        _settingsManager = settings_manager.getManager()
+    if _logger is None:
+        _logger = logger.getLogger()
 
 def onEnabledChanged(gsetting, key):
     try:
@@ -253,6 +266,7 @@ def onEnabledChanged(gsetting, key):
         shutdown()
 
 def getSettingsManager():
+    _ensureManagers()
     return _settingsManager
 
 def getLogger():
@@ -738,6 +752,7 @@ def showPreferencesGUI(script=None, inputEvent=None):
     Returns True to indicate the input event has been consumed.
     """
 
+    _ensureManagers()  # Initialize managers if not already done
     prefs = _settingsManager.getGeneralSettings(_settingsManager.profile)
     script = _scriptManager.getDefaultScript()
     _showPreferencesUI(script, prefs)

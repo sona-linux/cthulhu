@@ -129,7 +129,7 @@ cthulhu_platform_py = configure_file(
     'prefix': get_option('prefix'),
     'bindir': get_option('bindir'),
     'libdir': get_option('libdir'),
-    'datadir': get_option('datadir'),
+    'datadir': get_option('prefix') / get_option('datadir'),
     'sysconfdir': get_option('sysconfdir'),
     'localstatedir': get_option('localstatedir'),
     'PACKAGE': 'cthulhu',

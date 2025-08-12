@@ -1,0 +1,36 @@
+Fontconfig warning: using without calling FcInit()
+after Emit Signal: load-setting-begin
+after Emit Signal: setup-inputeventhandlers-completed
+after Emit Signal: load-setting-begin
+DEBUG: AI ASSISTANT __init__ called
+DEBUG: AI ASSISTANT activation starting
+DEBUG: AI ASSISTANT enabled setting: False
+DEBUG: AI Assistant disabled, skipping activation
+DEBUG: AI ASSISTANT activation starting
+DEBUG: AI ASSISTANT enabled setting: False
+DEBUG: AI Assistant disabled, skipping activation
+DEBUG: AI ASSISTANT activation starting
+DEBUG: AI ASSISTANT enabled setting: False
+DEBUG: AI Assistant disabled, skipping activation
+DEBUG: AI ASSISTANT activation starting
+DEBUG: AI ASSISTANT enabled setting: False
+DEBUG: AI Assistant disabled, skipping activation
+DEBUG: AI ASSISTANT activation starting
+DEBUG: AI ASSISTANT enabled setting: False
+DEBUG: AI Assistant disabled, skipping activation
+after Emit Signal: load-setting-completed
+after Emit Signal: start-application-completed
+after Emit Signal: setup-inputeventhandlers-completed
+after Emit Signal: setup-inputeventhandlers-completed
+after Emit Signal: setup-inputeventhandlers-completed
+after Emit Signal: setup-inputeventhandlers-completed
+after Emit Signal: setup-inputeventhandlers-completed
+after Emit Signal: setup-inputeventhandlers-completed
+after Emit Signal: setup-inputeventhandlers-completed
+after Emit Signal: setup-inputeventhandlers-completed
+after Emit Signal: setup-inputeventhandlers-completed
+after Emit Signal: setup-inputeventhandlers-completed
+after Emit Signal: setup-inputeventhandlers-completed
+after Emit Signal: stop-application-completed
+API Key: "/IndentationAudioPlugin" not found,
+API Key: "/IndentationAudioPlugin" not found,
