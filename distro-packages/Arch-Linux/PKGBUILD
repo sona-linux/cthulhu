@@ -37,7 +37,6 @@ depends=(
   python-pyautogui
   
   # Desktop integration
-  gsettings-desktop-schemas
   hicolor-icon-theme
   libwnck3
   pango
