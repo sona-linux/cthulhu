@@ -785,14 +785,9 @@ class Script(script.Script):
 
     def toggleSleepMode(self, input_event=None):
         """Toggles between sleep mode and regular mode."""
-        script_manager = _scriptManager
-        debug.printMessage(debug.LEVEL_INFO, f"SLEEP: Attempting to create sleepmode script for app: {self.app}", True)
-        sleepScript = script_manager._newNamedScript(self.app, "sleepmode")
-        debug.printMessage(debug.LEVEL_INFO, f"SLEEP: Result of _newNamedScript: {sleepScript}", True)
-        if sleepScript:
-            script_manager.setActiveScript(sleepScript, "Sleep mode toggled")
-        else:
-            self.presentMessage("Could not activate sleep mode")
+        # Sleep mode is now handled by the sleep mode manager
+        sleepModeManager = self.getSleepModeManager()
+        sleepModeManager.toggleSleepMode(self)
         return True
 
     def bypassNextCommand(self, inputEvent=None):

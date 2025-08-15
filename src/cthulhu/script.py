@@ -68,6 +68,7 @@ from . import script_manager
 from . import script_utilities
 from . import settings
 from . import settings_manager
+from . import sleep_mode_manager
 from . import sound_generator
 from . import speech_and_verbosity_manager
 from . import speech_generator
@@ -637,6 +638,10 @@ class Script:
     def deactivate(self):
         """Called when this script is deactivated."""
         pass
+
+    def getSleepModeManager(self):
+        """Returns the sleep mode manager for this script."""
+        return sleep_mode_manager.getManager()
 
     def getTransferableAttributes(self):
         return {}

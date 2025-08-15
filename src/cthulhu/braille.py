@@ -1576,6 +1576,16 @@ def displayRegions(regionInfo, flashTime=0):
                   comes along or the user presses a cursor routing key.
     """
 
+    # Block braille for applications in sleep mode
+    from . import cthulhu_state
+    from . import sleep_mode_manager
+    if cthulhu_state.activeScript and hasattr(cthulhu_state.activeScript, 'app'):
+        sleepModeManager = sleep_mode_manager.getManager()
+        if sleepModeManager.isActiveForApp(cthulhu_state.activeScript.app):
+            from . import debug
+            debug.printMessage(debug.LEVEL_INFO, "BRAILLE: Blocked by sleep mode", True)
+            return
+
     _initFlash(flashTime)
     regions = regionInfo[0]
     focusedRegion = regionInfo[1]
@@ -1601,6 +1611,16 @@ def displayMessage(message, cursor=-1, flashTime=0):
                   means display the message until some other message
                   comes along or the user presses a cursor routing key.
     """
+
+    # Block braille for applications in sleep mode
+    from . import cthulhu_state
+    from . import sleep_mode_manager
+    if cthulhu_state.activeScript and hasattr(cthulhu_state.activeScript, 'app'):
+        sleepModeManager = sleep_mode_manager.getManager()
+        if sleepModeManager.isActiveForApp(cthulhu_state.activeScript.app):
+            from . import debug
+            debug.printMessage(debug.LEVEL_INFO, f"BRAILLE: Blocked by sleep mode: '{message}'", True)
+            return
 
     _initFlash(flashTime)
     clear()

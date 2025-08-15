@@ -71,6 +71,7 @@ cthulhu_python_sources = files([
   'settings.py',
   'settings_manager.py',
   'signal_manager.py',
+  'sleep_mode_manager.py',
   'sound.py',
   'sound_generator.py',
   'speech_and_verbosity_manager.py',
