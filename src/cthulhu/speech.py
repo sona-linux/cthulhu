@@ -153,6 +153,19 @@ def sayAll(utteranceIterator, progressCallback):
 def _speak(text, acss, interrupt):
     """Speaks the individual string using the given ACSS."""
 
+    # Block speech for applications in sleep mode, except sleep mode status messages
+    from . import cthulhu_state
+    from . import sleep_mode_manager
+    if cthulhu_state.activeScript and hasattr(cthulhu_state.activeScript, 'app'):
+        sleepModeManager = sleep_mode_manager.getManager()
+        if sleepModeManager.isActiveForApp(cthulhu_state.activeScript.app):
+            # Allow sleep mode status messages to get through
+            if "Sleep mode enabled" in text or "Sleep mode disabled" in text:
+                debug.printMessage(debug.LEVEL_INFO, f"SPEECH: Allowing sleep mode status: '{text}'", True)
+            else:
+                debug.printMessage(debug.LEVEL_INFO, f"SPEECH: Blocked by sleep mode: '{text}'", True)
+                return
+
     if not _speechserver:
         logLine = f"SPEECH OUTPUT: '{text}' {acss}"
         debug.printMessage(debug.LEVEL_INFO, logLine, True)
@@ -178,6 +191,31 @@ def speak(content, acss=None, interrupt=True):
 
     if settings.silenceSpeech:
         return
+
+    # Block speech for applications in sleep mode, except sleep mode status messages
+    from . import cthulhu_state
+    from . import sleep_mode_manager
+    if cthulhu_state.activeScript and hasattr(cthulhu_state.activeScript, 'app'):
+        sleepModeManager = sleep_mode_manager.getManager()
+        if sleepModeManager.isActiveForApp(cthulhu_state.activeScript.app):
+            # Allow sleep mode status messages to get through
+            if isinstance(content, str):
+                if "Sleep mode enabled" in content or "Sleep mode disabled" in content:
+                    debug.printMessage(debug.LEVEL_INFO, f"SPEECH: Allowing sleep mode status: '{content}'", True)
+                else:
+                    debug.printMessage(debug.LEVEL_INFO, f"SPEECH: Blocked by sleep mode: '{content}'", True)
+                    return
+            elif isinstance(content, list):
+                # Check if any element in the content list contains sleep mode messages
+                content_str = str(content)
+                if "Sleep mode enabled" in content_str or "Sleep mode disabled" in content_str:
+                    debug.printMessage(debug.LEVEL_INFO, f"SPEECH: Allowing sleep mode status list: '{content_str}'", True)
+                else:
+                    debug.printMessage(debug.LEVEL_INFO, f"SPEECH: Blocked by sleep mode list: '{content_str}'", True)
+                    return
+            else:
+                debug.printMessage(debug.LEVEL_INFO, f"SPEECH: Blocked by sleep mode: '{content}'", True)
+                return
 
     validTypes = (str, list, speech_generator.Pause,
                   speech_generator.LineBreak, ACSS)

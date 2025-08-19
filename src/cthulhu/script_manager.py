@@ -44,6 +44,7 @@ class ScriptManager:
         self.appScripts = {}
         self.toolkitScripts = {}
         self.customScripts = {}
+        self._sleepModeScripts = {}
         self._appModules = apps.__all__
         self._toolkitModules = toolkits.__all__
         self._defaultScript = None
@@ -299,6 +300,18 @@ class ScriptManager:
             appScript = self.sanityCheckScript(appScript)
 
         return appScript
+
+    def getOrCreateSleepModeScript(self, app):
+        """Gets or creates the sleep mode script."""
+        script = self._sleepModeScripts.get(app)
+        if script is not None:
+            return script
+        
+        # Import sleepmode dynamically to avoid circular imports
+        from .scripts import sleepmode
+        script = sleepmode.Script(app)
+        self._sleepModeScripts[app] = script
+        return script
 
     def setActiveScript(self, newScript, reason=None):
         """Set the new active script.

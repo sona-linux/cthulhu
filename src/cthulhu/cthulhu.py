@@ -35,6 +35,8 @@ __license__   = "LGPL"
 
 import faulthandler
 
+from . import dbus_service
+
 class APIHelper:
     """Helper class for plugin API interactions, including keybindings."""
 
@@ -79,7 +81,17 @@ class APIHelper:
             logger.info(f"Final key: {final_key}")
 
             # Check for additional modifiers and combine them properly
-            if "shift" in key_parts:
+            if "control" in key_parts and "shift" in key_parts:
+                # Combine Cthulhu + Control + Shift modifiers
+                modifiers = (keybindings.CTHULHU_MODIFIER_MASK | 
+                           keybindings.CTRL_MODIFIER_MASK | 
+                           keybindings.SHIFT_MODIFIER_MASK)
+                logger.info(f"Using CTHULHU+CTRL+SHIFT combined mask: {modifiers}")
+            elif "control" in key_parts:
+                # Use the pre-defined Cthulhu+Control mask
+                modifiers = keybindings.CTHULHU_CTRL_MODIFIER_MASK
+                logger.info(f"Using CTHULHU_CTRL_MODIFIER_MASK: {modifiers}")
+            elif "shift" in key_parts:
                 # Use the pre-defined combined mask rather than trying to OR them
                 modifiers = keybindings.CTHULHU_SHIFT_MODIFIER_MASK
                 logger.info(f"Using CTHULHU_SHIFT_MODIFIER_MASK: {modifiers}")
@@ -88,20 +100,21 @@ class APIHelper:
 
             # Create a keybinding handler
             class GestureHandler:
-                def __init__(self, function, description):
+                def __init__(self, function, description, learnModeEnabled=True):
                     self.function = function
                     self.description = description
+                    self.learnModeEnabled = learnModeEnabled
 
                 def __call__(self, script, inputEvent):
                     try:
-                        logger.info(f"=== DisplayVersion keybinding handler called! ===")
+                        logger.info(f"=== Plugin keybinding handler called! ===")
                         return function(script, inputEvent)
                     except Exception as e:
                         import logging
                         logging.getLogger(__name__).error(f"Error in keybinding handler: {e}")
                         return True
 
-            handler = GestureHandler(function, name)
+            handler = GestureHandler(function, name, learnModeEnabled)
             logger.info(f"Created handler: {handler}")
 
             # Create the binding object regardless of whether there's an active script
@@ -129,14 +142,14 @@ class APIHelper:
                 bindings.add(binding)
                 
                 # Register key grab at the system level
-                grab_ids = self.app.addKeyGrab(binding)
+                grab_ids = addKeyGrab(binding)
                 logger.info(f"Key grab IDs: {grab_ids}")
                 
                 # For later removal
                 if grab_ids:
                     binding._grab_ids = grab_ids
             else:
-                logger.warning("No active script available - binding stored for later registration")
+                debug.printMessage(debug.LEVEL_INFO, "No active script available - binding stored for later registration", True)
 
             debug.printMessage(debug.LEVEL_INFO, f"Created binding: {binding.keysymstring} with modifiers {binding.modifiers}", True)
             logger.info("=== APIHelper.registerGestureByString completed ===")
@@ -208,7 +221,8 @@ from . import sound
 from . import mouse_review
 from .ax_object import AXObject
 from .ax_utilities import AXUtilities
-from .input_event import BrailleEvent
+# Lazy import to avoid circular dependency
+# from .input_event import BrailleEvent
 from . import cmdnames
 from . import plugin_system_manager  # This will now be your pluggy-based implementation
 from . import guilabels
@@ -224,10 +238,23 @@ from . import translation_manager
 from . import resource_manager
 
 
-_eventManager = event_manager.getManager()
-_scriptManager = script_manager.getManager()
-_settingsManager = settings_manager.getManager()
-_logger = logger.getLogger()
+# Lazy initialization to avoid circular imports
+_eventManager = None
+_scriptManager = None
+_settingsManager = None
+_logger = None
+
+def _ensureManagers():
+    """Ensure managers are initialized (lazy initialization)."""
+    global _eventManager, _scriptManager, _settingsManager, _logger
+    if _eventManager is None:
+        _eventManager = event_manager.getManager()
+    if _scriptManager is None:
+        _scriptManager = script_manager.getManager()
+    if _settingsManager is None:
+        _settingsManager = settings_manager.getManager()
+    if _logger is None:
+        _logger = logger.getLogger()
 
 def onEnabledChanged(gsetting, key):
     try:
@@ -239,6 +266,7 @@ def onEnabledChanged(gsetting, key):
         shutdown()
 
 def getSettingsManager():
+    _ensureManagers()
     return _settingsManager
 
 def getLogger():
@@ -412,6 +440,8 @@ def _processBrailleEvent(event):
 
     # Braille key presses always interrupt speech.
     #
+    # Lazy import to avoid circular dependency
+    from .input_event import BrailleEvent
     event = BrailleEvent(event)
     if event.event['command'] not in braille.dontInteruptSpeechKeys:
         speech.stop()
@@ -658,17 +688,19 @@ def loadUserSettings(script=None, inputEvent=None, skipReloadMessage=False):
     _storeXmodmap(_cthulhuModifiers)
     _createCthulhuXmodmap()
 
-    activePlugins = list(_settingsManager.getSetting('activePlugins'))
-    cthulhuApp.getPluginSystemManager().setActivePlugins(activePlugins)
-
+    # Activate core systems FIRST before loading plugins
     _scriptManager.activate()
     _eventManager.activate()
-    
-    # Refresh keybindings to include plugin bindings (after script manager is active)
-    cthulhuApp.getPluginSystemManager().refresh_active_script_keybindings()
 
     cthulhuApp.getSignalManager().emitSignal('load-setting-begin')
-    # cthulhuApp.getPluginSystemManager().register_plugin_keybindings_with_active_script()
+
+    # NOW load plugins after script system is ready
+    activePlugins = list(_settingsManager.getSetting('activePlugins'))
+    debug.printMessage(debug.LEVEL_INFO, f'CTHULHU: Loading active plugins: {activePlugins}', True)
+    cthulhuApp.getPluginSystemManager().setActivePlugins(activePlugins)
+
+    # Refresh keybindings to include plugin bindings (after script manager is active)
+    cthulhuApp.getPluginSystemManager().refresh_active_script_keybindings()
 
     cthulhuApp.getSignalManager().emitSignal('load-setting-completed')
 
@@ -720,6 +752,7 @@ def showPreferencesGUI(script=None, inputEvent=None):
     Returns True to indicate the input event has been consumed.
     """
 
+    _ensureManagers()  # Initialize managers if not already done
     prefs = _settingsManager.getGeneralSettings(_settingsManager.profile)
     script = _scriptManager.getDefaultScript()
     _showPreferencesUI(script, prefs)
@@ -801,6 +834,10 @@ def init():
         signal.signal(signal.SIGALRM, settings.timeoutCallback)
         signal.alarm(settings.timeoutTime)
 
+    # Activate settings manager before loading user settings
+    debug.printMessage(debug.LEVEL_INFO, 'CTHULHU: Activating settings manager', True)
+    _settingsManager.activate()
+
     loadUserSettings()
 
     if settings.timeoutCallback and (settings.timeoutTime > 0):
@@ -816,6 +853,16 @@ def init():
     debug.printMessage(debug.LEVEL_INFO, 'CTHULHU: Initialized', True)
 
     return True
+
+def _start_dbus_service():
+    """Starts the D-Bus remote controller service in an idle callback."""
+    debug.printMessage(debug.LEVEL_INFO, 'CTHULHU: Starting D-Bus remote controller', True)
+    try:
+        dbus_service.get_remote_controller().start()
+    except Exception as e:
+        msg = f"CTHULHU: Failed to start D-Bus service: {e}"
+        debug.printMessage(debug.LEVEL_SEVERE, msg, True)
+    return False  # Remove the idle callback
 
 def start():
     """Starts Cthulhu."""
@@ -848,6 +895,10 @@ def start():
     debug.printMessage(debug.LEVEL_INFO, msg, True)
 
     debug.printMessage(debug.LEVEL_INFO, 'CTHULHU: Starting Atspi main event loop', True)
+    
+    # Start D-Bus remote controller service after ATSPI is ready
+    GObject.idle_add(_start_dbus_service)
+    
     Atspi.event_main()
 
 def die(exitCode=1):
@@ -877,6 +928,10 @@ def shutdown(script=None, inputEvent=None):
     """
 
     debug.printMessage(debug.LEVEL_INFO, 'CTHULHU: Shutting down', True)
+
+    # Shutdown D-Bus remote controller service early
+    debug.printMessage(debug.LEVEL_INFO, 'CTHULHU: Shutting down D-Bus remote controller', True)
+    dbus_service.get_remote_controller().shutdown()
 
     global _initialized
 

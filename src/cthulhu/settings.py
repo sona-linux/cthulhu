@@ -148,7 +148,16 @@ userCustomizableSettings = [
     "sayAllContextLandmark",
     "sayAllContextNonLandmarkForm",
     "sayAllContextList",
-    "sayAllContextTable"
+    "sayAllContextTable",
+    "aiAssistantEnabled",
+    "aiProvider",
+    "aiApiKeyFile",
+    "aiOllamaModel",
+    "aiOllamaEndpoint",
+    "aiConfirmationRequired",
+    "aiActionTimeout",
+    "aiScreenshotQuality",
+    "aiMaxContextLength"
 ]
 
 GENERAL_KEYBOARD_LAYOUT_DESKTOP = 1
@@ -187,6 +196,15 @@ PROGRESS_BAR_WINDOW      = 2
 CHAT_SPEAK_ALL             = 0
 CHAT_SPEAK_ALL_IF_FOCUSED  = 1
 CHAT_SPEAK_FOCUSED_CHANNEL = 2
+
+# AI Assistant constants - simplified to providers that don't need complex API key management
+AI_PROVIDER_CLAUDE_CODE = "claude_code"
+AI_PROVIDER_GEMINI = "gemini" 
+AI_PROVIDER_OLLAMA = "ollama"
+
+AI_SCREENSHOT_QUALITY_LOW = "low"
+AI_SCREENSHOT_QUALITY_MEDIUM = "medium"
+AI_SCREENSHOT_QUALITY_HIGH = "high"
 
 DEFAULT_VOICE           = "default"
 UPPERCASE_VOICE         = "uppercase"
@@ -413,4 +431,15 @@ presentChatRoomLast = False
 presentLiveRegionFromInactiveTab = False
 
 # Plugins
-activePlugins = ['Clipboard', 'DisplayVersion', 'ByeCthulhu', 'HelloCthulhu', 'hello_world', 'self_voice', 'SimplePluginSystem']
+activePlugins = ['AIAssistant', 'DisplayVersion', 'PluginManager', 'HelloCthulhu', 'ByeCthulhu']
+
+# AI Assistant settings (disabled by default for opt-in behavior)
+aiAssistantEnabled = True
+aiProvider = AI_PROVIDER_CLAUDE_CODE
+aiApiKeyFile = ""
+aiOllamaModel = "llama3.2-vision"
+aiOllamaEndpoint = "http://localhost:11434"
+aiConfirmationRequired = True
+aiActionTimeout = 30
+aiScreenshotQuality = AI_SCREENSHOT_QUALITY_MEDIUM
+aiMaxContextLength = 4000

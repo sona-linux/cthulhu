@@ -1,7 +1,11 @@
+# Meson build artifacts
+_build/
+builddir/
+build/
+
+# Legacy autotools artifacts (if any remain)
 ABOUT-NLS
 INSTALL
-Makefile
-Makefile.in
 aclocal.m4
 autom4te.cache
 compile
@@ -38,6 +42,44 @@ bld
 *~
 patch.*
 [0-9][0-9][0-9][0-9][-]*
+
+# Generated Python files
+src/cthulhu/cthulhu_bin.py
+src/cthulhu/cthulhu_i18n.py
+src/cthulhu/cthulhu_platform.py
+
+# Python bytecode
+*.pyc
+__pycache__/
+
+# Local build directory and artifacts
+local-build/
+debug-*.out
+debug.log
+*.gmo
+*.pot
+
+# Package artifacts
+*.pkg.tar.zst
+distro-packages/*/cthulhu/
+distro-packages/*/pkg/
+
+# Generated makefiles (should not be committed)
+Makefile
+Makefile.in
+
+# Sound files (if binary)
+sounds/
+
+# Test files that might be temporary
+test-dbus.sh
+test-local-meson.sh
+test_displayversion.py
+PORTING-NOTES.md
+
+# Translation files
+po/stamp-po
+po/insert-header.sed
 
 # /help
 /help/*.omf

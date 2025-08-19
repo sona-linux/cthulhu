@@ -1,0 +1,11 @@
+# Plugin subdirectories
+subdir('AIAssistant')
+subdir('ByeCthulhu')
+subdir('Clipboard')
+subdir('DisplayVersion')
+subdir('HelloCthulhu')
+subdir('IndentationAudio')
+subdir('PluginManager')
+subdir('SimplePluginSystem')
+subdir('hello_world')
+subdir('self_voice')

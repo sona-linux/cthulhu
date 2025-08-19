@@ -1,0 +1,2 @@
+option('plugin-system', type: 'boolean', value: true, description: 'Enable plugin system support')
+option('d-bus-service', type: 'boolean', value: true, description: 'Enable D-Bus remote controller service')

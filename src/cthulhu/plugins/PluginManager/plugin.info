@@ -1,0 +1,8 @@
+name = PluginManager
+version = 1.0.0
+description = GUI interface for managing Cthulhu plugins - enable/disable plugins with checkboxes
+authors = Stormux <storm_dragon@stormux.org>
+website = https://git.stormux.org/storm/cthulhu
+copyright = Copyright 2025
+builtin = false
+hidden = false

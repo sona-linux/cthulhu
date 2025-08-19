@@ -1,9 +1,8 @@
 #!/usr/bin/env python3
 #
 # Copyright (c) 2024 Stormux
-# Copyright (c) 2010-2012 The Orca Team
-# Copyright (c) 2012 Igalia, S.L.
-# Copyright (c) 2005-2010 Sun Microsystems Inc.
+# Copyright (c) 2023 Igalia, S.L.
+# Author: Joanmarie Diggs <jdiggs@igalia.com>
 #
 # This library is free software; you can redistribute it and/or
 # modify it under the terms of the GNU Lesser General Public
@@ -23,7 +22,12 @@
 # Fork of Orca Screen Reader (GNOME)
 # Original source: https://gitlab.gnome.org/GNOME/orca
 
-"""Script for sleep mode where Cthulhu ignores events and commands."""
+"""Script for sleep mode where Cthulhu ignores events and commands.
+
+This script is now a minimal implementation that relies on the global
+sleep mode flag in cthulhu_state.sleepMode to block speech and braille
+at the system level.
+"""
 
 __id__        = "$Id$"
 __version__   = "$Revision$"
@@ -31,186 +35,122 @@ __date__      = "$Date$"
 __copyright__ = "Copyright (c) 2024 Stormux"
 __license__   = "LGPL"
 
-import cthulhu.debug as debug
 import cthulhu.scripts.default as default
-import cthulhu.input_event as input_event
-import cthulhu.keybindings as keybindings
-import cthulhu.messages as messages
-from cthulhu.ax_object import AXObject
-from cthulhu.ax_utilities import AXUtilities
+import cthulhu.debug as debug
+import cthulhu.sleep_mode_manager as sleep_mode_manager
 
 class Script(default.Script):
-    """The sleep-mode script."""
+    """The sleep mode script.
+    
+    This script now relies on the global sleep mode flag for blocking
+    speech and braille output at the system level. It only handles
+    keybinding management and basic event blocking.
+    """
 
     def __init__(self, app):
         super().__init__(app)
-        self.presentIfInactive = True
 
     def activate(self):
         """Called when this script is activated."""
-        tokens = ["SLEEP MODE: Activating script for", self.app]
-        debug.printTokens(debug.LEVEL_INFO, tokens, True)
         
-        # Only keep the sleep mode toggle binding active
-        self.removeKeyGrabs()
-        self.addKeyGrabs()
+        debug.printMessage(debug.LEVEL_INFO, "SLEEP MODE SCRIPT: Activating", True)
+        super().activate()
 
-        # Present sleep mode status
-        self.clearBraille()
-        self.presentMessage(messages.SLEEP_MODE_ENABLED_FOR % AXObject.get_name(self.app))
+        # Get the manager and add its bindings and handlers
+        manager = sleep_mode_manager.getManager()
+        managerBindings = manager.getBindings()
+        if hasattr(managerBindings, 'keyBindings'):
+            for binding in managerBindings.keyBindings:
+                self.keyBindings.add(binding)
+        self.inputEventHandlers.update(manager.getHandlers())
+        
+        # Remove most key grabs except sleep mode toggle
+        self.removeKeyGrabs()
+        
+        debug.printMessage(debug.LEVEL_INFO, "SLEEP MODE SCRIPT: Activated successfully", True)
 
     def deactivate(self):
         """Called when this script is deactivated."""
-        tokens = ["SLEEP MODE: De-activating script for", self.app]
-        debug.printTokens(debug.LEVEL_INFO, tokens, True)
-        self.removeKeyGrabs()
-
-    def getKeyBindings(self):
-        """Only provide the key binding needed to exit sleep mode."""
-        keyBindings = keybindings.KeyBindings()
         
-        keyBindings.load([("q", keybindings.defaultModifierMask, 
-                          keybindings.CTHULHU_CTRL_ALT_MODIFIER_MASK | keybindings.SHIFT_ALT_MODIFIER_MASK,
-                          "toggleSleepModeHandler")],
-                        self.inputEventHandlers)
-        return keyBindings
+        debug.printMessage(debug.LEVEL_INFO, "SLEEP MODE SCRIPT: Deactivating", True)
+        
+        # Restore key grabs
+        self.addKeyGrabs()
+        
+        super().deactivate()
 
-    def setupInputEventHandlers(self):
-        """Sets up the input event handlers for sleep mode."""
-        super().setupInputEventHandlers()
-        self.inputEventHandlers["toggleSleepModeHandler"] = \
-            input_event.InputEventHandler(
-                Script.toggleSleepMode,
-                "Toggles sleep mode on/off")
+    def removeKeyGrabs(self):
+        """Remove key grabs except for sleep mode toggle."""
+        
+        try:
+            self.grab_ids = []
+            for keyBinding in self.keyBindings:
+                if hasattr(keyBinding, 'handler') and hasattr(keyBinding.handler, 'function'):
+                    if hasattr(keyBinding.handler.function, '__name__'):
+                        if 'toggleSleepMode' in keyBinding.handler.function.__name__:
+                            # Keep sleep mode toggle
+                            try:
+                                import cthulhu
+                                grab_id = cthulhu.addKeyGrab(keyBinding)
+                                if grab_id:
+                                    self.grab_ids.append(grab_id)
+                                    debug.printMessage(debug.LEVEL_INFO, f"SLEEP MODE: Kept sleep toggle key grab: {grab_id}", True)
+                            except Exception as e:
+                                debug.printMessage(debug.LEVEL_INFO, f"SLEEP MODE: Error keeping key grab: {e}", True)
+                        else:
+                            debug.printMessage(debug.LEVEL_INFO, f"SLEEP MODE: Skipping key grab for {keyBinding.handler.function.__name__}", True)
+                            
+        except Exception as e:
+            debug.printMessage(debug.LEVEL_INFO, f"SLEEP MODE: Error in removeKeyGrabs: {e}", True)
 
-    def toggleSleepMode(self, input_event=None):
-        """Toggles between sleep mode and regular mode."""
-        script_manager = _scriptManager
-        script_manager.setActiveScript(script_manager.getDefaultScript(), "Sleep mode toggled")
-        self.presentMessage(messages.SLEEP_MODE_DISABLED_FOR % AXObject.get_name(self.app))
-        return True
+    def addKeyGrabs(self):
+        """Add back all key grabs."""
+        
+        try:
+            # Remove our limited grabs first
+            if hasattr(self, 'grab_ids'):
+                import cthulhu
+                for grab_id in self.grab_ids:
+                    try:
+                        cthulhu.removeKeyGrab(grab_id)
+                        debug.printMessage(debug.LEVEL_INFO, f"SLEEP MODE: Removed key grab: {grab_id}", True)
+                    except Exception as e:
+                        debug.printMessage(debug.LEVEL_INFO, f"SLEEP MODE: Error removing key grab {grab_id}: {e}", True)
+                self.grab_ids = []
+            
+            # Let the parent class restore all grabs
+            super().addKeyGrabs()
+            
+        except Exception as e:
+            debug.printMessage(debug.LEVEL_INFO, f"SLEEP MODE: Error in addKeyGrabs: {e}", True)
 
-    def locusOfFocusChanged(self, event, oldLocusOfFocus, newLocusOfFocus):
-        """Handles changes of focus of interest to the script."""
-        tokens = ["SLEEP MODE: focus changed from", oldLocusOfFocus, "to", newLocusOfFocus]
-        debug.printTokens(debug.LEVEL_INFO, tokens, True)
-        if oldLocusOfFocus is None and AXUtilities.is_application(AXObject.get_parent(newLocusOfFocus)):
-            self.clearBraille()
-            self.presentMessage(messages.SLEEP_MODE_ENABLED_FOR % AXObject.get_name(self.app))
-            return
-
-        msg = "SLEEP MODE: Ignoring event."
-        debug.printMessage(debug.LEVEL_INFO, msg, True)
-
-    def presentKeyboardEvent(self, event):
-        """Prevents keyboard echo in sleep mode."""
-        msg = "SLEEP MODE: Not presenting keyboard event."
-        debug.printMessage(debug.LEVEL_INFO, msg, True)
-        return True
-
-    def updateBraille(self, obj, **args):
-        """Don't update braille in sleep mode."""
-        msg = "SLEEP MODE: Not updating braille."
-        debug.printMessage(debug.LEVEL_INFO, msg, True)
-
-    # Event handler overrides - all do nothing
-    def onActiveChanged(self, event):
-        msg = "SLEEP MODE: Ignoring event."
-        debug.printMessage(debug.LEVEL_INFO, msg, True)
-
-    def onActiveDescendantChanged(self, event):
-        msg = "SLEEP MODE: Ignoring event."
-        debug.printMessage(debug.LEVEL_INFO, msg, True)
-
-    def onBusyChanged(self, event):
-        msg = "SLEEP MODE: Ignoring event."
-        debug.printMessage(debug.LEVEL_INFO, msg, True)
-
+    # Block common event handlers as an additional layer of protection
     def onCaretMoved(self, event):
-        msg = "SLEEP MODE: Ignoring event."
-        debug.printMessage(debug.LEVEL_INFO, msg, True)
-
-    def onCheckedChanged(self, event):
-        msg = "SLEEP MODE: Ignoring event."
-        debug.printMessage(debug.LEVEL_INFO, msg, True)
-
-    def onChildrenAdded(self, event):
-        msg = "SLEEP MODE: Ignoring event."
-        debug.printMessage(debug.LEVEL_INFO, msg, True)
-
-    def onChildrenRemoved(self, event):
-        msg = "SLEEP MODE: Ignoring event."
-        debug.printMessage(debug.LEVEL_INFO, msg, True)
-
-    def onColumnReordered(self, event):
-        msg = "SLEEP MODE: Ignoring event."
-        debug.printMessage(debug.LEVEL_INFO, msg, True)
-
-    def onDocumentLoadComplete(self, event):
-        msg = "SLEEP MODE: Ignoring event."
-        debug.printMessage(debug.LEVEL_INFO, msg, True)
-
-    def onDocumentLoadStopped(self, event):
-        msg = "SLEEP MODE: Ignoring event."
-        debug.printMessage(debug.LEVEL_INFO, msg, True)
-
-    def onDocumentReload(self, event):
-        msg = "SLEEP MODE: Ignoring event."
-        debug.printMessage(debug.LEVEL_INFO, msg, True)
-
-    def onExpandedChanged(self, event):
-        msg = "SLEEP MODE: Ignoring event."
-        debug.printMessage(debug.LEVEL_INFO, msg, True)
-
-    def onFocus(self, event):
-        msg = "SLEEP MODE: Ignoring event."
-        debug.printMessage(debug.LEVEL_INFO, msg, True)
-
-    def onFocusedChanged(self, event):
-        msg = "SLEEP MODE: Ignoring event."
-        debug.printMessage(debug.LEVEL_INFO, msg, True)
-
-    def onMouseButton(self, event):
-        msg = "SLEEP MODE: Ignoring event."
-        debug.printMessage(debug.LEVEL_INFO, msg, True)
-
-    def onNameChanged(self, event):
-        msg = "SLEEP MODE: Ignoring event."
-        debug.printMessage(debug.LEVEL_INFO, msg, True)
-
-    def onSelectedChanged(self, event):
-        msg = "SLEEP MODE: Ignoring event."
-        debug.printMessage(debug.LEVEL_INFO, msg, True)
-
-    def onSelectionChanged(self, event):
-        msg = "SLEEP MODE: Ignoring event."
-        debug.printMessage(debug.LEVEL_INFO, msg, True)
-
-    def onShowingChanged(self, event):
-        msg = "SLEEP MODE: Ignoring event."
-        debug.printMessage(debug.LEVEL_INFO, msg, True)
-
-    def onTextAttributesChanged(self, event):
-        msg = "SLEEP MODE: Ignoring event."
-        debug.printMessage(debug.LEVEL_INFO, msg, True)
+        """Block caret movement events."""
+        debug.printMessage(debug.LEVEL_INFO, "SLEEP MODE: Blocking onCaretMoved", True)
+        return True
 
     def onTextDeleted(self, event):
-        msg = "SLEEP MODE: Ignoring event."
-        debug.printMessage(debug.LEVEL_INFO, msg, True)
+        """Block text deletion events."""
+        debug.printMessage(debug.LEVEL_INFO, "SLEEP MODE: Blocking onTextDeleted", True)
+        return True
 
     def onTextInserted(self, event):
-        msg = "SLEEP MODE: Ignoring event."
-        debug.printMessage(debug.LEVEL_INFO, msg, True)
+        """Block text insertion events."""
+        debug.printMessage(debug.LEVEL_INFO, "SLEEP MODE: Blocking onTextInserted", True)
+        return True
 
-    def onTextSelectionChanged(self, event):
-        msg = "SLEEP MODE: Ignoring event."
-        debug.printMessage(debug.LEVEL_INFO, msg, True)
+    def onFocusChanged(self, event):
+        """Block focus change events."""
+        debug.printMessage(debug.LEVEL_INFO, "SLEEP MODE: Blocking onFocusChanged", True)
+        return True
 
     def onWindowActivated(self, event):
-        """Callback for window:activate accessibility events."""
-        self.clearBraille()
-        self.presentMessage(messages.SLEEP_MODE_ENABLED_FOR % AXObject.get_name(self.app))
+        """Block window activation events."""
+        debug.printMessage(debug.LEVEL_INFO, "SLEEP MODE: Blocking onWindowActivated", True)
+        return True
 
-    def onWindowDeactivated(self, event):
-        msg = "SLEEP MODE: Ignoring event."
-        debug.printMessage(debug.LEVEL_INFO, msg, True)
+
+def getScript(app):
+    """Returns the script for the given application."""
+    return Script(app)

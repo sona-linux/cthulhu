@@ -40,6 +40,7 @@ import time
 
 from . import debug
 from . import input_event
+from . import input_event_manager
 from . import cthulhu_state
 from . import script_manager
 from . import settings
@@ -96,7 +97,7 @@ class EventManager:
         """Called when this event manager is activated."""
 
         debug.printMessage(debug.LEVEL_INFO, 'EVENT MANAGER: Activating', True)
-        self.setKeyHandling(False)
+        self.setKeyHandling(True)  # Enable new InputEventManager for global keyboard capture
 
         self._active = True
         debug.printMessage(debug.LEVEL_INFO, 'EVENT MANAGER: Activated', True)
@@ -104,14 +105,21 @@ class EventManager:
     def activateNewKeyHandling(self):
         if not self.newKeyHandlingActive:
             try:
-                cthulhu_state.device = Atspi.Device.new()
-            except Exception:
+                debug.printMessage(debug.LEVEL_INFO, 'EVENT MANAGER: Attempting to activate new keyboard handling', True)
+                # Use the new InputEventManager instead of direct Atspi.Device
+                self._inputEventManager = input_event_manager.getManager()
+                debug.printMessage(debug.LEVEL_INFO, 'EVENT MANAGER: InputEventManager obtained', True)
+                self._inputEventManager.start_key_watcher()
+                debug.printMessage(debug.LEVEL_INFO, 'EVENT MANAGER: Key watcher started', True)
+                cthulhu_state.device = self._inputEventManager._device  # For compatibility
+            except Exception as e:
+                debug.printMessage(debug.LEVEL_INFO, f'EVENT MANAGER: New keyboard handling failed: {e}', True)
                 self.forceLegacyKeyHandling = True
                 self.activateLegacyKeyHandling()
                 return
-            cthulhu_state.device.key_watcher = cthulhu_state.device.add_key_watcher(
-                self._processNewKeyboardEvent)
+            
             self.newKeyHandlingActive = True
+            debug.printMessage(debug.LEVEL_INFO, 'EVENT MANAGER: New keyboard handling activated with InputEventManager', True)
             
             # Notify plugin system that device is now available for keybinding registration
             from . import cthulhu
@@ -145,6 +153,9 @@ class EventManager:
 
     def deactivateNewKeyHandling(self):
         if self.newKeyHandlingActive:
+            if hasattr(self, '_inputEventManager'):
+                self._inputEventManager.stop_key_watcher()
+                self._inputEventManager = None
             cthulhu_state.device = None
             self.newKeyHandlingActive = False
 
@@ -1142,19 +1153,8 @@ class EventManager:
                 debug.printMessage(debug.LEVEL_INFO, msg, True)
 
     def _processNewKeyboardEvent(self, device, pressed, keycode, keysym, state, text):
-        event = Atspi.DeviceEvent()
-        if pressed:
-            event.type = Atspi.EventType.KEY_PRESSED_EVENT
-        else:
-            event.type = Atspi.EventType.KEY_RELEASED_EVENT
-        event.hw_code = keycode
-        event.id = keysym
-        event.modifiers = state
-        event.event_string = text
-        if event.event_string is None:
-            event.event_string = ""
-        event.timestamp = time.time()
-
+        """Process keyboard event using new direct KeyboardEvent creation."""
+        
         if not pressed and text == "Num_Lock" and "KP_Insert" in settings.cthulhuModifierKeys \
             and cthulhu_state.activeScript is not None:
             cthulhu_state.activeScript.refreshKeyGrabs()
@@ -1163,10 +1163,41 @@ class EventManager:
             cthulhu_state.openingDialog = (text == "space" \
                                          and (state & ~(1 << Atspi.ModifierType.NUMLOCK)))
 
-        self._processKeyboardEvent(event)
+        # Create KeyboardEvent directly with new constructor
+        keyboardEvent = input_event.KeyboardEvent(pressed, keycode, keysym, state, text or "")
+        
+        # Set context information
+        keyboardEvent.setWindow(cthulhu_state.activeWindow)
+        keyboardEvent.setObject(cthulhu_state.locusOfFocus)
+        keyboardEvent.setScript(cthulhu_state.activeScript)
+        
+        # Finalize initialization now that context is set
+        keyboardEvent._finalize_initialization()
+        
+        if not keyboardEvent.is_duplicate:
+            debug.printMessage(debug.LEVEL_INFO, f"\n{keyboardEvent}")
+
+        rv = keyboardEvent.process()
+
+        # Do any needed xmodmap crap. Hopefully this can die soon.
+        from cthulhu import cthulhu
+        cthulhu.updateKeyMap(keyboardEvent)
+
+        return rv
 
     def _processKeyboardEvent(self, event):
-        keyboardEvent = input_event.KeyboardEvent(event)
+        # Convert AT-SPI event to new KeyboardEvent format
+        pressed = event.type == Atspi.EventType.KEY_PRESSED_EVENT
+        keyboardEvent = input_event.KeyboardEvent(pressed, event.hw_code, event.id, event.modifiers, event.event_string or "")
+        
+        # Set context information
+        keyboardEvent.setWindow(cthulhu_state.activeWindow)
+        keyboardEvent.setObject(cthulhu_state.locusOfFocus)
+        keyboardEvent.setScript(cthulhu_state.activeScript)
+        
+        # Finalize initialization
+        keyboardEvent._finalize_initialization()
+        
         if not keyboardEvent.is_duplicate:
             debug.printMessage(debug.LEVEL_INFO, f"\n{keyboardEvent}")
 

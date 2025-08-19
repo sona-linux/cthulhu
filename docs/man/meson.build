@@ -1,0 +1,1 @@
+install_man('cthulhu.1')

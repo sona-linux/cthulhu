@@ -18,23 +18,66 @@ operating environments.  Applications and toolkits supporting the
 AT-SPI include the GNOME GTK+ toolkit, the Java platform's Swing
 toolkit, OpenOffice/LibreOffice, Gecko, WebKitGtk, and KDE Qt toolkit.
 
+## Key Features
+
+### Desktop-Agnostic Design
+- **Universal compatibility**: Works on KDE, XFCE, i3, Sway, and other desktop environments
+- **Minimal GNOME dependencies**: Reduced reliance on GNOME-specific libraries
+- **Tiling window manager optimized**: Enhanced support for i3, Sway, and similar WMs
+
+### Plugin System
+- **Extensible architecture**: Plugin system using pluggy framework
+- **Hot-reloadable plugins**: Add functionality without restarting
+- **Community plugins**: User and system plugin directories
+
+### Remote Control
+- **D-Bus interface**: External control via D-Bus service
+- **API access**: Remote access to Cthulhu functions and settings
+- **Automation support**: Script-friendly remote control
+
+### Sleep Mode
+- **Application-specific**: Disable speech/events per application
+- **Toggle keybinding**: `Cthulhu+Ctrl+Alt+Shift+Q` (matches Orca)
+- **Preserves exit key**: Only sleep toggle remains active
+
+### Self-Voicing
+- **Unix socket interface**: Direct speech output via `/tmp/cthulhu.sock`
+- **External integration**: Other applications can speak through Cthulhu
+- **Simple protocol**: `echo "text" | socat - UNIX-CLIENT:/tmp/cthulhu.sock`
 
 ## Dependencies
 
-Cthulhu has the following dependencies:
+### Core Requirements
 
-* Python 3         - Python platform
-* pygobject-3.0    - Python bindings for the GObject library
-* pluggy          - Plugin and hook calling mechanisms for python
-* gtk+-3.0         - GTK+ toolkit
-* json-py          - a JSON (<https://json.org/>) reader and writer in Python
-* python-speechd   - Python bindings for Speech Dispatcher (optional)
-* BrlTTY           - BrlTTY (<https://mielke.cc/brltty/>) support for braille (optional)
-* BrlAPI           - BrlAPI support for braille (optional)
-* liblouis         - Liblouis (<http://liblouis.org/>) support for contracted braille (optional)
-* py-setproctitle  - Python library to set the process title (optional)
-* gstreamer-1.0    - GStreamer - Streaming media framework (optional)
-* socat            - Used for self-voicing functionality.
+* **Python 3.3+**       - Python platform
+* **pygobject-3.0**      - Python bindings for the GObject library  
+* **gtk+-3.0**           - GTK+ toolkit (minimal usage for AT-SPI integration)
+* **AT-SPI2**            - Assistive Technology Service Provider Interface
+* **ATK**                - Accessibility Toolkit
+
+### Desktop-Neutral Features
+
+* **pluggy**             - Plugin and hook calling mechanisms for Python
+* **python-dasbus**      - D-Bus remote control interface (optional)
+* **libpeas**            - Plugin loader library
+
+### Audio and Speech
+
+* **python-speechd**     - Python bindings for Speech Dispatcher (recommended)
+* **gstreamer-1.0**      - GStreamer streaming media framework (for sounds)
+
+### Braille Support (Optional)
+
+* **BrlTTY**             - BrlTTY (<https://mielke.cc/brltty/>) braille terminal support
+* **BrlAPI**             - BrlAPI Python bindings for braille
+* **liblouis**           - Liblouis (<http://liblouis.org/>) contracted braille translation
+
+### System Integration
+
+* **py-setproctitle**    - Python library to set the process title (optional)
+* **socat**              - Used for self-voicing functionality
+* **xorg-xkbcomp**       - X keyboard compiler (for key remapping)
+* **xorg-xmodmap**       - X modifier map utility
 
 You are strongly encouraged to also have the latest stable versions
 of AT-SPI2 and ATK.
@@ -71,6 +114,101 @@ within Cthulhu.
 So, you want to write a script for Cthulhu?  The best thing to do is 
 start by looking at other scripts under the src/cthulhu/scripts/ hierarchy
 of the source tree. Cthulhu also has an excellent plugin system, more documentation and examples coming soon.
+
+## Building and Installation
+
+### Prerequisites
+
+Ensure you have the development dependencies installed:
+
+**Arch Linux:**
+```bash
+sudo pacman -S python python-gobject gtk3 at-spi2-core at-spi2-atk \
+               python-speechd gstreamer python-pluggy python-dasbus \
+               meson ninja pkgconf intltool gettext
+```
+
+**Debian/Ubuntu:**
+```bash
+sudo apt install python3 python3-gi python3-gi-cairo gir1.2-gtk-3.0 \
+                 at-spi2-core libatk-adaptor python3-speechd \
+                 gstreamer1.0-plugins-base python3-pluggy python3-dasbus \
+                 meson ninja-build pkg-config intltool gettext
+```
+
+### Local Development Build (Recommended)
+
+For active development, build and install to your user directory:
+
+```bash
+# Build and install to ~/.local
+./build-local.sh
+
+# Test the local installation
+./test-local.sh
+
+# Run your local version
+~/.local/bin/cthulhu
+
+# Clean build artifacts and local installation
+./clean-local.sh
+```
+
+This approach:
+- Installs to `~/.local/bin/cthulhu` (won't conflict with system installation)
+- Loads modules from `~/.local/lib/python*/site-packages/cthulhu/`
+- Preserves any system-wide Cthulhu installation at `/usr/bin/cthulhu`
+
+### System Installation
+
+For system-wide installation:
+
+```bash
+# Configure the build
+meson setup _build --prefix=/usr
+
+# Compile
+meson compile -C _build
+
+# Install (requires sudo)
+sudo meson install -C _build
+```
+
+### Manual Meson Build
+
+If you prefer to use Meson commands directly instead of the convenience scripts:
+
+```bash
+# Configure for local installation
+meson setup _build --prefix=$HOME/.local
+
+# Or configure for system installation  
+meson setup _build --prefix=/usr
+
+# Compile
+meson compile -C _build
+
+# Install
+meson install -C _build
+
+# Clean
+rm -rf _build
+```
+
+### Testing
+
+Run the regression test suite:
+
+```bash
+# All tests
+test/harness/runall.sh
+
+# Single test
+test/harness/runone.sh <test.py> <app-name>
+
+# App-specific tests
+test/harness/runall.sh -a /path/to/app/tests
+```
 
 ## Self-voicing
 

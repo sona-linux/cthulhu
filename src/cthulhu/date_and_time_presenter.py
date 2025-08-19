@@ -113,6 +113,9 @@ class DateAndTimePresenter:
         return True
 
 
-_presenter = DateAndTimePresenter()
+_presenter = None
 def getPresenter():
+    global _presenter
+    if _presenter is None:
+        _presenter = DateAndTimePresenter()
     return _presenter

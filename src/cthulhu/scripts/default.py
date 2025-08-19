@@ -44,6 +44,7 @@ import time
 
 import cthulhu.braille as braille
 import cthulhu.cmdnames as cmdnames
+import cthulhu.dbus_service as dbus_service
 import cthulhu.debug as debug
 import cthulhu.find as find
 import cthulhu.flat_review as flat_review
@@ -127,6 +128,17 @@ class Script(script.Script):
         if app:
             Atspi.Accessible.set_cache_mask(
                 app, Atspi.Cache.DEFAULT ^ Atspi.Cache.NAME ^ Atspi.Cache.DESCRIPTION)
+
+        # Register D-Bus commands if available
+        try:
+            controller = dbus_service.get_remote_controller()
+            if controller:
+                tokens = ["DEFAULT: Registering D-Bus commands for default script"]
+                debug.printTokens(debug.LEVEL_INFO, tokens, True)
+                controller.register_decorated_module("DefaultScript", self)
+        except Exception as error:
+            tokens = ["DEFAULT: Exception registering D-Bus commands:", error]
+            debug.printTokens(debug.LEVEL_INFO, tokens, True)
 
     def setupInputEventHandlers(self):
         """Defines InputEventHandler fields for this script that can be
@@ -723,12 +735,9 @@ class Script(script.Script):
         self.speechAndVerbosityManager.update_punctuation_level()
         self.speechAndVerbosityManager.update_capitalization_style()
 
-        # Gtk 4 requrns "GTK", while older versions return "gtk"
-        # TODO: move this to a toolkit-specific script
-        if self.app is not None and self.app.toolkitName == "GTK" and self.app.toolkitVersion > "4":
-            cthulhu.setKeyHandling(True)
-        else:
-            cthulhu.setKeyHandling(False)
+        # Use new InputEventManager for global keyboard capture by default
+        # Only fall back to legacy handling for problematic applications
+        cthulhu.setKeyHandling(True)
 
         self.addKeyGrabs()
 
@@ -776,9 +785,9 @@ class Script(script.Script):
 
     def toggleSleepMode(self, input_event=None):
         """Toggles between sleep mode and regular mode."""
-        script_manager = _scriptManager
-        sleepScript = script_manager.createScript("sleepmode", self.app)
-        script_manager.setActiveScript(sleepScript, "Sleep mode toggled")
+        # Sleep mode is now handled by the sleep mode manager
+        sleepModeManager = self.getSleepModeManager()
+        sleepModeManager.toggleSleepMode(self)
         return True
 
     def bypassNextCommand(self, inputEvent=None):
@@ -1080,7 +1089,9 @@ class Script(script.Script):
         for character in itemString:
             self.speakCharacter(character)
 
-    def sayAll(self, inputEvent, obj=None, offset=None):
+    @dbus_service.command
+    def sayAll(self, inputEvent, obj=None, offset=None, notify_user=True):
+        """Speaks the entire document or text, starting from the current position."""
         obj = obj or cthulhu_state.locusOfFocus
         if not obj or AXObject.is_dead(obj):
             self.presentMessage(messages.LOCATION_NOT_FOUND_FULL)
@@ -2796,6 +2807,17 @@ class Script(script.Script):
                 try:
                     [lineString, startOffset, endOffset] = text.getTextAtOffset(
                         fixedTargetOffset, Atspi.TextBoundaryType.LINE_START)
+                        
+                    # Chrome fix: Handle case where get_line_at_offset returns the line
+                    # after the offset, which seems to happen when the character at offset
+                    # is an embedded object at a line boundary.
+                    if 0 <= fixedTargetOffset < startOffset:
+                        backup_offset = fixedTargetOffset - 1
+                        tokens = [f"DEFAULT: Start offset {startOffset} is greater than target offset {fixedTargetOffset}. Trying with offset {backup_offset}"]
+                        debug.printTokens(debug.LEVEL_INFO, tokens, True)
+                        [lineString, startOffset, endOffset] = text.getTextAtOffset(
+                            backup_offset, Atspi.TextBoundaryType.LINE_START)
+                        
                 except Exception:
                     return ["", 0, 0]
 

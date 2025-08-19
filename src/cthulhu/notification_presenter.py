@@ -341,8 +341,11 @@ class NotificationListGUI:
             time_stamp = Gtk.get_current_event_time()
         self._gui.present_with_time(time_stamp)
 
-_presenter = NotificationPresenter()
+_presenter = None
 def getPresenter():
     """Returns the Notification Presenter"""
-
+    
+    global _presenter
+    if _presenter is None:
+        _presenter = NotificationPresenter()
     return _presenter

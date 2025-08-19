@@ -33,6 +33,8 @@ __license__   = "LGPL"
 
 import gi
 gi.require_version("Atspi", "2.0")
+gi.require_version("Gdk", "3.0")
+gi.require_version("Gtk", "3.0")
 from gi.repository import Atspi
 
 import os
@@ -1815,6 +1817,10 @@ class CthulhuSetupGUI(cthulhu_gtkbuilder.GtkBuilderWrapper):
         self.__initProfileCombo()
         if self.script.app:
             self.get_widget('profilesFrame').set_sensitive(False)
+            
+        # AI Assistant settings
+        #
+        self._initAIState()
 
     def __initProfileCombo(self):
         """Adding available profiles and setting active as the active one"""
@@ -1841,6 +1847,104 @@ class CthulhuSetupGUI(cthulhu_gtkbuilder.GtkBuilderWrapper):
     def __getAvailableProfiles(self):
         """Get available user profiles."""
         return _settingsManager.availableProfiles()
+
+    def _initAIState(self):
+        """Initialize AI Assistant tab widgets with current settings."""
+        prefs = self.prefsDict
+        
+        # Store widget references
+        self.enableAICheckButton = self.get_widget("enableAICheckButton")
+        self.aiProviderCombo = self.get_widget("aiProviderCombo")
+        self.aiApiKeyEntry = self.get_widget("aiApiKeyEntry")
+        self.aiOllamaModelEntry = self.get_widget("aiOllamaModelEntry")
+        self.aiOllamaEndpointEntry = self.get_widget("aiOllamaEndpointEntry")
+        self.aiConfirmationCheckButton = self.get_widget("aiConfirmationCheckButton")
+        self.aiScreenshotQualityCombo = self.get_widget("aiScreenshotQualityCombo")
+        
+        # Set enable AI checkbox
+        enabled = prefs.get("aiAssistantEnabled", settings.aiAssistantEnabled)
+        self.enableAICheckButton.set_active(enabled)
+        
+        # Set provider combo
+        provider = prefs.get("aiProvider", settings.aiProvider)
+        providerIndex = 0  # Default to Claude Code
+        if provider == settings.AI_PROVIDER_GEMINI:
+            providerIndex = 1
+        elif provider == settings.AI_PROVIDER_OLLAMA:
+            providerIndex = 2
+        self.aiProviderCombo.set_active(providerIndex)
+        
+        # Set API key file
+        apiKeyFile = prefs.get("aiApiKeyFile", settings.aiApiKeyFile)
+        self.aiApiKeyEntry.set_text(apiKeyFile)
+        
+        # Set Ollama model
+        ollamaModel = prefs.get("aiOllamaModel", settings.aiOllamaModel)
+        self.aiOllamaModelEntry.set_text(ollamaModel)
+        
+        # Set Ollama endpoint
+        ollamaEndpoint = prefs.get("aiOllamaEndpoint", settings.aiOllamaEndpoint)
+        self.aiOllamaEndpointEntry.set_text(ollamaEndpoint)
+        
+        # Set confirmation checkbox
+        confirmationRequired = prefs.get("aiConfirmationRequired", settings.aiConfirmationRequired)
+        self.aiConfirmationCheckButton.set_active(confirmationRequired)
+        
+        # Set screenshot quality combo
+        quality = prefs.get("aiScreenshotQuality", settings.aiScreenshotQuality)
+        qualityIndex = 1  # Default to medium
+        if quality == settings.AI_SCREENSHOT_QUALITY_LOW:
+            qualityIndex = 0
+        elif quality == settings.AI_SCREENSHOT_QUALITY_HIGH:
+            qualityIndex = 2
+        self.aiScreenshotQualityCombo.set_active(qualityIndex)
+        
+        # Enable/disable controls based on AI enabled state
+        self._updateAIControlsState(enabled)
+        
+    def _updateAIControlsState(self, enabled):
+        """Enable or disable AI controls based on AI enabled state."""
+        self.aiProviderCombo.set_sensitive(enabled)
+        self.aiApiKeyEntry.set_sensitive(enabled)
+        self.aiOllamaModelEntry.set_sensitive(enabled)
+        self.aiOllamaEndpointEntry.set_sensitive(enabled)
+        self.aiConfirmationCheckButton.set_sensitive(enabled)
+        self.aiScreenshotQualityCombo.set_sensitive(enabled)
+        try:
+            self.get_widget("aiGetClaudeKeyButton").set_sensitive(enabled)
+        except:
+            pass  # Button might not exist in older UI files
+        
+        # Update provider-specific controls if AI is enabled
+        if enabled:
+            current_provider = self.prefsDict.get("aiProvider", settings.aiProvider)
+            self._updateProviderControls(current_provider)
+    
+    def _updateProviderControls(self, provider):
+        """Update visibility/sensitivity of provider-specific controls."""
+        # API key controls (only needed for Gemini - not for Claude Code or Ollama)
+        api_key_needed = provider in [settings.AI_PROVIDER_GEMINI]
+        self.aiApiKeyEntry.set_sensitive(api_key_needed)
+        
+        # Get Claude API Key button (only for Claude Code)
+        try:
+            claude_button = self.get_widget("aiGetClaudeKeyButton")
+            claude_button.set_visible(provider == settings.AI_PROVIDER_CLAUDE_CODE)
+        except:
+            pass  # Button might not exist
+        
+        # Ollama model and endpoint entries (only for Ollama)
+        ollama_enabled = provider == settings.AI_PROVIDER_OLLAMA
+        self.aiOllamaModelEntry.set_sensitive(ollama_enabled)
+        self.aiOllamaEndpointEntry.set_sensitive(ollama_enabled)
+        
+        # Update labels based on provider
+        if provider == settings.AI_PROVIDER_CLAUDE_CODE:
+            self.aiApiKeyEntry.set_placeholder_text("No API key needed - uses Claude Code CLI")
+        elif provider == settings.AI_PROVIDER_OLLAMA:
+            self.aiApiKeyEntry.set_placeholder_text("No API key needed - uses local Ollama")
+        else:
+            self.aiApiKeyEntry.set_placeholder_text("Path to API key file")
 
     def _updateCthulhuModifier(self):
         combobox = self.get_widget("cthulhuModifierComboBox")
@@ -1941,11 +2045,14 @@ class CthulhuSetupGUI(cthulhu_gtkbuilder.GtkBuilderWrapper):
 
         try:
             ts = cthulhu_state.lastInputEvent.timestamp
+            # Ensure timestamp fits in 32-bit range for GTK
+            if ts > 4294967295:  # 2^32 - 1
+                ts = ts % 4294967296  # Wrap to 32-bit range
         except Exception:
             ts = 0
         if ts == 0:
             ts = Gtk.get_current_event_time()
-        cthulhuSetupWindow.present_with_time(ts)
+        cthulhuSetupWindow.present_with_time(int(ts))
 
         # We always want to re-order the text attributes page so that enabled
         # items are consistently at the top.
@@ -3573,4 +3680,159 @@ class CthulhuSetupGUI(cthulhu_gtkbuilder.GtkBuilderWrapper):
         self._populateKeyBindings()
 
         self.__initProfileCombo()
+        
+    # AI Assistant signal handlers
+    
+    def enableAIToggled(self, widget):
+        """Enable AI Assistant checkbox toggled handler"""
+        enabled = widget.get_active()
+        self.prefsDict["aiAssistantEnabled"] = enabled
+        self._updateAIControlsState(enabled)
+    
+    def aiProviderChanged(self, widget):
+        """AI Provider combo box changed handler"""
+        providers = [settings.AI_PROVIDER_CLAUDE_CODE, settings.AI_PROVIDER_GEMINI, settings.AI_PROVIDER_OLLAMA]
+        activeIndex = widget.get_active()
+        if 0 <= activeIndex < len(providers):
+            provider = providers[activeIndex]
+            self.prefsDict["aiProvider"] = provider
+            self._updateProviderControls(provider)
+    
+    def aiApiKeyChanged(self, widget):
+        """AI API key file entry changed handler"""
+        self.prefsDict["aiApiKeyFile"] = widget.get_text()
+    
+    def aiOllamaModelChanged(self, widget):
+        """AI Ollama model entry changed handler"""
+        self.prefsDict["aiOllamaModel"] = widget.get_text()
+    
+    def aiOllamaEndpointChanged(self, widget):
+        """AI Ollama endpoint entry changed handler"""
+        self.prefsDict["aiOllamaEndpoint"] = widget.get_text()
+    
+    def aiGetClaudeKeyClicked(self, widget):
+        """Get Claude API Key button clicked handler"""
+        import subprocess
+        import os
+        
+        try:
+            # Open browser to Claude API key page
+            subprocess.run(["xdg-open", "https://console.anthropic.com/"], check=True)
+            
+            # Show dialog with instructions
+            dialog = Gtk.MessageDialog(
+                parent=self,
+                flags=Gtk.DialogFlags.MODAL,
+                type=Gtk.MessageType.INFO,
+                buttons=Gtk.ButtonsType.OK,
+                message_format="Claude API Key Setup"
+            )
+            dialog.format_secondary_text(
+                "Browser opened to get your Claude API key.\n\n"
+                "💡 TIP: Claude offers $5 free credit, then ~$20/month for Pro.\n"
+                "Ollama is also available as a free alternative.\n\n"
+                "Steps:\n"
+                "1. Sign up or log in to your Anthropic account\n"
+                "2. Go to 'API Keys' in Account Settings\n"
+                "3. Click 'Create Key' and copy the API key\n"
+                "4. Click OK below when you have your key ready\n"
+                "5. Paste the API key when prompted"
+            )
+            dialog.run()
+            dialog.destroy()
+            
+            # Show API key input dialog
+            key_dialog = Gtk.MessageDialog(
+                parent=self,
+                flags=Gtk.DialogFlags.MODAL,
+                type=Gtk.MessageType.QUESTION,
+                buttons=Gtk.ButtonsType.OK_CANCEL,
+                message_format="Enter Claude API Key"
+            )
+            key_dialog.format_secondary_text("Paste your Claude API key (starts with 'sk-ant-'):")
+            
+            # Add text entry to dialog
+            entry = Gtk.Entry()
+            entry.set_placeholder_text("sk-ant-your-api-key-here...")
+            entry.set_visibility(False)  # Hide key for security
+            entry.set_width_chars(50)
+            key_dialog.get_content_area().pack_start(entry, False, False, 0)
+            entry.show()
+            
+            response = key_dialog.run()
+            api_key = entry.get_text().strip()
+            key_dialog.destroy()
+            
+            if response == Gtk.ResponseType.OK and api_key:
+                # Save API key to file
+                config_dir = os.path.expanduser("~/.local/share/cthulhu")
+                os.makedirs(config_dir, exist_ok=True)
+                api_key_file = os.path.join(config_dir, "claude-api-key")
+                
+                with open(api_key_file, 'w') as f:
+                    f.write(api_key)
+                os.chmod(api_key_file, 0o600)  # Secure file permissions
+                
+                # Update GUI
+                self.get_widget("aiApiKeyEntry").set_text(api_key_file)
+                self.prefsDict["aiApiKeyFile"] = api_key_file
+                
+                # Success message
+                success_dialog = Gtk.MessageDialog(
+                    parent=self,
+                    flags=Gtk.DialogFlags.MODAL,
+                    type=Gtk.MessageType.INFO,
+                    buttons=Gtk.ButtonsType.OK,
+                    message_format="API Key Saved Successfully"
+                )
+                success_dialog.format_secondary_text(f"Claude API key saved to:\n{api_key_file}")
+                success_dialog.run()
+                success_dialog.destroy()
+                
+        except Exception as e:
+            # Error dialog
+            error_dialog = Gtk.MessageDialog(
+                parent=self,
+                flags=Gtk.DialogFlags.MODAL,
+                type=Gtk.MessageType.ERROR,
+                buttons=Gtk.ButtonsType.OK,
+                message_format="Error Setting Up API Key"
+            )
+            error_dialog.format_secondary_text(f"Failed to open browser or save API key:\n{str(e)}")
+            error_dialog.run()
+            error_dialog.destroy()
+    
+    def aiApiKeyBrowseClicked(self, widget):
+        """AI API key browse button clicked handler"""
+        dialog = Gtk.FileChooserDialog(
+            title="Select API Key File",
+            parent=self,
+            action=Gtk.FileChooserAction.OPEN
+        )
+        dialog.add_buttons(
+            Gtk.STOCK_CANCEL, Gtk.ResponseType.CANCEL,
+            Gtk.STOCK_OPEN, Gtk.ResponseType.OK
+        )
+        
+        response = dialog.run()
+        if response == Gtk.ResponseType.OK:
+            filename = dialog.get_filename()
+            self.aiApiKeyEntry.set_text(filename)
+            self.prefsDict["aiApiKeyFile"] = filename
+        
+        dialog.destroy()
+    
+    def aiConfirmationToggled(self, widget):
+        """AI confirmation required checkbox toggled handler"""
+        self.prefsDict["aiConfirmationRequired"] = widget.get_active()
+    
+    def aiScreenshotQualityChanged(self, widget):
+        """AI screenshot quality combo box changed handler"""
+        qualities = [settings.AI_SCREENSHOT_QUALITY_LOW, 
+                    settings.AI_SCREENSHOT_QUALITY_MEDIUM,
+                    settings.AI_SCREENSHOT_QUALITY_HIGH]
+        activeIndex = widget.get_active()
+        if 0 <= activeIndex < len(qualities):
+            self.prefsDict["aiScreenshotQuality"] = qualities[activeIndex]
+    
 
