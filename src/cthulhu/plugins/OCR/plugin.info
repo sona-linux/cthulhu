@@ -1,0 +1,8 @@
+name = OCR Desktop
+version = 4.0.0
+description = OCR accessibility tool for reading inaccessible windows and dialogs using Tesseract OCR
+authors = Storm Dragon <storm_dragon@stormux.org>
+website = https://github.com/chrys87/ocrdesktop
+copyright = Copyright 2022 Chrys, Copyright 2025 Stormux
+builtin = false
+hidden = false
