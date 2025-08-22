@@ -23,13 +23,7 @@ from mimetypes import MimeTypes
 from cthulhu.plugin import Plugin, cthulhu_hookimpl
 from cthulhu import debug
 
-# Import Cthulhu's sound system
-try:
-    from cthulhu import sound
-    from cthulhu.sound_generator import Tone
-    SOUND_AVAILABLE = True
-except ImportError:
-    SOUND_AVAILABLE = False
+# Note: Removed complex beep system - simple announcements work perfectly!
 
 # PIL
 try:
@@ -115,9 +109,6 @@ class OCRDesktop(Plugin):
         
         # Progress feedback
         self._is_processing = False
-        self._beep_thread = None
-        self._stop_beeping = False
-        self._player = None
         
         # Color analysis
         self._kdtDB = None
@@ -126,14 +117,6 @@ class OCRDesktop(Plugin):
         
         # Set locale for tesseract
         locale.setlocale(locale.LC_ALL, 'C')
-        
-        # Initialize sound player for progress beeps
-        if SOUND_AVAILABLE:
-            try:
-                self._player = sound.getPlayer()
-                debug.printMessage(debug.LEVEL_INFO, "OCRDesktop: Sound player initialized", True)
-            except Exception as e:
-                debug.printMessage(debug.LEVEL_INFO, f"OCRDesktop: Failed to initialize sound: {e}", True)
         
         # Check dependencies
         self._checkDependencies()
@@ -225,45 +208,6 @@ class OCRDesktop(Plugin):
         except Exception as e:
             debug.printMessage(debug.LEVEL_INFO, f"OCRDesktop: Error registering keybindings: {e}", True)
     
-    def _startProgressBeeps(self):
-        """Start playing progress beeps during OCR processing."""
-        if not self._player:
-            debug.printMessage(debug.LEVEL_INFO, "OCRDesktop: Cannot start beeps - no sound player", True)
-            return
-        
-        if self._beep_thread and self._beep_thread.is_alive():
-            debug.printMessage(debug.LEVEL_INFO, "OCRDesktop: Beeps already running", True)
-            return
-            
-        self._stop_beeping = False
-        self._beep_thread = threading.Thread(target=self._beepLoop, daemon=True)
-        self._beep_thread.start()
-        debug.printMessage(debug.LEVEL_INFO, "OCRDesktop: Started progress beeps", True)
-    
-    def _stopProgressBeeps(self):
-        """Stop playing progress beeps."""
-        self._stop_beeping = True
-        if self._beep_thread:
-            self._beep_thread.join(timeout=1.0)
-        debug.printMessage(debug.LEVEL_INFO, "OCRDesktop: Stopped progress beeps", True)
-    
-    def _beepLoop(self):
-        """Loop that plays short system bell beeps every 0.5 seconds."""
-        while not self._stop_beeping:
-            try:
-                # Just use the system bell - we know this works as short beeps
-                print("\a")
-                debug.printMessage(debug.LEVEL_INFO, "OCRDesktop: System bell beep", True)
-                
-            except Exception as e:
-                debug.printMessage(debug.LEVEL_INFO, f"OCRDesktop: System bell error: {e}", True)
-                break
-            
-            # Wait 0.5 seconds before next beep
-            for _ in range(50):  # Check every 0.01 seconds for quick stopping  
-                if self._stop_beeping:
-                    return
-                time.sleep(0.01)
     
     def _announceOCRStart(self, ocr_type):
         """Announce the start of OCR operation."""
@@ -288,19 +232,16 @@ class OCRDesktop(Plugin):
                 
             self._is_processing = True
             self._announceOCRStart("window")
-            self._startProgressBeeps()
             
             try:
                 if self._screenShotWindow():
                     self._performOCR()
                     self._presentOCRResult()
             finally:
-                self._stopProgressBeeps()
                 self._is_processing = False
                 
             return True
         except Exception as e:
-            self._stopProgressBeeps()
             self._is_processing = False
             debug.printMessage(debug.LEVEL_INFO, f"OCRDesktop: Error in OCR window: {e}", True)
             return False
@@ -316,19 +257,16 @@ class OCRDesktop(Plugin):
                 
             self._is_processing = True
             self._announceOCRStart("desktop")
-            self._startProgressBeeps()
             
             try:
                 if self._screenShotDesktop():
                     self._performOCR()
                     self._presentOCRResult()
             finally:
-                self._stopProgressBeeps()
                 self._is_processing = False
                 
             return True
         except Exception as e:
-            self._stopProgressBeeps()
             self._is_processing = False
             debug.printMessage(debug.LEVEL_INFO, f"OCRDesktop: Error in OCR desktop: {e}", True)
             return False
@@ -344,19 +282,16 @@ class OCRDesktop(Plugin):
                 
             self._is_processing = True
             self._announceOCRStart("clipboard")
-            self._startProgressBeeps()
             
             try:
                 if self._readClipboard():
                     self._performOCR()
                     self._presentOCRResult()
             finally:
-                self._stopProgressBeeps()
                 self._is_processing = False
                 
             return True
         except Exception as e:
-            self._stopProgressBeeps()
             self._is_processing = False
             debug.printMessage(debug.LEVEL_INFO, f"OCRDesktop: Error in OCR clipboard: {e}", True)
             return False
