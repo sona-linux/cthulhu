@@ -1,15 +1,32 @@
 # OCR Plugin for Cthulhu Screen Reader
 
-A powerful OCR (Optical Character Recognition) plugin that enables Cthulhu users to extract text from visual content including windows, desktop areas, and clipboard images. Originally based on the ocrdesktop project by Chrys, this plugin integrates seamlessly with Cthulhu's accessibility framework.
+A powerful OCR (Optical Character Recognition) plugin that enables Cthulhu users to extract text from visual content and interact with it through precise coordinate mapping. Originally based on the ocrdesktop project by Chrys, this plugin has been enhanced with interactive features and comprehensive settings integration.
 
 ## Features
 
+### 🔍 **OCR Operations**
 - **Window OCR**: Extract text from the currently active window
 - **Desktop OCR**: Extract text from the entire desktop screen
 - **Clipboard OCR**: Extract text from images copied to the clipboard
-- **Voice Announcements**: Clear audio feedback about OCR operations
-- **Multi-threading**: Non-blocking OCR processing with progress tracking
-- **Text Cleanup**: Automatic post-processing to improve OCR text quality
+- **Interactive OCR**: OCR with coordinate mapping for clicking and navigation
+
+### 🎯 **Interactive Coordinate Mapping**
+- **Precise Clicking**: Click any text found in OCR results using exact coordinates
+- **Dual View Modes**: Toggle between text view and interactive coordinate table
+- **Safety Confirmation**: Preview click coordinates before executing
+- **Real-time Navigation**: Browse OCR results and click immediately
+
+### ⚙️ **Comprehensive Settings**
+- **Language Configuration**: Support for all Tesseract language packs
+- **Image Processing**: Grayscale, invert, black/white, and scaling options
+- **Clipboard Integration**: Automatic copying of OCR results to clipboard
+- **Quality Tuning**: Adjustable parameters for optimal OCR accuracy
+
+### 🖥️ **Accessibility Integration**
+- **Voice Announcements**: Clear audio feedback for all operations
+- **Keyboard Navigation**: Full keyboard control of interactive features
+- **Settings GUI**: Integrated settings tab in Cthulhu preferences
+- **Non-blocking Processing**: Multi-threaded operation with progress tracking
 
 ## Keybindings
 
@@ -18,6 +35,15 @@ A powerful OCR (Optical Character Recognition) plugin that enables Cthulhu users
 | `Cthulhu+Control+W` | OCR Active Window | Performs OCR on the currently focused window |
 | `Cthulhu+Control+D` | OCR Desktop | Performs OCR on the entire desktop screen |
 | `Cthulhu+Control+Shift+C` | OCR Clipboard | Performs OCR on image data from clipboard |
+| `Cthulhu+Control+F` | **Interactive OCR** | **Opens OCR results window with coordinate mapping** |
+
+### Interactive OCR Window Controls
+| Key | Action | Description |
+|-----|--------|-------------|
+| `Alt+V` | Toggle View | Switch between text view and coordinate table |
+| `Enter` | Click Selected | Click the text at the selected coordinates |
+| `Escape` | Close Window | Close the OCR results window |
+| `Arrow Keys` | Navigate | Move through OCR results in table view |
 
 ## Dependencies
 
@@ -67,34 +93,68 @@ To add support for other languages, install additional Tesseract language packs:
    - Wait for processing to complete
    - OCR results will be announced via speech
 
-3. **Best Practices**:
+3. **Interactive OCR Workflow**:
+   - Press `Cthulhu+Control+F` to open OCR results window
+   - Wait for "Performing OCR on window for interactive results"
+   - Use `Alt+V` to toggle between text and coordinate table views
+   - Navigate with arrow keys in table view to find desired text
+   - Press `Enter` to click on the selected text location
+   - Confirm the click action in the safety dialog
+
+4. **Best Practices**:
    - Ensure good contrast between text and background for better results
    - Use window OCR for focused content (faster processing)
    - Use desktop OCR for content spanning multiple windows
    - Use clipboard OCR for images from web browsers or image viewers
+   - Enable "Copy Results to Clipboard" for easy text retrieval
+   - Adjust scale factor for small or blurry text (try 5-7)
 
 ## Configuration
 
-### OCR Settings
-The plugin uses the following default settings (configurable in plugin.py):
+### OCR Settings GUI
+Access comprehensive OCR settings through Cthulhu Preferences:
 
-```python
-self._languageCode = 'eng'          # Tesseract language code
-self._scaleFactor = 3               # Image scaling for better OCR
-self._grayscaleImg = False          # Convert to grayscale
-self._invertImg = False             # Invert image colors
-self._blackWhiteImg = False         # Convert to black/white
-self._blackWhiteImgValue = 200      # B/W threshold value
-```
+1. **Open Cthulhu Preferences**: `~/.local/bin/cthulhu -s`
+2. **Navigate to OCR Tab**: Use keyboard navigation to find the OCR settings tab
+3. **Configure Settings**: Adjust all OCR parameters through the accessible interface
 
-### Changing OCR Language
-To change the default OCR language, modify `self._languageCode` in the plugin's `__init__` method:
+### Available Settings
 
-```python
-# Examples:
-self._languageCode = 'fra'  # French
-self._languageCode = 'deu'  # German
-self._languageCode = 'spa'  # Spanish
+#### **Language Configuration**
+- **Language Code**: Tesseract language pack to use (default: 'eng')
+  - Examples: 'fra' (French), 'deu' (German), 'spa' (Spanish)
+  - Use '+' for multiple languages: 'eng+fra' for English and French
+
+#### **Image Processing**
+- **Scale Factor**: Image scaling multiplier (1-10, default: 3)
+  - Higher values improve OCR accuracy for small text
+  - Lower values process faster but may miss details
+- **Grayscale Image**: Convert to grayscale for better text recognition
+- **Invert Image**: Invert colors (useful for white text on dark backgrounds)
+- **Black and White Image**: Convert to pure black/white with threshold
+- **Black/White Threshold**: Threshold value for black/white conversion (0-255, default: 200)
+
+#### **Advanced Features**
+- **Analyze Colors**: Extract color information from OCR regions (requires scipy/webcolors)
+- **Copy Results to Clipboard**: Automatically copy all OCR results to system clipboard
+
+### Configuration File
+Settings are automatically stored in Cthulhu's configuration system:
+- **Global Settings**: `~/.local/share/cthulhu/user-settings.conf`
+- **Profile Settings**: `~/.local/share/cthulhu/app-settings/[profile]/`
+
+### Example Configuration Values
+```json
+{
+  "ocrLanguageCode": "eng",
+  "ocrScaleFactor": 3,
+  "ocrGrayscaleImg": false,
+  "ocrInvertImg": false, 
+  "ocrBlackWhiteImg": false,
+  "ocrBlackWhiteImgValue": 200,
+  "ocrColorCalculation": false,
+  "ocrCopyToClipboard": true
+}
 ```
 
 ## Troubleshooting
@@ -126,6 +186,28 @@ self._languageCode = 'spa'  # Spanish
   - Check Cthulhu speech settings
   - Test other Cthulhu speech functions
   - Verify audio system is working
+
+#### Interactive OCR window doesn't open
+- **Cause**: GTK dependencies missing or display issues
+- **Solutions**:
+  - Ensure GTK3 development packages are installed
+  - Check display/Wayland/X11 compatibility
+  - Verify Cthulhu GUI components are working
+
+#### Click coordinates are inaccurate
+- **Cause**: Window movement, scaling, or coordinate calculation errors
+- **Solutions**:
+  - Ensure window hasn't moved since OCR capture
+  - Try recapturing with `Cthulhu+Control+F`
+  - Check display scaling settings
+  - Verify no window decoration changes occurred
+
+#### Clipboard copy not working
+- **Cause**: Clipboard setting disabled or GTK clipboard issues
+- **Solutions**:
+  - Enable "Copy Results to Clipboard" in OCR settings
+  - Test clipboard functionality with other applications
+  - Check GTK clipboard permissions
 
 ### Debug Information
 OCR plugin debug messages are logged to Cthulhu's debug output. To enable debug logging:
@@ -176,8 +258,18 @@ src/cthulhu/plugins/OCR/
 - `_ocrActiveWindow()`: Captures and OCRs active window
 - `_ocrDesktop()`: Captures and OCRs entire desktop
 - `_ocrClipboard()`: OCRs image from clipboard
-- `_performOCR()`: Core OCR processing logic
-- `_presentOCRResult()`: Announces results via speech
+- `_showOCRResultsWindow()`: **NEW** - Interactive OCR with coordinate mapping
+- `_performOCR()`: Core OCR processing with coordinate extraction
+- `_presentOCRResult()`: Announces results via speech and clipboard
+- `_createOCRResultsWindow()`: **NEW** - Creates interactive GTK results window
+- `_clickSelectedText()`: **NEW** - Executes click at OCR coordinates
+
+### Interactive Features Architecture
+- **Coordinate Mapping**: Uses `pytesseract.image_to_data()` to extract word positions
+- **Screen Transformation**: Converts OCR coordinates to actual screen coordinates
+- **GTK Interface**: Accessible results window with text and table views
+- **Click Safety**: Confirmation dialogs before executing click actions
+- **Settings Integration**: Full integration with Cthulhu's preferences system
 
 ### Extending the Plugin
 To add new OCR modes or features:
@@ -186,11 +278,30 @@ To add new OCR modes or features:
 2. Create handler method following pattern `_ocrNewMode()`
 3. Implement image capture logic for new mode
 4. Use existing `_performOCR()` and `_presentOCRResult()` methods
+5. For interactive features, extend `_createOCRResultsWindow()` functionality
+
+## Version History
+
+### Version 2.0 (Enhanced Interactive Features)
+- **Interactive OCR Window**: `Cthulhu+Control+F` for coordinate mapping
+- **Precise Clicking**: Click any text found in OCR results
+- **Settings Integration**: Full GUI settings tab in Cthulhu preferences
+- **Clipboard Integration**: Automatic copying with toggle setting
+- **Dual View Modes**: Text view and coordinate table with Alt+V toggle
+- **Safety Features**: Click confirmation dialogs
+- **Enhanced Processing**: Coordinate extraction with quality metrics
+
+### Version 1.0 (Original Implementation)
+- Basic OCR for window, desktop, and clipboard
+- Text extraction and speech output
+- Multi-threading support
+- Text cleanup and formatting
 
 ## Credits
 
 - **Original ocrdesktop**: Created by Chrys (chrys87@users.noreply.github.com)
 - **Cthulhu Integration**: Adapted by Storm Dragon for Cthulhu plugin system
+- **Interactive Features**: Enhanced coordinate mapping and GUI integration
 - **Cthulhu Screen Reader**: https://git.stormux.org/storm/cthulhu
 - **Tesseract OCR**: https://github.com/tesseract-ocr/tesseract
 
