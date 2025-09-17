@@ -858,7 +858,21 @@ def _start_dbus_service():
     """Starts the D-Bus remote controller service in an idle callback."""
     debug.printMessage(debug.LEVEL_INFO, 'CTHULHU: Starting D-Bus remote controller', True)
     try:
+        # Start the D-Bus service
         dbus_service.get_remote_controller().start()
+
+        # Register speech and verbosity manager
+        debug.printMessage(debug.LEVEL_INFO, 'CTHULHU: Registering SpeechManager D-Bus module', True)
+        from . import speech_and_verbosity_manager
+        speech_manager = speech_and_verbosity_manager.getManager()
+        dbus_service.get_remote_controller().register_decorated_module("SpeechManager", speech_manager)
+
+        # Register typing echo presenter
+        debug.printMessage(debug.LEVEL_INFO, 'CTHULHU: Registering TypingEchoManager D-Bus module', True)
+        from . import typing_echo_presenter
+        typing_echo_manager = typing_echo_presenter.getManager()
+        dbus_service.get_remote_controller().register_decorated_module("TypingEchoManager", typing_echo_manager)
+
     except Exception as e:
         msg = f"CTHULHU: Failed to start D-Bus service: {e}"
         debug.printMessage(debug.LEVEL_SEVERE, msg, True)

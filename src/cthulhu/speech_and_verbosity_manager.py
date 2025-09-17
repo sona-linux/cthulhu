@@ -33,6 +33,7 @@ __copyright__ = "Copyright (c) 2005-2008 Sun Microsystems Inc." \
 __license__   = "LGPL"
 
 from . import cmdnames
+from . import dbus_service
 from . import debug
 from . import input_event
 from . import keybindings
@@ -257,6 +258,157 @@ class SpeechAndVerbosityManager:
 
     def _get_server(self):
         return speech.getSpeechServer()
+
+    # D-Bus getters and setters for speech settings
+    @dbus_service.getter
+    def get_speech_is_muted(self) -> bool:
+        """Returns whether speech output is temporarily muted."""
+        return _settings_manager.getSetting('silenceSpeech')
+
+    @dbus_service.setter
+    def set_speech_is_muted(self, value: bool) -> bool:
+        """Sets whether speech output is temporarily muted."""
+        try:
+            _settings_manager.setSetting('silenceSpeech', value)
+            return True
+        except Exception as e:
+            debug.printMessage(debug.LEVEL_WARNING, f"Error setting speech mute: {e}", True)
+            return False
+
+    @dbus_service.getter
+    def get_verbosity_level(self) -> str:
+        """Returns the current speech verbosity level."""
+        level = _settings_manager.getSetting('speechVerbosityLevel')
+        if level == settings.VERBOSITY_LEVEL_BRIEF:
+            return "brief"
+        else:
+            return "verbose"
+
+    @dbus_service.setter
+    def set_verbosity_level(self, value: str) -> bool:
+        """Sets the speech verbosity level."""
+        try:
+            if value.lower() == "brief":
+                _settings_manager.setSetting('speechVerbosityLevel', settings.VERBOSITY_LEVEL_BRIEF)
+            elif value.lower() == "verbose":
+                _settings_manager.setSetting('speechVerbosityLevel', settings.VERBOSITY_LEVEL_VERBOSE)
+            else:
+                return False
+            return True
+        except Exception as e:
+            debug.printMessage(debug.LEVEL_WARNING, f"Error setting verbosity level: {e}", True)
+            return False
+
+    @dbus_service.getter
+    def get_speak_numbers_as_digits(self) -> bool:
+        """Returns whether numbers are spoken as digits."""
+        return _settings_manager.getSetting('speakNumbersAsDigits')
+
+    @dbus_service.setter
+    def set_speak_numbers_as_digits(self, value: bool) -> bool:
+        """Sets whether numbers are spoken as digits."""
+        try:
+            _settings_manager.setSetting('speakNumbersAsDigits', value)
+            return True
+        except Exception as e:
+            debug.printMessage(debug.LEVEL_WARNING, f"Error setting speak numbers as digits: {e}", True)
+            return False
+
+    @dbus_service.getter
+    def get_only_speak_displayed_text(self) -> bool:
+        """Returns whether only displayed text should be spoken."""
+        return _settings_manager.getSetting('onlySpeakDisplayedText')
+
+    @dbus_service.setter
+    def set_only_speak_displayed_text(self, value: bool) -> bool:
+        """Sets whether only displayed text should be spoken."""
+        try:
+            _settings_manager.setSetting('onlySpeakDisplayedText', value)
+            return True
+        except Exception as e:
+            debug.printMessage(debug.LEVEL_WARNING, f"Error setting only speak displayed text: {e}", True)
+            return False
+
+    @dbus_service.getter
+    def get_speak_indentation_and_justification(self) -> bool:
+        """Returns whether speaking of indentation and justification is enabled."""
+        return _settings_manager.getSetting('enableSpeechIndentation')
+
+    @dbus_service.setter
+    def set_speak_indentation_and_justification(self, value: bool) -> bool:
+        """Sets whether speaking of indentation and justification is enabled."""
+        try:
+            _settings_manager.setSetting('enableSpeechIndentation', value)
+            return True
+        except Exception as e:
+            debug.printMessage(debug.LEVEL_WARNING, f"Error setting speak indentation: {e}", True)
+            return False
+
+    @dbus_service.getter
+    def get_punctuation_level(self) -> str:
+        """Returns the current punctuation level."""
+        level = _settings_manager.getSetting('verbalizePunctuationStyle')
+        if level == settings.PUNCTUATION_STYLE_NONE:
+            return "none"
+        elif level == settings.PUNCTUATION_STYLE_SOME:
+            return "some"
+        elif level == settings.PUNCTUATION_STYLE_MOST:
+            return "most"
+        elif level == settings.PUNCTUATION_STYLE_ALL:
+            return "all"
+        else:
+            return "some"
+
+    @dbus_service.setter
+    def set_punctuation_level(self, value: str) -> bool:
+        """Sets the punctuation level."""
+        try:
+            value_lower = value.lower()
+            if value_lower == "none":
+                _settings_manager.setSetting('verbalizePunctuationStyle', settings.PUNCTUATION_STYLE_NONE)
+            elif value_lower == "some":
+                _settings_manager.setSetting('verbalizePunctuationStyle', settings.PUNCTUATION_STYLE_SOME)
+            elif value_lower == "most":
+                _settings_manager.setSetting('verbalizePunctuationStyle', settings.PUNCTUATION_STYLE_MOST)
+            elif value_lower == "all":
+                _settings_manager.setSetting('verbalizePunctuationStyle', settings.PUNCTUATION_STYLE_ALL)
+            else:
+                return False
+            return True
+        except Exception as e:
+            debug.printMessage(debug.LEVEL_WARNING, f"Error setting punctuation level: {e}", True)
+            return False
+
+    @dbus_service.getter
+    def get_capitalization_style(self) -> str:
+        """Returns the current capitalization style."""
+        style = _settings_manager.getSetting('capitalizationStyle')
+        if style == settings.CAPITALIZATION_STYLE_NONE:
+            return "none"
+        elif style == settings.CAPITALIZATION_STYLE_ICON:
+            return "icon"
+        elif style == settings.CAPITALIZATION_STYLE_SPELL:
+            return "spell"
+        else:
+            return "none"
+
+    @dbus_service.setter
+    def set_capitalization_style(self, value: str) -> bool:
+        """Sets the capitalization style."""
+        try:
+            value_lower = value.lower()
+            if value_lower == "none":
+                _settings_manager.setSetting('capitalizationStyle', settings.CAPITALIZATION_STYLE_NONE)
+            elif value_lower == "icon":
+                _settings_manager.setSetting('capitalizationStyle', settings.CAPITALIZATION_STYLE_ICON)
+            elif value_lower == "spell":
+                _settings_manager.setSetting('capitalizationStyle', settings.CAPITALIZATION_STYLE_SPELL)
+            else:
+                return False
+            return True
+        except Exception as e:
+            debug.printMessage(debug.LEVEL_WARNING, f"Error setting capitalization style: {e}", True)
+            return False
 
     def decrease_rate(self, script, event=None):
         """Decreases the speech rate"""
@@ -484,6 +636,7 @@ class SpeechAndVerbosityManager:
         script.presentMessage(full, brief)
         return True
 
+    @dbus_service.command
     def toggle_speech(self, script, event=None):
         """Toggles speech."""
 
@@ -500,6 +653,7 @@ class SpeechAndVerbosityManager:
             _settings_manager.setSetting('silenceSpeech', True)
         return True
 
+    @dbus_service.command
     def toggle_verbosity(self, script, event=None):
         """Toggles speech verbosity level between verbose and brief."""
 
