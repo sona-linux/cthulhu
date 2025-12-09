@@ -8,9 +8,8 @@ url="https://git.stormux.org/storm/cthulhu"
 arch=(any)
 license=(LGPL)
 depends=(
-  # Core AT-SPI accessibility 
+  # Core AT-SPI accessibility
   at-spi2-core
-  python-atspi
   gobject-introspection-runtime
   python-gobject
   python-cairo

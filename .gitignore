@@ -50,7 +50,20 @@ src/cthulhu/cthulhu_platform.py
 
 # Python bytecode
 *.pyc
+*.pyo
 __pycache__/
+
+# Editor backup files
+*~
+*.bak
+*.swp
+*.tmp
+*.orig
+*.rej
+
+# AT-SPI test/debug files
+debug*.log
+debug*.out
 
 # Local build directory and artifacts
 local-build/

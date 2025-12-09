@@ -20,6 +20,10 @@ import tempfile
 import threading
 from mimetypes import MimeTypes
 
+import gi
+gi.require_version('Atspi', '2.0')
+from gi.repository import Atspi
+
 from cthulhu.plugin import Plugin, cthulhu_hookimpl
 from cthulhu import debug
 from cthulhu import settings_manager
@@ -805,10 +809,9 @@ class OCRDesktop(Plugin):
                 # Hide window before clicking
                 self._results_window.hide()
                 
-                # Perform click using AT-SPI
-                import pyatspi
+                # Perform click using AT-SPI2
                 time.sleep(0.5)  # Brief delay
-                pyatspi.Registry.generateMouseEvent(x_coord, y_coord, "b1c")
+                Atspi.generate_mouse_event(x_coord, y_coord, "b1c")
                 
                 debug.printMessage(debug.LEVEL_INFO, f"OCRDesktop: Clicked at ({x_coord}, {y_coord})", True)
                 
