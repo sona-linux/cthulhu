@@ -1,5 +1,5 @@
 project('cthulhu',
-  version: '2025.08.11',
+  version: '2025.12.09',
   meson_version: '>= 1.0.0',
 )
 
@@ -54,6 +54,9 @@ optional_modules = {
   'dasbus': 'D-Bus remote controller',
   'psutil': 'system information commands',
   'gi.repository.Wnck': 'mouse review',
+  'pdf2image': 'PDF processing for OCR',
+  'scipy': 'Scientific computing for OCR analysis',
+  'webcolors': 'Color name resolution for OCR',
 }
 
 summary = {}
