@@ -37,6 +37,7 @@ gi.require_version("Atspi", "2.0")
 from gi.repository import Atspi
 
 from . import cmdnames
+from . import dbus_service
 from . import debug
 from . import guilabels
 from . import input_event

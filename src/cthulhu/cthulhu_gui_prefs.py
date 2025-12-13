@@ -1821,6 +1821,10 @@ class CthulhuSetupGUI(cthulhu_gtkbuilder.GtkBuilderWrapper):
         # AI Assistant settings
         #
         self._initAIState()
+        
+        # OCR Plugin settings
+        #
+        self._initOCRState()
 
     def __initProfileCombo(self):
         """Adding available profiles and setting active as the active one"""
@@ -1945,6 +1949,47 @@ class CthulhuSetupGUI(cthulhu_gtkbuilder.GtkBuilderWrapper):
             self.aiApiKeyEntry.set_placeholder_text("No API key needed - uses local Ollama")
         else:
             self.aiApiKeyEntry.set_placeholder_text("Path to API key file")
+    
+    def _initOCRState(self):
+        """Initialize OCR Plugin tab widgets with current settings."""
+        prefs = self.prefsDict
+        
+        # Store widget references
+        self.ocrLanguageEntry = self.get_widget("ocrLanguageEntry")
+        self.ocrScaleSpinButton = self.get_widget("ocrScaleSpinButton")
+        self.ocrGrayscaleCheckButton = self.get_widget("ocrGrayscaleCheckButton")
+        self.ocrInvertCheckButton = self.get_widget("ocrInvertCheckButton")
+        self.ocrBlackWhiteCheckButton = self.get_widget("ocrBlackWhiteCheckButton")
+        self.ocrBlackWhiteValueSpinButton = self.get_widget("ocrBlackWhiteValueSpinButton")
+        self.ocrColorCalculationCheckButton = self.get_widget("ocrColorCalculationCheckButton")
+        self.ocrCopyToClipboardCheckButton = self.get_widget("ocrCopyToClipboardCheckButton")
+        
+        # Set language code
+        languageCode = prefs.get("ocrLanguageCode", settings.ocrLanguageCode)
+        self.ocrLanguageEntry.set_text(languageCode)
+        
+        # Set scale factor
+        scaleFactor = prefs.get("ocrScaleFactor", settings.ocrScaleFactor)
+        self.ocrScaleSpinButton.set_value(scaleFactor)
+        
+        # Set checkboxes
+        grayscale = prefs.get("ocrGrayscaleImg", settings.ocrGrayscaleImg)
+        self.ocrGrayscaleCheckButton.set_active(grayscale)
+        
+        invert = prefs.get("ocrInvertImg", settings.ocrInvertImg)
+        self.ocrInvertCheckButton.set_active(invert)
+        
+        blackWhite = prefs.get("ocrBlackWhiteImg", settings.ocrBlackWhiteImg)
+        self.ocrBlackWhiteCheckButton.set_active(blackWhite)
+        
+        blackWhiteValue = prefs.get("ocrBlackWhiteImgValue", settings.ocrBlackWhiteImgValue)
+        self.ocrBlackWhiteValueSpinButton.set_value(blackWhiteValue)
+        
+        colorCalculation = prefs.get("ocrColorCalculation", settings.ocrColorCalculation)
+        self.ocrColorCalculationCheckButton.set_active(colorCalculation)
+        
+        copyToClipboard = prefs.get("ocrCopyToClipboard", settings.ocrCopyToClipboard)
+        self.ocrCopyToClipboardCheckButton.set_active(copyToClipboard)
 
     def _updateCthulhuModifier(self):
         combobox = self.get_widget("cthulhuModifierComboBox")
@@ -3834,5 +3879,38 @@ class CthulhuSetupGUI(cthulhu_gtkbuilder.GtkBuilderWrapper):
         activeIndex = widget.get_active()
         if 0 <= activeIndex < len(qualities):
             self.prefsDict["aiScreenshotQuality"] = qualities[activeIndex]
+    
+    # OCR Plugin Settings Handlers
+    def ocrLanguageChanged(self, widget):
+        """OCR language code entry changed handler"""
+        self.prefsDict["ocrLanguageCode"] = widget.get_text()
+    
+    def ocrScaleChanged(self, widget):
+        """OCR scale factor spin button changed handler"""
+        self.prefsDict["ocrScaleFactor"] = int(widget.get_value())
+    
+    def ocrGrayscaleToggled(self, widget):
+        """OCR grayscale image checkbox toggled handler"""
+        self.prefsDict["ocrGrayscaleImg"] = widget.get_active()
+    
+    def ocrInvertToggled(self, widget):
+        """OCR invert image checkbox toggled handler"""
+        self.prefsDict["ocrInvertImg"] = widget.get_active()
+    
+    def ocrBlackWhiteToggled(self, widget):
+        """OCR black and white image checkbox toggled handler"""
+        self.prefsDict["ocrBlackWhiteImg"] = widget.get_active()
+    
+    def ocrBlackWhiteValueChanged(self, widget):
+        """OCR black/white threshold spin button changed handler"""
+        self.prefsDict["ocrBlackWhiteImgValue"] = int(widget.get_value())
+    
+    def ocrColorCalculationToggled(self, widget):
+        """OCR color calculation checkbox toggled handler"""
+        self.prefsDict["ocrColorCalculation"] = widget.get_active()
+    
+    def ocrCopyToClipboardToggled(self, widget):
+        """OCR copy to clipboard checkbox toggled handler"""
+        self.prefsDict["ocrCopyToClipboard"] = widget.get_active()
     
 

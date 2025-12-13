@@ -33,6 +33,7 @@ __copyright__ = "Copyright (c) 2005-2008 Sun Microsystems Inc." \
 __license__   = "LGPL"
 
 from . import cmdnames
+from . import dbus_service
 from . import debug
 from . import input_event
 from . import keybindings
@@ -50,6 +51,13 @@ class SpeechAndVerbosityManager:
     def __init__(self):
         self._handlers = self._setup_handlers()
         self._bindings = self._setup_bindings()
+
+        # Register with D-Bus
+        msg = "SPEECH AND VERBOSITY MANAGER: Registering D-Bus commands."
+        debug.printMessage(debug.LEVEL_INFO, msg, True)
+        controller = dbus_service.get_remote_controller()
+        if controller:
+            controller.register_decorated_module("SpeechAndVerbosityManager", self)
 
     def get_bindings(self):
         """Returns the notification-presenter keybindings."""
@@ -258,7 +266,809 @@ class SpeechAndVerbosityManager:
     def _get_server(self):
         return speech.getSpeechServer()
 
-    def decrease_rate(self, script, event=None):
+    # ========================================================================
+    # D-Bus Speech Server Controls
+    # ========================================================================
+
+    @dbus_service.getter
+    def get_current_server(self) -> str:
+        """Returns the name of the current speech server (Speech Dispatcher or Spiel)."""
+        server = self._get_server()
+        if server is None:
+            return ""
+        return server.getFactoryName() if hasattr(server, 'getFactoryName') else ""
+
+    @dbus_service.getter
+    def get_available_servers(self) -> list:
+        """Returns a list of available speech servers."""
+        # TODO: Implement multi-server support if needed
+        return ["speechdispatcher"]
+
+    @dbus_service.getter
+    def get_current_synthesizer(self) -> str:
+        """Returns the current synthesizer of the speech server."""
+        server = self._get_server()
+        if server is None:
+            return ""
+        return server.getOutputModule() if hasattr(server, 'getOutputModule') else ""
+
+    @dbus_service.setter
+    def set_current_synthesizer(self, value: str) -> bool:
+        """Sets the current synthesizer of the active speech server."""
+        server = self._get_server()
+        if server is None:
+            return False
+        try:
+            if hasattr(server, 'setOutputModule'):
+                server.setOutputModule(value)
+                return True
+        except Exception as e:
+            debug.printMessage(debug.LEVEL_WARNING, f"Error setting synthesizer: {e}", True)
+        return False
+
+    @dbus_service.getter
+    def get_available_synthesizers(self) -> list:
+        """Returns a list of available synthesizers of the speech server."""
+        server = self._get_server()
+        if server is None:
+            return []
+        try:
+            if hasattr(server, 'list_output_modules'):
+                return server.list_output_modules()
+        except Exception as e:
+            debug.printMessage(debug.LEVEL_WARNING, f"Error getting synthesizers: {e}", True)
+        return []
+
+    # ========================================================================
+    # D-Bus Voice Controls
+    # ========================================================================
+
+    @dbus_service.getter
+    def get_available_voices(self) -> list:
+        """Returns a list of available voices for the current synthesizer."""
+        server = self._get_server()
+        if server is None:
+            return []
+        try:
+            if hasattr(server, 'getVoiceFamilies'):
+                voices = server.getVoiceFamilies()
+                return [v.get('name', '') for v in voices if v.get('name')]
+        except Exception as e:
+            debug.printMessage(debug.LEVEL_WARNING, f"Error getting voices: {e}", True)
+        return []
+
+    @dbus_service.getter
+    def get_current_voice(self) -> str:
+        """Returns the current voice name."""
+        server = self._get_server()
+        if server is None:
+            return ""
+        try:
+            if hasattr(server, 'getVoiceFamily'):
+                family = server.getVoiceFamily()
+                if family:
+                    return family.get('name', '')
+        except Exception as e:
+            debug.printMessage(debug.LEVEL_WARNING, f"Error getting current voice: {e}", True)
+        return ""
+
+    @dbus_service.setter
+    def set_current_voice(self, voice_name: str) -> bool:
+        """Sets the current voice for the active synthesizer."""
+        server = self._get_server()
+        if server is None:
+            return False
+        try:
+            if hasattr(server, 'getVoiceFamilies') and hasattr(server, 'setVoiceFamily'):
+                voices = server.getVoiceFamilies()
+                for voice_family in voices:
+                    if voice_family.get('name') == voice_name:
+                        server.setVoiceFamily(voice_family)
+                        return True
+        except Exception as e:
+            debug.printMessage(debug.LEVEL_WARNING, f"Error setting voice: {e}", True)
+        return False
+
+    # ========================================================================
+    # D-Bus Rate/Pitch/Volume Controls
+    # ========================================================================
+
+    @dbus_service.getter
+    def get_rate(self) -> int:
+        """Returns the current speech rate."""
+        from . import acss
+        result = 50
+        default_voice = settings.voices.get(settings.DEFAULT_VOICE)
+        if default_voice and acss.ACSS.RATE in default_voice:
+            result = default_voice[acss.ACSS.RATE]
+        return result
+
+    @dbus_service.setter
+    def set_rate(self, value: int) -> bool:
+        """Sets the current speech rate (0-100, default: 50)."""
+        try:
+            from . import acss
+            default_voice = settings.voices.get(settings.DEFAULT_VOICE)
+            if default_voice and acss.ACSS.RATE in default_voice:
+                default_voice[acss.ACSS.RATE] = value
+                return True
+        except Exception as e:
+            debug.printMessage(debug.LEVEL_WARNING, f"Error setting rate: {e}", True)
+        return False
+
+    @dbus_service.getter
+    def get_pitch(self) -> float:
+        """Returns the current speech pitch."""
+        from . import acss
+        result = 5.0
+        default_voice = settings.voices.get(settings.DEFAULT_VOICE)
+        if default_voice and acss.ACSS.AVERAGE_PITCH in default_voice:
+            result = default_voice[acss.ACSS.AVERAGE_PITCH]
+        return result
+
+    @dbus_service.setter
+    def set_pitch(self, value: float) -> bool:
+        """Sets the current speech pitch (0.0-10.0, default: 5.0)."""
+        try:
+            from . import acss
+            default_voice = settings.voices.get(settings.DEFAULT_VOICE)
+            if default_voice and acss.ACSS.AVERAGE_PITCH in default_voice:
+                default_voice[acss.ACSS.AVERAGE_PITCH] = value
+                return True
+        except Exception as e:
+            debug.printMessage(debug.LEVEL_WARNING, f"Error setting pitch: {e}", True)
+        return False
+
+    @dbus_service.getter
+    def get_volume(self) -> float:
+        """Returns the current speech volume."""
+        from . import acss
+        result = 10.0
+        default_voice = settings.voices.get(settings.DEFAULT_VOICE)
+        if default_voice and acss.ACSS.GAIN in default_voice:
+            result = default_voice[acss.ACSS.GAIN]
+        return result
+
+    @dbus_service.setter
+    def set_volume(self, value: float) -> bool:
+        """Sets the current speech volume (0.0-10.0, default: 10.0)."""
+        try:
+            from . import acss
+            default_voice = settings.voices.get(settings.DEFAULT_VOICE)
+            if default_voice and acss.ACSS.GAIN in default_voice:
+                default_voice[acss.ACSS.GAIN] = value
+                return True
+        except Exception as e:
+            debug.printMessage(debug.LEVEL_WARNING, f"Error setting volume: {e}", True)
+        return False
+
+    # ========================================================================
+    # D-Bus Speech Enable/Mute Controls
+    # ========================================================================
+
+    @dbus_service.getter
+    def get_speech_is_muted(self) -> bool:
+        """Returns whether speech output is temporarily muted."""
+        return _settings_manager.getSetting('silenceSpeech')
+
+    @dbus_service.setter
+    def set_speech_is_muted(self, value: bool) -> bool:
+        """Sets whether speech output is temporarily muted."""
+        try:
+            _settings_manager.setSetting('silenceSpeech', value)
+            return True
+        except Exception as e:
+            debug.printMessage(debug.LEVEL_WARNING, f"Error setting speech mute: {e}", True)
+            return False
+
+    @dbus_service.getter
+    def get_verbosity_level(self) -> str:
+        """Returns the current speech verbosity level."""
+        level = _settings_manager.getSetting('speechVerbosityLevel')
+        if level == settings.VERBOSITY_LEVEL_BRIEF:
+            return "brief"
+        else:
+            return "verbose"
+
+    @dbus_service.setter
+    def set_verbosity_level(self, value: str) -> bool:
+        """Sets the speech verbosity level."""
+        try:
+            if value.lower() == "brief":
+                _settings_manager.setSetting('speechVerbosityLevel', settings.VERBOSITY_LEVEL_BRIEF)
+            elif value.lower() == "verbose":
+                _settings_manager.setSetting('speechVerbosityLevel', settings.VERBOSITY_LEVEL_VERBOSE)
+            else:
+                return False
+            return True
+        except Exception as e:
+            debug.printMessage(debug.LEVEL_WARNING, f"Error setting verbosity level: {e}", True)
+            return False
+
+    @dbus_service.getter
+    def get_speak_numbers_as_digits(self) -> bool:
+        """Returns whether numbers are spoken as digits."""
+        return _settings_manager.getSetting('speakNumbersAsDigits')
+
+    @dbus_service.setter
+    def set_speak_numbers_as_digits(self, value: bool) -> bool:
+        """Sets whether numbers are spoken as digits."""
+        try:
+            _settings_manager.setSetting('speakNumbersAsDigits', value)
+            return True
+        except Exception as e:
+            debug.printMessage(debug.LEVEL_WARNING, f"Error setting speak numbers as digits: {e}", True)
+            return False
+
+    @dbus_service.getter
+    def get_only_speak_displayed_text(self) -> bool:
+        """Returns whether only displayed text should be spoken."""
+        return _settings_manager.getSetting('onlySpeakDisplayedText')
+
+    @dbus_service.setter
+    def set_only_speak_displayed_text(self, value: bool) -> bool:
+        """Sets whether only displayed text should be spoken."""
+        try:
+            _settings_manager.setSetting('onlySpeakDisplayedText', value)
+            return True
+        except Exception as e:
+            debug.printMessage(debug.LEVEL_WARNING, f"Error setting only speak displayed text: {e}", True)
+            return False
+
+    @dbus_service.getter
+    def get_speak_indentation_and_justification(self) -> bool:
+        """Returns whether speaking of indentation and justification is enabled."""
+        return _settings_manager.getSetting('enableSpeechIndentation')
+
+    @dbus_service.setter
+    def set_speak_indentation_and_justification(self, value: bool) -> bool:
+        """Sets whether speaking of indentation and justification is enabled."""
+        try:
+            _settings_manager.setSetting('enableSpeechIndentation', value)
+            return True
+        except Exception as e:
+            debug.printMessage(debug.LEVEL_WARNING, f"Error setting speak indentation: {e}", True)
+            return False
+
+    @dbus_service.getter
+    def get_punctuation_level(self) -> str:
+        """Returns the current punctuation level."""
+        level = _settings_manager.getSetting('verbalizePunctuationStyle')
+        if level == settings.PUNCTUATION_STYLE_NONE:
+            return "none"
+        elif level == settings.PUNCTUATION_STYLE_SOME:
+            return "some"
+        elif level == settings.PUNCTUATION_STYLE_MOST:
+            return "most"
+        elif level == settings.PUNCTUATION_STYLE_ALL:
+            return "all"
+        else:
+            return "some"
+
+    @dbus_service.setter
+    def set_punctuation_level(self, value: str) -> bool:
+        """Sets the punctuation level."""
+        try:
+            value_lower = value.lower()
+            if value_lower == "none":
+                _settings_manager.setSetting('verbalizePunctuationStyle', settings.PUNCTUATION_STYLE_NONE)
+            elif value_lower == "some":
+                _settings_manager.setSetting('verbalizePunctuationStyle', settings.PUNCTUATION_STYLE_SOME)
+            elif value_lower == "most":
+                _settings_manager.setSetting('verbalizePunctuationStyle', settings.PUNCTUATION_STYLE_MOST)
+            elif value_lower == "all":
+                _settings_manager.setSetting('verbalizePunctuationStyle', settings.PUNCTUATION_STYLE_ALL)
+            else:
+                return False
+            return True
+        except Exception as e:
+            debug.printMessage(debug.LEVEL_WARNING, f"Error setting punctuation level: {e}", True)
+            return False
+
+    @dbus_service.getter
+    def get_capitalization_style(self) -> str:
+        """Returns the current capitalization style."""
+        style = _settings_manager.getSetting('capitalizationStyle')
+        if style == settings.CAPITALIZATION_STYLE_NONE:
+            return "none"
+        elif style == settings.CAPITALIZATION_STYLE_ICON:
+            return "icon"
+        elif style == settings.CAPITALIZATION_STYLE_SPELL:
+            return "spell"
+        else:
+            return "none"
+
+    @dbus_service.setter
+    def set_capitalization_style(self, value: str) -> bool:
+        """Sets the capitalization style."""
+        try:
+            value_lower = value.lower()
+            if value_lower == "none":
+                _settings_manager.setSetting('capitalizationStyle', settings.CAPITALIZATION_STYLE_NONE)
+            elif value_lower == "icon":
+                _settings_manager.setSetting('capitalizationStyle', settings.CAPITALIZATION_STYLE_ICON)
+            elif value_lower == "spell":
+                _settings_manager.setSetting('capitalizationStyle', settings.CAPITALIZATION_STYLE_SPELL)
+            else:
+                return False
+            self.update_capitalization_style()
+            return True
+        except Exception as e:
+            debug.printMessage(debug.LEVEL_WARNING, f"Error setting capitalization style: {e}", True)
+            return False
+
+    # ========================================================================
+    # D-Bus Verbosity Settings
+    # ========================================================================
+
+    @dbus_service.getter
+    def get_speak_misspelled_indicator(self) -> bool:
+        """Returns whether the misspelled indicator is spoken."""
+        return _settings_manager.getSetting('speakMisspelledIndicator')
+
+    @dbus_service.setter
+    def set_speak_misspelled_indicator(self, value: bool) -> bool:
+        """Sets whether the misspelled indicator is spoken."""
+        try:
+            _settings_manager.setSetting('speakMisspelledIndicator', value)
+            return True
+        except Exception as e:
+            debug.printMessage(debug.LEVEL_WARNING, f"Error setting speak misspelled indicator: {e}", True)
+            return False
+
+    @dbus_service.getter
+    def get_speak_description(self) -> bool:
+        """Returns whether object descriptions are spoken."""
+        return _settings_manager.getSetting('speakDescription')
+
+    @dbus_service.setter
+    def set_speak_description(self, value: bool) -> bool:
+        """Sets whether object descriptions are spoken."""
+        try:
+            _settings_manager.setSetting('speakDescription', value)
+            return True
+        except Exception as e:
+            debug.printMessage(debug.LEVEL_WARNING, f"Error setting speak description: {e}", True)
+            return False
+
+    @dbus_service.getter
+    def get_speak_position_in_set(self) -> bool:
+        """Returns whether the position and set size of objects are spoken."""
+        return _settings_manager.getSetting('enablePositionSpeaking')
+
+    @dbus_service.setter
+    def set_speak_position_in_set(self, value: bool) -> bool:
+        """Sets whether the position and set size of objects are spoken."""
+        try:
+            _settings_manager.setSetting('enablePositionSpeaking', value)
+            return True
+        except Exception as e:
+            debug.printMessage(debug.LEVEL_WARNING, f"Error setting speak position in set: {e}", True)
+            return False
+
+    @dbus_service.getter
+    def get_speak_widget_mnemonic(self) -> bool:
+        """Returns whether widget mnemonics are spoken."""
+        return _settings_manager.getSetting('enableMnemonicSpeaking')
+
+    @dbus_service.setter
+    def set_speak_widget_mnemonic(self, value: bool) -> bool:
+        """Sets whether widget mnemonics are spoken."""
+        try:
+            _settings_manager.setSetting('enableMnemonicSpeaking', value)
+            return True
+        except Exception as e:
+            debug.printMessage(debug.LEVEL_WARNING, f"Error setting speak widget mnemonic: {e}", True)
+            return False
+
+    @dbus_service.getter
+    def get_speak_tutorial_messages(self) -> bool:
+        """Returns whether tutorial messages are spoken."""
+        return _settings_manager.getSetting('enableTutorialMessages')
+
+    @dbus_service.setter
+    def set_speak_tutorial_messages(self, value: bool) -> bool:
+        """Sets whether tutorial messages are spoken."""
+        try:
+            _settings_manager.setSetting('enableTutorialMessages', value)
+            return True
+        except Exception as e:
+            debug.printMessage(debug.LEVEL_WARNING, f"Error setting speak tutorial messages: {e}", True)
+            return False
+
+    @dbus_service.getter
+    def get_insert_pauses_between_utterances(self) -> bool:
+        """Returns whether pauses are inserted between utterances, e.g. between name and role."""
+        return _settings_manager.getSetting('enablePauseBreaks')
+
+    @dbus_service.setter
+    def set_insert_pauses_between_utterances(self, value: bool) -> bool:
+        """Sets whether pauses are inserted between utterances, e.g. between name and role."""
+        try:
+            _settings_manager.setSetting('enablePauseBreaks', value)
+            return True
+        except Exception as e:
+            debug.printMessage(debug.LEVEL_WARNING, f"Error setting insert pauses: {e}", True)
+            return False
+
+    @dbus_service.getter
+    def get_repeated_character_limit(self) -> int:
+        """Returns the count at which repeated, non-alphanumeric symbols will be described."""
+        return _settings_manager.getSetting('repeatCharacterLimit')
+
+    @dbus_service.setter
+    def set_repeated_character_limit(self, value: int) -> bool:
+        """Sets the count at which repeated, non-alphanumeric symbols will be described."""
+        try:
+            _settings_manager.setSetting('repeatCharacterLimit', value)
+            return True
+        except Exception as e:
+            debug.printMessage(debug.LEVEL_WARNING, f"Error setting repeated character limit: {e}", True)
+            return False
+
+    @dbus_service.getter
+    def get_use_pronunciation_dictionary(self) -> bool:
+        """Returns whether the user's pronunciation dictionary should be applied."""
+        return _settings_manager.getSetting('usePronunciationDictionary')
+
+    @dbus_service.setter
+    def set_use_pronunciation_dictionary(self, value: bool) -> bool:
+        """Sets whether the user's pronunciation dictionary should be applied."""
+        try:
+            _settings_manager.setSetting('usePronunciationDictionary', value)
+            return True
+        except Exception as e:
+            debug.printMessage(debug.LEVEL_WARNING, f"Error setting use pronunciation dictionary: {e}", True)
+            return False
+
+    @dbus_service.getter
+    def get_messages_are_detailed(self) -> bool:
+        """Returns whether informative messages will be detailed or brief."""
+        return _settings_manager.getSetting('messagesAreDetailed')
+
+    @dbus_service.setter
+    def set_messages_are_detailed(self, value: bool) -> bool:
+        """Sets whether informative messages will be detailed or brief."""
+        try:
+            _settings_manager.setSetting('messagesAreDetailed', value)
+            return True
+        except Exception as e:
+            debug.printMessage(debug.LEVEL_WARNING, f"Error setting messages are detailed: {e}", True)
+            return False
+
+    @dbus_service.getter
+    def get_speak_indentation_only_if_changed(self) -> bool:
+        """Returns whether indentation will be announced only if it has changed."""
+        return _settings_manager.getSetting('speakIndentationOnlyIfChanged')
+
+    @dbus_service.setter
+    def set_speak_indentation_only_if_changed(self, value: bool) -> bool:
+        """Sets whether indentation will be announced only if it has changed."""
+        try:
+            _settings_manager.setSetting('speakIndentationOnlyIfChanged', value)
+            return True
+        except Exception as e:
+            debug.printMessage(debug.LEVEL_WARNING, f"Error setting speak indentation only if changed: {e}", True)
+            return False
+
+    # ========================================================================
+    # D-Bus Table Reading Settings
+    # ========================================================================
+
+    @dbus_service.getter
+    def get_speak_blank_lines(self) -> bool:
+        """Returns whether blank lines will be spoken."""
+        return _settings_manager.getSetting('speakBlankLines')
+
+    @dbus_service.setter
+    def set_speak_blank_lines(self, value: bool) -> bool:
+        """Sets whether blank lines will be spoken."""
+        try:
+            _settings_manager.setSetting('speakBlankLines', value)
+            return True
+        except Exception as e:
+            debug.printMessage(debug.LEVEL_WARNING, f"Error setting speak blank lines: {e}", True)
+            return False
+
+    @dbus_service.getter
+    def get_speak_row_in_gui_table(self) -> bool:
+        """Returns whether Up/Down in GUI tables speaks the row or just the cell."""
+        return _settings_manager.getSetting('readFullRowInGUITable')
+
+    @dbus_service.setter
+    def set_speak_row_in_gui_table(self, value: bool) -> bool:
+        """Sets whether Up/Down in GUI tables speaks the row or just the cell."""
+        try:
+            _settings_manager.setSetting('readFullRowInGUITable', value)
+            return True
+        except Exception as e:
+            debug.printMessage(debug.LEVEL_WARNING, f"Error setting speak row in GUI table: {e}", True)
+            return False
+
+    @dbus_service.getter
+    def get_speak_row_in_document_table(self) -> bool:
+        """Returns whether Up/Down in text-document tables speaks the row or just the cell."""
+        return _settings_manager.getSetting('readFullRowInDocumentTable')
+
+    @dbus_service.setter
+    def set_speak_row_in_document_table(self, value: bool) -> bool:
+        """Sets whether Up/Down in text-document tables speaks the row or just the cell."""
+        try:
+            _settings_manager.setSetting('readFullRowInDocumentTable', value)
+            return True
+        except Exception as e:
+            debug.printMessage(debug.LEVEL_WARNING, f"Error setting speak row in document table: {e}", True)
+            return False
+
+    @dbus_service.getter
+    def get_speak_row_in_spreadsheet(self) -> bool:
+        """Returns whether Up/Down in spreadsheets speaks the row or just the cell."""
+        return _settings_manager.getSetting('readFullRowInSpreadSheet')
+
+    @dbus_service.setter
+    def set_speak_row_in_spreadsheet(self, value: bool) -> bool:
+        """Sets whether Up/Down in spreadsheets speaks the row or just the cell."""
+        try:
+            _settings_manager.setSetting('readFullRowInSpreadSheet', value)
+            return True
+        except Exception as e:
+            debug.printMessage(debug.LEVEL_WARNING, f"Error setting speak row in spreadsheet: {e}", True)
+            return False
+
+    @dbus_service.getter
+    def get_announce_cell_span(self) -> bool:
+        """Returns whether cell spans are announced when greater than 1."""
+        return _settings_manager.getSetting('speakCellSpan')
+
+    @dbus_service.setter
+    def set_announce_cell_span(self, value: bool) -> bool:
+        """Sets whether cell spans are announced when greater than 1."""
+        try:
+            _settings_manager.setSetting('speakCellSpan', value)
+            return True
+        except Exception as e:
+            debug.printMessage(debug.LEVEL_WARNING, f"Error setting announce cell span: {e}", True)
+            return False
+
+    @dbus_service.getter
+    def get_announce_cell_coordinates(self) -> bool:
+        """Returns whether (non-spreadsheet) cell coordinates are announced."""
+        return _settings_manager.getSetting('speakCellCoordinates')
+
+    @dbus_service.setter
+    def set_announce_cell_coordinates(self, value: bool) -> bool:
+        """Sets whether (non-spreadsheet) cell coordinates are announced."""
+        try:
+            _settings_manager.setSetting('speakCellCoordinates', value)
+            return True
+        except Exception as e:
+            debug.printMessage(debug.LEVEL_WARNING, f"Error setting announce cell coordinates: {e}", True)
+            return False
+
+    @dbus_service.getter
+    def get_announce_spreadsheet_cell_coordinates(self) -> bool:
+        """Returns whether spreadsheet cell coordinates are announced."""
+        return _settings_manager.getSetting('speakSpreadsheetCoordinates')
+
+    @dbus_service.setter
+    def set_announce_spreadsheet_cell_coordinates(self, value: bool) -> bool:
+        """Sets whether spreadsheet cell coordinates are announced."""
+        try:
+            _settings_manager.setSetting('speakSpreadsheetCoordinates', value)
+            return True
+        except Exception as e:
+            debug.printMessage(debug.LEVEL_WARNING, f"Error setting announce spreadsheet cell coordinates: {e}", True)
+            return False
+
+    @dbus_service.getter
+    def get_always_announce_selected_range_in_spreadsheet(self) -> bool:
+        """Returns whether the selected range in spreadsheets is always announced."""
+        return _settings_manager.getSetting('alwaysSpeakSelectedSpreadsheetRange')
+
+    @dbus_service.setter
+    def set_always_announce_selected_range_in_spreadsheet(self, value: bool) -> bool:
+        """Sets whether the selected range in spreadsheets is always announced."""
+        try:
+            _settings_manager.setSetting('alwaysSpeakSelectedSpreadsheetRange', value)
+            return True
+        except Exception as e:
+            debug.printMessage(debug.LEVEL_WARNING, f"Error setting always announce selected range: {e}", True)
+            return False
+
+    @dbus_service.getter
+    def get_announce_cell_headers(self) -> bool:
+        """Returns whether cell headers are announced."""
+        return _settings_manager.getSetting('speakCellHeaders')
+
+    @dbus_service.setter
+    def set_announce_cell_headers(self, value: bool) -> bool:
+        """Sets whether cell headers are announced."""
+        try:
+            _settings_manager.setSetting('speakCellHeaders', value)
+            return True
+        except Exception as e:
+            debug.printMessage(debug.LEVEL_WARNING, f"Error setting announce cell headers: {e}", True)
+            return False
+
+    # ========================================================================
+    # D-Bus Context Announcement Settings
+    # ========================================================================
+
+    @dbus_service.getter
+    def get_announce_blockquote(self) -> bool:
+        """Returns whether blockquotes are announced when entered."""
+        return _settings_manager.getSetting('speakContextBlockquote')
+
+    @dbus_service.setter
+    def set_announce_blockquote(self, value: bool) -> bool:
+        """Sets whether blockquotes are announced when entered."""
+        try:
+            _settings_manager.setSetting('speakContextBlockquote', value)
+            return True
+        except Exception as e:
+            debug.printMessage(debug.LEVEL_WARNING, f"Error setting announce blockquote: {e}", True)
+            return False
+
+    @dbus_service.getter
+    def get_announce_form(self) -> bool:
+        """Returns whether non-landmark forms are announced when entered."""
+        return _settings_manager.getSetting('speakContextNonLandmarkForm')
+
+    @dbus_service.setter
+    def set_announce_form(self, value: bool) -> bool:
+        """Sets whether non-landmark forms are announced when entered."""
+        try:
+            _settings_manager.setSetting('speakContextNonLandmarkForm', value)
+            return True
+        except Exception as e:
+            debug.printMessage(debug.LEVEL_WARNING, f"Error setting announce form: {e}", True)
+            return False
+
+    @dbus_service.getter
+    def get_announce_grouping(self) -> bool:
+        """Returns whether groupings are announced when entered."""
+        return _settings_manager.getSetting('speakContextPanel')
+
+    @dbus_service.setter
+    def set_announce_grouping(self, value: bool) -> bool:
+        """Sets whether groupings are announced when entered."""
+        try:
+            _settings_manager.setSetting('speakContextPanel', value)
+            return True
+        except Exception as e:
+            debug.printMessage(debug.LEVEL_WARNING, f"Error setting announce grouping: {e}", True)
+            return False
+
+    @dbus_service.getter
+    def get_announce_landmark(self) -> bool:
+        """Returns whether landmarks are announced when entered."""
+        return _settings_manager.getSetting('speakContextLandmark')
+
+    @dbus_service.setter
+    def set_announce_landmark(self, value: bool) -> bool:
+        """Sets whether landmarks are announced when entered."""
+        try:
+            _settings_manager.setSetting('speakContextLandmark', value)
+            return True
+        except Exception as e:
+            debug.printMessage(debug.LEVEL_WARNING, f"Error setting announce landmark: {e}", True)
+            return False
+
+    @dbus_service.getter
+    def get_announce_list(self) -> bool:
+        """Returns whether lists are announced when entered."""
+        return _settings_manager.getSetting('speakContextList')
+
+    @dbus_service.setter
+    def set_announce_list(self, value: bool) -> bool:
+        """Sets whether lists are announced when entered."""
+        try:
+            _settings_manager.setSetting('speakContextList', value)
+            return True
+        except Exception as e:
+            debug.printMessage(debug.LEVEL_WARNING, f"Error setting announce list: {e}", True)
+            return False
+
+    @dbus_service.getter
+    def get_announce_table(self) -> bool:
+        """Returns whether tables are announced when entered."""
+        return _settings_manager.getSetting('speakContextTable')
+
+    @dbus_service.setter
+    def set_announce_table(self, value: bool) -> bool:
+        """Sets whether tables are announced when entered."""
+        try:
+            _settings_manager.setSetting('speakContextTable', value)
+            return True
+        except Exception as e:
+            debug.printMessage(debug.LEVEL_WARNING, f"Error setting announce table: {e}", True)
+            return False
+
+    @dbus_service.getter
+    def get_use_color_names(self) -> bool:
+        """Returns whether colors are announced by name or as RGB values."""
+        return _settings_manager.getSetting('useColorNames')
+
+    @dbus_service.setter
+    def set_use_color_names(self, value: bool) -> bool:
+        """Sets whether colors are announced by name or as RGB values."""
+        try:
+            _settings_manager.setSetting('useColorNames', value)
+            return True
+        except Exception as e:
+            debug.printMessage(debug.LEVEL_WARNING, f"Error setting use color names: {e}", True)
+            return False
+
+    # ========================================================================
+    # D-Bus Speech Control Commands
+    # ========================================================================
+
+    @dbus_service.command
+    def start_speech(self, script=None, event=None) -> bool:
+        """Starts the speech server."""
+        try:
+            speech.init()
+            return True
+        except Exception as e:
+            debug.printMessage(debug.LEVEL_WARNING, f"Error starting speech: {e}", True)
+            return False
+
+    @dbus_service.command
+    def interrupt_speech(self, script=None, event=None) -> bool:
+        """Interrupts the speech server."""
+        try:
+            server = self._get_server()
+            if server:
+                server.stop()
+            return True
+        except Exception as e:
+            debug.printMessage(debug.LEVEL_WARNING, f"Error interrupting speech: {e}", True)
+            return False
+
+    @dbus_service.command
+    def shutdown_speech(self, script=None, event=None) -> bool:
+        """Shuts down the speech server."""
+        try:
+            server = self._get_server()
+            if server:
+                server.shutdownActiveServers()
+            return True
+        except Exception as e:
+            debug.printMessage(debug.LEVEL_WARNING, f"Error shutting down speech: {e}", True)
+            return False
+
+    @dbus_service.command
+    def refresh_speech(self, script=None, event=None) -> bool:
+        """Shuts down and re-initializes speech."""
+        try:
+            self.shutdown_speech()
+            self.start_speech()
+            return True
+        except Exception as e:
+            debug.printMessage(debug.LEVEL_WARNING, f"Error refreshing speech: {e}", True)
+            return False
+
+    @dbus_service.setter
+    def set_speech_is_enabled(self, value: bool) -> bool:
+        """Sets whether the speech server is enabled. See also is-muted."""
+        try:
+            _settings_manager.setSetting('enableSpeech', value)
+            if value:
+                self.start_speech()
+            else:
+                self.shutdown_speech()
+            return True
+        except Exception as e:
+            debug.printMessage(debug.LEVEL_WARNING, f"Error setting speech enabled: {e}", True)
+            return False
+
+    @dbus_service.getter
+    def get_speech_is_enabled(self) -> bool:
+        """Returns whether the speech server is enabled. See also is-muted."""
+        return _settings_manager.getSetting('enableSpeech')
+
+    @dbus_service.command
+    def decrease_rate(self, script=None, event=None):
         """Decreases the speech rate"""
 
         server = self._get_server()
@@ -268,9 +1078,12 @@ class SpeechAndVerbosityManager:
             return True
 
         server.decreaseSpeechRate()
+        if script:
+            script.presentMessage(messages.SPEECH_SLOWER)
         return True
 
-    def increase_rate(self, script, event=None):
+    @dbus_service.command
+    def increase_rate(self, script=None, event=None):
         """Increases the speech rate"""
 
         server = self._get_server()
@@ -280,9 +1093,12 @@ class SpeechAndVerbosityManager:
             return True
 
         server.increaseSpeechRate()
+        if script:
+            script.presentMessage(messages.SPEECH_FASTER)
         return True
 
-    def decrease_pitch(self, script, event=None):
+    @dbus_service.command
+    def decrease_pitch(self, script=None, event=None):
         """Decreases the speech pitch"""
 
         server = self._get_server()
@@ -292,9 +1108,12 @@ class SpeechAndVerbosityManager:
             return True
 
         server.decreaseSpeechPitch()
+        if script:
+            script.presentMessage(messages.SPEECH_LOWER)
         return True
 
-    def increase_pitch(self, script, event=None):
+    @dbus_service.command
+    def increase_pitch(self, script=None, event=None):
         """Increase the speech pitch"""
 
         server = self._get_server()
@@ -304,9 +1123,12 @@ class SpeechAndVerbosityManager:
             return True
 
         server.increaseSpeechPitch()
+        if script:
+            script.presentMessage(messages.SPEECH_HIGHER)
         return True
 
-    def decrease_volume(self, script, event=None):
+    @dbus_service.command
+    def decrease_volume(self, script=None, event=None):
         """Decreases the speech volume"""
 
         server = self._get_server()
@@ -316,9 +1138,12 @@ class SpeechAndVerbosityManager:
             return True
 
         server.decreaseSpeechVolume()
+        if script:
+            script.presentMessage(messages.SPEECH_SOFTER)
         return True
 
-    def increase_volume(self, script, event=None):
+    @dbus_service.command
+    def increase_volume(self, script=None, event=None):
         """Increases the speech volume"""
 
         server = self._get_server()
@@ -328,6 +1153,8 @@ class SpeechAndVerbosityManager:
             return True
 
         server.increaseSpeechVolume()
+        if script:
+            script.presentMessage(messages.SPEECH_LOUDER)
         return True
 
     def update_capitalization_style(self):
@@ -354,7 +1181,8 @@ class SpeechAndVerbosityManager:
         server.updatePunctuationLevel()
         return True
 
-    def cycle_synthesizer(self, script, event=None):
+    @dbus_service.command
+    def cycle_synthesizer(self, script=None, event=None):
         """Cycle through the speech-dispatcher's available output modules."""
 
         server = self._get_server()
@@ -380,10 +1208,12 @@ class SpeechAndVerbosityManager:
             index = 0
 
         server.setOutputModule(available[index])
-        script.presentMessage(available[index])
+        if script:
+            script.presentMessage(available[index])
         return True
 
-    def cycle_capitalization_style(self, script, event=None):
+    @dbus_service.command
+    def cycle_capitalization_style(self, script=None, event=None):
         """Cycle through the speech-dispatcher capitalization styles."""
 
         current_style = _settings_manager.getSetting('capitalizationStyle')
@@ -401,11 +1231,13 @@ class SpeechAndVerbosityManager:
             brief = messages.CAPITALIZATION_NONE_BRIEF
 
         _settings_manager.setSetting('capitalizationStyle', new_style)
-        script.presentMessage(full, brief)
+        if script:
+            script.presentMessage(full, brief)
         self.update_capitalization_style()
         return True
 
-    def cycle_punctuation_level(self, script, event=None):
+    @dbus_service.command
+    def cycle_punctuation_level(self, script=None, event=None):
         """Cycle through the punctuation levels for speech."""
 
         current_level = _settings_manager.getSetting('verbalizePunctuationStyle')
@@ -427,11 +1259,13 @@ class SpeechAndVerbosityManager:
             brief = messages.PUNCTUATION_NONE_BRIEF
 
         _settings_manager.setSetting('verbalizePunctuationStyle', new_level)
-        script.presentMessage(full, brief)
+        if script:
+            script.presentMessage(full, brief)
         self.update_punctuation_level()
         return True
 
-    def cycle_key_echo(self, script, event=None):
+    @dbus_service.command
+    def cycle_key_echo(self, script=None, event=None):
         """Cycle through the key echo levels."""
         (new_key, new_word, new_sentence) = (False, False, False)
         key = _settings_manager.getSetting('enableKeyEcho')
@@ -466,10 +1300,12 @@ class SpeechAndVerbosityManager:
         _settings_manager.setSetting('enableKeyEcho', new_key)
         _settings_manager.setSetting('enableEchoByWord', new_word)
         _settings_manager.setSetting('enableEchoBySentence', new_sentence)
-        script.presentMessage(full, brief)
+        if script:
+            script.presentMessage(full, brief)
         return True
 
-    def change_number_style(self, script, event=None):
+    @dbus_service.command
+    def change_number_style(self, script=None, event=None):
         """Changes spoken number style between digits and words."""
 
         speak_digits = _settings_manager.getSetting('speakNumbersAsDigits')
@@ -481,9 +1317,11 @@ class SpeechAndVerbosityManager:
             full = messages.NUMBER_STYLE_DIGITS_FULL
 
         _settings_manager.setSetting('speakNumbersAsDigits', not speak_digits)
-        script.presentMessage(full, brief)
+        if script:
+            script.presentMessage(full, brief)
         return True
 
+    @dbus_service.command
     def toggle_speech(self, script, event=None):
         """Toggles speech."""
 
@@ -500,6 +1338,7 @@ class SpeechAndVerbosityManager:
             _settings_manager.setSetting('silenceSpeech', True)
         return True
 
+    @dbus_service.command
     def toggle_verbosity(self, script, event=None):
         """Toggles speech verbosity level between verbose and brief."""
 
@@ -512,7 +1351,8 @@ class SpeechAndVerbosityManager:
             _settings_manager.setSetting('speechVerbosityLevel', settings.VERBOSITY_LEVEL_BRIEF)
         return True
 
-    def toggle_indentation_and_justification(self, script, event=None):
+    @dbus_service.command
+    def toggle_indentation_and_justification(self, script=None, event=None):
         """Toggles the speaking of indentation and justification."""
 
         value = _settings_manager.getSetting('enableSpeechIndentation')
@@ -523,11 +1363,16 @@ class SpeechAndVerbosityManager:
         else:
             full = messages.INDENTATION_JUSTIFICATION_OFF_FULL
             brief = messages.INDENTATION_JUSTIFICATION_OFF_BRIEF
-        script.presentMessage(full, brief)
+        if script:
+            script.presentMessage(full, brief)
         return True
 
-    def toggle_table_cell_reading_mode(self, script, event=None):
+    @dbus_service.command
+    def toggle_table_cell_reading_mode(self, script=None, event=None):
         """Toggles between speak cell and speak row."""
+
+        if not script:
+            return False
 
         table = script.utilities.getTable(cthulhu_state.locusOfFocus)
         if not table:

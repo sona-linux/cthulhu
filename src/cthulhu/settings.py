@@ -157,7 +157,16 @@ userCustomizableSettings = [
     "aiConfirmationRequired",
     "aiActionTimeout",
     "aiScreenshotQuality",
-    "aiMaxContextLength"
+    "aiMaxContextLength",
+    "ocrLanguageCode",
+    "ocrScaleFactor",
+    "ocrGrayscaleImg",
+    "ocrInvertImg",
+    "ocrBlackWhiteImg",
+    "ocrBlackWhiteImgValue",
+    "ocrColorCalculation",
+    "ocrColorCalculationMax",
+    "ocrCopyToClipboard"
 ]
 
 GENERAL_KEYBOARD_LAYOUT_DESKTOP = 1
@@ -443,3 +452,14 @@ aiConfirmationRequired = True
 aiActionTimeout = 30
 aiScreenshotQuality = AI_SCREENSHOT_QUALITY_MEDIUM
 aiMaxContextLength = 4000
+
+# OCR Plugin settings
+ocrLanguageCode = 'eng'
+ocrScaleFactor = 3
+ocrGrayscaleImg = False
+ocrInvertImg = False
+ocrBlackWhiteImg = False
+ocrBlackWhiteImgValue = 200
+ocrColorCalculation = False
+ocrColorCalculationMax = 3
+ocrCopyToClipboard = False

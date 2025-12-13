@@ -1,0 +1,8 @@
+name = Speech History
+version = 1.0.0
+description = Keeps a history of all speech output with navigation and clipboard support
+authors = Cthulhu Plugin System
+website = https://git.stormux.org/storm/cthulhu
+copyright = Copyright 2024 Stormux
+builtin = true
+hidden = false
