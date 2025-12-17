@@ -84,6 +84,8 @@ class Script(default.Script):
         self._inFocusMode = False
         self._focusModeIsSticky = False
         self._browseModeIsSticky = False
+        self._navSuspended = False
+        self._structNavWasEnabled = None
 
         if _settingsManager.getSetting('caretNavigationEnabled') is None:
             _settingsManager.setSetting('caretNavigationEnabled', True)
@@ -114,6 +116,22 @@ class Script(default.Script):
         self.attributeNamesDict["text-align"] = "justification"
         self.attributeNamesDict["text-indent"] = "indent"
 
+    def activate(self):
+        """Called when this script is activated."""
+
+        tokens = ["WEB: Activating script for", self.app]
+        debug.printTokens(debug.LEVEL_INFO, tokens, True)
+
+        focus = cthulhu_state.locusOfFocus
+        inApp = AXUtilities.get_application(focus) == self.app if focus else False
+        inDoc = self.utilities.inDocumentContent(focus)
+        suspend = not (inDoc and inApp)
+        reason = f"script activation, not in document content in this app: {suspend}"
+
+        self._setNavigationSuspended(suspend, reason)
+
+        super().activate()
+
     def deactivate(self):
         """Called when this script is deactivated."""
 
@@ -130,7 +148,29 @@ class Script(default.Script):
         self._preMouseOverContext = None, -1
         self._inMouseOverObject = False
         self.utilities.clearCachedObjects()
+        # Ensure navigation commands are re-enabled for the next activation.
+        self._setNavigationSuspended(False, "script deactivation")
         self.removeKeyGrabs()
+
+    def _setNavigationSuspended(self, suspend, reason=""):
+        """Suspend or resume navigation command handling (caret & structural)."""
+
+        if suspend == self._navSuspended:
+            return
+
+        self._navSuspended = suspend
+
+        # Structural navigation has an enabled flag we can toggle.
+        if suspend:
+            self._structNavWasEnabled = self.structuralNavigation.enabled
+            self.structuralNavigation.enabled = False
+        else:
+            if self._structNavWasEnabled is not None:
+                self.structuralNavigation.enabled = self._structNavWasEnabled
+            self._structNavWasEnabled = None
+
+        tokens = ["WEB: Navigation suspended:", suspend, reason]
+        debug.printTokens(debug.LEVEL_INFO, tokens, True)
 
     def getAppKeyBindings(self):
         """Returns the application-specific keybindings for this script."""
@@ -1164,6 +1204,12 @@ class Script(default.Script):
                 debug.printMessage(debug.LEVEL_INFO, msg, True)
             return False
 
+        if self._navSuspended:
+            if debugOutput:
+                msg = "WEB: Not using caret navigation: navigation suspended."
+                debug.printMessage(debug.LEVEL_INFO, msg, True)
+            return False
+
         if not self.utilities.inDocumentContent():
             if debugOutput:
                 tokens = ["WEB: Not using caret navigation: locusOfFocus",
@@ -1195,6 +1241,12 @@ class Script(default.Script):
         if self._inFocusMode:
             if debugOutput:
                 msg = "WEB: Not using structural navigation: focus mode is active."
+                debug.printMessage(debug.LEVEL_INFO, msg, True)
+            return False
+
+        if self._navSuspended:
+            if debugOutput:
+                msg = "WEB: Not using structural navigation: navigation suspended."
                 debug.printMessage(debug.LEVEL_INFO, msg, True)
             return False
 

@@ -4277,7 +4277,9 @@ class Utilities(script_utilities.Utilities):
                      Atspi.Role.LIST_BOX,
                      Atspi.Role.PASSWORD_TEXT,
                      Atspi.Role.RADIO_BUTTON]
-            rv = role in roles and not self.displayedLabel(obj)
+            get_disp = getattr(AXUtilities, "get_displayed_label", lambda _o: None)
+            displayed = get_disp(obj) or self.displayedLabel(obj)
+            rv = role in roles and not displayed
 
         self._shouldInferLabelFor[hash(obj)] = rv
 
@@ -4289,6 +4291,8 @@ class Utilities(script_utilities.Utilities):
         return rv
 
     def displayedLabel(self, obj):
+        """Return the author-visible label, preferring toolkit-displayed text when available."""
+
         if not (obj and self.inDocumentContent(obj)):
             return super().displayedLabel(obj)
 
@@ -4296,10 +4300,13 @@ class Utilities(script_utilities.Utilities):
         if rv is not None:
             return rv
 
-        labels = self.labelsForObject(obj)
-        strings = [AXObject.get_name(label)
-                   or self.displayedText(label) for label in labels if label is not None]
-        rv = " ".join(strings)
+        # Prefer toolkit-provided displayed label (covers aria-labelledby/displayed text cases).
+        rv = getattr(AXUtilities, "get_displayed_label", lambda _o: None)(obj) or ""
+        if not rv:
+            labels = self.labelsForObject(obj)
+            strings = [AXObject.get_name(label) or self.displayedText(label)
+                       for label in labels if label is not None]
+            rv = " ".join(strings)
 
         self._displayedLabelText[hash(obj)] = rv
         return rv
