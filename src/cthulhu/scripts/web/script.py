@@ -123,7 +123,7 @@ class Script(default.Script):
         debug.printTokens(debug.LEVEL_INFO, tokens, True)
 
         focus = cthulhu_state.locusOfFocus
-        inApp = AXUtilities.get_application(focus) == self.app if focus else False
+        inApp = AXObject.get_application(focus) == self.app if focus else False
         inDoc = self.utilities.inDocumentContent(focus)
         suspend = not (inDoc and inApp)
         reason = f"script activation, not in document content in this app: {suspend}"
