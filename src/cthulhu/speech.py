@@ -42,6 +42,7 @@ from . import speech_generator
 from .speechserver import VoiceFamily
 
 from .acss import ACSS
+from . import speech_history
 
 _logger = logger.getLogger()
 log = _logger.newLog("speech")
@@ -143,12 +144,28 @@ def sayAll(utteranceIterator, progressCallback):
     if settings.silenceSpeech:
         return
     if _speechserver:
-        _speechserver.sayAll(utteranceIterator, progressCallback)
+        def _speechHistorySayAllWrapper():
+            for [context, acss] in utteranceIterator:
+                try:
+                    utterance = getattr(context, "utterance", None)
+                    if isinstance(utterance, str) and utterance.strip():
+                        speech_history.add(utterance, source="sayAll")
+                except Exception:
+                    debug.printException(debug.LEVEL_INFO)
+                yield [context, acss]
+
+        _speechserver.sayAll(_speechHistorySayAllWrapper(), progressCallback)
     else:
         for [context, acss] in utteranceIterator:
             logLine = f"SPEECH OUTPUT: '{context.utterance}'"
             debug.printMessage(debug.LEVEL_INFO, logLine, True)
             log.info(logLine)
+            try:
+                utterance = getattr(context, "utterance", None)
+                if isinstance(utterance, str) and utterance.strip():
+                    speech_history.add(utterance, source="sayAll-fallback")
+            except Exception:
+                debug.printException(debug.LEVEL_INFO)
 
 def _speak(text, acss, interrupt):
     """Speaks the individual string using the given ACSS."""
@@ -165,6 +182,11 @@ def _speak(text, acss, interrupt):
             else:
                 debug.printMessage(debug.LEVEL_INFO, f"SPEECH: Blocked by sleep mode: '{text}'", True)
                 return
+
+    try:
+        speech_history.add(text, source="speak")
+    except Exception:
+        debug.printException(debug.LEVEL_INFO)
 
     if not _speechserver:
         logLine = f"SPEECH OUTPUT: '{text}' {acss}"

@@ -509,8 +509,22 @@ class MouseReviewer:
             cthulhu_state.activeScript.presentMessage(msg)
 
     def _update_workspace_windows(self):
-        self._windows = [w for w in self._all_windows
-                         if w.is_on_workspace(self._workspace)]
+        """Refresh cached windows for the current workspace."""
+
+        if not self._workspace:
+            self._windows = []
+            return
+
+        windows = []
+        for w in self._all_windows:
+            try:
+                if w and w.is_on_workspace(self._workspace):
+                    windows.append(w)
+            except TypeError:
+                # Seen when Wnck hands us None/invalid workspace references mid-switch.
+                continue
+
+        self._windows = windows
 
     def _on_stacking_changed(self, screen):
         """Callback for Wnck's window-stacking-changed signal."""
