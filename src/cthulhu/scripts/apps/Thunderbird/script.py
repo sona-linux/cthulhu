@@ -43,6 +43,7 @@ from cthulhu.ax_object import AXObject
 from cthulhu.ax_utilities import AXUtilities
 
 from .spellcheck import SpellCheck
+from .script_utilities import Utilities
 
 _settingsManager = settings_manager.getManager()
 
@@ -96,6 +97,11 @@ class Script(Gecko.Script):
         """Returns the spellcheck support for this script."""
 
         return SpellCheck(self)
+
+    def getUtilities(self):
+        """Returns the utilities for this script."""
+
+        return Utilities(self)
 
     def getAppPreferencesGUI(self):
         """Return a GtkGrid containing the application unique configuration
@@ -356,6 +362,8 @@ class Script(Gecko.Script):
         [obj, offset] = self.utilities.findFirstCaretContext(documentFrame, 0)
         self.utilities.setCaretPosition(obj, offset)
         self.updateBraille(obj)
+        if obj and self._navSuspended and self.utilities.inDocumentContent(obj):
+            self._setNavigationSuspended(False, "message content loaded")
 
         if _settingsManager.getSetting('pageSummaryOnLoad'):
             tokens = ["THUNDERBIRD: Getting page summary for obj", obj]

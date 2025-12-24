@@ -1,6 +1,7 @@
 thunderbird_python_sources = files([
   '__init__.py',
   'script.py',
+  'script_utilities.py',
   'spellcheck.py',
 ])
 
