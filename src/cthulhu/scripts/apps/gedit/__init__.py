@@ -20,8 +20,8 @@
 # Free Software Foundation, Inc., Franklin Street, Fifth Floor,
 # Boston MA  02110-1301 USA.
 #
-# Fork of Orca Screen Reader (GNOME)
-# Original source: https://gitlab.gnome.org/GNOME/orca
+# Forked from Orca screen reader.
+# Cthulhu project: https://git.stormux.org/storm/cthulhu
 
 """Custom script for gedit."""
 
@@ -31,6 +31,6 @@ __date__      = "$Date$"
 __copyright__ = "Copyright (c) 2005-2008 Sun Microsystems Inc."
 __license__   = "LGPL"
 
-# https://gitlab.gnome.org/GNOME/cthulhu/-/issues/358
+# https://git.stormux.org/storm/cthulhu
 # ruff: noqa: F401
 from .script import Script

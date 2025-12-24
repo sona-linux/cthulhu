@@ -902,8 +902,8 @@ msgid ""
 msgstr "आहे."
 
 #: ../src/cthulhu/cthulhu.py:1104
-msgid "Report bugs to cthulhu-list@gnome.org."
-msgstr "त्रुटी अहवाल येथे द्या cthulhu-list@gnome.org."
+msgid "Report bugs to https://groups.io/g/stormux."
+msgstr "त्रुटी अहवाल येथे द्या https://groups.io/g/stormux."
 
 #: ../src/cthulhu/cthulhu_console_prefs.py:93 ../src/cthulhu/cthulhu_console_prefs.py:109
 msgid "Speech is unavailable."

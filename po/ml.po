@@ -8548,8 +8548,8 @@ msgstr "ഉപയോക്താവ്‌ അഭിരുചി തിര‍�
 #. Translators: This text is the description displayed when Cthulhu is launched
 #. from the command line and the help text is displayed.
 #: ../src/cthulhu/messages.py:267
-msgid "Report bugs to cthulhu-list@gnome.org."
-msgstr "cthulhu-list@gnome.org ബഗുകള്‍ റിപോര്‍ട്ട് ചെയ്യുക."
+msgid "Report bugs to https://groups.io/g/stormux."
+msgstr "https://groups.io/g/stormux ബഗുകള്‍ റിപോര്‍ട്ട് ചെയ്യുക."
 
 #. Translators: Cthulhu normal speaks the text which was just deleted from a
 #. document via command. Depending on the circumstances, that might be a

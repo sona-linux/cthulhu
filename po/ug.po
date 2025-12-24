@@ -6201,8 +6201,8 @@ msgstr "ئوركا(cthulhu) - پروگرامما يازغىلى بولىدىغا
 #. Translators: this text is the description displayed when Cthulhu is
 #. launched from the command line and the help text is displayed.
 #: ../src/cthulhu/cthulhu_bin.py.in:93
-msgid "Report bugs to cthulhu-list@gnome.org."
-msgstr "كەمتۈكلەرنى cthulhu-list@gnome.org غا مەلۇم قىلىڭ."
+msgid "Report bugs to https://groups.io/g/stormux."
+msgstr "كەمتۈكلەرنى https://groups.io/g/stormux غا مەلۇم قىلىڭ."
 
 #. Translators: this is the description of the command line option
 #. '-r, --replace' which tells Cthulhu to replace any existing Cthulhu

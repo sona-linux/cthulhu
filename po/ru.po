@@ -9,7 +9,7 @@
 msgid ""
 msgstr ""
 "Project-Id-Version: cthulhu trunk\n"
-"Report-Msgid-Bugs-To: https://gitlab.gnome.org/GNOME/cthulhu/issues\n"
+"Report-Msgid-Bugs-To: https://groups.io/g/stormux\n"
 "POT-Creation-Date: 2023-08-12 03:40+0000\n"
 "PO-Revision-Date: 2023-08-12 17:47+0300\n"
 "Last-Translator: Artur So <arturios2005@mail.ru>\n"
@@ -8497,8 +8497,8 @@ msgstr "Задать параметры пользователя (графиче
 #. Translators: This text is the description displayed when Cthulhu is launched
 #. from the command line and the help text is displayed.
 #: src/cthulhu/messages.py:312
-msgid "Report bugs to cthulhu-list@gnome.org."
-msgstr "Об ошибках сообщайте в список рассылки cthulhu-list@gnome.org."
+msgid "Report bugs to https://groups.io/g/stormux."
+msgstr "Об ошибках сообщайте в список рассылки https://groups.io/g/stormux."
 
 #. Translators: Cthulhu normal speaks the text which was just deleted from a
 #. document via command. Depending on the circumstances, that might be a

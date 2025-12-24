@@ -4900,7 +4900,7 @@ msgid ""
 msgstr "ಅಪ್ ಅಪ್ n ಆಯ್ಕೆ  ."
 
 #: ../src/cthulhu/cthulhu.py:1345
-msgid "Report bugs to cthulhu-list@gnome.org."
+msgid "Report bugs to https://groups.io/g/stormux."
 msgstr ""
 
 #: ../src/cthulhu/cthulhu.py:1538

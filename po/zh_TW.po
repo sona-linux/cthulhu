@@ -8536,8 +8536,8 @@ msgstr "設定使用者偏好設定（GUI 版本）"
 #. Translators: This text is the description displayed when Cthulhu is launched
 #. from the command line and the help text is displayed.
 #: ../src/cthulhu/messages.py:267
-msgid "Report bugs to cthulhu-list@gnome.org."
-msgstr "匯報錯誤至 cthulhu-list@gnome.org"
+msgid "Report bugs to https://groups.io/g/stormux."
+msgstr "匯報錯誤至 https://groups.io/g/stormux"
 
 #. Translators: Cthulhu normal speaks the text which was just deleted from a
 #. document via command. Depending on the circumstances, that might be a

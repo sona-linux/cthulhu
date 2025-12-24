@@ -6381,8 +6381,8 @@ msgstr "ओर्का - स्क्रिप्ट स्क्रीन र�
 #. Translators: this text is the description displayed when Cthulhu is
 #. launched from the command line and the help text is displayed.
 #: ../src/cthulhu/cthulhu_bin.py.in:93
-msgid "Report bugs to cthulhu-list@gnome.org."
-msgstr "cthulhu-list@gnome.org में बग रिपोर्ट करें."
+msgid "Report bugs to https://groups.io/g/stormux."
+msgstr "https://groups.io/g/stormux में बग रिपोर्ट करें."
 
 #. Translators: this is the description of the command line option
 #. '-r, --replace' which tells Cthulhu to replace any existing Cthulhu

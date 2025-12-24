@@ -5,7 +5,7 @@ build-backend = "hatchling.build"
 [project]
 name = "cthulhu"
 dynamic = ["version"]
-description = "Fork of the Orca screen reader based on gnome-45"
+description = "Fork of the Orca screen reader"
 readme = "README.md"
 requires-python = ">=3.10"
 license = { text = "LGPL-2.1-or-later" }

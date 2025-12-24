@@ -6047,8 +6047,8 @@ msgstr ""
 #. Translators: This text is the description displayed when Cthulhu is launched
 #. from the command line and the help text is displayed.
 #: ../src/cthulhu/messages.py:281
-msgid "Report bugs to cthulhu-list@gnome.org."
-msgstr "Informe d'errors a cthulhu-list@gnome.org."
+msgid "Report bugs to https://groups.io/g/stormux."
+msgstr "Informe d'errors a https://groups.io/g/stormux."
 
 #. Translators: In chat applications, it is often possible to see that a "buddy"
 #. is typing currently (e.g. via a keyboard icon or status text). Some users like

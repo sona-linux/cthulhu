@@ -8452,7 +8452,7 @@ General:
   some areas, and has fixed a number of latent bugs.  It also enables
   finer granularity for switching voices and helps set us up for
   incorporating audio cues.  Please help us by testing with the latest
-  code and by reporting issues and suggestions at cthulhu-list@gnome.org.
+  code and by reporting issues and suggestions at https://groups.io/g/stormux.
 
 * Fix for bgo#583274 - portability for cthulhu script (Thomas Klausner)
 

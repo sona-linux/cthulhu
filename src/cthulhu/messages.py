@@ -20,8 +20,8 @@
 # Free Software Foundation, Inc., Franklin Street, Fifth Floor,
 # Boston MA  02110-1301 USA.
 #
-# Fork of Orca Screen Reader (GNOME)
-# Original source: https://gitlab.gnome.org/GNOME/orca
+# Forked from Orca screen reader.
+# Cthulhu project: https://git.stormux.org/storm/cthulhu
 
 """Messages which Cthulhu presents in speech and/or braille. These
 have been put in their own module so that we can present them in
@@ -314,7 +314,7 @@ CLI_GUI_SETUP = _("Set up user preferences (GUI version)")
 
 # Translators: This text is the description displayed when Cthulhu is launched
 # from the command line and the help text is displayed.
-CLI_EPILOG = _("Report bugs to cthulhu-list@gnome.org.")
+CLI_EPILOG = _("Report bugs to https://groups.io/g/stormux.")
 
 # Translators: Cthulhu normal speaks the text which was just deleted from a
 # document via command. Depending on the circumstances, that might be a

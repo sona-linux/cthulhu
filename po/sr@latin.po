@@ -8072,8 +8072,8 @@ msgstr "Podešava postavke korisnika (izdanje grafičkog sučelja)"
 #. Translators: This text is the description displayed when Cthulhu is launched
 #. from the command line and the help text is displayed.
 #: ../src/cthulhu/messages.py:267
-msgid "Report bugs to cthulhu-list@gnome.org."
-msgstr "Prijavite greške na „cthulhu-list@gnome.org“."
+msgid "Report bugs to https://groups.io/g/stormux."
+msgstr "Prijavite greške na „https://groups.io/g/stormux“."
 
 #. Translators: Cthulhu normal speaks the text which was just deleted from a
 #. document via command. Depending on the circumstances, that might be a
