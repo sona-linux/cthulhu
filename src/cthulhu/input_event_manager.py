@@ -256,6 +256,14 @@ class InputEventManager:
         mouse_event.setClickCount(self._determine_mouse_event_click_count(mouse_event))
         self._last_input_event = mouse_event
 
+    def process_remote_controller_event(self, event: input_event.RemoteControllerEvent) -> None:
+        """Processes this RemoteController event."""
+
+        # TODO - JD: It probably makes sense to process remote controller events here rather
+        # than just updating state.
+        self._last_input_event = event
+        self._last_non_modifier_key_event = None
+
     def process_keyboard_event(self, _device, pressed, keycode, keysym, modifiers, text):
         """Processes this Atspi keyboard event."""
 

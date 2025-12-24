@@ -48,10 +48,14 @@ from . import cthulhu_platform # pylint: disable=no-name-in-module
 from . import script_manager
 from . import cthulhu_state
 
-# Lazy import to avoid circular dependency
+# Lazy imports to avoid circular dependency
 def _get_input_event():
     from . import input_event
     return input_event
+
+def _get_input_event_manager():
+    from . import input_event_manager
+    return input_event_manager
 
 class HandlerType(enum.Enum):
     """Enumeration of handler types for D-Bus methods."""
@@ -670,7 +674,12 @@ class CthulhuRemoteController:
                     def _wrapper(notify_user):
                         event = _get_input_event().RemoteControllerEvent()
                         script = cthulhu_state.activeScript
-                        return method(script=script, event=event, notify_user=notify_user)
+                        if script is None:
+                            manager = script_manager.getManager()
+                            script = manager.getDefaultScript()
+                        rv = method(script=script, event=event, notify_user=notify_user)
+                        _get_input_event_manager().getManager().process_remote_controller_event(event)
+                        return rv
                     return _wrapper
                 handler_info = _HandlerInfo(
                     python_function_name=attr_name,
@@ -692,7 +701,9 @@ class CthulhuRemoteController:
                         if script is None:
                             manager = script_manager.getManager()
                             script = manager.getDefaultScript()
-                        return method(script=script, event=event, **kwargs)
+                        rv = method(script=script, event=event, **kwargs)
+                        _get_input_event_manager().getManager().process_remote_controller_event(event)
+                        return rv
                     return _wrapper
                 handler_info = _HandlerInfo(
                     python_function_name=attr_name,
