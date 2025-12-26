@@ -40,6 +40,8 @@ from cthulhu import keybindings
 from cthulhu import cthulhu_state
 from cthulhu import script_utilities
 from cthulhu import settings_manager
+from cthulhu.ax_object import AXObject
+from cthulhu.ax_text import AXText
 from cthulhu.ax_utilities import AXUtilities
 
 _settingsManager = settings_manager.getManager()
@@ -73,21 +75,15 @@ class Utilities(script_utilities.Utilities):
         if self.isClipboardTextChangedEvent(event):
             return event.any_data
 
-        try:
-            text = event.source.queryText()
-        except Exception:
-            tokens = ["ERROR: Exception querying text for", event.source]
-            debug.printTokens(debug.LEVEL_INFO, tokens, True)
+        if not AXObject.supports_text(event.source):
             return event.any_data
 
         start, end = event.detail1, event.detail1 + len(event.any_data)
-        boundary = Atspi.TextBoundaryType.LINE_START
-
-        firstLine = text.getTextAtOffset(start, boundary)
+        firstLine = AXText.get_line_at_offset(event.source, start)
         tokens = ["TERMINAL: First line of insertion:", firstLine]
         debug.printTokens(debug.LEVEL_INFO, tokens, True)
 
-        lastLine = text.getTextAtOffset(end - 1, boundary)
+        lastLine = AXText.get_line_at_offset(event.source, end - 1)
         tokens = ["TERMINAL: Last line of insertion:", firstLine]
         debug.printTokens(debug.LEVEL_INFO, tokens, True)
 
@@ -96,7 +92,7 @@ class Utilities(script_utilities.Utilities):
             debug.printMessage(debug.LEVEL_INFO, msg, True)
             return event.any_data
 
-        currentLine = text.getTextAtOffset(text.caretOffset, boundary)
+        currentLine = AXText.get_line_at_offset(event.source, AXText.get_caret_offset(event.source))
         tokens = ["TERMINAL: Current line:", firstLine]
         debug.printTokens(debug.LEVEL_INFO, tokens, True)
 
@@ -111,7 +107,7 @@ class Utilities(script_utilities.Utilities):
             if lastLine[0].endswith("\n"):
                 end -= 1
 
-        adjusted = text.getText(start, end)
+        adjusted = AXText.get_substring(event.source, start, end)
         if adjusted:
             tokens = ["TERMINAL: Adjusted insertion: '", adjusted, "'"]
             debug.printTokens(debug.LEVEL_INFO, tokens, True)
@@ -123,14 +119,10 @@ class Utilities(script_utilities.Utilities):
         return adjusted
 
     def insertionEndsAtCaret(self, event):
-        try:
-            text = event.source.queryText()
-        except Exception:
-            tokens = ["ERROR: Exception querying text for", event.source]
-            debug.printTokens(debug.LEVEL_INFO, tokens, True)
+        if not AXObject.supports_text(event.source):
             return False
 
-        return text.caretOffset == event.detail1 + event.detail2
+        return AXText.get_caret_offset(event.source) == event.detail1 + event.detail2
 
     def isEditableTextArea(self, obj):
         if AXUtilities.is_terminal(obj):

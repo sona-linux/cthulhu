@@ -40,6 +40,7 @@ import cthulhu.settings_manager as settings_manager
 import cthulhu.cthulhu_state as cthulhu_state
 import cthulhu.scripts.toolkits.Gecko as Gecko
 from cthulhu.ax_object import AXObject
+from cthulhu.ax_text import AXText
 from cthulhu.ax_utilities import AXUtilities
 
 from .spellcheck import SpellCheck
@@ -130,7 +131,7 @@ class Script(Gecko.Script):
 
         return prefs
 
-    def locusOfFocusChanged(self, event, oldFocus, newFocus):
+    def locus_of_focus_changed(self, event, oldFocus, newFocus):
         """Handles changes of focus of interest to the script."""
 
         if self.spellcheck.isSuggestionsItem(newFocus):
@@ -140,7 +141,7 @@ class Script(Gecko.Script):
             self.spellcheck.presentSuggestionListItem(includeLabel=includeLabel)
             return
 
-        super().locusOfFocusChanged(event, oldFocus, newFocus)
+        super().locus_of_focus_changed(event, oldFocus, newFocus)
 
     def useFocusMode(self, obj, prevObj=None):
         if self.utilities.isEditableMessage(obj):
@@ -312,12 +313,8 @@ class Script(Gecko.Script):
 
             # Mozilla cannot seem to get their ":system" suffix right
             # to save their lives, so we'll add yet another sad hack.
-            try:
-                text = event.source.queryText()
-            except Exception:
-                hasSelection = False
-            else:
-                hasSelection = text.getNSelections() > 0
+            selections = AXText.get_selected_ranges(event.source)
+            hasSelection = bool(selections)
             if hasSelection or isSystemEvent:
                 voice = self.speechGenerator.voice(obj=event.source, string=event.any_data)
                 self.speakMessage(event.any_data, voice=voice)
@@ -335,9 +332,10 @@ class Script(Gecko.Script):
             return
 
         if self.utilities.isEditableMessage(obj) and self.spellcheck.isActive():
-            text = obj.queryText()
-            selStart, selEnd = text.getSelection(0)
-            self.spellcheck.setDocumentPosition(obj, selStart)
+            selections = AXText.get_selected_ranges(obj)
+            if selections:
+                selStart, selEnd = selections[0]
+                self.spellcheck.setDocumentPosition(obj, selStart)
             return
 
         super().onTextSelectionChanged(event)

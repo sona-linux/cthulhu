@@ -27,6 +27,7 @@ from cthulhu import settings
 from cthulhu import settings_manager
 from cthulhu import cthulhu_state
 from cthulhu import ax_object
+from cthulhu.ax_text import AXText
 from cthulhu import ax_utilities
 from cthulhu.ax_utilities_state import AXUtilitiesState
 from cthulhu.plugins.AIAssistant.ai_providers import create_provider
@@ -742,16 +743,11 @@ class AIAssistant(Plugin):
                     pass
                     
             # Fallback: try direct AT-SPI text interface
-            try:
-                if ax_object.AXObject.supports_text(obj):
-                    text_iface = obj.queryText()
-                    if text_iface:
-                        text = text_iface.getText(0, -1)
-                        if text:
-                            return text.strip()
-            except:
-                pass
-                
+            if ax_object.AXObject.supports_text(obj):
+                text = AXText.get_all_text(obj)
+                if text:
+                    return text.strip()
+            
             return ""
             
         except Exception as e:

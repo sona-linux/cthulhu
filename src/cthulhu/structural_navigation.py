@@ -51,6 +51,7 @@ from . import settings_manager
 from .ax_collection import AXCollection
 from .ax_event_synthesizer import AXEventSynthesizer
 from .ax_object import AXObject
+from .ax_text import AXText
 from .ax_selection import AXSelection
 from .ax_utilities import AXUtilities
 
@@ -975,12 +976,10 @@ class StructuralNavigation:
         """
 
         caption = obj.queryTable().caption
-        try:
-            caption.queryText()
-        except Exception:
+        if not AXObject.supports_text(caption):
             return None
-        else:
-            return self._script.utilities.displayedText(caption)
+
+        return self._script.utilities.displayedText(caption)
 
     def _getTableDescription(self, obj):
         """Returns a string which describes the table."""
@@ -1056,12 +1055,8 @@ class StructuralNavigation:
         if obj and (AXObject.get_name(obj) or AXObject.get_child_count(obj)):
             return False
 
-        try:
-            text = obj.queryText()
-        except Exception:
-            pass
-        else:
-            if text.getText(0, -1).strip():
+        if AXObject.supports_text(obj):
+            if AXText.get_all_text(obj).strip():
                 return False
 
         return True
@@ -1174,7 +1169,7 @@ class StructuralNavigation:
         tokens = ["STRUCTURAL NAVIGATION:", obj, "became defunct after setting caret position"]
         debug.printTokens(debug.LEVEL_INFO, tokens, True)
 
-        replicant = self._script.utilities.getObjectFromPath(objPath)
+        replicant = self._script.utilities.get_objectFromPath(objPath)
         if replicant and AXObject.get_role(replicant) == objRole:
             tokens = ["STRUCTURAL NAVIGATION: Updating obj to replicant", replicant]
             debug.printTokens(debug.LEVEL_INFO, tokens, True)
@@ -1491,12 +1486,16 @@ class StructuralNavigation:
             return True
 
         text = self._script.utilities.queryNonEmptyText(obj)
-        if not (text and text.characterCount > settings.largeObjectTextLength):
+        if not text:
             return False
 
-        string = text.getText(0, -1)
+        char_count = AXText.get_character_count(obj)
+        if char_count <= settings.largeObjectTextLength:
+            return False
+
+        string = AXText.get_all_text(obj)
         eocs = string.count(self._script.EMBEDDED_OBJECT_CHARACTER)
-        if eocs/text.characterCount < 0.05:
+        if char_count and eocs/char_count < 0.05:
             return True
 
         return False
@@ -1991,15 +1990,14 @@ class StructuralNavigation:
             if AXUtilities.is_heading(obj):
                 return True
 
-            try:
-                text = obj.queryText()
-                # We're choosing 3 characters as the minimum because some
-                # paragraphs contain a single image or link and a text
-                # of length 2: An embedded object character and a space.
-                # We want to skip these.
-                return text.characterCount > 2
-            except Exception:
+            if not AXObject.supports_text(obj):
                 return False
+
+            # We're choosing 3 characters as the minimum because some
+            # paragraphs contain a single image or link and a text
+            # of length 2: An embedded object character and a space.
+            # We want to skip these.
+            return AXText.get_character_count(obj) > 2
 
         return AXUtilities.find_all_paragraphs(document, True, has_at_least_three_characters)
 

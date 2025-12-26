@@ -42,6 +42,7 @@ import cthulhu.debug as debug
 import cthulhu.script_utilities as script_utilities
 from cthulhu.ax_object import AXObject
 from cthulhu.ax_utilities import AXUtilities
+from cthulhu.ax_utilities_relation import AXUtilitiesRelation
 
 #############################################################################
 #                                                                           #
@@ -104,11 +105,11 @@ class Utilities(script_utilities.Utilities):
         for i in range(row+1, table.nRows):
             cell = table.getAccessibleAt(i, col)
             nodeCell = AXObject.get_previous_sibling(cell)
-            relation = AXObject.get_relation(nodeCell, Atspi.RelationType.NODE_CHILD_OF)
-            if not relation:
+            nodeOf = AXUtilitiesRelation.get_is_node_child_of(nodeCell)
+            if not nodeOf:
                 continue
 
-            nodeOf = relation.getTarget(0)
+            nodeOf = nodeOf[0]
             if self.isSameObject(obj, nodeOf):
                 nodes.append(cell)
             elif self.nodeLevel(nodeOf) <= nodeLevel:
@@ -143,10 +144,8 @@ class Utilities(script_utilities.Utilities):
         node = obj
         done = False
         while not done:
-            relation = AXObject.get_relation(node, Atspi.RelationType.NODE_CHILD_OF)
-            node = None
-            if relation:
-                node = relation.get_target(0)
+            nodeOf = AXUtilitiesRelation.get_is_node_child_of(node)
+            node = nodeOf[0] if nodeOf else None
 
             # We want to avoid situations where something gives us an
             # infinite cycle of nodes.  Bon Echo has been seen to do

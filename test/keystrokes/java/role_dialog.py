@@ -25,6 +25,9 @@
 
 """Test of dialogs in Java's SwingSet2."""
 
+import gi
+gi.require_version('Atspi', '2.0')
+from gi.repository import Atspi
 from macaroon.playback import *
 import utils
 
@@ -34,7 +37,7 @@ sequence = MacroSequence()
 # We wait for the demo to come up and for focus to be on the toggle button
 #
 #sequence.append(WaitForWindowActivate("SwingSet2",None))
-sequence.append(WaitForFocus("", acc_role=pyatspi.ROLE_TOGGLE_BUTTON))
+sequence.append(WaitForFocus("", acc_role=Atspi.Role.TOGGLE_BUTTON))
 
 # Wait for entire window to get populated.
 sequence.append(PauseAction(5000))
@@ -43,52 +46,52 @@ sequence.append(PauseAction(5000))
 # Tab over to the JOptionPane demo, and activate it.
 #
 sequence.append(KeyComboAction("Tab"))
-sequence.append(WaitForFocus("", acc_role=pyatspi.ROLE_TOGGLE_BUTTON))
+sequence.append(WaitForFocus("", acc_role=Atspi.Role.TOGGLE_BUTTON))
 sequence.append(KeyComboAction("Tab"))
-sequence.append(WaitForFocus("", acc_role=pyatspi.ROLE_TOGGLE_BUTTON))
+sequence.append(WaitForFocus("", acc_role=Atspi.Role.TOGGLE_BUTTON))
 sequence.append(KeyComboAction("Tab"))
-sequence.append(WaitForFocus("", acc_role=pyatspi.ROLE_TOGGLE_BUTTON))
+sequence.append(WaitForFocus("", acc_role=Atspi.Role.TOGGLE_BUTTON))
 sequence.append(KeyComboAction("Tab"))
-sequence.append(WaitForFocus("", acc_role=pyatspi.ROLE_TOGGLE_BUTTON))
+sequence.append(WaitForFocus("", acc_role=Atspi.Role.TOGGLE_BUTTON))
 sequence.append(KeyComboAction("Tab"))
-sequence.append(WaitForFocus("", acc_role=pyatspi.ROLE_TOGGLE_BUTTON))
+sequence.append(WaitForFocus("", acc_role=Atspi.Role.TOGGLE_BUTTON))
 sequence.append(KeyComboAction("Tab"))
-sequence.append(WaitForFocus("", acc_role=pyatspi.ROLE_TOGGLE_BUTTON))
+sequence.append(WaitForFocus("", acc_role=Atspi.Role.TOGGLE_BUTTON))
 sequence.append(KeyComboAction("Tab"))
-sequence.append(WaitForFocus("", acc_role=pyatspi.ROLE_TOGGLE_BUTTON))
+sequence.append(WaitForFocus("", acc_role=Atspi.Role.TOGGLE_BUTTON))
 sequence.append(TypeAction(" "))
 
 ##########################################################################
 # Tab down to the dialog activation button in the demo.
 #
 sequence.append(KeyComboAction("Tab"))
-sequence.append(WaitForFocus("", acc_role=pyatspi.ROLE_TOGGLE_BUTTON))
+sequence.append(WaitForFocus("", acc_role=Atspi.Role.TOGGLE_BUTTON))
 sequence.append(KeyComboAction("Tab"))
-sequence.append(WaitForFocus("", acc_role=pyatspi.ROLE_TOGGLE_BUTTON))
+sequence.append(WaitForFocus("", acc_role=Atspi.Role.TOGGLE_BUTTON))
 sequence.append(KeyComboAction("Tab"))
-sequence.append(WaitForFocus("", acc_role=pyatspi.ROLE_TOGGLE_BUTTON))
+sequence.append(WaitForFocus("", acc_role=Atspi.Role.TOGGLE_BUTTON))
 sequence.append(KeyComboAction("Tab"))
-sequence.append(WaitForFocus("", acc_role=pyatspi.ROLE_TOGGLE_BUTTON))
+sequence.append(WaitForFocus("", acc_role=Atspi.Role.TOGGLE_BUTTON))
 sequence.append(KeyComboAction("Tab"))
-sequence.append(WaitForFocus("", acc_role=pyatspi.ROLE_TOGGLE_BUTTON))
+sequence.append(WaitForFocus("", acc_role=Atspi.Role.TOGGLE_BUTTON))
 sequence.append(KeyComboAction("Tab"))
-sequence.append(WaitForFocus("", acc_role=pyatspi.ROLE_TOGGLE_BUTTON))
+sequence.append(WaitForFocus("", acc_role=Atspi.Role.TOGGLE_BUTTON))
 sequence.append(KeyComboAction("Tab"))
-sequence.append(WaitForFocus("", acc_role=pyatspi.ROLE_TOGGLE_BUTTON))
+sequence.append(WaitForFocus("", acc_role=Atspi.Role.TOGGLE_BUTTON))
 sequence.append(KeyComboAction("Tab"))
-sequence.append(WaitForFocus("", acc_role=pyatspi.ROLE_TOGGLE_BUTTON))
+sequence.append(WaitForFocus("", acc_role=Atspi.Role.TOGGLE_BUTTON))
 sequence.append(KeyComboAction("Tab"))
-sequence.append(WaitForFocus("Option Pane Demo", acc_role=pyatspi.ROLE_PAGE_TAB))
+sequence.append(WaitForFocus("Option Pane Demo", acc_role=Atspi.Role.PAGE_TAB))
 
 sequence.append(KeyComboAction("Tab"))
-sequence.append(WaitForFocus("Show Input Dialog", acc_role=pyatspi.ROLE_PUSH_BUTTON))
+sequence.append(WaitForFocus("Show Input Dialog", acc_role=Atspi.Role.PUSH_BUTTON))
 
 ########################################################################
 # Dialog is activated
 #
 sequence.append(utils.StartRecordingAction())
 sequence.append(TypeAction(" "))
-sequence.append(WaitForFocus("", acc_role=pyatspi.ROLE_TEXT))
+sequence.append(WaitForFocus("", acc_role=Atspi.Role.TEXT))
 sequence.append(utils.AssertPresentationAction(
     "1. Dialog is activated",
     ["BRAILLE LINE:  'SwingSet2 Application Input Dialog'",
@@ -110,7 +113,7 @@ sequence.append(KeyComboAction("Return"))
 # Expected output when "OK" button gets focus.
 # 
 sequence.append(utils.StartRecordingAction())
-sequence.append(WaitForFocus("OK", acc_role=pyatspi.ROLE_PUSH_BUTTON))
+sequence.append(WaitForFocus("OK", acc_role=Atspi.Role.PUSH_BUTTON))
 sequence.append(utils.AssertPresentationAction(
     "2. OK button gains focus",
     ["BUG? - We don't always present anything here. Need to investigate.",
@@ -140,17 +143,17 @@ sequence.append(KeyComboAction("Return"))
 ########################################################################
 # Wait for main application to gain focus and return to starting state.
 # sequence.append(WaitForWindowActivate("SwingSet2",None))
-sequence.append(WaitForFocus("Show Input Dialog", acc_role=pyatspi.ROLE_PUSH_BUTTON))
+sequence.append(WaitForFocus("Show Input Dialog", acc_role=Atspi.Role.PUSH_BUTTON))
 sequence.append(KeyComboAction("Tab"))
-sequence.append(WaitForFocus("Show Warning Dialog", acc_role=pyatspi.ROLE_PUSH_BUTTON))
+sequence.append(WaitForFocus("Show Warning Dialog", acc_role=Atspi.Role.PUSH_BUTTON))
 sequence.append(KeyComboAction("Tab"))
-sequence.append(WaitForFocus("Show Message Dialog", acc_role=pyatspi.ROLE_PUSH_BUTTON))
+sequence.append(WaitForFocus("Show Message Dialog", acc_role=Atspi.Role.PUSH_BUTTON))
 sequence.append(KeyComboAction("Tab"))
-sequence.append(WaitForFocus("Show Component Dialog", acc_role=pyatspi.ROLE_PUSH_BUTTON))
+sequence.append(WaitForFocus("Show Component Dialog", acc_role=Atspi.Role.PUSH_BUTTON))
 sequence.append(KeyComboAction("Tab"))
-sequence.append(WaitForFocus("Show Confirmation Dialog", acc_role=pyatspi.ROLE_PUSH_BUTTON))
+sequence.append(WaitForFocus("Show Confirmation Dialog", acc_role=Atspi.Role.PUSH_BUTTON))
 sequence.append(KeyComboAction("Tab"))
-sequence.append(WaitForFocus("", acc_role=pyatspi.ROLE_TEXT))
+sequence.append(WaitForFocus("", acc_role=Atspi.Role.TEXT))
 sequence.append(KeyComboAction("Tab"))
 
 

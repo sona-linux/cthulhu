@@ -25,6 +25,9 @@
 
 """Test of page tabs in Java's SwingSet2."""
 
+import gi
+gi.require_version('Atspi', '2.0')
+from gi.repository import Atspi
 from macaroon.playback import *
 import utils
 
@@ -34,7 +37,7 @@ sequence = MacroSequence()
 # We wait for the demo to come up and for focus to be on the toggle button
 #
 #sequence.append(WaitForWindowActivate("SwingSet2",None))
-sequence.append(WaitForFocus("", acc_role=pyatspi.ROLE_TOGGLE_BUTTON))
+sequence.append(WaitForFocus("", acc_role=Atspi.Role.TOGGLE_BUTTON))
 
 # Wait for entire window to get populated.
 sequence.append(PauseAction(5000))
@@ -43,57 +46,57 @@ sequence.append(PauseAction(5000))
 # Tab over to the JTabbedPane demo, and activate it.
 #
 sequence.append(KeyComboAction("Tab"))
-sequence.append(WaitForFocus("", acc_role=pyatspi.ROLE_TOGGLE_BUTTON))
+sequence.append(WaitForFocus("", acc_role=Atspi.Role.TOGGLE_BUTTON))
 sequence.append(KeyComboAction("Tab"))
-sequence.append(WaitForFocus("", acc_role=pyatspi.ROLE_TOGGLE_BUTTON))
+sequence.append(WaitForFocus("", acc_role=Atspi.Role.TOGGLE_BUTTON))
 sequence.append(KeyComboAction("Tab"))
-sequence.append(WaitForFocus("", acc_role=pyatspi.ROLE_TOGGLE_BUTTON))
+sequence.append(WaitForFocus("", acc_role=Atspi.Role.TOGGLE_BUTTON))
 sequence.append(KeyComboAction("Tab"))
-sequence.append(WaitForFocus("", acc_role=pyatspi.ROLE_TOGGLE_BUTTON))
+sequence.append(WaitForFocus("", acc_role=Atspi.Role.TOGGLE_BUTTON))
 sequence.append(KeyComboAction("Tab"))
-sequence.append(WaitForFocus("", acc_role=pyatspi.ROLE_TOGGLE_BUTTON))
+sequence.append(WaitForFocus("", acc_role=Atspi.Role.TOGGLE_BUTTON))
 sequence.append(KeyComboAction("Tab"))
-sequence.append(WaitForFocus("", acc_role=pyatspi.ROLE_TOGGLE_BUTTON))
+sequence.append(WaitForFocus("", acc_role=Atspi.Role.TOGGLE_BUTTON))
 sequence.append(KeyComboAction("Tab"))
-sequence.append(WaitForFocus("", acc_role=pyatspi.ROLE_TOGGLE_BUTTON))
+sequence.append(WaitForFocus("", acc_role=Atspi.Role.TOGGLE_BUTTON))
 sequence.append(KeyComboAction("Tab"))
-sequence.append(WaitForFocus("", acc_role=pyatspi.ROLE_TOGGLE_BUTTON))
+sequence.append(WaitForFocus("", acc_role=Atspi.Role.TOGGLE_BUTTON))
 sequence.append(KeyComboAction("Tab"))
-sequence.append(WaitForFocus("", acc_role=pyatspi.ROLE_TOGGLE_BUTTON))
+sequence.append(WaitForFocus("", acc_role=Atspi.Role.TOGGLE_BUTTON))
 sequence.append(KeyComboAction("Tab"))
-sequence.append(WaitForFocus("", acc_role=pyatspi.ROLE_TOGGLE_BUTTON))
+sequence.append(WaitForFocus("", acc_role=Atspi.Role.TOGGLE_BUTTON))
 sequence.append(KeyComboAction("Tab"))
-sequence.append(WaitForFocus("", acc_role=pyatspi.ROLE_TOGGLE_BUTTON))
+sequence.append(WaitForFocus("", acc_role=Atspi.Role.TOGGLE_BUTTON))
 sequence.append(KeyComboAction("Tab"))
-sequence.append(WaitForFocus("", acc_role=pyatspi.ROLE_TOGGLE_BUTTON))
+sequence.append(WaitForFocus("", acc_role=Atspi.Role.TOGGLE_BUTTON))
 sequence.append(TypeAction(" "))
 ##########################################################################
 # Tab all the way down to the demo.
 #
 sequence.append(KeyComboAction("Tab"))
-sequence.append(WaitForFocus("", acc_role=pyatspi.ROLE_TOGGLE_BUTTON))
+sequence.append(WaitForFocus("", acc_role=Atspi.Role.TOGGLE_BUTTON))
 sequence.append(KeyComboAction("Tab"))
-sequence.append(WaitForFocus("", acc_role=pyatspi.ROLE_TOGGLE_BUTTON))
+sequence.append(WaitForFocus("", acc_role=Atspi.Role.TOGGLE_BUTTON))
 sequence.append(KeyComboAction("Tab"))
-sequence.append(WaitForFocus("", acc_role=pyatspi.ROLE_TOGGLE_BUTTON))
+sequence.append(WaitForFocus("", acc_role=Atspi.Role.TOGGLE_BUTTON))
 sequence.append(KeyComboAction("Tab"))
 
-sequence.append(WaitForFocus("TabbedPane Demo", acc_role=pyatspi.ROLE_PAGE_TAB))
+sequence.append(WaitForFocus("TabbedPane Demo", acc_role=Atspi.Role.PAGE_TAB))
 sequence.append(KeyComboAction("Tab"))
-sequence.append(WaitForFocus("Top", acc_role=pyatspi.ROLE_RADIO_BUTTON))
+sequence.append(WaitForFocus("Top", acc_role=Atspi.Role.RADIO_BUTTON))
 sequence.append(KeyComboAction("Tab"))
-sequence.append(WaitForFocus("Left", acc_role=pyatspi.ROLE_RADIO_BUTTON))
+sequence.append(WaitForFocus("Left", acc_role=Atspi.Role.RADIO_BUTTON))
 sequence.append(KeyComboAction("Tab"))
-sequence.append(WaitForFocus("Bottom", acc_role=pyatspi.ROLE_RADIO_BUTTON))
+sequence.append(WaitForFocus("Bottom", acc_role=Atspi.Role.RADIO_BUTTON))
 sequence.append(KeyComboAction("Tab"))
-sequence.append(WaitForFocus("Right", acc_role=pyatspi.ROLE_RADIO_BUTTON))
+sequence.append(WaitForFocus("Right", acc_role=Atspi.Role.RADIO_BUTTON))
 
 ########################################################################
 # Expected output when "Laine" tab gets focus.
 # 
 sequence.append(utils.StartRecordingAction())
 sequence.append(KeyComboAction("Tab"))
-sequence.append(WaitForFocus("Laine", acc_role=pyatspi.ROLE_PAGE_TAB))
+sequence.append(WaitForFocus("Laine", acc_role=Atspi.Role.PAGE_TAB))
 sequence.append(utils.AssertPresentationAction(
     "1. Move to Laine tab",
     ["BRAILLE LINE:  'SwingSet2 Application SwingSet2 Frame RootPane LayeredPane TabbedPane Demo TabList TabbedPane Demo Page Laine Page'",
@@ -105,7 +108,7 @@ sequence.append(utils.AssertPresentationAction(
 # 
 sequence.append(utils.StartRecordingAction())
 sequence.append(KeyComboAction("Right"))
-sequence.append(WaitForFocus("Ewan", acc_role=pyatspi.ROLE_PAGE_TAB))
+sequence.append(WaitForFocus("Ewan", acc_role=Atspi.Role.PAGE_TAB))
 sequence.append(utils.AssertPresentationAction(
     "2. Move to Ewan tab",
     ["BRAILLE LINE:  'SwingSet2 Application SwingSet2 Frame RootPane LayeredPane TabbedPane Demo TabList TabbedPane Demo Page Ewan Page'",
@@ -117,7 +120,7 @@ sequence.append(utils.AssertPresentationAction(
 # 
 sequence.append(utils.StartRecordingAction())
 sequence.append(KeyComboAction("Right"))
-sequence.append(WaitForFocus("Hania", acc_role=pyatspi.ROLE_PAGE_TAB))
+sequence.append(WaitForFocus("Hania", acc_role=Atspi.Role.PAGE_TAB))
 sequence.append(utils.AssertPresentationAction(
     "3. Move to Hania tab",
     ["BRAILLE LINE:  'SwingSet2 Application SwingSet2 Frame RootPane LayeredPane TabbedPane Demo TabList TabbedPane Demo Page Hania Page'",
@@ -129,7 +132,7 @@ sequence.append(utils.AssertPresentationAction(
 # 
 sequence.append(utils.StartRecordingAction())
 sequence.append(KeyComboAction("Right"))
-sequence.append(WaitForFocus("<html><font color=blue><bold><center>Bouncing Babies!</center></bold></font></html>", acc_role=pyatspi.ROLE_PAGE_TAB))
+sequence.append(WaitForFocus("<html><font color=blue><bold><center>Bouncing Babies!</center></bold></font></html>", acc_role=Atspi.Role.PAGE_TAB))
 sequence.append(utils.AssertPresentationAction(
     "4. Move to Bouncing Babies! tab",
     ["BRAILLE LINE:  'SwingSet2 Application SwingSet2 Frame RootPane LayeredPane TabbedPane Demo TabList TabbedPane Demo Page <html><font color=blue><bold><center>Bouncing Babies!</center></bold></font></html> Page'",
@@ -150,7 +153,7 @@ sequence.append(utils.AssertPresentationAction(
      
 sequence.append(utils.StartRecordingAction())
 sequence.append(KeyComboAction("Left"))
-sequence.append(WaitForFocus("Hania", acc_role=pyatspi.ROLE_PAGE_TAB))
+sequence.append(WaitForFocus("Hania", acc_role=Atspi.Role.PAGE_TAB))
 sequence.append(utils.AssertPresentationAction(
     "6. Back to Hania tab",
     ["BRAILLE LINE:  'SwingSet2 Application SwingSet2 Frame RootPane LayeredPane TabbedPane Demo TabList TabbedPane Demo Page Hania Page'",
@@ -171,7 +174,7 @@ sequence.append(utils.AssertPresentationAction(
 
 sequence.append(utils.StartRecordingAction())
 sequence.append(KeyComboAction("Left"))
-sequence.append(WaitForFocus("Ewan", acc_role=pyatspi.ROLE_PAGE_TAB))
+sequence.append(WaitForFocus("Ewan", acc_role=Atspi.Role.PAGE_TAB))
 sequence.append(utils.AssertPresentationAction(
     "8. Back to Ewan tab",
     ["BRAILLE LINE:  'SwingSet2 Application SwingSet2 Frame RootPane LayeredPane TabbedPane Demo TabList TabbedPane Demo Page Ewan Page'",
@@ -192,7 +195,7 @@ sequence.append(utils.AssertPresentationAction(
 
 sequence.append(utils.StartRecordingAction())
 sequence.append(KeyComboAction("Left"))
-sequence.append(WaitForFocus("Laine", acc_role=pyatspi.ROLE_PAGE_TAB))
+sequence.append(WaitForFocus("Laine", acc_role=Atspi.Role.PAGE_TAB))
 sequence.append(utils.AssertPresentationAction(
     "10. Back to Laine tab",
     ["BRAILLE LINE:  'SwingSet2 Application SwingSet2 Frame RootPane LayeredPane TabbedPane Demo TabList TabbedPane Demo Page Laine Page'",
@@ -212,7 +215,7 @@ sequence.append(utils.AssertPresentationAction(
      "SPEECH OUTPUT: 'tab list Laine page 1 of 4'"]))
 
 sequence.append(KeyComboAction("Tab"))
-sequence.append(WaitForFocus("", acc_role=pyatspi.ROLE_TEXT))
+sequence.append(WaitForFocus("", acc_role=Atspi.Role.TEXT))
 sequence.append(KeyComboAction("Tab"))
 
 # Toggle the top left button, to return to normal state.

@@ -48,6 +48,7 @@ import cthulhu.cthulhu_state as cthulhu_state
 import cthulhu.speech as speech
 import cthulhu.structural_navigation as structural_navigation
 from cthulhu.ax_object import AXObject
+from cthulhu.ax_text import AXText
 from cthulhu.ax_utilities import AXUtilities
 
 from .braille_generator import BrailleGenerator
@@ -288,7 +289,7 @@ class Script(default.Script):
             return
 
         boundary = Atspi.TextBoundaryType.CHAR
-        objects = self.utilities.getObjectsFromEOCs(obj, boundary=boundary)
+        objects = self.utilities.get_objectsFromEOCs(obj, boundary=boundary)
         for (obj, start, end, string) in objects:
             if string:
                 self.speakCharacter(string)
@@ -309,7 +310,7 @@ class Script(default.Script):
             return
 
         boundary = Atspi.TextBoundaryType.WORD_START
-        objects = self.utilities.getObjectsFromEOCs(obj, boundary=boundary)
+        objects = self.utilities.get_objectsFromEOCs(obj, boundary=boundary)
         for (obj, start, end, string) in objects:
             self.sayPhrase(obj, start, end)
 
@@ -327,7 +328,7 @@ class Script(default.Script):
             return
 
         boundary = Atspi.TextBoundaryType.LINE_START
-        objects = self.utilities.getObjectsFromEOCs(obj, boundary=boundary)
+        objects = self.utilities.get_objectsFromEOCs(obj, boundary=boundary)
         for (obj, start, end, string) in objects:
             self.sayPhrase(obj, start, end)
 
@@ -480,9 +481,22 @@ class Script(default.Script):
 
     def getTextSegments(self, obj, boundary, offset=0):
         segments = []
-        text = obj.queryText()
-        length = text.characterCount
-        string, start, end = text.getTextAtOffset(offset, boundary)
+        if not AXObject.supports_text(obj):
+            return segments
+
+        length = AXText.get_character_count(obj)
+        if boundary == Atspi.TextBoundaryType.CHAR:
+            string, start, end = AXText.get_character_at_offset(obj, offset)
+        elif boundary == Atspi.TextBoundaryType.WORD_START:
+            string, start, end = AXText.get_word_at_offset(obj, offset)
+        elif boundary == Atspi.TextBoundaryType.LINE_START:
+            string, start, end = AXText.get_line_at_offset(obj, offset)
+        elif boundary == Atspi.TextBoundaryType.SENTENCE_START:
+            string, start, end = AXText.get_sentence_at_offset(obj, offset)
+        elif boundary == Atspi.TextBoundaryType.PARAGRAPH_START:
+            string, start, end = AXText.get_paragraph_at_offset(obj, offset)
+        else:
+            string, start, end = "", 0, 0
         while string and offset < length:
             string = self.utilities.adjustForRepeats(string)
             voice = self.speechGenerator.getVoiceForString(obj, string)
@@ -496,7 +510,18 @@ class Script(default.Script):
 
             segments.append([string, start, end, voice])
             offset = end + 1
-            string, start, end = text.getTextAtOffset(offset, boundary)
+            if boundary == Atspi.TextBoundaryType.CHAR:
+                string, start, end = AXText.get_character_at_offset(obj, offset)
+            elif boundary == Atspi.TextBoundaryType.WORD_START:
+                string, start, end = AXText.get_word_at_offset(obj, offset)
+            elif boundary == Atspi.TextBoundaryType.LINE_START:
+                string, start, end = AXText.get_line_at_offset(obj, offset)
+            elif boundary == Atspi.TextBoundaryType.SENTENCE_START:
+                string, start, end = AXText.get_sentence_at_offset(obj, offset)
+            elif boundary == Atspi.TextBoundaryType.PARAGRAPH_START:
+                string, start, end = AXText.get_paragraph_at_offset(obj, offset)
+            else:
+                string, start, end = "", 0, 0
         return segments
 
     def textLines(self, obj, offset=None):
@@ -539,7 +564,7 @@ class Script(default.Script):
         systemVoice = voices.get(settings.SYSTEM_VOICE)
 
         self._inSayAll = True
-        offset = textObjs[0].queryText().caretOffset
+        offset = AXText.get_caret_offset(textObjs[0])
         for textObj in textObjs:
             textSegments = self.getTextSegments(textObj, boundary, offset)
             roleName = self.speechGenerator.getRoleName(textObj)
@@ -567,8 +592,6 @@ class Script(default.Script):
         cthulhu.setLocusOfFocus(None, obj, notifyScript=False)
 
         offset = context.currentOffset
-        text = obj.queryText()
-
         if progressType == speechserver.SayAllContext.INTERRUPTED:
             self._sayAllIsInterrupted = True
             if isinstance(cthulhu_state.lastInputEvent, input_event.KeyboardEvent):
@@ -581,7 +604,8 @@ class Script(default.Script):
             self._inSayAll = False
             self._sayAllContexts = []
             if not self._lastCommandWasStructNav:
-                text.setCaretOffset(offset)
+                if AXObject.supports_text(obj):
+                    AXText.set_caret_offset(obj, offset)
             cthulhu.emitRegionChanged(obj, offset)
             return
 
@@ -600,7 +624,8 @@ class Script(default.Script):
                 return
 
         cthulhu.emitRegionChanged(obj, offset, mode=cthulhu.SAY_ALL)
-        text.setCaretOffset(offset)
+        if AXObject.supports_text(obj):
+            AXText.set_caret_offset(obj, offset)
 
     def getTextLineAtCaret(self, obj, offset=None, startOffset=None, endOffset=None):
         """To-be-removed. Returns the string, caretOffset, startOffset."""
@@ -612,12 +637,8 @@ class Script(default.Script):
             return textLine
 
         textLine[0] = self.utilities.displayedText(obj)
-        try:
-            text = obj.queryText()
-        except Exception:
-            pass
-        else:
-            textLine[1] = min(textLine[1], text.characterCount)
+        if AXObject.supports_text(obj):
+            textLine[1] = min(textLine[1], AXText.get_character_count(obj))
 
         return textLine
 

@@ -41,6 +41,7 @@ from cthulhu import cthulhu_state
 from cthulhu.scripts import web
 from cthulhu.ax_object import AXObject
 from cthulhu.ax_utilities import AXUtilities
+from cthulhu.ax_utilities_relation import AXUtilitiesRelation
 
 
 class Utilities(web.Utilities):
@@ -220,11 +221,11 @@ class Utilities(web.Utilities):
         return result
 
     def autocompleteForPopup(self, obj):
-        relation = AXObject.get_relation(obj, Atspi.RelationType.POPUP_FOR)
-        if not relation:
+        targets = AXUtilitiesRelation.get_is_popup_for(obj)
+        if not targets:
             return None
 
-        target = relation.get_target(0)
+        target = targets[0]
         if AXUtilities.is_autocomplete(target):
             return target
 

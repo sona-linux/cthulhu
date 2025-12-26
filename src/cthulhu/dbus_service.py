@@ -455,8 +455,8 @@ if _dasbus_available:
             msg = "DBUS SERVICE: ShowPreferences called."
             debug.printMessage(debug.LEVEL_INFO, msg, True)
 
-            manager = script_manager.getManager()
-            script = cthulhu_state.activeScript or manager.getDefaultScript()
+            manager = script_manager.get_manager()
+            script = cthulhu_state.activeScript or manager.get_default_script()
             if script is None:
                 msg = "DBUS SERVICE: No script available"
                 debug.printMessage(debug.LEVEL_WARNING, msg, True)
@@ -471,8 +471,8 @@ if _dasbus_available:
             msg = f"DBUS SERVICE: PresentMessage called with: '{message}'"
             debug.printMessage(debug.LEVEL_INFO, msg, True)
 
-            manager = script_manager.getManager()
-            script = cthulhu_state.activeScript or script_manager.getManager().getDefaultScript()
+            manager = script_manager.get_manager()
+            script = cthulhu_state.activeScript or script_manager.get_manager().get_default_script()
             if script is None:
                 msg = "DBUS SERVICE: No script available"
                 debug.printMessage(debug.LEVEL_WARNING, msg, True)
@@ -675,10 +675,10 @@ class CthulhuRemoteController:
                         event = _get_input_event().RemoteControllerEvent()
                         script = cthulhu_state.activeScript
                         if script is None:
-                            manager = script_manager.getManager()
-                            script = manager.getDefaultScript()
+                            manager = script_manager.get_manager()
+                            script = manager.get_default_script()
                         rv = method(script=script, event=event, notify_user=notify_user)
-                        _get_input_event_manager().getManager().process_remote_controller_event(event)
+                        _get_input_event_manager().get_manager().process_remote_controller_event(event)
                         return rv
                     return _wrapper
                 handler_info = _HandlerInfo(
@@ -699,10 +699,10 @@ class CthulhuRemoteController:
                         event = _get_input_event().RemoteControllerEvent()
                         script = cthulhu_state.activeScript
                         if script is None:
-                            manager = script_manager.getManager()
-                            script = manager.getDefaultScript()
+                            manager = script_manager.get_manager()
+                            script = manager.get_default_script()
                         rv = method(script=script, event=event, **kwargs)
-                        _get_input_event_manager().getManager().process_remote_controller_event(event)
+                        _get_input_event_manager().get_manager().process_remote_controller_event(event)
                         return rv
                     return _wrapper
                 handler_info = _HandlerInfo(

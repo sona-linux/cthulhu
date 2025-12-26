@@ -223,8 +223,8 @@ class ActionPresenter:
 
         reason = "Action Presenter list is being destroyed"
         app = AXObject.get_application(self._obj)
-        script = script_manager.getManager().getScript(app, self._obj)
-        script_manager.getManager().setActiveScript(script, reason)
+        script = script_manager.get_manager().get_script(app, self._obj)
+        script_manager.get_manager().set_active_script(script, reason)
 
         # Update Cthulhu state
         cthulhu_state.activeWindow = self._window
@@ -308,7 +308,7 @@ class ActionPresenter:
             start_time = time.time()
             
             # Get object from input event if available, otherwise let present_with_time handle it
-            obj = input_event.getObject() if input_event else None
+            obj = input_event.get_object() if input_event else None
             debug.printMessage(debug.LEVEL_INFO, f"ACTION PRESENTER: Object from input_event: {obj}", True)
             
             result = self.present_with_time(obj, start_time)

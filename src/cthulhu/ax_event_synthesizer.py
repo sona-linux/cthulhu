@@ -1,9 +1,7 @@
-#!/usr/bin/env python3
+# Orca
 #
-# Copyright (c) 2024 Stormux
-# Copyright (c) 2010-2012 The Orca Team
-# Copyright (c) 2012 Igalia, S.L.
-# Copyright (c) 2005-2010 Sun Microsystems Inc.
+# Copyright 2005-2008 Sun Microsystems Inc.
+# Copyright 2018-2023 Igalia, S.L.
 #
 # This library is free software; you can redistribute it and/or
 # modify it under the terms of the GNU Lesser General Public
@@ -19,9 +17,9 @@
 # License along with this library; if not, write to the
 # Free Software Foundation, Inc., Franklin Street, Fifth Floor,
 # Boston MA  02110-1301 USA.
-#
-# Forked from Orca screen reader.
-# Cthulhu project: https://git.stormux.org/storm/cthulhu
+
+# pylint: disable=wrong-import-position
+# pylint: disable=too-many-public-methods
 
 """Provides support for synthesizing accessible input events."""
 
@@ -32,555 +30,328 @@ __copyright__ = "Copyright (c) 2005-2008 Sun Microsystems Inc." \
                 "Copyright (c) 2018-2023 Igalia, S.L."
 __license__   = "LGPL"
 
-import time
-
 import gi
-
 gi.require_version("Atspi", "2.0")
-from gi.repository import Atspi
-
 gi.require_version("Gtk", "3.0")
-from gi.repository import Gtk
+from gi.repository import Atspi
+from gi.repository import GLib
 
 from . import debug
+from .ax_component import AXComponent
 from .ax_object import AXObject
-from .ax_utilities import AXUtilities
+from .ax_text import AXText
+from .ax_utilities_debugging import AXUtilitiesDebugging
+from .ax_utilities_role import AXUtilitiesRole
 
 class AXEventSynthesizer:
     """Provides support for synthesizing accessible input events."""
 
-    _banner = None
+    @staticmethod
+    def _highest_ancestor(obj: Atspi.Accessible) -> bool:
+        """Returns True if the parent of obj is the application or None."""
+
+        parent = AXObject.get_parent(obj)
+        return parent is None or AXUtilitiesRole.is_application(parent)
 
     @staticmethod
-    def _get_mouse_coordinates():
-        """Returns the current mouse coordinates."""
+    def _is_scrolled_off_screen(
+        obj: Atspi.Accessible,
+        offset: int | None = None,
+        ancestor: Atspi.Accessible | None = None
+    ) -> bool:
+        """Returns true if obj, or the caret offset therein, is scrolled off-screen."""
 
-        root_window = Gtk.Window().get_screen().get_root_window()
-        window, x_coord, y_coord, modifiers = root_window.get_pointer()
-        tokens = ["AXEventSynthesizer: Mouse coordinates:", x_coord, ",", y_coord]
-        debug.printTokens(debug.LEVEL_INFO, tokens, True)
-        return x_coord, y_coord
+        tokens = ["AXEventSynthesizer: Checking if", obj, "is scrolled offscreen"]
+        debug.print_tokens(debug.LEVEL_INFO, tokens, True)
 
-    @staticmethod
-    def _generate_mouse_event(x_coord, y_coord, event):
-        """Synthesize a mouse event at a specific screen coordinate."""
-
-        old_x, old_y = AXEventSynthesizer._get_mouse_coordinates()
-        tokens = ["AXEventSynthesizer: Generating", event, "mouse event at", x_coord, ",", y_coord]
-        debug.printTokens(debug.LEVEL_INFO, tokens, True)
-
-        try:
-            success = Atspi.generate_mouse_event(x_coord, y_coord, event)
-        except Exception as error:
-            tokens = ["AXEventSynthesizer: Exception in _generate_mouse_event:", error]
-            debug.printTokens(debug.LEVEL_INFO, tokens, True)
-            success = False
-        else:
-            tokens = ["AXEventSynthesizer: Atspi.generate_mouse_event returned", success]
-            debug.printTokens(debug.LEVEL_INFO, tokens, True)
-
-        # There seems to be a timeout / lack of reply from this blocking call.
-        # But often the mouse event is successful. Pause briefly before checking.
-        time.sleep(1)
-
-        new_x, new_y = AXEventSynthesizer._get_mouse_coordinates()
-        if old_x == new_x and old_y == new_y and (old_x, old_y) != (x_coord, y_coord):
-            msg = "AXEventSynthesizer: Mouse event possible failure. Pointer didn't move"
-            debug.println(debug.LEVEL_INFO, msg, True)
+        rect = AXComponent.get_rect(obj)
+        ancestor = ancestor or AXObject.find_ancestor(obj, AXEventSynthesizer._highest_ancestor)
+        if ancestor is None:
+            tokens = ["AXEventSynthesizer: Could not get ancestor of", obj]
+            debug.print_tokens(debug.LEVEL_INFO, tokens, True)
             return False
 
+        ancestor_rect = AXComponent.get_rect(ancestor)
+        intersection = AXComponent.get_rect_intersection(ancestor_rect, rect)
+        if AXComponent.is_empty_rect(intersection):
+            tokens = ["AXEventSynthesizer:", obj, "is outside of", ancestor, ancestor_rect]
+            debug.print_tokens(debug.LEVEL_INFO, tokens, True)
+            return True
+
+        if offset is None:
+            tokens = ["AXEventSynthesizer:", obj, "is not scrolled offscreen"]
+            debug.print_tokens(debug.LEVEL_INFO, tokens, True)
+            return False
+
+        extents = AXText.get_character_rect(obj, offset)
+        if AXComponent.is_empty_rect(extents):
+            tokens = ["AXEventSynthesizer: Could not get character rect of", obj]
+            debug.print_tokens(debug.LEVEL_INFO, tokens, True)
+            return False
+
+        intersection = AXComponent.get_rect_intersection(extents, rect)
+        if AXComponent.is_empty_rect(intersection):
+            tokens = ["AXEventSynthesizer:", obj, "'s caret", extents, "not in obj", rect]
+            debug.print_tokens(debug.LEVEL_INFO, tokens, True)
+            return True
+
+        return False
+
+    @staticmethod
+    def _generate_mouse_event(
+        obj: Atspi.Accessible, relative_x: int, relative_y: int, event: str
+    ) -> bool:
+        tokens = ["AXEventSynthesizer: Attempting to generate mouse event on", obj,
+                  f"at relative coordinates {relative_x},{relative_y}"]
+        debug.print_tokens(debug.LEVEL_INFO, tokens, True)
+
+        try:
+            device = Atspi.Device.new()
+            Atspi.Device.generate_mouse_event(device, obj, relative_x, relative_y, event)
+        except GLib.GError as error:
+            message = f"AXEventSynthesizer: Exception in _generate_mouse_event_new: {error}"
+            debug.print_message(debug.LEVEL_INFO, message, True)
+            return False
         return True
 
     @staticmethod
-    def _intersection(extents1, extents2):
-        """Returns the bounding box containing the intersection of the two boxes."""
-
-        x_coord1, y_coord1, width1, height1 = extents1
-        x_coord2, y_coord2, width2, height2 = extents2
-
-        x_points1 = range(x_coord1, x_coord1 + width1 + 1)
-        x_points2 = range(x_coord2, x_coord2 + width2 + 1)
-        x_intersection = sorted(set(x_points1).intersection(set(x_points2)))
-
-        y_points1 = range(y_coord1, y_coord1 + height1 + 1)
-        y_points2 = range(y_coord2, y_coord2 + height2 + 1)
-        y_intersection = sorted(set(y_points1).intersection(set(y_points2)))
-
-        if not (x_intersection and y_intersection):
-            return 0, 0, 0, 0
-
-        x_coord = x_intersection[0]
-        y_coord = y_intersection[0]
-        width = x_intersection[-1] - x_coord
-        height = y_intersection[-1] - y_coord
-        return x_coord, y_coord, width, height
-
-    @staticmethod
-    def _extents_at_caret(obj):
-        """Returns the character extents of obj at the current caret offset."""
-
-        try:
-            text = obj.queryText()
-            extents = text.getCharacterExtents(text.caretOffset, Atspi.CoordType.SCREEN)
-        except Exception:
-            tokens = ["ERROR: Exception getting character extents for", obj]
-            debug.printTokens(debug.LEVEL_INFO, tokens, True)
-            return 0, 0, 0, 0
-
-        return extents
-
-    @staticmethod
-    def _object_extents(obj):
-        """Returns the bounding box associated with obj."""
-
-        try:
-            extents = obj.queryComponent().getExtents(Atspi.CoordType.SCREEN)
-        except Exception:
-            tokens = ["ERROR: Exception getting extents for", obj]
-            debug.printTokens(debug.LEVEL_INFO, tokens, True)
-            return 0, 0, 0, 0
-
-        return extents
-
-    @staticmethod
-    def _mouse_event_on_character(obj, event):
+    def _mouse_event_on_character(obj: Atspi.Accessible, offset: int | None, event: str) -> bool:
         """Performs the specified mouse event on the current character in obj."""
 
-        extents = AXEventSynthesizer._extents_at_caret(obj)
-        if extents == (0, 0, 0, 0):
+        if offset is None:
+            offset = max(AXText.get_caret_offset(obj), 0)
+
+        if AXEventSynthesizer._is_scrolled_off_screen(obj, offset):
+            AXEventSynthesizer.scroll_into_view(obj, offset)
+            if AXEventSynthesizer._is_scrolled_off_screen(obj, offset):
+                tokens = ["AXEventSynthesizer:", obj, "is still offscreen. Setting caret."]
+                debug.print_tokens(debug.LEVEL_INFO, tokens, True)
+                AXText.set_caret_offset(obj, offset)
+
+        extents = AXText.get_character_rect(obj, offset)
+        if AXComponent.is_empty_rect(extents):
             return False
 
-        obj_extents = AXEventSynthesizer._object_extents(obj)
-        intersection = AXEventSynthesizer._intersection(extents, obj_extents)
-        if intersection == (0, 0, 0, 0):
-            tokens = ["AXEventSynthesizer:", obj, "'s caret", extents, "not in obj", obj_extents]
-            debug.printTokens(debug.LEVEL_INFO, tokens, True)
+        rect = AXComponent.get_rect(obj)
+        intersection = AXComponent.get_rect_intersection(extents, rect)
+        if AXComponent.is_empty_rect(intersection):
+            tokens = ["AXEventSynthesizer:", obj, "'s caret", extents, "not in obj", rect]
+            debug.print_tokens(debug.LEVEL_INFO, tokens, True)
             return False
 
-        x_coord = max(extents[0], extents[0] + (extents[2] / 2) - 1)
-        y_coord = extents[1] + extents[3] / 2
-        return AXEventSynthesizer._generate_mouse_event(x_coord, y_coord, event)
+        relative_x = (extents.x - rect.x) + extents.width / 2
+        relative_y = (extents.y - rect.y) + extents.height / 2
+        return AXEventSynthesizer._generate_mouse_event(obj, relative_x, relative_y, event)
 
     @staticmethod
-    def _mouse_event_on_object(obj, event):
+    def _mouse_event_on_object(obj: Atspi.Accessible, event: str) -> bool:
         """Performs the specified mouse event on obj."""
 
-        extents = AXEventSynthesizer._object_extents(obj)
-        if extents == (0, 0, 0, 0):
-            return False
+        if AXEventSynthesizer._is_scrolled_off_screen(obj):
+            AXEventSynthesizer.scroll_into_view(obj)
+            if AXEventSynthesizer._is_scrolled_off_screen(obj):
+                tokens = ["AXEventSynthesizer:", obj, "is still offscreen. Grabbing focus."]
+                debug.print_tokens(debug.LEVEL_INFO, tokens, True)
+                AXObject.grab_focus(obj)
 
-        x_coord = extents.x + extents.width/2
-        y_coord = extents.y + extents.height/2
-        return AXEventSynthesizer._generate_mouse_event(x_coord, y_coord, event)
+        rect = AXComponent.get_rect(obj)
+        relative_x = rect.width / 2
+        relative_y = rect.height / 2
+        return AXEventSynthesizer._generate_mouse_event(obj, relative_x, relative_y, event)
 
     @staticmethod
-    def route_to_character(obj):
+    def route_to_character(obj: Atspi.Accessible, offset: int | None = None) -> bool:
         """Routes the pointer to the current character in obj."""
 
-        tokens = ["AXEventSynthesizer: Attempting to route to character in", obj]
-        debug.printTokens(debug.LEVEL_INFO, tokens, True)
-        return AXEventSynthesizer._mouse_event_on_character(obj, "abs")
+        tokens = [f"AXEventSynthesizer: Attempting to route to offset {offset} in", obj]
+        debug.print_tokens(debug.LEVEL_INFO, tokens, True)
+        return AXEventSynthesizer._mouse_event_on_character(obj, offset, "abs")
 
     @staticmethod
-    def route_to_object(obj):
+    def route_to_object(obj: Atspi.Accessible) -> bool:
         """Moves the mouse pointer to the center of obj."""
 
         tokens = ["AXEventSynthesizer: Attempting to route to", obj]
-        debug.printTokens(debug.LEVEL_INFO, tokens, True)
+        debug.print_tokens(debug.LEVEL_INFO, tokens, True)
         return AXEventSynthesizer._mouse_event_on_object(obj, "abs")
 
     @staticmethod
-    def route_to_point(x_coord, y_coord):
-        """Routes the pointer to the specified coordinates."""
-
-        return AXEventSynthesizer._generate_mouse_event(x_coord, y_coord, "abs")
-
-    @staticmethod
-    def click_character(obj, button=1):
+    def click_character(
+        obj: Atspi.Accessible, offset: int | None = None, button: int = 1
+    ) -> bool:
         """Single click on the current character in obj using the specified button."""
 
-        return AXEventSynthesizer._mouse_event_on_character(obj, f"b{button}c")
+        tokens = [f"AXEventSynthesizer: Attempting to click at offset {offset} in", obj]
+        debug.print_tokens(debug.LEVEL_INFO, tokens, True)
+        return AXEventSynthesizer._mouse_event_on_character(obj, offset, f"b{button}c")
 
     @staticmethod
-    def click_object(obj, button=1):
+    def click_object(obj: Atspi.Accessible, button: int = 1) -> bool:
         """Single click on obj using the specified button."""
 
         return AXEventSynthesizer._mouse_event_on_object(obj, f"b{button}c")
 
     @staticmethod
-    def click_point(x_coord, y_coord, button=1):
-        """Single click on the given point using the specified button."""
-
-        return AXEventSynthesizer._generate_mouse_event(x_coord, y_coord, f"b{button}c")
-
-    @staticmethod
-    def double_click_character(obj, button=1):
-        """Double click on the current character in obj using the specified button."""
-
-        return AXEventSynthesizer._mouse_event_on_character(obj, f"b{button}d")
-
-    @staticmethod
-    def double_click_object(obj, button=1):
-        """Double click on obj using the specified button."""
-
-        return AXEventSynthesizer._mouse_event_on_object(obj, f"b{button}d")
-
-    @staticmethod
-    def double_click_point(x_coord, y_coord, button=1):
-        """Double click on the given point using the specified button."""
-
-        return AXEventSynthesizer._generate_mouse_event(x_coord, y_coord, f"b{button}d")
-
-    @staticmethod
-    def press_at_character(obj, button=1):
-        """Performs a press on the current character in obj using the specified button."""
-
-        return AXEventSynthesizer._mouse_event_on_character(obj, f"b{button}p")
-
-    @staticmethod
-    def press_at_object(obj, button=1):
-        """Performs a press on obj using the specified button."""
-
-        return AXEventSynthesizer._mouse_event_on_object(obj, f"b{button}p")
-
-    @staticmethod
-    def press_at_point(x_coord, y_coord, button=1):
-        """Performs a press on the given point using the specified button."""
-
-        return AXEventSynthesizer._generate_mouse_event(x_coord, y_coord, f"b{button}p")
-
-    @staticmethod
-    def release_at_character(obj, button=1):
-        """Performs a release on the current character in obj using the specified button."""
-
-        return AXEventSynthesizer._mouse_event_on_character(obj, f"b{button}r")
-
-    @staticmethod
-    def release_at_object(obj, button=1):
-        """Performs a release on obj using the specified button."""
-
-        return AXEventSynthesizer._mouse_event_on_object(obj, f"b{button}r")
-
-    @staticmethod
-    def release_at_point(x_coord, y_coord, button=1):
-        """Performs a release on the given point using the specified button."""
-
-        return AXEventSynthesizer._generate_mouse_event(x_coord, y_coord, f"b{button}r")
-
-    @staticmethod
-    def _scroll_substring_to_location(obj, location, start_offset, end_offset):
-        """Attempts to scroll the given substring to the specified location."""
-
-        try:
-            text = obj.queryText()
-            if not text.characterCount:
-                return False
-            if start_offset is None:
-                start_offset = 0
-            if end_offset is None:
-                end_offset = text.characterCount - 1
-            result = text.scrollSubstringTo(start_offset, end_offset, location)
-        except NotImplementedError:
-            tokens = ["AXEventSynthesizer: Text interface not implemented for", obj]
-            debug.printTokens(debug.LEVEL_INFO, tokens, True)
-            return False
-        except Exception:
-            msg = (
-                f"AXEventSynthesizer: Exception scrolling {obj} ({start_offset}, {end_offset}) "
-                f"to {location.value_name}."
-            )
-            debug.println(debug.LEVEL_INFO, msg, True)
-            return False
-
-        msg = (
-            f"AXEventSynthesizer: scrolled {obj} substring ({start_offset}, {end_offset}) "
-            f"to {location.value_name}: {result}"
-        )
-        debug.println(debug.LEVEL_INFO, msg, True)
-        return result
-
-    @staticmethod
-    def _scroll_object_to_location(obj, location):
-        """Attempts to scroll obj to the specified location."""
-
-        try:
-            result = obj.queryComponent().scrollTo(location)
-        except NotImplementedError:
-            tokens = ["AXEventSynthesizer: Component interface not implemented for", obj]
-            debug.printTokens(debug.LEVEL_INFO, tokens, True)
-            return False
-        except Exception:
-            tokens = ["AXEventSynthesizer: Exception scrolling",
-                      obj, "to", location.value_name, "."]
-            debug.printTokens(debug.LEVEL_INFO, tokens, True)
-            return False
-
-        tokens = ["AXEventSynthesizer: scrolled", obj, "to", location.value_name, ":", result]
-        debug.printTokens(debug.LEVEL_INFO, tokens, True)
-        return result
-
-    @staticmethod
-    def _scroll_to_location(obj, location, start_offset=None, end_offset=None):
+    def _scroll_to_location(
+        obj: Atspi.Accessible, location: Atspi.ScrollType,
+        start_offset: int | None = None, end_offset: int | None = None
+    ) -> None:
         """Attempts to scroll to the specified location."""
 
-        try:
-            component = obj.queryComponent()
-        except Exception:
-            tokens = ["AXEventSynthesizer: Exception querying component of", obj]
-            debug.printTokens(debug.LEVEL_INFO, tokens, True)
+        before = AXComponent.get_position(obj)
+        AXText.scroll_substring_to_location(obj, location, start_offset, end_offset)
+        AXObject.clear_cache(obj, False, "To obtain updated location after scroll.")
+        after = AXComponent.get_position(obj)
+        tokens = ["AXEventSynthesizer: Text scroll, before:", before, "after:", after]
+        debug.print_tokens(debug.LEVEL_INFO, tokens, True)
+        if before != after:
             return
 
-        before = component.getExtents(Atspi.CoordType.SCREEN)
-
-        if not AXEventSynthesizer._scroll_substring_to_location(
-           obj, location, start_offset, end_offset):
-            AXEventSynthesizer._scroll_object_to_location(obj, location)
-
-        after = component.getExtents(Atspi.CoordType.SCREEN)
-        msg = (
-            f"AXEventSynthesizer: Before scroll: {before[0]}, {before[1]}. "
-            f"After scroll: {after[0]}, {after[1]}."
-        )
-        debug.println(debug.LEVEL_INFO, msg, True)
+        AXComponent.scroll_object_to_location(obj, location)
+        AXObject.clear_cache(obj, False, "To obtain updated location after scroll.")
+        after = AXComponent.get_position(obj)
+        tokens = ["AXEventSynthesizer: Object scroll, before:", before, "after:", after]
+        debug.print_tokens(debug.LEVEL_INFO, tokens, True)
 
     @staticmethod
-    def _scroll_substring_to_point(obj, x_coord, y_coord, start_offset, end_offset):
-        """Attempts to scroll the given substring to the specified location."""
-
-        try:
-            text = obj.queryText()
-            if not text.characterCount:
-                return False
-            if start_offset is None:
-                start_offset = 0
-            if end_offset is None:
-                end_offset = text.characterCount - 1
-            result = text.scrollSubstringToPoint(
-                start_offset, end_offset, Atspi.CoordType.SCREEN, x_coord, y_coord)
-        except NotImplementedError:
-            tokens = ["AXEventSynthesizer: Text interface not implemented for", obj]
-            debug.printTokens(debug.LEVEL_INFO, tokens, True)
-            return False
-        except Exception:
-            msg = (
-                f"AXEventSynthesizer: Exception scrolling {obj} ({start_offset}, {end_offset}) "
-                f"to {x_coord}, {y_coord}"
-            )
-            debug.println(debug.LEVEL_INFO, msg, True)
-            return False
-
-        msg = "AXEventSynthesizer: scrolled %s (%i, %i) to %i, %i: %s" % \
-            (obj, start_offset, end_offset, x_coord, y_coord, result)
-        debug.println(debug.LEVEL_INFO, msg, True)
-        return result
-
-    @staticmethod
-    def _scroll_object_to_point(obj, x_coord, y_coord):
+    def _scroll_to_point(
+        obj: Atspi.Accessible, x_coord: int, y_coord: int,
+        start_offset: int | None = None, end_offset: int | None = None
+    ) -> None:
         """Attempts to scroll obj to the specified point."""
 
-        try:
-            result = obj.queryComponent().scrollToPoint(Atspi.CoordType.SCREEN, x_coord, y_coord)
-        except NotImplementedError:
-            tokens = ["AXEventSynthesizer: Component interface not implemented for", obj]
-            debug.printTokens(debug.LEVEL_INFO, tokens, True)
-            return False
-        except Exception:
-            tokens = ["AXEventSynthesizer: Exception scrolling", obj, "to", x_coord, ",", y_coord]
-            debug.printTokens(debug.LEVEL_INFO, tokens, True)
-            return False
-
-        tokens = ["AXEventSynthesizer: scrolled", obj, "to", x_coord, ",", y_coord, ":", result]
-        debug.printTokens(debug.LEVEL_INFO, tokens, True)
-        return result
-
-    @staticmethod
-    def _scroll_to_point(obj, x_coord, y_coord, start_offset=None, end_offset=None):
-        """Attempts to scroll obj to the specified point."""
-
-        try:
-            component = obj.queryComponent()
-        except Exception:
-            tokens = ["AXEventSynthesizer: Exception querying component of", obj]
-            debug.printTokens(debug.LEVEL_INFO, tokens, True)
+        before = AXComponent.get_position(obj)
+        AXText.scroll_substring_to_point(obj, x_coord, y_coord, start_offset, end_offset)
+        AXObject.clear_cache(obj, False, "To obtain updated location after scroll.")
+        after = AXComponent.get_position(obj)
+        tokens = ["AXEventSynthesizer: Text scroll, before:", before, "after:", after]
+        debug.print_tokens(debug.LEVEL_INFO, tokens, True)
+        if before != after:
             return
 
-        before = component.getExtents(Atspi.CoordType.SCREEN)
-
-        if not AXEventSynthesizer._scroll_substring_to_point(
-           obj, x_coord, y_coord, start_offset, end_offset):
-            AXEventSynthesizer._scroll_object_to_point(obj, x_coord, y_coord)
-
-        after = component.getExtents(Atspi.CoordType.SCREEN)
-        msg = (
-            f"AXEventSynthesizer: Before scroll: {before[0]}, {before[1]}. "
-            f"After scroll: {after[0]}, {after[1]}."
-        )
-        debug.println(debug.LEVEL_INFO, msg, True)
+        AXComponent.scroll_object_to_point(obj, x_coord, y_coord)
+        AXObject.clear_cache(obj, False, "To obtain updated location after scroll.")
+        after = AXComponent.get_position(obj)
+        tokens = ["AXEventSynthesizer: Object scroll, before:", before, "after:", after]
+        debug.print_tokens(debug.LEVEL_INFO, tokens, True)
 
     @staticmethod
-    def scroll_into_view(obj, start_offset=None, end_offset=None):
+    def scroll_into_view(
+        obj: Atspi.Accessible,
+        start_offset: int | None = None,
+        end_offset: int | None = None
+    ) -> None:
         """Attempts to scroll obj into view."""
 
         AXEventSynthesizer._scroll_to_location(
             obj, Atspi.ScrollType.ANYWHERE, start_offset, end_offset)
 
     @staticmethod
-    def _containing_document(obj):
-        """Returns the document containing obj"""
+    def scroll_to_center(
+        obj: Atspi.Accessible,
+        start_offset: int | None = None,
+        end_offset: int | None = None
+    ) -> None:
+        """Attempts to scroll obj to the center of its window."""
 
-        document = AXObject.find_ancestor(obj, AXUtilities.is_document)
-        while document:
-            ancestor = AXObject.find_ancestor(document, AXUtilities.is_document)
-            if ancestor is None or ancestor == document:
-                break
-            document = ancestor
-
-        return document
-
-    @staticmethod
-    def _get_accessible_at_point(root, x_coord, y_coord):
-        """"Returns the accessible in root at the specified point."""
-
-        try:
-            result = root.queryComponent().getAccessibleAtPoint(
-                x_coord, y_coord, Atspi.CoordType.SCREEN)
-        except NotImplementedError:
-            tokens = ["AXEventSynthesizer: Component interface not implemented for", root]
-            debug.printTokens(debug.LEVEL_INFO, tokens, True)
-            return None
-        except Exception:
-            msg = (
-                f"AXEventSynthesizer: Exception getting accessible at "
-                f"{x_coord}, {y_coord} for {root}"
-            )
-            debug.println(debug.LEVEL_INFO, msg, True)
-            return None
-
-        tokens = ["AXEventSynthesizer: Accessible at",
-                  x_coord, ",", y_coord, "in", root, ":", result]
-        debug.printTokens(debug.LEVEL_INFO, tokens, True)
-        return result
-
-    @staticmethod
-    def _get_obscuring_banner(obj):
-        """"Returns the banner obscuring obj from view."""
-
-        document = AXEventSynthesizer._containing_document(obj)
-        if not document:
-            tokens = ["AXEventSynthesizer: No obscuring banner found for", obj, ". No document."]
-            debug.printTokens(debug.LEVEL_INFO, tokens, True)
-            return None
-
-        if not AXObject.supports_component(document):
-            tokens = ["AXEventSynthesizer: No obscuring banner found for", obj, ". No doc iface."]
-            debug.printTokens(debug.LEVEL_INFO, tokens, True)
-            return None
-
-        obj_x, obj_y, obj_width, obj_height = AXEventSynthesizer._object_extents(obj)
-        doc_x, doc_y, doc_width, doc_height = AXEventSynthesizer._object_extents(document)
-
-        left = AXEventSynthesizer._get_accessible_at_point(document, doc_x, obj_y)
-        right = AXEventSynthesizer._get_accessible_at_point(document, doc_x + doc_width, obj_y)
-        if not (left and right and left == right != document):
-            tokens = ["AXEventSynthesizer: No obscuring banner found for", obj]
-            debug.printTokens(debug.LEVEL_INFO, tokens, True)
-            return None
-
-        tokens = ["AXEventSynthesizer:", obj, "believed to be obscured by banner", left]
-        debug.printTokens(debug.LEVEL_INFO, tokens, True)
-        return left
-
-    @staticmethod
-    def _scroll_below_banner(obj, banner, start_offset, end_offset, margin=25):
-        """Attempts to scroll obj below banner."""
-
-        obj_x, obj_y, obj_width, obj_height = AXEventSynthesizer._object_extents(obj)
-        banner_x, banner_y, banner_width, banner_height = AXEventSynthesizer._object_extents(banner)
-        msg = (
-            f"AXEventSynthesizer: Extents of banner: "
-            f"({banner_x}, {banner_y}, {banner_width}, {banner_height})"
-        )
-        debug.println(debug.LEVEL_INFO, msg, True)
-        AXEventSynthesizer._scroll_to_point(
-            obj, obj_x, banner_y + banner_height + margin, start_offset, end_offset)
-
-    @staticmethod
-    def scroll_to_top_edge(obj, start_offset=None, end_offset=None):
-        """Attempts to scroll obj to the top edge."""
-
-        if AXEventSynthesizer._banner and not AXObject.is_dead(AXEventSynthesizer._banner):
-            msg = (
-                f"AXEventSynthesizer: Suspected existing banner found: "
-                f"{AXEventSynthesizer._banner}"
-            )
-            debug.println(debug.LEVEL_INFO, msg, True)
-            AXEventSynthesizer._scroll_below_banner(
-                obj, AXEventSynthesizer._banner, start_offset, end_offset)
+        ancestor = AXObject.find_ancestor(obj, AXEventSynthesizer._highest_ancestor)
+        if ancestor is None:
+            tokens = ["AXEventSynthesizer: Could not get ancestor of", obj]
+            debug.print_tokens(debug.LEVEL_INFO, tokens, True)
             return
+
+        ancestor_rect = AXComponent.get_rect(ancestor)
+        x_coord = ancestor_rect.x + ancestor_rect.width / 2
+        y_coord = ancestor_rect.y + ancestor_rect.height / 2
+        AXEventSynthesizer._scroll_to_point(obj, x_coord, y_coord, start_offset, end_offset)
+
+    @staticmethod
+    def scroll_to_top_edge(
+        obj: Atspi.Accessible,
+        start_offset: int | None = None,
+        end_offset: int | None = None
+    ) -> None:
+        """Attempts to scroll obj to the top edge."""
 
         AXEventSynthesizer._scroll_to_location(
             obj, Atspi.ScrollType.TOP_EDGE, start_offset, end_offset)
 
-        AXEventSynthesizer._banner = AXEventSynthesizer._get_obscuring_banner(obj)
-        if AXEventSynthesizer._banner:
-            msg = f"AXEventSynthesizer: Re-scrolling {obj} due to banner"
-            AXEventSynthesizer._scroll_below_banner(
-                obj, AXEventSynthesizer._banner, start_offset, end_offset)
-            debug.println(debug.LEVEL_INFO, msg, True)
-
     @staticmethod
-    def scroll_to_top_left(obj, start_offset=None, end_offset=None):
+    def scroll_to_top_left(
+        obj: Atspi.Accessible,
+        start_offset: int | None = None,
+        end_offset: int | None = None
+    ) -> None:
         """Attempts to scroll obj to the top left."""
 
         AXEventSynthesizer._scroll_to_location(
             obj, Atspi.ScrollType.TOP_LEFT, start_offset, end_offset)
 
     @staticmethod
-    def scroll_to_left_edge(obj, start_offset=None, end_offset=None):
+    def scroll_to_left_edge(
+        obj: Atspi.Accessible,
+        start_offset: int | None = None,
+        end_offset: int | None = None
+    ) -> None:
         """Attempts to scroll obj to the left edge."""
 
         AXEventSynthesizer._scroll_to_location(
             obj, Atspi.ScrollType.LEFT_EDGE, start_offset, end_offset)
 
     @staticmethod
-    def scroll_to_bottom_edge(obj, start_offset=None, end_offset=None):
+    def scroll_to_bottom_edge(
+        obj: Atspi.Accessible,
+        start_offset: int | None = None,
+        end_offset: int | None = None
+    ) -> None:
         """Attempts to scroll obj to the bottom edge."""
 
         AXEventSynthesizer._scroll_to_location(
             obj, Atspi.ScrollType.BOTTOM_EDGE, start_offset, end_offset)
 
     @staticmethod
-    def scroll_to_bottom_right(obj, start_offset=None, end_offset=None):
+    def scroll_to_bottom_right(
+        obj: Atspi.Accessible,
+        start_offset: int | None = None,
+        end_offset: int | None = None
+    ) -> None:
         """Attempts to scroll obj to the bottom right."""
 
         AXEventSynthesizer._scroll_to_location(
             obj, Atspi.ScrollType.BOTTOM_RIGHT, start_offset, end_offset)
 
     @staticmethod
-    def scroll_to_right_edge(obj, start_offset=None, end_offset=None):
+    def scroll_to_right_edge(
+        obj: Atspi.Accessible,
+        start_offset: int | None = None,
+        end_offset: int | None = None
+    ) -> None:
         """Attempts to scroll obj to the right edge."""
 
         AXEventSynthesizer._scroll_to_location(
             obj, Atspi.ScrollType.RIGHT_EDGE, start_offset, end_offset)
 
     @staticmethod
-    def try_all_clickable_actions(obj):
+    def try_all_clickable_actions(obj: Atspi.Accessible) -> bool:
         """Attempts to perform a click-like action if one is available."""
 
-        actions = ["click", "press", "jump", "open"]
+        actions = ["click", "press", "jump", "open", "activate"]
         for action in actions:
             if AXObject.do_named_action(obj, action):
                 tokens = ["AXEventSynthesizer: '", action, "' on", obj, "performed successfully"]
-                debug.printTokens(debug.LEVEL_INFO, tokens, True)
+                debug.print_tokens(debug.LEVEL_INFO, tokens, True)
                 return True
 
         if debug.LEVEL_INFO < debug.debugLevel:
             return False
 
-        tokens = ["AXEventSynthesizer: Actions on", obj, ":", AXObject.actions_as_string(obj)]
-        debug.printTokens(debug.LEVEL_INFO, tokens, True)
+        tokens = ["AXEventSynthesizer: Actions on", obj, ":",
+                  AXUtilitiesDebugging.actions_as_string(obj)]
+        debug.print_tokens(debug.LEVEL_INFO, tokens, True)
         return False
 
 _synthesizer = AXEventSynthesizer()
-def getSynthesizer():
+def get_synthesizer() -> AXEventSynthesizer:
+    """Returns the Event Synthesizer."""
+
     return _synthesizer

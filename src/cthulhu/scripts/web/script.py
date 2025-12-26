@@ -52,6 +52,7 @@ from cthulhu import structural_navigation
 from cthulhu.acss import ACSS
 from cthulhu.scripts import default
 from cthulhu.ax_object import AXObject
+from cthulhu.ax_text import AXText
 from cthulhu.ax_utilities import AXUtilities
 
 from .bookmarks import Bookmarks
@@ -607,7 +608,7 @@ class Script(default.Script):
             self._lastCommandWasMouseButton = False
             return consumes
 
-        if not keyboardEvent.isModifierKey():
+        if not keyboardEvent.is_modifier_key():
             self._lastCommandWasCaretNav = False
             self._lastCommandWasStructNav = False
             self._lastCommandWasMouseButton = False
@@ -751,7 +752,8 @@ class Script(default.Script):
         """Updates the context and presents the find results if appropriate."""
 
         text = self.utilities.queryNonEmptyText(obj)
-        if not (text and text.getNSelections() > 0):
+        selections = AXText.get_selected_ranges(obj) if text else []
+        if not selections:
             return
 
         document = self.utilities.getDocumentForObject(obj)
@@ -759,7 +761,7 @@ class Script(default.Script):
             return
 
         context = self.utilities.getCaretContext(documentFrame=document)
-        start, end = text.getSelection(0)
+        start, end = selections[0]
         offset = max(offset, start)
         self.utilities.setCaretContext(obj, offset, documentFrame=document)
         if end - start < _settingsManager.getSetting('findResultsMinimumLength'):
@@ -968,7 +970,7 @@ class Script(default.Script):
 
         contents = None
         if self.utilities.treatAsEndOfLine(obj, offset) and AXObject.supports_text(obj):
-            char = obj.queryText().getText(offset, offset + 1)
+            char = AXText.get_substring(obj, offset, offset + 1)
             if char == self.EMBEDDED_OBJECT_CHARACTER:
                 char = ""
             contents = [[obj, offset, offset + 1, char]]
@@ -1056,7 +1058,7 @@ class Script(default.Script):
         # danger of presented irrelevant context.
         useCache = False
         offset = args.get("offset", 0)
-        contents = self.utilities.getObjectContentsAtOffset(obj, offset, useCache)
+        contents = self.utilities.get_objectContentsAtOffset(obj, offset, useCache)
         self.displayContents(contents)
         self.speakContents(contents, **args)
  
@@ -1064,7 +1066,7 @@ class Script(default.Script):
         """Try to reposition the cursor without having to do a full update."""
 
         text = self.utilities.queryNonEmptyText(obj)
-        if text and self.EMBEDDED_OBJECT_CHARACTER in text.getText(0, -1):
+        if text and self.EMBEDDED_OBJECT_CHARACTER in AXText.get_all_text(obj):
             self.updateBraille(obj)
             return
 
@@ -1108,7 +1110,7 @@ class Script(default.Script):
         if offset > 0 and isContentEditable:
             text = self.utilities.queryNonEmptyText(obj)
             if text:
-                offset = min(offset, text.characterCount)
+                offset = min(offset, AXText.get_character_count(obj))
 
         contents = self.utilities.getLineContentsAtOffset(obj, offset)
         self.displayContents(contents, documentFrame=document)
@@ -1272,13 +1274,10 @@ class Script(default.Script):
 
         text = self.utilities.queryNonEmptyText(obj)
         if offset is None:
-            try:
-                offset = max(0, text.caretOffset)
-            except Exception:
-                offset = 0
+            offset = max(0, AXText.get_caret_offset(obj))
 
         if text and startOffset is not None and endOffset is not None:
-            return text.getText(startOffset, endOffset), offset, startOffset
+            return AXText.get_substring(obj, startOffset, endOffset), offset, startOffset
 
         contextObj, contextOffset = self.utilities.getCaretContext(documentFrame=None)
         if contextObj == obj:
@@ -1321,7 +1320,7 @@ class Script(default.Script):
         if AXUtilities.is_focusable(obj):
             obj.queryComponent().grabFocus()
 
-        contents = self.utilities.getObjectContentsAtOffset(obj, offset)
+        contents = self.utilities.get_objectContentsAtOffset(obj, offset)
         self.utilities.setCaretPosition(obj, offset)
         self.speakContents(contents)
         self.updateBraille(obj)
@@ -1332,7 +1331,7 @@ class Script(default.Script):
 
         obj, offset = self._preMouseOverContext
         self.utilities.setCaretPosition(obj, offset)
-        self.speakContents(self.utilities.getObjectContentsAtOffset(obj, offset))
+        self.speakContents(self.utilities.get_objectContentsAtOffset(obj, offset))
         self.updateBraille(obj)
         self._inMouseOverObject = False
         self._lastMouseOverObject = None
@@ -1518,7 +1517,7 @@ class Script(default.Script):
         """Activates clickable element at current focus via Return key."""
         return self._tryClickableActivation(inputEvent)
 
-    def locusOfFocusChanged(self, event, oldFocus, newFocus):
+    def locus_of_focus_changed(self, event, oldFocus, newFocus):
         """Handles changes of focus of interest to the script."""
 
         if newFocus and self.utilities.isZombie(newFocus):
@@ -1564,8 +1563,10 @@ class Script(default.Script):
             newFocus, offset = self.utilities.findFirstCaretContext(newFocus, 0)
 
         text = self.utilities.queryNonEmptyText(newFocus)
-        if text and (0 <= text.caretOffset <= text.characterCount):
-            caretOffset = text.caretOffset
+        if text:
+            textOffset = AXText.get_caret_offset(newFocus)
+            if 0 <= textOffset <= AXText.get_character_count(newFocus):
+                caretOffset = textOffset
 
         self.utilities.setCaretContext(newFocus, caretOffset, document)
         self.updateBraille(newFocus, documentFrame=document)
@@ -1602,7 +1603,7 @@ class Script(default.Script):
         elif AXUtilities.is_heading(newFocus):
             tokens = ["WEB: New focus", newFocus, "is heading. Generating object."]
             debug.printTokens(debug.LEVEL_INFO, tokens, True)
-            contents = self.utilities.getObjectContentsAtOffset(newFocus, 0)
+            contents = self.utilities.get_objectContentsAtOffset(newFocus, 0)
         elif self.utilities.caretMovedToSamePageFragment(event, oldFocus):
             tokens = ["WEB: Source", event.source, "is same page fragment. Generating line."]
             debug.printTokens(debug.LEVEL_INFO, tokens, True)
@@ -2790,8 +2791,8 @@ class Script(default.Script):
             debug.printMessage(debug.LEVEL_INFO, msg, True)
             return False
 
-        offset = text.caretOffset
-        char = text.getText(offset, offset+1)
+        offset = AXText.get_caret_offset(event.source)
+        char = AXText.get_substring(event.source, offset, offset + 1)
         if char == self.EMBEDDED_OBJECT_CHARACTER \
            and not self.utilities.lastInputEventWasCaretNavWithSelection() \
            and not self.utilities.lastInputEventWasCommand():

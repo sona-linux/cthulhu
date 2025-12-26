@@ -32,6 +32,7 @@ __license__   = "LGPL"
 import cthulhu.debug as debug
 import cthulhu.script_utilities as script_utilities
 from cthulhu.ax_object import AXObject
+from cthulhu.ax_text import AXText
 from cthulhu.ax_selection import AXSelection
 from cthulhu.ax_utilities import AXUtilities
 
@@ -65,7 +66,7 @@ class Utilities(script_utilities.Utilities):
 
             text = self.queryNonEmptyText(event.source)
             if text:
-                string = text.getText(0, -1)
+                string = AXText.get_all_text(event.source)
                 if string:
                     msg = f"GNOME SHELL: Returning last char in '{string}'"
                     debug.printMessage(debug.LEVEL_INFO, msg, True)
@@ -85,8 +86,8 @@ class Utilities(script_utilities.Utilities):
         debug.printTokens(debug.LEVEL_INFO, tokens, True)
 
         text = self.queryNonEmptyText(obj)
-        if text.getNSelections() > 0:
-            string = text.getText(0, -1)
+        if AXText.get_selected_ranges(obj):
+            string = AXText.get_all_text(obj)
             start, end = 0, len(string)
 
         tokens = [f"GNOME SHELL: Returning '{string}' ({start}, {end}) for", obj]

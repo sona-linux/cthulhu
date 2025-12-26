@@ -37,6 +37,7 @@ from gi.repository import Atspi
 
 from . import debug
 from .ax_object import AXObject
+from .ax_text import AXText
 from .ax_utilities import AXUtilities
 
 class LabelInference:
@@ -159,12 +160,10 @@ class LabelInference:
         if len(children) > 1:
             return False
 
-        try:
-            text = obj.queryText()
-        except NotImplementedError:
+        if not AXObject.supports_text(obj):
             return True
 
-        string = text.getText(0, -1).strip()
+        string = AXText.get_all_text(obj).strip()
         if string.count(self._script.EMBEDDED_OBJECT_CHARACTER) > 1:
             return False
 
@@ -224,17 +223,17 @@ class LabelInference:
 
         extents = 0, 0, 0, 0
         text = self._script.utilities.queryNonEmptyText(obj)
-        if text:
-            if not AXUtilities.is_text_input(obj):
-                if endOffset == -1:
-                    try:
-                        endOffset = text.characterCount
-                    except Exception:
-                        tokens = ["LABEL INFERENCE: Exception getting character count for", obj]
-                        debug.printTokens(debug.LEVEL_INFO, tokens, True)
-                        return extents
+        if text and not AXUtilities.is_text_input(obj):
+            if endOffset == -1:
+                endOffset = AXText.get_character_count(obj)
 
-                extents = text.getRangeExtents(startOffset, endOffset, 0)
+            try:
+                extents = Atspi.Text.get_range_extents(
+                    obj, startOffset, endOffset, Atspi.CoordType.SCREEN)
+            except Exception:
+                tokens = ["LABEL INFERENCE: Exception getting character count for", obj]
+                debug.printTokens(debug.LEVEL_INFO, tokens, True)
+                return extents
 
         if not (extents[2] and extents[3]):
             try:
@@ -260,7 +259,7 @@ class LabelInference:
         if self._cannotLabel(obj):
             return None, []
 
-        contents = self._script.utilities.getObjectContentsAtOffset(obj, useCache=False)
+        contents = self._script.utilities.get_objectContentsAtOffset(obj, useCache=False)
         objects = [content[0] for content in contents]
         if list(filter(self._isWidget, objects)):
             return None, []

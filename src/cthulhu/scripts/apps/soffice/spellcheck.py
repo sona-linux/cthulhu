@@ -35,6 +35,7 @@ from cthulhu import debug
 from cthulhu import messages
 from cthulhu import spellcheck
 from cthulhu.ax_object import AXObject
+from cthulhu.ax_text import AXText
 from cthulhu.ax_utilities import AXUtilities
 
 class SpellCheck(spellcheck.SpellCheck):
@@ -115,17 +116,15 @@ class SpellCheck(spellcheck.SpellCheck):
         return index + 1, total
 
     def getMisspelledWord(self):
-        try:
-            text = self._errorWidget.queryText()
-        except Exception:
+        if not AXObject.supports_text(self._errorWidget):
             return ""
 
         offset, string = 0, ""
-        while 0 <= offset < text.characterCount:
-            attributes, start, end = text.getAttributeRun(offset, False)
-            attrs = dict([attr.split(":", 1) for attr in attributes])
+        char_count = AXText.get_character_count(self._errorWidget)
+        while 0 <= offset < char_count:
+            attrs, start, end = AXText.get_text_attributes_at_offset(self._errorWidget, offset)
             if attrs.get("fg-color", "").replace(" ", "") == "255,0,0":
-                return text.getText(start, end)
+                return AXText.get_substring(self._errorWidget, start, end)
             offset = max(end, offset + 1)
 
         return string
@@ -134,12 +133,10 @@ class SpellCheck(spellcheck.SpellCheck):
         if not self.isActive():
             return False
 
-        try:
-            text = self._errorWidget.queryText()
-        except Exception:
+        if not AXObject.supports_text(self._errorWidget):
             return False
 
-        string = text.getText(0, -1)
+        string = AXText.get_all_text(self._errorWidget)
         if not string:
             return False
 

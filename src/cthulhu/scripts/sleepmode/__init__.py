@@ -25,7 +25,7 @@
 
 """Sleep mode script for Cthulhu."""
 
-from .script import Script, getScript
+from .script import Script, get_script
 
-# Ensure getScript is available at module level
-__all__ = ['Script', 'getScript']
+# Ensure get_script is available at module level
+__all__ = ['Script', 'get_script']

@@ -34,8 +34,12 @@ import importlib
 from . import debug
 from . import cthulhu_state
 from .ax_object import AXObject
-from .ax_utilities import AXUtilities
 from .scripts import apps, toolkits
+
+def _get_ax_utilities():
+    # Avoid circular import with ax_utilities -> ax_utilities_event -> focus_manager -> braille -> settings_manager -> script_manager.
+    from .ax_utilities import AXUtilities
+    return AXUtilities
 
 class ScriptManager:
 
@@ -67,7 +71,7 @@ class ScriptManager:
         self._toolkitNames = \
             {'WebKitGTK': 'WebKitGtk', 'GTK': 'gtk'}
 
-        self.setActiveScript(None, "__init__")
+        self.set_active_script(None, "__init__")
         self._active = False
         debug.printMessage(debug.LEVEL_INFO, "SCRIPT MANAGER: Initialized", True)
 
@@ -75,9 +79,9 @@ class ScriptManager:
         """Called when this script manager is activated."""
 
         debug.printMessage(debug.LEVEL_INFO, "SCRIPT MANAGER: Activating", True)
-        self._defaultScript = self.getScript(None)
+        self._defaultScript = self.get_script(None)
         self._defaultScript.registerEventListeners()
-        self.setActiveScript(self._defaultScript, "activate")
+        self.set_active_script(self._defaultScript, "activate")
         self._active = True
         debug.printMessage(debug.LEVEL_INFO, "SCRIPT MANAGER: Activated", True)
 
@@ -88,14 +92,14 @@ class ScriptManager:
         if self._defaultScript:
             self._defaultScript.deregisterEventListeners()
         self._defaultScript = None
-        self.setActiveScript(None, "deactivate")
+        self.set_active_script(None, "deactivate")
         self.appScripts = {}
         self.toolkitScripts = {}
         self.customScripts = {}
         self._active = False
         debug.printMessage(debug.LEVEL_INFO, "SCRIPT MANAGER: Deactivated", True)
 
-    def getModuleName(self, app):
+    def get_module_name(self, app):
         """Returns the module name of the script to use for application app."""
 
         if app is None:
@@ -129,19 +133,19 @@ class ScriptManager:
         debug.printTokens(debug.LEVEL_INFO, tokens, True)
         return name
 
-    def _toolkitForObject(self, obj):
+    def _toolkit_for_object(self, obj):
         """Returns the name of the toolkit associated with obj."""
 
         name = AXObject.get_attribute(obj, 'toolkit')
         return self._toolkitNames.get(name, name)
 
-    def _scriptForRole(self, obj):
-        if AXUtilities.is_terminal(obj):
+    def _script_for_role(self, obj):
+        if _get_ax_utilities().is_terminal(obj):
             return 'terminal'
 
         return ''
 
-    def _newNamedScript(self, app, name):
+    def _new_named_script(self, app, name):
         """Attempts to locate and load the named module. If successful, returns
         a script based on this module."""
 
@@ -161,8 +165,8 @@ class ScriptManager:
             tokens = ["SCRIPT MANAGER: Found", moduleName]
             debug.printTokens(debug.LEVEL_INFO, tokens, True)
             try:
-                if hasattr(module, 'getScript'):
-                    script = module.getScript(app)
+                if hasattr(module, 'get_script'):
+                    script = module.get_script(app)
                 else:
                     script = module.Script(app)
                 break
@@ -172,31 +176,31 @@ class ScriptManager:
 
         return script
 
-    def _createScript(self, app, obj=None):
+    def _create_script(self, app, obj=None):
         """For the given application, create a new script instance."""
 
-        moduleName = self.getModuleName(app)
-        script = self._newNamedScript(app, moduleName)
+        moduleName = self.get_module_name(app)
+        script = self._new_named_script(app, moduleName)
         if script:
             return script
 
-        objToolkit = self._toolkitForObject(obj)
-        script = self._newNamedScript(app, objToolkit)
+        objToolkit = self._toolkit_for_object(obj)
+        script = self._new_named_script(app, objToolkit)
         if script:
             return script
 
-        toolkitName = AXObject.get_application_toolkit_name(app)
+        toolkitName = _get_ax_utilities().get_application_toolkit_name(app)
         if app and toolkitName:
-            script = self._newNamedScript(app, toolkitName)
+            script = self._new_named_script(app, toolkitName)
 
         if not script:
-            script = self.getDefaultScript(app)
+            script = self.get_default_script(app)
             tokens = ["SCRIPT MANAGER: Default script created for", app, "(obj: ", obj, ")"]
             debug.printTokens(debug.LEVEL_INFO, tokens, True)
 
         return script
 
-    def getDefaultScript(self, app=None):
+    def get_default_script(self, app=None):
         if not app and self._defaultScript:
             return self._defaultScript
 
@@ -208,14 +212,14 @@ class ScriptManager:
 
         return script
 
-    def sanityCheckScript(self, script):
+    def sanity_check_script(self, script):
         if not self._active:
             return script
 
-        if AXUtilities.is_application_in_desktop(script.app):
+        if _get_ax_utilities().is_application_in_desktop(script.app):
             return script
 
-        newScript = self._getScriptForAppReplicant(script.app)
+        newScript = self._get_script_for_app_replicant(script.app)
         if newScript:
             return newScript
 
@@ -223,26 +227,29 @@ class ScriptManager:
         debug.printTokens(debug.LEVEL_INFO, tokens, True)
         return script
 
-    def getScriptForMouseButtonEvent(self, event):
-        isActive = AXUtilities.is_active(cthulhu_state.activeWindow)
+    def get_script_for_mouse_button_event(self, event):
+        isActive = _get_ax_utilities().is_active(cthulhu_state.activeWindow)
         tokens = ["SCRIPT MANAGER:", cthulhu_state.activeWindow, "is active:", isActive]
         debug.printTokens(debug.LEVEL_INFO, tokens, True)
 
         if isActive and cthulhu_state.activeScript:
             return cthulhu_state.activeScript
 
-        script = self.getDefaultScript()
+        script = self.get_default_script()
         activeWindow = script.utilities.activeWindow()
         if not activeWindow:
             return script
 
-        focusedObject = AXUtilities.get_focused_object(activeWindow)
+        focusedObject = _get_ax_utilities().get_focused_object(activeWindow)
         if focusedObject:
-            return self.getScript(AXObject.get_application(focusedObject), focusedObject)
+            return self.get_script(AXObject.get_application(focusedObject), focusedObject)
 
-        return self.getScript(AXObject.get_application(activeWindow), activeWindow)
+        return self.get_script(AXObject.get_application(activeWindow), activeWindow)
 
-    def getScript(self, app, obj=None, sanityCheck=False):
+    def get_active_script(self):
+        return cthulhu_state.activeScript
+
+    def get_script(self, app, obj=None, sanity_check=False):
         """Get a script for an app (and make it if necessary).  This is used
         instead of a simple calls to Script's constructor.
 
@@ -256,52 +263,52 @@ class ScriptManager:
         appScript = None
         toolkitScript = None
 
-        roleName = self._scriptForRole(obj)
+        roleName = self._script_for_role(obj)
         if roleName:
             customScripts = self.customScripts.get(app, {})
             customScript = customScripts.get(roleName)
             if not customScript:
-                customScript = self._newNamedScript(app, roleName)
+                customScript = self._new_named_script(app, roleName)
                 customScripts[roleName] = customScript
             self.customScripts[app] = customScripts
 
-        objToolkit = self._toolkitForObject(obj)
+        objToolkit = self._toolkit_for_object(obj)
         if objToolkit:
             toolkitScripts = self.toolkitScripts.get(app, {})
             toolkitScript = toolkitScripts.get(objToolkit)
             if not toolkitScript:
-                toolkitScript = self._createScript(app, obj)
+                toolkitScript = self._create_script(app, obj)
                 toolkitScripts[objToolkit] = toolkitScript
             self.toolkitScripts[app] = toolkitScripts
 
         try:
             if not app:
-                appScript = self.getDefaultScript()
+                appScript = self.get_default_script()
             elif app in self.appScripts:
                 appScript = self.appScripts[app]
             else:
-                appScript = self._createScript(app, None)
+                appScript = self._create_script(app, None)
                 self.appScripts[app] = appScript
         except Exception as error:
             tokens = ["SCRIPT MANAGER: Exception getting app script for", app, ":", error]
             debug.printTokens(debug.LEVEL_INFO, tokens, True)
-            appScript = self.getDefaultScript()
+            appScript = self.get_default_script()
 
         if customScript:
             return customScript
 
         # Only defer to the toolkit script for this object if the app script
         # is based on a different toolkit.
-        if toolkitScript and not (AXUtilities.is_frame(obj) or AXUtilities.is_status_bar(obj)) \
+        if toolkitScript and not (_get_ax_utilities().is_frame(obj) or _get_ax_utilities().is_status_bar(obj)) \
            and not issubclass(appScript.__class__, toolkitScript.__class__):
             return toolkitScript
 
-        if app and sanityCheck:
-            appScript = self.sanityCheckScript(appScript)
+        if app and sanity_check:
+            appScript = self.sanity_check_script(appScript)
 
         return appScript
 
-    def getOrCreateSleepModeScript(self, app):
+    def get_or_create_sleep_mode_script(self, app):
         """Gets or creates the sleep mode script."""
         script = self._sleepModeScripts.get(app)
         if script is not None:
@@ -313,7 +320,7 @@ class ScriptManager:
         self._sleepModeScripts[app] = script
         return script
 
-    def setActiveScript(self, newScript, reason=None):
+    def set_active_script(self, newScript, reason=None):
         """Set the new active script.
 
         Arguments:
@@ -341,7 +348,7 @@ class ScriptManager:
         tokens = ["SCRIPT MANAGER: Setting active script to", newScript, "reason:", reason]
         debug.printTokens(debug.LEVEL_INFO, tokens, True)
 
-    def _getScriptForAppReplicant(self, app):
+    def _get_script_for_app_replicant(self, app):
         if not self._active:
             return None
 
@@ -353,7 +360,7 @@ class ScriptManager:
         for a, script in items:
             if AXObject.get_process_id(a) != pid:
                 continue
-            if a != app and AXUtilities.is_application_in_desktop(a):
+            if a != app and _get_ax_utilities().is_application_in_desktop(a):
                 if script.app is None:
                     script.app = a
                 tokens = ["SCRIPT MANAGER: Script for app replicant:", script, script.app]
@@ -362,7 +369,7 @@ class ScriptManager:
 
         return None
 
-    def reclaimScripts(self):
+    def reclaim_scripts(self):
         """Compares the list of known scripts to the list of known apps,
         deleting any scripts as necessary.
         """
@@ -372,7 +379,7 @@ class ScriptManager:
 
         appList = list(self.appScripts.keys())
         for app in appList:
-            if AXUtilities.is_application_in_desktop(app):
+            if _get_ax_utilities().is_application_in_desktop(app):
                 continue
 
             try:
@@ -385,7 +392,7 @@ class ScriptManager:
             tokens = ["SCRIPT MANAGER: Old script for app found:", appScript, appScript.app]
             debug.printTokens(debug.LEVEL_INFO, tokens, True)
 
-            newScript = self._getScriptForAppReplicant(app)
+            newScript = self._get_script_for_app_replicant(app)
             if newScript:
                 tokens = ["SCRIPT MANAGER: Transferring attributes:", newScript, newScript.app]
                 debug.printTokens(debug.LEVEL_INFO, tokens, True)
@@ -417,5 +424,5 @@ class ScriptManager:
 
 _manager = ScriptManager()
 
-def getManager():
+def get_manager():
     return _manager

@@ -28,6 +28,9 @@
    to open an existing presentation.
 """
 
+import gi
+gi.require_version('Atspi', '2.0')
+from gi.repository import Atspi
 from macaroon.playback import *
 
 sequence = MacroSequence()
@@ -48,13 +51,13 @@ sequence.append(WaitForWindowActivate("subtlewaves - OpenOffice.org Impress", No
 # 2. Enter Alt-f, Alt-c to close the presentation window.
 #
 sequence.append(KeyComboAction("<Alt>f"))
-sequence.append(WaitForFocus("New", acc_role=pyatspi.ROLE_MENU))
+sequence.append(WaitForFocus("New", acc_role=Atspi.Role.MENU))
 
 sequence.append(KeyComboAction("<Alt>c"))
 sequence.append(WaitAction("object:property-change:accessible-name",
                            None,
                            None,
-                           pyatspi.ROLE_ROOT_PANE,
+                           Atspi.Role.ROOT_PANE,
                            30000))
 
 ######################################################################

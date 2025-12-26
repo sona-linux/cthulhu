@@ -133,16 +133,16 @@ class SleepModeManager:
             return True
 
         from . import cthulhu_state
-        scriptManager = script_manager.getManager()
+        scriptManager = script_manager.get_manager()
         
         if self.isActiveForApp(script.app):
             # Turning OFF sleep mode
             self._apps.remove(hash(script.app))
-            newScript = scriptManager.getScript(script.app)
+            newScript = scriptManager.get_script(script.app)
             if notifyUser:
                 newScript.presentMessage(
                     messages.SLEEP_MODE_DISABLED_FOR % AXObject.get_name(script.app))
-            scriptManager.setActiveScript(newScript, "Sleep mode toggled off")
+            scriptManager.set_active_script(newScript, "Sleep mode toggled off")
             debug.printMessage(debug.LEVEL_INFO, f"SLEEP MODE: Disabled for {AXObject.get_name(script.app)}", True)
             # Reset debounce timer after successful toggle
             self._lastToggleTime = 0
@@ -169,11 +169,11 @@ class SleepModeManager:
         
         try:
             debug.printMessage(debug.LEVEL_INFO, f"SLEEP MODE: Getting sleep script for {AXObject.get_name(script.app)}", True)
-            sleepScript = scriptManager.getOrCreateSleepModeScript(script.app)
+            sleepScript = scriptManager.get_or_create_sleep_mode_script(script.app)
             debug.printMessage(debug.LEVEL_INFO, f"SLEEP MODE: Got sleep script: {sleepScript}", True)
             
             debug.printMessage(debug.LEVEL_INFO, f"SLEEP MODE: Setting active script", True)
-            scriptManager.setActiveScript(sleepScript, "Sleep mode toggled on")
+            scriptManager.set_active_script(sleepScript, "Sleep mode toggled on")
             debug.printMessage(debug.LEVEL_INFO, f"SLEEP MODE: Active script set successfully", True)
             
             debug.printMessage(debug.LEVEL_INFO, f"SLEEP MODE: Adding app to sleep list", True)

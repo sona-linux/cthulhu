@@ -151,6 +151,6 @@ class Script(default.Script):
         return True
 
 
-def getScript(app):
+def get_script(app):
     """Returns the script for the given application."""
     return Script(app)

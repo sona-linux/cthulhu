@@ -11,7 +11,6 @@ requires-python = ">=3.10"
 license = { text = "LGPL-2.1-or-later" }
 dependencies = [
     "pygobject>=3.18",
-    "python-atspi>=2.48",
     "brlapi; extra == 'braille'",
     "python-speechd; extra == 'speech'",
     "louis; extra == 'braille'"

@@ -50,7 +50,7 @@ class Script(gtk.Script):
 
     def __init__(self, app):
         """Creates a new script for the given application.  Callers
-        should use the getScript factory method instead of calling
+        should use the get_script factory method instead of calling
         this constructor directly.
 
         Arguments:

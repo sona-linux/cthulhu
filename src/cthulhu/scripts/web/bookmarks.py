@@ -64,7 +64,7 @@ class Bookmarks(bookmarks.Bookmarks):
             return
 
         self._script.utilities.setCaretPosition(obj, offset)
-        contents = self._script.utilities.getObjectContentsAtOffset(obj, offset)
+        contents = self._script.utilities.get_objectContentsAtOffset(obj, offset)
         self._script.speakContents(contents)
         self._script.displayContents(contents)
         self._currentbookmarkindex[index[1]] = index[0]

@@ -44,6 +44,7 @@ from cthulhu import settings
 from cthulhu import settings_manager
 from cthulhu import speech_generator
 from cthulhu.ax_object import AXObject
+from cthulhu.ax_text import AXText
 from cthulhu.ax_utilities import AXUtilities
 
 _settingsManager = settings_manager.getManager()
@@ -306,7 +307,7 @@ class SpeechGenerator(speech_generator.SpeechGenerator):
             return []
         if lastKey in ['Up', 'Left']:
             text = self._script.utilities.queryNonEmptyText(obj)
-            if text and args.get('endOffset') not in [None, text.characterCount]:
+            if text and args.get('endOffset') not in [None, AXText.get_character_count(obj)]:
                 return []
 
         result = []
@@ -601,7 +602,7 @@ class SpeechGenerator(speech_generator.SpeechGenerator):
                 return []
             if lastKey in ["Up", "Left"] and not mods:
                 text = self._script.utilities.queryNonEmptyText(obj)
-                if text and end not in [None, text.characterCount]:
+                if text and end not in [None, AXText.get_character_count(obj)]:
                     return []
             if role not in doNotSpeak:
                 result.append(self.getLocalizedRoleName(obj, **args))

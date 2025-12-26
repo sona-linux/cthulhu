@@ -26,6 +26,9 @@
 """Test of check boxes in Java's SwingSet2.
 """
 
+import gi
+gi.require_version('Atspi', '2.0')
+from gi.repository import Atspi
 from macaroon.playback import *
 import utils
 
@@ -35,7 +38,7 @@ sequence = MacroSequence()
 # We wait for the demo to come up and for focus to be on the toggle button
 #
 #sequence.append(WaitForWindowActivate("SwingSet2",None))
-sequence.append(WaitForFocus("", acc_role=pyatspi.ROLE_TOGGLE_BUTTON))
+sequence.append(WaitForFocus("", acc_role=Atspi.Role.TOGGLE_BUTTON))
 
 # Wait for entire window to get populated.
 sequence.append(PauseAction(10000))
@@ -44,52 +47,52 @@ sequence.append(PauseAction(10000))
 # Tab over to the button demo, and activate it.
 #
 sequence.append(KeyComboAction("Tab"))
-sequence.append(WaitForFocus("", acc_role=pyatspi.ROLE_TOGGLE_BUTTON))
+sequence.append(WaitForFocus("", acc_role=Atspi.Role.TOGGLE_BUTTON))
 sequence.append(TypeAction(" "))
 
 ##########################################################################
 # Tab all the way down to the button page tab.
 #
 sequence.append(KeyComboAction("Tab"))
-sequence.append(WaitForFocus("", acc_role=pyatspi.ROLE_TOGGLE_BUTTON))
+sequence.append(WaitForFocus("", acc_role=Atspi.Role.TOGGLE_BUTTON))
 sequence.append(KeyComboAction("Tab"))
-sequence.append(WaitForFocus("", acc_role=pyatspi.ROLE_TOGGLE_BUTTON))
+sequence.append(WaitForFocus("", acc_role=Atspi.Role.TOGGLE_BUTTON))
 sequence.append(KeyComboAction("Tab"))
-sequence.append(WaitForFocus("", acc_role=pyatspi.ROLE_TOGGLE_BUTTON))
+sequence.append(WaitForFocus("", acc_role=Atspi.Role.TOGGLE_BUTTON))
 sequence.append(KeyComboAction("Tab"))
-sequence.append(WaitForFocus("", acc_role=pyatspi.ROLE_TOGGLE_BUTTON))
+sequence.append(WaitForFocus("", acc_role=Atspi.Role.TOGGLE_BUTTON))
 sequence.append(KeyComboAction("Tab"))
-sequence.append(WaitForFocus("", acc_role=pyatspi.ROLE_TOGGLE_BUTTON))
+sequence.append(WaitForFocus("", acc_role=Atspi.Role.TOGGLE_BUTTON))
 sequence.append(KeyComboAction("Tab"))
-sequence.append(WaitForFocus("", acc_role=pyatspi.ROLE_TOGGLE_BUTTON))
+sequence.append(WaitForFocus("", acc_role=Atspi.Role.TOGGLE_BUTTON))
 sequence.append(KeyComboAction("Tab"))
-sequence.append(WaitForFocus("", acc_role=pyatspi.ROLE_TOGGLE_BUTTON))
+sequence.append(WaitForFocus("", acc_role=Atspi.Role.TOGGLE_BUTTON))
 sequence.append(KeyComboAction("Tab"))
-sequence.append(WaitForFocus("", acc_role=pyatspi.ROLE_TOGGLE_BUTTON))
+sequence.append(WaitForFocus("", acc_role=Atspi.Role.TOGGLE_BUTTON))
 sequence.append(KeyComboAction("Tab"))
-sequence.append(WaitForFocus("", acc_role=pyatspi.ROLE_TOGGLE_BUTTON))
+sequence.append(WaitForFocus("", acc_role=Atspi.Role.TOGGLE_BUTTON))
 sequence.append(KeyComboAction("Tab"))
-sequence.append(WaitForFocus("", acc_role=pyatspi.ROLE_TOGGLE_BUTTON))
+sequence.append(WaitForFocus("", acc_role=Atspi.Role.TOGGLE_BUTTON))
 sequence.append(KeyComboAction("Tab"))
-sequence.append(WaitForFocus("", acc_role=pyatspi.ROLE_TOGGLE_BUTTON))
+sequence.append(WaitForFocus("", acc_role=Atspi.Role.TOGGLE_BUTTON))
 sequence.append(KeyComboAction("Tab"))
-sequence.append(WaitForFocus("", acc_role=pyatspi.ROLE_TOGGLE_BUTTON))
+sequence.append(WaitForFocus("", acc_role=Atspi.Role.TOGGLE_BUTTON))
 sequence.append(KeyComboAction("Tab"))
-sequence.append(WaitForFocus("", acc_role=pyatspi.ROLE_TOGGLE_BUTTON))
+sequence.append(WaitForFocus("", acc_role=Atspi.Role.TOGGLE_BUTTON))
 sequence.append(KeyComboAction("Tab"))
-sequence.append(WaitForFocus("", acc_role=pyatspi.ROLE_TOGGLE_BUTTON))
+sequence.append(WaitForFocus("", acc_role=Atspi.Role.TOGGLE_BUTTON))
 sequence.append(KeyComboAction("Tab"))
-sequence.append(WaitForFocus("Button Demo", acc_role=pyatspi.ROLE_PAGE_TAB))
+sequence.append(WaitForFocus("Button Demo", acc_role=Atspi.Role.PAGE_TAB))
 sequence.append(KeyComboAction("Tab"))
 
 ##########################################################################
 # Select Check Boxes tab
 #
-sequence.append(WaitForFocus("Buttons", acc_role=pyatspi.ROLE_PAGE_TAB))
+sequence.append(WaitForFocus("Buttons", acc_role=Atspi.Role.PAGE_TAB))
 sequence.append(KeyComboAction("Right"))
-sequence.append(WaitForFocus("Radio Buttons", acc_role=pyatspi.ROLE_PAGE_TAB))
+sequence.append(WaitForFocus("Radio Buttons", acc_role=Atspi.Role.PAGE_TAB))
 sequence.append(KeyComboAction("Right"))
-sequence.append(WaitForFocus("Check Boxes", acc_role=pyatspi.ROLE_PAGE_TAB))
+sequence.append(WaitForFocus("Check Boxes", acc_role=Atspi.Role.PAGE_TAB))
 sequence.append(PauseAction(5000))
 
 ##########################################################################
@@ -97,7 +100,7 @@ sequence.append(PauseAction(5000))
 #
 sequence.append(utils.StartRecordingAction())
 sequence.append(KeyComboAction("Tab"))
-sequence.append(WaitForFocus("One ", acc_role=pyatspi.ROLE_CHECK_BOX))
+sequence.append(WaitForFocus("One ", acc_role=Atspi.Role.CHECK_BOX))
 sequence.append(utils.AssertPresentationAction(
     "One checkbox unchecked",
     ["BRAILLE LINE:  'SwingSet2 Application SwingSet2 Frame RootPane LayeredPane Button Demo TabList Button Demo Page Check Boxes TabList Check Boxes Page Text CheckBoxes Panel < > One  CheckBox'",
@@ -122,7 +125,7 @@ sequence.append(utils.AssertPresentationAction(
 sequence.append(utils.StartRecordingAction())
 sequence.append(TypeAction(' '))
 sequence.append(WaitAction("object:state-changed:checked", None,
-                           None, pyatspi.ROLE_CHECK_BOX, 5000))
+                           None, Atspi.Role.CHECK_BOX, 5000))
 sequence.append(utils.AssertPresentationAction(
     "One checkbox checked",
     ["BRAILLE LINE:  'SwingSet2 Application SwingSet2 Frame RootPane LayeredPane Button Demo TabList Button Demo Page Check Boxes TabList Check Boxes Page Text CheckBoxes Panel <x> One  CheckBox'",
@@ -148,7 +151,7 @@ sequence.append(utils.AssertPresentationAction(
 sequence.append(utils.StartRecordingAction())
 sequence.append(TypeAction(' '))
 sequence.append(WaitAction("object:state-changed:checked", None,
-                           None, pyatspi.ROLE_CHECK_BOX, 5000))
+                           None, Atspi.Role.CHECK_BOX, 5000))
 sequence.append(utils.AssertPresentationAction(
     "One checkbox unchecked",
     ["BRAILLE LINE:  'SwingSet2 Application SwingSet2 Frame RootPane LayeredPane Button Demo TabList Button Demo Page Check Boxes TabList Check Boxes Page Text CheckBoxes Panel < > One  CheckBox'",
@@ -156,16 +159,16 @@ sequence.append(utils.AssertPresentationAction(
      "SPEECH OUTPUT: 'not checked'"]))
 
 sequence.append(KeyComboAction("Tab"))
-sequence.append(WaitForFocus("Two", acc_role=pyatspi.ROLE_CHECK_BOX))
+sequence.append(WaitForFocus("Two", acc_role=Atspi.Role.CHECK_BOX))
 sequence.append(KeyComboAction("Tab"))
-sequence.append(WaitForFocus("Three", acc_role=pyatspi.ROLE_CHECK_BOX))
+sequence.append(WaitForFocus("Three", acc_role=Atspi.Role.CHECK_BOX))
 
 ########################################################################
 # Tab to the One lightbulb
 #
 sequence.append(utils.StartRecordingAction())
 sequence.append(KeyComboAction("Tab"))
-sequence.append(WaitForFocus("One ", acc_role=pyatspi.ROLE_CHECK_BOX))
+sequence.append(WaitForFocus("One ", acc_role=Atspi.Role.CHECK_BOX))
 sequence.append(utils.AssertPresentationAction(
     "One lightbulb checkbox unchecked",
     ["BRAILLE LINE:  'SwingSet2 Application SwingSet2 Frame RootPane LayeredPane Button Demo TabList Button Demo Page Check Boxes TabList Check Boxes Page Image CheckBoxes Panel < > One  CheckBox'",
@@ -191,7 +194,7 @@ sequence.append(utils.AssertPresentationAction(
 sequence.append(utils.StartRecordingAction())
 sequence.append(TypeAction(' '))
 sequence.append(WaitAction("object:state-changed:checked", None,
-                           None, pyatspi.ROLE_CHECK_BOX, 5000))
+                           None, Atspi.Role.CHECK_BOX, 5000))
 sequence.append(utils.AssertPresentationAction(
     "One lightbulb checkbox checked",
     ["BRAILLE LINE:  'SwingSet2 Application SwingSet2 Frame RootPane LayeredPane Button Demo TabList Button Demo Page Check Boxes TabList Check Boxes Page Image CheckBoxes Panel <x> One  CheckBox'",
@@ -201,7 +204,7 @@ sequence.append(utils.AssertPresentationAction(
 sequence.append(utils.StartRecordingAction())
 sequence.append(TypeAction(' '))
 sequence.append(WaitAction("object:state-changed:checked", None,
-                           None, pyatspi.ROLE_CHECK_BOX, 5000))
+                           None, Atspi.Role.CHECK_BOX, 5000))
 sequence.append(utils.AssertPresentationAction(
     "One lightbulb unchecked checkbox",
     ["BRAILLE LINE:  'SwingSet2 Application SwingSet2 Frame RootPane LayeredPane Button Demo TabList Button Demo Page Check Boxes TabList Check Boxes Page Image CheckBoxes Panel < > One  CheckBox'",
@@ -209,25 +212,25 @@ sequence.append(utils.AssertPresentationAction(
      "SPEECH OUTPUT: 'not checked'"]))
 
 sequence.append(KeyComboAction("Tab"))
-sequence.append(WaitForFocus("Two", acc_role=pyatspi.ROLE_CHECK_BOX))
+sequence.append(WaitForFocus("Two", acc_role=Atspi.Role.CHECK_BOX))
 sequence.append(KeyComboAction("Tab"))
-sequence.append(WaitForFocus("Three", acc_role=pyatspi.ROLE_CHECK_BOX))
+sequence.append(WaitForFocus("Three", acc_role=Atspi.Role.CHECK_BOX))
 sequence.append(KeyComboAction("Tab"))
-sequence.append(WaitForFocus("Paint Border", acc_role=pyatspi.ROLE_CHECK_BOX))
+sequence.append(WaitForFocus("Paint Border", acc_role=Atspi.Role.CHECK_BOX))
 sequence.append(KeyComboAction("Tab"))
-sequence.append(WaitForFocus("Paint Focus", acc_role=pyatspi.ROLE_CHECK_BOX))
+sequence.append(WaitForFocus("Paint Focus", acc_role=Atspi.Role.CHECK_BOX))
 sequence.append(KeyComboAction("Tab"))
-sequence.append(WaitForFocus("Enabled", acc_role=pyatspi.ROLE_CHECK_BOX))
+sequence.append(WaitForFocus("Enabled", acc_role=Atspi.Role.CHECK_BOX))
 sequence.append(KeyComboAction("Tab"))
-sequence.append(WaitForFocus("Content Filled", acc_role=pyatspi.ROLE_CHECK_BOX))
+sequence.append(WaitForFocus("Content Filled", acc_role=Atspi.Role.CHECK_BOX))
 sequence.append(KeyComboAction("Tab"))
-sequence.append(WaitForFocus("Default", acc_role=pyatspi.ROLE_RADIO_BUTTON))
+sequence.append(WaitForFocus("Default", acc_role=Atspi.Role.RADIO_BUTTON))
 sequence.append(KeyComboAction("Tab"))
-sequence.append(WaitForFocus("0", acc_role=pyatspi.ROLE_RADIO_BUTTON))
+sequence.append(WaitForFocus("0", acc_role=Atspi.Role.RADIO_BUTTON))
 sequence.append(KeyComboAction("Tab"))
-sequence.append(WaitForFocus("10", acc_role=pyatspi.ROLE_RADIO_BUTTON))
+sequence.append(WaitForFocus("10", acc_role=Atspi.Role.RADIO_BUTTON))
 sequence.append(KeyComboAction("Tab"))
-sequence.append(WaitForFocus("", acc_role=pyatspi.ROLE_TEXT))
+sequence.append(WaitForFocus("", acc_role=Atspi.Role.TEXT))
 sequence.append(KeyComboAction("Tab"))
 
 # Toggle the top left button, to return to normal state.

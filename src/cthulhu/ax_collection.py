@@ -1,9 +1,7 @@
-#!/usr/bin/env python3
+# Utilities for obtaining objects via the collection interface.
 #
-# Copyright (c) 2024 Stormux
-# Copyright (c) 2010-2012 The Orca Team
-# Copyright (c) 2012 Igalia, S.L.
-# Copyright (c) 2005-2010 Sun Microsystems Inc.
+# Copyright 2023 Igalia, S.L.
+# Author: Joanmarie Diggs <jdiggs@igalia.com>
 #
 # This library is free software; you can redistribute it and/or
 # modify it under the terms of the GNU Lesser General Public
@@ -19,19 +17,11 @@
 # License along with this library; if not, write to the
 # Free Software Foundation, Inc., Franklin Street, Fifth Floor,
 # Boston MA  02110-1301 USA.
-#
-# Forked from Orca screen reader.
-# Cthulhu project: https://git.stormux.org/storm/cthulhu
 
-"""
-Utilities for obtaining objects via the collection interface.
-These utilities are app-type- and toolkit-agnostic. Utilities that might have
-different implementations or results depending on the type of app (e.g. terminal,
-chat, web) or toolkit (e.g. Qt, Gtk) should be in script_utilities.py file(s).
+# pylint: disable=wrong-import-position
+# pylint: disable=too-many-positional-arguments
 
-N.B. There are currently utilities that should never have custom implementations
-that live in script_utilities.py files. These will be moved over time.
-"""
+"""Utilities for obtaining objects via the collection interface."""
 
 __id__        = "$Id$"
 __version__   = "$Revision$"
@@ -44,6 +34,7 @@ import time
 import gi
 gi.require_version("Atspi", "2.0")
 from gi.repository import Atspi
+from gi.repository import GLib
 
 from . import debug
 from .ax_object import AXObject
@@ -56,23 +47,33 @@ class AXCollection:
     # This function wraps Atspi.MatchRule.new which has all the arguments.
     # pylint: disable=R0913,R0914
     @staticmethod
-    def create_match_rule(states=[],
-                          state_match_type=Atspi.CollectionMatchType.ALL,
-                          attributes=[],
-                          attribute_match_type=Atspi.CollectionMatchType.ANY,
-                          roles=[],
-                          role_match_type=Atspi.CollectionMatchType.ANY,
-                          interfaces=[],
-                          interface_match_type=Atspi.CollectionMatchType.ALL,
-                          invert=False):
+    def create_match_rule(
+        states: list[str] | None = None,
+        state_match_type: Atspi.CollectionMatchType = Atspi.CollectionMatchType.ALL,
+        attributes: list[str] | None = None,
+        attribute_match_type: Atspi.CollectionMatchType = Atspi.CollectionMatchType.ALL,
+        roles: list[str] | None = None,
+        role_match_type: Atspi.CollectionMatchType = Atspi.CollectionMatchType.ALL,
+        interfaces: list[str] | None = None,
+        interface_match_type: Atspi.CollectionMatchType = Atspi.CollectionMatchType.ALL,
+        invert: bool = False) -> Atspi.MatchRule | None:
         """Creates a match rule based on the supplied criteria."""
+
+        if states is None:
+            states = []
+        if attributes is None:
+            attributes = []
+        if roles is None:
+            roles = []
+        if interfaces is None:
+            interfaces = []
 
         state_set = Atspi.StateSet()
         if states:
             for state in states:
                 state_set.add(state)
 
-        attributes_dict = {}
+        attributes_dict: dict[str, str] = {}
         if attributes:
             for attr in attributes:
                 key, value = attr.split(":", 1)
@@ -92,19 +93,25 @@ class AXCollection:
                                        interfaces,
                                        interface_match_type,
                                        invert)
-        except Exception as error:
+        except GLib.GError as error:
             tokens = ["AXCollection: Exception in create_match_rule:", error]
-            debug.printTokens(debug.LEVEL_INFO, tokens, True)
+            debug.print_tokens(debug.LEVEL_INFO, tokens, True)
             return None
 
         return rule
     # pylint: enable=R0913,R0914
 
     @staticmethod
-    def get_all_matches(obj, rule, order=Atspi.CollectionSortOrder.CANONICAL):
+    def get_all_matches(
+        obj: Atspi.Accessible,
+        rule: Atspi.MatchRule,
+            order: Atspi.CollectionSortOrder = Atspi.CollectionSortOrder.CANONICAL
+        ) -> list[Atspi.Accessible]:
         """Returns a list of objects matching the specified rule."""
 
         if not AXObject.supports_collection(obj):
+            tokens = ["AXCollection:", obj, "does not implement this interface."]
+            debug.print_tokens(debug.LEVEL_INFO, tokens, True)
             return []
 
         if rule is None:
@@ -115,20 +122,26 @@ class AXCollection:
             # 0 means no limit on the number of results
             # The final argument, traverse, is not supported but is expected.
             matches = Atspi.Collection.get_matches(obj, rule, order, 0, True)
-        except Exception as error:
+        except GLib.GError as error:
             tokens = ["AXCollection: Exception in get_all_matches:", error]
-            debug.printTokens(debug.LEVEL_INFO, tokens, True)
+            debug.print_tokens(debug.LEVEL_INFO, tokens, True)
             return []
 
         msg = f"AXCollection: {len(matches)} match(es) found in {time.time() - start:.4f}s"
-        debug.printMessage(debug.LEVEL_INFO, msg, True)
+        debug.print_message(debug.LEVEL_INFO, msg, True)
         return matches
 
     @staticmethod
-    def get_first_match(obj, rule, order=Atspi.CollectionSortOrder.CANONICAL):
+    def get_first_match(
+        obj: Atspi.Accessible,
+        rule: Atspi.MatchRule,
+        order: Atspi.CollectionSortOrder = Atspi.CollectionSortOrder.CANONICAL
+    ) -> Atspi.Accessible | None:
         """Returns the first object matching the specified rule."""
 
         if not AXObject.supports_collection(obj):
+            tokens = ["AXCollection:", obj, "does not implement this interface."]
+            debug.print_tokens(debug.LEVEL_INFO, tokens, True)
             return None
 
         if rule is None:
@@ -139,15 +152,15 @@ class AXCollection:
             # 1 means limit the number of results to 1
             # The final argument, traverse, is not supported but is expected.
             matches = Atspi.Collection.get_matches(obj, rule, order, 1, True)
-        except Exception as error:
+        except GLib.GError as error:
             tokens = ["AXCollection: Exception in get_first_match:", error]
-            debug.printTokens(debug.LEVEL_INFO, tokens, True)
+            debug.print_tokens(debug.LEVEL_INFO, tokens, True)
             return None
 
         match = None
         if matches:
             match = matches[0]
 
-        msg = f"AXCollection: found {match} in {time.time() - start:.4f}s"
-        debug.printMessage(debug.LEVEL_INFO, msg, True)
+        tokens = ["AXCollection: found", match, f"in {time.time() - start:.4f}s"]
+        debug.print_tokens(debug.LEVEL_INFO, tokens, True)
         return match

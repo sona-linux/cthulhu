@@ -52,6 +52,7 @@ from . import settings
 from . import settings_manager
 from .ax_object import AXObject
 from .ax_utilities import AXUtilities
+from .ax_utilities_relation import AXUtilitiesRelation
 
 # Python 3.10 compatibility:
 try:
@@ -1166,9 +1167,9 @@ class Generator:
             return []
 
         radioGroupLabel = None
-        relation = AXObject.get_relation(obj, Atspi.RelationType.LABELLED_BY)
-        if relation:
-            radioGroupLabel = relation.get_target(0)
+        labelledBy = AXUtilitiesRelation.get_is_labelled_by(obj)
+        if labelledBy:
+            radioGroupLabel = labelledBy[0]
         if radioGroupLabel:
             return [self._script.utilities.displayedText(radioGroupLabel)]
 

@@ -164,7 +164,7 @@ class LearnModePresenter:
             return False
 
         cthulhu_state.activeScript.speakKeyEvent(event)
-        if event.isPrintableKey() and event.getClickCount() == 2 \
+        if event.is_printable_key() and event.get_click_count() == 2 \
            and event.getHandler() is None:
             cthulhu_state.activeScript.phoneticSpellCurrentItem(event.event_string)
 
@@ -238,7 +238,7 @@ class LearnModePresenter:
             bindings[guilabels.KB_GROUP_FLAT_REVIEW] = bound
             items += len(bound)
 
-            bound = script.getObjectNavigator().get_bindings().getBoundBindings()
+            bound = script.get_objectNavigator().get_bindings().getBoundBindings()
             bindings[guilabels.KB_GROUP_OBJECT_NAVIGATION] = bound
             items += len(bound)
 

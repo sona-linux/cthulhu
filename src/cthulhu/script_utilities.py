@@ -65,7 +65,9 @@ from . import settings_manager
 from . import text_attribute_names
 from .ax_object import AXObject
 from .ax_selection import AXSelection
+from .ax_text import AXText
 from .ax_utilities import AXUtilities
+from .ax_utilities_relation import AXUtilitiesRelation
 
 _settingsManager = settings_manager.getManager()
 
@@ -288,7 +290,7 @@ class Utilities:
         def pred(x):
             return AXObject.get_index_in_parent(x) >= 0
 
-        nodes = AXObject.get_relation_targets(obj, Atspi.RelationType.NODE_PARENT_OF, pred)
+        nodes = [x for x in AXUtilitiesRelation.get_is_node_parent_of(obj) if pred(x)]
         tokens = ["SCRIPT UTILITIES:", len(nodes), "child nodes for", obj, "via node-parent-of"]
         debug.printTokens(debug.LEVEL_INFO, tokens, True)
         if nodes:
@@ -303,11 +305,10 @@ class Utilities:
         nodeLevel = self.nodeLevel(obj)
         for i in range(row+1, table.nRows):
             cell = table.getAccessibleAt(i, col)
-            relation = AXObject.get_relation(cell, Atspi.RelationType.NODE_CHILD_OF)
-            if not relation:
+            nodeOf = AXUtilitiesRelation.get_is_node_child_of(cell)
+            if not nodeOf:
                 continue
-
-            nodeOf = relation.get_target(0)
+            nodeOf = nodeOf[0]
             if self.isSameObject(obj, nodeOf):
                 nodes.append(cell)
             elif self.nodeLevel(nodeOf) <= nodeLevel:
@@ -397,11 +398,11 @@ class Utilities:
     def descriptionsForObject(self, obj):
         """Return a list of objects describing obj."""
 
-        descriptions = AXObject.get_relation_targets(obj, Atspi.RelationType.DESCRIBED_BY)
+        descriptions = AXUtilitiesRelation.get_is_described_by(obj)
         if not descriptions:
             return []
 
-        labels = AXObject.get_relation_targets(obj, Atspi.RelationType.LABELLED_BY)
+        labels = AXUtilitiesRelation.get_is_labelled_by(obj)
         if descriptions == labels:
             tokens = ["SCRIPT UTILITIES:", obj,
                       "'s described-by targets are the same as labelled-by targets"]
@@ -417,7 +418,7 @@ class Utilities:
     def detailsForObject(self, obj, textOnly=True):
         """Return a list of objects containing details for obj."""
 
-        details = AXObject.get_relation_targets(obj, Atspi.RelationType.DETAILS)
+        details = AXUtilitiesRelation.get_details(obj)
         if not details and AXUtilities.is_toggle_button(obj) \
             and AXUtilities.is_expanded(obj):
             details = [child for child in AXObject.iter_children(obj)]
@@ -467,9 +468,7 @@ class Utilities:
             return name
 
         if AXObject.supports_text(obj):
-            # We should be able to use -1 for the final offset, but that crashes Nautilus.
-            text = obj.queryText()
-            displayedText = text.getText(0, text.characterCount)
+            displayedText = AXText.get_all_text(obj)
             if self.EMBEDDED_OBJECT_CHARACTER in displayedText:
                 displayedText = None
 
@@ -1429,7 +1428,7 @@ class Utilities:
     def isSwitch(self, obj):
         return False
 
-    def getObjectFromPath(self, path):
+    def get_objectFromPath(self, path):
         start = self._script.app
         rv = None
         for p in path:
@@ -1548,7 +1547,7 @@ class Utilities:
         def isNotAncestor(acc):
             return not AXObject.find_ancestor(obj, lambda x: x == acc)
 
-        result = AXObject.get_relation_targets(obj, Atspi.RelationType.LABELLED_BY)
+        result = AXUtilitiesRelation.get_is_labelled_by(obj)
         return list(filter(isNotAncestor, result))
 
     def linkBasenameToName(self, obj):
@@ -1639,9 +1638,7 @@ class Utilities:
         if not obj:
             return -1
 
-        try:
-            obj.queryText()
-        except NotImplementedError:
+        if not AXObject.supports_text(obj):
             return -1
 
         try:
@@ -1712,10 +1709,8 @@ class Utilities:
         node = obj
         done = False
         while not done:
-            relation = AXObject.get_relation(node, Atspi.RelationType.NODE_CHILD_OF)
-            node = None
-            if relation:
-                node = relation.get_target(0)
+            nodeOf = AXUtilitiesRelation.get_is_node_child_of(node)
+            node = nodeOf[0] if nodeOf else None
 
             # We want to avoid situations where something gives us an
             # infinite cycle of nodes.  Bon Echo has been seen to do
@@ -1843,7 +1838,7 @@ class Utilities:
         if not AXObject.supports_text(obj):
             return False
 
-        return bool(re.search(r"\w+", obj.queryText().getText(0, -1)))
+        return bool(re.search(r"\w+", AXText.get_all_text(obj)))
 
     def getOnScreenObjects(self, root, extents=None):
         if not self.isOnScreen(root, extents):
@@ -2183,8 +2178,11 @@ class Utilities:
         return rv
 
     def getTextBoundingBox(self, obj, start, end):
+        if not AXObject.supports_text(obj):
+            return -1, -1, 0, 0
+
         try:
-            extents = obj.queryText().getRangeExtents(start, end, Atspi.CoordType.SCREEN)
+            extents = Atspi.Text.get_range_extents(obj, start, end, Atspi.CoordType.SCREEN)
         except Exception:
             tokens = ["SCRIPT UTILITIES: Exception getting range extents of", obj]
             debug.printTokens(debug.LEVEL_INFO, tokens, True)
@@ -2251,7 +2249,7 @@ class Utilities:
         def _include(x):
             if not (x and AXObject.get_role(x) in labelRoles):
                 return False
-            if AXObject.get_relations(x):
+            if AXUtilitiesRelation.get_relations(x):
                 return False
             if onlyShowing and not AXUtilities.is_showing(x):
                 return False
@@ -2347,23 +2345,22 @@ class Utilities:
           depending on the direction of selection
         """
 
-        try:
-            text = obj.queryText()
-        except Exception:
+        if not AXObject.supports_text(obj):
             return
 
-        if text.getNSelections() <= 0:
-            caretOffset = text.caretOffset
+        selections = AXText.get_selected_ranges(obj)
+        if not selections:
+            caretOffset = AXText.get_caret_offset(obj)
             startOffset = min(offset, caretOffset)
             endOffset = max(offset, caretOffset)
-            text.addSelection(startOffset, endOffset)
         else:
-            startOffset, endOffset = text.getSelection(0)
+            startOffset, endOffset = selections[0]
             if offset < startOffset:
                 startOffset = offset
             else:
                 endOffset = offset
-            text.setSelection(0, startOffset, endOffset)
+
+        AXText.set_selected_text(obj, startOffset, endOffset)
 
     def findPreviousObject(self, obj):
         """Finds the object before this one."""
@@ -2371,11 +2368,11 @@ class Utilities:
         if not obj or self.isZombie(obj):
             return None
 
-        relation = AXObject.get_relation(obj, Atspi.RelationType.FLOWS_FROM)
-        if relation:
-            return relation.get_target(0)
+        flowsFrom = AXUtilitiesRelation.get_flows_from(obj)
+        if flowsFrom:
+            return flowsFrom[0]
 
-        return AXObject.get_previous_object(obj)
+        return AXUtilities.get_previous_object(obj)
 
     def findNextObject(self, obj):
         """Finds the object after this one."""
@@ -2383,11 +2380,11 @@ class Utilities:
         if not obj or self.isZombie(obj):
             return None
 
-        relation = AXObject.get_relation(obj, Atspi.RelationType.FLOWS_TO)
-        if relation:
-            return relation.get_target(0)
+        flowsTo = AXUtilitiesRelation.get_flows_to(obj)
+        if flowsTo:
+            return flowsTo[0]
 
-        return AXObject.get_next_object(obj)
+        return AXUtilities.get_next_object(obj)
 
     def allSelectedText(self, obj):
         """Get all the text applicable text selections for the given object.
@@ -2441,20 +2438,7 @@ class Utilities:
         the text interface.
         """
 
-        try:
-            text = obj.queryText()
-        except Exception:
-            return []
-
-        rv = []
-        try:
-            nSelections = text.getNSelections()
-        except Exception:
-            nSelections = 0
-        for i in range(nSelections):
-            rv.append(text.getSelection(i))
-
-        return rv
+        return AXText.get_selected_ranges(obj)
 
     def getChildAtOffset(self, obj, offset):
         try:
@@ -2478,7 +2462,7 @@ class Utilities:
             debug.printTokens(debug.LEVEL_INFO, tokens, True)
             return None
 
-        child = hyperlink.getObject(0)
+        child = hyperlink.get_object(0)
         tokens = ["SCRIPT UTILITIES: Hyperlink object at index", index, "for", obj, "is", child]
         debug.printTokens(debug.LEVEL_INFO, tokens, True)
         if offset != hyperlink.startIndex:
@@ -2547,16 +2531,14 @@ class Utilities:
             # some accessible text (as opposed to an imagemap link).
             #
             parent = AXObject.get_parent(obj)
-            try:
-                parent.queryText()
+            if AXObject.supports_text(parent):
                 offset = hyperlink.startIndex
-            except Exception:
+            else:
                 tokens = ["SCRIPT UTILITIES: Exception getting startIndex for",
                           obj, "in parent", parent]
                 debug.printTokens(debug.LEVEL_INFO, tokens, True)
-            else:
-                tokens = ["SCRIPT UTILITIES: startIndex of", obj, f"is {offset}"]
-                debug.printTokens(debug.LEVEL_INFO, tokens, True)
+            tokens = ["SCRIPT UTILITIES: startIndex of", obj, f"is {offset}"]
+            debug.printTokens(debug.LEVEL_INFO, tokens, True)
 
         return offset
 
@@ -2567,20 +2549,14 @@ class Utilities:
         - obj: the Accessible object.
         """
 
-        try:
-            text = obj.queryText()
-        except Exception:
+        if not AXObject.supports_text(obj):
             return
 
-        for i in range(text.getNSelections()):
-            text.removeSelection(i)
+        for i in range(AXText._get_n_selections(obj)):
+            AXText._remove_selection(obj, i)
 
     def containsOnlyEOCs(self, obj):
-        try:
-            string = obj.queryText().getText(0, -1)
-        except Exception:
-            return False
-
+        string = AXText.get_all_text(obj)
         return string and not re.search(r"[^\ufffc]", string)
 
     def expandEOCs(self, obj, startOffset=0, endOffset=-1):
@@ -2657,11 +2633,10 @@ class Utilities:
         return False
 
     def getCharacterAtOffset(self, obj, offset=None):
-        text = self.queryNonEmptyText(obj)
-        if text:
+        if AXObject.supports_text(obj):
             if offset is None:
-                offset = text.caretOffset
-            return text.getText(offset, offset + 1)
+                offset = AXText.get_caret_offset(obj)
+            return AXText.get_substring(obj, offset, offset + 1)
 
         return ""
 
@@ -2673,17 +2648,12 @@ class Utilities:
         - obj: an accessible object
         """
 
-        try:
-            text = obj.queryText()
-            charCount = text.characterCount
-        except NotImplementedError:
-            pass
-        except Exception:
-            tokens = ["SCRIPT UTILITIES: Exception getting character count of", obj]
-            debug.printTokens(debug.LEVEL_INFO, tokens, True)
-        else:
-            if charCount:
-                return text
+        if not AXObject.supports_text(obj):
+            return None
+
+        charCount = AXText.get_character_count(obj)
+        if charCount:
+            return obj
 
         return None
 
@@ -2700,7 +2670,7 @@ class Utilities:
         if AXUtilities.is_password_text(event.source):
             text = self.queryNonEmptyText(event.source)
             if text:
-                string = text.getText(0, -1)
+                string = AXText.get_all_text(event.source)
                 if string:
                     tokens = ["HACK: Returning last char in '", string, "'"]
                     debug.printTokens(debug.LEVEL_INFO, tokens, True)
@@ -2722,31 +2692,24 @@ class Utilities:
 
         textContents = ""
         startOffset = endOffset = 0
-        try:
-            textObj = obj.queryText()
-        except Exception:
-            nSelections = 0
-        else:
-            nSelections = textObj.getNSelections()
-
-        for i in range(0, nSelections):
-            [startOffset, endOffset] = textObj.getSelection(i)
-            if startOffset == endOffset:
+        for start, end in AXText.get_selected_ranges(obj):
+            if start == end:
                 continue
-            selectedText = self.expandEOCs(obj, startOffset, endOffset)
-            if i > 0:
+            selectedText = self.expandEOCs(obj, start, end)
+            if textContents:
                 textContents += " "
             textContents += selectedText
+            if startOffset == endOffset == 0:
+                startOffset = start
+            endOffset = end
 
         return [textContents, startOffset, endOffset]
 
     def getCaretContext(self):
         obj = cthulhu_state.locusOfFocus
-        try:
-            offset = obj.queryText().caretOffset
-        except NotImplementedError:
-            offset = 0
-        except Exception:
+        if AXObject.supports_text(obj):
+            offset = AXText.get_caret_offset(obj)
+        else:
             offset = -1
 
         return obj, offset
@@ -2766,12 +2729,7 @@ class Utilities:
         - obj: Given accessible object.
         - offset: Offset to hich to set the caret.
         """
-        try:
-            texti = obj.queryText()
-        except Exception:
-            return None
-
-        texti.setCaretOffset(offset)
+        AXText.set_caret_offset(obj, offset)
 
     def substring(self, obj, startOffset, endOffset):
         """Returns the substring of the given object's text specialization.
@@ -2783,12 +2741,7 @@ class Utilities:
           of -1 means the last character
         """
 
-        try:
-            text = obj.queryText()
-        except Exception:
-            return ""
-
-        return text.getText(startOffset, endOffset)
+        return AXText.get_substring(obj, startOffset, endOffset)
 
     def getAppNameForAttribute(self, attribName):
         """Converts the given Atk attribute name into the application's
@@ -2824,13 +2777,11 @@ class Utilities:
 
     def getAllTextAttributesForObject(self, obj, startOffset=0, endOffset=-1):
         """Returns a list of (start, end, attrsDict) tuples for obj."""
-        try:
-            text = obj.queryText()
-        except Exception:
+        if not AXObject.supports_text(obj):
             return []
 
         if endOffset == -1:
-            endOffset = text.characterCount
+            endOffset = AXText.get_character_count(obj)
 
         tokens = ["SCRIPT UTILITIES: Getting text attributes for", obj,
                   f"chars: {startOffset}-{endOffset}"]
@@ -2840,17 +2791,10 @@ class Utilities:
         rv = []
         offset = startOffset
         while offset < endOffset:
-            try:
-                attrList, start, end = text.getAttributeRun(offset)
-                tokens = [f"SCRIPT UTILITIES: At {offset}:", attrList, f"({start}, {end})"]
-                debug.printTokens(debug.LEVEL_INFO, tokens, True)
-            except Exception as error:
-                msg = f"SCRIPT UTILITIES: Exception getting attributes at {offset}: {error}"
-                debug.printMessage(debug.LEVEL_INFO, msg, True)
-                return rv
-
-            attrDict = dict([attr.split(':', 1) for attr in attrList])
-            rv.append((max(start, offset), end, attrDict))
+            attrs, start, end = AXText.get_text_attributes_at_offset(obj, offset)
+            tokens = [f"SCRIPT UTILITIES: At {offset}:", attrs, f"({start}, {end})"]
+            debug.printTokens(debug.LEVEL_INFO, tokens, True)
+            rv.append((max(start, offset), end, attrs))
             offset = max(end, offset + 1)
 
         endTime = time.time()
@@ -2873,27 +2817,14 @@ class Utilities:
         supprt the text attribute.
         """
 
-        rv = {}
-        try:
-            text = acc.queryText()
-        except Exception:
-            return rv, 0, 0
-
-        if get_defaults:
-            stringAndDict = self.stringToKeysAndDict(text.getDefaultAttributes())
-            rv.update(stringAndDict[1])
+        if not AXObject.supports_text(acc):
+            return {}, 0, 0
 
         if offset is None:
-            offset = text.caretOffset
+            offset = AXText.get_caret_offset(acc)
 
-        attrString, start, end = text.getAttributes(offset)
-        stringAndDict = self.stringToKeysAndDict(attrString)
-        rv.update(stringAndDict[1])
-
-        start = min(start, offset)
-        end = max(end, offset + 1)
-
-        return rv, start, end
+        attrs, start, end = AXText.get_text_attributes_at_offset(acc, offset)
+        return attrs, min(start, offset), max(end, offset + 1)
 
     def localizeTextAttribute(self, key, value):
         if key == "weight" and (value == "bold" or int(value) > 400):
@@ -3310,7 +3241,7 @@ class Utilities:
             if not self.lastInputEventWasPrintableKey():
                 return False
 
-            string = event.source.queryText().getText(0, -1)
+            string = AXText.get_all_text(event.source)
             if string.endswith(event.any_data):
                 selection, start, end = self.selectedText(event.source)
                 if selection == event.any_data:
@@ -3607,7 +3538,7 @@ class Utilities:
     def getLineContentsAtOffset(self, obj, offset, layoutMode=True, useCache=True):
         return []
 
-    def getObjectContentsAtOffset(self, obj, offset=0, useCache=True):
+    def get_objectContentsAtOffset(self, obj, offset=0, useCache=True):
         return []
 
     def previousContext(self, obj=None, offset=-1, skipSpace=False):
@@ -3626,7 +3557,7 @@ class Utilities:
         offset = 0
         text = self.queryNonEmptyText(root)
         if text:
-            offset = text.characterCount - 1
+            offset = AXText.get_character_count(root) - 1
 
         return root, offset
 
@@ -4218,7 +4149,7 @@ class Utilities:
             if not self.containsPoint(child, x, y, coordType):
                 continue
             if self.queryNonEmptyText(child):
-                string = child.queryText().getText(0, -1)
+                string = AXText.get_all_text(child)
                 if re.search(r"[^\ufffc\s]", string):
                     candidates.append(child)
                     if AXUtilities.is_showing(child):
@@ -4242,18 +4173,16 @@ class Utilities:
         if not AXObject.supports_text(obj):
             return False
 
-        text = obj.queryText()
-        string = text.getText(0, -1)
+        string = AXText.get_all_text(obj)
         chunks = list(filter(lambda x: x.strip(), string.split("\n\n")))
         return len(chunks) > 1
 
     def getWordAtOffsetAdjustedForNavigation(self, obj, offset=None):
-        try:
-            text = obj.queryText()
-            if offset is None:
-                offset = text.caretOffset
-        except Exception:
+        if not AXObject.supports_text(obj):
             return "", 0, 0
+
+        if offset is None:
+            offset = AXText.get_caret_offset(obj)
 
         word, start, end = self.getWordAtOffset(obj, offset)
         prevObj, prevOffset = self._script.pointOfReference.get(
@@ -4272,7 +4201,7 @@ class Utilities:
                 start = prevOffset
                 end = offset
 
-            word = text.getText(start, end)
+            word = AXText.get_substring(obj, start, end)
             debugString = word.replace("\n", "\\n")
             msg = (
                 f"SCRIPT UTILITIES: Adjusted word at offset {offset} for ongoing word nav is "
@@ -4306,11 +4235,11 @@ class Utilities:
             # If the character to the left of our present position is neither a space, nor
             # an alphanumeric character, then suspect that character is a navigation boundary
             # where we would have landed before via the native next word command.
-            lastChar = text.getText(offset - 1, offset)
+            lastChar = AXText.get_substring(obj, offset - 1, offset)
             if not (lastChar.isspace() or lastChar.isalnum()):
                 start = offset - 1
 
-        word = text.getText(start, end)
+        word = AXText.get_substring(obj, start, end)
 
         # We only want to present the newline character when we cross a boundary moving from one
         # word to another. If we're in the same word, strip it out.
@@ -4319,9 +4248,9 @@ class Utilities:
                 start += 1
             elif word.endswith("\n"):
                 end -= 1
-            word = text.getText(start, end)
+            word = AXText.get_substring(obj, start, end)
 
-        word = text.getText(start, end)
+        word = AXText.get_substring(obj, start, end)
         debugString = word.replace("\n", "\\n")
         msg = (
             f"SCRIPT UTILITIES: Adjusted word at offset {offset} for new word nav is "
@@ -4331,14 +4260,13 @@ class Utilities:
         return word, start, end
 
     def getWordAtOffset(self, obj, offset=None):
-        try:
-            text = obj.queryText()
-            if offset is None:
-                offset = text.caretOffset
-        except Exception:
+        if not AXObject.supports_text(obj):
             return "", 0, 0
 
-        word, start, end = text.getTextAtOffset(offset, Atspi.TextBoundaryType.WORD_START)
+        if offset is None:
+            offset = AXText.get_caret_offset(obj)
+
+        word, start, end = AXText.get_word_at_offset(obj, offset)
         debugString = word.replace("\n", "\\n")
         msg = (
             f"SCRIPT UTILITIES: Word at offset {offset} is "
@@ -4359,18 +4287,46 @@ class Utilities:
             boundary = Atspi.TextBoundaryType.LINE_START
 
         x, y = self._adjustPointForObj(obj, x, y, coordType)
-        offset = text.getOffsetAtPoint(x, y, coordType)
-        if not 0 <= offset < text.characterCount:
+        try:
+            offset = Atspi.Text.get_offset_at_point(obj, x, y, coordType)
+        except Exception:
             return "", 0, 0
 
-        string, start, end = text.getTextAtOffset(offset, boundary)
+        if not 0 <= offset < AXText.get_character_count(obj):
+            return "", 0, 0
+
+        if boundary == Atspi.TextBoundaryType.CHAR:
+            string, start, end = AXText.get_character_at_offset(obj, offset)
+        elif boundary == Atspi.TextBoundaryType.WORD_START:
+            string, start, end = AXText.get_word_at_offset(obj, offset)
+        elif boundary == Atspi.TextBoundaryType.LINE_START:
+            string, start, end = AXText.get_line_at_offset(obj, offset)
+        elif boundary == Atspi.TextBoundaryType.SENTENCE_START:
+            string, start, end = AXText.get_sentence_at_offset(obj, offset)
+        elif boundary == Atspi.TextBoundaryType.PARAGRAPH_START:
+            string, start, end = AXText.get_paragraph_at_offset(obj, offset)
+        else:
+            try:
+                result = Atspi.Text.get_string_at_offset(obj, offset, boundary)
+            except Exception:
+                return "", 0, 0
+            if result is None:
+                return "", 0, 0
+            string = result.content
+            start = result.start_offset
+            end = result.end_offset
+
         if not string:
             return "", start, end
 
         if boundary == Atspi.TextBoundaryType.WORD_START and not string.strip():
             return "", 0, 0
 
-        extents = text.getRangeExtents(start, end, coordType)
+        try:
+            extents = Atspi.Text.get_range_extents(obj, start, end, coordType)
+        except Exception:
+            return "", 0, 0
+
         if not self.containsRegion(extents, (x, y, 1, 1)) and string != "\n":
             return "", 0, 0
 
@@ -4636,13 +4592,13 @@ class Utilities:
         return replicant
 
     def getFunctionalChildCount(self, obj):
-        relation = AXObject.get_relation(obj, Atspi.RelationType.NODE_PARENT_OF)
-        if relation:
-            return relation.get_n_targets()
+        nodeParents = AXUtilitiesRelation.get_is_node_parent_of(obj)
+        if nodeParents:
+            return len(nodeParents)
         return AXObject.get_child_count(obj)
 
     def getFunctionalChildren(self, obj, sibling=None):
-        result = AXObject.get_relation_targets(obj, Atspi.RelationType.NODE_PARENT_OF)
+        result = AXUtilitiesRelation.get_is_node_parent_of(obj)
         if result:
             return result
         if self.isDescriptionListTerm(sibling):
@@ -4652,9 +4608,9 @@ class Utilities:
         return [x for x in AXObject.iter_children(obj)]
 
     def getFunctionalParent(self, obj):
-        relation = AXObject.get_relation(obj, Atspi.RelationType.NODE_CHILD_OF)
-        if relation:
-            return relation.get_target(0)
+        nodeChildren = AXUtilitiesRelation.get_is_node_child_of(obj)
+        if nodeChildren:
+            return nodeChildren[0]
         return AXObject.get_parent(obj)
 
     def getPositionAndSetSize(self, obj, **args):
@@ -4741,16 +4697,12 @@ class Utilities:
         return start, end, string
 
     def updateCachedTextSelection(self, obj):
-        try:
-            text = obj.queryText()
-        except NotImplementedError:
+        if not AXObject.supports_text(obj):
             tokens = ["SCRIPT UTILITIES:", obj, "doesn't implement AtspiText"]
             debug.printTokens(debug.LEVEL_INFO, tokens, True)
             text = None
-        except Exception:
-            tokens = ["SCRIPT UTILITIES: Exception querying text interface for", obj]
-            debug.printTokens(debug.LEVEL_INFO, tokens, True)
-            text = None
+        else:
+            text = obj
 
         if self._script.pointOfReference.get('entireDocumentSelected'):
             selectedText, selectedStart, selectedEnd = self.allSelectedText(obj)
@@ -4771,14 +4723,9 @@ class Utilities:
         # selections in a single accessible object.
         start, end, string = 0, 0, ''
         if text:
-            try:
-                start, end = text.getSelection(0)
-            except Exception:
-                tokens = ["SCRIPT UTILITIES: Exception getting selected text for", obj]
-                debug.printTokens(debug.LEVEL_INFO, tokens, True)
-                start = end = 0
-            if start != end:
-                string = text.getText(start, end)
+            string, start, end = AXText.get_selected_text(obj)
+            if string:
+                string = self.expandEOCs(obj, start, end)
 
         tokens = ["SCRIPT UTILITIES: New selection for", obj, f"is '{string}' ({start}, {end})"]
         debug.printTokens(debug.LEVEL_INFO, tokens, True)
@@ -4843,7 +4790,7 @@ class Utilities:
         if not isinstance(event, input_event.KeyboardEvent):
             return False
 
-        return event.isPrintableKey()
+        return event.is_printable_key()
 
     def lastInputEventWasCommand(self):
         keyString, mods = self.lastKeyAndModifiers()
@@ -5484,9 +5431,8 @@ class Utilities:
                     self.handleTextSelectionChange(child, False)
 
         speakMessage = speakMessage and not _settingsManager.getSetting('onlySpeakDisplayedText')
-        text = obj.queryText()
         for start, end, message in changes:
-            string = text.getText(start, end)
+            string = AXText.get_substring(obj, start, end)
             endsWithChild = string.endswith(self.EMBEDDED_OBJECT_CHARACTER)
             if endsWithChild:
                 end -= 1
@@ -5600,19 +5546,11 @@ class Utilities:
             debug.printMessage(debug.LEVEL_INFO, msg, True)
             return False
 
-        def isOld(target):
-            return target == oldLocusOfFocus
-
-        def isNew(target):
-            return target == newLocusOfFocus
-
-        if AXObject.get_relation_targets(newLocusOfFocus,
-                                         Atspi.RelationType.CONTROLLER_FOR, isOld):
+        if oldLocusOfFocus in AXUtilitiesRelation.get_is_controller_for(newLocusOfFocus):
             msg += "new locusOfFocus controls old locusOfFocus"
             debug.printMessage(debug.LEVEL_INFO, msg, True)
             return False
-        if AXObject.get_relation_targets(oldLocusOfFocus,
-                                         Atspi.RelationType.CONTROLLER_FOR, isNew):
+        if newLocusOfFocus in AXUtilitiesRelation.get_is_controller_for(oldLocusOfFocus):
             msg += "old locusOfFocus controls new locusOfFocus"
             debug.printMessage(debug.LEVEL_INFO, msg, True)
             return False

@@ -45,7 +45,9 @@ import cthulhu.cthulhu_state as cthulhu_state
 import cthulhu.script_utilities as script_utilities
 from cthulhu.ax_object import AXObject
 from cthulhu.ax_selection import AXSelection
+from cthulhu.ax_text import AXText
 from cthulhu.ax_utilities import AXUtilities
+from cthulhu.ax_utilities_relation import AXUtilitiesRelation
 
 
 #############################################################################
@@ -330,16 +332,12 @@ class Utilities(script_utilities.Utilities):
 
     @staticmethod
     def _flowsFromOrToSelection(obj):
-        relationSet = AXObject.get_relations(obj)
+        relationSet = AXUtilitiesRelation.get_relations(obj)
         flows = [Atspi.RelationType.FLOWS_FROM, Atspi.RelationType.FLOWS_TO]
         relations = filter(lambda r: r.getRelationType() in flows, relationSet)
         targets = [r.getTarget(0) for r in relations]
         for target in targets:
-            try:
-                nSelections = target.queryText().getNSelections()
-            except Exception:
-                return False
-            if nSelections:
+            if AXText.get_selected_ranges(target):
                 return True
 
         return False
@@ -494,11 +492,7 @@ class Utilities(script_utilities.Utilities):
 
         if event.type.startswith("focus:"):
             if lastKey == "Return":
-                try:
-                    charCount = event.source.queryText().characterCount
-                except Exception:
-                    charCount = 0
-                return charCount > 0
+                return AXText.get_character_count(event.source) > 0
 
         return False
 
@@ -598,9 +592,7 @@ class Utilities(script_utilities.Utilities):
         return AXSelection.get_selected_children(obj)
 
     def getFirstCaretPosition(self, obj):
-        try:
-            obj.queryText()
-        except Exception:
+        if not AXObject.supports_text(obj):
             if AXObject.get_child_count(obj):
                 return self.getFirstCaretPosition(AXObject.get_child(obj, 0))
 

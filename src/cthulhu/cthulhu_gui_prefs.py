@@ -2361,7 +2361,7 @@ class CthulhuSetupGUI(cthulhu_gtkbuilder.GtkBuilderWrapper):
             svKeyBindings = self.script.getSpeechAndVerbosityManager().get_bindings()
             dtKeyBindings = self.script.getDateAndTimePresenter().get_bindings()
             bmKeyBindings = self.script.getBookmarks().get_bindings()
-            onKeyBindings = self.script.getObjectNavigator().get_bindings()
+            onKeyBindings = self.script.get_objectNavigator().get_bindings()
             lmKeyBindings = self.script.getLearnModePresenter().get_bindings()
             mrKeyBindings = self.script.getMouseReviewer().get_bindings()
             acKeyBindings = self.script.getActionPresenter().get_bindings()

@@ -68,7 +68,7 @@ class Script(gtk.Script):
 
         return self.spellcheck.getPreferencesFromGUI()
 
-    def locusOfFocusChanged(self, event, oldFocus, newFocus):
+    def locus_of_focus_changed(self, event, oldFocus, newFocus):
         """Handles changes of focus of interest to the script."""
 
         if self.spellcheck.isSuggestionsItem(newFocus):
@@ -78,7 +78,7 @@ class Script(gtk.Script):
             self.spellcheck.presentSuggestionListItem(includeLabel=includeLabel)
             return
 
-        super().locusOfFocusChanged(event, oldFocus, newFocus)
+        super().locus_of_focus_changed(event, oldFocus, newFocus)
 
     def onActiveDescendantChanged(self, event):
         """Callback for object:active-descendant-changed accessibility events."""

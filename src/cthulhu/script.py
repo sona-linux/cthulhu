@@ -36,7 +36,7 @@ script manager.
 This Script class is not intended to be instantiated directly.
 Instead, it is expected that subclasses of the Script class will be
 created in their own module.  The module defining the Script subclass
-is also required to have a 'getScript(app)' method that returns an
+is also required to have a 'get_script(app)' method that returns an
 instance of the Script subclass.  See default.py for an example."""
 
 __id__        = "$Id$"
@@ -79,7 +79,7 @@ from . import where_am_i_presenter
 from .ax_object import AXObject
 
 _eventManager = event_manager.getManager()
-_scriptManager = script_manager.getManager()
+_scriptManager = script_manager.get_manager()
 _settingsManager = settings_manager.getManager()
 
 class Script:
@@ -119,11 +119,11 @@ class Script:
         self.flatReviewPresenter = self.getFlatReviewPresenter()
         self.speechAndVerbosityManager = self.getSpeechAndVerbosityManager()
         self.dateAndTimePresenter = self.getDateAndTimePresenter()
-        self.objectNavigator = self.getObjectNavigator()
+        self.objectNavigator = self.get_objectNavigator()
         self.whereAmIPresenter = self.getWhereAmIPresenter()
         self.learnModePresenter = self.getLearnModePresenter()
         self.mouseReviewer = self.getMouseReviewer()
-        self.eventSynthesizer = self.getEventSynthesizer()
+        self.eventSynthesizer = self.get_event_synthesizer()
         self.actionPresenter = self.getActionPresenter()
 
         self.chat = self.getChat()
@@ -292,7 +292,7 @@ class Script:
     def getDateAndTimePresenter(self):
         return date_and_time_presenter.getPresenter()
 
-    def getObjectNavigator(self):
+    def get_objectNavigator(self):
         return object_navigator.getNavigator()
 
     def getSpeechAndVerbosityManager(self):
@@ -310,8 +310,8 @@ class Script:
     def getMouseReviewer(self):
         return mouse_review.getReviewer()
 
-    def getEventSynthesizer(self):
-        return ax_event_synthesizer.getSynthesizer()
+    def get_event_synthesizer(self):
+        return ax_event_synthesizer.get_synthesizer()
 
     def useStructuralNavigationModel(self, debugOutput=True):
         """Returns True if we should use structural navigation. Most
@@ -598,7 +598,7 @@ class Script:
 
         return consumed
 
-    def locusOfFocusChanged(self, event, oldLocusOfFocus, newLocusOfFocus):
+    def locus_of_focus_changed(self, event, oldLocusOfFocus, newLocusOfFocus):
         """Called when the visual object with focus changes.
 
         The primary purpose of this method is to present locus of focus

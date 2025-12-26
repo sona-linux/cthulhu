@@ -57,7 +57,7 @@ try:
 except Exception:
     _proxy = None
 
-_scriptManager = script_manager.getManager()
+_scriptManager = script_manager.get_manager()
 
 class SettingsManager(object):
     """Settings backend manager. This class manages cthulhu user's settings
