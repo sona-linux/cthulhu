@@ -43,12 +43,13 @@ gi.require_version("Gtk", "3.0")
 from gi.repository import Gdk, GLib, Gtk
 
 from . import cmdnames
+from . import dbus_service
 from . import debug
+from . import focus_manager
 from . import guilabels
 from . import input_event
 from . import keybindings
 from . import messages
-from . import cthulhu
 from . import cthulhu_state
 from . import script_manager
 from .ax_object import AXObject
@@ -121,16 +122,21 @@ class ActionList(Gtk.Window):
 
     def populate_actions(self, actions: list[str]) -> None:
         """Populates the list with accessible actions."""
-        
-        self._actions = actions
+
+        if isinstance(actions, dict):
+            items = list(actions.items())
+        else:
+            items = [(action, action) for action in actions]
+
+        self._actions = [name for name, _label in items]
         
         # Clear existing items
         for child in self._listbox.get_children():
             self._listbox.remove(child)
 
         # Add actions to list
-        for action in actions:
-            label = Gtk.Label(label=action)
+        for _action, label_text in items:
+            label = Gtk.Label(label=label_text)
             label.set_xalign(0.0)  # Left align
             label.set_margin_left(10)
             label.set_margin_right(10)
@@ -162,6 +168,11 @@ class ActionPresenter:
         # Initialize handlers
         self._handlers = self.get_handlers(True)
         # _bindings will be initialized lazily in get_bindings()
+
+        msg = "ACTION PRESENTER: Registering D-Bus commands."
+        debug.printMessage(debug.LEVEL_INFO, msg, True)
+        controller = dbus_service.get_remote_controller()
+        controller.register_decorated_module("ActionPresenter", self)
 
     def get_handlers(self, refresh: bool = False) -> dict:
         """Returns a dictionary of input event handlers."""
@@ -226,9 +237,28 @@ class ActionPresenter:
         script = script_manager.get_manager().get_script(app, self._obj)
         script_manager.get_manager().set_active_script(script, reason)
 
-        # Update Cthulhu state
-        cthulhu_state.activeWindow = self._window
-        cthulhu_state.locusOfFocus = self._obj
+        manager = focus_manager.get_manager()
+        manager.clear_state(reason)
+        manager.set_active_window(self._window)
+        manager.set_locus_of_focus(None, self._obj)
+
+    def _present_message(self, script, full_message, brief_message=None, notify_user=True) -> None:
+        """Presents a message using the provided script or the active script."""
+
+        if not notify_user:
+            return
+
+        if script is not None:
+            script.presentMessage(full_message, brief_message)
+            return
+
+        active_script = cthulhu_state.activeScript
+        if active_script is not None:
+            active_script.presentMessage(full_message, brief_message)
+            return
+
+        msg = "ACTION PRESENTER: Unable to present message (no script)."
+        debug.printMessage(debug.LEVEL_INFO, msg, True)
 
     def _clear_gui_and_restore_focus(self) -> None:
         """Clears the GUI reference and then restores focus."""
@@ -252,7 +282,7 @@ class ActionPresenter:
         # Use idle_add for asynchronous destruction to allow action to complete
         GLib.idle_add(self._gui.destroy)
 
-    def present_with_time(self, obj, start_time: float) -> bool:
+    def present_with_time(self, obj, start_time: float, script=None, notify_user=True) -> bool:
         """Presents accessible actions for the given object with timing."""
 
         try:
@@ -264,28 +294,36 @@ class ActionPresenter:
                 return False
 
             if obj is None:
-                debug.printMessage(debug.LEVEL_INFO, "ACTION PRESENTER: obj is None, using locusOfFocus", True)
-                obj = cthulhu_state.locusOfFocus
-
-            if obj is None:
-                debug.printMessage(debug.LEVEL_INFO, "ACTION PRESENTER: No object found, presenting NO_ACCESSIBLE_ACTIONS", True)
-                full_message = messages.NO_ACCESSIBLE_ACTIONS
-                cthulhu.presentMessage(full_message)
-                return False
+                msg = "ACTION PRESENTER: No object found, presenting LOCATION_NOT_FOUND"
+                debug.printMessage(debug.LEVEL_INFO, msg, True)
+                full_message = messages.LOCATION_NOT_FOUND_FULL
+                brief_message = messages.LOCATION_NOT_FOUND_BRIEF
+                self._present_message(script, full_message, brief_message, notify_user)
+                return True
 
             debug.printMessage(debug.LEVEL_INFO, f"ACTION PRESENTER: Getting actions for object: {obj}", True)
-            actions = AXObject.get_action_names(obj)
-            debug.printMessage(debug.LEVEL_INFO, f"ACTION PRESENTER: Found {len(actions) if actions else 0} actions: {actions}", True)
+            actions = {}
+            for i in range(AXObject.get_n_actions(obj)):
+                name = AXObject.get_action_name(obj, i)
+                if not name:
+                    continue
+                localized_name = AXObject.get_action_localized_name(obj, i)
+                description = AXObject.get_action_description(obj, i)
+                actions[name] = localized_name or description or name
+
+            debug.printMessage(debug.LEVEL_INFO, f"ACTION PRESENTER: Found {len(actions)} actions: {actions}", True)
             
             if not actions:
-                debug.printMessage(debug.LEVEL_INFO, "ACTION PRESENTER: No actions found, presenting NO_ACCESSIBLE_ACTIONS", True)
-                full_message = messages.NO_ACCESSIBLE_ACTIONS
-                cthulhu.presentMessage(full_message)
-                return False
+                msg = "ACTION PRESENTER: No actions found, presenting NO_ACTIONS_FOUND_ON"
+                debug.printMessage(debug.LEVEL_INFO, msg, True)
+                name = AXObject.get_name(obj) or AXUtilities.get_localized_role_name(obj)
+                full_message = messages.NO_ACTIONS_FOUND_ON % name
+                self._present_message(script, full_message, notify_user=notify_user)
+                return True
 
             debug.printMessage(debug.LEVEL_INFO, "ACTION PRESENTER: Creating GUI", True)
             self._obj = obj
-            self._window = cthulhu_state.activeWindow
+            self._window = focus_manager.get_manager().get_active_window()
 
             self._gui = ActionList(self)
             self._gui.populate_actions(actions)
@@ -298,7 +336,13 @@ class ActionPresenter:
             debug.printMessage(debug.LEVEL_INFO, f"ACTION PRESENTER: Traceback: {traceback.format_exc()}", True)
             return False
 
-    def show_actions_list(self, script: script.Script = None, input_event: input_event.InputEvent = None) -> bool:
+    @dbus_service.command
+    def show_actions_list(
+        self,
+        script: script.Script = None,
+        input_event: input_event.InputEvent = None,
+        notify_user: bool = True
+    ) -> bool:
         """Shows the accessible actions list."""
 
         try:
@@ -306,12 +350,19 @@ class ActionPresenter:
             debug.printMessage(debug.LEVEL_INFO, msg, True)
 
             start_time = time.time()
-            
-            # Get object from input event if available, otherwise let present_with_time handle it
-            obj = input_event.get_object() if input_event else None
+
+            obj = None
+            if input_event is not None:
+                obj = input_event.get_object()
             debug.printMessage(debug.LEVEL_INFO, f"ACTION PRESENTER: Object from input_event: {obj}", True)
-            
-            result = self.present_with_time(obj, start_time)
+
+            if obj is None:
+                manager = focus_manager.get_manager()
+                _mode, obj = manager.get_active_mode_and_object_of_interest()
+                if obj is None:
+                    obj = manager.get_locus_of_focus()
+
+            result = self.present_with_time(obj, start_time, script, notify_user)
             debug.printMessage(debug.LEVEL_INFO, f"ACTION PRESENTER: show_actions_list returning: {result}", True)
             return result
         except Exception as e:

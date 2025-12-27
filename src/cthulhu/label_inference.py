@@ -31,11 +31,9 @@ __date__      = "$Date$"
 __copyright__ = "Copyright (C) 2011-2013 Igalia, S.L."
 __license__   = "LGPL"
 
-import gi
-gi.require_version("Atspi", "2.0")
-from gi.repository import Atspi
-
 from . import debug
+from .ax_component import AXComponent
+from .ax_hypertext import AXHypertext
 from .ax_object import AXObject
 from .ax_table import AXTable
 from .ax_text import AXText
@@ -80,7 +78,9 @@ class LabelInference:
             result, objects = self.inferFromTextLeft(obj)
             debug.printMessage(debug.LEVEL_INFO, f"LABEL INFERENCE: Text Left: '{result}'", True)
         if not result or self._preferRight(obj):
-            result, objects = self.inferFromTextRight(obj) or result
+            rightResult = self.inferFromTextRight(obj)
+            if rightResult[0] is not None:
+                result, objects = rightResult
             debug.printMessage(debug.LEVEL_INFO, f"LABEL INFERENCE: Text Right: '{result}'", True)
         if not result:
             result, objects = self.inferFromTable(obj)
@@ -153,16 +153,11 @@ class LabelInference:
             return False
 
         def isMatch(x):
-            return x is not None \
-                  and not self._script.utilities.isStaticTextLeaf(x) \
-                  and not AXUtilities.is_link(x)
+            return AXUtilities.is_web_element(x) and not AXUtilities.is_link(x)
 
-        children = [child for child in AXObject.iter_children(obj, isMatch)]
+        children = list(AXObject.iter_children(obj, isMatch))
         if len(children) > 1:
             return False
-
-        if not AXObject.supports_text(obj):
-            return True
 
         string = AXText.get_all_text(obj).strip()
         if string.count(self._script.EMBEDDED_OBJECT_CHARACTER) > 1:
@@ -191,19 +186,7 @@ class LabelInference:
         if rv is not None:
             return rv
 
-        widgetRoles = [Atspi.Role.CHECK_BOX,
-                       Atspi.Role.RADIO_BUTTON,
-                       Atspi.Role.TOGGLE_BUTTON,
-                       Atspi.Role.COMBO_BOX,
-                       Atspi.Role.LIST,
-                       Atspi.Role.LIST_BOX,
-                       Atspi.Role.MENU,
-                       Atspi.Role.MENU_ITEM,
-                       Atspi.Role.ENTRY,
-                       Atspi.Role.PASSWORD_TEXT,
-                       Atspi.Role.PUSH_BUTTON]
-
-        isWidget = AXObject.get_role(obj) in widgetRoles
+        isWidget = AXUtilities.is_widget(obj) or AXUtilities.is_menu_related(obj)
         if not isWidget and AXUtilities.is_editable(obj):
             isWidget = True
 
@@ -223,30 +206,15 @@ class LabelInference:
             return rv
 
         extents = 0, 0, 0, 0
-        text = self._script.utilities.queryNonEmptyText(obj)
-        if text and not AXUtilities.is_text_input(obj):
+        if AXObject.supports_text(obj) and not AXUtilities.is_text_input(obj):
             if endOffset == -1:
                 endOffset = AXText.get_character_count(obj)
-
-            try:
-                extents = Atspi.Text.get_range_extents(
-                    obj, startOffset, endOffset, Atspi.CoordType.SCREEN)
-            except Exception:
-                tokens = ["LABEL INFERENCE: Exception getting character count for", obj]
-                debug.printTokens(debug.LEVEL_INFO, tokens, True)
-                return extents
+            rect = AXText.get_range_rect(obj, startOffset, endOffset)
+            extents = rect.x, rect.y, rect.width, rect.height
 
         if not (extents[2] and extents[3]):
-            if not AXObject.supports_component(obj):
-                tokens = ["LABEL INFERENCE:", obj, "does not support the component interface"]
-                debug.printTokens(debug.LEVEL_INFO, tokens, True)
-            else:
-                try:
-                    ext = Atspi.Component.get_extents(obj, Atspi.CoordType.SCREEN)
-                    extents = ext.x, ext.y, ext.width, ext.height
-                except Exception:
-                    tokens = ["LABEL INFERENCE: Exception getting extents for", obj]
-                    debug.printTokens(debug.LEVEL_INFO, tokens, True)
+            rect = AXComponent.get_rect(obj)
+            extents = rect.x, rect.y, rect.width, rect.height
 
         self._extentsCache[(hash(obj), startOffset, endOffset)] = extents
         return extents
@@ -278,10 +246,12 @@ class LabelInference:
 
         key = hash(obj)
         if self._isWidget(obj):
-            start, end = self._script.utilities.getHyperlinkRange(obj)
+            start = AXHypertext.get_link_start_offset(obj)
             obj = AXObject.get_parent(obj)
 
         rv = self._script.utilities.getLineContentsAtOffset(obj, start, True, False)
+        if rv is None:
+            rv = []
         self._lineCache[key] = rv
 
         return rv
@@ -408,6 +378,10 @@ class LabelInference:
         if self._cannotLabel(prevObj):
             return None, []
 
+        if string.endswith("\n"):
+            string = string[:-1]
+            end -= 1
+
         if string.strip():
             x, y, width, height = self._getExtents(prevObj, start, end)
             objX, objY, objWidth, objHeight = self._getExtents(obj)
@@ -528,7 +502,7 @@ class LabelInference:
 
         cellLeft = cellRight = cellAbove = cellBelow = None
         gridrow = AXObject.find_ancestor(cell, self._isRow)
-        rowindex, colindex = self._script.utilities.coordinatesForCell(cell)
+        rowindex, colindex = AXTable.get_cell_coordinates(cell, prefer_attribute=False)
         if colindex > -1:
             cellLeft = self._getCellFromTable(grid, rowindex, colindex - 1)
             cellRight = self._getCellFromTable(grid, rowindex, colindex + 1)

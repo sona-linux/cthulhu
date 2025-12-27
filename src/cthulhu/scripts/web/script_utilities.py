@@ -3547,7 +3547,11 @@ class Utilities(script_utilities.Utilities):
 
         if rv and not AXObject.get_name(obj) and AXObject.supports_text(obj):
             string = AXText.get_all_text(obj)
-            if not string.strip():
+            if not string.replace("\ufffc", ""):
+                tokens = ["WEB:", obj, "is not clickable: its text is just EOCs"]
+                debug.printTokens(debug.LEVEL_INFO, tokens, True)
+                rv = False
+            elif not string.strip():
                 rv = not (AXUtilities.is_static(obj) or AXUtilities.is_link(obj))
 
         self._isClickableElement[hash(obj)] = rv
