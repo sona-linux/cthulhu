@@ -2265,8 +2265,14 @@ class Script(default.Script):
 
         # We should get proper state-changed events for these.
         if self.utilities.inDocumentContent(event.source):
-            msg = "WEB: Ignoring because object:state-changed-focused expected."
+            if self._getQueuedEvent("object:state-changed:focused", True):
+                msg = "WEB: Ignoring because object:state-changed-focused expected."
+                debug.printMessage(debug.LEVEL_INFO, msg, True)
+                return True
+
+            msg = "WEB: Handling focus event in document content; focused event missing."
             debug.printMessage(debug.LEVEL_INFO, msg, True)
+            cthulhu.setLocusOfFocus(event, event.source)
             return True
 
         return False

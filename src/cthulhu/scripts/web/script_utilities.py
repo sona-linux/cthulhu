@@ -307,19 +307,68 @@ class Utilities(script_utilities.Utilities):
         return True
 
     def activeDocument(self, window=None):
-        documents = self._getDocumentsEmbeddedBy(window or cthulhu_state.activeWindow)
+        window = window or cthulhu_state.activeWindow
+        documents = self._getDocumentsEmbeddedBy(window)
         documents = list(filter(AXUtilities.is_showing, documents))
+
+        def documentHasUri(document):
+            return bool(AXDocument.get_uri(document))
+
+        def findDocumentWithUri(searchRoot):
+            if not searchRoot:
+                return None
+            return AXObject.find_descendant(
+                searchRoot,
+                lambda obj: AXUtilities.is_document_web(obj)
+                and AXUtilities.is_showing(obj)
+                and AXDocument.get_uri(obj)
+            )
+
         if len(documents) == 1:
-            return documents[0]
+            document = documents[0]
+            if documentHasUri(document):
+                return document
+
+            fallback = findDocumentWithUri(window)
+            if fallback and fallback != document:
+                tokens = ["WEB: Using fallback active document with URI:", fallback]
+                debug.printTokens(debug.LEVEL_INFO, tokens, True)
+                return fallback
+
+            return document
 
         # If multiple documents are showing (e.g., multi-tab browser), use the
         # locus of focus to determine which document is currently active.
         if documents:
             focusDoc = self.getTopLevelDocumentForObject(cthulhu_state.locusOfFocus)
+            if focusDoc in documents and documentHasUri(focusDoc):
+                tokens = ["WEB: Multiple showing documents, using focus-based document:", focusDoc]
+                debug.printTokens(debug.LEVEL_INFO, tokens, True)
+                return focusDoc
+
+            uriDoc = next((doc for doc in documents if documentHasUri(doc)), None)
+            if uriDoc and uriDoc != focusDoc:
+                tokens = ["WEB: Multiple showing documents, using URI-based document:", uriDoc]
+                debug.printTokens(debug.LEVEL_INFO, tokens, True)
+                return uriDoc
+
             if focusDoc in documents:
                 tokens = ["WEB: Multiple showing documents, using focus-based document:", focusDoc]
                 debug.printTokens(debug.LEVEL_INFO, tokens, True)
                 return focusDoc
+
+            fallback = findDocumentWithUri(window)
+            if fallback:
+                tokens = ["WEB: Multiple showing documents, using fallback document:", fallback]
+                debug.printTokens(debug.LEVEL_INFO, tokens, True)
+                return fallback
+
+        if window:
+            fallback = findDocumentWithUri(window)
+            if fallback:
+                tokens = ["WEB: Using fallback document:", fallback]
+                debug.printTokens(debug.LEVEL_INFO, tokens, True)
+                return fallback
 
         return None
 
