@@ -54,6 +54,7 @@ from cthulhu import settings_manager
 from cthulhu import speech
 from cthulhu import speechserver
 from cthulhu import structural_navigation
+from cthulhu import sound_theme_manager
 from cthulhu.acss import ACSS
 from cthulhu.scripts import default
 from cthulhu.ax_object import AXObject
@@ -1376,6 +1377,7 @@ class Script(default.Script):
                 self.utilities.setCaretContext(AXObject.get_parent(parent), -1)
             if not self._loadingDocumentContent:
                 self.presentMessage(messages.MODE_BROWSE)
+                sound_theme_manager.getManager().playBrowseModeSound()
         else:
             if not self.utilities.grabFocusWhenSettingCaret(obj) \
                and (self._lastCommandWasCaretNav \
@@ -1384,6 +1386,7 @@ class Script(default.Script):
                 self.utilities.grabFocus(obj)
 
             self.presentMessage(messages.MODE_FOCUS)
+            sound_theme_manager.getManager().playFocusModeSound()
         self._inFocusMode = not self._inFocusMode
         self._focusModeIsSticky = False
         self._browseModeIsSticky = False

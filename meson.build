@@ -119,6 +119,7 @@ summary += {'Install dir': python.find_installation('python3').get_install_dir()
 subdir('docs')
 subdir('icons')
 subdir('po')
+subdir('sounds')
 subdir('src')
 
 summary(summary)

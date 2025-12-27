@@ -63,6 +63,7 @@ from . import braille
 from . import speech
 from . import speechserver
 from . import text_attribute_names
+from . import sound_theme_manager
 from .ax_object import AXObject
 
 _settingsManager = settings_manager.getManager()
@@ -368,6 +369,7 @@ class CthulhuSetupGUI(cthulhu_gtkbuilder.GtkBuilderWrapper):
             self.get_widget("notebook").append_page(appPage, label)
 
         self._initGUIState()
+        self._initSoundThemeState()
 
     def _getACSSForVoiceType(self, voiceType):
         """Return the ACSS value for the given voice type.
@@ -1990,6 +1992,61 @@ class CthulhuSetupGUI(cthulhu_gtkbuilder.GtkBuilderWrapper):
         
         copyToClipboard = prefs.get("ocrCopyToClipboard", settings.ocrCopyToClipboard)
         self.ocrCopyToClipboardCheckButton.set_active(copyToClipboard)
+
+    def _initSoundThemeState(self):
+        """Initialize Sound Theme widgets with current settings."""
+        prefs = self.prefsDict
+
+        # Get widget references
+        self.enableModeChangeSoundCheckButton = self.get_widget(
+            "enableModeChangeSoundCheckButton")
+        self.soundThemeCombo = self.get_widget("soundThemeCombo")
+
+        # Set enable mode change sound checkbox
+        enabled = prefs.get("enableModeChangeSound", settings.enableModeChangeSound)
+        self.enableModeChangeSoundCheckButton.set_active(enabled)
+
+        # Populate sound theme combo box
+        themeManager = sound_theme_manager.getManager()
+        availableThemes = themeManager.getAvailableThemes()
+
+        # Clear and populate combo - add "None" as first option
+        self.soundThemeCombo.remove_all()
+        self.soundThemeCombo.append_text(sound_theme_manager.THEME_NONE)
+        for theme in availableThemes:
+            self.soundThemeCombo.append_text(theme)
+
+        # Build the full list for index lookup
+        allThemes = [sound_theme_manager.THEME_NONE] + availableThemes
+
+        # Set active theme
+        currentTheme = prefs.get("soundTheme", settings.soundTheme)
+        if currentTheme in allThemes:
+            self.soundThemeCombo.set_active(allThemes.index(currentTheme))
+        elif len(allThemes) > 1:
+            # Default to first actual theme (skip "none")
+            self.soundThemeCombo.set_active(1)
+        else:
+            self.soundThemeCombo.set_active(0)
+
+        # Update sensitivity based on checkbox
+        self._updateSoundThemeWidgetSensitivity()
+
+    def _updateSoundThemeWidgetSensitivity(self):
+        """Update sound theme combo sensitivity based on enable checkbox."""
+        enabled = self.enableModeChangeSoundCheckButton.get_active()
+        self.soundThemeCombo.set_sensitive(enabled)
+
+    def enableModeChangeSoundCheckButtonToggled(self, widget):
+        """Signal handler for the enable mode change sound checkbox."""
+        self.prefsDict["enableModeChangeSound"] = widget.get_active()
+        self._updateSoundThemeWidgetSensitivity()
+
+    def soundThemeComboChanged(self, widget):
+        """Signal handler for the sound theme combo box."""
+        activeText = widget.get_active_text()
+        if activeText:
+            self.prefsDict["soundTheme"] = activeText
 
     def _updateCthulhuModifier(self):
         combobox = self.get_widget("cthulhuModifierComboBox")

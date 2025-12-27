@@ -78,6 +78,8 @@ userCustomizableSettings = [
     "playSoundForState",
     "playSoundForPositionInSet",
     "playSoundForValue",
+    "soundTheme",
+    "enableModeChangeSound",
     "verbalizePunctuationStyle",
     "presentToolTips",
     "sayAllStyle",
@@ -312,6 +314,8 @@ playSoundForRole = False
 playSoundForState = False
 playSoundForPositionInSet = False
 playSoundForValue = False
+soundTheme = "default"
+enableModeChangeSound = True
 
 # Keyboard and Echo
 keyboardLayout               = GENERAL_KEYBOARD_LAYOUT_DESKTOP
