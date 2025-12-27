@@ -212,7 +212,10 @@ class Utilities(script_utilities.Utilities):
         if not text:
             return x, y
 
-        objBox = obj.queryComponent().getExtents(coordType)
+        if not AXObject.supports_component(obj):
+            return x, y
+
+        objBox = Atspi.Component.get_extents(obj, coordType)
         stringBox = Atspi.Text.get_range_extents(
             obj, 0, AXText.get_character_count(obj), coordType)
         if self.intersection(objBox, stringBox) != (0, 0, 0, 0):

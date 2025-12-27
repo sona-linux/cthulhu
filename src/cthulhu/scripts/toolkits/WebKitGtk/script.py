@@ -48,6 +48,7 @@ import cthulhu.cthulhu_state as cthulhu_state
 import cthulhu.speech as speech
 import cthulhu.structural_navigation as structural_navigation
 from cthulhu.ax_object import AXObject
+from cthulhu.ax_hypertext import AXHypertext
 from cthulhu.ax_text import AXText
 from cthulhu.ax_utilities import AXUtilities
 
@@ -613,14 +614,11 @@ class Script(default.Script):
         # just done with the current object. If we're still in SayAll, we do
         # not want to set the caret (and hence set focus) in a link we just
         # passed by.
-        try:
-            hypertext = obj.queryHypertext()
-        except NotImplementedError:
-            pass
-        else:
-            linkCount = hypertext.getNLinks()
-            links = [hypertext.getLink(x) for x in range(linkCount)]
-            if [link for link in links if link.startIndex <= offset <= link.endIndex]:
+        if AXObject.supports_hypertext(obj):
+            links = AXHypertext.get_all_links(obj)
+            if [link for link in links
+                if AXHypertext.get_link_start_offset(link)
+                <= offset <= AXHypertext.get_link_end_offset(link)]:
                 return
 
         cthulhu.emitRegionChanged(obj, offset, mode=cthulhu.SAY_ALL)

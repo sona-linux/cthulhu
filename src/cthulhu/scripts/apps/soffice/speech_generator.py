@@ -345,10 +345,12 @@ class SpeechGenerator(speech_generator.SpeechGenerator):
         result = []
         if AXObject.supports_text(obj):
             objectText = self._script.utilities.substring(obj, 0, -1)
-            try:
-                extents = obj.queryComponent().getExtents(Atspi.CoordType.SCREEN)
-            except Exception:
-                extents = None
+            extents = None
+            if AXObject.supports_component(obj):
+                try:
+                    extents = Atspi.Component.get_extents(obj, Atspi.CoordType.SCREEN)
+                except Exception:
+                    extents = None
 
             if extents is not None:
                 tooLongCount = 0

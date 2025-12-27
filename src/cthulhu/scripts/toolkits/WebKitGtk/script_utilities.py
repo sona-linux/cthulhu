@@ -40,6 +40,7 @@ import cthulhu.keybindings as keybindings
 import cthulhu.cthulhu as cthulhu
 import cthulhu.cthulhu_state as cthulhu_state
 from cthulhu.ax_object import AXObject
+from cthulhu.ax_hypertext import AXHypertext
 from cthulhu.ax_text import AXText
 from cthulhu.ax_utilities import AXUtilities
 
@@ -142,9 +143,7 @@ class Utilities(script_utilities.Utilities):
         if not AXObject.supports_text(obj):
             return [(obj, 0, 1, '')]
 
-        try:
-            htext = obj.queryHypertext()
-        except (AttributeError, NotImplementedError):
+        if not AXObject.supports_hypertext(obj):
             return [(obj, 0, 1, '')]
 
         string = AXText.get_all_text(obj)
@@ -179,10 +178,11 @@ class Utilities(script_utilities.Utilities):
         offsets = [x for x in offsets if start <= x < end]
 
         objects = []
-        try:
-            objs = [obj[htext.getLinkIndex(offset)] for offset in offsets]
-        except Exception:
-            objs = []
+        objs = []
+        for offset in offsets:
+            if child := AXHypertext.get_child_at_offset(obj, offset):
+                objs.append(child)
+
         ranges = [self.getHyperlinkRange(x) for x in objs]
         for i, (first, last) in enumerate(ranges):
             objects.append((obj, start, first, string[start:first]))

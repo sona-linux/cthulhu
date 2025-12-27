@@ -546,8 +546,11 @@ class MouseReviewer:
         if coordType is None:
             coordType = Atspi.CoordType.SCREEN
 
+        if not AXObject.supports_component(obj):
+            return False
+
         try:
-            return obj.queryComponent().contains(x, y, coordType)
+            return Atspi.Component.contains(obj, x, y, coordType)
         except Exception:
             return False
 
@@ -557,12 +560,15 @@ class MouseReviewer:
         if coordType is None:
             coordType = Atspi.CoordType.SCREEN
 
+        if not AXObject.supports_component(obj):
+            return False
+
         try:
-            extents = obj.queryComponent().getExtents(coordType)
+            extents = Atspi.Component.get_extents(obj, coordType)
         except Exception:
             return False
 
-        return list(extents) == list(bounds)
+        return [extents.x, extents.y, extents.width, extents.height] == list(bounds)
 
     def _accessible_window_at_point(self, pX, pY):
         """Returns the accessible window at the specified coordinates."""

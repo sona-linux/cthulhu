@@ -54,6 +54,7 @@ from . import debug
 from . import keynames
 from . import keybindings
 from . import input_event
+from . import input_event_manager
 from . import mathsymbols
 from . import messages
 from . import cthulhu
@@ -65,7 +66,10 @@ from . import settings_manager
 from . import text_attribute_names
 from .ax_object import AXObject
 from .ax_selection import AXSelection
+from .ax_table import AXTable
 from .ax_text import AXText
+from .ax_hypertext import AXHypertext
+from .ax_value import AXValue
 from .ax_utilities import AXUtilities
 from .ax_utilities_relation import AXUtilitiesRelation
 
@@ -276,13 +280,12 @@ class Utilities:
         """
 
         parent = AXObject.get_parent(obj)
-        try:
-            table = parent.queryTable()
-        except Exception:
+        table = AXTable.get_table(parent)
+        if table is None:
             return []
-        else:
-            if not AXUtilities.is_expanded(obj):
-                return []
+
+        if not AXUtilities.is_expanded(obj):
+            return []
 
         # First see if this accessible implements RELATION_NODE_PARENT_OF.
         # If it does, the full target list are the nodes. If it doesn't
@@ -303,8 +306,10 @@ class Utilities:
         #
         row, col = self.coordinatesForCell(obj)
         nodeLevel = self.nodeLevel(obj)
-        for i in range(row+1, table.nRows):
-            cell = table.getAccessibleAt(i, col)
+        for i in range(row + 1, AXTable.get_row_count(table, prefer_attribute=False)):
+            cell = AXTable.get_cell_at(table, i, col)
+            if not cell:
+                continue
             nodeOf = AXUtilitiesRelation.get_is_node_child_of(cell)
             if not nodeOf:
                 continue
@@ -989,26 +994,17 @@ class Utilities:
         if not AXUtilities.is_progress_bar(obj):
             return False
 
-        try:
-            value = obj.queryValue()
-        except NotImplementedError:
+        if not AXObject.supports_value(obj):
             tokens = ["SCRIPT UTILITIES:", obj, "doesn't implement AtspiValue"]
             debug.printTokens(debug.LEVEL_INFO, tokens, True)
             return False
-        except Exception:
-            tokens = ["SCRIPT UTILITIES: Exception getting value for", obj]
+
+        min_value = AXValue.get_minimum_value(obj)
+        max_value = AXValue.get_maximum_value(obj)
+        if max_value == min_value:
+            tokens = ["SCRIPT UTILITIES:", obj, "is busy indicator"]
             debug.printTokens(debug.LEVEL_INFO, tokens, True)
             return False
-        else:
-            try:
-                if value.maximumValue == value.minimumValue:
-                    tokens = ["SCRIPT UTILITIES:", obj, "is busy indicator"]
-                    debug.printTokens(debug.LEVEL_INFO, tokens, True)
-                    return False
-            except Exception:
-                tokens = ["SCRIPT UTILITIES:", obj, "is either busy indicator or broken"]
-                debug.printTokens(debug.LEVEL_INFO, tokens, True)
-                return False
 
         return True
 
@@ -1047,17 +1043,14 @@ class Utilities:
         return True, "Not handled by any other case"
 
     def getValueAsPercent(self, obj):
-        try:
-            value = obj.queryValue()
-            minval, val, maxval =  value.minimumValue, value.currentValue, value.maximumValue
-        except NotImplementedError:
+        if not AXObject.supports_value(obj):
             tokens = ["SCRIPT UTILITIES:", obj, "doesn't implement AtspiValue"]
             debug.printTokens(debug.LEVEL_INFO, tokens, True)
             return None
-        except Exception:
-            tokens = ["SCRIPT UTILITIES: Exception getting value for", obj]
-            debug.printTokens(debug.LEVEL_INFO, tokens, True)
-            return None
+
+        val = AXValue.get_current_value(obj)
+        minval = AXValue.get_minimum_value(obj)
+        maxval = AXValue.get_maximum_value(obj)
 
         if AXUtilities.is_indeterminate(obj):
             tokens = ["SCRIPT UTILITIES:", obj, "has state indeterminate and value of", val]
@@ -1179,7 +1172,7 @@ class Utilities:
         if AXUtilities.is_document_spreadsheet(doc):
             return True
 
-        return obj.queryTable().nRows > 65536
+        return AXTable.get_row_count(obj, prefer_attribute=False) > 65536
 
     def isTextDocumentCell(self, obj):
         if not AXUtilities.is_table_cell_or_header(obj):
@@ -1315,23 +1308,19 @@ class Utilities:
                              Atspi.Role.TREE_ITEM]
 
         if role == Atspi.Role.TABLE and attrs.get('layout-guess') != 'true':
-            try:
-                table = obj.queryTable()
-            except NotImplementedError:
+            if not AXObject.supports_table(obj):
                 tokens = ["SCRIPT UTILITIES: Table", obj, "does not implement table interface"]
                 debug.printTokens(debug.LEVEL_INFO, tokens, True)
                 layoutOnly = True
-            except Exception as error:
-                tokens = ["SCRIPT UTILITIES: Error querying table interface of", obj, ":", error]
-                debug.printTokens(debug.LEVEL_INFO, tokens, True)
-                layoutOnly = True
             else:
-                if not (table.nRows and table.nColumns):
+                rows = AXTable.get_row_count(obj, prefer_attribute=False)
+                cols = AXTable.get_column_count(obj, prefer_attribute=False)
+                if not (rows and cols):
                     layoutOnly = not AXUtilities.is_focused(obj)
                 elif attrs.get('xml-roles') == 'table' or attrs.get('tag') == 'table':
                     layoutOnly = False
                 elif not (AXObject.get_name(obj) or self.displayedLabel(obj)):
-                    layoutOnly = not (table.getColumnHeader(0) or table.getRowHeader(0))
+                    layoutOnly = not (AXTable.has_column_headers(obj) or AXTable.has_row_headers(obj))
         elif role == Atspi.Role.TABLE_CELL and AXObject.get_child_count(obj):
             if parentRole == Atspi.Role.TREE_TABLE:
                 layoutOnly = not AXObject.get_name(obj)
@@ -1502,10 +1491,10 @@ class Utilities:
             # Comparing the extents of objects which claim to be different
             # addresses both managed descendants and implementations which
             # recreate accessibles for the same widget.
-            extents1 = \
-                obj1.queryComponent().getExtents(Atspi.CoordType.WINDOW)
-            extents2 = \
-                obj2.queryComponent().getExtents(Atspi.CoordType.WINDOW)
+            if not AXObject.supports_component(obj1) or not AXObject.supports_component(obj2):
+                return False
+            extents1 = Atspi.Component.get_extents(obj1, Atspi.CoordType.WINDOW)
+            extents2 = Atspi.Component.get_extents(obj2, Atspi.CoordType.WINDOW)
 
             # Objects which claim to be different and which are in different
             # locations are almost certainly not recreated objects.
@@ -1570,56 +1559,50 @@ class Utilities:
         basename command in a shell."""
 
         basename = None
+        uri = AXHypertext.get_link_uri(obj)
+        if uri and len(uri):
+            # Sometimes the URI is an expression that includes a URL.
+            # Currently that can be found at the bottom of safeway.com.
+            # It can also be seen in the backwards.html test file.
+            #
+            expression = uri.split(',')
+            if len(expression) > 1:
+                for item in expression:
+                    if item.find('://') >=0:
+                        if not item[0].isalnum():
+                            item = item[1:-1]
+                        if not item[-1].isalnum():
+                            item = item[0:-2]
+                        uri = item
+                        break
 
-        try:
-            hyperlink = obj.queryHyperlink()
-        except Exception:
-            pass
-        else:
-            uri = hyperlink.getURI(0)
-            if uri and len(uri):
-                # Sometimes the URI is an expression that includes a URL.
-                # Currently that can be found at the bottom of safeway.com.
-                # It can also be seen in the backwards.html test file.
+            # We're assuming that there IS a base name to be had.
+            # What if there's not? See backwards.html.
+            #
+            uri = uri.split('://')[-1]
+            if not uri:
+                return basename
+
+            # Get the last thing after all the /'s, unless it ends
+            # in a /.  If it ends in a /, we'll look to the stuff
+            # before the ending /.
+            #
+            if uri[-1] == "/":
+                basename = uri[0:-1]
+                basename = basename.split('/')[-1]
+            elif not uri.count("/"):
+                basename = uri
+            else:
+                basename = uri.split('/')[-1]
+                if basename.startswith("index"):
+                    basename = uri.split('/')[-2]
+
+                # Now, try to strip off the suffixes.
                 #
-                expression = uri.split(',')
-                if len(expression) > 1:
-                    for item in expression:
-                        if item.find('://') >=0:
-                            if not item[0].isalnum():
-                                item = item[1:-1]
-                            if not item[-1].isalnum():
-                                item = item[0:-2]
-                            uri = item
-                            break
-
-                # We're assuming that there IS a base name to be had.
-                # What if there's not? See backwards.html.
-                #
-                uri = uri.split('://')[-1]
-                if not uri:
-                    return basename
-
-                # Get the last thing after all the /'s, unless it ends
-                # in a /.  If it ends in a /, we'll look to the stuff
-                # before the ending /.
-                #
-                if uri[-1] == "/":
-                    basename = uri[0:-1]
-                    basename = basename.split('/')[-1]
-                elif not uri.count("/"):
-                    basename = uri
-                else:
-                    basename = uri.split('/')[-1]
-                    if basename.startswith("index"):
-                        basename = uri.split('/')[-2]
-
-                    # Now, try to strip off the suffixes.
-                    #
-                    basename = basename.split('.')[0]
-                    basename = basename.split('?')[0]
-                    basename = basename.split('#')[0]
-                    basename = basename.split('%')[0]
+                basename = basename.split('.')[0]
+                basename = basename.split('?')[0]
+                basename = basename.split('#')[0]
+                basename = basename.split('%')[0]
 
         return basename
 
@@ -1641,15 +1624,13 @@ class Utilities:
         if not AXObject.supports_text(obj):
             return -1
 
-        try:
-            hypertext = obj.queryHypertext()
-        except NotImplementedError:
+        if not AXObject.supports_hypertext(obj):
             return -1
 
-        for i in range(hypertext.getNLinks()):
-            link = hypertext.getLink(i)
-            if (characterIndex >= link.startIndex) \
-               and (characterIndex <= link.endIndex):
+        for i, link in enumerate(AXHypertext.get_all_links(obj)):
+            start = AXHypertext.get_link_start_offset(link)
+            end = AXHypertext.get_link_end_offset(link)
+            if (characterIndex >= start) and (characterIndex <= end):
                 return i
 
         return -1
@@ -1743,8 +1724,13 @@ class Utilities:
             debug.printTokens(debug.LEVEL_INFO, tokens, True)
             return False
 
+        if not AXObject.supports_component(obj):
+            tokens = ["SCRIPT UTILITIES:", obj, "does not support component interface"]
+            debug.printTokens(debug.LEVEL_INFO, tokens, True)
+            return False
+
         try:
-            box = obj.queryComponent().getExtents(Atspi.CoordType.SCREEN)
+            box = Atspi.Component.get_extents(obj, Atspi.CoordType.SCREEN)
         except Exception:
             tokens = ["SCRIPT UTILITIES: Exception getting extents for", obj]
             debug.printTokens(debug.LEVEL_INFO, tokens, True)
@@ -1753,17 +1739,20 @@ class Utilities:
         tokens = ["SCRIPT UTILITIES: Extents for", obj, "are:", box]
         debug.printTokens(debug.LEVEL_INFO, tokens, True)
 
-        if box.x > 10000 or box.y > 10000:
+        boxTuple = self._extentsToTuple(box)
+        x, y, width, height = boxTuple
+
+        if x > 10000 or y > 10000:
             tokens = ["SCRIPT UTILITIES:", obj, "seems to have bogus coordinates"]
             debug.printTokens(debug.LEVEL_INFO, tokens, True)
             return False
 
-        if box.x < 0 and box.y < 0 and tuple(box) != (-1, -1, -1, -1):
+        if x < 0 and y < 0 and boxTuple != (-1, -1, -1, -1):
             tokens = ["SCRIPT UTILITIES:", obj, "has negative coordinates"]
             debug.printTokens(debug.LEVEL_INFO, tokens, True)
             return False
 
-        if not (box.width or box.height):
+        if not (width or height):
             if not AXObject.get_child_count(obj):
                 tokens = ["SCRIPT UTILITIES:", obj, "has no size and no children"]
                 debug.printTokens(debug.LEVEL_INFO, tokens, True)
@@ -1778,7 +1767,8 @@ class Utilities:
         if boundingbox is None or not self._boundsIncludeChildren(AXObject.get_parent(obj)):
             return True
 
-        if not self.containsRegion(box, boundingbox) and tuple(box) != (-1, -1, -1, -1):
+        boundingbox = self._extentsToTuple(boundingbox)
+        if not self.containsRegion(boxTuple, boundingbox) and boxTuple != (-1, -1, -1, -1):
             tokens = ["SCRIPT UTILITIES:", obj, box, "not in", boundingbox]
             debug.printTokens(debug.LEVEL_INFO, tokens, True)
             return False
@@ -1866,13 +1856,15 @@ class Utilities:
             debug.printTokens(debug.LEVEL_INFO, tokens, True)
 
         if extents is None:
-            try:
-                component = root.queryComponent()
-                extents = component.getExtents(Atspi.CoordType.SCREEN)
-            except Exception:
-                tokens = ["SCRIPT UTILITIES: Exception getting extents of", root]
-                debug.printTokens(debug.LEVEL_INFO, tokens, True)
-                extents = 0, 0, 0, 0
+            if AXObject.supports_component(root):
+                try:
+                    extents = Atspi.Component.get_extents(root, Atspi.CoordType.SCREEN)
+                except Exception:
+                    tokens = ["SCRIPT UTILITIES: Exception getting extents of", root]
+                    debug.printTokens(debug.LEVEL_INFO, tokens, True)
+                    extents = Atspi.Rect()
+            else:
+                extents = Atspi.Rect()
 
         if AXObject.supports_table(root) and AXObject.supports_selection(root):
             visibleCells = self.getVisibleTableCells(root)
@@ -1975,7 +1967,7 @@ class Utilities:
             return obj
 
         def pred(x):
-            return x and not self.isStaticTextLeaf(x) and self.displayedText(x).strip()
+            return AXObject.get_name(x) or AXText.get_all_text(x)
 
         child = AXObject.find_descendant(obj, pred)
         if child is not None:
@@ -2098,9 +2090,12 @@ class Utilities:
     def onSameLine(obj1, obj2, delta=0):
         """Determines if obj1 and obj2 are on the same line."""
 
+        if not AXObject.supports_component(obj1) or not AXObject.supports_component(obj2):
+            return False
+
         try:
-            bbox1 = obj1.queryComponent().getExtents(Atspi.CoordType.SCREEN)
-            bbox2 = obj2.queryComponent().getExtents(Atspi.CoordType.SCREEN)
+            bbox1 = Atspi.Component.get_extents(obj1, Atspi.CoordType.SCREEN)
+            bbox2 = Atspi.Component.get_extents(obj2, Atspi.CoordType.SCREEN)
         except Exception:
             return False
 
@@ -2131,17 +2126,22 @@ class Utilities:
 
     @staticmethod
     def sizeComparison(obj1, obj2):
-        try:
-            bbox = obj1.queryComponent().getExtents(Atspi.CoordType.SCREEN)
-            width1, height1 = bbox.width, bbox.height
-        except Exception:
-            width1, height1 = 0, 0
+        width1, height1 = 0, 0
+        width2, height2 = 0, 0
 
-        try:
-            bbox = obj2.queryComponent().getExtents(Atspi.CoordType.SCREEN)
-            width2, height2 = bbox.width, bbox.height
-        except Exception:
-            width2, height2 = 0, 0
+        if AXObject.supports_component(obj1):
+            try:
+                bbox = Atspi.Component.get_extents(obj1, Atspi.CoordType.SCREEN)
+                width1, height1 = bbox.width, bbox.height
+            except Exception:
+                pass
+
+        if AXObject.supports_component(obj2):
+            try:
+                bbox = Atspi.Component.get_extents(obj2, Atspi.CoordType.SCREEN)
+                width2, height2 = bbox.width, bbox.height
+            except Exception:
+                pass
 
         return (width1 * height1) - (width2 * height2)
 
@@ -2151,17 +2151,22 @@ class Utilities:
         0, or 1 to indicate if obj1 physically is before, is in the same
         place as, or is after obj2."""
 
-        try:
-            bbox = obj1.queryComponent().getExtents(Atspi.CoordType.SCREEN)
-            x1, y1 = bbox.x, bbox.y
-        except Exception:
-            x1, y1 = 0, 0
+        x1, y1 = 0, 0
+        x2, y2 = 0, 0
 
-        try:
-            bbox = obj2.queryComponent().getExtents(Atspi.CoordType.SCREEN)
-            x2, y2 = bbox.x, bbox.y
-        except Exception:
-            x2, y2 = 0, 0
+        if AXObject.supports_component(obj1):
+            try:
+                bbox = Atspi.Component.get_extents(obj1, Atspi.CoordType.SCREEN)
+                x1, y1 = bbox.x, bbox.y
+            except Exception:
+                pass
+
+        if AXObject.supports_component(obj2):
+            try:
+                bbox = Atspi.Component.get_extents(obj2, Atspi.CoordType.SCREEN)
+                x2, y2 = bbox.x, bbox.y
+            except Exception:
+                pass
 
         rv = y1 - y2 or x1 - x2
 
@@ -2191,8 +2196,11 @@ class Utilities:
         return extents
 
     def getBoundingBox(self, obj):
+        if not AXObject.supports_component(obj):
+            return -1, -1, 0, 0
+
         try:
-            extents = obj.queryComponent().getExtents(Atspi.CoordType.SCREEN)
+            extents = Atspi.Component.get_extents(obj, Atspi.CoordType.SCREEN)
         except Exception:
             tokens = ["SCRIPT UTILITIES: Exception getting extents of", obj]
             debug.printTokens(debug.LEVEL_INFO, tokens, True)
@@ -2207,8 +2215,11 @@ class Utilities:
         if AXUtilities.is_application(obj):
             return False
 
+        if not AXObject.supports_component(obj):
+            return True
+
         try:
-            extents = obj.queryComponent().getExtents(Atspi.CoordType.SCREEN)
+            extents = Atspi.Component.get_extents(obj, Atspi.CoordType.SCREEN)
         except Exception:
             tokens = ["SCRIPT UTILITIES: Exception getting extents for", obj]
             debug.printTokens(debug.LEVEL_INFO, tokens, True)
@@ -2324,10 +2335,8 @@ class Utilities:
         - obj: the Accessible object.
         """
 
-        try:
-            return obj.queryHyperlink().getURI(0)
-        except Exception:
-            return None
+        uri = AXHypertext.get_link_uri(obj)
+        return uri or None
 
     #########################################################################
     #                                                                       #
@@ -2441,37 +2450,12 @@ class Utilities:
         return AXText.get_selected_ranges(obj)
 
     def getChildAtOffset(self, obj, offset):
-        try:
-            hypertext = obj.queryHypertext()
-        except NotImplementedError:
-            tokens = ["SCRIPT UTILITIES:", obj, "does not implement the hypertext interface"]
-            debug.printTokens(debug.LEVEL_INFO, tokens, True)
-            return None
-        except Exception:
-            tokens = ["SCRIPT UTILITIES: Exception querying hypertext interface for", obj]
-            debug.printTokens(debug.LEVEL_INFO, tokens, True)
+        child = AXHypertext.get_child_at_offset(obj, offset)
+        if not child:
             return None
 
-        index = hypertext.getLinkIndex(offset)
-        if index == -1:
-            return None
-
-        hyperlink = hypertext.getLink(index)
-        if not hyperlink:
-            tokens = ["SCRIPT UTILITIES: No hyperlink object at index", index, "for", obj]
-            debug.printTokens(debug.LEVEL_INFO, tokens, True)
-            return None
-
-        child = hyperlink.get_object(0)
-        tokens = ["SCRIPT UTILITIES: Hyperlink object at index", index, "for", obj, "is", child]
+        tokens = ["SCRIPT UTILITIES: Hyperlink object at offset", offset, "for", obj, "is", child]
         debug.printTokens(debug.LEVEL_INFO, tokens, True)
-        if offset != hyperlink.startIndex:
-            msg = (
-                f"SCRIPT UTILITIES: Hyperlink start index {hyperlink.startIndex} "
-                f"should match the offset {offset}"
-            )
-            debug.printMessage(debug.LEVEL_INFO, msg, True)
-
         return child
 
     def findChildAtOffset(self, obj, offset):
@@ -2521,25 +2505,19 @@ class Utilities:
         """
 
         offset = -1
-        try:
-            hyperlink = obj.queryHyperlink()
-        except NotImplementedError:
-            tokens = ["SCRIPT UTILITIES:", obj, "does not implement the hyperlink interface"]
-            debug.printTokens(debug.LEVEL_INFO, tokens, True)
+        # We need to make sure that this is an embedded object in
+        # some accessible text (as opposed to an imagemap link).
+        #
+        parent = AXObject.get_parent(obj)
+        if AXObject.supports_text(parent):
+            offset = AXHypertext.get_link_start_offset(obj)
         else:
-            # We need to make sure that this is an embedded object in
-            # some accessible text (as opposed to an imagemap link).
-            #
-            parent = AXObject.get_parent(obj)
-            if AXObject.supports_text(parent):
-                offset = hyperlink.startIndex
-            else:
-                tokens = ["SCRIPT UTILITIES: Exception getting startIndex for",
-                          obj, "in parent", parent]
-                debug.printTokens(debug.LEVEL_INFO, tokens, True)
-            tokens = ["SCRIPT UTILITIES: startIndex of", obj, f"is {offset}"]
+            tokens = ["SCRIPT UTILITIES: Exception getting startIndex for",
+                      obj, "in parent", parent]
             debug.printTokens(debug.LEVEL_INFO, tokens, True)
 
+        tokens = ["SCRIPT UTILITIES: startIndex of", obj, f"is {offset}"]
+        debug.printTokens(debug.LEVEL_INFO, tokens, True)
         return offset
 
     def clearTextSelection(self, obj):
@@ -3001,25 +2979,22 @@ class Utilities:
         from . import punctuation_settings
 
         endOffset = startOffset + len(line)
-        try:
-            hyperText = obj.queryHypertext()
-            nLinks = hyperText.getNLinks()
-        except Exception:
-            nLinks = 0
+        links = AXHypertext.get_all_links(obj) if AXObject.supports_hypertext(obj) else []
 
         adjustedLine = list(line)
-        for n in range(nLinks, 0, -1):
-            link = hyperText.getLink(n - 1)
-            if not link:
+        for link in reversed(links):
+            start_index = AXHypertext.get_link_start_offset(link)
+            end_index = AXHypertext.get_link_end_offset(link)
+            if start_index < 0 or end_index < 0:
                 continue
 
             # We only care about links in the string, line:
             #
-            if startOffset < link.endIndex <= endOffset:
-                index = link.endIndex - startOffset
-            elif startOffset <= link.startIndex < endOffset:
+            if startOffset < end_index <= endOffset:
+                index = end_index - startOffset
+            elif startOffset <= start_index < endOffset:
                 index = len(line)
-                if link.endIndex < endOffset:
+                if end_index < endOffset:
                     index -= 1
             else:
                 continue
@@ -3290,15 +3265,28 @@ class Utilities:
         if coordType is None:
             coordType = Atspi.CoordType.SCREEN
 
+        if not AXObject.supports_component(obj1) or not AXObject.supports_component(obj2):
+            return 0, 0, 0, 0
+
         try:
-            extents1 = obj1.queryComponent().getExtents(coordType)
-            extents2 = obj2.queryComponent().getExtents(coordType)
+            extents1 = Atspi.Component.get_extents(obj1, coordType)
+            extents2 = Atspi.Component.get_extents(obj2, coordType)
         except Exception:
             return 0, 0, 0, 0
 
         return self.intersection(extents1, extents2)
 
     def intersection(self, extents1, extents2):
+        def _toTuple(extents):
+            if extents is None:
+                return 0, 0, 0, 0
+            if hasattr(extents, "x") and hasattr(extents, "y") \
+               and hasattr(extents, "width") and hasattr(extents, "height"):
+                return extents.x, extents.y, extents.width, extents.height
+            return extents
+
+        extents1 = _toTuple(extents1)
+        extents2 = _toTuple(extents2)
         x1, y1, width1, height1 = extents1
         x2, y2, width2, height2 = extents2
 
@@ -3322,6 +3310,15 @@ class Utilities:
 
     def containsRegion(self, extents1, extents2):
         return self.intersection(extents1, extents2) != (0, 0, 0, 0)
+
+    @staticmethod
+    def _extentsToTuple(extents):
+        if extents is None:
+            return 0, 0, 0, 0
+        if hasattr(extents, "x") and hasattr(extents, "y") \
+           and hasattr(extents, "width") and hasattr(extents, "height"):
+            return extents.x, extents.y, extents.width, extents.height
+        return tuple(extents)
 
     @staticmethod
     def _allNamesForKeyCode(keycode):
@@ -3477,28 +3474,16 @@ class Utilities:
         if valuetext:
             return valuetext
 
-        try:
-            value = obj.queryValue()
-        except NotImplementedError:
+        if not AXObject.supports_value(obj):
             return ""
-        else:
-            currentValue = value.currentValue
+
+        currentValue = AXValue.get_current_value(obj)
 
         # "The reports of my implementation are greatly exaggerated."
+        maxValue = AXValue.get_maximum_value(obj)
+        minValue = AXValue.get_minimum_value(obj)
         try:
-            maxValue = value.maximumValue
-        except Exception as error:
-            maxValue = 0.0
-            tokens = ["SCRIPT UTILITIES: Could not get maximum value for", obj, ":", error]
-            debug.printTokens(debug.LEVEL_INFO, tokens, True)
-        try:
-            minValue = value.minimumValue
-        except Exception as error:
-            minValue = 0.0
-            tokens = ["SCRIPT UTILITIES: Could not get minimum value for", obj, ":", error]
-            debug.printTokens(debug.LEVEL_INFO, tokens, True)
-        try:
-            minIncrement = value.minimumIncrement
+            minIncrement = Atspi.Value.get_minimum_increment(obj)
         except Exception as error:
             minIncrement = (maxValue - minValue) / 100.0
             tokens = ["SCRIPT UTILITIES: Could not get minimum increment for", obj, ":", error]
@@ -3564,14 +3549,9 @@ class Utilities:
     def getHyperlinkRange(self, obj):
         """Returns the text range in parent associated with obj."""
 
-        try:
-            hyperlink = obj.queryHyperlink()
-            start, end = hyperlink.startIndex, hyperlink.endIndex
-        except NotImplementedError:
-            tokens = ["SCRIPT UTILITIES:", obj, "does not implement the hyperlink interface"]
-            debug.printTokens(debug.LEVEL_INFO, tokens, True)
-            return -1, -1
-        except Exception:
+        start = AXHypertext.get_link_start_offset(obj)
+        end = AXHypertext.get_link_end_offset(obj)
+        if start < 0 or end < 0:
             tokens = ["SCRIPT UTILITIES: Exception getting hyperlink indices for", obj]
             debug.printTokens(debug.LEVEL_INFO, tokens, True)
             return -1, -1
@@ -3653,9 +3633,9 @@ class Utilities:
 
     def selectedChildCount(self, obj):
         if AXObject.supports_table(obj):
-            table = obj.queryTable()
-            if table.nSelectedRows:
-                return table.nSelectedRows
+            count = AXTable.get_selected_row_count(obj)
+            if count:
+                return count
 
         return AXSelection.get_selected_child_count(obj)
 
@@ -3853,30 +3833,7 @@ class Utilities:
             debug.printMessage(debug.LEVEL_INFO, msg, True)
             return []
 
-        if AXObject.supports_table_cell(obj):
-            tableCell = obj.queryTableCell()
-            try:
-                headers = tableCell.columnHeaderCells
-            except Exception:
-                tokens = ["SCRIPT UTILITIES: Exception getting column headers for", obj]
-                debug.printTokens(debug.LEVEL_INFO, tokens, True)
-            else:
-                return headers
-
-        parent = AXObject.find_ancestor(obj, AXObject.supports_table)
-        try:
-            table = parent.queryTable()
-        except Exception:
-            return []
-
-        row, col = self.coordinatesForCell(obj)
-        rowspan, colspan = self.rowAndColumnSpan(obj)
-
-        headers = []
-        for c in range(col, col+colspan):
-            headers.append(table.getColumnHeader(c))
-
-        return headers
+        return AXTable.get_column_headers(obj)
 
     def rowHeadersForCell(self, obj):
         result = self._rowHeadersForCell(obj)
@@ -3897,30 +3854,7 @@ class Utilities:
             debug.printMessage(debug.LEVEL_INFO, msg, True)
             return []
 
-        if AXObject.supports_table_cell(obj):
-            tableCell = obj.queryTableCell()
-            try:
-                headers = tableCell.rowHeaderCells
-            except Exception:
-                tokens = ["SCRIPT UTILITIES: Exception getting row headers for", obj]
-                debug.printTokens(debug.LEVEL_INFO, tokens, True)
-            else:
-                return headers
-
-        parent = AXObject.find_ancestor(obj, AXObject.supports_table)
-        try:
-            table = parent.queryTable()
-        except Exception:
-            return []
-
-        row, col = self.coordinatesForCell(obj)
-        rowspan, colspan = self.rowAndColumnSpan(obj)
-
-        headers = []
-        for r in range(row, row+rowspan):
-            headers.append(table.getRowHeader(r))
-
-        return headers
+        return AXTable.get_row_headers(obj)
 
     def columnHeaderForCell(self, obj):
         headers = self.columnHeadersForCell(obj)
@@ -3940,79 +3874,13 @@ class Utilities:
         return True
 
     def coordinatesForCell(self, obj, preferAttribute=True, findCellAncestor=False):
-        if not AXUtilities.is_table_cell_or_header(obj):
-            if not findCellAncestor:
-                return -1, -1
-
-            cell = AXObject.find_ancestor(obj, AXUtilities.is_table_cell_or_header)
-            return self.coordinatesForCell(cell, preferAttribute, False)
-
-        if AXObject.supports_table_cell(obj) \
-           and self._shouldUseTableCellInterfaceForCoordinates():
-            tableCell = obj.queryTableCell()
-            try:
-                successful, row, col = tableCell.position
-            except Exception:
-                tokens = ["SCRIPT UTILITIES: Exception getting table cell position of", obj]
-                debug.printTokens(debug.LEVEL_INFO, tokens, True)
-            else:
-                if successful:
-                    tokens = ["SCRIPT UTILITIES: position of", obj, f"is row: {row}, col: {col}"]
-                    debug.printTokens(debug.LEVEL_INFO, tokens, True)
-                    return row, col
-                tokens = ["SCRIPT UTILITIES: Failed to get position of", obj, "via table cell"]
-                debug.printTokens(debug.LEVEL_INFO, tokens, True)
-
-        parent = AXObject.find_ancestor(obj, AXObject.supports_table)
-        if not parent:
-            tokens = ["SCRIPT UTILITIES: Couldn't find table-implementing ancestor for", obj]
-            debug.printTokens(debug.LEVEL_INFO, tokens, True)
-            return -1, -1
-
-        try:
-            table = parent.queryTable()
-        except Exception:
-            tokens = ["SCRIPT UTILITIES: Exception querying table interface", parent]
-            debug.printTokens(debug.LEVEL_INFO, tokens, True)
-            return -1, -1
-
-        index = self.cellIndex(obj)
-        try:
-            row = table.getRowAtIndex(index)
-            col = table.getColumnAtIndex(index)
-        except Exception:
-            tokens = ["SCRIPT UTILITIES: Exception getting row and column at index from", parent]
-            debug.printTokens(debug.LEVEL_INFO, tokens, True)
-            return -1, -1
-
-        return row, col
+        return AXTable.get_cell_coordinates(
+            obj, prefer_attribute=preferAttribute, find_cell=findCellAncestor)
 
     def rowAndColumnSpan(self, obj):
         if not AXUtilities.is_table_cell_or_header(obj):
             return -1, -1
-
-        if AXObject.supports_table_cell(obj):
-            tableCell = obj.queryTableCell()
-            try:
-                rowSpan, colSpan = tableCell.rowSpan, tableCell.columnSpan
-            except Exception:
-                tokens = ["SCRIPT UTILITIES: Exception getting table row and col span of",
-                          obj, "via table cell"]
-                debug.printTokens(debug.LEVEL_INFO, tokens, True)
-            else:
-                return rowSpan, colSpan
-
-        parent = AXObject.find_ancestor(obj, AXObject.supports_table)
-        try:
-            table = parent.queryTable()
-        except Exception:
-            return -1, -1
-
-        row, col = self.coordinatesForCell(obj)
-        if (row < 0 or col < 0):
-            return -1, -1
-
-        return table.getRowExtentAt(row, col), table.getColumnExtentAt(row, col)
+        return AXTable.get_cell_spans(obj, prefer_attribute=True)
 
     def setSizeUnknown(self, obj):
         return AXUtilities.is_indeterminate(obj)
@@ -4021,12 +3889,12 @@ class Utilities:
         return AXUtilities.is_indeterminate(obj)
 
     def rowAndColumnCount(self, obj, preferAttribute=True):
-        try:
-            table = obj.queryTable()
-        except Exception:
+        if not AXObject.supports_table(obj):
             return -1, -1
 
-        return table.nRows, table.nColumns
+        rows = AXTable.get_row_count(obj, prefer_attribute=preferAttribute)
+        cols = AXTable.get_column_count(obj, prefer_attribute=preferAttribute)
+        return rows, cols
 
     def _objectBoundsMightBeBogus(self, obj):
         return False
@@ -4042,22 +3910,23 @@ class Utilities:
         if self._objectMightBeBogus(obj):
             return False
 
-        try:
-            component = obj.queryComponent()
-        except Exception:
+        if not AXObject.supports_component(obj):
             return False
 
         if coordType is None:
             coordType = Atspi.CoordType.SCREEN
 
-        if component.contains(x, y, coordType):
-            return True
+        try:
+            if Atspi.Component.contains(obj, x, y, coordType):
+                return True
 
-        x1, y1 = x + margin, y + margin
-        if component.contains(x1, y1, coordType):
-            tokens = ["SCRIPT UTILITIES: ", obj, f"contains ({x1},{y1}); not ({x},{y}"]
-            debug.printTokens(debug.LEVEL_INFO, tokens, True)
-            return True
+            x1, y1 = x + margin, y + margin
+            if Atspi.Component.contains(obj, x1, y1, coordType):
+                tokens = ["SCRIPT UTILITIES: ", obj, f"contains ({x1},{y1}); not ({x},{y}"]
+                debug.printTokens(debug.LEVEL_INFO, tokens, True)
+                return True
+        except Exception:
+            return False
 
         return False
 
@@ -4101,17 +3970,21 @@ class Utilities:
         if self.isHidden(root):
             return None
 
-        try:
-            component = root.queryComponent()
-        except Exception:
-            tokens = ["SCRIPT UTILITIES: Exception querying component of", root]
+        if not AXObject.supports_component(root):
+            tokens = ["SCRIPT UTILITIES:", root, "does not support component interface"]
             debug.printTokens(debug.LEVEL_INFO, tokens, True)
             return None
 
         if coordType is None:
             coordType = Atspi.CoordType.SCREEN
 
-        result = component.getAccessibleAtPoint(x, y, coordType)
+        try:
+            result = Atspi.Component.get_accessible_at_point(root, x, y, coordType)
+        except Exception:
+            tokens = ["SCRIPT UTILITIES: Exception getting accessible at point for", root]
+            debug.printTokens(debug.LEVEL_INFO, tokens, True)
+            return None
+
         tokens = ["SCRIPT UTILITIES: ", result, "is descendant of", root, f"at ({x}, {y})"]
         debug.printTokens(debug.LEVEL_INFO, tokens, True)
         return result
@@ -4343,10 +4216,11 @@ class Utilities:
         return string, start, end
 
     def visibleRows(self, obj, boundingbox):
-        try:
-            table = obj.queryTable()
-            nRows = table.nRows
-        except Exception:
+        if not AXObject.supports_table(obj):
+            return []
+
+        nRows = AXTable.get_row_count(obj, prefer_attribute=False)
+        if nRows < 0:
             return []
 
         tokens = ["SCRIPT UTILITIES: ", obj, f"has {nRows} rows"]
@@ -4360,16 +4234,18 @@ class Utilities:
         debug.printTokens(debug.LEVEL_INFO, tokens, True)
 
         # Just in case the row above is a static header row in a scrollable table.
-        try:
-            extents = cell.queryComponent().getExtents(Atspi.CoordType.SCREEN)
-        except Exception:
-            nextIndex = startIndex
+        if cell and AXObject.supports_component(cell):
+            try:
+                extents = Atspi.Component.get_extents(cell, Atspi.CoordType.SCREEN)
+                cell = self.descendantAtPoint(obj, x, y + extents.height + 1)
+                row, col = self.coordinatesForCell(cell)
+                nextIndex = max(startIndex, row)
+                tokens = ["SCRIPT UTILITIES: Next cell:", cell, f"(row: {row}"]
+                debug.printTokens(debug.LEVEL_INFO, tokens, True)
+            except Exception:
+                nextIndex = startIndex
         else:
-            cell = self.descendantAtPoint(obj, x, y + extents.height + 1)
-            row, col = self.coordinatesForCell(cell)
-            nextIndex = max(startIndex, row)
-            tokens = ["SCRIPT UTILITIES: Next cell:", cell, f"(row: {row}"]
-            debug.printTokens(debug.LEVEL_INFO, tokens, True)
+            nextIndex = startIndex
 
         cell = self.descendantAtPoint(obj, x, y + height - 1)
         row, col = self.coordinatesForCell(cell)
@@ -4387,14 +4263,14 @@ class Utilities:
         return rows
 
     def getVisibleTableCells(self, obj):
-        try:
-            table = obj.queryTable()
-        except Exception:
+        if not AXObject.supports_table(obj):
+            return []
+
+        if not AXObject.supports_component(obj):
             return []
 
         try:
-            component = obj.queryComponent()
-            extents = component.getExtents(Atspi.CoordType.SCREEN)
+            extents = Atspi.Component.get_extents(obj, Atspi.CoordType.SCREEN)
         except Exception:
             tokens = ["SCRIPT UTILITIES: Exception getting extents of", obj]
             debug.printTokens(debug.LEVEL_INFO, tokens, True)
@@ -4410,12 +4286,15 @@ class Utilities:
 
         cells = []
         for col in range(colStartIndex, colEndIndex):
-            colHeader = table.getColumnHeader(col)
-            if colHeader:
-                cells.append(colHeader)
+            try:
+                colHeader = Atspi.Table.get_column_header(obj, col)
+                if colHeader:
+                    cells.append(colHeader)
+            except Exception:
+                pass
             for row in rows:
                 try:
-                    cell = table.getAccessibleAt(row, col)
+                    cell = Atspi.Table.get_accessible_at(obj, row, col)
                 except Exception:
                     continue
                 if cell and self.isOnScreen(cell):
@@ -4430,31 +4309,40 @@ class Utilities:
             return startIndex, endIndex
 
         parent = self.getTable(obj)
-        try:
-            component = parent.queryComponent()
-        except Exception:
-            tokens = ["SCRIPT UTILITIES: Exception querying component interface of", parent]
+        if not parent or not AXObject.supports_component(parent):
+            tokens = ["SCRIPT UTILITIES:", parent, "does not support component interface"]
             debug.printTokens(debug.LEVEL_INFO, tokens, True)
             return startIndex, endIndex
 
-        x, y, width, height = component.getExtents(Atspi.CoordType.SCREEN)
-        cell = component.getAccessibleAtPoint(x+1, y, Atspi.CoordType.SCREEN)
-        if cell:
-            row, column = self.coordinatesForCell(cell)
-            startIndex = column
+        try:
+            extents = Atspi.Component.get_extents(parent, Atspi.CoordType.SCREEN)
+            x, y, width, height = extents.x, extents.y, extents.width, extents.height
+        except Exception:
+            tokens = ["SCRIPT UTILITIES: Exception getting extents of", parent]
+            debug.printTokens(debug.LEVEL_INFO, tokens, True)
+            return startIndex, endIndex
 
-        cell = component.getAccessibleAtPoint(x+width-1, y, Atspi.CoordType.SCREEN)
-        if cell:
-            row, column = self.coordinatesForCell(cell)
-            endIndex = column + 1
+        try:
+            cell = Atspi.Component.get_accessible_at_point(parent, x+1, y, Atspi.CoordType.SCREEN)
+            if cell:
+                row, column = self.coordinatesForCell(cell)
+                startIndex = column
+        except Exception:
+            pass
+
+        try:
+            cell = Atspi.Component.get_accessible_at_point(parent, x+width-1, y, Atspi.CoordType.SCREEN)
+            if cell:
+                row, column = self.coordinatesForCell(cell)
+                endIndex = column + 1
+        except Exception:
+            pass
 
         return startIndex, endIndex
 
     def getShowingCellsInSameRow(self, obj, forceFullRow=False):
         parent = self.getTable(obj)
-        try:
-            table = parent.queryTable()
-        except Exception:
+        if not parent or not AXObject.supports_table(parent):
             tokens = ["SCRIPT UTILITIES: Exception querying table interface of", parent]
             debug.printTokens(debug.LEVEL_INFO, tokens, True)
             return []
@@ -4464,7 +4352,7 @@ class Utilities:
             return []
 
         if forceFullRow:
-            startIndex, endIndex = 0, table.nColumns
+            startIndex, endIndex = 0, AXTable.get_column_count(parent, prefer_attribute=False)
         else:
             startIndex, endIndex = self._getTableRowRange(obj)
         if startIndex == endIndex:
@@ -4472,19 +4360,17 @@ class Utilities:
 
         cells = []
         for i in range(startIndex, endIndex):
-            cell = table.getAccessibleAt(row, i)
-            if AXUtilities.is_showing(cell):
+            cell = AXTable.get_cell_at(parent, row, i)
+            if cell and AXUtilities.is_showing(cell):
                 cells.append(cell)
 
         return cells
 
     def cellForCoordinates(self, obj, row, column, showingOnly=False):
-        try:
-            table = obj.queryTable()
-        except Exception:
+        if not AXObject.supports_table(obj):
             return None
 
-        cell = table.getAccessibleAt(row, column)
+        cell = AXTable.get_cell_at(obj, row, column)
         if not showingOnly:
             return cell
 
@@ -4497,28 +4383,20 @@ class Utilities:
         if not AXUtilities.is_table_cell(obj):
             return False
 
-        parent = AXObject.find_ancestor(obj, AXObject.supports_table)
-        try:
-            table = parent.queryTable()
-        except Exception:
+        table = AXTable.get_table(obj)
+        if table is None:
             return False
 
         row, col = self.coordinatesForCell(obj)
-        return row + 1 == table.nRows and col + 1 == table.nColumns
+        rows = AXTable.get_row_count(table, prefer_attribute=False)
+        cols = AXTable.get_column_count(table, prefer_attribute=False)
+        return row + 1 == rows and col + 1 == cols
 
     def isNonUniformTable(self, obj, maxRows=25, maxCols=25):
-        try:
-            table = obj.queryTable()
-        except Exception:
+        if not AXObject.supports_table(obj):
             return False
 
-        for r in range(min(maxRows, table.nRows)):
-            for c in range(min(maxCols, table.nColumns)):
-                if table.getRowExtentAt(r, c) > 1 \
-                   or table.getColumnExtentAt(r, c) > 1:
-                    return True
-
-        return False
+        return AXTable.is_non_uniform_table(obj, maxRows, maxCols)
 
     def isShowingAndVisible(self, obj):
         if AXUtilities.is_showing(obj) and AXUtilities.is_visible(obj):
@@ -4786,254 +4664,108 @@ class Utilities:
         return event and event.isFromApplication(self._script.app)
 
     def lastInputEventWasPrintableKey(self):
-        event = cthulhu_state.lastInputEvent
-        if not isinstance(event, input_event.KeyboardEvent):
-            return False
-
-        return event.is_printable_key()
+        return input_event_manager.get_manager().last_event_was_printable_key()
 
     def lastInputEventWasCommand(self):
-        keyString, mods = self.lastKeyAndModifiers()
-        return mods & keybindings.CTRL_MODIFIER_MASK
+        return input_event_manager.get_manager().last_event_was_command()
 
     def lastInputEventWasPageSwitch(self):
-        keyString, mods = self.lastKeyAndModifiers()
-        if keyString.isnumeric():
-            return mods & keybindings.ALT_MODIFIER_MASK
-
-        if keyString in ["Page_Up", "Page_Down"]:
-            return mods & keybindings.CTRL_MODIFIER_MASK
-
-        return False
+        return input_event_manager.get_manager().last_event_was_page_switch()
 
     def lastInputEventWasUnmodifiedArrow(self):
-        keyString, mods = self.lastKeyAndModifiers()
-        if keyString not in ["Left", "Right", "Up", "Down"]:
-            return False
-
-        if mods & keybindings.CTRL_MODIFIER_MASK \
-           or mods & keybindings.SHIFT_MODIFIER_MASK \
-           or mods & keybindings.ALT_MODIFIER_MASK \
-           or mods & keybindings.CTHULHU_MODIFIER_MASK:
-            return False
-
-        return True
+        return input_event_manager.get_manager().last_event_was_unmodified_arrow()
 
     def lastInputEventWasCaretNav(self):
-        return self.lastInputEventWasCharNav() \
-            or self.lastInputEventWasWordNav() \
-            or self.lastInputEventWasLineNav() \
-            or self.lastInputEventWasLineBoundaryNav()
+        return input_event_manager.get_manager().last_event_was_caret_navigation()
 
     def lastInputEventWasCharNav(self):
-        keyString, mods = self.lastKeyAndModifiers()
-        if keyString not in ["Left", "Right"]:
-            return False
-
-        if mods & keybindings.CTRL_MODIFIER_MASK \
-           or mods & keybindings.ALT_MODIFIER_MASK:
-            return False
-
-        return True
+        return input_event_manager.get_manager().last_event_was_character_navigation()
 
     def lastInputEventWasWordNav(self):
-        keyString, mods = self.lastKeyAndModifiers()
-        if keyString not in ["Left", "Right"]:
-            return False
-
-        return mods & keybindings.CTRL_MODIFIER_MASK
+        return input_event_manager.get_manager().last_event_was_word_navigation()
 
     def lastInputEventWasPrevWordNav(self):
-        keyString, mods = self.lastKeyAndModifiers()
-        if not keyString == "Left":
-            return False
-
-        return mods & keybindings.CTRL_MODIFIER_MASK
+        return input_event_manager.get_manager().last_event_was_previous_word_navigation()
 
     def lastInputEventWasNextWordNav(self):
-        keyString, mods = self.lastKeyAndModifiers()
-        if not keyString == "Right":
-            return False
-
-        return mods & keybindings.CTRL_MODIFIER_MASK
+        return input_event_manager.get_manager().last_event_was_next_word_navigation()
 
     def lastInputEventWasLineNav(self):
-        keyString, mods = self.lastKeyAndModifiers()
-        if keyString not in ["Up", "Down"]:
+        if not input_event_manager.get_manager().last_event_was_line_navigation():
             return False
 
         if self.isEditableDescendantOfComboBox(cthulhu_state.locusOfFocus):
-            return False
-
-        return not (mods & keybindings.CTRL_MODIFIER_MASK)
-
-    def lastInputEventWasLineBoundaryNav(self):
-        keyString, mods = self.lastKeyAndModifiers()
-        if keyString not in ["Home", "End"]:
-            return False
-
-        return not (mods & keybindings.CTRL_MODIFIER_MASK)
-
-    def lastInputEventWasPageNav(self):
-        keyString, mods = self.lastKeyAndModifiers()
-        if keyString not in ["Page_Up", "Page_Down"]:
-            return False
-
-        if self.isEditableDescendantOfComboBox(cthulhu_state.locusOfFocus):
-            return False
-
-        return not (mods & keybindings.CTRL_MODIFIER_MASK)
-
-    def lastInputEventWasFileBoundaryNav(self):
-        keyString, mods = self.lastKeyAndModifiers()
-        if keyString not in ["Home", "End"]:
-            return False
-
-        return mods & keybindings.CTRL_MODIFIER_MASK
-
-    def lastInputEventWasCaretNavWithSelection(self):
-        keyString, mods = self.lastKeyAndModifiers()
-        if mods & keybindings.SHIFT_MODIFIER_MASK:
-            return keyString in ["Home", "End", "Up", "Down", "Left", "Right"]
-
-        return False
-
-    def lastInputEventWasUndo(self):
-        keycode, mods = self._lastKeyCodeAndModifiers()
-        keynames = self._allNamesForKeyCode(keycode)
-        if 'z' not in keynames:
-            return False
-
-        if mods & keybindings.CTRL_MODIFIER_MASK:
-            return not (mods & keybindings.SHIFT_MODIFIER_MASK)
-
-        return False
-
-    def lastInputEventWasRedo(self):
-        keycode, mods = self._lastKeyCodeAndModifiers()
-        keynames = self._allNamesForKeyCode(keycode)
-        if 'z' not in keynames:
-            return False
-
-        if mods & keybindings.CTRL_MODIFIER_MASK:
-            return mods & keybindings.SHIFT_MODIFIER_MASK
-
-        return False
-
-    def lastInputEventWasCut(self):
-        keycode, mods = self._lastKeyCodeAndModifiers()
-        keynames = self._allNamesForKeyCode(keycode)
-        if 'x' not in keynames:
-            return False
-
-        if mods & keybindings.CTRL_MODIFIER_MASK:
-            return not (mods & keybindings.SHIFT_MODIFIER_MASK)
-
-        return False
-
-    def lastInputEventWasCopy(self):
-        keycode, mods = self._lastKeyCodeAndModifiers()
-        keynames = self._allNamesForKeyCode(keycode)
-        if 'c' not in keynames:
-            return False
-
-        if mods & keybindings.CTRL_MODIFIER_MASK:
-            return not (mods & keybindings.SHIFT_MODIFIER_MASK)
-
-        return False
-
-    def lastInputEventWasPaste(self):
-        keycode, mods = self._lastKeyCodeAndModifiers()
-        keynames = self._allNamesForKeyCode(keycode)
-        if 'v' not in keynames:
-            return False
-
-        if mods & keybindings.CTRL_MODIFIER_MASK:
-            return not (mods & keybindings.SHIFT_MODIFIER_MASK)
-
-        return False
-
-    def lastInputEventWasSelectAll(self):
-        keycode, mods = self._lastKeyCodeAndModifiers()
-        keynames = self._allNamesForKeyCode(keycode)
-        if 'a' not in keynames:
-            return False
-
-        if mods & keybindings.CTRL_MODIFIER_MASK:
-            return not (mods & keybindings.SHIFT_MODIFIER_MASK)
-
-        return False
-
-    def lastInputEventWasDelete(self):
-        keyString, mods = self.lastKeyAndModifiers()
-        if keyString in ["Delete", "KP_Delete"]:
-            return True
-
-        keycode, mods = self._lastKeyCodeAndModifiers()
-        keynames = self._allNamesForKeyCode(keycode)
-        if 'd' not in keynames:
-            return False
-
-        return mods & keybindings.CTRL_MODIFIER_MASK
-
-    def lastInputEventWasTab(self):
-        keyString, mods = self.lastKeyAndModifiers()
-        if keyString not in ["Tab", "ISO_Left_Tab"]:
-            return False
-
-        if mods & keybindings.CTRL_MODIFIER_MASK \
-           or mods & keybindings.ALT_MODIFIER_MASK \
-           or mods & keybindings.CTHULHU_MODIFIER_MASK:
             return False
 
         return True
 
+    def lastInputEventWasLineBoundaryNav(self):
+        return input_event_manager.get_manager().last_event_was_line_boundary_navigation()
+
+    def lastInputEventWasPageNav(self):
+        if not input_event_manager.get_manager().last_event_was_page_navigation():
+            return False
+
+        if self.isEditableDescendantOfComboBox(cthulhu_state.locusOfFocus):
+            return False
+
+        return True
+
+    def lastInputEventWasFileBoundaryNav(self):
+        return input_event_manager.get_manager().last_event_was_file_boundary_navigation()
+
+    def lastInputEventWasCaretNavWithSelection(self):
+        return input_event_manager.get_manager().last_event_was_caret_selection()
+
+    def lastInputEventWasUndo(self):
+        return input_event_manager.get_manager().last_event_was_undo()
+
+    def lastInputEventWasRedo(self):
+        return input_event_manager.get_manager().last_event_was_redo()
+
+    def lastInputEventWasCut(self):
+        return input_event_manager.get_manager().last_event_was_cut()
+
+    def lastInputEventWasCopy(self):
+        return input_event_manager.get_manager().last_event_was_copy()
+
+    def lastInputEventWasPaste(self):
+        return input_event_manager.get_manager().last_event_was_paste()
+
+    def lastInputEventWasSelectAll(self):
+        return input_event_manager.get_manager().last_event_was_select_all()
+
+    def lastInputEventWasDelete(self):
+        return input_event_manager.get_manager().last_event_was_delete()
+
+    def lastInputEventWasTab(self):
+        return input_event_manager.get_manager().last_event_was_tab()
+
     def lastInputEventWasMouseButton(self):
-        return isinstance(cthulhu_state.lastInputEvent, input_event.MouseButtonEvent)
+        return input_event_manager.get_manager().last_event_was_mouse_button()
 
     def lastInputEventWasPrimaryMouseClick(self):
-        event = cthulhu_state.lastInputEvent
-        if isinstance(event, input_event.MouseButtonEvent):
-            return event.button == "1" and event.pressed
-
-        return False
+        return input_event_manager.get_manager().last_event_was_primary_click()
 
     def lastInputEventWasMiddleMouseClick(self):
-        event = cthulhu_state.lastInputEvent
-        if isinstance(event, input_event.MouseButtonEvent):
-            return event.button == "2" and event.pressed
-
-        return False
+        return input_event_manager.get_manager().last_event_was_middle_click()
 
     def lastInputEventWasSecondaryMouseClick(self):
-        event = cthulhu_state.lastInputEvent
-        if isinstance(event, input_event.MouseButtonEvent):
-            return event.button == "3" and event.pressed
-
-        return False
+        return input_event_manager.get_manager().last_event_was_secondary_click()
 
     def lastInputEventWasPrimaryMouseRelease(self):
-        event = cthulhu_state.lastInputEvent
-        if isinstance(event, input_event.MouseButtonEvent):
-            return event.button == "1" and not event.pressed
-
-        return False
+        return input_event_manager.get_manager().last_event_was_primary_release()
 
     def lastInputEventWasMiddleMouseRelease(self):
-        event = cthulhu_state.lastInputEvent
-        if isinstance(event, input_event.MouseButtonEvent):
-            return event.button == "2" and not event.pressed
-
-        return False
+        return input_event_manager.get_manager().last_event_was_middle_release()
 
     def lastInputEventWasSecondaryMouseRelease(self):
-        event = cthulhu_state.lastInputEvent
-        if isinstance(event, input_event.MouseButtonEvent):
-            return event.button == "3" and not event.pressed
-
-        return False
+        return input_event_manager.get_manager().last_event_was_secondary_release()
 
     def lastInputEventWasTableSort(self, delta=0.5):
+        if not input_event_manager.get_manager().last_event_was_table_sort():
+            return False
+
         event = cthulhu_state.lastInputEvent
         if not event:
             return False
@@ -5351,14 +5083,18 @@ class Utilities:
         if not AXObject.supports_table(obj):
             return False
 
-        table = obj.queryTable()
-        if table.nSelectedRows == table.nRows:
-            msg = f"SCRIPT UTILITIES: All {table.nRows} rows believed to be selected"
+        rows = AXTable.get_row_count(obj, prefer_attribute=False)
+        cols = AXTable.get_column_count(obj, prefer_attribute=False)
+        selected_rows = AXTable.get_selected_row_count(obj)
+        selected_cols = AXTable.get_selected_column_count(obj)
+
+        if selected_rows == rows:
+            msg = f"SCRIPT UTILITIES: All {rows} rows believed to be selected"
             debug.printMessage(debug.LEVEL_INFO, msg, True)
             return True
 
-        if table.nSelectedColumns == table.nColumns:
-            msg = f"SCRIPT UTILITIES: All {table.nColumns} columns believed to be selected"
+        if selected_cols == cols:
+            msg = f"SCRIPT UTILITIES: All {cols} columns believed to be selected"
             debug.printMessage(debug.LEVEL_INFO, msg, True)
             return True
 

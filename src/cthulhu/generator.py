@@ -51,6 +51,7 @@ from . import object_properties
 from . import settings
 from . import settings_manager
 from .ax_object import AXObject
+from .ax_text import AXText
 from .ax_utilities import AXUtilities
 from .ax_utilities_relation import AXUtilitiesRelation
 
@@ -526,14 +527,9 @@ class Generator:
         exists.  Otherwise, an empty array is returned.
         """
         result = []
-        try:
-            image = obj.queryImage()
-        except NotImplementedError:
-            pass
-        else:
-            description = image.imageDescription
-            if description and len(description):
-                result.append(description)
+        description = AXObject.get_image_description(obj)
+        if description and len(description):
+            result.append(description)
         return result
 
     #####################################################################
@@ -1194,7 +1190,10 @@ class Generator:
         if not (AXUtilities.is_table_cell(rad) and AXObject.get_child_count(rad)):
             return self._generateDisplayedText(rad, **args)
 
-        content = set([self._script.utilities.displayedText(x).strip() for x in rad])
+        content = {
+            (AXObject.get_name(x) or AXText.get_all_text(x)).strip()
+            for x in AXObject.iter_children(rad)
+        }
         rv = " ".join(filter(lambda x: x, content))
         if not rv:
             return self._generateDisplayedText(rad, **args)

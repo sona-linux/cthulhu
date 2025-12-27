@@ -37,7 +37,9 @@ __license__   = "LGPL"
 
 import gi
 gi.require_version('Atspi', '2.0') 
+gi.require_version('Gdk', '3.0')
 from gi.repository import Atspi
+from gi.repository import Gdk
 
 import re
 import time
@@ -49,6 +51,7 @@ import cthulhu.debug as debug
 import cthulhu.find as find
 import cthulhu.flat_review as flat_review
 import cthulhu.input_event as input_event
+import cthulhu.input_event_manager as input_event_manager
 import cthulhu.keybindings as keybindings
 import cthulhu.messages as messages
 import cthulhu.cthulhu as cthulhu
@@ -62,6 +65,7 @@ import cthulhu.sound as sound
 import cthulhu.speech as speech
 import cthulhu.speechserver as speechserver
 from cthulhu.ax_object import AXObject
+from cthulhu.ax_value import AXValue
 from cthulhu.ax_text import AXText
 from cthulhu.ax_utilities import AXUtilities
 from cthulhu.ax_utilities_relation import AXUtilitiesRelation
@@ -126,6 +130,7 @@ class Script(script.Script):
         self._sayAllIsInterrupted = False
         self._sayAllContexts = []
         self.grab_ids = []
+        self._modifierGrabIds = []
 
         if app:
             Atspi.Accessible.set_cache_mask(
@@ -585,6 +590,7 @@ class Script(script.Script):
         for b in bound:
             for id in cthulhu.addKeyGrab(b):
                 self.grab_ids.append(id)
+        self._addModifierGrabs()
 
     def removeKeyGrabs(self):
         """ Removes this script's AT-SPI key grabs. """
@@ -593,6 +599,35 @@ class Script(script.Script):
         for id in self.grab_ids:
             cthulhu.removeKeyGrab(id)
         self.grab_ids = []
+        self._removeModifierGrabs()
+
+    def _addModifierGrabs(self):
+        if cthulhu_state.device is None:
+            return
+
+        if self._modifierGrabIds:
+            return
+
+        manager = input_event_manager.get_manager()
+        for modifier in settings.cthulhuModifierKeys:
+            if modifier not in ["Insert", "KP_Insert"]:
+                continue
+            keyval = Gdk.keyval_from_name(modifier)
+            keycode = keybindings.getKeycode(modifier)
+            if not keyval or not keycode:
+                continue
+            grabId = manager.add_grab_for_modifier(modifier, keyval, keycode)
+            if grabId != -1:
+                self._modifierGrabIds.append((modifier, grabId))
+
+    def _removeModifierGrabs(self):
+        if not self._modifierGrabIds:
+            return
+
+        manager = input_event_manager.get_manager()
+        for modifier, grabId in self._modifierGrabIds:
+            manager.remove_grab_for_modifier(modifier, grabId)
+        self._modifierGrabIds = []
 
     def refreshKeyGrabs(self):
         """ Refreshes the enabled key grabs for this script. """
@@ -1837,17 +1872,12 @@ class Script(script.Script):
         obj = event.source
         role = AXObject.get_role(obj)
 
-        try:
-            value = obj.queryValue()
-            currentValue = value.currentValue
-        except NotImplementedError:
+        if not AXObject.supports_value(obj):
             tokens = ["DEFAULT:", obj, "doesn't implement AtspiValue"]
             debug.printTokens(debug.LEVEL_INFO, tokens, True)
             return
-        except Exception:
-            tokens = ["DEFAULT: Exception getting current value for", obj]
-            debug.printTokens(debug.LEVEL_INFO, tokens, True)
-            return
+
+        currentValue = AXValue.get_current_value(obj)
 
         if "oldValue" in self.pointOfReference \
            and (currentValue == self.pointOfReference["oldValue"]):

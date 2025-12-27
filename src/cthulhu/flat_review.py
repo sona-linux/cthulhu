@@ -500,7 +500,7 @@ class Context:
         self.container = None
         self.focusObj = cthulhu.getActiveModeAndObjectOfInterest()[1] or cthulhu_state.locusOfFocus
         self.topLevel = None
-        self.bounds = 0, 0, 0, 0
+        self.bounds = Atspi.Rect()
 
         frame, dialog = script.utilities.frameAndDialog(self.focusObj)
         if root is not None:
@@ -513,9 +513,7 @@ class Context:
         debug.printTokens(debug.LEVEL_INFO, tokens, True)
 
         try:
-            if AXObject.supports_component(self.topLevel):
-                rect = Atspi.Component.get_extents(self.topLevel, Atspi.CoordType.SCREEN)
-                self.bounds = rect.x, rect.y, rect.width, rect.height
+            self.bounds = AXComponent.get_rect(self.topLevel)
         except Exception:
             tokens = ["ERROR: Exception getting extents of", self.topLevel]
             debug.printTokens(debug.LEVEL_INFO, tokens, True)
@@ -567,6 +565,7 @@ class Context:
         Returns a list of Zones for the visible text.
         """
 
+        cliprect = self._ensureRect(cliprect)
         zones = []
         substrings = [(*m.span(), m.group(0))  for m in re.finditer(r"[^\ufffc]+", string)]
         substrings = list(map(lambda x: (x[0] + startOffset, x[1] + startOffset, x[2]), substrings))
@@ -610,6 +609,7 @@ class Context:
         Returns a list of Zones.
         """
 
+        cliprect = self._ensureRect(cliprect)
         if not self.script.utilities.hasPresentableText(accessible):
             return []
 
@@ -716,6 +716,7 @@ class Context:
     def getZonesFromAccessible(self, accessible, cliprect):
         """Returns a list of Zones for the given accessible."""
 
+        cliprect = self._ensureRect(cliprect)
         try:
             if AXObject.supports_component(accessible):
                 rect = Atspi.Component.get_extents(accessible, Atspi.CoordType.SCREEN)
@@ -760,6 +761,25 @@ class Context:
 
         return AXObject.find_ancestor(child, lambda x: x == parent)
 
+    @staticmethod
+    def _ensureRect(rect):
+        if rect is None:
+            return Atspi.Rect()
+        if hasattr(rect, "x") and hasattr(rect, "y") \
+           and hasattr(rect, "width") and hasattr(rect, "height"):
+            return rect
+
+        try:
+            x, y, width, height = rect
+        except Exception:
+            return Atspi.Rect()
+
+        newRect = Atspi.Rect()
+        newRect.x = x
+        newRect.y = y
+        newRect.width = width
+        newRect.height = height
+        return newRect
     def setCurrentToZoneWithObject(self, obj):
         """Attempts to set the current zone to obj, if obj is in the current context."""
 
@@ -822,6 +842,7 @@ class Context:
 
         if boundingbox is None:
             boundingbox = self.bounds
+        boundingbox = self._ensureRect(boundingbox)
 
         objs = self.script.utilities.getOnScreenObjects(root, boundingbox)
         tokens = ["FLAT REVIEW:", len(objs), "on-screen objects found for", root]

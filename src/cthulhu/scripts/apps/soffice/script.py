@@ -856,7 +856,10 @@ class Script(default.Script):
         if isinstance(cthulhu_state.lastInputEvent, input_event.MouseButtonEvent):
             x = cthulhu_state.lastInputEvent.x
             y = cthulhu_state.lastInputEvent.y
-            weToggledIt = obj.queryComponent().contains(x, y, 0)
+            if AXObject.supports_component(obj):
+                weToggledIt = Atspi.Component.contains(obj, x, y, Atspi.CoordType.SCREEN)
+            else:
+                weToggledIt = False
         elif AXUtilities.is_focused(obj):
             weToggledIt = True
         else:

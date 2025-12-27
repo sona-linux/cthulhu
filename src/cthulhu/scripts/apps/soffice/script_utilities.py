@@ -44,6 +44,7 @@ import cthulhu.messages as messages
 import cthulhu.cthulhu_state as cthulhu_state
 import cthulhu.script_utilities as script_utilities
 from cthulhu.ax_object import AXObject
+from cthulhu.ax_table import AXTable
 from cthulhu.ax_selection import AXSelection
 from cthulhu.ax_text import AXText
 from cthulhu.ax_utilities import AXUtilities
@@ -149,15 +150,11 @@ class Utilities(script_utilities.Utilities):
         if table is not None and not AXUtilities.is_table(table):
             table = AXObject.get_parent(table)
 
-        try:
-            iTable = table.queryTable()
-        except Exception:
+        table = AXTable.get_table(table)
+        if table is None:
             return -1, -1, None
 
-        index = self.cellIndex(cell)
-        row = iTable.getRowAtIndex(index)
-        column = iTable.getColumnAtIndex(index)
-
+        row, column = AXTable.get_cell_coordinates(cell, prefer_attribute=False)
         return row, column, table
 
     def rowHeadersForCell(self, obj):
@@ -195,13 +192,12 @@ class Utilities(script_utilities.Utilities):
             getColHeader = \
                 getColHeader and objCol!= self._script.pointOfReference.get("lastColumn")
 
-        parentTable = table.queryTable()
         rowHeader, colHeader = None, None
         if getColHeader:
-            colHeader = parentTable.getAccessibleAt(headersRow, objCol)
+            colHeader = AXTable.get_cell_at(table, headersRow, objCol)
 
         if getRowHeader:
-            rowHeader = parentTable.getAccessibleAt(objRow, headersCol)
+            rowHeader = AXTable.get_cell_at(table, objRow, headersCol)
 
         return rowHeader, colHeader
 
@@ -631,16 +627,13 @@ class Utilities(script_utilities.Utilities):
         return res
 
     def _getCellNameForCoordinates(self, obj, row, col, includeContents=False):
-        try:
-            table = obj.queryTable()
-        except Exception:
+        if not AXObject.supports_table(obj):
             tokens = ["SOFFICE: Exception querying Table interface of", obj]
             debug.printTokens(debug.LEVEL_INFO, tokens, True)
             return
 
-        try:
-            cell = table.getAccessibleAt(row, col)
-        except Exception:
+        cell = AXTable.get_cell_at(obj, row, col)
+        if not cell:
             tokens = [f"SOFFICE: Exception getting cell ({row},{col}) of", obj]
             debug.printTokens(debug.LEVEL_INFO, tokens, True)
             return
@@ -742,9 +735,9 @@ class Utilities(script_utilities.Utilities):
         if not (AXObject.supports_table(obj) and AXObject.supports_selection(obj)):
             return True
 
-        table = obj.queryTable()
-        cols = set(table.getSelectedColumns())
-        rows = set(table.getSelectedRows())
+        cols = set(AXTable.get_selected_columns(obj))
+        rows = set(AXTable.get_selected_rows(obj))
+        total_cols = AXTable.get_column_count(obj, prefer_attribute=False)
 
         selectedCols = sorted(cols.difference(set(self._calcSelectedColumns)))
         unselectedCols = sorted(set(self._calcSelectedColumns).difference(cols))
@@ -767,11 +760,11 @@ class Utilities(script_utilities.Utilities):
         self._calcSelectedColumns = list(cols)
         self._calcSelectedRows = list(rows)
 
-        if len(cols) == table.nColumns:
+        if len(cols) == total_cols:
             self._script.speakMessage(messages.DOCUMENT_SELECTED_ALL)
             return True
 
-        if not len(cols) and len(unselectedCols) == table.nColumns:
+        if not len(cols) and len(unselectedCols) == total_cols:
             self._script.speakMessage(messages.DOCUMENT_UNSELECTED_ALL)
             return True
 

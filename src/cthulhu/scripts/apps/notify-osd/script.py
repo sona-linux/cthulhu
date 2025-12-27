@@ -36,6 +36,7 @@ import cthulhu.scripts.default as default
 import cthulhu.settings as settings
 import cthulhu.settings_manager as settings_manager
 from cthulhu.ax_object import AXObject
+from cthulhu.ax_value import AXValue
 
 _settingsManager = settings_manager.getManager()
 
@@ -47,10 +48,9 @@ _settingsManager = settings_manager.getManager()
 
 class Script(default.Script):
     def onValueChanged(self, event):
-        try:
-            ivalue = event.source.queryValue()
-            value = int(ivalue.currentValue)
-        except NotImplementedError:
+        if AXObject.supports_value(event.source):
+            value = int(AXValue.get_current_value(event.source))
+        else:
             value = -1
 
         if value >= 0:
@@ -63,10 +63,9 @@ class Script(default.Script):
     def onNameChanged(self, event):
         """Callback for object:property-change:accessible-name events."""
 
-        try:
-            ivalue = event.source.queryValue()
-            value = ivalue.currentValue
-        except NotImplementedError:
+        if AXObject.supports_value(event.source):
+            value = AXValue.get_current_value(event.source)
+        else:
             value = -1
 
         message = ""

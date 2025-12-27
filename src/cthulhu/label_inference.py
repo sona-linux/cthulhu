@@ -37,6 +37,7 @@ from gi.repository import Atspi
 
 from . import debug
 from .ax_object import AXObject
+from .ax_table import AXTable
 from .ax_text import AXText
 from .ax_utilities import AXUtilities
 
@@ -236,16 +237,16 @@ class LabelInference:
                 return extents
 
         if not (extents[2] and extents[3]):
-            try:
-                ext = obj.queryComponent().getExtents(0)
-            except NotImplementedError:
-                tokens = ["LABEL INFERENCE:", obj, "does not implement the component interface"]
-                debug.printTokens(debug.LEVEL_INFO, tokens, True)
-            except Exception:
-                tokens = ["LABEL INFERENCE: Exception getting extents for", obj]
+            if not AXObject.supports_component(obj):
+                tokens = ["LABEL INFERENCE:", obj, "does not support the component interface"]
                 debug.printTokens(debug.LEVEL_INFO, tokens, True)
             else:
-                extents = ext.x, ext.y, ext.width, ext.height
+                try:
+                    ext = Atspi.Component.get_extents(obj, Atspi.CoordType.SCREEN)
+                    extents = ext.x, ext.y, ext.width, ext.height
+                except Exception:
+                    tokens = ["LABEL INFERENCE: Exception getting extents for", obj]
+                    debug.printTokens(debug.LEVEL_INFO, tokens, True)
 
         self._extentsCache[(hash(obj), startOffset, endOffset)] = extents
         return extents
@@ -484,11 +485,12 @@ class LabelInference:
         if rowindex < 0 or colindex < 0:
             return None
 
-        iface = table.queryTable()
-        if rowindex >= iface.nRows or colindex >= iface.nColumns:
+        rows = AXTable.get_row_count(table, prefer_attribute=False)
+        cols = AXTable.get_column_count(table, prefer_attribute=False)
+        if rowindex >= rows or colindex >= cols:
             return None
 
-        return table.queryTable().getAccessibleAt(rowindex, colindex)
+        return AXTable.get_cell_at(table, rowindex, colindex)
 
     def _getCellFromRow(self, row, colindex):
         if 0 <= colindex < AXObject.get_child_count(row):
@@ -587,12 +589,12 @@ class LabelInference:
         # as a functional label. Therefore, see if this table looks like a grid
         # of widgets with the functional labels in the first row.
 
-        try:
-            table = grid.queryTable()
-        except NotImplementedError:
+        rows = AXTable.get_row_count(grid, prefer_attribute=False)
+        cols = AXTable.get_column_count(grid, prefer_attribute=False)
+        if rows <= 0 or cols <= 0:
             return None, []
 
-        firstRow = [table.getAccessibleAt(0, i) for i in range(table.nColumns)]
+        firstRow = [AXTable.get_cell_at(grid, 0, i) for i in range(cols)]
         if not firstRow or list(filter(self._isWidget, firstRow)):
             return None, []
 
@@ -604,7 +606,7 @@ class LabelInference:
                 return False
             return not AXUtilities.have_same_role(AXObject.get_child(x, 0), obj)
 
-        cells = [table.getAccessibleAt(i, colindex) for i in range(1, table.nRows)]
+        cells = [AXTable.get_cell_at(grid, i, colindex) for i in range(1, rows)]
         if list(filter(isMatch, cells)):
             return None, []
 

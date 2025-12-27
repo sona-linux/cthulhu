@@ -32,6 +32,10 @@ __copyright__ = "Copyright (c) 2005-2009 Sun Microsystems Inc." \
 __license__   = "LGPL"
 
 import time
+
+import gi
+gi.require_version("Atspi", "2.0")
+from gi.repository import Atspi
 from gi.repository import Gtk
 
 from cthulhu import caret_navigation
@@ -40,6 +44,7 @@ from cthulhu import keybindings
 from cthulhu import debug
 from cthulhu import guilabels
 from cthulhu import input_event
+from cthulhu import input_event_manager
 from cthulhu import liveregions
 from cthulhu import messages
 from cthulhu import cthulhu
@@ -1002,8 +1007,7 @@ class Script(default.Script):
 
         document = self.utilities.getTopLevelDocumentForObject(obj)
         obj, offset = self.utilities.getCaretContext(documentFrame=document)
-        keyString, mods = self.utilities.lastKeyAndModifiers()
-        if keyString == "Right":
+        if input_event_manager.get_manager().last_event_was_right():
             offset -= 1
 
         wordContents = self.utilities.getWordContentsAtOffset(obj, offset, useCache=True)
@@ -1317,8 +1321,8 @@ class Script(default.Script):
         if not obj:
             return
 
-        if AXUtilities.is_focusable(obj):
-            obj.queryComponent().grabFocus()
+        if AXUtilities.is_focusable(obj) and AXObject.supports_component(obj):
+            Atspi.Component.grab_focus(obj)
 
         contents = self.utilities.get_objectContentsAtOffset(obj, offset)
         self.utilities.setCaretPosition(obj, offset)
@@ -2449,6 +2453,10 @@ class Script(default.Script):
             msg = "WEB: Event believed to be browser UI page switch"
             debug.printMessage(debug.LEVEL_INFO, msg, True)
             if event.detail1:
+                # Work around stale cache when switching tabs.
+                AXObject.clear_cache(event.source, False, "Work around Chromium page switch.")
+                AXUtilities.clear_all_cache_now(reason=msg)
+                self.utilities.clearCaretContext()
                 self.presentObject(event.source, priorObj=cthulhu_state.locusOfFocus, interrupt=True)
             return True
 

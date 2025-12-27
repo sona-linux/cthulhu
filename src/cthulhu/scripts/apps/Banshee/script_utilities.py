@@ -25,6 +25,7 @@
 
 import cthulhu.script_utilities as script_utilities
 from cthulhu.ax_object import AXObject
+from cthulhu.ax_value import AXValue
 from cthulhu.ax_utilities import AXUtilities
 
 
@@ -56,9 +57,7 @@ class Utilities(script_utilities.Utilities):
         if not self.isSeekSlider(obj):
             return script_utilities.Utilities.textForValue(self, obj)
 
-        try:
-            value = obj.queryValue()
-        except NotImplementedError:
+        if not AXObject.supports_value(obj):
             return script_utilities.Utilities.textForValue(self, obj)
-        else:
-            return self._formatDuration(int(value.currentValue)/1000)
+
+        return self._formatDuration(int(AXValue.get_current_value(obj)) / 1000)

@@ -1,5 +1,6 @@
-# Orca
+#!/usr/bin/env python3
 #
+# Copyright (c) 2024 Stormux
 # Copyright 2024 Igalia, S.L.
 # Author: Joanmarie Diggs <jdiggs@igalia.com>
 #
@@ -17,6 +18,9 @@
 # License along with this library; if not, write to the
 # Free Software Foundation, Inc., Franklin Street, Fifth Floor,
 # Boston MA  02110-1301 USA.
+#
+# Forked from Orca screen reader.
+# Cthulhu project: https://git.stormux.org/storm/cthulhu
 
 # pylint: disable=wrong-import-position
 

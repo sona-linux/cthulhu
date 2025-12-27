@@ -42,6 +42,9 @@ import signal
 import os
 import re
 
+import gi
+gi.require_version("Atspi", "2.0")
+from gi.repository import Atspi
 from gi.repository import GLib
 
 from . import brltablenames
@@ -54,6 +57,7 @@ from . import settings_manager
 
 from .ax_event_synthesizer import AXEventSynthesizer
 from .ax_object import AXObject
+from .ax_hypertext import AXHypertext
 from .cthulhu_platform import tablesdir
 
 _logger = logger.getLogger()
@@ -537,10 +541,11 @@ class Component(Region):
 
         if cthulhu_state.activeScript and cthulhu_state.activeScript.utilities.\
            grabFocusBeforeRouting(self.accessible, offset):
-            try:
-                self.accessible.queryComponent().grabFocus()
-            except Exception:
-                pass
+            if AXObject.supports_component(self.accessible):
+                try:
+                    Atspi.Component.grab_focus(self.accessible)
+                except Exception:
+                    pass
 
         if AXObject.do_action(self.accessible, 0):
             return
@@ -747,22 +752,18 @@ class Text(Region):
             return ""
 
         if getLinkMask and linkIndicator != settings.BRAILLE_UNDERLINE_NONE:
-            try:
-                hyperText = self.accessible.queryHypertext()
-                nLinks = hyperText.getNLinks()
-            except Exception:
-                nLinks = 0
-
-            n = 0
-            while n < nLinks:
-                link = hyperText.getLink(n)
-                if self.lineOffset <= link.startIndex:
-                    for i in range(link.startIndex, link.endIndex):
-                        try:
-                            regionMask[i] |= linkIndicator
-                        except Exception:
-                            pass
-                n += 1
+            if AXObject.supports_hypertext(self.accessible):
+                for link in AXHypertext.get_all_links(self.accessible):
+                    start = AXHypertext.get_link_start_offset(link)
+                    end = AXHypertext.get_link_end_offset(link)
+                    if start < 0 or end < 0:
+                        continue
+                    if self.lineOffset <= start:
+                        for i in range(start, end):
+                            try:
+                                regionMask[i] |= linkIndicator
+                            except Exception:
+                                pass
 
         if attrIndicator:
             keys, enabledAttributes = script.utilities.stringToKeysAndDict(

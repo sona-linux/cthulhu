@@ -41,6 +41,7 @@ import urllib
 
 from cthulhu import debug
 from cthulhu import input_event
+from cthulhu import input_event_manager
 from cthulhu import messages
 from cthulhu import cthulhu
 from cthulhu import cthulhu_state
@@ -48,11 +49,14 @@ from cthulhu import script_utilities
 from cthulhu import script_manager
 from cthulhu import settings_manager
 from cthulhu.ax_collection import AXCollection
+from cthulhu.ax_component import AXComponent
 from cthulhu.ax_document import AXDocument
+from cthulhu.ax_hypertext import AXHypertext
 from cthulhu.ax_object import AXObject
 from cthulhu.ax_text import AXText
 from cthulhu.ax_utilities import AXUtilities
 from cthulhu.ax_utilities_relation import AXUtilitiesRelation
+from cthulhu import speech_and_verbosity_manager
 
 _scriptManager = script_manager.get_manager()
 _settingsManager = settings_manager.getManager()
@@ -307,6 +311,16 @@ class Utilities(script_utilities.Utilities):
         documents = list(filter(AXUtilities.is_showing, documents))
         if len(documents) == 1:
             return documents[0]
+
+        # If multiple documents are showing (e.g., multi-tab browser), use the
+        # locus of focus to determine which document is currently active.
+        if documents:
+            focusDoc = self.getTopLevelDocumentForObject(cthulhu_state.locusOfFocus)
+            if focusDoc in documents:
+                tokens = ["WEB: Multiple showing documents, using focus-based document:", focusDoc]
+                debug.printTokens(debug.LEVEL_INFO, tokens, True)
+                return focusDoc
+
         return None
 
     def documentFrame(self, obj=None):
@@ -356,11 +370,13 @@ class Utilities(script_utilities.Utilities):
         return AXUtilities.is_focusable(obj)
 
     def grabFocus(self, obj):
-        try:
-            obj.queryComponent().grabFocus()
-        except NotImplementedError:
-            tokens = ["WEB:", obj, "does not implement the component interface"]
+        if not AXObject.supports_component(obj):
+            tokens = ["WEB:", obj, "does not support the component interface"]
             debug.printTokens(debug.LEVEL_INFO, tokens, True)
+            return
+
+        try:
+            Atspi.Component.grab_focus(obj)
         except Exception:
             tokens = ["WEB: Exception grabbing focus on", obj]
             debug.printTokens(debug.LEVEL_INFO, tokens, True)
@@ -611,10 +627,8 @@ class Utilities(script_utilities.Utilities):
 
         nextobj, nextoffset = self.findNextCaretInOrder(obj, offset)
         if skipSpace:
-            text = self.queryNonEmptyText(nextobj)
-            while text and AXText.get_substring(nextobj, nextoffset, nextoffset + 1) in [" ", "\xa0"]:
+            while nextobj and AXText.get_character_at_offset(nextobj, nextoffset)[0].isspace():
                 nextobj, nextoffset = self.findNextCaretInOrder(nextobj, nextoffset)
-                text = self.queryNonEmptyText(nextobj)
 
         return nextobj, nextoffset
 
@@ -624,10 +638,8 @@ class Utilities(script_utilities.Utilities):
 
         prevobj, prevoffset = self.findPreviousCaretInOrder(obj, offset)
         if skipSpace:
-            text = self.queryNonEmptyText(prevobj)
-            while text and AXText.get_substring(prevobj, prevoffset, prevoffset + 1) in [" ", "\xa0"]:
+            while prevobj and AXText.get_character_at_offset(prevobj, prevoffset)[0].isspace():
                 prevobj, prevoffset = self.findPreviousCaretInOrder(prevobj, prevoffset)
-                text = self.queryNonEmptyText(prevobj)
 
         return prevobj, prevoffset
 
@@ -689,51 +701,25 @@ class Utilities(script_utilities.Utilities):
         if not obj:
             return [0, 0, 0, 0]
 
-        result = [0, 0, 0, 0]
-        if AXObject.supports_text(obj):
-            try:
-                char_count = AXText.get_character_count(obj)
-                if char_count and 0 <= startOffset < endOffset:
-                    result = list(Atspi.Text.get_range_extents(
-                        obj, startOffset, endOffset, Atspi.CoordType.SCREEN))
-            except Exception as error:
-                tokens = ["WEB: Exception getting range extents for", obj, ":", error]
-                debug.printTokens(debug.LEVEL_INFO, tokens, True)
-            else:
-                if result[0] and result[1] and result[2] == 0 and result[3] == 0 \
-                   and AXText.get_substring(obj, startOffset, endOffset).strip():
-                    tokens = ["WEB: Suspected bogus range extents for",
-                              obj, "(chars:", startOffset, ",", endOffset, "):", result]
-                    debug.printTokens(debug.LEVEL_INFO, tokens, True)
-                elif char_count:
-                    return result
+        if AXObject.supports_text(obj) and 0 <= startOffset < endOffset:
+            rect = AXText.get_range_rect(obj, startOffset, endOffset)
+            result = [rect.x, rect.y, rect.width, rect.height]
+            if not (result[0] and result[1] and result[2] == 0 and result[3] == 0
+                    and AXText.get_substring(obj, startOffset, endOffset).strip()):
+                return result
+
+            tokens = ["WEB: Suspected bogus range extents for",
+                      obj, "(chars:", startOffset, ",", endOffset, "):", result]
+            debug.printTokens(debug.LEVEL_INFO, tokens, True)
 
         parent = AXObject.get_parent(obj)
         if (AXUtilities.is_menu(obj) or AXUtilities.is_list_item(obj)) \
-            and (AXUtilities.is_combo_box(parent) or AXUtilities.is_list_box(parent)):
-            try:
-                ext = parent.queryComponent().getExtents(0)
-            except NotImplementedError:
-                tokens = ["WEB:", parent, "does not implement the component interface"]
-                debug.printTokens(debug.LEVEL_INFO, tokens, True)
-                return [0, 0, 0, 0]
-            except Exception:
-                tokens = ["WEB: Exception getting extents for", parent]
-                debug.printTokens(debug.LEVEL_INFO, tokens, True)
-                return [0, 0, 0, 0]
+           and (AXUtilities.is_combo_box(parent) or AXUtilities.is_list_box(parent)):
+            extents = AXComponent.get_rect(parent)
         else:
-            try:
-                ext = obj.queryComponent().getExtents(0)
-            except NotImplementedError:
-                tokens = ["WEB:", obj, "does not implement the component interface"]
-                debug.printTokens(debug.LEVEL_INFO, tokens, True)
-                return [0, 0, 0, 0]
-            except Exception:
-                tokens = ["WEB: Exception getting extents for", obj]
-                debug.printTokens(debug.LEVEL_INFO, tokens, True)
-                return [0, 0, 0, 0]
+            extents = AXComponent.get_rect(obj)
 
-        return [ext.x, ext.y, ext.width, ext.height]
+        return [extents.x, extents.y, extents.width, extents.height]
 
     def descendantAtPoint(self, root, x, y, coordType=None):
         if coordType is None:
@@ -853,7 +839,7 @@ class Utilities(script_utilities.Utilities):
         if not self.isTextBlockElement(obj):
             return -1
 
-        child = self.findChildAtOffset(obj, offset)
+        child = AXHypertext.find_child_at_offset(obj, offset)
         if child and not self.isTextBlockElement(child):
             matches = [x for x in contents if x[0] == child]
             if len(matches) == 1:
@@ -1351,7 +1337,7 @@ class Utilities(script_utilities.Utilities):
             pass
         else:
             if char == self.EMBEDDED_OBJECT_CHARACTER:
-                child = self.findChildAtOffset(obj, offset)
+                child = AXHypertext.find_child_at_offset(obj, offset)
                 if child:
                     return self._getContentsForObj(child, 0, boundary)
 
@@ -1698,7 +1684,7 @@ class Utilities(script_utilities.Utilities):
         offset = max(0, offset)
         if (AXUtilities.is_tool_bar(obj) or AXUtilities.is_menu_bar(obj)) \
                 and not self._treatObjectAsWhole(obj):
-            child = self.findChildAtOffset(obj, offset)
+            child = AXHypertext.find_child_at_offset(obj, offset)
             if child:
                 obj = child
                 offset = 0
@@ -1883,7 +1869,7 @@ class Utilities(script_utilities.Utilities):
         tokens = ["WEB: First context on line is: ", firstObj, ", ", firstOffset]
         debug.printTokens(debug.LEVEL_INFO, tokens, True)
 
-        skipSpace = not self.elementIsPreformattedText(firstObj)
+        skipSpace = not speech_and_verbosity_manager.getManager().get_speak_blank_lines()
         obj, offset = self.previousContext(firstObj, firstOffset, skipSpace)
         if not obj and firstObj:
             tokens = ["WEB: Previous context is: ", obj, ", ", offset, ". Trying again."]
@@ -1948,7 +1934,7 @@ class Utilities(script_utilities.Utilities):
         tokens = ["WEB: Last context on line is: ", lastObj, ", ", lastOffset]
         debug.printTokens(debug.LEVEL_INFO, tokens, True)
 
-        skipSpace = not self.elementIsPreformattedText(lastObj)
+        skipSpace = not speech_and_verbosity_manager.getManager().get_speak_blank_lines()
         obj, offset = self.nextContext(lastObj, lastOffset, skipSpace)
         if not obj and lastObj:
             tokens = ["WEB: Next context is: ", obj, ", ", offset, ". Trying again."]
@@ -2355,7 +2341,7 @@ class Utilities(script_utilities.Utilities):
 
         string, start, end = super().textAtPoint(obj, x, y, coordType, boundary)
         if string == self.EMBEDDED_OBJECT_CHARACTER:
-            child = self.findChildAtOffset(obj, start)
+            child = AXHypertext.find_child_at_offset(obj, start)
             if child:
                 return self.textAtPoint(child, x, y, coordType, boundary)
 
@@ -4048,11 +4034,10 @@ class Utilities(script_utilities.Utilities):
             if uri and not uri.startswith('javascript'):
                 rv = False
         if rv and AXObject.supports_image(obj):
-            image = obj.queryImage()
-            if image.imageDescription:
+            if AXObject.get_image_description(obj):
                 rv = False
             elif not self.hasExplicitName(obj) and not self.isRedundantSVG(obj):
-                width, height = image.getImageSize()
+                width, height = AXObject.get_image_size(obj)
                 if width > 25 and height > 25:
                     rv = False
         if rv and AXObject.supports_text(obj):
@@ -4326,16 +4311,14 @@ class Utilities(script_utilities.Utilities):
 
         if event.type.startswith("object:text-changed") \
            or event.type.startswith("object:text-selection-changed"):
-            lastKey, mods = self.lastKeyAndModifiers()
-            if lastKey in ["Down", "Up"]:
+            if input_event_manager.get_manager().last_event_was_up_or_down():
                 return True
 
         return False
 
     def treatEventAsSpinnerValueChange(self, event):
         if event.type.startswith("object:text-caret-moved") and self.isSpinnerEntry(event.source):
-            lastKey, mods = self.lastKeyAndModifiers()
-            if lastKey in ["Down", "Up"]:
+            if input_event_manager.get_manager().last_event_was_up_or_down():
                 obj, offset = self.getCaretContext()
                 return event.source == obj
 
@@ -4347,8 +4330,7 @@ class Utilities(script_utilities.Utilities):
 
         if event.type.startswith("object:text-") \
            and self.isSingleLineAutocompleteEntry(event.source):
-            lastKey, mods = self.lastKeyAndModifiers()
-            return lastKey == "Return"
+            return input_event_manager.get_manager().last_event_was_return()
         if event.type.startswith("object:text-") or event.type.endswith("accessible-name"):
             return AXUtilities.is_status_bar(event.source) or AXUtilities.is_label(event.source)
         if event.type.startswith("object:children-changed"):
@@ -4377,8 +4359,7 @@ class Utilities(script_utilities.Utilities):
                 return True
 
             if obj == event.source and isComboBoxItem(obj):
-                lastKey, mods = self.lastKeyAndModifiers()
-                if lastKey in ["Down", "Up"]:
+                if input_event_manager.get_manager().last_event_was_up_or_down():
                     return True
 
         return False
@@ -4400,8 +4381,7 @@ class Utilities(script_utilities.Utilities):
         if AXUtilities.is_menu_related(event.source) \
            and AXUtilities.is_entry(cthulhu_state.locusOfFocus) \
            and AXUtilities.is_focused(cthulhu_state.locusOfFocus):
-            lastKey, mods = self.lastKeyAndModifiers()
-            if lastKey not in ["Down", "Up"]:
+            if not input_event_manager.get_manager().last_event_was_up_or_down():
                 return True
 
         return False
@@ -4417,8 +4397,7 @@ class Utilities(script_utilities.Utilities):
 
         if AXUtilities.is_menu_item_of_any_kind(cthulhu_state.locusOfFocus) \
            or AXUtilities.is_list_item(cthulhu_state.locusOfFocus):
-            lastKey, mods = self.lastKeyAndModifiers()
-            return lastKey in ["Down", "Up"]
+            return input_event_manager.get_manager().last_event_was_up_or_down()
 
         return False
 
@@ -4785,12 +4764,6 @@ class Utilities(script_utilities.Utilities):
         container = obj
         contextObj, contextOffset = None, -1
         while obj:
-            if not AXObject.supports_text(obj):
-                tokens = ["WEB: Exception getting caret offset of", obj]
-                debug.printTokens(debug.LEVEL_INFO, tokens, True)
-                obj = None
-                continue
-
             offset = AXText.get_caret_offset(obj)
             if offset < 0:
                 tokens = ["WEB: Exception getting caret offset of", obj]
@@ -4799,7 +4772,7 @@ class Utilities(script_utilities.Utilities):
                 continue
 
             contextObj, contextOffset = obj, offset
-            child = self.findChildAtOffset(obj, offset)
+            child = AXHypertext.find_child_at_offset(obj, offset)
             if child:
                 obj = child
             else:
@@ -4996,9 +4969,9 @@ class Utilities(script_utilities.Utilities):
 
         obj, offset = None, -1
         notify = True
-        keyString, mods = self.lastKeyAndModifiers()
+        lastWasUp = input_event_manager.get_manager().last_event_was_up()
         childCount = AXObject.get_child_count(event.source)
-        if keyString == "Up":
+        if lastWasUp:
             if event.detail1 >= childCount:
                 msg = "WEB: Last child removed. Getting new location from end of parent."
                 debug.printMessage(debug.LEVEL_INFO, msg, True)
@@ -5178,7 +5151,7 @@ class Utilities(script_utilities.Utilities):
                 debug.printMessage(debug.LEVEL_INFO, msg, True)
                 return obj, offset
 
-        child = self.findChildAtOffset(obj, offset)
+        child = AXHypertext.find_child_at_offset(obj, offset)
         if not child:
             msg = "WEB: Child at offset is null. Returning context unchanged."
             debug.printMessage(debug.LEVEL_INFO, msg, True)
@@ -5189,7 +5162,7 @@ class Utilities(script_utilities.Utilities):
                 tokens = ["WEB: Child", child, "of", obj, "at offset", offset, "cannot be context."]
                 debug.printTokens(debug.LEVEL_INFO, tokens, True)
                 offset += 1
-                child = self.findChildAtOffset(obj, offset)
+                child = AXHypertext.find_child_at_offset(obj, offset)
 
         if self.isListItemMarker(child):
             tokens = ["WEB: First caret context is next offset in", obj, ":",
@@ -5234,7 +5207,7 @@ class Utilities(script_utilities.Utilities):
             if text:
                 allText = AXText.get_all_text(obj)
                 for i in range(offset + 1, len(allText)):
-                    child = self.findChildAtOffset(obj, i)
+                    child = AXHypertext.find_child_at_offset(obj, i)
                     if child and allText[i] != self.EMBEDDED_OBJECT_CHARACTER:
                         tokens = ["ERROR: Child", child, "found at offset with char '",
                                   allText[i].replace("\n", "\\n"), "'"]
@@ -5310,7 +5283,7 @@ class Utilities(script_utilities.Utilities):
                 if offset == -1 or offset > len(allText):
                     offset = len(allText)
                 for i in range(offset - 1, -1, -1):
-                    child = self.findChildAtOffset(obj, i)
+                    child = AXHypertext.find_child_at_offset(obj, i)
                     if child and allText[i] != self.EMBEDDED_OBJECT_CHARACTER:
                         tokens = ["ERROR: Child", child, "found at offset with char '",
                                   allText[i].replace("\n", "\\n"), "'"]

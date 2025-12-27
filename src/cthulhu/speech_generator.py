@@ -52,6 +52,7 @@ from . import settings_manager
 from . import speech
 from . import text_attribute_names
 from .ax_object import AXObject
+from .ax_table import AXTable
 from .ax_text import AXText
 from .ax_utilities import AXUtilities
 from .ax_utilities_relation import AXUtilitiesRelation
@@ -931,11 +932,7 @@ class SpeechGenerator(generator.Generator):
         it exists.  Otherwise, an empty array is returned.
         """
         result = []
-        try:
-            obj.queryImage()
-        except Exception:
-            pass
-        else:
+        if AXObject.supports_image(obj):
             args['role'] = Atspi.Role.IMAGE
             result.extend(self.generate(obj, **args))
             result.extend(self.voice(DEFAULT, obj=obj, **args))
@@ -1143,15 +1140,9 @@ class SpeechGenerator(generator.Generator):
         parent = AXObject.get_parent(obj)
         if AXUtilities.is_table_cell(parent):
             obj = parent
-        parent = self._script.utilities.getTable(obj)
-        try:
-            table = parent.queryTable()
-        except Exception:
-            if args.get('guessCoordinates', False):
-                col = self._script.pointOfReference.get('lastColumn', -1)
-        else:
-            index = self._script.utilities.cellIndex(obj)
-            col = table.getColumnAtIndex(index)
+        row, col = self._script.utilities.coordinatesForCell(obj, False)
+        if col < 0 and args.get('guessCoordinates', False):
+            col = self._script.pointOfReference.get('lastColumn', -1)
         if col >= 0:
             result.append(messages.TABLE_COLUMN % (col + 1))
         if result:
@@ -1182,15 +1173,9 @@ class SpeechGenerator(generator.Generator):
         parent = AXObject.get_parent(obj)
         if AXUtilities.is_table_cell(parent):
             obj = parent
-        parent = self._script.utilities.getTable(obj)
-        try:
-            table = parent.queryTable()
-        except Exception:
-            if args.get('guessCoordinates', False):
-                row = self._script.pointOfReference.get('lastRow', -1)
-        else:
-            index = self._script.utilities.cellIndex(obj)
-            row = table.getRowAtIndex(index)
+        row, col = self._script.utilities.coordinatesForCell(obj, False)
+        if row < 0 and args.get('guessCoordinates', False):
+            row = self._script.pointOfReference.get('lastRow', -1)
         if row >= 0:
             result.append(messages.TABLE_ROW % (row + 1))
         if result:
@@ -1210,21 +1195,17 @@ class SpeechGenerator(generator.Generator):
         parent = AXObject.get_parent(obj)
         if AXUtilities.is_table_cell(parent):
             obj = parent
-        parent = self._script.utilities.getTable(obj)
-        try:
-            table = parent.queryTable()
-        except Exception:
-            table = None
-        else:
-            index = self._script.utilities.cellIndex(obj)
-            col = table.getColumnAtIndex(index)
-            row = table.getRowAtIndex(index)
-            result.append(messages.TABLE_COLUMN_DETAILED \
-                          % {"index" : (col + 1),
-                             "total" : table.nColumns})
-            result.append(messages.TABLE_ROW_DETAILED \
-                          % {"index" : (row + 1),
-                             "total" : table.nRows})
+        table = self._script.utilities.getTable(obj)
+        if table:
+            row, col = self._script.utilities.coordinatesForCell(obj, False)
+            rows, cols = self._script.utilities.rowAndColumnCount(table, False)
+            if row >= 0 and col >= 0 and rows > 0 and cols > 0:
+                result.append(messages.TABLE_COLUMN_DETAILED \
+                              % {"index" : (col + 1),
+                                 "total" : cols})
+                result.append(messages.TABLE_ROW_DETAILED \
+                              % {"index" : (row + 1),
+                                 "total" : rows})
         if result:
             result.extend(self.voice(SYSTEM, obj=obj, **args))
         return result
@@ -2817,16 +2798,15 @@ class SpeechGenerator(generator.Generator):
         return result
 
     def _generateMathTableStart(self, obj, **args):
-        try:
-            table = obj.queryTable()
-        except Exception:
-            return []
-
         nestingLevel = self._script.utilities.getMathNestingLevel(obj)
+        rows = AXTable.get_row_count(obj, prefer_attribute=False)
+        cols = AXTable.get_column_count(obj, prefer_attribute=False)
+        if rows < 0 or cols < 0:
+            return []
         if nestingLevel > 0:
-            result = [messages.mathNestedTableSize(table.nRows, table.nColumns)]
+            result = [messages.mathNestedTableSize(rows, cols)]
         else:
-            result = [messages.mathTableSize(table.nRows, table.nColumns)]
+            result = [messages.mathTableSize(rows, cols)]
         result.extend(self.voice(SYSTEM, obj=obj, **args))
         return result
 
