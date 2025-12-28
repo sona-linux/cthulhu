@@ -72,7 +72,7 @@ if [[ -n "$codeNameValue" ]]; then
   sed -i "s/^codeName = \".*\"/codeName = \"${codeNameValue}\"/" "$cthulhuVersionFile"
 fi
 sed -i "s/^  version: '.*',/  version: '${fullVersion}',/" "$mesonFile"
-sed -i "s/^pkgver=.*/pkgver=${fullVersion}/" "$pkgbuildFile"
+sed -i "s/^pkgver=.*/pkgver=${pythonVersion}/" "$pkgbuildFile"
 sed -i "s/^pkgrel=.*/pkgrel=1/" "$pkgbuildFile"
 
 if ! rg -q "^version = \"${pythonVersion}\"" "$cthulhuVersionFile"; then
