@@ -3363,8 +3363,8 @@ msgstr ""
 "s'use la opción -n o --no-setup."
 
 #: ../src/cthulhu/cthulhu.py:514
-msgid "Report bugs to cthulhu-list@gnome.org."
-msgstr "Informe de fallos a cthulhu-list@gnome.org."
+msgid "Report bugs to https://groups.io/g/stormux."
+msgstr "Informe de fallos a https://groups.io/g/stormux."
 
 #. Translators: this is what Cthulhu speaks and brailles when it quits.
 #.

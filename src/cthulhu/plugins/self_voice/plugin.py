@@ -110,8 +110,8 @@ class SelfVoice(Plugin):
         else:
             # Use the script manager for standard messages
             script_manager = self.app.getDynamicApiManager().getAPI('ScriptManager')
-            scriptManager = script_manager.getManager()
-            scriptManager.getDefaultScript().presentMessage(message, resetStyles=False)
+            scriptManager = script_manager.get_manager()
+            scriptManager.get_default_script().presentMessage(message, resetStyles=False)
     
     def voiceWorker(self):
         """Worker thread that listens on a socket for messages to speak."""

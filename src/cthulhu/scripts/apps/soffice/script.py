@@ -20,8 +20,8 @@
 # Free Software Foundation, Inc., Franklin Street, Fifth Floor,
 # Boston MA  02110-1301 USA.
 #
-# Fork of Orca Screen Reader (GNOME)
-# Original source: https://gitlab.gnome.org/GNOME/orca
+# Forked from Orca screen reader.
+# Cthulhu project: https://git.stormux.org/storm/cthulhu
 
 """Custom script for LibreOffice."""
 
@@ -49,6 +49,7 @@ import cthulhu.cthulhu_state as cthulhu_state
 import cthulhu.settings_manager as settings_manager
 import cthulhu.structural_navigation as structural_navigation
 from cthulhu.ax_object import AXObject
+from cthulhu.ax_text import AXText
 from cthulhu.ax_utilities import AXUtilities
 
 from .braille_generator import BrailleGenerator
@@ -323,21 +324,20 @@ class Script(default.Script):
            or not self.utilities.isTextArea(cthulhu_state.locusOfFocus):
             return default.Script.panBrailleLeft(self, inputEvent, panAmount)
 
-        text = cthulhu_state.locusOfFocus.queryText()
-        string, startOffset, endOffset = text.getTextAtOffset(
-            text.caretOffset, Atspi.TextBoundaryType.LINE_START)
+        if not AXObject.supports_text(cthulhu_state.locusOfFocus):
+            return default.Script.panBrailleLeft(self, inputEvent, panAmount)
+
+        caretOffset = AXText.get_caret_offset(cthulhu_state.locusOfFocus)
+        string, startOffset, endOffset = AXText.get_line_at_offset(
+            cthulhu_state.locusOfFocus, caretOffset)
         if 0 < startOffset:
-            text.setCaretOffset(startOffset-1)
+            AXText.set_caret_offset(cthulhu_state.locusOfFocus, startOffset - 1)
             return True
 
         obj = self.utilities.findPreviousObject(cthulhu_state.locusOfFocus)
-        try:
-            text = obj.queryText()
-        except Exception:
-            pass
-        else:
+        if AXObject.supports_text(obj):
             cthulhu.setLocusOfFocus(None, obj, notifyScript=False)
-            text.setCaretOffset(text.characterCount)
+            AXText.set_caret_offset(obj, AXText.get_character_count(obj))
             return True
 
         return default.Script.panBrailleLeft(self, inputEvent, panAmount)
@@ -353,21 +353,20 @@ class Script(default.Script):
            or not self.utilities.isTextArea(cthulhu_state.locusOfFocus):
             return default.Script.panBrailleRight(self, inputEvent, panAmount)
 
-        text = cthulhu_state.locusOfFocus.queryText()
-        string, startOffset, endOffset = text.getTextAtOffset(
-            text.caretOffset, Atspi.TextBoundaryType.LINE_START)
-        if endOffset < text.characterCount:
-            text.setCaretOffset(endOffset)
+        if not AXObject.supports_text(cthulhu_state.locusOfFocus):
+            return default.Script.panBrailleRight(self, inputEvent, panAmount)
+
+        caretOffset = AXText.get_caret_offset(cthulhu_state.locusOfFocus)
+        string, startOffset, endOffset = AXText.get_line_at_offset(
+            cthulhu_state.locusOfFocus, caretOffset)
+        if endOffset < AXText.get_character_count(cthulhu_state.locusOfFocus):
+            AXText.set_caret_offset(cthulhu_state.locusOfFocus, endOffset)
             return True
 
         obj = self.utilities.findNextObject(cthulhu_state.locusOfFocus)
-        try:
-            text = obj.queryText()
-        except Exception:
-            pass
-        else:
+        if AXObject.supports_text(obj):
             cthulhu.setLocusOfFocus(None, obj, notifyScript=False)
-            text.setCaretOffset(0)
+            AXText.set_caret_offset(obj, 0)
             return True
 
         return default.Script.panBrailleRight(self, inputEvent, panAmount)
@@ -491,7 +490,7 @@ class Script(default.Script):
 
         return True
 
-    def locusOfFocusChanged(self, event, oldLocusOfFocus, newLocusOfFocus):
+    def locus_of_focus_changed(self, event, oldLocusOfFocus, newLocusOfFocus):
         """Called when the visual object with focus changes.
 
         Arguments:
@@ -558,16 +557,13 @@ class Script(default.Script):
                     voice = self.speechGenerator.voice(obj=newLocusOfFocus, string=string)
                     self.speakMessage(string, voice=voice)
                     self.updateBraille(newLocusOfFocus)
-                    try:
-                        text = newLocusOfFocus.queryText()
-                    except Exception:
-                        pass
-                    else:
-                        self._saveLastCursorPosition(newLocusOfFocus, text.caretOffset)
+                    if AXObject.supports_text(newLocusOfFocus):
+                        self._saveLastCursorPosition(
+                            newLocusOfFocus, AXText.get_caret_offset(newLocusOfFocus))
                     return
 
         # Pass the event onto the parent class to be handled in the default way.
-        default.Script.locusOfFocusChanged(self, event,
+        default.Script.locus_of_focus_changed(self, event,
                                            oldLocusOfFocus, newLocusOfFocus)
         if not newLocusOfFocus:
             return
@@ -860,7 +856,10 @@ class Script(default.Script):
         if isinstance(cthulhu_state.lastInputEvent, input_event.MouseButtonEvent):
             x = cthulhu_state.lastInputEvent.x
             y = cthulhu_state.lastInputEvent.y
-            weToggledIt = obj.queryComponent().contains(x, y, 0)
+            if AXObject.supports_component(obj):
+                weToggledIt = Atspi.Component.contains(obj, x, y, Atspi.CoordType.SCREEN)
+            else:
+                weToggledIt = False
         elif AXUtilities.is_focused(obj):
             weToggledIt = True
         else:
@@ -952,14 +951,11 @@ class Script(default.Script):
         """To-be-removed. Returns the string, caretOffset, startOffset."""
 
         if AXObject.get_role(AXObject.get_parent(obj)) == Atspi.Role.COMBO_BOX:
-            try:
-                text = obj.queryText()
-            except NotImplementedError:
+            if not AXObject.supports_text(obj):
                 return ["", 0, 0]
 
-            if text.caretOffset < 0:
-                [lineString, startOffset, endOffset] = text.getTextAtOffset(
-                    0, Atspi.TextBoundaryType.LINE_START)
+            if AXText.get_caret_offset(obj) < 0:
+                lineString, startOffset, endOffset = AXText.get_line_at_offset(obj, 0)
 
                 # Sometimes we get the trailing line-feed -- remove it
                 #

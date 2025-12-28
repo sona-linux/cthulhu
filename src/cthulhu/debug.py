@@ -20,8 +20,8 @@
 # Free Software Foundation, Inc., Franklin Street, Fifth Floor,
 # Boston MA  02110-1301 USA.
 #
-# Fork of Orca Screen Reader (GNOME)
-# Original source: https://gitlab.gnome.org/GNOME/orca
+# Forked from Orca screen reader.
+# Cthulhu project: https://git.stormux.org/storm/cthulhu
 
 """Provides debug utilities for Cthulhu.  Debugging is managed by a debug
 level, which is held in the debugLevel field.  All other methods take
@@ -48,8 +48,14 @@ import gi
 gi.require_version("Atspi", "2.0")
 from gi.repository import Atspi
 
-from .ax_object import AXObject
-from .ax_utilities import AXUtilities
+AXObject = None
+
+def _get_ax_object():
+    global AXObject
+    if AXObject is None:
+        from .ax_object import AXObject as ax_object
+        AXObject = ax_object
+    return AXObject
 
 # Used to turn off all debugging.
 #
@@ -210,6 +216,7 @@ def printStack(level):
         println(level)
 
 def _asString(obj):
+    AXObject = _get_ax_object()
     if isinstance(obj, Atspi.Accessible):
         result = AXObject.get_role_name(obj)
         name = AXObject.get_name(obj)
@@ -257,11 +264,17 @@ def printTokens(level, tokens, timestamp=False, stack=False):
     text = re.sub(r" (?=[,.:)])(?![\n])", "", text)
     println(level, text, timestamp, stack)
 
+def print_tokens(level, tokens, timestamp=False, stack=False):
+    return printTokens(level, tokens, timestamp, stack)
+
 def printMessage(level, text, timestamp=False, stack=False):
     if level < debugLevel:
         return
 
     println(level, text, timestamp, stack)
+
+def print_message(level, text, timestamp=False, stack=False):
+    return printMessage(level, text, timestamp, stack)
 
 def _stackAsString(max_frames=4):
     callers = []
@@ -412,30 +425,8 @@ def getAccessibleDetails(level, acc, indent="", includeApp=True):
     if level < debugLevel:
         return ""
 
-    if includeApp:
-        string = indent + f"app='{AXObject.application_as_string(acc)}' "
-    else:
-        string = indent
-
-    if AXObject.is_dead(acc):
-        string += "(exception fetching data)"
-        return string
-
-    name_string = "name='%s'".replace("\n", "\\n") % AXObject.get_name(acc)
-    desc_string = "%sdescription='%s'".replace("\n", "\\n") % \
-        (indent, AXObject.get_description(acc))
-    role_string = f"role='{AXObject.get_role_name(acc)}'"
-    path_string = f"{indent}path={AXObject.get_path(acc)}"
-    state_string = f"{indent}states='{AXObject.state_set_as_string(acc)}'"
-    rel_string = f"{indent}relations='{AXObject.relations_as_string(acc)}'"
-    actions_string = f"{indent}actions='{AXObject.actions_as_string(acc)}'"
-    iface_string = f"{indent}interfaces='{AXObject.supported_interfaces_as_string(acc)}'"
-    attr_string = f"{indent}attributes='{AXObject.attributes_as_string(acc)}'"
-
-    string += "%s %s\n%s\n%s\n%s\n%s\n%s\n%s\n%s\n" \
-                  % (name_string, role_string, desc_string, state_string, rel_string,
-                     actions_string, iface_string, attr_string, path_string)
-    return string
+    from .ax_utilities_debugging import AXUtilitiesDebugging
+    return AXUtilitiesDebugging.object_details_as_string(acc, indent, includeApp)
 
 # The following code originated from the following URL:
 # 
@@ -458,6 +449,7 @@ def _getFileAndModule(frame):
     return filename, module
 
 def _shouldTraceIt():
+    AXObject = _get_ax_object()
     if not objEvent:
         return not TRACE_ONLY_PROCESSING_EVENTS
 
@@ -555,6 +547,8 @@ def pidOf(procName):
     return [int(p) for p in pids.split()]
 
 def examineProcesses(force=False):
+    AXObject = _get_ax_object()
+    from .ax_utilities import AXUtilities
     if force:
         level = LEVEL_OFF
     else:

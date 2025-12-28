@@ -6250,8 +6250,8 @@ msgstr "ஆர்கா குறுநிரல் திரை படிப்
 #. Translators: this text is the description displayed when Cthulhu is
 #. launched from the command line and the help text is displayed.
 #: ../src/cthulhu/cthulhu_bin.py.in:93
-msgid "Report bugs to cthulhu-list@gnome.org."
-msgstr "பிழைகளை cthulhu-list@gnome.orgல் அறிக்கையிடவும்."
+msgid "Report bugs to https://groups.io/g/stormux."
+msgstr "பிழைகளை https://groups.io/g/stormuxல் அறிக்கையிடவும்."
 
 #. Translators: this is the description of the command line option
 #. '-r, --replace' which tells Cthulhu to replace any existing Cthulhu
@@ -9048,13 +9048,13 @@ msgstr ""
 #~ "will automatically launch the preferences set up unless\n"
 #~ "the -n or --no-setup option is used.\n"
 #~ "\n"
-#~ "Report bugs to cthulhu-list@gnome.org."
+#~ "Report bugs to https://groups.io/g/stormux."
 #~ msgstr ""
 #~ "-n or --no-setup தேர்வு இல்லாவிடில்; பயனர் முன்னால் ஆர்காவை \n"
 #~ "அமைத்து இராவிடில், ஆர்கா தேர்வுகள் அமைப்பு நிரலை \n"
 #~ "தானியங்கியாக துவக்கிவிடும். \n"
 #~ "\n"
-#~ "வழு அறிக்கைகளை அனுப்பcthulhu-list@gnome.org."
+#~ "வழு அறிக்கைகளை அனுப்பhttps://groups.io/g/stormux."
 
 #~ msgid "Show this help message"
 #~ msgstr "இந்த உதவி செய்தியை காட்டவும்"

@@ -20,8 +20,8 @@
 # Free Software Foundation, Inc., Franklin Street, Fifth Floor,
 # Boston MA  02110-1301 USA.
 #
-# Fork of Orca Screen Reader (GNOME)
-# Original source: https://gitlab.gnome.org/GNOME/orca
+# Forked from Orca screen reader.
+# Cthulhu project: https://git.stormux.org/storm/cthulhu
 
 """The default Script for presenting information to the user using
 both speech and Braille.  This is based primarily on the de-facto
@@ -37,7 +37,9 @@ __license__   = "LGPL"
 
 import gi
 gi.require_version('Atspi', '2.0') 
+gi.require_version('Gdk', '3.0')
 from gi.repository import Atspi
+from gi.repository import Gdk
 
 import re
 import time
@@ -49,6 +51,7 @@ import cthulhu.debug as debug
 import cthulhu.find as find
 import cthulhu.flat_review as flat_review
 import cthulhu.input_event as input_event
+import cthulhu.input_event_manager as input_event_manager
 import cthulhu.keybindings as keybindings
 import cthulhu.messages as messages
 import cthulhu.cthulhu as cthulhu
@@ -62,9 +65,12 @@ import cthulhu.sound as sound
 import cthulhu.speech as speech
 import cthulhu.speechserver as speechserver
 from cthulhu.ax_object import AXObject
+from cthulhu.ax_value import AXValue
+from cthulhu.ax_text import AXText
 from cthulhu.ax_utilities import AXUtilities
+from cthulhu.ax_utilities_relation import AXUtilitiesRelation
 
-_scriptManager = script_manager.getManager()
+_scriptManager = script_manager.get_manager()
 _settingsManager = settings_manager.getManager()
 
 ########################################################################
@@ -124,6 +130,7 @@ class Script(script.Script):
         self._sayAllIsInterrupted = False
         self._sayAllContexts = []
         self.grab_ids = []
+        self._modifierGrabIds = []
 
         if app:
             Atspi.Accessible.set_cache_mask(
@@ -583,6 +590,7 @@ class Script(script.Script):
         for b in bound:
             for id in cthulhu.addKeyGrab(b):
                 self.grab_ids.append(id)
+        self._addModifierGrabs()
 
     def removeKeyGrabs(self):
         """ Removes this script's AT-SPI key grabs. """
@@ -591,6 +599,35 @@ class Script(script.Script):
         for id in self.grab_ids:
             cthulhu.removeKeyGrab(id)
         self.grab_ids = []
+        self._removeModifierGrabs()
+
+    def _addModifierGrabs(self):
+        if cthulhu_state.device is None:
+            return
+
+        if self._modifierGrabIds:
+            return
+
+        manager = input_event_manager.get_manager()
+        for modifier in settings.cthulhuModifierKeys:
+            if modifier not in ["Insert", "KP_Insert"]:
+                continue
+            keyval = Gdk.keyval_from_name(modifier)
+            keycode = keybindings.getKeycode(modifier)
+            if not keyval or not keycode:
+                continue
+            grabId = manager.add_grab_for_modifier(modifier, keyval, keycode)
+            if grabId != -1:
+                self._modifierGrabIds.append((modifier, grabId))
+
+    def _removeModifierGrabs(self):
+        if not self._modifierGrabIds:
+            return
+
+        manager = input_event_manager.get_manager()
+        for modifier, grabId in self._modifierGrabIds:
+            manager.remove_grab_for_modifier(modifier, grabId)
+        self._modifierGrabIds = []
 
     def refreshKeyGrabs(self):
         """ Refreshes the enabled key grabs for this script. """
@@ -610,7 +647,7 @@ class Script(script.Script):
 
     def _saveFocusedObjectInfo(self, obj):
         """Saves some basic information about obj. Note that this method is
-        intended to be called primarily (if not only) by locusOfFocusChanged().
+        intended to be called primarily (if not only) by locus_of_focus_changed().
         It is expected that accessible event callbacks will update the point
         of reference data specific to that event. The goal here is to weed
         out duplicate events."""
@@ -635,14 +672,11 @@ class Script(script.Script):
         # We want to save the offset for text objects because some apps and
         # toolkits emit caret-moved events immediately after a text object
         # gains focus, even though the caret has not actually moved.
-        try:
-            text = obj.queryText()
-            caretOffset = text.caretOffset
-        except Exception:
-            pass
-        else:
-            self._saveLastCursorPosition(obj, max(0, caretOffset))
-            self.utilities.updateCachedTextSelection(obj)
+        if AXObject.supports_text(obj):
+            caretOffset = AXText.get_caret_offset(obj)
+            if caretOffset >= 0:
+                self._saveLastCursorPosition(obj, max(0, caretOffset))
+                self.utilities.updateCachedTextSelection(obj)
 
         # We want to save the current row and column of a newly focused
         # or selected table cell so that on subsequent cell focus/selection
@@ -655,7 +689,7 @@ class Script(script.Script):
         self.pointOfReference['selectedChange'] = hash(obj), AXUtilities.is_selected(obj)
         self.pointOfReference['expandedChange'] = hash(obj), AXUtilities.is_expanded(obj)
 
-    def locusOfFocusChanged(self, event, oldLocusOfFocus, newLocusOfFocus):
+    def locus_of_focus_changed(self, event, oldLocusOfFocus, newLocusOfFocus):
         """Called when the visual object with focus changes.
 
         Arguments:
@@ -872,13 +906,14 @@ class Script(script.Script):
             # caret position, we will get a caret event, which will
             # then update the braille.
             #
-            text = cthulhu_state.locusOfFocus.queryText()
-            [lineString, startOffset, endOffset] = text.getTextAtOffset(
-                text.caretOffset,
-                Atspi.TextBoundaryType.LINE_START)
+            obj = cthulhu_state.locusOfFocus
+            if not AXObject.supports_text(obj):
+                return True
+            caretOffset = AXText.get_caret_offset(obj)
+            lineString, startOffset, endOffset = AXText.get_line_at_offset(obj, caretOffset)
             movedCaret = False
             if startOffset > 0:
-                movedCaret = text.setCaretOffset(startOffset - 1)
+                movedCaret = AXText.set_caret_offset(obj, startOffset - 1)
 
             # If we didn't move the caret and we're in a terminal, we
             # jump into flat review to review the text.  See
@@ -943,12 +978,13 @@ class Script(script.Script):
             # tacking mode.  When we set the caret position, we will get a
             # caret event, which will then update the braille.
             #
-            text = cthulhu_state.locusOfFocus.queryText()
-            [lineString, startOffset, endOffset] = text.getTextAtOffset(
-                text.caretOffset,
-                Atspi.TextBoundaryType.LINE_START)
-            if endOffset < text.characterCount:
-                text.setCaretOffset(endOffset)
+            obj = cthulhu_state.locusOfFocus
+            if not AXObject.supports_text(obj):
+                return True
+            caretOffset = AXText.get_caret_offset(obj)
+            lineString, startOffset, endOffset = AXText.get_line_at_offset(obj, caretOffset)
+            if endOffset < AXText.get_character_count(obj):
+                AXText.set_caret_offset(obj, endOffset)
         else:
             self.panBrailleInDirection(panAmount, panToLeft=False)
             # We might be panning through a flashed message.
@@ -1009,9 +1045,10 @@ class Script(script.Script):
 
         if caretOffset >= 0:
             self.utilities.adjustTextSelection(obj, caretOffset)
-            texti = obj.queryText()
-            startOffset, endOffset = texti.getSelection(0)
-            self.utilities.setClipboardText(texti.getText(startOffset, endOffset))
+            selections = AXText.get_selected_ranges(obj)
+            if selections:
+                startOffset, endOffset = selections[0]
+                self.utilities.setClipboardText(AXText.get_substring(obj, startOffset, endOffset))
 
         return True
 
@@ -1097,17 +1134,13 @@ class Script(script.Script):
             self.presentMessage(messages.LOCATION_NOT_FOUND_FULL)
             return True
 
-        try:
-            text = obj.queryText()
-        except NotImplementedError:
+        if not AXObject.supports_text(obj):
             utterances = self.speechGenerator.generateSpeech(obj)
             utterances.extend(self.tutorialGenerator.getTutorial(obj, False))
             speech.speak(utterances)
-        except AttributeError:
-            pass
         else:
             if offset is None:
-                offset = text.caretOffset
+                offset = AXText.get_caret_offset(obj)
             speech.sayAll(self.textLines(obj, offset),
                           self.__sayAllProgressCallback)
 
@@ -1321,16 +1354,17 @@ class Script(script.Script):
         if self.flatReviewPresenter.is_active():
             self.flatReviewPresenter.quit()
 
-        text = event.source.queryText()
-        try:
-            text.caretOffset
-        except Exception as error:
-            tokens = ["DEFAULT: Exception getting caretOffset for", event.source, ":", error]
+        if not AXObject.supports_text(event.source):
+            return
+
+        caretOffset = AXText.get_caret_offset(event.source)
+        if caretOffset < 0:
+            tokens = ["DEFAULT: Invalid caretOffset for", event.source]
             debug.printTokens(debug.LEVEL_INFO, tokens, True)
             return
 
-        self._saveLastCursorPosition(event.source, text.caretOffset)
-        if text.getNSelections() > 0:
+        self._saveLastCursorPosition(event.source, caretOffset)
+        if AXText.get_selected_ranges(event.source):
             msg = "DEFAULT: Event source has text selections"
             debug.printMessage(debug.LEVEL_INFO, msg, True)
             self.utilities.handleTextSelectionChange(event.source)
@@ -1663,8 +1697,8 @@ class Script(script.Script):
             return
 
         if _settingsManager.getSetting('speakMisspelledIndicator'):
-            offset = text.caretOffset
-            if not text.getText(offset, offset+1).isalnum():
+            offset = AXText.get_caret_offset(event.source)
+            if not AXText.get_substring(event.source, offset, offset + 1).isalnum():
                 offset -= 1
             if self.utilities.isWordMisspelled(event.source, offset-1) \
                or self.utilities.isWordMisspelled(event.source, offset+1):
@@ -1838,17 +1872,12 @@ class Script(script.Script):
         obj = event.source
         role = AXObject.get_role(obj)
 
-        try:
-            value = obj.queryValue()
-            currentValue = value.currentValue
-        except NotImplementedError:
+        if not AXObject.supports_value(obj):
             tokens = ["DEFAULT:", obj, "doesn't implement AtspiValue"]
             debug.printTokens(debug.LEVEL_INFO, tokens, True)
             return
-        except Exception:
-            tokens = ["DEFAULT: Exception getting current value for", obj]
-            debug.printTokens(debug.LEVEL_INFO, tokens, True)
-            return
+
+        currentValue = AXValue.get_current_value(obj)
 
         if "oldValue" in self.pointOfReference \
            and (currentValue == self.pointOfReference["oldValue"]):
@@ -1956,7 +1985,7 @@ class Script(script.Script):
 
         cthulhu.setLocusOfFocus(event, None)
         cthulhu.setActiveWindow(None)
-        _scriptManager.setActiveScript(None, "Window deactivated")
+        _scriptManager.set_active_script(None, "Window deactivated")
 
     def onClipboardContentsChanged(self, *args):
         if self.flatReviewPresenter.is_active():
@@ -2050,13 +2079,9 @@ class Script(script.Script):
             if context.endOffset - context.startOffset > minCharCount:
                 break
 
-        try:
-            text = context.obj.queryText()
-        except Exception:
-            pass
-        else:
+        if AXObject.supports_text(context.obj):
             cthulhu.setLocusOfFocus(None, context.obj, notifyScript=False)
-            text.setCaretOffset(context.startOffset)
+            AXText.set_caret_offset(context.obj, context.startOffset)
 
         self.sayAll(None, context.obj, context.startOffset)
         return True
@@ -2065,13 +2090,9 @@ class Script(script.Script):
         if not _settingsManager.getSetting('rewindAndFastForwardInSayAll'):
             return False
 
-        try:
-            text = context.obj.queryText()
-        except Exception:
-            pass
-        else:
+        if AXObject.supports_text(context.obj):
             cthulhu.setLocusOfFocus(None, context.obj, notifyScript=False)
-            text.setCaretOffset(context.endOffset)
+            AXText.set_caret_offset(context.obj, context.endOffset)
 
         self.sayAll(None, context.obj, context.endOffset)
         return True
@@ -2082,11 +2103,9 @@ class Script(script.Script):
         # the visual progress of what is being spoken as well as
         # positioning the cursor when speech has stopped.]]]
         #
-        try:
-            text = context.obj.queryText()
-            char = text.getText(context.currentOffset, context.currentOffset+1)
-        except Exception:
+        if not AXObject.supports_text(context.obj):
             return
+        char = AXText.get_substring(context.obj, context.currentOffset, context.currentOffset + 1)
 
         # Setting the caret at the offset of an embedded object results in
         # focus changes.
@@ -2110,16 +2129,17 @@ class Script(script.Script):
             self._inSayAll = False
             self._sayAllContexts = []
             cthulhu.emitRegionChanged(context.obj, context.currentOffset)
-            text.setCaretOffset(context.currentOffset)
+            AXText.set_caret_offset(context.obj, context.currentOffset)
         elif progressType == speechserver.SayAllContext.COMPLETED:
             cthulhu.setLocusOfFocus(None, context.obj, notifyScript=False)
             cthulhu.emitRegionChanged(context.obj, context.currentOffset, mode=cthulhu.SAY_ALL)
-            text.setCaretOffset(context.currentOffset)
+            AXText.set_caret_offset(context.obj, context.currentOffset)
 
         # If there is a selection, clear it. See bug #489504 for more details.
         #
-        if text.getNSelections() > 0:
-            text.setSelection(0, context.currentOffset, context.currentOffset)
+        if AXText.get_selected_ranges(context.obj):
+            AXText.set_selected_text(
+                context.obj, context.currentOffset, context.currentOffset)
 
     def inSayAll(self, treatInterruptedAsIn=True):
         if self._inSayAll:
@@ -2151,20 +2171,17 @@ class Script(script.Script):
         interface.
         """
 
-        try:
-            text = obj.queryText()
-        except NotImplementedError:
+        if not AXObject.supports_text(obj):
             return False
 
-        offset = text.caretOffset - 1
-        previousOffset = text.caretOffset - 2
+        caretOffset = AXText.get_caret_offset(obj)
+        offset = caretOffset - 1
+        previousOffset = caretOffset - 2
         if (offset < 0 or previousOffset < 0):
             return False
 
-        [currentChar, startOffset, endOffset] = \
-            text.getTextAtOffset(offset, Atspi.TextBoundaryType.CHAR)
-        [previousChar, startOffset, endOffset] = \
-            text.getTextAtOffset(previousOffset, Atspi.TextBoundaryType.CHAR)
+        currentChar, _, _ = AXText.get_character_at_offset(obj, offset)
+        previousChar, _, _ = AXText.get_character_at_offset(obj, previousOffset)
         if not self.utilities.isSentenceDelimiter(currentChar, previousChar):
             return False
 
@@ -2173,16 +2190,15 @@ class Script(script.Script):
         # work our way to the beginning of the sentence, stopping when
         # we hit another sentence delimiter.
         #
-        sentenceEndOffset = text.caretOffset - 2
+        sentenceEndOffset = caretOffset - 2
         sentenceStartOffset = sentenceEndOffset
 
         while sentenceStartOffset >= 0:
-            [currentChar, startOffset, endOffset] = \
-                text.getTextAtOffset(sentenceStartOffset,
-                                     Atspi.TextBoundaryType.CHAR)
-            [previousChar, startOffset, endOffset] = \
-                text.getTextAtOffset(sentenceStartOffset-1,
-                                     Atspi.TextBoundaryType.CHAR)
+            currentChar, _, _ = AXText.get_character_at_offset(obj, sentenceStartOffset)
+            if sentenceStartOffset - 1 >= 0:
+                previousChar, _, _ = AXText.get_character_at_offset(obj, sentenceStartOffset - 1)
+            else:
+                previousChar = ""
             if self.utilities.isSentenceDelimiter(currentChar, previousChar):
                 break
             else:
@@ -2225,24 +2241,20 @@ class Script(script.Script):
                   end of the word.
         """
 
-        try:
-            text = obj.queryText()
-        except NotImplementedError:
+        if not AXObject.supports_text(obj):
             return False
 
         if not offset:
-            if text.caretOffset == -1:
-                offset = text.characterCount
+            caretOffset = AXText.get_caret_offset(obj)
+            if caretOffset == -1:
+                offset = AXText.get_character_count(obj)
             else:
-                offset = text.caretOffset - 1
+                offset = caretOffset - 1
 
         if (offset < 0):
             return False
 
-        [char, startOffset, endOffset] = \
-            text.getTextAtOffset( \
-                offset,
-                Atspi.TextBoundaryType.CHAR)
+        char, _, _ = AXText.get_character_at_offset(obj, offset)
         if not self.utilities.isWordDelimiter(char):
             return False
 
@@ -2255,10 +2267,7 @@ class Script(script.Script):
         wordStartOffset = wordEndOffset
 
         while wordStartOffset >= 0:
-            [char, startOffset, endOffset] = \
-                text.getTextAtOffset( \
-                    wordStartOffset,
-                    Atspi.TextBoundaryType.CHAR)
+            char, _, _ = AXText.get_character_at_offset(obj, wordStartOffset)
             if self.utilities.isWordDelimiter(char):
                 break
             else:
@@ -2292,8 +2301,10 @@ class Script(script.Script):
                interface
         """
 
-        text = obj.queryText()
-        offset = text.caretOffset
+        if not AXObject.supports_text(obj):
+            return
+
+        offset = AXText.get_caret_offset(obj)
 
         # If we have selected text and the last event was a move to the
         # right, then speak the character to the left of where the text
@@ -2304,8 +2315,7 @@ class Script(script.Script):
            and eventString in ["Right", "Down"]:
             offset -= 1
 
-        character, startOffset, endOffset = text.getTextAtOffset(
-            offset, Atspi.TextBoundaryType.CHAR)
+        character, startOffset, endOffset = AXText.get_character_at_offset(obj, offset)
         cthulhu.emitRegionChanged(obj, startOffset, endOffset, cthulhu.CARET_TRACKING)
 
         if not character or character == '\r':
@@ -2313,9 +2323,8 @@ class Script(script.Script):
 
         speakBlankLines = _settingsManager.getSetting('speakBlankLines')
         if character == "\n":
-            line = text.getTextAtOffset(max(0, offset),
-                                        Atspi.TextBoundaryType.LINE_START)
-            if not line[0] or line[0] == "\n":
+            line, _, _ = AXText.get_line_at_offset(obj, max(0, offset))
+            if not line or line == "\n":
                 # This is a blank line. Announce it if the user requested
                 # that blank lines be spoken.
                 if speakBlankLines:
@@ -2419,12 +2428,11 @@ class Script(script.Script):
     def sayWord(self, obj):
         """Speaks the word at the caret, taking into account the previous caret position."""
 
-        try:
-            text = obj.queryText()
-            offset = text.caretOffset
-        except Exception:
+        if not AXObject.supports_text(obj):
             self.sayCharacter(obj)
             return
+
+        offset = AXText.get_caret_offset(obj)
 
         word, startOffset, endOffset = \
             self.utilities.getWordAtOffsetAdjustedForNavigation(obj, offset)
@@ -2437,7 +2445,7 @@ class Script(script.Script):
                 startOffset += 1
             elif word.endswith("\n"):
                 endOffset -= 1
-            word = text.getText(startOffset, endOffset)
+            word = AXText.get_substring(obj, startOffset, endOffset)
 
         # sayPhrase is useful because it handles punctuation verbalization, but we don't want
         # to trigger its whitespace presentation.
@@ -2445,7 +2453,7 @@ class Script(script.Script):
         if matches:
             startOffset += matches[0].start()
             endOffset -= len(word) - matches[-1].end()
-            word = text.getText(startOffset, endOffset)
+            word = AXText.get_substring(obj, startOffset, endOffset)
 
         string = word.replace("\n", "\\n")
         msg = (
@@ -2637,27 +2645,25 @@ class Script(script.Script):
         """
 
         self._sayAllIsInterrupted = False
-        try:
-            text = obj.queryText()
-        except Exception:
+        if not AXObject.supports_text(obj):
             self._inSayAll = False
             self._sayAllContexts = []
             return
 
         self._inSayAll = True
-        length = text.characterCount
+        length = AXText.get_character_count(obj)
         if offset is None:
-            offset = text.caretOffset
+            offset = AXText.get_caret_offset(obj)
 
         # Determine the correct "say all by" mode to use.
         #
         sayAllStyle = _settingsManager.getSetting('sayAllStyle')
         if sayAllStyle == settings.SAYALL_STYLE_SENTENCE:
-            mode = Atspi.TextBoundaryType.SENTENCE_START
+            mode = "sentence"
         elif sayAllStyle == settings.SAYALL_STYLE_LINE:
-            mode = Atspi.TextBoundaryType.LINE_START
+            mode = "line"
         else:
-            mode = Atspi.TextBoundaryType.LINE_START
+            mode = "line"
 
         priorObj = obj
 
@@ -2669,24 +2675,25 @@ class Script(script.Script):
 
             lastEndOffset = -1
             while offset < length:
-                [lineString, startOffset, endOffset] = text.getTextAtOffset(
-                    offset, mode)
+                if mode == "sentence":
+                    lineString, startOffset, endOffset = AXText.get_sentence_at_offset(obj, offset)
+                else:
+                    lineString, startOffset, endOffset = AXText.get_line_at_offset(obj, offset)
 
                 # Some applications that don't support sentence boundaries
                 # will provide the line boundary results instead; others
                 # will return nothing.
                 #
                 if not lineString:
-                    mode = Atspi.TextBoundaryType.LINE_START
-                    [lineString, startOffset, endOffset] = \
-                        text.getTextAtOffset(offset, mode)
+                    mode = "line"
+                    lineString, startOffset, endOffset = AXText.get_line_at_offset(obj, offset)
 
-                if endOffset > text.characterCount:
+                if endOffset > length:
                     tokens = ["DEFAULT: end offset", endOffset, " > character count",
-                              text.characterCount,
-                              "resulting from text.getTextAtOffset(", offset, mode, ") for", obj]
+                              length,
+                              "resulting from getTextAtOffset(", offset, mode, ") for", obj]
                     debug.printTokens(debug.LEVEL_INFO, tokens, True)
-                    endOffset = text.characterCount
+                    endOffset = length
 
                 # [[[WDW - HACK: this is here because getTextAtOffset
                 # tends not to be implemented consistently across toolkits.
@@ -2722,17 +2729,15 @@ class Script(script.Script):
                 yield [context, voice]
 
             moreLines = False
-            relation = AXObject.get_relation(obj, Atspi.RelationType.FLOWS_TO)
-            if relation:
+            flowsTo = AXUtilitiesRelation.get_flows_to(obj)
+            if flowsTo:
                 priorObj = obj
-                obj = relation.getTarget(0)
+                obj = flowsTo[0]
 
-                try:
-                    text = obj.queryText()
-                except NotImplementedError:
+                if not AXObject.supports_text(obj):
                     return
 
-                length = text.characterCount
+                length = AXText.get_character_count(obj)
                 offset = 0
                 moreLines = True
                 break
@@ -2749,89 +2754,50 @@ class Script(script.Script):
     def getTextLineAtCaret(self, obj, offset=None, startOffset=None, endOffset=None):
         """To-be-removed. Returns the string, caretOffset, startOffset."""
 
-        try:
-            text = obj.queryText()
-            offset = text.caretOffset
-            characterCount = text.characterCount
-        except NotImplementedError:
-            return ["", 0, 0]
-        except Exception:
-            tokens = ["DEFAULT: Exception getting offset and length for", obj]
-            debug.printTokens(debug.LEVEL_INFO, tokens, True)
+        if not AXObject.supports_text(obj):
             return ["", 0, 0]
 
+        offset = AXText.get_caret_offset(obj)
+        characterCount = AXText.get_character_count(obj)
         if characterCount == 0:
             return ["", 0, 0]
+
+        if startOffset is not None and endOffset is not None:
+            return [AXText.get_substring(obj, startOffset, endOffset), offset, startOffset]
 
         targetOffset = startOffset
         if targetOffset is None:
             targetOffset = max(0, offset)
 
-        # The offset might be positioned at the very end of the text area.
-        # In these cases, calling text.getTextAtOffset on an offset that's
-        # not positioned to a character can yield unexpected results.  In
-        # particular, we'll see the Gecko toolkit return a start and end
-        # offset of (0, 0), and we'll see other implementations, such as
-        # gedit, return reasonable results (i.e., gedit will give us the
-        # last line).
-        #
-        # In order to accommodate the differing behavior of different
-        # AT-SPI implementations, we'll make sure we give getTextAtOffset
-        # the offset of an actual character.  Then, we'll do a little check
-        # to see if that character is a newline - if it is, we'll treat it
-        # as the line.
-        #
         if targetOffset == characterCount:
             fixedTargetOffset = max(0, targetOffset - 1)
-            character = text.getText(fixedTargetOffset, fixedTargetOffset + 1)
+            character, _, _ = AXText.get_character_at_offset(obj, fixedTargetOffset)
         else:
             fixedTargetOffset = targetOffset
             character = None
 
-        if (targetOffset == characterCount) \
-            and (character == "\n"):
+        if (targetOffset == characterCount) and (character == "\n"):
             lineString = ""
             startOffset = fixedTargetOffset
         else:
-            # Get the line containing the caret.  [[[TODO: HACK WDW - If
-            # there's only 1 character in the string, well, we get it.  We
-            # do this because Gecko's implementation of getTextAtOffset
-            # is broken if there is just one character in the string.]]]
-            #
-            if (characterCount == 1):
-                lineString = text.getText(fixedTargetOffset, fixedTargetOffset + 1)
+            if characterCount == 1:
+                lineString = AXText.get_substring(obj, fixedTargetOffset, fixedTargetOffset + 1)
                 startOffset = fixedTargetOffset
             else:
                 if fixedTargetOffset == -1:
                     fixedTargetOffset = characterCount
-                try:
-                    [lineString, startOffset, endOffset] = text.getTextAtOffset(
-                        fixedTargetOffset, Atspi.TextBoundaryType.LINE_START)
-                        
-                    # Chrome fix: Handle case where get_line_at_offset returns the line
-                    # after the offset, which seems to happen when the character at offset
-                    # is an embedded object at a line boundary.
-                    if 0 <= fixedTargetOffset < startOffset:
-                        backup_offset = fixedTargetOffset - 1
-                        tokens = [f"DEFAULT: Start offset {startOffset} is greater than target offset {fixedTargetOffset}. Trying with offset {backup_offset}"]
-                        debug.printTokens(debug.LEVEL_INFO, tokens, True)
-                        [lineString, startOffset, endOffset] = text.getTextAtOffset(
-                            backup_offset, Atspi.TextBoundaryType.LINE_START)
-                        
-                except Exception:
-                    return ["", 0, 0]
+                lineString, startOffset, endOffset = AXText.get_line_at_offset(obj, fixedTargetOffset)
 
-            # Sometimes we get the trailing line-feed-- remove it
-            # It is important that these are in order.
-            # In some circumstances we might get:
-            # word word\r\n
-            # so remove \n, and then remove \r.
-            # See bgo#619332.
-            #
+                if 0 <= fixedTargetOffset < startOffset:
+                    backup_offset = fixedTargetOffset - 1
+                    tokens = [f"DEFAULT: Start offset {startOffset} is greater than target offset {fixedTargetOffset}. Trying with offset {backup_offset}"]
+                    debug.printTokens(debug.LEVEL_INFO, tokens, True)
+                    lineString, startOffset, endOffset = AXText.get_line_at_offset(obj, backup_offset)
+
             lineString = lineString.rstrip('\n')
             lineString = lineString.rstrip('\r')
 
-        return [lineString, text.caretOffset, startOffset]
+        return [lineString, offset, startOffset]
 
     def phoneticSpellCurrentItem(self, itemString):
         """Phonetically spell the current flat review word or line.
@@ -2875,29 +2841,24 @@ class Script(script.Script):
         """
 
         if _settingsManager.getSetting('speakMisspelledIndicator'):
-            try:
-                text = obj.queryText()
-            except Exception:
+            if not AXObject.supports_text(obj):
                 return
             # If we're on whitespace, we cannot be on a misspelled word.
             #
-            charAndOffsets = \
-                text.getTextAtOffset(offset, Atspi.TextBoundaryType.CHAR)
-            if not charAndOffsets[0].strip() \
-               or self.utilities.isWordDelimiter(charAndOffsets[0]):
-                self._lastWordCheckedForSpelling = charAndOffsets[0]
+            char, _, _ = AXText.get_character_at_offset(obj, offset)
+            if not char.strip() or self.utilities.isWordDelimiter(char):
+                self._lastWordCheckedForSpelling = char
                 return
 
-            wordAndOffsets = \
-                text.getTextAtOffset(offset, Atspi.TextBoundaryType.WORD_START)
+            word, _, _ = AXText.get_word_at_offset(obj, offset)
             if self.utilities.isWordMisspelled(obj, offset) \
-               and wordAndOffsets[0] != self._lastWordCheckedForSpelling:
+               and word != self._lastWordCheckedForSpelling:
                 self.speakMessage(messages.MISSPELLED)
             # Store this word so that we do not continue to present the
             # presence of the red squiggly as the user arrows amongst
             # the characters.
             #
-            self._lastWordCheckedForSpelling = wordAndOffsets[0]
+            self._lastWordCheckedForSpelling = word
 
     ############################################################################
     #                                                                          #
@@ -2919,7 +2880,7 @@ class Script(script.Script):
         """Convenience method to present the KeyboardEvent event. Returns True
         if we fully present the event; False otherwise."""
 
-        if not event.isPressedKey():
+        if not event.is_pressed_key():
             self._sayAllIsInterrupted = False
             self.utilities.clearCachedCommandState()
 
@@ -2936,11 +2897,11 @@ class Script(script.Script):
         if role == Atspi.Role.PASSWORD_TEXT and not event.isLockingKey():
             return False
 
-        if not event.isPressedKey():
+        if not event.is_pressed_key():
             return False
 
         braille.displayKeyEvent(event)
-        cthulhuModifierPressed = event.isCthulhuModifier() and event.isPressedKey()
+        cthulhuModifierPressed = event.isCthulhuModifier() and event.is_pressed_key()
         if event.isCharacterEchoable() and not cthulhuModifierPressed:
             return False
 
@@ -3371,7 +3332,7 @@ class Script(script.Script):
         rather than calling speech.speakKeyEvent directly."""
 
         string = None
-        if event.isPrintableKey():
+        if event.is_printable_key():
             string = event.event_string
 
         voice = self.speechGenerator.voice(string=string)

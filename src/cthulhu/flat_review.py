@@ -20,8 +20,8 @@
 # Free Software Foundation, Inc., Franklin Street, Fifth Floor,
 # Boston MA  02110-1301 USA.
 #
-# Fork of Orca Screen Reader (GNOME)
-# Original source: https://gitlab.gnome.org/GNOME/orca
+# Forked from Orca screen reader.
+# Cthulhu project: https://git.stormux.org/storm/cthulhu
 
 """Provides the default implementation for flat review for Cthulhu."""
 
@@ -43,7 +43,9 @@ from . import cthulhu
 from . import cthulhu_state
 from . import settings
 from .ax_event_synthesizer import AXEventSynthesizer
+from .ax_component import AXComponent
 from .ax_object import AXObject
+from .ax_text import AXText
 from .ax_utilities import AXUtilities
 
 EMBEDDED_OBJECT_CHARACTER = '\ufffc'
@@ -113,17 +115,14 @@ class Word:
         # The main goal is to improve reviewability.
         extents = self.x, self.y, self.width, self.height
 
-        try:
-            text = self.zone.accessible.queryText()
-        except Exception:
-            text = None
-
         chars = []
         for i, char in enumerate(self.string):
             start = i + self.startOffset
-            if text:
+            if AXObject.supports_text(self.zone.accessible):
                 try:
-                    extents = text.getRangeExtents(start, start+1, Atspi.CoordType.SCREEN)
+                    rect = Atspi.Text.get_range_extents(
+                        self.zone.accessible, start, start + 1, Atspi.CoordType.SCREEN)
+                    extents = rect.x, rect.y, rect.width, rect.height
                 except Exception as error:
                     tokens = ["FLAT REVIEW: Exception in getRangeExtents:", error]
                     debug.printTokens(debug.LEVEL_INFO, tokens, True)
@@ -281,7 +280,7 @@ class TextZone(Zone):
 
         self.startOffset = startOffset
         self.endOffset = self.startOffset + len(string)
-        self._itext = self.accessible.queryText()
+        self._itext = None
 
     def __getattribute__(self, attr):
         """To ensure we update the content."""
@@ -289,11 +288,15 @@ class TextZone(Zone):
         if attr not in ["words", "string"]:
             return super().__getattribute__(attr)
 
-        string = self._itext.getText(self.startOffset, self.endOffset)
+        string = AXText.get_substring(self.accessible, self.startOffset, self.endOffset)
         words = []
         for i, word in enumerate(re.finditer(self.WORDS_RE, string)):
             start, end = map(lambda x: x + self.startOffset, word.span())
-            extents = self._itext.getRangeExtents(start, end, Atspi.CoordType.SCREEN)
+            try:
+                rect = Atspi.Text.get_range_extents(self.accessible, start, end, Atspi.CoordType.SCREEN)
+                extents = rect.x, rect.y, rect.width, rect.height
+            except Exception:
+                extents = (self.x, self.y, self.width, self.height)
             words.append(Word(self, i, start, word.group(), *extents))
 
         self._string = string
@@ -303,11 +306,11 @@ class TextZone(Zone):
     def hasCaret(self):
         """Returns True if this Zone contains the caret."""
 
-        offset = self._itext.caretOffset
+        offset = AXText.get_caret_offset(self.accessible)
         if self.startOffset <= offset < self.endOffset:
             return True
 
-        return self.endOffset == self._itext.characterCount
+        return self.endOffset == AXText.get_character_count(self.accessible)
 
     def wordWithCaret(self):
         """Returns the Word and relative offset with the caret."""
@@ -315,7 +318,7 @@ class TextZone(Zone):
         if not self.hasCaret():
             return None, -1
 
-        return self.getWordAtOffset(self._itext.caretOffset)
+        return self.getWordAtOffset(AXText.get_caret_offset(self.accessible))
 
 
 class StateZone(Zone):
@@ -497,7 +500,7 @@ class Context:
         self.container = None
         self.focusObj = cthulhu.getActiveModeAndObjectOfInterest()[1] or cthulhu_state.locusOfFocus
         self.topLevel = None
-        self.bounds = 0, 0, 0, 0
+        self.bounds = Atspi.Rect()
 
         frame, dialog = script.utilities.frameAndDialog(self.focusObj)
         if root is not None:
@@ -510,8 +513,7 @@ class Context:
         debug.printTokens(debug.LEVEL_INFO, tokens, True)
 
         try:
-            component = self.topLevel.queryComponent()
-            self.bounds = component.getExtents(Atspi.CoordType.SCREEN)
+            self.bounds = AXComponent.get_rect(self.topLevel)
         except Exception:
             tokens = ["ERROR: Exception getting extents of", self.topLevel]
             debug.printTokens(debug.LEVEL_INFO, tokens, True)
@@ -563,11 +565,16 @@ class Context:
         Returns a list of Zones for the visible text.
         """
 
+        cliprect = self._ensureRect(cliprect)
         zones = []
         substrings = [(*m.span(), m.group(0))  for m in re.finditer(r"[^\ufffc]+", string)]
         substrings = list(map(lambda x: (x[0] + startOffset, x[1] + startOffset, x[2]), substrings))
         for (start, end, substring) in substrings:
-            extents = accessible.queryText().getRangeExtents(start, end, Atspi.CoordType.SCREEN)
+            try:
+                rect = Atspi.Text.get_range_extents(accessible, start, end, Atspi.CoordType.SCREEN)
+                extents = rect.x, rect.y, rect.width, rect.height
+            except Exception:
+                extents = (0, 0, 0, 0)
             if self.script.utilities.containsRegion(extents, cliprect):
                 clipping = self.script.utilities.intersection(extents, cliprect)
                 zones.append(TextZone(accessible, start, substring, *clipping))
@@ -577,18 +584,17 @@ class Context:
     def _getLines(self, accessible, startOffset, endOffset):
         # TODO - JD: Move this into the script utilities so we can better handle
         # app and toolkit quirks and also reuse this (e.g. for SayAll).
-        try:
-            text = accessible.queryText()
-        except NotImplementedError:
+        if not AXObject.supports_text(accessible):
             return []
 
         lines = []
         offset = startOffset
-        while offset < min(endOffset, text.characterCount):
-            result = text.getTextAtOffset(offset, Atspi.TextBoundaryType.LINE_START)
-            if result[0] and result not in lines:
-                lines.append(result)
-            offset = max(result[2], offset + 1)
+        maxOffset = min(endOffset, AXText.get_character_count(accessible))
+        while offset < maxOffset:
+            line, start, end = AXText.get_line_at_offset(accessible, offset)
+            if line and (line, start, end) not in lines:
+                lines.append((line, start, end))
+            offset = max(end, offset + 1)
 
         return lines
 
@@ -603,20 +609,21 @@ class Context:
         Returns a list of Zones.
         """
 
+        cliprect = self._ensureRect(cliprect)
         if not self.script.utilities.hasPresentableText(accessible):
             return []
 
         zones = []
-        text = accessible.queryText()
 
         # TODO - JD: This is here temporarily whilst I sort out the rest
         # of the text-related mess.
         if AXObject.supports_editable_text(accessible) \
            and AXUtilities.is_single_line(accessible):
-            extents = accessible.queryComponent().getExtents(0)
-            return [TextZone(accessible, 0, text.getText(0, -1), *extents)]
+            rect = AXComponent.get_rect(accessible)
+            return [TextZone(accessible, 0, AXText.get_substring(accessible, 0, -1),
+                             rect.x, rect.y, rect.width, rect.height)]
 
-        upperMax = lowerMax = text.characterCount
+        upperMax = lowerMax = AXText.get_character_count(accessible)
         upperMid = lowerMid = int(upperMax / 2)
         upperMin = lowerMin = 0
         oldMid = 0
@@ -624,9 +631,9 @@ class Context:
         # performing binary search to locate first line inside clipped area
         while oldMid != upperMid:
             oldMid = upperMid
-            [x, y, width, height] = text.getRangeExtents(upperMid,
-                                                         upperMid+1,
-                                                         0)
+            rect = Atspi.Text.get_range_extents(accessible, upperMid, upperMid + 1,
+                                                Atspi.CoordType.SCREEN)
+            x, y, width, height = rect.x, rect.y, rect.width, rect.height
             if y > cliprect.y:
                 upperMax = upperMid
             else:
@@ -638,9 +645,9 @@ class Context:
         limit = cliprect.y+cliprect.height
         while oldMid != lowerMid:
             oldMid = lowerMid
-            [x, y, width, height] = text.getRangeExtents(lowerMid,
-                                                         lowerMid+1,
-                                                         0)
+            rect = Atspi.Text.get_range_extents(accessible, lowerMid, lowerMid + 1,
+                                                Atspi.CoordType.SCREEN)
+            x, y, width, height = rect.x, rect.y, rect.width, rect.height
             if y > limit:
                 lowerMax = lowerMid
             else:
@@ -667,6 +674,7 @@ class Context:
         # TODO - JD: This whole thing is pretty hacky. Either do it
         # right or nuke it.
 
+        extents = self._ensureRect(extents)
         indicatorExtents = [extents.x, extents.y, 1, extents.height]
         role = AXObject.get_role(accessible)
         if role == Atspi.Role.TOGGLE_BUTTON:
@@ -709,9 +717,13 @@ class Context:
     def getZonesFromAccessible(self, accessible, cliprect):
         """Returns a list of Zones for the given accessible."""
 
+        cliprect = self._ensureRect(cliprect)
         try:
-            component = accessible.queryComponent()
-            extents = component.getExtents(Atspi.CoordType.SCREEN)
+            if AXObject.supports_component(accessible):
+                rect = Atspi.Component.get_extents(accessible, Atspi.CoordType.SCREEN)
+                extents = rect.x, rect.y, rect.width, rect.height
+            else:
+                return []
         except Exception:
             return []
 
@@ -750,6 +762,25 @@ class Context:
 
         return AXObject.find_ancestor(child, lambda x: x == parent)
 
+    @staticmethod
+    def _ensureRect(rect):
+        if rect is None:
+            return Atspi.Rect()
+        if hasattr(rect, "x") and hasattr(rect, "y") \
+           and hasattr(rect, "width") and hasattr(rect, "height"):
+            return rect
+
+        try:
+            x, y, width, height = rect
+        except Exception:
+            return Atspi.Rect()
+
+        newRect = Atspi.Rect()
+        newRect.x = x
+        newRect.y = y
+        newRect.width = width
+        newRect.height = height
+        return newRect
     def setCurrentToZoneWithObject(self, obj):
         """Attempts to set the current zone to obj, if obj is in the current context."""
 
@@ -812,6 +843,7 @@ class Context:
 
         if boundingbox is None:
             boundingbox = self.bounds
+        boundingbox = self._ensureRect(boundingbox)
 
         objs = self.script.utilities.getOnScreenObjects(root, boundingbox)
         tokens = ["FLAT REVIEW:", len(objs), "on-screen objects found for", root]

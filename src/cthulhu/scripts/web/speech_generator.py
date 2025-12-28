@@ -20,8 +20,8 @@
 # Free Software Foundation, Inc., Franklin Street, Fifth Floor,
 # Boston MA  02110-1301 USA.
 #
-# Fork of Orca Screen Reader (GNOME)
-# Original source: https://gitlab.gnome.org/GNOME/orca
+# Forked from Orca screen reader.
+# Cthulhu project: https://git.stormux.org/storm/cthulhu
 
 __id__        = "$Id$"
 __version__   = "$Revision$"
@@ -37,6 +37,7 @@ from gi.repository import Atspi
 import urllib
 
 from cthulhu import debug
+from cthulhu import input_event_manager
 from cthulhu import messages
 from cthulhu import object_properties
 from cthulhu import cthulhu_state
@@ -44,6 +45,7 @@ from cthulhu import settings
 from cthulhu import settings_manager
 from cthulhu import speech_generator
 from cthulhu.ax_object import AXObject
+from cthulhu.ax_text import AXText
 from cthulhu.ax_utilities import AXUtilities
 
 _settingsManager = settings_manager.getManager()
@@ -301,12 +303,13 @@ class SpeechGenerator(speech_generator.SpeechGenerator):
         if args.get('leaving'):
             return []
 
-        lastKey, mods = self._script.utilities.lastKeyAndModifiers()
-        if (lastKey in ['Down', 'Right'] or self._script.inSayAll()) and args.get('startOffset'):
+        manager = input_event_manager.get_manager()
+        if (manager.last_event_was_forward_caret_navigation() or self._script.inSayAll()) \
+           and args.get('startOffset'):
             return []
-        if lastKey in ['Up', 'Left']:
-            text = self._script.utilities.queryNonEmptyText(obj)
-            if text and args.get('endOffset') not in [None, text.characterCount]:
+        if manager.last_event_was_backward_caret_navigation():
+            if self._script.utilities.treatAsTextObject(obj) \
+               and args.get('endOffset') not in [None, AXText.get_character_count(obj)]:
                 return []
 
         result = []
@@ -357,8 +360,7 @@ class SpeechGenerator(speech_generator.SpeechGenerator):
 
         if self._script.utilities.isContentEditableWithEmbeddedObjects(obj) \
            or self._script.utilities.isDocument(obj):
-            lastKey, mods = self._script.utilities.lastKeyAndModifiers()
-            if lastKey in ["Home", "End", "Up", "Down", "Left", "Right", "Page_Up", "Page_Down"]:
+            if input_event_manager.get_manager().last_event_was_caret_navigation():
                 return []
 
         if AXUtilities.is_page_tab(priorObj) and AXObject.get_name(priorObj) == objName:
@@ -593,15 +595,16 @@ class SpeechGenerator(speech_generator.SpeechGenerator):
             if self._script.utilities.isMenuInCollapsedSelectElement(obj):
                 doNotSpeak.append(Atspi.Role.MENU)
 
-        lastKey, mods = self._script.utilities.lastKeyAndModifiers()
         isEditable = AXUtilities.is_editable(obj)
 
         if isEditable and not self._script.utilities.isContentEditableWithEmbeddedObjects(obj):
-            if ((lastKey in ["Down", "Right"] and not mods) or self._script.inSayAll()) and start:
+            manager = input_event_manager.get_manager()
+            if (manager.last_event_was_forward_caret_navigation() or self._script.inSayAll()) \
+               and start:
                 return []
-            if lastKey in ["Up", "Left"] and not mods:
+            if manager.last_event_was_backward_caret_navigation():
                 text = self._script.utilities.queryNonEmptyText(obj)
-                if text and end not in [None, text.characterCount]:
+                if text and end not in [None, AXText.get_character_count(obj)]:
                     return []
             if role not in doNotSpeak:
                 result.append(self.getLocalizedRoleName(obj, **args))
@@ -610,8 +613,7 @@ class SpeechGenerator(speech_generator.SpeechGenerator):
         elif isEditable and self._script.utilities.isDocument(obj):
             parent = AXObject.get_parent(obj)
             if parent and not AXUtilities.is_editable(parent) \
-               and lastKey not in \
-                    ["Home", "End", "Up", "Down", "Left", "Right", "Page_Up", "Page_Down"]:
+               and not input_event_manager.get_manager().last_event_was_caret_navigation():
                 result.append(object_properties.ROLE_EDITABLE_CONTENT)
                 result.extend(self.voice(speech_generator.SYSTEM, obj=obj, **args))
 

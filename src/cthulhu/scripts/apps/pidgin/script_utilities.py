@@ -20,8 +20,8 @@
 # Free Software Foundation, Inc., Franklin Street, Fifth Floor,
 # Boston MA  02110-1301 USA.
 #
-# Fork of Orca Screen Reader (GNOME)
-# Original source: https://gitlab.gnome.org/GNOME/orca
+# Forked from Orca screen reader.
+# Cthulhu project: https://git.stormux.org/storm/cthulhu
 
 """Commonly-required utility methods needed by -- and potentially
    customized by -- application and toolkit scripts. They have
@@ -41,7 +41,9 @@ from gi.repository import Atspi
 import cthulhu.debug as debug
 import cthulhu.script_utilities as script_utilities
 from cthulhu.ax_object import AXObject
+from cthulhu.ax_table import AXTable
 from cthulhu.ax_utilities import AXUtilities
+from cthulhu.ax_utilities_relation import AXUtilitiesRelation
 
 #############################################################################
 #                                                                           #
@@ -82,18 +84,18 @@ class Utilities(script_utilities.Utilities):
             return script_utilities.Utilities.childNodes(self, obj)
 
         parent = AXObject.get_parent(obj)
-        try:
-            table = parent.queryTable()
-        except Exception:
+        table = AXTable.get_table(parent)
+        if table is None:
             return []
-        else:
-            if not AXUtilities.is_expanded(obj):
-                return []
+
+        if not AXUtilities.is_expanded(obj):
+            return []
 
         nodes = []
-        index = self.cellIndex(obj)
-        row = table.getRowAtIndex(index)
-        col = table.getColumnAtIndex(index + 1)
+        row, col = AXTable.get_cell_coordinates(obj, prefer_attribute=False)
+        if row < 0 or col < 0:
+            return []
+        col += 1
         nodeLevel = self.nodeLevel(obj)
 
         # Candidates will be in the rows beneath the current row.
@@ -101,14 +103,16 @@ class Utilities(script_utilities.Utilities):
         # soon as the node level of a candidate is equal or less
         # than our current level.
         #
-        for i in range(row+1, table.nRows):
-            cell = table.getAccessibleAt(i, col)
+        for i in range(row + 1, AXTable.get_row_count(table, prefer_attribute=False)):
+            cell = AXTable.get_cell_at(table, i, col)
+            if not cell:
+                continue
             nodeCell = AXObject.get_previous_sibling(cell)
-            relation = AXObject.get_relation(nodeCell, Atspi.RelationType.NODE_CHILD_OF)
-            if not relation:
+            nodeOf = AXUtilitiesRelation.get_is_node_child_of(nodeCell)
+            if not nodeOf:
                 continue
 
-            nodeOf = relation.getTarget(0)
+            nodeOf = nodeOf[0]
             if self.isSameObject(obj, nodeOf):
                 nodes.append(cell)
             elif self.nodeLevel(nodeOf) <= nodeLevel:
@@ -134,19 +138,15 @@ class Utilities(script_utilities.Utilities):
 
         obj = AXObject.get_previous_sibling(obj)
         parent = AXObject.get_parent(obj)
-        try:
-            parent.queryTable()
-        except Exception:
+        if AXTable.get_table(parent) is None:
             return -1
 
         nodes = []
         node = obj
         done = False
         while not done:
-            relation = AXObject.get_relation(node, Atspi.RelationType.NODE_CHILD_OF)
-            node = None
-            if relation:
-                node = relation.get_target(0)
+            nodeOf = AXUtilitiesRelation.get_is_node_child_of(node)
+            node = nodeOf[0] if nodeOf else None
 
             # We want to avoid situations where something gives us an
             # infinite cycle of nodes.  Bon Echo has been seen to do

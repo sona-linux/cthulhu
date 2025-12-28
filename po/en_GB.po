@@ -9,7 +9,7 @@
 msgid ""
 msgstr ""
 "Project-Id-Version: cthulhu\n"
-"Report-Msgid-Bugs-To: https://gitlab.gnome.org/GNOME/cthulhu/issues\n"
+"Report-Msgid-Bugs-To: https://groups.io/g/stormux\n"
 "POT-Creation-Date: 2023-08-11 17:30+0000\n"
 "PO-Revision-Date: 2023-12-06 13:18+0000\n"
 "Last-Translator: Bruce Cowan <bruce@bcowan.me.uk>\n"
@@ -8484,8 +8484,8 @@ msgstr "Set up user preferences (GUI version)"
 #. Translators: This text is the description displayed when Cthulhu is launched
 #. from the command line and the help text is displayed.
 #: src/cthulhu/messages.py:312
-msgid "Report bugs to cthulhu-list@gnome.org."
-msgstr "Report bugs to cthulhu-list@gnome.org."
+msgid "Report bugs to https://groups.io/g/stormux."
+msgstr "Report bugs to https://groups.io/g/stormux."
 
 #. Translators: Cthulhu normal speaks the text which was just deleted from a
 #. document via command. Depending on the circumstances, that might be a
@@ -15027,13 +15027,13 @@ msgstr ""
 #~ "will automatically launch the preferences set up unless\n"
 #~ "the -n or --no-setup option is used.\n"
 #~ "\n"
-#~ "Report bugs to cthulhu-list@gnome.org."
+#~ "Report bugs to https://groups.io/g/stormux."
 #~ msgstr ""
 #~ "If Cthulhu has not been previously set up by the user, Cthulhu\n"
 #~ "will automatically launch the preferences set up unless\n"
 #~ "the -n or --no-setup option is used.\n"
 #~ "\n"
-#~ "Report bugs to cthulhu-list@gnome.org."
+#~ "Report bugs to https://groups.io/g/stormux."
 
 #~ msgid "Set up user preferences"
 #~ msgstr "Set up user preferences"

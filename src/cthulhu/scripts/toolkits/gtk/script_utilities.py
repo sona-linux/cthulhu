@@ -20,8 +20,8 @@
 # Free Software Foundation, Inc., Franklin Street, Fifth Floor,
 # Boston MA  02110-1301 USA.
 #
-# Fork of Orca Screen Reader (GNOME)
-# Original source: https://gitlab.gnome.org/GNOME/orca
+# Forked from Orca screen reader.
+# Cthulhu project: https://git.stormux.org/storm/cthulhu
 
 __id__ = "$Id$"
 __version__   = "$Revision$"
@@ -38,7 +38,9 @@ import cthulhu.debug as debug
 import cthulhu.script_utilities as script_utilities
 import cthulhu.cthulhu_state as cthulhu_state
 from cthulhu.ax_object import AXObject
+from cthulhu.ax_text import AXText
 from cthulhu.ax_utilities import AXUtilities
+from cthulhu.ax_utilities_relation import AXUtilitiesRelation
 
 
 class Utilities(script_utilities.Utilities):
@@ -148,7 +150,7 @@ class Utilities(script_utilities.Utilities):
             and AXObject.find_ancestor(obj, AXUtilities.is_window) is not None
 
     def isPopOver(self, obj):
-        return AXObject.has_relation(obj, Atspi.RelationType.POPUP_FOR)
+        return bool(AXUtilitiesRelation.get_is_popup_for(obj))
 
     def isSameObject(self, obj1, obj2, comparePaths=False, ignoreNames=False,
                      ignoreDescriptions=True):
@@ -210,8 +212,12 @@ class Utilities(script_utilities.Utilities):
         if not text:
             return x, y
 
-        objBox = obj.queryComponent().getExtents(coordType)
-        stringBox = text.getRangeExtents(0, text.characterCount, coordType)
+        if not AXObject.supports_component(obj):
+            return x, y
+
+        objBox = Atspi.Component.get_extents(obj, coordType)
+        stringBox = Atspi.Text.get_range_extents(
+            obj, 0, AXText.get_character_count(obj), coordType)
         if self.intersection(objBox, stringBox) != (0, 0, 0, 0):
             return x, y
 
@@ -224,7 +230,7 @@ class Utilities(script_utilities.Utilities):
         # Window Coordinates should be relative to the window; not the widget.
         # But broken interface is broken, and this appears to be what is being
         # exposed. And we need this information to get the widget's x and y.
-        charExtents = text.getCharacterExtents(0, Atspi.CoordType.WINDOW)
+        charExtents = Atspi.Text.get_character_extents(obj, 0, Atspi.CoordType.WINDOW)
         if 0 < charExtents[0] < charExtents[2]:
             boxX -= charExtents[0]
         if 0 < charExtents[1] < charExtents[3]:

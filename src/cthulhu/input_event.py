@@ -20,8 +20,8 @@
 # Free Software Foundation, Inc., Franklin Street, Fifth Floor,
 # Boston MA  02110-1301 USA.
 #
-# Fork of Orca Screen Reader (GNOME)
-# Original source: https://gitlab.gnome.org/GNOME/orca
+# Forked from Orca screen reader.
+# Cthulhu project: https://git.stormux.org/storm/cthulhu
 
 """Provides support for handling input events."""
 
@@ -67,15 +67,18 @@ class InputEvent:
         self.time = time.time()
         self._clickCount = 0
 
-    def getClickCount(self):
+    def get_click_count(self):
         """Return the count of the number of clicks a user has made."""
 
         return self._clickCount
 
-    def setClickCount(self):
+    def set_click_count(self, count=None):
         """Updates the count of the number of clicks a user has made."""
 
-        pass
+        if count is None:
+            return
+
+        self._clickCount = count
 
 def _getXkbStickyKeysState():
     from subprocess import check_output
@@ -292,8 +295,8 @@ class KeyboardEvent(InputEvent):
         self.keyType = None
         self.shouldEcho = False
         
-        # Initialize key type - will be refined later in _finalize_initialization
-        self._finalize_initialization()
+        # InputEventManager will call _finalize_initialization after setting
+        # script/object/window to ensure shouldConsume uses correct context.
 
     def _finalize_initialization(self):
         """Finalize initialization after object creation.
@@ -331,7 +334,7 @@ class KeyboardEvent(InputEvent):
         elif self.isActionKey():
             self.keyType = KeyboardEvent.TYPE_ACTION
             self.shouldEcho = _mayEcho and settings.enableActionKeys
-        elif self.isModifierKey():
+        elif self.is_modifier_key():
             self.keyType = KeyboardEvent.TYPE_MODIFIER
             self.shouldEcho = _mayEcho and settings.enableModifierKeys
             if self.isCthulhuModifier() and not self.is_duplicate:
@@ -393,8 +396,8 @@ class KeyboardEvent(InputEvent):
         if not self.isLockingKey():
             self.shouldEcho = self.shouldEcho and settings.enableKeyEcho
 
-        if not self.isModifierKey():
-            self.setClickCount()
+        if not self.is_modifier_key():
+            self.set_click_count()
 
         if cthulhu_state.bypassNextCommand and _isPressed:
             KeyboardEvent.cthulhuModifierPressed = False
@@ -405,7 +408,7 @@ class KeyboardEvent(InputEvent):
         if KeyboardEvent.stickyKeys:
             # apply all recorded sticky modifiers
             self.modifiers |= KeyboardEvent.cthulhuStickyModifiers
-            if self.isModifierKey():
+            if self.is_modifier_key():
                 # add this modifier to the sticky ones
                 KeyboardEvent.cthulhuStickyModifiers |= self.modifiers
             else:
@@ -425,7 +428,7 @@ class KeyboardEvent(InputEvent):
             return lastEvent
         return None
 
-    def setClickCount(self, count=None):
+    def set_click_count(self, count=None):
         """Updates the count of the number of clicks a user has made.
         
         If count is provided, sets the click count to that value.
@@ -440,7 +443,7 @@ class KeyboardEvent(InputEvent):
             self._clickCount = 1
             return
 
-        self._clickCount = doubleEvent.getClickCount()
+        self._clickCount = doubleEvent.get_click_count()
         if self.is_duplicate:
             return
 
@@ -489,7 +492,7 @@ class KeyboardEvent(InputEvent):
         if not AXUtilities.is_password_text(self._obj):
             return False
 
-        if not self.isPrintableKey():
+        if not self.is_printable_key():
             return False
 
         if self.modifiers & keybindings.CTRL_MODIFIER_MASK \
@@ -504,7 +507,7 @@ class KeyboardEvent(InputEvent):
         if not last:
             return False
 
-        if not last.isPressedKey() or self.isPressedKey():
+        if not last.is_pressed_key() or self.is_pressed_key():
             return False
 
         if self.id == last.id and self.hw_code == last.hw_code:
@@ -518,7 +521,7 @@ class KeyboardEvent(InputEvent):
         if not other:
             return False
 
-        if not other.isPressedKey() or self.isPressedKey():
+        if not other.is_pressed_key() or self.is_pressed_key():
             return False
 
         return self.id == other.id \
@@ -592,7 +595,7 @@ class KeyboardEvent(InputEvent):
 
         return True
 
-    def isModifierKey(self):
+    def is_modifier_key(self):
         """Return True if this is a modifier key."""
 
         if self.keyType:
@@ -646,7 +649,7 @@ class KeyboardEvent(InputEvent):
 
         return self._is_kp_with_numlock
 
-    def isPrintableKey(self):
+    def is_printable_key(self):
         """Return True if this is a printable key."""
 
         if self.event_string in ["space", " "]:
@@ -657,7 +660,7 @@ class KeyboardEvent(InputEvent):
 
         return self.event_string.isprintable()
 
-    def isPressedKey(self):
+    def is_pressed_key(self):
         """Returns True if the key is pressed"""
 
         return self.type == Atspi.EventType.KEY_PRESSED_EVENT
@@ -694,7 +697,7 @@ class KeyboardEvent(InputEvent):
         character echo. We do this to not double-echo a given printable
         character."""
 
-        if not self.isPrintableKey():
+        if not self.is_printable_key():
             return False
 
         script = cthulhu_state.activeScript
@@ -737,47 +740,47 @@ class KeyboardEvent(InputEvent):
 
         return keynames.getKeyName(self.event_string)
 
-    def getObject(self):
+    def get_object(self):
         """Returns the object believed to be associated with this key event."""
 
         return self._obj
     
-    def setObject(self, obj):
+    def set_object(self, obj):
         """Sets the object believed to be associated with this key event."""
         
         self._obj = obj
     
-    def getWindow(self):
+    def get_window(self):
         """Returns the window associated with this key event."""
         
         return self._window
     
-    def setWindow(self, window):
+    def set_window(self, window):
         """Sets the window associated with this key event."""
         
         self._window = window
     
-    def getScript(self):
+    def get_script(self):
         """Returns the script associated with this key event."""
         
         return self._script
     
-    def setScript(self, script):
+    def set_script(self, script):
         """Sets the script associated with this key event."""
         
         self._script = script
         if script:
             self._app = script.app
     
-    def getClickCount(self):
+    def get_click_count(self):
         """Returns the click count for this event."""
         
         return self._clickCount
     
-    def asSingleLineString(self):
+    def as_single_line_string(self):
         """Returns a single-line string representation of this event."""
         
-        return f"KeyboardEvent({self.keyval_name}, pressed={self.isPressedKey()}, modifiers={self.modifiers})"
+        return f"KeyboardEvent({self.keyval_name}, pressed={self.is_pressed_key()}, modifiers={self.modifiers})"
 
     def getHandler(self):
         """Returns the handler associated with this key event."""
@@ -806,11 +809,18 @@ class KeyboardEvent(InputEvent):
     def shouldConsume(self):
         """Returns True if this event should be consumed."""
 
+        # Debug logging to understand handler matching
+        debugMsg = f"shouldConsume: key='{self.event_string}' hw_code={self.hw_code} modifiers={self.modifiers}"
+        debug.printMessage(debug.LEVEL_INFO, debugMsg, True)
+
         if not self.timestamp:
             return False, 'No timestamp'
 
         if not self._script:
+            debug.printMessage(debug.LEVEL_INFO, "shouldConsume: No active script", True)
             return False, 'No active script when received'
+
+        debug.printMessage(debug.LEVEL_INFO, f"shouldConsume: Active script={self._script.__class__.__name__}", True)
 
         if self.is_duplicate:
             return False, 'Is duplicate'
@@ -824,10 +834,16 @@ class KeyboardEvent(InputEvent):
         self._handler = self._getUserHandler() \
             or self._script.keyBindings.getInputHandler(self)
 
+        if self._handler:
+            debug.printMessage(debug.LEVEL_INFO, f"shouldConsume: Handler found: {self._handler.description}", True)
+        else:
+            debug.printMessage(debug.LEVEL_INFO, "shouldConsume: No handler found", True)
+
         # TODO - JD: Right now we need to always call consumesKeyboardEvent()
         # because that method is updating state, even in instances where there
         # is no handler.
         scriptConsumes = self._script.consumesKeyboardEvent(self)
+        debug.printMessage(debug.LEVEL_INFO, f"shouldConsume: scriptConsumes={scriptConsumes}", True)
 
         if self._isReleaseForLastNonModifierKeyEvent():
             return scriptConsumes, 'Is release for last non-modifier keyevent'
@@ -836,7 +852,7 @@ class KeyboardEvent(InputEvent):
             self._consumer = self._script.learnModePresenter.handle_event
             return True, 'In Learn Mode'
 
-        if self.isModifierKey():
+        if self.is_modifier_key():
             if not self.isCthulhuModifier():
                 return False, 'Non-Cthulhu modifier not in Learn Mode'
             return True, 'Cthulhu modifier'
@@ -861,7 +877,7 @@ class KeyboardEvent(InputEvent):
         return method.__func__ == self._handler.function
 
     def _present(self, inputEvent=None):
-        if self.isPressedKey():
+        if self.is_pressed_key():
             self._script.presentationInterrupt()
 
         if self._script.learnModePresenter.is_active():
@@ -929,7 +945,7 @@ class KeyboardEvent(InputEvent):
             return False, 'Bypassed cthulhu modifier'
 
         cthulhu_state.lastInputEvent = self
-        if not self.isModifierKey():
+        if not self.is_modifier_key():
             cthulhu_state.lastNonModifierKeyEvent = self
 
         if not self._script:
@@ -940,7 +956,7 @@ class KeyboardEvent(InputEvent):
 
         self._present()
 
-        if not self.isPressedKey():
+        if not self.is_pressed_key():
             return self._should_consume, 'Consumed based on handler'
 
         if cthulhu_state.capturingKeys:
@@ -950,7 +966,7 @@ class KeyboardEvent(InputEvent):
             return True, 'Cthulhu modifier'
 
         if cthulhu_state.bypassNextCommand:
-            if not self.isModifierKey():
+            if not self.is_modifier_key():
                 cthulhu_state.bypassNextCommand = False
             self._script.addKeyGrabs()
             return False, 'Bypass next command'
@@ -1083,8 +1099,12 @@ class MouseButtonEvent(InputEvent):
         debug.printMessage(debug.LEVEL_INFO, msg, True)
         self.x, self.y = x, y
 
-    def setClickCount(self):
+    def set_click_count(self, count=None):
         """Updates the count of the number of clicks a user has made."""
+
+        if count is not None:
+            self._clickCount = count
+            return
 
         if not self.pressed:
             return

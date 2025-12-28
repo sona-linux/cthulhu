@@ -83,7 +83,7 @@ busctl --user call org.stormux.Cthulhu.Service /org/stormux/Cthulhu/Service org.
 ## Git Repository Management
 
 The `.gitignore` file is configured to exclude:
-- Build artifacts (`configure`, `Makefile`, etc.)
+- Build artifacts (`_build`, `_build_releasecheck`, `meson-private`, etc.)
 - Generated Python files (`cthulhu_bin.py`, `cthulhu_i18n.py`, etc.)
 - Python bytecode (`*.pyc`, `__pycache__/`)
 

@@ -20,8 +20,8 @@
 # Free Software Foundation, Inc., Franklin Street, Fifth Floor,
 # Boston MA  02110-1301 USA.
 #
-# Fork of Orca Screen Reader (GNOME)
-# Original source: https://gitlab.gnome.org/GNOME/orca
+# Forked from Orca screen reader.
+# Cthulhu project: https://git.stormux.org/storm/cthulhu
 
 """Manages the settings for Cthulhu.  This will defer to user settings first, but
 fallback to local settings if the user settings doesn't exist (e.g., in the
@@ -78,6 +78,8 @@ userCustomizableSettings = [
     "playSoundForState",
     "playSoundForPositionInSet",
     "playSoundForValue",
+    "soundTheme",
+    "enableModeChangeSound",
     "verbalizePunctuationStyle",
     "presentToolTips",
     "sayAllStyle",
@@ -312,6 +314,8 @@ playSoundForRole = False
 playSoundForState = False
 playSoundForPositionInSet = False
 playSoundForValue = False
+soundTheme = "default"
+enableModeChangeSound = True
 
 # Keyboard and Echo
 keyboardLayout               = GENERAL_KEYBOARD_LAYOUT_DESKTOP

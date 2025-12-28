@@ -4785,8 +4785,8 @@ msgid ""
 msgstr ""
 
 #: ../src/cthulhu/cthulhu.py:1362
-msgid "Report bugs to cthulhu-list@gnome.org."
-msgstr "Rapportar feil til cthulhu-list@gnome.org."
+msgid "Report bugs to https://groups.io/g/stormux."
+msgstr "Rapportar feil til https://groups.io/g/stormux."
 
 #: ../src/cthulhu/cthulhu.py:1555
 msgid "Welcome to Cthulhu."

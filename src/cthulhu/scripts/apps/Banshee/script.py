@@ -20,11 +20,12 @@
 # Free Software Foundation, Inc., Franklin Street, Fifth Floor,
 # Boston MA  02110-1301 USA.
 #
-# Fork of Orca Screen Reader (GNOME)
-# Original source: https://gitlab.gnome.org/GNOME/orca
+# Forked from Orca screen reader.
+# Cthulhu project: https://git.stormux.org/storm/cthulhu
 
 import cthulhu.scripts.default as default
 import cthulhu.cthulhu_state as cthulhu_state
+from cthulhu.ax_value import AXValue
 
 from .script_utilities import Utilities
 
@@ -47,8 +48,7 @@ class Script(default.Script):
     def onValueChanged(self, event):
         obj = event.source
         if self.utilities.isSeekSlider(obj):
-            value = obj.queryValue()
-            current_value = int(value.currentValue)/1000
+            current_value = int(AXValue.get_current_value(obj)) / 1000
             if current_value in range(self._last_seek_value, self._last_seek_value + 4):
                 if self.utilities.isSameObject(obj, cthulhu_state.locusOfFocus):
                     self.updateBraille(obj)

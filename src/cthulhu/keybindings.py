@@ -20,8 +20,8 @@
 # Free Software Foundation, Inc., Franklin Street, Fifth Floor,
 # Boston MA  02110-1301 USA.
 #
-# Fork of Orca Screen Reader (GNOME)
-# Original source: https://gitlab.gnome.org/GNOME/orca
+# Forked from Orca screen reader.
+# Cthulhu project: https://git.stormux.org/storm/cthulhu
 
 """Provides support for defining keybindings and matching them to input
 events."""
@@ -193,7 +193,7 @@ def getModifierNames(mods):
         text += _("Shift") + "+"
     return text
 
-def getClickCountString(count):
+def get_click_countString(count):
     """Returns a human-consumable string representing the number of
     clicks, such as 'double click' and 'triple click'."""
 
@@ -286,7 +286,7 @@ class KeyBinding:
         """Returns a more human-consumable string representing this binding."""
 
         mods = getModifierNames(self.modifiers)
-        clickCount = getClickCountString(self.click_count)
+        clickCount = get_click_countString(self.click_count)
         keysym = self.keysymstring
         string = f'{mods}{keysym} {clickCount}'
 
@@ -515,7 +515,7 @@ class KeyBindings:
 
         matches = []
         candidates = []
-        clickCount = keyboardEvent.getClickCount()
+        clickCount = keyboardEvent.get_click_count()
         for keyBinding in self.keyBindings:
             if keyBinding.matches(keyboardEvent.hw_code, keyboardEvent.modifiers):
                 if event_str.lower() == 'v':

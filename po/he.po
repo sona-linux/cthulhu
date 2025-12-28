@@ -1,7 +1,7 @@
 msgid ""
 msgstr ""
 "Project-Id-Version: cthulhu\n"
-"Report-Msgid-Bugs-To: https://gitlab.gnome.org/GNOME/cthulhu/issues\n"
+"Report-Msgid-Bugs-To: https://groups.io/g/stormux\n"
 "POT-Creation-Date: 2024-01-14 07:04+0000\n"
 "PO-Revision-Date: \n"
 "Last-Translator: Yaron Shahrabani <sh.yaron@gmail.com>\n"
@@ -8587,8 +8587,8 @@ msgstr "הגדרת העדפות משתמש (גרסה חזותית)"
 #. Translators: This text is the description displayed when Cthulhu is launched
 #. from the command line and the help text is displayed.
 #: src/cthulhu/messages.py:312
-msgid "Report bugs to cthulhu-list@gnome.org."
-msgstr "Report bugs to cthulhu-list@gnome.org."
+msgid "Report bugs to https://groups.io/g/stormux."
+msgstr "Report bugs to https://groups.io/g/stormux."
 
 #. Translators: Cthulhu normal speaks the text which was just deleted from a
 #. document via command. Depending on the circumstances, that might be a
@@ -14834,8 +14834,8 @@ msgid ""
 "minimum press home, and for maximum press end."
 msgstr ""
 
-#~ msgid "Report bugs on https://gitlab.gnome.org/GNOME/cthulhu/-/issues."
-#~ msgstr "יש לדווח על תקלות ב־https://gitlab.gnome.org/GNOME/cthulhu/-/issues."
+#~ msgid "Report bugs on https://groups.io/g/stormux"
+#~ msgstr "יש לדווח על תקלות ב־https://groups.io/g/stormux"
 
 #~ msgid "opens popup"
 #~ msgstr "פותח חלונית צצה"

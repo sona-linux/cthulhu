@@ -20,8 +20,8 @@
 # Free Software Foundation, Inc., Franklin Street, Fifth Floor,
 # Boston MA  02110-1301 USA.
 #
-# Fork of Orca Screen Reader (GNOME)
-# Original source: https://gitlab.gnome.org/GNOME/orca
+# Forked from Orca screen reader.
+# Cthulhu project: https://git.stormux.org/storm/cthulhu
 
 """Provides an Cthulhu-controlled caret for text content."""
 
@@ -37,6 +37,7 @@ from . import input_event
 from . import keybindings
 from . import messages
 from . import settings_manager
+from .ax_text import AXText
 
 
 class CaretNavigation:
@@ -443,7 +444,7 @@ class CaretNavigation:
         offset = 0
         text = script.utilities.queryNonEmptyText(obj)
         if text:
-            offset = text.characterCount - 1
+            offset = AXText.get_character_count(obj) - 1
 
         while obj:
             lastobj, lastoffset = script.utilities.nextContext(obj, offset)

@@ -19,8 +19,8 @@
 # Free Software Foundation, Inc., Franklin Street, Fifth Floor,
 # Boston MA  02110-1301 USA.
 #
-# Fork of Orca Screen Reader (GNOME)
-# Original source: https://gitlab.gnome.org/GNOME/orca
+# Forked from Orca screen reader.
+# Cthulhu project: https://git.stormux.org/storm/cthulhu
 
 """Script for sleep mode where Cthulhu ignores events and commands.
 
@@ -151,6 +151,6 @@ class Script(default.Script):
         return True
 
 
-def getScript(app):
+def get_script(app):
     """Returns the script for the given application."""
     return Script(app)

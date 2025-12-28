@@ -20,8 +20,8 @@
 # Free Software Foundation, Inc., Franklin Street, Fifth Floor,
 # Boston MA  02110-1301 USA.
 #
-# Fork of Orca Screen Reader (GNOME)
-# Original source: https://gitlab.gnome.org/GNOME/orca
+# Forked from Orca screen reader.
+# Cthulhu project: https://git.stormux.org/storm/cthulhu
 
 __id__        = "$Id$"
 __version__   = "$Revision$"
@@ -64,7 +64,7 @@ class Bookmarks(bookmarks.Bookmarks):
             return
 
         self._script.utilities.setCaretPosition(obj, offset)
-        contents = self._script.utilities.getObjectContentsAtOffset(obj, offset)
+        contents = self._script.utilities.get_objectContentsAtOffset(obj, offset)
         self._script.speakContents(contents)
         self._script.displayContents(contents)
         self._currentbookmarkindex[index[1]] = index[0]

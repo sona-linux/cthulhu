@@ -20,8 +20,8 @@
 # Free Software Foundation, Inc., Franklin Street, Fifth Floor,
 # Boston MA  02110-1301 USA.
 #
-# Fork of Orca Screen Reader (GNOME)
-# Original source: https://gitlab.gnome.org/GNOME/orca
+# Forked from Orca screen reader.
+# Cthulhu project: https://git.stormux.org/storm/cthulhu
 
 __id__        = "$Id$"
 __version__   = "$Revision$"
@@ -41,6 +41,7 @@ import urllib
 
 from cthulhu import debug
 from cthulhu import input_event
+from cthulhu import input_event_manager
 from cthulhu import messages
 from cthulhu import cthulhu
 from cthulhu import cthulhu_state
@@ -48,10 +49,16 @@ from cthulhu import script_utilities
 from cthulhu import script_manager
 from cthulhu import settings_manager
 from cthulhu.ax_collection import AXCollection
+from cthulhu.ax_component import AXComponent
+from cthulhu.ax_document import AXDocument
+from cthulhu.ax_hypertext import AXHypertext
 from cthulhu.ax_object import AXObject
+from cthulhu.ax_text import AXText
 from cthulhu.ax_utilities import AXUtilities
+from cthulhu.ax_utilities_relation import AXUtilitiesRelation
+from cthulhu import speech_and_verbosity_manager
 
-_scriptManager = script_manager.getManager()
+_scriptManager = script_manager.get_manager()
 _settingsManager = settings_manager.getManager()
 
 
@@ -265,7 +272,7 @@ class Utilities(script_utilities.Utilities):
         return rv
 
     def _getDocumentsEmbeddedBy(self, frame):
-        return AXObject.get_relation_targets(frame, Atspi.RelationType.EMBEDS, self.isDocument)
+        return [x for x in AXUtilitiesRelation.get_embeds(frame) if self.isDocument(x)]
 
     def sanityCheckActiveWindow(self):
         app = self._script.app
@@ -277,7 +284,7 @@ class Utilities(script_utilities.Utilities):
 
         # TODO - JD: Is this exception handling still needed?
         try:
-            script = _scriptManager.getScript(app, cthulhu_state.activeWindow)
+            script = _scriptManager.get_script(app, cthulhu_state.activeWindow)
             tokens = ["WEB: Script for active Window is", script]
             debug.printTokens(debug.LEVEL_INFO, tokens, True)
         except Exception:
@@ -300,10 +307,69 @@ class Utilities(script_utilities.Utilities):
         return True
 
     def activeDocument(self, window=None):
-        documents = self._getDocumentsEmbeddedBy(window or cthulhu_state.activeWindow)
+        window = window or cthulhu_state.activeWindow
+        documents = self._getDocumentsEmbeddedBy(window)
         documents = list(filter(AXUtilities.is_showing, documents))
+
+        def documentHasUri(document):
+            return bool(AXDocument.get_uri(document))
+
+        def findDocumentWithUri(searchRoot):
+            if not searchRoot:
+                return None
+            return AXObject.find_descendant(
+                searchRoot,
+                lambda obj: AXUtilities.is_document_web(obj)
+                and AXUtilities.is_showing(obj)
+                and AXDocument.get_uri(obj)
+            )
+
         if len(documents) == 1:
-            return documents[0]
+            document = documents[0]
+            if documentHasUri(document):
+                return document
+
+            fallback = findDocumentWithUri(window)
+            if fallback and fallback != document:
+                tokens = ["WEB: Using fallback active document with URI:", fallback]
+                debug.printTokens(debug.LEVEL_INFO, tokens, True)
+                return fallback
+
+            return document
+
+        # If multiple documents are showing (e.g., multi-tab browser), use the
+        # locus of focus to determine which document is currently active.
+        if documents:
+            focusDoc = self.getTopLevelDocumentForObject(cthulhu_state.locusOfFocus)
+            if focusDoc in documents and documentHasUri(focusDoc):
+                tokens = ["WEB: Multiple showing documents, using focus-based document:", focusDoc]
+                debug.printTokens(debug.LEVEL_INFO, tokens, True)
+                return focusDoc
+
+            uriDoc = next((doc for doc in documents if documentHasUri(doc)), None)
+            if uriDoc and uriDoc != focusDoc:
+                tokens = ["WEB: Multiple showing documents, using URI-based document:", uriDoc]
+                debug.printTokens(debug.LEVEL_INFO, tokens, True)
+                return uriDoc
+
+            if focusDoc in documents:
+                tokens = ["WEB: Multiple showing documents, using focus-based document:", focusDoc]
+                debug.printTokens(debug.LEVEL_INFO, tokens, True)
+                return focusDoc
+
+            fallback = findDocumentWithUri(window)
+            if fallback:
+                tokens = ["WEB: Multiple showing documents, using fallback document:", fallback]
+                debug.printTokens(debug.LEVEL_INFO, tokens, True)
+                return fallback
+
+        if window:
+            fallback = findDocumentWithUri(window)
+            if fallback:
+                tokens = ["WEB: Using fallback document:", fallback]
+                debug.printTokens(debug.LEVEL_INFO, tokens, True)
+                return fallback
+
         return None
 
     def documentFrame(self, obj=None):
@@ -317,16 +383,9 @@ class Utilities(script_utilities.Utilities):
     def documentFrameURI(self, documentFrame=None):
         documentFrame = documentFrame or self.documentFrame()
         if documentFrame:
-            try:
-                document = documentFrame.queryDocument()
-            except NotImplementedError:
-                tokens = ["WEB:", documentFrame, "does not implement document interface"]
-                debug.printTokens(debug.LEVEL_INFO, tokens, True)
-            except Exception:
-                tokens = ["ERROR: Exception querying document interface of", documentFrame]
-                debug.printTokens(debug.LEVEL_INFO, tokens, True)
-            else:
-                return document.getAttributeValue('DocURL') or document.getAttributeValue('URI')
+            uri = AXDocument.get_uri(documentFrame)
+            if uri:
+                return uri
 
         return ""
 
@@ -339,20 +398,10 @@ class Utilities(script_utilities.Utilities):
         if rv is not None:
             return rv
 
-        try:
-            document = documentFrame.queryDocument()
-            attrs = dict([attr.split(":", 1) for attr in document.getAttributes()])
-        except NotImplementedError:
-            tokens = ["WEB:", documentFrame, "does not implement document interface"]
-            debug.printTokens(debug.LEVEL_INFO, tokens, True)
-        except Exception:
-            tokens = ["ERROR: Exception getting document attributes of", documentFrame]
-            debug.printTokens(debug.LEVEL_INFO, tokens, True)
-        else:
-            rv = attrs.get("MimeType")
-            tokens = ["WEB: MimeType of", documentFrame, "is '", rv, "'"]
-            debug.printTokens(debug.LEVEL_INFO, tokens, True)
-            self._mimeType[hash(documentFrame)] = rv
+        rv = AXDocument.get_mime_type(documentFrame)
+        tokens = ["WEB: MimeType of", documentFrame, "is '", rv, "'"]
+        debug.printTokens(debug.LEVEL_INFO, tokens, True)
+        self._mimeType[hash(documentFrame)] = rv
 
         return rv
 
@@ -370,11 +419,13 @@ class Utilities(script_utilities.Utilities):
         return AXUtilities.is_focusable(obj)
 
     def grabFocus(self, obj):
-        try:
-            obj.queryComponent().grabFocus()
-        except NotImplementedError:
-            tokens = ["WEB:", obj, "does not implement the component interface"]
+        if not AXObject.supports_component(obj):
+            tokens = ["WEB:", obj, "does not support the component interface"]
             debug.printTokens(debug.LEVEL_INFO, tokens, True)
+            return
+
+        try:
+            Atspi.Component.grab_focus(obj)
         except Exception:
             tokens = ["WEB: Exception grabbing focus on", obj]
             debug.printTokens(debug.LEVEL_INFO, tokens, True)
@@ -397,13 +448,11 @@ class Utilities(script_utilities.Utilities):
 
         # Don't use queryNonEmptyText() because we need to try to force-update focus.
         if AXObject.supports_text(obj):
-            try:
-                obj.queryText().setCaretOffset(offset)
-            except Exception as error:
-                tokens = ["WEB: Exception setting caret to", offset, "in", obj, ":", error]
+            if AXText.set_caret_offset(obj, offset):
+                tokens = ["WEB: Caret set to", offset, "in", obj]
                 debug.printTokens(debug.LEVEL_INFO, tokens, True)
             else:
-                tokens = ["WEB: Caret set to", offset, "in", obj]
+                tokens = ["WEB: Exception setting caret to", offset, "in", obj]
                 debug.printTokens(debug.LEVEL_INFO, tokens, True)
 
         if self._script.useFocusMode(obj, oldFocus) != self._script.inFocusMode():
@@ -419,9 +468,9 @@ class Utilities(script_utilities.Utilities):
         if not obj:
             return None
 
-        relation = AXObject.get_relation(obj, Atspi.RelationType.FLOWS_TO)
-        if relation:
-            return relation.get_target(0)
+        flowsTo = AXUtilitiesRelation.get_flows_to(obj)
+        if flowsTo:
+            return flowsTo[0]
 
         if obj == documentFrame:
             obj, offset = self.getCaretContext(documentFrame)
@@ -627,10 +676,8 @@ class Utilities(script_utilities.Utilities):
 
         nextobj, nextoffset = self.findNextCaretInOrder(obj, offset)
         if skipSpace:
-            text = self.queryNonEmptyText(nextobj)
-            while text and text.getText(nextoffset, nextoffset + 1) in [" ", "\xa0"]:
+            while nextobj and AXText.get_character_at_offset(nextobj, nextoffset)[0].isspace():
                 nextobj, nextoffset = self.findNextCaretInOrder(nextobj, nextoffset)
-                text = self.queryNonEmptyText(nextobj)
 
         return nextobj, nextoffset
 
@@ -640,10 +687,8 @@ class Utilities(script_utilities.Utilities):
 
         prevobj, prevoffset = self.findPreviousCaretInOrder(obj, offset)
         if skipSpace:
-            text = self.queryNonEmptyText(prevobj)
-            while text and text.getText(prevoffset, prevoffset + 1) in [" ", "\xa0"]:
+            while prevobj and AXText.get_character_at_offset(prevobj, prevoffset)[0].isspace():
                 prevobj, prevoffset = self.findPreviousCaretInOrder(prevobj, prevoffset)
-                text = self.queryNonEmptyText(prevobj)
 
         return prevobj, prevoffset
 
@@ -651,7 +696,7 @@ class Utilities(script_utilities.Utilities):
         offset = 0
         text = self.queryNonEmptyText(root)
         if text:
-            offset = text.characterCount - 1
+            offset = AXText.get_character_count(root) - 1
 
         def _isInRoot(o):
             return o == root or AXObject.find_ancestor(o, lambda x: x == root)
@@ -705,52 +750,25 @@ class Utilities(script_utilities.Utilities):
         if not obj:
             return [0, 0, 0, 0]
 
-        result = [0, 0, 0, 0]
-        try:
-            text = obj.queryText()
-            if text.characterCount and 0 <= startOffset < endOffset:
-                result = list(text.getRangeExtents(startOffset, endOffset, 0))
-        except NotImplementedError:
-            pass
-        except Exception:
-            tokens = ["WEB: Exception getting range extents for", obj]
-            debug.printTokens(debug.LEVEL_INFO, tokens, True)
-            return [0, 0, 0, 0]
-        else:
-            if result[0] and result[1] and result[2] == 0 and result[3] == 0 \
-               and text.getText(startOffset, endOffset).strip():
-                tokens = ["WEB: Suspected bogus range extents for",
-                          obj, "(chars:", startOffset, ",", endOffset, "):", result]
-                debug.printTokens(debug.LEVEL_INFO, tokens, True)
-            elif text.characterCount:
+        if AXObject.supports_text(obj) and 0 <= startOffset < endOffset:
+            rect = AXText.get_range_rect(obj, startOffset, endOffset)
+            result = [rect.x, rect.y, rect.width, rect.height]
+            if not (result[0] and result[1] and result[2] == 0 and result[3] == 0
+                    and AXText.get_substring(obj, startOffset, endOffset).strip()):
                 return result
+
+            tokens = ["WEB: Suspected bogus range extents for",
+                      obj, "(chars:", startOffset, ",", endOffset, "):", result]
+            debug.printTokens(debug.LEVEL_INFO, tokens, True)
 
         parent = AXObject.get_parent(obj)
         if (AXUtilities.is_menu(obj) or AXUtilities.is_list_item(obj)) \
-            and (AXUtilities.is_combo_box(parent) or AXUtilities.is_list_box(parent)):
-            try:
-                ext = parent.queryComponent().getExtents(0)
-            except NotImplementedError:
-                tokens = ["WEB:", parent, "does not implement the component interface"]
-                debug.printTokens(debug.LEVEL_INFO, tokens, True)
-                return [0, 0, 0, 0]
-            except Exception:
-                tokens = ["WEB: Exception getting extents for", parent]
-                debug.printTokens(debug.LEVEL_INFO, tokens, True)
-                return [0, 0, 0, 0]
+           and (AXUtilities.is_combo_box(parent) or AXUtilities.is_list_box(parent)):
+            extents = AXComponent.get_rect(parent)
         else:
-            try:
-                ext = obj.queryComponent().getExtents(0)
-            except NotImplementedError:
-                tokens = ["WEB:", obj, "does not implement the component interface"]
-                debug.printTokens(debug.LEVEL_INFO, tokens, True)
-                return [0, 0, 0, 0]
-            except Exception:
-                tokens = ["WEB: Exception getting extents for", obj]
-                debug.printTokens(debug.LEVEL_INFO, tokens, True)
-                return [0, 0, 0, 0]
+            extents = AXComponent.get_rect(obj)
 
-        return [ext.x, ext.y, ext.width, ext.height]
+        return [extents.x, extents.y, extents.width, extents.height]
 
     def descendantAtPoint(self, root, x, y, coordType=None):
         if coordType is None:
@@ -802,7 +820,7 @@ class Utilities(script_utilities.Utilities):
 
         text = self.queryNonEmptyText(obj)
         if text:
-            return text.getText(startOffset, endOffset)
+            return AXText.get_substring(obj, startOffset, endOffset)
 
         return ""
 
@@ -870,7 +888,7 @@ class Utilities(script_utilities.Utilities):
         if not self.isTextBlockElement(obj):
             return -1
 
-        child = self.findChildAtOffset(obj, offset)
+        child = AXHypertext.find_child_at_offset(obj, offset)
         if child and not self.isTextBlockElement(child):
             matches = [x for x in contents if x[0] == child]
             if len(matches) == 1:
@@ -1112,11 +1130,11 @@ class Utilities(script_utilities.Utilities):
 
         return False
 
-    def __findRange(self, text, offset, start, end, boundary):
+    def __findRange(self, obj, offset, start, end, boundary):
         # We should not have to do any of this. Seriously. This is why
         # We can't have nice things.
 
-        allText = text.getText(0, -1)
+        allText = AXText.get_all_text(obj)
         if boundary == Atspi.TextBoundaryType.CHAR:
             try:
                 string = allText[offset]
@@ -1125,15 +1143,18 @@ class Utilities(script_utilities.Utilities):
 
             return string, offset, offset + 1
 
-        extents = list(text.getRangeExtents(offset, offset + 1, 0))
+        extents = list(Atspi.Text.get_range_extents(
+            obj, offset, offset + 1, Atspi.CoordType.SCREEN))
 
         def _inThisSpan(span):
             return span[0] <= offset <= span[1]
 
         def _onThisLine(span):
             start, end = span
-            startExtents = list(text.getRangeExtents(start, start + 1, 0))
-            endExtents = list(text.getRangeExtents(end - 1, end, 0))
+            startExtents = list(Atspi.Text.get_range_extents(
+                obj, start, start + 1, Atspi.CoordType.SCREEN))
+            endExtents = list(Atspi.Text.get_range_extents(
+                obj, end - 1, end, Atspi.CoordType.SCREEN))
             delta = max(startExtents[3], endExtents[3])
             if not self.extentsAreOnSameLine(startExtents, endExtents, delta):
                 tokens = ["FAIL: Start", startExtents, "and end", endExtents,
@@ -1144,7 +1165,7 @@ class Utilities(script_utilities.Utilities):
             return self.extentsAreOnSameLine(extents, startExtents)
 
         spans = []
-        charCount = text.characterCount
+        charCount = AXText.get_character_count(obj)
         if boundary == Atspi.TextBoundaryType.SENTENCE_START:
             spans = [m.span() for m in re.finditer(
                 r"\S*[^\.\?\!]+((?<!\w)[\.\?\!]+(?!\w)|\S*)", allText)]
@@ -1198,8 +1219,21 @@ class Utilities(script_utilities.Utilities):
             debug.printTokens(debug.LEVEL_INFO, tokens, True)
             return '', 0, 1
 
+        def _segment(at):
+            if boundary == Atspi.TextBoundaryType.CHAR:
+                return AXText.get_character_at_offset(obj, at)
+            if boundary == Atspi.TextBoundaryType.WORD_START:
+                return AXText.get_word_at_offset(obj, at)
+            if boundary == Atspi.TextBoundaryType.LINE_START:
+                return AXText.get_line_at_offset(obj, at)
+            if boundary == Atspi.TextBoundaryType.SENTENCE_START:
+                return AXText.get_sentence_at_offset(obj, at)
+            if boundary == Atspi.TextBoundaryType.PARAGRAPH_START:
+                return AXText.get_paragraph_at_offset(obj, at)
+            return "", 0, 0
+
         if boundary is None:
-            string, start, end = text.getText(0, -1), 0, text.characterCount
+            string, start, end = AXText.get_all_text(obj), 0, AXText.get_character_count(obj)
             s = stringForDebug(string)
             tokens = ["WEB: Text at offset", offset, "for", obj, "using", boundary, ":\n",
                       "     String: '", s, "', Start: ", start, ", End: ", end, "."]
@@ -1207,10 +1241,10 @@ class Utilities(script_utilities.Utilities):
             return string, start, end
 
         if boundary == Atspi.TextBoundaryType.SENTENCE_START and not AXUtilities.is_editable(obj):
-            allText = text.getText(0, -1)
+            allText = AXText.get_all_text(obj)
             if AXObject.get_role(obj) in [Atspi.Role.LIST_ITEM, Atspi.Role.HEADING] \
                or not (re.search(r"\w", allText) and self.isTextBlockElement(obj)):
-                string, start, end = allText, 0, text.characterCount
+                string, start, end = allText, 0, AXText.get_character_count(obj)
                 s = stringForDebug(string)
                 tokens = ["WEB: Text at offset", offset, "for", obj, "using", boundary, ":\n",
                           "     String: '", s, "', Start: ", start, ", End: ", end, "."]
@@ -1224,7 +1258,7 @@ class Utilities(script_utilities.Utilities):
             debug.printTokens(debug.LEVEL_INFO, tokens, True)
 
         offset = max(0, offset)
-        string, start, end = text.getTextAtOffset(offset, boundary)
+        string, start, end = _segment(offset)
 
         # The above should be all that we need to do, but....
         if not self._attemptBrokenTextRecovery(obj, boundary=boundary):
@@ -1236,7 +1270,7 @@ class Utilities(script_utilities.Utilities):
             return string, start, end
 
         needSadHack = False
-        testString, testStart, testEnd = text.getTextAtOffset(start, boundary)
+        testString, testStart, testEnd = _segment(start)
         if (string, start, end) != (testString, testStart, testEnd):
             s1 = stringForDebug(string)
             s2 = stringForDebug(testString)
@@ -1249,13 +1283,14 @@ class Utilities(script_utilities.Utilities):
                       "      This very likely needs to be fixed by the toolkit."]
             debug.printTokens(debug.LEVEL_INFO, tokens, True)
             needSadHack = True
-        elif not string and 0 <= offset < text.characterCount:
+        elif not string and 0 <= offset < AXText.get_character_count(obj):
             s1 = stringForDebug(string)
-            s2 = stringForDebug(text.getText(0, -1))
+            s2 = stringForDebug(AXText.get_all_text(obj))
             tokens = ["FAIL: Text at offset", offset, "for", obj, "using", boundary, ":\n",
                       "      String: '", s1, "', Start: ", start, ", End: ", end, ".\n",
                       "      The bug is no text reported for a valid offset.\n",
-                      "      Character count: ", text.characterCount, "Full text: '", s2, "'\n",
+                      "      Character count: ", AXText.get_character_count(obj),
+                      "Full text: '", s2, "'\n",
                       "      This very likely needs to be fixed by the toolkit."]
             debug.printTokens(debug.LEVEL_INFO, tokens, True)
             needSadHack = True
@@ -1285,7 +1320,7 @@ class Utilities(script_utilities.Utilities):
             needSadHack = True
 
         if needSadHack:
-            sadString, sadStart, sadEnd = self.__findRange(text, offset, start, end, boundary)
+            sadString, sadStart, sadEnd = self.__findRange(obj, offset, start, end, boundary)
             s = stringForDebug(sadString)
             tokens = ["HACK: Attempting to recover from above failure.\n",
                       "      String: '", s, "', Start: ", sadStart, ", End: ", sadEnd, "."]
@@ -1305,7 +1340,7 @@ class Utilities(script_utilities.Utilities):
         if boundary == Atspi.TextBoundaryType.SENTENCE_START and self.isTime(obj):
             text = self.queryNonEmptyText(obj)
             if text:
-                return [[obj, 0, text.characterCount, text.getText(0, -1)]]
+                return [[obj, 0, AXText.get_character_count(obj), AXText.get_all_text(obj)]]
 
         if boundary == Atspi.TextBoundaryType.LINE_START:
             if self.isMath(obj):
@@ -1321,7 +1356,7 @@ class Utilities(script_utilities.Utilities):
                 if AXObject.get_name(obj) and text:
                     tokens = ["WEB: Returning name as contents for", obj, "(single-char lines)"]
                     debug.printTokens(debug.LEVEL_INFO, tokens, True)
-                    return [[obj, 0, text.characterCount, AXObject.get_name(obj)]]
+                    return [[obj, 0, AXText.get_character_count(obj), AXObject.get_name(obj)]]
 
                 tokens = ["WEB: Returning all text as contents for", obj, "(single-char lines)"]
                 debug.printTokens(debug.LEVEL_INFO, tokens, True)
@@ -1331,7 +1366,7 @@ class Utilities(script_utilities.Utilities):
                 if AXObject.get_name(obj) and text:
                     tokens = ["WEB: Returning name as contents for", obj, "(single-word lines)"]
                     debug.printTokens(debug.LEVEL_INFO, tokens, True)
-                    return [[obj, 0, text.characterCount, AXObject.get_name(obj)]]
+                    return [[obj, 0, AXText.get_character_count(obj), AXObject.get_name(obj)]]
 
                 tokens = ["WEB: Returning all text as contents for", obj, "(single-word lines)"]
                 debug.printTokens(debug.LEVEL_INFO, tokens, True)
@@ -1351,7 +1386,7 @@ class Utilities(script_utilities.Utilities):
             pass
         else:
             if char == self.EMBEDDED_OBJECT_CHARACTER:
-                child = self.findChildAtOffset(obj, offset)
+                child = AXHypertext.find_child_at_offset(obj, offset)
                 if child:
                     return self._getContentsForObj(child, 0, boundary)
 
@@ -1399,7 +1434,7 @@ class Utilities(script_utilities.Utilities):
                 return False
 
             text = self.queryNonEmptyText(xObj)
-            if text and 0 < text.characterCount <= xEnd:
+            if text and 0 < AXText.get_character_count(xObj) <= xEnd:
                 return True
 
             if 0 <= xStart <= 5:
@@ -1510,7 +1545,7 @@ class Utilities(script_utilities.Utilities):
         prevObj, pOffset = self.findPreviousCaretInOrder(firstObj, firstStart)
         while prevObj and firstString and prevObj != firstObj:
             text = self.queryNonEmptyText(prevObj)
-            if not text or text.getText(pOffset, pOffset + 1).isspace():
+            if not text or AXText.get_substring(prevObj, pOffset, pOffset + 1).isspace():
                 break
 
             onLeft = self._getContentsForObj(prevObj, pOffset, boundary)
@@ -1554,13 +1589,13 @@ class Utilities(script_utilities.Utilities):
         self._debugContentsInfo(obj, offset, objects, "Word (not cached)")
         return objects
 
-    def getObjectContentsAtOffset(self, obj, offset=0, useCache=True):
+    def get_objectContentsAtOffset(self, obj, offset=0, useCache=True):
         self._canHaveCaretContextDecision = {}
-        rv = self._getObjectContentsAtOffset(obj, offset, useCache)
+        rv = self._get_objectContentsAtOffset(obj, offset, useCache)
         self._canHaveCaretContextDecision = {}
         return rv
 
-    def _getObjectContentsAtOffset(self, obj, offset=0, useCache=True):
+    def _get_objectContentsAtOffset(self, obj, offset=0, useCache=True):
         if not obj:
             return []
 
@@ -1656,8 +1691,7 @@ class Utilities(script_utilities.Utilities):
         if self.isDocument(obj):
             return False
 
-        text = obj.queryText()
-        if offset == text.characterCount:
+        if offset == AXText.get_character_count(obj):
             tokens = ["WEB: ", obj, "offset", offset, "is end of line: offset is characterCount"]
             debug.printTokens(debug.LEVEL_INFO, tokens, True)
             return True
@@ -1668,7 +1702,7 @@ class Utilities(script_utilities.Utilities):
         # for the line at offset will give us the next line rather than the line where
         # the cursor is physically blinking.
 
-        char = text.getText(offset, offset + 1)
+        char = AXText.get_substring(obj, offset, offset + 1)
         if char == self.EMBEDDED_OBJECT_CHARACTER:
             prevExtents = self.getExtents(obj, offset - 1, offset)
             thisExtents = self.getExtents(obj, offset, offset + 1)
@@ -1699,7 +1733,7 @@ class Utilities(script_utilities.Utilities):
         offset = max(0, offset)
         if (AXUtilities.is_tool_bar(obj) or AXUtilities.is_menu_bar(obj)) \
                 and not self._treatObjectAsWhole(obj):
-            child = self.findChildAtOffset(obj, offset)
+            child = AXHypertext.find_child_at_offset(obj, offset)
             if child:
                 obj = child
                 offset = 0
@@ -1790,10 +1824,11 @@ class Utilities(script_utilities.Utilities):
         prevStartTime = time.time()
         while prevObj and self.getDocumentForObject(prevObj) == document:
             text = self.queryNonEmptyText(prevObj)
-            if text and text.getText(pOffset, pOffset + 1) in [" ", "\xa0"]:
+            if text and AXText.get_substring(prevObj, pOffset, pOffset + 1) in [" ", "\xa0"]:
                 prevObj, pOffset = self.findPreviousCaretInOrder(prevObj, pOffset)
 
-            if text and text.getText(pOffset, pOffset + 1) == "\n" and firstObj == prevObj:
+            if text and AXText.get_substring(prevObj, pOffset, pOffset + 1) == "\n" \
+               and firstObj == prevObj:
                 break
 
             onLeft = self._getContentsForObj(prevObj, pOffset, boundary)
@@ -1816,10 +1851,11 @@ class Utilities(script_utilities.Utilities):
         nextStartTime = time.time()
         while nextObj and self.getDocumentForObject(nextObj) == document:
             text = self.queryNonEmptyText(nextObj)
-            if text and text.getText(nOffset, nOffset + 1) in [" ", "\xa0"]:
+            if text and AXText.get_substring(nextObj, nOffset, nOffset + 1) in [" ", "\xa0"]:
                 nextObj, nOffset = self.findNextCaretInOrder(nextObj, nOffset)
 
-            if text and text.getText(nOffset, nOffset + 1) == "\n" and lastObj == nextObj:
+            if text and AXText.get_substring(nextObj, nOffset, nOffset + 1) == "\n" \
+               and lastObj == nextObj:
                 break
 
             onRight = self._getContentsForObj(nextObj, nOffset, boundary)
@@ -1882,7 +1918,7 @@ class Utilities(script_utilities.Utilities):
         tokens = ["WEB: First context on line is: ", firstObj, ", ", firstOffset]
         debug.printTokens(debug.LEVEL_INFO, tokens, True)
 
-        skipSpace = not self.elementIsPreformattedText(firstObj)
+        skipSpace = not speech_and_verbosity_manager.getManager().get_speak_blank_lines()
         obj, offset = self.previousContext(firstObj, firstOffset, skipSpace)
         if not obj and firstObj:
             tokens = ["WEB: Previous context is: ", obj, ", ", offset, ". Trying again."]
@@ -1947,7 +1983,7 @@ class Utilities(script_utilities.Utilities):
         tokens = ["WEB: Last context on line is: ", lastObj, ", ", lastOffset]
         debug.printTokens(debug.LEVEL_INFO, tokens, True)
 
-        skipSpace = not self.elementIsPreformattedText(lastObj)
+        skipSpace = not speech_and_verbosity_manager.getManager().get_speak_blank_lines()
         obj, offset = self.nextContext(lastObj, lastOffset, skipSpace)
         if not obj and lastObj:
             tokens = ["WEB: Next context is: ", obj, ", ", offset, ". Trying again."]
@@ -1992,18 +2028,10 @@ class Utilities(script_utilities.Utilities):
             super().updateCachedTextSelection(obj)
 
     def _findSelectionBoundaryObject(self, root, findStart=True):
-        try:
-            text = root.queryText()
-        except Exception:
-            tokens = ["ERROR: Exception querying text for", root]
-            debug.printTokens(debug.LEVEL_INFO, tokens, True)
+        if not AXObject.supports_text(root):
             return None
 
-        if not text.getNSelections():
-            return None
-
-        start, end = text.getSelection(0)
-        string = text.getText(start, end)
+        string, start, end = AXText.get_selected_text(root)
         if not string:
             return None
 
@@ -2362,7 +2390,7 @@ class Utilities(script_utilities.Utilities):
 
         string, start, end = super().textAtPoint(obj, x, y, coordType, boundary)
         if string == self.EMBEDDED_OBJECT_CHARACTER:
-            child = self.findChildAtOffset(obj, start)
+            child = AXHypertext.find_child_at_offset(obj, start)
             if child:
                 return self.textAtPoint(child, x, y, coordType, boundary)
 
@@ -3207,10 +3235,7 @@ class Utilities(script_utilities.Utilities):
         if not text:
             return False
 
-        try:
-            nChars = text.characterCount
-        except Exception:
-            return False
+        nChars = AXText.get_character_count(obj)
 
         if not nChars:
             return False
@@ -3221,12 +3246,12 @@ class Utilities(script_utilities.Utilities):
         # CSSified text we're trying to detect can have embedded object characters. So
         # if we have more than 30% EOCs, don't use this workaround. (The 30% is based on
         # testing with problematic text.)
-        eocs = re.findall(self.EMBEDDED_OBJECT_CHARACTER, text.getText(0, -1))
+        eocs = re.findall(self.EMBEDDED_OBJECT_CHARACTER, AXText.get_all_text(obj))
         if len(eocs)/nChars > 0.3:
             return False
 
         AXObject.clear_cache(obj)
-        tokens = list(filter(lambda x: x, re.split(r"[\s\ufffc]", text.getText(0, -1))))
+        tokens = list(filter(lambda x: x, re.split(r"[\s\ufffc]", AXText.get_all_text(obj))))
 
         # Note: We cannot check for the editable-text interface, because Gecko
         # seems to be exposing that for non-editable things. Thanks Gecko.
@@ -3235,7 +3260,7 @@ class Utilities(script_utilities.Utilities):
             boundary = Atspi.TextBoundaryType.LINE_START
             i = 0
             while i < nChars:
-                string, start, end = text.getTextAtOffset(i, boundary)
+                string, start, end = AXText.get_line_at_offset(obj, i)
                 if len(string.split()) != 1:
                     rv = False
                     break
@@ -3256,10 +3281,7 @@ class Utilities(script_utilities.Utilities):
         if not text:
             return False
 
-        try:
-            nChars = text.characterCount
-        except Exception:
-            return False
+        nChars = AXText.get_character_count(obj)
 
         if not nChars:
             return False
@@ -3270,7 +3292,7 @@ class Utilities(script_utilities.Utilities):
         # CSSified text we're trying to detect can have embedded object characters. So
         # if we have more than 30% EOCs, don't use this workaround. (The 30% is based on
         # testing with problematic text.)
-        eocs = re.findall(self.EMBEDDED_OBJECT_CHARACTER, text.getText(0, -1))
+        eocs = re.findall(self.EMBEDDED_OBJECT_CHARACTER, AXText.get_all_text(obj))
         if len(eocs)/nChars > 0.3:
             return False
 
@@ -3280,13 +3302,12 @@ class Utilities(script_utilities.Utilities):
         # seems to be exposing that for non-editable things. Thanks Gecko.
         rv = not AXUtilities.is_editable(obj)
         if rv:
-            boundary = Atspi.TextBoundaryType.LINE_START
             for i in range(nChars):
-                char = text.getText(i, i + 1)
+                char = AXText.get_substring(obj, i, i + 1)
                 if char.isspace() or char in ["\ufffc", "\ufffd"]:
                     continue
 
-                string, start, end = text.getTextAtOffset(i, boundary)
+                string, start, end = AXText.get_line_at_offset(obj, i)
                 if len(string.strip()) > 1:
                     rv = False
                     break
@@ -3325,11 +3346,7 @@ class Utilities(script_utilities.Utilities):
         rv = False
         targets = self.labelTargets(obj)
         if targets:
-            try:
-                text = obj.queryText()
-                end = text.characterCount
-            except Exception:
-                end = 1
+            end = AXText.get_character_count(obj) if AXObject.supports_text(obj) else 1
             x, y, width, height = self.getExtents(obj, 0, end)
             if x < 0 or y < 0:
                 rv = True
@@ -3364,9 +3381,13 @@ class Utilities(script_utilities.Utilities):
         if not AXUtilities.is_link(obj) or not AXObject.supports_text(obj):
             return False
 
-        text = obj.queryText()
-        start = list(text.getRangeExtents(0, 1, 0))
-        end = list(text.getRangeExtents(text.characterCount - 1, text.characterCount, 0))
+        try:
+            char_count = AXText.get_character_count(obj)
+            start = list(Atspi.Text.get_range_extents(obj, 0, 1, Atspi.CoordType.SCREEN))
+            end = list(Atspi.Text.get_range_extents(
+                obj, max(0, char_count - 1), char_count, Atspi.CoordType.SCREEN))
+        except Exception:
+            return False
         if self.extentsAreOnSameLine(start, end):
             return False
 
@@ -3378,7 +3399,7 @@ class Utilities(script_utilities.Utilities):
         return True
 
     def targetsForLabel(self, obj):
-        return AXObject.get_relation_targets(obj, Atspi.RelationType.LABEL_FOR)
+        return AXUtilitiesRelation.get_is_label_for(obj)
 
     def labelTargets(self, obj):
         if not (obj and self.inDocumentContent(obj)):
@@ -3525,8 +3546,12 @@ class Utilities(script_utilities.Utilities):
                 rv = AXObject.has_action(obj, "click-ancestor")
 
         if rv and not AXObject.get_name(obj) and AXObject.supports_text(obj):
-            string = obj.queryText().getText(0, -1)
-            if not string.strip():
+            string = AXText.get_all_text(obj)
+            if not string.replace("\ufffc", ""):
+                tokens = ["WEB:", obj, "is not clickable: its text is just EOCs"]
+                debug.printTokens(debug.LEVEL_INFO, tokens, True)
+                rv = False
+            elif not string.strip():
                 rv = not (AXUtilities.is_static(obj) or AXUtilities.is_link(obj))
 
         self._isClickableElement[hash(obj)] = rv
@@ -3625,9 +3650,8 @@ class Utilities(script_utilities.Utilities):
         if listbox is None:
             return None
 
-        targets = AXObject.get_relation_targets(listbox,
-                                                Atspi.RelationType.CONTROLLED_BY,
-                                                self.isEditableComboBox)
+        targets = [x for x in AXUtilitiesRelation.get_is_controlled_by(listbox)
+                   if self.isEditableComboBox(x)]
         if len(targets) == 1:
             return targets[0]
 
@@ -3768,7 +3792,7 @@ class Utilities(script_utilities.Utilities):
         if rv is not None:
             return rv
 
-        rv = AXObject.has_relation(obj, Atspi.RelationType.ERROR_FOR)
+        rv = bool(AXUtilitiesRelation.get_is_error_for(obj))
         self._isErrorMessage[hash(obj)] = rv
         return rv
 
@@ -3784,10 +3808,9 @@ class Utilities(script_utilities.Utilities):
             return False
 
         def _isMatch(x):
-            try:
-                string = x.queryText().getText(0, -1).strip()
-            except Exception:
+            if not AXObject.supports_text(x):
                 return False
+            string = AXText.get_all_text(x).strip()
             if entryName != string:
                 return False
             return AXUtilities.is_section(x) or AXUtilities.is_static(x)
@@ -4030,7 +4053,7 @@ class Utilities(script_utilities.Utilities):
         if self.isCustomElement(obj) and self.hasExplicitName(obj) \
            and AXUtilities.is_section(obj) \
            and AXObject.supports_text(obj) \
-           and not re.search(r'[^\s\ufffc]', obj.queryText().getText(0, -1)):
+           and not re.search(r'[^\s\ufffc]', AXText.get_all_text(obj)):
             for child in AXObject.iter_children(obj):
                 if not (AXUtilities.is_image_or_canvas(child) or self.isSVG(child)):
                     break
@@ -4064,11 +4087,10 @@ class Utilities(script_utilities.Utilities):
             if uri and not uri.startswith('javascript'):
                 rv = False
         if rv and AXObject.supports_image(obj):
-            image = obj.queryImage()
-            if image.imageDescription:
+            if AXObject.get_image_description(obj):
                 rv = False
             elif not self.hasExplicitName(obj) and not self.isRedundantSVG(obj):
-                width, height = image.getImageSize()
+                width, height = AXObject.get_image_size(obj)
                 if width > 25 and height > 25:
                     rv = False
         if rv and AXObject.supports_text(obj):
@@ -4125,8 +4147,8 @@ class Utilities(script_utilities.Utilities):
         elif self.hasValidName(obj) \
                 or AXObject.get_description(obj) or AXObject.get_child_count(obj):
             rv = False
-        elif AXObject.supports_text(obj) and obj.queryText().characterCount \
-             and obj.queryText().getText(0, -1) != AXObject.get_name(obj):
+        elif AXObject.supports_text(obj) and AXText.get_character_count(obj) \
+             and AXText.get_all_text(obj) != AXObject.get_name(obj):
             rv = False
         elif AXObject.supports_action(obj):
             names = AXObject.get_action_names(obj)
@@ -4205,8 +4227,7 @@ class Utilities(script_utilities.Utilities):
         if rv is not None:
             return rv
 
-        relation = AXObject.get_relation(obj, Atspi.RelationType.DETAILS)
-        rv = relation and relation.get_n_targets() > 0
+        rv = bool(AXUtilitiesRelation.get_details(obj))
         self._hasDetails[hash(obj)] = rv
         return rv
 
@@ -4214,7 +4235,7 @@ class Utilities(script_utilities.Utilities):
         if not self.hasDetails(obj):
             return []
 
-        return AXObject.get_relation_targets(obj, Atspi.RelationType.DETAILS)
+        return AXUtilitiesRelation.get_details(obj)
 
     def isDetails(self, obj):
         if not (obj and self.inDocumentContent(obj)):
@@ -4224,8 +4245,7 @@ class Utilities(script_utilities.Utilities):
         if rv is not None:
             return rv
 
-        relation = AXObject.get_relation(obj, Atspi.RelationType.DETAILS_FOR)
-        rv = relation and relation.get_n_targets() > 0
+        rv = bool(AXUtilitiesRelation.get_is_details_for(obj))
         self._isDetails[hash(obj)] = rv
         return rv
 
@@ -4233,7 +4253,7 @@ class Utilities(script_utilities.Utilities):
         if not self.isDetails(obj):
             return []
 
-        return AXObject.get_relation_targets(obj, Atspi.RelationType.DETAILS_FOR)
+        return AXUtilitiesRelation.get_is_details_for(obj)
 
     def popupType(self, obj):
         if not (obj and self.inDocumentContent(obj)):
@@ -4344,16 +4364,14 @@ class Utilities(script_utilities.Utilities):
 
         if event.type.startswith("object:text-changed") \
            or event.type.startswith("object:text-selection-changed"):
-            lastKey, mods = self.lastKeyAndModifiers()
-            if lastKey in ["Down", "Up"]:
+            if input_event_manager.get_manager().last_event_was_up_or_down():
                 return True
 
         return False
 
     def treatEventAsSpinnerValueChange(self, event):
         if event.type.startswith("object:text-caret-moved") and self.isSpinnerEntry(event.source):
-            lastKey, mods = self.lastKeyAndModifiers()
-            if lastKey in ["Down", "Up"]:
+            if input_event_manager.get_manager().last_event_was_up_or_down():
                 obj, offset = self.getCaretContext()
                 return event.source == obj
 
@@ -4365,8 +4383,7 @@ class Utilities(script_utilities.Utilities):
 
         if event.type.startswith("object:text-") \
            and self.isSingleLineAutocompleteEntry(event.source):
-            lastKey, mods = self.lastKeyAndModifiers()
-            return lastKey == "Return"
+            return input_event_manager.get_manager().last_event_was_return()
         if event.type.startswith("object:text-") or event.type.endswith("accessible-name"):
             return AXUtilities.is_status_bar(event.source) or AXUtilities.is_label(event.source)
         if event.type.startswith("object:children-changed"):
@@ -4395,8 +4412,7 @@ class Utilities(script_utilities.Utilities):
                 return True
 
             if obj == event.source and isComboBoxItem(obj):
-                lastKey, mods = self.lastKeyAndModifiers()
-                if lastKey in ["Down", "Up"]:
+                if input_event_manager.get_manager().last_event_was_up_or_down():
                     return True
 
         return False
@@ -4418,8 +4434,7 @@ class Utilities(script_utilities.Utilities):
         if AXUtilities.is_menu_related(event.source) \
            and AXUtilities.is_entry(cthulhu_state.locusOfFocus) \
            and AXUtilities.is_focused(cthulhu_state.locusOfFocus):
-            lastKey, mods = self.lastKeyAndModifiers()
-            if lastKey not in ["Down", "Up"]:
+            if not input_event_manager.get_manager().last_event_was_up_or_down():
                 return True
 
         return False
@@ -4435,8 +4450,7 @@ class Utilities(script_utilities.Utilities):
 
         if AXUtilities.is_menu_item_of_any_kind(cthulhu_state.locusOfFocus) \
            or AXUtilities.is_list_item(cthulhu_state.locusOfFocus):
-            lastKey, mods = self.lastKeyAndModifiers()
-            return lastKey in ["Down", "Up"]
+            return input_event_manager.get_manager().last_event_was_up_or_down()
 
         return False
 
@@ -4530,7 +4544,7 @@ class Utilities(script_utilities.Utilities):
 
         if isinstance(cthulhu_state.lastInputEvent, input_event.KeyboardEvent):
             inputEvent = cthulhu_state.lastNonModifierKeyEvent
-            return inputEvent and inputEvent.isPrintableKey() and not inputEvent.modifiers
+            return inputEvent and inputEvent.is_printable_key() and not inputEvent.modifiers
 
         return False
 
@@ -4637,7 +4651,7 @@ class Utilities(script_utilities.Utilities):
             return -1, -1, 0
 
         start, end = self.getHyperlinkRange(obj)
-        return start, end, text.characterCount
+        return start, end, AXText.get_character_count(AXObject.get_parent(obj))
 
     def getError(self, obj):
         if not (obj and self.inDocumentContent(obj)):
@@ -4667,9 +4681,9 @@ class Utilities(script_utilities.Utilities):
         if not self.getError(obj):
             return None
 
-        relation = AXObject.get_relation(obj, Atspi.RelationType.ERROR_MESSAGE)
-        if relation:
-            return relation.get_target(0)
+        errorMessages = AXUtilitiesRelation.get_error_message(obj)
+        if errorMessages:
+            return errorMessages[0]
 
         return None
 
@@ -4803,19 +4817,19 @@ class Utilities(script_utilities.Utilities):
         container = obj
         contextObj, contextOffset = None, -1
         while obj:
-            try:
-                offset = obj.queryText().caretOffset
-            except Exception:
+            offset = AXText.get_caret_offset(obj)
+            if offset < 0:
                 tokens = ["WEB: Exception getting caret offset of", obj]
                 debug.printTokens(debug.LEVEL_INFO, tokens, True)
                 obj = None
+                continue
+
+            contextObj, contextOffset = obj, offset
+            child = AXHypertext.find_child_at_offset(obj, offset)
+            if child:
+                obj = child
             else:
-                contextObj, contextOffset = obj, offset
-                child = self.findChildAtOffset(obj, offset)
-                if child:
-                    obj = child
-                else:
-                    break
+                break
 
         if contextObj and not self.isHidden(contextObj):
             return self.findNextCaretInOrder(contextObj, max(-1, contextOffset - 1))
@@ -4832,12 +4846,13 @@ class Utilities(script_utilities.Utilities):
         if not self.inDocumentContent(obj):
             return None, -1
 
-        try:
-            offset = obj.queryText().caretOffset
-        except NotImplementedError:
+        if AXObject.supports_text(obj):
+            offset = AXText.get_caret_offset(obj)
+        else:
             offset = 0
-        except Exception:
-            offset = -1
+
+        if offset < 0:
+            offset = 0
 
         return obj, offset
 
@@ -5007,9 +5022,9 @@ class Utilities(script_utilities.Utilities):
 
         obj, offset = None, -1
         notify = True
-        keyString, mods = self.lastKeyAndModifiers()
+        lastWasUp = input_event_manager.get_manager().last_event_was_up()
         childCount = AXObject.get_child_count(event.source)
-        if keyString == "Up":
+        if lastWasUp:
             if event.detail1 >= childCount:
                 msg = "WEB: Last child removed. Getting new location from end of parent."
                 debug.printMessage(debug.LEVEL_INFO, msg, True)
@@ -5071,7 +5086,7 @@ class Utilities(script_utilities.Utilities):
 
     def findContextReplicant(self, documentFrame=None, matchRole=True, matchName=True):
         path, oldRole, oldName = self.getCaretContextPathRoleAndName(documentFrame)
-        obj = self.getObjectFromPath(path)
+        obj = self.get_objectFromPath(path)
         if obj and matchRole:
             if AXObject.get_role(obj) != oldRole:
                 obj = None
@@ -5149,9 +5164,14 @@ class Utilities(script_utilities.Utilities):
             debug.printTokens(debug.LEVEL_INFO, tokens, True)
             return obj, 0
 
-        if text and offset >= text.characterCount:
+        if text:
+            char_count = AXText.get_character_count(obj)
+        else:
+            char_count = 0
+
+        if text and offset >= char_count:
             if self.isContentEditableWithEmbeddedObjects(obj) and self.lastInputEventWasCharNav():
-                nextObj, nextOffset = self.nextContext(obj, text.characterCount)
+                nextObj, nextOffset = self.nextContext(obj, char_count)
                 if not nextObj:
                     tokens = ["WEB: No next object found at end of contenteditable", obj]
                     debug.printTokens(debug.LEVEL_INFO, tokens, True)
@@ -5166,13 +5186,13 @@ class Utilities(script_utilities.Utilities):
                     return nextObj, nextOffset
 
             tokens = ["WEB: First caret context at end of", obj, ", ", offset, "is",
-                      obj, ", ", text.characterCount]
+                      obj, ", ", char_count]
             debug.printTokens(debug.LEVEL_INFO, tokens, True)
-            return obj, text.characterCount
+            return obj, char_count
 
         offset = max(0, offset)
         if text:
-            allText = text.getText(0, -1)
+            allText = AXText.get_all_text(obj)
             if allText[offset] != self.EMBEDDED_OBJECT_CHARACTER or role == Atspi.Role.ENTRY:
                 msg = "WEB: First caret context is unchanged"
                 debug.printMessage(debug.LEVEL_INFO, msg, True)
@@ -5184,7 +5204,7 @@ class Utilities(script_utilities.Utilities):
                 debug.printMessage(debug.LEVEL_INFO, msg, True)
                 return obj, offset
 
-        child = self.findChildAtOffset(obj, offset)
+        child = AXHypertext.find_child_at_offset(obj, offset)
         if not child:
             msg = "WEB: Child at offset is null. Returning context unchanged."
             debug.printMessage(debug.LEVEL_INFO, msg, True)
@@ -5195,7 +5215,7 @@ class Utilities(script_utilities.Utilities):
                 tokens = ["WEB: Child", child, "of", obj, "at offset", offset, "cannot be context."]
                 debug.printTokens(debug.LEVEL_INFO, tokens, True)
                 offset += 1
-                child = self.findChildAtOffset(obj, offset)
+                child = AXHypertext.find_child_at_offset(obj, offset)
 
         if self.isListItemMarker(child):
             tokens = ["WEB: First caret context is next offset in", obj, ":",
@@ -5238,9 +5258,9 @@ class Utilities(script_utilities.Utilities):
         if self._canHaveCaretContext(obj):
             text = self.queryNonEmptyText(obj)
             if text:
-                allText = text.getText(0, -1)
+                allText = AXText.get_all_text(obj)
                 for i in range(offset + 1, len(allText)):
-                    child = self.findChildAtOffset(obj, i)
+                    child = AXHypertext.find_child_at_offset(obj, i)
                     if child and allText[i] != self.EMBEDDED_OBJECT_CHARACTER:
                         tokens = ["ERROR: Child", child, "found at offset with char '",
                                   allText[i].replace("\n", "\\n"), "'"]
@@ -5312,11 +5332,11 @@ class Utilities(script_utilities.Utilities):
         if self._canHaveCaretContext(obj):
             text = self.queryNonEmptyText(obj)
             if text:
-                allText = text.getText(0, -1)
+                allText = AXText.get_all_text(obj)
                 if offset == -1 or offset > len(allText):
                     offset = len(allText)
                 for i in range(offset - 1, -1, -1):
-                    child = self.findChildAtOffset(obj, i)
+                    child = AXHypertext.find_child_at_offset(obj, i)
                     if child and allText[i] != self.EMBEDDED_OBJECT_CHARACTER:
                         tokens = ["ERROR: Child", child, "found at offset with char '",
                                   allText[i].replace("\n", "\\n"), "'"]

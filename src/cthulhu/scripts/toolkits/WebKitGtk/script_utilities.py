@@ -20,8 +20,8 @@
 # Free Software Foundation, Inc., Franklin Street, Fifth Floor,
 # Boston MA  02110-1301 USA.
 #
-# Fork of Orca Screen Reader (GNOME)
-# Original source: https://gitlab.gnome.org/GNOME/orca
+# Forked from Orca screen reader.
+# Cthulhu project: https://git.stormux.org/storm/cthulhu
 
 __id__ = "$Id$"
 __version__   = "$Revision$"
@@ -40,6 +40,8 @@ import cthulhu.keybindings as keybindings
 import cthulhu.cthulhu as cthulhu
 import cthulhu.cthulhu_state as cthulhu_state
 from cthulhu.ax_object import AXObject
+from cthulhu.ax_hypertext import AXHypertext
+from cthulhu.ax_text import AXText
 from cthulhu.ax_utilities import AXUtilities
 
 #############################################################################
@@ -120,13 +122,13 @@ class Utilities(script_utilities.Utilities):
         return text
 
     def getLineContentsAtOffset(self, obj, offset, layoutMode=True, useCache=True):
-        return self.getObjectsFromEOCs(
+        return self.get_objectsFromEOCs(
             obj, offset, Atspi.TextBoundaryType.LINE_START)
 
-    def getObjectContentsAtOffset(self, obj, offset=0, useCache=True):
-        return self.getObjectsFromEOCs(obj, offset)
+    def get_objectContentsAtOffset(self, obj, offset=0, useCache=True):
+        return self.get_objectsFromEOCs(obj, offset)
 
-    def getObjectsFromEOCs(self, obj, offset=None, boundary=None):
+    def get_objectsFromEOCs(self, obj, offset=None, boundary=None):
         """Breaks the string containing a mixture of text and embedded object
         characters into a list of (obj, startOffset, endOffset, string) tuples.
 
@@ -138,37 +140,49 @@ class Utilities(script_utilities.Utilities):
         Returns a list of (obj, startOffset, endOffset, string) tuples.
         """
 
-        try:
-            text = obj.queryText()
-            htext = obj.queryHypertext()
-        except (AttributeError, NotImplementedError):
+        if not AXObject.supports_text(obj):
             return [(obj, 0, 1, '')]
 
-        string = text.getText(0, -1)
+        if not AXObject.supports_hypertext(obj):
+            return [(obj, 0, 1, '')]
+
+        string = AXText.get_all_text(obj)
         if not string:
             return [(obj, 0, 1, '')]
 
         if offset is None:
-            offset = text.caretOffset
+            offset = AXText.get_caret_offset(obj)
         if boundary is None:
             start = 0
-            end = text.characterCount
+            end = AXText.get_character_count(obj)
         else:
             if boundary == Atspi.TextBoundaryType.CHAR:
                 key, mods = self.lastKeyAndModifiers()
                 if (mods & keybindings.SHIFT_MODIFIER_MASK) and key == 'Right':
                     offset -= 1
-            segment, start, end = text.getTextAtOffset(offset, boundary)
+            if boundary == Atspi.TextBoundaryType.CHAR:
+                segment, start, end = AXText.get_character_at_offset(obj, offset)
+            elif boundary == Atspi.TextBoundaryType.WORD_START:
+                segment, start, end = AXText.get_word_at_offset(obj, offset)
+            elif boundary == Atspi.TextBoundaryType.LINE_START:
+                segment, start, end = AXText.get_line_at_offset(obj, offset)
+            elif boundary == Atspi.TextBoundaryType.SENTENCE_START:
+                segment, start, end = AXText.get_sentence_at_offset(obj, offset)
+            elif boundary == Atspi.TextBoundaryType.PARAGRAPH_START:
+                segment, start, end = AXText.get_paragraph_at_offset(obj, offset)
+            else:
+                segment, start, end = "", 0, 0
 
         pattern = re.compile(self.EMBEDDED_OBJECT_CHARACTER)
         offsets = [m.start(0) for m in re.finditer(pattern, string)]
         offsets = [x for x in offsets if start <= x < end]
 
         objects = []
-        try:
-            objs = [obj[htext.getLinkIndex(offset)] for offset in offsets]
-        except Exception:
-            objs = []
+        objs = []
+        for offset in offsets:
+            if child := AXHypertext.get_child_at_offset(obj, offset):
+                objs.append(child)
+
         ranges = [self.getHyperlinkRange(x) for x in objs]
         for i, (first, last) in enumerate(ranges):
             objects.append((obj, start, first, string[start:first]))
@@ -188,7 +202,7 @@ class Utilities(script_utilities.Utilities):
         if AXUtilities.is_link(obj):
             obj = AXObject.get_parent(obj)
 
-        prevObj = AXObject.get_previous_object(obj)
+        prevObj = AXUtilities.get_previous_object(obj)
         if AXUtilities.is_list(prevObj) and AXObject.get_child_count(prevObj):
             child = AXObject.get_child(prevObj, -1)
             if self.isTextListItem(child):
@@ -205,7 +219,7 @@ class Utilities(script_utilities.Utilities):
         if AXUtilities.is_link(obj):
             obj = AXObject.get_parent(obj)
 
-        nextObj = AXObject.get_next_object(obj)
+        nextObj = AXUtilities.get_next_object(obj)
         if AXUtilities.is_list(nextObj) and AXObject.get_child_count(nextObj):
             child = AXObject.get_child(nextObj, 0)
             if self.isTextListItem(child):
@@ -273,9 +287,9 @@ class Utilities(script_utilities.Utilities):
                 return None, -1
 
         index = -1
-        text = child.queryText()
-        for i in range(text.characterCount):
-            if text.setCaretOffset(i):
+        char_count = AXText.get_character_count(child)
+        for i in range(char_count):
+            if AXText.set_caret_offset(child, i):
                 index = i
                 break
 

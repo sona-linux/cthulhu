@@ -20,8 +20,8 @@
 # Free Software Foundation, Inc., Franklin Street, Fifth Floor,
 # Boston MA  02110-1301 USA.
 #
-# Fork of Orca Screen Reader (GNOME)
-# Original source: https://gitlab.gnome.org/GNOME/orca
+# Forked from Orca screen reader.
+# Cthulhu project: https://git.stormux.org/storm/cthulhu
 
 """Script-customizable support for application spellcheckers."""
 
@@ -44,6 +44,7 @@ from cthulhu import object_properties
 from cthulhu import cthulhu_state
 from cthulhu import settings_manager
 from cthulhu.ax_object import AXObject
+from cthulhu.ax_text import AXText
 from cthulhu.ax_utilities import AXUtilities
 
 _settingsManager = settings_manager.getManager()
@@ -156,18 +157,14 @@ class SpellCheck:
         if not (obj and offset >= 0):
             return False
 
-        try:
-            text = obj.queryText()
-        except Exception:
+        # This should work, but some toolkits are broken.
+        if not AXObject.supports_text(obj):
             return False
 
-        # This should work, but some toolkits are broken.
-        boundary = Atspi.TextBoundaryType.SENTENCE_START
-        string, start, end = text.getTextAtOffset(offset, boundary)
+        string, start, end = AXText.get_sentence_at_offset(obj, offset)
 
         if not string:
-            boundary = Atspi.TextBoundaryType.LINE_START
-            string, start, end = text.getTextAtOffset(offset, boundary)
+            string, start, end = AXText.get_line_at_offset(obj, offset)
             sentences = re.split(r'(?:\.|\!|\?)', string)
             word = self.getMisspelledWord()
             if string.count(word) == 1:

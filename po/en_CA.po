@@ -901,7 +901,7 @@ msgid ""
 msgstr ""
 
 #: src/cthulhu/cthulhu.py:1136
-msgid "Report bugs to cthulhu-list@gnome.org."
+msgid "Report bugs to https://groups.io/g/stormux."
 msgstr ""
 
 #: src/cthulhu/cthulhu_console_prefs.py:93 src/cthulhu/cthulhu_console_prefs.py:109

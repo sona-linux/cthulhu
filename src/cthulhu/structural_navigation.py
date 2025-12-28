@@ -20,8 +20,8 @@
 # Free Software Foundation, Inc., Franklin Street, Fifth Floor,
 # Boston MA  02110-1301 USA.
 #
-# Fork of Orca Screen Reader (GNOME)
-# Original source: https://gitlab.gnome.org/GNOME/orca
+# Forked from Orca screen reader.
+# Cthulhu project: https://git.stormux.org/storm/cthulhu
 
 """Implements structural navigation."""
 
@@ -51,6 +51,8 @@ from . import settings_manager
 from .ax_collection import AXCollection
 from .ax_event_synthesizer import AXEventSynthesizer
 from .ax_object import AXObject
+from .ax_table import AXTable
+from .ax_text import AXText
 from .ax_selection import AXSelection
 from .ax_utilities import AXUtilities
 
@@ -974,13 +976,11 @@ class StructuralNavigation:
         - obj: the accessible table whose caption we want.
         """
 
-        caption = obj.queryTable().caption
-        try:
-            caption.queryText()
-        except Exception:
+        caption = AXTable.get_caption(obj)
+        if not caption:
             return None
-        else:
-            return self._script.utilities.displayedText(caption)
+
+        return AXText.get_all_text(caption)
 
     def _getTableDescription(self, obj):
         """Returns a string which describes the table."""
@@ -1056,12 +1056,8 @@ class StructuralNavigation:
         if obj and (AXObject.get_name(obj) or AXObject.get_child_count(obj)):
             return False
 
-        try:
-            text = obj.queryText()
-        except Exception:
-            pass
-        else:
-            if text.getText(0, -1).strip():
+        if AXObject.supports_text(obj):
+            if AXText.get_all_text(obj).strip():
                 return False
 
         return True
@@ -1174,7 +1170,7 @@ class StructuralNavigation:
         tokens = ["STRUCTURAL NAVIGATION:", obj, "became defunct after setting caret position"]
         debug.printTokens(debug.LEVEL_INFO, tokens, True)
 
-        replicant = self._script.utilities.getObjectFromPath(objPath)
+        replicant = self._script.utilities.get_objectFromPath(objPath)
         if replicant and AXObject.get_role(replicant) == objRole:
             tokens = ["STRUCTURAL NAVIGATION: Updating obj to replicant", replicant]
             debug.printTokens(debug.LEVEL_INFO, tokens, True)
@@ -1251,12 +1247,7 @@ class StructuralNavigation:
             if item:
                 text = AXObject.get_name(item)
         if not text and AXUtilities.is_image(obj):
-            try:
-                image = obj.queryImage()
-            except Exception:
-                text = AXObject.get_description(obj)
-            else:
-                text = image.imageDescription or AXObject.get_description(obj)
+            text = AXObject.get_image_description(obj) or AXObject.get_description(obj)
             if not text:
                 parent = AXObject.get_parent(obj)
                 if AXUtilities.is_link(parent):
@@ -1491,12 +1482,16 @@ class StructuralNavigation:
             return True
 
         text = self._script.utilities.queryNonEmptyText(obj)
-        if not (text and text.characterCount > settings.largeObjectTextLength):
+        if not text:
             return False
 
-        string = text.getText(0, -1)
+        char_count = AXText.get_character_count(obj)
+        if char_count <= settings.largeObjectTextLength:
+            return False
+
+        string = AXText.get_all_text(obj)
         eocs = string.count(self._script.EMBEDDED_OBJECT_CHARACTER)
-        if eocs/text.characterCount < 0.05:
+        if char_count and eocs/char_count < 0.05:
             return True
 
         return False
@@ -1991,15 +1986,14 @@ class StructuralNavigation:
             if AXUtilities.is_heading(obj):
                 return True
 
-            try:
-                text = obj.queryText()
-                # We're choosing 3 characters as the minimum because some
-                # paragraphs contain a single image or link and a text
-                # of length 2: An embedded object character and a space.
-                # We want to skip these.
-                return text.characterCount > 2
-            except Exception:
+            if not AXObject.supports_text(obj):
                 return False
+
+            # We're choosing 3 characters as the minimum because some
+            # paragraphs contain a single image or link and a text
+            # of length 2: An embedded object character and a space.
+            # We want to skip these.
+            return AXText.get_character_count(obj) > 2
 
         return AXUtilities.find_all_paragraphs(document, True, has_at_least_three_characters)
 
@@ -2117,10 +2111,10 @@ class StructuralNavigation:
             if attrs.get('layout-guess') == 'true':
                 return False
 
-            try:
-                return obj.queryTable().nRows > 0
-            except Exception:
+            if not AXObject.supports_table(obj):
                 return False
+
+            return AXTable.get_row_count(obj, prefer_attribute=False) > 0
 
         return AXUtilities.find_all_tables(document, is_not_layout_or_empty)
 
@@ -2130,7 +2124,7 @@ class StructuralNavigation:
             if caption:
                 self._script.presentMessage(caption)
             self._script.presentMessage(self._getTableDescription(obj))
-            cell = obj.queryTable().getAccessibleAt(0, 0)
+            cell = AXTable.get_cell_at(obj, 0, 0)
             if not cell:
                 tokens = ["STRUCTURAL NAVIGATION: Broken table interface for", obj]
                 debug.printTokens(debug.LEVEL_INFO, tokens, True)

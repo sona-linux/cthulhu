@@ -20,8 +20,8 @@
 # Free Software Foundation, Inc., Franklin Street, Fifth Floor,
 # Boston MA  02110-1301 USA.
 #
-# Fork of Orca Screen Reader (GNOME)
-# Original source: https://gitlab.gnome.org/GNOME/orca
+# Forked from Orca screen reader.
+# Cthulhu project: https://git.stormux.org/storm/cthulhu
 
 """Utilities for obtaining braille presentations for objects."""
 
@@ -44,7 +44,9 @@ from . import cthulhu_state
 from . import settings
 from . import settings_manager
 from .ax_object import AXObject
+from .ax_text import AXText
 from .ax_utilities import AXUtilities
+from .ax_utilities_relation import AXUtilitiesRelation
 from .braille_rolenames import shortRoleNames
 
 _settingsManager = settings_manager.getManager()
@@ -471,22 +473,16 @@ class BrailleGenerator(generator.Generator):
         include = _settingsManager.getSetting('enableBrailleContext')
         if not include:
             return include
-        try:
-            text = obj.queryText()
-        except NotImplementedError:
-            text = None
-        if text and (self._script.utilities.isTextArea(obj) or AXUtilities.is_label(obj)):
-            try:
-                [lineString, startOffset, endOffset] = text.getTextAtOffset(
-                    text.caretOffset, Atspi.TextBoundaryType.LINE_START)
-            except Exception:
-                return include
+        if AXObject.supports_text(obj) \
+           and (self._script.utilities.isTextArea(obj) or AXUtilities.is_label(obj)):
+            caretOffset = AXText.get_caret_offset(obj)
+            lineString, startOffset, endOffset = AXText.get_line_at_offset(obj, caretOffset)
 
             include = startOffset == 0
             if include:
-                relation = AXObject.get_relation(obj, Atspi.RelationType.FLOWS_FROM)
-                if relation:
-                    include = not self._script.utilities.isTextArea(relation.get_target(0))
+                flowsFrom = AXUtilitiesRelation.get_flows_from(obj)
+                if flowsFrom:
+                    include = not self._script.utilities.isTextArea(flowsFrom[0])
         return include
 
     #####################################################################

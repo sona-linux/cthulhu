@@ -20,8 +20,8 @@
 # Free Software Foundation, Inc., Franklin Street, Fifth Floor,
 # Boston MA  02110-1301 USA.
 #
-# Fork of Orca Screen Reader (GNOME)
-# Original source: https://gitlab.gnome.org/GNOME/orca
+# Forked from Orca screen reader.
+# Cthulhu project: https://git.stormux.org/storm/cthulhu
 
 """Module for performing accessible actions via a list"""
 
@@ -43,12 +43,13 @@ gi.require_version("Gtk", "3.0")
 from gi.repository import Gdk, GLib, Gtk
 
 from . import cmdnames
+from . import dbus_service
 from . import debug
+from . import focus_manager
 from . import guilabels
 from . import input_event
 from . import keybindings
 from . import messages
-from . import cthulhu
 from . import cthulhu_state
 from . import script_manager
 from .ax_object import AXObject
@@ -62,40 +63,25 @@ class ActionList(Gtk.Window):
     """Window containing a list of accessible actions."""
 
     def __init__(self, presenter: ActionPresenter):
-        super().__init__()
+        super().__init__(window_position=Gtk.WindowPosition.MOUSE, transient_for=None)
         self._presenter = presenter
-        self._actions = []
         self._setup_gui()
 
     def _setup_gui(self) -> None:
         """Sets up the GUI for the actions list."""
-        
+
         self.set_title(guilabels.KB_GROUP_ACTIONS)
-        self.set_modal(True)
         self.set_decorated(False)
-        self.set_skip_taskbar_hint(True)
-        self.set_skip_pager_hint(True)
-        self.set_type_hint(Gdk.WindowTypeHint.DIALOG)
-        # Note: set_window_position is deprecated, using move() instead
-        self.move(100, 100)  # Position window at reasonable location
-        self.set_default_size(400, 300)
 
-        # Create scrolled window
-        scrolled = Gtk.ScrolledWindow()
-        scrolled.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC)
-        self.add(scrolled)
-
-        # Create list box
         self._listbox = Gtk.ListBox()
         self._listbox.set_selection_mode(Gtk.SelectionMode.SINGLE)
         self._listbox.connect("row-activated", self._on_row_activated)
-        scrolled.add(self._listbox)
+        self._listbox.set_margin_top(5)
+        self._listbox.set_margin_bottom(5)
+        self.add(self._listbox)
 
-        # Connect key events
         self.connect("key-press-event", self._on_key_press)
         self.connect("destroy", self._on_destroy)
-
-        self.show_all()
 
     def _on_key_press(self, widget, event) -> bool:
         """Handles key press events."""
@@ -107,37 +93,37 @@ class ActionList(Gtk.Window):
 
     def _on_row_activated(self, listbox, row) -> None:
         """Handles row activation (Enter or double-click)."""
-        
-        if row is not None:
-            action_index = row.get_index()
-            if 0 <= action_index < len(self._actions):
-                action_name = self._actions[action_index]
-                self._presenter._perform_action(action_name)
+
+        action_name = getattr(row, "_action_name", None)
+        if action_name:
+            self._presenter._perform_action(action_name)
 
     def _on_destroy(self, widget) -> None:
         """Handles window destruction."""
-        
+
         GLib.idle_add(self._presenter._clear_gui_and_restore_focus)
 
-    def populate_actions(self, actions: list[str]) -> None:
+    def populate_actions(self, actions: dict[str, str] | list[str]) -> None:
         """Populates the list with accessible actions."""
-        
-        self._actions = actions
-        
+
+        if isinstance(actions, dict):
+            items = list(actions.items())
+        else:
+            items = [(action, action) for action in actions]
+
         # Clear existing items
         for child in self._listbox.get_children():
             self._listbox.remove(child)
 
         # Add actions to list
-        for action in actions:
-            label = Gtk.Label(label=action)
-            label.set_xalign(0.0)  # Left align
-            label.set_margin_left(10)
-            label.set_margin_right(10)
-            label.set_margin_top(5)
-            label.set_margin_bottom(5)
-            
-            self._listbox.add(label)
+        for action_name, label_text in items:
+            row = Gtk.ListBoxRow()
+            label = Gtk.Label(label=label_text, xalign=0)
+            label.set_margin_start(10)
+            label.set_margin_end(10)
+            row.add(label)
+            setattr(row, "_action_name", action_name)
+            self._listbox.add(row)
 
         # Select first item
         if actions:
@@ -146,7 +132,12 @@ class ActionList(Gtk.Window):
                 self._listbox.select_row(first_row)
                 first_row.grab_focus()
 
+    def show_gui(self) -> None:
+        """Shows the window."""
+
         self.show_all()
+        self.present_with_time(time.time())
+        self._listbox.grab_focus()
 
 
 class ActionPresenter:
@@ -162,6 +153,11 @@ class ActionPresenter:
         # Initialize handlers
         self._handlers = self.get_handlers(True)
         # _bindings will be initialized lazily in get_bindings()
+
+        msg = "ACTION PRESENTER: Registering D-Bus commands."
+        debug.printMessage(debug.LEVEL_INFO, msg, True)
+        controller = dbus_service.get_remote_controller()
+        controller.register_decorated_module("ActionPresenter", self)
 
     def get_handlers(self, refresh: bool = False) -> dict:
         """Returns a dictionary of input event handlers."""
@@ -223,18 +219,56 @@ class ActionPresenter:
 
         reason = "Action Presenter list is being destroyed"
         app = AXObject.get_application(self._obj)
-        script = script_manager.getManager().getScript(app, self._obj)
-        script_manager.getManager().setActiveScript(script, reason)
+        script = script_manager.get_manager().get_script(app, self._obj)
+        script_manager.get_manager().set_active_script(script, reason)
 
-        # Update Cthulhu state
-        cthulhu_state.activeWindow = self._window
-        cthulhu_state.locusOfFocus = self._obj
+        manager = focus_manager.get_manager()
+        manager.clear_state(reason)
+        manager.set_active_window(self._window)
+        manager.set_locus_of_focus(None, self._obj)
+
+    def _present_message(self, script, full_message, brief_message=None, notify_user=True) -> None:
+        """Presents a message using the provided script or the active script."""
+
+        if not notify_user:
+            return
+
+        if script is not None:
+            script.presentMessage(full_message, brief_message)
+            return
+
+        active_script = cthulhu_state.activeScript
+        if active_script is not None:
+            active_script.presentMessage(full_message, brief_message)
+            return
+
+        msg = "ACTION PRESENTER: Unable to present message (no script)."
+        debug.printMessage(debug.LEVEL_INFO, msg, True)
 
     def _clear_gui_and_restore_focus(self) -> None:
         """Clears the GUI reference and then restores focus."""
 
         self._gui = None
+        GLib.timeout_add(150, self._maybe_restore_focus)
+
+    def _maybe_restore_focus(self) -> bool:
+        """Restores focus unless it already moved to another object in the target app."""
+
+        if not AXObject.is_valid(self._obj):
+            return False
+
+        manager = focus_manager.get_manager()
+        current_focus = manager.get_locus_of_focus()
+        if current_focus and AXObject.is_valid(current_focus):
+            target_app = AXObject.get_application(self._obj)
+            focus_app = AXObject.get_application(current_focus)
+            if target_app and focus_app == target_app and current_focus != self._obj:
+                tokens = ["ACTION PRESENTER: Skipping focus restore; focus now on", current_focus]
+                debug.printTokens(debug.LEVEL_INFO, tokens, True)
+                return False
+
         self._restore_focus()
+        return False
 
     def _perform_action(self, action: str) -> None:
         """Attempts to perform the named action."""
@@ -252,7 +286,7 @@ class ActionPresenter:
         # Use idle_add for asynchronous destruction to allow action to complete
         GLib.idle_add(self._gui.destroy)
 
-    def present_with_time(self, obj, start_time: float) -> bool:
+    def present_with_time(self, obj, start_time: float, script=None, notify_user=True) -> bool:
         """Presents accessible actions for the given object with timing."""
 
         try:
@@ -264,31 +298,40 @@ class ActionPresenter:
                 return False
 
             if obj is None:
-                debug.printMessage(debug.LEVEL_INFO, "ACTION PRESENTER: obj is None, using locusOfFocus", True)
-                obj = cthulhu_state.locusOfFocus
-
-            if obj is None:
-                debug.printMessage(debug.LEVEL_INFO, "ACTION PRESENTER: No object found, presenting NO_ACCESSIBLE_ACTIONS", True)
-                full_message = messages.NO_ACCESSIBLE_ACTIONS
-                cthulhu.presentMessage(full_message)
-                return False
+                msg = "ACTION PRESENTER: No object found, presenting LOCATION_NOT_FOUND"
+                debug.printMessage(debug.LEVEL_INFO, msg, True)
+                full_message = messages.LOCATION_NOT_FOUND_FULL
+                brief_message = messages.LOCATION_NOT_FOUND_BRIEF
+                self._present_message(script, full_message, brief_message, notify_user)
+                return True
 
             debug.printMessage(debug.LEVEL_INFO, f"ACTION PRESENTER: Getting actions for object: {obj}", True)
-            actions = AXObject.get_action_names(obj)
-            debug.printMessage(debug.LEVEL_INFO, f"ACTION PRESENTER: Found {len(actions) if actions else 0} actions: {actions}", True)
+            actions = {}
+            for i in range(AXObject.get_n_actions(obj)):
+                name = AXObject.get_action_name(obj, i)
+                if not name:
+                    continue
+                localized_name = AXObject.get_action_localized_name(obj, i)
+                description = AXObject.get_action_description(obj, i)
+                actions[name] = localized_name or description or name
+
+            debug.printMessage(debug.LEVEL_INFO, f"ACTION PRESENTER: Found {len(actions)} actions: {actions}", True)
             
             if not actions:
-                debug.printMessage(debug.LEVEL_INFO, "ACTION PRESENTER: No actions found, presenting NO_ACCESSIBLE_ACTIONS", True)
-                full_message = messages.NO_ACCESSIBLE_ACTIONS
-                cthulhu.presentMessage(full_message)
-                return False
+                msg = "ACTION PRESENTER: No actions found, presenting NO_ACTIONS_FOUND_ON"
+                debug.printMessage(debug.LEVEL_INFO, msg, True)
+                name = AXObject.get_name(obj) or AXUtilities.get_localized_role_name(obj)
+                full_message = messages.NO_ACTIONS_FOUND_ON % name
+                self._present_message(script, full_message, notify_user=notify_user)
+                return True
 
             debug.printMessage(debug.LEVEL_INFO, "ACTION PRESENTER: Creating GUI", True)
             self._obj = obj
-            self._window = cthulhu_state.activeWindow
+            self._window = focus_manager.get_manager().get_active_window()
 
             self._gui = ActionList(self)
             self._gui.populate_actions(actions)
+            self._gui.show_gui()
 
             debug.printMessage(debug.LEVEL_INFO, "ACTION PRESENTER: GUI created successfully", True)
             return True
@@ -298,7 +341,13 @@ class ActionPresenter:
             debug.printMessage(debug.LEVEL_INFO, f"ACTION PRESENTER: Traceback: {traceback.format_exc()}", True)
             return False
 
-    def show_actions_list(self, script: script.Script = None, input_event: input_event.InputEvent = None) -> bool:
+    @dbus_service.command
+    def show_actions_list(
+        self,
+        script: script.Script = None,
+        input_event: input_event.InputEvent = None,
+        notify_user: bool = True
+    ) -> bool:
         """Shows the accessible actions list."""
 
         try:
@@ -306,12 +355,19 @@ class ActionPresenter:
             debug.printMessage(debug.LEVEL_INFO, msg, True)
 
             start_time = time.time()
-            
-            # Get object from input event if available, otherwise let present_with_time handle it
-            obj = input_event.getObject() if input_event else None
+
+            obj = None
+            if input_event is not None:
+                obj = input_event.get_object()
             debug.printMessage(debug.LEVEL_INFO, f"ACTION PRESENTER: Object from input_event: {obj}", True)
-            
-            result = self.present_with_time(obj, start_time)
+
+            if obj is None:
+                manager = focus_manager.get_manager()
+                _mode, obj = manager.get_active_mode_and_object_of_interest()
+                if obj is None:
+                    obj = manager.get_locus_of_focus()
+
+            result = self.present_with_time(obj, start_time, script, notify_user)
             debug.printMessage(debug.LEVEL_INFO, f"ACTION PRESENTER: show_actions_list returning: {result}", True)
             return result
         except Exception as e:

@@ -20,8 +20,8 @@
 # Free Software Foundation, Inc., Franklin Street, Fifth Floor,
 # Boston MA  02110-1301 USA.
 #
-# Fork of Orca Screen Reader (GNOME)
-# Original source: https://gitlab.gnome.org/GNOME/orca
+# Forked from Orca screen reader.
+# Cthulhu project: https://git.stormux.org/storm/cthulhu
 
 __id__        = "$Id$"
 __version__   = "$Revision$"
@@ -62,15 +62,15 @@ class Script(web.Script):
 
         return super().isActivatableEvent(event)
 
-    def locusOfFocusChanged(self, event, oldFocus, newFocus):
+    def locus_of_focus_changed(self, event, oldFocus, newFocus):
         """Handles changes of focus of interest to the script."""
 
-        if super().locusOfFocusChanged(event, oldFocus, newFocus):
+        if super().locus_of_focus_changed(event, oldFocus, newFocus):
             return
 
         msg = "GECKO: Passing along event to default script"
         debug.printMessage(debug.LEVEL_INFO, msg, True)
-        default.Script.locusOfFocusChanged(self, event, oldFocus, newFocus)
+        default.Script.locus_of_focus_changed(self, event, oldFocus, newFocus)
 
     def onActiveChanged(self, event):
         """Callback for object:state-changed:active accessibility events."""

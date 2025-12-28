@@ -20,13 +20,16 @@
 # Free Software Foundation, Inc., Franklin Street, Fifth Floor,
 # Boston MA  02110-1301 USA.
 #
-# Fork of Orca Screen Reader (GNOME)
-# Original source: https://gitlab.gnome.org/GNOME/orca
+# Forked from Orca screen reader.
+# Cthulhu project: https://git.stormux.org/storm/cthulhu
 
 """Test to verify bug #465449 is still fixed.
    OOo simpress crashes when trying to change view modes.
 """
 
+import gi
+gi.require_version('Atspi', '2.0')
+from gi.repository import Atspi
 from macaroon.playback import *
 
 sequence = MacroSequence()
@@ -52,28 +55,28 @@ sequence.append(WaitForWindowActivate("subtlewaves - OpenOffice.org Impress", No
 # SPEECH OUTPUT: 'scroll pane'
 #
 sequence.append(KeyComboAction("<Alt>v"))
-sequence.append(WaitForFocus("Normal", acc_role=pyatspi.ROLE_MENU_ITEM))
+sequence.append(WaitForFocus("Normal", acc_role=Atspi.Role.MENU_ITEM))
 
 sequence.append(KeyComboAction("Down"))
-sequence.append(WaitForFocus("Outline", acc_role=pyatspi.ROLE_MENU_ITEM))
+sequence.append(WaitForFocus("Outline", acc_role=Atspi.Role.MENU_ITEM))
 
 sequence.append(KeyComboAction("Return"))
-sequence.append(WaitForFocus("Paragraph 0", acc_role=pyatspi.ROLE_PARAGRAPH))
+sequence.append(WaitForFocus("Paragraph 0", acc_role=Atspi.Role.PARAGRAPH))
 
 ######################################################################
 # 3. Enter Alt-f, Alt-c to close the presentation window.
 #
 sequence.append(KeyComboAction("<Alt>f"))
-sequence.append(WaitForFocus("New", acc_role=pyatspi.ROLE_MENU))
+sequence.append(WaitForFocus("New", acc_role=Atspi.Role.MENU))
 
 sequence.append(KeyComboAction("<Alt>c"))
-sequence.append(WaitForFocus("Save", acc_role=pyatspi.ROLE_PUSH_BUTTON))
+sequence.append(WaitForFocus("Save", acc_role=Atspi.Role.PUSH_BUTTON))
 
 ######################################################################
 # 4. Enter Tab and Return to discard any changes.
 #
 sequence.append(KeyComboAction("Tab"))
-sequence.append(WaitForFocus("Discard", acc_role=pyatspi.ROLE_PUSH_BUTTON))
+sequence.append(WaitForFocus("Discard", acc_role=Atspi.Role.PUSH_BUTTON))
 sequence.append(KeyComboAction("Return"))
 
 ######################################################################

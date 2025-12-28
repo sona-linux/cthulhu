@@ -20,8 +20,8 @@
 # Free Software Foundation, Inc., Franklin Street, Fifth Floor,
 # Boston MA  02110-1301 USA.
 #
-# Fork of Orca Screen Reader (GNOME)
-# Original source: https://gitlab.gnome.org/GNOME/orca
+# Forked from Orca screen reader.
+# Cthulhu project: https://git.stormux.org/storm/cthulhu
 
 """Custom script for gnome-documents."""
 
@@ -33,6 +33,8 @@ __license__   = "LGPL"
 
 import cthulhu.scripts.toolkits.gtk as gtk
 import cthulhu.cthulhu_state as cthulhu_state
+from cthulhu.ax_object import AXObject
+from cthulhu.ax_text import AXText
 from cthulhu.ax_utilities import AXUtilities
 
 from .speech_generator import SpeechGenerator
@@ -69,12 +71,8 @@ class Script(gtk.Script):
 
             # HACK: Reposition the caret offset from the last character to the
             # first so that SayAll will say all.
-            try:
-                text = cthulhu_state.locusOfFocus.queryText()
-            except NotImplementedError:
-                pass
-            else:
-                text.setCaretOffset(0)
+            if AXObject.supports_text(cthulhu_state.locusOfFocus):
+                AXText.set_caret_offset(cthulhu_state.locusOfFocus, 0)
             return self.sayAll(None)
 
         gtk.Script.onNameChanged(self, event)

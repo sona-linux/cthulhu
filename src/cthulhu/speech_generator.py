@@ -20,8 +20,8 @@
 # Free Software Foundation, Inc., Franklin Street, Fifth Floor,
 # Boston MA  02110-1301 USA.
 #
-# Fork of Orca Screen Reader (GNOME)
-# Original source: https://gitlab.gnome.org/GNOME/orca
+# Forked from Orca screen reader.
+# Cthulhu project: https://git.stormux.org/storm/cthulhu
 
 """Utilities for obtaining speech utterances for objects."""
 
@@ -52,7 +52,10 @@ from . import settings_manager
 from . import speech
 from . import text_attribute_names
 from .ax_object import AXObject
+from .ax_table import AXTable
+from .ax_text import AXText
 from .ax_utilities import AXUtilities
+from .ax_utilities_relation import AXUtilitiesRelation
 
 class Pause:
     """A dummy class to indicate we want to insert a pause into an
@@ -391,8 +394,8 @@ class SpeechGenerator(generator.Generator):
 
         endOffset = args.get('endOffset')
         if endOffset is not None:
-            text = self._script.utilities.queryNonEmptyText(obj)
-            if text  and text.characterCount != endOffset:
+            if self._script.utilities.queryNonEmptyText(obj) \
+               and AXText.get_character_count(obj) != endOffset:
                 return []
 
         result = [messages.CONTENT_DELETION_END]
@@ -434,8 +437,8 @@ class SpeechGenerator(generator.Generator):
 
         endOffset = args.get('endOffset')
         if endOffset is not None:
-            text = self._script.utilities.queryNonEmptyText(obj)
-            if text and text.characterCount != endOffset:
+            if self._script.utilities.queryNonEmptyText(obj) \
+               and AXText.get_character_count(obj) != endOffset:
                 return []
 
         result = [messages.CONTENT_INSERTION_END]
@@ -478,8 +481,8 @@ class SpeechGenerator(generator.Generator):
 
         endOffset = args.get('endOffset')
         if endOffset is not None:
-            text = self._script.utilities.queryNonEmptyText(obj)
-            if text and text.characterCount != endOffset:
+            if self._script.utilities.queryNonEmptyText(obj) \
+               and AXText.get_character_count(obj) != endOffset:
                 return []
 
         result = [messages.CONTENT_MARK_END]
@@ -929,11 +932,7 @@ class SpeechGenerator(generator.Generator):
         it exists.  Otherwise, an empty array is returned.
         """
         result = []
-        try:
-            obj.queryImage()
-        except Exception:
-            pass
-        else:
+        if AXObject.supports_image(obj):
             args['role'] = Atspi.Role.IMAGE
             result.extend(self.generate(obj, **args))
             result.extend(self.voice(DEFAULT, obj=obj, **args))
@@ -1141,15 +1140,9 @@ class SpeechGenerator(generator.Generator):
         parent = AXObject.get_parent(obj)
         if AXUtilities.is_table_cell(parent):
             obj = parent
-        parent = self._script.utilities.getTable(obj)
-        try:
-            table = parent.queryTable()
-        except Exception:
-            if args.get('guessCoordinates', False):
-                col = self._script.pointOfReference.get('lastColumn', -1)
-        else:
-            index = self._script.utilities.cellIndex(obj)
-            col = table.getColumnAtIndex(index)
+        row, col = self._script.utilities.coordinatesForCell(obj, False)
+        if col < 0 and args.get('guessCoordinates', False):
+            col = self._script.pointOfReference.get('lastColumn', -1)
         if col >= 0:
             result.append(messages.TABLE_COLUMN % (col + 1))
         if result:
@@ -1180,15 +1173,9 @@ class SpeechGenerator(generator.Generator):
         parent = AXObject.get_parent(obj)
         if AXUtilities.is_table_cell(parent):
             obj = parent
-        parent = self._script.utilities.getTable(obj)
-        try:
-            table = parent.queryTable()
-        except Exception:
-            if args.get('guessCoordinates', False):
-                row = self._script.pointOfReference.get('lastRow', -1)
-        else:
-            index = self._script.utilities.cellIndex(obj)
-            row = table.getRowAtIndex(index)
+        row, col = self._script.utilities.coordinatesForCell(obj, False)
+        if row < 0 and args.get('guessCoordinates', False):
+            row = self._script.pointOfReference.get('lastRow', -1)
         if row >= 0:
             result.append(messages.TABLE_ROW % (row + 1))
         if result:
@@ -1208,21 +1195,17 @@ class SpeechGenerator(generator.Generator):
         parent = AXObject.get_parent(obj)
         if AXUtilities.is_table_cell(parent):
             obj = parent
-        parent = self._script.utilities.getTable(obj)
-        try:
-            table = parent.queryTable()
-        except Exception:
-            table = None
-        else:
-            index = self._script.utilities.cellIndex(obj)
-            col = table.getColumnAtIndex(index)
-            row = table.getRowAtIndex(index)
-            result.append(messages.TABLE_COLUMN_DETAILED \
-                          % {"index" : (col + 1),
-                             "total" : table.nColumns})
-            result.append(messages.TABLE_ROW_DETAILED \
-                          % {"index" : (row + 1),
-                             "total" : table.nRows})
+        table = self._script.utilities.getTable(obj)
+        if table:
+            row, col = self._script.utilities.coordinatesForCell(obj, False)
+            rows, cols = self._script.utilities.rowAndColumnCount(table, False)
+            if row >= 0 and col >= 0 and rows > 0 and cols > 0:
+                result.append(messages.TABLE_COLUMN_DETAILED \
+                              % {"index" : (col + 1),
+                                 "total" : cols})
+                result.append(messages.TABLE_ROW_DETAILED \
+                              % {"index" : (row + 1),
+                                 "total" : rows})
         if result:
             result.extend(self.voice(SYSTEM, obj=obj, **args))
         return result
@@ -1330,16 +1313,7 @@ class SpeechGenerator(generator.Generator):
         """
         attribStr = ""
 
-        defaultAttributes = text.getDefaultAttributes()
-        keyList, attributesDictionary = \
-            self._script.utilities.stringToKeysAndDict(defaultAttributes)
-
-        charAttributes = text.getAttributes(textOffset)
-        if charAttributes[0]:
-            keyList, charDict = \
-                self._script.utilities.stringToKeysAndDict(charAttributes[0])
-            for key in keyList:
-                attributesDictionary[key] = charDict[key]
+        attributesDictionary, _, _ = AXText.get_text_attributes_at_offset(obj, textOffset)
 
         if attributesDictionary:
             for key in keys:
@@ -1391,8 +1365,11 @@ class SpeechGenerator(generator.Generator):
         except Exception:
             pass
 
-        textObj = obj.queryText()
-        caretOffset = textObj.caretOffset
+        if not AXObject.supports_text(obj):
+            self._script.generatorCache['textInformation'] = ["", 0, 0, False]
+            return self._script.generatorCache['textInformation']
+
+        caretOffset = AXText.get_caret_offset(obj)
 
         textContents, startOffset, endOffset = self._script.utilities.allSelectedText(obj)
         selected = textContents != ""
@@ -1400,17 +1377,14 @@ class SpeechGenerator(generator.Generator):
         if not selected:
             # Get the line containing the caret
             #
-            [line, startOffset, endOffset] = textObj.getTextAtOffset(
-                textObj.caretOffset,
-                Atspi.TextBoundaryType.LINE_START)
+            [line, startOffset, endOffset] = AXText.get_line_at_offset(obj, caretOffset)
             if len(line):
                 line = self._script.utilities.adjustForRepeats(line)
                 textContents = line
             else:
-                char = textObj.getTextAtOffset(caretOffset,
-                    Atspi.TextBoundaryType.CHAR)
-                if char[0] == "\n" and startOffset == caretOffset:
-                    textContents = char[0]
+                char, charStart, charEnd = AXText.get_character_at_offset(obj, caretOffset)
+                if char == "\n" and startOffset == caretOffset:
+                    textContents = char
 
         if self._script.utilities.shouldVerbalizeAllPunctuation(obj):
             textContents = self._script.utilities.verbalizeAllPunctuation(textContents)
@@ -1430,9 +1404,7 @@ class SpeechGenerator(generator.Generator):
         if result:
             return result
 
-        try:
-            obj.queryText()
-        except NotImplementedError:
+        if not AXObject.supports_text(obj):
             return []
 
         result = []
@@ -1455,9 +1427,7 @@ class SpeechGenerator(generator.Generator):
         called prior to this method.
         """
 
-        try:
-            text = obj.queryText()
-        except NotImplementedError:
+        if not AXObject.supports_text(obj):
             return []
 
         [line, startOffset, endOffset, selected] = self._getTextInformation(obj)
@@ -1466,7 +1436,7 @@ class SpeechGenerator(generator.Generator):
         lastAttribs = None
         textOffset = startOffset
         for i in range(0, len(line)):
-            attribs = self._getCharacterAttributes(obj, text, textOffset, i)
+            attribs = self._getCharacterAttributes(obj, None, textOffset, i)
             if attribs and attribs != lastAttribs:
                 if newLine:
                     newLine += " ; "
@@ -1477,7 +1447,7 @@ class SpeechGenerator(generator.Generator):
             textOffset += 1
 
         attribs = self._getCharacterAttributes(obj,
-                                               text,
+                                               None,
                                                startOffset,
                                                0,
                                                ["paragraph-style"])
@@ -1500,9 +1470,7 @@ class SpeechGenerator(generator.Generator):
         if _settingsManager.getSetting('onlySpeakDisplayedText'):
             return []
 
-        try:
-            obj.queryText()
-        except NotImplementedError:
+        if not AXObject.supports_text(obj):
             return []
 
         result = []
@@ -1523,16 +1491,11 @@ class SpeechGenerator(generator.Generator):
             return []
 
         result = []
-        try:
-            textObj = obj.queryText()
-        except Exception:
-            pass
-        else:
-            noOfSelections = textObj.getNSelections()
-            if noOfSelections == 1:
-                [string, startOffset, endOffset] = \
-                   textObj.getTextAtOffset(0, Atspi.TextBoundaryType.LINE_START)
-                if startOffset == 0 and endOffset == len(string):
+        if AXObject.supports_text(obj):
+            selections = AXText.get_selected_ranges(obj)
+            if len(selections) == 1:
+                startOffset, endOffset = selections[0]
+                if startOffset == 0 and endOffset >= AXText.get_character_count(obj):
                     result = [messages.TEXT_SELECTED]
                     result.extend(self.voice(SYSTEM, obj=obj, **args))
         return result
@@ -1666,7 +1629,7 @@ class SpeechGenerator(generator.Generator):
 
         # TODO - JD: We need other ways to determine group membership. Not all
         # implementations expose the member-of relation. Gtk3 does. Others are TBD.
-        members = AXObject.get_relation_targets(obj, Atspi.RelationType.MEMBER_OF)
+        members = AXUtilitiesRelation.get_is_member_of(obj)
         if priorObj not in members:
             return result
 
@@ -2290,8 +2253,7 @@ class SpeechGenerator(generator.Generator):
 
         # TODO - JD: We need other ways to determine group membership. Not all
         # implementations expose the member-of relation. Gtk3 does. Others are TBD.
-        members = AXObject.get_relation_targets(
-            obj, Atspi.RelationType.MEMBER_OF, AXUtilities.is_showing)
+        members = [m for m in AXUtilitiesRelation.get_is_member_of(obj) if AXUtilities.is_showing(m)]
         if obj not in members:
             return []
 
@@ -2836,16 +2798,15 @@ class SpeechGenerator(generator.Generator):
         return result
 
     def _generateMathTableStart(self, obj, **args):
-        try:
-            table = obj.queryTable()
-        except Exception:
-            return []
-
         nestingLevel = self._script.utilities.getMathNestingLevel(obj)
+        rows = AXTable.get_row_count(obj, prefer_attribute=False)
+        cols = AXTable.get_column_count(obj, prefer_attribute=False)
+        if rows < 0 or cols < 0:
+            return []
         if nestingLevel > 0:
-            result = [messages.mathNestedTableSize(table.nRows, table.nColumns)]
+            result = [messages.mathNestedTableSize(rows, cols)]
         else:
-            result = [messages.mathTableSize(table.nRows, table.nColumns)]
+            result = [messages.mathTableSize(rows, cols)]
         result.extend(self.voice(SYSTEM, obj=obj, **args))
         return result
 

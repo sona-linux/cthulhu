@@ -20,8 +20,8 @@
 # Free Software Foundation, Inc., Franklin Street, Fifth Floor,
 # Boston MA  02110-1301 USA.
 #
-# Fork of Orca Screen Reader (GNOME)
-# Original source: https://gitlab.gnome.org/GNOME/orca
+# Forked from Orca screen reader.
+# Cthulhu project: https://git.stormux.org/storm/cthulhu
 
 """A very experimental approach to the refreshable Braille display.  This
 module treats each line of the display as a sequential set of regions, where
@@ -42,6 +42,9 @@ import signal
 import os
 import re
 
+import gi
+gi.require_version("Atspi", "2.0")
+from gi.repository import Atspi
 from gi.repository import GLib
 
 from . import brltablenames
@@ -54,6 +57,7 @@ from . import settings_manager
 
 from .ax_event_synthesizer import AXEventSynthesizer
 from .ax_object import AXObject
+from .ax_hypertext import AXHypertext
 from .cthulhu_platform import tablesdir
 
 _logger = logger.getLogger()
@@ -78,6 +82,11 @@ except Exception:
 else:
     tokens = ["BRAILLE: brlapi imported", brlapi]
     debug.printTokens(debug.LEVEL_INFO, tokens, True)
+
+BRLAPI_PRIORITY_IDLE = 0
+BRLAPI_PRIORITY_DEFAULT = 50
+BRLAPI_PRIORITY_HIGH = 70
+brlapi_priority = BRLAPI_PRIORITY_DEFAULT
 
 try:
     msg = "BRAILLE: About to import louis."
@@ -532,10 +541,11 @@ class Component(Region):
 
         if cthulhu_state.activeScript and cthulhu_state.activeScript.utilities.\
            grabFocusBeforeRouting(self.accessible, offset):
-            try:
-                self.accessible.queryComponent().grabFocus()
-            except Exception:
-                pass
+            if AXObject.supports_component(self.accessible):
+                try:
+                    Atspi.Component.grab_focus(self.accessible)
+                except Exception:
+                    pass
 
         if AXObject.do_action(self.accessible, 0):
             return
@@ -723,9 +733,7 @@ class Text(Region):
           unreasonable amount of time (AKA Gecko).
         """
 
-        try:
-            self.accessible.queryText()
-        except NotImplementedError:
+        if not AXObject.supports_text(self.accessible):
             return ''
 
         # Start with an empty mask.
@@ -744,22 +752,18 @@ class Text(Region):
             return ""
 
         if getLinkMask and linkIndicator != settings.BRAILLE_UNDERLINE_NONE:
-            try:
-                hyperText = self.accessible.queryHypertext()
-                nLinks = hyperText.getNLinks()
-            except Exception:
-                nLinks = 0
-
-            n = 0
-            while n < nLinks:
-                link = hyperText.getLink(n)
-                if self.lineOffset <= link.startIndex:
-                    for i in range(link.startIndex, link.endIndex):
-                        try:
-                            regionMask[i] |= linkIndicator
-                        except Exception:
-                            pass
-                n += 1
+            if AXObject.supports_hypertext(self.accessible):
+                for link in AXHypertext.get_all_links(self.accessible):
+                    start = AXHypertext.get_link_start_offset(link)
+                    end = AXHypertext.get_link_end_offset(link)
+                    if start < 0 or end < 0:
+                        continue
+                    if self.lineOffset <= start:
+                        for i in range(start, end):
+                            try:
+                                regionMask[i] |= linkIndicator
+                            except Exception:
+                                pass
 
         if attrIndicator:
             keys, enabledAttributes = script.utilities.stringToKeysAndDict(
@@ -1157,7 +1161,7 @@ def _idleBraille():
         try:
             msg = "BRAILLE: Attempting to idle braille."
             debug.printMessage(debug.LEVEL_INFO, msg, True)
-            _brlAPI.setParameter(brlapi.PARAM_CLIENT_PRIORITY, 0, False, 0)
+            _brlAPI.setParameter(brlapi.PARAM_CLIENT_PRIORITY, 0, False, BRLAPI_PRIORITY_IDLE)
             idle = True
         except Exception:
             msg = "BRAILLE: Idling braille failled. This requires BrlAPI >= 0.8."
@@ -1206,7 +1210,7 @@ def _enableBraille():
                 # Restore default priority
                 msg = "BRAILLE: Attempting to de-idle braille."
                 debug.printMessage(debug.LEVEL_INFO, msg, True)
-                _brlAPI.setParameter(brlapi.PARAM_CLIENT_PRIORITY, 0, False, 50)
+                _brlAPI.setParameter(brlapi.PARAM_CLIENT_PRIORITY, 0, False, BRLAPI_PRIORITY_DEFAULT)
                 idle = False
             except Exception:
                 msg = "BRAILLE: could not restore priority"
@@ -1873,6 +1877,36 @@ def setupKeyRanges(keys):
 
     msg = "BRAILLE: Key ranges set up."
     debug.printMessage(debug.LEVEL_INFO, msg, True)
+
+def setBrlapiPriority(level=BRLAPI_PRIORITY_DEFAULT):
+    """Set BRLAPI priority.
+
+    Arguments:
+    - level: the priority level to apply.
+    """
+
+    global idle, brlapi_priority
+
+    if not _brlAPIAvailable or not _brlAPIRunning or not settings.enableBraille:
+        return
+
+    if idle:
+        msg = "BRAILLE: Braille is idle, don't change BRLAPI priority."
+        debug.printMessage(debug.LEVEL_INFO, msg, True)
+        brlapi_priority = level
+        return
+
+    try:
+        tokens = ["BRAILLE: Setting priority to:", level]
+        debug.printTokens(debug.LEVEL_INFO, tokens, True)
+        _brlAPI.setParameter(brlapi.PARAM_CLIENT_PRIORITY, 0, False, level)
+    except Exception as error:
+        msg = f"BRAILLE: Cannot set priority: {error}"
+        debug.printMessage(debug.LEVEL_WARNING, msg, True)
+    else:
+        msg = "BRAILLE: Priority set."
+        debug.printMessage(debug.LEVEL_INFO, msg, True)
+        brlapi_priority = level
 
 def init(callback=None):
     """Initializes the braille module, connecting to the BrlTTY driver.

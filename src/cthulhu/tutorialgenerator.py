@@ -20,8 +20,8 @@
 # Free Software Foundation, Inc., Franklin Street, Fifth Floor,
 # Boston MA  02110-1301 USA.
 #
-# Fork of Orca Screen Reader (GNOME)
-# Original source: https://gitlab.gnome.org/GNOME/orca
+# Forked from Orca screen reader.
+# Cthulhu project: https://git.stormux.org/storm/cthulhu
 
 """Utilities for obtaining tutorial utterances for objects.  In general,
 there probably should be a singleton instance of the TutorialGenerator
@@ -44,6 +44,7 @@ from . import cthulhu_state
 from . import settings
 
 from .ax_object import AXObject
+from .ax_table import AXTable
 from .ax_utilities import AXUtilities
 from .cthulhu_i18n import _         # for gettext support
 
@@ -613,10 +614,7 @@ class TutorialGenerator:
 
         if (not alreadyFocused):
             parent = AXObject.get_parent(obj)
-            try:
-                parent_table = parent.queryTable()
-            except Exception:
-                parent_table = None
+            parent_table = AXTable.get_table(parent)
             readFullRow = self._script.utilities.shouldReadFullRow(obj)
             if readFullRow and parent_table and not self._script.utilities.isLayoutOnly(parent):
                 utterances.extend(self._getTutorialForTableCell(obj,

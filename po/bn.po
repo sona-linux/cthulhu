@@ -4386,8 +4386,8 @@ msgstr ""
 "suspend the desktop until Cthulhu is killed."
 
 #: ../src/cthulhu/cthulhu.py:1565
-msgid "Report bugs to cthulhu-list@gnome.org."
-msgstr "বাগ cthulhu-list@gnome.org এ প্রতিবেদন করুন।"
+msgid "Report bugs to https://groups.io/g/stormux."
+msgstr "বাগ https://groups.io/g/stormux এ প্রতিবেদন করুন।"
 
 #: ../src/cthulhu/cthulhu.py:1750
 msgid "Welcome to Cthulhu."

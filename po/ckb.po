@@ -8175,7 +8175,7 @@ msgstr ""
 #. Translators: This text is the description displayed when Cthulhu is launched
 #. from the command line and the help text is displayed.
 #: src/cthulhu/messages.py:293
-msgid "Report bugs to cthulhu-list@gnome.org."
+msgid "Report bugs to https://groups.io/g/stormux."
 msgstr ""
 
 #. Translators: Cthulhu normal speaks the text which was just deleted from a

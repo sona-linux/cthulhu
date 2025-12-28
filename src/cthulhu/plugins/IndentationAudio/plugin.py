@@ -15,6 +15,8 @@ from gi.repository import GLib
 
 from cthulhu.plugin import Plugin, cthulhu_hookimpl
 from cthulhu import debug
+from cthulhu.ax_object import AXObject
+from cthulhu.ax_text import AXText
 
 # Import Cthulhu's sound system
 try:
@@ -200,22 +202,19 @@ class IndentationAudio(Plugin):
                 # Fallback to direct AT-SPI access
                 try:
                     obj = event.source
-                    if obj and hasattr(obj, 'queryText'):
-                        text_iface = obj.queryText()
-                        if text_iface:
-                            # Get all text and find current line
-                            full_text = text_iface.getText(0, -1)
-                            caret_pos = text_iface.caretOffset
-                            
-                            if full_text:
-                                lines = full_text.split('\n')
-                                char_count = 0
-                                for line in lines:
-                                    if char_count <= caret_pos <= char_count + len(line):
-                                        debug.printMessage(debug.LEVEL_INFO, f"IndentationAudio: Fallback line: '{line}'", True)
-                                        self.check_indentation_change(obj, line)
-                                        break
-                                    char_count += len(line) + 1  # +1 for newline
+                    if AXObject.supports_text(obj):
+                        # Get all text and find current line
+                        full_text = AXText.get_all_text(obj)
+                        caret_pos = AXText.get_caret_offset(obj)
+                        if full_text:
+                            lines = full_text.split('\n')
+                            char_count = 0
+                            for line in lines:
+                                if char_count <= caret_pos <= char_count + len(line):
+                                    debug.printMessage(debug.LEVEL_INFO, f"IndentationAudio: Fallback line: '{line}'", True)
+                                    self.check_indentation_change(obj, line)
+                                    break
+                                char_count += len(line) + 1  # +1 for newline
                                     
                 except Exception as fallback_e:
                     debug.printMessage(debug.LEVEL_INFO, f"IndentationAudio: Fallback also failed: {fallback_e}", True)

@@ -4400,8 +4400,8 @@ msgid ""
 msgstr ""
 
 #: ../src/cthulhu/cthulhu.py:1522
-msgid "Report bugs to cthulhu-list@gnome.org."
-msgstr "cthulhu-list@gnome.org ને ભૂલોનો અહેવાલ આપો."
+msgid "Report bugs to https://groups.io/g/stormux."
+msgstr "https://groups.io/g/stormux ને ભૂલોનો અહેવાલ આપો."
 
 #: ../src/cthulhu/cthulhu.py:1693
 msgid "Welcome to Cthulhu."

@@ -4120,8 +4120,8 @@ msgid ""
 msgstr ""
 
 #: ../src/cthulhu/cthulhu.py:1450
-msgid "Report bugs to cthulhu-list@gnome.org."
-msgstr "문제점을 cthulhu-list@gnome.org로 알려주십시오."
+msgid "Report bugs to https://groups.io/g/stormux."
+msgstr "문제점을 https://groups.io/g/stormux로 알려주십시오."
 
 #: ../src/cthulhu/cthulhu.py:1621
 msgid "Welcome to Cthulhu."

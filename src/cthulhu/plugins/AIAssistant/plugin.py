@@ -27,6 +27,8 @@ from cthulhu import settings
 from cthulhu import settings_manager
 from cthulhu import cthulhu_state
 from cthulhu import ax_object
+from cthulhu.ax_text import AXText
+from cthulhu.ax_value import AXValue
 from cthulhu import ax_utilities
 from cthulhu.ax_utilities_state import AXUtilitiesState
 from cthulhu.plugins.AIAssistant.ai_providers import create_provider
@@ -742,16 +744,11 @@ class AIAssistant(Plugin):
                     pass
                     
             # Fallback: try direct AT-SPI text interface
-            try:
-                if ax_object.AXObject.supports_text(obj):
-                    text_iface = obj.queryText()
-                    if text_iface:
-                        text = text_iface.getText(0, -1)
-                        if text:
-                            return text.strip()
-            except:
-                pass
-                
+            if ax_object.AXObject.supports_text(obj):
+                text = AXText.get_all_text(obj)
+                if text:
+                    return text.strip()
+            
             return ""
             
         except Exception as e:
@@ -762,12 +759,8 @@ class AIAssistant(Plugin):
         """Get value from an accessibility object."""
         try:
             if ax_object.AXObject.supports_value(obj):
-                try:
-                    value_iface = obj.queryValue()
-                    if value_iface:
-                        return str(value_iface.currentValue) or ""
-                except:
-                    pass
+                value = AXValue.get_current_value(obj)
+                return str(value) if value is not None else ""
             return ""
             
         except Exception as e:
@@ -822,18 +815,16 @@ class AIAssistant(Plugin):
     def _get_object_position(self, obj):
         """Get position and size information from an accessibility object."""
         try:
-            if hasattr(obj, 'queryComponent'):
-                component = obj.queryComponent()
-                if component:
-                    extents = component.getExtents(Atspi.CoordType.SCREEN)
-                    return {
-                        'x': extents.x,
-                        'y': extents.y,
-                        'width': extents.width,
-                        'height': extents.height
-                    }
+            if ax_object.AXObject.supports_component(obj):
+                extents = Atspi.Component.get_extents(obj, Atspi.CoordType.SCREEN)
+                return {
+                    'x': extents.x,
+                    'y': extents.y,
+                    'width': extents.width,
+                    'height': extents.height
+                }
             return None
-            
+
         except Exception as e:
             logger.error(f"Error getting object position: {e}")
             return None
@@ -1170,21 +1161,25 @@ class AIAssistant(Plugin):
             actions = []
             
             # Check for AT-SPI action interface
-            try:
-                if hasattr(obj, 'queryAction'):
-                    action_iface = obj.queryAction()
-                    if action_iface:
-                        action_count = action_iface.get_nActions()
-                        for i in range(action_count):
-                            action_name = action_iface.getName(i)
-                            action_desc = action_iface.getDescription(i)
-                            actions.append({
-                                'name': action_name or '',
-                                'description': action_desc or '',
-                                'index': i
-                            })
-            except:
-                pass
+            if ax_object.AXObject.supports_action(obj):
+                try:
+                    action_count = Atspi.Action.get_n_actions(obj)
+                except Exception:
+                    action_count = 0
+                for i in range(action_count):
+                    try:
+                        action_name = Atspi.Action.get_name(obj, i)
+                    except Exception:
+                        action_name = ""
+                    try:
+                        action_desc = Atspi.Action.get_description(obj, i)
+                    except Exception:
+                        action_desc = ""
+                    actions.append({
+                        'name': action_name or '',
+                        'description': action_desc or '',
+                        'index': i
+                    })
                 
             return actions
             

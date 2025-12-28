@@ -20,8 +20,8 @@
 # Free Software Foundation, Inc., Franklin Street, Fifth Floor,
 # Boston MA  02110-1301 USA.
 #
-# Fork of Orca Screen Reader (GNOME)
-# Original source: https://gitlab.gnome.org/GNOME/orca
+# Forked from Orca screen reader.
+# Cthulhu project: https://git.stormux.org/storm/cthulhu
 
 """Superclass of classes used to generate presentations for objects."""
 
@@ -51,7 +51,9 @@ from . import object_properties
 from . import settings
 from . import settings_manager
 from .ax_object import AXObject
+from .ax_text import AXText
 from .ax_utilities import AXUtilities
+from .ax_utilities_relation import AXUtilitiesRelation
 
 # Python 3.10 compatibility:
 try:
@@ -525,14 +527,9 @@ class Generator:
         exists.  Otherwise, an empty array is returned.
         """
         result = []
-        try:
-            image = obj.queryImage()
-        except NotImplementedError:
-            pass
-        else:
-            description = image.imageDescription
-            if description and len(description):
-                result.append(description)
+        description = AXObject.get_image_description(obj)
+        if description and len(description):
+            result.append(description)
         return result
 
     #####################################################################
@@ -1166,9 +1163,9 @@ class Generator:
             return []
 
         radioGroupLabel = None
-        relation = AXObject.get_relation(obj, Atspi.RelationType.LABELLED_BY)
-        if relation:
-            radioGroupLabel = relation.get_target(0)
+        labelledBy = AXUtilitiesRelation.get_is_labelled_by(obj)
+        if labelledBy:
+            radioGroupLabel = labelledBy[0]
         if radioGroupLabel:
             return [self._script.utilities.displayedText(radioGroupLabel)]
 
@@ -1193,7 +1190,10 @@ class Generator:
         if not (AXUtilities.is_table_cell(rad) and AXObject.get_child_count(rad)):
             return self._generateDisplayedText(rad, **args)
 
-        content = set([self._script.utilities.displayedText(x).strip() for x in rad])
+        content = {
+            (AXObject.get_name(x) or AXText.get_all_text(x)).strip()
+            for x in AXObject.iter_children(rad)
+        }
         rv = " ".join(filter(lambda x: x, content))
         if not rv:
             return self._generateDisplayedText(rad, **args)

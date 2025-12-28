@@ -863,8 +863,8 @@ msgid ""
 msgstr ""
 
 #: src/cthulhu/cthulhu.py:1136
-msgid "Report bugs to cthulhu-list@gnome.org."
-msgstr "ত্রুটি ও অন্যান্য সমস্যা cthulhu-list@gnome.org ঠিকানায় জমা দিন।"
+msgid "Report bugs to https://groups.io/g/stormux."
+msgstr "ত্রুটি ও অন্যান্য সমস্যা https://groups.io/g/stormux ঠিকানায় জমা দিন।"
 
 #: src/cthulhu/cthulhu_console_prefs.py:93 src/cthulhu/cthulhu_console_prefs.py:109
 msgid "Speech is unavailable."

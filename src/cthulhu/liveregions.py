@@ -20,8 +20,8 @@
 # Free Software Foundation, Inc., Franklin Street, Fifth Floor,
 # Boston MA  02110-1301 USA.
 #
-# Fork of Orca Screen Reader (GNOME)
-# Original source: https://gitlab.gnome.org/GNOME/orca
+# Forked from Orca screen reader.
+# Cthulhu project: https://git.stormux.org/storm/cthulhu
 
 import gi
 gi.require_version("Atspi", "2.0")
@@ -42,6 +42,8 @@ from . import cthulhu_state
 from . import settings_manager
 from .ax_collection import AXCollection
 from .ax_object import AXObject
+from .ax_text import AXText
+from .ax_utilities_relation import AXUtilitiesRelation
 
 _settingsManager = settings_manager.getManager()
 
@@ -313,7 +315,7 @@ class LiveRegionManager:
             return
 
         obj = cthulhu_state.locusOfFocus
-        objectid = self._getObjectId(obj)
+        objectid = self._get_objectId(obj)
         uri = self._script.bookmarks.getURIKey()
 
         try:
@@ -344,7 +346,7 @@ class LiveRegionManager:
         contents of that object"""
         if self.lastliveobj:
             self._script.utilities.setCaretPosition(self.lastliveobj, 0)
-            self._script.speakContents(self._script.utilities.getObjectContentsAtOffset(
+            self._script.speakContents(self._script.utilities.get_objectContentsAtOffset(
                                        self.lastliveobj, 0))
 
     def reviewLiveAnnouncement(self, script, inputEvent):
@@ -391,7 +393,7 @@ class LiveRegionManager:
             # markup.
             matches = self.getAllLiveRegions(docframe)
             for match in matches:
-                objectid = self._getObjectId(match)
+                objectid = self._get_objectId(match)
                 self._politenessOverrides[(uri, objectid)] = LIVE_OFF
 
             # Toggle our flag
@@ -421,26 +423,24 @@ class LiveRegionManager:
     def generateLiveRegionDescription(self, obj, **args):
         """Used in conjunction with whereAmI to output description and 
         politeness of the given live region object"""
-        objectid = self._getObjectId(obj)
+        objectid = self._get_objectId(obj)
         uri = self._script.bookmarks.getURIKey()
 
         results = []
 
         # get the description if there is one.
-        relation = AXObject.get_relation(obj, Atspi.RelationType.DESCRIBED_BY)
-        if relation:
-            targetobj = relation.getTarget(0)
-            try:
+        describedBy = AXUtilitiesRelation.get_is_described_by(obj)
+        if describedBy:
+            targetobj = describedBy[0]
+            if AXObject.supports_text(targetobj):
                 # We will add on descriptions if they don't duplicate
                 # what's already in the object's description.
                 # See http://bugzilla.gnome.org/show_bug.cgi?id=568467
                 # for more information.
                 #
-                description = targetobj.queryText().getText(0, -1)
+                description = AXText.get_all_text(targetobj)
                 if description.strip() != AXObject.get_description(obj).strip():
                     results.append(description)
-            except NotImplementedError:
-                pass
 
         # get the politeness level as a string
         try:
@@ -526,7 +526,7 @@ class LiveRegionManager:
     def _getLiveType(self, obj):
         """Returns the live politeness setting for a given object. Also,
         registers LIVE_NONE objects in politeness overrides when monitoring."""
-        objectid = self._getObjectId(obj)
+        objectid = self._get_objectId(obj)
         uri = self._script.bookmarks.getURIKey()
         if (uri, objectid) in self._politenessOverrides:
             # look to see if there is a user politeness override
@@ -540,7 +540,7 @@ class LiveRegionManager:
                 self._politenessOverrides[(uri, objectid)] = livetype
             return livetype
 
-    def _getObjectId(self, obj):
+    def _get_objectId(self, obj):
         """Returns the HTML 'id' or a path to the object is an HTML id is
         unavailable"""
         attrs = self._getAttrDictionary(obj)

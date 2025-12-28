@@ -20,8 +20,8 @@
 # Free Software Foundation, Inc., Franklin Street, Fifth Floor,
 # Boston MA  02110-1301 USA.
 #
-# Fork of Orca Screen Reader (GNOME)
-# Original source: https://gitlab.gnome.org/GNOME/orca
+# Forked from Orca screen reader.
+# Cthulhu project: https://git.stormux.org/storm/cthulhu
 
 __id__        = "$Id$"
 __version__   = "$Revision$"
@@ -30,10 +30,9 @@ __copyright__ = "Copyright (c) 2011. Cthulhu Team."
 __license__   = "LGPL"
 
 import gi
-gi.require_version('Atspi', '2.0') 
+gi.require_version('Atspi', '2.0')
 from gi.repository import Atspi
 from gi.repository import GLib
-import pyatspi
 import queue
 import threading
 import time
@@ -47,7 +46,7 @@ from . import settings
 from .ax_object import AXObject
 from .ax_utilities import AXUtilities
 
-_scriptManager = script_manager.getManager()
+_scriptManager = script_manager.get_manager()
 
 class EventManager:
 
@@ -87,9 +86,8 @@ class EventManager:
         self._parentsOfDefunctDescendants = []
 
         cthulhu_state.device = None
-        self.newKeyHandlingActive = False
-        self.legacyKeyHandlingActive = False
-        self.forceLegacyKeyHandling = False
+        self._keyHandlingActive = False
+        self._inputEventManager = None
 
         debug.printMessage(debug.LEVEL_INFO, 'Event manager initialized', True)
 
@@ -97,49 +95,46 @@ class EventManager:
         """Called when this event manager is activated."""
 
         debug.printMessage(debug.LEVEL_INFO, 'EVENT MANAGER: Activating', True)
-        self.setKeyHandling(True)  # Enable new InputEventManager for global keyboard capture
-
+        self._activateKeyHandling()
         self._active = True
         debug.printMessage(debug.LEVEL_INFO, 'EVENT MANAGER: Activated', True)
 
-    def activateNewKeyHandling(self):
-        if not self.newKeyHandlingActive:
-            try:
-                debug.printMessage(debug.LEVEL_INFO, 'EVENT MANAGER: Attempting to activate new keyboard handling', True)
-                # Use the new InputEventManager instead of direct Atspi.Device
-                self._inputEventManager = input_event_manager.getManager()
-                debug.printMessage(debug.LEVEL_INFO, 'EVENT MANAGER: InputEventManager obtained', True)
-                self._inputEventManager.start_key_watcher()
-                debug.printMessage(debug.LEVEL_INFO, 'EVENT MANAGER: Key watcher started', True)
-                cthulhu_state.device = self._inputEventManager._device  # For compatibility
-            except Exception as e:
-                debug.printMessage(debug.LEVEL_INFO, f'EVENT MANAGER: New keyboard handling failed: {e}', True)
-                self.forceLegacyKeyHandling = True
-                self.activateLegacyKeyHandling()
-                return
-            
-            self.newKeyHandlingActive = True
-            debug.printMessage(debug.LEVEL_INFO, 'EVENT MANAGER: New keyboard handling activated with InputEventManager', True)
-            
-            # Notify plugin system that device is now available for keybinding registration
-            from . import cthulhu
-            if hasattr(cthulhu, 'cthulhuApp') and cthulhu.cthulhuApp:
-                plugin_manager = cthulhu.cthulhuApp.getPluginSystemManager()
-                if plugin_manager:
-                    pass  # plugin_manager.register_plugin_keybindings_with_active_script()
+    def _activateKeyHandling(self):
+        """Activates keyboard handling using InputEventManager with Atspi.Device."""
 
-    def activateLegacyKeyHandling(self):
-        if not self.legacyKeyHandlingActive:
-            self.registerKeystrokeListener(self._processKeyboardEvent)
-            self.legacyKeyHandlingActive = True
+        if self._keyHandlingActive:
+            return
 
-    def setKeyHandling(self, new):
-        if new and not self.forceLegacyKeyHandling:
-            self.deactivateLegacyKeyHandling()
-            self.activateNewKeyHandling()
+        debug.printMessage(debug.LEVEL_INFO, 'EVENT MANAGER: Activating keyboard handling', True)
+        self._inputEventManager = input_event_manager.get_manager()
+        self._inputEventManager.start_key_watcher()
+        cthulhu_state.device = self._inputEventManager._device
+        self._keyHandlingActive = True
+        debug.printMessage(debug.LEVEL_INFO, 'EVENT MANAGER: Keyboard handling activated', True)
+
+    def _deactivateKeyHandling(self):
+        """Deactivates keyboard handling."""
+
+        if not self._keyHandlingActive:
+            return
+
+        debug.printMessage(debug.LEVEL_INFO, 'EVENT MANAGER: Deactivating keyboard handling', True)
+        if self._inputEventManager:
+            self._inputEventManager.stop_key_watcher()
+        cthulhu_state.device = None
+        self._keyHandlingActive = False
+        debug.printMessage(debug.LEVEL_INFO, 'EVENT MANAGER: Keyboard handling deactivated', True)
+
+    def setKeyHandling(self, enable):
+        """Enables or disables keyboard handling.
+
+        Arguments:
+        - enable: if True, activate keyboard handling; if False, deactivate.
+        """
+        if enable:
+            self._activateKeyHandling()
         else:
-            self.deactivateNewKeyHandling()
-            self.activateLegacyKeyHandling()
+            self._deactivateKeyHandling()
 
     def deactivate(self):
         """Called when this event manager is deactivated."""
@@ -148,21 +143,8 @@ class EventManager:
         self._active = False
         self._eventQueue = queue.Queue(0)
         self._scriptListenerCounts = {}
-        self.deactivateLegacyKeyHandling()
+        self._deactivateKeyHandling()
         debug.printMessage(debug.LEVEL_INFO, 'EVENT MANAGER: Deactivated', True)
-
-    def deactivateNewKeyHandling(self):
-        if self.newKeyHandlingActive:
-            if hasattr(self, '_inputEventManager'):
-                self._inputEventManager.stop_key_watcher()
-                self._inputEventManager = None
-            cthulhu_state.device = None
-            self.newKeyHandlingActive = False
-
-    def deactivateLegacyKeyHandling(self):
-        if self.legacyKeyHandlingActive:
-            self.deregisterKeystrokeListener(self._processKeyboardEvent)
-            self.legacyKeyHandlingActive = False
 
     def ignoreEventTypes(self, eventTypeList):
         for eventType in eventTypeList:
@@ -524,7 +506,7 @@ class EventManager:
     def _shouldSuspendEventsFor(self, event):
         if AXUtilities.is_frame(event.source) \
            or (AXUtilities.is_window(event.source) \
-               and AXObject.get_application_toolkit_name(event.source) == "clutter"):
+               and AXUtilities.get_application_toolkit_name(event.source) == "clutter"):
             if event.type.startswith("window"):
                 msg = "EVENT MANAGER: Should suspend events for window event."
                 debug.printMessage(debug.LEVEL_INFO, msg, True)
@@ -603,7 +585,7 @@ class EventManager:
         if isObjectEvent:
             if isinstance(e, input_event.MouseButtonEvent):
                 asyncMode = True
-            elif AXObject.get_application_toolkit_name(e.source) in self._synchronousToolkits:
+            elif AXUtilities.get_application_toolkit_name(e.source) in self._synchronousToolkits:
                 asyncMode = False
             elif e.type.startswith("object:children-changed"):
                 asyncMode = AXUtilities.is_table(e.source)
@@ -611,7 +593,7 @@ class EventManager:
                 # To decrease the likelihood that the popup will be destroyed before we
                 # have its contents.
                 asyncMode = False
-            script = _scriptManager.getScript(AXObject.get_application(e.source), e.source)
+            script = _scriptManager.get_script(AXObject.get_application(e.source), e.source)
             script.eventCache[e.type] = (e, time.time())
 
         self._addToQueue(e, asyncMode)
@@ -633,8 +615,8 @@ class EventManager:
         if not self._isNoFocus():
             return False
 
-        defaultScript = _scriptManager.getDefaultScript()
-        _scriptManager.setActiveScript(defaultScript, 'No focus')
+        defaultScript = _scriptManager.get_default_script()
+        _scriptManager.set_active_script(defaultScript, 'No focus')
         defaultScript.idleMessage()
         return False
 
@@ -764,34 +746,6 @@ class EventManager:
         for eventType in script.listeners.keys():
             self.deregisterListener(eventType)
 
-    def registerKeystrokeListener(self, function, mask=None, kind=None):
-        """Register the keystroke listener on behalf of the caller."""
-
-        tokens = ["EVENT MANAGER: Registering keystroke listener function:", function]
-        debug.printTokens(debug.LEVEL_INFO, tokens, True)
-
-        if mask is None:
-            mask = list(range(256))
-
-        if kind is None:
-            kind = (Atspi.EventType.KEY_PRESSED_EVENT, Atspi.EventType.KEY_RELEASED_EVENT)
-
-        pyatspi.Registry.registerKeystrokeListener(function, mask=mask, kind=kind)
-
-    def deregisterKeystrokeListener(self, function, mask=None, kind=None):
-        """Deregister the keystroke listener on behalf of the caller."""
-
-        tokens = ["EVENT MANAGER: De-registering keystroke listener function:", function]
-        debug.printTokens(debug.LEVEL_INFO, tokens, True)
-
-        if mask is None:
-            mask = list(range(256))
-
-        if kind is None:
-            kind = (Atspi.EventType.KEY_PRESSED_EVENT, Atspi.EventType.KEY_RELEASED_EVENT)
-
-        pyatspi.Registry.deregisterKeystrokeListener(function, mask=mask, kind=kind)
-
     def _processInputEvent(self, event):
         """Processes the given input event based on the keybinding from the
         currently-active script.
@@ -826,11 +780,11 @@ class EventManager:
         debug.printMessage(debug.eventDebugLevel, msg, False)
 
     @staticmethod
-    def _getScriptForEvent(event):
+    def _get_scriptForEvent(event):
         """Returns the script associated with event."""
 
         if event.type.startswith("mouse:"):
-            return _scriptManager.getScriptForMouseButtonEvent(event)
+            return _scriptManager.get_script_for_mouse_button_event(event)
 
         script = None
         app = AXObject.get_application(event.source)
@@ -859,7 +813,7 @@ class EventManager:
         tokens = ["EVENT MANAGER: Getting script for", app, "check:", check]
         debug.printTokens(debug.LEVEL_INFO, tokens, True)
 
-        script = _scriptManager.getScript(app, event.source, sanityCheck=check)
+        script = _scriptManager.get_script(app, event.source, sanity_check=check)
         tokens = ["EVENT MANAGER: Script is ", script]
         debug.printTokens(debug.LEVEL_INFO, tokens, True)
         return script
@@ -877,7 +831,7 @@ class EventManager:
             return False, "event.source? What event.source??"
 
         if not script:
-            script = self._getScriptForEvent(event)
+            script = self._get_scriptForEvent(event)
             if not script:
                 return False, "There is no script for this event."
 
@@ -1065,14 +1019,14 @@ class EventManager:
 
         if eType.startswith("object:children-changed:remove") \
            and event.source == AXUtilities.get_desktop():
-            _scriptManager.reclaimScripts()
+            _scriptManager.reclaim_scripts()
             return
 
         if eType.startswith("window:") and not eType.endswith("create"):
-            _scriptManager.reclaimScripts()
+            _scriptManager.reclaim_scripts()
         elif eType.startswith("object:state-changed:active") \
            and AXUtilities.is_frame(event.source):
-            _scriptManager.reclaimScripts()
+            _scriptManager.reclaim_scripts()
 
         if AXObject.is_dead(event.source) or AXUtilities.is_defunct(event.source):
             tokens = ["EVENT MANAGER: Ignoring defunct object:", event.source]
@@ -1084,7 +1038,7 @@ class EventManager:
                 debug.printMessage(debug.LEVEL_INFO, msg, True)
                 cthulhu_state.locusOfFocus = None
                 cthulhu_state.activeWindow = None
-                _scriptManager.setActiveScript(None, "Active window is dead or defunct")
+                _scriptManager.set_active_script(None, "Active window is dead or defunct")
             return
 
         if AXUtilities.is_iconified(event.source):
@@ -1116,7 +1070,7 @@ class EventManager:
                 debug.printMessage(debug.LEVEL_INFO, f"{indent}ANY DATA:")
                 debug.printDetails(debug.LEVEL_INFO, indent, event.any_data, includeApp=False)
 
-        script = self._getScriptForEvent(event)
+        script = self._get_scriptForEvent(event)
         if not script:
             msg = "ERROR: Could not get script for event"
             debug.printMessage(debug.LEVEL_INFO, msg, True)
@@ -1128,7 +1082,7 @@ class EventManager:
 
         if setNewActiveScript:
             try:
-                _scriptManager.setActiveScript(script, reason)
+                _scriptManager.set_active_script(script, reason)
             except Exception as error:
                 tokens = ["EVENT MANAGER: Exception setting active script for",
                           event.source, ":", error]
@@ -1151,63 +1105,6 @@ class EventManager:
             for key, value in attributes.items():
                 msg = f"EVENT MANAGER: {key}: {value}"
                 debug.printMessage(debug.LEVEL_INFO, msg, True)
-
-    def _processNewKeyboardEvent(self, device, pressed, keycode, keysym, state, text):
-        """Process keyboard event using new direct KeyboardEvent creation."""
-        
-        if not pressed and text == "Num_Lock" and "KP_Insert" in settings.cthulhuModifierKeys \
-            and cthulhu_state.activeScript is not None:
-            cthulhu_state.activeScript.refreshKeyGrabs()
-
-        if pressed:
-            cthulhu_state.openingDialog = (text == "space" \
-                                         and (state & ~(1 << Atspi.ModifierType.NUMLOCK)))
-
-        # Create KeyboardEvent directly with new constructor
-        keyboardEvent = input_event.KeyboardEvent(pressed, keycode, keysym, state, text or "")
-        
-        # Set context information
-        keyboardEvent.setWindow(cthulhu_state.activeWindow)
-        keyboardEvent.setObject(cthulhu_state.locusOfFocus)
-        keyboardEvent.setScript(cthulhu_state.activeScript)
-        
-        # Finalize initialization now that context is set
-        keyboardEvent._finalize_initialization()
-        
-        if not keyboardEvent.is_duplicate:
-            debug.printMessage(debug.LEVEL_INFO, f"\n{keyboardEvent}")
-
-        rv = keyboardEvent.process()
-
-        # Do any needed xmodmap crap. Hopefully this can die soon.
-        from cthulhu import cthulhu
-        cthulhu.updateKeyMap(keyboardEvent)
-
-        return rv
-
-    def _processKeyboardEvent(self, event):
-        # Convert AT-SPI event to new KeyboardEvent format
-        pressed = event.type == Atspi.EventType.KEY_PRESSED_EVENT
-        keyboardEvent = input_event.KeyboardEvent(pressed, event.hw_code, event.id, event.modifiers, event.event_string or "")
-        
-        # Set context information
-        keyboardEvent.setWindow(cthulhu_state.activeWindow)
-        keyboardEvent.setObject(cthulhu_state.locusOfFocus)
-        keyboardEvent.setScript(cthulhu_state.activeScript)
-        
-        # Finalize initialization
-        keyboardEvent._finalize_initialization()
-        
-        if not keyboardEvent.is_duplicate:
-            debug.printMessage(debug.LEVEL_INFO, f"\n{keyboardEvent}")
-
-        rv = keyboardEvent.process()
-
-        # Do any needed xmodmap crap. Hopefully this can die soon.
-        from cthulhu import cthulhu
-        cthulhu.updateKeyMap(keyboardEvent)
-
-        return rv
 
     def processBrailleEvent(self, brailleEvent):
         """Called whenever a cursor key is pressed on the Braille display.

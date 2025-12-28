@@ -20,8 +20,8 @@
 # Free Software Foundation, Inc., Franklin Street, Fifth Floor,
 # Boston MA  02110-1301 USA.
 #
-# Fork of Orca Screen Reader (GNOME)
-# Original source: https://gitlab.gnome.org/GNOME/orca
+# Forked from Orca screen reader.
+# Cthulhu project: https://git.stormux.org/storm/cthulhu
 
 __id__        = "$Id$"
 __version__   = "$Revision$"
@@ -34,6 +34,7 @@ import cthulhu.cthulhu as cthulhu
 import cthulhu.cthulhu_state as cthulhu_state
 import cthulhu.scripts.toolkits.clutter as clutter
 from cthulhu.ax_object import AXObject
+from cthulhu.ax_text import AXText
 from cthulhu.ax_utilities import AXUtilities
 
 from .formatting import Formatting
@@ -66,7 +67,7 @@ class Script(clutter.Script):
 
         return clutter.Script.skipObjectEvent(self, event)
 
-    def locusOfFocusChanged(self, event, oldFocus, newFocus):
+    def locus_of_focus_changed(self, event, oldFocus, newFocus):
         if event is not None and event.type == "window:activate" \
           and newFocus is not None and not AXObject.get_name(newFocus):
             queuedEvent = self._getQueuedEvent("object:state-changed:focused", True)
@@ -75,7 +76,7 @@ class Script(clutter.Script):
                 debug.printMessage(debug.LEVEL_INFO, msg, True)
                 return
 
-        super().locusOfFocusChanged(event, oldFocus, newFocus)
+        super().locus_of_focus_changed(event, oldFocus, newFocus)
 
     def onNameChanged(self, event):
         """Callback for object:property-change:accessible-name events."""
@@ -132,16 +133,15 @@ class Script(clutter.Script):
         clutter.Script.onFocusedChanged(self, event)
 
     def echoPreviousWord(self, obj, offset=None):
-        try:
-            text = obj.queryText()
-        except NotImplementedError:
+        if not AXObject.supports_text(obj):
             return False
 
         if not offset:
-            if text.caretOffset == -1:
-                offset = text.characterCount - 1
+            caretOffset = AXText.get_caret_offset(obj)
+            if caretOffset == -1:
+                offset = AXText.get_character_count(obj) - 1
             else:
-                offset = text.caretOffset - 1
+                offset = caretOffset - 1
 
         if offset == 0:
             return False

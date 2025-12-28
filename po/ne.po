@@ -1,7 +1,7 @@
 msgid ""
 msgstr ""
 "Project-Id-Version: Gnome Nepali Translation Project\n"
-"Report-Msgid-Bugs-To: https://gitlab.gnome.org/GNOME/cthulhu/issues\n"
+"Report-Msgid-Bugs-To: https://groups.io/g/stormux\n"
 "POT-Creation-Date: 2022-07-14 19:12+0000\n"
 "PO-Revision-Date: 2022-09-11 05:59+0545\n"
 "Last-Translator: Pawan Chitrakar <chautari@gmail.com>\n"
@@ -8415,8 +8415,8 @@ msgstr "उपभोक्ता प्राथमिकता पातो स
 #. Translators: This text is the description displayed when Cthulhu is launched
 #. from the command line and the help text is displayed.
 #: src/cthulhu/messages.py:297
-msgid "Report bugs to cthulhu-list@gnome.org."
-msgstr "उडुस पाएमा cthulhu-list@gnome.org मा जानकारी दिनु होस् ।"
+msgid "Report bugs to https://groups.io/g/stormux."
+msgstr "उडुस पाएमा https://groups.io/g/stormux मा जानकारी दिनु होस् ।"
 
 #. Translators: Cthulhu normal speaks the text which was just deleted from a
 #. document via command. Depending on the circumstances, that might be a

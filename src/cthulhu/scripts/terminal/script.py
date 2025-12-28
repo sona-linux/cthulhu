@@ -20,8 +20,8 @@
 # Free Software Foundation, Inc., Franklin Street, Fifth Floor,
 # Boston MA  02110-1301 USA.
 #
-# Fork of Orca Screen Reader (GNOME)
-# Original source: https://gitlab.gnome.org/GNOME/orca
+# Forked from Orca screen reader.
+# Cthulhu project: https://git.stormux.org/storm/cthulhu
 
 __id__        = "$Id$"
 __version__   = "$Revision$"
@@ -31,6 +31,8 @@ __license__   = "LGPL"
 
 from cthulhu import debug
 from cthulhu import cthulhu
+from cthulhu.ax_object import AXObject
+from cthulhu.ax_text import AXText
 from cthulhu.scripts import default
 
 from .braille_generator import BrailleGenerator
@@ -107,19 +109,15 @@ class Script(default.Script):
             debug.printMessage(debug.LEVEL_INFO, msg, True)
             return
 
-        try:
-            text = event.source.queryText()
-        except Exception:
-            pass
-        else:
-            self._saveLastCursorPosition(event.source, text.caretOffset)
+        if AXObject.supports_text(event.source):
+            self._saveLastCursorPosition(event.source, AXText.get_caret_offset(event.source))
             self.utilities.updateCachedTextSelection(event.source)
 
     def presentKeyboardEvent(self, event):
-        if not event.isPrintableKey():
+        if not event.is_printable_key():
             return super().presentKeyboardEvent(event)
 
-        if event.isPressedKey():
+        if event.is_pressed_key():
             return False
 
         self._sayAllIsInterrupted = False
@@ -129,13 +127,12 @@ class Script(default.Script):
 
         # We have no reliable way of knowing a password is being entered into
         # a terminal -- other than the fact that the text typed isn't there.
-        try:
-            text = event.getObject().queryText()
-            offset = text.caretOffset
-            prevChar = text.getText(offset - 1, offset)
-            char = text.getText(offset, offset + 1)
-        except Exception:
+        if not AXObject.supports_text(event.get_object()):
             return False
+
+        offset = AXText.get_caret_offset(event.get_object())
+        prevChar = AXText.get_substring(event.get_object(), offset - 1, offset)
+        char = AXText.get_substring(event.get_object(), offset, offset + 1)
 
         string = event.event_string
         if string not in [prevChar, "space", char]:

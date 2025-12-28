@@ -114,8 +114,10 @@ class SpeechHistory(Plugin):
 
             self._create_window()
             self._window.show_all()
-
-            if self._filterEntry:
+            if self._treeView and len(self._filterModel) > 0:
+                self._treeView.grab_focus()
+                self._treeView.set_cursor(Gtk.TreePath.new_first())
+            elif self._filterEntry:
                 self._filterEntry.grab_focus()
 
             debug.printMessage(debug.LEVEL_INFO, "SpeechHistory: Window shown", True)
@@ -137,6 +139,8 @@ class SpeechHistory(Plugin):
 
         mainBox = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10)
 
+        self._filterText = ""
+
         # Filter row
         filterRow = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=10)
         filterLabel = Gtk.Label(label="_Filter:")
@@ -153,7 +157,7 @@ class SpeechHistory(Plugin):
         mainBox.pack_start(filterRow, False, False, 0)
 
         # List
-        self._listStore = Gtk.ListStore(int, str)
+        self._listStore = Gtk.ListStore(str)
         self._filterModel = self._listStore.filter_new()
         self._filterModel.set_visible_func(self._filter_visible_func)
 
@@ -163,16 +167,10 @@ class SpeechHistory(Plugin):
         selection = self._treeView.get_selection()
         selection.set_mode(Gtk.SelectionMode.SINGLE)
 
-        idxRenderer = Gtk.CellRendererText()
-        idxColumn = Gtk.TreeViewColumn("Item", idxRenderer, text=0)
-        idxColumn.set_resizable(False)
-        idxColumn.set_sizing(Gtk.TreeViewColumnSizing.AUTOSIZE)
-        self._treeView.append_column(idxColumn)
-
         textRenderer = Gtk.CellRendererText()
         textRenderer.set_property("wrap-width", 640)
         textRenderer.set_property("wrap-mode", 2)  # Pango.WrapMode.WORD_CHAR
-        textColumn = Gtk.TreeViewColumn("Spoken Text", textRenderer, text=1)
+        textColumn = Gtk.TreeViewColumn("Spoken Text", textRenderer, text=0)
         textColumn.set_resizable(True)
         textColumn.set_expand(True)
         self._treeView.append_column(textColumn)
@@ -221,7 +219,7 @@ class SpeechHistory(Plugin):
             if not filterText:
                 return True
 
-            spokenText = model[treeIter][1] or ""
+            spokenText = model[treeIter][0] or ""
             return spokenText.lower().startswith(filterText)
         except Exception as e:
             debug.printMessage(debug.LEVEL_INFO, f"SpeechHistory: ERROR in filter func: {e}", True)
@@ -236,11 +234,21 @@ class SpeechHistory(Plugin):
             self._listStore.clear()
 
             items = speech_history.get_items()
-            for idx, item in enumerate(items, start=1):
-                self._listStore.append([idx, item])
+            debug.printMessage(
+                debug.LEVEL_INFO,
+                f"SpeechHistory: Retrieved {len(items)} items (paused={speech_history.is_capture_paused()})",
+                True,
+            )
+            for item in items:
+                self._listStore.append([item])
 
             if self._filterModel:
                 self._filterModel.refilter()
+                debug.printMessage(
+                    debug.LEVEL_INFO,
+                    f"SpeechHistory: Filtered items visible={len(self._filterModel)} filter='{self._filterText}'",
+                    True,
+                )
 
             if selectFirst and self._treeView and len(self._filterModel) > 0:
                 selection = self._treeView.get_selection()
@@ -259,7 +267,7 @@ class SpeechHistory(Plugin):
             if not treeIter:
                 return None
 
-            return model[treeIter][1]
+            return model[treeIter][0]
         except Exception as e:
             debug.printMessage(debug.LEVEL_INFO, f"SpeechHistory: ERROR getting selection: {e}", True)
             logger.exception("Error getting selected speech history item")
@@ -403,4 +411,3 @@ class SpeechHistory(Plugin):
         except Exception as e:
             debug.printMessage(debug.LEVEL_INFO, f"SpeechHistory: ERROR presenting message: {e}", True)
             logger.exception("Error presenting message from SpeechHistory")
-

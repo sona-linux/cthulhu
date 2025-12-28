@@ -15,7 +15,7 @@
 msgid ""
 msgstr ""
 "Project-Id-Version: cthulhu.HEAD\n"
-"Report-Msgid-Bugs-To: https://gitlab.gnome.org/GNOME/cthulhu/issues\n"
+"Report-Msgid-Bugs-To: https://groups.io/g/stormux\n"
 "POT-Creation-Date: 2020-06-30 15:04+0000\n"
 "PO-Revision-Date: 2020-08-08 18:56+0300\n"
 "Last-Translator: Efstathios Iosifidis <eiosifidis@gnome.org>\n"
@@ -8548,8 +8548,8 @@ msgstr "Ρύθμιση των προτιμήσεων χρήστη (έκδοση 
 #. Translators: This text is the description displayed when Cthulhu is launched
 #. from the command line and the help text is displayed.
 #: src/cthulhu/messages.py:297
-msgid "Report bugs to cthulhu-list@gnome.org."
-msgstr "Αναφέρετε σφάλματα στο cthulhu-list@gnome.org."
+msgid "Report bugs to https://groups.io/g/stormux."
+msgstr "Αναφέρετε σφάλματα στο https://groups.io/g/stormux."
 
 #. Translators: Cthulhu normal speaks the text which was just deleted from a
 #. document via command. Depending on the circumstances, that might be a
@@ -15048,12 +15048,12 @@ msgstr ""
 #~ "will automatically launch the preferences set up unless\n"
 #~ "the -n or --no-setup option is used.\n"
 #~ "\n"
-#~ "Report bugs to cthulhu-list@gnome.org."
+#~ "Report bugs to https://groups.io/g/stormux."
 #~ msgstr ""
 #~ "Αν το Cthulhu δεν έχει ρυθμιστεί προηγουμένως από το χρήστη, τότε\n"
 #~ "θα πραγματοποιήσει αυτόματη ρύθμιση των προτιμήσεων εκτός κι αν\n"
 #~ "χρησιμοποιείται η ρύθμιση -n ή --no-setup.\n"
-#~ "Παρακαλώ αναφέρετε τα σφάλματα στο cthulhu-list@gnome.org."
+#~ "Παρακαλώ αναφέρετε τα σφάλματα στο https://groups.io/g/stormux."
 
 #~ msgid "Set up user preferences"
 #~ msgstr "Προτιμήσεις ρυθμίσεων χρήστη"

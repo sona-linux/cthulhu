@@ -20,8 +20,8 @@
 # Free Software Foundation, Inc., Franklin Street, Fifth Floor,
 # Boston MA  02110-1301 USA.
 #
-# Fork of Orca Screen Reader (GNOME)
-# Original source: https://gitlab.gnome.org/GNOME/orca
+# Forked from Orca screen reader.
+# Cthulhu project: https://git.stormux.org/storm/cthulhu
 
 """Commonly-required utility methods needed by -- and potentially
    customized by -- application and toolkit scripts. They have
@@ -33,6 +33,10 @@ __version__   = "$Revision$"
 __date__      = "$Date$"
 __copyright__ = "Copyright (c) 2010 Joanmarie Diggs."
 __license__   = "LGPL"
+
+import gi
+gi.require_version("Atspi", "2.0")
+from gi.repository import Atspi
 
 import cthulhu.script_utilities as script_utilities
 from cthulhu.ax_object import AXObject
@@ -81,15 +85,15 @@ class Utilities(script_utilities.Utilities):
         # negatives.
         #
         if AXUtilities.is_label(obj1) and AXUtilities.is_label(obj2):
-            try:
-                ext1 = obj1.queryComponent().getExtents(0)
-                ext2 = obj2.queryComponent().getExtents(0)
-            except Exception:
-                pass
-            else:
-                if ext1.x == ext2.x and ext1.y == ext2.y \
-                   and ext1.width == ext2.width and ext1.height == ext2.height:
-                    return True
+            if AXObject.supports_component(obj1) and AXObject.supports_component(obj2):
+                try:
+                    ext1 = Atspi.Component.get_extents(obj1, Atspi.CoordType.SCREEN)
+                    ext2 = Atspi.Component.get_extents(obj2, Atspi.CoordType.SCREEN)
+                    if ext1.x == ext2.x and ext1.y == ext2.y \
+                       and ext1.width == ext2.width and ext1.height == ext2.height:
+                        return True
+                except Exception:
+                    pass
 
         # In java applications, TRANSIENT state is missing for tree items
         # (fix for bug #352250)

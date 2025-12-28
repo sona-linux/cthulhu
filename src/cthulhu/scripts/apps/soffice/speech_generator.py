@@ -20,8 +20,8 @@
 # Free Software Foundation, Inc., Franklin Street, Fifth Floor,
 # Boston MA  02110-1301 USA.
 #
-# Fork of Orca Screen Reader (GNOME)
-# Original source: https://gitlab.gnome.org/GNOME/orca
+# Forked from Orca screen reader.
+# Cthulhu project: https://git.stormux.org/storm/cthulhu
 
 """Custom script for StarOffice and OpenOffice."""
 
@@ -39,6 +39,7 @@ import cthulhu.messages as messages
 import cthulhu.settings_manager as settings_manager
 import cthulhu.speech_generator as speech_generator
 from cthulhu.ax_object import AXObject
+from cthulhu.ax_text import AXText
 from cthulhu.ax_utilities import AXUtilities
 
 _settingsManager = settings_manager.getManager()
@@ -342,24 +343,29 @@ class SpeechGenerator(speech_generator.SpeechGenerator):
             return []
 
         result = []
-        try:
-            text = obj.queryText()
-            objectText = \
-                self._script.utilities.substring(obj, 0, -1)
-            extents = obj.queryComponent().getExtents(Atspi.CoordType.SCREEN)
-        except NotImplementedError:
-            pass
-        else:
-            tooLongCount = 0
-            for i in range(0, len(objectText)):
-                [x, y, width, height] = text.getRangeExtents(i, i + 1, 0)
-                if x < extents.x:
-                    tooLongCount += 1
-                elif (x + width) > extents.x + extents.width:
-                    tooLongCount += len(objectText) - i
-                    break
-            if tooLongCount > 0:
-                result = [messages.charactersTooLong(tooLongCount)]
+        if AXObject.supports_text(obj):
+            objectText = self._script.utilities.substring(obj, 0, -1)
+            extents = None
+            if AXObject.supports_component(obj):
+                try:
+                    extents = Atspi.Component.get_extents(obj, Atspi.CoordType.SCREEN)
+                except Exception:
+                    extents = None
+
+            if extents is not None:
+                tooLongCount = 0
+                for i in range(0, len(objectText)):
+                    rect = Atspi.Text.get_range_extents(
+                        obj, i, i + 1, Atspi.CoordType.SCREEN)
+                    x = rect.x
+                    width = rect.width
+                    if x < extents.x:
+                        tooLongCount += 1
+                    elif (x + width) > extents.x + extents.width:
+                        tooLongCount += len(objectText) - i
+                        break
+                if tooLongCount > 0:
+                    result = [messages.charactersTooLong(tooLongCount)]
         if result:
             result.extend(self.voice(speech_generator.SYSTEM, obj=obj, **args))
         return result

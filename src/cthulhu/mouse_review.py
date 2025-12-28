@@ -20,8 +20,8 @@
 # Free Software Foundation, Inc., Franklin Street, Fifth Floor,
 # Boston MA  02110-1301 USA.
 #
-# Fork of Orca Screen Reader (GNOME)
-# Original source: https://gitlab.gnome.org/GNOME/orca
+# Forked from Orca screen reader.
+# Cthulhu project: https://git.stormux.org/storm/cthulhu
 
 """Mouse review mode."""
 
@@ -57,9 +57,10 @@ from . import cthulhu_state
 from . import script_manager
 from . import settings_manager
 from .ax_object import AXObject
+from .ax_text import AXText
 from .ax_utilities import AXUtilities
 
-_scriptManager = script_manager.getManager()
+_scriptManager = script_manager.get_manager()
 _settingsManager = settings_manager.getManager()
 
 class _StringContext:
@@ -222,7 +223,7 @@ class _ItemContext:
         if not AXObject.supports_text(self._obj):
             return True
 
-        if not self._obj.queryText().characterCount:
+        if not AXText.get_character_count(self._obj):
             return True
 
         return False
@@ -258,7 +259,7 @@ class _ItemContext:
 
         return self._string.isSubstringOf(other._string)
 
-    def getObject(self):
+    def get_object(self):
         """Returns the accessible object associated with this context."""
 
         return self._obj
@@ -431,7 +432,7 @@ class MouseReviewer:
         script = None
         frame = None
         if obj:
-            script = _scriptManager.getScript(AXObject.get_application(obj), obj)
+            script = _scriptManager.get_script(AXObject.get_application(obj), obj)
         if script:
             frame = script.utilities.topLevelObject(obj)
         self._currentMouseOver = _ItemContext(obj=obj, frame=frame, script=script)
@@ -480,7 +481,7 @@ class MouseReviewer:
         if not self._active:
             return None
 
-        obj = self._currentMouseOver.getObject()
+        obj = self._currentMouseOver.get_object()
 
         if time.time() - self._currentMouseOver.getTime() > 0.1:
             tokens = ["MOUSE REVIEW: Treating", obj, "as stale"]
@@ -545,8 +546,11 @@ class MouseReviewer:
         if coordType is None:
             coordType = Atspi.CoordType.SCREEN
 
+        if not AXObject.supports_component(obj):
+            return False
+
         try:
-            return obj.queryComponent().contains(x, y, coordType)
+            return Atspi.Component.contains(obj, x, y, coordType)
         except Exception:
             return False
 
@@ -556,12 +560,15 @@ class MouseReviewer:
         if coordType is None:
             coordType = Atspi.CoordType.SCREEN
 
+        if not AXObject.supports_component(obj):
+            return False
+
         try:
-            extents = obj.queryComponent().getExtents(coordType)
+            extents = Atspi.Component.get_extents(obj, coordType)
         except Exception:
             return False
 
-        return list(extents) == list(bounds)
+        return [extents.x, extents.y, extents.width, extents.height] == list(bounds)
 
     def _accessible_window_at_point(self, pX, pY):
         """Returns the accessible window at the specified coordinates."""
@@ -614,7 +621,7 @@ class MouseReviewer:
         if not window:
             return
 
-        script = _scriptManager.getScript(AXObject.get_application(window))
+        script = _scriptManager.get_script(AXObject.get_application(window))
         if not script:
             return
 
@@ -636,7 +643,7 @@ class MouseReviewer:
         tokens = [f"MOUSE REVIEW: Object at ({pX}, {pY}) is", obj]
         debug.printTokens(debug.LEVEL_INFO, tokens, True)
 
-        script = _scriptManager.getScript(AXObject.get_application(window), obj)
+        script = _scriptManager.get_script(AXObject.get_application(window), obj)
         if menu and obj and not AXObject.find_ancestor(obj, AXUtilities.is_menu):
             if script.utilities.intersectingRegion(obj, menu) != (0, 0, 0, 0):
                 tokens = ["MOUSE REVIEW:", obj, "believed to be under", menu]
@@ -661,7 +668,7 @@ class MouseReviewer:
         x, y, width, height = self._currentMouseOver.getBoundingBox()
         if y <= pY <= y + height and self._currentMouseOver.getString():
             boundary = Atspi.TextBoundaryType.WORD_START
-        elif obj == self._currentMouseOver.getObject():
+        elif obj == self._currentMouseOver.get_object():
             boundary = Atspi.TextBoundaryType.LINE_START
         elif AXUtilities.is_selectable(obj):
             boundary = Atspi.TextBoundaryType.LINE_START

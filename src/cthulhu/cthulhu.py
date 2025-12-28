@@ -20,8 +20,8 @@
 # Free Software Foundation, Inc., Franklin Street, Fifth Floor,
 # Boston MA  02110-1301 USA.
 #
-# Fork of Orca Screen Reader (GNOME)
-# Original source: https://gitlab.gnome.org/GNOME/orca
+# Forked from Orca screen reader.
+# Cthulhu project: https://git.stormux.org/storm/cthulhu
 
 """The main module for the Cthulhu screen reader."""
 
@@ -211,6 +211,7 @@ from . import learn_mode_presenter
 from . import logger
 from . import messages
 from . import notification_presenter
+from . import focus_manager
 from . import cthulhu_state
 from . import cthulhu_platform
 from . import script_manager
@@ -250,7 +251,7 @@ def _ensureManagers():
     if _eventManager is None:
         _eventManager = event_manager.getManager()
     if _scriptManager is None:
-        _scriptManager = script_manager.getManager()
+        _scriptManager = script_manager.get_manager()
     if _settingsManager is None:
         _settingsManager = settings_manager.getManager()
     if _logger is None:
@@ -300,67 +301,19 @@ OBJECT_NAVIGATOR = "object-navigator"
 SAY_ALL = "say-all"
 
 def getActiveModeAndObjectOfInterest():
-    tokens = ["CTHULHU: Active mode:", cthulhu_state.activeMode,
-              "Object of interest:", cthulhu_state.objOfInterest]
-    debug.printTokens(debug.LEVEL_INFO, tokens, True)
-    return cthulhu_state.activeMode, cthulhu_state.objOfInterest
+    return focus_manager.get_manager().get_active_mode_and_object_of_interest()
 
 def emitRegionChanged(obj, startOffset=None, endOffset=None, mode=None):
     """Notifies interested clients that the current region of interest has changed."""
-
-    if startOffset is None:
-        startOffset = 0
-    if endOffset is None:
-        endOffset = startOffset
-    if mode is None:
-        mode = FOCUS_TRACKING
-
-    try:
-        obj.emit("mode-changed::" + mode, 1, "")
-    except Exception:
-        msg = "CTHULHU: Exception emitting mode-changed notification"
-        debug.printMessage(debug.LEVEL_INFO, msg, True)
-
-    if mode != cthulhu_state.activeMode:
-        tokens = ["CTHULHU: Switching active mode from", cthulhu_state.activeMode, "to", mode]
-        debug.printTokens(debug.LEVEL_INFO, tokens, True)
-        cthulhu_state.activeMode = mode
-
-    try:
-        tokens = ["CTHULHU: Region of interest:", obj, "(", startOffset, ")", endOffset]
-        debug.printTokens(debug.LEVEL_INFO, tokens, True)
-        obj.emit("region-changed", startOffset, endOffset)
-    except Exception:
-        msg = "CTHULHU: Exception emitting region-changed notification"
-        debug.printMessage(debug.LEVEL_INFO, msg, True)
-
-    if obj != cthulhu_state.objOfInterest:
-        tokens = ["CTHULHU: Switching object of interest from", cthulhu_state.objOfInterest, "to", obj]
-        debug.printTokens(debug.LEVEL_INFO, tokens, True)
-        cthulhu_state.objOfInterest = obj
+    focus_manager.get_manager().emit_region_changed(obj, startOffset, endOffset, mode)
 
 def setActiveWindow(frame, app=None, alsoSetLocusOfFocus=False, notifyScript=False):
-    tokens = ["CTHULHU: Request to set active window to", frame]
-    if app is not None:
-        tokens.extend(["in", app])
-    debug.printTokens(debug.LEVEL_INFO, tokens, True)
-
-    if frame == cthulhu_state.activeWindow:
-        msg = "CTHULHU: Setting activeWindow to existing activeWindow"
-        debug.printMessage(debug.LEVEL_INFO, msg, True)
-    elif frame is None:
-        cthulhu_state.activeWindow = None
-    else:
+    real_app = app
+    real_frame = frame
+    if frame is not None and hasattr(AXObject, "find_real_app_and_window_for"):
         real_app, real_frame = AXObject.find_real_app_and_window_for(frame, app)
-        if real_frame != frame:
-            tokens = ["CTHULHU: Correcting active window to", real_frame, "in", real_app]
-            debug.printTokens(debug.LEVEL_INFO, tokens, True)
-            cthulhu_state.activeWindow = real_frame
-        else:
-            cthulhu_state.activeWindow = frame
-
-    if alsoSetLocusOfFocus:
-        setLocusOfFocus(None, cthulhu_state.activeWindow, notifyScript=notifyScript)
+    focus_manager.get_manager().set_active_window(
+        real_frame, real_app, set_window_as_focus=alsoSetLocusOfFocus, notify_script=notifyScript)
 
 def setLocusOfFocus(event, obj, notifyScript=True, force=False):
     """Sets the locus of focus (i.e., the object with visual focus) and
@@ -375,51 +328,8 @@ def setLocusOfFocus(event, obj, notifyScript=True, force=False):
       current locusOfFocus
     """
 
-    if not force and obj == cthulhu_state.locusOfFocus:
-        msg = "CTHULHU: Setting locusOfFocus to existing locusOfFocus"
-        debug.printMessage(debug.LEVEL_INFO, msg, True)
-        return
-
-    if event and (cthulhu_state.activeScript and not cthulhu_state.activeScript.app):
-        app = AXObject.get_application(event.source)
-        script = _scriptManager.getScript(app, event.source)
-        _scriptManager.setActiveScript(script, "Setting locusOfFocus")
-
-    oldFocus = cthulhu_state.locusOfFocus
-    if AXObject.is_dead(oldFocus):
-        oldFocus = None
-
-    if obj is None:
-        msg = "CTHULHU: New locusOfFocus is null (being cleared)"
-        debug.printMessage(debug.LEVEL_INFO, msg, True)
-        cthulhu_state.locusOfFocus = None
-        return
-
-    if cthulhu_state.activeScript:
-        tokens = ["CTHULHU: Active script is:", cthulhu_state.activeScript]
-        debug.printTokens(debug.LEVEL_INFO, tokens, True)
-        if cthulhu_state.activeScript.utilities.isZombie(obj):
-            tokens = ["ERROR: New locusOfFocus (", obj, ") is zombie. Not updating."]
-            debug.printTokens(debug.LEVEL_INFO, tokens, True)
-            return
-        if AXObject.is_dead(obj):
-            tokens = ["ERROR: New locusOfFocus (", obj, ") is dead. Not updating."]
-            debug.printTokens(debug.LEVEL_INFO, tokens, True)
-            return
-
-    tokens = ["CTHULHU: Changing locusOfFocus from", oldFocus, "to", obj, ". Notify:", notifyScript]
-    debug.printTokens(debug.LEVEL_INFO, tokens, True)
-    cthulhu_state.locusOfFocus = obj
-
-    if not notifyScript:
-        return
-
-    if not cthulhu_state.activeScript:
-        msg = "CTHULHU: Cannot notify active script because there isn't one"
-        debug.printMessage(debug.LEVEL_INFO, msg, True)
-        return
-
-    cthulhu_state.activeScript.locusOfFocusChanged(event, oldFocus, cthulhu_state.locusOfFocus)
+    focus_manager.get_manager().set_locus_of_focus(
+        event, obj, notify_script=notifyScript, force=force)
 
 ########################################################################
 #                                                                      #
@@ -477,7 +387,7 @@ def updateKeyMap(keyboardEvent):
     """Unsupported convenience method to call sad hacks which should go away."""
 
     global _restoreCthulhuKeys
-    if keyboardEvent.isPressedKey():
+    if keyboardEvent.is_pressed_key():
         return
 
     if keyboardEvent.event_string in settings.cthulhuModifierKeys \
@@ -638,7 +548,7 @@ def loadUserSettings(script=None, inputEvent=None, skipReloadMessage=False):
             debug.printException(debug.LEVEL_SEVERE)
 
     if not script:
-        script = _scriptManager.getDefaultScript()
+        script = _scriptManager.get_default_script()
 
     _settingsManager.loadAppSettings(script)
 
@@ -754,7 +664,7 @@ def showPreferencesGUI(script=None, inputEvent=None):
 
     _ensureManagers()  # Initialize managers if not already done
     prefs = _settingsManager.getGeneralSettings(_settingsManager.profile)
-    script = _scriptManager.getDefaultScript()
+    script = _scriptManager.get_default_script()
     _showPreferencesUI(script, prefs)
 
     return True
@@ -1094,17 +1004,17 @@ def main():
             # setActiveWindow does some corrective work needed thanks to
             # mutter-x11-frames. So retrieve the window just in case.
             window = cthulhu_state.activeWindow
-            script = _scriptManager.getScript(app, window)
-            _scriptManager.setActiveScript(script, "Launching.")
+            script = _scriptManager.get_script(app, window)
+            _scriptManager.set_active_script(script, "Launching.")
 
             focusedObject = AXUtilities.get_focused_object(window)
             tokens = ["CTHULHU: Focused object is:", focusedObject]
             debug.printTokens(debug.LEVEL_INFO, tokens, True)
             if focusedObject:
                 setLocusOfFocus(None, focusedObject)
-                script = _scriptManager.getScript(
+                script = _scriptManager.get_script(
                     AXObject.get_application(focusedObject), focusedObject)
-                _scriptManager.setActiveScript(script, "Found focused object.")
+                _scriptManager.set_active_script(script, "Found focused object.")
 
     try:
         msg = "CTHULHU: Starting ATSPI registry."
@@ -1155,7 +1065,7 @@ class Cthulhu(GObject.Object):
         return self.eventManager
     def getSettingsManager(self):
         return self.settingsManager
-    def getScriptManager(self):
+    def get_scriptManager(self):
         return self.scriptManager
     def getDebugManager(self):
         return self.debugManager

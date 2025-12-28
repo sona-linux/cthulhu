@@ -20,8 +20,8 @@
 # Free Software Foundation, Inc., Franklin Street, Fifth Floor,
 # Boston MA  02110-1301 USA.
 #
-# Fork of Orca Screen Reader (GNOME)
-# Original source: https://gitlab.gnome.org/GNOME/orca
+# Forked from Orca screen reader.
+# Cthulhu project: https://git.stormux.org/storm/cthulhu
 
 """Customized support for spellcheck in Gedit."""
 
@@ -38,6 +38,7 @@ from gi.repository import Atspi
 import cthulhu.spellcheck as spellcheck
 from cthulhu.ax_object import AXObject
 from cthulhu.ax_utilities import AXUtilities
+from cthulhu.ax_utilities_relation import AXUtilitiesRelation
 
 
 class SpellCheck(spellcheck.SpellCheck):
@@ -73,7 +74,7 @@ class SpellCheck(spellcheck.SpellCheck):
 
         def isError(x):
             return AXUtilities.is_label(x) \
-                  and ":" not in AXObject.get_name(x) and not AXObject.get_relations(x)
+                  and ":" not in AXObject.get_name(x) and not AXUtilitiesRelation.get_relations(x)
 
         return AXObject.find_descendant(panel, isError)
 

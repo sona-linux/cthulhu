@@ -20,14 +20,17 @@
 # Free Software Foundation, Inc., Franklin Street, Fifth Floor,
 # Boston MA  02110-1301 USA.
 #
-# Fork of Orca Screen Reader (GNOME)
-# Original source: https://gitlab.gnome.org/GNOME/orca
+# Forked from Orca screen reader.
+# Cthulhu project: https://git.stormux.org/storm/cthulhu
 
 """Test to verify bug #462256 is still fixed.
    Cthulhu doesn't speak/braille anything when going to the 2nd screen in 
    the OOo Presentation startup wizard.
 """
 
+import gi
+gi.require_version('Atspi', '2.0')
+from gi.repository import Atspi
 from macaroon.playback import *
 
 sequence = MacroSequence()
@@ -42,7 +45,7 @@ sequence = MacroSequence()
 # SPEECH OUTPUT: 'Next >> button'
 #
 sequence.append(WaitForWindowActivate("Presentation Wizard", None))
-sequence.append(WaitForFocus("Next", acc_role=pyatspi.ROLE_PUSH_BUTTON))
+sequence.append(WaitForFocus("Next", acc_role=Atspi.Role.PUSH_BUTTON))
 
 ######################################################################
 # 2. Press Return to get to the second screen of the startup wizard.
@@ -62,7 +65,7 @@ sequence.append(KeyComboAction("Return"))
 # SPEECH OUTPUT: 'Create button'
 #
 sequence.append(KeyComboAction("Return"))
-sequence.append(WaitForFocus("Create", acc_role=pyatspi.ROLE_PUSH_BUTTON))
+sequence.append(WaitForFocus("Create", acc_role=Atspi.Role.PUSH_BUTTON))
 
 ######################################################################
 # 4. Press Return to start up ooimpress with an empty presentation.
@@ -75,22 +78,22 @@ sequence.append(WaitForFocus("Create", acc_role=pyatspi.ROLE_PUSH_BUTTON))
 #
 sequence.append(KeyComboAction("Return"))
 sequence.append(WaitForWindowActivate("Untitled1 - OpenOffice.org Impress", None))
-sequence.append(WaitForFocus("", acc_role=pyatspi.ROLE_SCROLL_PANE))
+sequence.append(WaitForFocus("", acc_role=Atspi.Role.SCROLL_PANE))
 
 ######################################################################
 # 5. Enter Alt-f, Alt-c to close the presentation window.
 #
 sequence.append(KeyComboAction("<Alt>f"))
-sequence.append(WaitForFocus("New", acc_role=pyatspi.ROLE_MENU))
+sequence.append(WaitForFocus("New", acc_role=Atspi.Role.MENU))
 
 sequence.append(KeyComboAction("<Alt>c"))
-sequence.append(WaitForFocus("Save", acc_role=pyatspi.ROLE_PUSH_BUTTON))
+sequence.append(WaitForFocus("Save", acc_role=Atspi.Role.PUSH_BUTTON))
 
 ######################################################################
 # 6. Enter Tab and Return to discard the current changes.
 #
 sequence.append(KeyComboAction("Tab"))
-sequence.append(WaitForFocus("Discard", acc_role=pyatspi.ROLE_PUSH_BUTTON))
+sequence.append(WaitForFocus("Discard", acc_role=Atspi.Role.PUSH_BUTTON))
 
 sequence.append(KeyComboAction("Return"))
 
