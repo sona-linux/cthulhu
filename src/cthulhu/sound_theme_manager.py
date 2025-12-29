@@ -47,9 +47,11 @@ from .sound_generator import Icon
 _settingsManager = settings_manager.getManager()
 
 # Sound event constants - add new events here for easy extensibility
-SOUND_FOCUS_MODE = "editbox"
+SOUND_FOCUS_MODE = "focus_mode"
 SOUND_BROWSE_MODE = "browse_mode"
 SOUND_BUTTON = "button"
+SOUND_START = "start"
+SOUND_STOP = "stop"
 
 # Special theme name for no sounds
 THEME_NONE = "none"
@@ -144,17 +146,23 @@ class SoundThemeManager:
 
         return None
 
-    def playSound(self, soundName, interrupt=True):
-        """Play a sound from the current theme if enabled.
+    def _playThemeSound(self, soundName, interrupt=True, wait=False,
+                        requireModeChangeSetting=False, requireSoundSetting=False):
+        """Play a themed sound with optional gating and blocking.
 
         Args:
             soundName: The name of the sound file (without extension)
             interrupt: Whether to interrupt currently playing sounds
+            wait: Whether to block until the sound finishes playing
+            requireModeChangeSetting: Honor enableModeChangeSound setting
+            requireSoundSetting: Honor enableSound setting
 
         Returns:
             True if sound was played, False otherwise
         """
-        if not _settingsManager.getSetting('enableModeChangeSound'):
+        if requireModeChangeSetting and not _settingsManager.getSetting('enableModeChangeSound'):
+            return False
+        if requireSoundSetting and not _settingsManager.getSetting('enableSound'):
             return False
 
         themeName = _settingsManager.getSetting('soundTheme')
@@ -175,6 +183,8 @@ class SoundThemeManager:
             icon = Icon(os.path.dirname(soundPath), os.path.basename(soundPath))
             if icon.isValid():
                 player = sound.getPlayer()
+                if wait and hasattr(player, "playAndWait"):
+                    return player.playAndWait(icon, interrupt=interrupt)
                 player.play(icon, interrupt=interrupt)
                 return True
         except Exception as e:
@@ -182,6 +192,24 @@ class SoundThemeManager:
             debug.printTokens(debug.LEVEL_INFO, tokens, True)
 
         return False
+
+    def playSound(self, soundName, interrupt=True, wait=False):
+        """Play a sound from the current theme if enabled.
+
+        Args:
+            soundName: The name of the sound file (without extension)
+            interrupt: Whether to interrupt currently playing sounds
+            wait: Whether to block until the sound finishes playing
+
+        Returns:
+            True if sound was played, False otherwise
+        """
+        return self._playThemeSound(
+            soundName,
+            interrupt=interrupt,
+            wait=wait,
+            requireModeChangeSetting=True
+        )
 
     def playFocusModeSound(self):
         """Play sound for entering focus mode."""
@@ -194,6 +222,24 @@ class SoundThemeManager:
     def playButtonSound(self):
         """Play sound for button focus (future use)."""
         return self.playSound(SOUND_BUTTON)
+
+    def playStartSound(self, wait=False):
+        """Play sound for application startup."""
+        return self._playThemeSound(
+            SOUND_START,
+            interrupt=True,
+            wait=wait,
+            requireSoundSetting=True
+        )
+
+    def playStopSound(self, wait=False):
+        """Play sound for application shutdown."""
+        return self._playThemeSound(
+            SOUND_STOP,
+            interrupt=True,
+            wait=wait,
+            requireSoundSetting=True
+        )
 
 
 _manager = None

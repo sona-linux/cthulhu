@@ -93,6 +93,36 @@ class Player:
         self._player.set_property('uri', f'file://{icon.path}')
         self._player.set_state(Gst.State.PLAYING)
 
+    def _playIconAndWait(self, icon, interrupt=True, timeout_seconds=10):
+        """Plays a sound icon and waits for completion."""
+
+        if interrupt:
+            self._player.set_state(Gst.State.NULL)
+
+        self._player.set_property('uri', f'file://{icon.path}')
+        self._player.set_state(Gst.State.PLAYING)
+
+        bus = self._player.get_bus()
+        if not bus:
+            return False
+
+        if timeout_seconds is None:
+            timeout_ns = Gst.CLOCK_TIME_NONE
+        else:
+            timeout_ns = int(timeout_seconds * Gst.SECOND)
+
+        message = bus.timed_pop_filtered(
+            timeout_ns,
+            Gst.MessageType.EOS | Gst.MessageType.ERROR
+        )
+        if message and message.type == Gst.MessageType.ERROR:
+            error, info = message.parse_error()
+            msg = f'SOUND ERROR: {error}'
+            debug.printMessage(debug.LEVEL_INFO, msg, True)
+
+        self._player.set_state(Gst.State.NULL)
+        return message is not None and message.type == Gst.MessageType.EOS
+
     def _playTone(self, tone, interrupt=True):
         """Plays a tone, interrupting the current play first unless specified."""
 
@@ -151,6 +181,25 @@ class Player:
         else:
             tokens = ["SOUND ERROR:", item, "is not an Icon or Tone"]
             debug.printTokens(debug.LEVEL_INFO, tokens, True)
+
+    def playAndWait(self, item, interrupt=True, timeout_seconds=10):
+        """Plays a sound and blocks until completion or timeout."""
+
+        if not self._player:
+            if _gstreamerAvailable and not self._initialized:
+                self.init()
+            if not self._player:
+                return False
+
+        if isinstance(item, Icon):
+            return self._playIconAndWait(
+                item,
+                interrupt=interrupt,
+                timeout_seconds=timeout_seconds
+            )
+
+        self.play(item, interrupt)
+        return False
 
     def stop(self, element=None):
         """Stops play."""
