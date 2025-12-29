@@ -131,7 +131,7 @@ class Script(default.Script):
 
         focus = cthulhu_state.locusOfFocus
         inApp = AXObject.get_application(focus) == self.app if focus else False
-        inDoc = self.utilities.inDocumentContent(focus)
+        inDoc = self._focusInDocumentContent()
         suspend = not (inDoc and inApp)
         reason = f"script activation, not in document content in this app: {suspend}"
 
@@ -178,6 +178,13 @@ class Script(default.Script):
 
         tokens = ["WEB: Navigation suspended:", suspend, reason]
         debug.printTokens(debug.LEVEL_INFO, tokens, True)
+
+    def _focusInDocumentContent(self):
+        focus = cthulhu_state.locusOfFocus
+        if not focus or AXObject.is_dead(focus):
+            return False
+
+        return self.utilities.getDocumentForObject(focus) is not None
 
     def getAppKeyBindings(self):
         """Returns the application-specific keybindings for this script."""
@@ -1211,13 +1218,18 @@ class Script(default.Script):
                 debug.printMessage(debug.LEVEL_INFO, msg, True)
             return False
 
-        if self._navSuspended:
-            if debugOutput:
-                msg = "WEB: Not using caret navigation: navigation suspended."
-                debug.printMessage(debug.LEVEL_INFO, msg, True)
-            return False
+        inDoc = self._focusInDocumentContent()
 
-        if not self.utilities.inDocumentContent():
+        if self._navSuspended:
+            if inDoc:
+                self._setNavigationSuspended(False, "focus confirmed in document content")
+            else:
+                if debugOutput:
+                    msg = "WEB: Not using caret navigation: navigation suspended."
+                    debug.printMessage(debug.LEVEL_INFO, msg, True)
+                return False
+
+        if not inDoc:
             if debugOutput:
                 tokens = ["WEB: Not using caret navigation: locusOfFocus",
                           cthulhu_state.locusOfFocus, "is not in document content."]
@@ -1251,13 +1263,18 @@ class Script(default.Script):
                 debug.printMessage(debug.LEVEL_INFO, msg, True)
             return False
 
-        if self._navSuspended:
-            if debugOutput:
-                msg = "WEB: Not using structural navigation: navigation suspended."
-                debug.printMessage(debug.LEVEL_INFO, msg, True)
-            return False
+        inDoc = self._focusInDocumentContent()
 
-        if not self.utilities.inDocumentContent():
+        if self._navSuspended:
+            if inDoc:
+                self._setNavigationSuspended(False, "focus confirmed in document content")
+            else:
+                if debugOutput:
+                    msg = "WEB: Not using structural navigation: navigation suspended."
+                    debug.printMessage(debug.LEVEL_INFO, msg, True)
+                return False
+
+        if not inDoc:
             if debugOutput:
                 tokens = ["WEB: Not using structural navigation: locusOfFocus",
                           cthulhu_state.locusOfFocus, "is not in document content."]
