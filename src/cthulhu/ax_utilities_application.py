@@ -30,6 +30,7 @@ __copyright__ = "Copyright (c) 2023-2024 Igalia, S.L." \
                 "Copyright (c) 2024 GNOME Foundation Inc."
 __license__   = "LGPL"
 
+from typing import Optional
 import subprocess
 
 import gi
@@ -82,7 +83,7 @@ class AXUtilitiesApplication:
         return list(AXObject.iter_children(desktop, pred))
 
     @staticmethod
-    def get_application(obj: Atspi.Accessible) -> Atspi.Accessible | None:
+    def get_application(obj: Atspi.Accessible) -> Optional[Atspi.Accessible]:
         """Returns the accessible application associated with obj"""
 
         if obj is None:
@@ -131,7 +132,7 @@ class AXUtilitiesApplication:
         return version
 
     @staticmethod
-    def get_application_with_pid(pid: int) -> Atspi.Accessible | None:
+    def get_application_with_pid(pid: int) -> Optional[Atspi.Accessible]:
         """Returns the accessible application with the specified pid"""
 
         applications = AXUtilitiesApplication.get_all_applications()
@@ -144,7 +145,7 @@ class AXUtilitiesApplication:
         return None
 
     @staticmethod
-    def get_desktop() -> Atspi.Accessible | None:
+    def get_desktop() -> Optional[Atspi.Accessible]:
         """Returns the accessible desktop"""
 
         try:

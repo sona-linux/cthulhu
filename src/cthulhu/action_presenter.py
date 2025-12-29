@@ -34,7 +34,7 @@ __copyright__ = "Copyright (c) 2023 Igalia, S.L."
 __license__   = "LGPL"
 
 import time
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Union
 
 import gi
 
@@ -103,7 +103,7 @@ class ActionList(Gtk.Window):
 
         GLib.idle_add(self._presenter._clear_gui_and_restore_focus)
 
-    def populate_actions(self, actions: dict[str, str] | list[str]) -> None:
+    def populate_actions(self, actions: Union[dict[str, str], list[str]]) -> None:
         """Populates the list with accessible actions."""
 
         if isinstance(actions, dict):

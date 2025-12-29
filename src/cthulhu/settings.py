@@ -210,6 +210,7 @@ CHAT_SPEAK_FOCUSED_CHANNEL = 2
 
 # AI Assistant constants - simplified to providers that don't need complex API key management
 AI_PROVIDER_CLAUDE_CODE = "claude_code"
+AI_PROVIDER_CODEX = "codex"
 AI_PROVIDER_GEMINI = "gemini" 
 AI_PROVIDER_OLLAMA = "ollama"
 

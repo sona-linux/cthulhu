@@ -44,7 +44,7 @@ __license__   = "LGPL"
 import enum
 import locale
 import re
-from typing import Generator
+from typing import Generator, Optional
 
 import gi
 gi.require_version("Atspi", "2.0")
@@ -104,7 +104,7 @@ class AXTextAttribute(enum.Enum):
     WRITING_MODE = ("writing-mode", False)
 
     @classmethod
-    def from_string(cls, string: str) -> "AXTextAttribute" | None:
+    def from_string(cls, string: str) -> Optional['AXTextAttribute']:
         """Returns the AXTextAttribute for the specified string."""
 
         for attribute in cls:
@@ -114,7 +114,7 @@ class AXTextAttribute(enum.Enum):
         return None
 
     @classmethod
-    def from_localized_string(cls, string: str) -> "AXTextAttribute" | None:
+    def from_localized_string(cls, string: str) -> Optional['AXTextAttribute']:
         """Returns the AXTextAttribute for the specified localized string."""
 
         for attribute in cls:
@@ -192,7 +192,7 @@ class AXText:
     @staticmethod
     def get_character_at_offset(
         obj: Atspi.Accessible,
-        offset: int | None = None
+        offset: Optional[int] = None
     ) -> tuple[str, int, int]:
         """Returns the (character, start, end) for the current or specified offset."""
 
@@ -239,7 +239,7 @@ class AXText:
     @staticmethod
     def get_next_character(
         obj: Atspi.Accessible,
-        offset: int | None = None
+        offset: Optional[int] = None
     ) -> tuple[str, int, int]:
         """Returns the next (character, start, end) for the current or specified offset."""
 
@@ -264,7 +264,7 @@ class AXText:
     @staticmethod
     def get_previous_character(
         obj: Atspi.Accessible,
-        offset: int | None = None
+        offset: Optional[int] = None
     ) -> tuple[str, int, int]:
         """Returns the previous (character, start, end) for the current or specified offset."""
 
@@ -291,7 +291,7 @@ class AXText:
     @staticmethod
     def iter_character(
         obj: Atspi.Accessible,
-        offset: int | None = None
+        offset: Optional[int] = None
     ) -> Generator[tuple[str, int, int], None, None]:
         """Generator to iterate by character in obj starting with the character at offset."""
 
@@ -312,7 +312,7 @@ class AXText:
     @staticmethod
     def get_word_at_offset(
         obj: Atspi.Accessible,
-        offset: int | None = None
+        offset: Optional[int] = None
     ) -> tuple[str, int, int]:
         """Returns the (word, start, end) for the current or specified offset."""
 
@@ -354,7 +354,7 @@ class AXText:
     @staticmethod
     def get_next_word(
         obj: Atspi.Accessible,
-        offset: int | None = None
+        offset: Optional[int] = None
     ) -> tuple[str, int, int]:
         """Returns the next (word, start, end) for the current or specified offset."""
 
@@ -379,7 +379,7 @@ class AXText:
     @staticmethod
     def get_previous_word(
         obj: Atspi.Accessible,
-        offset: int | None = None
+        offset: Optional[int] = None
     ) -> tuple[str, int, int]:
         """Returns the previous (word, start, end) for the current or specified offset."""
 
@@ -406,7 +406,7 @@ class AXText:
     @staticmethod
     def iter_word(
         obj: Atspi.Accessible,
-        offset: int | None = None
+        offset: Optional[int] = None
     ) -> Generator[tuple[str, int, int], None, None]:
         """Generator to iterate by word in obj starting with the word at offset."""
 
@@ -427,7 +427,7 @@ class AXText:
     @staticmethod
     def get_line_at_offset(
         obj: Atspi.Accessible,
-        offset: int | None = None
+        offset: Optional[int] = None
     ) -> tuple[str, int, int]:
         """Returns the (line, start, end) for the current or specified offset."""
 
@@ -495,7 +495,7 @@ class AXText:
     @staticmethod
     def get_next_line(
         obj: Atspi.Accessible,
-        offset: int | None = None
+        offset: Optional[int] = None
     ) -> tuple[str, int, int]:
         """Returns the next (line, start, end) for the current or specified offset."""
 
@@ -520,7 +520,7 @@ class AXText:
     @staticmethod
     def get_previous_line(
         obj: Atspi.Accessible,
-        offset: int | None = None
+        offset: Optional[int] = None
     ) -> tuple[str, int, int]:
         """Returns the previous (line, start, end) for the current or specified offset."""
 
@@ -549,7 +549,7 @@ class AXText:
     @staticmethod
     def iter_line(
         obj: Atspi.Accessible,
-        offset: int | None = None
+        offset: Optional[int] = None
     ) -> Generator[tuple[str, int, int], None, None]:
         """Generator to iterate by line in obj starting with the line at offset."""
 
@@ -606,7 +606,7 @@ class AXText:
     @staticmethod
     def _get_sentence_at_offset_fallback(
         obj: Atspi.Accessible,
-        offset: int | None = None
+        offset: Optional[int] = None
     ) -> tuple[str, int, int]:
         """Fallback sentence detection for broken implementations."""
 
@@ -633,7 +633,7 @@ class AXText:
     @staticmethod
     def get_sentence_at_offset(
         obj: Atspi.Accessible,
-        offset: int | None = None
+        offset: Optional[int] = None
     ) -> tuple[str, int, int]:
         """Returns the (sentence, start, end) for the current or specified offset."""
 
@@ -682,7 +682,7 @@ class AXText:
     @staticmethod
     def get_next_sentence(
         obj: Atspi.Accessible,
-        offset: int | None = None
+        offset: Optional[int] = None
     ) -> tuple[str, int, int]:
         """Returns the next (sentence, start, end) for the current or specified offset."""
 
@@ -707,7 +707,7 @@ class AXText:
     @staticmethod
     def get_previous_sentence(
         obj: Atspi.Accessible,
-        offset: int | None = None
+        offset: Optional[int] = None
     ) -> tuple[str, int, int]:
         """Returns the previous (sentence, start, end) for the current or specified offset."""
 
@@ -734,7 +734,7 @@ class AXText:
     @staticmethod
     def iter_sentence(
         obj: Atspi.Accessible,
-        offset: int | None = None
+        offset: Optional[int] = None
     ) -> Generator[tuple[str, int, int], None, None]:
         """Generator to iterate by sentence in obj starting with the sentence at offset."""
 
@@ -759,7 +759,7 @@ class AXText:
     @staticmethod
     def get_paragraph_at_offset(
         obj: Atspi.Accessible,
-        offset: int | None = None
+        offset: Optional[int] = None
     ) -> tuple[str, int, int]:
         """Returns the (paragraph, start, end) for the current or specified offset."""
 
@@ -801,7 +801,7 @@ class AXText:
     @staticmethod
     def get_next_paragraph(
         obj: Atspi.Accessible,
-        offset: int | None = None
+        offset: Optional[int] = None
     ) -> tuple[str, int, int]:
         """Returns the next (paragraph, start, end) for the current or specified offset."""
 
@@ -826,7 +826,7 @@ class AXText:
     @staticmethod
     def get_previous_paragraph(
         obj: Atspi.Accessible,
-        offset: int | None = None
+        offset: Optional[int] = None
     ) -> tuple[str, int, int]:
         """Returns the previous (paragraph, start, end) for the current or specified offset."""
 
@@ -852,7 +852,7 @@ class AXText:
 
     @staticmethod
     def iter_paragraph(
-        obj: Atspi.Accessible, offset: int | None = None
+        obj: Atspi.Accessible, offset: Optional[int] = None
     ) -> Generator[tuple[str, int, int], None, None]:
         """Generator to iterate by paragraph in obj starting with the paragraph at offset."""
 
@@ -1206,7 +1206,7 @@ class AXText:
     @staticmethod
     def get_text_attributes_at_offset(
         obj: Atspi.Accessible,
-        offset: int | None = None
+        offset: Optional[int] = None
     ) -> tuple[dict[str, str], int, int]:
         """Returns a (dict, start, end) tuple for attributes at offset in obj."""
 
@@ -1303,7 +1303,7 @@ class AXText:
         return offset
 
     @staticmethod
-    def get_character_rect(obj: Atspi.Accessible, offset: int | None = None) -> Atspi.Rect:
+    def get_character_rect(obj: Atspi.Accessible, offset: Optional[int] = None) -> Atspi.Rect:
         """Returns the Atspi rect of the character at the specified offset in obj."""
 
         if not AXObject.supports_text(obj):
@@ -1487,7 +1487,7 @@ class AXText:
         return result
 
     @staticmethod
-    def string_has_spelling_error(obj: Atspi.Accessible, offset: int | None = None) -> bool:
+    def string_has_spelling_error(obj: Atspi.Accessible, offset: Optional[int] = None) -> bool:
         """Returns True if the text attributes indicate a spelling error."""
 
         attributes = AXText.get_text_attributes_at_offset(obj, offset)[0]
@@ -1502,7 +1502,7 @@ class AXText:
         return False
 
     @staticmethod
-    def string_has_grammar_error(obj: Atspi.Accessible, offset: int | None = None) -> bool:
+    def string_has_grammar_error(obj: Atspi.Accessible, offset: Optional[int] = None) -> bool:
         """Returns True if the text attributes indicate a grammar error."""
 
         attributes = AXText.get_text_attributes_at_offset(obj, offset)[0]
@@ -1552,8 +1552,8 @@ class AXText:
         obj: Atspi.Accessible,
         x: int,
         y: int,
-        start_offset: int | None = None,
-        end_offset: int | None = None
+        start_offset: Optional[int] = None,
+        end_offset: Optional[int] = None
     ) -> bool:
         """Attempts to scroll obj to the specified point."""
 
@@ -1583,8 +1583,8 @@ class AXText:
     def scroll_substring_to_location(
         obj: Atspi.Accessible,
         location: Atspi.ScrollType,
-        start_offset: int | None = None,
-        end_offset: int | None = None
+        start_offset: Optional[int] = None,
+        end_offset: Optional[int] = None
     ) -> bool:
         """Attempts to scroll the substring to the specified Atspi.ScrollType location."""
 

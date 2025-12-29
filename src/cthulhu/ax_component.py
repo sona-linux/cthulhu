@@ -34,6 +34,7 @@ __copyright__ = "Copyright (c) 2024 Igalia, S.L." \
                 "Copyright (c) 2024 GNOME Foundation Inc."
 __license__   = "LGPL"
 
+from typing import Optional
 import functools
 
 import gi
@@ -285,7 +286,7 @@ class AXComponent:
     @staticmethod
     def _find_descendant_at_point(
         obj: Atspi.Accessible, x: int, y: int
-    ) -> Atspi.Accessible | None:
+    ) -> Optional[Atspi.Accessible]:
         """Checks each child to see if it has a descendant at the specified point."""
 
         for child in AXObject.iter_children(obj):
@@ -297,7 +298,7 @@ class AXComponent:
         return None
 
     @staticmethod
-    def _get_object_at_point(obj: Atspi.Accessible, x: int, y: int) -> Atspi.Accessible | None:
+    def _get_object_at_point(obj: Atspi.Accessible, x: int, y: int) -> Optional[Atspi.Accessible]:
         """Returns the child (or descendant?) of obj at the specified point."""
 
         if not AXObject.supports_component(obj):
@@ -317,7 +318,7 @@ class AXComponent:
     @staticmethod
     def _get_descendant_at_point(
         obj: Atspi.Accessible, x: int, y: int
-    ) -> Atspi.Accessible | None:
+    ) -> Optional[Atspi.Accessible]:
         """Returns the deepest descendant of obj at the specified point."""
 
         child = AXComponent._get_object_at_point(obj, x, y)
@@ -338,7 +339,7 @@ class AXComponent:
     @staticmethod
     def get_descendant_at_point(
         obj: Atspi.Accessible, x: int, y: int
-    ) -> Atspi.Accessible | None:
+    ) -> Optional[Atspi.Accessible]:
         """Returns the deepest descendant of obj at the specified point."""
 
         result = AXComponent._get_descendant_at_point(obj, x, y)

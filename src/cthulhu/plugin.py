@@ -59,9 +59,9 @@ class Plugin:
         self.plugin_info = plugin_info
         if plugin_info:
             self.module_name = getattr(plugin_info, 'module_name', '')
-            self.name = getattr(plugin_info, 'name', '')
-            self.version = getattr(plugin_info, 'version', '')
-            self.description = getattr(plugin_info, 'description', '')
+            self.name = plugin_info.get_name()
+            self.version = plugin_info.get_version()
+            self.description = plugin_info.get_description()
 
     @cthulhu_hookimpl
     def activate(self, plugin=None):

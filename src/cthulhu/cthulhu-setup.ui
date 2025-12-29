@@ -3571,9 +3571,8 @@
                     <property name="can_focus">False</property>
                     <property name="hexpand">True</property>
                     <items>
-                      <item translatable="yes">Claude Code (Enhanced)</item>
-                      <item translatable="yes">Claude (Anthropic)</item>
-                      <item translatable="yes">ChatGPT (OpenAI)</item>
+                      <item translatable="yes">Claude Code (CLI)</item>
+                      <item translatable="yes">Codex (CLI)</item>
                       <item translatable="yes">Gemini (Google)</item>
                       <item translatable="yes">Ollama (Local - Free)</item>
                     </items>

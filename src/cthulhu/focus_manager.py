@@ -40,7 +40,7 @@ __copyright__ = "Copyright (c) 2005-2008 Sun Microsystems Inc." \
                 "Copyright (c) 2016-2023 Igalia, S.L."
 __license__   = "LGPL"
 
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Optional
 
 import gi
 gi.require_version("Atspi", "2.0")
@@ -75,13 +75,13 @@ class FocusManager:
     """Manages the focused object, window, etc."""
 
     def __init__(self) -> None:
-        self._window: Atspi.Accessible | None = cthulhu_state.activeWindow
-        self._focus: Atspi.Accessible | None = cthulhu_state.locusOfFocus
-        self._object_of_interest: Atspi.Accessible | None = cthulhu_state.objOfInterest
-        self._active_mode: str | None = cthulhu_state.activeMode
+        self._window: Optional[Atspi.Accessible] = cthulhu_state.activeWindow
+        self._focus: Optional[Atspi.Accessible] = cthulhu_state.locusOfFocus
+        self._object_of_interest: Optional[Atspi.Accessible] = cthulhu_state.objOfInterest
+        self._active_mode: Optional[str] = cthulhu_state.activeMode
         self._last_cell_coordinates: tuple[int, int] = (-1, -1)
-        self._last_cursor_position: tuple[Atspi.Accessible | None, int] = (None, -1)
-        self._penultimate_cursor_position: tuple[Atspi.Accessible | None, int] = (None, -1)
+        self._last_cursor_position: tuple[Optional[Atspi.Accessible], int] = (None, -1)
+        self._penultimate_cursor_position: tuple[Optional[Atspi.Accessible], int] = (None, -1)
 
         msg = "FOCUS MANAGER: Registering D-Bus commands."
         debug.print_message(debug.LEVEL_INFO, msg, True)
@@ -104,7 +104,7 @@ class FocusManager:
         cthulhu_state.objOfInterest = None
         cthulhu_state.activeMode = None
 
-    def find_focused_object(self) -> Atspi.Accessible | None:
+    def find_focused_object(self) -> Optional[Atspi.Accessible]:
         """Returns the focused object in the active window."""
 
         result = _get_ax_utilities().get_focused_object(self._window)
@@ -147,9 +147,9 @@ class FocusManager:
 
     def emit_region_changed(
         self, obj: Atspi.Accessible,
-        start_offset: int | None = None,
-        end_offset: int | None = None,
-        mode: str | None = None
+        start_offset: Optional[int] = None,
+        end_offset: Optional[int] = None,
+        mode: Optional[str] = None
     ) -> None:
         """Notifies interested clients that the current region of interest has changed."""
 
@@ -192,7 +192,7 @@ class FocusManager:
 
     def get_active_mode_and_object_of_interest(
         self
-    ) -> tuple[str | None, Atspi.Accessible | None]:
+    ) -> tuple[Optional[str], Optional[Atspi.Accessible]]:
         """Returns the current mode and associated object of interest"""
 
         tokens = ["FOCUS MANAGER: Active mode:", self._active_mode,
@@ -200,7 +200,7 @@ class FocusManager:
         debug.print_tokens(debug.LEVEL_INFO, tokens, True)
         return self._active_mode, self._object_of_interest
 
-    def get_penultimate_cursor_position(self) -> tuple[Atspi.Accessible | None, int]:
+    def get_penultimate_cursor_position(self) -> tuple[Optional[Atspi.Accessible], int]:
         """Returns the penultimate cursor position as a tuple of (object, offset)."""
 
         obj, offset = self._penultimate_cursor_position
@@ -208,7 +208,7 @@ class FocusManager:
         debug.print_tokens(debug.LEVEL_INFO, tokens, True)
         return obj, offset
 
-    def get_last_cursor_position(self) -> tuple[Atspi.Accessible | None, int]:
+    def get_last_cursor_position(self) -> tuple[Optional[Atspi.Accessible], int]:
         """Returns the last cursor position as a tuple of (object, offset)."""
 
         obj, offset = self._last_cursor_position
@@ -216,7 +216,7 @@ class FocusManager:
         debug.print_tokens(debug.LEVEL_INFO, tokens, True)
         return obj, offset
 
-    def set_last_cursor_position(self, obj: Atspi.Accessible | None, offset: int) -> None:
+    def set_last_cursor_position(self, obj: Optional[Atspi.Accessible], offset: int) -> None:
         """Sets the last cursor position as a tuple of (object, offset)."""
 
         tokens = ["FOCUS MANAGER: Setting last cursor position to", obj, offset]
@@ -239,7 +239,7 @@ class FocusManager:
         debug.print_message(debug.LEVEL_INFO, msg, True)
         self._last_cell_coordinates = row, column
 
-    def get_locus_of_focus(self) -> Atspi.Accessible | None:
+    def get_locus_of_focus(self) -> Optional[Atspi.Accessible]:
         """Returns the current locus of focus (i.e. the object with visual focus)."""
 
         tokens = ["FOCUS MANAGER: Locus of focus is", self._focus]
@@ -248,8 +248,8 @@ class FocusManager:
 
     def set_locus_of_focus(
         self,
-        event: Atspi.Event | None,
-        obj: Atspi.Accessible | None,
+        event: Optional[Atspi.Event],
+        obj: Optional[Atspi.Accessible],
         notify_script: bool = True,
         force: bool = False
     ) -> None:
@@ -340,7 +340,7 @@ class FocusManager:
         debug.print_tokens(debug.LEVEL_INFO, tokens, True)
         return is_active
 
-    def get_active_window(self) -> Atspi.Accessible | None:
+    def get_active_window(self) -> Optional[Atspi.Accessible]:
         """Returns the currently-active window (i.e. without searching or verifying)."""
 
         tokens = ["FOCUS MANAGER: Active window is", self._window]
@@ -349,8 +349,8 @@ class FocusManager:
 
     def set_active_window(
         self,
-        frame: Atspi.Accessible | None,
-        app: Atspi.Accessible | None = None,
+        frame: Optional[Atspi.Accessible],
+        app: Optional[Atspi.Accessible] = None,
         set_window_as_focus: bool = False,
         notify_script: bool = False
     ) -> None:
@@ -390,7 +390,7 @@ class FocusManager:
     def toggle_presentation_mode(
         self,
         script: default.Script,
-        event: InputEvent | None = None,
+        event: Optional[InputEvent] = None,
         notify_user: bool = True
     ) -> bool:
         """Switches between browse mode and focus mode (web content only)."""
@@ -401,7 +401,7 @@ class FocusManager:
     def toggle_layout_mode(
         self,
         script: default.Script,
-        event: InputEvent | None = None,
+        event: Optional[InputEvent] = None,
         notify_user: bool = True
     ) -> bool:
         """Switches between object mode and layout mode for line presentation (web content only)."""
@@ -412,7 +412,7 @@ class FocusManager:
     def enable_sticky_browse_mode(
         self,
         script: default.Script,
-        event: InputEvent | None = None,
+        event: Optional[InputEvent] = None,
         notify_user: bool = True
     ) -> bool:
         """Enables sticky browse mode (web content only)."""
@@ -423,7 +423,7 @@ class FocusManager:
     def enable_sticky_focus_mode(
         self,
         script: default.Script,
-        event: InputEvent | None = None,
+        event: Optional[InputEvent] = None,
         notify_user: bool = True
     ) -> bool:
         """Enables sticky focus mode (web content only)."""

@@ -57,6 +57,7 @@ from . import cthulhu_state
 from . import settings
 from . import settings_manager
 from . import input_event
+from . import input_event_manager
 from . import keybindings
 from . import pronunciation_dict
 from . import braille
@@ -64,6 +65,7 @@ from . import speech
 from . import speechserver
 from . import text_attribute_names
 from . import sound_theme_manager
+from . import script_manager
 from .ax_object import AXObject
 
 _settingsManager = settings_manager.getManager()
@@ -1874,10 +1876,12 @@ class CthulhuSetupGUI(cthulhu_gtkbuilder.GtkBuilderWrapper):
         # Set provider combo
         provider = prefs.get("aiProvider", settings.aiProvider)
         providerIndex = 0  # Default to Claude Code
-        if provider == settings.AI_PROVIDER_GEMINI:
+        if provider == settings.AI_PROVIDER_CODEX:
             providerIndex = 1
-        elif provider == settings.AI_PROVIDER_OLLAMA:
+        elif provider == settings.AI_PROVIDER_GEMINI:
             providerIndex = 2
+        elif provider == settings.AI_PROVIDER_OLLAMA:
+            providerIndex = 3
         self.aiProviderCombo.set_active(providerIndex)
         
         # Set API key file
@@ -1947,6 +1951,8 @@ class CthulhuSetupGUI(cthulhu_gtkbuilder.GtkBuilderWrapper):
         # Update labels based on provider
         if provider == settings.AI_PROVIDER_CLAUDE_CODE:
             self.aiApiKeyEntry.set_placeholder_text("No API key needed - uses Claude Code CLI")
+        elif provider == settings.AI_PROVIDER_CODEX:
+            self.aiApiKeyEntry.set_placeholder_text("No API key needed - uses Codex CLI")
         elif provider == settings.AI_PROVIDER_OLLAMA:
             self.aiApiKeyEntry.set_placeholder_text("No API key needed - uses local Ollama")
         else:
@@ -3065,6 +3071,14 @@ class CthulhuSetupGUI(cthulhu_gtkbuilder.GtkBuilderWrapper):
 
         self._presentMessage(messages.KB_ENTER_NEW_KEY)
         cthulhu_state.capturingKeys = True
+        try:
+            script_manager.get_manager().get_active_script().removeKeyGrabs()
+        except Exception:
+            pass
+        try:
+            input_event_manager.get_manager().unmap_all_modifiers()
+        except Exception:
+            pass
         editable.connect('key-press-event', self.kbKeyPressed)
         return
 
@@ -3073,6 +3087,10 @@ class CthulhuSetupGUI(cthulhu_gtkbuilder.GtkBuilderWrapper):
 
         cthulhu_state.capturingKeys = False
         self._capturedKey = []
+        try:
+            script_manager.get_manager().get_active_script().refreshKeyGrabs()
+        except Exception:
+            pass
         return
 
     def _processKeyCaptured(self, keyPressedEvent):
@@ -3090,9 +3108,17 @@ class CthulhuSetupGUI(cthulhu_gtkbuilder.GtkBuilderWrapper):
         entries = entries_for_keycode[-1]
         eventString = Gdk.keyval_name(entries[0])
         eventState = keyPressedEvent.state
+        eventKeyvalName = Gdk.keyval_name(keyPressedEvent.keyval)
 
         cthulhuMods = settings.cthulhuModifierKeys
-        if eventString in cthulhuMods:
+        if eventKeyvalName in cthulhuMods:
+            eventString = eventKeyvalName
+            self._capturedKey = ['', keybindings.CTHULHU_MODIFIER_MASK, 0]
+            return False
+        if eventKeyvalName == "KP_0" \
+           and "KP_Insert" in cthulhuMods \
+           and eventState & Gdk.ModifierType.SHIFT_MASK:
+            eventString = "KP_Insert"
             self._capturedKey = ['', keybindings.CTHULHU_MODIFIER_MASK, 0]
             return False
 
@@ -3180,6 +3206,10 @@ class CthulhuSetupGUI(cthulhu_gtkbuilder.GtkBuilderWrapper):
 
         cthulhu_state.capturingKeys = False
         self._capturedKey = []
+        try:
+            script_manager.get_manager().get_active_script().refreshKeyGrabs()
+        except Exception:
+            pass
         myiter = treeModel.get_iter_from_string(path)
         try:
             originalBinding = treeModel.get_value(myiter, text)
@@ -3793,7 +3823,12 @@ class CthulhuSetupGUI(cthulhu_gtkbuilder.GtkBuilderWrapper):
     
     def aiProviderChanged(self, widget):
         """AI Provider combo box changed handler"""
-        providers = [settings.AI_PROVIDER_CLAUDE_CODE, settings.AI_PROVIDER_GEMINI, settings.AI_PROVIDER_OLLAMA]
+        providers = [
+            settings.AI_PROVIDER_CLAUDE_CODE,
+            settings.AI_PROVIDER_CODEX,
+            settings.AI_PROVIDER_GEMINI,
+            settings.AI_PROVIDER_OLLAMA
+        ]
         activeIndex = widget.get_active()
         if 0 <= activeIndex < len(providers):
             provider = providers[activeIndex]
@@ -3970,4 +4005,3 @@ class CthulhuSetupGUI(cthulhu_gtkbuilder.GtkBuilderWrapper):
         """OCR copy to clipboard checkbox toggled handler"""
         self.prefsDict["ocrCopyToClipboard"] = widget.get_active()
     
-

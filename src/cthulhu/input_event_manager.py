@@ -39,7 +39,7 @@ __copyright__ = "Copyright (c) 2024 Igalia, S.L." \
                 "Copyright (c) 2024 GNOME Foundation Inc."
 __license__   = "LGPL"
 
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Optional
 
 import gi
 gi.require_version("Atspi", "2.0")
@@ -50,6 +50,7 @@ from . import focus_manager
 from . import input_event
 from . import script_manager
 from . import settings
+from . import cthulhu_state
 from .ax_object import AXObject
 from .ax_utilities import AXUtilities
 
@@ -60,9 +61,9 @@ class InputEventManager:
     """Provides utilities for managing input events."""
 
     def __init__(self) -> None:
-        self._last_input_event: input_event.InputEvent | None = None
-        self._last_non_modifier_key_event: input_event.KeyboardEvent | None = None
-        self._device: Atspi.Device | None = None
+        self._last_input_event: Optional[input_event.InputEvent] = None
+        self._last_non_modifier_key_event: Optional[input_event.KeyboardEvent] = None
+        self._device: Optional[Atspi.Device] = None
         self._mapped_keycodes: list[int] = []
         self._mapped_keysyms: list[int] = []
         self._grabbed_bindings: dict[int, keybindings.KeyBinding] = {}
@@ -265,6 +266,10 @@ class InputEventManager:
 
         if self._paused:
             msg = "INPUT EVENT MANAGER: Keyboard event processing is paused."
+            debug.print_message(debug.LEVEL_INFO, msg, True)
+            return False
+        if cthulhu_state.capturingKeys:
+            msg = "INPUT EVENT MANAGER: Capturing keys; ignoring keyboard event."
             debug.print_message(debug.LEVEL_INFO, msg, True)
             return False
 

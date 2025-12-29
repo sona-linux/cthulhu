@@ -223,7 +223,7 @@ class PluginManager(Plugin):
                 checkbox.connect("toggled", self._on_plugin_toggled, plugin_name)
                 
                 # Create plugin info label
-                info_text = f"<b>{plugin_name}</b>"
+                info_text = f"<b>{plugin_info.get('name', plugin_name)}</b>"
                 if plugin_info.get('description'):
                     info_text += f"\n{plugin_info['description']}"
                 if plugin_info.get('version'):
@@ -257,17 +257,17 @@ class PluginManager(Plugin):
             from cthulhu import plugin_system_manager
             
             # Use existing plugin manager to get plugins
-            if hasattr(plugin_system_manager, '_manager') and plugin_system_manager._manager:
-                manager = plugin_system_manager._manager
+            manager = plugin_system_manager.getManager()
+            if manager:
                 manager.rescanPlugins()
                 
                 for plugin_info in manager.plugins:
                     plugin_name = plugin_info.get_module_name()
                     plugins[plugin_name] = {
-                        'name': plugin_name,
-                        'description': getattr(plugin_info, 'description', ''),
-                        'version': getattr(plugin_info, 'version', ''),
-                        'path': getattr(plugin_info, 'module_dir', '')
+                        'name': plugin_info.get_name(),
+                        'description': plugin_info.get_description(),
+                        'version': plugin_info.get_version(),
+                        'path': plugin_info.get_module_dir()
                     }
             else:
                 # Fallback: manually scan plugin directories

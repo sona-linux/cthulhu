@@ -29,7 +29,7 @@ __license__   = "LGPL"
 
 import enum
 import inspect
-from typing import Callable
+from typing import Callable, Optional
 
 try:
     from dasbus.connection import SessionMessageBus
@@ -156,7 +156,7 @@ class _HandlerInfo:
         description: str,
         action: Callable[..., bool],
         handler_type: 'HandlerType' = HandlerType.COMMAND,
-        parameters: list[tuple[str, str]] | None = None
+        parameters: Optional[list[tuple[str, str]]] = None
     ):
         self.python_function_name: str = python_function_name
         self.description: str = description
@@ -548,10 +548,10 @@ class CthulhuRemoteController:
     OBJECT_PATH = "/org/stormux/Cthulhu/Service"
 
     def __init__(self) -> None:
-        self._dbus_service_interface: CthulhuDBusServiceInterface | None = None
+        self._dbus_service_interface: Optional[CthulhuDBusServiceInterface] = None
         self._is_running: bool = False
-        self._bus: SessionMessageBus | None = None
-        self._event_loop: EventLoop | None = None
+        self._bus: Optional[SessionMessageBus] = None
+        self._event_loop: Optional[EventLoop] = None
         self._pending_registrations: dict[str, object] = {}
         self._total_commands: int = 0
         self._total_getters: int = 0
