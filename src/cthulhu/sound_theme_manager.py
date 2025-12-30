@@ -38,6 +38,7 @@ __license__ = "LGPL"
 import os
 
 from gi.repository import GLib
+from gi.repository import Atspi
 
 from . import debug
 from . import settings_manager
@@ -52,6 +53,28 @@ SOUND_BROWSE_MODE = "browse_mode"
 SOUND_BUTTON = "button"
 SOUND_START = "start"
 SOUND_STOP = "stop"
+
+ROLE_SOUND_ALIASES = {
+    Atspi.Role.PUSH_BUTTON: ["button", "push_button"],
+    Atspi.Role.TOGGLE_BUTTON: ["toggle_button", "button"],
+    Atspi.Role.RADIO_BUTTON: ["radio_button", "radio"],
+    Atspi.Role.CHECK_BOX: ["checkbox", "check_box"],
+}
+
+ROLE_STATE_SOUND_BASES = {
+    Atspi.Role.CHECK_BOX: ["checkbox", "check_box"],
+    Atspi.Role.CHECK_MENU_ITEM: ["checkbox", "check_box"],
+    Atspi.Role.RADIO_BUTTON: ["radiobutton", "radio_button"],
+    Atspi.Role.RADIO_MENU_ITEM: ["radiobutton", "radio_button"],
+    Atspi.Role.TOGGLE_BUTTON: ["togglebutton", "toggle_button"],
+    Atspi.Role.SWITCH: ["switch"],
+}
+
+STATE_SOUND_SUFFIXES = {
+    "checked": ["checked", "on", "pressed", "selected"],
+    "unchecked": ["unchecked", "off", "not_pressed", "unselected"],
+    "mixed": ["mixed", "partially_checked", "indeterminate"],
+}
 
 # Special theme name for no sounds
 THEME_NONE = "none"
@@ -143,6 +166,60 @@ class SoundThemeManager:
             soundPath = os.path.join(themePath, soundName + ext)
             if os.path.isfile(soundPath):
                 return soundPath
+
+        return None
+
+    def _getRoleSoundCandidates(self, role):
+        """Return candidate sound names for a given role."""
+        candidates = ROLE_SOUND_ALIASES.get(role, [])
+        if candidates:
+            return candidates
+
+        roleName = Atspi.role_get_name(role)
+        if roleName:
+            return [roleName.replace(' ', '_')]
+
+        return []
+
+    def _getRoleStateSoundCandidates(self, role, stateKey):
+        """Return candidate sound names for a given role/state pair."""
+        bases = ROLE_STATE_SOUND_BASES.get(role, [])
+        if not bases:
+            return []
+
+        suffixes = STATE_SOUND_SUFFIXES.get(stateKey, [])
+        if not suffixes:
+            return []
+
+        candidates = []
+        for base in bases:
+            for suffix in suffixes:
+                candidates.append(f"{base}_{suffix}")
+        return candidates
+
+    def getRoleSoundIcon(self, role, themeName=None):
+        """Return an Icon for the role sound from the current theme, if any."""
+        themeName = themeName or _settingsManager.getSetting('soundTheme') or 'default'
+        if themeName == THEME_NONE:
+            return None
+
+        for candidate in self._getRoleSoundCandidates(role):
+            soundPath = self.getSoundPath(themeName, candidate)
+            if soundPath:
+                return Icon(os.path.dirname(soundPath), os.path.basename(soundPath))
+
+        return None
+
+    def getRoleStateSoundIcon(self, role, stateKey, themeName=None):
+        """Return an Icon for the role/state sound from the current theme, if any."""
+        themeName = themeName or _settingsManager.getSetting('soundTheme') or 'default'
+        if themeName == THEME_NONE:
+            return None
+
+        for candidate in self._getRoleStateSoundCandidates(role, stateKey):
+            soundPath = self.getSoundPath(themeName, candidate)
+            if soundPath:
+                return Icon(os.path.dirname(soundPath), os.path.basename(soundPath))
 
         return None
 

@@ -2007,6 +2007,7 @@ class CthulhuSetupGUI(cthulhu_gtkbuilder.GtkBuilderWrapper):
         self.enableModeChangeSoundCheckButton = self.get_widget(
             "enableModeChangeSoundCheckButton")
         self.soundThemeCombo = self.get_widget("soundThemeCombo")
+        self.roleSoundPresentationCombo = self.get_widget("roleSoundPresentationCombo")
 
         # Set enable mode change sound checkbox
         enabled = prefs.get("enableModeChangeSound", settings.enableModeChangeSound)
@@ -2035,6 +2036,25 @@ class CthulhuSetupGUI(cthulhu_gtkbuilder.GtkBuilderWrapper):
         else:
             self.soundThemeCombo.set_active(0)
 
+        self._roleSoundPresentationChoices = [
+            (settings.ROLE_SOUND_PRESENTATION_SOUND_AND_SPEECH, "Sound and speech"),
+            (settings.ROLE_SOUND_PRESENTATION_SPEECH_ONLY, "Speech only"),
+            (settings.ROLE_SOUND_PRESENTATION_SOUND_ONLY, "Sound only"),
+        ]
+        self.roleSoundPresentationCombo.remove_all()
+        for _, label in self._roleSoundPresentationChoices:
+            self.roleSoundPresentationCombo.append_text(label)
+        currentPresentation = prefs.get(
+            "roleSoundPresentation",
+            settings.roleSoundPresentation
+        )
+        presentationIndex = 0
+        for index, (value, _) in enumerate(self._roleSoundPresentationChoices):
+            if value == currentPresentation:
+                presentationIndex = index
+                break
+        self.roleSoundPresentationCombo.set_active(presentationIndex)
+
         # Update sensitivity based on checkbox
         self._updateSoundThemeWidgetSensitivity()
 
@@ -2053,6 +2073,14 @@ class CthulhuSetupGUI(cthulhu_gtkbuilder.GtkBuilderWrapper):
         activeText = widget.get_active_text()
         if activeText:
             self.prefsDict["soundTheme"] = activeText
+
+    def roleSoundPresentationComboChanged(self, widget):
+        """Signal handler for the role sound presentation combo box."""
+        activeIndex = widget.get_active()
+        if activeIndex < 0:
+            return
+        value = self._roleSoundPresentationChoices[activeIndex][0]
+        self.prefsDict["roleSoundPresentation"] = value
 
     def _updateCthulhuModifier(self):
         combobox = self.get_widget("cthulhuModifierComboBox")

@@ -78,6 +78,7 @@ userCustomizableSettings = [
     "playSoundForState",
     "playSoundForPositionInSet",
     "playSoundForValue",
+    "roleSoundPresentation",
     "soundTheme",
     "enableModeChangeSound",
     "verbalizePunctuationStyle",
@@ -309,12 +310,17 @@ textAttributesBrailleIndicator = BRAILLE_UNDERLINE_NONE
 brailleVerbosityLevel          = VERBOSITY_LEVEL_VERBOSE
 
 # Sound
+ROLE_SOUND_PRESENTATION_SOUND_AND_SPEECH = "sound_and_speech"
+ROLE_SOUND_PRESENTATION_SPEECH_ONLY = "speech_only"
+ROLE_SOUND_PRESENTATION_SOUND_ONLY = "sound_only"
+
 enableSound = True
 soundVolume = 0.5
 playSoundForRole = False
 playSoundForState = False
 playSoundForPositionInSet = False
 playSoundForValue = False
+roleSoundPresentation = ROLE_SOUND_PRESENTATION_SOUND_AND_SPEECH
 soundTheme = "default"
 enableModeChangeSound = True
 

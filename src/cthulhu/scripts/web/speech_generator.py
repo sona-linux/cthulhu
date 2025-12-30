@@ -43,6 +43,7 @@ from cthulhu import object_properties
 from cthulhu import cthulhu_state
 from cthulhu import settings
 from cthulhu import settings_manager
+from cthulhu import sound_theme_manager
 from cthulhu import speech_generator
 from cthulhu.ax_object import AXObject
 from cthulhu.ax_text import AXText
@@ -550,7 +551,6 @@ class SpeechGenerator(speech_generator.SpeechGenerator):
         if roledescription:
             result = [roledescription]
             result.extend(self.voice(speech_generator.SYSTEM, obj=obj, **args))
-            return result
 
         role = args.get('role', AXObject.get_role(obj))
         enabled, disabled = self._getEnabledAndDisabledContextRoles()
@@ -656,7 +656,23 @@ class SpeechGenerator(speech_generator.SpeechGenerator):
             and (index == total - 1 or AXObject.get_name(obj) == AXObject.get_name(ancestor)):
             result.extend(self._generateRoleName(ancestor))
 
-        return result
+        if not result:
+            return result
+
+        roleSoundPresentation = _settingsManager.getSetting('roleSoundPresentation')
+        if roleSoundPresentation == settings.ROLE_SOUND_PRESENTATION_SPEECH_ONLY:
+            return result
+        if not _settingsManager.getSetting('enableSound'):
+            return result
+
+        roleSoundIcon = sound_theme_manager.getManager().getRoleSoundIcon(role)
+        if not roleSoundIcon:
+            return result
+
+        if roleSoundPresentation == settings.ROLE_SOUND_PRESENTATION_SOUND_ONLY:
+            return [roleSoundIcon]
+
+        return [roleSoundIcon] + result
 
     def _generatePageSummary(self, obj, **args):
         if not self._script.utilities.inDocumentContent(obj):
