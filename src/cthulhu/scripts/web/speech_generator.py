@@ -375,6 +375,7 @@ class SpeechGenerator(speech_generator.SpeechGenerator):
             if self._script.utilities.shouldVerbalizeAllPunctuation(obj):
                 name = self._script.utilities.verbalizeAllPunctuation(name)
 
+            name = self._stripRoleFromNameIfNeeded(obj, name, role)
             result = [name]
             result.extend(self.voice(speech_generator.DEFAULT, obj=obj, **args))
             return result
@@ -423,6 +424,7 @@ class SpeechGenerator(speech_generator.SpeechGenerator):
                 name = AXObject.get_name(obj)
                 if not self._script.utilities.hasExplicitName(obj):
                     name = name.strip()
+                name = self._stripRoleFromNameIfNeeded(obj, name, role)
                 result = [name]
 
             result.extend(self.voice(speech_generator.DEFAULT, obj=obj, **args))
@@ -439,6 +441,8 @@ class SpeechGenerator(speech_generator.SpeechGenerator):
 
         label, objects = self._script.utilities.inferLabelFor(obj)
         if label:
+            role = args.get('role', AXObject.get_role(obj))
+            label = self._stripRoleFromNameIfNeeded(obj, label, role)
             result = [label]
             result.extend(self.voice(speech_generator.DEFAULT, obj=obj, **args))
             return result
@@ -554,8 +558,13 @@ class SpeechGenerator(speech_generator.SpeechGenerator):
 
         role = args.get('role', AXObject.get_role(obj))
         roleSoundPresentation = _settingsManager.getSetting('roleSoundPresentation')
+        soundEnabled = _settingsManager.getSetting('enableSound')
+        roleSoundIcon = None
+        if roleSoundPresentation != settings.ROLE_SOUND_PRESENTATION_SPEECH_ONLY \
+           and soundEnabled:
+            roleSoundIcon = sound_theme_manager.getManager().getRoleSoundIcon(role)
         if roleSoundPresentation == settings.ROLE_SOUND_PRESENTATION_SOUND_ONLY \
-           and _settingsManager.getSetting('enableSound'):
+           and soundEnabled and roleSoundIcon:
             if AXUtilities.is_check_box(obj) \
                or AXUtilities.is_check_menu_item(obj) \
                or AXUtilities.is_radio_button(obj) \
@@ -674,9 +683,10 @@ class SpeechGenerator(speech_generator.SpeechGenerator):
         if not _settingsManager.getSetting('enableSound'):
             return result
 
-        roleSoundIcon = sound_theme_manager.getManager().getRoleSoundIcon(role)
         if roleSoundPresentation == settings.ROLE_SOUND_PRESENTATION_SOUND_ONLY:
-            return [roleSoundIcon] if roleSoundIcon else []
+            if roleSoundIcon:
+                return [roleSoundIcon]
+            return result
 
         if not roleSoundIcon:
             return result
