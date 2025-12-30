@@ -375,6 +375,7 @@ class SpeechGenerator(speech_generator.SpeechGenerator):
             if self._script.utilities.shouldVerbalizeAllPunctuation(obj):
                 name = self._script.utilities.verbalizeAllPunctuation(name)
 
+            name = self._stripRoleFromNameIfNeeded(obj, name, role)
             result = [name]
             result.extend(self.voice(speech_generator.DEFAULT, obj=obj, **args))
             return result
@@ -423,6 +424,7 @@ class SpeechGenerator(speech_generator.SpeechGenerator):
                 name = AXObject.get_name(obj)
                 if not self._script.utilities.hasExplicitName(obj):
                     name = name.strip()
+                name = self._stripRoleFromNameIfNeeded(obj, name, role)
                 result = [name]
 
             result.extend(self.voice(speech_generator.DEFAULT, obj=obj, **args))
@@ -439,6 +441,8 @@ class SpeechGenerator(speech_generator.SpeechGenerator):
 
         label, objects = self._script.utilities.inferLabelFor(obj)
         if label:
+            role = args.get('role', AXObject.get_role(obj))
+            label = self._stripRoleFromNameIfNeeded(obj, label, role)
             result = [label]
             result.extend(self.voice(speech_generator.DEFAULT, obj=obj, **args))
             return result
