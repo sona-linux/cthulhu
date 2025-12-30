@@ -172,6 +172,9 @@ class SoundThemeManager:
 
     def _getRoleSoundCandidates(self, role):
         """Return candidate sound names for a given role."""
+        role = self._normalizeRole(role)
+        if role is None:
+            return []
         candidates = ROLE_SOUND_ALIASES.get(role, [])
         if candidates:
             return candidates
@@ -182,8 +185,18 @@ class SoundThemeManager:
 
         return []
 
+    def _normalizeRole(self, role):
+        if isinstance(role, str):
+            if role == "ROLE_SWITCH":
+                return Atspi.Role.SWITCH
+            return None
+        return role
+
     def _getRoleStateSoundCandidates(self, role, stateKey):
         """Return candidate sound names for a given role/state pair."""
+        role = self._normalizeRole(role)
+        if role is None:
+            return []
         bases = ROLE_STATE_SOUND_BASES.get(role, [])
         if not bases:
             return []
@@ -225,21 +238,18 @@ class SoundThemeManager:
         return None
 
     def _playThemeSound(self, soundName, interrupt=True, wait=False,
-                        requireModeChangeSetting=False, requireSoundSetting=False):
+                        requireSoundSetting=False):
         """Play a themed sound with optional gating and blocking.
 
         Args:
             soundName: The name of the sound file (without extension)
             interrupt: Whether to interrupt currently playing sounds
             wait: Whether to block until the sound finishes playing
-            requireModeChangeSetting: Honor enableModeChangeSound setting
             requireSoundSetting: Honor enableSound setting
 
         Returns:
             True if sound was played, False otherwise
         """
-        if requireModeChangeSetting and not _settingsManager.getSetting('enableModeChangeSound'):
-            return False
         if requireSoundSetting and not _settingsManager.getSetting('enableSound'):
             return False
 
@@ -285,8 +295,7 @@ class SoundThemeManager:
         return self._playThemeSound(
             soundName,
             interrupt=interrupt,
-            wait=wait,
-            requireModeChangeSetting=True
+            wait=wait
         )
 
     def playFocusModeSound(self):

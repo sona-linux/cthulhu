@@ -581,6 +581,15 @@ class SpeechGenerator(generator.Generator):
         result = []
         role = args.get('role', AXObject.get_role(obj))
         roleSoundPresentation = _settingsManager.getSetting('roleSoundPresentation')
+        if roleSoundPresentation == settings.ROLE_SOUND_PRESENTATION_SOUND_ONLY \
+           and _settingsManager.getSetting('enableSound'):
+            if AXUtilities.is_check_box(obj) \
+               or AXUtilities.is_check_menu_item(obj) \
+               or AXUtilities.is_radio_button(obj) \
+               or AXUtilities.is_radio_menu_item(obj) \
+               or AXUtilities.is_toggle_button(obj) \
+               or AXUtilities.is_switch(obj):
+                return []
         roleSoundIcon = None
         if roleSoundPresentation != settings.ROLE_SOUND_PRESENTATION_SPEECH_ONLY \
            and _settingsManager.getSetting('enableSound'):
@@ -627,9 +636,10 @@ class SpeechGenerator(generator.Generator):
             result.append(self.getLocalizedRoleName(obj, **args))
             result.extend(self.voice(SYSTEM, obj=obj, **args))
 
+        if roleSoundPresentation == settings.ROLE_SOUND_PRESENTATION_SOUND_ONLY:
+            return [roleSoundIcon] if roleSoundIcon else []
+
         if result and roleSoundIcon:
-            if roleSoundPresentation == settings.ROLE_SOUND_PRESENTATION_SOUND_ONLY:
-                return [roleSoundIcon]
             if roleSoundPresentation == settings.ROLE_SOUND_PRESENTATION_SOUND_AND_SPEECH:
                 return [roleSoundIcon] + result
 

@@ -4009,6 +4009,9 @@ class Utilities(script_utilities.Utilities):
         if not (obj and self.inDocumentContent(obj)):
             return super().isSwitch(obj)
 
+        if AXObject.get_role(obj) == Atspi.Role.SWITCH:
+            return True
+
         return 'switch' in self._getXMLRoles(obj)
 
     def isNonNavigableEmbeddedDocument(self, obj):

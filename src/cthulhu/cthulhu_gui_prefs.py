@@ -2004,14 +2004,8 @@ class CthulhuSetupGUI(cthulhu_gtkbuilder.GtkBuilderWrapper):
         prefs = self.prefsDict
 
         # Get widget references
-        self.enableModeChangeSoundCheckButton = self.get_widget(
-            "enableModeChangeSoundCheckButton")
         self.soundThemeCombo = self.get_widget("soundThemeCombo")
         self.roleSoundPresentationCombo = self.get_widget("roleSoundPresentationCombo")
-
-        # Set enable mode change sound checkbox
-        enabled = prefs.get("enableModeChangeSound", settings.enableModeChangeSound)
-        self.enableModeChangeSoundCheckButton.set_active(enabled)
 
         # Populate sound theme combo box
         themeManager = sound_theme_manager.getManager()
@@ -2054,19 +2048,6 @@ class CthulhuSetupGUI(cthulhu_gtkbuilder.GtkBuilderWrapper):
                 presentationIndex = index
                 break
         self.roleSoundPresentationCombo.set_active(presentationIndex)
-
-        # Update sensitivity based on checkbox
-        self._updateSoundThemeWidgetSensitivity()
-
-    def _updateSoundThemeWidgetSensitivity(self):
-        """Update sound theme combo sensitivity based on enable checkbox."""
-        enabled = self.enableModeChangeSoundCheckButton.get_active()
-        self.soundThemeCombo.set_sensitive(enabled)
-
-    def enableModeChangeSoundCheckButtonToggled(self, widget):
-        """Signal handler for the enable mode change sound checkbox."""
-        self.prefsDict["enableModeChangeSound"] = widget.get_active()
-        self._updateSoundThemeWidgetSensitivity()
 
     def soundThemeComboChanged(self, widget):
         """Signal handler for the sound theme combo box."""

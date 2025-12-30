@@ -915,11 +915,11 @@ formatting = {
         },
         Atspi.Role.CHECK_BOX: {
             'focused': 'checkedState',
-            'unfocused': 'roleName + checkedState + required + invalid + availability',
+            'unfocused': 'checkedState + required + invalid + availability',
         },
         Atspi.Role.CHECK_MENU_ITEM: {
             'focused': 'checkedState',
-            'unfocused': 'roleName + checkedState + availability + positionInSet',
+            'unfocused': 'checkedState + availability + positionInSet',
         },
         Atspi.Role.COMBO_BOX: {
             'focused': 'expandableState',
@@ -970,11 +970,11 @@ formatting = {
         },
         Atspi.Role.RADIO_BUTTON: {
             'focused': 'radioState',
-            'unfocused': 'roleName + radioState + availability + positionInSet',
+            'unfocused': 'radioState + availability + positionInSet',
         },
         Atspi.Role.RADIO_MENU_ITEM: {
             'focused': 'radioState',
-            'unfocused': 'roleName + checkedState + availability + positionInSet',
+            'unfocused': 'checkedState + availability + positionInSet',
         },
         Atspi.Role.SCROLL_BAR: {
             'focused': 'percentage',
@@ -994,7 +994,7 @@ formatting = {
         },
         'ROLE_SWITCH': {
             'focused': 'switchState',
-            'unfocused': 'roleName + switchState + availability',
+            'unfocused': 'switchState + availability',
         },
         Atspi.Role.TABLE_CELL: {
             'focused': 'expandableState',
@@ -1008,7 +1008,7 @@ formatting = {
         },
         Atspi.Role.TOGGLE_BUTTON: {
             'focused': 'expandableState or toggleState',
-            'unfocused': 'roleName + (expandableState or toggleState) + availability',
+            'unfocused': '(expandableState or toggleState) + availability',
         },
         Atspi.Role.TREE_ITEM: {
             'focused': 'expandableState',

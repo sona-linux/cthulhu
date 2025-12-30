@@ -929,11 +929,6 @@ USE_CARET_NAVIGATION = _("Control caret navigation")
 # of a checkbox in which users can indicate their default preference.
 USE_STRUCTURAL_NAVIGATION = _("Enable _structural navigation")
 
-# Translators: This is the label for a checkbox in the preferences dialog.
-# When enabled, Cthulhu will play sounds when switching between browse mode
-# and focus mode in web content.
-ENABLE_MODE_CHANGE_SOUND = _("Play sounds when switching between _browse and focus modes")
-
 # Translators: This is the label for a combo box in the preferences dialog
 # where users can select a sound theme. A sound theme is a collection of
 # audio files that Cthulhu plays for various events.

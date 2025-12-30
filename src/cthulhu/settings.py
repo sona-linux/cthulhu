@@ -80,7 +80,6 @@ userCustomizableSettings = [
     "playSoundForValue",
     "roleSoundPresentation",
     "soundTheme",
-    "enableModeChangeSound",
     "verbalizePunctuationStyle",
     "presentToolTips",
     "sayAllStyle",
@@ -322,7 +321,6 @@ playSoundForPositionInSet = False
 playSoundForValue = False
 roleSoundPresentation = ROLE_SOUND_PRESENTATION_SOUND_AND_SPEECH
 soundTheme = "default"
-enableModeChangeSound = True
 
 # Keyboard and Echo
 keyboardLayout               = GENERAL_KEYBOARD_LAYOUT_DESKTOP

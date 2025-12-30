@@ -1429,6 +1429,8 @@ class Script(default.Script):
             return None
 
         role = AXObject.get_role(obj)
+        if self.utilities.isSwitch(obj):
+            role = Atspi.Role.SWITCH
         manager = sound_theme_manager.getManager()
         icon = manager.getRoleSoundIcon(role)
         if icon:
