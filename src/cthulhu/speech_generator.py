@@ -710,8 +710,8 @@ class SpeechGenerator(generator.Generator):
         if not result:
             return result
 
-        if _settingsManager.getSetting('roleSoundPresentation') \
-                == settings.ROLE_SOUND_PRESENTATION_SPEECH_ONLY:
+        roleSoundPresentation = _settingsManager.getSetting('roleSoundPresentation')
+        if roleSoundPresentation == settings.ROLE_SOUND_PRESENTATION_SPEECH_ONLY:
             return result
 
         if not _settingsManager.getSetting('enableSound'):
@@ -720,6 +720,9 @@ class SpeechGenerator(generator.Generator):
         icon = sound_theme_manager.getManager().getRoleStateSoundIcon(role, stateKey)
         if not icon:
             return result
+
+        if roleSoundPresentation == settings.ROLE_SOUND_PRESENTATION_SOUND_ONLY:
+            return [icon]
 
         return [icon] + result
 

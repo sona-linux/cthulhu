@@ -59,6 +59,7 @@ ROLE_SOUND_ALIASES = {
     Atspi.Role.TOGGLE_BUTTON: ["toggle_button", "button"],
     Atspi.Role.RADIO_BUTTON: ["radio_button", "radio"],
     Atspi.Role.CHECK_BOX: ["checkbox", "check_box"],
+    Atspi.Role.COMBO_BOX: ["combobox", "combo_box"],
 }
 
 ROLE_STATE_SOUND_BASES = {
