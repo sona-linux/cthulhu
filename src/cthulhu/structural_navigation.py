@@ -806,14 +806,26 @@ class StructuralNavigation:
             self.clearCache()
             self._inModalDialog = inModalDialog
 
+        def filterZombies(matchList):
+            if not matchList:
+                return []
+            return [match for match in matchList if not self._script.utilities.isZombie(match)]
+
         document = self._script.utilities.documentFrame()
         cache = self._objectCache.get(hash(document), {})
         key = f"{structuralNavigationObject.objType}:{arg}"
         matches = cache.get(key, [])
         if matches:
-            tokens = ["STRUCTURAL NAVIGATION: Returning", len(matches), "matches from cache"]
+            matches = filterZombies(matches)
+            if matches:
+                tokens = ["STRUCTURAL NAVIGATION: Returning", len(matches), "matches from cache"]
+                debug.printTokens(debug.LEVEL_INFO, tokens, True)
+                return matches.copy()
+
+            tokens = ["STRUCTURAL NAVIGATION: Cached matches are zombies; refreshing"]
             debug.printTokens(debug.LEVEL_INFO, tokens, True)
-            return matches.copy()
+            cache.pop(key, None)
+            self._objectCache[hash(document)] = cache
 
         if structuralNavigationObject.getter:
             matches = structuralNavigationObject.getter(document, arg)
@@ -834,6 +846,7 @@ class StructuralNavigation:
                       "objects outside of modal dialog", modalDialog]
             debug.printTokens(debug.LEVEL_INFO, tokens, True)
 
+        matches = filterZombies(matches)
         rv = matches.copy()
         cache[key] = matches
         self._objectCache[hash(document)] = cache
@@ -898,6 +911,8 @@ class StructuralNavigation:
 
         def _isValidMatch(obj):
             if AXObject.is_dead(obj):
+                return False
+            if self._script.utilities.isZombie(obj):
                 return False
             if self._script.utilities.isHidden(obj) or self._script.utilities.isEmpty(obj):
                 return False

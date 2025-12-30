@@ -39,6 +39,8 @@ from . import debug
 from . import logger
 from . import settings
 from . import speech_generator
+from . import sound
+from .sound_generator import Icon
 from .speechserver import VoiceFamily
 
 from .acss import ACSS
@@ -240,7 +242,7 @@ def speak(content, acss=None, interrupt=True):
                 return
 
     validTypes = (str, list, speech_generator.Pause,
-                  speech_generator.LineBreak, ACSS)
+                  speech_generator.LineBreak, ACSS, Icon)
     error = "SPEECH: bad content sent to speak(): '%s'"
     if not isinstance(content, validTypes):
         debug.printMessage(debug.LEVEL_INFO, error % content, True)
@@ -277,6 +279,14 @@ def speak(content, acss=None, interrupt=True):
         elif isinstance(element, str):
             if len(element):
                 toSpeak.append(element)
+        elif isinstance(element, Icon):
+            if toSpeak:
+                string = " ".join(toSpeak)
+                _speak(string, activeVoice, interrupt)
+                toSpeak = []
+            if element.isValid():
+                player = sound.getPlayer()
+                player.play(element, interrupt=False)
         elif toSpeak:
             newVoice = ACSS(acss)
             newItemsToSpeak = []

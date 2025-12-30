@@ -38,6 +38,8 @@ import gi
 gi.require_version('Gtk', '3.0')
 from gi.repository import GObject
 from gi.repository import Gtk
+from gi.repository import Gdk
+from gi.repository import Gdk
 
 from . import cmdnames
 from . import debug
@@ -275,16 +277,20 @@ class NotificationPresenter:
 class NotificationListGUI:
     """The dialog containing the notifications list."""
 
+    RESPONSE_COPY = 1
+
     def __init__(self, script, title, column_headers, rows):
         self._script = script
         self._model = None
+        self._tree = None
         self._gui = self._create_dialog(title, column_headers, rows)
 
     def _create_dialog(self, title, column_headers, rows):
         dialog = Gtk.Dialog(title,
                             None,
                             Gtk.DialogFlags.MODAL,
-                            (Gtk.STOCK_CLEAR, Gtk.ResponseType.APPLY,
+                            (Gtk.STOCK_COPY, self.RESPONSE_COPY,
+                             Gtk.STOCK_CLEAR, Gtk.ResponseType.APPLY,
                              Gtk.STOCK_CLOSE, Gtk.ResponseType.CLOSE))
         dialog.set_default_size(600, 400)
 
@@ -315,6 +321,11 @@ class NotificationListGUI:
                 self._model.set_value(row_iter, i, cell)
 
         tree.set_model(self._model)
+        selection = tree.get_selection()
+        selection.set_mode(Gtk.SelectionMode.SINGLE)
+        if self._model.iter_n_children(None) > 0:
+            selection.select_path(0)
+        self._tree = tree
         dialog.connect("response", self.on_response)
         return dialog
 
@@ -323,6 +334,10 @@ class NotificationListGUI:
 
         if response == Gtk.ResponseType.CLOSE:
             self._gui.destroy()
+            return
+
+        if response == self.RESPONSE_COPY:
+            self._copy_selected_notification()
             return
 
         if response == Gtk.ResponseType.APPLY and self._model is not None:
@@ -336,10 +351,39 @@ class NotificationListGUI:
         """Shows the notifications list dialog."""
 
         self._gui.show_all()
-        time_stamp = cthulhu_state.lastInputEvent.timestamp
-        if time_stamp == 0:
-            time_stamp = Gtk.get_current_event_time()
-        self._gui.present_with_time(time_stamp)
+        time_stamp = Gtk.get_current_event_time()
+        if not time_stamp or time_stamp > 0xFFFFFFFF:
+            time_stamp = Gdk.CURRENT_TIME
+        self._gui.present_with_time(int(time_stamp))
+
+    def _copy_selected_notification(self):
+        if self._model is None or self._tree is None:
+            return
+
+        selection = self._tree.get_selection()
+        model, paths = selection.get_selected_rows()
+        if not paths and self._model.iter_n_children(None) > 0:
+            selection.select_path(0)
+            model, paths = selection.get_selected_rows()
+
+        if not paths:
+            return
+
+        iter_for_path = model.get_iter(paths[0])
+        if iter_for_path is None:
+            return
+
+        message = model.get_value(iter_for_path, 0)
+        timestamp = model.get_value(iter_for_path, 1)
+        if timestamp:
+            text = f"{message}\t{timestamp}"
+        else:
+            text = f"{message}"
+
+        clipboard = Gtk.Clipboard.get(Gdk.SELECTION_CLIPBOARD)
+        clipboard.set_text(text, -1)
+        clipboard.store()
+        self._script.presentMessage(messages.CLIPBOARD_COPIED_FULL)
 
 _presenter = None
 def getPresenter():

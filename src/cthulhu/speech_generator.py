@@ -49,6 +49,7 @@ from . import messages
 from . import object_properties
 from . import settings
 from . import settings_manager
+from . import sound_theme_manager
 from . import speech
 from . import text_attribute_names
 from .ax_object import AXObject
@@ -579,6 +580,20 @@ class SpeechGenerator(generator.Generator):
 
         result = []
         role = args.get('role', AXObject.get_role(obj))
+        roleSoundPresentation = _settingsManager.getSetting('roleSoundPresentation')
+        if roleSoundPresentation == settings.ROLE_SOUND_PRESENTATION_SOUND_ONLY \
+           and _settingsManager.getSetting('enableSound'):
+            if AXUtilities.is_check_box(obj) \
+               or AXUtilities.is_check_menu_item(obj) \
+               or AXUtilities.is_radio_button(obj) \
+               or AXUtilities.is_radio_menu_item(obj) \
+               or AXUtilities.is_toggle_button(obj) \
+               or AXUtilities.is_switch(obj):
+                return []
+        roleSoundIcon = None
+        if roleSoundPresentation != settings.ROLE_SOUND_PRESENTATION_SPEECH_ONLY \
+           and _settingsManager.getSetting('enableSound'):
+            roleSoundIcon = sound_theme_manager.getManager().getRoleSoundIcon(role)
 
         doNotPresent = [Atspi.Role.UNKNOWN,
                         Atspi.Role.REDUNDANT_OBJECT,
@@ -620,6 +635,14 @@ class SpeechGenerator(generator.Generator):
         if role not in doNotPresent and not result:
             result.append(self.getLocalizedRoleName(obj, **args))
             result.extend(self.voice(SYSTEM, obj=obj, **args))
+
+        if roleSoundPresentation == settings.ROLE_SOUND_PRESENTATION_SOUND_ONLY:
+            return [roleSoundIcon] if roleSoundIcon else []
+
+        if result and roleSoundIcon:
+            if roleSoundPresentation == settings.ROLE_SOUND_PRESENTATION_SOUND_AND_SPEECH:
+                return [roleSoundIcon] + result
+
         return result
 
     def getRoleName(self, obj, **args):
@@ -693,6 +716,26 @@ class SpeechGenerator(generator.Generator):
     #                                                                   #
     #####################################################################
 
+    def _applyStateSound(self, result, role, stateKey):
+        if not result:
+            return result
+
+        roleSoundPresentation = _settingsManager.getSetting('roleSoundPresentation')
+        if roleSoundPresentation == settings.ROLE_SOUND_PRESENTATION_SPEECH_ONLY:
+            return result
+
+        if not _settingsManager.getSetting('enableSound'):
+            return result
+
+        icon = sound_theme_manager.getManager().getRoleStateSoundIcon(role, stateKey)
+        if not icon:
+            return result
+
+        if roleSoundPresentation == settings.ROLE_SOUND_PRESENTATION_SOUND_ONLY:
+            return [icon]
+
+        return [icon] + result
+
     def _generateCheckedState(self, obj, **args):
         """Returns an array of strings for use by speech and braille that
         represent the checked state of the object.  This is typically
@@ -705,6 +748,16 @@ class SpeechGenerator(generator.Generator):
         result = generator.Generator._generateCheckedState(self, obj, **args)
         if result:
             result.extend(self.voice(STATE, obj=obj, **args))
+            role = args.get('role', AXObject.get_role(obj))
+            if AXUtilities.is_checkable(obj) or AXUtilities.is_check_menu_item(obj):
+                role = Atspi.Role.CHECK_BOX
+            if AXUtilities.is_indeterminate(obj):
+                stateKey = "mixed"
+            elif AXUtilities.is_checked(obj):
+                stateKey = "checked"
+            else:
+                stateKey = "unchecked"
+            result = self._applyStateSound(result, role, stateKey)
         return result
 
     def _generateExpandableState(self, obj, **args):
@@ -742,6 +795,11 @@ class SpeechGenerator(generator.Generator):
             _generateMenuItemCheckedState(self, obj, **args)
         if result:
             result.extend(self.voice(STATE, obj=obj, **args))
+            result = self._applyStateSound(
+                result,
+                Atspi.Role.CHECK_MENU_ITEM,
+                "checked"
+            )
         return result
 
     def _generateMultiselectableState(self, obj, **args):
@@ -770,6 +828,9 @@ class SpeechGenerator(generator.Generator):
         result = generator.Generator._generateRadioState(self, obj, **args)
         if result:
             result.extend(self.voice(STATE, obj=obj, **args))
+            stateKey = "checked" if AXUtilities.is_checked(obj) else "unchecked"
+            role = args.get('role', AXObject.get_role(obj))
+            result = self._applyStateSound(result, role, stateKey)
         return result
 
     def _generateSwitchState(self, obj, **args):
@@ -780,6 +841,10 @@ class SpeechGenerator(generator.Generator):
         result = generator.Generator._generateSwitchState(self, obj, **args)
         if result:
             result.extend(self.voice(STATE, obj=obj, **args))
+            stateKey = "checked" if (AXUtilities.is_checked(obj) or AXUtilities.is_pressed(obj)) \
+                else "unchecked"
+            role = args.get('role', AXObject.get_role(obj))
+            result = self._applyStateSound(result, role, stateKey)
         return result
 
     def _generateToggleState(self, obj, **args):
@@ -794,6 +859,10 @@ class SpeechGenerator(generator.Generator):
         result = generator.Generator._generateToggleState(self, obj, **args)
         if result:
             result.extend(self.voice(STATE, obj=obj, **args))
+            stateKey = "checked" if (AXUtilities.is_checked(obj) or AXUtilities.is_pressed(obj)) \
+                else "unchecked"
+            role = args.get('role', AXObject.get_role(obj))
+            result = self._applyStateSound(result, role, stateKey)
         return result
 
     #####################################################################

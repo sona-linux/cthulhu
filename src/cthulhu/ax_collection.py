@@ -29,6 +29,7 @@ __date__      = "$Date$"
 __copyright__ = "Copyright (c) 2023 Igalia, S.L."
 __license__   = "LGPL"
 
+from typing import Optional
 import time
 
 import gi
@@ -48,15 +49,15 @@ class AXCollection:
     # pylint: disable=R0913,R0914
     @staticmethod
     def create_match_rule(
-        states: list[str] | None = None,
+        states: Optional[list[str]] = None,
         state_match_type: Atspi.CollectionMatchType = Atspi.CollectionMatchType.ALL,
-        attributes: list[str] | None = None,
+        attributes: Optional[list[str]] = None,
         attribute_match_type: Atspi.CollectionMatchType = Atspi.CollectionMatchType.ALL,
-        roles: list[str] | None = None,
+        roles: Optional[list[str]] = None,
         role_match_type: Atspi.CollectionMatchType = Atspi.CollectionMatchType.ALL,
-        interfaces: list[str] | None = None,
+        interfaces: Optional[list[str]] = None,
         interface_match_type: Atspi.CollectionMatchType = Atspi.CollectionMatchType.ALL,
-        invert: bool = False) -> Atspi.MatchRule | None:
+        invert: bool = False) -> Optional[Atspi.MatchRule]:
         """Creates a match rule based on the supplied criteria."""
 
         if states is None:
@@ -136,7 +137,7 @@ class AXCollection:
         obj: Atspi.Accessible,
         rule: Atspi.MatchRule,
         order: Atspi.CollectionSortOrder = Atspi.CollectionSortOrder.CANONICAL
-    ) -> Atspi.Accessible | None:
+    ) -> Optional[Atspi.Accessible]:
         """Returns the first object matching the specified rule."""
 
         if not AXObject.supports_collection(obj):

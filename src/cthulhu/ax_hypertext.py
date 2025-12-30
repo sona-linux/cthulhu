@@ -32,6 +32,7 @@ __date__      = "$Date$"
 __copyright__ = "Copyright (c) 2024 Igalia, S.L."
 __license__   = "LGPL"
 
+from typing import Optional
 import os
 import re
 from urllib.parse import urlparse
@@ -66,7 +67,7 @@ class AXHypertext:
         return count
 
     @staticmethod
-    def _get_link_at_index(obj: Atspi.Accessible, index: int) -> Atspi.Hyperlink | None:
+    def _get_link_at_index(obj: Atspi.Accessible, index: int) -> Optional[Atspi.Hyperlink]:
         """Returns the hyperlink object at the specified index."""
 
         if not AXObject.supports_hypertext(obj):
@@ -202,7 +203,7 @@ class AXHypertext:
         return basename
 
     @staticmethod
-    def find_child_at_offset(obj: Atspi.Accessible, offset: int) -> Atspi.Accessible | None:
+    def find_child_at_offset(obj: Atspi.Accessible, offset: int) -> Optional[Atspi.Accessible]:
         """Attempts to correct for off-by-one brokenness in implementations"""
 
         if child := AXHypertext.get_child_at_offset(obj, offset):
@@ -227,7 +228,7 @@ class AXHypertext:
         return None
 
     @staticmethod
-    def get_child_at_offset(obj: Atspi.Accessible, offset: int) -> Atspi.Accessible | None:
+    def get_child_at_offset(obj: Atspi.Accessible, offset: int) -> Optional[Atspi.Accessible]:
         """Returns the embedded-object child of obj at the specified offset."""
 
         if not AXObject.supports_hypertext(obj):

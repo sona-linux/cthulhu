@@ -225,7 +225,7 @@ subdir('PluginName')
 - Community: IRC #stormux on irc.stormux.org
 
 ### Key Dependencies
-- Python 3.10+, pygobject-3.0, pluggy, gtk+-3.0
+- Python 3.9+, pygobject-3.0, pluggy, gtk+-3.0
 - AT-SPI2, ATK for accessibility
 - Optional: BrlTTY/BrlAPI (braille), Speech Dispatcher, liblouis, GStreamer
 

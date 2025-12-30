@@ -78,8 +78,8 @@ userCustomizableSettings = [
     "playSoundForState",
     "playSoundForPositionInSet",
     "playSoundForValue",
+    "roleSoundPresentation",
     "soundTheme",
-    "enableModeChangeSound",
     "verbalizePunctuationStyle",
     "presentToolTips",
     "sayAllStyle",
@@ -210,6 +210,7 @@ CHAT_SPEAK_FOCUSED_CHANNEL = 2
 
 # AI Assistant constants - simplified to providers that don't need complex API key management
 AI_PROVIDER_CLAUDE_CODE = "claude_code"
+AI_PROVIDER_CODEX = "codex"
 AI_PROVIDER_GEMINI = "gemini" 
 AI_PROVIDER_OLLAMA = "ollama"
 
@@ -308,14 +309,18 @@ textAttributesBrailleIndicator = BRAILLE_UNDERLINE_NONE
 brailleVerbosityLevel          = VERBOSITY_LEVEL_VERBOSE
 
 # Sound
+ROLE_SOUND_PRESENTATION_SOUND_AND_SPEECH = "sound_and_speech"
+ROLE_SOUND_PRESENTATION_SPEECH_ONLY = "speech_only"
+ROLE_SOUND_PRESENTATION_SOUND_ONLY = "sound_only"
+
 enableSound = True
 soundVolume = 0.5
 playSoundForRole = False
 playSoundForState = False
 playSoundForPositionInSet = False
 playSoundForValue = False
+roleSoundPresentation = ROLE_SOUND_PRESENTATION_SOUND_AND_SPEECH
 soundTheme = "default"
-enableModeChangeSound = True
 
 # Keyboard and Echo
 keyboardLayout               = GENERAL_KEYBOARD_LAYOUT_DESKTOP

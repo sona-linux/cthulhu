@@ -17,6 +17,7 @@ falls off the end, it may be added again later.
 
 from __future__ import annotations
 
+from typing import Optional
 import threading
 from collections import deque
 
@@ -76,7 +77,7 @@ def is_capture_paused() -> bool:
         return _pauseCount > 0
 
 
-def add(text: str | None, source: str = "") -> bool:
+def add(text: Optional[str], source: str = "") -> bool:
     """Add text to speech history if it's not already present.
 
     Returns True if the item was added; False otherwise.
@@ -141,7 +142,7 @@ def get_items() -> list[str]:
         return list(_historyItems)
 
 
-def remove(text: str | None) -> bool:
+def remove(text: Optional[str]) -> bool:
     """Remove an item from the history (if present)."""
     if text is None:
         return False

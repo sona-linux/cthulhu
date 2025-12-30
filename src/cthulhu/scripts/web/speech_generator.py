@@ -43,6 +43,7 @@ from cthulhu import object_properties
 from cthulhu import cthulhu_state
 from cthulhu import settings
 from cthulhu import settings_manager
+from cthulhu import sound_theme_manager
 from cthulhu import speech_generator
 from cthulhu.ax_object import AXObject
 from cthulhu.ax_text import AXText
@@ -550,9 +551,18 @@ class SpeechGenerator(speech_generator.SpeechGenerator):
         if roledescription:
             result = [roledescription]
             result.extend(self.voice(speech_generator.SYSTEM, obj=obj, **args))
-            return result
 
         role = args.get('role', AXObject.get_role(obj))
+        roleSoundPresentation = _settingsManager.getSetting('roleSoundPresentation')
+        if roleSoundPresentation == settings.ROLE_SOUND_PRESENTATION_SOUND_ONLY \
+           and _settingsManager.getSetting('enableSound'):
+            if AXUtilities.is_check_box(obj) \
+               or AXUtilities.is_check_menu_item(obj) \
+               or AXUtilities.is_radio_button(obj) \
+               or AXUtilities.is_radio_menu_item(obj) \
+               or AXUtilities.is_toggle_button(obj) \
+               or AXUtilities.is_switch(obj):
+                return []
         enabled, disabled = self._getEnabledAndDisabledContextRoles()
         if role in disabled:
             return []
@@ -656,7 +666,22 @@ class SpeechGenerator(speech_generator.SpeechGenerator):
             and (index == total - 1 or AXObject.get_name(obj) == AXObject.get_name(ancestor)):
             result.extend(self._generateRoleName(ancestor))
 
-        return result
+        if not result:
+            return result
+
+        if roleSoundPresentation == settings.ROLE_SOUND_PRESENTATION_SPEECH_ONLY:
+            return result
+        if not _settingsManager.getSetting('enableSound'):
+            return result
+
+        roleSoundIcon = sound_theme_manager.getManager().getRoleSoundIcon(role)
+        if roleSoundPresentation == settings.ROLE_SOUND_PRESENTATION_SOUND_ONLY:
+            return [roleSoundIcon] if roleSoundIcon else []
+
+        if not roleSoundIcon:
+            return result
+
+        return [roleSoundIcon] + result
 
     def _generatePageSummary(self, obj, **args):
         if not self._script.utilities.inDocumentContent(obj):

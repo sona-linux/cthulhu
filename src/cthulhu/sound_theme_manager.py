@@ -38,6 +38,7 @@ __license__ = "LGPL"
 import os
 
 from gi.repository import GLib
+from gi.repository import Atspi
 
 from . import debug
 from . import settings_manager
@@ -47,9 +48,34 @@ from .sound_generator import Icon
 _settingsManager = settings_manager.getManager()
 
 # Sound event constants - add new events here for easy extensibility
-SOUND_FOCUS_MODE = "editbox"
+SOUND_FOCUS_MODE = "focus_mode"
 SOUND_BROWSE_MODE = "browse_mode"
 SOUND_BUTTON = "button"
+SOUND_START = "start"
+SOUND_STOP = "stop"
+
+ROLE_SOUND_ALIASES = {
+    Atspi.Role.PUSH_BUTTON: ["button", "push_button"],
+    Atspi.Role.TOGGLE_BUTTON: ["toggle_button", "button"],
+    Atspi.Role.RADIO_BUTTON: ["radio_button", "radio"],
+    Atspi.Role.CHECK_BOX: ["checkbox", "check_box"],
+    Atspi.Role.COMBO_BOX: ["combobox", "combo_box"],
+}
+
+ROLE_STATE_SOUND_BASES = {
+    Atspi.Role.CHECK_BOX: ["checkbox", "check_box"],
+    Atspi.Role.CHECK_MENU_ITEM: ["checkbox", "check_box"],
+    Atspi.Role.RADIO_BUTTON: ["radiobutton", "radio_button"],
+    Atspi.Role.RADIO_MENU_ITEM: ["radiobutton", "radio_button"],
+    Atspi.Role.TOGGLE_BUTTON: ["togglebutton", "toggle_button"],
+    Atspi.Role.SWITCH: ["switch"],
+}
+
+STATE_SOUND_SUFFIXES = {
+    "checked": ["checked", "on", "pressed", "selected"],
+    "unchecked": ["unchecked", "off", "not_pressed", "unselected"],
+    "mixed": ["mixed", "partially_checked", "indeterminate"],
+}
 
 # Special theme name for no sounds
 THEME_NONE = "none"
@@ -144,17 +170,87 @@ class SoundThemeManager:
 
         return None
 
-    def playSound(self, soundName, interrupt=True):
-        """Play a sound from the current theme if enabled.
+    def _getRoleSoundCandidates(self, role):
+        """Return candidate sound names for a given role."""
+        role = self._normalizeRole(role)
+        if role is None:
+            return []
+        candidates = ROLE_SOUND_ALIASES.get(role, [])
+        if candidates:
+            return candidates
+
+        roleName = Atspi.role_get_name(role)
+        if roleName:
+            return [roleName.replace(' ', '_')]
+
+        return []
+
+    def _normalizeRole(self, role):
+        if isinstance(role, str):
+            if role == "ROLE_SWITCH":
+                return Atspi.Role.SWITCH
+            return None
+        return role
+
+    def _getRoleStateSoundCandidates(self, role, stateKey):
+        """Return candidate sound names for a given role/state pair."""
+        role = self._normalizeRole(role)
+        if role is None:
+            return []
+        bases = ROLE_STATE_SOUND_BASES.get(role, [])
+        if not bases:
+            return []
+
+        suffixes = STATE_SOUND_SUFFIXES.get(stateKey, [])
+        if not suffixes:
+            return []
+
+        candidates = []
+        for base in bases:
+            for suffix in suffixes:
+                candidates.append(f"{base}_{suffix}")
+        return candidates
+
+    def getRoleSoundIcon(self, role, themeName=None):
+        """Return an Icon for the role sound from the current theme, if any."""
+        themeName = themeName or _settingsManager.getSetting('soundTheme') or 'default'
+        if themeName == THEME_NONE:
+            return None
+
+        for candidate in self._getRoleSoundCandidates(role):
+            soundPath = self.getSoundPath(themeName, candidate)
+            if soundPath:
+                return Icon(os.path.dirname(soundPath), os.path.basename(soundPath))
+
+        return None
+
+    def getRoleStateSoundIcon(self, role, stateKey, themeName=None):
+        """Return an Icon for the role/state sound from the current theme, if any."""
+        themeName = themeName or _settingsManager.getSetting('soundTheme') or 'default'
+        if themeName == THEME_NONE:
+            return None
+
+        for candidate in self._getRoleStateSoundCandidates(role, stateKey):
+            soundPath = self.getSoundPath(themeName, candidate)
+            if soundPath:
+                return Icon(os.path.dirname(soundPath), os.path.basename(soundPath))
+
+        return None
+
+    def _playThemeSound(self, soundName, interrupt=True, wait=False,
+                        requireSoundSetting=False):
+        """Play a themed sound with optional gating and blocking.
 
         Args:
             soundName: The name of the sound file (without extension)
             interrupt: Whether to interrupt currently playing sounds
+            wait: Whether to block until the sound finishes playing
+            requireSoundSetting: Honor enableSound setting
 
         Returns:
             True if sound was played, False otherwise
         """
-        if not _settingsManager.getSetting('enableModeChangeSound'):
+        if requireSoundSetting and not _settingsManager.getSetting('enableSound'):
             return False
 
         themeName = _settingsManager.getSetting('soundTheme')
@@ -175,6 +271,8 @@ class SoundThemeManager:
             icon = Icon(os.path.dirname(soundPath), os.path.basename(soundPath))
             if icon.isValid():
                 player = sound.getPlayer()
+                if wait and hasattr(player, "playAndWait"):
+                    return player.playAndWait(icon, interrupt=interrupt)
                 player.play(icon, interrupt=interrupt)
                 return True
         except Exception as e:
@@ -182,6 +280,23 @@ class SoundThemeManager:
             debug.printTokens(debug.LEVEL_INFO, tokens, True)
 
         return False
+
+    def playSound(self, soundName, interrupt=True, wait=False):
+        """Play a sound from the current theme if enabled.
+
+        Args:
+            soundName: The name of the sound file (without extension)
+            interrupt: Whether to interrupt currently playing sounds
+            wait: Whether to block until the sound finishes playing
+
+        Returns:
+            True if sound was played, False otherwise
+        """
+        return self._playThemeSound(
+            soundName,
+            interrupt=interrupt,
+            wait=wait
+        )
 
     def playFocusModeSound(self):
         """Play sound for entering focus mode."""
@@ -194,6 +309,24 @@ class SoundThemeManager:
     def playButtonSound(self):
         """Play sound for button focus (future use)."""
         return self.playSound(SOUND_BUTTON)
+
+    def playStartSound(self, wait=False):
+        """Play sound for application startup."""
+        return self._playThemeSound(
+            SOUND_START,
+            interrupt=True,
+            wait=wait,
+            requireSoundSetting=True
+        )
+
+    def playStopSound(self, wait=False):
+        """Play sound for application shutdown."""
+        return self._playThemeSound(
+            SOUND_STOP,
+            interrupt=True,
+            wait=wait,
+            requireSoundSetting=True
+        )
 
 
 _manager = None

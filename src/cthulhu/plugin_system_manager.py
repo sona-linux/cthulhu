@@ -12,6 +12,7 @@ import os
 import inspect
 import importlib.util
 import logging
+import configparser
 from enum import IntEnum
 
 # Import pluggy if available
@@ -28,6 +29,12 @@ PLUGIN_DEBUG = True
 logger = logging.getLogger(__name__)
 if PLUGIN_DEBUG:
     logger.setLevel(logging.DEBUG)
+
+_manager = None
+
+def getManager():
+    """Return the shared PluginSystemManager instance."""
+    return _manager
 
 class PluginType(IntEnum):
     """Types of plugins we support."""
@@ -78,8 +85,10 @@ class PluginSystemManager:
     """Cthulhu Plugin Manager using pluggy."""
 
     def __init__(self, app):
+        global _manager
         self.app = app
         logger.info("Initializing PluginSystemManager")
+        _manager = self
 
         # Initialize plugin manager
         if PLUGGY_AVAILABLE:
@@ -378,15 +387,38 @@ class PluginSystemManager:
 
         if os.path.isfile(metadata_file):
             try:
-                with open(metadata_file, 'r') as f:
-                    for line in f:
-                        line = line.strip()
-                        if not line or line.startswith('#'):
-                            continue
+                with open(metadata_file, 'r', encoding='utf-8') as f:
+                    contents = f.read()
 
-                        if '=' in line:
-                            key, value = line.split('=', 1)
-                            metadata[key.strip()] = value.strip()
+                has_section_header = False
+                for line in contents.splitlines():
+                    stripped = line.strip()
+                    if not stripped or stripped.startswith('#') or stripped.startswith(';'):
+                        continue
+                    if stripped.startswith('[') and stripped.endswith(']'):
+                        has_section_header = True
+                        break
+
+                if has_section_header:
+                    parser = configparser.ConfigParser()
+                    try:
+                        parser.read_string(contents)
+                        if parser.sections():
+                            for section in parser.sections():
+                                for key, value in parser[section].items():
+                                    metadata[key.strip().lower()] = value.strip()
+                            return metadata
+                    except configparser.Error as e:
+                        logger.warning(f"Plugin metadata INI parse failed for {metadata_file}: {e}")
+
+                for line in contents.splitlines():
+                    line = line.strip()
+                    if not line or line.startswith('#') or line.startswith(';') or line.startswith('['):
+                        continue
+
+                    if '=' in line:
+                        key, value = line.split('=', 1)
+                        metadata[key.strip().lower()] = value.strip()
             except Exception as e:
                 logger.error(f"Error loading plugin metadata: {e}")
 

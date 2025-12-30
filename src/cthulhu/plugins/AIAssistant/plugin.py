@@ -204,6 +204,11 @@ class AIAssistant(Plugin):
             result = self._check_claude_code_availability()
             logger.info(f"Claude Code availability check result: {result}")
             return result
+        elif self._provider_type == settings.AI_PROVIDER_CODEX:
+            logger.info("Checking Codex CLI availability")
+            result = self._check_codex_availability()
+            logger.info(f"Codex CLI availability check result: {result}")
+            return result
         elif self._provider_type == settings.AI_PROVIDER_GEMINI:
             logger.info("Checking Gemini API key")
             if not self._api_key:
@@ -258,12 +263,43 @@ class AIAssistant(Plugin):
         except Exception as e:
             logger.warning(f"Claude Code CLI not available: {e}")
             return False
+
+    def _check_codex_availability(self):
+        """Check if Codex CLI is available."""
+        try:
+            import subprocess
+            import shutil
+
+            codex_path = shutil.which('codex')
+            if not codex_path and os.path.isfile('/usr/bin/codex'):
+                codex_path = '/usr/bin/codex'
+
+            if not codex_path:
+                logger.warning("Codex CLI not found in PATH")
+                return False
+
+            result = subprocess.run([codex_path, '--version'],
+                                   capture_output=True, text=True, timeout=5)
+            if result.returncode == 0:
+                logger.info("Codex CLI is available")
+                return True
+            else:
+                logger.warning(f"Codex CLI not responding: {result.stderr}")
+                return False
+        except subprocess.TimeoutExpired:
+            logger.warning("Codex CLI timeout")
+            return False
+        except Exception as e:
+            logger.warning(f"Codex CLI not available: {e}")
+            return False
             
     def _initialize_ai_provider(self):
         """Initialize the AI provider based on settings."""
         try:
             if self._provider_type == settings.AI_PROVIDER_CLAUDE_CODE:
                 self._ai_provider = create_provider("claude_code")
+            elif self._provider_type == settings.AI_PROVIDER_CODEX:
+                self._ai_provider = create_provider("codex")
             elif self._provider_type == settings.AI_PROVIDER_OLLAMA:
                 self._ai_provider = create_provider("ollama", model=self._ollama_model, base_url=self._ollama_endpoint)
             elif self._provider_type == settings.AI_PROVIDER_GEMINI:

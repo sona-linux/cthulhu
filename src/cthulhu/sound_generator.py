@@ -371,6 +371,11 @@ class SoundGenerator(generator.Generator):
             return []
 
         role = args.get('role', AXObject.get_role(obj))
+        if isinstance(role, str):
+            if role == "ROLE_SWITCH":
+                role = Atspi.Role.SWITCH
+            else:
+                return []
         filename = Atspi.role_get_name(role).replace(' ', '_')
         result = self._convertFilenameToIcon(filename)
         if result:

@@ -57,6 +57,7 @@ from . import cthulhu_state
 from . import settings
 from . import settings_manager
 from . import input_event
+from . import input_event_manager
 from . import keybindings
 from . import pronunciation_dict
 from . import braille
@@ -64,6 +65,7 @@ from . import speech
 from . import speechserver
 from . import text_attribute_names
 from . import sound_theme_manager
+from . import script_manager
 from .ax_object import AXObject
 
 _settingsManager = settings_manager.getManager()
@@ -1874,10 +1876,12 @@ class CthulhuSetupGUI(cthulhu_gtkbuilder.GtkBuilderWrapper):
         # Set provider combo
         provider = prefs.get("aiProvider", settings.aiProvider)
         providerIndex = 0  # Default to Claude Code
-        if provider == settings.AI_PROVIDER_GEMINI:
+        if provider == settings.AI_PROVIDER_CODEX:
             providerIndex = 1
-        elif provider == settings.AI_PROVIDER_OLLAMA:
+        elif provider == settings.AI_PROVIDER_GEMINI:
             providerIndex = 2
+        elif provider == settings.AI_PROVIDER_OLLAMA:
+            providerIndex = 3
         self.aiProviderCombo.set_active(providerIndex)
         
         # Set API key file
@@ -1947,6 +1951,8 @@ class CthulhuSetupGUI(cthulhu_gtkbuilder.GtkBuilderWrapper):
         # Update labels based on provider
         if provider == settings.AI_PROVIDER_CLAUDE_CODE:
             self.aiApiKeyEntry.set_placeholder_text("No API key needed - uses Claude Code CLI")
+        elif provider == settings.AI_PROVIDER_CODEX:
+            self.aiApiKeyEntry.set_placeholder_text("No API key needed - uses Codex CLI")
         elif provider == settings.AI_PROVIDER_OLLAMA:
             self.aiApiKeyEntry.set_placeholder_text("No API key needed - uses local Ollama")
         else:
@@ -1998,13 +2004,8 @@ class CthulhuSetupGUI(cthulhu_gtkbuilder.GtkBuilderWrapper):
         prefs = self.prefsDict
 
         # Get widget references
-        self.enableModeChangeSoundCheckButton = self.get_widget(
-            "enableModeChangeSoundCheckButton")
         self.soundThemeCombo = self.get_widget("soundThemeCombo")
-
-        # Set enable mode change sound checkbox
-        enabled = prefs.get("enableModeChangeSound", settings.enableModeChangeSound)
-        self.enableModeChangeSoundCheckButton.set_active(enabled)
+        self.roleSoundPresentationCombo = self.get_widget("roleSoundPresentationCombo")
 
         # Populate sound theme combo box
         themeManager = sound_theme_manager.getManager()
@@ -2029,24 +2030,38 @@ class CthulhuSetupGUI(cthulhu_gtkbuilder.GtkBuilderWrapper):
         else:
             self.soundThemeCombo.set_active(0)
 
-        # Update sensitivity based on checkbox
-        self._updateSoundThemeWidgetSensitivity()
-
-    def _updateSoundThemeWidgetSensitivity(self):
-        """Update sound theme combo sensitivity based on enable checkbox."""
-        enabled = self.enableModeChangeSoundCheckButton.get_active()
-        self.soundThemeCombo.set_sensitive(enabled)
-
-    def enableModeChangeSoundCheckButtonToggled(self, widget):
-        """Signal handler for the enable mode change sound checkbox."""
-        self.prefsDict["enableModeChangeSound"] = widget.get_active()
-        self._updateSoundThemeWidgetSensitivity()
+        self._roleSoundPresentationChoices = [
+            (settings.ROLE_SOUND_PRESENTATION_SOUND_AND_SPEECH, "Sound and speech"),
+            (settings.ROLE_SOUND_PRESENTATION_SPEECH_ONLY, "Speech only"),
+            (settings.ROLE_SOUND_PRESENTATION_SOUND_ONLY, "Sound only"),
+        ]
+        self.roleSoundPresentationCombo.remove_all()
+        for _, label in self._roleSoundPresentationChoices:
+            self.roleSoundPresentationCombo.append_text(label)
+        currentPresentation = prefs.get(
+            "roleSoundPresentation",
+            settings.roleSoundPresentation
+        )
+        presentationIndex = 0
+        for index, (value, _) in enumerate(self._roleSoundPresentationChoices):
+            if value == currentPresentation:
+                presentationIndex = index
+                break
+        self.roleSoundPresentationCombo.set_active(presentationIndex)
 
     def soundThemeComboChanged(self, widget):
         """Signal handler for the sound theme combo box."""
         activeText = widget.get_active_text()
         if activeText:
             self.prefsDict["soundTheme"] = activeText
+
+    def roleSoundPresentationComboChanged(self, widget):
+        """Signal handler for the role sound presentation combo box."""
+        activeIndex = widget.get_active()
+        if activeIndex < 0:
+            return
+        value = self._roleSoundPresentationChoices[activeIndex][0]
+        self.prefsDict["roleSoundPresentation"] = value
 
     def _updateCthulhuModifier(self):
         combobox = self.get_widget("cthulhuModifierComboBox")
@@ -3065,6 +3080,14 @@ class CthulhuSetupGUI(cthulhu_gtkbuilder.GtkBuilderWrapper):
 
         self._presentMessage(messages.KB_ENTER_NEW_KEY)
         cthulhu_state.capturingKeys = True
+        try:
+            script_manager.get_manager().get_active_script().removeKeyGrabs()
+        except Exception:
+            pass
+        try:
+            input_event_manager.get_manager().unmap_all_modifiers()
+        except Exception:
+            pass
         editable.connect('key-press-event', self.kbKeyPressed)
         return
 
@@ -3073,6 +3096,10 @@ class CthulhuSetupGUI(cthulhu_gtkbuilder.GtkBuilderWrapper):
 
         cthulhu_state.capturingKeys = False
         self._capturedKey = []
+        try:
+            script_manager.get_manager().get_active_script().refreshKeyGrabs()
+        except Exception:
+            pass
         return
 
     def _processKeyCaptured(self, keyPressedEvent):
@@ -3090,9 +3117,17 @@ class CthulhuSetupGUI(cthulhu_gtkbuilder.GtkBuilderWrapper):
         entries = entries_for_keycode[-1]
         eventString = Gdk.keyval_name(entries[0])
         eventState = keyPressedEvent.state
+        eventKeyvalName = Gdk.keyval_name(keyPressedEvent.keyval)
 
         cthulhuMods = settings.cthulhuModifierKeys
-        if eventString in cthulhuMods:
+        if eventKeyvalName in cthulhuMods:
+            eventString = eventKeyvalName
+            self._capturedKey = ['', keybindings.CTHULHU_MODIFIER_MASK, 0]
+            return False
+        if eventKeyvalName == "KP_0" \
+           and "KP_Insert" in cthulhuMods \
+           and eventState & Gdk.ModifierType.SHIFT_MASK:
+            eventString = "KP_Insert"
             self._capturedKey = ['', keybindings.CTHULHU_MODIFIER_MASK, 0]
             return False
 
@@ -3180,6 +3215,10 @@ class CthulhuSetupGUI(cthulhu_gtkbuilder.GtkBuilderWrapper):
 
         cthulhu_state.capturingKeys = False
         self._capturedKey = []
+        try:
+            script_manager.get_manager().get_active_script().refreshKeyGrabs()
+        except Exception:
+            pass
         myiter = treeModel.get_iter_from_string(path)
         try:
             originalBinding = treeModel.get_value(myiter, text)
@@ -3793,7 +3832,12 @@ class CthulhuSetupGUI(cthulhu_gtkbuilder.GtkBuilderWrapper):
     
     def aiProviderChanged(self, widget):
         """AI Provider combo box changed handler"""
-        providers = [settings.AI_PROVIDER_CLAUDE_CODE, settings.AI_PROVIDER_GEMINI, settings.AI_PROVIDER_OLLAMA]
+        providers = [
+            settings.AI_PROVIDER_CLAUDE_CODE,
+            settings.AI_PROVIDER_CODEX,
+            settings.AI_PROVIDER_GEMINI,
+            settings.AI_PROVIDER_OLLAMA
+        ]
         activeIndex = widget.get_active()
         if 0 <= activeIndex < len(providers):
             provider = providers[activeIndex]
@@ -3970,4 +4014,3 @@ class CthulhuSetupGUI(cthulhu_gtkbuilder.GtkBuilderWrapper):
         """OCR copy to clipboard checkbox toggled handler"""
         self.prefsDict["ocrCopyToClipboard"] = widget.get_active()
     
-

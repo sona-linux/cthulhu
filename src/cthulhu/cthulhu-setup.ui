@@ -1036,23 +1036,6 @@
                             <property name="orientation">vertical</property>
                             <property name="spacing">6</property>
                             <child>
-                              <object class="GtkCheckButton" id="enableModeChangeSoundCheckButton">
-                                <property name="label" translatable="yes" comments="Translators: If this checkbox is checked, Cthulhu will play sounds when switching between browse mode and focus mode in web content.">Play sounds when switching between _browse and focus modes</property>
-                                <property name="visible">True</property>
-                                <property name="can_focus">True</property>
-                                <property name="receives_default">False</property>
-                                <property name="use_underline">True</property>
-                                <property name="xalign">0</property>
-                                <property name="draw_indicator">True</property>
-                                <signal name="toggled" handler="enableModeChangeSoundCheckButtonToggled" swapped="no"/>
-                              </object>
-                              <packing>
-                                <property name="expand">False</property>
-                                <property name="fill">True</property>
-                                <property name="position">0</property>
-                              </packing>
-                            </child>
-                            <child>
                               <object class="GtkBox" id="soundThemeHBox">
                                 <property name="visible">True</property>
                                 <property name="can_focus">False</property>
@@ -1082,6 +1065,51 @@
                                     <signal name="changed" handler="soundThemeComboChanged" swapped="no"/>
                                     <accessibility>
                                       <relation type="labelled-by" target="soundThemeLabel"/>
+                                    </accessibility>
+                                  </object>
+                                  <packing>
+                                    <property name="expand">False</property>
+                                    <property name="fill">True</property>
+                                    <property name="position">1</property>
+                                  </packing>
+                                </child>
+                              </object>
+                              <packing>
+                                <property name="expand">False</property>
+                                <property name="fill">True</property>
+                                <property name="position">0</property>
+                              </packing>
+                            </child>
+                            <child>
+                              <object class="GtkBox" id="roleSoundPresentationHBox">
+                                <property name="visible">True</property>
+                                <property name="can_focus">False</property>
+                                <property name="spacing">12</property>
+                                <child>
+                                  <object class="GtkLabel" id="roleSoundPresentationLabel">
+                                    <property name="visible">True</property>
+                                    <property name="can_focus">False</property>
+                                    <property name="xalign">0</property>
+                                    <property name="label" translatable="yes" comments="Translators: This is the label for a combo box where users can choose how Cthulhu presents element roles when a role sound is available.">Element _presentation:</property>
+                                    <property name="use_underline">True</property>
+                                    <property name="mnemonic_widget">roleSoundPresentationCombo</property>
+                                    <accessibility>
+                                      <relation type="label-for" target="roleSoundPresentationCombo"/>
+                                    </accessibility>
+                                  </object>
+                                  <packing>
+                                    <property name="expand">False</property>
+                                    <property name="fill">True</property>
+                                    <property name="position">0</property>
+                                  </packing>
+                                </child>
+                                <child>
+                                  <object class="GtkComboBoxText" id="roleSoundPresentationCombo">
+                                    <property name="visible">True</property>
+                                    <property name="can_focus">False</property>
+                                    <signal name="changed" handler="roleSoundPresentationComboChanged" swapped="no"/>
+                                    <accessibility>
+                                      <relation type="labelled-by" target="roleSoundPresentationLabel"/>
                                     </accessibility>
                                   </object>
                                   <packing>
@@ -3571,9 +3599,8 @@
                     <property name="can_focus">False</property>
                     <property name="hexpand">True</property>
                     <items>
-                      <item translatable="yes">Claude Code (Enhanced)</item>
-                      <item translatable="yes">Claude (Anthropic)</item>
-                      <item translatable="yes">ChatGPT (OpenAI)</item>
+                      <item translatable="yes">Claude Code (CLI)</item>
+                      <item translatable="yes">Codex (CLI)</item>
                       <item translatable="yes">Gemini (Google)</item>
                       <item translatable="yes">Ollama (Local - Free)</item>
                     </items>

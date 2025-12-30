@@ -219,6 +219,7 @@ from . import settings
 from . import settings_manager
 from . import speech
 from . import sound
+from . import sound_theme_manager
 from . import mouse_review
 from .ax_object import AXObject
 from .ax_utilities import AXUtilities
@@ -871,6 +872,7 @@ def shutdown(script=None, inputEvent=None):
     cthulhu_state.activeScript.presentationInterrupt()
 
     cthulhuApp.getSignalManager().emitSignal('stop-application-completed')
+    sound_theme_manager.getManager().playStopSound(wait=True)
     cthulhuApp.getPluginSystemManager().unloadAllPlugins(ForceAllPlugins=True)
 
     # Deactivate the event manager first so that it clears its queue and will not
@@ -993,6 +995,7 @@ def main():
     debug.printMessage(debug.LEVEL_INFO, "CTHULHU: Initialized.", True)
 
     script = cthulhu_state.activeScript
+    sound_theme_manager.getManager().playStartSound(wait=True)
     cthulhuApp.getSignalManager().emitSignal('start-application-completed')
     if script:
         window = script.utilities.activeWindow()

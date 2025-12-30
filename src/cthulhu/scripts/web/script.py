@@ -131,7 +131,7 @@ class Script(default.Script):
 
         focus = cthulhu_state.locusOfFocus
         inApp = AXObject.get_application(focus) == self.app if focus else False
-        inDoc = self.utilities.inDocumentContent(focus)
+        inDoc = self._focusInDocumentContent()
         suspend = not (inDoc and inApp)
         reason = f"script activation, not in document content in this app: {suspend}"
 
@@ -178,6 +178,13 @@ class Script(default.Script):
 
         tokens = ["WEB: Navigation suspended:", suspend, reason]
         debug.printTokens(debug.LEVEL_INFO, tokens, True)
+
+    def _focusInDocumentContent(self):
+        focus = cthulhu_state.locusOfFocus
+        if not focus or AXObject.is_dead(focus):
+            return False
+
+        return self.utilities.getDocumentForObject(focus) is not None
 
     def getAppKeyBindings(self):
         """Returns the application-specific keybindings for this script."""
@@ -1211,13 +1218,18 @@ class Script(default.Script):
                 debug.printMessage(debug.LEVEL_INFO, msg, True)
             return False
 
-        if self._navSuspended:
-            if debugOutput:
-                msg = "WEB: Not using caret navigation: navigation suspended."
-                debug.printMessage(debug.LEVEL_INFO, msg, True)
-            return False
+        inDoc = self._focusInDocumentContent()
 
-        if not self.utilities.inDocumentContent():
+        if self._navSuspended:
+            if inDoc:
+                self._setNavigationSuspended(False, "focus confirmed in document content")
+            else:
+                if debugOutput:
+                    msg = "WEB: Not using caret navigation: navigation suspended."
+                    debug.printMessage(debug.LEVEL_INFO, msg, True)
+                return False
+
+        if not inDoc:
             if debugOutput:
                 tokens = ["WEB: Not using caret navigation: locusOfFocus",
                           cthulhu_state.locusOfFocus, "is not in document content."]
@@ -1251,13 +1263,18 @@ class Script(default.Script):
                 debug.printMessage(debug.LEVEL_INFO, msg, True)
             return False
 
-        if self._navSuspended:
-            if debugOutput:
-                msg = "WEB: Not using structural navigation: navigation suspended."
-                debug.printMessage(debug.LEVEL_INFO, msg, True)
-            return False
+        inDoc = self._focusInDocumentContent()
 
-        if not self.utilities.inDocumentContent():
+        if self._navSuspended:
+            if inDoc:
+                self._setNavigationSuspended(False, "focus confirmed in document content")
+            else:
+                if debugOutput:
+                    msg = "WEB: Not using structural navigation: navigation suspended."
+                    debug.printMessage(debug.LEVEL_INFO, msg, True)
+                return False
+
+        if not inDoc:
             if debugOutput:
                 tokens = ["WEB: Not using structural navigation: locusOfFocus",
                           cthulhu_state.locusOfFocus, "is not in document content."]
@@ -1377,7 +1394,8 @@ class Script(default.Script):
                 self.utilities.setCaretContext(AXObject.get_parent(parent), -1)
             if not self._loadingDocumentContent:
                 self.presentMessage(messages.MODE_BROWSE)
-                sound_theme_manager.getManager().playBrowseModeSound()
+                if not self._shouldSuppressBrowseModeSound(obj, inputEvent):
+                    sound_theme_manager.getManager().playBrowseModeSound()
         else:
             if not self.utilities.grabFocusWhenSettingCaret(obj) \
                and (self._lastCommandWasCaretNav \
@@ -1391,6 +1409,51 @@ class Script(default.Script):
         self._focusModeIsSticky = False
         self._browseModeIsSticky = False
         self.refreshKeyGrabs()
+
+    def _shouldSuppressBrowseModeSound(self, obj, inputEvent):
+        if inputEvent is not None:
+            return False
+
+        if _settingsManager.getSetting('roleSoundPresentation') \
+                == settings.ROLE_SOUND_PRESENTATION_SPEECH_ONLY:
+            return False
+
+        if not _settingsManager.getSetting('enableSound'):
+            return False
+
+        icon = self._getControlSoundIcon(obj)
+        return icon is not None and icon.isValid()
+
+    def _getControlSoundIcon(self, obj):
+        if not obj:
+            return None
+
+        role = AXObject.get_role(obj)
+        if self.utilities.isSwitch(obj):
+            role = Atspi.Role.SWITCH
+        manager = sound_theme_manager.getManager()
+        icon = manager.getRoleSoundIcon(role)
+        if icon:
+            return icon
+
+        stateKey = None
+        if AXUtilities.is_checkable(obj) or AXUtilities.is_check_menu_item(obj):
+            if AXUtilities.is_indeterminate(obj):
+                stateKey = "mixed"
+            elif AXUtilities.is_checked(obj):
+                stateKey = "checked"
+            else:
+                stateKey = "unchecked"
+        elif AXUtilities.is_radio_button(obj):
+            stateKey = "checked" if AXUtilities.is_checked(obj) else "unchecked"
+        elif AXUtilities.is_toggle_button(obj) or AXUtilities.is_switch(obj):
+            stateKey = "checked" if (AXUtilities.is_checked(obj) or AXUtilities.is_pressed(obj)) \
+                else "unchecked"
+
+        if stateKey:
+            return manager.getRoleStateSoundIcon(role, stateKey)
+
+        return None
 
     def _tryClickableActivation(self, keyboardEvent):
         """Try to activate clickable element - returns True if we should consume the event."""

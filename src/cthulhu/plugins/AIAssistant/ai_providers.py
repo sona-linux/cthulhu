@@ -334,6 +334,172 @@ Keep descriptions informative and well-structured."""
         return base_prompt
 
 
+class CodexProvider(AIProvider):
+    """Codex CLI provider - uses installed Codex CLI."""
+
+    def __init__(self, codex_path=None, **kwargs):
+        super().__init__(**kwargs)
+        self.codex_path = codex_path or self._resolve_codex_path()
+
+    def describe_screen(self, screenshot_data, accessibility_data):
+        """Generate a description using Codex CLI."""
+        try:
+            prompt = self._build_prompt("describe", None, accessibility_data)
+            return self._call_codex(prompt, screenshot_data)
+        except Exception as e:
+            logger.error(f"Codex describe error: {e}")
+            return f"Error getting screen description: {e}"
+
+    def answer_question(self, question, screenshot_data, accessibility_data):
+        """Answer a question using Codex CLI."""
+        try:
+            prompt = self._build_prompt("question", question, accessibility_data)
+            return self._call_codex(prompt, screenshot_data)
+        except Exception as e:
+            logger.error(f"Codex question error: {e}")
+            return f"Error answering question: {e}"
+
+    def suggest_actions(self, request, screenshot_data, accessibility_data):
+        """Suggest actions using Codex CLI."""
+        try:
+            prompt = self._build_prompt("action", request, accessibility_data)
+            return self._call_codex(prompt, screenshot_data)
+        except Exception as e:
+            logger.error(f"Codex action error: {e}")
+            return f"Error suggesting actions: {e}"
+
+    def analyze_images(self, user_question, screenshot_data, accessibility_data):
+        """Analyze images visible on screen using Codex CLI."""
+        try:
+            prompt = self._build_prompt("image", user_question, accessibility_data)
+            return self._call_codex(prompt, screenshot_data)
+        except Exception as e:
+            logger.error(f"Codex image analysis error: {e}")
+            return f"Error analyzing images: {e}"
+
+    def _build_prompt(self, task_type, user_input, accessibility_data):
+        """Build the complete prompt for Codex CLI."""
+        system_prompt = self._prepare_system_prompt(task_type)
+
+        if task_type == "image":
+            if user_input == "ANALYZE_SINGLE_IMAGE_FILE":
+                prompt = (
+                    f"{system_prompt}\n\nAnalyze and describe the single image file provided. "
+                    "Focus on visual content only - describe what you see in the image: objects, "
+                    "people, scenery, colors, text, composition, and any other visual details."
+                )
+            else:
+                prompt = f"{system_prompt}\n\nCurrent screen context (focus on images):\n"
+                if user_input:
+                    prompt += f"User question about images: {user_input}\n\n"
+                prompt += "Analyze and describe any images visible on this screen. Focus on visual content, not UI elements."
+        else:
+            prompt = (
+                f"{system_prompt}\n\nCurrent accessibility information:\n"
+                f"```json\n{json.dumps(accessibility_data, indent=2)}\n```\n\n"
+            )
+
+            if task_type == "describe":
+                prompt += "Please describe what's on this screen."
+            elif task_type == "question":
+                prompt += f"User question: {user_input}"
+            elif task_type == "action":
+                prompt += f"User wants to: {user_input}\n\nProvide the action analysis in the required format."
+
+        return prompt
+
+    def _resolve_codex_path(self):
+        import shutil
+        import os
+
+        codex_path = shutil.which('codex')
+        if not codex_path and os.path.isfile('/usr/bin/codex'):
+            codex_path = '/usr/bin/codex'
+        return codex_path
+
+    def _call_codex(self, prompt, screenshot_data):
+        """Call Codex CLI with the prompt and optional image."""
+        import subprocess
+        import tempfile
+        import os
+        import base64
+
+        if not self.codex_path:
+            return "Codex CLI not found"
+
+        output_path = None
+        image_path = None
+        try:
+            # Write screenshot to a temp file if available
+            if screenshot_data:
+                image_format = screenshot_data.get('format', 'png')
+                suffix = f".{image_format}"
+                with tempfile.NamedTemporaryFile(delete=False, suffix=suffix) as temp_file:
+                    image_data = base64.b64decode(screenshot_data['data'])
+                    temp_file.write(image_data)
+                    image_path = temp_file.name
+
+            with tempfile.NamedTemporaryFile(delete=False) as output_file:
+                output_path = output_file.name
+
+            cmd = [
+                self.codex_path,
+                'exec',
+                '--skip-git-repo-check',
+                '--color',
+                'never',
+                '--output-last-message',
+                output_path,
+                '-'
+            ]
+
+            if image_path:
+                cmd.extend(['-i', image_path])
+
+            result = subprocess.run(
+                cmd,
+                input=prompt,
+                capture_output=True,
+                text=True,
+                timeout=120
+            )
+
+            if result.returncode != 0:
+                error_msg = result.stderr.strip() or result.stdout.strip() or "Codex CLI error"
+                logger.error(error_msg)
+                return f"Codex CLI error: {error_msg}"
+
+            response_text = ""
+            if output_path and os.path.exists(output_path):
+                with open(output_path, 'r') as f:
+                    response_text = f.read().strip()
+
+            if not response_text:
+                response_text = result.stdout.strip()
+
+            return response_text or "No response from Codex"
+
+        except subprocess.TimeoutExpired:
+            error_msg = "Codex CLI timed out"
+            logger.error(error_msg)
+            return error_msg
+        except Exception as e:
+            error_msg = f"Error calling Codex CLI: {e}"
+            logger.error(error_msg)
+            return error_msg
+        finally:
+            if image_path and os.path.exists(image_path):
+                try:
+                    os.unlink(image_path)
+                except Exception:
+                    pass
+            if output_path and os.path.exists(output_path):
+                try:
+                    os.unlink(output_path)
+                except Exception:
+                    pass
+
+
 class OllamaProvider(AIProvider):
     """Ollama local AI provider."""
     
@@ -563,6 +729,8 @@ def create_provider(provider_type, **kwargs):
     """Factory function to create AI providers."""
     if provider_type == "claude_code":
         return ClaudeCodeProvider(**kwargs)
+    elif provider_type == "codex":
+        return CodexProvider(**kwargs)
     elif provider_type == "ollama":
         return OllamaProvider(**kwargs)
     elif provider_type == "gemini":

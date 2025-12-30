@@ -324,6 +324,10 @@ class Utilities(script_utilities.Utilities):
                 and AXDocument.get_uri(obj)
             )
 
+        focusDoc = self.getTopLevelDocumentForObject(cthulhu_state.locusOfFocus)
+        if focusDoc and AXObject.is_dead(focusDoc):
+            focusDoc = None
+
         if len(documents) == 1:
             document = documents[0]
             if documentHasUri(document):
@@ -335,12 +339,16 @@ class Utilities(script_utilities.Utilities):
                 debug.printTokens(debug.LEVEL_INFO, tokens, True)
                 return fallback
 
+            if focusDoc and documentHasUri(focusDoc):
+                tokens = ["WEB: Single showing document lacks URI, using focus-based document:", focusDoc]
+                debug.printTokens(debug.LEVEL_INFO, tokens, True)
+                return focusDoc
+
             return document
 
         # If multiple documents are showing (e.g., multi-tab browser), use the
         # locus of focus to determine which document is currently active.
         if documents:
-            focusDoc = self.getTopLevelDocumentForObject(cthulhu_state.locusOfFocus)
             if focusDoc in documents and documentHasUri(focusDoc):
                 tokens = ["WEB: Multiple showing documents, using focus-based document:", focusDoc]
                 debug.printTokens(debug.LEVEL_INFO, tokens, True)
@@ -4000,6 +4008,9 @@ class Utilities(script_utilities.Utilities):
     def isSwitch(self, obj):
         if not (obj and self.inDocumentContent(obj)):
             return super().isSwitch(obj)
+
+        if AXObject.get_role(obj) == Atspi.Role.SWITCH:
+            return True
 
         return 'switch' in self._getXMLRoles(obj)
 

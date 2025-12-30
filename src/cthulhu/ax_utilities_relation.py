@@ -35,6 +35,7 @@ __copyright__ = "Copyright (c) 2024 Igalia, S.L." \
                 "Copyright (c) 2024 GNOME Foundation Inc."
 __license__   = "LGPL"
 
+from typing import Optional
 import threading
 import time
 
@@ -118,7 +119,7 @@ class AXUtilitiesRelation:
     def _get_relation(
         obj: Atspi.Accessible,
         relation_type: Atspi.RelationType
-    ) -> Atspi.Relation | None:
+    ) -> Optional[Atspi.Relation]:
         """Returns the specified Atspi.Relation for obj"""
 
         for relation in AXUtilitiesRelation.get_relations(obj):
