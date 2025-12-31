@@ -286,7 +286,7 @@ def speak(content, acss=None, interrupt=True):
                 toSpeak = []
             if element.isValid():
                 player = sound.getPlayer()
-                player.play(element, interrupt=False)
+                player.play(element, interrupt=interrupt)
         elif toSpeak:
             newVoice = ACSS(acss)
             newItemsToSpeak = []
