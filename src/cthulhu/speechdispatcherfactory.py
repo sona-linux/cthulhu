@@ -589,7 +589,13 @@ class SpeechServer(speechserver.SpeechServer):
             if not default_lang:
                 default_lang = locale_language
 
-        voices = ((self._default_voice_name, default_lang, None),) + voices
+        current_module = ""
+        try:
+            current_module = self.getOutputModule() or ""
+        except Exception:
+            current_module = ""
+        default_name = guilabels.SPEECH_DEFAULT_VOICE % (current_module or self._id)
+        voices = ((default_name, default_lang, None),) + voices
 
         families = []
         for name, lang, variant in voices:
@@ -798,4 +804,3 @@ class SpeechServer(speechserver.SpeechServer):
             return ()
         except speechd.SSIPCommandError:
             return ()
-

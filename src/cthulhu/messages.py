@@ -2275,6 +2275,33 @@ SPEECH_LOUDER = _("louder.")
 # Translators: This string announces speech volume change.
 SPEECH_SOFTER  = _("softer.")
 
+# Translators: This string announces the current speech rate value.
+SPEECH_RATE_VALUE = _("Rate %d")
+
+# Translators: This string announces the current speech pitch value.
+SPEECH_PITCH_VALUE = _("Pitch %s")
+
+# Translators: This string announces the current speech volume value.
+SPEECH_VOLUME_VALUE = _("Volume %s")
+
+# Translators: This string announces the current speech-dispatcher module.
+SPEECH_MODULE_VALUE = _("Speech-dispatcher module %s")
+
+# Translators: This string announces the current speech-dispatcher voice.
+SPEECH_VOICE_VALUE = _("Speech-dispatcher voice %s")
+
+# Translators: This string is presented when speech-dispatcher modules are unavailable.
+SPEECH_MODULES_UNAVAILABLE = _("No speech-dispatcher modules available")
+
+# Translators: This string is presented when speech-dispatcher voices are unavailable.
+SPEECH_VOICES_UNAVAILABLE = _("No speech-dispatcher voices available")
+
+# Translators: This string confirms speech settings have been saved.
+SPEECH_SETTINGS_SAVED = _("Speech settings saved")
+
+# Translators: This string is presented when speech settings cannot be saved.
+SPEECH_SETTINGS_SAVE_FAILED = _("Speech settings could not be saved")
+
 # Translators: Cthulhu's verbosity levels control how much (or how little)
 # Cthulhu will speak when presenting objects as the user navigates within
 # applications and reads content. The two levels are "brief" and "verbose".

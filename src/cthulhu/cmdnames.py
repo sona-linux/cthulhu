@@ -450,6 +450,21 @@ INCREASE_SPEECH_VOLUME = _("Increase the speech volume")
 # speech synthesis engine will generate speech.
 DECREASE_SPEECH_VOLUME = _("Decrease the speech volume")
 
+# Translators: This string describes the command to select the previous speech setting.
+SPEECH_SETTING_PREVIOUS = _("Select the previous speech setting")
+
+# Translators: This string describes the command to select the next speech setting.
+SPEECH_SETTING_NEXT = _("Select the next speech setting")
+
+# Translators: This string describes the command to decrease the current speech setting.
+SPEECH_SETTING_DECREASE = _("Decrease the current speech setting")
+
+# Translators: This string describes the command to increase the current speech setting.
+SPEECH_SETTING_INCREASE = _("Increase the current speech setting")
+
+# Translators: This string describes the command to save speech settings.
+SPEECH_SETTINGS_SAVE = _("Save speech settings")
+
 # Translators: Cthulhu allows the user to turn speech synthesis on or off.
 #  We call it 'silencing'.
 TOGGLE_SPEECH = _("Toggle the silencing of speech")
