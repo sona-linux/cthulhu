@@ -113,6 +113,12 @@ class ScriptManager:
             debug.printMessage(debug.LEVEL_INFO, msg, True)
             return None
 
+        pid = AXObject.get_process_id(app)
+        if pid != -1:
+            cmdline = debug.getCmdline(pid)
+            if "steamwebhelper" in cmdline:
+                return "steamwebhelper"
+
         altNames = list(self._appNames.keys())
         if name.endswith(".py") or name.endswith(".bin"):
             name = name.split('.')[0]
