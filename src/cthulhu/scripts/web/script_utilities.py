@@ -330,6 +330,11 @@ class Utilities(script_utilities.Utilities):
 
         if len(documents) == 1:
             document = documents[0]
+            if focusDoc and focusDoc != document and documentHasUri(focusDoc):
+                tokens = ["WEB: Single showing document differs; using focus-based document:",
+                          focusDoc]
+                debug.printTokens(debug.LEVEL_INFO, tokens, True)
+                return focusDoc
             if documentHasUri(document):
                 return document
 
