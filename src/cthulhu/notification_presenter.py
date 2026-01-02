@@ -126,9 +126,9 @@ class NotificationPresenter:
 
         bindings.add(
             keybindings.KeyBinding(
-                "",
+                "n",
                 keybindings.defaultModifierMask,
-                keybindings.NO_MODIFIER_MASK,
+                keybindings.CTHULHU_MODIFIER_MASK,
                 self._handlers.get("present_last_notification")))
 
         bindings.add(
@@ -147,9 +147,9 @@ class NotificationPresenter:
 
         bindings.add(
             keybindings.KeyBinding(
-                "",
+                "n",
                 keybindings.defaultModifierMask,
-                keybindings.NO_MODIFIER_MASK,
+                keybindings.CTHULHU_CTRL_MODIFIER_MASK,
                 self._handlers.get("show_notification_list")))
 
         return bindings
