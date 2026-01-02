@@ -479,23 +479,23 @@ class FlatReviewPresenter:
 
         bindings.add(
             keybindings.KeyBinding(
-                "",
+                "f",
                 keybindings.defaultModifierMask,
-                keybindings.NO_MODIFIER_MASK,
+                keybindings.CTHULHU_MODIFIER_MASK | keybindings.SHIFT_MODIFIER_MASK,
                 self._handlers.get("showContentsHandler")))
 
         bindings.add(
             keybindings.KeyBinding(
-                "",
+                "c",
                 keybindings.defaultModifierMask,
-                keybindings.NO_MODIFIER_MASK,
+                keybindings.CTHULHU_CTRL_MODIFIER_MASK,
                 self._handlers.get("flatReviewCopyHandler")))
 
         bindings.add(
             keybindings.KeyBinding(
-                "",
+                "c",
                 keybindings.defaultModifierMask,
-                keybindings.NO_MODIFIER_MASK,
+                keybindings.CTHULHU_CTRL_MODIFIER_MASK | keybindings.SHIFT_MODIFIER_MASK,
                 self._handlers.get("flatReviewAppendHandler")))
 
         bindings.add(
@@ -685,23 +685,23 @@ class FlatReviewPresenter:
 
         bindings.add(
             keybindings.KeyBinding(
-                "",
+                "f",
                 keybindings.defaultModifierMask,
-                keybindings.NO_MODIFIER_MASK,
+                keybindings.CTHULHU_MODIFIER_MASK | keybindings.SHIFT_MODIFIER_MASK,
                 self._handlers.get("showContentsHandler")))
 
         bindings.add(
             keybindings.KeyBinding(
-                "",
+                "c",
                 keybindings.defaultModifierMask,
-                keybindings.NO_MODIFIER_MASK,
+                keybindings.CTHULHU_CTRL_MODIFIER_MASK,
                 self._handlers.get("flatReviewCopyHandler")))
 
         bindings.add(
             keybindings.KeyBinding(
-                "",
+                "c",
                 keybindings.defaultModifierMask,
-                keybindings.NO_MODIFIER_MASK,
+                keybindings.CTHULHU_CTRL_MODIFIER_MASK | keybindings.SHIFT_MODIFIER_MASK,
                 self._handlers.get("flatReviewAppendHandler")))
 
         bindings.add(

@@ -59,7 +59,6 @@ toolkit, OpenOffice/LibreOffice, Gecko, WebKitGtk, and KDE Qt toolkit.
 
 * **pluggy**             - Plugin and hook calling mechanisms for Python
 * **python-dasbus**      - D-Bus remote control interface (optional)
-* **libpeas**            - Plugin loader library
 
 ### Audio and Speech
 

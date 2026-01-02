@@ -3088,8 +3088,25 @@ class CthulhuSetupGUI(cthulhu_gtkbuilder.GtkBuilderWrapper):
             input_event_manager.get_manager().unmap_all_modifiers()
         except Exception:
             pass
+        self._unmapCthulhuModifiersForCapture()
         editable.connect('key-press-event', self.kbKeyPressed)
         return
+
+    def _unmapCthulhuModifiersForCapture(self):
+        """Unmap Cthulhu modifier keys so they can be captured as bindings."""
+        device = cthulhu_state.device
+        if device is None:
+            return
+
+        for modifierKey in settings.cthulhuModifierKeys:
+            keycode = keybindings.getKeycode(modifierKey)
+            if keycode == 0 and modifierKey == "Shift_Lock":
+                keycode = keybindings.getKeycode("Caps_Lock")
+            if keycode:
+                try:
+                    device.unmap_modifier(keycode)
+                except Exception:
+                    pass
 
     def editingCanceledKey(self, editable):
         """Stops user input of a Key for a selected key binding"""

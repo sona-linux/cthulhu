@@ -40,5 +40,6 @@ __all__ = ['Banshee',
            'soffice',
            'SeaMonkey',
            'smuxi-frontend-gnome',
+           'steamwebhelper',
            'Thunderbird',
            'xfwm4']

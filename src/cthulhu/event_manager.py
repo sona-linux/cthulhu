@@ -60,6 +60,7 @@ class EventManager:
         self._active = False
         self._enqueueCount = 0
         self._dequeueCount = 0
+        self._cmdlineCache = {}
         self._eventQueue     = queue.Queue(0)
         self._gidleId        = 0
         self._gidleLock      = threading.Lock()
@@ -175,6 +176,43 @@ class EventManager:
 
         return False
 
+    def _getAppCmdline(self, app):
+        pid = AXObject.get_process_id(app)
+        if pid == -1:
+            return ""
+
+        cmdline = self._cmdlineCache.get(pid)
+        if cmdline is None:
+            cmdline = debug.getCmdline(pid)
+            self._cmdlineCache[pid] = cmdline
+        return cmdline
+
+    def _isSteamApp(self, app):
+        name = AXObject.get_name(app)
+        if not name:
+            nameLower = ""
+        else:
+            nameLower = name.lower()
+
+        if "steamwebhelper" in nameLower or nameLower in ("steam", "steam web helper"):
+            return True
+
+        cmdline = self._getAppCmdline(app)
+        return "steamwebhelper" in cmdline
+
+    def _isSteamNotificationEvent(self, event):
+        for obj in (event.any_data, event.source):
+            if not isinstance(obj, Atspi.Accessible):
+                continue
+            if AXUtilities.is_notification(obj) or AXUtilities.is_alert(obj):
+                return True
+            liveAttr = AXObject.get_attribute(obj, 'live')
+            containerLive = AXObject.get_attribute(obj, 'container-live')
+            if liveAttr in ('assertive', 'polite') or containerLive in ('assertive', 'polite'):
+                return True
+
+        return False
+
     def _ignore(self, event):
         """Returns True if this event should be ignored."""
 
@@ -241,9 +279,14 @@ class EventManager:
                 debug.printMessage(debug.LEVEL_INFO, msg, True)
                 return True
             if script.app != app:
-                msg = 'EVENT MANAGER: Ignoring because event is not from active app'
-                debug.printMessage(debug.LEVEL_INFO, msg, True)
-                return True
+                # Allow Steam notifications from inactive apps.
+                if self._isSteamApp(app) and self._isSteamNotificationEvent(event):
+                    msg = 'EVENT MANAGER: Allowing Steam notification from inactive app'
+                    debug.printMessage(debug.LEVEL_INFO, msg, True)
+                else:
+                    msg = 'EVENT MANAGER: Ignoring because event is not from active app'
+                    debug.printMessage(debug.LEVEL_INFO, msg, True)
+                    return True
 
         if event.type.startswith('object:text-changed') \
            and self.EMBEDDED_OBJECT_CHARACTER in event.any_data \

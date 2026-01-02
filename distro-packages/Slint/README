@@ -19,7 +19,6 @@ This package requires the following packages, all available from SlackBuilds.org
 - gst-plugins-good
 - gtk3
 - liblouis
-- libpeas
 - libwnck3
 - python3-atspi
 - python3-cairo
