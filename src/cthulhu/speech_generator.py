@@ -1685,7 +1685,8 @@ class SpeechGenerator(generator.Generator):
             return []
 
         line, caretOffset, startOffset = self._script.getTextLineAtCaret(obj)
-        description = self._script.utilities.indentationDescription(line)
+        description, _hasIndentation = \
+            self._script.utilities.get_indentation_presentation(line, obj=obj)
         if not description:
             return []
 

@@ -2812,6 +2812,16 @@ def tabsCount(count):
     # tab characters in a string.
     return ngettext("%d tab", "%d tabs", count) % count
 
+def indentationLevelCount(count):
+    # Translators: This message is presented to inform the user of the
+    # indentation level for a line of text.
+    return ngettext("indentation level %d", "indentation level %d", count) % count
+
+def indentationColumnCount(count):
+    # Translators: This message is presented to inform the user of the number
+    # of indentation columns for a line of text.
+    return ngettext("indentation %d column", "indentation %d columns", count) % count
+
 def tableCount(count, onlyIfFound=True):
     if not count and onlyIfFound:
         return ""

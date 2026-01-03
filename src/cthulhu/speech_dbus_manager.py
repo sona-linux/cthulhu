@@ -193,6 +193,22 @@ class SpeechDBusManager:
 
         return self._settings_manager.getSetting("enableSpeechIndentation")
 
+    def _sync_indentation_presentation_mode(self, enable_speech):
+        mode = self._settings_manager.getSetting("indentationPresentationMode") \
+            or settings.indentationPresentationMode
+        if enable_speech:
+            if mode == settings.INDENTATION_PRESENTATION_OFF:
+                mode = settings.INDENTATION_PRESENTATION_SPEECH
+            elif mode == settings.INDENTATION_PRESENTATION_BEEPS:
+                mode = settings.INDENTATION_PRESENTATION_SPEECH_AND_BEEPS
+        else:
+            if mode == settings.INDENTATION_PRESENTATION_SPEECH:
+                mode = settings.INDENTATION_PRESENTATION_OFF
+            elif mode == settings.INDENTATION_PRESENTATION_SPEECH_AND_BEEPS:
+                mode = settings.INDENTATION_PRESENTATION_BEEPS
+
+        self._settings_manager.setSetting("indentationPresentationMode", mode)
+
     @dbus_service.setter
     def set_speak_indentation_and_justification(self, value: bool) -> bool:
         """Sets whether speaking of indentation and justification is enabled."""
@@ -200,6 +216,7 @@ class SpeechDBusManager:
         msg = f"SPEECH DBUS MANAGER: Setting speak indentation and justification to {value}."
         debug.printMessage(debug.LEVEL_INFO, msg, True)
         self._settings_manager.setSetting("enableSpeechIndentation", value)
+        self._sync_indentation_presentation_mode(value)
         return True
 
     @dbus_service.command

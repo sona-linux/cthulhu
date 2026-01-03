@@ -967,11 +967,29 @@ class SpeechAndVerbosityManager:
         """Returns whether speaking of indentation and justification is enabled."""
         return _settings_manager.getSetting('enableSpeechIndentation')
 
+    @staticmethod
+    def _sync_indentation_presentation_mode(enable_speech):
+        mode = _settings_manager.getSetting('indentationPresentationMode') \
+            or settings.indentationPresentationMode
+        if enable_speech:
+            if mode == settings.INDENTATION_PRESENTATION_OFF:
+                mode = settings.INDENTATION_PRESENTATION_SPEECH
+            elif mode == settings.INDENTATION_PRESENTATION_BEEPS:
+                mode = settings.INDENTATION_PRESENTATION_SPEECH_AND_BEEPS
+        else:
+            if mode == settings.INDENTATION_PRESENTATION_SPEECH:
+                mode = settings.INDENTATION_PRESENTATION_OFF
+            elif mode == settings.INDENTATION_PRESENTATION_SPEECH_AND_BEEPS:
+                mode = settings.INDENTATION_PRESENTATION_BEEPS
+
+        _settings_manager.setSetting('indentationPresentationMode', mode)
+
     @dbus_service.setter
     def set_speak_indentation_and_justification(self, value: bool) -> bool:
         """Sets whether speaking of indentation and justification is enabled."""
         try:
             _settings_manager.setSetting('enableSpeechIndentation', value)
+            self._sync_indentation_presentation_mode(value)
             return True
         except Exception as e:
             debug.printMessage(debug.LEVEL_WARNING, f"Error setting speak indentation: {e}", True)
@@ -1804,6 +1822,7 @@ class SpeechAndVerbosityManager:
 
         value = _settings_manager.getSetting('enableSpeechIndentation')
         _settings_manager.setSetting('enableSpeechIndentation', not value)
+        self._sync_indentation_presentation_mode(not value)
         if _settings_manager.getSetting('enableSpeechIndentation'):
             full = messages.INDENTATION_JUSTIFICATION_ON_FULL
             brief = messages.INDENTATION_JUSTIFICATION_ON_BRIEF

@@ -118,6 +118,7 @@ class Utilities:
 
         self._script = script
         self._clipboardHandlerId = None
+        self._lastIndentationData = {}
         self._selectedMenuBarMenu = {}
 
     #########################################################################
@@ -3126,27 +3127,193 @@ class Utilities:
 
         return string
 
-    def indentationDescription(self, line):
-        if _settingsManager.getSetting('onlySpeakDisplayedText') \
-           or not _settingsManager.getSetting('enableSpeechIndentation'):
+    def _get_indentation_key(self, obj):
+        if obj is None:
+            return "global"
+
+        try:
+            return id(obj)
+        except Exception:
+            return str(obj)
+
+    @staticmethod
+    def _extract_indentation(line):
+        if not line:
             return ""
 
         line = line.replace("\u00a0", " ")
         end = re.search("[^ \t]", line)
         if end:
-            line = line[:end.start()]
+            return line[:end.start()]
 
-        result = ""
-        spaces = [m.span() for m in re.finditer(" +", line)]
-        tabs = [m.span() for m in re.finditer("\t+", line)]
+        return line
+
+    @staticmethod
+    def _get_indentation_segments(indentation):
+        if not indentation:
+            return []
+
+        spaces = [m.span() for m in re.finditer(" +", indentation)]
+        tabs = [m.span() for m in re.finditer("\t+", indentation)]
         spans = sorted(spaces + tabs)
+        segments = []
         for (start, end) in spans:
             if (start, end) in spaces:
-                result += f"{messages.spacesCount(end - start)} "
+                segments.append(("spaces", end - start))
             else:
-                result += f"{messages.tabsCount(end - start)} "
+                segments.append(("tabs", end - start))
 
-        return result
+        return segments
+
+    @staticmethod
+    def _get_indentation_columns(indentation, tab_width):
+        columns = 0
+        tab_width = max(1, tab_width)
+        for char in indentation:
+            if char == "\t":
+                columns += tab_width - (columns % tab_width)
+            else:
+                columns += 1
+
+        return columns
+
+    @staticmethod
+    def _get_indentation_levels(columns, spaces_per_level):
+        spaces_per_level = max(1, spaces_per_level)
+        if columns <= 0:
+            return 0
+
+        return int(math.ceil(columns / spaces_per_level))
+
+    def _get_indentation_data(self, line):
+        indentation = self._extract_indentation(line)
+        tab_width = _settingsManager.getSetting('indentationTabWidth') \
+            or settings.indentationTabWidth
+        spaces_per_level = _settingsManager.getSetting('indentationSpacesPerLevel') \
+            or settings.indentationSpacesPerLevel
+        columns = self._get_indentation_columns(indentation, tab_width)
+        levels = self._get_indentation_levels(columns, spaces_per_level)
+        segments = self._get_indentation_segments(indentation)
+        return {
+            "indentation": indentation,
+            "segments": segments,
+            "columns": columns,
+            "levels": levels,
+        }
+
+    def _remember_indentation(self, obj, data):
+        key = self._get_indentation_key(obj)
+        self._lastIndentationData[key] = {
+            "signature": data["indentation"],
+            "levels": data["levels"],
+            "columns": data["columns"],
+        }
+
+    def _indentation_has_changed(self, obj, data):
+        key = self._get_indentation_key(obj)
+        previous = self._lastIndentationData.get(key)
+        self._remember_indentation(obj, data)
+        if previous is None:
+            return True
+
+        change_mode = _settingsManager.getSetting('indentationChangeMode') \
+            or settings.indentationChangeMode
+        if change_mode == settings.INDENTATION_CHANGE_ANY:
+            return previous.get("signature") != data["indentation"]
+        if change_mode == settings.INDENTATION_CHANGE_LEVEL:
+            return previous.get("levels") != data["levels"]
+
+        return True
+
+    def _indentation_speech_enabled(self):
+        if _settingsManager.getSetting('onlySpeakDisplayedText'):
+            return False
+        if not _settingsManager.getSetting('enableSpeechIndentation'):
+            return False
+
+        presentation_mode = _settingsManager.getSetting('indentationPresentationMode') \
+            or settings.indentationPresentationMode
+        return presentation_mode in (
+            settings.INDENTATION_PRESENTATION_SPEECH,
+            settings.INDENTATION_PRESENTATION_SPEECH_AND_BEEPS,
+        )
+
+    def _format_indentation_description(self, data):
+        style = _settingsManager.getSetting('indentationSpeechStyle') \
+            or settings.indentationSpeechStyle
+        if style == settings.INDENTATION_SPEECH_STYLE_LEVELS:
+            return messages.indentationLevelCount(data["levels"])
+        if style == settings.INDENTATION_SPEECH_STYLE_COLUMNS:
+            return messages.indentationColumnCount(data["columns"])
+
+        result = ""
+        for kind, count in data["segments"]:
+            if kind == "spaces":
+                result += f"{messages.spacesCount(count)} "
+            else:
+                result += f"{messages.tabsCount(count)} "
+
+        if not result:
+            return messages.spacesCount(0)
+
+        return result.strip()
+
+    def get_indentation_presentation(self, line, obj=None):
+        data = self._get_indentation_data(line)
+        has_indentation = bool(data["indentation"])
+        presentation_mode = _settingsManager.getSetting('indentationPresentationMode') \
+            or settings.indentationPresentationMode
+        only_if_changed = _settingsManager.getSetting('speakIndentationOnlyIfChanged')
+        change_mode = _settingsManager.getSetting('indentationChangeMode') \
+            or settings.indentationChangeMode
+        indent_debug = data["indentation"].replace("\t", "\\t").replace(" ", ".")
+
+        if not self._indentation_speech_enabled():
+            self._remember_indentation(obj, data)
+            msg = (
+                f"INDENTATION: speech disabled mode={presentation_mode} "
+                f"onlyIfChanged={only_if_changed} changeMode={change_mode} "
+                f"levels={data['levels']} columns={data['columns']} indent='{indent_debug}'"
+            )
+            debug.printMessage(debug.LEVEL_INFO, msg, True)
+            return "", has_indentation
+
+        if only_if_changed:
+            changed = self._indentation_has_changed(obj, data)
+        else:
+            changed = True
+            self._remember_indentation(obj, data)
+
+        if not changed:
+            msg = (
+                f"INDENTATION: unchanged mode={presentation_mode} "
+                f"onlyIfChanged={only_if_changed} changeMode={change_mode} "
+                f"levels={data['levels']} columns={data['columns']} indent='{indent_debug}'"
+            )
+            debug.printMessage(debug.LEVEL_INFO, msg, True)
+            return "", has_indentation
+
+        description = self._format_indentation_description(data)
+        msg = (
+            f"INDENTATION: speaking '{description}' mode={presentation_mode} "
+            f"onlyIfChanged={only_if_changed} changeMode={change_mode} "
+            f"levels={data['levels']} columns={data['columns']} indent='{indent_debug}'"
+        )
+        debug.printMessage(debug.LEVEL_INFO, msg, True)
+        return description, has_indentation
+
+    def should_strip_indentation(self, line):
+        presentation_mode = _settingsManager.getSetting('indentationPresentationMode') \
+            or settings.indentationPresentationMode
+        if presentation_mode == settings.INDENTATION_PRESENTATION_OFF:
+            return False
+
+        data = self._get_indentation_data(line)
+        return bool(data["indentation"])
+
+    def indentationDescription(self, line, obj=None):
+        description, _has_indentation = self.get_indentation_presentation(line, obj=obj)
+        return description
 
     @staticmethod
     def absoluteMouseCoordinates():

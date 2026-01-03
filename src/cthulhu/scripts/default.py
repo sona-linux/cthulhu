@@ -2354,9 +2354,11 @@ class Script(script.Script):
 
         [line, caretOffset, startOffset] = self.getTextLineAtCaret(obj)
         if len(line) and line != "\n":
-            indentationDescription = self.utilities.indentationDescription(line)
+            indentationDescription, hasIndentation = \
+                self.utilities.get_indentation_presentation(line, obj=obj)
             if indentationDescription:
                 self.speakMessage(indentationDescription)
+            stripIndentation = hasIndentation and self.utilities.should_strip_indentation(line)
 
             endOffset = startOffset + len(line)
             cthulhu.emitRegionChanged(obj, startOffset, endOffset, cthulhu.CARET_TRACKING)
@@ -2376,7 +2378,7 @@ class Script(script.Script):
 
                 # Some synthesizers will verbalize the whitespace, so if we've already
                 # described it, prevent double-presentation by stripping it off.
-                if not utterance and indentationDescription:
+                if not utterance and stripIndentation:
                     string = string.lstrip()
 
                 result = [string]
@@ -2406,13 +2408,16 @@ class Script(script.Script):
             return
 
         if len(phrase) > 1 or phrase.isalnum():
-            result = self.utilities.indentationDescription(phrase)
-            if result:
-                self.speakMessage(result)
+            indentationDescription, hasIndentation = \
+                self.utilities.get_indentation_presentation(phrase, obj=obj)
+            if indentationDescription:
+                self.speakMessage(indentationDescription)
 
             cthulhu.emitRegionChanged(obj, startOffset, endOffset, cthulhu.CARET_TRACKING)
 
             voice = self.speechGenerator.voice(obj=obj, string=phrase)
+            if hasIndentation and self.utilities.should_strip_indentation(phrase):
+                phrase = phrase.lstrip()
             phrase = self.utilities.adjustForRepeats(phrase)
             if self.utilities.shouldVerbalizeAllPunctuation(obj):
                 phrase = self.utilities.verbalizeAllPunctuation(phrase)
