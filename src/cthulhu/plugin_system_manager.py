@@ -8,11 +8,15 @@
 
 """Plugin System Manager for Cthulhu using pluggy."""
 
-import os
-import inspect
-import importlib.util
-import logging
 import configparser
+import hashlib
+import importlib.util
+import inspect
+import logging
+import os
+import re
+import shutil
+import subprocess
 from enum import IntEnum
 
 # Import pluggy if available
@@ -54,11 +58,15 @@ class PluginType(IntEnum):
 class PluginInfo:
     """Information about a plugin."""
 
-    def __init__(self, name, module_name, module_dir, metadata=None):
+    def __init__(self, name, module_name, module_dir, metadata=None, canonical_name=None, source_id=None, origin=None):
         self.name = name
         self.module_name = module_name
         self.module_dir = module_dir
         self.metadata = metadata or {}
+        self.canonical_name = canonical_name or module_name
+        self.source_id = source_id or "unknown"
+        self.origin = origin or "unknown"
+        self.preferred_alias = False
         self.builtin = False
         self.hidden = False
         self.module = None
@@ -68,6 +76,9 @@ class PluginInfo:
     def get_module_name(self):
         return self.module_name
 
+    def get_canonical_name(self):
+        return self.canonical_name
+
     def get_name(self):
         return self.metadata.get('name', self.name)
 
@@ -76,6 +87,17 @@ class PluginInfo:
 
     def get_description(self):
         return self.metadata.get('description', '')
+
+    def get_source_id(self):
+        return self.source_id
+
+    def get_origin(self):
+        return self.origin
+
+    def get_source_label(self):
+        if self.origin == "sources":
+            return self.source_id
+        return self.origin
 
     def get_module_dir(self):
         return self.module_dir
@@ -117,6 +139,7 @@ class PluginSystemManager:
 
         # Plugin storage
         self._plugins = {}  # module_name -> PluginInfo
+        self._plugin_name_index = {}  # canonical_name -> [module_name]
         self._active_plugins = []
 
         # Create plugin directories
@@ -310,6 +333,53 @@ class PluginSystemManager:
         """Ensure plugin directories exist."""
         os.makedirs(PluginType.SYSTEM.get_root_dir(), exist_ok=True)
         os.makedirs(PluginType.USER.get_root_dir(), exist_ok=True)
+        os.makedirs(self._get_plugin_sources_root(), exist_ok=True)
+
+    def _get_plugin_sources_root(self):
+        return os.path.expanduser('~/.local/share/cthulhu/plugin-sources')
+
+    def _get_additional_plugin_dirs(self):
+        return [os.path.expanduser('~/.local/share/plugins')]
+
+    def _path_under_root(self, path, root):
+        try:
+            return os.path.commonpath([os.path.abspath(path), os.path.abspath(root)]) == os.path.abspath(root)
+        except ValueError:
+            return False
+
+    def _sanitize_source_id(self, source_id):
+        return re.sub(r'[^a-zA-Z0-9._-]+', '-', source_id).strip('-') or "source"
+
+    def _get_origin_info(self, plugin_dir):
+        system_root = PluginType.SYSTEM.get_root_dir()
+        user_root = PluginType.USER.get_root_dir()
+        local_root = os.path.expanduser('~/.local/share/plugins')
+        sources_root = self._get_plugin_sources_root()
+
+        if self._path_under_root(plugin_dir, system_root):
+            return ("system", "system")
+        if self._path_under_root(plugin_dir, user_root):
+            return ("user", "user")
+        if self._path_under_root(plugin_dir, local_root):
+            return ("local", "local")
+        if self._path_under_root(plugin_dir, sources_root):
+            rel_path = os.path.relpath(plugin_dir, sources_root)
+            source_id = rel_path.split(os.sep, 1)[0]
+            return ("sources", self._sanitize_source_id(source_id))
+
+        return ("unknown", "unknown")
+
+    def _make_unique_plugin_id(self, canonical_name, source_id):
+        base_id = canonical_name
+        if canonical_name in self._plugin_name_index:
+            base_id = f"{canonical_name}@{self._sanitize_source_id(source_id)}"
+
+        unique_id = base_id
+        suffix = 2
+        while unique_id in self._plugins:
+            unique_id = f"{base_id}-{suffix}"
+            suffix += 1
+        return unique_id
 
     @property
     def plugins(self):
@@ -323,10 +393,15 @@ class PluginSystemManager:
         """Scan for plugins in the plugin directories."""
         old_plugins = self._plugins.copy()
         self._plugins = {}
+        self._plugin_name_index = {}
 
         # Scan system and user plugins
         self._scan_plugins_in_directory(PluginType.SYSTEM.get_root_dir())
-        self._scan_plugins_in_directory(PluginType.USER.get_root_dir())
+        self._scan_plugins_in_directory(PluginType.USER.get_root_dir(), max_depth=1)
+        for plugin_dir in self._get_additional_plugin_dirs():
+            if os.path.isdir(plugin_dir):
+                self._scan_plugins_in_directory(plugin_dir, max_depth=1)
+        self._scan_plugins_in_directory(self._get_plugin_sources_root(), max_depth=1)
 
         # Preserve state for already loaded plugins
         for name, old_info in old_plugins.items():
@@ -335,51 +410,156 @@ class PluginSystemManager:
                 self._plugins[name].instance = old_info.instance
                 self._plugins[name].module = old_info.module
 
-    def _scan_plugins_in_directory(self, directory):
+    def _scan_plugins_in_directory(self, directory, max_depth=0, _depth=0):
         """Scan for plugins in a directory."""
         if not os.path.exists(directory) or not os.path.isdir(directory):
-            logger.warning(f"Plugin directory not found or not a directory: {directory}")
+            if _depth == 0:
+                logger.warning(f"Plugin directory not found or not a directory: {directory}")
             return
 
-        logger.info(f"Scanning for plugins in directory: {directory}")
-        for item in os.listdir(directory):
+        if _depth == 0:
+            logger.info(f"Scanning for plugins in directory: {directory}")
+
+        for item in sorted(os.listdir(directory)):
+            if item.startswith('.'):
+                continue
             plugin_dir = os.path.join(directory, item)
             if not os.path.isdir(plugin_dir):
                 continue
 
-            # Check for the traditional structure first (plugin.py & plugin.info)
-            plugin_file = os.path.join(plugin_dir, "plugin.py")
-            metadata_file = os.path.join(plugin_dir, "plugin.info")
+            if self._register_plugin_from_directory(plugin_dir):
+                continue
 
-            # Fall back to [PluginName].py if plugin.py doesn't exist
-            if not os.path.isfile(plugin_file):
-                alternative_plugin_file = os.path.join(plugin_dir, f"{item}.py")
-                if os.path.isfile(alternative_plugin_file):
-                    plugin_file = alternative_plugin_file
-                    logger.info(f"Using alternative plugin file: {alternative_plugin_file}")
-
-            # Check if we have any valid plugin file
-            if os.path.isfile(plugin_file):
-                # Extract plugin info
-                module_name = os.path.basename(plugin_dir)
-                logger.info(f"Found plugin: {module_name} in {plugin_dir}")
-                metadata = self._load_plugin_metadata(metadata_file)
-
-                plugin_info = PluginInfo(
-                    metadata.get('name', module_name),
-                    module_name,
-                    plugin_dir,
-                    metadata
-                )
-
-                # Check if it's a built-in or hidden plugin
-                plugin_info.builtin = metadata.get('builtin', 'false').lower() == 'true'
-                plugin_info.hidden = metadata.get('hidden', 'false').lower() == 'true'
-
-                logger.info(f"Adding plugin to registry: {module_name}")
-                self._plugins[module_name] = plugin_info
-            else:
+            if _depth < max_depth:
+                self._scan_plugins_in_directory(plugin_dir, max_depth=max_depth, _depth=_depth + 1)
+            elif max_depth == 0:
                 logger.warning(f"No plugin file found in directory: {plugin_dir}")
+
+    def _register_plugin_from_directory(self, plugin_dir):
+        item = os.path.basename(plugin_dir)
+        plugin_file = os.path.join(plugin_dir, "plugin.py")
+        metadata_file = os.path.join(plugin_dir, "plugin.info")
+
+        if not os.path.isfile(plugin_file):
+            alternative_plugin_file = os.path.join(plugin_dir, f"{item}.py")
+            if os.path.isfile(alternative_plugin_file):
+                plugin_file = alternative_plugin_file
+                logger.info(f"Using alternative plugin file: {alternative_plugin_file}")
+
+        if not os.path.isfile(plugin_file):
+            return False
+
+        canonical_name = os.path.basename(plugin_dir)
+        origin, source_id = self._get_origin_info(plugin_dir)
+        module_name = self._make_unique_plugin_id(canonical_name, source_id)
+        if canonical_name != module_name:
+            logger.warning(
+                "Duplicate plugin name detected: "
+                f"{canonical_name} (origin={origin}, source={source_id}). "
+                f"Registering as {module_name}."
+            )
+        logger.info(f"Found plugin: {canonical_name} in {plugin_dir}")
+        metadata = self._load_plugin_metadata(metadata_file)
+
+        plugin_info = PluginInfo(
+            metadata.get('name', canonical_name),
+            module_name,
+            plugin_dir,
+            metadata,
+            canonical_name=canonical_name,
+            source_id=source_id,
+            origin=origin,
+        )
+
+        plugin_info.builtin = metadata.get('builtin', 'false').lower() == 'true'
+        plugin_info.hidden = metadata.get('hidden', 'false').lower() == 'true'
+
+        if canonical_name not in self._plugin_name_index:
+            plugin_info.preferred_alias = True
+            self._plugin_name_index[canonical_name] = []
+        self._plugin_name_index[canonical_name].append(module_name)
+
+        logger.info(f"Adding plugin to registry: {module_name}")
+        self._plugins[module_name] = plugin_info
+        return True
+
+    def _plugin_source_dir(self, source_url):
+        base_name = source_url.rstrip('/').split('/')[-1] or 'plugin-source'
+        if base_name.endswith('.git'):
+            base_name = base_name[:-4]
+        base_name = re.sub(r'[^a-zA-Z0-9._-]+', '-', base_name).strip('-') or 'plugin-source'
+        digest = hashlib.sha1(source_url.encode('utf-8')).hexdigest()[:8]
+        return os.path.join(self._get_plugin_sources_root(), f"{base_name}-{digest}")
+
+    def syncPluginSources(self, sources, progress_callback=None):
+        """Clone or update plugin source repositories."""
+        if not sources:
+            return
+
+        git_path = shutil.which("git")
+        if not git_path:
+            logger.error("Git not available; cannot sync plugin sources.")
+            return
+
+        os.makedirs(self._get_plugin_sources_root(), exist_ok=True)
+        total = len(sources)
+        for index, source in enumerate(sources, start=1):
+            source = source.strip()
+            if not source:
+                continue
+            dest_dir = self._plugin_source_dir(source)
+            if os.path.isdir(dest_dir):
+                try:
+                    subprocess.run(
+                        [git_path, "-C", dest_dir, "pull", "--ff-only"],
+                        check=True,
+                        stdout=subprocess.PIPE,
+                        stderr=subprocess.PIPE,
+                    )
+                    logger.info(f"Updated plugin source: {source}")
+                    if progress_callback:
+                        progress_callback(index, total, f"Updated {source}")
+                except subprocess.CalledProcessError as exc:
+                    logger.error(f"Failed to update plugin source {source}: {exc.stderr.decode('utf-8', 'ignore')}")
+                    if progress_callback:
+                        progress_callback(index, total, f"Failed to update {source}")
+            else:
+                try:
+                    subprocess.run(
+                        [git_path, "clone", source, dest_dir],
+                        check=True,
+                        stdout=subprocess.PIPE,
+                        stderr=subprocess.PIPE,
+                    )
+                    logger.info(f"Installed plugin source: {source}")
+                    if progress_callback:
+                        progress_callback(index, total, f"Installed {source}")
+                except subprocess.CalledProcessError as exc:
+                    logger.error(f"Failed to clone plugin source {source}: {exc.stderr.decode('utf-8', 'ignore')}")
+                    if progress_callback:
+                        progress_callback(index, total, f"Failed to clone {source}")
+
+    def removePluginSources(self, sources):
+        """Remove plugin source repositories."""
+        if not sources:
+            return
+
+        sources_root = self._get_plugin_sources_root()
+        for source in sources:
+            source = source.strip()
+            if not source:
+                continue
+            dest_dir = self._plugin_source_dir(source)
+            if not os.path.isdir(dest_dir):
+                continue
+            if os.path.commonpath([dest_dir, sources_root]) != sources_root:
+                logger.warning(f"Skipping removal outside plugin sources root: {dest_dir}")
+                continue
+            try:
+                shutil.rmtree(dest_dir)
+                logger.info(f"Removed plugin source: {source}")
+            except Exception as exc:
+                logger.error(f"Failed to remove plugin source {source}: {exc}")
 
     def _load_plugin_metadata(self, metadata_file):
         """Load plugin metadata from a file."""
@@ -448,10 +628,71 @@ class PluginSystemManager:
             logger.info("No plugins found, rescanning...")
             self.rescanPlugins()
 
-        self._active_plugins = activePlugins
+        plugin_by_id = {info.get_module_name(): info for info in self.plugins}
+        plugin_by_id_lower = {name.lower(): info for name, info in plugin_by_id.items()}
+        preferred_by_canonical = {
+            info.get_canonical_name().lower(): info.get_module_name()
+            for info in self.plugins if info.preferred_alias
+        }
+        canonical_with_builtin = {
+            info.get_canonical_name().lower()
+            for info in self.plugins if info.builtin
+        }
+
+        normalized_active = []
+        seen_canonicals = set()
+        unknown_active = []
+
+        for name in activePlugins:
+            if not name:
+                continue
+            name_lower = name.lower()
+            plugin_info = plugin_by_id.get(name) or plugin_by_id_lower.get(name_lower)
+            if plugin_info:
+                canonical_lower = plugin_info.get_canonical_name().lower()
+                if canonical_lower in canonical_with_builtin and not plugin_info.builtin:
+                    logger.warning(
+                        f"Skipping plugin {plugin_info.get_module_name()} because builtin plugin "
+                        f"uses name {plugin_info.get_canonical_name()}"
+                    )
+                    continue
+                if canonical_lower in seen_canonicals:
+                    logger.warning(
+                        f"Skipping plugin {plugin_info.get_module_name()} because another plugin "
+                        f"with name {plugin_info.get_canonical_name()} is already active"
+                    )
+                    continue
+                normalized_active.append(plugin_info.get_module_name())
+                seen_canonicals.add(canonical_lower)
+                continue
+
+            preferred_id = preferred_by_canonical.get(name_lower)
+            if preferred_id:
+                preferred_info = plugin_by_id.get(preferred_id)
+                canonical_lower = name_lower
+                if preferred_info and canonical_lower in canonical_with_builtin and not preferred_info.builtin:
+                    logger.warning(
+                        f"Skipping plugin {preferred_id} because builtin plugin uses name {preferred_info.get_canonical_name()}"
+                    )
+                    continue
+                if canonical_lower in seen_canonicals:
+                    logger.warning(
+                        f"Skipping plugin {preferred_id} because another plugin with name {name} is already active"
+                    )
+                    continue
+                normalized_active.append(preferred_id)
+                seen_canonicals.add(canonical_lower)
+                continue
+
+            unknown_active.append(name)
+
+        self._active_plugins = normalized_active + unknown_active
 
         # Log active vs available plugins
         available_plugins = [p.get_module_name() for p in self.plugins]
+        available_aliases = [p.get_canonical_name() for p in self.plugins if p.preferred_alias]
+        available_plugins_lower = {p.lower() for p in available_plugins}
+        available_aliases_lower = {p.lower() for p in available_aliases}
         logger.info(f"Available plugins: {available_plugins}")
         logger.info(f"Active plugins: {self._active_plugins}")
         
@@ -462,7 +703,13 @@ class PluginSystemManager:
             logger.warning("DisplayVersion is NOT in active plugins list!")
 
         # Find missing plugins
-        missing_plugins = [p for p in self._active_plugins if p not in available_plugins]
+        missing_plugins = [
+            p for p in self._active_plugins
+            if p not in available_plugins
+            and p not in available_aliases
+            and p.lower() not in available_plugins_lower
+            and p.lower() not in available_aliases_lower
+        ]
         if missing_plugins:
             logger.warning(f"Active plugins not found: {missing_plugins}")
 
@@ -488,6 +735,7 @@ class PluginSystemManager:
     def isPluginActive(self, pluginInfo):
         """Check if a plugin is active."""
         module_name = pluginInfo.get_module_name()
+        canonical_name = pluginInfo.get_canonical_name()
 
         # Builtin plugins are always active
         if pluginInfo.builtin:
@@ -507,9 +755,16 @@ class PluginSystemManager:
             logger.debug(f"Plugin {module_name} found in active plugins list")
             return True
 
+        if pluginInfo.preferred_alias and canonical_name in active_plugins:
+            logger.debug(f"Plugin {module_name} matched canonical name {canonical_name}")
+            return True
+
         # Try case-insensitive match
         module_name_lower = module_name.lower()
+        canonical_lower = canonical_name.lower()
         is_active = any(plugin.lower() == module_name_lower for plugin in active_plugins)
+        if not is_active and pluginInfo.preferred_alias:
+            is_active = any(plugin.lower() == canonical_lower for plugin in active_plugins)
 
         if is_active:
             logger.debug(f"Plugin {module_name} found in active plugins list (case-insensitive match)")
@@ -573,7 +828,8 @@ class PluginSystemManager:
 
             # Fall back to [PluginName].py if plugin.py doesn't exist
             if not os.path.exists(plugin_file):
-                alternative_plugin_file = os.path.join(plugin_dir, f"{module_name}.py")
+                canonical_name = pluginInfo.get_canonical_name()
+                alternative_plugin_file = os.path.join(plugin_dir, f"{canonical_name}.py")
                 if os.path.exists(alternative_plugin_file):
                     plugin_file = alternative_plugin_file
                     logger.info(f"Using alternative plugin file: {alternative_plugin_file}")

@@ -53,9 +53,6 @@ class PluginManager(Plugin):
         try:
             debug.printMessage(debug.LEVEL_INFO, "PluginManager: Plugin activation starting", True)
             
-            # Register keybinding for opening plugin manager (Cthulhu+Shift+P)
-            self._register_keybinding()
-            
             self._activated = True
             debug.printMessage(debug.LEVEL_INFO, "PluginManager: Plugin activated successfully", True)
             return True

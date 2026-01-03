@@ -38,6 +38,7 @@ gi.require_version("Gtk", "3.0")
 from gi.repository import Atspi
 
 import os
+import threading
 from gi.repository import Gdk
 from gi.repository import GLib
 from gi.repository import Gtk
@@ -134,6 +135,19 @@ class CthulhuSetupGUI(cthulhu_gtkbuilder.GtkBuilderWrapper):
         self.planeCellRendererText = None
         self.pronunciationModel = None
         self.pronunciationView = None
+        self._plugin_checkboxes = {}
+        self._plugin_listbox = None
+        self._plugin_sources = []
+        self._plugin_sources_entry = None
+        self._plugin_sources_listbox = None
+        self._plugin_sources_original = []
+        self._available_plugins = set()
+        self._plugin_canonical_map = {}
+        self._plugin_group_map = {}
+        self._plugin_update_button = None
+        self._plugin_update_progress = None
+        self._plugin_update_status = None
+        self._plugin_update_in_progress = False
         self.screenHeight = None
         self.screenWidth = None
         self.speechFamiliesChoice = None
@@ -365,6 +379,11 @@ class CthulhuSetupGUI(cthulhu_gtkbuilder.GtkBuilderWrapper):
         self._isInitialSetup = \
             not os.path.exists(_settingsManager.getPrefsDir())
 
+        try:
+            self._initPluginsPage()
+        except Exception as e:
+            debug.printMessage(debug.LEVEL_WARNING, f"PREFERENCES DIALOG: Plugin page init failed: {e}", True)
+
         appPage = self.script.getAppPreferencesGUI()
         if appPage:
             label = Gtk.Label(label=AXObject.get_name(self.script.app))
@@ -372,6 +391,347 @@ class CthulhuSetupGUI(cthulhu_gtkbuilder.GtkBuilderWrapper):
 
         self._initGUIState()
         self._initSoundThemeState()
+
+    def _initPluginsPage(self):
+        self._plugin_sources = list(self.prefsDict.get("pluginSources", settings.pluginSources) or [])
+        self._plugin_sources_original = list(self._plugin_sources)
+
+        pluginsPage = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10)
+        pluginsPage.set_border_width(12)
+
+        infoLabel = Gtk.Label(label="Enable or disable plugins and manage plugin sources.")
+        infoLabel.set_line_wrap(True)
+        infoLabel.set_halign(Gtk.Align.START)
+        pluginsPage.pack_start(infoLabel, False, False, 0)
+
+        pluginsFrame = Gtk.Frame(label="Plugins")
+        try:
+            pluginsFrame.set_label_align(0.0, 0.5)
+        except Exception:
+            try:
+                pluginsFrame.set_label_xalign(0.0)
+            except Exception:
+                pass
+        pluginsFrame.set_shadow_type(Gtk.ShadowType.NONE)
+        pluginsFrameBox = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
+        pluginsFrameBox.set_border_width(6)
+        pluginsFrame.add(pluginsFrameBox)
+
+        pluginsScrolled = Gtk.ScrolledWindow()
+        pluginsScrolled.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC)
+        pluginsScrolled.set_size_request(-1, 200)
+        self._plugin_listbox = Gtk.ListBox()
+        self._plugin_listbox.set_selection_mode(Gtk.SelectionMode.NONE)
+        pluginsScrolled.add(self._plugin_listbox)
+        pluginsFrameBox.pack_start(pluginsScrolled, True, True, 0)
+
+        pluginsPage.pack_start(pluginsFrame, True, True, 0)
+
+        sourcesFrame = Gtk.Frame(label="Plugin Sources")
+        try:
+            sourcesFrame.set_label_align(0.0, 0.5)
+        except Exception:
+            try:
+                sourcesFrame.set_label_xalign(0.0)
+            except Exception:
+                pass
+        sourcesFrame.set_shadow_type(Gtk.ShadowType.NONE)
+        sourcesFrameBox = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
+        sourcesFrameBox.set_border_width(6)
+        sourcesFrame.add(sourcesFrameBox)
+
+        sourcesGrid = Gtk.Grid(row_spacing=6, column_spacing=6)
+        sourcesLabel = Gtk.Label(label="_Source URL:")
+        sourcesLabel.set_use_underline(True)
+        sourcesLabel.set_halign(Gtk.Align.START)
+        self._plugin_sources_entry = Gtk.Entry()
+        self._plugin_sources_entry.set_placeholder_text("https://example.com/repo.git")
+        sourcesLabel.set_mnemonic_widget(self._plugin_sources_entry)
+        addButton = Gtk.Button(label="Add Source")
+        addButton.connect("clicked", self._on_add_plugin_source)
+        sourcesGrid.attach(sourcesLabel, 0, 0, 1, 1)
+        sourcesGrid.attach(self._plugin_sources_entry, 1, 0, 1, 1)
+        sourcesGrid.attach(addButton, 2, 0, 1, 1)
+        sourcesFrameBox.pack_start(sourcesGrid, False, False, 0)
+
+        updateRow = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=6)
+        self._plugin_update_button = Gtk.Button(label="Update Plugins")
+        self._plugin_update_button.connect("clicked", self._on_update_plugins_clicked)
+        self._plugin_update_progress = Gtk.ProgressBar()
+        self._plugin_update_progress.set_show_text(True)
+        self._plugin_update_progress.set_text("Idle")
+        updateRow.pack_start(self._plugin_update_button, False, False, 0)
+        updateRow.pack_start(self._plugin_update_progress, True, True, 0)
+        sourcesFrameBox.pack_start(updateRow, False, False, 0)
+
+        sourcesScrolled = Gtk.ScrolledWindow()
+        sourcesScrolled.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC)
+        sourcesScrolled.set_size_request(-1, 120)
+        self._plugin_sources_listbox = Gtk.ListBox()
+        self._plugin_sources_listbox.set_selection_mode(Gtk.SelectionMode.NONE)
+        sourcesScrolled.add(self._plugin_sources_listbox)
+        sourcesFrameBox.pack_start(sourcesScrolled, True, True, 0)
+
+        sourcesNote = Gtk.Label(label="Use Update Plugins to install or update sources, then Apply or OK to save settings.")
+        sourcesNote.set_line_wrap(True)
+        sourcesNote.set_halign(Gtk.Align.START)
+        sourcesFrameBox.pack_start(sourcesNote, False, False, 0)
+
+        self._plugin_update_status = Gtk.Label(label="")
+        self._plugin_update_status.set_line_wrap(True)
+        self._plugin_update_status.set_halign(Gtk.Align.START)
+        sourcesFrameBox.pack_start(self._plugin_update_status, False, False, 0)
+
+        pluginsPage.pack_start(sourcesFrame, True, True, 0)
+
+        notebook = self.get_widget("notebook")
+        notebook.append_page(pluginsPage, Gtk.Label(label="Plugins"))
+
+        self._populate_plugin_list()
+        self._populate_plugin_sources_list()
+        pluginsPage.show_all()
+
+    def _clear_listbox(self, listbox):
+        for child in listbox.get_children():
+            listbox.remove(child)
+
+    def _populate_plugin_list(self):
+        if not self._plugin_listbox:
+            return
+
+        try:
+            self._clear_listbox(self._plugin_listbox)
+            self._plugin_checkboxes.clear()
+            self._available_plugins = set()
+            self._plugin_canonical_map = {}
+            self._plugin_group_map = {}
+
+            manager = cthulhu.cthulhuApp.getPluginSystemManager()
+            if manager:
+                try:
+                    manager.rescanPlugins()
+                except Exception as e:
+                    debug.printMessage(debug.LEVEL_WARNING, f"PREFERENCES DIALOG: Plugin rescan failed: {e}", True)
+                    manager = None
+
+            active_plugins = list(self.prefsDict.get("activePlugins", settings.activePlugins) or [])
+            active_plugins_lower = {name.lower() for name in active_plugins}
+
+            plugin_infos = manager.plugins if manager else []
+            self._available_plugins = {info.get_module_name() for info in plugin_infos}
+            canonical_counts = {}
+            canonical_builtins = {}
+            for info in plugin_infos:
+                canonical = info.get_canonical_name()
+                canonical_counts[canonical] = canonical_counts.get(canonical, 0) + 1
+                if info.builtin:
+                    canonical_builtins[canonical] = True
+            for plugin_info in sorted(plugin_infos, key=lambda item: (item.get_name() or item.get_module_name()).lower()):
+                plugin_name = plugin_info.get_module_name()
+                canonical_name = plugin_info.get_canonical_name()
+                if plugin_info.hidden or canonical_name == "PluginManager":
+                    continue
+
+                row = Gtk.ListBoxRow()
+                row.set_activatable(False)
+                hbox = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=10)
+                hbox.set_border_width(5)
+
+                checkbox = Gtk.CheckButton()
+                is_active = (
+                    plugin_name in active_plugins
+                    or plugin_name.lower() in active_plugins_lower
+                    or (plugin_info.preferred_alias and (canonical_name in active_plugins or canonical_name.lower() in active_plugins_lower))
+                    or plugin_info.builtin
+                )
+                if canonical_builtins.get(canonical_name) and not plugin_info.builtin:
+                    is_active = False
+                checkbox.set_active(is_active)
+                if plugin_info.builtin:
+                    checkbox.set_sensitive(False)
+                elif canonical_builtins.get(canonical_name):
+                    checkbox.set_sensitive(False)
+                checkbox.connect("toggled", self._on_plugin_checkbox_toggled, plugin_name)
+
+                display_name = GLib.markup_escape_text(plugin_info.get_name() or plugin_name)
+                info_text = f"<b>{display_name}</b>"
+                description = plugin_info.get_description()
+                if description:
+                    info_text += f"\n{GLib.markup_escape_text(description)}"
+                version = plugin_info.get_version()
+                if version:
+                    info_text += f" (v{GLib.markup_escape_text(version)})"
+                if canonical_counts.get(canonical_name, 0) > 1:
+                    info_text += f"\nSource: {GLib.markup_escape_text(plugin_info.get_source_label())}"
+                    if canonical_builtins.get(canonical_name) and not plugin_info.builtin:
+                        info_text += "\nDisabled because a builtin plugin uses this name."
+
+                label = Gtk.Label()
+                label.set_markup(info_text)
+                label.set_halign(Gtk.Align.START)
+                label.set_line_wrap(True)
+
+                hbox.pack_start(checkbox, False, False, 0)
+                hbox.pack_start(label, True, True, 0)
+                row.add(hbox)
+                self._plugin_listbox.add(row)
+                self._plugin_checkboxes[plugin_name] = checkbox
+                self._plugin_canonical_map[plugin_name] = canonical_name
+                self._plugin_group_map.setdefault(canonical_name, []).append(plugin_name)
+
+            self._plugin_listbox.show_all()
+        except Exception as e:
+            debug.printMessage(debug.LEVEL_WARNING, f"PREFERENCES DIALOG: Plugin list build failed: {e}", True)
+
+    def _populate_plugin_sources_list(self):
+        if not self._plugin_sources_listbox:
+            return
+
+        self._clear_listbox(self._plugin_sources_listbox)
+
+        for source in self._plugin_sources:
+            row = Gtk.ListBoxRow()
+            row.set_activatable(False)
+            hbox = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=10)
+            hbox.set_border_width(5)
+
+            label = Gtk.Label(label=source)
+            label.set_halign(Gtk.Align.START)
+            label.set_line_wrap(True)
+
+            remove_button = Gtk.Button(label="Remove")
+            remove_button.connect("clicked", self._on_remove_plugin_source, source, row)
+
+            hbox.pack_start(label, True, True, 0)
+            hbox.pack_start(remove_button, False, False, 0)
+            row.add(hbox)
+            self._plugin_sources_listbox.add(row)
+
+        self._plugin_sources_listbox.show_all()
+
+    def _on_add_plugin_source(self, widget):
+        if not self._plugin_sources_entry:
+            return
+        source = self._plugin_sources_entry.get_text().strip()
+        if not source:
+            return
+        if source in self._plugin_sources:
+            return
+        self._plugin_sources.append(source)
+        self._plugin_sources_entry.set_text("")
+        self._populate_plugin_sources_list()
+
+    def _on_remove_plugin_source(self, widget, source, row):
+        if source in self._plugin_sources:
+            self._plugin_sources.remove(source)
+        if self._plugin_sources_listbox and row:
+            self._plugin_sources_listbox.remove(row)
+
+    def _on_update_plugins_clicked(self, widget):
+        if self._plugin_update_in_progress:
+            return
+
+        sources = list(self._plugin_sources)
+        if not sources:
+            self._set_plugin_update_status("No sources to update.", done=True)
+            return
+
+        self._plugin_update_in_progress = True
+        if self._plugin_update_button:
+            self._plugin_update_button.set_sensitive(False)
+        self._set_plugin_update_progress(0, len(sources), "Starting updates...")
+
+        def _run_updates():
+            manager = cthulhu.cthulhuApp.getPluginSystemManager()
+            if not manager:
+                GLib.idle_add(self._finish_plugin_updates, "Plugin manager unavailable.")
+                return
+
+            def _progress_callback(index, total, message):
+                GLib.idle_add(self._set_plugin_update_progress, index, total, message)
+
+            manager.syncPluginSources(sources, progress_callback=_progress_callback)
+            try:
+                manager.rescanPlugins()
+            except Exception as e:
+                GLib.idle_add(self._finish_plugin_updates, f"Update finished with errors: {e}")
+                return
+
+            GLib.idle_add(self._finish_plugin_updates, "Update complete.")
+
+        thread = threading.Thread(target=_run_updates, daemon=True)
+        thread.start()
+
+    def _set_plugin_update_progress(self, index, total, message):
+        if not self._plugin_update_progress:
+            return
+        fraction = 0.0 if total <= 0 else min(1.0, float(index) / float(total))
+        self._plugin_update_progress.set_fraction(fraction)
+        self._plugin_update_progress.set_text(message)
+        self._set_plugin_update_status(message)
+
+    def _set_plugin_update_status(self, message, done=False):
+        if self._plugin_update_status:
+            self._plugin_update_status.set_text(message)
+        if done and self._plugin_update_progress:
+            self._plugin_update_progress.set_fraction(0.0)
+            self._plugin_update_progress.set_text("Idle")
+
+    def _finish_plugin_updates(self, message):
+        self._plugin_update_in_progress = False
+        if self._plugin_update_button:
+            self._plugin_update_button.set_sensitive(True)
+        if message:
+            self._set_plugin_update_status(message)
+        self._populate_plugin_list()
+
+    def _on_plugin_checkbox_toggled(self, checkbox, plugin_name):
+        if not checkbox.get_active():
+            return
+        canonical_name = self._plugin_canonical_map.get(plugin_name)
+        if not canonical_name:
+            return
+        for other_name in self._plugin_group_map.get(canonical_name, []):
+            if other_name == plugin_name:
+                continue
+            other_checkbox = self._plugin_checkboxes.get(other_name)
+            if other_checkbox and other_checkbox.get_active():
+                other_checkbox.set_active(False)
+
+    def _get_active_plugins_from_ui(self):
+        existing_plugins = list(self.prefsDict.get("activePlugins", settings.activePlugins) or [])
+        preserved_plugins = [
+            name for name in existing_plugins
+            if name not in self._plugin_checkboxes and name in self._available_plugins
+        ]
+        selected_plugins = []
+        for canonical_name, plugin_names in self._plugin_group_map.items():
+            active_in_group = [
+                name for name in plugin_names
+                if self._plugin_checkboxes.get(name) and self._plugin_checkboxes[name].get_active()
+            ]
+            if active_in_group:
+                selected_plugins.append(active_in_group[-1])
+        return preserved_plugins + selected_plugins
+
+    def _apply_plugin_changes(self):
+        active_plugins = self._get_active_plugins_from_ui()
+        plugin_sources = list(self._plugin_sources)
+
+        self.prefsDict["activePlugins"] = active_plugins
+        self.prefsDict["pluginSources"] = plugin_sources
+
+        removed_sources = [source for source in self._plugin_sources_original if source not in plugin_sources]
+        manager = cthulhu.cthulhuApp.getPluginSystemManager()
+        if manager:
+            try:
+                manager.removePluginSources(removed_sources)
+                manager.rescanPlugins()
+            except Exception as e:
+                debug.printMessage(debug.LEVEL_WARNING, f"PREFERENCES DIALOG: Plugin sync failed: {e}", True)
+
+        self._plugin_sources_original = list(plugin_sources)
+        self._populate_plugin_list()
 
     def _getACSSForVoiceType(self, voiceType):
         """Return the ACSS value for the given voice type.
@@ -3683,6 +4043,7 @@ class CthulhuSetupGUI(cthulhu_gtkbuilder.GtkBuilderWrapper):
         self.prefsDict['startingProfile'] = startingProfile
         _settingsManager.setStartingProfile(startingProfile)
 
+        self._apply_plugin_changes()
         self.writeUserPreferences()
         cthulhu.loadUserSettings(self.script)
         braille.checkBrailleSetting()

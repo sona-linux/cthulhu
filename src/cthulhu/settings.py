@@ -136,6 +136,7 @@ userCustomizableSettings = [
     "presentTimeFormat",
     "activeProfile",
     "activePlugins",
+    "pluginSources",
     "startingProfile",
     "spellcheckSpellError",
     "spellcheckSpellSuggestion",
@@ -490,6 +491,7 @@ presentLiveRegionFromInactiveTab = False
 
 # Plugins
 activePlugins = ['AIAssistant', 'DisplayVersion', 'OCR', 'PluginManager', 'HelloCthulhu', 'ByeCthulhu', 'IndentationAudio']
+pluginSources = []
 
 # AI Assistant settings (disabled by default for opt-in behavior)
 aiAssistantEnabled = True
