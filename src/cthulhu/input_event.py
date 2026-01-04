@@ -876,9 +876,25 @@ class KeyboardEvent(InputEvent):
 
         return method.__func__ == self._handler.function
 
+    def _should_interrupt_presentation_on_press(self):
+        if not settings.gameMode:
+            return True
+
+        if cthulhu_state.bypassNextCommand and not self.is_modifier_key():
+            return False
+
+        if self._handler or self._consumer:
+            return True
+
+        if self.isCthulhuModifier():
+            return True
+
+        return False
+
     def _present(self, inputEvent=None):
         if self.is_pressed_key():
-            self._script.presentationInterrupt()
+            if self._should_interrupt_presentation_on_press():
+                self._script.presentationInterrupt()
 
         if self._script.learnModePresenter.is_active():
             return False

@@ -106,6 +106,10 @@ if louis and not tablesdir:
  DATE_FORMAT_ABBREVIATED_MDY, DATE_FORMAT_ABBREVIATED_YMD) = list(range(16))
 
 class CthulhuSetupGUI(cthulhu_gtkbuilder.GtkBuilderWrapper):
+    PLUGIN_COL_ENABLED = 0
+    PLUGIN_COL_DISPLAY = 1
+    PLUGIN_COL_CAN_TOGGLE = 2
+    PLUGIN_COL_NAME = 3
 
     def __init__(self, fileName, windowName, prefsDict):
         """Initialize the Cthulhu configuration GUI.
@@ -135,8 +139,11 @@ class CthulhuSetupGUI(cthulhu_gtkbuilder.GtkBuilderWrapper):
         self.planeCellRendererText = None
         self.pronunciationModel = None
         self.pronunciationView = None
-        self._plugin_checkboxes = {}
-        self._plugin_listbox = None
+        self._plugin_treeview = None
+        self._plugin_model = None
+        self._plugin_iters = {}
+        self._plugin_enabled_iter = None
+        self._plugin_disabled_iter = None
         self._plugin_sources = []
         self._plugin_sources_entry = None
         self._plugin_sources_listbox = None
@@ -420,9 +427,41 @@ class CthulhuSetupGUI(cthulhu_gtkbuilder.GtkBuilderWrapper):
         pluginsScrolled = Gtk.ScrolledWindow()
         pluginsScrolled.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC)
         pluginsScrolled.set_size_request(-1, 200)
-        self._plugin_listbox = Gtk.ListBox()
-        self._plugin_listbox.set_selection_mode(Gtk.SelectionMode.NONE)
-        pluginsScrolled.add(self._plugin_listbox)
+        self._plugin_model = Gtk.TreeStore(
+            GObject.TYPE_BOOLEAN,  # enabled
+            GObject.TYPE_STRING,   # display text
+            GObject.TYPE_BOOLEAN,  # can toggle
+            GObject.TYPE_STRING,   # plugin name
+        )
+        self._plugin_treeview = Gtk.TreeView(model=self._plugin_model)
+        self._plugin_treeview.set_headers_visible(True)
+        self._plugin_treeview.set_enable_search(False)
+        self._plugin_treeview.connect("key-press-event", self._on_plugin_tree_key_press)
+        self._plugin_treeview.connect("row-activated", self._on_plugin_tree_row_activated)
+
+        toggle_renderer = Gtk.CellRendererToggle()
+        toggle_renderer.set_activatable(True)
+        toggle_renderer.connect("toggled", self._on_plugin_tree_toggled)
+        toggle_column = Gtk.TreeViewColumn(
+            "Enabled",
+            toggle_renderer,
+            active=self.PLUGIN_COL_ENABLED,
+            activatable=self.PLUGIN_COL_CAN_TOGGLE
+        )
+        toggle_column.add_attribute(toggle_renderer, "visible", self.PLUGIN_COL_CAN_TOGGLE)
+        self._plugin_treeview.append_column(toggle_column)
+
+        text_renderer = Gtk.CellRendererText()
+        text_renderer.set_property("ellipsize", Pango.EllipsizeMode.END)
+        text_column = Gtk.TreeViewColumn(
+            "Plugin",
+            text_renderer,
+            text=self.PLUGIN_COL_DISPLAY
+        )
+        text_column.set_expand(True)
+        self._plugin_treeview.append_column(text_column)
+
+        pluginsScrolled.add(self._plugin_treeview)
         pluginsFrameBox.pack_start(pluginsScrolled, True, True, 0)
 
         pluginsPage.pack_start(pluginsFrame, True, True, 0)
@@ -496,12 +535,12 @@ class CthulhuSetupGUI(cthulhu_gtkbuilder.GtkBuilderWrapper):
             listbox.remove(child)
 
     def _populate_plugin_list(self):
-        if not self._plugin_listbox:
+        if not self._plugin_treeview:
             return
 
         try:
-            self._clear_listbox(self._plugin_listbox)
-            self._plugin_checkboxes.clear()
+            self._plugin_model.clear()
+            self._plugin_iters = {}
             self._available_plugins = set()
             self._plugin_canonical_map = {}
             self._plugin_group_map = {}
@@ -526,60 +565,62 @@ class CthulhuSetupGUI(cthulhu_gtkbuilder.GtkBuilderWrapper):
                 canonical_counts[canonical] = canonical_counts.get(canonical, 0) + 1
                 if info.builtin:
                     canonical_builtins[canonical] = True
+
+            self._plugin_enabled_iter = self._plugin_model.append(
+                None,
+                [False, "Enabled plugins", False, ""]
+            )
+            self._plugin_disabled_iter = self._plugin_model.append(
+                None,
+                [False, "Disabled plugins", False, ""]
+            )
+
             for plugin_info in sorted(plugin_infos, key=lambda item: (item.get_name() or item.get_module_name()).lower()):
                 plugin_name = plugin_info.get_module_name()
                 canonical_name = plugin_info.get_canonical_name()
                 if plugin_info.hidden or canonical_name == "PluginManager":
                     continue
 
-                row = Gtk.ListBoxRow()
-                row.set_activatable(False)
-                hbox = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=10)
-                hbox.set_border_width(5)
+                self._plugin_canonical_map[plugin_name] = canonical_name
 
-                checkbox = Gtk.CheckButton()
                 is_active = (
                     plugin_name in active_plugins
                     or plugin_name.lower() in active_plugins_lower
                     or (plugin_info.preferred_alias and (canonical_name in active_plugins or canonical_name.lower() in active_plugins_lower))
                     or plugin_info.builtin
                 )
+
+                can_toggle = True
                 if canonical_builtins.get(canonical_name) and not plugin_info.builtin:
                     is_active = False
-                checkbox.set_active(is_active)
-                if plugin_info.builtin:
-                    checkbox.set_sensitive(False)
-                elif canonical_builtins.get(canonical_name):
-                    checkbox.set_sensitive(False)
-                checkbox.connect("toggled", self._on_plugin_checkbox_toggled, plugin_name)
+                    can_toggle = False
 
-                display_name = GLib.markup_escape_text(plugin_info.get_name() or plugin_name)
-                info_text = f"<b>{display_name}</b>"
+                if plugin_info.builtin:
+                    can_toggle = False
+
+                display_name = plugin_info.get_name() or plugin_name
+                info_text = display_name
                 description = plugin_info.get_description()
                 if description:
-                    info_text += f"\n{GLib.markup_escape_text(description)}"
+                    info_text += f" - {description}"
                 version = plugin_info.get_version()
                 if version:
-                    info_text += f" (v{GLib.markup_escape_text(version)})"
+                    info_text += f" (v{version})"
                 if canonical_counts.get(canonical_name, 0) > 1:
-                    info_text += f"\nSource: {GLib.markup_escape_text(plugin_info.get_source_label())}"
+                    info_text += f" - Source: {plugin_info.get_source_label()}"
                     if canonical_builtins.get(canonical_name) and not plugin_info.builtin:
-                        info_text += "\nDisabled because a builtin plugin uses this name."
+                        info_text += " - Disabled because a builtin plugin uses this name."
 
-                label = Gtk.Label()
-                label.set_markup(info_text)
-                label.set_halign(Gtk.Align.START)
-                label.set_line_wrap(True)
-
-                hbox.pack_start(checkbox, False, False, 0)
-                hbox.pack_start(label, True, True, 0)
-                row.add(hbox)
-                self._plugin_listbox.add(row)
-                self._plugin_checkboxes[plugin_name] = checkbox
-                self._plugin_canonical_map[plugin_name] = canonical_name
+                parent_iter = self._plugin_enabled_iter if is_active else self._plugin_disabled_iter
+                tree_iter = self._plugin_model.append(
+                    parent_iter,
+                    [is_active, info_text, can_toggle, plugin_name]
+                )
+                self._plugin_iters[plugin_name] = tree_iter
                 self._plugin_group_map.setdefault(canonical_name, []).append(plugin_name)
 
-            self._plugin_listbox.show_all()
+            self._plugin_treeview.collapse_all()
+            self._plugin_treeview.show_all()
         except Exception as e:
             debug.printMessage(debug.LEVEL_WARNING, f"PREFERENCES DIALOG: Plugin list build failed: {e}", True)
 
@@ -685,30 +726,92 @@ class CthulhuSetupGUI(cthulhu_gtkbuilder.GtkBuilderWrapper):
             self._set_plugin_update_status(message)
         self._populate_plugin_list()
 
-    def _on_plugin_checkbox_toggled(self, checkbox, plugin_name):
-        if not checkbox.get_active():
+    def _on_plugin_tree_toggled(self, renderer, path):
+        if not self._plugin_model:
             return
-        canonical_name = self._plugin_canonical_map.get(plugin_name)
-        if not canonical_name:
+
+        tree_iter = self._plugin_model.get_iter(path)
+        if not tree_iter:
             return
-        for other_name in self._plugin_group_map.get(canonical_name, []):
-            if other_name == plugin_name:
-                continue
-            other_checkbox = self._plugin_checkboxes.get(other_name)
-            if other_checkbox and other_checkbox.get_active():
-                other_checkbox.set_active(False)
+
+        can_toggle = self._plugin_model.get_value(tree_iter, self.PLUGIN_COL_CAN_TOGGLE)
+        if not can_toggle:
+            return
+
+        plugin_name = self._plugin_model.get_value(tree_iter, self.PLUGIN_COL_NAME)
+        if not plugin_name:
+            return
+
+        current_active = self._plugin_model.get_value(tree_iter, self.PLUGIN_COL_ENABLED)
+        new_active = not current_active
+
+        if new_active:
+            canonical_name = self._plugin_canonical_map.get(plugin_name)
+            for other_name in self._plugin_group_map.get(canonical_name, []):
+                if other_name == plugin_name:
+                    continue
+                self._set_plugin_row_active(other_name, False)
+
+        self._set_plugin_row_active(plugin_name, new_active)
+
+    def _on_plugin_tree_key_press(self, widget, event):
+        if event.keyval != Gdk.KEY_space:
+            return False
+
+        selection = self._plugin_treeview.get_selection()
+        model, tree_iter = selection.get_selected()
+        if not tree_iter:
+            return False
+
+        path = model.get_path(tree_iter)
+        self._on_plugin_tree_toggled(None, path)
+        return True
+
+    def _on_plugin_tree_row_activated(self, treeview, path, column):
+        self._on_plugin_tree_toggled(None, path)
+
+    def _set_plugin_row_active(self, plugin_name, is_active):
+        tree_iter = self._plugin_iters.get(plugin_name)
+        if not tree_iter:
+            return
+
+        current_active = self._plugin_model.get_value(tree_iter, self.PLUGIN_COL_ENABLED)
+        if current_active == is_active:
+            return
+
+        can_toggle = self._plugin_model.get_value(tree_iter, self.PLUGIN_COL_CAN_TOGGLE)
+        display_text = self._plugin_model.get_value(tree_iter, self.PLUGIN_COL_DISPLAY)
+
+        selection = self._plugin_treeview.get_selection()
+        model, selected_iter = selection.get_selected()
+        was_selected = selected_iter == tree_iter
+
+        self._plugin_model.remove(tree_iter)
+
+        parent_iter = self._plugin_enabled_iter if is_active else self._plugin_disabled_iter
+        new_iter = self._plugin_model.append(
+            parent_iter,
+            [is_active, display_text, can_toggle, plugin_name]
+        )
+        self._plugin_iters[plugin_name] = new_iter
+
+        if was_selected:
+            path = self._plugin_model.get_path(new_iter)
+            self._plugin_treeview.expand_to_path(path)
+            selection.select_path(path)
 
     def _get_active_plugins_from_ui(self):
         existing_plugins = list(self.prefsDict.get("activePlugins", settings.activePlugins) or [])
         preserved_plugins = [
             name for name in existing_plugins
-            if name not in self._plugin_checkboxes and name in self._available_plugins
+            if name not in self._plugin_iters and name in self._available_plugins
         ]
         selected_plugins = []
         for canonical_name, plugin_names in self._plugin_group_map.items():
             active_in_group = [
                 name for name in plugin_names
-                if self._plugin_checkboxes.get(name) and self._plugin_checkboxes[name].get_active()
+                if self._plugin_iters.get(name)
+                and self._plugin_model.get_value(self._plugin_iters[name], self.PLUGIN_COL_ENABLED)
             ]
             if active_in_group:
                 selected_plugins.append(active_in_group[-1])

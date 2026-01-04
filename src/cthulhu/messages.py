@@ -2333,6 +2333,12 @@ STOP_CTHULHU = _("Cthulhu lurks beneath the waves.")
 SLEEP_MODE_ENABLED_FOR = _("Sleep mode enabled for %s")
 SLEEP_MODE_DISABLED_FOR = _("Sleep mode disabled for %s")
 
+# Translators: This message is presented to the user when game mode is enabled.
+GAME_MODE_ENABLED = _("Game mode enabled")
+
+# Translators: This message is presented to the user when game mode is disabled.
+GAME_MODE_DISABLED = _("Game mode disabled")
+
 # Translators: This message means speech synthesis is not installed or working.
 SPEECH_UNAVAILABLE = _("Speech is unavailable.")
 

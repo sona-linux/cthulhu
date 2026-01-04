@@ -824,6 +824,7 @@ class Script(script.Script):
         sleepModeManager.toggleSleepMode(self)
         return True
 
+
     def bypassNextCommand(self, inputEvent=None):
         """Causes the next keyboard command to be ignored by Cthulhu
         and passed along to the current application.

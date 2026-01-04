@@ -34,6 +34,14 @@ logger = logging.getLogger(__name__)
 if PLUGIN_DEBUG:
     logger.setLevel(logging.DEBUG)
 
+LEGACY_PLUGIN_NAME_ALIASES = {
+    "ocrdesktop": "OCR",
+}
+
+LEGACY_PLUGIN_DIR_ALIASES = {
+    "OCRDesktop": "OCR",
+}
+
 _manager = None
 
 def getManager():
@@ -450,6 +458,18 @@ class PluginSystemManager:
             return False
 
         canonical_name = os.path.basename(plugin_dir)
+        canonical_override = LEGACY_PLUGIN_DIR_ALIASES.get(canonical_name)
+        if canonical_override:
+            if canonical_override in self._plugin_name_index:
+                logger.info(
+                    f"Skipping deprecated plugin directory {canonical_name} because "
+                    f"{canonical_override} is already registered."
+                )
+                return True
+            logger.info(
+                f"Registering deprecated plugin directory {canonical_name} as {canonical_override}."
+            )
+            canonical_name = canonical_override
         origin, source_id = self._get_origin_info(plugin_dir)
         module_name = self._make_unique_plugin_id(canonical_name, source_id)
         if canonical_name != module_name:
@@ -622,6 +642,25 @@ class PluginSystemManager:
         """Set active plugins and sync their state."""
         logger.info(f"PLUGIN SYSTEM: setActivePlugins called with: {activePlugins}")
         logger.info(f"Setting active plugins: {activePlugins}")
+
+        original_active = list(activePlugins or [])
+        normalized_requested = []
+        for name in original_active:
+            if not name:
+                continue
+            name_lower = name.lower()
+            alias = LEGACY_PLUGIN_NAME_ALIASES.get(name_lower)
+            if alias:
+                logger.info(f"Mapping legacy plugin name {name} to {alias}")
+                name = alias
+            normalized_requested.append(name)
+        activePlugins = normalized_requested
+        if activePlugins != original_active:
+            try:
+                from . import settings as settings_module
+                settings_module.activePlugins = list(activePlugins)
+            except Exception:
+                logger.debug("Unable to normalize settings.activePlugins for legacy plugin aliases.")
 
         # Make sure we have scanned for plugins first
         if not self._plugins:

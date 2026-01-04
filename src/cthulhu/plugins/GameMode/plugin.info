@@ -1,0 +1,8 @@
+name = GameMode
+version = 1.0.0
+description = Reduces speech interruptions while holding keys
+authors = Stormux <storm_dragon@stormux.org>
+website = https://git.stormux.org/storm/cthulhu
+copyright = Copyright 2025
+builtin = false
+hidden = false
