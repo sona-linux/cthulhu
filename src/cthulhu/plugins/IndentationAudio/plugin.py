@@ -19,6 +19,7 @@ from cthulhu import debug
 from cthulhu import settings
 from cthulhu import settings_manager
 from cthulhu.ax_object import AXObject
+from cthulhu.ax_utilities import AXUtilities
 from cthulhu.ax_text import AXText
 
 # Import Cthulhu's sound system
@@ -489,6 +490,25 @@ class IndentationAudio(Plugin):
         except Exception as e:
             logger.error(f"IndentationAudio: Error generating tone: {e}")
             debug.printMessage(debug.LEVEL_INFO, f"IndentationAudio: Exception in _generate_indentation_tone: {e}", True)
+
+    @staticmethod
+    def _get_indentation_key(obj):
+        if obj is None:
+            return "global"
+
+        document = None
+        try:
+            document = AXObject.find_ancestor(obj, AXUtilities.is_document)
+        except Exception:
+            document = None
+
+        if document is None:
+            document = obj
+
+        try:
+            return f"{id(document)}"
+        except Exception:
+            return str(document)
     
     def check_indentation_change(self, obj, line_text):
         """Check if indentation has changed and play audio cue if needed.
@@ -502,7 +522,7 @@ class IndentationAudio(Plugin):
             
         try:
             # Get object identifier for tracking
-            obj_id = str(obj) if obj else "unknown"
+            obj_id = self._get_indentation_key(obj)
             
             # Calculate current indentation data
             indentation, columns, levels = self._get_indentation_data(line_text)
@@ -523,6 +543,8 @@ class IndentationAudio(Plugin):
             change_mode = _settingsManager.getSetting('indentationChangeMode') \
                 or settings.indentationChangeMode
             only_if_changed = _settingsManager.getSetting('speakIndentationOnlyIfChanged')
+            if only_if_changed is None:
+                only_if_changed = settings.speakIndentationOnlyIfChanged
 
             if not only_if_changed:
                 changed = True
@@ -543,10 +565,30 @@ class IndentationAudio(Plugin):
 
             # Play audio cue if indentation changed
             if changed:
+                indent_debug = indentation.replace("\t", "\\t").replace(" ", ".")
+                debug.printMessage(
+                    debug.LEVEL_INFO,
+                    (
+                        f"IndentationAudio: Reporting indentation key={obj_id} "
+                        f"units={current_units} levels={levels} columns={columns} "
+                        f"mode={change_mode} onlyIfChanged={only_if_changed} "
+                        f"indent='{indent_debug}'"
+                    ),
+                    True,
+                )
                 self._generate_indentation_tone(current_units, previous_units)
                 
                 debug_msg = f"IndentationAudio: Indentation units changed from {previous_units} to {current_units}"
                 debug.printMessage(debug.LEVEL_INFO, debug_msg, True)
+            else:
+                debug.printMessage(
+                    debug.LEVEL_INFO,
+                    (
+                        "IndentationAudio: No indentation change; skipping tone "
+                        f"key={obj_id} units={current_units} levels={levels} columns={columns}"
+                    ),
+                    True,
+                )
             
         except Exception as e:
             logger.error(f"IndentationAudio: Error checking indentation change: {e}")

@@ -315,6 +315,7 @@ class Chat:
         self.messageKeys = \
             ["F1", "F2", "F3", "F4", "F5", "F6", "F7", "F8", "F9"]
         self.messageKeyModifier = keybindings.CTHULHU_MODIFIER_MASK
+        self.messageCopyKeyModifier = keybindings.CTHULHU_SHIFT_MODIFIER_MASK
         self.inputEventHandlers = {}
         self.setupInputEventHandlers()
         self.keyBindings = self.getKeyBindings()
@@ -356,6 +357,11 @@ class Chat:
                 self.readPreviousMessage,
                 cmdnames.CHAT_PREVIOUS_MESSAGE)
 
+        self.inputEventHandlers["copyMessage"] = \
+            input_event.InputEventHandler(
+                self.copyPreviousMessage,
+                cmdnames.CHAT_COPY_PREVIOUS_MESSAGE)
+
         return
 
     def getKeyBindings(self):
@@ -395,6 +401,14 @@ class Chat:
                     self.messageKeyModifier,
                     keybindings.CTHULHU_MODIFIER_MASK,
                     self.inputEventHandlers["reviewMessage"]))
+
+        for messageKey in self.messageKeys:
+            keyBindings.add(
+                keybindings.KeyBinding(
+                    messageKey,
+                    self.messageCopyKeyModifier,
+                    self.messageCopyKeyModifier,
+                    self.inputEventHandlers["copyMessage"]))
 
         return keyBindings
 
@@ -558,6 +572,27 @@ class Chat:
         except Exception:
             pass
 
+        message, chatRoomName = self._get_message_for_index(index)
+        if message and chatRoomName:
+            self.utterMessage(chatRoomName, message, True)
+
+    def copyPreviousMessage(self, script, inputEvent=None, index=0):
+        """Copy a previous chat room message to the clipboard."""
+
+        try:
+            index = self.messageKeys.index(inputEvent.event_string)
+        except Exception:
+            pass
+
+        message, chatRoomName = self._get_message_for_index(index)
+        if not message:
+            return
+
+        self._script.utilities.setClipboardText(message)
+        line = f"Copied {message} to clipboard."
+        self._script.presentMessage(line)
+
+    def _get_message_for_index(self, index):
         messageNumber = self.messageListLength - (index + 1)
         message, chatRoomName = None, None
 
@@ -570,8 +605,7 @@ class Chat:
             message, chatRoomName = \
                 self._conversationList.getNthMessageAndName(messageNumber)
 
-        if message and chatRoomName:
-            self.utterMessage(chatRoomName, message, True)
+        return message, chatRoomName
 
     def utterMessage(self, chatRoomName, message, focused=True):
         """ Speak/braille a chat room message.
@@ -816,7 +850,7 @@ class Chat:
         # things working. And people should not be in multiple chat
         # rooms with identical names anyway. :-)
         #
-        if (AXUtilities.is_text(obj) or AXObject.is_entry(obj)) \
+        if (AXUtilities.is_text(obj) or AXUtilities.is_entry(obj)) \
            and AXUtilities.is_editable(obj):
             name = self.getChatRoomName(obj)
 
