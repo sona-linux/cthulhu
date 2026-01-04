@@ -398,15 +398,15 @@ class Chat:
             keyBindings.add(
                 keybindings.KeyBinding(
                     messageKey,
+                    keybindings.defaultModifierMask,
                     self.messageKeyModifier,
-                    keybindings.CTHULHU_MODIFIER_MASK,
                     self.inputEventHandlers["reviewMessage"]))
 
         for messageKey in self.messageKeys:
             keyBindings.add(
                 keybindings.KeyBinding(
                     messageKey,
-                    self.messageCopyKeyModifier,
+                    keybindings.defaultModifierMask,
                     self.messageCopyKeyModifier,
                     self.inputEventHandlers["copyMessage"]))
 
