@@ -2350,6 +2350,10 @@ class Script(default.Script):
         if prevDocument != document:
             tokens = ["WEB: document changed from", prevDocument, "to", document]
             debug.printTokens(debug.LEVEL_INFO, tokens, True)
+        elif document == event.source:
+            msg = "WEB: Ignoring focus change to document ancestor of focus"
+            debug.printMessage(debug.LEVEL_INFO, msg, True)
+            return True
 
         if self.utilities.isWebAppDescendant(event.source):
             if self._browseModeIsSticky:
