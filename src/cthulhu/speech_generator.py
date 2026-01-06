@@ -1457,7 +1457,7 @@ class SpeechGenerator(generator.Generator):
         string = result[0].strip()
         if len(string) == 1 and self._script.utilities.isMath(obj):
             charname = chnames.getCharacterName(string, preferMath=True)
-            if charname != string:
+            if charname and charname != string:
                 result[0] = charname
 
         result.extend(self.voice(DEFAULT, obj=obj, **args))
