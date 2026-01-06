@@ -651,6 +651,10 @@ class SpeechGenerator(generator.Generator):
         Note that a 'role' attribute in args will override the
         accessible role of the obj.
         """
+        # Prevent role repetition when object is same as prior object
+        if obj == args.get("priorObj"):
+            return []
+
         if _settingsManager.getSetting('onlySpeakDisplayedText'):
             return []
 

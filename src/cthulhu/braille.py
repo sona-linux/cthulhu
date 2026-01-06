@@ -540,7 +540,7 @@ class Component(Region):
         been scrolled off the display."""
 
         if cthulhu_state.activeScript and cthulhu_state.activeScript.utilities.\
-           grabFocusBeforeRouting(self.accessible, offset):
+           grabFocusBeforeRouting(self.accessible):
             if AXObject.supports_component(self.accessible):
                 try:
                     Atspi.Component.grab_focus(self.accessible)

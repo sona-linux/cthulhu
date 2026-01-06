@@ -560,13 +560,12 @@ class Utilities:
 
         return False
 
-    def grabFocusBeforeRouting(self, obj, offset):
+    def grabFocusBeforeRouting(self, obj):
         """Whether or not we should perform a grabFocus before routing
         the cursor via the braille cursor routing keys.
 
         Arguments:
         - obj: the accessible object where the cursor should be routed
-        - offset: the offset to which it should be routed
 
         Returns True if we should do an explicit grabFocus on obj prior
         to routing the cursor.
