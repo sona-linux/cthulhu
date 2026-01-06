@@ -31,6 +31,7 @@ __date__      = "$Date$"
 __copyright__ = "Copyright (c) 2014 Igalia, S.L."
 __license__   = "LGPL"
 
+import cthulhu.debug as debug
 import cthulhu.cthulhu_state as cthulhu_state
 import cthulhu.spellcheck as spellcheck
 from cthulhu.ax_object import AXObject
@@ -59,7 +60,10 @@ class SpellCheck(spellcheck.SpellCheck):
         return False
 
     def _isCandidateWindow(self, window):
-        if not AXUtilities.is_dialog(window):
+        # Check for dialog or modal window (Thunderbird may use either)
+        if not (AXUtilities.is_dialog(window) or AXUtilities.is_modal(window)):
+            tokens = ["THUNDERBIRD SPELL CHECK:", window, "is not a dialog or modal window"]
+            debug.printTokens(debug.LEVEL_INFO, tokens, True)
             return False
 
         def isNonSpellCheckChild(x):
