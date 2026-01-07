@@ -25,6 +25,7 @@
 
 __all__ = ['Banshee',
            'Eclipse',
+           'Mumble',
            'epiphany',
            'evince',
            'evolution',

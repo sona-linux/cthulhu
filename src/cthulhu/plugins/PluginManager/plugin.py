@@ -16,7 +16,7 @@ from pathlib import Path
 
 import gi
 gi.require_version('Gtk', '3.0')
-from gi.repository import Gtk, GLib
+from gi.repository import Gtk, Gdk, Pango
 
 from cthulhu.plugin import Plugin, cthulhu_hookimpl
 from cthulhu import debug
@@ -28,13 +28,19 @@ _settingsManager = settings_manager.getManager()
 
 class PluginManager(Plugin):
     """Plugin that provides a GUI interface for managing other plugins."""
+
+    PLUGIN_COL_ENABLED = 0
+    PLUGIN_COL_DISPLAY = 1
+    PLUGIN_COL_CAN_TOGGLE = 2
+    PLUGIN_COL_NAME = 3
     
     def __init__(self, *args, **kwargs):
         """Initialize the PluginManager plugin."""
         super().__init__(*args, **kwargs)
         self._kb_binding = None
         self._dialog = None
-        self._plugin_checkboxes = {}
+        self._plugin_treeview = None
+        self._plugin_model = None
         self._activated = False
         
         debug.printMessage(debug.LEVEL_INFO, "PluginManager: Plugin initialized", True)
@@ -52,9 +58,6 @@ class PluginManager(Plugin):
             
         try:
             debug.printMessage(debug.LEVEL_INFO, "PluginManager: Plugin activation starting", True)
-            
-            # Register keybinding for opening plugin manager (Cthulhu+Shift+P)
-            self._register_keybinding()
             
             self._activated = True
             debug.printMessage(debug.LEVEL_INFO, "PluginManager: Plugin activated successfully", True)
@@ -166,11 +169,37 @@ class PluginManager(Plugin):
             scrolled = Gtk.ScrolledWindow()
             scrolled.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC)
             scrolled.set_size_request(-1, 200)
-            
-            # Create list box for plugins
-            self._plugin_listbox = Gtk.ListBox()
-            self._plugin_listbox.set_selection_mode(Gtk.SelectionMode.NONE)
-            scrolled.add(self._plugin_listbox)
+
+            self._plugin_model = Gtk.TreeStore(bool, str, bool, str)
+            self._plugin_treeview = Gtk.TreeView(model=self._plugin_model)
+            self._plugin_treeview.set_headers_visible(True)
+            self._plugin_treeview.set_enable_search(False)
+            self._plugin_treeview.connect("key-press-event", self._on_plugin_list_key_press)
+            self._plugin_treeview.connect("row-activated", self._on_plugin_row_activated)
+
+            toggle_renderer = Gtk.CellRendererToggle()
+            toggle_renderer.set_activatable(True)
+            toggle_renderer.connect("toggled", self._on_plugin_toggled)
+            toggle_column = Gtk.TreeViewColumn(
+                "Enabled",
+                toggle_renderer,
+                active=self.PLUGIN_COL_ENABLED,
+                activatable=self.PLUGIN_COL_CAN_TOGGLE
+            )
+            toggle_column.add_attribute(toggle_renderer, "visible", self.PLUGIN_COL_CAN_TOGGLE)
+            self._plugin_treeview.append_column(toggle_column)
+
+            text_renderer = Gtk.CellRendererText()
+            text_renderer.set_property("ellipsize", Pango.EllipsizeMode.END)
+            text_column = Gtk.TreeViewColumn(
+                "Plugin",
+                text_renderer,
+                text=self.PLUGIN_COL_DISPLAY
+            )
+            text_column.set_expand(True)
+            self._plugin_treeview.append_column(text_column)
+
+            scrolled.add(self._plugin_treeview)
             
             content_area.pack_start(scrolled, True, True, 0)
             
@@ -200,49 +229,41 @@ class PluginManager(Plugin):
             
             debug.printMessage(debug.LEVEL_INFO, f"PluginManager: Found {len(available_plugins)} plugins", True)
             
-            # Clear existing checkboxes
-            self._plugin_checkboxes.clear()
-            
+            # Clear existing model rows
+            self._plugin_model.clear()
+
             # Add each plugin as a checkbox (except PluginManager itself)
+            enabled_iter = self._plugin_model.append(
+                None,
+                [False, "Enabled plugins", False, ""]
+            )
+            disabled_iter = self._plugin_model.append(
+                None,
+                [False, "Disabled plugins", False, ""]
+            )
+
             for plugin_name, plugin_info in sorted(available_plugins.items()):
                 # Skip PluginManager to prevent users from disabling plugin management
                 if plugin_name == "PluginManager":
                     continue
                     
-                # Create row container
-                row = Gtk.ListBoxRow()
-                row.set_activatable(False)
-                
-                # Create horizontal box for checkbox and info
-                hbox = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=10)
-                hbox.set_border_width(5)
-                
-                # Create checkbox
-                checkbox = Gtk.CheckButton()
-                checkbox.set_active(plugin_name in active_plugins)
-                checkbox.connect("toggled", self._on_plugin_toggled, plugin_name)
-                
-                # Create plugin info label
-                info_text = f"<b>{plugin_info.get('name', plugin_name)}</b>"
-                if plugin_info.get('description'):
-                    info_text += f"\n{plugin_info['description']}"
-                if plugin_info.get('version'):
-                    info_text += f" (v{plugin_info['version']})"
-                
-                label = Gtk.Label()
-                label.set_markup(info_text)
-                label.set_halign(Gtk.Align.START)
-                label.set_line_wrap(True)
-                
-                # Pack widgets
-                hbox.pack_start(checkbox, False, False, 0)
-                hbox.pack_start(label, True, True, 0)
-                
-                row.add(hbox)
-                self._plugin_listbox.add(row)
-                
-                # Store checkbox reference
-                self._plugin_checkboxes[plugin_name] = checkbox
+                display_name = plugin_info.get('name', plugin_name)
+                display_text = display_name
+                description = plugin_info.get('description')
+                if description:
+                    display_text += f" - {description}"
+                version = plugin_info.get('version')
+                if version:
+                    display_text += f" (v{version})"
+
+                is_active = plugin_name in active_plugins
+                parent_iter = enabled_iter if is_active else disabled_iter
+                self._plugin_model.append(
+                    parent_iter,
+                    [is_active, display_text, True, plugin_name]
+                )
+
+            self._plugin_treeview.collapse_all()
             
         except Exception as e:
             logger.error(f"PluginManager: Error populating plugin list: {e}")
@@ -347,51 +368,120 @@ class PluginManager(Plugin):
         except Exception as e:
             logger.error(f"PluginManager: Error scanning directory {directory}: {e}")
     
-    def _on_plugin_toggled(self, checkbox, plugin_name):
-        """Handle plugin checkbox toggle."""
+    def _on_plugin_toggled(self, renderer, path):
+        """Handle plugin toggle via TreeView."""
         try:
-            is_active = checkbox.get_active()
+            tree_iter = self._plugin_model.get_iter(path)
+            if not tree_iter:
+                return
+
+            can_toggle = self._plugin_model.get_value(tree_iter, self.PLUGIN_COL_CAN_TOGGLE)
+            if not can_toggle:
+                return
+
+            is_active = self._plugin_model.get_value(tree_iter, self.PLUGIN_COL_ENABLED)
+            plugin_name = self._plugin_model.get_value(tree_iter, self.PLUGIN_COL_NAME)
+            new_active = not is_active
+            self._plugin_model.set_value(tree_iter, self.PLUGIN_COL_ENABLED, new_active)
+            self._set_plugin_active(plugin_name, new_active)
+            self._rebuild_plugin_groups()
+        except Exception as error:
+            logger.error(f"PluginManager: Error toggling plugin at path {path}: {error}")
+            debug.printMessage(debug.LEVEL_INFO, f"PluginManager: Error toggling plugin at path {path}: {error}", True)
+
+    def _on_plugin_list_key_press(self, widget, event):
+        """Toggle plugin on Space while keeping Tab navigation outside the list."""
+        if event.keyval != Gdk.KEY_space:
+            return False
+
+        selection = self._plugin_treeview.get_selection()
+        model, tree_iter = selection.get_selected()
+        if not tree_iter:
+            return False
+
+        path = model.get_path(tree_iter)
+        self._on_plugin_toggled(None, path)
+        return True
+
+    def _on_plugin_row_activated(self, treeview, path, column):
+        """Toggle plugin when activating a row."""
+        self._on_plugin_toggled(None, path)
+
+    def _rebuild_plugin_groups(self):
+        """Rebuild the tree so enabled/disabled groups stay accurate."""
+        if not self._plugin_model:
+            return
+
+        selection = self._plugin_treeview.get_selection()
+        model, tree_iter = selection.get_selected()
+        selected_name = None
+        if tree_iter:
+            selected_name = model.get_value(tree_iter, self.PLUGIN_COL_NAME)
+
+        self._populate_plugin_list()
+
+        if selected_name:
+            self._select_plugin_row(selected_name)
+
+    def _select_plugin_row(self, plugin_name):
+        """Select the row for the given plugin name."""
+        def _walk(model, tree_iter):
+            while tree_iter:
+                name = model.get_value(tree_iter, self.PLUGIN_COL_NAME)
+                if name == plugin_name:
+                    path = model.get_path(tree_iter)
+                    self._plugin_treeview.expand_to_path(path)
+                    self._plugin_treeview.get_selection().select_path(path)
+                    return True
+                if model.iter_has_child(tree_iter):
+                    child = model.iter_children(tree_iter)
+                    if _walk(model, child):
+                        return True
+                tree_iter = model.iter_next(tree_iter)
+            return False
+
+        root = self._plugin_model.get_iter_first()
+        _walk(self._plugin_model, root)
+
+    def _set_plugin_active(self, plugin_name, is_active):
+        """Update settings to enable or disable a plugin."""
+        try:
             debug.printMessage(debug.LEVEL_INFO, f"PluginManager: Plugin {plugin_name} toggled to {'active' if is_active else 'inactive'}", True)
-            
+
             # Get current active plugins
             active_plugins = _settingsManager.getSetting('activePlugins') or []
-            active_plugins = list(active_plugins)  # Make a copy
-            
-            # Update the list
+            active_plugins = list(active_plugins)
+
             if is_active and plugin_name not in active_plugins:
                 active_plugins.append(plugin_name)
             elif not is_active and plugin_name in active_plugins:
                 active_plugins.remove(plugin_name)
-            
-            # Save updated settings
+
             _settingsManager.setSetting('activePlugins', active_plugins)
-            
-            # Save to disk using the backend directly
+
             try:
-                # Get current general settings
                 current_general = _settingsManager.getGeneralSettings()
                 current_general['activePlugins'] = active_plugins
-                
-                # Save using the backend
+
                 backend = _settingsManager._backend
                 if backend:
                     backend.saveDefaultSettings(
                         current_general,
-                        _settingsManager.getPronunciations(), 
+                        _settingsManager.getPronunciations(),
                         _settingsManager.getKeybindings()
                     )
                     debug.printMessage(debug.LEVEL_INFO, "PluginManager: Settings saved to backend", True)
                 else:
                     debug.printMessage(debug.LEVEL_INFO, "PluginManager: No backend available for saving", True)
-                    
-            except Exception as save_e:
-                debug.printMessage(debug.LEVEL_INFO, f"PluginManager: Error saving via backend: {save_e}", True)
-            
+
+            except Exception as save_error:
+                debug.printMessage(debug.LEVEL_INFO, f"PluginManager: Error saving via backend: {save_error}", True)
+
             debug.printMessage(debug.LEVEL_INFO, f"PluginManager: Updated active plugins: {active_plugins}", True)
-            
-        except Exception as e:
-            logger.error(f"PluginManager: Error toggling plugin {plugin_name}: {e}")
-            debug.printMessage(debug.LEVEL_INFO, f"PluginManager: Error toggling {plugin_name}: {e}", True)
+
+        except Exception as error:
+            logger.error(f"PluginManager: Error toggling plugin {plugin_name}: {error}")
+            debug.printMessage(debug.LEVEL_INFO, f"PluginManager: Error toggling {plugin_name}: {error}", True)
     
     
     def _on_dialog_response(self, dialog, response_id):

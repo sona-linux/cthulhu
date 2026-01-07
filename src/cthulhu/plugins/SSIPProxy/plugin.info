@@ -1,0 +1,11 @@
+[Plugin]
+name=SSIP Proxy
+module_name=SSIPProxy
+version=1.0.0
+description=SSIP protocol proxy for speech-dispatcher TCP clients. Allows applications like Say the Spire (Slay the Spire accessibility mod) to have their speech output go through Cthulhu for both speech and braille support.
+authors=Stormux
+copyright=Copyright (c) 2024-2025 Stormux
+website=https://stormux.org
+icon_name=audio-speakers
+builtin=false
+hidden=false

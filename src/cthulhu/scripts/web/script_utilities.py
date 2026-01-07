@@ -991,7 +991,7 @@ class Utilities(script_utilities.Utilities):
             rv = False
 
         elif rv and not self.isLiveRegion(obj):
-            doNotQuery = [Atspi.Role.LIST_BOX]
+            doNotQuery = [Atspi.Role.LIST_BOX, Atspi.Role.TABLE, Atspi.Role.TABLE_ROW]
             role = AXObject.get_role(obj)
             if rv and role in doNotQuery:
                 tokens = ["WEB: Treating", obj, "as non-text due to role."]
@@ -1773,6 +1773,7 @@ class Utilities(script_utilities.Utilities):
                 extents = self.getExtents(container, 0, 1)
 
         objBanner = AXObject.find_ancestor(obj, self.isLandmarkBanner)
+        objRow = AXObject.find_ancestor(obj, AXUtilities.is_table_row)
 
         def _include(x):
             if x in objects:
@@ -1844,6 +1845,9 @@ class Utilities(script_utilities.Utilities):
                and firstObj == prevObj:
                 break
 
+            if objRow != AXObject.find_ancestor(prevObj, AXUtilities.is_table_row):
+                break
+
             onLeft = self._getContentsForObj(prevObj, pOffset, boundary)
             onLeft = list(filter(_include, onLeft))
             if not onLeft:
@@ -1869,6 +1873,9 @@ class Utilities(script_utilities.Utilities):
 
             if text and AXText.get_substring(nextObj, nOffset, nOffset + 1) == "\n" \
                and lastObj == nextObj:
+                break
+
+            if objRow != AXObject.find_ancestor(nextObj, AXUtilities.is_table_row):
                 break
 
             onRight = self._getContentsForObj(nextObj, nOffset, boundary)
@@ -4756,6 +4763,10 @@ class Utilities(script_utilities.Utilities):
             rv = True
         elif AXUtilities.is_landmark(obj):
             tokens = ["WEB: Landmark can have caret context", obj]
+            debug.printTokens(debug.LEVEL_INFO, tokens, True)
+            rv = True
+        elif AXUtilities.is_table_related(obj, True):
+            tokens = ["WEB: Table-related object can have caret context", obj]
             debug.printTokens(debug.LEVEL_INFO, tokens, True)
             rv = True
         elif self.isStaticTextLeaf(obj):

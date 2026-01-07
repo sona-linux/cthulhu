@@ -606,6 +606,11 @@ BYPASS_NEXT_COMMAND = \
 # keyboard commands used to review those previous messages.
 CHAT_PREVIOUS_MESSAGE = _("Speak and braille a previous chat room message")
 
+# Translators: Cthulhu has a command to copy a previous chat room message to
+# the clipboard. This string is associated with the keyboard commands used to
+# copy those messages.
+CHAT_COPY_PREVIOUS_MESSAGE = _("Copy a previous chat room message to clipboard")
+
 # Translators: In chat applications, it is often possible to see that a "buddy"
 # is typing currently (e.g. via a keyboard icon or status text). Some users like
 # to have this typing status announced by Cthulhu; others find that announcement

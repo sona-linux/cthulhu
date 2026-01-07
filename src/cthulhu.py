@@ -91,7 +91,7 @@ from cthulhu import messages
 from cthulhu import settings
 from cthulhu.ax_object import AXObject
 from cthulhu.ax_utilities import AXUtilities
-from cthulhu.cthulhu_platform import version
+from cthulhu.cthulhu_platform import version, revision
 
 class ListApps(argparse.Action):
     def __call__(self, parser, namespace, values, option_string=None):
@@ -113,6 +113,26 @@ class ListApps(argparse.Action):
             print(time.strftime('%H:%M:%S', time.localtime()),
                   '  pid: %5s   %-25s  %s' % (pid, name, cmdline))
 
+        parser.exit()
+
+class PrintVersion(argparse.Action):
+    """Action to print the version of Cthulhu."""
+
+    def __call__(self, parser, namespace, values, option_string=None):
+        msg = version
+        if revision:
+            msg += f" (rev {revision})"
+
+        atspi_version = Atspi.get_version()
+        msg += f", AT-SPI2 version: {atspi_version[0]}.{atspi_version[1]}.{atspi_version[2]}"
+
+        session_type = os.environ.get("XDG_SESSION_TYPE") or ""
+        session_desktop = os.environ.get("XDG_SESSION_DESKTOP") or ""
+        session = f"{session_type} {session_desktop}".strip()
+        if session:
+            msg += f", Session: {session}"
+
+        print(msg)
         parser.exit()
 
 class Settings(argparse.Action):
@@ -151,7 +171,7 @@ class Parser(argparse.ArgumentParser):
         self.add_argument(
             "-h", "--help", action="help", help=messages.CLI_HELP)
         self.add_argument(
-            "-v", "--version", action="version", version=version, help=messages.CLI_VERSION)
+            "-v", "--version", action=PrintVersion, nargs=0, help=messages.CLI_VERSION)
         self.add_argument(
             "-r", "--replace", action="store_true", help=messages.CLI_REPLACE)
         self.add_argument(

@@ -651,6 +651,10 @@ class SpeechGenerator(generator.Generator):
         Note that a 'role' attribute in args will override the
         accessible role of the obj.
         """
+        # Prevent role repetition when object is same as prior object
+        if obj == args.get("priorObj"):
+            return []
+
         if _settingsManager.getSetting('onlySpeakDisplayedText'):
             return []
 
@@ -1453,7 +1457,7 @@ class SpeechGenerator(generator.Generator):
         string = result[0].strip()
         if len(string) == 1 and self._script.utilities.isMath(obj):
             charname = chnames.getCharacterName(string, preferMath=True)
-            if charname != string:
+            if charname and charname != string:
                 result[0] = charname
 
         result.extend(self.voice(DEFAULT, obj=obj, **args))
@@ -1685,7 +1689,8 @@ class SpeechGenerator(generator.Generator):
             return []
 
         line, caretOffset, startOffset = self._script.getTextLineAtCaret(obj)
-        description = self._script.utilities.indentationDescription(line)
+        description, _hasIndentation = \
+            self._script.utilities.get_indentation_presentation(line, obj=obj)
         if not description:
             return []
 

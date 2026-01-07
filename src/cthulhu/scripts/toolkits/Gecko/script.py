@@ -39,6 +39,7 @@ from cthulhu import debug
 from cthulhu import cthulhu
 from cthulhu import cthulhu_state
 from cthulhu.ax_object import AXObject
+from cthulhu.ax_utilities import AXUtilities
 from cthulhu.scripts import default
 from cthulhu.scripts import web
 from .script_utilities import Utilities
@@ -241,6 +242,13 @@ class Script(web.Script):
                 debug.printMessage(debug.LEVEL_INFO, msg, True)
                 return
 
+        # We're sometimes getting a spurious focus claim from the Firefox/Thunderbird
+        # window after opening a file from file manager.
+        if AXObject.get_role(event.source) == Atspi.Role.FRAME:
+            msg = "GECKO: Ignoring event believed to be noise."
+            debug.printMessage(debug.LEVEL_INFO, msg, True)
+            return
+
         msg = "GECKO: Passing along event to default script"
         debug.printMessage(debug.LEVEL_INFO, msg, True)
         default.Script.onFocusedChanged(self, event)
@@ -299,6 +307,14 @@ class Script(web.Script):
         """Callback for object:state-changed:showing accessibility events."""
 
         if super().onShowingChanged(event):
+            return
+
+        # Set focus to newly shown menus outside of document content
+        if event.detail1 and AXUtilities.is_menu(event.source) \
+           and not self.utilities.inDocumentContent(event.source):
+            msg = "GECKO: Setting locus of focus to newly shown menu."
+            debug.printMessage(debug.LEVEL_INFO, msg, True)
+            cthulhu.setLocusOfFocus(event, event.source)
             return
 
         msg = "GECKO: Passing along event to default script"

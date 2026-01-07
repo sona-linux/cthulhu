@@ -10,12 +10,16 @@
 """IndentationAudio plugin for Cthulhu - Provides audio feedback for indentation level changes."""
 
 import logging
+import math
 import re
 from gi.repository import GLib
 
 from cthulhu.plugin import Plugin, cthulhu_hookimpl
 from cthulhu import debug
+from cthulhu import settings
+from cthulhu import settings_manager
 from cthulhu.ax_object import AXObject
+from cthulhu.ax_utilities import AXUtilities
 from cthulhu.ax_text import AXText
 
 # Import Cthulhu's sound system
@@ -28,6 +32,7 @@ except ImportError as e:
     debug.printMessage(debug.LEVEL_INFO, f"IndentationAudio: Sound import failed: {e}", True)
 
 logger = logging.getLogger(__name__)
+_settingsManager = settings_manager.getManager()
 
 
 class IndentationAudio(Plugin):
@@ -37,14 +42,18 @@ class IndentationAudio(Plugin):
         """Initialize the IndentationAudio plugin."""
         super().__init__(*args, **kwargs)
         self._enabled = True  # Start enabled by default
-        self._last_indentation_level = {}  # Track per-object indentation
+        self._last_indentation_data = {}  # Track per-object indentation
         self._event_listener_id = None
         self._kb_binding = None
         # Audio settings
-        self._base_frequency = 200  # Base frequency in Hz
-        self._frequency_step = 80   # Hz per indentation level
-        self._tone_duration = 0.15  # Seconds
-        self._max_frequency = 1200  # Cap frequency to avoid harsh sounds
+        self._base_frequency = settings.indentationAudioBaseFrequency
+        self._frequency_step = settings.indentationAudioStepFrequency
+        self._tone_duration = settings.indentationAudioDuration
+        self._max_frequency = settings.indentationAudioMaxFrequency
+        self._volume_multiplier = settings.indentationAudioVolume
+        self._alerts_suspended = False
+        self._saved_presentation_mode = None
+        self._saved_speech_indentation = None
         
         self._activated = False
         debug.printMessage(debug.LEVEL_INFO, "IndentationAudio: Plugin initialized", True)
@@ -98,7 +107,7 @@ class IndentationAudio(Plugin):
             self._disconnect_from_events()
             
             # Clear tracking data
-            self._last_indentation_level.clear()
+            self._last_indentation_data.clear()
             
             self._activated = False
             debug.printMessage(debug.LEVEL_INFO, "IndentationAudio: Plugin deactivated successfully", True)
@@ -117,7 +126,7 @@ class IndentationAudio(Plugin):
             
             # Register Cthulhu+I keybinding using the plugin's registerGestureByString method
             gesture_string = "kb:cthulhu+i"
-            description = "Toggle indentation audio feedback"
+            description = "Toggle indentation alerts"
             
             self._kb_binding = self.registerGestureByString(
                 self._toggle_indentation_audio, 
@@ -169,7 +178,7 @@ class IndentationAudio(Plugin):
     def _on_caret_moved(self, event):
         """Handle caret movement events."""
         try:
-            if not self._enabled:
+            if not self._beeps_enabled():
                 return
                 
             debug.printMessage(debug.LEVEL_INFO, f"IndentationAudio: Caret moved in {event.source}", True)
@@ -292,18 +301,41 @@ class IndentationAudio(Plugin):
     def _toggle_indentation_audio(self, script, inputEvent=None):
         """Toggle the indentation audio feedback on/off."""
         try:
-            self._enabled = not self._enabled
-            state = "enabled" if self._enabled else "disabled"
-            
+            current_mode = _settingsManager.getSetting('indentationPresentationMode') \
+                or settings.indentationPresentationMode
+            current_speech = _settingsManager.getSetting('enableSpeechIndentation')
+
+            if self._alerts_suspended:
+                new_mode = self._saved_presentation_mode
+                if new_mode is None:
+                    new_mode = current_mode
+                _settingsManager.setSetting('indentationPresentationMode', new_mode)
+                if self._saved_speech_indentation is None:
+                    self._sync_speech_setting(new_mode)
+                else:
+                    _settingsManager.setSetting('enableSpeechIndentation', self._saved_speech_indentation)
+                self._alerts_suspended = False
+                state = "enabled"
+            else:
+                self._saved_presentation_mode = current_mode
+                self._saved_speech_indentation = current_speech
+                _settingsManager.setSetting(
+                    'indentationPresentationMode',
+                    settings.INDENTATION_PRESENTATION_OFF,
+                )
+                _settingsManager.setSetting('enableSpeechIndentation', False)
+                self._alerts_suspended = True
+                state = "disabled"
+
             # Announce the state change
-            message = f"Indentation audio {state}"
+            message = f"Indentation alerts {state}"
             if hasattr(script, 'speakMessage'):
                 script.speakMessage(message)
-            
-            debug.printMessage(debug.LEVEL_INFO, f"IndentationAudio: Toggled to {state}", True)
-            
+
+            debug.printMessage(debug.LEVEL_INFO, f"IndentationAudio: Alerts toggled to {state}", True)
+
             # Test the indentation detection on current line when enabled
-            if self._enabled and script:
+            if state == "enabled" and script:
                 try:
                     # Try to get current focus object and line text
                     from cthulhu import cthulhu_state
@@ -324,62 +356,107 @@ class IndentationAudio(Plugin):
             logger.error(f"IndentationAudio: Error toggling state: {e}")
             debug.printMessage(debug.LEVEL_INFO, f"IndentationAudio: Error toggling: {e}", True)
             return False
-    
-    def _calculate_indentation_level(self, line_text):
-        """Calculate the indentation level of a line."""
+
+    def _sync_speech_setting(self, presentation_mode):
+        enable_speech = presentation_mode in (
+            settings.INDENTATION_PRESENTATION_SPEECH,
+            settings.INDENTATION_PRESENTATION_SPEECH_AND_BEEPS,
+        )
+        _settingsManager.setSetting('enableSpeechIndentation', enable_speech)
+
+    def _beeps_enabled(self):
+        if not self._enabled:
+            return False
+        presentation_mode = _settingsManager.getSetting('indentationPresentationMode') \
+            or settings.indentationPresentationMode
+        return presentation_mode in (
+            settings.INDENTATION_PRESENTATION_BEEPS,
+            settings.INDENTATION_PRESENTATION_SPEECH_AND_BEEPS,
+        )
+
+    @staticmethod
+    def _extract_indentation(line_text):
         if not line_text:
-            return 0
-            
-        # Remove non-breaking spaces and convert to regular spaces
+            return ""
+
         line = line_text.replace("\u00a0", " ")
-        
-        # Find the first non-whitespace character
         match = re.search(r"[^ \t]", line)
         if not match:
-            return 0  # Empty or whitespace-only line
-            
-        indent_text = line[:match.start()]
-        
-        # Calculate indentation level (4 spaces = 1 level, 1 tab = 1 level)
-        level = 0
-        for char in indent_text:
-            if char == '\t':
-                level += 1
-            elif char == ' ':
-                level += 0.25  # 4 spaces = 1 level
-                
-        return int(level)
+            return line
+
+        return line[:match.start()]
+
+    @staticmethod
+    def _count_columns(indentation, tab_width):
+        columns = 0
+        tab_width = max(1, tab_width)
+        for char in indentation:
+            if char == "\t":
+                columns += tab_width - (columns % tab_width)
+            else:
+                columns += 1
+
+        return columns
+
+    @staticmethod
+    def _count_levels(columns, spaces_per_level):
+        spaces_per_level = max(1, spaces_per_level)
+        if columns <= 0:
+            return 0
+
+        return int(math.ceil(columns / spaces_per_level))
+
+    def _get_indentation_data(self, line_text):
+        indentation = self._extract_indentation(line_text)
+        tab_width = _settingsManager.getSetting('indentationTabWidth') \
+            or settings.indentationTabWidth
+        spaces_per_level = _settingsManager.getSetting('indentationSpacesPerLevel') \
+            or settings.indentationSpacesPerLevel
+        columns = self._count_columns(indentation, tab_width)
+        levels = self._count_levels(columns, spaces_per_level)
+        return indentation, columns, levels
     
-    def _generate_indentation_tone(self, new_level, old_level):
-        """Generate an audio tone for indentation level change."""
-        if not self._enabled:
+    def _generate_indentation_tone(self, new_units, old_units):
+        """Generate an audio tone for indentation change."""
+        if not self._beeps_enabled():
             return
+
+        base_frequency = _settingsManager.getSetting('indentationAudioBaseFrequency') \
+            or self._base_frequency
+        frequency_step = _settingsManager.getSetting('indentationAudioStepFrequency') \
+            or self._frequency_step
+        max_frequency = _settingsManager.getSetting('indentationAudioMaxFrequency') \
+            or self._max_frequency
+        tone_duration = _settingsManager.getSetting('indentationAudioDuration') \
+            or self._tone_duration
+        volume_multiplier = _settingsManager.getSetting('indentationAudioVolume') \
+            or self._volume_multiplier
             
-        # Calculate frequency based on new indentation level
+        # Calculate frequency based on new indentation units
         base_frequency = min(
-            self._base_frequency + (new_level * self._frequency_step),
-            self._max_frequency
+            base_frequency + (new_units * frequency_step),
+            max_frequency
         )
         
         # Add directional audio cues
-        if new_level > old_level:
+        if new_units > old_units:
             # Indentation increased - higher pitch
             frequency = base_frequency + 50
-        elif new_level < old_level:
-            # Indentation decreased - lower pitch  
+        elif new_units < old_units:
+            # Indentation decreased - lower pitch
             frequency = max(base_frequency - 50, 100)
         else:
             # Same level (shouldn't happen but just in case)
             frequency = base_frequency
         
         try:
-            debug.printMessage(debug.LEVEL_INFO, f"IndentationAudio: About to generate tone for level {new_level} (freq: {frequency}Hz)", True)
+            debug.printMessage(debug.LEVEL_INFO, f"IndentationAudio: About to generate tone for units {new_units} (freq: {frequency}Hz)", True)
             
             if not SOUND_AVAILABLE or not self._player:
                 debug.printMessage(debug.LEVEL_INFO, "IndentationAudio: Sound player not available, using fallback", True)
                 # Fallback to ASCII bell
-                if new_level > 0:
-                    beeps = min(new_level, 5)
+                if new_units > 0:
+                    beeps = min(new_units, 5)
                     for i in range(beeps):
                         print("\a", end="", flush=True)
                     debug.printMessage(debug.LEVEL_INFO, f"IndentationAudio: Sent {beeps} ASCII bell beeps", True)
@@ -388,8 +465,7 @@ class IndentationAudio(Plugin):
             # Use Cthulhu's proper sound system
             try:
                 # Create a tone based on indentation level
-                duration = self._tone_duration
-                volume_multiplier = 0.7
+                duration = tone_duration
                 
                 tone = Tone(
                     duration=duration,
@@ -400,13 +476,13 @@ class IndentationAudio(Plugin):
                 
                 # Play the tone
                 self._player.play(tone, interrupt=False)
-                debug.printMessage(debug.LEVEL_INFO, f"IndentationAudio: Played Cthulhu tone - Level: {new_level}, Freq: {frequency}Hz", True)
+                debug.printMessage(debug.LEVEL_INFO, f"IndentationAudio: Played Cthulhu tone - Units: {new_units}, Freq: {frequency}Hz", True)
                 
             except Exception as sound_e:
                 debug.printMessage(debug.LEVEL_INFO, f"IndentationAudio: Cthulhu sound failed: {sound_e}", True)
                 # Fallback to ASCII bell
-                if new_level > 0:
-                    beeps = min(new_level, 5)
+                if new_units > 0:
+                    beeps = min(new_units, 5)
                     for i in range(beeps):
                         print("\a", end="", flush=True)
                     debug.printMessage(debug.LEVEL_INFO, f"IndentationAudio: Used fallback ASCII bell ({beeps} beeps)", True)
@@ -414,38 +490,105 @@ class IndentationAudio(Plugin):
         except Exception as e:
             logger.error(f"IndentationAudio: Error generating tone: {e}")
             debug.printMessage(debug.LEVEL_INFO, f"IndentationAudio: Exception in _generate_indentation_tone: {e}", True)
+
+    @staticmethod
+    def _get_indentation_key(obj):
+        if obj is None:
+            return "global"
+
+        document = None
+        try:
+            document = AXObject.find_ancestor(obj, AXUtilities.is_document)
+        except Exception:
+            document = None
+
+        if document is None:
+            document = obj
+
+        try:
+            return f"{id(document)}"
+        except Exception:
+            return str(document)
     
     def check_indentation_change(self, obj, line_text):
         """Check if indentation has changed and play audio cue if needed.
         
         This method is intended to be called by scripts during line navigation.
         """
-        debug.printMessage(debug.LEVEL_INFO, f"IndentationAudio: check_indentation_change called: enabled={self._enabled}, line='{line_text}'", True)
-        
-        if not self._enabled or not line_text:
+        debug.printMessage(debug.LEVEL_INFO, f"IndentationAudio: check_indentation_change called: line='{line_text}'", True)
+
+        if not line_text or not self._beeps_enabled():
             return
             
         try:
             # Get object identifier for tracking
-            obj_id = str(obj) if obj else "unknown"
+            obj_id = self._get_indentation_key(obj)
             
-            # Calculate current indentation level
-            current_level = self._calculate_indentation_level(line_text)
-            
-            # Get previous level for this object
-            previous_level = self._last_indentation_level.get(obj_id, current_level)
-            
-            # Update tracking
-            self._last_indentation_level[obj_id] = current_level
-            
-            debug.printMessage(debug.LEVEL_INFO, f"IndentationAudio: Levels - previous: {previous_level}, current: {current_level}", True)
-            
+            # Calculate current indentation data
+            indentation, columns, levels = self._get_indentation_data(line_text)
+            audio_unit = _settingsManager.getSetting('indentationAudioUnit') \
+                or settings.indentationAudioUnit
+            current_units = columns if audio_unit == settings.INDENTATION_UNIT_COLUMNS else levels
+
+            previous_data = self._last_indentation_data.get(obj_id)
+            previous_units = previous_data.get("units") if previous_data else current_units
+
+            self._last_indentation_data[obj_id] = {
+                "signature": indentation,
+                "levels": levels,
+                "columns": columns,
+                "units": current_units,
+            }
+
+            change_mode = _settingsManager.getSetting('indentationChangeMode') \
+                or settings.indentationChangeMode
+            only_if_changed = _settingsManager.getSetting('speakIndentationOnlyIfChanged')
+            if only_if_changed is None:
+                only_if_changed = settings.speakIndentationOnlyIfChanged
+
+            if not only_if_changed:
+                changed = True
+            elif previous_data is None:
+                changed = True
+            elif change_mode == settings.INDENTATION_CHANGE_ANY:
+                changed = previous_data.get("signature") != indentation
+            elif change_mode == settings.INDENTATION_CHANGE_LEVEL:
+                changed = previous_data.get("levels") != levels
+            else:
+                changed = True
+
+            debug.printMessage(
+                debug.LEVEL_INFO,
+                f"IndentationAudio: Units - previous: {previous_units}, current: {current_units}, changed={changed}",
+                True,
+            )
+
             # Play audio cue if indentation changed
-            if current_level != previous_level:
-                self._generate_indentation_tone(current_level, previous_level)
+            if changed:
+                indent_debug = indentation.replace("\t", "\\t").replace(" ", ".")
+                debug.printMessage(
+                    debug.LEVEL_INFO,
+                    (
+                        f"IndentationAudio: Reporting indentation key={obj_id} "
+                        f"units={current_units} levels={levels} columns={columns} "
+                        f"mode={change_mode} onlyIfChanged={only_if_changed} "
+                        f"indent='{indent_debug}'"
+                    ),
+                    True,
+                )
+                self._generate_indentation_tone(current_units, previous_units)
                 
-                debug_msg = f"IndentationAudio: Indentation changed from {previous_level} to {current_level}"
+                debug_msg = f"IndentationAudio: Indentation units changed from {previous_units} to {current_units}"
                 debug.printMessage(debug.LEVEL_INFO, debug_msg, True)
+            else:
+                debug.printMessage(
+                    debug.LEVEL_INFO,
+                    (
+                        "IndentationAudio: No indentation change; skipping tone "
+                        f"key={obj_id} units={current_units} levels={levels} columns={columns}"
+                    ),
+                    True,
+                )
             
         except Exception as e:
             logger.error(f"IndentationAudio: Error checking indentation change: {e}")
@@ -469,7 +612,7 @@ class IndentationAudio(Plugin):
             self._monkey_patch_script_methods()
             
             # Clear tracking data for new context
-            self._last_indentation_level.clear()
+            self._last_indentation_data.clear()
             
             logger.info("IndentationAudio: Handled script change")
             

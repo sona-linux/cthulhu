@@ -48,10 +48,23 @@ userCustomizableSettings = [
     "readFullRowInDocumentTable",
     "readFullRowInSpreadSheet",
     "enableSpeechIndentation",
+    "indentationPresentationMode",
+    "indentationChangeMode",
+    "speakIndentationOnlyIfChanged",
+    "indentationSpeechStyle",
+    "indentationAudioUnit",
+    "indentationSpacesPerLevel",
+    "indentationTabWidth",
+    "indentationAudioBaseFrequency",
+    "indentationAudioStepFrequency",
+    "indentationAudioMaxFrequency",
+    "indentationAudioDuration",
+    "indentationAudioVolume",
     "enableEchoByCharacter",
     "enableEchoByWord",
     "enableEchoBySentence",
     "enableKeyEcho",
+    "gameMode",
     "enableAlphabeticKeys",
     "enableNumericKeys",
     "enablePunctuationKeys",
@@ -124,6 +137,7 @@ userCustomizableSettings = [
     "presentTimeFormat",
     "activeProfile",
     "activePlugins",
+    "pluginSources",
     "startingProfile",
     "spellcheckSpellError",
     "spellcheckSpellSuggestion",
@@ -218,6 +232,22 @@ AI_SCREENSHOT_QUALITY_LOW = "low"
 AI_SCREENSHOT_QUALITY_MEDIUM = "medium"
 AI_SCREENSHOT_QUALITY_HIGH = "high"
 
+INDENTATION_PRESENTATION_OFF = "off"
+INDENTATION_PRESENTATION_SPEECH = "speech"
+INDENTATION_PRESENTATION_BEEPS = "beeps"
+INDENTATION_PRESENTATION_SPEECH_AND_BEEPS = "speech_and_beeps"
+
+INDENTATION_CHANGE_ALWAYS = "always"
+INDENTATION_CHANGE_ANY = "any"
+INDENTATION_CHANGE_LEVEL = "level"
+
+INDENTATION_SPEECH_STYLE_SPACES_TABS = "spaces_tabs"
+INDENTATION_SPEECH_STYLE_LEVELS = "levels"
+INDENTATION_SPEECH_STYLE_COLUMNS = "columns"
+
+INDENTATION_UNIT_LEVELS = "levels"
+INDENTATION_UNIT_COLUMNS = "columns"
+
 DEFAULT_VOICE           = "default"
 UPPERCASE_VOICE         = "uppercase"
 HYPERLINK_VOICE         = "hyperlink"
@@ -252,7 +282,19 @@ silenceSpeech                = False
 enableTutorialMessages       = False
 enableMnemonicSpeaking       = False
 enablePositionSpeaking       = False
-enableSpeechIndentation      = False
+enableSpeechIndentation      = True
+indentationPresentationMode  = INDENTATION_PRESENTATION_SPEECH_AND_BEEPS
+indentationChangeMode        = INDENTATION_CHANGE_ANY
+speakIndentationOnlyIfChanged = True
+indentationSpeechStyle       = INDENTATION_SPEECH_STYLE_COLUMNS
+indentationAudioUnit         = INDENTATION_UNIT_COLUMNS
+indentationSpacesPerLevel    = 4
+indentationTabWidth          = 4
+indentationAudioBaseFrequency = 200
+indentationAudioStepFrequency = 30
+indentationAudioMaxFrequency  = 2700
+indentationAudioDuration      = 0.15
+indentationAudioVolume        = 0.7
 onlySpeakDisplayedText       = False
 presentToolTips              = False
 speakBlankLines              = True
@@ -276,6 +318,7 @@ verbalizePunctuationStyle    = PUNCTUATION_STYLE_MOST
 speechVerbosityLevel         = VERBOSITY_LEVEL_VERBOSE
 messagesAreDetailed          = True
 enablePauseBreaks            = True
+gameMode                     = False
 speakDescription             = True
 speakContextBlockquote       = True
 speakContextPanel            = True
@@ -449,7 +492,8 @@ presentChatRoomLast = False
 presentLiveRegionFromInactiveTab = False
 
 # Plugins
-activePlugins = ['AIAssistant', 'DisplayVersion', 'OCR', 'PluginManager', 'HelloCthulhu', 'ByeCthulhu']
+activePlugins = ['AIAssistant', 'DisplayVersion', 'OCR', 'PluginManager', 'HelloCthulhu', 'ByeCthulhu', 'IndentationAudio']
+pluginSources = []
 
 # AI Assistant settings (disabled by default for opt-in behavior)
 aiAssistantEnabled = True

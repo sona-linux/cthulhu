@@ -44,6 +44,12 @@ from typing import TYPE_CHECKING, Optional
 import gi
 gi.require_version("Atspi", "2.0")
 from gi.repository import Atspi
+try:
+    gi.require_version("Wnck", "3.0")
+    from gi.repository import Wnck
+    _wnck_available = True
+except Exception:
+    _wnck_available = False
 
 from . import debug
 from . import focus_manager
@@ -53,6 +59,7 @@ from . import settings
 from . import cthulhu_state
 from .ax_object import AXObject
 from .ax_utilities import AXUtilities
+from .ax_utilities_application import AXUtilitiesApplication
 
 if TYPE_CHECKING:
     from . import keybindings
@@ -68,6 +75,35 @@ class InputEventManager:
         self._mapped_keysyms: list[int] = []
         self._grabbed_bindings: dict[int, keybindings.KeyBinding] = {}
         self._paused: bool = False
+
+    def _active_window_has_accessible_app(self) -> Optional[bool]:
+        """Returns True if the WM active window maps to an AT-SPI app."""
+
+        if not _wnck_available:
+            return None
+
+        screen = Wnck.Screen.get_default()
+        if not screen:
+            return None
+
+        try:
+            screen.force_update()
+            active_window = screen.get_active_window()
+        except Exception:
+            return None
+
+        if not active_window:
+            return None
+
+        try:
+            pid = active_window.get_pid()
+        except Exception:
+            return None
+
+        if pid <= 0:
+            return None
+
+        return AXUtilitiesApplication.get_application_with_pid(pid) is not None
 
     def start_key_watcher(self) -> None:
         """Starts the watcher for keyboard input events."""
@@ -281,6 +317,12 @@ class InputEventManager:
 
         manager = focus_manager.get_manager()
         if pressed:
+            has_accessible_app = self._active_window_has_accessible_app()
+            if has_accessible_app is False and manager.get_active_window() is not None:
+                msg = "INPUT EVENT MANAGER: Active window has no AT-SPI app. Clearing active window."
+                debug.print_message(debug.LEVEL_INFO, msg, True)
+                manager.set_active_window(None, notify_script=True)
+
             window = manager.get_active_window()
             if not AXUtilities.can_be_active_window(window):
                 new_window = AXUtilities.find_active_window()

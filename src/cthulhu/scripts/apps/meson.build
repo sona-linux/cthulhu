@@ -9,6 +9,7 @@ python3.install_sources(
 
 subdir('Banshee')
 subdir('Eclipse')
+subdir('Mumble')
 subdir('SeaMonkey')
 subdir('Thunderbird')
 subdir('epiphany')
