@@ -60,6 +60,7 @@ The user is using the Cthulhu screen reader, so they cannot see images visually.
 3. Information about the currently focused element
 
 The user is using the Cthulhu screen reader, so they cannot see the screen visually. Your responses should be clear, concise, and focused on accessibility.
+**Critical**: If there are any codes, or information like an ID, be sure to include it in your output.
 
 """
         
