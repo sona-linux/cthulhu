@@ -29,6 +29,7 @@ __license__   = "LGPL"
 
 import enum
 import inspect
+import os
 from typing import Callable, Optional
 
 try:
@@ -42,6 +43,10 @@ except ImportError:
     _dasbus_available = False
 
 from gi.repository import GLib
+
+import gi
+gi.require_version("Atspi", "2.0")
+from gi.repository import Atspi
 
 from . import debug
 from . import cthulhu_platform # pylint: disable=no-name-in-module
@@ -482,11 +487,20 @@ if _dasbus_available:
             return True
 
         def GetVersion(self) -> str: # pylint: disable=invalid-name
-            """Returns Cthulhu's version and revision if available."""
+            """Returns Cthulhu's version, AT-SPI version, and session information."""
 
             result = cthulhu_platform.version
             if cthulhu_platform.revision:
                 result += f" (rev {cthulhu_platform.revision})"
+
+            atspi_version = Atspi.get_version()
+            result += f", AT-SPI2 version: {atspi_version[0]}.{atspi_version[1]}.{atspi_version[2]}"
+
+            session_type = os.environ.get("XDG_SESSION_TYPE") or ""
+            session_desktop = os.environ.get("XDG_SESSION_DESKTOP") or ""
+            session = f"{session_type} {session_desktop}".strip()
+            if session:
+                result += f", Session: {session}"
 
             msg = f"DBUS SERVICE: GetVersion called, returning: {result}"
             debug.printMessage(debug.LEVEL_INFO, msg, True)
