@@ -37,16 +37,7 @@ meson install -C _build
 
 ## Testing
 
-```bash
-# Run all tests
-test/harness/runall.sh
-
-# Run single test
-test/harness/runone.sh <test.py> <app-name>
-
-# App-specific tests
-test/harness/runall.sh -a /path/to/app/tests
-```
+Manual testing is recommended. The legacy keystroke-driven test harness has been removed.
 
 ## Architecture Overview
 
