@@ -37,6 +37,7 @@ __license__   = "LGPL"
 
 import cthulhu.scripts.default as default
 import cthulhu.debug as debug
+import cthulhu.cthulhu_modifier_manager as cthulhu_modifier_manager
 import cthulhu.sleep_mode_manager as sleep_mode_manager
 
 class Script(default.Script):
@@ -55,6 +56,7 @@ class Script(default.Script):
         
         debug.printMessage(debug.LEVEL_INFO, "SLEEP MODE SCRIPT: Activating", True)
         super().activate()
+        cthulhu_modifier_manager.getManager().unsetCthulhuModifiers("Entering sleep mode.")
 
         # Get the manager and add its bindings and handlers
         manager = sleep_mode_manager.getManager()
@@ -76,6 +78,7 @@ class Script(default.Script):
         
         # Restore key grabs
         self.addKeyGrabs()
+        cthulhu_modifier_manager.getManager().refreshCthulhuModifiers("Exiting sleep mode.")
         
         super().deactivate()
 
