@@ -37,8 +37,11 @@ import gi
 gi.require_version("Atspi", "2.0")
 gi.require_version("Gdk", "3.0")
 gi.require_version("Gtk", "3.0")
+gi.require_version("Gio", "2.0")
 from gi.repository import Atspi
 from gi.repository import Gdk
+from gi.repository import Gio
+from gi.repository import GLib
 from gi.repository import GObject
 from gi.repository import Gtk
 
@@ -305,7 +308,22 @@ class LearnModePresenter:
         uri = "help:cthulhu"
         if page:
             uri += f"/{page}"
-        Gtk.show_uri(Gdk.Screen.get_default(), uri, Gtk.get_current_event_time())
+        try:
+            Gtk.show_uri(Gdk.Screen.get_default(), uri, Gtk.get_current_event_time())
+            return True
+        except GLib.GError as error:
+            msg = f"LEARN MODE PRESENTER: Failed to open help URI {uri}: {error}"
+            debug.printMessage(debug.LEVEL_WARNING, msg, True)
+
+        try:
+            Gio.AppInfo.launch_default_for_uri(uri, None)
+            return True
+        except GLib.GError as error:
+            msg = f"LEARN MODE PRESENTER: Failed to launch help URI {uri}: {error}"
+            debug.printMessage(debug.LEVEL_WARNING, msg, True)
+
+        if script:
+            script.presentMessage(messages.HELP_NOT_AVAILABLE)
         return True
 
 class CommandListGUI:
