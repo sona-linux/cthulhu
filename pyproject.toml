@@ -13,6 +13,7 @@ dependencies = [
     "pygobject>=3.18",
     "brlapi; extra == 'braille'",
     "python-speechd; extra == 'speech'",
+    "piper-tts; extra == 'piper'",
     "louis; extra == 'braille'"
 ]
 

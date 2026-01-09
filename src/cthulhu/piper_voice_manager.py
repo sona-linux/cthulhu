@@ -79,15 +79,19 @@ class PiperVoiceManager:
 
     VOICE_SEARCH_PATHS = [
         "~/.local/share/piper/voices",
+        "~/.local/share/piper-voices",
         "~/.local/share/piper-tts/voices",
         "~/.config/piper/voices",
+        "~/.config/piper-tts/voices",
         "$XDG_DATA_HOME/piper/voices",
+        "$XDG_DATA_HOME/piper-voices",
         "$XDG_DATA_HOME/piper-tts/voices",
         "$XDG_DATA_HOME/cthulhu/piper-voices",
         "/usr/share/piper/voices",
         "/usr/share/piper-voices",
         "/usr/share/piper-tts/voices",
         "/usr/local/share/piper/voices",
+        "/usr/local/share/piper-voices",
         "/usr/local/share/piper-tts/voices",
     ]
 

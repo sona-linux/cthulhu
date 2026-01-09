@@ -80,6 +80,8 @@ class PiperAudioPlayer:
         if not _gstreamerAvailable:
             return False
 
+        self._resetPipeline()
+
         try:
             self._pipeline = Gst.Pipeline.new("piper-audio")
 
@@ -148,6 +150,15 @@ class PiperAudioPlayer:
             debug.printMessage(debug.LEVEL_WARNING, msg, True)
             return False
 
+    def _resetPipeline(self):
+        """Reset the GStreamer pipeline and related elements."""
+        if self._pipeline is not None:
+            self._pipeline.set_state(Gst.State.NULL)
+            self._pipeline = None
+        self._appsrc = None
+        self._volume = None
+        self._initialized = False
+
     def _onMessage(self, bus, message):
         """Handle GStreamer bus messages."""
         if message.type == Gst.MessageType.EOS:
@@ -173,8 +184,8 @@ class PiperAudioPlayer:
         """
         if sampleRate != self._sampleRate:
             self._sampleRate = sampleRate
-            self._initialized = False
             self.stop()
+            self._resetPipeline()
             self._init()
 
     def setVolume(self, volumeLevel):
@@ -239,7 +250,6 @@ class PiperAudioPlayer:
 
         with self._lock:
             self._playing = True
-            stopRequested = False
 
         self._completionCallback = completionCallback
 
@@ -289,9 +299,4 @@ class PiperAudioPlayer:
     def shutdown(self):
         """Shut down the audio player and release resources."""
         self.stop()
-        self._initialized = False
-        if self._pipeline is not None:
-            self._pipeline.set_state(Gst.State.NULL)
-            self._pipeline = None
-        self._appsrc = None
-        self._volume = None
+        self._resetPipeline()
