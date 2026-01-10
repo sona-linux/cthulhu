@@ -19,3 +19,4 @@ will not start the server.
 - The server listens on 127.0.0.1 and uses the port from NVDA2SPEECHD_HOST
   if set; otherwise it defaults to 3457.
 - Toggle interrupt/no-interrupt mode with cthulhu+shift+n.
+- Toggle translation with cthulhu+control+shift+t (requires translate-shell).

@@ -65,6 +65,7 @@ userCustomizableSettings = [
     "enableEchoBySentence",
     "enableKeyEcho",
     "gameMode",
+    "nvda2cthulhuTranslateEnabled",
     "enableAlphabeticKeys",
     "enableNumericKeys",
     "enablePunctuationKeys",
@@ -319,6 +320,7 @@ speechVerbosityLevel         = VERBOSITY_LEVEL_VERBOSE
 messagesAreDetailed          = True
 enablePauseBreaks            = True
 gameMode                     = False
+nvda2cthulhuTranslateEnabled = False
 speakDescription             = True
 speakContextBlockquote       = True
 speakContextPanel            = True
