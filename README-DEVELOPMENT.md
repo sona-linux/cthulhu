@@ -100,7 +100,7 @@ git status
 
 - **Runtime**: python3, pygobject-3.0, pluggy, AT-SPI2
 - **Build**: meson, ninja, gettext
-- **Optional**: dasbus (for D-Bus service), BrlTTY, speech-dispatcher
+- **Optional**: dasbus (for D-Bus service), BrlTTY, speech-dispatcher, piper-tts
 
 Install build dependencies on Arch Linux:
 ```bash

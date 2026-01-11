@@ -65,6 +65,7 @@ userCustomizableSettings = [
     "enableEchoBySentence",
     "enableKeyEcho",
     "gameMode",
+    "nvda2cthulhuTranslateEnabled",
     "enableAlphabeticKeys",
     "enableNumericKeys",
     "enablePunctuationKeys",
@@ -274,7 +275,7 @@ activeProfile   = ['Default', 'default']
 profile         = ['Default', 'default']
 
 # Speech
-speechFactoryModules         = ["speechdispatcherfactory"]
+speechFactoryModules         = ["speechdispatcherfactory", "piperfactory"]
 speechServerFactory          = "speechdispatcherfactory"
 speechServerInfo             = None # None means let the factory decide.
 enableSpeech                 = True
@@ -319,6 +320,7 @@ speechVerbosityLevel         = VERBOSITY_LEVEL_VERBOSE
 messagesAreDetailed          = True
 enablePauseBreaks            = True
 gameMode                     = False
+nvda2cthulhuTranslateEnabled = False
 speakDescription             = True
 speakContextBlockquote       = True
 speakContextPanel            = True

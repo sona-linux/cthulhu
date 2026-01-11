@@ -55,6 +55,7 @@ import cthulhu.input_event_manager as input_event_manager
 import cthulhu.keybindings as keybindings
 import cthulhu.messages as messages
 import cthulhu.cthulhu as cthulhu
+import cthulhu.cthulhu_modifier_manager as cthulhu_modifier_manager
 import cthulhu.cthulhu_state as cthulhu_state
 import cthulhu.phonnames as phonnames
 import cthulhu.script as script
@@ -834,6 +835,7 @@ class Script(script.Script):
 
         self.presentMessage(messages.BYPASS_MODE_ENABLED)
         cthulhu_state.bypassNextCommand = True
+        cthulhu_modifier_manager.getManager().unsetCthulhuModifiers("Bypass next command enabled")
         self.removeKeyGrabs()
         return True
 

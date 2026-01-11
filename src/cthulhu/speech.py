@@ -93,9 +93,9 @@ def init():
         debug.printMessage(debug.LEVEL_INFO, 'SPEECH: Already initialized', True)
         return
 
+    chosenModuleName = settings.speechServerFactory
     try:
-        moduleName = settings.speechServerFactory
-        _initSpeechServer(moduleName, settings.speechServerInfo)
+        _initSpeechServer(chosenModuleName, settings.speechServerInfo)
     except Exception:
         moduleNames = settings.speechFactoryModules
         for moduleName in moduleNames:
@@ -103,12 +103,21 @@ def init():
                 try:
                     _initSpeechServer(moduleName, None)
                     if _speechserver:
+                        chosenModuleName = moduleName
                         break
                 except Exception:
                     debug.printException(debug.LEVEL_SEVERE)
 
     if _speechserver:
-        tokens = ["SPEECH: Using speech server factory:", moduleName]
+        if chosenModuleName != settings.speechServerFactory:
+            settings.speechServerFactory = chosenModuleName
+            settings.speechServerInfo = None
+            tokens = [
+                "SPEECH: Falling back to speech server factory:",
+                chosenModuleName
+            ]
+            debug.printTokens(debug.LEVEL_INFO, tokens, True)
+        tokens = ["SPEECH: Using speech server factory:", chosenModuleName]
         debug.printTokens(debug.LEVEL_INFO, tokens, True)
     else:
         msg = 'SPEECH: Not available'
@@ -266,6 +275,7 @@ def speak(content, acss=None, interrupt=True):
     if not isinstance(content, list):
         return
 
+    shouldInterrupt = interrupt
     toSpeak = []
     activeVoice = acss
     if acss is not None:
@@ -275,14 +285,16 @@ def speak(content, acss=None, interrupt=True):
         if not isinstance(element, validTypes):
             debug.printMessage(debug.LEVEL_INFO, error % element, True)
         elif isinstance(element, list):
-            speak(element, acss, interrupt)
+            speak(element, acss, shouldInterrupt)
+            shouldInterrupt = False
         elif isinstance(element, str):
             if len(element):
                 toSpeak.append(element)
         elif isinstance(element, Icon):
             if toSpeak:
                 string = " ".join(toSpeak)
-                _speak(string, activeVoice, interrupt)
+                _speak(string, activeVoice, shouldInterrupt)
+                shouldInterrupt = False
                 toSpeak = []
             if element.isValid():
                 player = sound.getPlayer()
@@ -305,13 +317,14 @@ def speak(content, acss=None, interrupt=True):
 
             if toSpeak:
                 string = " ".join(toSpeak)
-                _speak(string, activeVoice, interrupt)
+                _speak(string, activeVoice, shouldInterrupt)
+                shouldInterrupt = False
             activeVoice = newVoice
             toSpeak = newItemsToSpeak
 
     if toSpeak:
         string = " ".join(toSpeak)
-        _speak(string, activeVoice, interrupt)
+        _speak(string, activeVoice, shouldInterrupt)
 
 def speakKeyEvent(event, acss=None):
     """Speaks a key event immediately.

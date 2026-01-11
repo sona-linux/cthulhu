@@ -346,11 +346,11 @@ class SpeechAndVerbosityManager:
             return f"{value:.1f}".rstrip("0").rstrip(".")
         return str(value)
 
-    def _present_message(self, script, message):
+    def _present_message(self, script, message, voice=None):
         if script:
-            script.presentMessage(message)
+            script.presentMessage(message, voice=voice)
         else:
-            speech.speak(message)
+            speech.speak(message, voice)
 
     def _get_default_voice(self):
         from . import acss
@@ -370,7 +370,23 @@ class SpeechAndVerbosityManager:
         default_voice['established'] = True
 
     def _get_current_speech_setting(self):
-        return self._speech_settings_order[self._current_speech_setting_index]
+        order = self._get_speech_settings_order()
+        if not order:
+            return ""
+        if self._current_speech_setting_index < 0:
+            self._current_speech_setting_index = 0
+        elif self._current_speech_setting_index >= len(order):
+            self._current_speech_setting_index = len(order) - 1
+        return order[self._current_speech_setting_index]
+
+    def _get_speech_settings_order(self):
+        order = ["rate", "pitch", "volume"]
+        server = self._get_server()
+        if server and hasattr(server, "list_output_modules") and hasattr(server, "getOutputModule"):
+            order.append("module")
+        if server and hasattr(server, "getVoiceFamilies"):
+            order.append("voice")
+        return order
 
     def _get_rate_value(self):
         from . import acss
@@ -410,13 +426,27 @@ class SpeechAndVerbosityManager:
         default_voice = self._get_default_voice()
         family = default_voice.get(acss.ACSS.FAMILY, {}) or {}
         name = family.get(speechserver.VoiceFamily.NAME)
+        if name and server:
+            voices = self._get_available_voices(server)
+            if voices:
+                for voice in voices:
+                    if voice.get(speechserver.VoiceFamily.NAME) == name:
+                        return name
+                self._set_default_voice_family(voices[0])
+                return voices[0].get(speechserver.VoiceFamily.NAME)
         if name:
             return name
         if server:
             voices = self._get_available_voices(server)
             if voices:
+                self._set_default_voice_family(voices[0])
                 return voices[0].get(speechserver.VoiceFamily.NAME)
         return ""
+
+    def _get_voice_messages(self, server):
+        if server and hasattr(server, "list_output_modules"):
+            return messages.SPEECH_VOICE_VALUE, messages.SPEECH_VOICES_UNAVAILABLE
+        return messages.SPEECH_VOICE_VALUE_GENERIC, messages.SPEECH_VOICES_UNAVAILABLE_GENERIC
 
     def _get_available_modules(self, server):
         if server is None or not hasattr(server, 'list_output_modules'):
@@ -539,27 +569,37 @@ class SpeechAndVerbosityManager:
         elif setting == "voice":
             server = self._get_server()
             voices = self._get_available_voices(server)
+            voice_value_message, voice_unavailable_message = self._get_voice_messages(server)
             if not voices:
-                message = messages.SPEECH_VOICES_UNAVAILABLE
+                message = voice_unavailable_message
             else:
                 name = self._get_current_voice_name(server)
-                message = messages.SPEECH_VOICE_VALUE % name
+                message = voice_value_message % name
         else:
             message = ""
 
         if message:
-            self._present_message(script, message)
+            voice = self._get_default_voice() if setting == "voice" else None
+            self._present_message(script, message, voice=voice)
 
     @dbus_service.command
     def select_previous_speech_setting(self, script=None, event=None):
-        if self._current_speech_setting_index > 0:
+        order = self._get_speech_settings_order()
+        if not order:
+            return True
+        if self._current_speech_setting_index >= len(order):
+            self._current_speech_setting_index = len(order) - 1
+        elif self._current_speech_setting_index > 0:
             self._current_speech_setting_index -= 1
         self._announce_current_speech_setting(script)
         return True
 
     @dbus_service.command
     def select_next_speech_setting(self, script=None, event=None):
-        if self._current_speech_setting_index < len(self._speech_settings_order) - 1:
+        order = self._get_speech_settings_order()
+        if not order:
+            return True
+        if self._current_speech_setting_index < len(order) - 1:
             self._current_speech_setting_index += 1
         self._announce_current_speech_setting(script)
         return True
@@ -663,7 +703,8 @@ class SpeechAndVerbosityManager:
         server = self._get_server()
         voices = self._get_available_voices(server)
         if not voices:
-            self._present_message(script, messages.SPEECH_VOICES_UNAVAILABLE)
+            _, voice_unavailable_message = self._get_voice_messages(server)
+            self._present_message(script, voice_unavailable_message)
             return True
 
         current_name = self._get_current_voice_name(server)
@@ -680,7 +721,8 @@ class SpeechAndVerbosityManager:
         name = new_voice.get(speechserver.VoiceFamily.NAME, "")
         msg = f"SPEECH AND VERBOSITY MANAGER: Voice set to {name}"
         debug.printMessage(debug.LEVEL_INFO, msg, True)
-        self._present_message(script, messages.SPEECH_VOICE_VALUE % name)
+        voice_value_message, _ = self._get_voice_messages(server)
+        self._present_message(script, voice_value_message % name, voice=self._get_default_voice())
         return True
 
     @dbus_service.command

@@ -1498,6 +1498,9 @@ LINE_UNSELECTED_UP = _("line unselected up from cursor position")
 # exiting Learn Mode.
 LEARN_MODE_STOP = _("Exiting learn mode.")
 
+# Translators: This message is presented when help cannot be opened.
+HELP_NOT_AVAILABLE = _("Help is not available.")
+
 # Translators: when the user selects (highlights) or unselects text in a
 # document, Cthulhu will speak information about what they have selected or
 # unselected. This message is presented when the user selects from the
@@ -2290,11 +2293,17 @@ SPEECH_MODULE_VALUE = _("Speech-dispatcher module %s")
 # Translators: This string announces the current speech-dispatcher voice.
 SPEECH_VOICE_VALUE = _("Speech-dispatcher voice %s")
 
+# Translators: This string announces the current voice for non-speech-dispatcher engines.
+SPEECH_VOICE_VALUE_GENERIC = _("Voice %s")
+
 # Translators: This string is presented when speech-dispatcher modules are unavailable.
 SPEECH_MODULES_UNAVAILABLE = _("No speech-dispatcher modules available")
 
 # Translators: This string is presented when speech-dispatcher voices are unavailable.
 SPEECH_VOICES_UNAVAILABLE = _("No speech-dispatcher voices available")
+
+# Translators: This string is presented when voices are unavailable for non-speech-dispatcher engines.
+SPEECH_VOICES_UNAVAILABLE_GENERIC = _("No voices available")
 
 # Translators: This string confirms speech settings have been saved.
 SPEECH_SETTINGS_SAVED = _("Speech settings saved")

@@ -47,6 +47,7 @@ from . import keybindings
 from . import keynames
 from . import messages
 from . import cthulhu
+from . import cthulhu_modifier_manager
 from . import cthulhu_state
 from . import script_manager
 from . import settings
@@ -347,7 +348,10 @@ class KeyboardEvent(InputEvent):
                         KeyboardEvent.secondCthulhuModifierTime <
                         KeyboardEvent.lastCthulhuModifierAloneTime + 0.5):
                         # double-cthulhu, let the real action happen
-                        self._bypassCthulhu = True
+                        if self.event_string in ["Caps_Lock", "Shift_Lock"]:
+                            cthulhu_modifier_manager.getManager().toggleModifier(self)
+                        else:
+                            self._bypassCthulhu = True
                     if not _isPressed:
                         KeyboardEvent.lastCthulhuModifierAlone = False
                         KeyboardEvent.lastCthulhuModifierAloneTime = False
@@ -955,7 +959,6 @@ class KeyboardEvent(InputEvent):
             if (self.event_string == "Caps_Lock" \
                 or self.event_string == "Shift_Lock") \
                and self.type == Atspi.EventType.KEY_PRESSED_EVENT:
-                    self._lock_mod()
                     self.keyType = KeyboardEvent.TYPE_LOCKING
                     self._present()
             return False, 'Bypassed cthulhu modifier'
@@ -984,6 +987,7 @@ class KeyboardEvent(InputEvent):
         if cthulhu_state.bypassNextCommand:
             if not self.is_modifier_key():
                 cthulhu_state.bypassNextCommand = False
+                cthulhu_modifier_manager.getManager().refreshCthulhuModifiers("Bypass next command disabled")
             self._script.addKeyGrabs()
             return False, 'Bypass next command'
 
@@ -998,34 +1002,6 @@ class KeyboardEvent(InputEvent):
             return True, 'Will be consumed'
 
         return False, 'Unaddressed case'
-
-    def _lock_mod(self):
-        def lock_mod(modifiers, modifier):
-            def lockit():
-                try:
-                    if modifiers & modifier:
-                        lock = Atspi.KeySynthType.UNLOCKMODIFIERS
-                        debug.printMessage(debug.LEVEL_INFO, "Unlocking capslock", True)
-                    else:
-                        lock = Atspi.KeySynthType.LOCKMODIFIERS
-                        debug.printMessage(debug.LEVEL_INFO, "Locking capslock", True)
-                    Atspi.generate_keyboard_event(modifier, "", lock)
-                    debug.printMessage(debug.LEVEL_INFO, "Done with capslock", True)
-                except Exception:
-                    debug.printMessage(debug.LEVEL_INFO, "Could not trigger capslock, " \
-                        "at-spi2-core >= 2.32 is needed for triggering capslock", True)
-                    pass
-            return lockit
-        if self.event_string == "Caps_Lock":
-            modifier = 1 << Atspi.ModifierType.SHIFTLOCK
-        elif self.event_string == "Shift_Lock":
-            modifier = 1 << Atspi.ModifierType.SHIFT
-        else:
-            tokens = ["Unknown locking key", self.event_string]
-            debug.printTokens(debug.LEVEL_WARNING, tokens, True)
-            return
-        debug.printMessage(debug.LEVEL_INFO, "Scheduling capslock", True)
-        GLib.timeout_add(1, lock_mod(self.modifiers, modifier))
 
     def _consume(self):
         startTime = time.time()

@@ -186,9 +186,7 @@ class APIHelper:
 import gi
 import importlib
 import os
-import re
 import signal
-import subprocess
 import sys
 
 gi.require_version("Atspi", "2.0")
@@ -212,6 +210,7 @@ from . import logger
 from . import messages
 from . import notification_presenter
 from . import focus_manager
+from . import cthulhu_modifier_manager
 from . import cthulhu_state
 from . import cthulhu_platform
 from . import script_manager
@@ -279,14 +278,6 @@ EXIT_CODE_HANG = 50
 # The user-settings module (see loadUserSettings).
 #
 _userSettings = None
-
-# A subset of the original Xmodmap info prior to our stomping on it.
-# Right now, this is just for the user's chosen Cthulhu modifier(s).
-#
-_originalXmodmap = ""
-_cthulhuModifiers = settings.DESKTOP_MODIFIER_KEYS + settings.LAPTOP_MODIFIER_KEYS
-_capsLockCleared = False
-_restoreCthulhuKeys = False
 
 ########################################################################
 #                                                                      #
@@ -382,125 +373,7 @@ def deviceChangeHandler(deviceManager, device):
     if source == Gdk.InputSource.KEYBOARD:
         msg = "CTHULHU: Keyboard change detected, re-creating the xmodmap"
         debug.printMessage(debug.LEVEL_INFO, msg, True)
-        _createCthulhuXmodmap()
-
-def updateKeyMap(keyboardEvent):
-    """Unsupported convenience method to call sad hacks which should go away."""
-
-    global _restoreCthulhuKeys
-    if keyboardEvent.is_pressed_key():
-        return
-
-    if keyboardEvent.event_string in settings.cthulhuModifierKeys \
-       and cthulhu_state.bypassNextCommand:
-        _restoreXmodmap()
-        _restoreCthulhuKeys = True
-        return
-
-    if _restoreCthulhuKeys and not cthulhu_state.bypassNextCommand:
-        _createCthulhuXmodmap()
-        _restoreCthulhuKeys = False
-
-def _setXmodmap(xkbmap):
-    """Set the keyboard map using xkbcomp."""
-    p = subprocess.Popen(['xkbcomp', '-w0', '-', os.environ['DISPLAY']],
-        stdin=subprocess.PIPE, stdout=None, stderr=None)
-    p.communicate(xkbmap)
-
-def _setCapsLockAsCthulhuModifier(enable):
-    """Enable or disable use of the caps lock key as an Cthulhu modifier key."""
-    interpretCapsLineProg = re.compile(
-        r'^\s*interpret\s+Caps[_+]Lock[_+]AnyOfOrNone\s*\(all\)\s*{\s*$', re.I)
-    normalCapsLineProg = re.compile(
-        r'^\s*action\s*=\s*LockMods\s*\(\s*modifiers\s*=\s*Lock\s*\)\s*;\s*$', re.I)
-    interpretShiftLineProg = re.compile(
-        r'^\s*interpret\s+Shift[_+]Lock[_+]AnyOf\s*\(\s*Shift\s*\+\s*Lock\s*\)\s*{\s*$', re.I)
-    normalShiftLineProg = re.compile(
-        r'^\s*action\s*=\s*LockMods\s*\(\s*modifiers\s*=\s*Shift\s*\)\s*;\s*$', re.I)
-    disabledModLineProg = re.compile(
-        r'^\s*action\s*=\s*NoAction\s*\(\s*\)\s*;\s*$', re.I)
-    normalCapsLine = '        action= LockMods(modifiers=Lock);'
-    normalShiftLine = '        action= LockMods(modifiers=Shift);'
-    disabledModLine = '        action= NoAction();'
-    lines = _originalXmodmap.decode('UTF-8').split('\n')
-    foundCapsInterpretSection = False
-    foundShiftInterpretSection = False
-    modified = False
-    for i, line in enumerate(lines):
-        if not foundCapsInterpretSection and not foundShiftInterpretSection:
-            if interpretCapsLineProg.match(line):
-                foundCapsInterpretSection = True
-            elif interpretShiftLineProg.match(line):
-                foundShiftInterpretSection = True
-        elif foundCapsInterpretSection:
-            if enable:
-                if normalCapsLineProg.match(line):
-                    lines[i] = disabledModLine
-                    modified = True
-            else:
-                if disabledModLineProg.match(line):
-                    lines[i] = normalCapsLine
-                    modified = True
-            if line.find('}'):
-                foundCapsInterpretSection = False
-        else: # foundShiftInterpretSection
-            if enable:
-                if normalShiftLineProg.match(line):
-                    lines[i] = disabledModLine
-                    modified = True
-            else:
-                if disabledModLineProg.match(line):
-                    lines[i] = normalShiftLine
-                    modified = True
-            if line.find('}'):
-                foundShiftInterpretSection = False
-    if modified:
-        _setXmodmap(bytes('\n'.join(lines), 'UTF-8'))
-
-def _createCthulhuXmodmap():
-    """Makes an Cthulhu-specific Xmodmap so that the keys behave as we
-    need them to do. This is especially the case for the Cthulhu modifier.
-    """
-
-    global _capsLockCleared
-
-    if "Caps_Lock" in settings.cthulhuModifierKeys \
-       or "Shift_Lock" in settings.cthulhuModifierKeys:
-        _setCapsLockAsCthulhuModifier(True)
-        _capsLockCleared = True
-    elif _capsLockCleared:
-        _setCapsLockAsCthulhuModifier(False)
-        _capsLockCleared = False
-
-def _storeXmodmap(keyList):
-    """Save the original xmodmap for the keys in keyList before we alter it.
-
-    Arguments:
-    - keyList: A list of named keys to look for.
-    """
-
-    global _originalXmodmap
-    _originalXmodmap = subprocess.check_output(['xkbcomp', os.environ['DISPLAY'], '-'])
-
-def _restoreXmodmap(keyList=[]):
-    """Restore the original xmodmap values for the keys in keyList.
-
-    Arguments:
-    - keyList: A list of named keys to look for. An empty list means
-      to restore the entire saved xmodmap.
-    """
-
-    msg = "CTHULHU: Attempting to restore original xmodmap"
-    debug.printMessage(debug.LEVEL_INFO, msg, True)
-
-    global _capsLockCleared
-    _capsLockCleared = False
-    p = subprocess.Popen(['xkbcomp', '-w0', '-', os.environ['DISPLAY']],
-        stdin=subprocess.PIPE, stdout=None, stderr=None)
-    p.communicate(_originalXmodmap)
-
-    msg = "CTHULHU: Original xmodmap restored"
-    debug.printMessage(debug.LEVEL_INFO, msg, True)
+        cthulhu_modifier_manager.getManager().refreshCthulhuModifiers("Keyboard change detected.")
 
 def setKeyHandling(new):
     """Toggle use of the new vs. legacy key handling mode.
@@ -588,16 +461,7 @@ def loadUserSettings(script=None, inputEvent=None, skipReloadMessage=False):
     if _settingsManager.getSetting('enableSound'):
         player.init()
 
-    global _cthulhuModifiers
-    custom = [k for k in settings.cthulhuModifierKeys if k not in _cthulhuModifiers]
-    _cthulhuModifiers += custom
-    # Handle the case where a change was made in the Cthulhu Preferences dialog.
-    #
-    if _originalXmodmap:
-        _restoreXmodmap(_cthulhuModifiers)
-
-    _storeXmodmap(_cthulhuModifiers)
-    _createCthulhuXmodmap()
+    cthulhu_modifier_manager.getManager().refreshCthulhuModifiers("Loading user settings.")
 
     # Activate core systems FIRST before loading plugins
     _scriptManager.activate()
@@ -894,7 +758,7 @@ def shutdown(script=None, inputEvent=None):
         signal.alarm(0)
 
     _initialized = False
-    _restoreXmodmap(_cthulhuModifiers)
+    cthulhu_modifier_manager.getManager().unsetCthulhuModifiers("Shutting down.")
 
     debug.printMessage(debug.LEVEL_INFO, 'CTHULHU: Quitting Atspi main event loop', True)
     Atspi.event_quit()
@@ -948,7 +812,7 @@ def crashOnSignal(signum, frame):
     msg = f"CTHULHU: Shutting down and exiting due to signal={signum} {signalString}"
     debug.printMessage(debug.LEVEL_SEVERE, msg, True)
     debug.printStack(debug.LEVEL_SEVERE)
-    _restoreXmodmap(_cthulhuModifiers)
+    cthulhu_modifier_manager.getManager().unsetCthulhuModifiers("Crashed")
     sys.exit(1)
 
 def main():
