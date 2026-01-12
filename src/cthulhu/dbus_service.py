@@ -30,7 +30,7 @@ __license__   = "LGPL"
 import enum
 import inspect
 import os
-from typing import Callable, Optional
+from typing import Any, Callable, Optional
 
 try:
     from dasbus.connection import SessionMessageBus
@@ -150,6 +150,22 @@ def _extract_function_parameters(func: Callable) -> list[tuple[str, str]]:
         parameters.append((param_name, type_str))
 
     return parameters
+
+def _filter_kwargs_for_callable(method: Callable, kwargs: dict[str, Any]) -> dict[str, Any]:
+    """Filters kwargs down to what the callable accepts."""
+
+    try:
+        sig = inspect.signature(method)
+    except (TypeError, ValueError):
+        return kwargs
+
+    for param in sig.parameters.values():
+        if param.kind == inspect.Parameter.VAR_KEYWORD:
+            return kwargs
+
+    allowed = set(sig.parameters.keys())
+    allowed.discard("self")
+    return {key: value for key, value in kwargs.items() if key in allowed}
 
 
 class _HandlerInfo:
@@ -691,7 +707,13 @@ class CthulhuRemoteController:
                         if script is None:
                             manager = script_manager.get_manager()
                             script = manager.get_default_script()
-                        rv = method(script=script, event=event, notify_user=notify_user)
+                        kwargs = {
+                            "script": script,
+                            "event": event,
+                            "notify_user": notify_user
+                        }
+                        call_kwargs = _filter_kwargs_for_callable(method, kwargs)
+                        rv = method(**call_kwargs)
                         _get_input_event_manager().get_manager().process_remote_controller_event(event)
                         return rv
                     return _wrapper
@@ -715,7 +737,13 @@ class CthulhuRemoteController:
                         if script is None:
                             manager = script_manager.get_manager()
                             script = manager.get_default_script()
-                        rv = method(script=script, event=event, **kwargs)
+                        merged_kwargs = {
+                            "script": script,
+                            "event": event
+                        }
+                        merged_kwargs.update(kwargs)
+                        call_kwargs = _filter_kwargs_for_callable(method, merged_kwargs)
+                        rv = method(**call_kwargs)
                         _get_input_event_manager().get_manager().process_remote_controller_event(event)
                         return rv
                     return _wrapper

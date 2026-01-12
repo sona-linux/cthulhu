@@ -63,6 +63,12 @@ class Plugin:
             self.version = plugin_info.get_version()
             self.description = plugin_info.get_description()
 
+    def get_dbus_module_name(self):
+        """Return the D-Bus module name for this plugin, or an empty string to opt out."""
+        if not self.module_name:
+            return ''
+        return f"Plugin_{self.module_name}"
+
     @cthulhu_hookimpl
     def activate(self, plugin=None):
         """Activate the plugin. Override this in subclasses."""

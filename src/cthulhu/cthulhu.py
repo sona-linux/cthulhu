@@ -648,6 +648,11 @@ def _start_dbus_service():
         typing_echo_manager = typing_echo_presenter.getManager()
         dbus_service.get_remote_controller().register_decorated_module("TypingEchoManager", typing_echo_manager)
 
+        # Register plugin system manager
+        debug.printMessage(debug.LEVEL_INFO, 'CTHULHU: Registering PluginSystemManager D-Bus module', True)
+        plugin_manager = cthulhuApp.getPluginSystemManager()
+        dbus_service.get_remote_controller().register_decorated_module("PluginSystemManager", plugin_manager)
+
     except Exception as e:
         msg = f"CTHULHU: Failed to start D-Bus service: {e}"
         debug.printMessage(debug.LEVEL_SEVERE, msg, True)

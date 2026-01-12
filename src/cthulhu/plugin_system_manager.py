@@ -19,6 +19,8 @@ import shutil
 import subprocess
 from enum import IntEnum
 
+from . import dbus_service
+
 # Import pluggy if available
 try:
     import pluggy
@@ -638,6 +640,118 @@ class PluginSystemManager:
                     active_instances.append(plugin_info.instance)
         return active_instances
 
+    def _resolve_plugin_info(self, plugin_name):
+        if not plugin_name:
+            return None
+
+        if not self._plugins:
+            self.rescanPlugins()
+
+        plugin_name_lower = plugin_name.lower()
+        candidates = []
+
+        for info in self.plugins:
+            module_name = info.get_module_name()
+            canonical_name = info.get_canonical_name()
+            if plugin_name == module_name:
+                return info
+            if plugin_name_lower == module_name.lower():
+                candidates.append(info)
+            elif plugin_name_lower == canonical_name.lower():
+                candidates.append(info)
+
+        if not candidates:
+            return None
+
+        for info in candidates:
+            if info.builtin:
+                return info
+        for info in candidates:
+            if info.preferred_alias:
+                return info
+        return candidates[0]
+
+    def _get_plugin_dbus_module_name(self, plugin_info, plugin_instance):
+        if not plugin_info or not plugin_instance:
+            return ''
+        if hasattr(plugin_instance, "get_dbus_module_name"):
+            module_name = plugin_instance.get_dbus_module_name()
+        else:
+            module_name = f"Plugin_{plugin_info.get_module_name()}"
+        return module_name or ''
+
+    def _register_plugin_dbus_module(self, plugin_info):
+        if not plugin_info or not plugin_info.instance:
+            return
+
+        module_name = self._get_plugin_dbus_module_name(plugin_info, plugin_info.instance)
+        if not module_name:
+            return
+
+        try:
+            controller = dbus_service.get_remote_controller()
+            controller.register_decorated_module(module_name, plugin_info.instance)
+            logger.info(f"Registered D-Bus module for plugin {plugin_info.get_module_name()}: {module_name}")
+        except Exception as error:
+            logger.error(f"Failed to register D-Bus module for plugin {plugin_info.get_module_name()}: {error}")
+
+    def _deregister_plugin_dbus_module(self, plugin_info):
+        if not plugin_info or not plugin_info.instance:
+            return
+
+        module_name = self._get_plugin_dbus_module_name(plugin_info, plugin_info.instance)
+        if not module_name:
+            return
+
+        try:
+            controller = dbus_service.get_remote_controller()
+            controller.deregister_module_commands(module_name)
+            logger.info(f"Deregistered D-Bus module for plugin {plugin_info.get_module_name()}: {module_name}")
+        except Exception as error:
+            logger.error(f"Failed to deregister D-Bus module for plugin {plugin_info.get_module_name()}: {error}")
+
+    @dbus_service.command
+    def list_plugins(self):
+        """Returns a list of available plugin module names."""
+        if not self._plugins:
+            self.rescanPlugins()
+        return [info.get_module_name() for info in self.plugins]
+
+    @dbus_service.command
+    def list_active_plugins(self):
+        """Returns a list of currently active plugin module names."""
+        return [info.get_module_name() for info in self.plugins if info.loaded]
+
+    @dbus_service.parameterized_command
+    def is_plugin_active(self, plugin_name: str) -> bool:
+        """Returns True if the specified plugin is active."""
+        plugin_info = self._resolve_plugin_info(plugin_name)
+        if not plugin_info:
+            return False
+        return self.isPluginActive(plugin_info)
+
+    @dbus_service.parameterized_command
+    def set_plugin_active(self, plugin_name: str, active: bool) -> bool:
+        """Enable or disable a plugin for this session only."""
+        plugin_info = self._resolve_plugin_info(plugin_name)
+        if not plugin_info:
+            return False
+
+        if plugin_info.builtin and not active:
+            logger.warning(f"Plugin {plugin_info.get_module_name()} is builtin and cannot be disabled")
+            return False
+
+        self.setPluginActive(plugin_info, active)
+        if active:
+            return plugin_info.loaded
+        return not plugin_info.loaded
+
+    @dbus_service.command
+    def rescan_plugins(self):
+        """Rescans plugin directories and refreshes the plugin list."""
+        self.rescanPlugins()
+        return True
+
     def setActivePlugins(self, activePlugins):
         """Set active plugins and sync their state."""
         logger.info(f"PLUGIN SYSTEM: setActivePlugins called with: {activePlugins}")
@@ -939,6 +1053,8 @@ class PluginSystemManager:
             pluginInfo.loaded = True
             logger.info(f"Successfully loaded plugin: {module_name}")
 
+            self._register_plugin_dbus_module(pluginInfo)
+
             # Register any global keybindings from the plugin
             self.register_plugin_global_keybindings(pluginInfo.instance)
 
@@ -973,6 +1089,8 @@ class PluginSystemManager:
                     self.plugin_manager.hook.deactivate(plugin=plugin_instance)
                 except Exception as e:
                     logger.error(f"Error deactivating plugin {module_name}: {e}")
+
+                self._deregister_plugin_dbus_module(pluginInfo)
 
                 # Unregister from pluggy
                 self.plugin_manager.unregister(plugin_instance)
