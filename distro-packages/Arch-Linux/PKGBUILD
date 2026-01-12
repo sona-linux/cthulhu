@@ -69,6 +69,9 @@ optdepends=(
   # nvda2cthulhu plugin (optional)
   'python-msgpack: Msgpack decoding for nvda2cthulhu'
   'python-tornado: WebSocket server for nvda2cthulhu'
+
+  # Window Title Reader plugin (optional)
+  'python-xlib: X11 access for Wine window title plugin'
 )
 makedepends=(
   git
