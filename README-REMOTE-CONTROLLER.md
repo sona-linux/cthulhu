@@ -144,6 +144,41 @@ Plugins that expose D-Bus decorators are automatically registered as modules usi
 convention `Plugin_<ModuleName>` (e.g., `Plugin_GameMode`, `Plugin_WindowTitleReader`). Use
 `ListModules` to discover available plugin modules at runtime.
 
+#### Plugin_WindowTitleReader
+
+Controls for the Window Title Reader plugin:
+
+- Parameterized command: `SetEnabled` (`enabled`: bool)
+- Runtime getter: `Enabled`
+
+Example:
+
+```bash
+gdbus call --session --dest org.stormux.Cthulhu.Service \
+    --object-path /org/stormux/Cthulhu/Service/Plugin_WindowTitleReader \
+    --method org.stormux.Cthulhu.Module.ExecuteParameterizedCommand \
+    'SetEnabled' '{"enabled": <true>}' false
+
+# Check current state
+gdbus call --session --dest org.stormux.Cthulhu.Service \
+    --object-path /org/stormux/Cthulhu/Service/Plugin_WindowTitleReader \
+    --method org.stormux.Cthulhu.Module.ExecuteRuntimeGetter 'Enabled'
+```
+
+Busctl example:
+
+```bash
+busctl --user call org.stormux.Cthulhu.Service \
+    /org/stormux/Cthulhu/Service/Plugin_WindowTitleReader \
+    org.stormux.Cthulhu.Module ExecuteParameterizedCommand \
+    s a{sv} b 'SetEnabled' 1 enabled b true false
+
+# Check current state
+busctl --user call org.stormux.Cthulhu.Service \
+    /org/stormux/Cthulhu/Service/Plugin_WindowTitleReader \
+    org.stormux.Cthulhu.Module ExecuteRuntimeGetter s 'Enabled'
+```
+
 ### PluginSystemManager Module
 
 The `PluginSystemManager` module provides session-only plugin control:
