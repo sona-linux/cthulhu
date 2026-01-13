@@ -32,6 +32,7 @@ __date__      = "$Date$"
 __copyright__ = "Copyright (c) 2010 Consorcio Fernando de los Rios."
 __license__   = "LGPL"
 
+import copy
 import importlib
 import os
 from gi.repository import Gio, GLib
@@ -232,6 +233,10 @@ class SettingsManager(object):
                     value = getattr(settings, key)
                 except Exception:
                     pass
+            try:
+                value = copy.deepcopy(value)
+            except Exception:
+                pass
             self.defaultGeneral[key] = value
 
     def _getCustomizedSettings(self):

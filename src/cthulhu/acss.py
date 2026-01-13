@@ -88,12 +88,19 @@ class ACSS(dict):
     def __eq__(self, other):
         if not isinstance(other, ACSS):
             return False
-        if self.get(ACSS.FAMILY) != other.get(ACSS.FAMILY):
-            return False
-        if self.get(ACSS.RATE) != other.get(ACSS.RATE):
-            return False
-        if self.get(ACSS.AVERAGE_PITCH) != other.get(ACSS.AVERAGE_PITCH):
-            return False
+        compareKeys = (
+            ACSS.FAMILY,
+            ACSS.RATE,
+            ACSS.AVERAGE_PITCH,
+            ACSS.GAIN,
+            ACSS.PITCH_RANGE,
+            ACSS.STRESS,
+            ACSS.RICHNESS,
+            ACSS.PUNCTUATIONS,
+        )
+        for key in compareKeys:
+            if self.get(key) != other.get(key):
+                return False
         return True
 
     def __setitem__ (self, key, value):
