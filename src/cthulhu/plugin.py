@@ -87,6 +87,14 @@ class Plugin:
         """Get keybindings for this plugin. Override in subclasses."""
         return self._bindings
 
+    def getPreferencesGUI(self):
+        """Return a Gtk widget for plugin preferences, or None if not provided."""
+        return None
+
+    def getPreferencesFromGUI(self):
+        """Return a dict of plugin preferences from the GUI."""
+        return {}
+
     def registerGestureByString(self, function, name, gestureString, learnModeEnabled=True):
         """Register a gesture by string."""
         if self.app:

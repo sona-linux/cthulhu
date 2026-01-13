@@ -84,7 +84,7 @@ To add support for other languages, install additional Tesseract language packs:
 
 1. **Enable the Plugin**: The OCR plugin is enabled by default in Cthulhu. If disabled, you can enable it through:
    - Cthulhu Preferences → Plugins → Check "OCR"
-   - Or ensure `'OCR'` is in the `activePlugins` list in settings.py
+   - Or add `OCR` to your `activePlugins` preference
 
 2. **Basic OCR Workflow**:
    - Navigate to content you want to OCR
@@ -115,7 +115,7 @@ To add support for other languages, install additional Tesseract language packs:
 Access comprehensive OCR settings through Cthulhu Preferences:
 
 1. **Open Cthulhu Preferences**: `~/.local/bin/cthulhu -s`
-2. **Navigate to OCR Tab**: Use keyboard navigation to find the OCR settings tab
+2. **Navigate to OCR Tab**: Use keyboard navigation to find the OCR settings tab (only shown when the plugin is active)
 3. **Configure Settings**: Adjust all OCR parameters through the accessible interface
 
 ### Available Settings

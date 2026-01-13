@@ -470,7 +470,18 @@ def loadUserSettings(script=None, inputEvent=None, skipReloadMessage=False):
     cthulhuApp.getSignalManager().emitSignal('load-setting-begin')
 
     # NOW load plugins after script system is ready
-    activePlugins = list(_settingsManager.getSetting('activePlugins'))
+    activePluginsSetting = _settingsManager.getSetting('activePlugins') or []
+    debug.printMessage(
+        debug.LEVEL_INFO,
+        f"CTHULHU: Active plugins defaults: {settings.activePlugins}",
+        True,
+    )
+    debug.printMessage(
+        debug.LEVEL_INFO,
+        f"CTHULHU: Active plugins from settings manager: {activePluginsSetting}",
+        True,
+    )
+    activePlugins = list(activePluginsSetting)
     debug.printMessage(debug.LEVEL_INFO, f'CTHULHU: Loading active plugins: {activePlugins}', True)
     cthulhuApp.getPluginSystemManager().setActivePlugins(activePlugins)
 

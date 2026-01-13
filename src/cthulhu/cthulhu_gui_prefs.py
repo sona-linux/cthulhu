@@ -155,6 +155,9 @@ class CthulhuSetupGUI(cthulhu_gtkbuilder.GtkBuilderWrapper):
         self._plugin_update_progress = None
         self._plugin_update_status = None
         self._plugin_update_in_progress = False
+        self._plugin_tabs = {}
+        self._plugin_tabs_cached = False
+        self._dynamic_plugin_tabs = {}
         self.screenHeight = None
         self.screenWidth = None
         self.speechFamiliesChoice = None
@@ -396,6 +399,9 @@ class CthulhuSetupGUI(cthulhu_gtkbuilder.GtkBuilderWrapper):
             label = Gtk.Label(label=AXObject.get_name(self.script.app))
             self.get_widget("notebook").append_page(appPage, label)
 
+        self._cache_plugin_tabs()
+        self._update_plugin_tabs()
+        self._refresh_dynamic_plugin_tabs()
         self._initGUIState()
         self._initSoundThemeState()
 
@@ -799,6 +805,7 @@ class CthulhuSetupGUI(cthulhu_gtkbuilder.GtkBuilderWrapper):
             path = self._plugin_model.get_path(new_iter)
             self._plugin_treeview.expand_to_path(path)
             selection.select_path(path)
+        self._update_plugin_tabs()
 
     def _get_active_plugins_from_ui(self):
         existing_plugins = list(self.prefsDict.get("activePlugins", settings.activePlugins) or [])
@@ -835,6 +842,147 @@ class CthulhuSetupGUI(cthulhu_gtkbuilder.GtkBuilderWrapper):
 
         self._plugin_sources_original = list(plugin_sources)
         self._populate_plugin_list()
+        self._update_plugin_tabs(active_plugins)
+
+    def _get_active_plugin_infos(self):
+        manager = cthulhu.cthulhuApp.getPluginSystemManager()
+        if not manager:
+            return []
+        return [info for info in manager.plugins if info.loaded and info.instance]
+
+    def _get_plugin_preferences_page(self, plugin_info):
+        plugin_instance = plugin_info.instance
+        if not plugin_instance:
+            return None
+
+        if hasattr(plugin_instance, "getPreferencesGUI"):
+            page = plugin_instance.getPreferencesGUI()
+        elif hasattr(plugin_instance, "get_preferences_gui"):
+            page = plugin_instance.get_preferences_gui()
+        else:
+            return None
+
+        if not page:
+            return None
+
+        label = plugin_info.get_name() or plugin_info.get_module_name()
+        if isinstance(page, (list, tuple)) and len(page) == 2:
+            page, label = page
+
+        if isinstance(label, str):
+            label_widget = Gtk.Label(label=label)
+        else:
+            label_widget = label
+
+        return page, label_widget
+
+    def _refresh_dynamic_plugin_tabs(self):
+        notebook = self.get_widget("notebook")
+        if not notebook:
+            return
+
+        for tab in list(self._dynamic_plugin_tabs.values()):
+            page = tab.get("page")
+            if page:
+                page_num = notebook.page_num(page)
+                if page_num != -1:
+                    notebook.remove_page(page_num)
+
+        self._dynamic_plugin_tabs = {}
+
+        plugin_infos = self._get_active_plugin_infos()
+        for plugin_info in sorted(plugin_infos, key=lambda item: (item.get_name() or item.get_module_name()).lower()):
+            result = self._get_plugin_preferences_page(plugin_info)
+            if not result:
+                continue
+
+            page, label = result
+            if not page or not label:
+                continue
+
+            notebook.append_page(page, label)
+            page.show_all()
+            label.show()
+            self._dynamic_plugin_tabs[plugin_info.get_module_name()] = {
+                "page": page,
+                "label": label,
+            }
+
+        for plugin_name in self._dynamic_plugin_tabs:
+            tab = self._plugin_tabs.get(plugin_name)
+            if not tab:
+                continue
+            page = tab.get("page")
+            if not page:
+                continue
+            page_num = notebook.page_num(page)
+            if page_num != -1:
+                notebook.remove_page(page_num)
+
+    def _cache_plugin_tabs(self):
+        if self._plugin_tabs_cached:
+            return
+
+        notebook = self.get_widget("notebook")
+        if not notebook:
+            return
+
+        tab_specs = [
+            ("AIAssistant", "aiPage", "aiTabLabel"),
+            ("OCR", "ocrGrid", "ocrTabLabel"),
+        ]
+
+        for plugin_name, page_id, label_id in tab_specs:
+            page = self.get_widget(page_id)
+            label = self.get_widget(label_id)
+            if not page or not label:
+                continue
+            position = notebook.page_num(page)
+            self._plugin_tabs[plugin_name] = {
+                "page": page,
+                "label": label,
+                "position": position,
+            }
+
+        self._plugin_tabs_cached = True
+
+    def _get_active_plugins_for_tabs(self):
+        if self._plugin_iters:
+            return self._get_active_plugins_from_ui()
+        return list(self.prefsDict.get("activePlugins", settings.activePlugins) or [])
+
+    @staticmethod
+    def _plugin_active(active_plugins, names):
+        active_lower = {name.lower() for name in active_plugins}
+        return any(name.lower() in active_lower for name in names)
+
+    def _update_plugin_tabs(self, active_plugins=None):
+        if not self._plugin_tabs:
+            return
+
+        notebook = self.get_widget("notebook")
+        if not notebook:
+            return
+
+        if active_plugins is None:
+            active_plugins = self._get_active_plugins_for_tabs()
+
+        for plugin_name, tab in self._plugin_tabs.items():
+            if plugin_name in self._dynamic_plugin_tabs:
+                continue
+            page = tab["page"]
+            label = tab["label"]
+            position = tab["position"]
+            page_num = notebook.page_num(page)
+            is_active = self._plugin_active(active_plugins, [plugin_name])
+
+            if is_active and page_num == -1:
+                insert_pos = min(max(position, 0), notebook.get_n_pages())
+                notebook.insert_page(page, label, insert_pos)
+                page.show_all()
+                label.show()
+            elif not is_active and page_num != -1:
+                notebook.remove_page(page_num)
 
     def _getACSSForVoiceType(self, voiceType):
         """Return the ACSS value for the given voice type.
@@ -864,10 +1012,30 @@ class CthulhuSetupGUI(cthulhu_gtkbuilder.GtkBuilderWrapper):
         pronunciationDict = self.getModelDict(self.pronunciationModel)
         keyBindingsDict = self.getKeyBindingsModelDict(self.keyBindingsModel)
         self.prefsDict.update(self.script.getPreferencesFromGUI())
+        self.prefsDict.update(self._get_plugin_preferences_from_gui())
         _settingsManager.saveSettings(self.script,
                                       self.prefsDict,
                                       pronunciationDict,
                                       keyBindingsDict)
+
+    def _get_plugin_preferences_from_gui(self):
+        preferences = {}
+        for plugin_info in self._get_active_plugin_infos():
+            plugin_instance = plugin_info.instance
+            if not plugin_instance:
+                continue
+
+            if hasattr(plugin_instance, "getPreferencesFromGUI"):
+                plugin_prefs = plugin_instance.getPreferencesFromGUI()
+            elif hasattr(plugin_instance, "get_preferences_from_gui"):
+                plugin_prefs = plugin_instance.get_preferences_from_gui()
+            else:
+                continue
+
+            if isinstance(plugin_prefs, dict):
+                preferences.update(plugin_prefs)
+
+        return preferences
 
     def _getKeyValueForVoiceType(self, voiceType, key, useDefault=True):
         """Look for the value of the given key in the voice dictionary
@@ -2283,9 +2451,13 @@ class CthulhuSetupGUI(cthulhu_gtkbuilder.GtkBuilderWrapper):
         if self.script.app:
             self.get_widget('profilesFrame').set_sensitive(False)
             
+        active_plugins = self._get_active_plugins_for_tabs()
+        self._update_plugin_tabs(active_plugins)
+
         # AI Assistant settings
         #
-        self._initAIState()
+        if self._plugin_active(active_plugins, ["AIAssistant"]):
+            self._initAIState()
 
         # Indentation settings
         #
@@ -2293,7 +2465,8 @@ class CthulhuSetupGUI(cthulhu_gtkbuilder.GtkBuilderWrapper):
         
         # OCR Plugin settings
         #
-        self._initOCRState()
+        if self._plugin_active(active_plugins, ["OCR"]):
+            self._initOCRState()
 
     def __initProfileCombo(self):
         """Adding available profiles and setting active as the active one"""
@@ -4149,6 +4322,7 @@ class CthulhuSetupGUI(cthulhu_gtkbuilder.GtkBuilderWrapper):
         self._apply_plugin_changes()
         self.writeUserPreferences()
         cthulhu.loadUserSettings(self.script)
+        self._refresh_dynamic_plugin_tabs()
         braille.checkBrailleSetting()
         self._initSpeechState()
         self._populateKeyBindings()

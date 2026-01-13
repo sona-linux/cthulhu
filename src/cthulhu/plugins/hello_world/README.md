@@ -30,4 +30,13 @@ pip install pluggy
 
 ## Usage
 
-The plugin will be automatically loaded when Cthulhu starts if it's listed in the activePlugins setting.
+Enable the plugin in Cthulhu Preferences → Plugins to load it at startup. You can also add it to your
+`activePlugins` preference.
+
+## Preferences Pages (Optional)
+
+Plugins can add their own Preferences tab by implementing:
+- `getPreferencesGUI()` → returns a Gtk widget (or `(widget, label)`).
+- `getPreferencesFromGUI()` → returns a dict of settings to save.
+
+Tabs are only shown when the plugin is active.

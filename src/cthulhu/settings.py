@@ -494,12 +494,12 @@ presentChatRoomLast = False
 presentLiveRegionFromInactiveTab = False
 
 # Plugins
-activePlugins = ['AIAssistant', 'DisplayVersion', 'OCR', 'PluginManager', 'HelloCthulhu', 'ByeCthulhu', 'IndentationAudio', 'WindowTitleReader']
+activePlugins = ['DisplayVersion', 'OCR', 'PluginManager', 'HelloCthulhu', 'ByeCthulhu', 'WindowTitleReader']
 pluginSources = []
 
 # AI Assistant settings (disabled by default for opt-in behavior)
-aiAssistantEnabled = True
-aiProvider = AI_PROVIDER_CLAUDE_CODE
+aiAssistantEnabled = False
+aiProvider = AI_PROVIDER_OLLAMA
 aiApiKeyFile = ""
 aiOllamaModel = "llama3.2-vision"
 aiOllamaEndpoint = "http://localhost:11434"

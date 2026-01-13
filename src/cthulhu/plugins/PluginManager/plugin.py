@@ -494,6 +494,15 @@ class PluginManager(Plugin):
 
             debug.printMessage(debug.LEVEL_INFO, f"PluginManager: Updated active plugins: {active_plugins}", True)
 
+            try:
+                from cthulhu import plugin_system_manager
+                manager = plugin_system_manager.getManager()
+                if manager:
+                    manager.setActivePlugins(active_plugins)
+                    debug.printMessage(debug.LEVEL_INFO, "PluginManager: Applied active plugin changes", True)
+            except Exception as apply_error:
+                debug.printMessage(debug.LEVEL_INFO, f"PluginManager: Failed to apply plugin changes: {apply_error}", True)
+
         except Exception as error:
             logger.error(f"PluginManager: Error toggling plugin {plugin_name}: {error}")
             debug.printMessage(debug.LEVEL_INFO, f"PluginManager: Error toggling {plugin_name}: {error}", True)

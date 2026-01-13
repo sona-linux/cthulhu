@@ -12,7 +12,7 @@
 import logging
 import math
 import re
-from gi.repository import GLib
+from gi.repository import GLib, Gtk
 
 from cthulhu.plugin import Plugin, cthulhu_hookimpl
 from cthulhu import debug
@@ -56,6 +56,8 @@ class IndentationAudio(Plugin):
         self._saved_speech_indentation = None
         
         self._activated = False
+        self._prefs_grid = None
+        self._prefs_widgets = {}
         debug.printMessage(debug.LEVEL_INFO, "IndentationAudio: Plugin initialized", True)
     
     @cthulhu_hookimpl
@@ -86,6 +88,7 @@ class IndentationAudio(Plugin):
             # Connect to text caret movement events
             self._connect_to_events()
             
+            self._enabled = True
             self._activated = True
             debug.printMessage(debug.LEVEL_INFO, "IndentationAudio: Plugin activated successfully", True)
             return True
@@ -109,6 +112,7 @@ class IndentationAudio(Plugin):
             # Clear tracking data
             self._last_indentation_data.clear()
             
+            self._enabled = False
             self._activated = False
             debug.printMessage(debug.LEVEL_INFO, "IndentationAudio: Plugin deactivated successfully", True)
             return True
@@ -116,6 +120,164 @@ class IndentationAudio(Plugin):
         except Exception as e:
             debug.printMessage(debug.LEVEL_INFO, f"IndentationAudio: ERROR deactivating plugin: {e}", True)
             return False
+
+    def getPreferencesGUI(self):
+        if not self._prefs_grid:
+            self._prefs_grid = self._build_preferences_gui()
+        self._load_preferences_into_widgets()
+        return self._prefs_grid, "Indentation Audio"
+
+    def getPreferencesFromGUI(self):
+        if not self._prefs_widgets:
+            return {}
+
+        audio_unit = settings.INDENTATION_UNIT_COLUMNS
+        if self._prefs_widgets["audio_unit_levels"].get_active():
+            audio_unit = settings.INDENTATION_UNIT_LEVELS
+
+        return {
+            "indentationAudioUnit": audio_unit,
+            "indentationAudioBaseFrequency": self._prefs_widgets["base_frequency_spin"].get_value_as_int(),
+            "indentationAudioStepFrequency": self._prefs_widgets["step_frequency_spin"].get_value_as_int(),
+            "indentationAudioMaxFrequency": self._prefs_widgets["max_frequency_spin"].get_value_as_int(),
+            "indentationAudioDuration": float(self._prefs_widgets["duration_spin"].get_value()),
+            "indentationAudioVolume": float(self._prefs_widgets["volume_spin"].get_value()),
+        }
+
+    def _build_preferences_gui(self):
+        grid = Gtk.Grid(
+            row_spacing=6,
+            column_spacing=12,
+            margin_left=12,
+            margin_right=12,
+            margin_top=12,
+            margin_bottom=12,
+        )
+
+        row = 0
+
+        description = Gtk.Label(label="Configure audio feedback for indentation changes.")
+        description.set_line_wrap(True)
+        description.set_halign(Gtk.Align.START)
+        grid.attach(description, 0, row, 2, 1)
+        row += 1
+
+        audio_unit_label = Gtk.Label(label="Audio _Unit:")
+        audio_unit_label.set_use_underline(True)
+        audio_unit_label.set_halign(Gtk.Align.START)
+
+        audio_unit_box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4)
+        audio_unit_levels = Gtk.RadioButton(label="Levels")
+        audio_unit_columns = Gtk.RadioButton.new_with_label_from_widget(audio_unit_levels, "Columns")
+        audio_unit_box.pack_start(audio_unit_levels, False, False, 0)
+        audio_unit_box.pack_start(audio_unit_columns, False, False, 0)
+
+        audio_unit_label.set_mnemonic_widget(audio_unit_levels)
+        grid.attach(audio_unit_label, 0, row, 1, 1)
+        grid.attach(audio_unit_box, 1, row, 1, 1)
+        row += 1
+
+        base_adjust = Gtk.Adjustment(200, 50, 2000, 10, 50, 0)
+        step_adjust = Gtk.Adjustment(80, 1, 500, 5, 20, 0)
+        max_adjust = Gtk.Adjustment(1200, 200, 5000, 50, 100, 0)
+        duration_adjust = Gtk.Adjustment(0.15, 0.01, 2, 0.01, 0.1, 0)
+        volume_adjust = Gtk.Adjustment(0.7, 0, 1, 0.05, 0.1, 0)
+
+        base_frequency_spin, row = self._add_spin_row(
+            grid,
+            row,
+            "Base _Frequency (Hz):",
+            base_adjust,
+            0,
+        )
+        step_frequency_spin, row = self._add_spin_row(
+            grid,
+            row,
+            "_Step per Unit (Hz):",
+            step_adjust,
+            0,
+        )
+        max_frequency_spin, row = self._add_spin_row(
+            grid,
+            row,
+            "_Maximum Frequency (Hz):",
+            max_adjust,
+            0,
+        )
+        duration_spin, row = self._add_spin_row(
+            grid,
+            row,
+            "Tone _Duration (sec):",
+            duration_adjust,
+            2,
+        )
+        volume_spin, row = self._add_spin_row(
+            grid,
+            row,
+            "_Volume Multiplier:",
+            volume_adjust,
+            2,
+        )
+
+        self._prefs_widgets = {
+            "audio_unit_levels": audio_unit_levels,
+            "audio_unit_columns": audio_unit_columns,
+            "base_frequency_spin": base_frequency_spin,
+            "step_frequency_spin": step_frequency_spin,
+            "max_frequency_spin": max_frequency_spin,
+            "duration_spin": duration_spin,
+            "volume_spin": volume_spin,
+        }
+
+        return grid
+
+    def _add_spin_row(self, grid, row, label_text, adjustment, digits):
+        label = Gtk.Label(label=label_text)
+        label.set_use_underline(True)
+        label.set_halign(Gtk.Align.START)
+        spin = Gtk.SpinButton(adjustment=adjustment, climb_rate=1, numeric=True)
+        if digits:
+            spin.set_digits(digits)
+        label.set_mnemonic_widget(spin)
+
+        grid.attach(label, 0, row, 1, 1)
+        grid.attach(spin, 1, row, 1, 1)
+        return spin, row + 1
+
+    def _load_preferences_into_widgets(self):
+        if not self._prefs_widgets:
+            return
+
+        audio_unit = _settingsManager.getSetting("indentationAudioUnit") or settings.indentationAudioUnit
+        if audio_unit == settings.INDENTATION_UNIT_LEVELS:
+            self._prefs_widgets["audio_unit_levels"].set_active(True)
+        else:
+            self._prefs_widgets["audio_unit_columns"].set_active(True)
+
+        base_frequency = _settingsManager.getSetting("indentationAudioBaseFrequency")
+        if base_frequency is None:
+            base_frequency = settings.indentationAudioBaseFrequency
+        self._prefs_widgets["base_frequency_spin"].set_value(base_frequency)
+
+        step_frequency = _settingsManager.getSetting("indentationAudioStepFrequency")
+        if step_frequency is None:
+            step_frequency = settings.indentationAudioStepFrequency
+        self._prefs_widgets["step_frequency_spin"].set_value(step_frequency)
+
+        max_frequency = _settingsManager.getSetting("indentationAudioMaxFrequency")
+        if max_frequency is None:
+            max_frequency = settings.indentationAudioMaxFrequency
+        self._prefs_widgets["max_frequency_spin"].set_value(max_frequency)
+
+        duration_value = _settingsManager.getSetting("indentationAudioDuration")
+        if duration_value is None:
+            duration_value = settings.indentationAudioDuration
+        self._prefs_widgets["duration_spin"].set_value(duration_value)
+
+        volume_value = _settingsManager.getSetting("indentationAudioVolume")
+        if volume_value is None:
+            volume_value = settings.indentationAudioVolume
+        self._prefs_widgets["volume_spin"].set_value(volume_value)
     
     def _register_keybinding(self):
         """Register the Cthulhu+I keybinding for toggling the plugin."""
