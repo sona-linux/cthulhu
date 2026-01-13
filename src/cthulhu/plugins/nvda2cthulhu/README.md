@@ -20,3 +20,5 @@ will not start the server.
   if set; otherwise it defaults to 3457.
 - Toggle interrupt/no-interrupt mode with cthulhu+shift+n.
 - Toggle translation with cthulhu+control+shift+t (requires translate-shell).
+- Translation defaults to your system locale; override with `NVDA2CTHULHU_TRANSLATE_TARGET`
+  (e.g., `NVDA2CTHULHU_TRANSLATE_TARGET=en`).

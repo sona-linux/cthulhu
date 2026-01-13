@@ -340,6 +340,10 @@ class IndentationAudio(Plugin):
     def _on_caret_moved(self, event):
         """Handle caret movement events."""
         try:
+            # Check if plugin is activated first (prevents race conditions during deactivation)
+            if not self._activated or not self._enabled:
+                return
+
             if not self._beeps_enabled():
                 return
                 
@@ -674,10 +678,14 @@ class IndentationAudio(Plugin):
     
     def check_indentation_change(self, obj, line_text):
         """Check if indentation has changed and play audio cue if needed.
-        
+
         This method is intended to be called by scripts during line navigation.
         """
         debug.printMessage(debug.LEVEL_INFO, f"IndentationAudio: check_indentation_change called: line='{line_text}'", True)
+
+        # Check if plugin is activated and enabled
+        if not self._activated or not self._enabled:
+            return
 
         if not line_text or not self._beeps_enabled():
             return

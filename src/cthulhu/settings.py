@@ -494,7 +494,20 @@ presentChatRoomLast = False
 presentLiveRegionFromInactiveTab = False
 
 # Plugins
-activePlugins = ['DisplayVersion', 'OCR', 'PluginManager', 'HelloCthulhu', 'ByeCthulhu', 'WindowTitleReader']
+activePlugins = [
+    'PluginManager',
+    'ByeCthulhu',
+    'Clipboard',
+    'HelloCthulhu',
+    'DisplayVersion',
+    'GameMode',
+    'IndentationAudio',
+    'nvda2cthulhu',
+    'OCR',
+    'SpeechHistory',
+    'SSIPProxy',
+    'WindowTitleReader'
+]
 pluginSources = []
 
 # AI Assistant settings (disabled by default for opt-in behavior)
