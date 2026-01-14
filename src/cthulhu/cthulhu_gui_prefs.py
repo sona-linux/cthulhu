@@ -2569,117 +2569,31 @@ class CthulhuSetupGUI(cthulhu_gtkbuilder.GtkBuilderWrapper):
             self._updateProviderControls(current_provider)
 
     def _initIndentationState(self):
-        """Initialize Indentation tab widgets with current settings."""
+        """Initialize Indentation widgets with current settings."""
         prefs = self.prefsDict
 
-        self.indentationPresentationOffButton = self.get_widget("indentationPresentationOffButton")
-        self.indentationPresentationSpeechButton = self.get_widget("indentationPresentationSpeechButton")
-        self.indentationPresentationBeepsButton = self.get_widget("indentationPresentationBeepsButton")
-        self.indentationPresentationSpeechAndBeepsButton = self.get_widget("indentationPresentationSpeechAndBeepsButton")
+        self.enableIndentationCheckButton = self.get_widget("enableIndentationCheckButton")
+        self.indentationSpeechButton = self.get_widget("indentationSpeechButton")
+        self.indentationBeepsButton = self.get_widget("indentationBeepsButton")
+        self.indentationSpeechAndBeepsButton = self.get_widget("indentationSpeechAndBeepsButton")
+        self.indentationModeGrid = self.get_widget("indentationModeGrid")
 
-        self.indentationChangeAlwaysButton = self.get_widget("indentationChangeAlwaysButton")
-        self.indentationChangeAnyButton = self.get_widget("indentationChangeAnyButton")
-        self.indentationChangeLevelButton = self.get_widget("indentationChangeLevelButton")
-
-        self.indentationSpeechSpacesTabsButton = self.get_widget("indentationSpeechSpacesTabsButton")
-        self.indentationSpeechLevelsButton = self.get_widget("indentationSpeechLevelsButton")
-        self.indentationSpeechColumnsButton = self.get_widget("indentationSpeechColumnsButton")
-
-        self.indentationAudioUnitLevelsButton = self.get_widget("indentationAudioUnitLevelsButton")
-        self.indentationAudioUnitColumnsButton = self.get_widget("indentationAudioUnitColumnsButton")
-
-        self.indentationSpacesPerLevelSpinButton = self.get_widget("indentationSpacesPerLevelSpinButton")
-        self.indentationTabWidthSpinButton = self.get_widget("indentationTabWidthSpinButton")
-        self.indentationAudioBaseFrequencySpinButton = self.get_widget("indentationAudioBaseFrequencySpinButton")
-        self.indentationAudioStepFrequencySpinButton = self.get_widget("indentationAudioStepFrequencySpinButton")
-        self.indentationAudioMaxFrequencySpinButton = self.get_widget("indentationAudioMaxFrequencySpinButton")
-        self.indentationAudioDurationSpinButton = self.get_widget("indentationAudioDurationSpinButton")
-        self.indentationAudioVolumeSpinButton = self.get_widget("indentationAudioVolumeSpinButton")
+        enabled = prefs.get("enableIndentation", settings.enableIndentation)
+        self.enableIndentationCheckButton.set_active(enabled)
 
         mode = prefs.get("indentationPresentationMode", settings.indentationPresentationMode)
-        if mode == settings.INDENTATION_PRESENTATION_SPEECH:
-            self.indentationPresentationSpeechButton.set_active(True)
-        elif mode == settings.INDENTATION_PRESENTATION_BEEPS:
-            self.indentationPresentationBeepsButton.set_active(True)
+        if mode == settings.INDENTATION_PRESENTATION_BEEPS:
+            self.indentationBeepsButton.set_active(True)
         elif mode == settings.INDENTATION_PRESENTATION_SPEECH_AND_BEEPS:
-            self.indentationPresentationSpeechAndBeepsButton.set_active(True)
+            self.indentationSpeechAndBeepsButton.set_active(True)
         else:
-            self.indentationPresentationOffButton.set_active(True)
+            self.indentationSpeechButton.set_active(True)
 
-        enableSpeechIndentation = mode in (
-            settings.INDENTATION_PRESENTATION_SPEECH,
-            settings.INDENTATION_PRESENTATION_SPEECH_AND_BEEPS,
-        )
-        self.prefsDict["enableSpeechIndentation"] = enableSpeechIndentation
+        self._updateIndentationControlsState(enabled)
 
-        only_if_changed = prefs.get("speakIndentationOnlyIfChanged", settings.speakIndentationOnlyIfChanged)
-        change_mode = prefs.get("indentationChangeMode", settings.indentationChangeMode)
-        if not only_if_changed or change_mode == settings.INDENTATION_CHANGE_ALWAYS:
-            self.indentationChangeAlwaysButton.set_active(True)
-        elif change_mode == settings.INDENTATION_CHANGE_ANY:
-            self.indentationChangeAnyButton.set_active(True)
-        else:
-            self.indentationChangeLevelButton.set_active(True)
-
-        speech_style = prefs.get("indentationSpeechStyle", settings.indentationSpeechStyle)
-        if speech_style == settings.INDENTATION_SPEECH_STYLE_LEVELS:
-            self.indentationSpeechLevelsButton.set_active(True)
-        elif speech_style == settings.INDENTATION_SPEECH_STYLE_COLUMNS:
-            self.indentationSpeechColumnsButton.set_active(True)
-        else:
-            self.indentationSpeechSpacesTabsButton.set_active(True)
-
-        audio_unit = prefs.get("indentationAudioUnit", settings.indentationAudioUnit)
-        if audio_unit == settings.INDENTATION_UNIT_COLUMNS:
-            self.indentationAudioUnitColumnsButton.set_active(True)
-        else:
-            self.indentationAudioUnitLevelsButton.set_active(True)
-
-        self.indentationSpacesPerLevelSpinButton.set_value(
-            prefs.get("indentationSpacesPerLevel", settings.indentationSpacesPerLevel))
-        self.indentationTabWidthSpinButton.set_value(
-            prefs.get("indentationTabWidth", settings.indentationTabWidth))
-        self.indentationAudioBaseFrequencySpinButton.set_value(
-            prefs.get("indentationAudioBaseFrequency", settings.indentationAudioBaseFrequency))
-        self.indentationAudioStepFrequencySpinButton.set_value(
-            prefs.get("indentationAudioStepFrequency", settings.indentationAudioStepFrequency))
-        self.indentationAudioMaxFrequencySpinButton.set_value(
-            prefs.get("indentationAudioMaxFrequency", settings.indentationAudioMaxFrequency))
-        self.indentationAudioDurationSpinButton.set_value(
-            prefs.get("indentationAudioDuration", settings.indentationAudioDuration))
-        self.indentationAudioVolumeSpinButton.set_value(
-            prefs.get("indentationAudioVolume", settings.indentationAudioVolume))
-
-        self._updateIndentationControlsState(mode)
-
-    def _updateIndentationControlsState(self, mode):
-        """Enable or disable indentation controls based on presentation mode."""
-        speech_enabled = mode in (
-            settings.INDENTATION_PRESENTATION_SPEECH,
-            settings.INDENTATION_PRESENTATION_SPEECH_AND_BEEPS,
-        )
-        beeps_enabled = mode in (
-            settings.INDENTATION_PRESENTATION_BEEPS,
-            settings.INDENTATION_PRESENTATION_SPEECH_AND_BEEPS,
-        )
-
-        for widget in (
-            self.indentationSpeechSpacesTabsButton,
-            self.indentationSpeechLevelsButton,
-            self.indentationSpeechColumnsButton,
-        ):
-            widget.set_sensitive(speech_enabled)
-
-        for widget in (
-            self.indentationAudioUnitLevelsButton,
-            self.indentationAudioUnitColumnsButton,
-            self.indentationAudioBaseFrequencySpinButton,
-            self.indentationAudioStepFrequencySpinButton,
-            self.indentationAudioMaxFrequencySpinButton,
-            self.indentationAudioDurationSpinButton,
-            self.indentationAudioVolumeSpinButton,
-        ):
-            widget.set_sensitive(beeps_enabled)
+    def _updateIndentationControlsState(self, enabled):
+        """Enable or disable indentation mode controls based on checkbox state."""
+        self.indentationModeGrid.set_sensitive(enabled)
     
     def _updateProviderControls(self, provider):
         """Update visibility/sensitivity of provider-specific controls."""
@@ -4594,89 +4508,26 @@ class CthulhuSetupGUI(cthulhu_gtkbuilder.GtkBuilderWrapper):
         
     # Indentation signal handlers
 
-    def indentationPresentationModeToggled(self, widget):
-        """Indentation presentation mode radio toggled handler."""
+    def enableIndentationToggled(self, widget):
+        """Enable indentation checkbox toggled handler."""
+        enabled = widget.get_active()
+        self.prefsDict["enableIndentation"] = enabled
+        self._updateIndentationControlsState(enabled)
+
+    def indentationModeToggled(self, widget):
+        """Indentation mode radio toggled handler."""
         if not widget.get_active():
             return
 
         mapping = {
-            "indentationPresentationOffButton": settings.INDENTATION_PRESENTATION_OFF,
-            "indentationPresentationSpeechButton": settings.INDENTATION_PRESENTATION_SPEECH,
-            "indentationPresentationBeepsButton": settings.INDENTATION_PRESENTATION_BEEPS,
-            "indentationPresentationSpeechAndBeepsButton": settings.INDENTATION_PRESENTATION_SPEECH_AND_BEEPS,
+            "indentationSpeechButton": settings.INDENTATION_PRESENTATION_SPEECH,
+            "indentationBeepsButton": settings.INDENTATION_PRESENTATION_BEEPS,
+            "indentationSpeechAndBeepsButton": settings.INDENTATION_PRESENTATION_SPEECH_AND_BEEPS,
         }
-        widget_name = Gtk.Buildable.get_name(widget)
-        mode = mapping.get(widget_name)
-        if mode is None:
-            return
-
-        self.prefsDict["indentationPresentationMode"] = mode
-        self.prefsDict["enableSpeechIndentation"] = mode in (
-            settings.INDENTATION_PRESENTATION_SPEECH,
-            settings.INDENTATION_PRESENTATION_SPEECH_AND_BEEPS,
-        )
-        self._updateIndentationControlsState(mode)
-
-    def indentationChangeModeToggled(self, widget):
-        """Indentation change mode radio toggled handler."""
-        if not widget.get_active():
-            return
-
-        widget_name = Gtk.Buildable.get_name(widget)
-        if widget_name == "indentationChangeAlwaysButton":
-            self.prefsDict["speakIndentationOnlyIfChanged"] = False
-            self.prefsDict["indentationChangeMode"] = settings.INDENTATION_CHANGE_ALWAYS
-        elif widget_name == "indentationChangeAnyButton":
-            self.prefsDict["speakIndentationOnlyIfChanged"] = True
-            self.prefsDict["indentationChangeMode"] = settings.INDENTATION_CHANGE_ANY
-        else:
-            self.prefsDict["speakIndentationOnlyIfChanged"] = True
-            self.prefsDict["indentationChangeMode"] = settings.INDENTATION_CHANGE_LEVEL
-
-    def indentationSpeechStyleToggled(self, widget):
-        """Indentation speech style radio toggled handler."""
-        if not widget.get_active():
-            return
-
-        mapping = {
-            "indentationSpeechSpacesTabsButton": settings.INDENTATION_SPEECH_STYLE_SPACES_TABS,
-            "indentationSpeechLevelsButton": settings.INDENTATION_SPEECH_STYLE_LEVELS,
-            "indentationSpeechColumnsButton": settings.INDENTATION_SPEECH_STYLE_COLUMNS,
-        }
-        widget_name = Gtk.Buildable.get_name(widget)
-        style = mapping.get(widget_name)
-        if style is None:
-            return
-
-        self.prefsDict["indentationSpeechStyle"] = style
-
-    def indentationAudioUnitToggled(self, widget):
-        """Indentation audio unit radio toggled handler."""
-        if not widget.get_active():
-            return
-
-        if Gtk.Buildable.get_name(widget) == "indentationAudioUnitColumnsButton":
-            self.prefsDict["indentationAudioUnit"] = settings.INDENTATION_UNIT_COLUMNS
-        else:
-            self.prefsDict["indentationAudioUnit"] = settings.INDENTATION_UNIT_LEVELS
-
-    def indentationSpinValueChanged(self, widget):
-        """Indentation spin button value changed handler."""
-        settingName = Gtk.Buildable.get_name(widget)
-        if settingName.endswith("SpinButton"):
-            settingName = settingName[:-10]
-
-        int_settings = {
-            "indentationSpacesPerLevel",
-            "indentationTabWidth",
-            "indentationAudioBaseFrequency",
-            "indentationAudioStepFrequency",
-            "indentationAudioMaxFrequency",
-        }
-        if settingName in int_settings:
-            self.prefsDict[settingName] = int(widget.get_value())
-        else:
-            self.prefsDict[settingName] = float(widget.get_value())
+        widgetName = Gtk.Buildable.get_name(widget)
+        mode = mapping.get(widgetName)
+        if mode is not None:
+            self.prefsDict["indentationPresentationMode"] = mode
 
     # AI Assistant signal handlers
     
