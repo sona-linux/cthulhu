@@ -101,6 +101,22 @@ class Utilities:
     SUBSCRIPT_DIGITS = \
         ['\u2080', '\u2081', '\u2082', '\u2083', '\u2084',
          '\u2085', '\u2086', '\u2087', '\u2088', '\u2089']
+    MENU_ROLES_IN_OPEN_MENU = {
+        Atspi.Role.MENU,
+        Atspi.Role.MENU_ITEM,
+        Atspi.Role.CHECK_MENU_ITEM,
+        Atspi.Role.RADIO_MENU_ITEM,
+        Atspi.Role.SEPARATOR,
+    }
+    ZOMBIE_TOP_LEVEL_ROLES = {
+        Atspi.Role.APPLICATION,
+        Atspi.Role.ALERT,
+        Atspi.Role.DIALOG,
+        Atspi.Role.LABEL, # For Unity Panel Service bug
+        Atspi.Role.PAGE, # For Evince bug
+        Atspi.Role.WINDOW,
+        Atspi.Role.FRAME,
+    }
 
     flags = re.UNICODE
     WORDS_RE = re.compile(r"(\W+)", flags)
@@ -3687,6 +3703,21 @@ class Utilities:
             debug.printException(debug.LEVEL_WARNING)
             return ""
 
+    def getLinesForRange(self, obj, startOffset, endOffset):
+        if not AXObject.supports_text(obj):
+            return []
+
+        lines = []
+        offset = startOffset
+        maxOffset = min(endOffset, AXText.get_character_count(obj))
+        while offset < maxOffset:
+            line, start, end = AXText.get_line_at_offset(obj, offset)
+            if line and (line, start, end) not in lines:
+                lines.append((line, start, end))
+            offset = max(end, offset + 1)
+
+        return lines
+
     def getLineContentsAtOffset(self, obj, offset, layoutMode=True, useCache=True):
         return []
 
@@ -4573,30 +4604,23 @@ class Utilities:
         # seems to be present in multiple toolkits, so it's either being
         # inherited (e.g. from Gtk in Firefox Chrome, LO, Eclipse) or it
         # may be an AT-SPI2 bug. For now, handling it here.
-        menuRoles = [Atspi.Role.MENU,
-                     Atspi.Role.MENU_ITEM,
-                     Atspi.Role.CHECK_MENU_ITEM,
-                     Atspi.Role.RADIO_MENU_ITEM,
-                     Atspi.Role.SEPARATOR]
-        if AXObject.get_role(obj) in menuRoles and self.isInOpenMenuBarMenu(obj):
+        if self._is_open_menu_bar_menu_role(obj):
             tokens = ["HACK: Treating", obj, "as showing and visible"]
             debug.printTokens(debug.LEVEL_INFO, tokens, True)
             return True
 
         return False
 
+    def _is_open_menu_bar_menu_role(self, obj):
+        if AXObject.get_role(obj) not in self.MENU_ROLES_IN_OPEN_MENU:
+            return False
+        return self.isInOpenMenuBarMenu(obj)
+
     def isZombie(self, obj):
         index = AXObject.get_index_in_parent(obj)
-        topLevelRoles = [Atspi.Role.APPLICATION,
-                         Atspi.Role.ALERT,
-                         Atspi.Role.DIALOG,
-                         Atspi.Role.LABEL, # For Unity Panel Service bug
-                         Atspi.Role.PAGE, # For Evince bug
-                         Atspi.Role.WINDOW,
-                         Atspi.Role.FRAME]
         role = AXObject.get_role(obj)
         tokens = ["SCRIPT UTILITIES: ", obj, "is zombie:"]
-        if index == -1 and role not in topLevelRoles:
+        if index == -1 and role not in self.ZOMBIE_TOP_LEVEL_ROLES:
             tokens.append("index is -1")
             debug.printTokens(debug.LEVEL_INFO, tokens, True)
             return True

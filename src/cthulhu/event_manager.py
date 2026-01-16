@@ -109,7 +109,7 @@ class EventManager:
             return False
 
         window = cthulhu_state.activeWindow
-        if not AXUtilities.can_be_active_window(window):
+        if not AXUtilities.can_be_active_window(window, clear_cache=True):
             window = AXUtilities.find_active_window()
             if window is not None:
                 tokens = ["EVENT MANAGER: Setting initial active window to", window]
@@ -237,40 +237,44 @@ class EventManager:
         tokens = ["EVENT MANAGER:", event.type, "from", app]
         debug.printTokens(debug.LEVEL_INFO, tokens, True)
 
+        def _log_ignore(reason, message):
+            msg = f"EVENT MANAGER: Ignoring ({reason}) - {message}"
+            debug.printMessage(debug.LEVEL_INFO, msg, True)
+
+        def _log_allow(reason, message):
+            msg = f"EVENT MANAGER: Not ignoring ({reason}) - {message}"
+            debug.printMessage(debug.LEVEL_INFO, msg, True)
+
+        def _ignore_with_reason(reason, message):
+            _log_ignore(reason, message)
+            return True
+
+        def _allow_with_reason(reason, message):
+            _log_allow(reason, message)
+            return False
+
         if self._eventsSuspended:
             tokens = ["EVENT MANAGER: Suspended events:", ', '.join(self._suspendableEvents)]
             debug.printTokens(debug.LEVEL_INFO, tokens, True)
 
         if not self._active:
-            msg = 'EVENT MANAGER: Ignoring because event manager is not active'
-            debug.printMessage(debug.LEVEL_INFO, msg, True)
-            return True
+            return _ignore_with_reason("inactive", "event manager is not active")
 
         if list(filter(event.type.startswith, self._ignoredEvents)):
-            msg = 'EVENT MANAGER: Ignoring because event type is ignored'
-            debug.printMessage(debug.LEVEL_INFO, msg, True)
-            return True
+            return _ignore_with_reason("type-ignored", "event type is ignored")
 
         if AXObject.get_name(app) == 'gnome-shell':
             if event.type.startswith('object:children-changed:remove'):
-                msg = 'EVENT MANAGER: Ignoring event based on type and app'
-                debug.printMessage(debug.LEVEL_INFO, msg, True)
-                return True
+                return _ignore_with_reason("gnome-shell", "children-changed:remove")
 
         if event.type.startswith('window'):
-            msg = 'EVENT MANAGER: Not ignoring because event type is never ignored'
-            debug.printMessage(debug.LEVEL_INFO, msg, True)
-            return False
+            return _allow_with_reason("window-event", "event type is never ignored")
 
         if event.type.startswith('mouse:button'):
-            msg = 'EVENT MANAGER: Not ignoring because event type is never ignored'
-            debug.printMessage(debug.LEVEL_INFO, msg, True)
-            return False
+            return _allow_with_reason("mouse-event", "event type is never ignored")
 
         if self._isDuplicateEvent(event):
-            msg = 'EVENT MANAGER: Ignoring duplicate event'
-            debug.printMessage(debug.LEVEL_INFO, msg, True)
-            return True
+            return _ignore_with_reason("duplicate", "duplicate event")
 
         # Thunderbird spams us with these when a message list thread is expanded or collapsed.
         if event.type.endswith('system') \
@@ -278,40 +282,29 @@ class EventManager:
             if AXUtilities.is_table_related(event.source) \
               or AXUtilities.is_tree_related(event.source) \
               or AXUtilities.is_section(event.source):
-                msg = 'EVENT MANAGER: Ignoring system event based on role'
-                debug.printMessage(debug.LEVEL_INFO, msg, True)
-                return True
+                return _ignore_with_reason("thunderbird-system", "system event based on role")
 
         if self._inDeluge() and self._ignoreDuringDeluge(event):
-            msg = 'EVENT MANAGER: Ignoring event type due to deluge'
-            debug.printMessage(debug.LEVEL_INFO, msg, True)
-            return True
+            return _ignore_with_reason("deluge", "event type during deluge")
 
         script = cthulhu_state.activeScript
         if event.type.startswith('object:children-changed') \
            or event.type.startswith('object:state-changed:sensitive'):
             if not script:
-                msg = 'EVENT MANAGER: Ignoring because there is no active script'
-                debug.printMessage(debug.LEVEL_INFO, msg, True)
-                return True
+                return _ignore_with_reason("no-active-script", "no active script")
             if script.app != app:
                 # Allow Steam notifications from inactive apps.
                 if self._isSteamApp(app) and self._isSteamNotificationEvent(event):
-                    msg = 'EVENT MANAGER: Allowing Steam notification from inactive app'
-                    debug.printMessage(debug.LEVEL_INFO, msg, True)
+                    _log_allow("steam-notification", "inactive app notification")
                 else:
-                    msg = 'EVENT MANAGER: Ignoring because event is not from active app'
-                    debug.printMessage(debug.LEVEL_INFO, msg, True)
-                    return True
+                    return _ignore_with_reason("inactive-app", "event not from active app")
 
         if event.type.startswith('object:text-changed') \
            and self.EMBEDDED_OBJECT_CHARACTER in event.any_data \
            and not event.any_data.replace(self.EMBEDDED_OBJECT_CHARACTER, ""):
             # We should also get children-changed events telling us the same thing.
             # Getting a bunch of both can result in a flood that grinds us to a halt.
-            msg = 'EVENT MANAGER: Ignoring because changed text is only embedded objects'
-            debug.printMessage(debug.LEVEL_INFO, msg, True)
-            return True
+            return _ignore_with_reason("embedded-only", "changed text only embedded objects")
 
         # TODO - JD: For now we won't ask for the name. Simply asking for the name should
         # not break anything, and should be a reliable way to quickly identify defunct
@@ -321,14 +314,10 @@ class EventManager:
         #name = Atspi.Accessible.get_name(event.source)
 
         if AXUtilities.has_no_state(event.source):
-            msg = 'EVENT MANAGER: Ignoring event due to empty state set'
-            debug.printMessage(debug.LEVEL_INFO, msg, True)
-            return True
+            return _ignore_with_reason("empty-state", "empty state set")
 
         if AXUtilities.is_defunct(event.source):
-            msg = 'EVENT MANAGER: Ignoring event from defunct source'
-            debug.printMessage(debug.LEVEL_INFO, msg, True)
-            return True
+            return _ignore_with_reason("defunct-source", "defunct source")
 
         role = AXObject.get_role(event.source)
         if event.type.startswith('object:property-change:accessible-name'):
@@ -344,28 +333,20 @@ class EventManager:
                         Atspi.Role.IMAGE,      # Thunderbird spam
                         Atspi.Role.MENU,
                         Atspi.Role.MENU_ITEM]:
-                msg = 'EVENT MANAGER: Ignoring event type due to role'
-                debug.printMessage(debug.LEVEL_INFO, msg, True)
-                return True
+                return _ignore_with_reason("name-change-role", "role filtered")
             # TeamTalk5 is notoriously spammy here, and name change events on widgets are
             # typically only presented if they are focused.
             if not AXUtilities.is_focused(event.source) \
                and role in [Atspi.Role.PUSH_BUTTON,
                             Atspi.Role.CHECK_BOX,
                             Atspi.Role.RADIO_BUTTON]:
-                msg = 'EVENT MANAGER: Ignoring event type due to role and state'
-                debug.printMessage(debug.LEVEL_INFO, msg, True)
-                return True
+                return _ignore_with_reason("name-change-unfocused", "role and state")
         elif event.type.startswith('object:property-change:accessible-value'):
             if role == Atspi.Role.SPLIT_PANE and not AXUtilities.is_focused(event.source):
-                msg = 'EVENT MANAGER: Ignoring event type due to role and state'
-                debug.printMessage(debug.LEVEL_INFO, msg, True)
-                return True
+                return _ignore_with_reason("value-change-unfocused", "role and state")
         elif event.type.startswith('object:text-changed:insert') and event.detail2 > 1000 \
              and role in [Atspi.Role.TEXT, Atspi.Role.STATIC]:
-            msg = 'EVENT MANAGER: Ignoring because inserted text has more than 1000 chars'
-            debug.printMessage(debug.LEVEL_INFO, msg, True)
-            return True
+            return _ignore_with_reason("text-insert-large", "inserted text > 1000 chars")
         elif event.type.startswith('object:state-changed:sensitive'):
             if role in [Atspi.Role.MENU_ITEM,
                         Atspi.Role.MENU,
@@ -373,14 +354,10 @@ class EventManager:
                         Atspi.Role.PANEL,
                         Atspi.Role.CHECK_MENU_ITEM,
                         Atspi.Role.RADIO_MENU_ITEM]:
-                msg = 'EVENT MANAGER: Ignoring event type due to role'
-                debug.printMessage(debug.LEVEL_INFO, msg, True)
-                return True
+                return _ignore_with_reason("sensitive-role", "role filtered")
         elif event.type.startswith('object:state-changed:selected'):
             if not event.detail1 and role in [Atspi.Role.PUSH_BUTTON]:
-                msg = 'EVENT MANAGER: Ignoring event type due to role and detail1'
-                debug.printMessage(debug.LEVEL_INFO, msg, True)
-                return True
+                return _ignore_with_reason("selected-button-false", "role and detail1")
         elif event.type.startswith('object:state-changed:showing'):
             if role not in [Atspi.Role.ALERT,
                             Atspi.Role.ANIMATION,
@@ -390,39 +367,27 @@ class EventManager:
                             Atspi.Role.DIALOG,
                             Atspi.Role.STATUS_BAR,
                             Atspi.Role.TOOL_TIP]:
-                msg = 'EVENT MANAGER: Ignoring event type due to role'
-                debug.printMessage(debug.LEVEL_INFO, msg, True)
-                return True
+                return _ignore_with_reason("showing-role", "role filtered")
 
         elif event.type.startswith('object:text-caret-moved'):
             if role in [Atspi.Role.LABEL] and not AXUtilities.is_focused(event.source):
-                msg = 'EVENT MANAGER: Ignoring event type due to role and state'
-                debug.printMessage(debug.LEVEL_INFO, msg, True)
-                return True
+                return _ignore_with_reason("caret-unfocused-label", "role and state")
 
         elif event.type.startswith('object:selection-changed'):
             if event.source in self._parentsOfDefunctDescendants:
-                msg = 'EVENT MANAGER: Ignoring event from parent of defunct descendants'
-                debug.printMessage(debug.LEVEL_INFO, msg, True)
-                return True
+                return _ignore_with_reason("defunct-descendant-parent", "parent of defunct descendants")
 
             if AXObject.is_dead(event.source):
-                msg = 'EVENT MANAGER: Ignoring event from dead source'
-                debug.printMessage(debug.LEVEL_INFO, msg, True)
-                return True
+                return _ignore_with_reason("dead-source", "dead source")
 
         if event.type.startswith('object:children-changed') \
            or event.type.startswith('object:active-descendant-changed'):
             if role in [Atspi.Role.MENU,
                         Atspi.Role.LAYERED_PANE,
                         Atspi.Role.MENU_ITEM]:
-                msg = 'EVENT MANAGER: Ignoring event type due to role'
-                debug.printMessage(debug.LEVEL_INFO, msg, True)
-                return True
+                return _ignore_with_reason("children-role", "role filtered")
             if event.any_data is None:
-                msg = 'EVENT_MANAGER: Ignoring due to lack of event.any_data'
-                debug.printMessage(debug.LEVEL_INFO, msg, True)
-                return True
+                return _ignore_with_reason("missing-any-data", "no event.any_data")
             if event.type.endswith('remove'):
                 if event.any_data == cthulhu_state.locusOfFocus:
                     msg = 'EVENT MANAGER: Locus of focus is being destroyed'
@@ -439,8 +404,7 @@ class EventManager:
 
             defunct = AXObject.is_dead(event.any_data) or AXUtilities.is_defunct(event.any_data)
             if defunct:
-                msg = 'EVENT MANAGER: Ignoring event for potentially-defunct child/descendant'
-                debug.printMessage(debug.LEVEL_INFO, msg, True)
+                _log_ignore("defunct-child", "potentially defunct child/descendant")
                 if AXUtilities.manages_descendants(event.source) \
                    and event.source not in self._parentsOfDefunctDescendants:
                     self._parentsOfDefunctDescendants.append(event.source)
@@ -455,21 +419,15 @@ class EventManager:
             # reason for ignoring it here rather than quickly processing it is the
             # potential for event floods like we're seeing from matrix.org.
             if AXUtilities.is_image(event.any_data):
-                msg = 'EVENT MANAGER: Ignoring event type due to role'
-                debug.printMessage(debug.LEVEL_INFO, msg, True)
-                return True
+                return _ignore_with_reason("child-image", "role filtered")
 
             # In normal apps we would have caught this from the parent role.
             # But gnome-shell has panel parents adding/removing menu items.
             if event.type.startswith('object:children-changed'):
                 if AXUtilities.is_menu_item(event.any_data):
-                    msg = 'EVENT MANAGER: Ignoring event type due to child role'
-                    debug.printMessage(debug.LEVEL_INFO, msg, True)
-                    return True
+                    return _ignore_with_reason("child-menu-item", "child role filtered")
 
-        msg = 'EVENT MANAGER: Not ignoring due to lack of cause'
-        debug.printMessage(debug.LEVEL_INFO, msg, True)
-        return False
+        return _allow_with_reason("no-cause", "no ignore condition met")
 
     def _addToQueue(self, event, asyncMode):
         debugging = debug.debugEventQueue

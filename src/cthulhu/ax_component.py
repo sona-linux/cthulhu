@@ -145,7 +145,7 @@ class AXComponent:
         return not(rect.width or rect.height)
 
     @staticmethod
-    def has_no_size_or_invalid_rect(obj: Atspi.Accessible) -> bool:
+    def has_no_size_or_invalid_rect(obj: Atspi.Accessible, clear_cache: bool = True) -> bool:
         """Returns True if the rect associated with obj is sizeless or invalid."""
 
         rect = AXComponent.get_rect(obj)
@@ -158,7 +158,8 @@ class AXComponent:
         if (rect.width < -1 or rect.height < -1):
             tokens = ["WARNING: ", obj, "has a broken rect:", rect]
             debug.print_tokens(debug.LEVEL_INFO, tokens, True)
-            AXObject.clear_cache(obj)
+            if clear_cache:
+                AXObject.clear_cache(obj)
             rect = AXComponent.get_rect(obj)
             if (rect.width < -1 or rect.height < -1):
                 msg = "AXComponent: Clearing cache did not fix the rect"

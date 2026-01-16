@@ -111,24 +111,29 @@ class Word:
         if attr != "chars":
             return super().__getattribute__(attr)
 
+        chars = []
+        for i, char in enumerate(self.string):
+            start = i + self.startOffset
+            extents = self._getCharExtents(start)
+            chars.append(Char(self, i, start, char, *extents))
+
+        return chars
+
+    def _getCharExtents(self, start):
         # TODO - JD: For now, don't fake character and word extents.
         # The main goal is to improve reviewability.
         extents = self.x, self.y, self.width, self.height
 
-        chars = []
-        for i, char in enumerate(self.string):
-            start = i + self.startOffset
-            if AXObject.supports_text(self.zone.accessible):
-                try:
-                    rect = Atspi.Text.get_range_extents(
-                        self.zone.accessible, start, start + 1, Atspi.CoordType.SCREEN)
-                    extents = rect.x, rect.y, rect.width, rect.height
-                except Exception as error:
-                    tokens = ["FLAT REVIEW: Exception in getRangeExtents:", error]
-                    debug.printTokens(debug.LEVEL_INFO, tokens, True)
-            chars.append(Char(self, i, start, char, *extents))
+        if AXObject.supports_text(self.zone.accessible):
+            try:
+                rect = Atspi.Text.get_range_extents(
+                    self.zone.accessible, start, start + 1, Atspi.CoordType.SCREEN)
+                extents = rect.x, rect.y, rect.width, rect.height
+            except Exception as error:
+                tokens = ["FLAT REVIEW: Exception in getRangeExtents:", error]
+                debug.printTokens(debug.LEVEL_INFO, tokens, True)
 
-        return chars
+        return extents
 
     def getRelativeOffset(self, offset):
         """Returns the char offset with respect to this word or -1."""
@@ -143,6 +148,16 @@ class Zone:
     """Represents text that is a portion of a single horizontal line."""
 
     WORDS_RE = re.compile(r"(\S+\s*)", re.UNICODE)
+    TEXT_ROLES = (
+        Atspi.Role.LABEL,
+        Atspi.Role.MENU,
+        Atspi.Role.MENU_ITEM,
+        Atspi.Role.CHECK_MENU_ITEM,
+        Atspi.Role.RADIO_MENU_ITEM,
+        Atspi.Role.PAGE_TAB,
+        Atspi.Role.PUSH_BUTTON,
+        Atspi.Role.TABLE_CELL,
+    )
 
     def __init__(self, accessible, string, x, y, width, height, role=None):
         """Creates a new Zone.
@@ -180,10 +195,7 @@ class Zone:
         if not self._shouldFakeText():
             return self._words
 
-        # TODO - JD: For now, don't fake character and word extents.
-        # The main goal is to improve reviewability.
-        extents = self.x, self.y, self.width, self.height
-
+        extents = self._getFakeTextExtents()
         words = []
         for i, word in enumerate(re.finditer(self.WORDS_RE, self._string)):
             words.append(Word(self, i, word.start(), word.group(), *extents))
@@ -194,19 +206,15 @@ class Zone:
     def _shouldFakeText(self):
         """Returns True if we should try to fake the text interface"""
 
-        textRoles = [Atspi.Role.LABEL,
-                     Atspi.Role.MENU,
-                     Atspi.Role.MENU_ITEM,
-                     Atspi.Role.CHECK_MENU_ITEM,
-                     Atspi.Role.RADIO_MENU_ITEM,
-                     Atspi.Role.PAGE_TAB,
-                     Atspi.Role.PUSH_BUTTON,
-                     Atspi.Role.TABLE_CELL]
-
-        if self.role in textRoles:
+        if self.role in self.TEXT_ROLES:
             return True
 
         return False
+
+    def _getFakeTextExtents(self):
+        # TODO - JD: For now, don't fake character and word extents.
+        # The main goal is to improve reviewability.
+        return self.x, self.y, self.width, self.height
 
     def _extentsAreOnSameLine(self, zone, pixelDelta=5):
         """Returns True if this Zone is physically on the same line as zone."""
@@ -291,7 +299,7 @@ class TextZone(Zone):
         string = AXText.get_substring(self.accessible, self.startOffset, self.endOffset)
         words = []
         for i, word in enumerate(re.finditer(self.WORDS_RE, string)):
-            start, end = map(lambda x: x + self.startOffset, word.span())
+            start, end = (pos + self.startOffset for pos in word.span())
             try:
                 rect = Atspi.Text.get_range_extents(self.accessible, start, end, Atspi.CoordType.SCREEN)
                 extents = rect.x, rect.y, rect.width, rect.height
@@ -338,6 +346,9 @@ class StateZone(Zone):
         else:
             generator = cthulhu_state.activeScript.brailleGenerator
 
+        return self._getStateString(generator)
+
+    def _getStateString(self, generator):
         result = generator.getStateIndicator(self.accessible, role=self.role)
         if result:
             return result[0]
@@ -362,20 +373,32 @@ class ValueZone(Zone):
         else:
             generator = cthulhu_state.activeScript.brailleGenerator
 
-        result = ""
+        return self._getValueString(generator)
 
+    def _getValueString(self, generator):
         # TODO - JD: This cobbling together beats what we had, but the
         # generators should also be doing the assembly.
         rolename = generator.getLocalizedRoleName(self.accessible)
         value = generator.getValue(self.accessible)
         if rolename and value:
-            result = f"{rolename} {value[0]}"
+            return f"{rolename} {value[0]}"
 
-        return result
+        return ""
 
 
 class Line:
     """A Line is a single line across a window and is composed of Zones."""
+
+    TEXT_BRAILLE_ROLES = (
+        Atspi.Role.TEXT,
+        Atspi.Role.PASSWORD_TEXT,
+        Atspi.Role.TERMINAL,
+    )
+    TEXT_BRAILLE_FALLBACK_ROLES = (
+        Atspi.Role.PARAGRAPH,
+        Atspi.Role.HEADING,
+        Atspi.Role.LINK,
+    )
 
     def __init__(self,
                  index,
@@ -395,16 +418,16 @@ class Line:
             return " ".join([zone.string for zone in self.zones])
 
         if attr == "x":
-            return min([zone.x for zone in self.zones])
+            return min(zone.x for zone in self.zones)
 
         if attr == "y":
-            return min([zone.y for zone in self.zones])
+            return min(zone.y for zone in self.zones)
 
         if attr == "width":
-            return sum([zone.width for zone in self.zones])
+            return sum(zone.width for zone in self.zones)
 
         if attr == "height":
-            return max([zone.height for zone in self.zones])
+            return max(zone.height for zone in self.zones)
 
         return super().__getattribute__(attr)
 
@@ -420,19 +443,13 @@ class Line:
                 # The 'isinstance(zone, TextZone)' test is a sanity check
                 # to handle problems with Java text. See Bug 435553.
                 if isinstance(zone, TextZone) and \
-                   ((AXObject.get_role(zone.accessible) in \
-                         (Atspi.Role.TEXT,  
-                          Atspi.Role.PASSWORD_TEXT,
-                          Atspi.Role.TERMINAL)) or \
+                   ((AXObject.get_role(zone.accessible) in self.TEXT_BRAILLE_ROLES) or \
                     # [[[TODO: Eitan - HACK: 
                     # This is just to get FF3 cursor key routing support.
                     # We really should not be determining all this stuff here,
                     # it should be in the scripts. 
                     # Same applies to roles above.]]]
-                    (AXObject.get_role(zone.accessible) in \
-                         (Atspi.Role.PARAGRAPH,
-                          Atspi.Role.HEADING,
-                          Atspi.Role.LINK))):
+                    (AXObject.get_role(zone.accessible) in self.TEXT_BRAILLE_FALLBACK_ROLES)):
                     region = braille.ReviewText(zone.accessible,
                                                 zone.string,
                                                 zone.startOffset,
@@ -485,6 +502,17 @@ class Context:
     WRAP_TOP_BOTTOM = 1 << 1
     WRAP_ALL        = (WRAP_LINE | WRAP_TOP_BOTTOM)
 
+    CONTAINER_ROLES = (Atspi.Role.MENU,)
+    VALUE_ZONE_ROLES = (Atspi.Role.SCROLL_BAR, Atspi.Role.SLIDER, Atspi.Role.PROGRESS_BAR)
+    REDUNDANT_NAME_ROLES = (Atspi.Role.TABLE_ROW,)
+    USELESS_NAME_ROLES = (Atspi.Role.TABLE_CELL, Atspi.Role.LABEL)
+    STATE_ZONE_ROLES = (
+        Atspi.Role.CHECK_BOX,
+        Atspi.Role.CHECK_MENU_ITEM,
+        Atspi.Role.RADIO_BUTTON,
+        Atspi.Role.RADIO_MENU_ITEM,
+    )
+
     def __init__(self, script, root=None):
         """Create a new Context for script."""
 
@@ -518,10 +546,8 @@ class Context:
             tokens = ["ERROR: Exception getting extents of", self.topLevel]
             debug.printTokens(debug.LEVEL_INFO, tokens, True)
 
-        containerRoles = [Atspi.Role.MENU]
-
         def isContainer(x):
-            return AXObject.get_role(x) in containerRoles
+            return AXObject.get_role(x) in self.CONTAINER_ROLES
 
         container = AXObject.find_ancestor(self.focusObj, isContainer)
         if not container and isContainer(self.focusObj):
@@ -567,8 +593,9 @@ class Context:
 
         cliprect = self._ensureRect(cliprect)
         zones = []
-        substrings = [(*m.span(), m.group(0))  for m in re.finditer(r"[^\ufffc]+", string)]
-        substrings = list(map(lambda x: (x[0] + startOffset, x[1] + startOffset, x[2]), substrings))
+        substrings = [(*m.span(), m.group(0))  for m in EMBEDDED_OBJECT_RE.finditer(string)]
+        substrings = [(start + startOffset, end + startOffset, text)
+                      for (start, end, text) in substrings]
         for (start, end, substring) in substrings:
             try:
                 rect = Atspi.Text.get_range_extents(accessible, start, end, Atspi.CoordType.SCREEN)
@@ -580,23 +607,6 @@ class Context:
                 zones.append(TextZone(accessible, start, substring, *clipping))
 
         return zones
-
-    def _getLines(self, accessible, startOffset, endOffset):
-        # TODO - JD: Move this into the script utilities so we can better handle
-        # app and toolkit quirks and also reuse this (e.g. for SayAll).
-        if not AXObject.supports_text(accessible):
-            return []
-
-        lines = []
-        offset = startOffset
-        maxOffset = min(endOffset, AXText.get_character_count(accessible))
-        while offset < maxOffset:
-            line, start, end = AXText.get_line_at_offset(accessible, offset)
-            if line and (line, start, end) not in lines:
-                lines.append((line, start, end))
-            offset = max(end, offset + 1)
-
-        return lines
 
     def getZonesFromText(self, accessible, cliprect):
         """Gets a list of Zones from an object that implements the
@@ -613,15 +623,9 @@ class Context:
         if not self.script.utilities.hasPresentableText(accessible):
             return []
 
-        zones = []
-
-        # TODO - JD: This is here temporarily whilst I sort out the rest
-        # of the text-related mess.
-        if AXObject.supports_editable_text(accessible) \
-           and AXUtilities.is_single_line(accessible):
-            rect = AXComponent.get_rect(accessible)
-            return [TextZone(accessible, 0, AXText.get_substring(accessible, 0, -1),
-                             rect.x, rect.y, rect.width, rect.height)]
+        zones = self._getSingleLineEditableZones(accessible)
+        if zones:
+            return zones
 
         upperMax = lowerMax = AXText.get_character_count(accessible)
         upperMid = lowerMid = int(upperMax / 2)
@@ -657,7 +661,7 @@ class Context:
         msg = "FLAT REVIEW: Getting lines for %s offsets %i-%i" % (accessible, upperMin, lowerMax)
         debug.printMessage(debug.LEVEL_INFO, msg, True)
 
-        lines = self._getLines(accessible, upperMin, lowerMax)
+        lines = self.script.utilities.getLinesForRange(accessible, upperMin, lowerMax)
         tokens = ["FLAT REVIEW:", len(lines), "lines found for", accessible]
         debug.printTokens(debug.LEVEL_INFO, tokens, True)
 
@@ -665,6 +669,17 @@ class Context:
             zones.extend(self.splitTextIntoZones(accessible, string, startOffset, cliprect))
 
         return zones
+
+    def _getSingleLineEditableZones(self, accessible):
+        # TODO - JD: This is here temporarily whilst I sort out the rest
+        # of the text-related mess.
+        if not (AXObject.supports_editable_text(accessible)
+                and AXUtilities.is_single_line(accessible)):
+            return []
+
+        rect = AXComponent.get_rect(accessible)
+        return [TextZone(accessible, 0, AXText.get_substring(accessible, 0, -1),
+                         rect.x, rect.y, rect.width, rect.height)]
 
     def _insertStateZone(self, zones, accessible, extents):
         """If the accessible presents non-textual state, such as a
@@ -687,10 +702,7 @@ class Context:
            and self.script.utilities.hasMeaningfulToggleAction(accessible):
             role = Atspi.Role.CHECK_BOX
 
-        if role not in [Atspi.Role.CHECK_BOX,
-                        Atspi.Role.CHECK_MENU_ITEM,
-                        Atspi.Role.RADIO_BUTTON,
-                        Atspi.Role.RADIO_MENU_ITEM]:
+        if role not in self.STATE_ZONE_ROLES:
             return
 
         zone = None
@@ -733,18 +745,14 @@ class Context:
             return []
 
         zones = self.getZonesFromText(accessible, cliprect)
-        if not zones and role in [Atspi.Role.SCROLL_BAR,
-                                  Atspi.Role.SLIDER,
-                                  Atspi.Role.PROGRESS_BAR]:
+        if not zones and role in self.VALUE_ZONE_ROLES:
             zones.append(ValueZone(accessible, *extents))
         elif not zones:
             string = ""
-            redundant = [Atspi.Role.TABLE_ROW]
-            if role not in redundant:
+            if role not in self.REDUNDANT_NAME_ROLES:
                 string = self.script.speechGenerator.getName(accessible, inFlatReview=True)
 
-            useless = [Atspi.Role.TABLE_CELL, Atspi.Role.LABEL]
-            if not string and role not in useless:
+            if not string and role not in self.USELESS_NAME_ROLES:
                 string = self.script.speechGenerator.getRoleName(accessible)
             if string:
                 zones.append(Zone(accessible, string, *extents))
@@ -1467,3 +1475,4 @@ class Context:
             raise Exception("Invalid type: %d" % flatReviewType)
 
         return moved
+EMBEDDED_OBJECT_RE = re.compile(r"[^\ufffc]+")

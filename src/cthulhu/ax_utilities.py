@@ -109,13 +109,14 @@ class AXUtilities:
             AXTable.clear_cache_now(reason)
 
     @staticmethod
-    def can_be_active_window(window: Atspi.Accessible) -> bool:
+    def can_be_active_window(window: Atspi.Accessible, clear_cache: bool = True) -> bool:
         """Returns True if window can be the active window based on its state."""
 
         if window is None:
             return False
 
-        AXObject.clear_cache(window, False, "Checking if window can be the active window")
+        if clear_cache:
+            AXObject.clear_cache(window, False, "Checking if window can be the active window")
         app = AXUtilitiesApplication.get_application(window)
         tokens = ["AXUtilities:", window, "from", app]
 
@@ -808,11 +809,13 @@ class AXUtilities:
     @staticmethod
     def is_on_screen(
         obj: Atspi.Accessible,
-        bounding_box: Optional[Atspi.Rect] = None
+        bounding_box: Optional[Atspi.Rect] = None,
+        clear_cache: bool = True
     ) -> bool:
         """Returns true if obj should be treated as being on screen."""
 
-        AXObject.clear_cache(obj, False, "Updating to check if object is on screen.")
+        if clear_cache:
+            AXObject.clear_cache(obj, False, "Updating to check if object is on screen.")
 
         tokens = ["AXUtilities: Checking if", obj, "is showing and visible...."]
         debug.print_tokens(debug.LEVEL_INFO, tokens, True)
@@ -833,7 +836,7 @@ class AXUtilities:
         tokens = ["AXUtilities:", obj, "is not hidden. Checking size and rect..."]
         debug.print_tokens(debug.LEVEL_INFO, tokens, True)
 
-        if AXComponent.has_no_size_or_invalid_rect(obj):
+        if AXComponent.has_no_size_or_invalid_rect(obj, clear_cache=clear_cache):
             tokens = ["AXUtilities: Rect of", obj, "is unhelpful. Treating as on screen."]
             debug.print_tokens(debug.LEVEL_INFO, tokens, True)
             return True
@@ -972,6 +975,8 @@ class AXUtilities:
         debug.print_tokens(debug.LEVEL_INFO, tokens, True)
         return result
 
+# Dynamically expose helper methods for compatibility with older callers.
+# Keep side effects explicit in the underlying helpers (e.g., clear_cache flags).
 for method_name, method in inspect.getmembers(AXUtilitiesApplication, predicate=inspect.isfunction):
     setattr(AXUtilities, method_name, method)
 
