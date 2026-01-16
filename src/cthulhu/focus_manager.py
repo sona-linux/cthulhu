@@ -291,7 +291,7 @@ class FocusManager:
         if event and (script and not script.app):
             app = _get_ax_utilities().get_application(event.source)
             script = self.app.scriptManager.get_script(app, event.source)
-            self.app.scriptManager.set_active_script(script, "Setting locus of focus")
+            self.app.scriptManager.activate_script_for_context(app, event.source, "focus: locus-of-focus")
 
         old_focus = self._focus
         if AXObject.is_dead(old_focus):
@@ -384,8 +384,7 @@ class FocusManager:
                 self.set_locus_of_focus(None, self._window, notify_script=True)
 
         app = _get_ax_utilities().get_application(self._focus)
-        script = self.app.scriptManager.get_script(app, self._focus)
-        self.app.scriptManager.set_active_script(script, "Setting active window")
+        self.app.scriptManager.activate_script_for_context(app, self._focus, "focus: active-window")
 
     @dbus_service.command
     def toggle_presentation_mode(
@@ -472,4 +471,3 @@ def get_manager():
         from . import cthulhu
         _manager = FocusManager(cthulhu.cthulhuApp)
     return _manager
-

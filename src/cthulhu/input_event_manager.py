@@ -133,6 +133,10 @@ class InputEventManager:
             grab_ids.append(grab_id)
             self._grabbed_bindings[grab_id] = binding
 
+        if grab_ids:
+            tokens = ["INPUT EVENT MANAGER: Added grabs", grab_ids, "for", binding]
+            debug.print_tokens(debug.LEVEL_INFO, tokens, True)
+
         return grab_ids
 
     def remove_grabs_for_keybinding(self, binding: keybindings.KeyBinding) -> None:
@@ -153,6 +157,9 @@ class InputEventManager:
             tokens = ["INPUT EVENT MANAGER:", binding, "doesn't have grabs to remove."]
             debug.print_tokens(debug.LEVEL_INFO, tokens, True)
             return
+
+        tokens = ["INPUT EVENT MANAGER: Removing grabs", grab_ids, "for", binding]
+        debug.print_tokens(debug.LEVEL_INFO, tokens, True)
 
         for grab_id in grab_ids:
             self._device.remove_key_grab(grab_id)
@@ -179,6 +186,9 @@ class InputEventManager:
             binding._grab_ids.remove(grab_id)
             if not binding._grab_ids:
                 delattr(binding, "_grab_ids")
+        if binding:
+            tokens = ["INPUT EVENT MANAGER: Removed grab", grab_id, "for", binding]
+            debug.print_tokens(debug.LEVEL_INFO, tokens, True)
 
     def map_keysym_to_modifier(self, keysym: int) -> int:
         """Maps keysym as a modifier, returns the newly-mapped modifier."""

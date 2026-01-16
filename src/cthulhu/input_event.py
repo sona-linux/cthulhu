@@ -778,6 +778,20 @@ class KeyboardEvent(InputEvent):
 
         return self._handler
 
+    def _resolveHandler(self):
+        """Resolve handler for this event, returning True if a global handler was used."""
+
+        if not self._handler and self._script:
+            self._handler = self._script.keyBindings.getInputHandler(self)
+
+        if not self._handler:
+            globalHandler = self._getGlobalHandler()
+            if globalHandler:
+                self._handler = globalHandler
+                return True
+
+        return False
+
     def shouldConsume(self):
         """Returns True if this event should be consumed."""
 
@@ -810,23 +824,15 @@ class KeyboardEvent(InputEvent):
         if cthulhu_state.bypassNextCommand:
             return False, 'Bypass next command'
 
-        if not self._handler:
-            self._handler = self._script.keyBindings.getInputHandler(self)
-        if not self._handler:
-            globalHandler = self._getGlobalHandler()
-            if globalHandler:
-                self._handler = globalHandler
-                globalHandlerUsed = True
+        globalHandlerUsed = globalHandlerUsed or self._resolveHandler()
 
         if self._handler:
             debug.printMessage(debug.LEVEL_INFO, f"shouldConsume: Handler found: {self._handler.description}", True)
         else:
             debug.printMessage(debug.LEVEL_INFO, "shouldConsume: No handler found", True)
 
-        # TODO - JD: Right now we need to always call consumesKeyboardEvent()
-        # because that method is updating state, even in instances where there
-        # is no handler.
-        scriptConsumes = self._script.consumesKeyboardEvent(self)
+        self._script.updateKeyboardEventState(self, self._handler)
+        scriptConsumes = self._script.shouldConsumeKeyboardEvent(self, self._handler)
         if globalHandlerUsed:
             scriptConsumes = True
         debug.printMessage(debug.LEVEL_INFO, f"shouldConsume: scriptConsumes={scriptConsumes}", True)

@@ -135,6 +135,7 @@ class APIHelper:
             self._gestureBindings[contextName].append(binding)
             logger.info(f"Stored binding in context '{contextName}'")
 
+            plugin_manager = None
             if contextName and self.app:
                 try:
                     plugin_manager = self.app.getPluginSystemManager()
@@ -143,21 +144,26 @@ class APIHelper:
                 if plugin_manager:
                     plugin_manager.add_keybinding(contextName, binding, global_binding=globalBinding)
 
-            # Only add to active script if one exists
-            if cthulhu_state.activeScript and not globalBinding:
-                logger.info(f"Adding binding to active script: {cthulhu_state.activeScript}")
-                bindings = cthulhu_state.activeScript.getKeyBindings()
-                bindings.add(binding)
-                
-                # Register key grab at the system level
-                grab_ids = addKeyGrab(binding)
-                logger.info(f"Key grab IDs: {grab_ids}")
-                
-                # For later removal
-                if grab_ids:
-                    binding._grab_ids = grab_ids
+            if contextName and self.app and plugin_manager:
+                if not globalBinding and cthulhu_state.activeScript:
+                    plugin_manager.activate_keybindings_for_plugin(contextName)
+                elif not globalBinding:
+                    debug.printMessage(debug.LEVEL_INFO, "No active script available - binding stored for later registration", True)
             else:
-                debug.printMessage(debug.LEVEL_INFO, "No active script available - binding stored for later registration", True)
+                if cthulhu_state.activeScript and not globalBinding:
+                    logger.info(f"Adding binding to active script: {cthulhu_state.activeScript}")
+                    bindings = cthulhu_state.activeScript.getKeyBindings()
+                    bindings.add(binding)
+                    
+                    # Register key grab at the system level
+                    grab_ids = addKeyGrab(binding)
+                    logger.info(f"Key grab IDs: {grab_ids}")
+                    
+                    # For later removal
+                    if grab_ids:
+                        binding._grab_ids = grab_ids
+                else:
+                    debug.printMessage(debug.LEVEL_INFO, "No active script available - binding stored for later registration", True)
 
             debug.printMessage(debug.LEVEL_INFO, f"Created binding: {binding.keysymstring} with modifiers {binding.modifiers}", True)
             logger.info("=== APIHelper.registerGestureByString completed ===")
@@ -174,16 +180,26 @@ class APIHelper:
         - binding: the binding to unregister
         - contextName: the context for this gesture
         """
-        # Remove from script's keybindings
-        from . import cthulhu_state
-        if cthulhu_state.activeScript:
-            bindings = cthulhu_state.activeScript.getKeyBindings()
-            bindings.remove(binding)
+        removed_via_plugin_manager = False
+        if contextName and self.app:
+            try:
+                plugin_manager = self.app.getPluginSystemManager()
+            except Exception:
+                plugin_manager = None
+            if plugin_manager:
+                plugin_manager.remove_keybinding(contextName, binding)
+                removed_via_plugin_manager = True
+        if not removed_via_plugin_manager:
+            # Remove from script's keybindings
+            from . import cthulhu_state
+            if cthulhu_state.activeScript:
+                bindings = cthulhu_state.activeScript.getKeyBindings()
+                bindings.remove(binding)
 
-        # Remove key grab at system level
-        if hasattr(binding, '_grab_ids'):
-            for grab_id in binding._grab_ids:
-                self.app.removeKeyGrab(grab_id)
+            # Remove key grab at system level
+            if hasattr(binding, '_grab_ids'):
+                for grab_id in binding._grab_ids:
+                    self.app.removeKeyGrab(grab_id)
 
         # Remove from tracking
         if contextName in self._gestureBindings:
@@ -858,17 +874,15 @@ def main():
             # setActiveWindow does some corrective work needed thanks to
             # mutter-x11-frames. So retrieve the window just in case.
             window = cthulhu_state.activeWindow
-            script = cthulhuApp.scriptManager.get_script(app, window)
-            cthulhuApp.scriptManager.set_active_script(script, "Launching.")
+            cthulhuApp.scriptManager.activate_script_for_context(app, window, "startup: launch")
 
             focusedObject = AXUtilities.get_focused_object(window)
             tokens = ["CTHULHU: Focused object is:", focusedObject]
             debug.printTokens(debug.LEVEL_INFO, tokens, True)
             if focusedObject:
                 setLocusOfFocus(None, focusedObject)
-                script = cthulhuApp.scriptManager.get_script(
-                    AXObject.get_application(focusedObject), focusedObject)
-                cthulhuApp.scriptManager.set_active_script(script, "Found focused object.")
+                cthulhuApp.scriptManager.activate_script_for_context(
+                    AXObject.get_application(focusedObject), focusedObject, "startup: focused-object")
 
     try:
         msg = "CTHULHU: Starting ATSPI registry."

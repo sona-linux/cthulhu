@@ -587,18 +587,19 @@ class Script(default.Script):
         debug.printMessage(debug.LEVEL_INFO, msg, True)
         self.liveRegionManager.flushMessages()
 
-    def consumesKeyboardEvent(self, keyboardEvent):
-        """Returns True if the script will consume this keyboard event."""
+    def updateKeyboardEventState(self, keyboardEvent, handler):
+        """Update internal state for a keyboard event without deciding consumption."""
 
         # We need to do this here. Cthulhu caret and structural navigation
         # often result in the user being repositioned without our getting
         # a corresponding AT-SPI event. Without an AT-SPI event, script.py
         # won't know to dump the generator cache. See bgo#618827.
         self.generatorCache = {}
-
         self._lastMouseButtonContext = None, -1
 
-        handler = self.keyBindings.getInputHandler(keyboardEvent)
+    def shouldConsumeKeyboardEvent(self, keyboardEvent, handler):
+        """Returns True if the script will consume this keyboard event."""
+
         if handler and self.caretNavigation.handles_navigation(handler):
             consumes = self.useCaretNavigationModel(keyboardEvent)
             self._lastCommandWasCaretNav = consumes
@@ -627,7 +628,7 @@ class Script(default.Script):
             self._lastCommandWasMouseButton = False
 
         # Check parent first
-        consumes = super().consumesKeyboardEvent(keyboardEvent)
+        consumes = super().shouldConsumeKeyboardEvent(keyboardEvent, handler)
         
         # If parent doesn't consume Return key, try our clickable fallback
         if not consumes and keyboardEvent.event_string == "Return":

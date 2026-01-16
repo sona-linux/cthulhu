@@ -21,6 +21,7 @@ from enum import IntEnum
 
 import pluggy
 from . import dbus_service
+from . import input_event_manager
 from . import keybindings # Added import
 
 # Set to True for more detailed plugin loading debug info
@@ -144,6 +145,7 @@ class PluginSystemManager:
         self._plugin_keybindings = {} # plugin_name -> [KeyBinding]
         self._global_keybindings = keybindings.KeyBindings()
         self._global_bindings = []
+        self._last_active_script = None
 
         # Create plugin directories
         self._setup_plugin_dirs()
@@ -166,11 +168,41 @@ class PluginSystemManager:
             if binding not in self._global_bindings:
                 self._global_bindings.append(binding)
                 self._global_keybindings.add(binding)
-                grab_ids = self.app.addKeyGrab(binding)
+                grab_ids = input_event_manager.get_manager().add_grabs_for_keybinding(binding)
                 if grab_ids:
                     binding._global_grab_ids = grab_ids
                 else:
                     logger.warning(f"Failed to create global key grab for {binding.keysymstring}")
+
+    def activate_keybindings_for_plugin(self, plugin_name):
+        """Activates keybindings for a single plugin with the active script."""
+        plugin_info = self._plugins.get(plugin_name)
+        if not plugin_info or not plugin_info.loaded:
+            return
+        self._activate_plugin_keybindings(plugin_info)
+
+    def remove_keybinding(self, plugin_name, binding):
+        """Remove a keybinding associated with a specific plugin."""
+        if plugin_name in self._plugin_keybindings:
+            if binding in self._plugin_keybindings[plugin_name]:
+                self._plugin_keybindings[plugin_name].remove(binding)
+
+        if binding in self._global_bindings:
+            if hasattr(binding, '_global_grab_ids'):
+                for grab_id in binding._global_grab_ids:
+                    input_event_manager.get_manager().remove_grab_by_id(grab_id)
+                del binding._global_grab_ids
+            if binding in self._global_bindings:
+                self._global_bindings.remove(binding)
+            self._global_keybindings.remove(binding)
+            return
+
+        from . import cthulhu_state
+        if cthulhu_state.activeScript:
+            active_script = cthulhu_state.activeScript
+            if active_script.getKeyBindings().hasKeyBinding(binding, "keysNoMask"):
+                active_script.getKeyBindings().remove(binding)
+                input_event_manager.get_manager().remove_grabs_for_keybinding(binding)
 
     def _activate_plugin_keybindings(self, plugin_info):
         """Activates all keybindings for a given plugin with the active script."""
@@ -182,12 +214,13 @@ class PluginSystemManager:
         plugin_name = plugin_info.get_module_name()
         if plugin_name in self._plugin_keybindings:
             active_script = cthulhu_state.activeScript
+            input_manager = input_event_manager.get_manager()
             for binding in self._plugin_keybindings[plugin_name]:
                 if binding in self._global_bindings:
                     continue
                 if not active_script.getKeyBindings().hasKeyBinding(binding, "keysNoMask"):
                     active_script.getKeyBindings().add(binding)
-                    grab_ids = self.app.addKeyGrab(binding)
+                    grab_ids = input_event_manager.get_manager().add_grabs_for_keybinding(binding)
                     if grab_ids:
                         binding._grab_ids = grab_ids
                     else:
@@ -216,10 +249,7 @@ class PluginSystemManager:
                     continue
                 if active_script.getKeyBindings().hasKeyBinding(binding, "keysNoMask"):
                     active_script.getKeyBindings().remove(binding)
-                    if hasattr(binding, '_grab_ids'):
-                        for grab_id in binding._grab_ids:
-                            self.app.removeKeyGrab(grab_id)
-                        del binding._grab_ids
+                    input_manager.remove_grabs_for_keybinding(binding)
                 logger.debug(f"Deactivated keybinding '{binding.asString()}' for plugin '{plugin_name}'")
 
     def refresh_active_script_keybindings(self):
@@ -237,22 +267,20 @@ class PluginSystemManager:
 
         # First, remove all existing plugin keybindings from the old script
         # This requires iterating through all plugins, not just active ones, to ensure cleanup
-        from . import cthulhu_state
-        if cthulhu_state.activeScript: # If there was an old active script
-            old_script = cthulhu_state.activeScript
+        old_script = self._last_active_script
+        if old_script:
+            input_manager = input_event_manager.get_manager()
             for plugin_name, bindings in self._plugin_keybindings.items():
                 for binding in bindings:
                     if binding in self._global_bindings:
                         continue
                     if old_script.getKeyBindings().hasKeyBinding(binding, "keysNoMask"):
                         old_script.getKeyBindings().remove(binding)
-                        if hasattr(binding, '_grab_ids'):
-                            for grab_id in binding._grab_ids:
-                                self.app.removeKeyGrab(grab_id)
-                            del binding._grab_ids
+                        input_manager.remove_grabs_for_keybinding(binding)
                         logger.debug(f"Removed keybinding '{binding.asString()}' from old script for plugin '{plugin_name}'")
 
         # Now, if there's a new active script, apply keybindings for currently active plugins
+        self._last_active_script = new_script
         if new_script:
             for plugin_name in self._active_plugins:
                 plugin_info = self._plugins.get(plugin_name)

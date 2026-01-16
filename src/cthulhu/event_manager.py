@@ -675,7 +675,7 @@ class EventManager:
             return False
 
         defaultScript = cthulhu.cthulhuApp.scriptManager.get_default_script()
-        cthulhu.cthulhuApp.scriptManager.set_active_script(defaultScript, 'No focus')
+        cthulhu.cthulhuApp.scriptManager.set_active_script(defaultScript, 'focus: none')
         defaultScript.idleMessage()
         return False
 
@@ -900,6 +900,15 @@ class EventManager:
         if not script.isActivatableEvent(event):
             return False, "The script says not to activate for this event."
 
+        if cthulhu_state.activeScript is None:
+            active_window = cthulhu_state.activeWindow
+            if AXUtilities.is_focused(event.source):
+                return True, "No active script and event source is focused."
+            if active_window and AXObject.is_ancestor(event.source, active_window, inclusive=True):
+                return True, "No active script and event is in active window."
+            if AXUtilities.is_frame(event.source) or AXUtilities.is_window(event.source):
+                return True, "No active script and event source is window/frame."
+
         if script.forceScriptActivation(event):
             return True, "The script insists it should be activated for this event."
 
@@ -1097,7 +1106,7 @@ class EventManager:
                 debug.printMessage(debug.LEVEL_INFO, msg, True)
                 cthulhu_state.locusOfFocus = None
                 cthulhu_state.activeWindow = None
-                cthulhu.cthulhuApp.scriptManager.set_active_script(None, "Active window is dead or defunct")
+                cthulhu.cthulhuApp.scriptManager.set_active_script(None, "focus: active-window-dead")
             return
 
         if AXUtilities.is_iconified(event.source):

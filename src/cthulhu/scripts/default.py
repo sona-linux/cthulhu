@@ -1983,7 +1983,7 @@ class Script(script.Script):
 
         cthulhu.setLocusOfFocus(event, None)
         cthulhu.setActiveWindow(None)
-        cthulhu.cthulhuApp.scriptManager.set_active_script(None, "Window deactivated")
+        cthulhu.cthulhuApp.scriptManager.set_active_script(None, "focus: window-deactivated")
 
     def onClipboardContentsChanged(self, *args):
         if self.flatReviewPresenter.is_active():

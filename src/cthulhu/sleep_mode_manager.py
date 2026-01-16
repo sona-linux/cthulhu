@@ -142,7 +142,7 @@ class SleepModeManager:
             if notifyUser:
                 newScript.presentMessage(
                     messages.SLEEP_MODE_DISABLED_FOR % AXObject.get_name(script.app))
-            scriptManager.set_active_script(newScript, "Sleep mode toggled off")
+            scriptManager.set_active_script(newScript, "sleep: off")
             debug.printMessage(debug.LEVEL_INFO, f"SLEEP MODE: Disabled for {AXObject.get_name(script.app)}", True)
             # Reset debounce timer after successful toggle
             self._lastToggleTime = 0
@@ -173,7 +173,7 @@ class SleepModeManager:
             debug.printMessage(debug.LEVEL_INFO, f"SLEEP MODE: Got sleep script: {sleepScript}", True)
             
             debug.printMessage(debug.LEVEL_INFO, f"SLEEP MODE: Setting active script", True)
-            scriptManager.set_active_script(sleepScript, "Sleep mode toggled on")
+            scriptManager.set_active_script(sleepScript, "sleep: on")
             debug.printMessage(debug.LEVEL_INFO, f"SLEEP MODE: Active script set successfully", True)
             
             debug.printMessage(debug.LEVEL_INFO, f"SLEEP MODE: Adding app to sleep list", True)

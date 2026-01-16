@@ -72,7 +72,7 @@ class ScriptManager:
         self._toolkitNames = \
             {'WebKitGTK': 'WebKitGtk', 'GTK': 'gtk'}
 
-        self.set_active_script(None, "__init__")
+        self.set_active_script(None, "lifecycle: init")
         self._active = False
         debug.printMessage(debug.LEVEL_INFO, "SCRIPT MANAGER: Initialized", True)
 
@@ -82,7 +82,7 @@ class ScriptManager:
         debug.printMessage(debug.LEVEL_INFO, "SCRIPT MANAGER: Activating", True)
         self._defaultScript = self.get_script(None)
         self._defaultScript.registerEventListeners()
-        self.set_active_script(self._defaultScript, "activate")
+        self.set_active_script(self._defaultScript, "lifecycle: activate")
         self._active = True
         debug.printMessage(debug.LEVEL_INFO, "SCRIPT MANAGER: Activated", True)
 
@@ -93,7 +93,7 @@ class ScriptManager:
         if self._defaultScript:
             self._defaultScript.deregisterEventListeners()
         self._defaultScript = None
-        self.set_active_script(None, "deactivate")
+        self.set_active_script(None, "lifecycle: deactivate")
         self.appScripts = {}
         self.toolkitScripts = {}
         self.customScripts = {}
@@ -342,6 +342,7 @@ class ScriptManager:
 
         cthulhu_state.activeScript = newScript
         if not newScript:
+            self._log_active_state(reason)
             return
 
         newScript.activate()
@@ -351,6 +352,22 @@ class ScriptManager:
         cthulhu.cthulhuApp.getSignalManager().emitSignal('active-script-changed', newScript)
         
         tokens = ["SCRIPT MANAGER: Setting active script to", newScript, "reason:", reason]
+        debug.printTokens(debug.LEVEL_INFO, tokens, True)
+        self._log_active_state(reason)
+
+    def activate_script_for_context(self, app, obj, reason=None):
+        script = self.get_script(app, obj)
+        self.set_active_script(script, reason)
+        return script
+
+    def _log_active_state(self, reason=None):
+        tokens = [
+            "SCRIPT MANAGER: Active state:",
+            "window", cthulhu_state.activeWindow,
+            "focus", cthulhu_state.locusOfFocus,
+            "script", cthulhu_state.activeScript,
+            "reason", reason
+        ]
         debug.printTokens(debug.LEVEL_INFO, tokens, True)
 
     def _get_script_for_app_replicant(self, app):
@@ -436,4 +453,3 @@ def get_manager():
         from . import cthulhu
         _manager = ScriptManager(cthulhu.cthulhuApp)
     return _manager
-

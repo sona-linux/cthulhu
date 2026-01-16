@@ -496,11 +496,19 @@ class Script:
         Returns True if the event is of interest.
         """
 
+        handler = self.keyBindings.getInputHandler(keyboardEvent)
+        self.updateKeyboardEventState(keyboardEvent, handler)
+        return self.shouldConsumeKeyboardEvent(keyboardEvent, handler)
+
+    def updateKeyboardEventState(self, keyboardEvent, handler):
+        """Update internal state for a keyboard event without deciding consumption."""
+        pass
+
+    def shouldConsumeKeyboardEvent(self, keyboardEvent, handler):
+        """Returns True if the script will consume this keyboard event."""
         consumes = False
         self._lastCommandWasStructNav = False
-        handler = self.keyBindings.getInputHandler(keyboardEvent)
-        if handler \
-             and handler.function in self.structuralNavigation.functions:
+        if handler and handler.function in self.structuralNavigation.functions:
             consumes = self.useStructuralNavigationModel()
             if consumes:
                 self._lastCommandWasStructNav = True
