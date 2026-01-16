@@ -40,6 +40,7 @@ from . import debug
 from . import generator
 from . import messages
 from . import object_properties
+from . import role_keys
 from . import cthulhu_state
 from . import settings
 from . import settings_manager
@@ -453,7 +454,7 @@ class BrailleGenerator(generator.Generator):
             # We will provide the support for someone to override this,
             # however, so we use REAL_ROLE_SCROLL_PANE here.
             #
-            oldRole = self._overrideRole('REAL_ROLE_SCROLL_PANE', args)
+            oldRole = self._overrideRole(role_keys.REAL_ROLE_SCROLL_PANE, args)
             result.extend(self.generate(obj, **args))
             self._restoreRole(oldRole, args)
         return result

@@ -36,6 +36,7 @@ gi.require_version("Atspi", "2.0")
 from gi.repository import Atspi
 
 import cthulhu.messages as messages
+import cthulhu.role_keys as role_keys
 import cthulhu.settings_manager as settings_manager
 import cthulhu.speech_generator as speech_generator
 from cthulhu.ax_object import AXObject
@@ -75,7 +76,7 @@ class SpeechGenerator(speech_generator.SpeechGenerator):
             # Treat a paragraph which is inside of a spreadsheet cell as
             # a spreadsheet cell.
             #
-            elif role == 'ROLE_SPREADSHEET_CELL':
+            elif role == role_keys.ROLE_SPREADSHEET_CELL:
                 oldRole = self._overrideRole(Atspi.Role.TABLE_CELL, args)
                 override = True
             result.extend(speech_generator.SpeechGenerator._generateRoleName(
@@ -502,7 +503,7 @@ class SpeechGenerator(speech_generator.SpeechGenerator):
         result = []
         if args.get('formatType', 'unfocused') == 'basicWhereAmI' \
            and self._script.utilities.isSpreadSheetCell(obj):
-            oldRole = self._overrideRole('ROLE_SPREADSHEET_CELL', args)
+            oldRole = self._overrideRole(role_keys.ROLE_SPREADSHEET_CELL, args)
             # In addition, if focus is in a cell being edited, we cannot
             # query the accessible table interface for coordinates and the
             # like because we're temporarily in an entirely different object

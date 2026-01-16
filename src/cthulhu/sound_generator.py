@@ -39,6 +39,7 @@ import os
 
 from . import cthulhu  # Need access to cthulhuApp
 from . import generator
+from . import role_keys
 from . import settings_manager
 from .ax_object import AXObject
 from .ax_utilities import AXUtilities
@@ -373,7 +374,7 @@ class SoundGenerator(generator.Generator):
 
         role = args.get('role', AXObject.get_role(obj))
         if isinstance(role, str):
-            if role == "ROLE_SWITCH":
+            if role == role_keys.ROLE_SWITCH:
                 role = Atspi.Role.SWITCH
             else:
                 return []

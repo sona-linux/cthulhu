@@ -41,6 +41,7 @@ from gi.repository import GLib
 from gi.repository import Atspi
 
 from . import debug
+from . import role_keys
 from . import sound
 from .sound_generator import Icon
 
@@ -244,7 +245,7 @@ class SoundThemeManager:
 
     def _normalizeRole(self, role):
         if isinstance(role, str):
-            if role == "ROLE_SWITCH":
+            if role == role_keys.ROLE_SWITCH:
                 return Atspi.Role.SWITCH
             return None
         return role
@@ -394,5 +395,4 @@ def getManager():
         from . import cthulhu
         _manager = SoundThemeManager(cthulhu.cthulhuApp)
     return _manager
-
 

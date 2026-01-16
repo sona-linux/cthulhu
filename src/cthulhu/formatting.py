@@ -44,6 +44,7 @@ gi.require_version("Atspi", "2.0")
 from gi.repository import Atspi
 
 from . import object_properties
+from . import role_keys
 
 TUTORIAL = '(tutorial and (pause + tutorial) or [])'
 MNEMONIC = '(mnemonic and (pause + mnemonic + lineBreak) or [])'
@@ -153,7 +154,7 @@ formatting = {
             'focused': 'labelOrName + roleName',
             'unfocused': 'labelOrName + roleName + pause + currentLineText + allTextSelection',
             },
-        'ROLE_ARTICLE_IN_FEED' : {
+        role_keys.ROLE_ARTICLE_IN_FEED: {
             'unfocused': '(labelOrName or currentLineText or roleName) + pause + positionInList',
             },
         Atspi.Role.BLOCK_QUOTE: {
@@ -197,25 +198,25 @@ formatting = {
             'unfocused': 'labelOrName + roleName + pause + currentLineText + allTextSelection',
             },
         # TODO - JD: When we bump dependencies to 2.34, remove this fake role and use the real one.
-        'ROLE_CONTENT_DELETION': {
+        role_keys.ROLE_CONTENT_DELETION: {
             'focused': 'leaving or deletionStart',
             'unfocused': 'deletionStart + pause + displayedText + pause + deletionEnd',
             },
-        'ROLE_CONTENT_ERROR': {
+        role_keys.ROLE_CONTENT_ERROR: {
             'unfocused': 'displayedText + pause + invalid',
             },
         # TODO - JD: When we bump dependencies to 2.34, remove this fake role and use the real one.
-        'ROLE_CONTENT_INSERTION': {
+        role_keys.ROLE_CONTENT_INSERTION: {
             'focused': 'leaving or insertionStart',
             'unfocused': 'insertionStart + pause + displayedText + pause + insertionEnd',
             },
         # TODO - JD: When we bump dependencies to 2.36, remove this fake role and use the real one.
-        'ROLE_CONTENT_MARK': {
+        role_keys.ROLE_CONTENT_MARK: {
             'focused': 'leaving or markStart',
             'unfocused': 'markStart + pause + displayedText + pause + markEnd',
             },
         # TODO - JD: When we bump dependencies to 2.36, remove this fake role and use the real one.
-        'ROLE_CONTENT_SUGGESTION': {
+        role_keys.ROLE_CONTENT_SUGGESTION: {
             'focused': 'leaving or roleName',
             },
         Atspi.Role.DESCRIPTION_LIST: {
@@ -247,11 +248,11 @@ formatting = {
             'basicWhereAmI': 'labelOrName + readOnly + textRole + textContent + anyTextSelection + ' + MNEMONIC,
             'detailedWhereAmI': 'labelorName + readOnly + textRole + textContentWithAttributes + anyTextSelection + ' + MNEMONIC
             },
-        'ROLE_DPUB_LANDMARK': {
+        role_keys.ROLE_DPUB_LANDMARK: {
             'focused': 'leaving or labelOrName',
             'unfocused': 'labelOrName + currentLineText + allTextSelection'
             },
-        'ROLE_DPUB_SECTION': {
+        role_keys.ROLE_DPUB_SECTION: {
             'focused': 'leaving or (labelOrName + roleName)',
             'unfocused': 'labelOrName + currentLineText + allTextSelection'
             },
@@ -265,7 +266,7 @@ formatting = {
             'basicWhereAmI': 'labelOrName + readOnly + textRole + (textContent or placeholderText) + anyTextSelection + required + pause + invalid + ' + MNEMONIC,
             'detailedWhereAmI': 'labelOrName + readOnly + textRole + (textContentWithAttributes or placeholderText) + anyTextSelection + required + pause + invalid + ' + MNEMONIC,
             },
-        'ROLE_FEED': {
+        role_keys.ROLE_FEED: {
             'focused': 'leaving or (labelOrName + pause + (numberOfChildren or roleName))',
             'unfocused': 'labelOrName + pause + (numberOfChildren or roleName)',
             },
@@ -341,11 +342,11 @@ formatting = {
             'unfocused': 'math',
         },
         # TODO - JD: When we bump dependencies to TBD, remove this fake role and use the real one.
-        'ROLE_MATH_ENCLOSED': {
+        role_keys.ROLE_MATH_ENCLOSED: {
             'unfocused': 'enclosedBase + enclosedEnclosures',
         },
         # TODO - JD: When we bump dependencies to TBD, remove this fake role and use the real one.
-        'ROLE_MATH_FENCED': {
+        role_keys.ROLE_MATH_FENCED: {
             'unfocused': 'fencedStart + pause + fencedContents + pause + fencedEnd',
         },
         Atspi.Role.MATH_FRACTION: {
@@ -355,23 +356,23 @@ formatting = {
             'unfocused': 'rootStart + rootBase + pause + rootEnd + pause',
         },
         # TODO - JD: When we bump dependencies to TBD, remove this fake role and use the real one.
-        'ROLE_MATH_MULTISCRIPT': {
+        role_keys.ROLE_MATH_MULTISCRIPT: {
             'unfocused': 'scriptBase + pause + scriptPrescripts + pause + scriptPostscripts + pause',
         },
         # TODO - JD: When we bump dependencies to TBD, remove this fake role and use the real one.
-        'ROLE_MATH_SCRIPT_SUBSUPER': {
+        role_keys.ROLE_MATH_SCRIPT_SUBSUPER: {
             'unfocused': 'scriptBase + pause + scriptSubscript + pause + scriptSuperscript + pause',
         },
         # TODO - JD: When we bump dependencies to TBD, remove this fake role and use the real one.
-        'ROLE_MATH_SCRIPT_UNDEROVER': {
+        role_keys.ROLE_MATH_SCRIPT_UNDEROVER: {
             'unfocused': 'scriptBase + pause + scriptUnderscript + pause + scriptOverscript + pause',
         },
         # TODO - JD: When we bump dependencies to TBD, remove this fake role and use the real one.
-        'ROLE_MATH_TABLE': {
+        role_keys.ROLE_MATH_TABLE: {
             'unfocused': 'mathTableStart + pause + mathTableRows + pause + mathTableEnd + pause',
         },
         # TODO - JD: When we bump dependencies to TBD, remove this fake role and use the real one.
-        'ROLE_MATH_TABLE_ROW': {
+        role_keys.ROLE_MATH_TABLE_ROW: {
             'unfocused': 'mathRow',
         },
         Atspi.Role.MENU: {
@@ -440,7 +441,7 @@ formatting = {
             'unfocused': 'labelOrName + radioState + roleName + availability + ' + MNEMONIC + ' + accelerator + positionInList',
             'basicWhereAmI': 'ancestors + labelOrName + roleName + radioState + accelerator + positionInList + ' + MNEMONIC
             },
-        'ROLE_REGION': {
+        role_keys.ROLE_REGION: {
             'focused': 'leaving or (roleName + labelOrName)',
             'unfocused': 'labelOrName + roleName + currentLineText + allTextSelection'
             },
@@ -492,7 +493,7 @@ formatting = {
         Atspi.Role.SUPERSCRIPT: {
             'unfocused': 'roleName + currentLineText + allTextSelection',
             },
-        'ROLE_SWITCH': {
+        role_keys.ROLE_SWITCH: {
             'focused': 'switchState',
             'unfocused': 'labelOrName + roleName + switchState + availability + ' + MNEMONIC + ' + accelerator',
             'basicWhereAmI': 'labelOrName + roleName + switchState'
@@ -509,7 +510,7 @@ formatting = {
             'basicWhereAmI': 'parentRoleName + pause + columnHeader + pause + rowHeader + pause + roleName + pause + cellCheckedState + pause + (realActiveDescendantDisplayedText or imageDescription + image) + pause + columnAndRow + pause + expandableState + pause + nodeLevel + pause',
             'detailedWhereAmI': 'parentRoleName + pause + columnHeader + pause + rowHeader + pause + roleName + pause + cellCheckedState + pause + (realActiveDescendantDisplayedText or imageDescription + image) + pause + columnAndRow + pause + tableCellRow + pause + expandableState + pause + nodeLevel + pause',
             },
-        'REAL_ROLE_TABLE_CELL': {
+        role_keys.REAL_ROLE_TABLE_CELL: {
             # the real cell information
             # note that Atspi.Role.TABLE_CELL is used to work out if we need to
             # read a whole row. It calls REAL_ROLE_TABLE_CELL internally.
@@ -630,7 +631,7 @@ formatting = {
                           or ([Component(obj, asString(labelAndName + roleName))]\
                              + (childWidget and ([Region(" ")] + childWidget))))'
             },
-        'ROLE_ARTICLE_IN_FEED': {
+        role_keys.ROLE_ARTICLE_IN_FEED: {
             'unfocused': '((substring and ' + BRAILLE_TEXT + ')\
                           or ([Component(obj, asString(labelOrName + roleName))]))'
             },
@@ -830,7 +831,7 @@ formatting = {
             'unfocused': '[Component(obj, asString(labelOrName + roleName))]\
                               + [Region(" ")] + statusBar',
             },
-        'ROLE_SWITCH' : {
+        role_keys.ROLE_SWITCH: {
             'unfocused': '[Component(obj,\
                                      asString((labelOrName or description) + roleName),\
                                      indicator=asString(switchState))]'
@@ -840,7 +841,7 @@ formatting = {
         Atspi.Role.TABLE_CELL: {
             'unfocused': '((substring and ' + BRAILLE_TEXT + ') or tableCellRow)',
             },
-        'REAL_ROLE_TABLE_CELL': {
+        role_keys.REAL_ROLE_TABLE_CELL: {
             'unfocused': '((tableCell2ChildToggle + tableCell2ChildLabel)\
                           or (substring and ' + BRAILLE_TEXT + ') \
                           or (cellCheckedState\
@@ -992,7 +993,7 @@ formatting = {
             'focused': 'percentage',
             'unfocused': 'roleName + percentage + availability',
         },
-        'ROLE_SWITCH': {
+        role_keys.ROLE_SWITCH: {
             'focused': 'switchState',
             'unfocused': 'switchState + availability',
         },

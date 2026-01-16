@@ -77,6 +77,7 @@ cthulhu_python_sources = files([
   'pronunciation_dict.py',
   'punctuation_settings.py',
   'resource_manager.py',
+  'role_keys.py',
   'script.py',
   'script_manager.py',
   'script_utilities.py',

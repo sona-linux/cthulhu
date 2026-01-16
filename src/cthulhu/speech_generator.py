@@ -48,6 +48,7 @@ from . import debug
 from . import generator
 from . import messages
 from . import object_properties
+from . import role_keys
 from . import settings
 from . import settings_manager
 from . import sound_theme_manager
@@ -275,7 +276,7 @@ class SpeechGenerator(generator.Generator):
     def _getRoleNameStripCandidates(self, obj, role=None):
         normalizedRole = role
         if isinstance(normalizedRole, str):
-            if normalizedRole == "ROLE_SWITCH":
+            if normalizedRole == role_keys.ROLE_SWITCH:
                 normalizedRole = Atspi.Role.SWITCH
             else:
                 normalizedRole = None
@@ -1199,7 +1200,7 @@ class SpeechGenerator(generator.Generator):
         cell itself.  The string, 'blank', is added for empty cells.
         """
         result = []
-        oldRole = self._overrideRole('REAL_ROLE_TABLE_CELL', args)
+        oldRole = self._overrideRole(role_keys.REAL_ROLE_TABLE_CELL, args)
         result.extend(self.generate(obj, **args))
         self._restoreRole(oldRole, args)
         if not (result and result[0]) \
@@ -1970,19 +1971,19 @@ class SpeechGenerator(generator.Generator):
 
     def _getEnabledAndDisabledContextRoles(self):
         allRoles = [Atspi.Role.BLOCK_QUOTE,
-                    'ROLE_CONTENT_DELETION',
-                    'ROLE_CONTENT_INSERTION',
-                    'ROLE_CONTENT_MARK',
-                    'ROLE_CONTENT_SUGGESTION',
-                    'ROLE_DPUB_LANDMARK',
-                    'ROLE_DPUB_SECTION',
+                    role_keys.ROLE_CONTENT_DELETION,
+                    role_keys.ROLE_CONTENT_INSERTION,
+                    role_keys.ROLE_CONTENT_MARK,
+                    role_keys.ROLE_CONTENT_SUGGESTION,
+                    role_keys.ROLE_DPUB_LANDMARK,
+                    role_keys.ROLE_DPUB_SECTION,
                     Atspi.Role.DESCRIPTION_LIST,
-                    'ROLE_FEED',
+                    role_keys.ROLE_FEED,
                     Atspi.Role.FORM,
                     Atspi.Role.LANDMARK,
                     Atspi.Role.LIST,
                     Atspi.Role.PANEL,
-                    'ROLE_REGION',
+                    role_keys.ROLE_REGION,
                     Atspi.Role.TABLE,
                     Atspi.Role.TOOL_TIP]
 
@@ -1991,19 +1992,19 @@ class SpeechGenerator(generator.Generator):
             if cthulhu.cthulhuApp.settingsManager.getSetting('sayAllContextBlockquote'):
                 enabled.append(Atspi.Role.BLOCK_QUOTE)
             if cthulhu.cthulhuApp.settingsManager.getSetting('sayAllContextLandmark'):
-                enabled.extend([Atspi.Role.LANDMARK, 'ROLE_DPUB_LANDMARK'])
+                enabled.extend([Atspi.Role.LANDMARK, role_keys.ROLE_DPUB_LANDMARK])
             if cthulhu.cthulhuApp.settingsManager.getSetting('sayAllContextList'):
                 enabled.append(Atspi.Role.LIST)
                 enabled.append(Atspi.Role.DESCRIPTION_LIST)
-                enabled.append('ROLE_FEED')
+                enabled.append(role_keys.ROLE_FEED)
             if cthulhu.cthulhuApp.settingsManager.getSetting('sayAllContextPanel'):
                 enabled.extend([Atspi.Role.PANEL,
                                 Atspi.Role.TOOL_TIP,
-                                'ROLE_CONTENT_DELETION',
-                                'ROLE_CONTENT_INSERTION',
-                                'ROLE_CONTENT_MARK',
-                                'ROLE_CONTENT_SUGGESTION',
-                                'ROLE_DPUB_SECTION'])
+                                role_keys.ROLE_CONTENT_DELETION,
+                                role_keys.ROLE_CONTENT_INSERTION,
+                                role_keys.ROLE_CONTENT_MARK,
+                                role_keys.ROLE_CONTENT_SUGGESTION,
+                                role_keys.ROLE_DPUB_SECTION])
             if cthulhu.cthulhuApp.settingsManager.getSetting('sayAllContextNonLandmarkForm'):
                 enabled.append(Atspi.Role.FORM)
             if cthulhu.cthulhuApp.settingsManager.getSetting('sayAllContextTable'):
@@ -2012,19 +2013,20 @@ class SpeechGenerator(generator.Generator):
             if cthulhu.cthulhuApp.settingsManager.getSetting('speakContextBlockquote'):
                 enabled.append(Atspi.Role.BLOCK_QUOTE)
             if cthulhu.cthulhuApp.settingsManager.getSetting('speakContextLandmark'):
-                enabled.extend([Atspi.Role.LANDMARK, 'ROLE_DPUB_LANDMARK', 'ROLE_REGION'])
+                enabled.extend([Atspi.Role.LANDMARK, role_keys.ROLE_DPUB_LANDMARK,
+                                role_keys.ROLE_REGION])
             if cthulhu.cthulhuApp.settingsManager.getSetting('speakContextList'):
                 enabled.append(Atspi.Role.LIST)
                 enabled.append(Atspi.Role.DESCRIPTION_LIST)
-                enabled.append('ROLE_FEED')
+                enabled.append(role_keys.ROLE_FEED)
             if cthulhu.cthulhuApp.settingsManager.getSetting('speakContextPanel'):
                 enabled.extend([Atspi.Role.PANEL,
                                 Atspi.Role.TOOL_TIP,
-                                'ROLE_CONTENT_DELETION',
-                                'ROLE_CONTENT_INSERTION',
-                                'ROLE_CONTENT_MARK',
-                                'ROLE_CONTENT_SUGGESTION',
-                                'ROLE_DPUB_SECTION'])
+                                role_keys.ROLE_CONTENT_DELETION,
+                                role_keys.ROLE_CONTENT_INSERTION,
+                                role_keys.ROLE_CONTENT_MARK,
+                                role_keys.ROLE_CONTENT_SUGGESTION,
+                                role_keys.ROLE_DPUB_SECTION])
             if cthulhu.cthulhuApp.settingsManager.getSetting('speakContextNonLandmarkForm'):
                 enabled.append(Atspi.Role.FORM)
             if cthulhu.cthulhuApp.settingsManager.getSetting('speakContextTable'):
@@ -2058,7 +2060,7 @@ class SpeechGenerator(generator.Generator):
                 result.append(messages.leavingNLists(count))
             else:
                 result.append(messages.LEAVING_LIST)
-        elif role == 'ROLE_FEED':
+        elif role == role_keys.ROLE_FEED:
             result.append(messages.LEAVING_FEED)
         elif role == Atspi.Role.PANEL:
             if self._script.utilities.isFigure(obj):
@@ -2069,7 +2071,7 @@ class SpeechGenerator(generator.Generator):
                 result = ['']
         elif role == Atspi.Role.TABLE and self._script.utilities.isTextDocumentTable(obj):
             result.append(messages.LEAVING_TABLE)
-        elif role == 'ROLE_DPUB_LANDMARK':
+        elif role == role_keys.ROLE_DPUB_LANDMARK:
             if self._script.utilities.isDPubAcknowledgments(obj):
                 result.append(messages.LEAVING_ACKNOWLEDGMENTS)
             elif self._script.utilities.isDPubAfterword(obj):
@@ -2108,7 +2110,7 @@ class SpeechGenerator(generator.Generator):
                 result.append(messages.LEAVING_PROLOGUE)
             elif self._script.utilities.isDPubToc(obj):
                 result.append(messages.LEAVING_TOC)
-        elif role == 'ROLE_DPUB_SECTION':
+        elif role == role_keys.ROLE_DPUB_SECTION:
             if self._script.utilities.isDPubAbstract(obj):
                 result.append(messages.LEAVING_ABSTRACT)
             elif self._script.utilities.isDPubColophon(obj):
@@ -2148,13 +2150,13 @@ class SpeechGenerator(generator.Generator):
             result.append(messages.LEAVING_FORM)
         elif role == Atspi.Role.TOOL_TIP:
             result.append(messages.LEAVING_TOOL_TIP)
-        elif role == 'ROLE_CONTENT_DELETION':
+        elif role == role_keys.ROLE_CONTENT_DELETION:
             result.append(messages.CONTENT_DELETION_END)
-        elif role == 'ROLE_CONTENT_INSERTION':
+        elif role == role_keys.ROLE_CONTENT_INSERTION:
             result.append(messages.CONTENT_INSERTION_END)
-        elif role == 'ROLE_CONTENT_MARK':
+        elif role == role_keys.ROLE_CONTENT_MARK:
             result.append(messages.CONTENT_MARK_END)
-        elif role == 'ROLE_CONTENT_SUGGESTION' \
+        elif role == role_keys.ROLE_CONTENT_SUGGESTION \
              and not self._script.utilities.isInlineSuggestion(obj):
             result.append(messages.LEAVING_SUGGESTION)
         else:
@@ -2305,16 +2307,16 @@ class SpeechGenerator(generator.Generator):
                                Atspi.Role.DESCRIPTION_LIST,
                                Atspi.Role.FORM,
                                Atspi.Role.LANDMARK,
-                               'ROLE_CONTENT_DELETION',
-                               'ROLE_CONTENT_INSERTION',
-                               'ROLE_CONTENT_MARK',
-                               'ROLE_CONTENT_SUGGESTION',
-                               'ROLE_DPUB_LANDMARK',
-                               'ROLE_DPUB_SECTION',
-                               'ROLE_FEED',
+                               role_keys.ROLE_CONTENT_DELETION,
+                               role_keys.ROLE_CONTENT_INSERTION,
+                               role_keys.ROLE_CONTENT_MARK,
+                               role_keys.ROLE_CONTENT_SUGGESTION,
+                               role_keys.ROLE_DPUB_LANDMARK,
+                               role_keys.ROLE_DPUB_SECTION,
+                               role_keys.ROLE_FEED,
                                Atspi.Role.LIST,
                                Atspi.Role.PANEL,
-                               'ROLE_REGION',
+                               role_keys.ROLE_REGION,
                                Atspi.Role.TABLE,
                                Atspi.Role.TOOL_TIP]
 

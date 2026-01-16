@@ -41,6 +41,7 @@ from cthulhu import debug
 from cthulhu import input_event_manager
 from cthulhu import messages
 from cthulhu import object_properties
+from cthulhu import role_keys
 from cthulhu import cthulhu_state
 from cthulhu import settings
 from cthulhu import settings_manager
@@ -491,7 +492,7 @@ class SpeechGenerator(speech_generator.SpeechGenerator):
         roles = [Atspi.Role.DESCRIPTION_LIST,
                  Atspi.Role.LIST,
                  Atspi.Role.LIST_BOX,
-                 'ROLE_FEED']
+                 role_keys.ROLE_FEED]
         role = args.get('role', AXObject.get_role(obj))
         if role not in roles:
             return super()._generateNumberOfChildren(obj, **args)
@@ -510,7 +511,7 @@ class SpeechGenerator(speech_generator.SpeechGenerator):
 
         if self._script.utilities.isDescriptionList(obj):
             result = [messages.descriptionListTermCount(setsize)]
-        elif role == 'ROLE_FEED':
+        elif role == role_keys.ROLE_FEED:
             result = [messages.feedArticleCount(setsize)]
         else:
             result = [messages.listItemCount(setsize)]
@@ -597,7 +598,7 @@ class SpeechGenerator(speech_generator.SpeechGenerator):
             doNotSpeak.append(Atspi.Role.TEXT)
             doNotSpeak.append(Atspi.Role.STATIC)
             if args.get('string'):
-                doNotSpeak.append("ROLE_CONTENT_SUGGESTION")
+                doNotSpeak.append(role_keys.ROLE_CONTENT_SUGGESTION)
             if args.get('formatType', 'unfocused') != 'basicWhereAmI':
                 doNotSpeak.append(Atspi.Role.LIST_ITEM)
                 doNotSpeak.append(Atspi.Role.LIST)

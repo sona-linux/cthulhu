@@ -48,6 +48,7 @@ from . import braille
 from . import debug
 from . import messages
 from . import object_properties
+from . import role_keys
 from . import settings
 from . import settings_manager
 from .ax_object import AXObject
@@ -954,7 +955,7 @@ class Generator:
         cells.
         """
         result = []
-        oldRole = self._overrideRole('REAL_ROLE_TABLE_CELL', args)
+        oldRole = self._overrideRole(role_keys.REAL_ROLE_TABLE_CELL, args)
         result.extend(self.generate(obj, **args))
         self._restoreRole(oldRole, args)
         return result
@@ -1299,62 +1300,113 @@ class Generator:
         self._activeProgressBars[obj] = lastTime, lastValue
 
     def _getAlternativeRole(self, obj, **args):
-        if self._script.utilities.isMath(obj):
-            if self._script.utilities.isMathSubOrSuperScript(obj):
-                return 'ROLE_MATH_SCRIPT_SUBSUPER'
-            if self._script.utilities.isMathUnderOrOverScript(obj):
-                return 'ROLE_MATH_SCRIPT_UNDEROVER'
-            if self._script.utilities.isMathMultiScript(obj):
-                return 'ROLE_MATH_MULTISCRIPT'
-            if self._script.utilities.isMathEnclose(obj):
-                return 'ROLE_MATH_ENCLOSED'
-            if self._script.utilities.isMathFenced(obj):
-                return 'ROLE_MATH_FENCED'
-            if self._script.utilities.isMathTable(obj):
-                return 'ROLE_MATH_TABLE'
-            if self._script.utilities.isMathTableRow(obj):
-                return 'ROLE_MATH_TABLE_ROW'
-        if self._script.utilities.isDPub(obj):
-            if self._script.utilities.isLandmark(obj):
-                return 'ROLE_DPUB_LANDMARK'
-            if AXUtilities.is_section(obj):
-                return 'ROLE_DPUB_SECTION'
+        role = self._getMathAlternativeRole(obj)
+        if role:
+            return role
+
+        role = self._getDPubAlternativeRole(obj)
+        if role:
+            return role
+
+        role = self._getSwitchOrSpecialRole(obj)
+        if role:
+            return role
+
+        role = self._getContentAlternativeRole(obj)
+        if role:
+            return role
+
+        role = self._getDescriptionListRole(obj)
+        if role:
+            return role
+
+        role = self._getFeedAlternativeRole(obj)
+        if role:
+            return role
+
+        role = self._getLandmarkAlternativeRole(obj)
+        if role:
+            return role
+
+        if self._script.utilities.isDocument(obj) and AXObject.supports_image(obj):
+            return Atspi.Role.IMAGE
+
+        return args.get('role', AXObject.get_role(obj))
+
+    def _getMathAlternativeRole(self, obj):
+        if not self._script.utilities.isMath(obj):
+            return None
+        if self._script.utilities.isMathSubOrSuperScript(obj):
+            return role_keys.ROLE_MATH_SCRIPT_SUBSUPER
+        if self._script.utilities.isMathUnderOrOverScript(obj):
+            return role_keys.ROLE_MATH_SCRIPT_UNDEROVER
+        if self._script.utilities.isMathMultiScript(obj):
+            return role_keys.ROLE_MATH_MULTISCRIPT
+        if self._script.utilities.isMathEnclose(obj):
+            return role_keys.ROLE_MATH_ENCLOSED
+        if self._script.utilities.isMathFenced(obj):
+            return role_keys.ROLE_MATH_FENCED
+        if self._script.utilities.isMathTable(obj):
+            return role_keys.ROLE_MATH_TABLE
+        if self._script.utilities.isMathTableRow(obj):
+            return role_keys.ROLE_MATH_TABLE_ROW
+        return None
+
+    def _getDPubAlternativeRole(self, obj):
+        if not self._script.utilities.isDPub(obj):
+            return None
+        if self._script.utilities.isLandmark(obj):
+            return role_keys.ROLE_DPUB_LANDMARK
+        if AXUtilities.is_section(obj):
+            return role_keys.ROLE_DPUB_SECTION
+        return None
+
+    def _getSwitchOrSpecialRole(self, obj):
         if self._script.utilities.isSwitch(obj):
-            return 'ROLE_SWITCH'
+            return role_keys.ROLE_SWITCH
         if self._script.utilities.isAnchor(obj):
             return Atspi.Role.STATIC
         if self._script.utilities.isBlockquote(obj):
             return Atspi.Role.BLOCK_QUOTE
         if self._script.utilities.isComment(obj):
             return Atspi.Role.COMMENT
+        return None
+
+    def _getContentAlternativeRole(self, obj):
         if self._script.utilities.isContentDeletion(obj):
-            return 'ROLE_CONTENT_DELETION'
+            return role_keys.ROLE_CONTENT_DELETION
         if self._script.utilities.isContentError(obj):
-            return 'ROLE_CONTENT_ERROR'
+            return role_keys.ROLE_CONTENT_ERROR
         if self._script.utilities.isContentInsertion(obj):
-            return 'ROLE_CONTENT_INSERTION'
+            return role_keys.ROLE_CONTENT_INSERTION
         if self._script.utilities.isContentMarked(obj):
-            return 'ROLE_CONTENT_MARK'
+            return role_keys.ROLE_CONTENT_MARK
         if self._script.utilities.isContentSuggestion(obj):
-            return 'ROLE_CONTENT_SUGGESTION'
+            return role_keys.ROLE_CONTENT_SUGGESTION
+        return None
+
+    def _getDescriptionListRole(self, obj):
         if self._script.utilities.isDescriptionList(obj):
             return Atspi.Role.DESCRIPTION_LIST
         if self._script.utilities.isDescriptionListTerm(obj):
             return Atspi.Role.DESCRIPTION_TERM
         if self._script.utilities.isDescriptionListDescription(obj):
             return Atspi.Role.DESCRIPTION_VALUE
-        if self._script.utilities.isFeedArticle(obj):
-            return 'ROLE_ARTICLE_IN_FEED'
-        if self._script.utilities.isFeed(obj):
-            return 'ROLE_FEED'
-        if self._script.utilities.isLandmark(obj):
-            if self._script.utilities.isLandmarkRegion(obj):
-                return 'ROLE_REGION'
-            return Atspi.Role.LANDMARK
-        if self._script.utilities.isDocument(obj) and AXObject.supports_image(obj):
-            return Atspi.Role.IMAGE
+        return None
 
-        return args.get('role', AXObject.get_role(obj))
+    def _getFeedAlternativeRole(self, obj):
+        if self._script.utilities.isFeedArticle(obj):
+            return role_keys.ROLE_ARTICLE_IN_FEED
+        if self._script.utilities.isFeed(obj):
+            return role_keys.ROLE_FEED
+        return None
+
+    def _getLandmarkAlternativeRole(self, obj):
+        if not self._script.utilities.isLandmark(obj):
+            return None
+        if self._script.utilities.isLandmarkRegion(obj):
+            return role_keys.ROLE_REGION
+        return Atspi.Role.LANDMARK
 
     def getLocalizedRoleName(self, obj, **args):
         role = args.get('role', AXObject.get_role(obj))
@@ -1435,7 +1487,7 @@ class Generator:
                     return object_properties.ROLE_PROLOGUE
                 if self._script.utilities.isDPubToc(obj):
                     return object_properties.ROLE_TOC
-            elif role == "ROLE_DPUB_SECTION":
+            elif role == role_keys.ROLE_DPUB_SECTION:
                 if self._script.utilities.isDPubAbstract(obj):
                     return object_properties.ROLE_ABSTRACT
                 if self._script.utilities.isDPubColophon(obj):

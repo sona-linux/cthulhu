@@ -43,6 +43,7 @@ gi.require_version("Atspi", "2.0")
 from gi.repository import Atspi
 
 import cthulhu.formatting
+import cthulhu.role_keys
 import cthulhu.settings
 
 formatting = {
@@ -53,11 +54,11 @@ formatting = {
             'basicWhereAmI': 'parentRoleName + pause + columnHeader + pause + rowHeader + pause + roleName + pause + cellCheckedState + pause + (realActiveDescendantDisplayedText or imageDescription + image) + pause + columnAndRow + pause + expandableState + pause + nodeLevel + pause',
             'detailedWhereAmI': 'parentRoleName + pause + columnHeader + pause + rowHeader + pause + roleName + pause + cellCheckedState + pause + (realActiveDescendantDisplayedText or imageDescription + image) + pause + columnAndRow + pause + tableCellRow + pause + expandableState + pause + nodeLevel + pause'
             },
-        'REAL_ROLE_TABLE_CELL': {
+        cthulhu.role_keys.REAL_ROLE_TABLE_CELL: {
             'focused': 'newRowHeader + newColumnHeader + realActiveDescendantDisplayedText',
             'unfocused': 'newRowHeader + newColumnHeader + realActiveDescendantDisplayedText',
         },
-        'ROLE_SPREADSHEET_CELL': {
+        cthulhu.role_keys.ROLE_SPREADSHEET_CELL: {
             # We treat spreadsheet cells differently from other table cells in
             # whereAmI.
             #
