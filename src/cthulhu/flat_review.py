@@ -120,8 +120,7 @@ class Word:
         return chars
 
     def _getCharExtents(self, start):
-        # TODO - JD: For now, don't fake character and word extents.
-        # The main goal is to improve reviewability.
+        # NOTE: We intentionally avoid faking character extents to improve reviewability.
         extents = self.x, self.y, self.width, self.height
 
         if AXObject.supports_text(self.zone.accessible):
@@ -212,8 +211,7 @@ class Zone:
         return False
 
     def _getFakeTextExtents(self):
-        # TODO - JD: For now, don't fake character and word extents.
-        # The main goal is to improve reviewability.
+        # NOTE: We intentionally avoid faking word extents to improve reviewability.
         return self.x, self.y, self.width, self.height
 
     def _extentsAreOnSameLine(self, zone, pixelDelta=5):
@@ -376,8 +374,7 @@ class ValueZone(Zone):
         return self._getValueString(generator)
 
     def _getValueString(self, generator):
-        # TODO - JD: This cobbling together beats what we had, but the
-        # generators should also be doing the assembly.
+        # NOTE: This assembly is a stopgap until generators handle it directly.
         rolename = generator.getLocalizedRoleName(self.accessible)
         value = generator.getValue(self.accessible)
         if rolename and value:
@@ -440,29 +437,7 @@ class Line:
             self.brailleRegions = []
             brailleOffset = 0
             for zone in self.zones:
-                # The 'isinstance(zone, TextZone)' test is a sanity check
-                # to handle problems with Java text. See Bug 435553.
-                if isinstance(zone, TextZone) and \
-                   ((AXObject.get_role(zone.accessible) in self.TEXT_BRAILLE_ROLES) or \
-                    # [[[TODO: Eitan - HACK: 
-                    # This is just to get FF3 cursor key routing support.
-                    # We really should not be determining all this stuff here,
-                    # it should be in the scripts. 
-                    # Same applies to roles above.]]]
-                    (AXObject.get_role(zone.accessible) in self.TEXT_BRAILLE_FALLBACK_ROLES)):
-                    region = braille.ReviewText(zone.accessible,
-                                                zone.string,
-                                                zone.startOffset,
-                                                zone)
-                else:
-                    try:
-                        brailleString = zone.brailleString
-                    except Exception:
-                        brailleString = zone.string
-                    region = braille.ReviewComponent(zone.accessible,
-                                                     brailleString,
-                                                     0, # cursor offset
-                                                     zone)
+                region = self._createBrailleRegion(zone)
                 if len(self.brailleRegions):
                     pad = braille.Region(" ")
                     pad.brailleOffset = brailleOffset
@@ -487,6 +462,36 @@ class Line:
                 self.brailleRegions.append(eol)
 
         return self.brailleRegions
+
+    def _createBrailleRegion(self, zone):
+        if self._shouldUseTextBrailleRegion(zone):
+            return braille.ReviewText(zone.accessible,
+                                      zone.string,
+                                      zone.startOffset,
+                                      zone)
+
+        try:
+            brailleString = zone.brailleString
+        except Exception:
+            brailleString = zone.string
+
+        return braille.ReviewComponent(zone.accessible,
+                                       brailleString,
+                                       0, # cursor offset
+                                       zone)
+
+    def _shouldUseTextBrailleRegion(self, zone):
+        # The 'isinstance(zone, TextZone)' test is a sanity check
+        # to handle problems with Java text. See Bug 435553.
+        if not isinstance(zone, TextZone):
+            return False
+
+        role = AXObject.get_role(zone.accessible)
+        if role in self.TEXT_BRAILLE_ROLES:
+            return True
+
+        # NOTE: Fallback roles kept for legacy cursor key routing support.
+        return role in self.TEXT_BRAILLE_FALLBACK_ROLES
 
 class Context:
     """Contains the flat review regions for the current top-level object."""
@@ -671,8 +676,7 @@ class Context:
         return zones
 
     def _getSingleLineEditableZones(self, accessible):
-        # TODO - JD: This is here temporarily whilst I sort out the rest
-        # of the text-related mess.
+        # NOTE: Temporary workaround while text handling is refined.
         if not (AXObject.supports_editable_text(accessible)
                 and AXUtilities.is_single_line(accessible)):
             return []
@@ -686,8 +690,7 @@ class Context:
         checkbox or radio button, insert a StateZone representing
         that state."""
 
-        # TODO - JD: This whole thing is pretty hacky. Either do it
-        # right or nuke it.
+        # NOTE: Heuristic state-zone placement until handled by scripts.
 
         extents = self._ensureRect(extents)
         indicatorExtents = [extents.x, extents.y, 1, extents.height]
@@ -910,8 +913,7 @@ class Context:
     def getCurrent(self, flatReviewType=ZONE):
         """Returns the current string, offset, and extent information."""
 
-        # TODO - JD: This method has not (yet) been renamed. But we have a
-        # getter and setter which do totally different things....
+        # NOTE: Legacy name; prefer getCurrentItem() for clarity.
 
         zone = self._getCurrentZone()
         if not zone:
@@ -929,6 +931,9 @@ class Context:
                     return None, -1, -1, -1, -1
 
         return current.string, current.x, current.y, current.width, current.height
+
+    def getCurrentItem(self, flatReviewType=ZONE):
+        return self.getCurrent(flatReviewType)
 
     def setCurrent(self, lineIndex, zoneIndex, wordIndex, charIndex):
         """Sets the current character of interest.
