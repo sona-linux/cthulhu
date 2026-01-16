@@ -440,7 +440,6 @@ enabledBrailledTextAttributes = \
 # and braille bindings. Unsupported and undocumented for now.
 # Use at your own risk.
 #
-keyBindingsMap          = {}
 brailleBindingsMap      = {}
 
 # TODO - JD: Is this still needed now that AT-SPI has its own timeout?

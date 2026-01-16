@@ -129,6 +129,11 @@ class AXUtilities:
             debug.print_tokens(debug.LEVEL_INFO, tokens, True)
             return False
 
+        if not AXUtilitiesState.is_visible(window):
+            tokens.append("lacks visible state")
+            debug.print_tokens(debug.LEVEL_INFO, tokens, True)
+            return False
+
         if AXUtilitiesState.is_iconified(window):
             tokens.append("is iconified")
             debug.print_tokens(debug.LEVEL_INFO, tokens, True)
@@ -174,35 +179,27 @@ class AXUtilities:
         tokens = ["AXUtilities: These windows all claim to be active:", candidates]
         debug.print_tokens(debug.LEVEL_INFO, tokens, True)
 
-        # Some electron apps running in the background claim to be active even when they
-        # are not. These are the ones we know about. We can add others as we go.
-        suspect_apps = ["slack",
-                        "discord",
-                        "outline-client",
-                        "whatsapp-desktop-linux"]
-        filtered = []
+        focused_candidates = []
         for frame in candidates:
-            if AXObject.get_name(AXUtilitiesApplication.get_application(frame)) in suspect_apps:
-                tokens = ["AXUtilities: Suspecting", frame, "is a non-active Electron app"]
-                debug.print_tokens(debug.LEVEL_INFO, tokens, True)
-            else:
-                filtered.append(frame)
+            if AXUtilitiesState.is_focused(frame):
+                focused_candidates.append(frame)
+                continue
+            focused = AXUtilities.get_focused_object(frame)
+            if focused is not None:
+                focused_candidates.append(frame)
 
-        if len(filtered) == 1:
-            tokens = ["AXUtilities: Active window is believed to be", filtered[0]]
+        if len(focused_candidates) == 1:
+            tokens = ["AXUtilities: Active window has focus:", focused_candidates[0]]
             debug.print_tokens(debug.LEVEL_INFO, tokens, True)
-            return filtered[0]
+            return focused_candidates[0]
 
-        guess: Optional[Atspi.Accessible] = None
-        if filtered:
-            tokens = ["AXUtilities: Still have multiple active windows:", filtered]
+        if not focused_candidates and len(candidates) > 1:
+            tokens = ["AXUtilities: No focused active window found"]
             debug.print_tokens(debug.LEVEL_INFO, tokens, True)
-            guess = filtered[0]
+            return None
 
-        if guess is not None:
-            tokens = ["AXUtilities: Returning", guess, "as active window"]
-        else:
-            tokens = ["AXUtilities: No active window found"]
+        guess = focused_candidates[0] if focused_candidates else candidates[0]
+        tokens = ["AXUtilities: Returning", guess, "as active window"]
         debug.print_tokens(debug.LEVEL_INFO, tokens, True)
         return guess
 

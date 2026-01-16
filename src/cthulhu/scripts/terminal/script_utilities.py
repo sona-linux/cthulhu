@@ -44,7 +44,7 @@ from cthulhu.ax_object import AXObject
 from cthulhu.ax_text import AXText
 from cthulhu.ax_utilities import AXUtilities
 
-_settingsManager = settings_manager.getManager()
+_settingsManager = None  # Removed - use cthulhu.cthulhuApp.settingsManager
 
 
 class Utilities(script_utilities.Utilities):
@@ -216,7 +216,7 @@ class Utilities(script_utilities.Utilities):
         return False
 
     def willEchoCharacter(self, event):
-        if not _settingsManager.getSetting("enableEchoByCharacter"):
+        if not cthulhu.cthulhuApp.settingsManager.getSetting("enableEchoByCharacter"):
             return False
 
         if len(event.event_string) != 1 \

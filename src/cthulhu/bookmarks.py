@@ -29,6 +29,8 @@ import pickle
 import os
 import urllib.parse
 
+from . import cthulhu  # Need access to cthulhuApp
+
 from . import cmdnames
 from . import keybindings
 from . import input_event
@@ -36,7 +38,7 @@ from . import messages
 from . import settings_manager
 from .ax_object import AXObject
 
-_settingsManager = settings_manager.getManager()
+_settingsManager = None  # Removed - use cthulhu.cthulhuApp.settingsManager
 
 class Bookmarks:
     """Represents a default bookmark handler."""
@@ -236,7 +238,7 @@ class Bookmarks:
         """ Read saved bookmarks from disk.  Currently an unpickled object
         that represents a bookmark """
         filename = filename or self._script.name.split(' ')[0]
-        cthulhuDir = _settingsManager.getPrefsDir()
+        cthulhuDir = cthulhu.cthulhuApp.settingsManager.getPrefsDir()
         if not cthulhuDir:
             return
 
@@ -254,7 +256,7 @@ class Bookmarks:
         """ Write bookmarks to disk.  bookmarksObj must be a pickleable 
         object. """
         filename = filename or self._script.name.split(' ')[0]
-        cthulhuDir = _settingsManager.getPrefsDir()
+        cthulhuDir = cthulhu.cthulhuApp.settingsManager.getPrefsDir()
         cthulhuBookmarksDir = os.path.join(cthulhuDir, "bookmarks")
         # create directory if it does not exist.  correct place??
         try:

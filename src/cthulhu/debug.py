@@ -318,21 +318,27 @@ def println(level, text="", timestamp=False, stack=False):
         if debugFile:
             try:
                 debugFile.writelines([text, "\n"])
+                debugFile.flush()
             except TypeError:
                 text = "TypeError when trying to write text"
                 debugFile.writelines([text, "\n"])
+                debugFile.flush()
             except Exception:
                 text = "Exception when trying to write text"
                 debugFile.writelines([text, "\n"])
+                debugFile.flush()
         else:
             try:
                 sys.stderr.writelines([text, "\n"])
+                sys.stderr.flush()
             except TypeError:
                 text = "TypeError when trying to write text"
                 sys.stderr.writelines([text, "\n"])
+                sys.stderr.flush()
             except Exception:
                 text = "Exception when trying to write text"
                 sys.stderr.writelines([text, "\n"])
+                sys.stderr.flush()
 
 def printResult(level, result=None):
     """Prints the return result, along with information about the

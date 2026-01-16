@@ -76,7 +76,8 @@ class GameMode(Plugin):
             self._kbBinding = self.registerGestureByString(
                 self._toggle_game_mode,
                 description,
-                gestureString
+                gestureString,
+                globalBinding=True
             )
             if self._kbBinding:
                 debug.printMessage(debug.LEVEL_INFO, f"GameMode: Registered keybinding {gestureString}", True)

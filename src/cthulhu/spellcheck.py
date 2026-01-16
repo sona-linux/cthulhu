@@ -47,7 +47,7 @@ from cthulhu.ax_object import AXObject
 from cthulhu.ax_text import AXText
 from cthulhu.ax_utilities import AXUtilities
 
-_settingsManager = settings_manager.getManager()
+_settingsManager = None  # Removed - use cthulhu.cthulhuApp.settingsManager
 
 class SpellCheck:
 
@@ -195,7 +195,7 @@ class SpellCheck:
 
         if self.presentMistake(detailed):
             self.presentSuggestion(detailed)
-            if detailed or _settingsManager.getSetting('spellcheckPresentContext'):
+            if detailed or cthulhu.cthulhuApp.settingsManager.getSetting('spellcheckPresentContext'):
                 self.presentContext()
             return True
 
@@ -212,7 +212,7 @@ class SpellCheck:
         msg = messages.MISSPELLED_WORD % word
         voice = self._script.speechGenerator.voice(string=msg)
         self._script.speakMessage(msg, voice=voice)
-        if detailed or _settingsManager.getSetting('spellcheckSpellError'):
+        if detailed or cthulhu.cthulhuApp.settingsManager.getSetting('spellcheckSpellError'):
             self._script.spellCurrentItem(word)
 
         return True
@@ -233,7 +233,7 @@ class SpellCheck:
         msg = f"{label} {string}"
         voice = self._script.speechGenerator.voice(string=msg)
         self._script.speakMessage(msg, voice=voice)
-        if detailed or _settingsManager.getSetting('spellcheckSpellSuggestion'):
+        if detailed or cthulhu.cthulhuApp.settingsManager.getSetting('spellcheckSpellSuggestion'):
             self._script.spellCurrentItem(string)
 
         return True
@@ -260,10 +260,10 @@ class SpellCheck:
         msg = f"{label} {string}"
         voice = self._script.speechGenerator.voice(string=msg)
         self._script.speakMessage(msg.strip(), voice=voice)
-        if detailed or _settingsManager.getSetting('spellcheckSpellSuggestion'):
+        if detailed or cthulhu.cthulhuApp.settingsManager.getSetting('spellcheckSpellSuggestion'):
             self._script.spellCurrentItem(string)
 
-        if _settingsManager.getSetting('enablePositionSpeaking') \
+        if cthulhu.cthulhuApp.settingsManager.getSetting('enablePositionSpeaking') \
            and items[0] == cthulhu_state.locusOfFocus:
             index, total = self._getSuggestionIndexAndPosition(items[0])
             msg = object_properties.GROUP_INDEX_SPEECH % {"index": index, "total": total}
@@ -310,19 +310,19 @@ class SpellCheck:
         alignment.add(grid)
 
         label = guilabels.SPELL_CHECK_SPELL_ERROR
-        value = _settingsManager.getSetting('spellcheckSpellError')
+        value = cthulhu.cthulhuApp.settingsManager.getSetting('spellcheckSpellError')
         self.spellErrorCheckButton = Gtk.CheckButton.new_with_mnemonic(label)
         self.spellErrorCheckButton.set_active(value)
         grid.attach(self.spellErrorCheckButton, 0, 0, 1, 1)
 
         label = guilabels.SPELL_CHECK_SPELL_SUGGESTION
-        value = _settingsManager.getSetting('spellcheckSpellSuggestion')
+        value = cthulhu.cthulhuApp.settingsManager.getSetting('spellcheckSpellSuggestion')
         self.spellSuggestionCheckButton = Gtk.CheckButton.new_with_mnemonic(label)
         self.spellSuggestionCheckButton.set_active(value)
         grid.attach(self.spellSuggestionCheckButton, 0, 1, 1, 1)
 
         label = guilabels.SPELL_CHECK_PRESENT_CONTEXT
-        value = _settingsManager.getSetting('spellcheckPresentContext')
+        value = cthulhu.cthulhuApp.settingsManager.getSetting('spellcheckPresentContext')
         self.presentContextCheckButton = Gtk.CheckButton.new_with_mnemonic(label)
         self.presentContextCheckButton.set_active(value)
         grid.attach(self.presentContextCheckButton, 0, 2, 1, 1)

@@ -74,10 +74,10 @@ class SignalManager():
         if resourceContext:
             resourceContext.removeSubscriptionByFunction(function)
         return ok
-    def emitSignal(self, signalName):
-        # emit an signal
+    def emitSignal(self, signalName, *args):
+        # emit a signal with optional arguments
         try:
-            self.app.emit(signalName)
+            self.app.emit(signalName, *args)
             print('after Emit Signal: {}'.format(signalName))
         except:
             print('Signal "{}" does not exist.'.format(signalName))

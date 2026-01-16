@@ -310,7 +310,7 @@ class SimplePluginSystem(Plugin):
             currPluginSetting['functionname'] = self.id_generator()
         return currPluginSetting
 
-    def registerGestureByString(self, function, description, shortcut):
+    def registerGestureByString(self, function, description, shortcut, globalBinding=True):
         """Register a keyboard shortcut for a function.
         
         This is a compatibility wrapper for the new plugin system.
@@ -326,6 +326,7 @@ class SimplePluginSystem(Plugin):
                         'default', 
                         'cthulhu', 
                         True,
+                        globalBinding=globalBinding,
                         contextName=self.module_name
                     )
                     logger.debug(f"Registered shortcut {shortcut} for {description}")

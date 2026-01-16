@@ -46,8 +46,17 @@ from .speechserver import VoiceFamily
 from .acss import ACSS
 from . import speech_history
 
-_logger = logger.getLogger()
-log = _logger.newLog("speech")
+# Lazy initialization to avoid circular imports
+_logger = None
+log = None
+
+def _ensureLogger():
+    """Ensure logger is initialized."""
+    global _logger, log
+    if _logger is None:
+        from . import cthulhu
+        _logger = cthulhu.cthulhuApp.logger
+        log = _logger.newLog("speech")
 
 # The speech server to use for all speech operations.
 #
@@ -152,6 +161,7 @@ def __resolveACSS(acss=None):
         return ACSS(voices[settings.DEFAULT_VOICE])
 
 def sayAll(utteranceIterator, progressCallback):
+    _ensureLogger()
     if settings.silenceSpeech:
         return
     if _speechserver:
@@ -180,6 +190,8 @@ def sayAll(utteranceIterator, progressCallback):
 
 def _speak(text, acss, interrupt):
     """Speaks the individual string using the given ACSS."""
+
+    _ensureLogger()
 
     # Block speech for applications in sleep mode, except sleep mode status messages
     from . import cthulhu_state
@@ -333,6 +345,8 @@ def speakKeyEvent(event, acss=None):
     - event: input_event.KeyboardEvent to speak.
     """
 
+    _ensureLogger()
+
     if settings.silenceSpeech:
         return
 
@@ -364,6 +378,9 @@ def speakCharacter(character, acss=None):
                  used to augment/override the default
                  voice settings.
     """
+
+    _ensureLogger()
+
     if settings.silenceSpeech:
         return
 

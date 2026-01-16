@@ -34,12 +34,13 @@ __license__   = "LGPL"
 
 import time
 
+from . import cthulhu  # Need access to cthulhuApp
 from . import cmdnames
 from . import input_event
 from . import keybindings
 from . import settings_manager
 
-_settingsManager = settings_manager.getManager()
+_settingsManager = None  # Removed - use cthulhu.cthulhuApp.settingsManager
 
 class DateAndTimePresenter:
     """Provides commands to present the date and time."""
@@ -101,14 +102,14 @@ class DateAndTimePresenter:
     def present_time(self, script, event=None):
         """Presents the current time."""
 
-        format = _settingsManager.getSetting('presentTimeFormat')
+        format = cthulhu.cthulhuApp.settingsManager.getSetting('presentTimeFormat')
         script.presentMessage(time.strftime(format, time.localtime()))
         return True
 
     def present_date(self, script, event=None):
         """Presents the current date."""
 
-        format = _settingsManager.getSetting('presentDateFormat')
+        format = cthulhu.cthulhuApp.settingsManager.getSetting('presentDateFormat')
         script.presentMessage(time.strftime(format, time.localtime()))
         return True
 

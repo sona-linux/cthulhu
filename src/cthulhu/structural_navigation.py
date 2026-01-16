@@ -57,7 +57,7 @@ from .ax_text import AXText
 from .ax_selection import AXSelection
 from .ax_utilities import AXUtilities
 
-_settingsManager = settings_manager.getManager()
+_settingsManager = None  # Removed - use cthulhu.cthulhuApp.settingsManager
 
 ###########################################################################
 #                                                                         #
@@ -1224,7 +1224,7 @@ class StructuralNavigation:
 
     def _presentWithSayAll(self, obj, offset):
         if self._script.inSayAll() \
-           and _settingsManager.getSetting('structNavInSayAll'):
+           and cthulhu.cthulhuApp.settingsManager.getSetting('structNavInSayAll'):
             self._script.sayAll(obj, offset)
             return True
 

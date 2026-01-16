@@ -54,7 +54,7 @@ import cthulhu.input_event as input_event
 import cthulhu.input_event_manager as input_event_manager
 import cthulhu.keybindings as keybindings
 import cthulhu.messages as messages
-import cthulhu.cthulhu as cthulhu
+from cthulhu import cthulhu
 import cthulhu.cthulhu_modifier_manager as cthulhu_modifier_manager
 import cthulhu.cthulhu_state as cthulhu_state
 import cthulhu.phonnames as phonnames
@@ -71,8 +71,8 @@ from cthulhu.ax_text import AXText
 from cthulhu.ax_utilities import AXUtilities
 from cthulhu.ax_utilities_relation import AXUtilitiesRelation
 
-_scriptManager = script_manager.get_manager()
-_settingsManager = settings_manager.getManager()
+_scriptManager = None  # Removed - use cthulhu.cthulhuApp.scriptManager
+_settingsManager = None  # Removed - use cthulhu.cthulhuApp.settingsManager
 
 ########################################################################
 #                                                                      #
@@ -391,7 +391,7 @@ class Script(script.Script):
         for keyBinding in bindings.keyBindings:
             keyBindings.add(keyBinding)
 
-        layout = _settingsManager.getSetting('keyboardLayout')
+        layout = cthulhu.cthulhuApp.settingsManager.getSetting('keyboardLayout')
         isDesktop = layout == settings.GENERAL_KEYBOARD_LAYOUT_DESKTOP
         bindings = self.flatReviewPresenter.get_bindings(isDesktop)
         for keyBinding in bindings.keyBindings:
@@ -431,7 +431,6 @@ class Script(script.Script):
 
         # Add plugin keybindings from APIHelper storage
         try:
-            import cthulhu.cthulhu as cthulhu
             if hasattr(cthulhu, 'cthulhuApp') and cthulhu.cthulhuApp:
                 api_helper = cthulhu.cthulhuApp.getAPIHelper()
                 with open('/tmp/extension_bindings_debug.log', 'a') as f:
@@ -491,7 +490,7 @@ class Script(script.Script):
             keyBindings.add(keyBinding)
 
         try:
-            keyBindings = _settingsManager.overrideKeyBindings(self, keyBindings)
+            keyBindings = cthulhu.cthulhuApp.settingsManager.overrideKeyBindings(self, keyBindings)
         except Exception as error:
             tokens = ["DEFAULT: Exception when overriding keybindings in", self, ":", error]
             debug.printTokens(debug.LEVEL_WARNING, tokens, True)
@@ -504,7 +503,7 @@ class Script(script.Script):
 
         keyBindings = keybindings.KeyBindings()
 
-        layout = _settingsManager.getSetting('keyboardLayout')
+        layout = cthulhu.cthulhuApp.settingsManager.getSetting('keyboardLayout')
         if layout == settings.GENERAL_KEYBOARD_LAYOUT_DESKTOP:
             for keyBinding in self.__getDesktopBindings().keyBindings:
                 keyBindings.add(keyBinding)
@@ -763,16 +762,12 @@ class Script(script.Script):
         tokens = ["DEFAULT: Activating script for", self.app]
         debug.printTokens(debug.LEVEL_INFO, tokens, True)
 
-        _settingsManager.loadAppSettings(self)
+        cthulhu.cthulhuApp.settingsManager.loadAppSettings(self)
         braille.checkBrailleSetting()
         braille.setupKeyRanges(self.brailleBindings.keys())
         speech.checkSpeechSetting()
         self.speechAndVerbosityManager.update_punctuation_level()
         self.speechAndVerbosityManager.update_capitalization_style()
-
-        # Use new InputEventManager for global keyboard capture by default
-        # Only fall back to legacy handling for problematic applications
-        cthulhu.setKeyHandling(True)
 
         self.addKeyGrabs()
 
@@ -786,8 +781,8 @@ class Script(script.Script):
         - obj: the Accessible
         """
 
-        if not _settingsManager.getSetting('enableBraille') \
-           and not _settingsManager.getSetting('enableBrailleMonitor'):
+        if not cthulhu.cthulhuApp.settingsManager.getSetting('enableBraille') \
+           and not cthulhu.cthulhuApp.settingsManager.getSetting('enableBrailleMonitor'):
             debug.printMessage(debug.LEVEL_INFO, "BRAILLE: update disabled", True)
             return
 
@@ -882,8 +877,8 @@ class Script(script.Script):
         associated with cell 0."""
 
         if isinstance(inputEvent, input_event.KeyboardEvent) \
-           and not _settingsManager.getSetting('enableBraille') \
-           and not _settingsManager.getSetting('enableBrailleMonitor'):
+           and not cthulhu.cthulhuApp.settingsManager.getSetting('enableBraille') \
+           and not cthulhu.cthulhuApp.settingsManager.getSetting('enableBrailleMonitor'):
             msg = "DEFAULT: panBrailleLeft command requires braille or braille monitor"
             debug.printMessage(debug.LEVEL_INFO, msg, True)
             return
@@ -955,8 +950,8 @@ class Script(script.Script):
         associated with cell 0."""
 
         if isinstance(inputEvent, input_event.KeyboardEvent) \
-           and not _settingsManager.getSetting('enableBraille') \
-           and not _settingsManager.getSetting('enableBrailleMonitor'):
+           and not cthulhu.cthulhuApp.settingsManager.getSetting('enableBraille') \
+           and not cthulhu.cthulhuApp.settingsManager.getSetting('enableBrailleMonitor'):
             msg = "DEFAULT: panBrailleRight command requires braille or braille monitor"
             debug.printMessage(debug.LEVEL_INFO, msg, True)
             return
@@ -1152,13 +1147,13 @@ class Script(script.Script):
     def cycleSettingsProfile(self, inputEvent=None):
         """Cycle through the user's existing settings profiles."""
 
-        profiles = _settingsManager.availableProfiles()
+        profiles = cthulhu.cthulhuApp.settingsManager.availableProfiles()
         if not (profiles and profiles[0]):
             self.presentMessage(messages.PROFILE_NOT_FOUND)
             return True
 
         def isMatch(x):
-            return x is not None and x[1] == _settingsManager.getProfile()
+            return x is not None and x[1] == cthulhu.cthulhuApp.settingsManager.getProfile()
 
         current = list(filter(isMatch, profiles))[0]
         try:
@@ -1166,7 +1161,7 @@ class Script(script.Script):
         except IndexError:
             name, profileID = profiles[0]
 
-        _settingsManager.setProfile(profileID, updateLocale=True)
+        cthulhu.cthulhuApp.settingsManager.setProfile(profileID, updateLocale=True)
 
         braille.checkBrailleSetting()
 
@@ -1538,7 +1533,7 @@ class Script(script.Script):
             debug.printTokens(debug.LEVEL_INFO, tokens, True)
             return
 
-        if _settingsManager.getSetting('onlySpeakDisplayedText'):
+        if cthulhu.cthulhuApp.settingsManager.getSetting('onlySpeakDisplayedText'):
             return
 
         isSelected = AXUtilities.is_selected(event.source)
@@ -1676,7 +1671,7 @@ class Script(script.Script):
         if role == Atspi.Role.TOOL_TIP:
             keyString, mods = self.utilities.lastKeyAndModifiers()
             if keyString != "F1" \
-               and not _settingsManager.getSetting('presentToolTips'):
+               and not cthulhu.cthulhuApp.settingsManager.getSetting('presentToolTips'):
                 return
             if event.detail1:
                 self.presentObject(obj, interrupt=True)
@@ -1699,7 +1694,7 @@ class Script(script.Script):
             debug.printMessage(debug.LEVEL_INFO, msg, True)
             return
 
-        if _settingsManager.getSetting('speakMisspelledIndicator'):
+        if cthulhu.cthulhuApp.settingsManager.getSetting('speakMisspelledIndicator'):
             offset = AXText.get_caret_offset(event.source)
             if not AXText.get_substring(event.source, offset, offset + 1).isalnum():
                 offset -= 1
@@ -1821,11 +1816,11 @@ class Script(script.Script):
         if len(string) != 1:
             return
 
-        if _settingsManager.getSetting('enableEchoBySentence') \
+        if cthulhu.cthulhuApp.settingsManager.getSetting('enableEchoBySentence') \
            and self.echoPreviousSentence(event.source):
             return
 
-        if _settingsManager.getSetting('enableEchoByWord'):
+        if cthulhu.cthulhuApp.settingsManager.getSetting('enableEchoByWord'):
             self.echoPreviousWord(event.source)
 
     def onTextSelectionChanged(self, event):
@@ -1988,7 +1983,7 @@ class Script(script.Script):
 
         cthulhu.setLocusOfFocus(event, None)
         cthulhu.setActiveWindow(None)
-        _scriptManager.set_active_script(None, "Window deactivated")
+        cthulhu.cthulhuApp.scriptManager.set_active_script(None, "Window deactivated")
 
     def onClipboardContentsChanged(self, *args):
         if self.flatReviewPresenter.is_active():
@@ -2072,7 +2067,7 @@ class Script(script.Script):
                 return
 
     def _rewindSayAll(self, context, minCharCount=10):
-        if not _settingsManager.getSetting('rewindAndFastForwardInSayAll'):
+        if not cthulhu.cthulhuApp.settingsManager.getSetting('rewindAndFastForwardInSayAll'):
             return False
 
         index = self._sayAllContexts.index(context)
@@ -2090,7 +2085,7 @@ class Script(script.Script):
         return True
 
     def _fastForwardSayAll(self, context):
-        if not _settingsManager.getSetting('rewindAndFastForwardInSayAll'):
+        if not cthulhu.cthulhuApp.settingsManager.getSetting('rewindAndFastForwardInSayAll'):
             return False
 
         if AXObject.supports_text(context.obj):
@@ -2324,7 +2319,7 @@ class Script(script.Script):
         if not character or character == '\r':
             character = "\n"
 
-        speakBlankLines = _settingsManager.getSetting('speakBlankLines')
+        speakBlankLines = cthulhu.cthulhuApp.settingsManager.getSetting('speakBlankLines')
         if character == "\n":
             line, _, _ = AXText.get_line_at_offset(obj, max(0, offset))
             if not line or line == "\n":
@@ -2447,7 +2442,7 @@ class Script(script.Script):
 
         # Announce when we cross a hard line boundary.
         if "\n" in word:
-            if _settingsManager.getSetting('enableSpeechIndentation'):
+            if cthulhu.cthulhuApp.settingsManager.getSetting('enableSpeechIndentation'):
                 self.speakCharacter("\n")
             if word.startswith("\n"):
                 startOffset += 1
@@ -2528,8 +2523,8 @@ class Script(script.Script):
         at that cell.  Otherwise, we will pan in display-sized increments
         to show the review cursor."""
 
-        if not _settingsManager.getSetting('enableBraille') \
-           and not _settingsManager.getSetting('enableBrailleMonitor'):
+        if not cthulhu.cthulhuApp.settingsManager.getSetting('enableBraille') \
+           and not cthulhu.cthulhuApp.settingsManager.getSetting('enableBrailleMonitor'):
             debug.printMessage(debug.LEVEL_INFO, "BRAILLE: update review disabled", True)
             return
 
@@ -2665,7 +2660,7 @@ class Script(script.Script):
 
         # Determine the correct "say all by" mode to use.
         #
-        sayAllStyle = _settingsManager.getSetting('sayAllStyle')
+        sayAllStyle = cthulhu.cthulhuApp.settingsManager.getSetting('sayAllStyle')
         if sayAllStyle == settings.SAYALL_STYLE_SENTENCE:
             mode = "sentence"
         elif sayAllStyle == settings.SAYALL_STYLE_LINE:
@@ -2848,7 +2843,7 @@ class Script(script.Script):
           attributes.
         """
 
-        if _settingsManager.getSetting('speakMisspelledIndicator'):
+        if cthulhu.cthulhuApp.settingsManager.getSetting('speakMisspelledIndicator'):
             if not AXObject.supports_text(obj):
                 return
             # If we're on whitespace, we cannot be on a misspelled word.
@@ -2941,18 +2936,18 @@ class Script(script.Script):
         if briefMessage is None:
             briefMessage = fullMessage
 
-        if _settingsManager.getSetting('enableSpeech'):
-            if not _settingsManager.getSetting('messagesAreDetailed'):
+        if cthulhu.cthulhuApp.settingsManager.getSetting('enableSpeech'):
+            if not cthulhu.cthulhuApp.settingsManager.getSetting('messagesAreDetailed'):
                 message = briefMessage
             else:
                 message = fullMessage
             if message:
                 self.speakMessage(message, voice=voice, resetStyles=resetStyles, force=force)
 
-        if (_settingsManager.getSetting('enableBraille') \
-             or _settingsManager.getSetting('enableBrailleMonitor')) \
-           and _settingsManager.getSetting('enableFlashMessages'):
-            if not _settingsManager.getSetting('flashIsDetailed'):
+        if (cthulhu.cthulhuApp.settingsManager.getSetting('enableBraille') \
+             or cthulhu.cthulhuApp.settingsManager.getSetting('enableBrailleMonitor')) \
+           and cthulhu.cthulhuApp.settingsManager.getSetting('enableFlashMessages'):
+            if not cthulhu.cthulhuApp.settingsManager.getSetting('flashIsDetailed'):
                 message = briefMessage
             else:
                 message = fullMessage
@@ -2965,10 +2960,10 @@ class Script(script.Script):
                 message = [i for i in message if isinstance(i, str)]
                 message = " ".join(message)
 
-            if _settingsManager.getSetting('flashIsPersistent'):
+            if cthulhu.cthulhuApp.settingsManager.getSetting('flashIsPersistent'):
                 duration = -1
             else:
-                duration = _settingsManager.getSetting('brailleFlashTime')
+                duration = cthulhu.cthulhuApp.settingsManager.getSetting('brailleFlashTime')
 
             braille.displayMessage(message, flashTime=duration)
 
@@ -3067,8 +3062,8 @@ class Script(script.Script):
           a cursor routing key.
         """
 
-        if not _settingsManager.getSetting('enableBraille') \
-           and not _settingsManager.getSetting('enableBrailleMonitor'):
+        if not cthulhu.cthulhuApp.settingsManager.getSetting('enableBraille') \
+           and not cthulhu.cthulhuApp.settingsManager.getSetting('enableBrailleMonitor'):
             debug.printMessage(debug.LEVEL_INFO, "BRAILLE: display message disabled", True)
             return
 
@@ -3091,8 +3086,8 @@ class Script(script.Script):
           a cursor routing key.
         """
 
-        if not _settingsManager.getSetting('enableBraille') \
-           and not _settingsManager.getSetting('enableBrailleMonitor'):
+        if not cthulhu.cthulhuApp.settingsManager.getSetting('enableBraille') \
+           and not cthulhu.cthulhuApp.settingsManager.getSetting('enableBrailleMonitor'):
             debug.printMessage(debug.LEVEL_INFO, "BRAILLE: display regions disabled", True)
             return
 
@@ -3254,8 +3249,8 @@ class Script(script.Script):
     def updateBrailleForNewCaretPosition(self, obj):
         """Try to reposition the cursor without having to do a full update."""
 
-        if not _settingsManager.getSetting('enableBraille') \
-           and not _settingsManager.getSetting('enableBrailleMonitor'):
+        if not cthulhu.cthulhuApp.settingsManager.getSetting('enableBraille') \
+           and not cthulhu.cthulhuApp.settingsManager.getSetting('enableBrailleMonitor'):
             debug.printMessage(debug.LEVEL_INFO, "BRAILLE: update caret disabled", True)
             return
 
@@ -3364,31 +3359,31 @@ class Script(script.Script):
           prior to speaking the new text.
         """
 
-        if not _settingsManager.getSetting('enableSpeech') \
-           or (_settingsManager.getSetting('onlySpeakDisplayedText') and not force):
+        if not cthulhu.cthulhuApp.settingsManager.getSetting('enableSpeech') \
+           or (cthulhu.cthulhuApp.settingsManager.getSetting('onlySpeakDisplayedText') and not force):
             return
 
-        voices = _settingsManager.getSetting('voices')
+        voices = cthulhu.cthulhuApp.settingsManager.getSetting('voices')
         systemVoice = voices.get(settings.SYSTEM_VOICE)
 
         voice = voice or systemVoice
         if voice == systemVoice and resetStyles:
-            capStyle = _settingsManager.getSetting('capitalizationStyle')
-            _settingsManager.setSetting('capitalizationStyle', settings.CAPITALIZATION_STYLE_NONE)
+            capStyle = cthulhu.cthulhuApp.settingsManager.getSetting('capitalizationStyle')
+            cthulhu.cthulhuApp.settingsManager.setSetting('capitalizationStyle', settings.CAPITALIZATION_STYLE_NONE)
             self.speechAndVerbosityManager.update_capitalization_style()
 
-            punctStyle = _settingsManager.getSetting('verbalizePunctuationStyle')
-            _settingsManager.setSetting('verbalizePunctuationStyle',
+            punctStyle = cthulhu.cthulhuApp.settingsManager.getSetting('verbalizePunctuationStyle')
+            cthulhu.cthulhuApp.settingsManager.setSetting('verbalizePunctuationStyle',
                                          settings.PUNCTUATION_STYLE_NONE)
             self.speechAndVerbosityManager.update_punctuation_level()
 
         speech.speak(string, voice, interrupt)
 
         if voice == systemVoice and resetStyles:
-            _settingsManager.setSetting('capitalizationStyle', capStyle)
+            cthulhu.cthulhuApp.settingsManager.setSetting('capitalizationStyle', capStyle)
             self.speechAndVerbosityManager.update_capitalization_style()
 
-            _settingsManager.setSetting('verbalizePunctuationStyle', punctStyle)
+            cthulhu.cthulhuApp.settingsManager.setSetting('verbalizePunctuationStyle', punctStyle)
             self.speechAndVerbosityManager.update_punctuation_level()
 
     @staticmethod

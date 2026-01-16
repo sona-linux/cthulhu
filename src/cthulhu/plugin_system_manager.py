@@ -19,15 +19,9 @@ import shutil
 import subprocess
 from enum import IntEnum
 
+import pluggy
 from . import dbus_service
-
-# Import pluggy if available
-try:
-    import pluggy
-    PLUGGY_AVAILABLE = True
-except ImportError:
-    PLUGGY_AVAILABLE = False
-    logging.getLogger(__name__).info("Pluggy not available, plugins will be disabled")
+from . import keybindings # Added import
 
 # Set to True for more detailed plugin loading debug info
 PLUGIN_DEBUG = True
@@ -123,34 +117,33 @@ class PluginSystemManager:
         _manager = self
 
         # Initialize plugin manager
-        if PLUGGY_AVAILABLE:
-            logger.info("Pluggy is available, setting up plugin manager")
-            self.plugin_manager = pluggy.PluginManager("cthulhu")
+        logger.info("Setting up plugin manager")
+        self.plugin_manager = pluggy.PluginManager("cthulhu")
 
-            # Define hook specifications
-            hook_spec = pluggy.HookspecMarker("cthulhu")
+        # Define hook specifications
+        hook_spec = pluggy.HookspecMarker("cthulhu")
 
-            class CthulhuHookSpecs:
-                @hook_spec
-                def activate(self, plugin=None):
-                    """Called when the plugin is activated."""
-                    pass
+        class CthulhuHookSpecs:
+            @hook_spec
+            def activate(self, plugin=None):
+                """Called when the plugin is activated."""
+                pass
 
-                @hook_spec
-                def deactivate(self, plugin=None):
-                    """Called when the plugin is deactivated."""
-                    pass
+            @hook_spec
+            def deactivate(self, plugin=None):
+                """Called when the plugin is deactivated."""
+                pass
 
-            logger.info("Adding hook specifications to plugin manager")
-            self.plugin_manager.add_hookspecs(CthulhuHookSpecs)
-        else:
-            logger.warning("Pluggy is not available, plugins will be disabled")
-            self.plugin_manager = None
+        logger.info("Adding hook specifications to plugin manager")
+        self.plugin_manager.add_hookspecs(CthulhuHookSpecs)
 
         # Plugin storage
         self._plugins = {}  # module_name -> PluginInfo
         self._plugin_name_index = {}  # canonical_name -> [module_name]
         self._active_plugins = []
+        self._plugin_keybindings = {} # plugin_name -> [KeyBinding]
+        self._global_keybindings = keybindings.KeyBindings()
+        self._global_bindings = []
 
         # Create plugin directories
         self._setup_plugin_dirs()
@@ -158,186 +151,113 @@ class PluginSystemManager:
         # Log available plugins directory paths
         logger.info(f"System plugins directory: {PluginType.SYSTEM.get_root_dir()}")
         logger.info(f"User plugins directory: {PluginType.USER.get_root_dir()}")
+        
+        # Connect to active-script-changed signal
+        self.app.getSignalManager().connectSignal(
+            'active-script-changed', self._on_active_script_changed, 'default')
 
-    def register_plugin_global_keybindings(self, plugin):
-        """Register a plugin's keybindings with all scripts."""
-        if not hasattr(plugin, 'get_bindings'):
-            return
-
-        try:
-            bindings = plugin.get_bindings()
-            if not bindings or not bindings.keyBindings:
-                return
-
-            logger.info(f"Registering global keybindings for plugin: {plugin.name}")
-
-            # First register with the active script
-            from . import cthulhu_state
-            if cthulhu_state.activeScript:
-                active_script = cthulhu_state.activeScript
-                for binding in bindings.keyBindings:
-                    active_script.getKeyBindings().add(binding)
-                    from . import cthulhu
-                    grab_ids = cthulhu.addKeyGrab(binding)
-                    if grab_ids:
-                        binding._grab_ids = grab_ids
-
-            # Store these bindings for future script changes
-            plugin_name = plugin.name or plugin.module_name
-            if not hasattr(self, '_plugin_global_bindings'):
-                self._plugin_global_bindings = {}
-            self._plugin_global_bindings[plugin_name] = bindings
-
-            # Connect to script changes to ensure bindings work with all scripts
-            if not hasattr(self, '_connected_to_script_changes'):
-                signal_manager = self.app.getSignalManager()
-                if signal_manager:
-                    signal_manager.connectSignal('load-setting-completed', self._on_settings_changed, None)
-                    self._connected_to_script_changes = True
-        except Exception as e:
-            logger.error(f"Error registering global keybindings for plugin {plugin.name}: {e}")
-            import traceback
-            logger.error(traceback.format_exc())
-
-    def refresh_active_script_keybindings(self):
-        """Force active script to refresh its keybindings to include plugin bindings."""
-        from . import cthulhu_state
-        if cthulhu_state.activeScript:
-            active_script = cthulhu_state.activeScript
-            with open('/tmp/plugin_registration.log', 'a') as f:
-                f.write(f"=== refresh_active_script_keybindings() CALLED ===\n")
-                f.write(f"Active script: {active_script.name}\n")
-            
-            # Force the script to recreate its keybindings to include plugin bindings
-            old_keybindings = active_script.keyBindings
-            active_script.keyBindings = active_script.getKeyBindings()
-            
-            with open('/tmp/plugin_registration.log', 'a') as f:
-                f.write(f"Keybindings refreshed: old={len(old_keybindings.keyBindings) if old_keybindings else 0}, new={len(active_script.keyBindings.keyBindings)}\n")
-
-    def register_plugin_keybindings_with_active_script(self):
-        """Register all plugin keybindings with the active script."""
-
-        logger.info("=== register_plugin_keybindings_with_active_script() CALLED ===")
-        with open('/tmp/plugin_registration.log', 'a') as f:
-            f.write("=== register_plugin_keybindings_with_active_script() CALLED ===\n")
-
-        if not PLUGGY_AVAILABLE:
-            logger.warning("PLUGGY not available")
-            with open('/tmp/plugin_registration.log', 'a') as f:
-                f.write("ERROR: PLUGGY not available\n")
-            return
-
-        from . import cthulhu_state
-        if not cthulhu_state.activeScript:
-            logger.warning("No active script available to register plugin keybindings")
-            with open('/tmp/plugin_registration.log', 'a') as f:
-                f.write("ERROR: No active script available\n")
-            return
-
-        active_script = cthulhu_state.activeScript
-        logger.info(f"Registering plugin keybindings with active script: {active_script}")
-        with open('/tmp/plugin_registration.log', 'a') as f:
-            f.write(f"Active script: {active_script}\n")
-
-        # First, register keybindings from APIHelper's stored bindings
-        # This is where plugin keybindings actually get stored
-        from . import cthulhu
-        api_helper = cthulhu.cthulhuApp.getAPIHelper()
-        if api_helper and hasattr(api_helper, '_gestureBindings'):
-            logger.info("=== FOUND APIHelper with _gestureBindings ===")
-            with open('/tmp/plugin_registration.log', 'a') as f:
-                f.write("=== Registering stored gesture bindings from APIHelper ===\n")
-                f.write(f"Total contexts: {len(api_helper._gestureBindings)}\n")
-            
-            for context_name, bindings_list in api_helper._gestureBindings.items():
-                logger.info(f"Processing context '{context_name}' with {len(bindings_list)} bindings")
-                with open('/tmp/plugin_registration.log', 'a') as f:
-                    f.write(f"Context '{context_name}': {len(bindings_list)} bindings\n")
-                
-                for binding in bindings_list:
-                    logger.info(f"Adding stored binding: {binding.keysymstring} with modifiers {binding.modifiers}")
-                    with open('/tmp/plugin_registration.log', 'a') as f:
-                        f.write(f"  Binding: {binding.keysymstring} modifiers={binding.modifiers} desc={binding.handler.description}\n")
-                    
-                    # Check if binding already exists to avoid duplicates
-                    if not active_script.getKeyBindings().hasKeyBinding(binding, "keysNoMask"):
-                        active_script.getKeyBindings().add(binding)
-                        with open('/tmp/plugin_registration.log', 'a') as f:
-                            f.write(f"    ADDED to active script!\n")
-                        
-                        # Force recalculation of keycode if it wasn't set when device was None
-                        if not binding.keycode and binding.keysymstring:
-                            from . import keybindings
-                            binding.keycode = keybindings.getKeycode(binding.keysymstring)
-                        # Register key grab at system level - this was missing!
-                        grab_ids = cthulhu.addKeyGrab(binding)
-                        if grab_ids:
-                            binding._grab_ids = grab_ids
-                        else:
-                            logger.warning(f"Failed to create key grab for {binding.keysymstring} - device may not be available")
-                    else:
-                        logger.info(f"Binding already exists: {binding.keysymstring}")
-                        with open('/tmp/plugin_registration.log', 'a') as f:
-                            f.write(f"    Already exists, skipped\n")
-        else:
-            logger.warning("=== NO APIHelper or no _gestureBindings found ===")
-            with open('/tmp/plugin_registration.log', 'a') as f:
-                f.write("ERROR: No APIHelper or no _gestureBindings found!\n")
-                if api_helper:
-                    f.write(f"APIHelper exists but _gestureBindings: {hasattr(api_helper, '_gestureBindings')}\n")
+    def add_keybinding(self, plugin_name, binding, global_binding=False):
+        """Add a keybinding associated with a specific plugin."""
+        if plugin_name not in self._plugin_keybindings:
+            self._plugin_keybindings[plugin_name] = []
+        self._plugin_keybindings[plugin_name].append(binding)
+        logger.debug(f"Added keybinding '{binding.asString()}' for plugin '{plugin_name}'")
+        if global_binding:
+            if binding not in self._global_bindings:
+                self._global_bindings.append(binding)
+                self._global_keybindings.add(binding)
+                grab_ids = self.app.addKeyGrab(binding)
+                if grab_ids:
+                    binding._global_grab_ids = grab_ids
                 else:
-                    f.write("No APIHelper found!\n")
+                    logger.warning(f"Failed to create global key grab for {binding.keysymstring}")
 
-        # Also check the old method for any plugins that use get_bindings()
-        for pluginInfo in self._plugins.values():
-            if not pluginInfo.loaded or not pluginInfo.instance:
-                continue
+    def _activate_plugin_keybindings(self, plugin_info):
+        """Activates all keybindings for a given plugin with the active script."""
+        from . import cthulhu_state # Import here to avoid circular dependency
+        if not cthulhu_state.activeScript:
+            logger.warning(f"No active script to activate keybindings for plugin: {plugin_info.get_module_name()}")
+            return
 
-            plugin = pluginInfo.instance
-            if not hasattr(plugin, 'get_bindings') or not plugin.get_bindings():
-                continue
-
-            logger.info(f"Registering keybindings for plugin: {plugin.name}")
-            bindings = plugin.get_bindings()
-            for binding in bindings.keyBindings:
-                logger.info(f"Adding binding: {binding.keysymstring} with modifiers {binding.modifiers}")
-                # Check if binding already exists to avoid duplicates
+        plugin_name = plugin_info.get_module_name()
+        if plugin_name in self._plugin_keybindings:
+            active_script = cthulhu_state.activeScript
+            for binding in self._plugin_keybindings[plugin_name]:
+                if binding in self._global_bindings:
+                    continue
                 if not active_script.getKeyBindings().hasKeyBinding(binding, "keysNoMask"):
                     active_script.getKeyBindings().add(binding)
-                    # Force recalculation of keycode if it wasn't set when device was None
-                    if not binding.keycode and binding.keysymstring:
-                        from . import keybindings
-                        binding.keycode = keybindings.getKeycode(binding.keysymstring)
-                    # Register key grab at system level - this was missing!
-                    grab_ids = cthulhu.addKeyGrab(binding)
+                    grab_ids = self.app.addKeyGrab(binding)
                     if grab_ids:
                         binding._grab_ids = grab_ids
                     else:
-                        logger.warning(f"Failed to create key grab for {binding.keysymstring} - device may not be available")
+                        logger.warning(f"Failed to create key grab for {binding.keysymstring} for plugin {plugin_name}")
+                logger.debug(f"Activated keybinding '{binding.asString()}' for plugin '{plugin_name}'")
 
-    def _on_settings_changed(self, app=None):
-        """Re-register all plugin keybindings when settings change."""
-        if not hasattr(self, '_plugin_global_bindings'):
-            return
-
-        from . import cthulhu_state
+    def _deactivate_plugin_keybindings(self, plugin_info):
+        """Deactivates all keybindings for a given plugin from the active script."""
+        from . import cthulhu_state # Import here to avoid circular dependency
         if not cthulhu_state.activeScript:
+            logger.warning(f"No active script to deactivate keybindings for plugin: {plugin_info.get_module_name()}")
             return
 
-        active_script = cthulhu_state.activeScript
-        for plugin_name, bindings in self._plugin_global_bindings.items():
-            logger.info(f"Re-registering keybindings for plugin: {plugin_name}")
-            for binding in bindings.keyBindings:
-                # Check if binding already exists
-                if active_script.getKeyBindings().hasKeyBinding(binding, "keysNoMask"):
+        plugin_name = plugin_info.get_module_name()
+        if plugin_name in self._plugin_keybindings:
+            active_script = cthulhu_state.activeScript
+            for binding in self._plugin_keybindings[plugin_name]:
+                if binding in self._global_bindings:
+                    if hasattr(binding, '_global_grab_ids'):
+                        for grab_id in binding._global_grab_ids:
+                            self.app.removeKeyGrab(grab_id)
+                        del binding._global_grab_ids
+                    if binding in self._global_bindings:
+                        self._global_bindings.remove(binding)
+                    self._global_keybindings.remove(binding)
                     continue
+                if active_script.getKeyBindings().hasKeyBinding(binding, "keysNoMask"):
+                    active_script.getKeyBindings().remove(binding)
+                    if hasattr(binding, '_grab_ids'):
+                        for grab_id in binding._grab_ids:
+                            self.app.removeKeyGrab(grab_id)
+                        del binding._grab_ids
+                logger.debug(f"Deactivated keybinding '{binding.asString()}' for plugin '{plugin_name}'")
 
-                active_script.getKeyBindings().add(binding)
-                from . import cthulhu
-                grab_ids = cthulhu.addKeyGrab(binding)
-                if grab_ids:
-                    binding._grab_ids = grab_ids
+    def refresh_active_script_keybindings(self):
+        """Public method to refresh keybindings for the currently active script."""
+        from . import cthulhu_state
+        if cthulhu_state.activeScript:
+            self._on_active_script_changed(self.app, cthulhu_state.activeScript)
+
+    def get_global_keybindings(self):
+        return self._global_keybindings
+
+    def _on_active_script_changed(self, app, new_script):
+        """Called when the active script changes. Re-applies keybindings for all active plugins."""
+        logger.info(f"Active script changed to {new_script.name if new_script else 'None'}. Re-applying plugin keybindings.")
+
+        # First, remove all existing plugin keybindings from the old script
+        # This requires iterating through all plugins, not just active ones, to ensure cleanup
+        from . import cthulhu_state
+        if cthulhu_state.activeScript: # If there was an old active script
+            old_script = cthulhu_state.activeScript
+            for plugin_name, bindings in self._plugin_keybindings.items():
+                for binding in bindings:
+                    if binding in self._global_bindings:
+                        continue
+                    if old_script.getKeyBindings().hasKeyBinding(binding, "keysNoMask"):
+                        old_script.getKeyBindings().remove(binding)
+                        if hasattr(binding, '_grab_ids'):
+                            for grab_id in binding._grab_ids:
+                                self.app.removeKeyGrab(grab_id)
+                            del binding._grab_ids
+                        logger.debug(f"Removed keybinding '{binding.asString()}' from old script for plugin '{plugin_name}'")
+
+        # Now, if there's a new active script, apply keybindings for currently active plugins
+        if new_script:
+            for plugin_name in self._active_plugins:
+                plugin_info = self._plugins.get(plugin_name)
+                if plugin_info and plugin_info.loaded:
+                    self._activate_plugin_keybindings(plugin_info)
 
     def _setup_plugin_dirs(self):
         """Ensure plugin directories exist."""
@@ -958,11 +878,6 @@ class PluginSystemManager:
 
     def loadPlugin(self, pluginInfo):
         """Load a plugin."""
-        # Skip if pluggy is not available
-        if not PLUGGY_AVAILABLE:
-            logger.info(f"Skipping plugin {pluginInfo.get_name()}: pluggy not available")
-            return False
-
         module_name = pluginInfo.get_module_name()
         logger.info(f"=== PluginSystemManager.loadPlugin starting for: {module_name} ===")
 
@@ -1055,8 +970,8 @@ class PluginSystemManager:
 
             self._register_plugin_dbus_module(pluginInfo)
 
-            # Register any global keybindings from the plugin
-            self.register_plugin_global_keybindings(pluginInfo.instance)
+            # Activate plugin-specific keybindings
+            self._activate_plugin_keybindings(pluginInfo)
 
             return True
 
@@ -1068,10 +983,6 @@ class PluginSystemManager:
 
     def unloadPlugin(self, pluginInfo):
         """Unload a plugin."""
-        # Skip if pluggy is not available
-        if not PLUGGY_AVAILABLE:
-            return False
-
         if pluginInfo.builtin:
             return False
 
@@ -1108,9 +1019,6 @@ class PluginSystemManager:
 
     def unloadAllPlugins(self, ForceAllPlugins=False):
         """Unload all plugins."""
-        if not PLUGGY_AVAILABLE:
-            return
-
         for pluginInfo in self.plugins:
             if ForceAllPlugins or pluginInfo.loaded:
                 self.unloadPlugin(pluginInfo)

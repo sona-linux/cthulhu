@@ -37,6 +37,7 @@ import queue
 import threading
 import time
 
+from . import cthulhu
 from . import debug
 from . import input_event
 from . import input_event_manager
@@ -46,15 +47,14 @@ from . import settings
 from .ax_object import AXObject
 from .ax_utilities import AXUtilities
 
-_scriptManager = script_manager.get_manager()
-
 class EventManager:
 
     EMBEDDED_OBJECT_CHARACTER = '\ufffc'
 
-    def __init__(self, asyncMode=True):
+    def __init__(self, app, asyncMode=True):
         debug.printMessage(debug.LEVEL_INFO, 'EVENT MANAGER: Initializing', True)
         debug.printMessage(debug.LEVEL_INFO, f'EVENT MANAGER: Async Mode is {asyncMode}', True)
+        self.app = app
         self._asyncMode = asyncMode
         self._scriptListenerCounts = {}
         self._active = False
@@ -98,7 +98,34 @@ class EventManager:
         debug.printMessage(debug.LEVEL_INFO, 'EVENT MANAGER: Activating', True)
         self._activateKeyHandling()
         self._active = True
+        GLib.idle_add(self._sync_focus_on_startup)
         debug.printMessage(debug.LEVEL_INFO, 'EVENT MANAGER: Activated', True)
+
+    def _sync_focus_on_startup(self):
+        """Initialize active window and focus when startup missed focus events."""
+
+        focus = cthulhu_state.locusOfFocus
+        if focus and not AXObject.is_dead(focus):
+            return False
+
+        window = cthulhu_state.activeWindow
+        if not AXUtilities.can_be_active_window(window):
+            window = AXUtilities.find_active_window()
+            if window is not None:
+                tokens = ["EVENT MANAGER: Setting initial active window to", window]
+                debug.printTokens(debug.LEVEL_INFO, tokens, True)
+                cthulhu.setActiveWindow(window, alsoSetLocusOfFocus=True, notifyScript=False)
+
+        if window is None:
+            return False
+
+        focused = AXUtilities.get_focused_object(window)
+        if focused is not None and focused != cthulhu_state.locusOfFocus:
+            cthulhu.setLocusOfFocus(None, focused, notifyScript=True, force=True)
+        elif cthulhu_state.locusOfFocus is None:
+            cthulhu.setLocusOfFocus(None, window, notifyScript=True, force=True)
+
+        return False
 
     def _activateKeyHandling(self):
         """Activates keyboard handling using InputEventManager with Atspi.Device."""
@@ -125,17 +152,6 @@ class EventManager:
         cthulhu_state.device = None
         self._keyHandlingActive = False
         debug.printMessage(debug.LEVEL_INFO, 'EVENT MANAGER: Keyboard handling deactivated', True)
-
-    def setKeyHandling(self, enable):
-        """Enables or disables keyboard handling.
-
-        Arguments:
-        - enable: if True, activate keyboard handling; if False, deactivate.
-        """
-        if enable:
-            self._activateKeyHandling()
-        else:
-            self._deactivateKeyHandling()
 
     def deactivate(self):
         """Called when this event manager is deactivated."""
@@ -636,7 +652,7 @@ class EventManager:
                 # To decrease the likelihood that the popup will be destroyed before we
                 # have its contents.
                 asyncMode = False
-            script = _scriptManager.get_script(AXObject.get_application(e.source), e.source)
+            script = cthulhu.cthulhuApp.scriptManager.get_script(AXObject.get_application(e.source), e.source)
             script.eventCache[e.type] = (e, time.time())
 
         self._addToQueue(e, asyncMode)
@@ -658,8 +674,8 @@ class EventManager:
         if not self._isNoFocus():
             return False
 
-        defaultScript = _scriptManager.get_default_script()
-        _scriptManager.set_active_script(defaultScript, 'No focus')
+        defaultScript = cthulhu.cthulhuApp.scriptManager.get_default_script()
+        cthulhu.cthulhuApp.scriptManager.set_active_script(defaultScript, 'No focus')
         defaultScript.idleMessage()
         return False
 
@@ -827,7 +843,7 @@ class EventManager:
         """Returns the script associated with event."""
 
         if event.type.startswith("mouse:"):
-            return _scriptManager.get_script_for_mouse_button_event(event)
+            return cthulhu.cthulhuApp.scriptManager.get_script_for_mouse_button_event(event)
 
         script = None
         app = AXObject.get_application(event.source)
@@ -856,7 +872,7 @@ class EventManager:
         tokens = ["EVENT MANAGER: Getting script for", app, "check:", check]
         debug.printTokens(debug.LEVEL_INFO, tokens, True)
 
-        script = _scriptManager.get_script(app, event.source, sanity_check=check)
+        script = cthulhu.cthulhuApp.scriptManager.get_script(app, event.source, sanity_check=check)
         tokens = ["EVENT MANAGER: Script is ", script]
         debug.printTokens(debug.LEVEL_INFO, tokens, True)
         return script
@@ -1062,14 +1078,14 @@ class EventManager:
 
         if eType.startswith("object:children-changed:remove") \
            and event.source == AXUtilities.get_desktop():
-            _scriptManager.reclaim_scripts()
+            cthulhu.cthulhuApp.scriptManager.reclaim_scripts()
             return
 
         if eType.startswith("window:") and not eType.endswith("create"):
-            _scriptManager.reclaim_scripts()
+            cthulhu.cthulhuApp.scriptManager.reclaim_scripts()
         elif eType.startswith("object:state-changed:active") \
            and AXUtilities.is_frame(event.source):
-            _scriptManager.reclaim_scripts()
+            cthulhu.cthulhuApp.scriptManager.reclaim_scripts()
 
         if AXObject.is_dead(event.source) or AXUtilities.is_defunct(event.source):
             tokens = ["EVENT MANAGER: Ignoring defunct object:", event.source]
@@ -1081,7 +1097,7 @@ class EventManager:
                 debug.printMessage(debug.LEVEL_INFO, msg, True)
                 cthulhu_state.locusOfFocus = None
                 cthulhu_state.activeWindow = None
-                _scriptManager.set_active_script(None, "Active window is dead or defunct")
+                cthulhu.cthulhuApp.scriptManager.set_active_script(None, "Active window is dead or defunct")
             return
 
         if AXUtilities.is_iconified(event.source):
@@ -1125,7 +1141,7 @@ class EventManager:
 
         if setNewActiveScript:
             try:
-                _scriptManager.set_active_script(script, reason)
+                cthulhu.cthulhuApp.scriptManager.set_active_script(script, reason)
             except Exception as error:
                 tokens = ["EVENT MANAGER: Exception setting active script for",
                           event.source, ":", error]
@@ -1165,7 +1181,10 @@ class EventManager:
         else:
             return False
 
-_manager = EventManager()
+_manager = None
 
 def getManager():
+    global _manager
+    if _manager is None:
+        _manager = cthulhu.cthulhuApp.eventManager
     return _manager

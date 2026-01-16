@@ -49,6 +49,7 @@ import gi
 gi.require_version("Atspi", "2.0")
 from gi.repository import Atspi
 
+from . import cthulhu  # Need access to cthulhuApp
 from . import ax_event_synthesizer
 from . import action_presenter
 from . import braille_generator
@@ -78,9 +79,7 @@ from . import tutorialgenerator
 from . import where_am_i_presenter
 from .ax_object import AXObject
 
-_eventManager = event_manager.getManager()
-_scriptManager = script_manager.get_manager()
-_settingsManager = settings_manager.getManager()
+# Old global variables removed - scripts now access via cthulhuApp or self._app
 
 class Script:
     """The specific focus tracking scripts for applications.
@@ -276,7 +275,7 @@ class Script:
     def getStructuralNavigation(self):
         """Returns the 'structural navigation' class for this script."""
         types = self.getEnabledStructuralNavigationTypes()
-        enable = _settingsManager.getSetting('structuralNavigationEnabled')
+        enable = cthulhu.cthulhuApp.settingsManager.getSetting('structuralNavigationEnabled')
         return structural_navigation.StructuralNavigation(self, types, enable)
 
     def getLiveRegionManager(self):
@@ -350,7 +349,7 @@ class Script:
         - script: the script.
         """
 
-        _eventManager.registerScriptListeners(self)
+        cthulhu.cthulhuApp.eventManager.registerScriptListeners(self)
 
     def deregisterEventListeners(self):
         """Tells the event manager to stop listening for all the event types
@@ -360,7 +359,7 @@ class Script:
         - script: the script.
         """
 
-        _eventManager.deregisterScriptListeners(self)
+        cthulhu.cthulhuApp.eventManager.deregisterScriptListeners(self)
 
     def processObjectEvent(self, event):
         """Processes all AT-SPI object events of interest to this
@@ -497,33 +496,16 @@ class Script:
         Returns True if the event is of interest.
         """
 
-        user_bindings = None
-        user_bindings_map = settings.keyBindingsMap
-        if self.__module__ in user_bindings_map:
-            user_bindings = user_bindings_map[self.__module__]
-        elif "default" in user_bindings_map:
-            user_bindings = user_bindings_map["default"]
-
         consumes = False
         self._lastCommandWasStructNav = False
-        if user_bindings:
-            handler = user_bindings.getInputHandler(keyboardEvent)
-            if handler \
-                 and handler.function in self.structuralNavigation.functions:
-                consumes = self.useStructuralNavigationModel()
-                if consumes:
-                    self._lastCommandWasStructNav = True
-            else:
-                consumes = handler is not None
-        if not consumes:
-            handler = self.keyBindings.getInputHandler(keyboardEvent)
-            if handler \
-                 and handler.function in self.structuralNavigation.functions:
-                consumes = self.useStructuralNavigationModel()
-                if consumes:
-                    self._lastCommandWasStructNav = True
-            else:
-                consumes = handler is not None
+        handler = self.keyBindings.getInputHandler(keyboardEvent)
+        if handler \
+             and handler.function in self.structuralNavigation.functions:
+            consumes = self.useStructuralNavigationModel()
+            if consumes:
+                self._lastCommandWasStructNav = True
+        else:
+            consumes = handler is not None
         return consumes
 
     def consumesBrailleEvent(self, brailleEvent):

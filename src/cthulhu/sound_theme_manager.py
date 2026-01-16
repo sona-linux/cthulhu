@@ -41,11 +41,8 @@ from gi.repository import GLib
 from gi.repository import Atspi
 
 from . import debug
-from . import settings_manager
 from . import sound
 from .sound_generator import Icon
-
-_settingsManager = settings_manager.getManager()
 
 # Sound event constants - add new events here for easy extensibility
 SOUND_FOCUS_MODE = "focus_mode"
@@ -84,18 +81,8 @@ THEME_NONE = "none"
 class SoundThemeManager:
     """Manages sound themes for Cthulhu."""
 
-    _instance = None
-
-    def __new__(cls):
-        if cls._instance is None:
-            cls._instance = super().__new__(cls)
-            cls._instance._initialized = False
-        return cls._instance
-
-    def __init__(self):
-        if self._initialized:
-            return
-        self._initialized = True
+    def __init__(self, app):
+        self.app = app
         self._systemSoundsDir = None
         self._userSoundsDir = None
 
@@ -283,7 +270,7 @@ class SoundThemeManager:
 
     def getRoleSoundIcon(self, role, themeName=None):
         """Return an Icon for the role sound from the current theme, if any."""
-        themeName = themeName or _settingsManager.getSetting('soundTheme') or 'default'
+        themeName = themeName or self.app.getSettingsManager().getSetting('soundTheme') or 'default'
         if themeName == THEME_NONE:
             return None
 
@@ -296,7 +283,7 @@ class SoundThemeManager:
 
     def getRoleStateSoundIcon(self, role, stateKey, themeName=None):
         """Return an Icon for the role/state sound from the current theme, if any."""
-        themeName = themeName or _settingsManager.getSetting('soundTheme') or 'default'
+        themeName = themeName or self.app.getSettingsManager().getSetting('soundTheme') or 'default'
         if themeName == THEME_NONE:
             return None
 
@@ -320,10 +307,10 @@ class SoundThemeManager:
         Returns:
             True if sound was played, False otherwise
         """
-        if requireSoundSetting and not _settingsManager.getSetting('enableSound'):
+        if requireSoundSetting and not self.app.getSettingsManager().getSetting('enableSound'):
             return False
 
-        themeName = _settingsManager.getSetting('soundTheme')
+        themeName = self.app.getSettingsManager().getSetting('soundTheme')
         if not themeName:
             themeName = 'default'
 
@@ -398,13 +385,14 @@ class SoundThemeManager:
             requireSoundSetting=True
         )
 
-
 _manager = None
-
-
 def getManager():
-    """Get the singleton SoundThemeManager instance."""
+    """Returns the Sound Theme Manager"""
+
     global _manager
     if _manager is None:
-        _manager = SoundThemeManager()
+        from . import cthulhu
+        _manager = SoundThemeManager(cthulhu.cthulhuApp)
     return _manager
+
+

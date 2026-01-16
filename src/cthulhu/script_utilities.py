@@ -73,7 +73,7 @@ from .ax_value import AXValue
 from .ax_utilities import AXUtilities
 from .ax_utilities_relation import AXUtilitiesRelation
 
-_settingsManager = settings_manager.getManager()
+_settingsManager = None  # Removed - use cthulhu.cthulhuApp.settingsManager
 
 # Try to import sound system for indentation beeps
 try:
@@ -1017,9 +1017,9 @@ class Utilities:
         return True
 
     def isProgressBarUpdate(self, obj):
-        if not _settingsManager.getSetting('speakProgressBarUpdates') \
-           and not _settingsManager.getSetting('brailleProgressBarUpdates') \
-           and not _settingsManager.getSetting('beepProgressBarUpdates'):
+        if not cthulhu.cthulhuApp.settingsManager.getSetting('speakProgressBarUpdates') \
+           and not cthulhu.cthulhuApp.settingsManager.getSetting('brailleProgressBarUpdates') \
+           and not cthulhu.cthulhuApp.settingsManager.getSetting('beepProgressBarUpdates'):
             return False, "Updates not enabled"
 
         if not self.isProgressBar(obj):
@@ -1028,11 +1028,11 @@ class Utilities:
         if self.hasNoSize(obj):
             return False, "Has no size"
 
-        if _settingsManager.getSetting('ignoreStatusBarProgressBars'):
+        if cthulhu.cthulhuApp.settingsManager.getSetting('ignoreStatusBarProgressBars'):
             if AXObject.find_ancestor(obj, AXUtilities.is_status_bar):
                 return False, "Is status bar descendant"
 
-        verbosity = _settingsManager.getSetting('progressBarVerbosity')
+        verbosity = cthulhu.cthulhuApp.settingsManager.getSetting('progressBarVerbosity')
         if verbosity == settings.PROGRESS_BAR_ALL:
             return True, "Verbosity is all"
 
@@ -1220,12 +1220,12 @@ class Utilities:
             return False
 
         if not self.getDocumentForObject(table):
-            return _settingsManager.getSetting('readFullRowInGUITable')
+            return cthulhu.cthulhuApp.settingsManager.getSetting('readFullRowInGUITable')
 
         if self.isSpreadSheetTable(table):
-            return _settingsManager.getSetting('readFullRowInSpreadSheet')
+            return cthulhu.cthulhuApp.settingsManager.getSetting('readFullRowInSpreadSheet')
 
-        return _settingsManager.getSetting('readFullRowInDocumentTable')
+        return cthulhu.cthulhuApp.settingsManager.getSetting('readFullRowInDocumentTable')
 
     def isSorted(self, obj):
         return False
@@ -2958,7 +2958,7 @@ class Utilities:
         # If the user has set their punctuation level to All, then the synthesizer will
         # do the work for us. If the user has set their punctuation level to None, then
         # they really don't want punctuation and we mustn't override that.
-        style = _settingsManager.getSetting("verbalizePunctuationStyle")
+        style = cthulhu.cthulhuApp.settingsManager.getSetting("verbalizePunctuationStyle")
         if style in [settings.PUNCTUATION_STYLE_ALL, settings.PUNCTUATION_STYLE_NONE]:
             return False
 
@@ -3202,15 +3202,15 @@ class Utilities:
         return changed, previousColumns
 
     def _indentation_enabled(self):
-        if _settingsManager.getSetting('onlySpeakDisplayedText'):
+        if cthulhu.cthulhuApp.settingsManager.getSetting('onlySpeakDisplayedText'):
             return False
-        return _settingsManager.getSetting('enableIndentation')
+        return cthulhu.cthulhuApp.settingsManager.getSetting('enableIndentation')
 
     def _indentation_speech_enabled(self):
         if not self._indentation_enabled():
             return False
 
-        presentationMode = _settingsManager.getSetting('indentationPresentationMode') \
+        presentationMode = cthulhu.cthulhuApp.settingsManager.getSetting('indentationPresentationMode') \
             or settings.indentationPresentationMode
         return presentationMode in (
             settings.INDENTATION_PRESENTATION_SPEECH,
@@ -3221,7 +3221,7 @@ class Utilities:
         if not self._indentation_enabled():
             return False
 
-        presentationMode = _settingsManager.getSetting('indentationPresentationMode') \
+        presentationMode = cthulhu.cthulhuApp.settingsManager.getSetting('indentationPresentationMode') \
             or settings.indentationPresentationMode
         return presentationMode in (
             settings.INDENTATION_PRESENTATION_BEEPS,
@@ -3265,7 +3265,7 @@ class Utilities:
     def get_indentation_presentation(self, line, obj=None):
         data = self._get_indentation_data(line)
         hasIndentation = bool(data["indentation"])
-        presentationMode = _settingsManager.getSetting('indentationPresentationMode') \
+        presentationMode = cthulhu.cthulhuApp.settingsManager.getSetting('indentationPresentationMode') \
             or settings.indentationPresentationMode
         indentDebug = data["indentation"].replace("\t", "\\t").replace(" ", ".")
 
@@ -5075,10 +5075,10 @@ class Utilities:
             return False
 
         if AXUtilities.is_password_text(event.source):
-            return _settingsManager.getSetting("enableKeyEcho")
+            return cthulhu.cthulhuApp.settingsManager.getSetting("enableKeyEcho")
 
         if len(event.any_data.strip()) == 1:
-            return _settingsManager.getSetting("enableEchoByCharacter")
+            return cthulhu.cthulhuApp.settingsManager.getSetting("enableEchoByCharacter")
 
         return False
 
@@ -5333,7 +5333,7 @@ class Utilities:
                     child = self.findChildAtOffset(obj, newEnd - 1)
                     self.handleTextSelectionChange(child, False)
 
-        speakMessage = speakMessage and not _settingsManager.getSetting('onlySpeakDisplayedText')
+        speakMessage = speakMessage and not cthulhu.cthulhuApp.settingsManager.getSetting('onlySpeakDisplayedText')
         for start, end, message in changes:
             string = AXText.get_substring(obj, start, end)
             endsWithChild = string.endswith(self.EMBEDDED_OBJECT_CHARACTER)
@@ -5360,7 +5360,7 @@ class Utilities:
     def _speakTextSelectionState(self, nSelections):
         """Hacky and to-be-obsoleted method."""
 
-        if _settingsManager.getSetting('onlySpeakDisplayedText'):
+        if cthulhu.cthulhuApp.settingsManager.getSetting('onlySpeakDisplayedText'):
             return False
 
         eventStr, mods = self.lastKeyAndModifiers()

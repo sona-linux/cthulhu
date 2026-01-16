@@ -34,51 +34,42 @@ __license__   = "LGPL"
 
 import copy
 import importlib
+import json
 import os
 from gi.repository import Gio, GLib
 
 from . import debug
 from . import cthulhu_i18n
-from . import script_manager
 from . import settings
 from . import pronunciation_dict
 from .acss import ACSS
 from .ax_object import AXObject
 from .keybindings import KeyBinding
 
-try:
-    _proxy = Gio.DBusProxy.new_for_bus_sync(
-        Gio.BusType.SESSION,
-        Gio.DBusProxyFlags.NONE,
-        None,
-        'org.a11y.Bus',
-        '/org/a11y/bus',
-        'org.freedesktop.DBus.Properties',
-        None)
-except Exception:
-    _proxy = None
-
-_scriptManager = script_manager.get_manager()
+# Removed global cthulhuApp.scriptManager declaration.
+# Note: Do not import cthulhu module here to avoid circular import
 
 class SettingsManager(object):
     """Settings backend manager. This class manages cthulhu user's settings
     using different backends"""
-    _instance = None
 
-    def __new__(cls, *args, **kwargs):
-        if '__instance' not in vars(cls):
-            cls.__instance = object.__new__(cls, *args, **kwargs)
-        return cls.__instance
-
-    def __init__(self, backend='json'):
-        """Initialize a SettingsManager Object.
-        If backend isn't defined then uses default backend, in this
-        case json-backend.
-        backend parameter can use the follow values:
-        backend='json'
-        """
+    def __init__(self, app, backend='json'): # Modified signature
 
         debug.printMessage(debug.LEVEL_INFO, 'SETTINGS MANAGER: Initializing', True)
+        self.app = app # Store app instance
+        
+        # Move _proxy initialization here
+        try:
+            self._proxy = Gio.DBusProxy.new_for_bus_sync(
+                Gio.BusType.SESSION,
+                Gio.DBusProxyFlags.NONE,
+                None,
+                'org.a11y.Bus',
+                '/org/a11y/bus',
+                'org.freedesktop.DBus.Properties',
+                None)
+        except Exception:
+            self._proxy = None
 
         self.backendModule = None
         self._backend = None
@@ -238,6 +229,64 @@ class SettingsManager(object):
             except Exception:
                 pass
             self.defaultGeneral[key] = value
+        default_active_plugins = copy.deepcopy(self.defaultGeneral.get("activePlugins"))
+        overrides = self._load_default_general_overrides()
+        if overrides:
+            for key, value in overrides.items():
+                if key not in self.defaultGeneral:
+                    continue
+                if key == "activePlugins":
+                    continue
+                self.defaultGeneral[key] = value
+        if default_active_plugins is not None:
+            self.defaultGeneral["activePlugins"] = default_active_plugins
+
+    def _load_default_general_overrides(self):
+        if not self._prefsDir:
+            return {}
+
+        settings_path = os.path.join(self._prefsDir, "user-settings.conf")
+        if not os.path.exists(settings_path):
+            return {}
+
+        try:
+            with open(settings_path, "r", encoding="utf-8") as settings_file:
+                prefs = json.load(settings_file)
+        except Exception as error:
+            msg = f"SETTINGS MANAGER: Unable to read default settings from {settings_path}: {error}"
+            debug.printMessage(debug.LEVEL_WARNING, msg, True)
+            return {}
+
+        general = prefs.get("general")
+        if not isinstance(general, dict):
+            return {}
+
+        if hasattr(self._backend, "_migrateSettings"):
+            try:
+                general = self._backend._migrateSettings(dict(general))
+            except Exception as error:
+                msg = f"SETTINGS MANAGER: Unable to migrate default settings: {error}"
+                debug.printMessage(debug.LEVEL_WARNING, msg, True)
+                general = dict(general)
+        else:
+            general = dict(general)
+
+        voices = general.get("voices")
+        if isinstance(voices, dict):
+            converted_voices = {}
+            for voice_type, voice_def in voices.items():
+                try:
+                    converted_voices[voice_type] = ACSS(voice_def)
+                except Exception:
+                    converted_voices[voice_type] = voice_def
+            general["voices"] = converted_voices
+
+        return general
+
+    def getDefaultSetting(self, settingName):
+        if settingName in self.defaultGeneral:
+            return self.defaultGeneral.get(settingName)
+        return getattr(settings, settingName, None)
 
     def _getCustomizedSettings(self):
         if self._customizationCompleted:
@@ -372,11 +421,11 @@ class SettingsManager(object):
         debug.printMessage(debug.LEVEL_INFO, msg, True)
 
         msg = 'SETTINGS MANAGER: Accessibility enabled: '
-        if not _proxy:
+        if not self._proxy:
             rv = False
             msg += 'Error (no proxy)'
         else:
-            rv = _proxy.Get('(ss)', 'org.a11y.Status', 'IsEnabled')
+            rv = self._proxy.Get('(ss)', 'org.a11y.Status', 'IsEnabled')
             msg += str(rv)
 
         debug.printMessage(debug.LEVEL_INFO, msg, True)
@@ -386,13 +435,13 @@ class SettingsManager(object):
         msg = f'SETTINGS MANAGER: Attempting to set accessibility to {enable}.'
         debug.printMessage(debug.LEVEL_INFO, msg, True)
 
-        if not _proxy:
+        if not self._proxy:
             msg = 'SETTINGS MANAGER: Error (no proxy)'
             debug.printMessage(debug.LEVEL_INFO, msg, True)
             return False
 
         vEnable = GLib.Variant('b', enable)
-        _proxy.Set('(ssv)', 'org.a11y.Status', 'IsEnabled', vEnable)
+        self._proxy.Set('(ssv)', 'org.a11y.Status', 'IsEnabled', vEnable)
 
         msg = f'SETTINGS MANAGER: Finished setting accessibility to {enable}.'
         debug.printMessage(debug.LEVEL_INFO, msg, True)
@@ -404,11 +453,11 @@ class SettingsManager(object):
 
         msg = 'SETTINGS MANAGER: Is screen reader service enabled? '
 
-        if not _proxy:
+        if not self._proxy:
             rv = False
             msg += 'Error (no proxy)'
         else:
-            rv = _proxy.Get('(ss)', 'org.a11y.Status', 'ScreenReaderEnabled')
+            rv = self._proxy.Get('(ss)', 'org.a11y.Status', 'ScreenReaderEnabled')
             msg += str(rv)
 
         debug.printMessage(debug.LEVEL_INFO, msg, True)
@@ -695,7 +744,24 @@ class SettingsManager(object):
         self._setPronunciationsRuntime(self.pronunciations)
         script.keyBindings = self.overrideKeyBindings(script, script.getKeyBindings())
 
-_manager = SettingsManager()
+_managerInstance = None
 
 def getManager():
-    return _manager
+    """Get the settings manager instance. Compatibility function.
+
+    This function provides backward compatibility for existing code that uses
+    settings_manager.getManager(). Returns None during initial import phase,
+    and the actual instance once cthulhuApp is initialized.
+
+    Code should check for None or call this lazily when actually needed.
+    """
+    global _managerInstance
+    if _managerInstance is None:
+        try:
+            from . import cthulhu
+            _managerInstance = cthulhu.cthulhuApp.settingsManager
+        except (ImportError, AttributeError):
+            # During import phase, cthulhuApp may not exist yet
+            pass
+    return _managerInstance
+

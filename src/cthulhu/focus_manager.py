@@ -74,7 +74,8 @@ SAY_ALL = "say-all"
 class FocusManager:
     """Manages the focused object, window, etc."""
 
-    def __init__(self) -> None:
+    def __init__(self, app) -> None: # Added app argument
+        self.app = app # Store app instance
         self._window: Optional[Atspi.Accessible] = cthulhu_state.activeWindow
         self._focus: Optional[Atspi.Accessible] = cthulhu_state.locusOfFocus
         self._object_of_interest: Optional[Atspi.Accessible] = cthulhu_state.objOfInterest
@@ -286,11 +287,11 @@ class FocusManager:
         _get_ax_utilities().save_object_info_for_events(obj)
 
         # TODO - JD: Consider always updating the active script here.
-        script = script_manager.get_manager().get_active_script()
+        script = self.app.scriptManager.get_active_script()
         if event and (script and not script.app):
             app = _get_ax_utilities().get_application(event.source)
-            script = script_manager.get_manager().get_script(app, event.source)
-            script_manager.get_manager().set_active_script(script, "Setting locus of focus")
+            script = self.app.scriptManager.get_script(app, event.source)
+            self.app.scriptManager.set_active_script(script, "Setting locus of focus")
 
         old_focus = self._focus
         if AXObject.is_dead(old_focus):
@@ -383,8 +384,8 @@ class FocusManager:
                 self.set_locus_of_focus(None, self._window, notify_script=True)
 
         app = _get_ax_utilities().get_application(self._focus)
-        script = script_manager.get_manager().get_script(app, self._focus)
-        script_manager.get_manager().set_active_script(script, "Setting active window")
+        script = self.app.scriptManager.get_script(app, self._focus)
+        self.app.scriptManager.set_active_script(script, "Setting active window")
 
     @dbus_service.command
     def toggle_presentation_mode(
@@ -434,7 +435,7 @@ class FocusManager:
     def get_in_layout_mode(self) -> bool:
         """Returns True if layout mode (as opposed to object mode) is active (web content only)."""
 
-        if script := script_manager.get_manager().get_active_script():
+        if script := self.app.scriptManager.get_active_script():
             return script.in_layout_mode()
         return False
 
@@ -442,7 +443,7 @@ class FocusManager:
     def get_in_focus_mode(self) -> bool:
         """Returns True if focus mode is active (web content only)."""
 
-        if script := script_manager.get_manager().get_active_script():
+        if script := self.app.scriptManager.get_active_script():
             return script.in_focus_mode()
         return False
 
@@ -450,7 +451,7 @@ class FocusManager:
     def get_focus_mode_is_sticky(self) -> bool:
         """Returns True if focus mode is active and 'sticky' (web content only)."""
 
-        if script := script_manager.get_manager().get_active_script():
+        if script := self.app.scriptManager.get_active_script():
             return script.focus_mode_is_sticky()
         return False
 
@@ -458,12 +459,17 @@ class FocusManager:
     def get_browse_mode_is_sticky(self) -> bool:
         """Returns True if browse mode is active and 'sticky' (web content only)."""
 
-        if script := script_manager.get_manager().get_active_script():
+        if script := self.app.scriptManager.get_active_script():
             return script.browse_mode_is_sticky()
         return False
 
-_manager: FocusManager = FocusManager()
+_manager = None
+def get_manager():
+    """Returns the Focus Manager"""
 
-def get_manager() -> FocusManager:
-    """Returns the focus manager singleton."""
+    global _manager
+    if _manager is None:
+        from . import cthulhu
+        _manager = FocusManager(cthulhu.cthulhuApp)
     return _manager
+

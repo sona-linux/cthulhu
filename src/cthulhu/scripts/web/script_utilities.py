@@ -58,8 +58,8 @@ from cthulhu.ax_utilities import AXUtilities
 from cthulhu.ax_utilities_relation import AXUtilitiesRelation
 from cthulhu import speech_and_verbosity_manager
 
-_scriptManager = script_manager.get_manager()
-_settingsManager = settings_manager.getManager()
+_scriptManager = None  # Removed - use cthulhu.cthulhuApp.scriptManager
+_settingsManager = None  # Removed - use cthulhu.cthulhuApp.settingsManager
 
 
 class Utilities(script_utilities.Utilities):
@@ -284,7 +284,7 @@ class Utilities(script_utilities.Utilities):
 
         # TODO - JD: Is this exception handling still needed?
         try:
-            script = _scriptManager.get_script(app, cthulhu_state.activeWindow)
+            script = cthulhu.cthulhuApp.scriptManager.get_script(app, cthulhu_state.activeWindow)
             tokens = ["WEB: Script for active Window is", script]
             debug.printTokens(debug.LEVEL_INFO, tokens, True)
         except Exception:
@@ -1759,7 +1759,7 @@ class Utilities(script_utilities.Utilities):
                 return self._currentLineContents
 
         if layoutMode is None:
-            layoutMode = _settingsManager.getSetting('layoutMode') or self._script.inFocusMode()
+            layoutMode = cthulhu.cthulhuApp.settingsManager.getSetting('layoutMode') or self._script.inFocusMode()
 
         objects = []
         if offset > 0 and self.treatAsEndOfLine(obj, offset):
@@ -5427,13 +5427,13 @@ class Utilities(script_utilities.Utilities):
         return None
 
     def handleAsLiveRegion(self, event):
-        if not _settingsManager.getSetting('inferLiveRegions'):
+        if not cthulhu.cthulhuApp.settingsManager.getSetting('inferLiveRegions'):
             return False
 
         if not self.isLiveRegion(event.source):
             return False
 
-        if not _settingsManager.getSetting('presentLiveRegionFromInactiveTab') \
+        if not cthulhu.cthulhuApp.settingsManager.getSetting('presentLiveRegionFromInactiveTab') \
            and self.getTopLevelDocumentForObject(event.source) != self.activeDocument():
             msg = "WEB: Live region source is not in active tab."
             debug.printMessage(debug.LEVEL_INFO, msg, True)

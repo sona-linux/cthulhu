@@ -19,11 +19,12 @@ gi.require_version('Gtk', '3.0')
 from gi.repository import Gtk, Gdk, Pango
 
 from cthulhu.plugin import Plugin, cthulhu_hookimpl
+from cthulhu import cthulhu
 from cthulhu import debug
 from cthulhu import settings_manager
 
 logger = logging.getLogger(__name__)
-_settingsManager = settings_manager.getManager()
+_settingsManager = None  # Removed - use cthulhu.cthulhuApp.settingsManager
 
 
 class PluginManager(Plugin):
@@ -225,7 +226,7 @@ class PluginManager(Plugin):
             available_plugins = self._discover_plugins()
             
             # Get currently active plugins
-            active_plugins = _settingsManager.getSetting('activePlugins') or []
+            active_plugins = cthulhu.cthulhuApp.settingsManager.getSetting('activePlugins') or []
             
             debug.printMessage(debug.LEVEL_INFO, f"PluginManager: Found {len(available_plugins)} plugins", True)
             
@@ -449,7 +450,7 @@ class PluginManager(Plugin):
             debug.printMessage(debug.LEVEL_INFO, f"PluginManager: Plugin {plugin_name} toggled to {'active' if is_active else 'inactive'}", True)
 
             # Get current active plugins
-            active_plugins = _settingsManager.getSetting('activePlugins') or []
+            active_plugins = cthulhu.cthulhuApp.settingsManager.getSetting('activePlugins') or []
             active_plugins = list(active_plugins)
 
             if is_active and plugin_name not in active_plugins:
@@ -457,31 +458,31 @@ class PluginManager(Plugin):
             elif not is_active and plugin_name in active_plugins:
                 active_plugins.remove(plugin_name)
 
-            _settingsManager.setSetting('activePlugins', active_plugins)
-            if hasattr(_settingsManager, "general") and isinstance(_settingsManager.general, dict):
-                _settingsManager.general['activePlugins'] = active_plugins
+            cthulhu.cthulhuApp.settingsManager.setSetting('activePlugins', active_plugins)
+            if hasattr(cthulhu.cthulhuApp.settingsManager, "general") and isinstance(cthulhu.cthulhuApp.settingsManager.general, dict):
+                cthulhu.cthulhuApp.settingsManager.general['activePlugins'] = active_plugins
 
             try:
-                active_profile = _settingsManager.getSetting('activeProfile')
+                active_profile = cthulhu.cthulhuApp.settingsManager.getSetting('activeProfile')
                 if isinstance(active_profile, (list, tuple)) and len(active_profile) > 1:
                     profile_name = active_profile[1]
                 else:
-                    profile_name = _settingsManager.profile or 'default'
+                    profile_name = cthulhu.cthulhuApp.settingsManager.profile or 'default'
 
-                current_general = _settingsManager.getGeneralSettings(profile_name) or {}
+                current_general = cthulhu.cthulhuApp.settingsManager.getGeneralSettings(profile_name) or {}
                 current_general['activePlugins'] = active_plugins
 
-                _settingsManager.profile = profile_name
-                _settingsManager._setProfileGeneral(current_general)
+                cthulhu.cthulhuApp.settingsManager.profile = profile_name
+                cthulhu.cthulhuApp.settingsManager._setProfileGeneral(current_general)
 
-                pronunciations = _settingsManager.getPronunciations(profile_name) or {}
-                keybindings = _settingsManager.getKeybindings(profile_name) or {}
+                pronunciations = cthulhu.cthulhuApp.settingsManager.getPronunciations(profile_name) or {}
+                keybindings = cthulhu.cthulhuApp.settingsManager.getKeybindings(profile_name) or {}
 
-                backend = _settingsManager._backend
+                backend = cthulhu.cthulhuApp.settingsManager._backend
                 if backend:
                     backend.saveProfileSettings(
                         profile_name,
-                        _settingsManager.profileGeneral,
+                        cthulhu.cthulhuApp.settingsManager.profileGeneral,
                         pronunciations,
                         keybindings
                     )

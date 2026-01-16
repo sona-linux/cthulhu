@@ -80,7 +80,15 @@ def _formatExceptionInfo(maxTBlevel=5):
 #
 METHOD_PREFIX = "_generate"
 
-_settingsManager = settings_manager.getManager()
+# Lazy initialization to avoid circular imports
+_settingsManager = None
+
+def _ensureSettingsManager():
+    """Ensure settings manager is initialized."""
+    global _settingsManager
+    if _settingsManager is None:
+        from . import cthulhu
+        _settingsManager = cthulhu.cthulhu.cthulhuApp.settingsManager
 
 class Generator:
     """Takes accessible objects and generates a presentation for those
@@ -1237,7 +1245,8 @@ class Generator:
         return []
 
     def _getProgressBarUpdateInterval(self):
-        return int(_settingsManager.getSetting('progressBarUpdateInterval'))
+        _ensureSettingsManager()
+        return int(cthulhu.cthulhuApp.settingsManager.getSetting('progressBarUpdateInterval'))
 
     def _shouldPresentProgressBarUpdate(self, obj, **args):
         percent = self._script.utilities.getValueAsPercent(obj)

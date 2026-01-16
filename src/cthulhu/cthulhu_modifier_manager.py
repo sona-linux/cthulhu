@@ -218,8 +218,12 @@ class CthulhuModifierManager:
         debug.printMessage(debug.LEVEL_INFO, msg, True)
         GLib.timeout_add(1, toggle, keyboardEvent.modifiers, modifier)
 
-_manager = CthulhuModifierManager()
-
+_manager = None
 def getManager():
-    """Returns the CthulhuModifierManager singleton."""
+    """Returns the Cthulhu Modifier Manager"""
+
+    global _manager
+    if _manager is None:
+        _manager = CthulhuModifierManager()
     return _manager
+

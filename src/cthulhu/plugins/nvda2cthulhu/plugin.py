@@ -128,7 +128,8 @@ class Nvda2Cthulhu(Plugin):
             self.toggle_translation,
             "NVDA to Cthulhu translation",
             "kb:cthulhu+control+shift+t",
-            learnModeEnabled=True
+            learnModeEnabled=True,
+            globalBinding=True
         )
         if not self._dependencies_available():
             self._present_message("NVDA to Cthulhu missing dependencies: python-msgpack and python-tornado")
@@ -186,6 +187,8 @@ class Nvda2Cthulhu(Plugin):
         return True
 
     def toggle_translation(self, script=None, inputEvent=None):
+        if not self.settingsManager and self.app:
+            self.settingsManager = self.app.getSettingsManager()
         if not self.settingsManager:
             return False
         if not self._translation_command_available():
@@ -342,8 +345,7 @@ class Nvda2Cthulhu(Plugin):
 
     def _present_message(self, message):
         try:
-            scriptManagerApi = self.app.getDynamicApiManager().getAPI('ScriptManager')
-            scriptManager = scriptManagerApi.get_manager()
+            scriptManager = self.app.getScriptManager()
             scriptManager.get_default_script().presentMessage(message, resetStyles=False)
         except Exception:
             logger.info(message)

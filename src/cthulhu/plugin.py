@@ -11,28 +11,11 @@
 import os
 import logging
 
-# Import pluggy for hook specifications
-try:
-    import pluggy
-    cthulhu_hookimpl = pluggy.HookimplMarker("cthulhu")
-    PLUGGY_AVAILABLE = True
-    logging.getLogger(__name__).info("Successfully imported pluggy")
-except ImportError:
-    # Fallback if pluggy is not available
-    def cthulhu_hookimpl(func=None, **kwargs):
-        """Fallback decorator when pluggy is not available.
+import pluggy
 
-        This is a no-op decorator that returns the original function.
-        It allows the code to continue working without pluggy, though
-        plugins will be disabled.
-        """
-        if func is None:
-            return lambda f: f
-        return func
-    PLUGGY_AVAILABLE = False
-    logging.getLogger(__name__).warning("Pluggy not available, plugins will be disabled")
-    import traceback
-    logging.getLogger(__name__).debug(traceback.format_exc())
+# Import pluggy for hook specifications
+cthulhu_hookimpl = pluggy.HookimplMarker("cthulhu")
+
 
 logger = logging.getLogger(__name__)
 
@@ -95,7 +78,7 @@ class Plugin:
         """Return a dict of plugin preferences from the GUI."""
         return {}
 
-    def registerGestureByString(self, function, name, gestureString, learnModeEnabled=True):
+    def registerGestureByString(self, function, name, gestureString, learnModeEnabled=True, globalBinding=True):
         """Register a gesture by string."""
         if self.app:
             api_helper = self.app.getAPIHelper()
@@ -107,6 +90,7 @@ class Plugin:
                     'default', 
                     'cthulhu', 
                     learnModeEnabled, 
+                    globalBinding=globalBinding,
                     contextName=self.module_name
                 )
 

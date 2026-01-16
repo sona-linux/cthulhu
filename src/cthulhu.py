@@ -368,7 +368,7 @@ def main():
     debug.printMessage(debug.LEVEL_INFO, "INFO: Preparing to launch.", True)
 
     from cthulhu import cthulhu
-    manager = cthulhu.getSettingsManager()
+    manager = cthulhu.cthulhuApp.settingsManager
 
     if not manager:
         print(messages.CLI_SETTINGS_MANAGER_ERROR)

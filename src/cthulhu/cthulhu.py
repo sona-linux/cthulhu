@@ -49,7 +49,7 @@ class APIHelper:
         self.app = app
         self._gestureBindings = {}
 
-    def registerGestureByString(self, function, name, gestureString, inputEventType='default', normalizer='cthulhu', learnModeEnabled=True, contextName=None):
+    def registerGestureByString(self, function, name, gestureString, inputEventType='default', normalizer='cthulhu', learnModeEnabled=True, contextName=None, globalBinding=False):
         """Register a gesture by string."""
         import logging
         logger = logging.getLogger(__name__)
@@ -134,9 +134,17 @@ class APIHelper:
                 self._gestureBindings[contextName] = []
             self._gestureBindings[contextName].append(binding)
             logger.info(f"Stored binding in context '{contextName}'")
-    
+
+            if contextName and self.app:
+                try:
+                    plugin_manager = self.app.getPluginSystemManager()
+                except Exception:
+                    plugin_manager = None
+                if plugin_manager:
+                    plugin_manager.add_keybinding(contextName, binding, global_binding=globalBinding)
+
             # Only add to active script if one exists
-            if cthulhu_state.activeScript:
+            if cthulhu_state.activeScript and not globalBinding:
                 logger.info(f"Adding binding to active script: {cthulhu_state.activeScript}")
                 bindings = cthulhu_state.activeScript.getKeyBindings()
                 bindings.add(binding)
@@ -231,6 +239,7 @@ from . import acss
 from . import text_attribute_names
 from . import speechserver
 from . import input_event
+from . import input_event_manager
 from . import pronunciation_dict
 from . import cthulhu_gtkbuilder
 from . import signal_manager
@@ -239,23 +248,7 @@ from . import translation_manager
 from . import resource_manager
 
 
-# Lazy initialization to avoid circular imports
-_eventManager = None
-_scriptManager = None
-_settingsManager = None
-_logger = None
-
-def _ensureManagers():
-    """Ensure managers are initialized (lazy initialization)."""
-    global _eventManager, _scriptManager, _settingsManager, _logger
-    if _eventManager is None:
-        _eventManager = event_manager.getManager()
-    if _scriptManager is None:
-        _scriptManager = script_manager.get_manager()
-    if _settingsManager is None:
-        _settingsManager = settings_manager.getManager()
-    if _logger is None:
-        _logger = logger.getLogger()
+# Old global variables removed - now using cthulhuApp.* instead
 
 def onEnabledChanged(gsetting, key):
     try:
@@ -265,13 +258,6 @@ def onEnabledChanged(gsetting, key):
 
     if key == 'screen-reader-enabled' and not enabled:
         shutdown()
-
-def getSettingsManager():
-    _ensureManagers()
-    return _settingsManager
-
-def getLogger():
-    return _logger
 
 EXIT_CODE_HANG = 50
 
@@ -350,7 +336,7 @@ def _processBrailleEvent(event):
     cthulhu_state.lastInputEvent = event
 
     try:
-        consumed = _eventManager.processBrailleEvent(event)
+        consumed = cthulhuApp.eventManager.processBrailleEvent(event)
     except Exception:
         debug.printException(debug.LEVEL_SEVERE)
 
@@ -375,11 +361,6 @@ def deviceChangeHandler(deviceManager, device):
         debug.printMessage(debug.LEVEL_INFO, msg, True)
         cthulhu_modifier_manager.getManager().refreshCthulhuModifiers("Keyboard change detected.")
 
-def setKeyHandling(new):
-    """Toggle use of the new vs. legacy key handling mode.
-    """
-    _eventManager.setKeyHandling(new)
-
 def loadUserSettings(script=None, inputEvent=None, skipReloadMessage=False):
     """Loads (and reloads) the user settings module, reinitializing
     things such as speech if necessary.
@@ -398,35 +379,35 @@ def loadUserSettings(script=None, inputEvent=None, skipReloadMessage=False):
     speech.shutdown()
     braille.shutdown()
 
-    _scriptManager.deactivate()
+    cthulhuApp.scriptManager.deactivate()
     cthulhuApp.getSignalManager().emitSignal('load-setting-begin')
 
     reloaded = False
     if _userSettings:
-        _profile = _settingsManager.getSetting('activeProfile')[1]
+        _profile = cthulhuApp.settingsManager.getSetting('activeProfile')[1]
         try:
-            _userSettings = _settingsManager.getGeneralSettings(_profile)
-            _settingsManager.setProfile(_profile)
+            _userSettings = cthulhuApp.settingsManager.getGeneralSettings(_profile)
+            cthulhuApp.settingsManager.setProfile(_profile)
             reloaded = True
         except ImportError:
             debug.printException(debug.LEVEL_INFO)
         except Exception:
             debug.printException(debug.LEVEL_SEVERE)
     else:
-        _profile = _settingsManager.profile
+        _profile = cthulhuApp.settingsManager.profile
         try:
-            _userSettings = _settingsManager.getGeneralSettings(_profile)
+            _userSettings = cthulhuApp.settingsManager.getGeneralSettings(_profile)
         except ImportError:
             debug.printException(debug.LEVEL_INFO)
         except Exception:
             debug.printException(debug.LEVEL_SEVERE)
 
     if not script:
-        script = _scriptManager.get_default_script()
+        script = cthulhuApp.scriptManager.get_default_script()
 
-    _settingsManager.loadAppSettings(script)
+    cthulhuApp.settingsManager.loadAppSettings(script)
 
-    if _settingsManager.getSetting('enableSpeech'):
+    if cthulhuApp.settingsManager.getSetting('enableSpeech'):
         msg = 'CTHULHU: About to enable speech'
         debug.printMessage(debug.LEVEL_INFO, msg, True)
         try:
@@ -439,7 +420,7 @@ def loadUserSettings(script=None, inputEvent=None, skipReloadMessage=False):
         msg = 'CTHULHU: Speech is not enabled in settings'
         debug.printMessage(debug.LEVEL_INFO, msg, True)
 
-    if _settingsManager.getSetting('enableBraille'):
+    if cthulhuApp.settingsManager.getSetting('enableBraille'):
         msg = 'CTHULHU: About to enable braille'
         debug.printMessage(debug.LEVEL_INFO, msg, True)
         try:
@@ -453,24 +434,24 @@ def loadUserSettings(script=None, inputEvent=None, skipReloadMessage=False):
         debug.printMessage(debug.LEVEL_INFO, msg, True)
 
 
-    if _settingsManager.getSetting('enableMouseReview'):
+    if cthulhuApp.settingsManager.getSetting('enableMouseReview'):
         mouse_review.getReviewer().activate()
     else:
         mouse_review.getReviewer().deactivate()
 
-    if _settingsManager.getSetting('enableSound'):
+    if cthulhuApp.settingsManager.getSetting('enableSound'):
         player.init()
 
     cthulhu_modifier_manager.getManager().refreshCthulhuModifiers("Loading user settings.")
 
     # Activate core systems FIRST before loading plugins
-    _scriptManager.activate()
-    _eventManager.activate()
+    cthulhuApp.scriptManager.activate()
+    cthulhuApp.eventManager.activate()
 
     cthulhuApp.getSignalManager().emitSignal('load-setting-begin')
 
     # NOW load plugins after script system is ready
-    activePluginsSetting = _settingsManager.getSetting('activePlugins') or []
+    activePluginsSetting = cthulhuApp.settingsManager.getSetting('activePlugins') or []
     debug.printMessage(
         debug.LEVEL_INFO,
         f"CTHULHU: Active plugins defaults: {settings.activePlugins}",
@@ -524,7 +505,7 @@ def showAppPreferencesGUI(script=None, inputEvent=None):
 
     prefs = {}
     for key in settings.userCustomizableSettings:
-        prefs[key] = _settingsManager.getSetting(key)
+        prefs[key] = cthulhuApp.settingsManager.getSetting(key)
 
     script = script or cthulhu_state.activeScript
     _showPreferencesUI(script, prefs)
@@ -538,9 +519,8 @@ def showPreferencesGUI(script=None, inputEvent=None):
     Returns True to indicate the input event has been consumed.
     """
 
-    _ensureManagers()  # Initialize managers if not already done
-    prefs = _settingsManager.getGeneralSettings(_settingsManager.profile)
-    script = _scriptManager.get_default_script()
+    prefs = cthulhuApp.settingsManager.getGeneralSettings(cthulhuApp.settingsManager.profile)
+    script = cthulhuApp.scriptManager.get_default_script()
     _showPreferencesUI(script, prefs)
 
     return True
@@ -548,27 +528,18 @@ def showPreferencesGUI(script=None, inputEvent=None):
 def addKeyGrab(binding):
     """ Add a key grab for the given key binding."""
 
-    if cthulhu_state.device is None:
-        return []
-
-    ret = []
-    for kd in binding.keyDefs():
-        ret.append(cthulhu_state.device.add_key_grab(kd, None))
-    return ret
+    manager = input_event_manager.get_manager()
+    return manager.add_grabs_for_keybinding(binding)
 
 def removeKeyGrab(id):
     """ Remove the key grab for the given key binding."""
 
-    if cthulhu_state.device is None:
-        return
-
-    cthulhu_state.device.remove_key_grab(id)
+    manager = input_event_manager.get_manager()
+    manager.remove_grab_by_id(id)
 
 def mapModifier(keycode):
-    if cthulhu_state.device is None:
-        return
-
-    return cthulhu_state.device.map_modifier(keycode)
+    manager = input_event_manager.get_manager()
+    return manager.map_keycode_to_modifier(keycode)
 
 def quitCthulhu(script=None, inputEvent=None):
     """Quit Cthulhu. Check if the user wants to confirm this action.
@@ -610,7 +581,7 @@ def init():
 
     global _initialized
 
-    if _initialized and _settingsManager.isScreenReaderServiceEnabled():
+    if _initialized and cthulhuApp.settingsManager.isScreenReaderServiceEnabled():
         debug.printMessage(debug.LEVEL_INFO, 'CTHULHU: Already initialized', True)
         return False
 
@@ -622,7 +593,7 @@ def init():
 
     # Activate settings manager before loading user settings
     debug.printMessage(debug.LEVEL_INFO, 'CTHULHU: Activating settings manager', True)
-    _settingsManager.activate()
+    cthulhuApp.settingsManager.activate()
 
     loadUserSettings()
 
@@ -757,8 +728,8 @@ def shutdown(script=None, inputEvent=None):
 
     # Deactivate the event manager first so that it clears its queue and will not
     # accept new events. Then let the script manager unregister script event listeners.
-    _eventManager.deactivate()
-    _scriptManager.deactivate()
+    cthulhuApp.eventManager.deactivate()
+    cthulhuApp.scriptManager.deactivate()
 
     # Shutdown all the other support.
     #
@@ -867,8 +838,8 @@ def main():
     signal.signal(signal.SIGSEGV, crashOnSignal)
 
     debug.printMessage(debug.LEVEL_INFO, "CTHULHU: Enabling accessibility (if needed).", True)
-    if not _settingsManager.isAccessibilityEnabled():
-        _settingsManager.setAccessibility(True)
+    if not cthulhuApp.settingsManager.isAccessibilityEnabled():
+        cthulhuApp.settingsManager.setAccessibility(True)
 
     debug.printMessage(debug.LEVEL_INFO, "CTHULHU: Initializing.", True)
     init()
@@ -887,17 +858,17 @@ def main():
             # setActiveWindow does some corrective work needed thanks to
             # mutter-x11-frames. So retrieve the window just in case.
             window = cthulhu_state.activeWindow
-            script = _scriptManager.get_script(app, window)
-            _scriptManager.set_active_script(script, "Launching.")
+            script = cthulhuApp.scriptManager.get_script(app, window)
+            cthulhuApp.scriptManager.set_active_script(script, "Launching.")
 
             focusedObject = AXUtilities.get_focused_object(window)
             tokens = ["CTHULHU: Focused object is:", focusedObject]
             debug.printTokens(debug.LEVEL_INFO, tokens, True)
             if focusedObject:
                 setLocusOfFocus(None, focusedObject)
-                script = _scriptManager.get_script(
+                script = cthulhuApp.scriptManager.get_script(
                     AXObject.get_application(focusedObject), focusedObject)
-                _scriptManager.set_active_script(script, "Found focused object.")
+                cthulhuApp.scriptManager.set_active_script(script, "Found focused object.")
 
     try:
         msg = "CTHULHU: Starting ATSPI registry."
@@ -919,14 +890,16 @@ class Cthulhu(GObject.Object):
         "setup-inputeventhandlers-completed": (GObject.SignalFlags.RUN_LAST, None, ()), # compat signal for register input event handlers
         "request-cthulhu-preferences": (GObject.SignalFlags.RUN_LAST, None, ()),
         "request-application-preferences": (GObject.SignalFlags.RUN_LAST, None, ()),
+        "active-script-changed": (GObject.SignalFlags.RUN_LAST, None, (GObject.TYPE_PYOBJECT,)), # New signal to indicate active script change
     }
     def __init__(self):
         GObject.Object.__init__(self)
         # add members
         self.resourceManager = resource_manager.ResourceManager(self)
-        self.eventManager = _eventManager
-        self.settingsManager = _settingsManager
-        self.scriptManager = _scriptManager
+        self.settingsManager = settings_manager.SettingsManager(self) # Directly instantiate
+        self.eventManager = event_manager.EventManager(self)         # Directly instantiate
+        self.scriptManager = script_manager.ScriptManager(self)       # Directly instantiate
+        self.logger = logger.Logger()                                 # Directly instantiate
         self.signalManager = signal_manager.SignalManager(self)
         self.dynamicApiManager = dynamic_api_manager.DynamicApiManager(self)
         self.translationManager = translation_manager.TranslationManager(self)
@@ -948,6 +921,8 @@ class Cthulhu(GObject.Object):
         return self.eventManager
     def getSettingsManager(self):
         return self.settingsManager
+    def getScriptManager(self):
+        return self.scriptManager
     def get_scriptManager(self):
         return self.scriptManager
     def getDebugManager(self):
@@ -956,6 +931,12 @@ class Cthulhu(GObject.Object):
         return self.translationManager
     def getResourceManager(self):
         return self.resourceManager
+    def getLogger(self): # New getter for the logger
+        return self.logger
+    def addKeyGrab(self, binding):
+        return addKeyGrab(binding)
+    def removeKeyGrab(self, grab_id):
+        return removeKeyGrab(grab_id)
     def run(self, cacheValues=True):
         return main(cacheValues)
     def stop(self):
@@ -965,10 +946,10 @@ class Cthulhu(GObject.Object):
         # should be removed step by step
         # use clean objects, getters and setters instead
 
-        self.getDynamicApiManager().registerAPI('Logger', _logger)
-        self.getDynamicApiManager().registerAPI('SettingsManager', settings_manager)
-        self.getDynamicApiManager().registerAPI('ScriptManager', script_manager)
-        self.getDynamicApiManager().registerAPI('EventManager', event_manager)
+        self.getDynamicApiManager().registerAPI('Logger', self.logger) # Use instance
+        self.getDynamicApiManager().registerAPI('SettingsManager', self.settingsManager) # Use instance
+        self.getDynamicApiManager().registerAPI('ScriptManager', self.scriptManager) # Use instance
+        self.getDynamicApiManager().registerAPI('EventManager', self.eventManager) # Use instance
         self.getDynamicApiManager().registerAPI('Speech', speech)
         self.getDynamicApiManager().registerAPI('Sound', sound)
         self.getDynamicApiManager().registerAPI('Braille', braille)

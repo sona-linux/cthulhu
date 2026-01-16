@@ -69,7 +69,7 @@ from . import sound_theme_manager
 from . import script_manager
 from .ax_object import AXObject
 
-_settingsManager = settings_manager.getManager()
+_settingsManager = None  # Removed - use cthulhu.cthulhuApp.settingsManager
 
 try:
     import louis
@@ -202,7 +202,7 @@ class CthulhuSetupGUI(cthulhu_gtkbuilder.GtkBuilderWrapper):
         # in case the user played with the sliders.
         #        
         try:
-            voices = _settingsManager.getSetting('voices')
+            voices = cthulhu.cthulhuApp.settingsManager.getSetting('voices')
             defaultVoice = voices[settings.DEFAULT_VOICE]
         except KeyError:
             defaultVoice = {}
@@ -387,7 +387,7 @@ class CthulhuSetupGUI(cthulhu_gtkbuilder.GtkBuilderWrapper):
 
         # TODO - JD: Will this ever be the case??
         self._isInitialSetup = \
-            not os.path.exists(_settingsManager.getPrefsDir())
+            not os.path.exists(cthulhu.cthulhuApp.settingsManager.getPrefsDir())
 
         try:
             self._initPluginsPage()
@@ -1013,7 +1013,7 @@ class CthulhuSetupGUI(cthulhu_gtkbuilder.GtkBuilderWrapper):
         keyBindingsDict = self.getKeyBindingsModelDict(self.keyBindingsModel)
         self.prefsDict.update(self.script.getPreferencesFromGUI())
         self.prefsDict.update(self._get_plugin_preferences_from_gui())
-        _settingsManager.saveSettings(self.script,
+        cthulhu.cthulhuApp.settingsManager.saveSettings(self.script,
                                       self.prefsDict,
                                       pronunciationDict,
                                       keyBindingsDict)
@@ -1628,7 +1628,7 @@ class CthulhuSetupGUI(cthulhu_gtkbuilder.GtkBuilderWrapper):
         #
         # Where * = speechSystems, speechServers, speechLanguages, speechFamilies
         #
-        factories = _settingsManager.getSpeechServerFactories()
+        factories = cthulhu.cthulhuApp.settingsManager.getSpeechServerFactories()
         if len(factories) == 0 or not self.prefsDict.get('enableSpeech', True):
             self.workingFactories = []
             self.speechSystemsChoice = None
@@ -1677,7 +1677,7 @@ class CthulhuSetupGUI(cthulhu_gtkbuilder.GtkBuilderWrapper):
         [attrList, attrDict] = \
            self.script.utilities.stringToKeysAndDict(setAttributes)
         [allAttrList, allAttrDict] = self.script.utilities.stringToKeysAndDict(
-            _settingsManager.getSetting('allTextAttributes'))
+            cthulhu.cthulhuApp.settingsManager.getSetting('allTextAttributes'))
 
         for i in range(0, len(attrList)):
             for path in range(0, len(allAttrList)):
@@ -1714,7 +1714,7 @@ class CthulhuSetupGUI(cthulhu_gtkbuilder.GtkBuilderWrapper):
         [attrList, attrDict] = \
             self.script.utilities.stringToKeysAndDict(setAttributes)
         [allAttrList, allAttrDict] = self.script.utilities.stringToKeysAndDict(
-                _settingsManager.getSetting('allTextAttributes'))
+                cthulhu.cthulhuApp.settingsManager.getSetting('allTextAttributes'))
 
         for i in range(0, len(attrList)):
             for path in range(0, len(allAttrList)):
@@ -1876,7 +1876,7 @@ class CthulhuSetupGUI(cthulhu_gtkbuilder.GtkBuilderWrapper):
         # the known text attributes.
         #
         [allAttrList, allAttrDict] = self.script.utilities.stringToKeysAndDict(
-            _settingsManager.getSetting('allTextAttributes'))
+            cthulhu.cthulhuApp.settingsManager.getSetting('allTextAttributes'))
         for i in range(0, len(allAttrList)):
             thisIter = model.append()
             localizedKey = text_attribute_names.getTextAttributeName(
@@ -1937,14 +1937,14 @@ class CthulhuSetupGUI(cthulhu_gtkbuilder.GtkBuilderWrapper):
         #
         self._setSpokenTextAttributes(
             self.getTextAttributesView,
-            _settingsManager.getSetting('enabledSpokenTextAttributes'),
+            cthulhu.cthulhuApp.settingsManager.getSetting('enabledSpokenTextAttributes'),
             True, True)
 
         # Check all the enabled (brailled) text attributes.
         #
         self._setBrailledTextAttributes(
             self.getTextAttributesView,
-            _settingsManager.getSetting('enabledBrailledTextAttributes'),
+            cthulhu.cthulhuApp.settingsManager.getSetting('enabledBrailledTextAttributes'),
             True)
 
         # Connect a handler for when the user changes columns within the
@@ -1984,7 +1984,7 @@ class CthulhuSetupGUI(cthulhu_gtkbuilder.GtkBuilderWrapper):
     def pronunciationFocusChange(self, widget, event, isFocused):
         """Callback for the pronunciation tree's focus-{in,out}-event signal."""
 
-        _settingsManager.setSetting('usePronunciationDictionary', not isFocused)
+        cthulhu.cthulhuApp.settingsManager.setSetting('usePronunciationDictionary', not isFocused)
 
     def pronunciationCursorChanged(self, widget):
         """Set the search column in the pronunciation dictionary tree view
@@ -2023,7 +2023,7 @@ class CthulhuSetupGUI(cthulhu_gtkbuilder.GtkBuilderWrapper):
         #
         if not self.script.app:
             _profile = self.prefsDict.get('activeProfile')[1]
-            pronDict = _settingsManager.getPronunciations(_profile)
+            pronDict = cthulhu.cthulhuApp.settingsManager.getPronunciations(_profile)
         else:
             pronDict = pronunciation_dict.pronunciation_dict
         for pronKey in sorted(pronDict.keys()):
@@ -2492,7 +2492,7 @@ class CthulhuSetupGUI(cthulhu_gtkbuilder.GtkBuilderWrapper):
 
     def __getAvailableProfiles(self):
         """Get available user profiles."""
-        return _settingsManager.availableProfiles()
+        return cthulhu.cthulhuApp.settingsManager.availableProfiles()
 
     def _initAIState(self):
         """Initialize AI Assistant tab widgets with current settings."""
@@ -2841,7 +2841,7 @@ class CthulhuSetupGUI(cthulhu_gtkbuilder.GtkBuilderWrapper):
         #
         self._setSpokenTextAttributes(
                 self.getTextAttributesView,
-                _settingsManager.getSetting('enabledSpokenTextAttributes'),
+                cthulhu.cthulhuApp.settingsManager.getSetting('enabledSpokenTextAttributes'),
                 True, True)
 
         if self.script.app:
@@ -3041,7 +3041,7 @@ class CthulhuSetupGUI(cthulhu_gtkbuilder.GtkBuilderWrapper):
         try:
             self.script.setupInputEventHandlers()
             keyBinds = keybindings.KeyBindings()
-            keyBinds = _settingsManager.overrideKeyBindings(self.script, keyBinds)
+            keyBinds = cthulhu.cthulhuApp.settingsManager.overrideKeyBindings(self.script, keyBinds)
             keyBind = keybindings.KeyBinding(None, None, None, None)
             treeModel = self.keyBindingsModel
 
@@ -3103,7 +3103,7 @@ class CthulhuSetupGUI(cthulhu_gtkbuilder.GtkBuilderWrapper):
             mrKeyBindings = self.script.getMouseReviewer().get_bindings()
             acKeyBindings = self.script.getActionPresenter().get_bindings()
 
-            layout = _settingsManager.getSetting('keyboardLayout')
+            layout = cthulhu.cthulhuApp.settingsManager.getSetting('keyboardLayout')
             isDesktop = layout == settings.GENERAL_KEYBOARD_LAYOUT_DESKTOP
             frKeyBindings = self.script.getFlatReviewPresenter().get_bindings(isDesktop)
             waiKeyBindings = self.script.getWhereAmIPresenter().get_bindings(isDesktop)
@@ -3350,9 +3350,9 @@ class CthulhuSetupGUI(cthulhu_gtkbuilder.GtkBuilderWrapper):
         rate = widget.get_value()
         voiceType = self.get_widget("voiceTypesCombo").get_active()
         self._setRateForVoiceType(voiceType, rate)
-        voices = _settingsManager.getSetting('voices')
+        voices = cthulhu.cthulhuApp.settingsManager.getSetting('voices')
         voices.get(settings.DEFAULT_VOICE, {})[acss.ACSS.RATE] = rate
-        _settingsManager.setSetting('voices', voices)
+        cthulhu.cthulhuApp.settingsManager.setSetting('voices', voices)
 
     def pitchValueChanged(self, widget):
         """Signal handler for the "value_changed" signal for the pitchScale
@@ -3367,9 +3367,9 @@ class CthulhuSetupGUI(cthulhu_gtkbuilder.GtkBuilderWrapper):
         pitch = widget.get_value()
         voiceType = self.get_widget("voiceTypesCombo").get_active()
         self._setPitchForVoiceType(voiceType, pitch)
-        voices = _settingsManager.getSetting('voices')
+        voices = cthulhu.cthulhuApp.settingsManager.getSetting('voices')
         voices.get(settings.DEFAULT_VOICE, {})[acss.ACSS.AVERAGE_PITCH] = pitch
-        _settingsManager.setSetting('voices', voices)
+        cthulhu.cthulhuApp.settingsManager.setSetting('voices', voices)
 
     def volumeValueChanged(self, widget):
         """Signal handler for the "value_changed" signal for the voiceScale
@@ -3384,9 +3384,9 @@ class CthulhuSetupGUI(cthulhu_gtkbuilder.GtkBuilderWrapper):
         volume = widget.get_value()
         voiceType = self.get_widget("voiceTypesCombo").get_active()
         self._setVolumeForVoiceType(voiceType, volume)
-        voices = _settingsManager.getSetting('voices')
+        voices = cthulhu.cthulhuApp.settingsManager.getSetting('voices')
         voices.get(settings.DEFAULT_VOICE, {})[acss.ACSS.GAIN] = volume
-        _settingsManager.setSetting('voices', voices)
+        cthulhu.cthulhuApp.settingsManager.setSetting('voices', voices)
 
     def checkButtonToggled(self, widget):
         """Signal handler for "toggled" signal for basic GtkCheckButton 
@@ -4025,7 +4025,7 @@ class CthulhuSetupGUI(cthulhu_gtkbuilder.GtkBuilderWrapper):
         - widget: the component that generated the signal.
         """
 
-        attributes = _settingsManager.getSetting('allTextAttributes')
+        attributes = cthulhu.cthulhuApp.settingsManager.getSetting('allTextAttributes')
         self._setSpokenTextAttributes(
             self.getTextAttributesView, attributes, True)
         self._setBrailledTextAttributes(
@@ -4043,7 +4043,7 @@ class CthulhuSetupGUI(cthulhu_gtkbuilder.GtkBuilderWrapper):
         - widget: the component that generated the signal.
         """
 
-        attributes = _settingsManager.getSetting('allTextAttributes')
+        attributes = cthulhu.cthulhuApp.settingsManager.getSetting('allTextAttributes')
         self._setSpokenTextAttributes(
             self.getTextAttributesView, attributes, False)
         self._setBrailledTextAttributes(
@@ -4061,18 +4061,18 @@ class CthulhuSetupGUI(cthulhu_gtkbuilder.GtkBuilderWrapper):
         - widget: the component that generated the signal.
         """
 
-        attributes = _settingsManager.getSetting('allTextAttributes')
+        attributes = cthulhu.cthulhuApp.settingsManager.getSetting('allTextAttributes')
         self._setSpokenTextAttributes(
             self.getTextAttributesView, attributes, False)
         self._setBrailledTextAttributes(
             self.getTextAttributesView, attributes, False)
 
-        attributes = _settingsManager.getSetting('enabledSpokenTextAttributes')
+        attributes = cthulhu.cthulhuApp.settingsManager.getSetting('enabledSpokenTextAttributes')
         self._setSpokenTextAttributes(
             self.getTextAttributesView, attributes, True)
 
         attributes = \
-            _settingsManager.getSetting('enabledBrailledTextAttributes')
+            cthulhu.cthulhuApp.settingsManager.getSetting('enabledBrailledTextAttributes')
         self._setBrailledTextAttributes(
             self.getTextAttributesView, attributes, True)
 
@@ -4177,7 +4177,7 @@ class CthulhuSetupGUI(cthulhu_gtkbuilder.GtkBuilderWrapper):
         # Restore the default rate/pitch/gain,
         # in case the user played with the sliders.
         #
-        voices = _settingsManager.getSetting('voices')
+        voices = cthulhu.cthulhuApp.settingsManager.getSetting('voices')
         defaultVoice = voices.get(settings.DEFAULT_VOICE)
         if defaultVoice is not None:
             defaultVoice[acss.ACSS.GAIN] = self.savedGain
@@ -4231,7 +4231,7 @@ class CthulhuSetupGUI(cthulhu_gtkbuilder.GtkBuilderWrapper):
         self.prefsDict['profile'] = activeProfile
         self.prefsDict['activeProfile'] = activeProfile
         self.prefsDict['startingProfile'] = startingProfile
-        _settingsManager.setStartingProfile(startingProfile)
+        cthulhu.cthulhuApp.settingsManager.setStartingProfile(startingProfile)
 
         self._apply_plugin_changes()
         self.writeUserPreferences()
@@ -4300,11 +4300,11 @@ class CthulhuSetupGUI(cthulhu_gtkbuilder.GtkBuilderWrapper):
 
         self.suspendEvents()
 
-        factory = _settingsManager.getSetting('speechServerFactory')
+        factory = cthulhu.cthulhuApp.settingsManager.getSetting('speechServerFactory')
         if factory:
             self._setSpeechSystemsChoice(factory)
 
-        server = _settingsManager.getSetting('speechServerInfo')
+        server = cthulhu.cthulhuApp.settingsManager.getSetting('speechServerInfo')
         if server:
             self._setSpeechServersChoice(server)
 
@@ -4447,14 +4447,14 @@ class CthulhuSetupGUI(cthulhu_gtkbuilder.GtkBuilderWrapper):
             if not newProfile or newProfile == oldProfile:
                 newProfile = newStartingProfile
 
-            _settingsManager.removeProfile(oldProfile[1])
+            cthulhu.cthulhuApp.settingsManager.removeProfile(oldProfile[1])
             self.loadProfile(newProfile)
 
             # Make sure nothing is referencing the removed profile anymore
             startingProfile = self.prefsDict.get('startingProfile')
             if not startingProfile or startingProfile == oldProfile:
                 self.prefsDict['startingProfile'] = newStartingProfile
-                _settingsManager.setStartingProfile(newStartingProfile)
+                cthulhu.cthulhuApp.settingsManager.setStartingProfile(newStartingProfile)
                 self.writeUserPreferences()
 
         dialog.destroy()
@@ -4491,8 +4491,8 @@ class CthulhuSetupGUI(cthulhu_gtkbuilder.GtkBuilderWrapper):
         self.saveBasicSettings()
 
         self.prefsDict['activeProfile'] = profile
-        _settingsManager.setProfile(profile[1])
-        self.prefsDict = _settingsManager.getGeneralSettings(profile[1])
+        cthulhu.cthulhuApp.settingsManager.setProfile(profile[1])
+        self.prefsDict = cthulhu.cthulhuApp.settingsManager.getGeneralSettings(profile[1])
 
         cthulhu.loadUserSettings(skipReloadMessage=True)
 

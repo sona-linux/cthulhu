@@ -50,7 +50,7 @@ from . import cthulhu_state
 from . import settings_manager
 from . import settings
 
-_settingsManager = settings_manager.getManager()
+_settingsManager = None  # Removed - use cthulhu.cthulhuApp.settingsManager
 
 class FlatReviewPresenter:
     """Provides access to on-screen objects via flat-review."""
@@ -58,7 +58,7 @@ class FlatReviewPresenter:
     def __init__(self):
         self._context = None
         self._current_contents = ""
-        self._restrict = _settingsManager.getSetting("flatReviewIsRestricted")
+        self._restrict = cthulhu.cthulhuApp.settingsManager.getSetting("flatReviewIsRestricted")
         self._handlers = self._setup_handlers()
         self._desktop_bindings = self._setup_desktop_bindings()
         self._laptop_bindings = self._setup_laptop_bindings()
@@ -731,7 +731,7 @@ class FlatReviewPresenter:
         if event is None:
             return
 
-        if _settingsManager.getSetting('speechVerbosityLevel') != settings.VERBOSITY_LEVEL_BRIEF:
+        if cthulhu.cthulhuApp.settingsManager.getSetting('speechVerbosityLevel') != settings.VERBOSITY_LEVEL_BRIEF:
             script.presentMessage(messages.FLAT_REVIEW_START)
         self._item_presentation(script, event, script.targetCursorCell)
 
@@ -752,7 +752,7 @@ class FlatReviewPresenter:
         if event is None or script is None:
             return
 
-        if _settingsManager.getSetting('speechVerbosityLevel') != settings.VERBOSITY_LEVEL_BRIEF:
+        if cthulhu.cthulhuApp.settingsManager.getSetting('speechVerbosityLevel') != settings.VERBOSITY_LEVEL_BRIEF:
             script.presentMessage(messages.FLAT_REVIEW_STOP)
         script.updateBraille(cthulhu_state.locusOfFocus)
 
@@ -1039,7 +1039,7 @@ class FlatReviewPresenter:
         """ Toggles the restricting of flat review to the current object. """
 
         self._restrict = not self._restrict
-        _settingsManager.setSetting("flatReviewIsRestricted", self._restrict)
+        cthulhu.cthulhuApp.settingsManager.setSetting("flatReviewIsRestricted", self._restrict)
 
         if self._restrict:
             script.presentMessage(messages.FLAT_REVIEW_RESTRICTED)

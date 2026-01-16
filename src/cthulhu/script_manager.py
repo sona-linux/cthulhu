@@ -43,8 +43,9 @@ def _get_ax_utilities():
 
 class ScriptManager:
 
-    def __init__(self):
+    def __init__(self, app): # Added app argument
         debug.printMessage(debug.LEVEL_INFO, "SCRIPT MANAGER: Initializing", True)
+        self.app = app # Store app instance
         self.appScripts = {}
         self.toolkitScripts = {}
         self.customScripts = {}
@@ -345,11 +346,9 @@ class ScriptManager:
 
         newScript.activate()
     
-        # Register plugin keybindings with the new active script
+        # Emit signal that active script has changed, so PluginSystemManager can update keybindings
         from . import cthulhu
-        plugin_manager = cthulhu.cthulhuApp.getPluginSystemManager()
-        if plugin_manager:
-            pass  # plugin_manager.register_plugin_keybindings_with_active_script()
+        cthulhu.cthulhuApp.getSignalManager().emitSignal('active-script-changed', newScript)
         
         tokens = ["SCRIPT MANAGER: Setting active script to", newScript, "reason:", reason]
         debug.printTokens(debug.LEVEL_INFO, tokens, True)
@@ -428,7 +427,13 @@ class ScriptManager:
 
             del app
 
-_manager = ScriptManager()
-
+_manager = None
 def get_manager():
+    """Returns the Script Manager"""
+
+    global _manager
+    if _manager is None:
+        from . import cthulhu
+        _manager = ScriptManager(cthulhu.cthulhuApp)
     return _manager
+
