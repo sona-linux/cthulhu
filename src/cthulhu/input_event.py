@@ -796,8 +796,12 @@ class KeyboardEvent(InputEvent):
         """Returns True if this event should be consumed."""
 
         # Debug logging to understand handler matching
-        debugMsg = f"shouldConsume: key='{self.event_string}' hw_code={self.hw_code} modifiers={self.modifiers}"
-        debug.printMessage(debug.LEVEL_INFO, debugMsg, True)
+        debug.print_log(
+            debug.LEVEL_INFO,
+            "INPUT EVENT",
+            f"shouldConsume: key='{self.event_string}' hw_code={self.hw_code} modifiers={self.modifiers}",
+            timestamp=True,
+        )
 
         if not self.timestamp:
             return False, 'No timestamp'
@@ -810,10 +814,14 @@ class KeyboardEvent(InputEvent):
                 self._script = script_manager.get_manager().get_default_script()
                 globalHandlerUsed = True
             else:
-                debug.printMessage(debug.LEVEL_INFO, "shouldConsume: No active script", True)
+                debug.print_log(debug.LEVEL_INFO, "INPUT EVENT",
+                                "shouldConsume: No active script",
+                                reason="no-active-script", timestamp=True)
                 return False, 'No active script when received'
 
-        debug.printMessage(debug.LEVEL_INFO, f"shouldConsume: Active script={self._script.__class__.__name__}", True)
+        debug.print_log(debug.LEVEL_INFO, "INPUT EVENT",
+                        f"shouldConsume: Active script={self._script.__class__.__name__}",
+                        timestamp=True)
 
         if self.is_duplicate:
             return False, 'Is duplicate'
@@ -827,15 +835,21 @@ class KeyboardEvent(InputEvent):
         globalHandlerUsed = globalHandlerUsed or self._resolveHandler()
 
         if self._handler:
-            debug.printMessage(debug.LEVEL_INFO, f"shouldConsume: Handler found: {self._handler.description}", True)
+            debug.print_log(debug.LEVEL_INFO, "INPUT EVENT",
+                            f"shouldConsume: Handler found: {self._handler.description}",
+                            timestamp=True)
         else:
-            debug.printMessage(debug.LEVEL_INFO, "shouldConsume: No handler found", True)
+            debug.print_log(debug.LEVEL_INFO, "INPUT EVENT",
+                            "shouldConsume: No handler found",
+                            reason="no-handler", timestamp=True)
 
         self._script.updateKeyboardEventState(self, self._handler)
         scriptConsumes = self._script.shouldConsumeKeyboardEvent(self, self._handler)
         if globalHandlerUsed:
             scriptConsumes = True
-        debug.printMessage(debug.LEVEL_INFO, f"shouldConsume: scriptConsumes={scriptConsumes}", True)
+        debug.print_log(debug.LEVEL_INFO, "INPUT EVENT",
+                        f"shouldConsume: scriptConsumes={scriptConsumes}",
+                        timestamp=True)
 
         if self._isReleaseForLastNonModifierKeyEvent():
             return scriptConsumes, 'Is release for last non-modifier keyevent'

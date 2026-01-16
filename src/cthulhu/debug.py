@@ -255,14 +255,31 @@ def _asString(obj):
 
     return str(obj)
 
+def _format_tokens(tokens):
+    text = " ".join(map(_asString, tokens))
+    text = re.sub(r"[ \u00A0]+", " ", text)
+    text = re.sub(r" (?=[,.:)])(?![\n])", "", text)
+    return text
+
+def format_log_message(prefix, message, reason=None):
+    text = f"{prefix}: {message}"
+    if reason:
+        text = f"{text} (reason={reason})"
+    return text
+
+def print_log(level, prefix, message, reason=None, timestamp=False, stack=False):
+    text = format_log_message(prefix, message, reason)
+    printMessage(level, text, timestamp, stack)
+
+def print_log_tokens(level, prefix, tokens, reason=None, timestamp=False, stack=False):
+    text = format_log_message(prefix, _format_tokens(tokens), reason)
+    printMessage(level, text, timestamp, stack)
+
 def printTokens(level, tokens, timestamp=False, stack=False):
     if level < debugLevel:
         return
 
-    text = " ".join(map(_asString, tokens))
-    text = re.sub(r"[ \u00A0]+", " ", text)
-    text = re.sub(r" (?=[,.:)])(?![\n])", "", text)
-    println(level, text, timestamp, stack)
+    println(level, _format_tokens(tokens), timestamp, stack)
 
 def print_tokens(level, tokens, timestamp=False, stack=False):
     return printTokens(level, tokens, timestamp, stack)

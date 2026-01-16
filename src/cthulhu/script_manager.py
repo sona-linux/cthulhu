@@ -41,10 +41,16 @@ def _get_ax_utilities():
     from .ax_utilities import AXUtilities
     return AXUtilities
 
+def _log(message, reason=None, timestamp=True, stack=False):
+    debug.print_log(debug.LEVEL_INFO, "SCRIPT MANAGER", message, reason, timestamp, stack)
+
+def _log_tokens(tokens, reason=None, timestamp=True, stack=False):
+    debug.print_log_tokens(debug.LEVEL_INFO, "SCRIPT MANAGER", tokens, reason, timestamp, stack)
+
 class ScriptManager:
 
     def __init__(self, app): # Added app argument
-        debug.printMessage(debug.LEVEL_INFO, "SCRIPT MANAGER: Initializing", True)
+        _log("Initializing")
         self.app = app # Store app instance
         self.appScripts = {}
         self.toolkitScripts = {}
@@ -74,22 +80,22 @@ class ScriptManager:
 
         self.set_active_script(None, "lifecycle: init")
         self._active = False
-        debug.printMessage(debug.LEVEL_INFO, "SCRIPT MANAGER: Initialized", True)
+        _log("Initialized")
 
     def activate(self):
         """Called when this script manager is activated."""
 
-        debug.printMessage(debug.LEVEL_INFO, "SCRIPT MANAGER: Activating", True)
+        _log("Activating")
         self._defaultScript = self.get_script(None)
         self._defaultScript.registerEventListeners()
         self.set_active_script(self._defaultScript, "lifecycle: activate")
         self._active = True
-        debug.printMessage(debug.LEVEL_INFO, "SCRIPT MANAGER: Activated", True)
+        _log("Activated")
 
     def deactivate(self):
         """Called when this script manager is deactivated."""
 
-        debug.printMessage(debug.LEVEL_INFO, "SCRIPT MANAGER: Deactivating", True)
+        _log("Deactivating")
         if self._defaultScript:
             self._defaultScript.deregisterEventListeners()
         self._defaultScript = None
@@ -98,20 +104,18 @@ class ScriptManager:
         self.toolkitScripts = {}
         self.customScripts = {}
         self._active = False
-        debug.printMessage(debug.LEVEL_INFO, "SCRIPT MANAGER: Deactivated", True)
+        _log("Deactivated")
 
     def get_module_name(self, app):
         """Returns the module name of the script to use for application app."""
 
         if app is None:
-            msg = "SCRIPT MANAGER: Cannot get module name for null app"
-            debug.printMessage(debug.LEVEL_INFO, msg, True)
+            _log("Cannot get module name for null app", "null-app")
             return None
 
         name = AXObject.get_name(app)
         if not name:
-            msg = "SCRIPT MANAGER: Cannot get module name for nameless app"
-            debug.printMessage(debug.LEVEL_INFO, msg, True)
+            _log("Cannot get module name for nameless app", "nameless-app")
             return None
 
         pid = AXObject.get_process_id(app)
@@ -136,8 +140,7 @@ class ScriptManager:
                     name = names[0]
                     break
 
-        tokens = ["SCRIPT MANAGER: Mapped", app, "to", name]
-        debug.printTokens(debug.LEVEL_INFO, tokens, True)
+        _log_tokens(["Mapped", app, "to", name])
         return name
 
     def _toolkit_for_object(self, obj):
@@ -169,8 +172,7 @@ class ScriptManager:
             except OSError:
                 debug.examineProcesses()
 
-            tokens = ["SCRIPT MANAGER: Found", moduleName]
-            debug.printTokens(debug.LEVEL_INFO, tokens, True)
+            _log_tokens(["Found", moduleName])
             try:
                 if hasattr(module, 'get_script'):
                     script = module.get_script(app)
@@ -178,8 +180,7 @@ class ScriptManager:
                     script = module.Script(app)
                 break
             except Exception as error:
-                tokens = ["SCRIPT MANAGER: Could not load", moduleName, ":", error]
-                debug.printTokens(debug.LEVEL_INFO, tokens, True)
+                _log_tokens(["Could not load", moduleName, ":", error], "load-failed")
 
         return script
 
@@ -202,8 +203,7 @@ class ScriptManager:
 
         if not script:
             script = self.get_default_script(app)
-            tokens = ["SCRIPT MANAGER: Default script created for", app, "(obj: ", obj, ")"]
-            debug.printTokens(debug.LEVEL_INFO, tokens, True)
+            _log_tokens(["Default script created for", app, "(obj:", obj, ")"])
 
         return script
 
@@ -230,14 +230,12 @@ class ScriptManager:
         if newScript:
             return newScript
 
-        tokens = ["WARNING: Failed to get a replacement script for", script.app]
-        debug.printTokens(debug.LEVEL_INFO, tokens, True)
+        _log_tokens(["Failed to get a replacement script for", script.app], "replacement-missing")
         return script
 
     def get_script_for_mouse_button_event(self, event):
         isActive = _get_ax_utilities().is_active(cthulhu_state.activeWindow)
-        tokens = ["SCRIPT MANAGER:", cthulhu_state.activeWindow, "is active:", isActive]
-        debug.printTokens(debug.LEVEL_INFO, tokens, True)
+        _log_tokens([cthulhu_state.activeWindow, "is active:", isActive])
 
         if isActive and cthulhu_state.activeScript:
             return cthulhu_state.activeScript
@@ -297,8 +295,7 @@ class ScriptManager:
                 appScript = self._create_script(app, None)
                 self.appScripts[app] = appScript
         except Exception as error:
-            tokens = ["SCRIPT MANAGER: Exception getting app script for", app, ":", error]
-            debug.printTokens(debug.LEVEL_INFO, tokens, True)
+            _log_tokens(["Exception getting app script for", app, ":", error], "app-script-error")
             appScript = self.get_default_script()
 
         if customScript:
@@ -351,8 +348,7 @@ class ScriptManager:
         from . import cthulhu
         cthulhu.cthulhuApp.getSignalManager().emitSignal('active-script-changed', newScript)
         
-        tokens = ["SCRIPT MANAGER: Setting active script to", newScript, "reason:", reason]
-        debug.printTokens(debug.LEVEL_INFO, tokens, True)
+        _log_tokens(["Setting active script to", newScript], reason)
         self._log_active_state(reason)
 
     def activate_script_for_context(self, app, obj, reason=None):
@@ -361,14 +357,12 @@ class ScriptManager:
         return script
 
     def _log_active_state(self, reason=None):
-        tokens = [
-            "SCRIPT MANAGER: Active state:",
-            "window", cthulhu_state.activeWindow,
-            "focus", cthulhu_state.locusOfFocus,
-            "script", cthulhu_state.activeScript,
-            "reason", reason
-        ]
-        debug.printTokens(debug.LEVEL_INFO, tokens, True)
+        _log_tokens(
+            ["Active state:", "window", cthulhu_state.activeWindow,
+             "focus", cthulhu_state.locusOfFocus,
+             "script", cthulhu_state.activeScript],
+            reason
+        )
 
     def _get_script_for_app_replicant(self, app):
         if not self._active:
@@ -385,8 +379,7 @@ class ScriptManager:
             if a != app and _get_ax_utilities().is_application_in_desktop(a):
                 if script.app is None:
                     script.app = a
-                tokens = ["SCRIPT MANAGER: Script for app replicant:", script, script.app]
-                debug.printTokens(debug.LEVEL_INFO, tokens, True)
+                _log_tokens(["Script for app replicant:", script, script.app])
                 return script
 
         return None
@@ -396,8 +389,7 @@ class ScriptManager:
         deleting any scripts as necessary.
         """
 
-        msg = "SCRIPT MANAGER: Checking and cleaning up scripts."
-        debug.printMessage(debug.LEVEL_INFO, msg, True)
+        _log("Checking and cleaning up scripts.")
 
         appList = list(self.appScripts.keys())
         for app in appList:
@@ -407,21 +399,17 @@ class ScriptManager:
             try:
                 appScript = self.appScripts.pop(app)
             except KeyError:
-                tokens = ["SCRIPT MANAGER:", app, "not found in appScripts"]
-                debug.printTokens(debug.LEVEL_INFO, tokens, True)
+                _log_tokens([app, "not found in appScripts"])
                 continue
 
-            tokens = ["SCRIPT MANAGER: Old script for app found:", appScript, appScript.app]
-            debug.printTokens(debug.LEVEL_INFO, tokens, True)
+            _log_tokens(["Old script for app found:", appScript, appScript.app])
 
             newScript = self._get_script_for_app_replicant(app)
             if newScript:
-                tokens = ["SCRIPT MANAGER: Transferring attributes:", newScript, newScript.app]
-                debug.printTokens(debug.LEVEL_INFO, tokens, True)
+                _log_tokens(["Transferring attributes:", newScript, newScript.app])
                 attrs = appScript.getTransferableAttributes()
                 for attr, value in attrs.items():
-                    tokens = ["SCRIPT MANAGER: Setting", attr, "to", value]
-                    debug.printTokens(debug.LEVEL_INFO, tokens, True)
+                    _log_tokens(["Setting", attr, "to", value])
                     setattr(newScript, attr, value)
 
             del appScript

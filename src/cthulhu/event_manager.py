@@ -238,12 +238,12 @@ class EventManager:
         debug.printTokens(debug.LEVEL_INFO, tokens, True)
 
         def _log_ignore(reason, message):
-            msg = f"EVENT MANAGER: Ignoring ({reason}) - {message}"
-            debug.printMessage(debug.LEVEL_INFO, msg, True)
+            debug.print_log(debug.LEVEL_INFO, "EVENT MANAGER",
+                            f"Ignoring - {message}", reason, True)
 
         def _log_allow(reason, message):
-            msg = f"EVENT MANAGER: Not ignoring ({reason}) - {message}"
-            debug.printMessage(debug.LEVEL_INFO, msg, True)
+            debug.print_log(debug.LEVEL_INFO, "EVENT MANAGER",
+                            f"Not ignoring - {message}", reason, True)
 
         def _ignore_with_reason(reason, message):
             _log_ignore(reason, message)
@@ -1103,8 +1103,8 @@ class EventManager:
             return
 
         setNewActiveScript, reason = self._isActivatableEvent(event, script)
-        msg = f'EVENT MANAGER: Change active script: {setNewActiveScript} ({reason})'
-        debug.printMessage(debug.LEVEL_INFO, msg, True)
+        debug.print_log(debug.LEVEL_INFO, "EVENT MANAGER",
+                        f"Change active script: {setNewActiveScript}", reason, True)
 
         if setNewActiveScript:
             try:

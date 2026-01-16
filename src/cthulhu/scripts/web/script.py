@@ -70,6 +70,12 @@ from .script_utilities import Utilities
 
 _settingsManager = None  # Removed - use cthulhu.cthulhuApp.settingsManager
 
+def _log(message, reason=None, timestamp=True, stack=False):
+    debug.print_log(debug.LEVEL_INFO, "WEB", message, reason, timestamp, stack)
+
+def _log_tokens(tokens, reason=None, timestamp=True, stack=False):
+    debug.print_log_tokens(debug.LEVEL_INFO, "WEB", tokens, reason, timestamp, stack)
+
 
 class Script(default.Script):
 
@@ -126,14 +132,13 @@ class Script(default.Script):
     def activate(self):
         """Called when this script is activated."""
 
-        tokens = ["WEB: Activating script for", self.app]
-        debug.printTokens(debug.LEVEL_INFO, tokens, True)
+        _log_tokens(["Activating script for", self.app])
 
         focus = cthulhu_state.locusOfFocus
         inApp = AXObject.get_application(focus) == self.app if focus else False
         inDoc = self._focusInDocumentContent()
         suspend = not (inDoc and inApp)
-        reason = f"script activation, not in document content in this app: {suspend}"
+        reason = "activation-outside-document" if suspend else "activation-in-document"
 
         self._setNavigationSuspended(suspend, reason)
 
@@ -176,8 +181,7 @@ class Script(default.Script):
                 self.structuralNavigation.enabled = self._structNavWasEnabled
             self._structNavWasEnabled = None
 
-        tokens = ["WEB: Navigation suspended:", suspend, reason]
-        debug.printTokens(debug.LEVEL_INFO, tokens, True)
+        _log_tokens(["Navigation suspended:", suspend], reason)
 
     def _focusInDocumentContent(self):
         focus = cthulhu_state.locusOfFocus
@@ -902,24 +906,20 @@ class Script(default.Script):
         """Returns True if we should use focus mode in obj."""
 
         if self._focusModeIsSticky:
-            msg = "WEB: Using focus mode because focus mode is sticky"
-            debug.printMessage(debug.LEVEL_INFO, msg, True)
+            _log("Using focus mode", "focus-mode-sticky")
             return True
 
         if self._browseModeIsSticky:
-            msg = "WEB: Not using focus mode because browse mode is sticky"
-            debug.printMessage(debug.LEVEL_INFO, msg, True)
+            _log("Not using focus mode", "browse-mode-sticky")
             return False
 
         if self.inSayAll():
-            msg = "WEB: Not using focus mode because we're in SayAll."
-            debug.printMessage(debug.LEVEL_INFO, msg, True)
+            _log("Not using focus mode", "say-all")
             return False
 
         if not cthulhu.cthulhuApp.settingsManager.getSetting('structNavTriggersFocusMode') \
            and self._lastCommandWasStructNav:
-            msg = "WEB: Not using focus mode due to struct nav settings"
-            debug.printMessage(debug.LEVEL_INFO, msg, True)
+            _log("Not using focus mode", "struct-nav-settings")
             return False
 
         if prevObj and AXObject.is_dead(prevObj):
@@ -928,39 +928,32 @@ class Script(default.Script):
         if not cthulhu.cthulhuApp.settingsManager.getSetting('caretNavTriggersFocusMode') \
            and self._lastCommandWasCaretNav \
            and not self.utilities.isNavigableToolTipDescendant(prevObj):
-            msg = "WEB: Not using focus mode due to caret nav settings"
-            debug.printMessage(debug.LEVEL_INFO, msg, True)
+            _log("Not using focus mode", "caret-nav-settings")
             return False
 
         if not cthulhu.cthulhuApp.settingsManager.getSetting('nativeNavTriggersFocusMode') \
            and not (self._lastCommandWasStructNav or self._lastCommandWasCaretNav):
-            msg = "WEB: Not changing focus/browse mode due to native nav settings"
-            debug.printMessage(debug.LEVEL_INFO, msg, True)
+            _log("Not changing focus/browse mode", "native-nav-settings")
             return self._inFocusMode
 
         if self.utilities.isFocusModeWidget(obj):
-            tokens = ["WEB: Using focus mode because", obj, "is a focus mode widget"]
-            debug.printTokens(debug.LEVEL_INFO, tokens, True)
+            _log_tokens(["Using focus mode for", obj], "focus-mode-widget")
             return True
 
         doNotToggle = AXUtilities.is_link(obj) or AXUtilities.is_radio_button(obj)
         if self._inFocusMode and doNotToggle and self.utilities.lastInputEventWasUnmodifiedArrow():
-            tokens = ["WEB: Staying in focus mode due to arrowing in role of", obj]
-            debug.printTokens(debug.LEVEL_INFO, tokens, True)
+            _log_tokens(["Staying in focus mode due to arrowing in role of", obj], "arrowing")
             return True
 
         if self._inFocusMode and self.utilities.isWebAppDescendant(obj):
             if self.utilities.forceBrowseModeForWebAppDescendant(obj):
-                tokens = ["WEB: Forcing browse mode for web app descendant", obj]
-                debug.printTokens(debug.LEVEL_INFO, tokens, True)
+                _log_tokens(["Forcing browse mode for web app descendant", obj], "web-app-forced-browse")
                 return False
 
-            msg = "WEB: Staying in focus mode because we're inside a web application"
-            debug.printMessage(debug.LEVEL_INFO, msg, True)
+            _log("Staying in focus mode because we're inside a web application", "web-app-context")
             return True
 
-        tokens = ["WEB: Not using focus mode for", obj, "due to lack of cause"]
-        debug.printTokens(debug.LEVEL_INFO, tokens, True)
+        _log_tokens(["Not using focus mode for", obj], "no-cause")
         return False
 
     def speakContents(self, contents, **args):
@@ -1209,14 +1202,12 @@ class Script(default.Script):
 
         if not cthulhu.cthulhuApp.settingsManager.getSetting('caretNavigationEnabled'):
             if debugOutput:
-                msg = "WEB: Not using caret navigation: it's not enabled."
-                debug.printMessage(debug.LEVEL_INFO, msg, True)
+                _log("Not using caret navigation", "disabled")
             return False
 
         if self._inFocusMode:
             if debugOutput:
-                msg = "WEB: Not using caret navigation: focus mode is active."
-                debug.printMessage(debug.LEVEL_INFO, msg, True)
+                _log("Not using caret navigation", "focus-mode")
             return False
 
         inDoc = self._focusInDocumentContent()
@@ -1226,27 +1217,29 @@ class Script(default.Script):
                 self._setNavigationSuspended(False, "focus confirmed in document content")
             else:
                 if debugOutput:
-                    msg = "WEB: Not using caret navigation: navigation suspended."
-                    debug.printMessage(debug.LEVEL_INFO, msg, True)
+                    _log("Not using caret navigation", "suspended")
                 return False
 
         if not inDoc:
             if debugOutput:
-                tokens = ["WEB: Not using caret navigation: locusOfFocus",
-                          cthulhu_state.locusOfFocus, "is not in document content."]
-                debug.printTokens(debug.LEVEL_INFO, tokens, True)
+                _log_tokens(
+                    ["Not using caret navigation because locusOfFocus", cthulhu_state.locusOfFocus,
+                     "is not in document content."],
+                    "focus-not-document"
+                )
             return False
 
         if keyboardEvent and keyboardEvent.modifiers & keybindings.SHIFT_MODIFIER_MASK:
             if debugOutput:
-                msg = "WEB: Not using caret navigation: shift was used."
-                debug.printMessage(debug.LEVEL_INFO, msg, True)
+                _log("Not using caret navigation", "shift-modifier")
             return False
 
         if debugOutput:
-            tokens = ["WEB: Using caret navigation: in browse mode and locusOfFocus",
-                      cthulhu_state.locusOfFocus, "is in document content."]
-            debug.printTokens(debug.LEVEL_INFO, tokens, True)
+            _log_tokens(
+                ["Using caret navigation with locusOfFocus", cthulhu_state.locusOfFocus,
+                 "in document content."],
+                "enabled"
+            )
         return True
 
     def useStructuralNavigationModel(self, debugOutput=True):
@@ -1254,14 +1247,12 @@ class Script(default.Script):
 
         if not self.structuralNavigation.enabled:
             if debugOutput:
-                msg = "WEB: Not using structural navigation: it's not enabled."
-                debug.printMessage(debug.LEVEL_INFO, msg, True)
+                _log("Not using structural navigation", "disabled")
             return False
 
         if self._inFocusMode:
             if debugOutput:
-                msg = "WEB: Not using structural navigation: focus mode is active."
-                debug.printMessage(debug.LEVEL_INFO, msg, True)
+                _log("Not using structural navigation", "focus-mode")
             return False
 
         inDoc = self._focusInDocumentContent()
@@ -1271,21 +1262,24 @@ class Script(default.Script):
                 self._setNavigationSuspended(False, "focus confirmed in document content")
             else:
                 if debugOutput:
-                    msg = "WEB: Not using structural navigation: navigation suspended."
-                    debug.printMessage(debug.LEVEL_INFO, msg, True)
+                    _log("Not using structural navigation", "suspended")
                 return False
 
         if not inDoc:
             if debugOutput:
-                tokens = ["WEB: Not using structural navigation: locusOfFocus",
-                          cthulhu_state.locusOfFocus, "is not in document content."]
-                debug.printTokens(debug.LEVEL_INFO, tokens, True)
+                _log_tokens(
+                    ["Not using structural navigation because locusOfFocus",
+                     cthulhu_state.locusOfFocus, "is not in document content."],
+                    "focus-not-document"
+                )
             return False
 
         if debugOutput:
-            tokens = ["WEB: Using structural navigation: in browse mode and locusOfFocus",
-                      cthulhu_state.locusOfFocus, "is in document content."]
-            debug.printTokens(debug.LEVEL_INFO, tokens, True)
+            _log_tokens(
+                ["Using structural navigation with locusOfFocus", cthulhu_state.locusOfFocus,
+                 "in document content."],
+                "enabled"
+            )
         return True
 
     def getTextLineAtCaret(self, obj, offset=None, startOffset=None, endOffset=None):
