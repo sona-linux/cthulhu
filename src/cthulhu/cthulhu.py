@@ -25,6 +25,8 @@
 
 """The main module for the Cthulhu screen reader."""
 
+from __future__ import annotations
+
 __id__        = "$Id$"
 __version__   = "$Revision$"
 __date__      = "$Date$"
@@ -34,22 +36,37 @@ __copyright__ = "Copyright (c) 2004-2009 Sun Microsystems Inc." \
 __license__   = "LGPL"
 
 import faulthandler
+from typing import TYPE_CHECKING, Any, Callable, Optional
 
 from . import dbus_service
+
+if TYPE_CHECKING:
+    from types import FrameType
+    from gi.repository.Gio import Settings as GSettings
 
 class APIHelper:
     """Helper class for plugin API interactions, including keybindings."""
 
-    def __init__(self, app):
+    def __init__(self, app: Cthulhu) -> None:
         """Initialize the APIHelper.
 
         Arguments:
         - app: the Cthulhu application
         """
-        self.app = app
-        self._gestureBindings = {}
+        self.app: Cthulhu = app
+        self._gestureBindings: dict[Optional[str], list[Any]] = {}
 
-    def registerGestureByString(self, function, name, gestureString, inputEventType='default', normalizer='cthulhu', learnModeEnabled=True, contextName=None, globalBinding=False):
+    def registerGestureByString(
+        self,
+        function: Callable[..., Any],
+        name: str,
+        gestureString: str,
+        inputEventType: str = 'default',
+        normalizer: str = 'cthulhu',
+        learnModeEnabled: bool = True,
+        contextName: Optional[str] = None,
+        globalBinding: bool = False
+    ) -> Optional[Any]:
         """Register a gesture by string."""
         import logging
         logger = logging.getLogger(__name__)
@@ -100,12 +117,12 @@ class APIHelper:
 
             # Create a keybinding handler
             class GestureHandler:
-                def __init__(self, function, description, learnModeEnabled=True):
-                    self.function = function
-                    self.description = description
-                    self.learnModeEnabled = learnModeEnabled
+                def __init__(self, function: Callable[..., Any], description: str, learnModeEnabled: bool = True) -> None:
+                    self.function: Callable[..., Any] = function
+                    self.description: str = description
+                    self.learnModeEnabled: bool = learnModeEnabled
 
-                def __call__(self, script, inputEvent):
+                def __call__(self, script: Any, inputEvent: Any) -> bool:
                     try:
                         logger.info(f"=== Plugin keybinding handler called! ===")
                         return function(script, inputEvent)
@@ -173,14 +190,14 @@ class APIHelper:
 
         return None
 
-    def unregisterShortcut(self, binding, contextName=None):
+    def unregisterShortcut(self, binding: Any, contextName: Optional[str] = None) -> None:
         """Unregister a previously registered shortcut.
 
         Arguments:
         - binding: the binding to unregister
         - contextName: the context for this gesture
         """
-        removed_via_plugin_manager = False
+        removed_via_plugin_manager: bool = False
         if contextName and self.app:
             try:
                 plugin_manager = self.app.getPluginSystemManager()
@@ -221,7 +238,7 @@ from gi.repository import GObject
 
 try:
     from gi.repository.Gio import Settings
-    a11yAppSettings = Settings(schema_id='org.gnome.desktop.a11y.applications')
+    a11yAppSettings: Optional[GSettings] = Settings(schema_id='org.gnome.desktop.a11y.applications')
 except Exception:
     a11yAppSettings = None
 
@@ -266,20 +283,20 @@ from . import resource_manager
 
 # Old global variables removed - now using cthulhuApp.* instead
 
-def onEnabledChanged(gsetting, key):
+def onEnabledChanged(gsetting: GSettings, key: str) -> None:
     try:
-        enabled = gsetting.get_boolean(key)
+        enabled: bool = gsetting.get_boolean(key)
     except Exception:
         return
 
     if key == 'screen-reader-enabled' and not enabled:
         shutdown()
 
-EXIT_CODE_HANG = 50
+EXIT_CODE_HANG: int = 50
 
 # The user-settings module (see loadUserSettings).
 #
-_userSettings = None
+_userSettings: Optional[Any] = None
 
 ########################################################################
 #                                                                      #
@@ -287,29 +304,29 @@ _userSettings = None
 #                                                                      #
 ########################################################################
 
-CARET_TRACKING = "caret-tracking"
-FOCUS_TRACKING = "focus-tracking"
-FLAT_REVIEW = "flat-review"
-MOUSE_REVIEW = "mouse-review"
-OBJECT_NAVIGATOR = "object-navigator"
-SAY_ALL = "say-all"
+CARET_TRACKING: str = "caret-tracking"
+FOCUS_TRACKING: str = "focus-tracking"
+FLAT_REVIEW: str = "flat-review"
+MOUSE_REVIEW: str = "mouse-review"
+OBJECT_NAVIGATOR: str = "object-navigator"
+SAY_ALL: str = "say-all"
 
-def getActiveModeAndObjectOfInterest():
+def getActiveModeAndObjectOfInterest() -> tuple[str, Any]:
     return focus_manager.get_manager().get_active_mode_and_object_of_interest()
 
-def emitRegionChanged(obj, startOffset=None, endOffset=None, mode=None):
+def emitRegionChanged(obj: Any, startOffset: Optional[int] = None, endOffset: Optional[int] = None, mode: Optional[str] = None) -> None:
     """Notifies interested clients that the current region of interest has changed."""
     focus_manager.get_manager().emit_region_changed(obj, startOffset, endOffset, mode)
 
-def setActiveWindow(frame, app=None, alsoSetLocusOfFocus=False, notifyScript=False):
-    real_app = app
-    real_frame = frame
+def setActiveWindow(frame: Any, app: Optional[Any] = None, alsoSetLocusOfFocus: bool = False, notifyScript: bool = False) -> None:
+    real_app: Optional[Any] = app
+    real_frame: Any = frame
     if frame is not None and hasattr(AXObject, "find_real_app_and_window_for"):
         real_app, real_frame = AXObject.find_real_app_and_window_for(frame, app)
     focus_manager.get_manager().set_active_window(
         real_frame, real_app, set_window_as_focus=alsoSetLocusOfFocus, notify_script=notifyScript)
 
-def setLocusOfFocus(event, obj, notifyScript=True, force=False):
+def setLocusOfFocus(event: Optional[Any], obj: Any, notifyScript: bool = True, force: bool = False) -> None:
     """Sets the locus of focus (i.e., the object with visual focus) and
     notifies the script of the change should the script wish to present
     the change to the user.
@@ -331,7 +348,7 @@ def setLocusOfFocus(event, obj, notifyScript=True, force=False):
 #                                                                      #
 ########################################################################
 
-def _processBrailleEvent(event):
+def _processBrailleEvent(event: Any) -> bool:
     """Called whenever a  key is pressed on the Braille display.
 
     Arguments:
@@ -340,7 +357,7 @@ def _processBrailleEvent(event):
     Returns True if the event was consumed; otherwise False
     """
 
-    consumed = False
+    consumed: bool = False
 
     # Braille key presses always interrupt speech.
     #
@@ -368,16 +385,16 @@ def _processBrailleEvent(event):
 #                                                                      #
 ########################################################################
 
-def deviceChangeHandler(deviceManager, device):
+def deviceChangeHandler(deviceManager: Any, device: Any) -> None:
     """New keyboards being plugged in stomp on our changes to the keymappings,
        so we have to re-apply"""
     source = device.get_source()
     if source == Gdk.InputSource.KEYBOARD:
-        msg = "CTHULHU: Keyboard change detected, re-creating the xmodmap"
+        msg: str = "CTHULHU: Keyboard change detected, re-creating the xmodmap"
         debug.printMessage(debug.LEVEL_INFO, msg, True)
         cthulhu_modifier_manager.getManager().refreshCthulhuModifiers("Keyboard change detected.")
 
-def loadUserSettings(script=None, inputEvent=None, skipReloadMessage=False):
+def loadUserSettings(script: Optional[Any] = None, inputEvent: Optional[Any] = None, skipReloadMessage: bool = False) -> bool:
     """Loads (and reloads) the user settings module, reinitializing
     things such as speech if necessary.
 
@@ -398,7 +415,7 @@ def loadUserSettings(script=None, inputEvent=None, skipReloadMessage=False):
     cthulhuApp.scriptManager.deactivate()
     cthulhuApp.getSignalManager().emitSignal('load-setting-begin')
 
-    reloaded = False
+    reloaded: bool = False
     if _userSettings:
         _profile = cthulhuApp.settingsManager.getSetting('activeProfile')[1]
         try:
@@ -491,7 +508,7 @@ def loadUserSettings(script=None, inputEvent=None, skipReloadMessage=False):
 
     return True
 
-def _showPreferencesUI(script, prefs):
+def _showPreferencesUI(script: Any, prefs: dict[str, Any]) -> None:
     if cthulhu_state.cthulhuOS:
         cthulhu_state.cthulhuOS.showGUI()
         return
@@ -502,7 +519,7 @@ def _showPreferencesUI(script, prefs):
         debug.printException(debug.LEVEL_SEVERE)
         return
 
-    uiFile = os.path.join(cthulhu_platform.datadir,
+    uiFile: str = os.path.join(cthulhu_platform.datadir,
                           cthulhu_platform.package,
                           "ui",
                           "cthulhu-setup.ui")
@@ -511,7 +528,7 @@ def _showPreferencesUI(script, prefs):
     cthulhu_state.cthulhuOS.init(script)
     cthulhu_state.cthulhuOS.showGUI()
 
-def showAppPreferencesGUI(script=None, inputEvent=None):
+def showAppPreferencesGUI(script: Optional[Any] = None, inputEvent: Optional[Any] = None) -> bool:
     """Displays the user interface to configure the settings for a
     specific applications within Cthulhu and set up those app-specific
     user preferences using a GUI.
@@ -519,7 +536,7 @@ def showAppPreferencesGUI(script=None, inputEvent=None):
     Returns True to indicate the input event has been consumed.
     """
 
-    prefs = {}
+    prefs: dict[str, Any] = {}
     for key in settings.userCustomizableSettings:
         prefs[key] = cthulhuApp.settingsManager.getSetting(key)
 
@@ -528,36 +545,36 @@ def showAppPreferencesGUI(script=None, inputEvent=None):
 
     return True
 
-def showPreferencesGUI(script=None, inputEvent=None):
+def showPreferencesGUI(script: Optional[Any] = None, inputEvent: Optional[Any] = None) -> bool:
     """Displays the user interface to configure Cthulhu and set up
     user preferences using a GUI.
 
     Returns True to indicate the input event has been consumed.
     """
 
-    prefs = cthulhuApp.settingsManager.getGeneralSettings(cthulhuApp.settingsManager.profile)
+    prefs: dict[str, Any] = cthulhuApp.settingsManager.getGeneralSettings(cthulhuApp.settingsManager.profile)
     script = cthulhuApp.scriptManager.get_default_script()
     _showPreferencesUI(script, prefs)
 
     return True
 
-def addKeyGrab(binding):
+def addKeyGrab(binding: Any) -> list[int]:
     """ Add a key grab for the given key binding."""
 
     manager = input_event_manager.get_manager()
     return manager.add_grabs_for_keybinding(binding)
 
-def removeKeyGrab(id):
+def removeKeyGrab(id: int) -> None:
     """ Remove the key grab for the given key binding."""
 
     manager = input_event_manager.get_manager()
     manager.remove_grab_by_id(id)
 
-def mapModifier(keycode):
+def mapModifier(keycode: int) -> int:
     manager = input_event_manager.get_manager()
     return manager.map_keycode_to_modifier(keycode)
 
-def quitCthulhu(script=None, inputEvent=None):
+def quitCthulhu(script: Optional[Any] = None, inputEvent: Optional[Any] = None) -> bool:
     """Quit Cthulhu. Check if the user wants to confirm this action.
     If so, show the confirmation GUI otherwise just shutdown.
 
@@ -568,7 +585,7 @@ def quitCthulhu(script=None, inputEvent=None):
 
     return True
 
-def showFindGUI(script=None, inputEvent=None):
+def showFindGUI(script: Optional[Any] = None, inputEvent: Optional[Any] = None) -> None:
     """Displays the user interface to perform an Cthulhu Find.
 
     Returns True to indicate the input event has been consumed.
@@ -582,9 +599,9 @@ def showFindGUI(script=None, inputEvent=None):
 
 # If True, this module has been initialized.
 #
-_initialized = False
+_initialized: bool = False
 
-def init():
+def init() -> bool:
     """Initialize the cthulhu module, which initializes the speech and braille
     modules.  Also builds up the application list, registers for AT-SPI events,
     and creates scripts for all known applications.
@@ -627,7 +644,7 @@ def init():
 
     return True
 
-def _start_dbus_service():
+def _start_dbus_service() -> bool:
     """Starts the D-Bus remote controller service in an idle callback."""
     debug.printMessage(debug.LEVEL_INFO, 'CTHULHU: Starting D-Bus remote controller', True)
     try:
@@ -652,11 +669,11 @@ def _start_dbus_service():
         dbus_service.get_remote_controller().register_decorated_module("PluginSystemManager", plugin_manager)
 
     except Exception as e:
-        msg = f"CTHULHU: Failed to start D-Bus service: {e}"
+        msg: str = f"CTHULHU: Failed to start D-Bus service: {e}"
         debug.printMessage(debug.LEVEL_SEVERE, msg, True)
     return False  # Remove the idle callback
 
-def start():
+def start() -> None:
     """Starts Cthulhu."""
 
     debug.printMessage(debug.LEVEL_INFO, 'CTHULHU: Starting', True)
@@ -693,8 +710,8 @@ def start():
     
     Atspi.event_main()
 
-def die(exitCode=1):
-    pid = os.getpid()
+def die(exitCode: int = 1) -> None:
+    pid: int = os.getpid()
     if exitCode == EXIT_CODE_HANG:
         # Someting is hung and we wish to abort.
         os.kill(pid, signal.SIGKILL)
@@ -705,14 +722,14 @@ def die(exitCode=1):
     if exitCode > 1:
         os.kill(pid, signal.SIGTERM)
 
-def timeout(signum=None, frame=None):
-    msg = 'TIMEOUT: something has hung. Aborting.'
+def timeout(signum: Optional[int] = None, frame: Optional[FrameType] = None) -> None:
+    msg: str = 'TIMEOUT: something has hung. Aborting.'
     debug.printMessage(debug.LEVEL_SEVERE, msg, True)
     debug.printStack(debug.LEVEL_SEVERE)
     debug.examineProcesses(force=True)
     die(EXIT_CODE_HANG)
 
-def shutdown(script=None, inputEvent=None):
+def shutdown(script: Optional[Any] = None, inputEvent: Optional[Any] = None) -> bool:
     """Exits Cthulhu.  Unregisters any event listeners and cleans up.
 
     Returns True if the shutdown procedure ran or False if this module
@@ -769,12 +786,13 @@ def shutdown(script=None, inputEvent=None):
 
     return True
 
-exitCount = 0
-def shutdownOnSignal(signum, frame):
+exitCount: int = 0
+
+def shutdownOnSignal(signum: int, frame: Optional[FrameType]) -> None:
     global exitCount
 
-    signalString = f'({signal.strsignal(signum)})'
-    msg = f"CTHULHU: Shutting down and exiting due to signal={signum} {signalString}"
+    signalString: str = f'({signal.strsignal(signum)})'
+    msg: str = f"CTHULHU: Shutting down and exiting due to signal={signum} {signalString}"
     debug.printMessage(debug.LEVEL_INFO, msg, True)
 
     # Well...we'll try to exit nicely, but if we keep getting called,
@@ -800,7 +818,7 @@ def shutdownOnSignal(signum, frame):
             #
             speech.shutdown()
             shutdown()
-        cleanExit = True
+        cleanExit: bool = True
     except Exception:
         cleanExit = False
 
@@ -810,28 +828,28 @@ def shutdownOnSignal(signum, frame):
     if not cleanExit:
         die(EXIT_CODE_HANG)
 
-def crashOnSignal(signum, frame):
-    signalString = f'({signal.strsignal(signum)})'
-    msg = f"CTHULHU: Shutting down and exiting due to signal={signum} {signalString}"
+def crashOnSignal(signum: int, frame: Optional[FrameType]) -> None:
+    signalString: str = f'({signal.strsignal(signum)})'
+    msg: str = f"CTHULHU: Shutting down and exiting due to signal={signum} {signalString}"
     debug.printMessage(debug.LEVEL_SEVERE, msg, True)
     debug.printStack(debug.LEVEL_SEVERE)
     cthulhu_modifier_manager.getManager().unsetCthulhuModifiers("Crashed")
     sys.exit(1)
 
-def main():
+def main() -> int:
     """The main entry point for Cthulhu.  The exit codes for Cthulhu will
     loosely be based on signals, where the exit code will be the
     signal used to terminate Cthulhu (if a signal was used).  Otherwise,
     an exit code of 0 means normal completion and an exit code of 50
     means Cthulhu exited because of a hang."""
 
-    msg = f"CTHULHU: Launching version {cthulhu_platform.version}"
+    msg: str = f"CTHULHU: Launching version {cthulhu_platform.version}"
     if cthulhu_platform.revision:
         msg += f" (rev {cthulhu_platform.revision})"
 
-    sessionType = os.environ.get('XDG_SESSION_TYPE') or ""
-    sessionDesktop = os.environ.get('XDG_SESSION_DESKTOP') or ""
-    session = "%s %s".strip() % (sessionType, sessionDesktop)
+    sessionType: str = os.environ.get('XDG_SESSION_TYPE') or ""
+    sessionDesktop: str = os.environ.get('XDG_SESSION_DESKTOP') or ""
+    session: str = "%s %s".strip() % (sessionType, sessionDesktop)
     if session:
         msg += f" session: {session}"
     debug.printMessage(debug.LEVEL_INFO, msg, True)
@@ -896,7 +914,7 @@ def main():
 
 class Cthulhu(GObject.Object):
     # basic signals
-    __gsignals__ = {
+    __gsignals__: dict[str, tuple[Any, ...]] = {
         "start-application-completed":  (GObject.SignalFlags.RUN_LAST, None, ()),
         "stop-application-completed":  (GObject.SignalFlags.RUN_LAST, None, ()),
         "load-setting-begin": (GObject.SignalFlags.RUN_LAST, None, ()),
@@ -906,56 +924,56 @@ class Cthulhu(GObject.Object):
         "request-application-preferences": (GObject.SignalFlags.RUN_LAST, None, ()),
         "active-script-changed": (GObject.SignalFlags.RUN_LAST, None, (GObject.TYPE_PYOBJECT,)), # New signal to indicate active script change
     }
-    def __init__(self):
+    def __init__(self) -> None:
         GObject.Object.__init__(self)
         # add members
-        self.resourceManager = resource_manager.ResourceManager(self)
-        self.settingsManager = settings_manager.SettingsManager(self) # Directly instantiate
-        self.eventManager = event_manager.EventManager(self)         # Directly instantiate
-        self.scriptManager = script_manager.ScriptManager(self)       # Directly instantiate
-        self.logger = logger.Logger()                                 # Directly instantiate
-        self.signalManager = signal_manager.SignalManager(self)
-        self.dynamicApiManager = dynamic_api_manager.DynamicApiManager(self)
-        self.translationManager = translation_manager.TranslationManager(self)
-        self.debugManager = debug
-        self.APIHelper = APIHelper(self)
+        self.resourceManager: Any = resource_manager.ResourceManager(self)
+        self.settingsManager: Any = settings_manager.SettingsManager(self) # Directly instantiate
+        self.eventManager: Any = event_manager.EventManager(self)         # Directly instantiate
+        self.scriptManager: Any = script_manager.ScriptManager(self)       # Directly instantiate
+        self.logger: Any = logger.Logger()                                 # Directly instantiate
+        self.signalManager: Any = signal_manager.SignalManager(self)
+        self.dynamicApiManager: Any = dynamic_api_manager.DynamicApiManager(self)
+        self.translationManager: Any = translation_manager.TranslationManager(self)
+        self.debugManager: Any = debug
+        self.APIHelper: APIHelper = APIHelper(self)
         self.createCompatAPI()
-        self.pluginSystemManager = plugin_system_manager.PluginSystemManager(self)
+        self.pluginSystemManager: Any = plugin_system_manager.PluginSystemManager(self)
         # Scan for available plugins at startup
         self.pluginSystemManager.rescanPlugins()
-    def getAPIHelper(self):
+    def getAPIHelper(self) -> APIHelper:
         return self.APIHelper
-    def getPluginSystemManager(self):
+    def getPluginSystemManager(self) -> Any:
         return self.pluginSystemManager
-    def getDynamicApiManager(self):
+    def getDynamicApiManager(self) -> Any:
         return self.dynamicApiManager
-    def getSignalManager(self):
+    def getSignalManager(self) -> Any:
         return self.signalManager
-    def getEventManager(self):
+    def getEventManager(self) -> Any:
         return self.eventManager
-    def getSettingsManager(self):
+    def getSettingsManager(self) -> Any:
         return self.settingsManager
-    def getScriptManager(self):
+    def getScriptManager(self) -> Any:
         return self.scriptManager
-    def get_scriptManager(self):
+    def get_scriptManager(self) -> Any:
         return self.scriptManager
-    def getDebugManager(self):
+    def getDebugManager(self) -> Any:
         return self.debugManager
-    def getTranslationManager(self):
+    def getTranslationManager(self) -> Any:
         return self.translationManager
-    def getResourceManager(self):
+    def getResourceManager(self) -> Any:
         return self.resourceManager
-    def getLogger(self): # New getter for the logger
+    def getLogger(self) -> Any: # New getter for the logger
         return self.logger
-    def addKeyGrab(self, binding):
+    def addKeyGrab(self, binding: Any) -> list[int]:
         return addKeyGrab(binding)
-    def removeKeyGrab(self, grab_id):
+    def removeKeyGrab(self, grab_id: int) -> None:
         return removeKeyGrab(grab_id)
-    def run(self, cacheValues=True):
-        return main(cacheValues)
-    def stop(self):
+    def run(self, cacheValues: bool = True) -> int:
+        return main()
+    def stop(self) -> None:
         pass
-    def createCompatAPI(self):
+    def createCompatAPI(self) -> None:
         # for now add compatibility layer using Dynamic API
         # should be removed step by step
         # use clean objects, getters and setters instead
@@ -990,9 +1008,9 @@ class Cthulhu(GObject.Object):
         self.getDynamicApiManager().registerAPI('LoadUserSettings', loadUserSettings)
         self.getDynamicApiManager().registerAPI('APIHelper', self.APIHelper)
 
-cthulhuApp = Cthulhu()
+cthulhuApp: Cthulhu = Cthulhu()
 
-def getManager():
+def getManager() -> Cthulhu:
     return cthulhuApp
 
 if __name__ == "__main__":

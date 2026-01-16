@@ -39,6 +39,7 @@ from gi.repository import Atspi
 
 import math
 import time
+from typing import Optional, Any
 from gi.repository import Gdk
 from gi.repository import GLib
 
@@ -54,26 +55,26 @@ from . import settings
 from .ax_object import AXObject
 from .ax_utilities import AXUtilities
 
-KEYBOARD_EVENT     = "keyboard"
-BRAILLE_EVENT      = "braille"
-MOUSE_BUTTON_EVENT = "mouse:button"
-REMOTE_CONTROLLER_EVENT = "remote controller"
+KEYBOARD_EVENT: str = "keyboard"
+BRAILLE_EVENT: str = "braille"
+MOUSE_BUTTON_EVENT: str = "mouse:button"
+REMOTE_CONTROLLER_EVENT: str = "remote controller"
 
 class InputEvent:
 
-    def __init__(self, eventType):
+    def __init__(self, eventType: str) -> None:
         """Creates a new KEYBOARD_EVENT, BRAILLE_EVENT, or MOUSE_BUTTON_EVENT."""
 
-        self.type = eventType
-        self.time = time.time()
-        self._clickCount = 0
+        self.type: str = eventType
+        self.time: float = time.time()
+        self._clickCount: int = 0
 
-    def get_click_count(self):
+    def get_click_count(self) -> int:
         """Return the count of the number of clicks a user has made."""
 
         return self._clickCount
 
-    def set_click_count(self, count=None):
+    def set_click_count(self, count: Optional[int] = None) -> None:
         """Updates the count of the number of clicks a user has made."""
 
         if count is None:
@@ -82,21 +83,21 @@ class InputEvent:
         self._clickCount = count
 
 class KeyboardEvent(InputEvent):
-    stickyKeys = False
+    stickyKeys: bool = False
 
-    duplicateCount = 0
-    cthulhuModifierPressed = False
+    duplicateCount: int = 0
+    cthulhuModifierPressed: bool = False
 
     # Whether last press of the Cthulhu modifier was alone
-    lastCthulhuModifierAlone = False
-    lastCthulhuModifierAloneTime = None
+    lastCthulhuModifierAlone: bool = False
+    lastCthulhuModifierAloneTime: Optional[float] = None
     # Whether the current press of the Cthulhu modifier is alone
-    currentCthulhuModifierAlone = False
-    currentCthulhuModifierAloneTime = None
+    currentCthulhuModifierAlone: bool = False
+    currentCthulhuModifierAloneTime: Optional[float] = None
     # When the second cthulhu press happened
-    secondCthulhuModifierTime = None
+    secondCthulhuModifierTime: Optional[float] = None
     # Sticky modifiers state, to be applied to the next keyboard event
-    cthulhuStickyModifiers = 0
+    cthulhuStickyModifiers: int = 0
 
     TYPE_UNKNOWN          = "unknown"
     TYPE_PRINTABLE        = "printable"

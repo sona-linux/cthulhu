@@ -33,6 +33,7 @@ __copyright__ = "Copyright (c) 2005-2008 Sun Microsystems Inc." \
 __license__   = "LGPL"
 
 import gi
+from typing import Optional, Dict, Callable, Any
 
 gi.require_version("Gtk", "3.0")
 from gi.repository import Gtk
@@ -55,21 +56,21 @@ _settingsManager = None  # Removed - use cthulhu.cthulhuApp.settingsManager
 class FlatReviewPresenter:
     """Provides access to on-screen objects via flat-review."""
 
-    def __init__(self):
-        self._context = None
-        self._current_contents = ""
-        self._restrict = cthulhu.cthulhuApp.settingsManager.getSetting("flatReviewIsRestricted")
-        self._handlers = self._setup_handlers()
-        self._desktop_bindings = self._setup_desktop_bindings()
-        self._laptop_bindings = self._setup_laptop_bindings()
-        self._gui = None
+    def __init__(self) -> None:
+        self._context: Optional[flat_review.Context] = None
+        self._current_contents: str = ""
+        self._restrict: bool = cthulhu.cthulhuApp.settingsManager.getSetting("flatReviewIsRestricted")
+        self._handlers: Dict[str, Callable] = self._setup_handlers()
+        self._desktop_bindings: keybindings.KeyBindings = self._setup_desktop_bindings()
+        self._laptop_bindings: keybindings.KeyBindings = self._setup_laptop_bindings()
+        self._gui: Optional[Any] = None  # Optional[Gtk.Window]
 
-    def is_active(self):
+    def is_active(self) -> bool:
         """Returns True if the flat review presenter is active."""
 
         return self._context is not None
 
-    def get_or_create_context(self, script=None):
+    def get_or_create_context(self, script: Optional[Any] = None) -> Optional[flat_review.Context]:
         """Returns the flat review context, creating one if necessary."""
 
         # TODO - JD: Scripts should not be able to interact with the

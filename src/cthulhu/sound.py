@@ -33,12 +33,13 @@ __license__   = "LGPL"
 
 import gi
 from gi.repository import GLib
+from typing import Optional, Any
 
 try:
     gi.require_version('Gst', '1.0')
     from gi.repository import Gst
 except Exception:
-    _gstreamerAvailable = False
+    _gstreamerAvailable: bool = False
 else:
     _gstreamerAvailable, args = Gst.init_check(None)
 
@@ -48,12 +49,12 @@ from .sound_generator import Icon, Tone
 class Player:
     """Plays Icons and Tones."""
 
-    def __init__(self):
-        self._initialized = False
-        self._source = None
-        self._sink = None
-        self._player = None
-        self._pipeline = None
+    def __init__(self) -> None:
+        self._initialized: bool = False
+        self._source: Optional[Any] = None  # Optional[Gst.Element]
+        self._sink: Optional[Any] = None  # Optional[Gst.Element]
+        self._player: Optional[Any] = None  # Optional[Gst.Element]
+        self._pipeline: Optional[Any] = None  # Optional[Gst.Pipeline]
 
         if not _gstreamerAvailable:
             msg = 'SOUND ERROR: Gstreamer is not available'
@@ -62,7 +63,7 @@ class Player:
 
         self.init()
 
-    def _onPlayerMessage(self, bus, message):
+    def _onPlayerMessage(self, bus: Any, message: Any) -> None:  # bus: Gst.Bus, message: Gst.Message
         if message.type == Gst.MessageType.EOS:
             self._player.set_state(Gst.State.NULL)
         elif message.type == Gst.MessageType.ERROR:
@@ -71,7 +72,7 @@ class Player:
             msg = f'SOUND ERROR: {error}'
             debug.printMessage(debug.LEVEL_INFO, msg, True)
 
-    def _onPipelineMessage(self, bus, message):
+    def _onPipelineMessage(self, bus: Any, message: Any) -> None:  # bus: Gst.Bus, message: Gst.Message
         if message.type == Gst.MessageType.EOS:
             self._pipeline.set_state(Gst.State.NULL)
         elif message.type == Gst.MessageType.ERROR:
@@ -80,11 +81,11 @@ class Player:
             msg = f'SOUND ERROR: {error}'
             debug.printMessage(debug.LEVEL_INFO, msg, True)
 
-    def _onTimeout(self, element):
+    def _onTimeout(self, element: Any) -> bool:  # element: Gst.Element
         element.set_state(Gst.State.NULL)
         return False
 
-    def _playIcon(self, icon, interrupt=True):
+    def _playIcon(self, icon: Icon, interrupt: bool = True) -> None:
         """Plays a sound icon, interrupting the current play first unless specified."""
 
         if interrupt:
@@ -93,7 +94,7 @@ class Player:
         self._player.set_property('uri', f'file://{icon.path}')
         self._player.set_state(Gst.State.PLAYING)
 
-    def _playIconAndWait(self, icon, interrupt=True, timeout_seconds=10):
+    def _playIconAndWait(self, icon: Icon, interrupt: bool = True, timeout_seconds: Optional[int] = 10) -> bool:
         """Plays a sound icon and waits for completion."""
 
         if interrupt:
@@ -123,7 +124,7 @@ class Player:
         self._player.set_state(Gst.State.NULL)
         return message is not None and message.type == Gst.MessageType.EOS
 
-    def _playTone(self, tone, interrupt=True):
+    def _playTone(self, tone: Tone, interrupt: bool = True) -> None:
         """Plays a tone, interrupting the current play first unless specified."""
 
         if interrupt:
@@ -136,7 +137,7 @@ class Player:
         duration = int(1000 * tone.duration)
         GLib.timeout_add(duration, self._onTimeout, self._pipeline)
 
-    def init(self):
+    def init(self) -> None:
         """(Re)Initializes the Player."""
 
         if self._initialized:

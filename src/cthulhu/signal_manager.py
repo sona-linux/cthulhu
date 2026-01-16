@@ -25,19 +25,27 @@
 
 import gi
 from gi.repository import GObject
+from typing import Optional, Any, Callable, Tuple
 
 from cthulhu import resource_manager
 
-class SignalManager():
-    def __init__(self, app):
-        self.app = app
-        self.resourceManager = self.app.getResourceManager()
+class SignalManager:
+    def __init__(self, app: Any) -> None:  # app is CthulhuApp instance
+        self.app: Any = app
+        self.resourceManager: Any = self.app.getResourceManager()  # ResourceManager
 
-    def registerSignal(self, signalName, signalFlag = GObject.SignalFlags.RUN_LAST, closure = GObject.TYPE_NONE, accumulator=(), contextName = None):
+    def registerSignal(
+        self,
+        signalName: str,
+        signalFlag: GObject.SignalFlags = GObject.SignalFlags.RUN_LAST,
+        closure: Any = GObject.TYPE_NONE,
+        accumulator: Tuple = (),
+        contextName: Optional[str] = None
+    ) -> bool:
         # register signal
         ok = False
         if not self.signalExist(signalName):
-            GObject.signal_new(signalName, self.app, signalFlag, closure,accumulator)
+            GObject.signal_new(signalName, self.app, signalFlag, closure, accumulator)
             ok = True
         resourceContext = self.resourceManager.getResourceContext(contextName)
         if resourceContext:
@@ -45,9 +53,17 @@ class SignalManager():
             resourceContext.addSignal(signalName, resourceEntry)
         return ok
 
-    def signalExist(self, signalName):
+    def signalExist(self, signalName: str) -> bool:
         return GObject.signal_lookup(signalName, self.app) != 0
-    def connectSignal(self, signalName, function, profile, param = None, contextName = None):
+
+    def connectSignal(
+        self,
+        signalName: str,
+        function: Callable,
+        profile: Any,
+        param: Optional[Any] = None,
+        contextName: Optional[str] = None
+    ) -> Optional[int]:
         signalID = None
         try:
             if self.signalExist(signalName):
@@ -63,7 +79,8 @@ class SignalManager():
             print(e)
 
         return signalID
-    def disconnectSignalByFunction(self, function, contextName = None):
+
+    def disconnectSignalByFunction(self, function: Callable, contextName: Optional[str] = None) -> bool:
         ok = False
         try:
             self.app.disconnect_by_func(function)
@@ -74,7 +91,8 @@ class SignalManager():
         if resourceContext:
             resourceContext.removeSubscriptionByFunction(function)
         return ok
-    def emitSignal(self, signalName, *args):
+
+    def emitSignal(self, signalName: str, *args: Any) -> None:
         # emit a signal with optional arguments
         try:
             self.app.emit(signalName, *args)

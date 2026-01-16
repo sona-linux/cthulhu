@@ -36,6 +36,7 @@ gi.require_version("Atspi", "2.0")
 from gi.repository import Atspi
 
 from . import braille
+from . import cthulhu  # Need access to cthulhuApp
 from . import debug
 from . import generator
 from . import messages

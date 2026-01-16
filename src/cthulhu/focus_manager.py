@@ -59,10 +59,10 @@ def _get_ax_utilities():
     from .ax_utilities import AXUtilities
     return AXUtilities
 
-def _log(message, reason=None, timestamp=True, stack=False):
+def _log(message: str, reason: Optional[str] = None, timestamp: bool = True, stack: bool = False) -> None:
     debug.print_log(debug.LEVEL_INFO, "FOCUS MANAGER", message, reason, timestamp, stack)
 
-def _log_tokens(tokens, reason=None, timestamp=True, stack=False):
+def _log_tokens(tokens: list, reason: Optional[str] = None, timestamp: bool = True, stack: bool = False) -> None:
     debug.print_log_tokens(debug.LEVEL_INFO, "FOCUS MANAGER", tokens, reason, timestamp, stack)
 
 if TYPE_CHECKING:

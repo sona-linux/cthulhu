@@ -28,6 +28,8 @@ level, which is held in the debugLevel field.  All other methods take
 a debug level, which is compared to the current debug level to
 determine if the content should be output."""
 
+from __future__ import annotations
+
 __id__        = "$Id$"
 __version__   = "$Revision$"
 __date__      = "$Date$"
@@ -41,16 +43,19 @@ import re
 import subprocess
 import sys
 import types
-
+from typing import Any, Optional, TextIO, Pattern, TYPE_CHECKING
 from datetime import datetime
 
 import gi
 gi.require_version("Atspi", "2.0")
 from gi.repository import Atspi
 
-AXObject = None
+if TYPE_CHECKING:
+    from .ax_object import AXObject as AXObjectType
 
-def _get_ax_object():
+AXObject: Optional[type[AXObjectType]] = None
+
+def _get_ax_object() -> type[AXObjectType]:
     global AXObject
     if AXObject is None:
         from .ax_object import AXObject as ax_object
@@ -117,14 +122,14 @@ LEVEL_FINEST = 400
 #
 LEVEL_ALL = 0
 
-debugLevel = LEVEL_SEVERE
+debugLevel: int = LEVEL_SEVERE
 
 # The debug file.  If this is not set, then all debug output is done
 # via stdout.  If this is set, then all debug output is sent to the
 # file.  This can be useful for debugging because one can pass in a
 # non-buffered file to better track down hangs.
 #
-debugFile = None
+debugFile: Optional[TextIO] = None
 
 # The debug filter should be either None (which means to match all
 # events) or a compiled regular expression from the 're' module (see
@@ -135,14 +140,14 @@ debugFile = None
 #
 # debug.eventDebugFilter = rc.compile('focus:|window:activate')
 #
-eventDebugLevel  = LEVEL_FINEST
-eventDebugFilter = None
+eventDebugLevel: int = LEVEL_FINEST
+eventDebugFilter: Optional[Pattern[str]] = None
 
 # If True, we output debug information for the event queue.  We
 # use this in addition to log level to prevent debug logic from
 # bogging down event handling.
 #
-debugEventQueue = False
+debugEventQueue: bool = False
 
 # What module(s) should be traced if traceit is being used. By default
 # we'll just attend to ourself. (And by default, we will not enable
@@ -152,17 +157,17 @@ debugEventQueue = False
 # specific, immediate issue. Trust me. :-) Disabling braille monitor in
 # this case is also strongly advised.
 #
-TRACE_MODULES = ['cthulhu']
+TRACE_MODULES: list[str] = ['cthulhu']
 
 # Specific modules to ignore with traceit.
 #
-TRACE_IGNORE_MODULES = ['traceback', 'linecache', 'locale', 'gettext',
+TRACE_IGNORE_MODULES: list[str] = ['traceback', 'linecache', 'locale', 'gettext',
                         'logging', 'UserDict', 'encodings', 'posixpath',
                         'genericpath', 're']
 
 # Specific apps to trace with traceit.
 #
-TRACE_APPS = []
+TRACE_APPS: list[str] = []
 
 # What AT-SPI event(s) should be traced if traceit is being used. By
 # default, we'll trace everything. Examples of what you might wish to
@@ -173,7 +178,7 @@ TRACE_APPS = []
 # TRACE_EVENTS = ['object:state-changed:selected']
 #     (if you know the exact event type of interest)
 #
-TRACE_EVENTS = []
+TRACE_EVENTS: list[str] = []
 
 # What role(s) should be traced if traceit is being used. By
 # default, we'll trace everything. An example of what you might wish
@@ -181,17 +186,17 @@ TRACE_EVENTS = []
 #
 # TRACE_ROLES = [Atspi.Role.PUSH_BUTTON, Atspi.Role.TOGGLE_BUTTON]
 #
-TRACE_ROLES = []
+TRACE_ROLES: list[Atspi.Role] = []
 
 # Whether or not traceit should only trace the work being done when
 # processing an actual event. This is when most bad things happen.
 # So we'll default to True.
 #
-TRACE_ONLY_PROCESSING_EVENTS = True
+TRACE_ONLY_PROCESSING_EVENTS: bool = True
 
-objEvent = None
+objEvent: Optional[Atspi.Event] = None
 
-def printException(level):
+def printException(level: int) -> None:
     """Prints out information regarding the current exception.
 
     Arguments:
@@ -203,7 +208,7 @@ def printException(level):
         traceback.print_exc(100, debugFile)
         println(level)
 
-def printStack(level):
+def printStack(level: int) -> None:
     """Prints out the current stack.
 
     Arguments:
@@ -215,7 +220,7 @@ def printStack(level):
         traceback.print_stack(None, 100, debugFile)
         println(level)
 
-def _asString(obj):
+def _asString(obj: Any) -> str:
     AXObject = _get_ax_object()
     if isinstance(obj, Atspi.Accessible):
         result = AXObject.get_role_name(obj)
@@ -255,45 +260,47 @@ def _asString(obj):
 
     return str(obj)
 
-def _format_tokens(tokens):
+def _format_tokens(tokens: list[Any]) -> str:
     text = " ".join(map(_asString, tokens))
     text = re.sub(r"[ \u00A0]+", " ", text)
     text = re.sub(r" (?=[,.:)])(?![\n])", "", text)
     return text
 
-def format_log_message(prefix, message, reason=None):
+def format_log_message(prefix: str, message: str, reason: Optional[str] = None) -> str:
     text = f"{prefix}: {message}"
     if reason:
         text = f"{text} (reason={reason})"
     return text
 
-def print_log(level, prefix, message, reason=None, timestamp=False, stack=False):
+def print_log(level: int, prefix: str, message: str, reason: Optional[str] = None,
+              timestamp: bool = False, stack: bool = False) -> None:
     text = format_log_message(prefix, message, reason)
     printMessage(level, text, timestamp, stack)
 
-def print_log_tokens(level, prefix, tokens, reason=None, timestamp=False, stack=False):
+def print_log_tokens(level: int, prefix: str, tokens: list[Any], reason: Optional[str] = None,
+                     timestamp: bool = False, stack: bool = False) -> None:
     text = format_log_message(prefix, _format_tokens(tokens), reason)
     printMessage(level, text, timestamp, stack)
 
-def printTokens(level, tokens, timestamp=False, stack=False):
+def printTokens(level: int, tokens: list[Any], timestamp: bool = False, stack: bool = False) -> None:
     if level < debugLevel:
         return
 
     println(level, _format_tokens(tokens), timestamp, stack)
 
-def print_tokens(level, tokens, timestamp=False, stack=False):
+def print_tokens(level: int, tokens: list[Any], timestamp: bool = False, stack: bool = False) -> None:
     return printTokens(level, tokens, timestamp, stack)
 
-def printMessage(level, text, timestamp=False, stack=False):
+def printMessage(level: int, text: str, timestamp: bool = False, stack: bool = False) -> None:
     if level < debugLevel:
         return
 
     println(level, text, timestamp, stack)
 
-def print_message(level, text, timestamp=False, stack=False):
+def print_message(level: int, text: str, timestamp: bool = False, stack: bool = False) -> None:
     return printMessage(level, text, timestamp, stack)
 
-def _stackAsString(max_frames=4):
+def _stackAsString(max_frames: int = 4) -> str:
     callers = []
     current_module = inspect.getmodule(inspect.currentframe())
     stack = inspect.stack()
@@ -313,7 +320,7 @@ def _stackAsString(max_frames=4):
     callers.reverse()
     return " > ".join(map(_asString, callers))
 
-def println(level, text="", timestamp=False, stack=False):
+def println(level: int, text: str = "", timestamp: bool = False, stack: bool = False) -> None:
     """Prints the text to stderr unless debug is enabled.
 
     If debug is enabled the text will be redirected to the
@@ -357,7 +364,7 @@ def println(level, text="", timestamp=False, stack=False):
                 sys.stderr.writelines([text, "\n"])
                 sys.stderr.flush()
 
-def printResult(level, result=None):
+def printResult(level: int, result: Any = None) -> None:
     """Prints the return result, along with information about the
     method, arguments, and any errors encountered."""
 
@@ -380,7 +387,8 @@ def printResult(level, result=None):
     string = f'{callString}\nRESULT: {result}'
     println(level, f'{string}')
 
-def printObjectEvent(level, event, sourceInfo=None, timestamp=False):
+def printObjectEvent(level: int, event: Atspi.Event, sourceInfo: Optional[str] = None,
+                     timestamp: bool = False) -> None:
     """Prints out an Python Event object.  The given level may be
     overridden if the eventDebugLevel is greater.  Furthermore, only
     events with event types matching the eventDebugFilter regular
@@ -408,7 +416,7 @@ def printObjectEvent(level, event, sourceInfo=None, timestamp=False):
     if sourceInfo:
         println(level, f"{' ' * 18}{sourceInfo}", timestamp)
 
-def printInputEvent(level, string, timestamp=False):
+def printInputEvent(level: int, string: str, timestamp: bool = False) -> None:
     """Prints out an input event.  The given level may be overridden
     if the eventDebugLevel (see setEventDebugLevel) is greater.
 
@@ -419,7 +427,8 @@ def printInputEvent(level, string, timestamp=False):
 
     println(max(level, eventDebugLevel), string, timestamp)
 
-def printDetails(level, indent, accessible, includeApp=True, timestamp=False):
+def printDetails(level: int, indent: str, accessible: Atspi.Accessible,
+                 includeApp: bool = True, timestamp: bool = False) -> None:
     """Lists the details of the given accessible with the given
     indentation.
 
@@ -435,7 +444,8 @@ def printDetails(level, indent, accessible, includeApp=True, timestamp=False):
                 getAccessibleDetails(level, accessible, indent, includeApp),
                 timestamp)
 
-def getAccessibleDetails(level, acc, indent="", includeApp=True):
+def getAccessibleDetails(level: int, acc: Atspi.Accessible, indent: str = "",
+                         includeApp: bool = True) -> str:
     """Returns a string, suitable for printing, that describes the
     given accessible.
 
@@ -458,7 +468,7 @@ def getAccessibleDetails(level, acc, indent="", includeApp=True):
 #
 import linecache
 
-def _getFileAndModule(frame):
+def _getFileAndModule(frame: types.FrameType) -> tuple[Optional[str], Optional[str]]:
     filename, module = None, None
     try:
         filename = frame.f_globals["__file__"]
@@ -471,7 +481,7 @@ def _getFileAndModule(frame):
 
     return filename, module
 
-def _shouldTraceIt():
+def _shouldTraceIt() -> bool:
     AXObject = _get_ax_object()
     if not objEvent:
         return not TRACE_ONLY_PROCESSING_EVENTS
@@ -491,7 +501,7 @@ def _shouldTraceIt():
 
     return True
 
-def traceit(frame, event, arg):
+def traceit(frame: types.FrameType, event: str, arg: Any) -> Optional[object]:
     """Line tracing utility to output all lines as they are executed by
     the interpreter.  This is to be used by sys.settrace and is for
     debugging purposes.
@@ -543,14 +553,14 @@ def traceit(frame, event, arg):
 
     return traceit
 
-def getOpenFDCount(pid):
+def getOpenFDCount(pid: int) -> int:
     procs = subprocess.check_output([ 'lsof', '-w', '-Ff', '-p', str(pid)])
     procs = procs.decode('UTF-8').split('\n')
     files = list(filter(lambda s: s and s[0] == 'f' and s[1:].isdigit(), procs))
 
     return len(files)
 
-def getCmdline(pid):
+def getCmdline(pid: int) -> str:
     try:
         openFile = os.popen(f'cat /proc/{pid}/cmdline')
         cmdline = openFile.read()
@@ -561,7 +571,7 @@ def getCmdline(pid):
 
     return cmdline
 
-def pidOf(procName):
+def pidOf(procName: str) -> list[int]:
     openFile = subprocess.Popen(f'pgrep {procName}',
                                 shell=True,
                                 stdout=subprocess.PIPE).stdout
@@ -569,7 +579,7 @@ def pidOf(procName):
     openFile.close()
     return [int(p) for p in pids.split()]
 
-def examineProcesses(force=False):
+def examineProcesses(force: bool = False) -> None:
     AXObject = _get_ax_object()
     from .ax_utilities import AXUtilities
     if force:

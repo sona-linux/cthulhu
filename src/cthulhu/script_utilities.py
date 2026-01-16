@@ -28,6 +28,8 @@
    been pulled out from the scripts because certain scripts had
    gotten way too large as a result of including these methods."""
 
+from __future__ import annotations
+
 __id__ = "$Id$"
 __version__   = "$Revision$"
 __date__      = "$Date$"
@@ -42,6 +44,7 @@ import re
 import subprocess
 import time
 from difflib import SequenceMatcher
+from typing import Any, Callable, Generator, Optional, TYPE_CHECKING
 
 gi.require_version("Atspi", "2.0")
 from gi.repository import Atspi
@@ -73,15 +76,18 @@ from .ax_value import AXValue
 from .ax_utilities import AXUtilities
 from .ax_utilities_relation import AXUtilitiesRelation
 
-_settingsManager = None  # Removed - use cthulhu.cthulhuApp.settingsManager
+if TYPE_CHECKING:
+    from .script import Script
+
+_settingsManager: Optional[Any] = None  # Removed - use cthulhu.cthulhuApp.settingsManager
 
 # Try to import sound system for indentation beeps
 try:
     from . import sound
     from .sound_generator import Tone
-    _SOUND_AVAILABLE = True
+    _SOUND_AVAILABLE: bool = True
 except ImportError:
-    _SOUND_AVAILABLE = False
+    _SOUND_AVAILABLE: bool = False
 
 #############################################################################
 #                                                                           #
@@ -91,24 +97,24 @@ except ImportError:
 
 class Utilities:
 
-    _last_clipboard_update = time.time()
+    _last_clipboard_update: float = time.time()
 
-    EMBEDDED_OBJECT_CHARACTER = '\ufffc'
-    ZERO_WIDTH_NO_BREAK_SPACE = '\ufeff'
-    SUPERSCRIPT_DIGITS = \
+    EMBEDDED_OBJECT_CHARACTER: str = '\ufffc'
+    ZERO_WIDTH_NO_BREAK_SPACE: str = '\ufeff'
+    SUPERSCRIPT_DIGITS: list[str] = \
         ['\u2070', '\u00b9', '\u00b2', '\u00b3', '\u2074',
          '\u2075', '\u2076', '\u2077', '\u2078', '\u2079']
-    SUBSCRIPT_DIGITS = \
+    SUBSCRIPT_DIGITS: list[str] = \
         ['\u2080', '\u2081', '\u2082', '\u2083', '\u2084',
          '\u2085', '\u2086', '\u2087', '\u2088', '\u2089']
-    MENU_ROLES_IN_OPEN_MENU = {
+    MENU_ROLES_IN_OPEN_MENU: set[Atspi.Role] = {
         Atspi.Role.MENU,
         Atspi.Role.MENU_ITEM,
         Atspi.Role.CHECK_MENU_ITEM,
         Atspi.Role.RADIO_MENU_ITEM,
         Atspi.Role.SEPARATOR,
     }
-    ZOMBIE_TOP_LEVEL_ROLES = {
+    ZOMBIE_TOP_LEVEL_ROLES: set[Atspi.Role] = {
         Atspi.Role.APPLICATION,
         Atspi.Role.ALERT,
         Atspi.Role.DIALOG,
@@ -117,45 +123,45 @@ class Utilities:
         Atspi.Role.WINDOW,
         Atspi.Role.FRAME,
     }
-    DISPLAYED_TEXT_DIRECT_NAME_ROLES = {
+    DISPLAYED_TEXT_DIRECT_NAME_ROLES: set[Atspi.Role] = {
         Atspi.Role.PUSH_BUTTON,
         Atspi.Role.LABEL,
     }
-    DISPLAYED_TEXT_SKIP_NAME_ROLES = {
+    DISPLAYED_TEXT_SKIP_NAME_ROLES: set[Atspi.Role] = {
         Atspi.Role.COMBO_BOX,
         Atspi.Role.SPIN_BUTTON,
     }
-    DISPLAYED_TEXT_LABEL_FALLBACK_ROLES = {
+    DISPLAYED_TEXT_LABEL_FALLBACK_ROLES: set[Atspi.Role] = {
         Atspi.Role.PUSH_BUTTON,
         Atspi.Role.LIST_ITEM,
     }
 
-    flags = re.UNICODE
-    WORDS_RE = re.compile(r"(\W+)", flags)
-    SUPERSCRIPTS_RE = re.compile(f"[{''.join(SUPERSCRIPT_DIGITS)}]+", flags)
-    SUBSCRIPTS_RE = re.compile(f"[{''.join(SUBSCRIPT_DIGITS)}]+", flags)
-    PUNCTUATION = re.compile(r"[^\w\s]", flags)
+    flags: re.RegexFlag = re.UNICODE
+    WORDS_RE: re.Pattern[str] = re.compile(r"(\W+)", flags)
+    SUPERSCRIPTS_RE: re.Pattern[str] = re.compile(f"[{''.join(SUPERSCRIPT_DIGITS)}]+", flags)
+    SUBSCRIPTS_RE: re.Pattern[str] = re.compile(f"[{''.join(SUBSCRIPT_DIGITS)}]+", flags)
+    PUNCTUATION: re.Pattern[str] = re.compile(r"[^\w\s]", flags)
 
     # generatorCache
     #
-    DISPLAYED_DESCRIPTION = 'displayedDescription'
-    DISPLAYED_LABEL = 'displayedLabel'
-    DISPLAYED_TEXT = 'displayedText'
-    KEY_BINDING = 'keyBinding'
-    NESTING_LEVEL = 'nestingLevel'
-    NODE_LEVEL = 'nodeLevel'
+    DISPLAYED_DESCRIPTION: str = 'displayedDescription'
+    DISPLAYED_LABEL: str = 'displayedLabel'
+    DISPLAYED_TEXT: str = 'displayedText'
+    KEY_BINDING: str = 'keyBinding'
+    NESTING_LEVEL: str = 'nestingLevel'
+    NODE_LEVEL: str = 'nodeLevel'
 
-    def __init__(self, script):
+    def __init__(self, script: Script) -> None:
         """Creates an instance of the Utilities class.
 
         Arguments:
         - script: the script with which this instance is associated.
         """
 
-        self._script = script
-        self._clipboardHandlerId = None
-        self._lastIndentationData = {}
-        self._selectedMenuBarMenu = {}
+        self._script: Script = script
+        self._clipboardHandlerId: Optional[int] = None
+        self._lastIndentationData: dict[Any, Any] = {}
+        self._selectedMenuBarMenu: dict[Any, Any] = {}
 
     #########################################################################
     #                                                                       #
@@ -163,7 +169,7 @@ class Utilities:
     #                                                                       #
     #########################################################################
 
-    def _isActiveAndShowingAndNotIconified(self, obj):
+    def _isActiveAndShowingAndNotIconified(self, obj: Atspi.Accessible) -> bool:
         if not AXUtilities.is_active(obj):
             tokens = ["SCRIPT UTILITIES:", obj, "lacks state active"]
             debug.printTokens(debug.LEVEL_INFO, tokens, True)
@@ -182,7 +188,7 @@ class Utilities:
         return True
 
     @staticmethod
-    def _getAppCommandLine(app):
+    def _getAppCommandLine(app: Optional[Atspi.Accessible]) -> str:
         if not app:
             return ""
 
@@ -200,7 +206,7 @@ class Utilities:
 
         return cmdline.replace("\x00", " ")
 
-    def canBeActiveWindow(self, window, clearCache=False):
+    def canBeActiveWindow(self, window: Optional[Atspi.Accessible], clearCache: bool = False) -> bool:
         if not window:
             return False
 
@@ -220,7 +226,7 @@ class Utilities:
         debug.printTokens(debug.LEVEL_INFO, tokens, True)
         return True
 
-    def activeWindow(self, *apps):
+    def activeWindow(self, *apps: Atspi.Accessible) -> Optional[Atspi.Accessible]:
         """Tries to locate the active window; may or may not succeed."""
 
         candidates = []
@@ -286,10 +292,10 @@ class Utilities:
         debug.printTokens(debug.LEVEL_INFO, tokens, True)
         return guess
 
-    def objectAttributes(self, obj, useCache=True):
+    def objectAttributes(self, obj: Atspi.Accessible, useCache: bool = True) -> dict[str, str]:
         return AXObject.get_attributes_dict(obj)
 
-    def cellIndex(self, obj):
+    def cellIndex(self, obj: Atspi.Accessible) -> int:
         """Returns the index of the cell which should be used with the
         table interface.  This is necessary because in some apps we
         cannot count on the index in parent being the index we need.
@@ -306,7 +312,7 @@ class Utilities:
         obj = AXObject.find_ancestor(obj, AXUtilities.is_table_cell_or_header) or obj
         return AXObject.get_index_in_parent(obj)
 
-    def childNodes(self, obj):
+    def childNodes(self, obj: Atspi.Accessible) -> list[Atspi.Accessible]:
         """Gets all of the children that have RELATION_NODE_CHILD_OF pointing
         to this expanded table cell.
 
@@ -327,7 +333,7 @@ class Utilities:
         # First see if this accessible implements RELATION_NODE_PARENT_OF.
         # If it does, the full target list are the nodes. If it doesn't
         # we'll do an old-school, row-by-row search for child nodes.
-        def pred(x):
+        def pred(x: Atspi.Accessible) -> bool:
             return AXObject.get_index_in_parent(x) >= 0
 
         nodes = [x for x in AXUtilitiesRelation.get_is_node_parent_of(obj) if pred(x)]
@@ -360,7 +366,7 @@ class Utilities:
         debug.printTokens(debug.LEVEL_INFO, tokens, True)
         return nodes
 
-    def commonAncestor(self, a, b):
+    def commonAncestor(self, a: Optional[Atspi.Accessible], b: Optional[Atspi.Accessible]) -> Optional[Atspi.Accessible]:
         """Finds the common ancestor between Accessible a and Accessible b.
 
         Arguments:
@@ -407,7 +413,7 @@ class Utilities:
         debug.printTokens(debug.LEVEL_INFO, tokens, True)
         return commonAncestor
 
-    def displayedLabel(self, obj):
+    def displayedLabel(self, obj: Atspi.Accessible) -> Optional[str]:
         """If there is an object labelling the given object, return the
         text being displayed for the object labelling this object.
         Otherwise, return None.
@@ -434,10 +440,10 @@ class Utilities:
         self._script.generatorCache[self.DISPLAYED_LABEL][obj] = labelString
         return self._script.generatorCache[self.DISPLAYED_LABEL][obj]
 
-    def preferDescriptionOverName(self, obj):
+    def preferDescriptionOverName(self, obj: Atspi.Accessible) -> bool:
         return False
 
-    def descriptionsForObject(self, obj):
+    def descriptionsForObject(self, obj: Atspi.Accessible) -> list[Atspi.Accessible]:
         """Return a list of objects describing obj."""
 
         descriptions = AXUtilitiesRelation.get_is_described_by(obj)
@@ -453,11 +459,11 @@ class Utilities:
 
         return descriptions
 
-    def detailsContentForObject(self, obj):
+    def detailsContentForObject(self, obj: Atspi.Accessible) -> list[str]:
         details = self.detailsForObject(obj)
         return list(map(self.displayedText, details))
 
-    def detailsForObject(self, obj, textOnly=True):
+    def detailsForObject(self, obj: Atspi.Accessible, textOnly: bool = True) -> list[Atspi.Accessible]:
         """Return a list of objects containing details for obj."""
 
         details = AXUtilitiesRelation.get_details(obj)
@@ -474,7 +480,7 @@ class Utilities:
 
         return textObjects
 
-    def displayedDescription(self, obj):
+    def displayedDescription(self, obj: Atspi.Accessible) -> str:
         """Returns the text being displayed for the object describing obj."""
 
         try:
@@ -487,7 +493,7 @@ class Utilities:
         self._script.generatorCache[self.DISPLAYED_DESCRIPTION][obj] = string
         return self._script.generatorCache[self.DISPLAYED_DESCRIPTION][obj]
 
-    def displayedText(self, obj):
+    def displayedText(self, obj: Atspi.Accessible) -> Optional[str]:
         """Returns the text being displayed for an object.
 
         Arguments:
@@ -523,12 +529,12 @@ class Utilities:
         self._script.generatorCache[self.DISPLAYED_TEXT][obj] = displayedText
         return self._script.generatorCache[self.DISPLAYED_TEXT][obj]
 
-    def _getDisplayedTextDirectName(self, role, name):
+    def _getDisplayedTextDirectName(self, role: Atspi.Role, name: str) -> Optional[str]:
         if role in self.DISPLAYED_TEXT_DIRECT_NAME_ROLES and name:
             return name
         return None
 
-    def _getDisplayedTextFromText(self, obj):
+    def _getDisplayedTextFromText(self, obj: Atspi.Accessible) -> Optional[str]:
         if not AXObject.supports_text(obj):
             return None
 
@@ -538,14 +544,14 @@ class Utilities:
 
         return displayedText
 
-    def _getDisplayedTextFallbackName(self, role, name):
+    def _getDisplayedTextFallbackName(self, role: Atspi.Role, name: str) -> Optional[str]:
         # NOTE: Legacy fallback; removal requires thorough testing.
         if name and role not in self.DISPLAYED_TEXT_SKIP_NAME_ROLES:
             return name
 
         return None
 
-    def _getDisplayedTextFromLabels(self, obj, role):
+    def _getDisplayedTextFromLabels(self, obj: Atspi.Accessible, role: Atspi.Role) -> Optional[str]:
         if role not in self.DISPLAYED_TEXT_LABEL_FALLBACK_ROLES:
             return None
 
@@ -554,7 +560,7 @@ class Utilities:
             labels = self.unrelatedLabels(obj, onlyShowing=False, minimumWords=1)
         return " ".join(map(self.displayedText, labels))
 
-    def documentFrame(self, obj=None):
+    def documentFrame(self, obj: Optional[Atspi.Accessible] = None) -> Optional[Atspi.Accessible]:
         """Returns the document frame which is displaying the content.
         Note that this is intended primarily for web content."""
 
@@ -567,12 +573,12 @@ class Utilities:
 
         return document
 
-    def documentFrameURI(self, documentFrame=None):
+    def documentFrameURI(self, documentFrame: Optional[Atspi.Accessible] = None) -> Optional[str]:
         """Returns the URI of the document frame that is active."""
 
         return None
 
-    def frameAndDialog(self, obj):
+    def frameAndDialog(self, obj: Optional[Atspi.Accessible]) -> list[Optional[Atspi.Accessible]]:
         """Returns the frame and (possibly) the dialog containing obj."""
 
         results = [None, None]
@@ -600,7 +606,7 @@ class Utilities:
             if role in [Atspi.Role.FRAME, Atspi.Role.WINDOW]:
                 results[0] = topLevel
 
-            def isDialog(x):
+            def isDialog(x: Atspi.Accessible) -> bool:
                 return AXObject.get_role(x) in dialog_roles
 
             if isDialog(obj):
@@ -612,13 +618,13 @@ class Utilities:
         debug.printTokens(debug.LEVEL_INFO, tokens, True)
         return results
 
-    def presentEventFromNonShowingObject(self, event):
+    def presentEventFromNonShowingObject(self, event: Any) -> bool:
         if event.source == cthulhu_state.locusOfFocus:
             return True
 
         return False
 
-    def grabFocusBeforeRouting(self, obj):
+    def grabFocusBeforeRouting(self, obj: Atspi.Accessible) -> bool:
         """Whether or not we should perform a grabFocus before routing
         the cursor via the braille cursor routing keys.
 
@@ -632,7 +638,7 @@ class Utilities:
         return AXUtilities.is_combo_box(obj) \
             and not self.isSameObject(obj, cthulhu_state.locusOfFocus)
 
-    def hasMatchingHierarchy(self, obj, rolesList):
+    def hasMatchingHierarchy(self, obj: Atspi.Accessible, rolesList: list[Atspi.Role]) -> bool:
         """Called to determine if the given object and it's hierarchy of
         parent objects, each have the desired roles. Please note: You
         should strongly consider an alternative means for determining
@@ -670,7 +676,7 @@ class Utilities:
 
         return True
 
-    def inFindContainer(self, obj=None):
+    def inFindContainer(self, obj: Optional[Atspi.Accessible] = None) -> bool:
         if obj is None:
             obj = cthulhu_state.locusOfFocus
 
@@ -679,48 +685,48 @@ class Utilities:
 
         return AXObject.find_ancestor(obj, AXUtilities.is_tool_bar) is not None
 
-    def getFindResultsCount(self, root=None):
+    def getFindResultsCount(self, root: Optional[Atspi.Accessible] = None) -> str:
         return ""
 
-    def isAnchor(self, obj):
+    def isAnchor(self, obj: Atspi.Accessible) -> bool:
         return False
 
-    def isCode(self, obj):
+    def isCode(self, obj: Atspi.Accessible) -> bool:
         return False
 
-    def isCodeDescendant(self, obj):
+    def isCodeDescendant(self, obj: Atspi.Accessible) -> bool:
         return False
 
-    def isDockedFrame(self, obj):
+    def isDockedFrame(self, obj: Atspi.Accessible) -> bool:
         if not AXUtilities.is_frame(obj):
             return False
 
         attrs = self.objectAttributes(obj)
         return attrs.get('window-type') == 'dock'
 
-    def isDesktop(self, obj):
+    def isDesktop(self, obj: Atspi.Accessible) -> bool:
         if not AXUtilities.is_frame(obj):
             return False
 
         attrs = self.objectAttributes(obj)
         return attrs.get('is-desktop') == 'true'
 
-    def isComboBoxWithToggleDescendant(self, obj):
+    def isComboBoxWithToggleDescendant(self, obj: Atspi.Accessible) -> bool:
         return False
 
-    def isToggleDescendantOfComboBox(self, obj):
+    def isToggleDescendantOfComboBox(self, obj: Atspi.Accessible) -> bool:
         return False
 
-    def isTypeahead(self, obj):
+    def isTypeahead(self, obj: Atspi.Accessible) -> bool:
         return False
 
-    def isOrDescendsFrom(self, obj, ancestor):
+    def isOrDescendsFrom(self, obj: Atspi.Accessible, ancestor: Atspi.Accessible) -> bool:
         if obj == ancestor:
             return True
 
         return AXObject.find_ancestor(obj, lambda x: x and x == ancestor)
 
-    def isFunctionalDialog(self, obj):
+    def isFunctionalDialog(self, obj: Atspi.Accessible) -> bool:
         """Returns True if the window is a functioning as a dialog.
         This method should be subclassed by application scripts as
         needed.
@@ -728,298 +734,298 @@ class Utilities:
 
         return False
 
-    def isComment(self, obj):
+    def isComment(self, obj: Atspi.Accessible) -> bool:
         return False
 
-    def isContentDeletion(self, obj):
+    def isContentDeletion(self, obj: Atspi.Accessible) -> bool:
         return False
 
-    def isContentError(self, obj):
+    def isContentError(self, obj: Atspi.Accessible) -> bool:
         return False
 
-    def isContentInsertion(self, obj):
+    def isContentInsertion(self, obj: Atspi.Accessible) -> bool:
         return False
 
-    def isContentMarked(self, obj):
+    def isContentMarked(self, obj: Atspi.Accessible) -> bool:
         return False
 
-    def isContentSuggestion(self, obj):
+    def isContentSuggestion(self, obj: Atspi.Accessible) -> bool:
         return False
 
-    def isInlineSuggestion(self, obj):
+    def isInlineSuggestion(self, obj: Atspi.Accessible) -> bool:
         return False
 
-    def isFirstItemInInlineContentSuggestion(self, obj):
+    def isFirstItemInInlineContentSuggestion(self, obj: Atspi.Accessible) -> bool:
         return False
 
-    def isLastItemInInlineContentSuggestion(self, obj):
+    def isLastItemInInlineContentSuggestion(self, obj: Atspi.Accessible) -> bool:
         return False
 
-    def isEmpty(self, obj):
+    def isEmpty(self, obj: Atspi.Accessible) -> bool:
         return False
 
-    def isHidden(self, obj):
+    def isHidden(self, obj: Atspi.Accessible) -> bool:
         return False
 
-    def isDPub(self, obj):
+    def isDPub(self, obj: Atspi.Accessible) -> bool:
         return False
 
-    def isDPubAbstract(self, obj):
+    def isDPubAbstract(self, obj: Atspi.Accessible) -> bool:
         return False
 
-    def isDPubAcknowledgments(self, obj):
+    def isDPubAcknowledgments(self, obj: Atspi.Accessible) -> bool:
         return False
 
-    def isDPubAfterword(self, obj):
+    def isDPubAfterword(self, obj: Atspi.Accessible) -> bool:
         return False
 
-    def isDPubAppendix(self, obj):
+    def isDPubAppendix(self, obj: Atspi.Accessible) -> bool:
         return False
 
-    def isDPubBibliography(self, obj):
+    def isDPubBibliography(self, obj: Atspi.Accessible) -> bool:
         return False
 
-    def isDPubBacklink(self, obj):
+    def isDPubBacklink(self, obj: Atspi.Accessible) -> bool:
         return False
 
-    def isDPubBiblioref(self, obj):
+    def isDPubBiblioref(self, obj: Atspi.Accessible) -> bool:
         return False
 
-    def isDPubChapter(self, obj):
+    def isDPubChapter(self, obj: Atspi.Accessible) -> bool:
         return False
 
-    def isDPubColophon(self, obj):
+    def isDPubColophon(self, obj: Atspi.Accessible) -> bool:
         return False
 
-    def isDPubConclusion(self, obj):
+    def isDPubConclusion(self, obj: Atspi.Accessible) -> bool:
         return False
 
-    def isDPubCover(self, obj):
+    def isDPubCover(self, obj: Atspi.Accessible) -> bool:
         return False
 
-    def isDPubCredit(self, obj):
+    def isDPubCredit(self, obj: Atspi.Accessible) -> bool:
         return False
 
-    def isDPubCredits(self, obj):
+    def isDPubCredits(self, obj: Atspi.Accessible) -> bool:
         return False
 
-    def isDPubDedication(self, obj):
+    def isDPubDedication(self, obj: Atspi.Accessible) -> bool:
         return False
 
-    def isDPubEndnote(self, obj):
+    def isDPubEndnote(self, obj: Atspi.Accessible) -> bool:
         return False
 
-    def isDPubEndnotes(self, obj):
+    def isDPubEndnotes(self, obj: Atspi.Accessible) -> bool:
         return False
 
-    def isDPubEpigraph(self, obj):
+    def isDPubEpigraph(self, obj: Atspi.Accessible) -> bool:
         return False
 
-    def isDPubEpilogue(self, obj):
+    def isDPubEpilogue(self, obj: Atspi.Accessible) -> bool:
         return False
 
-    def isDPubErrata(self, obj):
+    def isDPubErrata(self, obj: Atspi.Accessible) -> bool:
         return False
 
-    def isDPubExample(self, obj):
+    def isDPubExample(self, obj: Atspi.Accessible) -> bool:
         return False
 
-    def isDPubFootnote(self, obj):
+    def isDPubFootnote(self, obj: Atspi.Accessible) -> bool:
         return False
 
-    def isDPubForeword(self, obj):
+    def isDPubForeword(self, obj: Atspi.Accessible) -> bool:
         return False
 
-    def isDPubGlossary(self, obj):
+    def isDPubGlossary(self, obj: Atspi.Accessible) -> bool:
         return False
 
-    def isDPubGlossref(self, obj):
+    def isDPubGlossref(self, obj: Atspi.Accessible) -> bool:
         return False
 
-    def isDPubIndex(self, obj):
+    def isDPubIndex(self, obj: Atspi.Accessible) -> bool:
         return False
 
-    def isDPubIntroduction(self, obj):
+    def isDPubIntroduction(self, obj: Atspi.Accessible) -> bool:
         return False
 
-    def isDPubPagelist(self, obj):
+    def isDPubPagelist(self, obj: Atspi.Accessible) -> bool:
         return False
 
-    def isDPubPagebreak(self, obj):
+    def isDPubPagebreak(self, obj: Atspi.Accessible) -> bool:
         return False
 
-    def isDPubPart(self, obj):
+    def isDPubPart(self, obj: Atspi.Accessible) -> bool:
         return False
 
-    def isDPubPreface(self, obj):
+    def isDPubPreface(self, obj: Atspi.Accessible) -> bool:
         return False
 
-    def isDPubPrologue(self, obj):
+    def isDPubPrologue(self, obj: Atspi.Accessible) -> bool:
         return False
 
-    def isDPubPullquote(self, obj):
+    def isDPubPullquote(self, obj: Atspi.Accessible) -> bool:
         return False
 
-    def isDPubQna(self, obj):
+    def isDPubQna(self, obj: Atspi.Accessible) -> bool:
         return False
 
-    def isDPubSubtitle(self, obj):
+    def isDPubSubtitle(self, obj: Atspi.Accessible) -> bool:
         return False
 
-    def isDPubToc(self, obj):
+    def isDPubToc(self, obj: Atspi.Accessible) -> bool:
         return False
 
-    def isFeed(self, obj):
+    def isFeed(self, obj: Atspi.Accessible) -> bool:
         return False
 
-    def isFeedArticle(self, obj):
+    def isFeedArticle(self, obj: Atspi.Accessible) -> bool:
         return False
 
-    def isFigure(self, obj):
+    def isFigure(self, obj: Atspi.Accessible) -> bool:
         return False
 
-    def isGrid(self, obj):
+    def isGrid(self, obj: Atspi.Accessible) -> bool:
         return False
 
-    def isGridCell(self, obj):
+    def isGridCell(self, obj: Atspi.Accessible) -> bool:
         return False
 
-    def isLandmark(self, obj):
+    def isLandmark(self, obj: Atspi.Accessible) -> bool:
         return False
 
-    def isLandmarkWithoutType(self, obj):
+    def isLandmarkWithoutType(self, obj: Atspi.Accessible) -> bool:
         return False
 
-    def isLandmarkBanner(self, obj):
+    def isLandmarkBanner(self, obj: Atspi.Accessible) -> bool:
         return False
 
-    def isLandmarkComplementary(self, obj):
+    def isLandmarkComplementary(self, obj: Atspi.Accessible) -> bool:
         return False
 
-    def isLandmarkContentInfo(self, obj):
+    def isLandmarkContentInfo(self, obj: Atspi.Accessible) -> bool:
         return False
 
-    def isLandmarkForm(self, obj):
+    def isLandmarkForm(self, obj: Atspi.Accessible) -> bool:
         return False
 
-    def isLandmarkMain(self, obj):
+    def isLandmarkMain(self, obj: Atspi.Accessible) -> bool:
         return False
 
-    def isLandmarkNavigation(self, obj):
+    def isLandmarkNavigation(self, obj: Atspi.Accessible) -> bool:
         return False
 
-    def isDPubNoteref(self, obj):
+    def isDPubNoteref(self, obj: Atspi.Accessible) -> bool:
         return False
 
-    def isLandmarkRegion(self, obj):
+    def isLandmarkRegion(self, obj: Atspi.Accessible) -> bool:
         return False
 
-    def isLandmarkSearch(self, obj):
+    def isLandmarkSearch(self, obj: Atspi.Accessible) -> bool:
         return False
 
-    def isSVG(self, obj):
+    def isSVG(self, obj: Atspi.Accessible) -> bool:
         return False
 
-    def speakMathSymbolNames(self, obj=None):
+    def speakMathSymbolNames(self, obj: Optional[Atspi.Accessible] = None) -> bool:
         return False
 
-    def isInMath(self):
+    def isInMath(self) -> bool:
         return False
 
-    def isMath(self, obj):
+    def isMath(self, obj: Atspi.Accessible) -> bool:
         return False
 
-    def isMathLayoutOnly(self, obj):
+    def isMathLayoutOnly(self, obj: Atspi.Accessible) -> bool:
         return False
 
-    def isMathMultiline(self, obj):
+    def isMathMultiline(self, obj: Atspi.Accessible) -> bool:
         return False
 
-    def isMathEnclosed(self, obj):
+    def isMathEnclosed(self, obj: Atspi.Accessible) -> bool:
         return False
 
-    def isMathFenced(self, obj):
+    def isMathFenced(self, obj: Atspi.Accessible) -> bool:
         return False
 
-    def isMathFractionWithoutBar(self, obj):
+    def isMathFractionWithoutBar(self, obj: Atspi.Accessible) -> bool:
         return False
 
-    def isMathPhantom(self, obj):
+    def isMathPhantom(self, obj: Atspi.Accessible) -> bool:
         return False
 
-    def isMathMultiScript(self, obj):
+    def isMathMultiScript(self, obj: Atspi.Accessible) -> bool:
         return False
 
-    def isMathSubOrSuperScript(self, obj):
+    def isMathSubOrSuperScript(self, obj: Atspi.Accessible) -> bool:
         return False
 
-    def isMathUnderOrOverScript(self, obj):
+    def isMathUnderOrOverScript(self, obj: Atspi.Accessible) -> bool:
         return False
 
-    def isMathSquareRoot(self, obj):
+    def isMathSquareRoot(self, obj: Atspi.Accessible) -> bool:
         return False
 
-    def isMathTable(self, obj):
+    def isMathTable(self, obj: Atspi.Accessible) -> bool:
         return False
 
-    def isMathTableRow(self, obj):
+    def isMathTableRow(self, obj: Atspi.Accessible) -> bool:
         return False
 
-    def isMathTableCell(self, obj):
+    def isMathTableCell(self, obj: Atspi.Accessible) -> bool:
         return False
 
-    def isMathToken(self, obj):
+    def isMathToken(self, obj: Atspi.Accessible) -> bool:
         return False
 
-    def isMathTopLevel(self, obj):
+    def isMathTopLevel(self, obj: Atspi.Accessible) -> bool:
         return False
 
-    def getMathDenominator(self, obj):
+    def getMathDenominator(self, obj: Atspi.Accessible) -> Optional[Atspi.Accessible]:
         return None
 
-    def getMathNumerator(self, obj):
+    def getMathNumerator(self, obj: Atspi.Accessible) -> Optional[Atspi.Accessible]:
         return None
 
-    def getMathRootBase(self, obj):
+    def getMathRootBase(self, obj: Atspi.Accessible) -> Optional[Atspi.Accessible]:
         return None
 
-    def getMathRootIndex(self, obj):
+    def getMathRootIndex(self, obj: Atspi.Accessible) -> Optional[Atspi.Accessible]:
         return None
 
-    def getMathScriptBase(self, obj):
+    def getMathScriptBase(self, obj: Atspi.Accessible) -> Optional[Atspi.Accessible]:
         return None
 
-    def getMathScriptSubscript(self, obj):
+    def getMathScriptSubscript(self, obj: Atspi.Accessible) -> Optional[Atspi.Accessible]:
         return None
 
-    def getMathScriptSuperscript(self, obj):
+    def getMathScriptSuperscript(self, obj: Atspi.Accessible) -> Optional[Atspi.Accessible]:
         return None
 
-    def getMathScriptUnderscript(self, obj):
+    def getMathScriptUnderscript(self, obj: Atspi.Accessible) -> Optional[Atspi.Accessible]:
         return None
 
-    def getMathScriptOverscript(self, obj):
+    def getMathScriptOverscript(self, obj: Atspi.Accessible) -> Optional[Atspi.Accessible]:
         return None
 
-    def getMathPrescripts(self, obj):
+    def getMathPrescripts(self, obj: Atspi.Accessible) -> list[Atspi.Accessible]:
         return []
 
-    def getMathPostscripts(self, obj):
+    def getMathPostscripts(self, obj: Atspi.Accessible) -> list[Atspi.Accessible]:
         return []
 
-    def getMathEnclosures(self, obj):
+    def getMathEnclosures(self, obj: Atspi.Accessible) -> list[str]:
         return []
 
-    def getMathFencedSeparators(self, obj):
+    def getMathFencedSeparators(self, obj: Atspi.Accessible) -> list[str]:
         return ['']
 
-    def getMathFences(self, obj):
+    def getMathFences(self, obj: Atspi.Accessible) -> list[str]:
         return ['', '']
 
-    def getMathNestingLevel(self, obj, test=None):
+    def getMathNestingLevel(self, obj: Atspi.Accessible, test: Optional[Callable[[Atspi.Accessible], bool]] = None) -> int:
         return 0
 
-    def getLandmarkTypes(self):
+    def getLandmarkTypes(self) -> list[str]:
         return ["banner",
                 "complementary",
                 "contentinfo",
@@ -1048,7 +1054,7 @@ class Utilities:
                 "region",
                 "search"]
 
-    def isProgressBar(self, obj):
+    def isProgressBar(self, obj: Atspi.Accessible) -> bool:
         if not AXUtilities.is_progress_bar(obj):
             return False
 
@@ -1066,7 +1072,7 @@ class Utilities:
 
         return True
 
-    def isProgressBarUpdate(self, obj):
+    def isProgressBarUpdate(self, obj: Atspi.Accessible) -> bool:
         if not cthulhu.cthulhuApp.settingsManager.getSetting('speakProgressBarUpdates') \
            and not cthulhu.cthulhuApp.settingsManager.getSetting('brailleProgressBarUpdates') \
            and not cthulhu.cthulhuApp.settingsManager.getSetting('beepProgressBarUpdates'):
@@ -1100,7 +1106,7 @@ class Utilities:
 
         return True, "Not handled by any other case"
 
-    def getValueAsPercent(self, obj):
+    def getValueAsPercent(self, obj: Atspi.Accessible) -> Optional[Any]:
         if not AXObject.supports_value(obj):
             tokens = ["SCRIPT UTILITIES:", obj, "doesn't implement AtspiValue"]
             debug.printTokens(debug.LEVEL_INFO, tokens, True)
@@ -1123,19 +1129,19 @@ class Utilities:
 
         return int((val / (maxval - minval)) * 100)
 
-    def isBlockquote(self, obj):
+    def isBlockquote(self, obj: Atspi.Accessible) -> bool:
         return AXUtilities.is_block_quote(obj)
 
-    def isDescriptionList(self, obj):
+    def isDescriptionList(self, obj: Atspi.Accessible) -> bool:
         return AXUtilities.is_description_list(obj)
 
-    def isDescriptionListTerm(self, obj):
+    def isDescriptionListTerm(self, obj: Atspi.Accessible) -> bool:
         return AXUtilities.is_description_term(obj)
 
-    def isDescriptionListDescription(self, obj):
+    def isDescriptionListDescription(self, obj: Atspi.Accessible) -> bool:
         return AXUtilities.is_description_value(obj)
 
-    def descriptionListTerms(self, obj):
+    def descriptionListTerms(self, obj: Atspi.Accessible) -> list[Any]:
         if not self.isDescriptionList(obj):
             return []
 
@@ -1143,36 +1149,36 @@ class Utilities:
         _exclude = self.isDescriptionList
         return self.findAllDescendants(obj, _include, _exclude)
 
-    def isDocumentList(self, obj):
+    def isDocumentList(self, obj: Atspi.Accessible) -> bool:
         if AXObject.get_role(obj) not in [Atspi.Role.LIST, Atspi.Role.DESCRIPTION_LIST]:
             return False
         return AXObject.find_ancestor(obj, AXUtilities.is_document) is not None
 
-    def isDocumentPanel(self, obj):
+    def isDocumentPanel(self, obj: Atspi.Accessible) -> bool:
         if not AXUtilities.is_panel(obj):
             return False
         return AXObject.find_ancestor(obj, AXUtilities.is_document) is not None
 
-    def isDocument(self, obj):
+    def isDocument(self, obj: Atspi.Accessible) -> bool:
         return AXUtilities.is_document(obj)
 
-    def inDocumentContent(self, obj=None):
+    def inDocumentContent(self, obj: Optional[Atspi.Accessible] = None) -> Optional[Atspi.Accessible]:
         obj = obj or cthulhu_state.locusOfFocus
         return self.getDocumentForObject(obj) is not None
 
-    def activeDocument(self, window=None):
+    def activeDocument(self, window: Optional[Atspi.Accessible] = None) -> Optional[Atspi.Accessible]:
         return self.getTopLevelDocumentForObject(cthulhu_state.locusOfFocus)
 
-    def isTopLevelDocument(self, obj):
+    def isTopLevelDocument(self, obj: Atspi.Accessible) -> bool:
         return self.isDocument(obj) and not AXObject.find_ancestor(obj, self.isDocument)
 
-    def getTopLevelDocumentForObject(self, obj):
+    def getTopLevelDocumentForObject(self, obj: Atspi.Accessible) -> Any:
         if self.isTopLevelDocument(obj):
             return obj
 
         return AXObject.find_ancestor(obj, self.isTopLevelDocument)
 
-    def getDocumentForObject(self, obj):
+    def getDocumentForObject(self, obj: Atspi.Accessible) -> Optional[Any]:
         if not obj:
             return None
 
@@ -1181,7 +1187,7 @@ class Utilities:
 
         return AXObject.find_ancestor(obj, self.isDocument)
 
-    def getModalDialog(self, obj):
+    def getModalDialog(self, obj: Atspi.Accessible) -> bool:
         if not obj:
             return False
 
@@ -1190,17 +1196,17 @@ class Utilities:
 
         return AXObject.find_ancestor(obj, AXUtilities.is_modal_dialog)
 
-    def isModalDialogDescendant(self, obj):
+    def isModalDialogDescendant(self, obj: Atspi.Accessible) -> bool:
         if not obj:
             return False
 
         return self.getModalDialog(obj) is not None
 
-    def getTable(self, obj):
+    def getTable(self, obj: Atspi.Accessible) -> Optional[Any]:
         if not obj:
             return None
 
-        def isTable(x):
+        def isTable(x: Atspi.Accessible) -> bool:
             if AXUtilities.is_table(x) or AXUtilities.is_tree_table(x) or AXUtilities.is_tree(x):
                 return AXObject.supports_table(x)
             return False
@@ -1210,17 +1216,17 @@ class Utilities:
 
         return AXObject.find_ancestor(obj, isTable)
 
-    def isTextDocumentTable(self, obj):
+    def isTextDocumentTable(self, obj: Atspi.Accessible) -> bool:
         if not AXUtilities.is_table(obj):
             return False
 
         doc = self.getDocumentForObject(obj)
         return doc is not None and not AXUtilities.is_document_spreadsheet(doc)
 
-    def isGUITable(self, obj):
+    def isGUITable(self, obj: Atspi.Accessible) -> bool:
         return AXUtilities.is_table(obj) and self.getDocumentForObject(obj) is None
 
-    def isSpreadSheetTable(self, obj):
+    def isSpreadSheetTable(self, obj: Atspi.Accessible) -> bool:
         if not (AXUtilities.is_table(obj) and AXObject.supports_table(obj)):
             return False
 
@@ -1232,17 +1238,17 @@ class Utilities:
 
         return AXTable.get_row_count(obj, prefer_attribute=False) > 65536
 
-    def isTextDocumentCell(self, obj):
+    def isTextDocumentCell(self, obj: Atspi.Accessible) -> bool:
         if not AXUtilities.is_table_cell_or_header(obj):
             return False
         return AXObject.find_ancestor(obj, self.isTextDocumentTable)
 
-    def isSpreadSheetCell(self, obj):
+    def isSpreadSheetCell(self, obj: Atspi.Accessible) -> bool:
         if not AXUtilities.is_table_cell_or_header(obj):
             return False
         return AXObject.find_ancestor(obj, self.isSpreadSheetTable)
 
-    def cellColumnChanged(self, cell):
+    def cellColumnChanged(self, cell: Any) -> bool:
         row, column = self.coordinatesForCell(cell)
         if column == -1:
             return False
@@ -1250,7 +1256,7 @@ class Utilities:
         lastColumn = self._script.pointOfReference.get("lastColumn")
         return column != lastColumn
 
-    def cellRowChanged(self, cell):
+    def cellRowChanged(self, cell: Any) -> bool:
         row, column = self.coordinatesForCell(cell)
         if row == -1:
             return False
@@ -1258,7 +1264,7 @@ class Utilities:
         lastRow = self._script.pointOfReference.get("lastRow")
         return row != lastRow
 
-    def shouldReadFullRow(self, obj):
+    def shouldReadFullRow(self, obj: Atspi.Accessible) -> bool:
         if self._script.inSayAll():
             return False
 
@@ -1277,16 +1283,16 @@ class Utilities:
 
         return cthulhu.cthulhuApp.settingsManager.getSetting('readFullRowInDocumentTable')
 
-    def isSorted(self, obj):
+    def isSorted(self, obj: Atspi.Accessible) -> bool:
         return False
 
-    def isAscending(self, obj):
+    def isAscending(self, obj: Atspi.Accessible) -> bool:
         return False
 
-    def isDescending(self, obj):
+    def isDescending(self, obj: Atspi.Accessible) -> bool:
         return False
 
-    def getSortOrderDescription(self, obj, includeName=False):
+    def getSortOrderDescription(self, obj: Atspi.Accessible, includeName: Any = False) -> str:
         if not (obj and self.isSorted(obj)):
             return ""
 
@@ -1302,18 +1308,18 @@ class Utilities:
 
         return result
 
-    def isFocusableLabel(self, obj):
+    def isFocusableLabel(self, obj: Atspi.Accessible) -> bool:
         return AXUtilities.is_label(obj) and AXUtilities.is_focusable(obj)
 
-    def isNonFocusableList(self, obj):
+    def isNonFocusableList(self, obj: Atspi.Accessible) -> bool:
         return AXUtilities.is_list(obj) and not AXUtilities.is_focusable(obj)
 
-    def isStatusBarNotification(self, obj):
+    def isStatusBarNotification(self, obj: Atspi.Accessible) -> bool:
         if not AXUtilities.is_notification(obj):
             return False
         return AXObject.find_ancestor(obj, AXUtilities.is_status_bar) is not None
 
-    def getNotificationContent(self, obj):
+    def getNotificationContent(self, obj: Atspi.Accessible) -> str:
         if not AXUtilities.is_notification(obj):
             return ""
 
@@ -1336,7 +1342,7 @@ class Utilities:
 
         return " ".join(tokens)
 
-    def isTreeDescendant(self, obj):
+    def isTreeDescendant(self, obj: Atspi.Accessible) -> bool:
         if obj is None:
             return False
 
@@ -1345,7 +1351,7 @@ class Utilities:
 
         return AXObject.find_ancestor(obj, AXUtilities.is_tree_or_tree_table) is not None
 
-    def isLayoutOnly(self, obj):
+    def isLayoutOnly(self, obj: Atspi.Accessible) -> bool:
         """Returns True if the given object is a container which has
         no presentable information (label, name, displayed text, etc.)."""
 
@@ -1442,8 +1448,7 @@ class Utilities:
 
         return layoutOnly
 
-    @staticmethod
-    def isInActiveApp(obj):
+    def isInActiveApp(self, obj: Atspi.Accessible) -> bool:
         """Returns True if the given object is from the same application that
         currently has keyboard focus.
 
@@ -1456,12 +1461,12 @@ class Utilities:
 
         return AXObject.get_application(cthulhu_state.locusOfFocus) == AXObject.get_application(obj)
 
-    def isLink(self, obj):
+    def isLink(self, obj: Atspi.Accessible) -> bool:
         """Returns True if obj is a link."""
 
         return AXUtilities.is_link(obj)
 
-    def isReadOnlyTextArea(self, obj):
+    def isReadOnlyTextArea(self, obj: Atspi.Accessible) -> bool:
         """Returns True if obj is a text entry area that is read only."""
 
         if not self.isTextArea(obj):
@@ -1472,10 +1477,10 @@ class Utilities:
 
         return AXUtilities.is_focusable(obj) and not AXUtilities.is_editable(obj)
 
-    def isSwitch(self, obj):
+    def isSwitch(self, obj: Atspi.Accessible) -> bool:
         return False
 
-    def get_objectFromPath(self, path):
+    def get_objectFromPath(self, path: int) -> Any:
         start = self._script.app
         rv = None
         for p in path:
@@ -1490,7 +1495,7 @@ class Utilities:
 
         return rv
 
-    def _hasSamePath(self, obj1, obj2):
+    def _hasSamePath(self, obj1: Any, obj2: Any) -> bool:
         path1 = AXObject.get_path(obj1)
         path2 = AXObject.get_path(obj2)
         if len(path1) != len(path2):
@@ -1524,8 +1529,9 @@ class Utilities:
 
         return path1[0:index] == path2[0:index]
 
-    def isSameObject(self, obj1, obj2, comparePaths=False, ignoreNames=False,
-                     ignoreDescriptions=True):
+    def isSameObject(self, obj1: Optional[Atspi.Accessible], obj2: Optional[Atspi.Accessible],
+                     comparePaths: bool = False, ignoreNames: bool = False,
+                     ignoreDescriptions: bool = True) -> bool:
         if obj1 == obj2:
             return True
 
@@ -1572,7 +1578,7 @@ class Utilities:
 
         return False
 
-    def isTextArea(self, obj):
+    def isTextArea(self, obj: Atspi.Accessible) -> bool:
         """Returns True if obj is a GUI component that is for entering text.
 
         Arguments:
@@ -1584,22 +1590,22 @@ class Utilities:
 
         return self._isTextAreaByType(obj)
 
-    def _isTextAreaByType(self, obj):
+    def _isTextAreaByType(self, obj: Atspi.Accessible) -> Any:
         # NOTE: This is legacy and may need more checks now.
         return AXUtilities.is_text_input(obj) \
             or AXUtilities.is_text(obj) \
             or AXUtilities.is_paragraph(obj)
 
-    def labelsForObject(self, obj):
+    def labelsForObject(self, obj: Atspi.Accessible) -> Any:
         """Return a list of the labels for this object."""
 
-        def isNotAncestor(acc):
+        def isNotAncestor(acc: Atspi.Accessible) -> bool:
             return not AXObject.find_ancestor(obj, lambda x: x == acc)
 
         result = AXUtilitiesRelation.get_is_labelled_by(obj)
         return list(filter(isNotAncestor, result))
 
-    def linkBasenameToName(self, obj):
+    def linkBasenameToName(self, obj: Atspi.Accessible) -> str:
         basename = self.linkBasename(obj)
         if not basename:
             return ""
@@ -1612,8 +1618,7 @@ class Utilities:
 
         return basename
 
-    @staticmethod
-    def linkBasename(obj):
+    def linkBasename(self, obj: Atspi.Accessible) -> Any:
         """Returns the relevant information from the URI.  The idea is
         to attempt to strip off all prefix and suffix, much like the
         basename command in a shell."""
@@ -1666,8 +1671,7 @@ class Utilities:
 
         return basename
 
-    @staticmethod
-    def linkIndex(obj, characterIndex):
+    def linkIndex(self, obj: Atspi.Accessible, characterIndex: int) -> int:
         """A brute force method to see if an offset is a link.  This
         is provided because not all Accessible Hypertext implementations
         properly support the getLinkIndex method.  Returns an index of
@@ -1695,7 +1699,7 @@ class Utilities:
 
         return -1
 
-    def nestingLevel(self, obj):
+    def nestingLevel(self, obj: Atspi.Accessible) -> int:
         """Determines the nesting level of this object.
 
         Arguments:
@@ -1711,7 +1715,7 @@ class Utilities:
             if self.NESTING_LEVEL not in self._script.generatorCache:
                 self._script.generatorCache[self.NESTING_LEVEL] = {}
 
-        def pred(x):
+        def pred(x: Atspi.Accessible) -> bool:
             if self.isBlockquote(obj):
                 return self.isBlockquote(x)
             if AXUtilities.is_list_item(obj):
@@ -1728,7 +1732,7 @@ class Utilities:
         self._script.generatorCache[self.NESTING_LEVEL][obj] = nestingLevel
         return self._script.generatorCache[self.NESTING_LEVEL][obj]
 
-    def nodeLevel(self, obj):
+    def nodeLevel(self, obj: Atspi.Accessible) -> int:
         """Determines the node level of this object if it is in a tree
         relation, with 0 being the top level node.  If this object is
         not in a tree relation, then -1 will be returned.
@@ -1772,7 +1776,7 @@ class Utilities:
         self._script.generatorCache[self.NODE_LEVEL][obj] = len(nodes) - 1
         return self._script.generatorCache[self.NODE_LEVEL][obj]
 
-    def isOnScreen(self, obj, boundingbox=None):
+    def isOnScreen(self, obj: Atspi.Accessible, boundingbox: Any = None) -> bool:
         if AXObject.is_dead(obj):
             return False
 
@@ -1835,7 +1839,7 @@ class Utilities:
 
         return True
 
-    def selectedMenuBarMenu(self, menubar):
+    def selectedMenuBarMenu(self, menubar: Any) -> Optional[Any]:
         if not AXUtilities.is_menu_bar(menubar):
             return None
 
@@ -1850,9 +1854,9 @@ class Utilities:
             if AXUtilities.is_expanded(menu) or AXUtilities.is_selected(menu):
                 return menu
 
-        return None
+        return 
 
-    def isInOpenMenuBarMenu(self, obj):
+    def isInOpenMenuBarMenu(self, obj: Atspi.Accessible) -> bool:
         if obj is None:
             return False
 
@@ -1867,7 +1871,7 @@ class Utilities:
         if selectedMenu is None:
             return False
 
-        def inSelectedMenu(x):
+        def inSelectedMenu(x: Atspi.Accessible) -> bool:
             return x == selectedMenu
 
         if inSelectedMenu(obj):
@@ -1875,13 +1879,13 @@ class Utilities:
 
         return AXObject.find_ancestor(obj, inSelectedMenu) is not None
 
-    def isStaticTextLeaf(self, obj):
+    def isStaticTextLeaf(self, obj: Atspi.Accessible) -> bool:
         return False
 
-    def isListItemMarker(self, obj):
+    def isListItemMarker(self, obj: Atspi.Accessible) -> bool:
         return False
 
-    def hasPresentableText(self, obj):
+    def hasPresentableText(self, obj: Atspi.Accessible) -> bool:
         if self.isStaticTextLeaf(obj):
             return False
 
@@ -1890,7 +1894,7 @@ class Utilities:
 
         return bool(re.search(r"\w+", AXText.get_all_text(obj)))
 
-    def getOnScreenObjects(self, root, extents=None):
+    def getOnScreenObjects(self, root: Any, extents: Any = None) -> list[Any]:
         if not self.isOnScreen(root, extents):
             return []
 
@@ -1938,7 +1942,7 @@ class Utilities:
         elif self.hasPresentableText(root):
             objects.append(root)
 
-        def pred(x):
+        def pred(x: Atspi.Accessible) -> bool:
             return x is not None and not self.isStaticTextLeaf(x)
 
         for child in AXObject.iter_children(root, pred):
@@ -1967,8 +1971,7 @@ class Utilities:
 
         return [root]
 
-    @staticmethod
-    def isTableRow(obj):
+    def isTableRow(self, obj: Atspi.Accessible) -> bool:
         """Determines if obj is a table row -- real or functionally."""
 
         childCount = AXObject.get_child_count(obj)
@@ -1993,11 +1996,11 @@ class Utilities:
 
         return False
 
-    def realActiveAncestor(self, obj):
+    def realActiveAncestor(self, obj: Atspi.Accessible) -> Any:
         if AXUtilities.is_focused(obj):
             return obj
 
-        def pred(x):
+        def pred(x: Atspi.Accessible) -> bool:
             return AXUtilities.is_table_cell_or_header(x) or AXUtilities.is_list_item(x)
 
         ancestor = AXObject.find_ancestor(obj, pred)
@@ -2007,7 +2010,7 @@ class Utilities:
 
         return obj
 
-    def realActiveDescendant(self, obj):
+    def realActiveDescendant(self, obj: Atspi.Accessible) -> Optional[Any]:
         """Given an object that should be a child of an object that
         manages its descendants, return the child that is the real
         active descendant carrying useful information.
@@ -2026,7 +2029,7 @@ class Utilities:
         if AXObject.get_name(obj):
             return obj
 
-        def pred(x):
+        def pred(x: Atspi.Accessible) -> bool:
             return AXObject.get_name(x) or AXText.get_all_text(x)
 
         child = AXObject.find_descendant(obj, pred)
@@ -2035,13 +2038,13 @@ class Utilities:
 
         return obj
 
-    def isStatusBarDescendant(self, obj):
+    def isStatusBarDescendant(self, obj: Atspi.Accessible) -> bool:
         if obj is None:
             return False
 
         return AXObject.find_ancestor(obj, AXUtilities.is_status_bar) is not None
 
-    def statusBarItems(self, obj):
+    def statusBarItems(self, obj: Atspi.Accessible) -> list[Any]:
         if not AXUtilities.is_status_bar(obj):
             return []
 
@@ -2049,7 +2052,7 @@ class Utilities:
         items = self._script.pointOfReference.get('statusBarItems')
         if not items:
 
-            def include(x):
+            def include(x: Atspi.Accessible) -> bool:
                 return not AXUtilities.is_status_bar(x)
 
             items = list(filter(include, self.getOnScreenObjects(obj)))
@@ -2061,10 +2064,10 @@ class Utilities:
 
         return items
 
-    def infoBar(self, root):
+    def infoBar(self, root: Any) -> Optional[Any]:
         return None
 
-    def _topLevelRoles(self):
+    def _topLevelRoles(self) -> Any:
         roles = [Atspi.Role.DIALOG,
                  Atspi.Role.FILE_CHOOSER,
                  Atspi.Role.FRAME,
@@ -2073,7 +2076,7 @@ class Utilities:
             roles.append(Atspi.Role.ALERT)
         return roles
 
-    def _locusOfFocusIsTopLevelObject(self):
+    def _locusOfFocusIsTopLevelObject(self) -> bool:
         if not cthulhu_state.locusOfFocus:
             return False
 
@@ -2082,7 +2085,7 @@ class Utilities:
         debug.printTokens(debug.LEVEL_INFO, tokens, True)
         return rv
 
-    def _findWindowWithDescendant(self, child):
+    def _findWindowWithDescendant(self, child: Any) -> Optional[Any]:
         """Searches each frame/window/dialog of an application to find the one
         which contains child. This is extremely non-performant and should only
         be used to work around broken accessibility trees where topLevelObject
@@ -2104,11 +2107,11 @@ class Utilities:
 
         return None
 
-    def _isTopLevelObject(self, obj):
+    def _isTopLevelObject(self, obj: Atspi.Accessible) -> Any:
         return AXObject.get_role(obj) in self._topLevelRoles() \
             and AXObject.get_role(AXObject.get_parent(obj)) == Atspi.Role.APPLICATION
 
-    def topLevelObject(self, obj, useFallbackSearch=False):
+    def topLevelObject(self, obj: Atspi.Accessible, useFallbackSearch: bool = False) -> Any:
         """Returns the top-level object (frame, dialog ...) containing obj,
         or None if obj is not inside a top-level object.
 
@@ -2131,7 +2134,7 @@ class Utilities:
 
         return rv
 
-    def topLevelObjectIsActiveAndCurrent(self, obj=None):
+    def topLevelObjectIsActiveAndCurrent(self, obj: Optional[Atspi.Accessible] = None) -> bool:
         obj = obj or cthulhu_state.locusOfFocus
         topLevel = self.topLevelObject(obj)
         if not topLevel:
@@ -2146,8 +2149,7 @@ class Utilities:
 
         return True
 
-    @staticmethod
-    def onSameLine(obj1, obj2, delta=0):
+    def onSameLine(self, obj1: Atspi.Accessible, obj2: Atspi.Accessible, delta: int = 0) -> bool:
         """Determines if obj1 and obj2 are on the same line."""
 
         if not AXObject.supports_component(obj1) or not AXObject.supports_component(obj2):
@@ -2164,8 +2166,7 @@ class Utilities:
 
         return abs(center1 - center2) <= delta
 
-    @staticmethod
-    def pathComparison(path1, path2):
+    def pathComparison(self, path1: int, path2: int) -> int:
         """Compares the two paths and returns -1, 0, or 1 to indicate if path1
         is before, the same, or after path2."""
 
@@ -2184,8 +2185,7 @@ class Utilities:
 
         return 0
 
-    @staticmethod
-    def sizeComparison(obj1, obj2):
+    def sizeComparison(self, obj1: Atspi.Accessible, obj2: Atspi.Accessible) -> Any:
         width1, height1 = 0, 0
         width2, height2 = 0, 0
 
@@ -2205,8 +2205,7 @@ class Utilities:
 
         return (width1 * height1) - (width2 * height2)
 
-    @staticmethod
-    def spatialComparison(obj1, obj2):
+    def spatialComparison(self, obj1: Atspi.Accessible, obj2: Atspi.Accessible) -> Any:
         """Compares the physical locations of obj1 and obj2 and returns -1,
         0, or 1 to indicate if obj1 physically is before, is in the same
         place as, or is after obj2."""
@@ -2242,7 +2241,7 @@ class Utilities:
 
         return rv
 
-    def getTextBoundingBox(self, obj, start, end):
+    def getTextBoundingBox(self, obj: Atspi.Accessible, start: int, end: int) -> int:
         if not AXObject.supports_text(obj):
             return -1, -1, 0, 0
 
@@ -2255,7 +2254,7 @@ class Utilities:
 
         return extents
 
-    def getBoundingBox(self, obj):
+    def getBoundingBox(self, obj: Atspi.Accessible) -> int:
         if not AXObject.supports_component(obj):
             return -1, -1, 0, 0
 
@@ -2268,7 +2267,7 @@ class Utilities:
 
         return extents.x, extents.y, extents.width, extents.height
 
-    def hasNoSize(self, obj):
+    def hasNoSize(self, obj: Atspi.Accessible) -> bool:
         if not obj:
             return False
 
@@ -2287,10 +2286,10 @@ class Utilities:
 
         return not (extents.width and extents.height)
 
-    def findAllDescendants(self, root, includeIf=None, excludeIf=None):
+    def findAllDescendants(self, root: Any, includeIf: Any = None, excludeIf: Any = None) -> Any:
         return AXObject.find_all_descendants(root, includeIf, excludeIf)
 
-    def unrelatedLabels(self, root, onlyShowing=True, minimumWords=3):
+    def unrelatedLabels(self, root: Any, onlyShowing: Any = True, minimumWords: Any = 3) -> list[Any]:
         """Returns a list containing all the unrelated (i.e., have no
         relations to anything and are not a fundamental element of a
         more atomic component like a combo box) labels under the given
@@ -2317,7 +2316,7 @@ class Utilities:
                      Atspi.Role.TREE,
                      Atspi.Role.TREE_TABLE]
 
-        def _include(x):
+        def _include(x: Atspi.Accessible) -> bool:
             if not (x and AXObject.get_role(x) in labelRoles):
                 return False
             if AXUtilitiesRelation.get_relations(x):
@@ -2326,7 +2325,7 @@ class Utilities:
                 return False
             return True
 
-        def _exclude(x):
+        def _exclude(x: Atspi.Accessible) -> bool:
             if not x or AXObject.get_role(x) in skipRoles:
                 return True
             if onlyShowing and not AXUtilities.is_showing(x):
@@ -2352,10 +2351,10 @@ class Utilities:
 
         return sorted(labels, key=functools.cmp_to_key(self.spatialComparison))
 
-    def _treatAlertsAsDialogs(self):
+    def _treatAlertsAsDialogs(self) -> bool:
         return True
 
-    def unfocusedAlertAndDialogCount(self, obj):
+    def unfocusedAlertAndDialogCount(self, obj: Atspi.Accessible) -> Any:
         """If the current application has one or more alert or dialog
         windows and the currently focused window is not an alert or a dialog,
         return a count of the number of alert and dialog windows, otherwise
@@ -2371,24 +2370,24 @@ class Utilities:
         if self._treatAlertsAsDialogs():
             roles.append(Atspi.Role.ALERT)
 
-        def isDialog(x):
+        def isDialog(x: Atspi.Accessible) -> bool:
             return AXObject.get_role(x) in roles or self.isFunctionalDialog(x)
 
         dialogs = [x for x in AXObject.iter_children(AXObject.get_application(obj), isDialog)]
         dialogs.extend([x for x in AXObject.iter_children(self.topLevelObject(obj), isDialog)])
 
-        def isPresentable(x):
+        def isPresentable(x: Atspi.Accessible) -> bool:
             return self.isShowingAndVisible(x) \
                 and (AXObject.get_name(x) or AXObject.get_child_count(x))
 
-        def cannotBeActiveWindow(x):
+        def cannotBeActiveWindow(x: Atspi.Accessible) -> bool:
             return not self.canBeActiveWindow(x)
 
         presentable = list(filter(isPresentable, set(dialogs)))
         unfocused = list(filter(cannotBeActiveWindow, presentable))
         return len(unfocused)
 
-    def uri(self, obj):
+    def uri(self, obj: Atspi.Accessible) -> Any:
         """Return the URI for a given link object.
 
         Arguments:
@@ -2404,8 +2403,7 @@ class Utilities:
     #                                                                       #
     #########################################################################
 
-    @staticmethod
-    def adjustTextSelection(obj, offset):
+    def adjustTextSelection(self, obj: Atspi.Accessible, offset: int) -> None:
         """Adjusts the end point of a text selection
 
         Arguments:
@@ -2431,7 +2429,7 @@ class Utilities:
 
         AXText.set_selected_text(obj, startOffset, endOffset)
 
-    def findPreviousObject(self, obj):
+    def findPreviousObject(self, obj: Atspi.Accessible) -> Optional[Any]:
         """Finds the object before this one."""
 
         if not obj or self.isZombie(obj):
@@ -2443,7 +2441,7 @@ class Utilities:
 
         return AXUtilities.get_previous_object(obj)
 
-    def findNextObject(self, obj):
+    def findNextObject(self, obj: Atspi.Accessible) -> Optional[Any]:
         """Finds the object after this one."""
 
         if not obj or self.isZombie(obj):
@@ -2455,7 +2453,7 @@ class Utilities:
 
         return AXUtilities.get_next_object(obj)
 
-    def allSelectedText(self, obj):
+    def allSelectedText(self, obj: Atspi.Accessible) -> Any:
         """Get all the text applicable text selections for the given object.
         including any previous or next text objects that also have
         selected text and add in their text contents.
@@ -2494,8 +2492,7 @@ class Utilities:
 
         return textContents, startOffset, endOffset
 
-    @staticmethod
-    def allTextSelections(obj):
+    def allTextSelections(self, obj: Atspi.Accessible) -> Any:
         """Get a list of text selections in the given accessible object,
         equivalent to getNSelections()*texti.getSelection()
 
@@ -2509,7 +2506,7 @@ class Utilities:
 
         return AXText.get_selected_ranges(obj)
 
-    def getChildAtOffset(self, obj, offset):
+    def getChildAtOffset(self, obj: Atspi.Accessible, offset: Any) -> Optional[Any]:
         child = AXHypertext.get_child_at_offset(obj, offset)
         if not child:
             return None
@@ -2518,7 +2515,7 @@ class Utilities:
         debug.printTokens(debug.LEVEL_INFO, tokens, True)
         return child
 
-    def findChildAtOffset(self, obj, offset):
+    def findChildAtOffset(self, obj: Atspi.Accessible, offset: int) -> Any:
         """Attempts to correct for off-by-one brokenness in hypertext implementations.
         
         We're seeing off-by-one errors in (at least) Chromium where the text
@@ -2551,7 +2548,7 @@ class Utilities:
 
         return None
 
-    def characterOffsetInParent(self, obj):
+    def characterOffsetInParent(self, obj: Atspi.Accessible) -> Any:
         """Returns the character offset of the embedded object
         character for this object in its parent's accessible text.
 
@@ -2580,7 +2577,7 @@ class Utilities:
         debug.printTokens(debug.LEVEL_INFO, tokens, True)
         return offset
 
-    def clearTextSelection(self, obj):
+    def clearTextSelection(self, obj: Atspi.Accessible) -> None:
         """Clears the text selection if the object supports it.
 
         Arguments:
@@ -2593,11 +2590,11 @@ class Utilities:
         for i in range(AXText._get_n_selections(obj)):
             AXText._remove_selection(obj, i)
 
-    def containsOnlyEOCs(self, obj):
+    def containsOnlyEOCs(self, obj: Atspi.Accessible) -> Any:
         string = AXText.get_all_text(obj)
         return string and not re.search(r"[^\ufffc]", string)
 
-    def expandEOCs(self, obj, startOffset=0, endOffset=-1):
+    def expandEOCs(self, obj: Atspi.Accessible, startOffset: Any = 0, endOffset: Any = -1) -> str:
         """Expands the current object replacing EMBEDDED_OBJECT_CHARACTERS
         with their text.
 
@@ -2637,7 +2634,7 @@ class Utilities:
 
         return "".join(toBuild)
 
-    def isWordMisspelled(self, obj, offset):
+    def isWordMisspelled(self, obj: Atspi.Accessible, offset: Any) -> bool:
         """Identifies if the current word is flagged as misspelled by the
         application. Different applications and toolkits flag misspelled
         words differently. Thus each script will likely need to implement
@@ -2661,16 +2658,16 @@ class Utilities:
 
         return False
 
-    def getError(self, obj):
+    def getError(self, obj: Atspi.Accessible) -> Any:
         return AXUtilities.is_invalid_entry(obj)
 
-    def getErrorMessage(self, obj):
+    def getErrorMessage(self, obj: Atspi.Accessible) -> str:
         return ""
 
-    def isErrorMessage(self, obj):
+    def isErrorMessage(self, obj: Atspi.Accessible) -> bool:
         return False
 
-    def getCharacterAtOffset(self, obj, offset=None):
+    def getCharacterAtOffset(self, obj: Atspi.Accessible, offset: int = None) -> Any:
         if AXObject.supports_text(obj):
             if offset is None:
                 offset = AXText.get_caret_offset(obj)
@@ -2678,7 +2675,7 @@ class Utilities:
 
         return ""
 
-    def queryNonEmptyText(self, obj):
+    def queryNonEmptyText(self, obj: Atspi.Accessible) -> Optional[Any]:
         """Get the text interface associated with an object, if it is
         non-empty.
 
@@ -2695,10 +2692,10 @@ class Utilities:
 
         return None
 
-    def deletedText(self, event):
+    def deletedText(self, event: Any) -> Any:
         return event.any_data
 
-    def insertedText(self, event):
+    def insertedText(self, event: Any) -> Any:
         if event.any_data:
             return event.any_data
 
@@ -2713,7 +2710,7 @@ class Utilities:
         debug.printMessage(debug.LEVEL_INFO, msg, True)
         return ""
 
-    def _getFallbackInsertedText(self, event):
+    def _getFallbackInsertedText(self, event: Any) -> str:
         if not AXUtilities.is_password_text(event.source):
             return ""
 
@@ -2729,7 +2726,7 @@ class Utilities:
         debug.printTokens(debug.LEVEL_INFO, tokens, True)
         return string[-1]
 
-    def selectedText(self, obj):
+    def selectedText(self, obj: Atspi.Accessible) -> Any:
         """Get the text selection for the given object.
 
         Arguments:
@@ -2754,7 +2751,7 @@ class Utilities:
 
         return [textContents, startOffset, endOffset]
 
-    def getCaretContext(self):
+    def getCaretContext(self) -> Any:
         obj = cthulhu_state.locusOfFocus
         if AXObject.supports_text(obj):
             offset = AXText.get_caret_offset(obj)
@@ -2763,14 +2760,14 @@ class Utilities:
 
         return obj, offset
 
-    def getFirstCaretPosition(self, obj):
+    def getFirstCaretPosition(self, obj: Atspi.Accessible) -> Any:
         return obj, 0
 
-    def setCaretPosition(self, obj, offset, documentFrame=None):
+    def setCaretPosition(self, obj: Atspi.Accessible, offset: int, documentFrame: Any = None) -> Any:
         cthulhu.setLocusOfFocus(None, obj, False)
         self.setCaretOffset(obj, offset)
 
-    def setCaretOffset(self, obj, offset):
+    def setCaretOffset(self, obj: Atspi.Accessible, offset: int) -> Any:
         """Set the caret offset on a given accessible. Similar to
         Accessible.setCaretOffset()
 
@@ -2780,7 +2777,7 @@ class Utilities:
         """
         AXText.set_caret_offset(obj, offset)
 
-    def substring(self, obj, startOffset, endOffset):
+    def substring(self, obj: Atspi.Accessible, startOffset: Any, endOffset: Any) -> Any:
         """Returns the substring of the given object's text specialization.
 
         Arguments:
@@ -2792,7 +2789,7 @@ class Utilities:
 
         return AXText.get_substring(obj, startOffset, endOffset)
 
-    def getAppNameForAttribute(self, attribName):
+    def getAppNameForAttribute(self, attribName: Any) -> Any:
         """Converts the given Atk attribute name into the application's
         equivalent. This is necessary because an application or toolkit
         (e.g. Gecko) might invent entirely new names for the same text
@@ -2811,7 +2808,7 @@ class Utilities:
 
         return attribName
 
-    def getAtkNameForAttribute(self, attribName):
+    def getAtkNameForAttribute(self, attribName: Any) -> Any:
         """Converts the given attribute name into the Atk equivalent. This
         is necessary because an application or toolkit (e.g. Gecko) might
         invent entirely new names for the same attributes.
@@ -2824,7 +2821,7 @@ class Utilities:
 
         return self._script.attributeNamesDict.get(attribName, attribName)
 
-    def getAllTextAttributesForObject(self, obj, startOffset=0, endOffset=-1):
+    def getAllTextAttributesForObject(self, obj: Atspi.Accessible, startOffset: Any = 0, endOffset: Any = -1) -> list[Any]:
         """Returns a list of (start, end, attrsDict) tuples for obj."""
         if not AXObject.supports_text(obj):
             return []
@@ -2851,7 +2848,7 @@ class Utilities:
         debug.printMessage(debug.LEVEL_INFO, msg, True)
         return rv
 
-    def textAttributes(self, acc, offset=None, get_defaults=False):
+    def textAttributes(self, acc: Any, offset: Any = None, get_defaults: Any = False) -> dict[Any, Any]:
         """Get the text attributes run for a given offset in a given accessible
 
         Arguments:
@@ -2875,7 +2872,7 @@ class Utilities:
         attrs, start, end = AXText.get_text_attributes_at_offset(acc, offset)
         return attrs, min(start, offset), max(end, offset + 1)
 
-    def localizeTextAttribute(self, key, value):
+    def localizeTextAttribute(self, key: Any, value: Any) -> Any:
         if key == "weight" and (value == "bold" or int(value) > 400):
             return messages.BOLD
 
@@ -2903,7 +2900,7 @@ class Utilities:
 
         return f"{localizedKey}: {localizedValue}"
 
-    def splitSubstringByLanguage(self, obj, start, end):
+    def splitSubstringByLanguage(self, obj: Atspi.Accessible, start: int, end: int) -> Any:
         """Returns a list of (start, end, string, language, dialect) tuples."""
 
         rv = []
@@ -2920,7 +2917,7 @@ class Utilities:
 
         return rv
 
-    def getLanguageAndDialectForSubstring(self, obj, start, end):
+    def getLanguageAndDialectForSubstring(self, obj: Atspi.Accessible, start: int, end: int) -> Any:
         """Returns a (language, dialect) tuple. If multiple languages apply to
         the substring, language and dialect will be empty strings. Callers must
         do any preprocessing to avoid that condition."""
@@ -2932,7 +2929,7 @@ class Utilities:
 
         return "", ""
 
-    def getLanguageAndDialectFromTextAttributes(self, obj, startOffset=0, endOffset=-1):
+    def getLanguageAndDialectFromTextAttributes(self, obj: Atspi.Accessible, startOffset: Any = 0, endOffset: Any = -1) -> Any:
         """Returns a list of (start, end, language, dialect) tuples for obj
         based on what is exposed via text attributes."""
 
@@ -2952,7 +2949,7 @@ class Utilities:
 
         return rv
 
-    def willEchoCharacter(self, event):
+    def willEchoCharacter(self, event: Any) -> bool:
         """Given a keyboard event containing an alphanumeric key,
         determine if the script is likely to echo it as a character.
         """
@@ -2978,7 +2975,7 @@ class Utilities:
     #                                                                       #
     #########################################################################
 
-    def _addRepeatSegment(self, segment, line, respectPunctuation=True):
+    def _addRepeatSegment(self, segment: Any, line: Any, respectPunctuation: Any = True) -> Any:
         """Add in the latest line segment, adjusting for repeat characters
         and punctuation.
 
@@ -3014,7 +3011,7 @@ class Utilities:
 
         return line
 
-    def shouldVerbalizeAllPunctuation(self, obj):
+    def shouldVerbalizeAllPunctuation(self, obj: Atspi.Accessible) -> bool:
         if not (self.isCode(obj) or self.isCodeDescendant(obj)):
             return False
 
@@ -3027,7 +3024,7 @@ class Utilities:
 
         return True
 
-    def verbalizeAllPunctuation(self, string):
+    def verbalizeAllPunctuation(self, string: Any) -> Any:
         result = string
         for symbol in set(re.findall(self.PUNCTUATION, result)):
             charName = f" {chnames.getCharacterName(symbol)} "
@@ -3035,7 +3032,7 @@ class Utilities:
 
         return result
 
-    def adjustForLinks(self, obj, line, startOffset):
+    def adjustForLinks(self, obj: Atspi.Accessible, line: Any, startOffset: Any) -> Any:
         """Adjust line to include the word "link" after any hypertext links.
 
         Arguments:
@@ -3085,18 +3082,16 @@ class Utilities:
 
         return "".join(adjustedLine)
 
-    @staticmethod
-    def _processMultiCaseString(string):
+    def _processMultiCaseString(self, string: Any) -> Any:
         return re.sub(r'(?<=[a-z])(?=[A-Z])', ' ', string)
 
-    @staticmethod
-    def _convertWordToDigits(word):
+    def _convertWordToDigits(self, word: Any) -> Any:
         if not word.isnumeric():
             return word
 
         return ' '.join(list(word))
 
-    def adjustForPronunciation(self, line):
+    def adjustForPronunciation(self, line: Any) -> Any:
         """Adjust the line to replace words in the pronunciation dictionary,
         with what those words actually sound like.
 
@@ -3134,7 +3129,7 @@ class Utilities:
 
         return newLine
 
-    def adjustForRepeats(self, line):
+    def adjustForRepeats(self, line: Any) -> Any:
         """Adjust line to include repeat character counts. As some people
         will want this and others might not, there is a setting in
         settings.py that determines whether this functionality is enabled.
@@ -3172,7 +3167,7 @@ class Utilities:
 
         return self._addRepeatSegment(segment, newLine, multipleChars)
 
-    def adjustForDigits(self, string):
+    def adjustForDigits(self, string: Any) -> Any:
         """Adjusts the string to convert digit-like text, such as subscript
         and superscript numbers, into actual digits.
 
@@ -3205,7 +3200,7 @@ class Utilities:
     _INDENTATION_DURATION = 0.15
     _INDENTATION_VOLUME = 0.7
 
-    def _get_indentation_key(self, obj):
+    def _get_indentation_key(self, obj: Atspi.Accessible) -> Any:
         if obj is None:
             return "global"
 
@@ -3214,8 +3209,7 @@ class Utilities:
         except Exception:
             return str(obj)
 
-    @staticmethod
-    def _extract_indentation(line):
+    def _extract_indentation(self, line: Any) -> str:
         if not line:
             return ""
 
@@ -3226,8 +3220,7 @@ class Utilities:
 
         return line
 
-    @staticmethod
-    def _get_indentation_columns(indentation, tabWidth):
+    def _get_indentation_columns(self, indentation: Any, tabWidth: Any) -> Any:
         columns = 0
         tabWidth = max(1, tabWidth)
         for char in indentation:
@@ -3238,7 +3231,7 @@ class Utilities:
 
         return columns
 
-    def _get_indentation_data(self, line):
+    def _get_indentation_data(self, line: Any) -> Any:
         indentation = self._extract_indentation(line)
         columns = self._get_indentation_columns(indentation, self._INDENTATION_TAB_WIDTH)
         return {
@@ -3246,14 +3239,14 @@ class Utilities:
             "columns": columns,
         }
 
-    def _remember_indentation(self, obj, data):
+    def _remember_indentation(self, obj: Atspi.Accessible, data: Any) -> bool:
         key = self._get_indentation_key(obj)
         self._lastIndentationData[key] = {
             "signature": data["indentation"],
             "columns": data["columns"],
         }
 
-    def _indentation_has_changed(self, obj, data):
+    def _indentation_has_changed(self, obj: Atspi.Accessible, data: Any) -> bool:
         key = self._get_indentation_key(obj)
         previous = self._lastIndentationData.get(key)
         self._remember_indentation(obj, data)
@@ -3264,12 +3257,12 @@ class Utilities:
         previousColumns = previous.get("columns", 0)
         return changed, previousColumns
 
-    def _indentation_enabled(self):
+    def _indentation_enabled(self) -> bool:
         if cthulhu.cthulhuApp.settingsManager.getSetting('onlySpeakDisplayedText'):
             return False
         return cthulhu.cthulhuApp.settingsManager.getSetting('enableIndentation')
 
-    def _indentation_speech_enabled(self):
+    def _indentation_speech_enabled(self) -> bool:
         if not self._indentation_enabled():
             return False
 
@@ -3280,7 +3273,7 @@ class Utilities:
             settings.INDENTATION_PRESENTATION_SPEECH_AND_BEEPS,
         )
 
-    def _indentation_beeps_enabled(self):
+    def _indentation_beeps_enabled(self) -> bool:
         if not self._indentation_enabled():
             return False
 
@@ -3291,7 +3284,7 @@ class Utilities:
             settings.INDENTATION_PRESENTATION_SPEECH_AND_BEEPS,
         )
 
-    def _play_indentation_tone(self, columns, previousColumns):
+    def _play_indentation_tone(self, columns: Any, previousColumns: Any) -> None:
         """Play an audio tone indicating indentation level."""
         if not _SOUND_AVAILABLE:
             return
@@ -3325,7 +3318,7 @@ class Utilities:
             debug.printMessage(debug.LEVEL_INFO,
                 f"INDENTATION: error playing tone: {e}", True)
 
-    def get_indentation_presentation(self, line, obj=None):
+    def get_indentation_presentation(self, line: Any, obj: Optional[Atspi.Accessible] = None) -> str:
         data = self._get_indentation_data(line)
         hasIndentation = bool(data["indentation"])
         presentationMode = cthulhu.cthulhuApp.settingsManager.getSetting('indentationPresentationMode') \
@@ -3367,19 +3360,18 @@ class Utilities:
 
         return "", hasIndentation
 
-    def should_strip_indentation(self, line):
+    def should_strip_indentation(self, line: Any) -> bool:
         if not self._indentation_enabled():
             return False
 
         data = self._get_indentation_data(line)
         return bool(data["indentation"])
 
-    def indentationDescription(self, line, obj=None):
+    def indentationDescription(self, line: Any, obj: Optional[Atspi.Accessible] = None) -> Any:
         description, _hasIndentation = self.get_indentation_presentation(line, obj=obj)
         return description
 
-    @staticmethod
-    def absoluteMouseCoordinates():
+    def absoluteMouseCoordinates(self) -> Any:
         """Gets the absolute position of the mouse pointer."""
 
         from gi.repository import Gtk
@@ -3388,8 +3380,7 @@ class Utilities:
 
         return x, y
 
-    @staticmethod
-    def appendString(text, newText, delimiter=" "):
+    def appendString(self, text: Any, newText: Any, delimiter: Any = " ") -> Any:
         """Appends the newText to the given text with the delimiter in between
         and returns the new string.  Edge cases, such as no initial text or
         no newText, are handled gracefully."""
@@ -3401,7 +3392,7 @@ class Utilities:
 
         return text + delimiter + newText
 
-    def treatAsDuplicateEvent(self, event1, event2):
+    def treatAsDuplicateEvent(self, event1: Any, event2: Any) -> bool:
         if not (event1 and event2):
             return False
 
@@ -3415,7 +3406,7 @@ class Utilities:
             and event1.detail2 == event2.detail2 \
             and event1.any_data == event2.any_data
 
-    def isAutoTextEvent(self, event):
+    def isAutoTextEvent(self, event: Any) -> bool:
         """Returns True if event is associated with text being autocompleted
         or autoinserted or autocorrected or autosomethingelsed.
 
@@ -3457,7 +3448,7 @@ class Utilities:
 
         return False
 
-    def isSentenceDelimiter(self, currentChar, previousChar):
+    def isSentenceDelimiter(self, currentChar: Any, previousChar: Any) -> bool:
         """Returns True if we are positioned at the end of a sentence.
         This is determined by checking if the current character is a
         white space character and the previous character is one of the
@@ -3476,7 +3467,7 @@ class Utilities:
         return currentChar in self._script.whitespace \
                and previousChar in '!.?:;'
 
-    def isWordDelimiter(self, character):
+    def isWordDelimiter(self, character: Any) -> Any:
         """Returns True if the given character is a word delimiter.
 
         Arguments:
@@ -3489,7 +3480,7 @@ class Utilities:
                or character in r'!*+,-./:;<=>?@[\]^_{|}' \
                or character == self._script.NO_BREAK_SPACE_CHARACTER
 
-    def intersectingRegion(self, obj1, obj2, coordType=None):
+    def intersectingRegion(self, obj1: Any, obj2: Any, coordType: Any = None) -> int:
         """Returns the extents of the intersection of obj1 and obj2."""
 
         if coordType is None:
@@ -3506,8 +3497,8 @@ class Utilities:
 
         return self.intersection(extents1, extents2)
 
-    def intersection(self, extents1, extents2):
-        def _toTuple(extents):
+    def intersection(self, extents1: Any, extents2: Any) -> int:
+        def _toTuple(extents: Any) -> tuple[int, int, int, int]:
             if extents is None:
                 return 0, 0, 0, 0
             if hasattr(extents, "x") and hasattr(extents, "y") \
@@ -3538,11 +3529,10 @@ class Utilities:
 
         return x, y, width, height
 
-    def containsRegion(self, extents1, extents2):
+    def containsRegion(self, extents1: Any, extents2: Any) -> Any:
         return self.intersection(extents1, extents2) != (0, 0, 0, 0)
 
-    @staticmethod
-    def _extentsToTuple(extents):
+    def _extentsToTuple(self, extents: Any) -> int:
         if extents is None:
             return 0, 0, 0, 0
         if hasattr(extents, "x") and hasattr(extents, "y") \
@@ -3550,14 +3540,12 @@ class Utilities:
             return extents.x, extents.y, extents.width, extents.height
         return tuple(extents)
 
-    @staticmethod
-    def _allNamesForKeyCode(keycode):
+    def _allNamesForKeyCode(self, keycode: Any) -> Any:
         keymap = Gdk.Keymap.get_default()
         entries = keymap.get_entries_for_keycode(keycode)[-1]
         return list(map(Gdk.keyval_name, set(entries)))
 
-    @staticmethod
-    def _lastKeyCodeAndModifiers():
+    def _lastKeyCodeAndModifiers(self) -> int:
         if not isinstance(cthulhu_state.lastInputEvent, input_event.KeyboardEvent):
             return 0, 0
 
@@ -3567,8 +3555,7 @@ class Utilities:
 
         return 0, 0
 
-    @staticmethod
-    def lastKeyAndModifiers():
+    def lastKeyAndModifiers(self) -> Any:
         """Convenience method which returns a tuple containing the event
         string and modifiers of the last non-modifier key event or ("", 0)
         if there is no such event."""
@@ -3587,8 +3574,7 @@ class Utilities:
 
         return (eventStr, mods)
 
-    @staticmethod
-    def labelFromKeySequence(sequence):
+    def labelFromKeySequence(self, sequence: Any) -> Any:
         """Turns a key sequence into a user-presentable label."""
 
         try:
@@ -3606,7 +3592,7 @@ class Utilities:
 
         return keynames.localizeKeySequence(sequence)
 
-    def mnemonicShortcutAccelerator(self, obj):
+    def mnemonicShortcutAccelerator(self, obj: Atspi.Accessible) -> Any:
         """Gets the mnemonic, accelerator string and possibly shortcut
         for the given object.  These are based upon the first accessible
         action for the object.
@@ -3665,8 +3651,7 @@ class Utilities:
             [mnemonic, fullShortcut, accelerator]
         return self._script.generatorCache[self.KEY_BINDING][obj]
 
-    @staticmethod
-    def stringToKeysAndDict(string):
+    def stringToKeysAndDict(self, string: Any) -> list[Any]:
         """Converts a string made up of a series of <key>:<value>; pairs
         into a dictionary of keys and values. Text before the colon is the
         key and text afterwards is the value. The final semi-colon, if
@@ -3690,7 +3675,7 @@ class Utilities:
 
         return [keys, dictionary]
 
-    def textForValue(self, obj):
+    def textForValue(self, obj: Atspi.Accessible) -> Any:
         """Returns the text to be displayed for the object's current value.
 
         Arguments:
@@ -3734,8 +3719,7 @@ class Utilities:
         formatter = "%%.%df" % decimalPlaces
         return formatter % currentValue
 
-    @staticmethod
-    def unicodeValueString(character):
+    def unicodeValueString(self, character: Any) -> Any:
         """ Returns a four hex digit representation of the given character
 
         Arguments:
@@ -3750,7 +3734,7 @@ class Utilities:
             debug.printException(debug.LEVEL_WARNING)
             return ""
 
-    def getLinesForRange(self, obj, startOffset, endOffset):
+    def getLinesForRange(self, obj: Atspi.Accessible, startOffset: Any, endOffset: Any) -> list[Any]:
         if not AXObject.supports_text(obj):
             return []
 
@@ -3765,25 +3749,25 @@ class Utilities:
 
         return lines
 
-    def getLineContentsAtOffset(self, obj, offset, layoutMode=True, useCache=True):
+    def getLineContentsAtOffset(self, obj: Atspi.Accessible, offset: Any, layoutMode: Any = True, useCache: Any = True) -> list[Any]:
         return []
 
-    def get_objectContentsAtOffset(self, obj, offset=0, useCache=True):
+    def get_objectContentsAtOffset(self, obj: Atspi.Accessible, offset: Any = 0, useCache: Any = True) -> list[Any]:
         return []
 
-    def previousContext(self, obj=None, offset=-1, skipSpace=False):
+    def previousContext(self, obj: Optional[Atspi.Accessible] = None, offset: int = -1, skipSpace: Any = False) -> Any:
         if not obj:
             obj, offset = self.getCaretContext()
 
         return obj, offset - 1
 
-    def nextContext(self, obj=None, offset=-1, skipSpace=False):
+    def nextContext(self, obj: Optional[Atspi.Accessible] = None, offset: int = -1, skipSpace: Any = False) -> Any:
         if not obj:
             obj, offset = self.getCaretContext()
 
         return obj, offset + 1
 
-    def lastContext(self, root):
+    def lastContext(self, root: Any) -> Any:
         offset = 0
         text = self.queryNonEmptyText(root)
         if text:
@@ -3791,7 +3775,7 @@ class Utilities:
 
         return root, offset
 
-    def getHyperlinkRange(self, obj):
+    def getHyperlinkRange(self, obj: Atspi.Accessible) -> int:
         """Returns the text range in parent associated with obj."""
 
         start = AXHypertext.get_link_start_offset(obj)
@@ -3803,7 +3787,7 @@ class Utilities:
 
         return start, end
 
-    def selectedChildren(self, obj):
+    def selectedChildren(self, obj: Atspi.Accessible) -> Any:
         children = AXSelection.get_selected_children(obj)
         if children:
             return children
@@ -3820,17 +3804,17 @@ class Utilities:
             children = self.selectedChildren(children[0])
             name = AXObject.get_name(obj)
             if not children and name:
-                def pred(x):
+                def pred(x: Atspi.Accessible) -> bool:
                     return AXObject.get_name(x) == name
 
                 children = self.findAllDescendants(obj, pred)
 
         return children
 
-    def speakSelectedCellRange(self, obj):
+    def speakSelectedCellRange(self, obj: Atspi.Accessible) -> bool:
         return False
 
-    def getSelectionContainer(self, obj):
+    def getSelectionContainer(self, obj: Atspi.Accessible) -> Optional[Any]:
         if not obj:
             return None
 
@@ -3847,14 +3831,14 @@ class Utilities:
         }
 
         matchingRoles = rolemap.get(AXObject.get_role(obj))
-        def isMatch(x):
+        def isMatch(x: Atspi.Accessible) -> bool:
             if matchingRoles and AXObject.get_role(x) not in matchingRoles:
                 return False
             return AXObject.supports_selection(x)
 
         return AXObject.find_ancestor(obj, isMatch)
 
-    def selectableChildCount(self, obj):
+    def selectableChildCount(self, obj: Atspi.Accessible) -> int:
         if not AXObject.supports_selection(obj):
             return 0
 
@@ -3871,12 +3855,12 @@ class Utilities:
         if role not in rolemap:
             return AXObject.get_child_count(obj)
 
-        def isMatch(x):
+        def isMatch(x: Atspi.Accessible) -> bool:
             return AXObject.get_role(x) in rolemap.get(role)
 
         return len(self.findAllDescendants(obj, isMatch))
 
-    def selectedChildCount(self, obj):
+    def selectedChildCount(self, obj: Atspi.Accessible) -> Any:
         if AXObject.supports_table(obj):
             count = AXTable.get_selected_row_count(obj)
             if count:
@@ -3884,7 +3868,7 @@ class Utilities:
 
         return AXSelection.get_selected_child_count(obj)
 
-    def popupMenuFor(self, obj):
+    def popupMenuFor(self, obj: Atspi.Accessible) -> Optional[Any]:
         if obj is None:
             return None
 
@@ -3895,10 +3879,10 @@ class Utilities:
 
         return None
 
-    def isButtonWithPopup(self, obj):
+    def isButtonWithPopup(self, obj: Atspi.Accessible) -> bool:
         return AXUtilities.is_button(obj) and AXUtilities.has_popup(obj)
 
-    def isPopupMenuForCurrentItem(self, obj):
+    def isPopupMenuForCurrentItem(self, obj: Atspi.Accessible) -> bool:
         if obj == cthulhu_state.locusOfFocus:
             return False
 
@@ -3911,13 +3895,13 @@ class Utilities:
 
         return name == AXObject.get_name(cthulhu_state.locusOfFocus)
 
-    def isMenuWithNoSelectedChild(self, obj):
+    def isMenuWithNoSelectedChild(self, obj: Atspi.Accessible) -> bool:
         return AXUtilities.is_menu(obj) and not self.selectedChildCount(obj)
 
-    def isMenuButton(self, obj):
+    def isMenuButton(self, obj: Atspi.Accessible) -> bool:
         return AXUtilities.is_button(obj) and self.popupMenuFor(obj) is not None
 
-    def inMenu(self, obj=None):
+    def inMenu(self, obj: Optional[Atspi.Accessible] = None) -> bool:
         obj = obj or cthulhu_state.locusOfFocus
         if obj is None:
             return False
@@ -3930,38 +3914,38 @@ class Utilities:
 
         return False
 
-    def inContextMenu(self, obj=None):
+    def inContextMenu(self, obj: Optional[Atspi.Accessible] = None) -> bool:
         obj = obj or cthulhu_state.locusOfFocus
         if not self.inMenu(obj):
             return False
 
         return AXObject.find_ancestor(obj, self.isContextMenu) is not None
 
-    def _contextMenuParentRoles(self):
+    def _contextMenuParentRoles(self) -> Any:
         return Atspi.Role.FRAME, Atspi.Role.WINDOW
 
-    def isContextMenu(self, obj):
+    def isContextMenu(self, obj: Atspi.Accessible) -> bool:
         if not AXUtilities.is_menu(obj):
             return False
 
         return AXObject.get_role(AXObject.get_parent(obj)) in self._contextMenuParentRoles()
 
-    def isTopLevelMenu(self, obj):
+    def isTopLevelMenu(self, obj: Atspi.Accessible) -> bool:
         if not AXUtilities.is_menu(obj):
             return False
         return AXObject.get_parent(obj) == self.topLevelObject(obj)
 
-    def isSingleLineAutocompleteEntry(self, obj):
+    def isSingleLineAutocompleteEntry(self, obj: Atspi.Accessible) -> bool:
         if not AXUtilities.is_entry(obj):
             return False
         if not AXUtilities.supports_autocompletion(obj):
             return False
         return AXUtilities.is_single_line(obj)
 
-    def isEntryCompletionPopupItem(self, obj):
+    def isEntryCompletionPopupItem(self, obj: Atspi.Accessible) -> bool:
         return False
 
-    def getEntryForEditableComboBox(self, obj):
+    def getEntryForEditableComboBox(self, obj: Atspi.Accessible) -> Optional[Any]:
         if not AXUtilities.is_combo_box(obj):
             return None
 
@@ -3971,16 +3955,16 @@ class Utilities:
 
         return None
 
-    def isEditableComboBox(self, obj):
+    def isEditableComboBox(self, obj: Atspi.Accessible) -> bool:
         return self.getEntryForEditableComboBox(obj) is not None
 
-    def isEditableDescendantOfComboBox(self, obj):
+    def isEditableDescendantOfComboBox(self, obj: Atspi.Accessible) -> bool:
         if not AXUtilities.is_editable(obj):
             return False
 
         return AXObject.find_ancestor(obj, AXUtilities.is_combo_box) is not None
 
-    def getComboBoxValue(self, obj):
+    def getComboBoxValue(self, obj: Atspi.Accessible) -> Any:
         if not AXObject.get_child_count(obj):
             return self.displayedText(obj)
 
@@ -3995,46 +3979,46 @@ class Utilities:
 
         return self.displayedText(obj)
 
-    def isPopOver(self, obj):
+    def isPopOver(self, obj: Atspi.Accessible) -> bool:
         return False
 
-    def isNonModalPopOver(self, obj):
+    def isNonModalPopOver(self, obj: Atspi.Accessible) -> bool:
         if not self.isPopOver(obj):
             return False
         return not AXUtilities.is_modal(obj)
 
-    def isUselessPanel(self, obj):
+    def isUselessPanel(self, obj: Atspi.Accessible) -> bool:
         return False
 
-    def rgbFromString(self, attributeValue):
+    def rgbFromString(self, attributeValue: Any) -> Any:
         regex = re.compile(r"rgb|[^\w,]", re.IGNORECASE)
         string = re.sub(regex, "", attributeValue)
         red, green, blue = string.split(",")
 
         return int(red), int(green), int(blue)
 
-    def isClickableElement(self, obj):
+    def isClickableElement(self, obj: Atspi.Accessible) -> bool:
         return False
 
-    def hasLongDesc(self, obj):
+    def hasLongDesc(self, obj: Atspi.Accessible) -> bool:
         return False
 
-    def hasDetails(self, obj):
+    def hasDetails(self, obj: Atspi.Accessible) -> bool:
         return False
 
-    def isDetails(self, obj):
+    def isDetails(self, obj: Atspi.Accessible) -> bool:
         return False
 
-    def detailsFor(self, obj):
+    def detailsFor(self, obj: Atspi.Accessible) -> list[Any]:
         return []
 
-    def hasVisibleCaption(self, obj):
+    def hasVisibleCaption(self, obj: Atspi.Accessible) -> bool:
         return False
 
-    def popupType(self, obj):
+    def popupType(self, obj: Atspi.Accessible) -> str:
         return ''
 
-    def headingLevel(self, obj):
+    def headingLevel(self, obj: Atspi.Accessible) -> int:
         if not AXUtilities.is_heading(obj):
             return 0
 
@@ -4049,17 +4033,17 @@ class Utilities:
 
         return value
 
-    def hasMeaningfulToggleAction(self, obj):
+    def hasMeaningfulToggleAction(self, obj: Atspi.Accessible) -> Any:
         return AXObject.has_action(obj, "toggle") \
             or AXObject.has_action(obj, object_properties.ACTION_TOGGLE)
 
-    def containingTableHeader(self, obj):
+    def containingTableHeader(self, obj: Atspi.Accessible) -> Any:
         if AXUtilities.is_table_header(obj):
             return obj
 
         return AXObject.find_ancestor(obj, AXUtilities.is_table_header)
 
-    def columnHeadersForCell(self, obj):
+    def columnHeadersForCell(self, obj: Atspi.Accessible) -> Any:
         result = self._columnHeadersForCell(obj)
         # There either are no headers, or we got all of them.
         if len(result) != 1:
@@ -4072,7 +4056,7 @@ class Utilities:
 
         return result
 
-    def _columnHeadersForCell(self, obj):
+    def _columnHeadersForCell(self, obj: Atspi.Accessible) -> list[Any]:
         if not obj:
             msg = "SCRIPT UTILITIES: Attempted to get column headers for null cell"
             debug.printMessage(debug.LEVEL_INFO, msg, True)
@@ -4080,7 +4064,7 @@ class Utilities:
 
         return AXTable.get_column_headers(obj)
 
-    def rowHeadersForCell(self, obj):
+    def rowHeadersForCell(self, obj: Atspi.Accessible) -> Any:
         result = self._rowHeadersForCell(obj)
         # There either are no headers, or we got all of them.
         if len(result) != 1:
@@ -4093,7 +4077,7 @@ class Utilities:
 
         return result
 
-    def _rowHeadersForCell(self, obj):
+    def _rowHeadersForCell(self, obj: Atspi.Accessible) -> list[Any]:
         if not obj:
             msg = "SCRIPT UTILITIES: Attempted to get row headers for null cell"
             debug.printMessage(debug.LEVEL_INFO, msg, True)
@@ -4101,39 +4085,39 @@ class Utilities:
 
         return AXTable.get_row_headers(obj)
 
-    def columnHeaderForCell(self, obj):
+    def columnHeaderForCell(self, obj: Atspi.Accessible) -> Any:
         headers = self.columnHeadersForCell(obj)
         if headers:
             return headers[0]
 
         return None
 
-    def rowHeaderForCell(self, obj):
+    def rowHeaderForCell(self, obj: Atspi.Accessible) -> Any:
         headers = self.rowHeadersForCell(obj)
         if headers:
             return headers[0]
 
         return None
 
-    def _shouldUseTableCellInterfaceForCoordinates(self):
+    def _shouldUseTableCellInterfaceForCoordinates(self) -> bool:
         return True
 
-    def coordinatesForCell(self, obj, preferAttribute=True, findCellAncestor=False):
+    def coordinatesForCell(self, obj: Atspi.Accessible, preferAttribute: Any = True, findCellAncestor: Any = False) -> Any:
         return AXTable.get_cell_coordinates(
             obj, prefer_attribute=preferAttribute, find_cell=findCellAncestor)
 
-    def rowAndColumnSpan(self, obj):
+    def rowAndColumnSpan(self, obj: Atspi.Accessible) -> int:
         if not AXUtilities.is_table_cell_or_header(obj):
             return -1, -1
         return AXTable.get_cell_spans(obj, prefer_attribute=True)
 
-    def setSizeUnknown(self, obj):
+    def setSizeUnknown(self, obj: Atspi.Accessible) -> Any:
         return AXUtilities.is_indeterminate(obj)
 
-    def rowOrColumnCountUnknown(self, obj):
+    def rowOrColumnCountUnknown(self, obj: Atspi.Accessible) -> Any:
         return AXUtilities.is_indeterminate(obj)
 
-    def rowAndColumnCount(self, obj, preferAttribute=True):
+    def rowAndColumnCount(self, obj: Atspi.Accessible, preferAttribute: Any = True) -> int:
         if not AXObject.supports_table(obj):
             return -1, -1
 
@@ -4141,13 +4125,13 @@ class Utilities:
         cols = AXTable.get_column_count(obj, prefer_attribute=preferAttribute)
         return rows, cols
 
-    def _objectBoundsMightBeBogus(self, obj):
+    def _objectBoundsMightBeBogus(self, obj: Atspi.Accessible) -> bool:
         return False
 
-    def _objectMightBeBogus(self, obj):
+    def _objectMightBeBogus(self, obj: Atspi.Accessible) -> bool:
         return False
 
-    def containsPoint(self, obj, x, y, coordType, margin=2):
+    def containsPoint(self, obj: Atspi.Accessible, x: Any, y: Any, coordType: Any, margin: Any = 2) -> bool:
         if self._objectBoundsMightBeBogus(obj) \
            and self.textAtPoint(obj, x, y, coordType) == ("", 0, 0):
             return False
@@ -4175,7 +4159,7 @@ class Utilities:
 
         return False
 
-    def _boundsIncludeChildren(self, obj):
+    def _boundsIncludeChildren(self, obj: Atspi.Accessible) -> bool:
         if obj is None:
             return False
 
@@ -4184,10 +4168,10 @@ class Utilities:
 
         return not (AXUtilities.is_menu(obj) or AXUtilities.is_page_tab(obj))
 
-    def treatAsEntry(self, obj):
+    def treatAsEntry(self, obj: Atspi.Accessible) -> bool:
         return False
 
-    def _treatAsLeafNode(self, obj):
+    def _treatAsLeafNode(self, obj: Atspi.Accessible) -> bool:
         if obj is None or AXObject.is_dead(obj):
             return False
 
@@ -4211,7 +4195,7 @@ class Utilities:
 
         return False
 
-    def accessibleAtPoint(self, root, x, y, coordType=None):
+    def accessibleAtPoint(self, root: Any, x: Any, y: Any, coordType: Any = None) -> Optional[Any]:
         if self.isHidden(root):
             return None
 
@@ -4234,7 +4218,7 @@ class Utilities:
         debug.printTokens(debug.LEVEL_INFO, tokens, True)
         return result
 
-    def descendantAtPoint(self, root, x, y, coordType=None):
+    def descendantAtPoint(self, root: Any, x: Any, y: Any, coordType: Any = None) -> Optional[Any]:
         if not root:
             return None
 
@@ -4281,10 +4265,10 @@ class Utilities:
 
         return None
 
-    def _adjustPointForObj(self, obj, x, y, coordType):
+    def _adjustPointForObj(self, obj: Atspi.Accessible, x: Any, y: Any, coordType: Any) -> Any:
         return x, y
 
-    def isMultiParagraphObject(self, obj):
+    def isMultiParagraphObject(self, obj: Atspi.Accessible) -> bool:
         if not obj:
             return False
 
@@ -4295,7 +4279,7 @@ class Utilities:
         chunks = list(filter(lambda x: x.strip(), string.split("\n\n")))
         return len(chunks) > 1
 
-    def getWordAtOffsetAdjustedForNavigation(self, obj, offset=None):
+    def getWordAtOffsetAdjustedForNavigation(self, obj: Atspi.Accessible, offset: Any = None) -> str:
         if not AXObject.supports_text(obj):
             return "", 0, 0
 
@@ -4377,7 +4361,7 @@ class Utilities:
         debug.printMessage(debug.LEVEL_INFO, msg, True)
         return word, start, end
 
-    def getWordAtOffset(self, obj, offset=None):
+    def getWordAtOffset(self, obj: Atspi.Accessible, offset: Any = None) -> str:
         if not AXObject.supports_text(obj):
             return "", 0, 0
 
@@ -4393,7 +4377,7 @@ class Utilities:
         debug.printMessage(debug.LEVEL_INFO, msg, True)
         return word, start, end
 
-    def textAtPoint(self, obj, x, y, coordType=None, boundary=None):
+    def textAtPoint(self, obj: Atspi.Accessible, x: Any, y: Any, coordType: Any = None, boundary: Any = None) -> str:
         text = self.queryNonEmptyText(obj)
         if not text:
             return "", 0, 0
@@ -4460,7 +4444,7 @@ class Utilities:
 
         return string, start, end
 
-    def visibleRows(self, obj, boundingbox):
+    def visibleRows(self, obj: Atspi.Accessible, boundingbox: Any) -> list[Any]:
         if not AXObject.supports_table(obj):
             return []
 
@@ -4507,7 +4491,7 @@ class Utilities:
 
         return rows
 
-    def getVisibleTableCells(self, obj):
+    def getVisibleTableCells(self, obj: Atspi.Accessible) -> list[Any]:
         if not AXObject.supports_table(obj):
             return []
 
@@ -4547,7 +4531,7 @@ class Utilities:
 
         return cells
 
-    def _getTableRowRange(self, obj):
+    def _getTableRowRange(self, obj: Atspi.Accessible) -> Any:
         rowCount, columnCount = self.rowAndColumnCount(obj)
         startIndex, endIndex = 0, columnCount
         if not self.isSpreadSheetCell(obj):
@@ -4585,7 +4569,7 @@ class Utilities:
 
         return startIndex, endIndex
 
-    def getShowingCellsInSameRow(self, obj, forceFullRow=False):
+    def getShowingCellsInSameRow(self, obj: Atspi.Accessible, forceFullRow: Any = False) -> list[Any]:
         parent = self.getTable(obj)
         if not parent or not AXObject.supports_table(parent):
             tokens = ["SCRIPT UTILITIES: Exception querying table interface of", parent]
@@ -4611,7 +4595,7 @@ class Utilities:
 
         return cells
 
-    def cellForCoordinates(self, obj, row, column, showingOnly=False):
+    def cellForCoordinates(self, obj: Atspi.Accessible, row: Any, column: Any, showingOnly: Any = False) -> Optional[Any]:
         if not AXObject.supports_table(obj):
             return None
 
@@ -4624,7 +4608,7 @@ class Utilities:
 
         return None
 
-    def isLastCell(self, obj):
+    def isLastCell(self, obj: Atspi.Accessible) -> bool:
         if not AXUtilities.is_table_cell(obj):
             return False
 
@@ -4637,13 +4621,13 @@ class Utilities:
         cols = AXTable.get_column_count(table, prefer_attribute=False)
         return row + 1 == rows and col + 1 == cols
 
-    def isNonUniformTable(self, obj, maxRows=25, maxCols=25):
+    def isNonUniformTable(self, obj: Atspi.Accessible, maxRows: Any = 25, maxCols: Any = 25) -> bool:
         if not AXObject.supports_table(obj):
             return False
 
         return AXTable.is_non_uniform_table(obj, maxRows, maxCols)
 
-    def isShowingAndVisible(self, obj):
+    def isShowingAndVisible(self, obj: Atspi.Accessible) -> bool:
         if AXUtilities.is_showing(obj) and AXUtilities.is_visible(obj):
             return True
 
@@ -4657,12 +4641,12 @@ class Utilities:
 
         return False
 
-    def _is_open_menu_bar_menu_role(self, obj):
+    def _is_open_menu_bar_menu_role(self, obj: Atspi.Accessible) -> bool:
         if AXObject.get_role(obj) not in self.MENU_ROLES_IN_OPEN_MENU:
             return False
         return self.isInOpenMenuBarMenu(obj)
 
-    def isZombie(self, obj):
+    def isZombie(self, obj: Atspi.Accessible) -> bool:
         index = AXObject.get_index_in_parent(obj)
         role = AXObject.get_role(obj)
         tokens = ["SCRIPT UTILITIES: ", obj, "is zombie:"]
@@ -4685,7 +4669,7 @@ class Utilities:
 
         return False
 
-    def findReplicant(self, root, obj):
+    def findReplicant(self, root: Any, obj: Atspi.Accessible) -> Optional[Any]:
         tokens = ["SCRIPT UTILITIES: Searching for replicant for", obj, "in", root]
         debug.printTokens(debug.LEVEL_INFO, tokens, True)
         if not (root and obj):
@@ -4694,7 +4678,7 @@ class Utilities:
         if AXUtilities.is_table(root) or AXUtilities.is_embedded(root):
             return None
 
-        def isSame(x):
+        def isSame(x: Atspi.Accessible) -> bool:
             return self.isSameObject(x, obj, comparePaths=True, ignoreNames=True)
 
         if isSame(root):
@@ -4706,13 +4690,13 @@ class Utilities:
         debug.printTokens(debug.LEVEL_INFO, tokens, True)
         return replicant
 
-    def getFunctionalChildCount(self, obj):
+    def getFunctionalChildCount(self, obj: Atspi.Accessible) -> Any:
         nodeParents = AXUtilitiesRelation.get_is_node_parent_of(obj)
         if nodeParents:
             return len(nodeParents)
         return AXObject.get_child_count(obj)
 
-    def getFunctionalChildren(self, obj, sibling=None):
+    def getFunctionalChildren(self, obj: Atspi.Accessible, sibling: Any = None) -> Any:
         result = AXUtilitiesRelation.get_is_node_parent_of(obj)
         if result:
             return result
@@ -4722,13 +4706,13 @@ class Utilities:
             return self.valuesForTerm(self.termForValue(sibling))
         return [x for x in AXObject.iter_children(obj)]
 
-    def getFunctionalParent(self, obj):
+    def getFunctionalParent(self, obj: Atspi.Accessible) -> Any:
         nodeChildren = AXUtilitiesRelation.get_is_node_child_of(obj)
         if nodeChildren:
             return nodeChildren[0]
         return AXObject.get_parent(obj)
 
-    def getPositionAndSetSize(self, obj, **args):
+    def getPositionAndSetSize(self, obj: Atspi.Accessible, **args: Any) -> int:
         if obj is None:
             return -1, -1
 
@@ -4742,7 +4726,7 @@ class Utilities:
             if selected:
                 obj = selected[0]
             else:
-                def isMenu(x):
+                def isMenu(x: Atspi.Accessible) -> bool:
                     return AXUtilities.is_menu(x) or AXUtilities.is_list_box(x)
 
                 selected = self.selectedChildren(AXObject.find_descendant(obj, isMenu))
@@ -4760,7 +4744,7 @@ class Utilities:
         if len(siblings) < 100 and not AXObject.find_ancestor(obj, AXUtilities.is_combo_box):
             layoutRoles = [Atspi.Role.SEPARATOR, Atspi.Role.TEAROFF_MENU_ITEM]
 
-            def isNotLayoutOnly(x):
+            def isNotLayoutOnly(x: Atspi.Accessible) -> bool:
                 return not (self.isZombie(x) or AXObject.get_role(x) in layoutRoles)
 
             siblings = list(filter(isNotLayoutOnly, siblings))
@@ -4777,7 +4761,7 @@ class Utilities:
         setSize = len(siblings)
         return position, setSize
 
-    def termForValue(self, obj):
+    def termForValue(self, obj: Atspi.Accessible) -> Optional[Any]:
         if not self.isDescriptionListDescription(obj):
             return None
 
@@ -4786,7 +4770,7 @@ class Utilities:
 
         return obj
 
-    def valuesForTerm(self, obj):
+    def valuesForTerm(self, obj: Atspi.Accessible) -> list[Any]:
         if not self.isDescriptionListTerm(obj):
             return []
 
@@ -4798,20 +4782,20 @@ class Utilities:
 
         return values
 
-    def getValueCountForTerm(self, obj):
+    def getValueCountForTerm(self, obj: Atspi.Accessible) -> Any:
         return len(self.valuesForTerm(obj))
 
-    def getRoleDescription(self, obj, isBraille=False):
+    def getRoleDescription(self, obj: Atspi.Accessible, isBraille: Any = False) -> str:
         return ""
 
-    def getCachedTextSelection(self, obj):
+    def getCachedTextSelection(self, obj: Atspi.Accessible) -> Any:
         textSelections = self._script.pointOfReference.get('textSelections', {})
         start, end, string = textSelections.get(hash(obj), (0, 0, ''))
         tokens = ["SCRIPT UTILITIES: Cached selection for", obj, f"is '{string}' ({start}, {end})"]
         debug.printTokens(debug.LEVEL_INFO, tokens, True)
         return start, end, string
 
-    def updateCachedTextSelection(self, obj):
+    def updateCachedTextSelection(self, obj: Atspi.Accessible) -> Any:
         if not AXObject.supports_text(obj):
             tokens = ["SCRIPT UTILITIES:", obj, "doesn't implement AtspiText"]
             debug.printTokens(debug.LEVEL_INFO, tokens, True)
@@ -4843,15 +4827,14 @@ class Utilities:
         textSelections[hash(obj)] = start, end, string
         self._script.pointOfReference['textSelections'] = textSelections
 
-    def _getSingleSelectionText(self, obj):
+    def _getSingleSelectionText(self, obj: Atspi.Accessible) -> Any:
         # NOTE: Does not handle multiple non-contiguous selections.
         string, start, end = AXText.get_selected_text(obj)
         if string:
             string = self.expandEOCs(obj, start, end)
         return string, start, end
 
-    @staticmethod
-    def onClipboardContentsChanged(*args):
+    def onClipboardContentsChanged(self, *args: Any) -> None:
         script = cthulhu_state.activeScript
         if not script:
             return
@@ -4864,7 +4847,7 @@ class Utilities:
         Utilities._last_clipboard_update = time.time()
         script.onClipboardContentsChanged(*args)
 
-    def connectToClipboard(self):
+    def connectToClipboard(self) -> None:
         if self._clipboardHandlerId is not None:
             return
 
@@ -4872,65 +4855,65 @@ class Utilities:
         self._clipboardHandlerId = clipboard.connect(
             'owner-change', self.onClipboardContentsChanged)
 
-    def disconnectFromClipboard(self):
+    def disconnectFromClipboard(self) -> None:
         if self._clipboardHandlerId is None:
             return
 
         clipboard = Gtk.Clipboard.get(Gdk.Atom.intern("CLIPBOARD", False))
         clipboard.disconnect(self._clipboardHandlerId)
 
-    def getClipboardContents(self):
+    def getClipboardContents(self) -> Any:
         clipboard = Gtk.Clipboard.get(Gdk.Atom.intern("CLIPBOARD", False))
         return clipboard.wait_for_text()
 
-    def setClipboardText(self, text):
+    def setClipboardText(self, text: Any) -> bool:
         clipboard = Gtk.Clipboard.get(Gdk.Atom.intern("CLIPBOARD", False))
         clipboard.set_text(text, -1)
 
-    def appendTextToClipboard(self, text):
+    def appendTextToClipboard(self, text: Any) -> bool:
         clipboard = Gtk.Clipboard.get(Gdk.Atom.intern("CLIPBOARD", False))
         clipboard.request_text(self._appendTextToClipboardCallback, text)
 
-    def _appendTextToClipboardCallback(self, clipboard, text, newText, separator="\n"):
+    def _appendTextToClipboardCallback(self, clipboard: Any, text: Any, newText: Any, separator: Any = "\n") -> bool:
         text = text.rstrip("\n")
         text = f"{text}{separator}{newText}"
         clipboard.set_text(text, -1)
 
-    def lastInputEventCameFromThisApp(self):
+    def lastInputEventCameFromThisApp(self) -> bool:
         if not isinstance(cthulhu_state.lastInputEvent, input_event.KeyboardEvent):
             return False
 
         event = cthulhu_state.lastNonModifierKeyEvent
         return event and event.isFromApplication(self._script.app)
 
-    def lastInputEventWasPrintableKey(self):
+    def lastInputEventWasPrintableKey(self) -> Any:
         return input_event_manager.get_manager().last_event_was_printable_key()
 
-    def lastInputEventWasCommand(self):
+    def lastInputEventWasCommand(self) -> Any:
         return input_event_manager.get_manager().last_event_was_command()
 
-    def lastInputEventWasPageSwitch(self):
+    def lastInputEventWasPageSwitch(self) -> Any:
         return input_event_manager.get_manager().last_event_was_page_switch()
 
-    def lastInputEventWasUnmodifiedArrow(self):
+    def lastInputEventWasUnmodifiedArrow(self) -> Any:
         return input_event_manager.get_manager().last_event_was_unmodified_arrow()
 
-    def lastInputEventWasCaretNav(self):
+    def lastInputEventWasCaretNav(self) -> Any:
         return input_event_manager.get_manager().last_event_was_caret_navigation()
 
-    def lastInputEventWasCharNav(self):
+    def lastInputEventWasCharNav(self) -> Any:
         return input_event_manager.get_manager().last_event_was_character_navigation()
 
-    def lastInputEventWasWordNav(self):
+    def lastInputEventWasWordNav(self) -> Any:
         return input_event_manager.get_manager().last_event_was_word_navigation()
 
-    def lastInputEventWasPrevWordNav(self):
+    def lastInputEventWasPrevWordNav(self) -> Any:
         return input_event_manager.get_manager().last_event_was_previous_word_navigation()
 
-    def lastInputEventWasNextWordNav(self):
+    def lastInputEventWasNextWordNav(self) -> Any:
         return input_event_manager.get_manager().last_event_was_next_word_navigation()
 
-    def lastInputEventWasLineNav(self):
+    def lastInputEventWasLineNav(self) -> bool:
         if not input_event_manager.get_manager().last_event_was_line_navigation():
             return False
 
@@ -4939,10 +4922,10 @@ class Utilities:
 
         return True
 
-    def lastInputEventWasLineBoundaryNav(self):
+    def lastInputEventWasLineBoundaryNav(self) -> Any:
         return input_event_manager.get_manager().last_event_was_line_boundary_navigation()
 
-    def lastInputEventWasPageNav(self):
+    def lastInputEventWasPageNav(self) -> bool:
         if not input_event_manager.get_manager().last_event_was_page_navigation():
             return False
 
@@ -4951,58 +4934,58 @@ class Utilities:
 
         return True
 
-    def lastInputEventWasFileBoundaryNav(self):
+    def lastInputEventWasFileBoundaryNav(self) -> Any:
         return input_event_manager.get_manager().last_event_was_file_boundary_navigation()
 
-    def lastInputEventWasCaretNavWithSelection(self):
+    def lastInputEventWasCaretNavWithSelection(self) -> Any:
         return input_event_manager.get_manager().last_event_was_caret_selection()
 
-    def lastInputEventWasUndo(self):
+    def lastInputEventWasUndo(self) -> Any:
         return input_event_manager.get_manager().last_event_was_undo()
 
-    def lastInputEventWasRedo(self):
+    def lastInputEventWasRedo(self) -> Any:
         return input_event_manager.get_manager().last_event_was_redo()
 
-    def lastInputEventWasCut(self):
+    def lastInputEventWasCut(self) -> Any:
         return input_event_manager.get_manager().last_event_was_cut()
 
-    def lastInputEventWasCopy(self):
+    def lastInputEventWasCopy(self) -> Any:
         return input_event_manager.get_manager().last_event_was_copy()
 
-    def lastInputEventWasPaste(self):
+    def lastInputEventWasPaste(self) -> Any:
         return input_event_manager.get_manager().last_event_was_paste()
 
-    def lastInputEventWasSelectAll(self):
+    def lastInputEventWasSelectAll(self) -> Any:
         return input_event_manager.get_manager().last_event_was_select_all()
 
-    def lastInputEventWasDelete(self):
+    def lastInputEventWasDelete(self) -> Any:
         return input_event_manager.get_manager().last_event_was_delete()
 
-    def lastInputEventWasTab(self):
+    def lastInputEventWasTab(self) -> Any:
         return input_event_manager.get_manager().last_event_was_tab()
 
-    def lastInputEventWasMouseButton(self):
+    def lastInputEventWasMouseButton(self) -> Any:
         return input_event_manager.get_manager().last_event_was_mouse_button()
 
-    def lastInputEventWasPrimaryMouseClick(self):
+    def lastInputEventWasPrimaryMouseClick(self) -> Any:
         return input_event_manager.get_manager().last_event_was_primary_click()
 
-    def lastInputEventWasMiddleMouseClick(self):
+    def lastInputEventWasMiddleMouseClick(self) -> Any:
         return input_event_manager.get_manager().last_event_was_middle_click()
 
-    def lastInputEventWasSecondaryMouseClick(self):
+    def lastInputEventWasSecondaryMouseClick(self) -> Any:
         return input_event_manager.get_manager().last_event_was_secondary_click()
 
-    def lastInputEventWasPrimaryMouseRelease(self):
+    def lastInputEventWasPrimaryMouseRelease(self) -> Any:
         return input_event_manager.get_manager().last_event_was_primary_release()
 
-    def lastInputEventWasMiddleMouseRelease(self):
+    def lastInputEventWasMiddleMouseRelease(self) -> Any:
         return input_event_manager.get_manager().last_event_was_middle_release()
 
-    def lastInputEventWasSecondaryMouseRelease(self):
+    def lastInputEventWasSecondaryMouseRelease(self) -> Any:
         return input_event_manager.get_manager().last_event_was_secondary_release()
 
-    def lastInputEventWasTableSort(self, delta=0.5):
+    def lastInputEventWasTableSort(self, delta: Any = 0.5) -> bool:
         if not input_event_manager.get_manager().last_event_was_table_sort():
             return False
 
@@ -5029,7 +5012,7 @@ class Utilities:
 
         return AXUtilities.is_table_header(cthulhu_state.locusOfFocus)
 
-    def isPresentableExpandedChangedEvent(self, event):
+    def isPresentableExpandedChangedEvent(self, event: Any) -> bool:
         if self.isSameObject(event.source, cthulhu_state.locusOfFocus):
             return True
 
@@ -5041,7 +5024,7 @@ class Utilities:
 
         return False
 
-    def isPresentableTextChangedEventForLocusOfFocus(self, event):
+    def isPresentableTextChangedEventForLocusOfFocus(self, event: Any) -> bool:
         if not event.type.startswith("object:text-changed:") \
            and not event.type.startswith("object:text-attributes-changed"):
             return False
@@ -5073,7 +5056,7 @@ class Utilities:
         debug.printMessage(debug.LEVEL_INFO, msg, True)
         return False
 
-    def isBackSpaceCommandTextDeletionEvent(self, event):
+    def isBackSpaceCommandTextDeletionEvent(self, event: Any) -> bool:
         if not event.type.startswith("object:text-changed:delete"):
             return False
 
@@ -5086,13 +5069,13 @@ class Utilities:
 
         return False
 
-    def isDeleteCommandTextDeletionEvent(self, event):
+    def isDeleteCommandTextDeletionEvent(self, event: Any) -> bool:
         if not event.type.startswith("object:text-changed:delete"):
             return False
 
         return self.lastInputEventWasDelete()
 
-    def isUndoCommandTextDeletionEvent(self, event):
+    def isUndoCommandTextDeletionEvent(self, event: Any) -> bool:
         if not event.type.startswith("object:text-changed:delete"):
             return False
 
@@ -5102,7 +5085,7 @@ class Utilities:
         start, end, string = self.getCachedTextSelection(event.source)
         return not string
 
-    def isSelectedTextDeletionEvent(self, event):
+    def isSelectedTextDeletionEvent(self, event: Any) -> bool:
         if not event.type.startswith("object:text-changed:delete"):
             return False
 
@@ -5112,7 +5095,7 @@ class Utilities:
         start, end, string = self.getCachedTextSelection(event.source)
         return string and string.strip() == event.any_data.strip()
 
-    def isSelectedTextInsertionEvent(self, event):
+    def isSelectedTextInsertionEvent(self, event: Any) -> bool:
         if not event.type.startswith("object:text-changed:insert"):
             return False
 
@@ -5120,7 +5103,7 @@ class Utilities:
         start, end, string = self.getCachedTextSelection(event.source)
         return string and string == event.any_data and start == event.detail1
 
-    def isSelectedTextRestoredEvent(self, event):
+    def isSelectedTextRestoredEvent(self, event: Any) -> bool:
         if not self.lastInputEventWasUndo():
             return False
 
@@ -5129,13 +5112,13 @@ class Utilities:
 
         return False
 
-    def isMiddleMouseButtonTextInsertionEvent(self, event):
+    def isMiddleMouseButtonTextInsertionEvent(self, event: Any) -> bool:
         if not event.type.startswith("object:text-changed:insert"):
             return False
 
         return self.lastInputEventWasMiddleMouseClick()
 
-    def isEchoableTextInsertionEvent(self, event):
+    def isEchoableTextInsertionEvent(self, event: Any) -> bool:
         if not event.type.startswith("object:text-changed:insert"):
             return False
 
@@ -5155,12 +5138,12 @@ class Utilities:
 
         return False
 
-    def isEditableTextArea(self, obj):
+    def isEditableTextArea(self, obj: Atspi.Accessible) -> bool:
         if not self.isTextArea(obj):
             return False
         return AXUtilities.is_editable(obj)
 
-    def isClipboardTextChangedEvent(self, event):
+    def isClipboardTextChangedEvent(self, event: Any) -> bool:
         if not event.type.startswith("object:text-changed"):
             return False
 
@@ -5189,14 +5172,14 @@ class Utilities:
 
         return False
 
-    def _isParagraphClipboardEvent(self, event, contents):
+    def _isParagraphClipboardEvent(self, event: Any, contents: Any) -> bool:
         # NOTE: Paragraph-per-object toolkits can emit per-paragraph events.
         if "\n" in contents and event.any_data.rstrip() in contents:
             return True
 
         return False
 
-    def objectContentsAreInClipboard(self, obj=None):
+    def objectContentsAreInClipboard(self, obj: Optional[Atspi.Accessible] = None) -> bool:
         obj = obj or cthulhu_state.locusOfFocus
         if not obj or AXObject.is_dead(obj):
             return False
@@ -5215,13 +5198,13 @@ class Utilities:
 
         return obj and AXObject.get_name(obj) in contents
 
-    def clearCachedCommandState(self):
+    def clearCachedCommandState(self) -> bool:
         self._script.pointOfReference['undo'] = False
         self._script.pointOfReference['redo'] = False
         self._script.pointOfReference['paste'] = False
         self._script.pointOfReference['last-selection-message'] = ''
 
-    def handleUndoTextEvent(self, event):
+    def handleUndoTextEvent(self, event: Any) -> bool:
         if self.lastInputEventWasUndo():
             if not self._script.pointOfReference.get('undo'):
                 self._script.presentMessage(messages.UNDO)
@@ -5238,7 +5221,7 @@ class Utilities:
 
         return False
 
-    def handleUndoLocusOfFocusChange(self):
+    def handleUndoLocusOfFocusChange(self) -> bool:
         if self._locusOfFocusIsTopLevelObject():
             return False
 
@@ -5256,7 +5239,7 @@ class Utilities:
 
         return False
 
-    def handlePasteLocusOfFocusChange(self):
+    def handlePasteLocusOfFocusChange(self) -> bool:
         if self._locusOfFocusIsTopLevelObject():
             return False
 
@@ -5269,7 +5252,7 @@ class Utilities:
 
         return False
 
-    def eventIsUserTriggered(self, event):
+    def eventIsUserTriggered(self, event: Any) -> bool:
         if not cthulhu_state.lastInputEvent:
             msg = "SCRIPT UTILITIES: Not user triggered: No last input event."
             debug.printMessage(debug.LEVEL_INFO, msg, True)
@@ -5288,21 +5271,21 @@ class Utilities:
 
         return True
 
-    def isKeyGrabEvent(self, event):
+    def isKeyGrabEvent(self, event: Any) -> bool:
         """ Returns True if this event appears to be a side-effect of an
         X11 key grab. """
         if not isinstance(cthulhu_state.lastInputEvent, input_event.KeyboardEvent):
             return False
         return cthulhu_state.lastInputEvent.didConsume() and not cthulhu_state.openingDialog
 
-    def presentFocusChangeReason(self):
+    def presentFocusChangeReason(self) -> bool:
         if self.handleUndoLocusOfFocusChange():
             return True
         if self.handlePasteLocusOfFocusChange():
             return True
         return False
 
-    def allItemsSelected(self, obj):
+    def allItemsSelected(self, obj: Atspi.Accessible) -> bool:
         if not AXObject.supports_selection(obj):
             return False
 
@@ -5344,7 +5327,7 @@ class Utilities:
 
         return False
 
-    def handleContainerSelectionChange(self, obj):
+    def handleContainerSelectionChange(self, obj: Atspi.Accessible) -> bool:
         allAlreadySelected = self._script.pointOfReference.get('allItemsSelected')
         allCurrentlySelected = self.allItemsSelected(obj)
         if allAlreadySelected and allCurrentlySelected:
@@ -5358,7 +5341,7 @@ class Utilities:
 
         return False
 
-    def handleTextSelectionChange(self, obj, speakMessage=True):
+    def handleTextSelectionChange(self, obj: Atspi.Accessible, speakMessage: Any = True) -> bool:
         # Note: This guesswork to figure out what actually changed with respect
         # to text selection will get eliminated once the new text-selection API
         # is added to ATK and implemented by the toolkits. (BGO 638378)
@@ -5427,14 +5410,14 @@ class Utilities:
 
         return True
 
-    def _getCtrlShiftSelectionsStrings(self):
+    def _getCtrlShiftSelectionsStrings(self) -> Any:
         """Hacky and to-be-obsoleted method."""
         return [messages.PARAGRAPH_SELECTED_DOWN,
                 messages.PARAGRAPH_UNSELECTED_DOWN,
                 messages.PARAGRAPH_SELECTED_UP,
                 messages.PARAGRAPH_UNSELECTED_UP]
 
-    def _speakTextSelectionState(self, nSelections):
+    def _speakTextSelectionState(self, nSelections: Any) -> bool:
         """Hacky and to-be-obsoleted method."""
 
         if cthulhu.cthulhuApp.settingsManager.getSetting('onlySpeakDisplayedText'):
@@ -5498,7 +5481,7 @@ class Utilities:
 
         return True
 
-    def shouldInterruptForLocusOfFocusChange(self, oldLocusOfFocus, newLocusOfFocus, event=None):
+    def shouldInterruptForLocusOfFocusChange(self, oldLocusOfFocus: Any, newLocusOfFocus: Any, event: Any = None) -> bool:
         msg = "SCRIPT UTILITIES: Not interrupting for locusOfFocus change: "
         if event is None:
             msg += "event is None"
@@ -5536,7 +5519,7 @@ class Utilities:
             return False
         return True
 
-    def stringsAreRedundant(self, str1, str2, threshold=0.5):
+    def stringsAreRedundant(self, str1: Any, str2: Any, threshold: Any = 0.5) -> bool:
         if not (str1 and str2):
             return False
 

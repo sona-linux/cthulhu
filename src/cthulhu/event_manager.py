@@ -36,6 +36,7 @@ from gi.repository import GLib
 import queue
 import threading
 import time
+from typing import Optional, Dict, List, Tuple, Any
 
 from . import cthulhu
 from . import debug
@@ -49,25 +50,25 @@ from .ax_utilities import AXUtilities
 
 class EventManager:
 
-    EMBEDDED_OBJECT_CHARACTER = '\ufffc'
+    EMBEDDED_OBJECT_CHARACTER: str = '\ufffc'
 
-    def __init__(self, app, asyncMode=True):
+    def __init__(self, app: Any, asyncMode: bool = True) -> None:  # app is CthulhuApp instance
         debug.printMessage(debug.LEVEL_INFO, 'EVENT MANAGER: Initializing', True)
         debug.printMessage(debug.LEVEL_INFO, f'EVENT MANAGER: Async Mode is {asyncMode}', True)
-        self.app = app
-        self._asyncMode = asyncMode
-        self._scriptListenerCounts = {}
-        self._active = False
-        self._enqueueCount = 0
-        self._dequeueCount = 0
-        self._cmdlineCache = {}
-        self._eventQueue     = queue.Queue(0)
-        self._gidleId        = 0
-        self._gidleLock      = threading.Lock()
-        self._gilSleepTime = 0.00001
-        self._synchronousToolkits = ['VCL']
-        self._eventsSuspended = False
-        self._listener = Atspi.EventListener.new(self._enqueue)
+        self.app: Any = app
+        self._asyncMode: bool = asyncMode
+        self._scriptListenerCounts: Dict[str, int] = {}
+        self._active: bool = False
+        self._enqueueCount: int = 0
+        self._dequeueCount: int = 0
+        self._cmdlineCache: Dict[int, str] = {}
+        self._eventQueue: queue.Queue = queue.Queue(0)
+        self._gidleId: int = 0
+        self._gidleLock: threading.Lock = threading.Lock()
+        self._gilSleepTime: float = 0.00001
+        self._synchronousToolkits: List[str] = ['VCL']
+        self._eventsSuspended: bool = False
+        self._listener: Atspi.EventListener = Atspi.EventListener.new(self._enqueue)
 
         # Note: These must match what the scripts registered for, otherwise
         # Atspi might segfault.
@@ -75,24 +76,24 @@ class EventManager:
         # Events we don't want to suspend include:
         # object:text-changed:insert - marco
         # object:property-change:accessible-name - gnome-shell issue #6925
-        self._suspendableEvents = ['object:children-changed:add',
-                                   'object:children-changed:remove',
-                                   'object:state-changed:sensitive',
-                                   'object:state-changed:showing',
-                                   'object:text-changed:delete']
-        self._eventsTriggeringSuspension = []
-        self._ignoredEvents = ['object:bounds-changed',
-                               'object:state-changed:defunct',
-                               'object:property-change:accessible-parent']
-        self._parentsOfDefunctDescendants = []
+        self._suspendableEvents: List[str] = ['object:children-changed:add',
+                                               'object:children-changed:remove',
+                                               'object:state-changed:sensitive',
+                                               'object:state-changed:showing',
+                                               'object:text-changed:delete']
+        self._eventsTriggeringSuspension: List[Any] = []  # List of events
+        self._ignoredEvents: List[str] = ['object:bounds-changed',
+                                           'object:state-changed:defunct',
+                                           'object:property-change:accessible-parent']
+        self._parentsOfDefunctDescendants: List[Any] = []  # List[Atspi.Accessible]
 
         cthulhu_state.device = None
-        self._keyHandlingActive = False
-        self._inputEventManager = None
+        self._keyHandlingActive: bool = False
+        self._inputEventManager: Optional[Any] = None  # Optional[InputEventManager]
 
         debug.printMessage(debug.LEVEL_INFO, 'Event manager initialized', True)
 
-    def activate(self):
+    def activate(self) -> None:
         """Called when this event manager is activated."""
 
         debug.printMessage(debug.LEVEL_INFO, 'EVENT MANAGER: Activating', True)
@@ -101,7 +102,7 @@ class EventManager:
         GLib.idle_add(self._sync_focus_on_startup)
         debug.printMessage(debug.LEVEL_INFO, 'EVENT MANAGER: Activated', True)
 
-    def _sync_focus_on_startup(self):
+    def _sync_focus_on_startup(self) -> bool:
         """Initialize active window and focus when startup missed focus events."""
 
         focus = cthulhu_state.locusOfFocus
@@ -127,7 +128,7 @@ class EventManager:
 
         return False
 
-    def _activateKeyHandling(self):
+    def _activateKeyHandling(self) -> None:
         """Activates keyboard handling using InputEventManager with Atspi.Device."""
 
         if self._keyHandlingActive:
@@ -140,7 +141,7 @@ class EventManager:
         self._keyHandlingActive = True
         debug.printMessage(debug.LEVEL_INFO, 'EVENT MANAGER: Keyboard handling activated', True)
 
-    def _deactivateKeyHandling(self):
+    def _deactivateKeyHandling(self) -> None:
         """Deactivates keyboard handling."""
 
         if not self._keyHandlingActive:
@@ -153,7 +154,7 @@ class EventManager:
         self._keyHandlingActive = False
         debug.printMessage(debug.LEVEL_INFO, 'EVENT MANAGER: Keyboard handling deactivated', True)
 
-    def deactivate(self):
+    def deactivate(self) -> None:
         """Called when this event manager is deactivated."""
 
         debug.printMessage(debug.LEVEL_INFO, 'EVENT MANAGER: Deactivating', True)
@@ -163,23 +164,23 @@ class EventManager:
         self._deactivateKeyHandling()
         debug.printMessage(debug.LEVEL_INFO, 'EVENT MANAGER: Deactivated', True)
 
-    def ignoreEventTypes(self, eventTypeList):
+    def ignoreEventTypes(self, eventTypeList: List[str]) -> None:
         for eventType in eventTypeList:
             if eventType not in self._ignoredEvents:
                 self._ignoredEvents.append(eventType)
 
-    def unignoreEventTypes(self, eventTypeList):
+    def unignoreEventTypes(self, eventTypeList: List[str]) -> None:
         for eventType in eventTypeList:
             if eventType in self._ignoredEvents:
                 self._ignoredEvents.remove(eventType)
 
-    def _isDuplicateEvent(self, event):
+    def _isDuplicateEvent(self, event: Any) -> bool:  # event: Atspi.Event
         """Returns True if this event is already in the event queue."""
 
         if self._inFlood() and self._prioritizeDuringFlood(event):
             return False
 
-        def isSame(x):
+        def isSame(x: Any) -> bool:
             return x.type == event.type \
                 and x.source == event.source \
                 and x.detail1 == event.detail1 \
@@ -192,7 +193,7 @@ class EventManager:
 
         return False
 
-    def _getAppCmdline(self, app):
+    def _getAppCmdline(self, app: Any) -> str:  # app: Atspi.Accessible
         pid = AXObject.get_process_id(app)
         if pid == -1:
             return ""
@@ -203,7 +204,7 @@ class EventManager:
             self._cmdlineCache[pid] = cmdline
         return cmdline
 
-    def _isSteamApp(self, app):
+    def _isSteamApp(self, app: Any) -> bool:  # app: Atspi.Accessible
         name = AXObject.get_name(app)
         if not name:
             nameLower = ""
@@ -216,7 +217,7 @@ class EventManager:
         cmdline = self._getAppCmdline(app)
         return "steamwebhelper" in cmdline
 
-    def _isSteamNotificationEvent(self, event):
+    def _isSteamNotificationEvent(self, event: Any) -> bool:  # event: Atspi.Event
         for obj in (event.any_data, event.source):
             if not isinstance(obj, Atspi.Accessible):
                 continue
@@ -229,7 +230,7 @@ class EventManager:
 
         return False
 
-    def _ignore(self, event):
+    def _ignore(self, event: Any) -> bool:  # event: Atspi.Event
         """Returns True if this event should be ignored."""
 
         app = AXObject.get_application(event.source)
@@ -701,7 +702,7 @@ class EventManager:
 
         return rerun
 
-    def registerListener(self, eventType):
+    def registerListener(self, eventType: str) -> None:
         """Tells this module to listen for the given event type.
 
         Arguments:
@@ -717,7 +718,7 @@ class EventManager:
             self._listener.register(eventType)
             self._scriptListenerCounts[eventType] = 1
 
-    def deregisterListener(self, eventType):
+    def deregisterListener(self, eventType: str) -> None:
         """Tells this module to stop listening for the given event type.
 
         Arguments:
@@ -735,7 +736,7 @@ class EventManager:
             self._listener.deregister(eventType)
             del self._scriptListenerCounts[eventType]
 
-    def registerScriptListeners(self, script):
+    def registerScriptListeners(self, script: Any) -> None:  # script: Script
         """Tells the event manager to start listening for all the event types
         of interest to the script.
 
@@ -749,7 +750,7 @@ class EventManager:
         for eventType in script.listeners.keys():
             self.registerListener(eventType)
 
-    def deregisterScriptListeners(self, script):
+    def deregisterScriptListeners(self, script: Any) -> None:  # script: Script
         """Tells the event manager to stop listening for all the event types
         of interest to the script.
 
@@ -797,7 +798,7 @@ class EventManager:
         debug.printMessage(debug.eventDebugLevel, msg, False)
 
     @staticmethod
-    def _get_scriptForEvent(event):
+    def _get_scriptForEvent(event: Any) -> Optional[Any]:  # Returns Optional[Script]
         """Returns the script associated with event."""
 
         if event.type.startswith("mouse:"):
@@ -835,7 +836,7 @@ class EventManager:
         debug.printTokens(debug.LEVEL_INFO, tokens, True)
         return script
 
-    def _isActivatableEvent(self, event, script=None):
+    def _isActivatableEvent(self, event: Any, script: Optional[Any] = None) -> Tuple[bool, str]:
         """Determines if the event is one which should cause us to
         change which script is currently active.
 
@@ -901,7 +902,7 @@ class EventManager:
 
         return False, "No reason found to activate a different script."
 
-    def _eventSourceIsDead(self, event):
+    def _eventSourceIsDead(self, event: Any) -> bool:  # event: Atspi.Event
         if AXObject.is_dead(event.source):
             tokens = ["EVENT MANAGER: source of", event.type, "is dead"]
             debug.printTokens(debug.LEVEL_INFO, tokens, True)
@@ -909,7 +910,7 @@ class EventManager:
 
         return False
 
-    def _ignoreDuringDeluge(self, event):
+    def _ignoreDuringDeluge(self, event: Any) -> bool:  # event: Atspi.Event
         """Returns true if this event should be ignored during a deluge."""
 
         if self._eventSourceIsDead(event):
@@ -936,7 +937,7 @@ class EventManager:
 
         return event.source != cthulhu_state.locusOfFocus
 
-    def _inDeluge(self):
+    def _inDeluge(self) -> bool:
         size = self._eventQueue.qsize()
         if size > 100:
             msg = f"EVENT MANAGER: DELUGE! Queue size is {size}"
@@ -945,7 +946,7 @@ class EventManager:
 
         return False
 
-    def _processDuringFlood(self, event):
+    def _processDuringFlood(self, event: Any) -> bool:  # event: Atspi.Event
         """Returns true if this event should be processed during a flood."""
 
         if self._eventSourceIsDead(event):
@@ -972,7 +973,7 @@ class EventManager:
 
         return event.source == cthulhu_state.locusOfFocus
 
-    def _prioritizeDuringFlood(self, event):
+    def _prioritizeDuringFlood(self, event: Any) -> bool:  # event: Atspi.Event
         """Returns true if this event should be prioritized during a flood."""
 
         if event.type.startswith("object:state-changed:focused"):
@@ -1001,7 +1002,7 @@ class EventManager:
 
         return False
 
-    def _pruneEventsDuringFlood(self):
+    def _pruneEventsDuringFlood(self) -> None:
         """Gets rid of events we don't care about during a flood."""
 
         oldSize = self._eventQueue.qsize()
@@ -1024,7 +1025,7 @@ class EventManager:
         msg = f"EVENT MANAGER: {oldSize - newSize} events pruned. New size: {newSize}"
         debug.printMessage(debug.LEVEL_INFO, msg, True)
 
-    def _inFlood(self):
+    def _inFlood(self) -> bool:
         size = self._eventQueue.qsize()
         if size > 50:
             msg = f"EVENT MANAGER: FLOOD? Queue size is {size}"
@@ -1132,7 +1133,7 @@ class EventManager:
                 msg = f"EVENT MANAGER: {key}: {value}"
                 debug.printMessage(debug.LEVEL_INFO, msg, True)
 
-    def processBrailleEvent(self, brailleEvent):
+    def processBrailleEvent(self, brailleEvent: Any) -> bool:  # brailleEvent: BrailleEvent
         """Called whenever a cursor key is pressed on the Braille display.
 
         Arguments:
@@ -1148,9 +1149,9 @@ class EventManager:
         else:
             return False
 
-_manager = None
+_manager: Optional[EventManager] = None
 
-def getManager():
+def getManager() -> EventManager:
     global _manager
     if _manager is None:
         _manager = cthulhu.cthulhuApp.eventManager

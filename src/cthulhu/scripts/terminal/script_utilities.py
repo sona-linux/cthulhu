@@ -36,6 +36,7 @@ from gi.repository import Atspi
 import re
 
 from cthulhu import debug
+from cthulhu import cthulhu
 from cthulhu import keybindings
 from cthulhu import cthulhu_state
 from cthulhu import script_utilities
