@@ -69,6 +69,8 @@ class AIAssistant(Plugin):
         
         # Pre-captured screen data (to avoid capturing dialog itself)
         self._current_screen_data = None
+        self._prefs_grid = None
+        self._prefs_widgets = {}
         
     @cthulhu_hookimpl
     def activate(self, plugin=None):
@@ -128,6 +130,215 @@ class AIAssistant(Plugin):
         self._unregister_keybindings()
         
         self._enabled = False
+
+    def getPreferencesGUI(self):
+        if not self._prefs_grid:
+            self._prefs_grid = self._build_preferences_gui()
+        self._load_preferences_into_widgets()
+        return self._prefs_grid, "AI Assistant"
+
+    def getPreferencesFromGUI(self):
+        if not self._prefs_widgets:
+            return {}
+
+        provider_values = self._prefs_widgets.get("provider_values", [])
+        quality_values = self._prefs_widgets.get("quality_values", [])
+        provider_index = self._prefs_widgets["provider_combo"].get_active()
+        quality_index = self._prefs_widgets["quality_combo"].get_active()
+
+        if provider_index < 0 or provider_index >= len(provider_values):
+            provider = settings.aiProvider
+        else:
+            provider = provider_values[provider_index]
+
+        if quality_index < 0 or quality_index >= len(quality_values):
+            screenshot_quality = settings.aiScreenshotQuality
+        else:
+            screenshot_quality = quality_values[quality_index]
+
+        return {
+            "aiAssistantEnabled": self._prefs_widgets["enable_check"].get_active(),
+            "aiProvider": provider,
+            "aiApiKeyFile": self._prefs_widgets["api_key_entry"].get_text().strip(),
+            "aiOllamaModel": self._prefs_widgets["ollama_model_entry"].get_text().strip(),
+            "aiOllamaEndpoint": self._prefs_widgets["ollama_endpoint_entry"].get_text().strip(),
+            "aiConfirmationRequired": self._prefs_widgets["confirmation_check"].get_active(),
+            "aiScreenshotQuality": screenshot_quality,
+        }
+
+    def _build_preferences_gui(self):
+        grid = Gtk.Grid(
+            row_spacing=6,
+            column_spacing=12,
+            margin_left=12,
+            margin_right=12,
+            margin_top=12,
+            margin_bottom=12,
+        )
+
+        row = 0
+
+        enable_check = Gtk.CheckButton(label="Enable AI Assistant")
+        enable_check.connect("toggled", self._on_ai_enabled_toggled)
+        grid.attach(enable_check, 0, row, 2, 1)
+        row += 1
+
+        provider_label = Gtk.Label(label="_Provider:")
+        provider_label.set_use_underline(True)
+        provider_label.set_halign(Gtk.Align.START)
+
+        provider_combo = Gtk.ComboBoxText()
+        provider_combo.set_hexpand(True)
+        provider_values = [
+            settings.AI_PROVIDER_CLAUDE_CODE,
+            settings.AI_PROVIDER_CODEX,
+            settings.AI_PROVIDER_GEMINI,
+            settings.AI_PROVIDER_OLLAMA,
+        ]
+        provider_labels = ["Claude Code", "Codex", "Gemini", "Ollama"]
+        for label in provider_labels:
+            provider_combo.append_text(label)
+        provider_combo.connect("changed", self._on_provider_changed)
+        provider_label.set_mnemonic_widget(provider_combo)
+
+        grid.attach(provider_label, 0, row, 1, 1)
+        grid.attach(provider_combo, 1, row, 1, 1)
+        row += 1
+
+        api_key_label = Gtk.Label(label="API _Key File:")
+        api_key_label.set_use_underline(True)
+        api_key_label.set_halign(Gtk.Align.START)
+        api_key_entry = Gtk.Entry()
+        api_key_entry.set_hexpand(True)
+        api_key_label.set_mnemonic_widget(api_key_entry)
+
+        grid.attach(api_key_label, 0, row, 1, 1)
+        grid.attach(api_key_entry, 1, row, 1, 1)
+        row += 1
+
+        ollama_model_label = Gtk.Label(label="_Ollama Model:")
+        ollama_model_label.set_use_underline(True)
+        ollama_model_label.set_halign(Gtk.Align.START)
+        ollama_model_entry = Gtk.Entry()
+        ollama_model_entry.set_hexpand(True)
+        ollama_model_label.set_mnemonic_widget(ollama_model_entry)
+
+        grid.attach(ollama_model_label, 0, row, 1, 1)
+        grid.attach(ollama_model_entry, 1, row, 1, 1)
+        row += 1
+
+        ollama_endpoint_label = Gtk.Label(label="Ollama _Endpoint:")
+        ollama_endpoint_label.set_use_underline(True)
+        ollama_endpoint_label.set_halign(Gtk.Align.START)
+        ollama_endpoint_entry = Gtk.Entry()
+        ollama_endpoint_entry.set_hexpand(True)
+        ollama_endpoint_label.set_mnemonic_widget(ollama_endpoint_entry)
+
+        grid.attach(ollama_endpoint_label, 0, row, 1, 1)
+        grid.attach(ollama_endpoint_entry, 1, row, 1, 1)
+        row += 1
+
+        confirmation_check = Gtk.CheckButton(label="Require confirmation before actions")
+        grid.attach(confirmation_check, 0, row, 2, 1)
+        row += 1
+
+        quality_label = Gtk.Label(label="Screenshot _Quality:")
+        quality_label.set_use_underline(True)
+        quality_label.set_halign(Gtk.Align.START)
+        quality_combo = Gtk.ComboBoxText()
+        quality_combo.set_hexpand(True)
+        quality_values = [
+            settings.AI_SCREENSHOT_QUALITY_LOW,
+            settings.AI_SCREENSHOT_QUALITY_MEDIUM,
+            settings.AI_SCREENSHOT_QUALITY_HIGH,
+        ]
+        quality_labels = ["Low", "Medium", "High"]
+        for label in quality_labels:
+            quality_combo.append_text(label)
+        quality_label.set_mnemonic_widget(quality_combo)
+
+        grid.attach(quality_label, 0, row, 1, 1)
+        grid.attach(quality_combo, 1, row, 1, 1)
+
+        self._prefs_widgets = {
+            "enable_check": enable_check,
+            "provider_combo": provider_combo,
+            "provider_values": provider_values,
+            "api_key_entry": api_key_entry,
+            "ollama_model_entry": ollama_model_entry,
+            "ollama_endpoint_entry": ollama_endpoint_entry,
+            "confirmation_check": confirmation_check,
+            "quality_combo": quality_combo,
+            "quality_values": quality_values,
+        }
+
+        return grid
+
+    def _load_preferences_into_widgets(self):
+        if not self._prefs_widgets:
+            return
+
+        enabled = self._settings_manager.getSetting("aiAssistantEnabled")
+        if enabled is None:
+            enabled = settings.aiAssistantEnabled
+        self._prefs_widgets["enable_check"].set_active(enabled)
+
+        provider = self._settings_manager.getSetting("aiProvider") or settings.aiProvider
+        provider_values = self._prefs_widgets.get("provider_values", [])
+        try:
+            provider_index = provider_values.index(provider)
+        except ValueError:
+            provider_index = 0
+        self._prefs_widgets["provider_combo"].set_active(provider_index)
+
+        api_key_file = self._settings_manager.getSetting("aiApiKeyFile") or settings.aiApiKeyFile
+        self._prefs_widgets["api_key_entry"].set_text(api_key_file or "")
+
+        ollama_model = self._settings_manager.getSetting("aiOllamaModel") or settings.aiOllamaModel
+        self._prefs_widgets["ollama_model_entry"].set_text(ollama_model or "")
+
+        ollama_endpoint = self._settings_manager.getSetting("aiOllamaEndpoint") or settings.aiOllamaEndpoint
+        self._prefs_widgets["ollama_endpoint_entry"].set_text(ollama_endpoint or "")
+
+        confirmation_required = self._settings_manager.getSetting("aiConfirmationRequired")
+        if confirmation_required is None:
+            confirmation_required = settings.aiConfirmationRequired
+        self._prefs_widgets["confirmation_check"].set_active(confirmation_required)
+
+        screenshot_quality = self._settings_manager.getSetting("aiScreenshotQuality") or settings.aiScreenshotQuality
+        quality_values = self._prefs_widgets.get("quality_values", [])
+        try:
+            quality_index = quality_values.index(screenshot_quality)
+        except ValueError:
+            quality_index = 0
+        self._prefs_widgets["quality_combo"].set_active(quality_index)
+
+        self._update_preferences_sensitivity()
+
+    def _on_ai_enabled_toggled(self, widget):
+        self._update_preferences_sensitivity()
+
+    def _on_provider_changed(self, widget):
+        self._update_preferences_sensitivity()
+
+    def _update_preferences_sensitivity(self):
+        if not self._prefs_widgets:
+            return
+
+        enabled = self._prefs_widgets["enable_check"].get_active()
+        provider_values = self._prefs_widgets.get("provider_values", [])
+        provider_index = self._prefs_widgets["provider_combo"].get_active()
+        provider = provider_values[provider_index] if 0 <= provider_index < len(provider_values) else settings.aiProvider
+
+        is_gemini = provider == settings.AI_PROVIDER_GEMINI
+        is_ollama = provider == settings.AI_PROVIDER_OLLAMA
+
+        self._prefs_widgets["provider_combo"].set_sensitive(enabled)
+        self._prefs_widgets["api_key_entry"].set_sensitive(enabled and is_gemini)
+        self._prefs_widgets["ollama_model_entry"].set_sensitive(enabled and is_ollama)
+        self._prefs_widgets["ollama_endpoint_entry"].set_sensitive(enabled and is_ollama)
+        self._prefs_widgets["confirmation_check"].set_sensitive(enabled)
+        self._prefs_widgets["quality_combo"].set_sensitive(enabled)
         
     def refresh_settings(self):
         """Refresh plugin settings and reinitialize provider. Called when settings change."""

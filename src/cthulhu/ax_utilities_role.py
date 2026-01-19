@@ -40,6 +40,7 @@ from gi.repository import Atspi
 
 from . import debug
 from . import object_properties
+from . import role_keys
 from .ax_object import AXObject
 from .ax_utilities_state import AXUtilitiesState
 
@@ -386,7 +387,7 @@ class AXUtilitiesRole:
                     return object_properties.ROLE_PROLOGUE
                 if AXUtilitiesRole.is_dpub_toc(obj, role):
                     return object_properties.ROLE_TOC
-            elif role == "ROLE_DPUB_SECTION":
+            elif role == role_keys.ROLE_DPUB_SECTION:
                 if AXUtilitiesRole.is_dpub_abstract(obj, role):
                     return object_properties.ROLE_ABSTRACT
                 if AXUtilitiesRole.is_dpub_colophon(obj, role):

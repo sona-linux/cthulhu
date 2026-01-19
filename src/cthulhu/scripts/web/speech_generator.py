@@ -36,10 +36,12 @@ gi.require_version("Atspi", "2.0")
 from gi.repository import Atspi
 import urllib
 
+from cthulhu import cthulhu
 from cthulhu import debug
 from cthulhu import input_event_manager
 from cthulhu import messages
 from cthulhu import object_properties
+from cthulhu import role_keys
 from cthulhu import cthulhu_state
 from cthulhu import settings
 from cthulhu import settings_manager
@@ -49,7 +51,7 @@ from cthulhu.ax_object import AXObject
 from cthulhu.ax_text import AXText
 from cthulhu.ax_utilities import AXUtilities
 
-_settingsManager = settings_manager.getManager()
+_settingsManager = None  # Removed - use cthulhu.cthulhuApp.settingsManager
 
 
 class SpeechGenerator(speech_generator.SpeechGenerator):
@@ -139,7 +141,7 @@ class SpeechGenerator(speech_generator.SpeechGenerator):
         return super()._generateAnyTextSelection(obj, **args)
 
     def _generateHasPopup(self, obj, **args):
-        if _settingsManager.getSetting('onlySpeakDisplayedText'):
+        if cthulhu.cthulhuApp.settingsManager.getSetting('onlySpeakDisplayedText'):
             return []
 
         if not self._script.utilities.inDocumentContent(obj):
@@ -164,7 +166,7 @@ class SpeechGenerator(speech_generator.SpeechGenerator):
         return result
 
     def _generateClickable(self, obj, **args):
-        if _settingsManager.getSetting('onlySpeakDisplayedText'):
+        if cthulhu.cthulhuApp.settingsManager.getSetting('onlySpeakDisplayedText'):
             return []
 
         if not self._script.utilities.inDocumentContent(obj):
@@ -185,7 +187,7 @@ class SpeechGenerator(speech_generator.SpeechGenerator):
         return []
 
     def _generateDescription(self, obj, **args):
-        if _settingsManager.getSetting('onlySpeakDisplayedText'):
+        if cthulhu.cthulhuApp.settingsManager.getSetting('onlySpeakDisplayedText'):
             return []
 
         if not self._script.utilities.inDocumentContent(obj):
@@ -218,7 +220,7 @@ class SpeechGenerator(speech_generator.SpeechGenerator):
         return super()._generateDescription(obj, **args)
 
     def _generateHasLongDesc(self, obj, **args):
-        if _settingsManager.getSetting('onlySpeakDisplayedText'):
+        if cthulhu.cthulhuApp.settingsManager.getSetting('onlySpeakDisplayedText'):
             return []
 
         if not self._script.utilities.inDocumentContent(obj):
@@ -236,7 +238,7 @@ class SpeechGenerator(speech_generator.SpeechGenerator):
         return []
 
     def _generateHasDetails(self, obj, **args):
-        if _settingsManager.getSetting('onlySpeakDisplayedText'):
+        if cthulhu.cthulhuApp.settingsManager.getSetting('onlySpeakDisplayedText'):
             return []
 
         if not self._script.utilities.inDocumentContent(obj):
@@ -257,7 +259,7 @@ class SpeechGenerator(speech_generator.SpeechGenerator):
         return result
 
     def _generateAllDetails(self, obj, **args):
-        if _settingsManager.getSetting('onlySpeakDisplayedText'):
+        if cthulhu.cthulhuApp.settingsManager.getSetting('onlySpeakDisplayedText'):
             return []
 
         objs = self._script.utilities.detailsIn(obj)
@@ -288,7 +290,7 @@ class SpeechGenerator(speech_generator.SpeechGenerator):
         return result
 
     def _generateDetailsFor(self, obj, **args):
-        if _settingsManager.getSetting('onlySpeakDisplayedText'):
+        if cthulhu.cthulhuApp.settingsManager.getSetting('onlySpeakDisplayedText'):
             return []
 
         if not self._script.utilities.inDocumentContent(obj):
@@ -447,7 +449,7 @@ class SpeechGenerator(speech_generator.SpeechGenerator):
         return super()._generateLabel(obj, **args)
 
     def _generateNewNodeLevel(self, obj, **args):
-        if _settingsManager.getSetting('onlySpeakDisplayedText'):
+        if cthulhu.cthulhuApp.settingsManager.getSetting('onlySpeakDisplayedText'):
             return []
 
         if self._script.utilities.isTextBlockElement(obj) \
@@ -457,7 +459,7 @@ class SpeechGenerator(speech_generator.SpeechGenerator):
         return super()._generateNewNodeLevel(obj, **args)
 
     def _generateLeaving(self, obj, **args):
-        if _settingsManager.getSetting('onlySpeakDisplayedText'):
+        if cthulhu.cthulhuApp.settingsManager.getSetting('onlySpeakDisplayedText'):
             return []
 
         if not args.get('leaving'):
@@ -480,8 +482,8 @@ class SpeechGenerator(speech_generator.SpeechGenerator):
         return []
 
     def _generateNumberOfChildren(self, obj, **args):
-        if _settingsManager.getSetting('onlySpeakDisplayedText') \
-           or _settingsManager.getSetting('speechVerbosityLevel') == settings.VERBOSITY_LEVEL_BRIEF:
+        if cthulhu.cthulhuApp.settingsManager.getSetting('onlySpeakDisplayedText') \
+           or cthulhu.cthulhuApp.settingsManager.getSetting('speechVerbosityLevel') == settings.VERBOSITY_LEVEL_BRIEF:
             return []
 
         # We handle things even for non-document content due to issues in
@@ -490,7 +492,7 @@ class SpeechGenerator(speech_generator.SpeechGenerator):
         roles = [Atspi.Role.DESCRIPTION_LIST,
                  Atspi.Role.LIST,
                  Atspi.Role.LIST_BOX,
-                 'ROLE_FEED']
+                 role_keys.ROLE_FEED]
         role = args.get('role', AXObject.get_role(obj))
         if role not in roles:
             return super()._generateNumberOfChildren(obj, **args)
@@ -509,7 +511,7 @@ class SpeechGenerator(speech_generator.SpeechGenerator):
 
         if self._script.utilities.isDescriptionList(obj):
             result = [messages.descriptionListTermCount(setsize)]
-        elif role == 'ROLE_FEED':
+        elif role == role_keys.ROLE_FEED:
             result = [messages.feedArticleCount(setsize)]
         else:
             result = [messages.listItemCount(setsize)]
@@ -538,7 +540,7 @@ class SpeechGenerator(speech_generator.SpeechGenerator):
         return self._generateDisplayedText(rad, **args)
 
     def _generateRoleName(self, obj, **args):
-        if _settingsManager.getSetting('onlySpeakDisplayedText'):
+        if cthulhu.cthulhuApp.settingsManager.getSetting('onlySpeakDisplayedText'):
             return []
 
         if not self._script.utilities.inDocumentContent(obj):
@@ -554,8 +556,8 @@ class SpeechGenerator(speech_generator.SpeechGenerator):
             result.extend(self.voice(speech_generator.SYSTEM, obj=obj, **args))
 
         role = args.get('role', AXObject.get_role(obj))
-        roleSoundPresentation = _settingsManager.getSetting('roleSoundPresentation')
-        soundEnabled = _settingsManager.getSetting('enableSound')
+        roleSoundPresentation = cthulhu.cthulhuApp.settingsManager.getSetting('roleSoundPresentation')
+        soundEnabled = cthulhu.cthulhuApp.settingsManager.getSetting('enableSound')
         roleSoundIcon = None
         if roleSoundPresentation != settings.ROLE_SOUND_PRESENTATION_SPEECH_ONLY \
            and soundEnabled:
@@ -596,7 +598,7 @@ class SpeechGenerator(speech_generator.SpeechGenerator):
             doNotSpeak.append(Atspi.Role.TEXT)
             doNotSpeak.append(Atspi.Role.STATIC)
             if args.get('string'):
-                doNotSpeak.append("ROLE_CONTENT_SUGGESTION")
+                doNotSpeak.append(role_keys.ROLE_CONTENT_SUGGESTION)
             if args.get('formatType', 'unfocused') != 'basicWhereAmI':
                 doNotSpeak.append(Atspi.Role.LIST_ITEM)
                 doNotSpeak.append(Atspi.Role.LIST)
@@ -677,7 +679,7 @@ class SpeechGenerator(speech_generator.SpeechGenerator):
 
         if roleSoundPresentation == settings.ROLE_SOUND_PRESENTATION_SPEECH_ONLY:
             return result
-        if not _settingsManager.getSetting('enableSound'):
+        if not cthulhu.cthulhuApp.settingsManager.getSetting('enableSound'):
             return result
 
         if roleSoundPresentation == settings.ROLE_SOUND_PRESENTATION_SOUND_ONLY:
@@ -775,7 +777,7 @@ class SpeechGenerator(speech_generator.SpeechGenerator):
         if not self._script.inFocusMode():
             return result
 
-        if _settingsManager.getSetting('speakCellCoordinates'):
+        if cthulhu.cthulhuApp.settingsManager.getSetting('speakCellCoordinates'):
             label = self._script.utilities.labelForCellCoordinates(obj)
             if label:
                 result.append(label)
@@ -875,7 +877,7 @@ class SpeechGenerator(speech_generator.SpeechGenerator):
 
         if not result:
             if self._script.inSayAll(treatInterruptedAsIn=False) \
-               or not _settingsManager.getSetting('speakBlankLines') \
+               or not cthulhu.cthulhuApp.settingsManager.getSetting('speakBlankLines') \
                or args.get('formatType') == 'ancestor':
                 string = ""
             else:

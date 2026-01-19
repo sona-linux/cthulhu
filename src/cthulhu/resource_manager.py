@@ -28,9 +28,9 @@ import traceback
 class TryFunction():
     def __init__(self, function):
         self.function = function
-    def runSignal(self, app):
+    def runSignal(self, app, *args):
         try:
-            return self.function(app)
+            return self.function(app, *args)
         except Exception as e:
             print('try signal',e , traceback.print_exc())
     def runInputEvent(self, script=None, inputEvent=None):

@@ -26,6 +26,8 @@
 """Holds state that is shared among many modules.
 """
 
+from typing import Optional, Any
+
 __id__        = "$Id$"
 __version__   = "$Revision$"
 __date__      = "$Date$"
@@ -36,54 +38,58 @@ __license__   = "LGPL"
 # NOTE: resist the temptation to do any imports here.  They can
 # easily cause circular imports.
 #
+# We use forward references in type hints to avoid importing:
+# - Atspi.Accessible for focus and window
+# - Script for activeScript
+# - InputEvent for lastInputEvent
 
 # The Accessible that has visual focus.
 #
-locusOfFocus = None
+locusOfFocus: Optional[Any] = None  # Actually: Optional[Atspi.Accessible]
 
 # The currently active window.
 #
-activeWindow = None
+activeWindow: Optional[Any] = None  # Actually: Optional[Atspi.Accessible]
 
 # The currently active script.
 #
-activeScript = None
+activeScript: Optional[Any] = None  # Actually: Optional[Script]
 
 # The currently active mode (focus, say all, flat review, etc.) and obj
-activeMode = None
-objOfInterest = None
+activeMode: Optional[str] = None
+objOfInterest: Optional[Any] = None  # Actually: Optional[Atspi.Accessible]
 
 # Used to capture keys to redefine key bindings by the user.
 #
-capturingKeys   = False
+capturingKeys: bool = False
 
 # The last non-modifier key event received.
 #
-lastNonModifierKeyEvent = None
+lastNonModifierKeyEvent: Optional[Any] = None  # Actually: Optional[KeyboardEvent]
 
 # The InputEvent instance representing the last input event.  This is
 # set each time a mouse, keyboard or braille event is received.
 #
-lastInputEvent = None
+lastInputEvent: Optional[Any] = None  # Actually: Optional[InputEvent]
 
 # Used to determine if the user wishes Cthulhu to pass the next command
 # along to the current application rather than consuming it.
 #
-bypassNextCommand = False
+bypassNextCommand: bool = False
 
 # The last searchQuery
 #
-searchQuery = None
+searchQuery: Optional[str] = None
 
 # Handle to the Cthulhu Preferences Glade GUI object.
 #
-cthulhuOS = None
+cthulhuOS: Optional[Any] = None  # Actually: Optional[CthulhuSetupGUI]
 
 # Set to True if the last key opened the preferences dialog
 #
-openingDialog = False
+openingDialog: bool = False
 
 # The AT-SPI device (needed for key grabs). Will be set to None if AT-SPI
 # is too old to support the new device API.
 #
-device = None
+device: Optional[Any] = None  # Actually: Optional[Atspi.Device]

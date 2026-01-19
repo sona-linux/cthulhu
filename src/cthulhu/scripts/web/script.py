@@ -68,7 +68,13 @@ from .speech_generator import SpeechGenerator
 from .tutorial_generator import TutorialGenerator
 from .script_utilities import Utilities
 
-_settingsManager = settings_manager.getManager()
+_settingsManager = None  # Removed - use cthulhu.cthulhuApp.settingsManager
+
+def _log(message, reason=None, timestamp=True, stack=False):
+    debug.print_log(debug.LEVEL_INFO, "WEB", message, reason, timestamp, stack)
+
+def _log_tokens(tokens, reason=None, timestamp=True, stack=False):
+    debug.print_log_tokens(debug.LEVEL_INFO, "WEB", tokens, reason, timestamp, stack)
 
 
 class Script(default.Script):
@@ -94,12 +100,12 @@ class Script(default.Script):
         self._navSuspended = False
         self._structNavWasEnabled = None
 
-        if _settingsManager.getSetting('caretNavigationEnabled') is None:
-            _settingsManager.setSetting('caretNavigationEnabled', True)
-        if _settingsManager.getSetting('sayAllOnLoad') is None:
-            _settingsManager.setSetting('sayAllOnLoad', True)
-        if _settingsManager.getSetting('pageSummaryOnLoad') is None:
-            _settingsManager.setSetting('pageSummaryOnLoad', True)
+        if cthulhu.cthulhuApp.settingsManager.getSetting('caretNavigationEnabled') is None:
+            cthulhu.cthulhuApp.settingsManager.setSetting('caretNavigationEnabled', True)
+        if cthulhu.cthulhuApp.settingsManager.getSetting('sayAllOnLoad') is None:
+            cthulhu.cthulhuApp.settingsManager.setSetting('sayAllOnLoad', True)
+        if cthulhu.cthulhuApp.settingsManager.getSetting('pageSummaryOnLoad') is None:
+            cthulhu.cthulhuApp.settingsManager.setSetting('pageSummaryOnLoad', True)
 
         self._changedLinesOnlyCheckButton = None
         self._controlCaretNavigationCheckButton = None
@@ -126,14 +132,13 @@ class Script(default.Script):
     def activate(self):
         """Called when this script is activated."""
 
-        tokens = ["WEB: Activating script for", self.app]
-        debug.printTokens(debug.LEVEL_INFO, tokens, True)
+        _log_tokens(["Activating script for", self.app])
 
         focus = cthulhu_state.locusOfFocus
         inApp = AXObject.get_application(focus) == self.app if focus else False
         inDoc = self._focusInDocumentContent()
         suspend = not (inDoc and inApp)
-        reason = f"script activation, not in document content in this app: {suspend}"
+        reason = "activation-outside-document" if suspend else "activation-in-document"
 
         self._setNavigationSuspended(suspend, reason)
 
@@ -176,8 +181,7 @@ class Script(default.Script):
                 self.structuralNavigation.enabled = self._structNavWasEnabled
             self._structNavWasEnabled = None
 
-        tokens = ["WEB: Navigation suspended:", suspend, reason]
-        debug.printTokens(debug.LEVEL_INFO, tokens, True)
+        _log_tokens(["Navigation suspended:", suspend], reason)
 
     def _focusInDocumentContent(self):
         focus = cthulhu_state.locusOfFocus
@@ -234,7 +238,7 @@ class Script(default.Script):
                 self.inputEventHandlers.get("toggleLayoutModeHandler")))
 
 
-        layout = _settingsManager.getSetting('keyboardLayout')
+        layout = cthulhu.cthulhuApp.settingsManager.getSetting('keyboardLayout')
         if layout == settings.GENERAL_KEYBOARD_LAYOUT_DESKTOP:
             key = "KP_Multiply"
         else:
@@ -402,14 +406,14 @@ class Script(default.Script):
         generalAlignment.add(generalGrid)
 
         label = guilabels.USE_CARET_NAVIGATION
-        value = _settingsManager.getSetting('caretNavigationEnabled')
+        value = cthulhu.cthulhuApp.settingsManager.getSetting('caretNavigationEnabled')
         self._controlCaretNavigationCheckButton = \
             Gtk.CheckButton.new_with_mnemonic(label)
         self._controlCaretNavigationCheckButton.set_active(value)
         generalGrid.attach(self._controlCaretNavigationCheckButton, 0, 0, 1, 1)
 
         label = guilabels.AUTO_FOCUS_MODE_CARET_NAV
-        value = _settingsManager.getSetting('caretNavTriggersFocusMode')
+        value = cthulhu.cthulhuApp.settingsManager.getSetting('caretNavTriggersFocusMode')
         self._autoFocusModeCaretNavCheckButton = Gtk.CheckButton.new_with_mnemonic(label)
         self._autoFocusModeCaretNavCheckButton.set_active(value)
         generalGrid.attach(self._autoFocusModeCaretNavCheckButton, 0, 1, 1, 1)
@@ -422,31 +426,31 @@ class Script(default.Script):
         generalGrid.attach(self._structuralNavigationCheckButton, 0, 2, 1, 1)
 
         label = guilabels.AUTO_FOCUS_MODE_STRUCT_NAV
-        value = _settingsManager.getSetting('structNavTriggersFocusMode')
+        value = cthulhu.cthulhuApp.settingsManager.getSetting('structNavTriggersFocusMode')
         self._autoFocusModeStructNavCheckButton = Gtk.CheckButton.new_with_mnemonic(label)
         self._autoFocusModeStructNavCheckButton.set_active(value)
         generalGrid.attach(self._autoFocusModeStructNavCheckButton, 0, 3, 1, 1)
 
         label = guilabels.AUTO_FOCUS_MODE_NATIVE_NAV
-        value = _settingsManager.getSetting('nativeNavTriggersFocusMode')
+        value = cthulhu.cthulhuApp.settingsManager.getSetting('nativeNavTriggersFocusMode')
         self._autoFocusModeNativeNavCheckButton = Gtk.CheckButton.new_with_mnemonic(label)
         self._autoFocusModeNativeNavCheckButton.set_active(value)
         generalGrid.attach(self._autoFocusModeNativeNavCheckButton, 0, 4, 1, 1)
 
         label = guilabels.READ_PAGE_UPON_LOAD
-        value = _settingsManager.getSetting('sayAllOnLoad')
+        value = cthulhu.cthulhuApp.settingsManager.getSetting('sayAllOnLoad')
         self._sayAllOnLoadCheckButton = Gtk.CheckButton.new_with_mnemonic(label)
         self._sayAllOnLoadCheckButton.set_active(value)
         generalGrid.attach(self._sayAllOnLoadCheckButton, 0, 5, 1, 1)
 
         label = guilabels.PAGE_SUMMARY_UPON_LOAD
-        value = _settingsManager.getSetting('pageSummaryOnLoad')
+        value = cthulhu.cthulhuApp.settingsManager.getSetting('pageSummaryOnLoad')
         self._pageSummaryOnLoadCheckButton = Gtk.CheckButton.new_with_mnemonic(label)
         self._pageSummaryOnLoadCheckButton.set_active(value)
         generalGrid.attach(self._pageSummaryOnLoadCheckButton, 0, 6, 1, 1)
 
         label = guilabels.CONTENT_LAYOUT_MODE
-        value = _settingsManager.getSetting('layoutMode')
+        value = cthulhu.cthulhuApp.settingsManager.getSetting('layoutMode')
         self._layoutModeCheckButton = Gtk.CheckButton.new_with_mnemonic(label)
         self._layoutModeCheckButton.set_active(value)
         generalGrid.attach(self._layoutModeCheckButton, 0, 7, 1, 1)
@@ -465,28 +469,28 @@ class Script(default.Script):
         tableAlignment.add(tableGrid)
 
         label = guilabels.TABLE_SPEAK_CELL_COORDINATES
-        value = _settingsManager.getSetting('speakCellCoordinates')
+        value = cthulhu.cthulhuApp.settingsManager.getSetting('speakCellCoordinates')
         self._speakCellCoordinatesCheckButton = \
             Gtk.CheckButton.new_with_mnemonic(label)
         self._speakCellCoordinatesCheckButton.set_active(value)
         tableGrid.attach(self._speakCellCoordinatesCheckButton, 0, 0, 1, 1)
 
         label = guilabels.TABLE_SPEAK_CELL_SPANS
-        value = _settingsManager.getSetting('speakCellSpan')
+        value = cthulhu.cthulhuApp.settingsManager.getSetting('speakCellSpan')
         self._speakCellSpanCheckButton = \
             Gtk.CheckButton.new_with_mnemonic(label)
         self._speakCellSpanCheckButton.set_active(value)
         tableGrid.attach(self._speakCellSpanCheckButton, 0, 1, 1, 1)
 
         label = guilabels.TABLE_ANNOUNCE_CELL_HEADER
-        value = _settingsManager.getSetting('speakCellHeaders')
+        value = cthulhu.cthulhuApp.settingsManager.getSetting('speakCellHeaders')
         self._speakCellHeadersCheckButton = \
             Gtk.CheckButton.new_with_mnemonic(label)
         self._speakCellHeadersCheckButton.set_active(value)
         tableGrid.attach(self._speakCellHeadersCheckButton, 0, 2, 1, 1)
 
         label = guilabels.TABLE_SKIP_BLANK_CELLS
-        value = _settingsManager.getSetting('skipBlankCells')
+        value = cthulhu.cthulhuApp.settingsManager.getSetting('skipBlankCells')
         self._skipBlankCellsCheckButton = \
             Gtk.CheckButton.new_with_mnemonic(label)
         self._skipBlankCellsCheckButton.set_active(value)
@@ -505,7 +509,7 @@ class Script(default.Script):
         findGrid = Gtk.Grid()
         findAlignment.add(findGrid)
 
-        verbosity = _settingsManager.getSetting('findResultsVerbosity')
+        verbosity = cthulhu.cthulhuApp.settingsManager.getSetting('findResultsVerbosity')
 
         label = guilabels.FIND_SPEAK_RESULTS
         value = verbosity != settings.FIND_SPEAK_NONE
@@ -530,7 +534,7 @@ class Script(default.Script):
         hgrid.attach(self._minimumFindLengthLabel, 0, 0, 1, 1)
 
         self._minimumFindLengthAdjustment = \
-            Gtk.Adjustment(_settingsManager.getSetting(
+            Gtk.Adjustment(cthulhu.cthulhuApp.settingsManager.getSetting(
                 'findResultsMinimumLength'), 0, 20, 1)
         self._minimumFindLengthSpinButton = Gtk.SpinButton()
         self._minimumFindLengthSpinButton.set_adjustment(
@@ -587,18 +591,19 @@ class Script(default.Script):
         debug.printMessage(debug.LEVEL_INFO, msg, True)
         self.liveRegionManager.flushMessages()
 
-    def consumesKeyboardEvent(self, keyboardEvent):
-        """Returns True if the script will consume this keyboard event."""
+    def updateKeyboardEventState(self, keyboardEvent, handler):
+        """Update internal state for a keyboard event without deciding consumption."""
 
         # We need to do this here. Cthulhu caret and structural navigation
         # often result in the user being repositioned without our getting
         # a corresponding AT-SPI event. Without an AT-SPI event, script.py
         # won't know to dump the generator cache. See bgo#618827.
         self.generatorCache = {}
-
         self._lastMouseButtonContext = None, -1
 
-        handler = self.keyBindings.getInputHandler(keyboardEvent)
+    def shouldConsumeKeyboardEvent(self, keyboardEvent, handler):
+        """Returns True if the script will consume this keyboard event."""
+
         if handler and self.caretNavigation.handles_navigation(handler):
             consumes = self.useCaretNavigationModel(keyboardEvent)
             self._lastCommandWasCaretNav = consumes
@@ -627,7 +632,7 @@ class Script(default.Script):
             self._lastCommandWasMouseButton = False
 
         # Check parent first
-        consumes = super().consumesKeyboardEvent(keyboardEvent)
+        consumes = super().shouldConsumeKeyboardEvent(keyboardEvent, handler)
         
         # If parent doesn't consume Return key, try our clickable fallback
         if not consumes and keyboardEvent.event_string == "Return":
@@ -673,7 +678,7 @@ class Script(default.Script):
 
         self._sayAllIsInterrupted = False
 
-        sayAllStyle = _settingsManager.getSetting('sayAllStyle')
+        sayAllStyle = cthulhu.cthulhuApp.settingsManager.getSetting('sayAllStyle')
         sayAllBySentence = sayAllStyle == settings.SAYALL_STYLE_SENTENCE
         if offset is None:
             obj, characterOffset = self.utilities.getCaretContext()
@@ -777,10 +782,10 @@ class Script(default.Script):
         start, end = selections[0]
         offset = max(offset, start)
         self.utilities.setCaretContext(obj, offset, documentFrame=document)
-        if end - start < _settingsManager.getSetting('findResultsMinimumLength'):
+        if end - start < cthulhu.cthulhuApp.settingsManager.getSetting('findResultsMinimumLength'):
             return
 
-        verbosity = _settingsManager.getSetting('findResultsVerbosity')
+        verbosity = cthulhu.cthulhuApp.settingsManager.getSetting('findResultsVerbosity')
         if verbosity == settings.FIND_SPEAK_NONE:
             return
 
@@ -820,7 +825,7 @@ class Script(default.Script):
         if not self.utilities.inDocumentContent():
             return super()._rewindSayAll(context, minCharCount)
 
-        if not _settingsManager.getSetting('rewindAndFastForwardInSayAll'):
+        if not cthulhu.cthulhuApp.settingsManager.getSetting('rewindAndFastForwardInSayAll'):
             return False
 
         try:
@@ -839,7 +844,7 @@ class Script(default.Script):
         if not self.utilities.inDocumentContent():
             return super()._fastForwardSayAll(context)
 
-        if not _settingsManager.getSetting('rewindAndFastForwardInSayAll'):
+        if not cthulhu.cthulhuApp.settingsManager.getSetting('rewindAndFastForwardInSayAll'):
             return False
 
         try:
@@ -901,65 +906,54 @@ class Script(default.Script):
         """Returns True if we should use focus mode in obj."""
 
         if self._focusModeIsSticky:
-            msg = "WEB: Using focus mode because focus mode is sticky"
-            debug.printMessage(debug.LEVEL_INFO, msg, True)
+            _log("Using focus mode", "focus-mode-sticky")
             return True
 
         if self._browseModeIsSticky:
-            msg = "WEB: Not using focus mode because browse mode is sticky"
-            debug.printMessage(debug.LEVEL_INFO, msg, True)
+            _log("Not using focus mode", "browse-mode-sticky")
             return False
 
         if self.inSayAll():
-            msg = "WEB: Not using focus mode because we're in SayAll."
-            debug.printMessage(debug.LEVEL_INFO, msg, True)
+            _log("Not using focus mode", "say-all")
             return False
 
-        if not _settingsManager.getSetting('structNavTriggersFocusMode') \
+        if not cthulhu.cthulhuApp.settingsManager.getSetting('structNavTriggersFocusMode') \
            and self._lastCommandWasStructNav:
-            msg = "WEB: Not using focus mode due to struct nav settings"
-            debug.printMessage(debug.LEVEL_INFO, msg, True)
+            _log("Not using focus mode", "struct-nav-settings")
             return False
 
         if prevObj and AXObject.is_dead(prevObj):
             prevObj = None
 
-        if not _settingsManager.getSetting('caretNavTriggersFocusMode') \
+        if not cthulhu.cthulhuApp.settingsManager.getSetting('caretNavTriggersFocusMode') \
            and self._lastCommandWasCaretNav \
            and not self.utilities.isNavigableToolTipDescendant(prevObj):
-            msg = "WEB: Not using focus mode due to caret nav settings"
-            debug.printMessage(debug.LEVEL_INFO, msg, True)
+            _log("Not using focus mode", "caret-nav-settings")
             return False
 
-        if not _settingsManager.getSetting('nativeNavTriggersFocusMode') \
+        if not cthulhu.cthulhuApp.settingsManager.getSetting('nativeNavTriggersFocusMode') \
            and not (self._lastCommandWasStructNav or self._lastCommandWasCaretNav):
-            msg = "WEB: Not changing focus/browse mode due to native nav settings"
-            debug.printMessage(debug.LEVEL_INFO, msg, True)
+            _log("Not changing focus/browse mode", "native-nav-settings")
             return self._inFocusMode
 
         if self.utilities.isFocusModeWidget(obj):
-            tokens = ["WEB: Using focus mode because", obj, "is a focus mode widget"]
-            debug.printTokens(debug.LEVEL_INFO, tokens, True)
+            _log_tokens(["Using focus mode for", obj], "focus-mode-widget")
             return True
 
         doNotToggle = AXUtilities.is_link(obj) or AXUtilities.is_radio_button(obj)
         if self._inFocusMode and doNotToggle and self.utilities.lastInputEventWasUnmodifiedArrow():
-            tokens = ["WEB: Staying in focus mode due to arrowing in role of", obj]
-            debug.printTokens(debug.LEVEL_INFO, tokens, True)
+            _log_tokens(["Staying in focus mode due to arrowing in role of", obj], "arrowing")
             return True
 
         if self._inFocusMode and self.utilities.isWebAppDescendant(obj):
             if self.utilities.forceBrowseModeForWebAppDescendant(obj):
-                tokens = ["WEB: Forcing browse mode for web app descendant", obj]
-                debug.printTokens(debug.LEVEL_INFO, tokens, True)
+                _log_tokens(["Forcing browse mode for web app descendant", obj], "web-app-forced-browse")
                 return False
 
-            msg = "WEB: Staying in focus mode because we're inside a web application"
-            debug.printMessage(debug.LEVEL_INFO, msg, True)
+            _log("Staying in focus mode because we're inside a web application", "web-app-context")
             return True
 
-        tokens = ["WEB: Not using focus mode for", obj, "due to lack of cause"]
-        debug.printTokens(debug.LEVEL_INFO, tokens, True)
+        _log_tokens(["Not using focus mode for", obj], "no-cause")
         return False
 
     def speakContents(self, contents, **args):
@@ -1087,8 +1081,8 @@ class Script(default.Script):
     def updateBraille(self, obj, **args):
         """Updates the braille display to show the given object."""
 
-        if not _settingsManager.getSetting('enableBraille') \
-           and not _settingsManager.getSetting('enableBrailleMonitor'):
+        if not cthulhu.cthulhuApp.settingsManager.getSetting('enableBraille') \
+           and not cthulhu.cthulhuApp.settingsManager.getSetting('enableBrailleMonitor'):
             debug.printMessage(debug.LEVEL_INFO, "BRAILLE: disabled", True)
             return
 
@@ -1130,8 +1124,8 @@ class Script(default.Script):
     def displayContents(self, contents, **args):
         """Displays contents in braille."""
 
-        if not _settingsManager.getSetting('enableBraille') \
-           and not _settingsManager.getSetting('enableBrailleMonitor'):
+        if not cthulhu.cthulhuApp.settingsManager.getSetting('enableBraille') \
+           and not cthulhu.cthulhuApp.settingsManager.getSetting('enableBrailleMonitor'):
             debug.printMessage(debug.LEVEL_INFO, "BRAILLE: disabled", True)
             return
 
@@ -1206,16 +1200,14 @@ class Script(default.Script):
     def useCaretNavigationModel(self, keyboardEvent, debugOutput=True):
         """Returns True if caret navigation should be used."""
 
-        if not _settingsManager.getSetting('caretNavigationEnabled'):
+        if not cthulhu.cthulhuApp.settingsManager.getSetting('caretNavigationEnabled'):
             if debugOutput:
-                msg = "WEB: Not using caret navigation: it's not enabled."
-                debug.printMessage(debug.LEVEL_INFO, msg, True)
+                _log("Not using caret navigation", "disabled")
             return False
 
         if self._inFocusMode:
             if debugOutput:
-                msg = "WEB: Not using caret navigation: focus mode is active."
-                debug.printMessage(debug.LEVEL_INFO, msg, True)
+                _log("Not using caret navigation", "focus-mode")
             return False
 
         inDoc = self._focusInDocumentContent()
@@ -1225,27 +1217,29 @@ class Script(default.Script):
                 self._setNavigationSuspended(False, "focus confirmed in document content")
             else:
                 if debugOutput:
-                    msg = "WEB: Not using caret navigation: navigation suspended."
-                    debug.printMessage(debug.LEVEL_INFO, msg, True)
+                    _log("Not using caret navigation", "suspended")
                 return False
 
         if not inDoc:
             if debugOutput:
-                tokens = ["WEB: Not using caret navigation: locusOfFocus",
-                          cthulhu_state.locusOfFocus, "is not in document content."]
-                debug.printTokens(debug.LEVEL_INFO, tokens, True)
+                _log_tokens(
+                    ["Not using caret navigation because locusOfFocus", cthulhu_state.locusOfFocus,
+                     "is not in document content."],
+                    "focus-not-document"
+                )
             return False
 
         if keyboardEvent and keyboardEvent.modifiers & keybindings.SHIFT_MODIFIER_MASK:
             if debugOutput:
-                msg = "WEB: Not using caret navigation: shift was used."
-                debug.printMessage(debug.LEVEL_INFO, msg, True)
+                _log("Not using caret navigation", "shift-modifier")
             return False
 
         if debugOutput:
-            tokens = ["WEB: Using caret navigation: in browse mode and locusOfFocus",
-                      cthulhu_state.locusOfFocus, "is in document content."]
-            debug.printTokens(debug.LEVEL_INFO, tokens, True)
+            _log_tokens(
+                ["Using caret navigation with locusOfFocus", cthulhu_state.locusOfFocus,
+                 "in document content."],
+                "enabled"
+            )
         return True
 
     def useStructuralNavigationModel(self, debugOutput=True):
@@ -1253,14 +1247,12 @@ class Script(default.Script):
 
         if not self.structuralNavigation.enabled:
             if debugOutput:
-                msg = "WEB: Not using structural navigation: it's not enabled."
-                debug.printMessage(debug.LEVEL_INFO, msg, True)
+                _log("Not using structural navigation", "disabled")
             return False
 
         if self._inFocusMode:
             if debugOutput:
-                msg = "WEB: Not using structural navigation: focus mode is active."
-                debug.printMessage(debug.LEVEL_INFO, msg, True)
+                _log("Not using structural navigation", "focus-mode")
             return False
 
         inDoc = self._focusInDocumentContent()
@@ -1270,21 +1262,24 @@ class Script(default.Script):
                 self._setNavigationSuspended(False, "focus confirmed in document content")
             else:
                 if debugOutput:
-                    msg = "WEB: Not using structural navigation: navigation suspended."
-                    debug.printMessage(debug.LEVEL_INFO, msg, True)
+                    _log("Not using structural navigation", "suspended")
                 return False
 
         if not inDoc:
             if debugOutput:
-                tokens = ["WEB: Not using structural navigation: locusOfFocus",
-                          cthulhu_state.locusOfFocus, "is not in document content."]
-                debug.printTokens(debug.LEVEL_INFO, tokens, True)
+                _log_tokens(
+                    ["Not using structural navigation because locusOfFocus",
+                     cthulhu_state.locusOfFocus, "is not in document content."],
+                    "focus-not-document"
+                )
             return False
 
         if debugOutput:
-            tokens = ["WEB: Using structural navigation: in browse mode and locusOfFocus",
-                      cthulhu_state.locusOfFocus, "is in document content."]
-            debug.printTokens(debug.LEVEL_INFO, tokens, True)
+            _log_tokens(
+                ["Using structural navigation with locusOfFocus", cthulhu_state.locusOfFocus,
+                 "in document content."],
+                "enabled"
+            )
         return True
 
     def getTextLineAtCaret(self, obj, offset=None, startOffset=None, endOffset=None):
@@ -1377,12 +1372,12 @@ class Script(default.Script):
         self.refreshKeyGrabs()
 
     def toggleLayoutMode(self, inputEvent):
-        layoutMode = not _settingsManager.getSetting('layoutMode')
+        layoutMode = not cthulhu.cthulhuApp.settingsManager.getSetting('layoutMode')
         if layoutMode:
             self.presentMessage(messages.MODE_LAYOUT)
         else:
             self.presentMessage(messages.MODE_OBJECT)
-        _settingsManager.setSetting('layoutMode', layoutMode)
+        cthulhu.cthulhuApp.settingsManager.setSetting('layoutMode', layoutMode)
 
     def togglePresentationMode(self, inputEvent, documentFrame=None):
         [obj, characterOffset] = self.utilities.getCaretContext(documentFrame)
@@ -1414,11 +1409,11 @@ class Script(default.Script):
         if inputEvent is not None:
             return False
 
-        if _settingsManager.getSetting('roleSoundPresentation') \
+        if cthulhu.cthulhuApp.settingsManager.getSetting('roleSoundPresentation') \
                 == settings.ROLE_SOUND_PRESENTATION_SPEECH_ONLY:
             return False
 
-        if not _settingsManager.getSetting('enableSound'):
+        if not cthulhu.cthulhuApp.settingsManager.getSetting('enableSound'):
             return False
 
         icon = self._getControlSoundIcon(obj)
@@ -1798,7 +1793,7 @@ class Script(default.Script):
             tokens = ["WEB: Not presenting due to focus mode for", obj]
             debug.printTokens(debug.LEVEL_INFO, tokens, True)
 
-        if not _settingsManager.getSetting('onlySpeakDisplayedText') and shouldPresent:
+        if not cthulhu.cthulhuApp.settingsManager.getSetting('onlySpeakDisplayedText') and shouldPresent:
             if event.detail1:
                 self.presentMessage(messages.PAGE_LOADING_START)
             elif AXObject.get_name(event.source):
@@ -1828,7 +1823,7 @@ class Script(default.Script):
             debug.printMessage(debug.LEVEL_INFO, msg, True)
             return True
 
-        if _settingsManager.getSetting('pageSummaryOnLoad') and shouldPresent:
+        if cthulhu.cthulhuApp.settingsManager.getSetting('pageSummaryOnLoad') and shouldPresent:
             obj = obj or event.source
             tokens = ["WEB: Getting page summary for obj", obj]
             debug.printTokens(debug.LEVEL_INFO, tokens, True)
@@ -1872,11 +1867,11 @@ class Script(default.Script):
         if self.utilities.documentFragment(event.source):
             msg = "WEB: Not doing SayAll due to page fragment"
             debug.printMessage(debug.LEVEL_INFO, msg, True)
-        elif not _settingsManager.getSetting('sayAllOnLoad'):
+        elif not cthulhu.cthulhuApp.settingsManager.getSetting('sayAllOnLoad'):
             msg = "WEB: Not doing SayAll due to sayAllOnLoad being False"
             debug.printMessage(debug.LEVEL_INFO, msg, True)
             self.speakContents(self.utilities.getLineContentsAtOffset(obj, offset))
-        elif _settingsManager.getSetting('enableSpeech'):
+        elif cthulhu.cthulhuApp.settingsManager.getSetting('enableSpeech'):
             msg = "WEB: Doing SayAll"
             debug.printMessage(debug.LEVEL_INFO, msg, True)
             self.sayAll(None)

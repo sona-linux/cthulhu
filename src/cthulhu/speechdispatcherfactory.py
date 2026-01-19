@@ -37,6 +37,7 @@ import re
 import time
 
 from . import chnames
+from . import cthulhu
 from . import debug
 from . import guilabels
 from . import messages
@@ -47,7 +48,7 @@ from . import punctuation_settings
 from . import settings_manager
 from .acss import ACSS
 
-_settingsManager = settings_manager.getManager()
+_settingsManager = None  # Removed - use cthulhu.cthulhuApp.settingsManager
 
 try:
     import speechd
@@ -287,7 +288,7 @@ class SpeechServer(speechserver.SpeechServer):
             f"volume {self._current_voice_properties.get(ACSS.GAIN)}, "
             f"language {self._get_language_and_dialect(family)[0]}, "
             f"punctuation: "
-            f"{styles.get(_settingsManager.getSetting('verbalizePunctuationStyle'))}\n"
+            f"{styles.get(cthulhu.cthulhuApp.settingsManager.getSetting('verbalizePunctuationStyle'))}\n"
             f"SD rate {sd_rate}, pitch {sd_pitch}, volume {sd_volume}, language {sd_language}"
         )
         debug.printMessage(debug.LEVEL_INFO, msg, True)
@@ -328,7 +329,7 @@ class SpeechServer(speechserver.SpeechServer):
         Returns a text string with the punctuation symbols adjusted accordingly.
         """
 
-        style = _settingsManager.getSetting("verbalizePunctuationStyle")
+        style = cthulhu.cthulhuApp.settingsManager.getSetting("verbalizePunctuationStyle")
         if style == settings.PUNCTUATION_STYLE_NONE:
             return oldText
 

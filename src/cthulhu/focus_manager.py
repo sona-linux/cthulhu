@@ -59,6 +59,12 @@ def _get_ax_utilities():
     from .ax_utilities import AXUtilities
     return AXUtilities
 
+def _log(message: str, reason: Optional[str] = None, timestamp: bool = True, stack: bool = False) -> None:
+    debug.print_log(debug.LEVEL_INFO, "FOCUS MANAGER", message, reason, timestamp, stack)
+
+def _log_tokens(tokens: list, reason: Optional[str] = None, timestamp: bool = True, stack: bool = False) -> None:
+    debug.print_log_tokens(debug.LEVEL_INFO, "FOCUS MANAGER", tokens, reason, timestamp, stack)
+
 if TYPE_CHECKING:
     from .input_event import InputEvent
     from .scripts import default
@@ -74,7 +80,8 @@ SAY_ALL = "say-all"
 class FocusManager:
     """Manages the focused object, window, etc."""
 
-    def __init__(self) -> None:
+    def __init__(self, app) -> None: # Added app argument
+        self.app = app # Store app instance
         self._window: Optional[Atspi.Accessible] = cthulhu_state.activeWindow
         self._focus: Optional[Atspi.Accessible] = cthulhu_state.locusOfFocus
         self._object_of_interest: Optional[Atspi.Accessible] = cthulhu_state.objOfInterest
@@ -83,18 +90,14 @@ class FocusManager:
         self._last_cursor_position: tuple[Optional[Atspi.Accessible], int] = (None, -1)
         self._penultimate_cursor_position: tuple[Optional[Atspi.Accessible], int] = (None, -1)
 
-        msg = "FOCUS MANAGER: Registering D-Bus commands."
-        debug.print_message(debug.LEVEL_INFO, msg, True)
+        _log("Registering D-Bus commands.")
         controller = dbus_service.get_remote_controller()
         controller.register_decorated_module("FocusManager", self)
 
     def clear_state(self, reason: str = "") -> None:
         """Clears everything we're tracking."""
 
-        msg = "FOCUS MANAGER: Clearing all state"
-        if reason:
-            msg += f": {reason}"
-        debug.print_message(debug.LEVEL_INFO, msg, True)
+        _log("Clearing all state", reason)
         self._focus = None
         self._window = None
         self._object_of_interest = None
@@ -108,8 +111,7 @@ class FocusManager:
         """Returns the focused object in the active window."""
 
         result = _get_ax_utilities().get_focused_object(self._window)
-        tokens = ["FOCUS MANAGER: Focused object in", self._window, "is", result]
-        debug.print_tokens(debug.LEVEL_INFO, tokens, True)
+        _log_tokens(["Focused object in", self._window, "is", result])
         return result
 
     def focus_and_window_are_unknown(self) -> bool:
@@ -117,8 +119,7 @@ class FocusManager:
 
         result = self._focus is None and self._window is None
         if result:
-            msg = "FOCUS MANAGER: Focus and window are unknown"
-            debug.print_message(debug.LEVEL_INFO, msg, True)
+            _log("Focus and window are unknown")
 
         return result
 
@@ -128,8 +129,7 @@ class FocusManager:
         if not AXObject.is_dead(self._focus):
             return False
 
-        msg = "FOCUS MANAGER: Focus is dead"
-        debug.print_message(debug.LEVEL_INFO, msg, True)
+        _log("Focus is dead", "dead-focus")
         return True
 
     def focus_is_active_window(self) -> bool:
@@ -164,8 +164,7 @@ class FocusManager:
             obj.emit("mode-changed::" + mode, 1, "")
 
         if mode != self._active_mode:
-            tokens = ["FOCUS MANAGER: Switching mode from", self._active_mode, "to", mode]
-            debug.print_tokens(debug.LEVEL_INFO, tokens, True)
+            _log_tokens(["Switching mode from", self._active_mode, "to", mode])
             self._active_mode = mode
             cthulhu_state.activeMode = mode
             if mode == FLAT_REVIEW:
@@ -173,15 +172,12 @@ class FocusManager:
             else:
                 braille.setBrlapiPriority()
 
-        tokens = ["FOCUS MANAGER: Region of interest:", obj, f"({start_offset}, {end_offset})"]
-        debug.print_tokens(debug.LEVEL_INFO, tokens, True)
+        _log_tokens(["Region of interest:", obj, f"({start_offset}, {end_offset})"])
         if obj is not None:
             obj.emit("region-changed", start_offset, end_offset)
 
         if obj != self._object_of_interest:
-            tokens = ["FOCUS MANAGER: Switching object of interest from",
-                      self._object_of_interest, "to", obj]
-            debug.print_tokens(debug.LEVEL_INFO, tokens, True)
+            _log_tokens(["Switching object of interest from", self._object_of_interest, "to", obj])
             self._object_of_interest = obj
             cthulhu_state.objOfInterest = obj
 
@@ -195,32 +191,27 @@ class FocusManager:
     ) -> tuple[Optional[str], Optional[Atspi.Accessible]]:
         """Returns the current mode and associated object of interest"""
 
-        tokens = ["FOCUS MANAGER: Active mode:", self._active_mode,
-                  "Object of interest:", self._object_of_interest]
-        debug.print_tokens(debug.LEVEL_INFO, tokens, True)
+        _log_tokens(["Active mode:", self._active_mode, "Object of interest:", self._object_of_interest])
         return self._active_mode, self._object_of_interest
 
     def get_penultimate_cursor_position(self) -> tuple[Optional[Atspi.Accessible], int]:
         """Returns the penultimate cursor position as a tuple of (object, offset)."""
 
         obj, offset = self._penultimate_cursor_position
-        tokens = ["FOCUS MANAGER: Penultimate cursor position:", obj, offset]
-        debug.print_tokens(debug.LEVEL_INFO, tokens, True)
+        _log_tokens(["Penultimate cursor position:", obj, offset])
         return obj, offset
 
     def get_last_cursor_position(self) -> tuple[Optional[Atspi.Accessible], int]:
         """Returns the last cursor position as a tuple of (object, offset)."""
 
         obj, offset = self._last_cursor_position
-        tokens = ["FOCUS MANAGER: Last cursor position:", obj, offset]
-        debug.print_tokens(debug.LEVEL_INFO, tokens, True)
+        _log_tokens(["Last cursor position:", obj, offset])
         return obj, offset
 
     def set_last_cursor_position(self, obj: Optional[Atspi.Accessible], offset: int) -> None:
         """Sets the last cursor position as a tuple of (object, offset)."""
 
-        tokens = ["FOCUS MANAGER: Setting last cursor position to", obj, offset]
-        debug.print_tokens(debug.LEVEL_INFO, tokens, True)
+        _log_tokens(["Setting last cursor position to", obj, offset])
         self._penultimate_cursor_position = self._last_cursor_position
         self._last_cursor_position = obj, offset
 
@@ -228,22 +219,19 @@ class FocusManager:
         """Returns the last known cell coordinates as a tuple of (row, column)."""
 
         row, column = self._last_cell_coordinates
-        msg = f"FOCUS MANAGER: Last known cell coordinates: row={row}, column={column}"
-        debug.print_message(debug.LEVEL_INFO, msg, True)
+        _log(f"Last known cell coordinates: row={row}, column={column}")
         return row, column
 
     def set_last_cell_coordinates(self, row: int, column: int) -> None:
         """Sets the last known cell coordinates as a tuple of (row, column)."""
 
-        msg = f"FOCUS MANAGER: Setting last cell coordinates to row={row}, column={column}"
-        debug.print_message(debug.LEVEL_INFO, msg, True)
+        _log(f"Setting last cell coordinates to row={row}, column={column}")
         self._last_cell_coordinates = row, column
 
     def get_locus_of_focus(self) -> Optional[Atspi.Accessible]:
         """Returns the current locus of focus (i.e. the object with visual focus)."""
 
-        tokens = ["FOCUS MANAGER: Locus of focus is", self._focus]
-        debug.print_tokens(debug.LEVEL_INFO, tokens, True)
+        _log_tokens(["Locus of focus is", self._focus])
         return self._focus
 
     def set_locus_of_focus(
@@ -255,8 +243,7 @@ class FocusManager:
     ) -> None:
         """Sets the locus of focus (i.e., the object with visual focus)."""
 
-        tokens = ["FOCUS MANAGER: Request to set locus of focus to", obj]
-        debug.print_tokens(debug.LEVEL_INFO, tokens, True, True)
+        _log_tokens(["Request to set locus of focus to", obj], stack=True)
 
         # We clear the cache on the locus of focus because too many apps and toolkits fail
         # to emit the correct accessibility events. We do so recursively on table cells
@@ -264,8 +251,7 @@ class FocusManager:
         recursive = _get_ax_utilities().is_table_cell(obj)
         AXObject.clear_cache(obj, recursive, "Setting locus of focus.")
         if not force and obj == self._focus:
-            msg = "FOCUS MANAGER: Setting locus of focus to existing locus of focus"
-            debug.print_message(debug.LEVEL_INFO, msg, True)
+            _log("Setting locus of focus to existing locus of focus", "no-change")
             return
 
         # We save the current row and column of a newly focused or selected table cell so that on
@@ -286,37 +272,32 @@ class FocusManager:
         _get_ax_utilities().save_object_info_for_events(obj)
 
         # TODO - JD: Consider always updating the active script here.
-        script = script_manager.get_manager().get_active_script()
+        script = self.app.scriptManager.get_active_script()
         if event and (script and not script.app):
             app = _get_ax_utilities().get_application(event.source)
-            script = script_manager.get_manager().get_script(app, event.source)
-            script_manager.get_manager().set_active_script(script, "Setting locus of focus")
+            script = self.app.scriptManager.get_script(app, event.source)
+            self.app.scriptManager.activate_script_for_context(app, event.source, "focus: locus-of-focus")
 
         old_focus = self._focus
         if AXObject.is_dead(old_focus):
             old_focus = None
 
         if obj is None:
-            msg = "FOCUS MANAGER: New locus of focus is null (being cleared)"
-            debug.print_message(debug.LEVEL_INFO, msg, True)
+            _log("New locus of focus is null (being cleared)", "clearing")
             self._focus = None
             cthulhu_state.locusOfFocus = None
             return
 
         if AXObject.is_dead(obj):
-            tokens = ["FOCUS MANAGER: New locus of focus (", obj, ") is dead. Not updating."]
-            debug.print_tokens(debug.LEVEL_INFO, tokens, True)
+            _log_tokens(["New locus of focus", obj, "is dead. Not updating."], "dead")
             return
 
         if script is not None:
             if not AXObject.is_valid(obj):
-                tokens = ["FOCUS MANAGER: New locus of focus (", obj, ") is invalid. Not updating."]
-                debug.print_tokens(debug.LEVEL_INFO, tokens, True)
+                _log_tokens(["New locus of focus", obj, "is invalid. Not updating."], "invalid")
                 return
 
-        tokens = ["FOCUS MANAGER: Changing locus of focus from", old_focus,
-                  "to", obj, ". Notify:", notify_script]
-        debug.print_tokens(debug.LEVEL_INFO, tokens, True)
+        _log_tokens(["Changing locus of focus from", old_focus, "to", obj, ". Notify:", notify_script])
         self._focus = obj
         cthulhu_state.locusOfFocus = obj
 
@@ -324,8 +305,7 @@ class FocusManager:
             return
 
         if script is None:
-            msg = "FOCUS MANAGER: Cannot notify active script because there isn't one"
-            debug.print_message(debug.LEVEL_INFO, msg, True)
+            _log("Cannot notify active script because there isn't one", "no-active-script")
             return
 
         self.emit_region_changed(obj, mode=FOCUS_TRACKING)
@@ -336,15 +316,13 @@ class FocusManager:
 
         AXObject.clear_cache(self._window, False, "Ensuring the active window is really active.")
         is_active = _get_ax_utilities().is_active(self._window)
-        tokens = ["FOCUS MANAGER:", self._window, "is active:", is_active]
-        debug.print_tokens(debug.LEVEL_INFO, tokens, True)
+        _log_tokens([self._window, "is active:", is_active])
         return is_active
 
     def get_active_window(self) -> Optional[Atspi.Accessible]:
         """Returns the currently-active window (i.e. without searching or verifying)."""
 
-        tokens = ["FOCUS MANAGER: Active window is", self._window]
-        debug.print_tokens(debug.LEVEL_INFO, tokens, True, True)
+        _log_tokens(["Active window is", self._window], stack=True)
         return self._window
 
     def set_active_window(
@@ -356,14 +334,13 @@ class FocusManager:
     ) -> None:
         """Sets the active window."""
 
-        tokens = ["FOCUS MANAGER: Request to set active window to", frame]
+        tokens = ["Request to set active window to", frame]
         if app is not None:
             tokens.extend(["in", app])
-        debug.print_tokens(debug.LEVEL_INFO, tokens, True)
+        _log_tokens(tokens)
 
         if frame == self._window:
-            msg = "FOCUS MANAGER: Setting active window to existing active window"
-            debug.print_message(debug.LEVEL_INFO, msg, True)
+            _log("Setting active window to existing active window", "no-change")
         elif frame is None:
             self._window = None
             cthulhu_state.activeWindow = None
@@ -374,8 +351,7 @@ class FocusManager:
         if set_window_as_focus:
             self.set_locus_of_focus(None, self._window, notify_script)
         elif not (self.focus_is_active_window() or self.focus_is_in_active_window()):
-            tokens = ["FOCUS MANAGER: Focus", self._focus, "is not in", self._window]
-            debug.print_tokens(debug.LEVEL_INFO, tokens, True, True)
+            _log_tokens(["Focus", self._focus, "is not in", self._window], stack=True)
 
             # Don't update the focus to the active window if we can't get to the active window
             # from the focused object. https://bugreports.qt.io/browse/QTBUG-130116
@@ -383,8 +359,7 @@ class FocusManager:
                 self.set_locus_of_focus(None, self._window, notify_script=True)
 
         app = _get_ax_utilities().get_application(self._focus)
-        script = script_manager.get_manager().get_script(app, self._focus)
-        script_manager.get_manager().set_active_script(script, "Setting active window")
+        self.app.scriptManager.activate_script_for_context(app, self._focus, "focus: active-window")
 
     @dbus_service.command
     def toggle_presentation_mode(
@@ -434,7 +409,7 @@ class FocusManager:
     def get_in_layout_mode(self) -> bool:
         """Returns True if layout mode (as opposed to object mode) is active (web content only)."""
 
-        if script := script_manager.get_manager().get_active_script():
+        if script := self.app.scriptManager.get_active_script():
             return script.in_layout_mode()
         return False
 
@@ -442,7 +417,7 @@ class FocusManager:
     def get_in_focus_mode(self) -> bool:
         """Returns True if focus mode is active (web content only)."""
 
-        if script := script_manager.get_manager().get_active_script():
+        if script := self.app.scriptManager.get_active_script():
             return script.in_focus_mode()
         return False
 
@@ -450,7 +425,7 @@ class FocusManager:
     def get_focus_mode_is_sticky(self) -> bool:
         """Returns True if focus mode is active and 'sticky' (web content only)."""
 
-        if script := script_manager.get_manager().get_active_script():
+        if script := self.app.scriptManager.get_active_script():
             return script.focus_mode_is_sticky()
         return False
 
@@ -458,12 +433,16 @@ class FocusManager:
     def get_browse_mode_is_sticky(self) -> bool:
         """Returns True if browse mode is active and 'sticky' (web content only)."""
 
-        if script := script_manager.get_manager().get_active_script():
+        if script := self.app.scriptManager.get_active_script():
             return script.browse_mode_is_sticky()
         return False
 
-_manager: FocusManager = FocusManager()
+_manager = None
+def get_manager():
+    """Returns the Focus Manager"""
 
-def get_manager() -> FocusManager:
-    """Returns the focus manager singleton."""
+    global _manager
+    if _manager is None:
+        from . import cthulhu
+        _manager = FocusManager(cthulhu.cthulhuApp)
     return _manager

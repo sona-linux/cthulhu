@@ -33,6 +33,7 @@ __copyright__ = "Copyright (c) 2005-2008 Sun Microsystems Inc." \
 __license__   = "LGPL"
 
 from . import cmdnames
+from . import cthulhu
 from . import dbus_service
 from . import debug
 from . import input_event
@@ -45,12 +46,13 @@ from . import settings
 from . import settings_manager
 from . import speech
 
-_settings_manager = settings_manager.getManager()
+# Removed global _settings_manager
 
 class SpeechAndVerbosityManager:
     """Configures speech and verbosity settings."""
 
-    def __init__(self):
+    def __init__(self, app):
+        self.app = app
         self._speech_settings_order = [
             "rate",
             "pitch",
@@ -740,12 +742,12 @@ class SpeechAndVerbosityManager:
             for key in settings.userCustomizableSettings:
                 general[key] = getattr(settings, key)
 
-            current_profile = _settings_manager.profile
-            pronunciations = _settings_manager.getPronunciations(current_profile)
-            keybindings = _settings_manager.getKeybindings(current_profile)
+            current_profile = self.app.getSettingsManager().profile
+            pronunciations = self.app.getSettingsManager().getPronunciations(current_profile)
+            keybindings = self.app.getSettingsManager().getKeybindings(current_profile)
 
-            default_script = script_manager.get_manager().get_default_script()
-            _settings_manager.saveSettings(default_script,
+            default_script = self.app.getScriptManager().get_default_script()
+            self.app.getSettingsManager().saveSettings(default_script,
                                            general,
                                            pronunciations,
                                            keybindings)
@@ -938,13 +940,13 @@ class SpeechAndVerbosityManager:
     @dbus_service.getter
     def get_speech_is_muted(self) -> bool:
         """Returns whether speech output is temporarily muted."""
-        return _settings_manager.getSetting('silenceSpeech')
+        return self.app.getSettingsManager().getSetting('silenceSpeech')
 
     @dbus_service.setter
     def set_speech_is_muted(self, value: bool) -> bool:
         """Sets whether speech output is temporarily muted."""
         try:
-            _settings_manager.setSetting('silenceSpeech', value)
+            cthulhu.cthulhuApp.settingsManager.setSetting('silenceSpeech', value)
             return True
         except Exception as e:
             debug.printMessage(debug.LEVEL_WARNING, f"Error setting speech mute: {e}", True)
@@ -953,7 +955,7 @@ class SpeechAndVerbosityManager:
     @dbus_service.getter
     def get_verbosity_level(self) -> str:
         """Returns the current speech verbosity level."""
-        level = _settings_manager.getSetting('speechVerbosityLevel')
+        level = cthulhu.cthulhuApp.settingsManager.getSetting('speechVerbosityLevel')
         if level == settings.VERBOSITY_LEVEL_BRIEF:
             return "brief"
         else:
@@ -964,9 +966,9 @@ class SpeechAndVerbosityManager:
         """Sets the speech verbosity level."""
         try:
             if value.lower() == "brief":
-                _settings_manager.setSetting('speechVerbosityLevel', settings.VERBOSITY_LEVEL_BRIEF)
+                cthulhu.cthulhuApp.settingsManager.setSetting('speechVerbosityLevel', settings.VERBOSITY_LEVEL_BRIEF)
             elif value.lower() == "verbose":
-                _settings_manager.setSetting('speechVerbosityLevel', settings.VERBOSITY_LEVEL_VERBOSE)
+                cthulhu.cthulhuApp.settingsManager.setSetting('speechVerbosityLevel', settings.VERBOSITY_LEVEL_VERBOSE)
             else:
                 return False
             return True
@@ -977,13 +979,13 @@ class SpeechAndVerbosityManager:
     @dbus_service.getter
     def get_speak_numbers_as_digits(self) -> bool:
         """Returns whether numbers are spoken as digits."""
-        return _settings_manager.getSetting('speakNumbersAsDigits')
+        return cthulhu.cthulhuApp.settingsManager.getSetting('speakNumbersAsDigits')
 
     @dbus_service.setter
     def set_speak_numbers_as_digits(self, value: bool) -> bool:
         """Sets whether numbers are spoken as digits."""
         try:
-            _settings_manager.setSetting('speakNumbersAsDigits', value)
+            cthulhu.cthulhuApp.settingsManager.setSetting('speakNumbersAsDigits', value)
             return True
         except Exception as e:
             debug.printMessage(debug.LEVEL_WARNING, f"Error setting speak numbers as digits: {e}", True)
@@ -992,13 +994,13 @@ class SpeechAndVerbosityManager:
     @dbus_service.getter
     def get_only_speak_displayed_text(self) -> bool:
         """Returns whether only displayed text should be spoken."""
-        return _settings_manager.getSetting('onlySpeakDisplayedText')
+        return cthulhu.cthulhuApp.settingsManager.getSetting('onlySpeakDisplayedText')
 
     @dbus_service.setter
     def set_only_speak_displayed_text(self, value: bool) -> bool:
         """Sets whether only displayed text should be spoken."""
         try:
-            _settings_manager.setSetting('onlySpeakDisplayedText', value)
+            cthulhu.cthulhuApp.settingsManager.setSetting('onlySpeakDisplayedText', value)
             return True
         except Exception as e:
             debug.printMessage(debug.LEVEL_WARNING, f"Error setting only speak displayed text: {e}", True)
@@ -1007,11 +1009,10 @@ class SpeechAndVerbosityManager:
     @dbus_service.getter
     def get_speak_indentation_and_justification(self) -> bool:
         """Returns whether speaking of indentation and justification is enabled."""
-        return _settings_manager.getSetting('enableSpeechIndentation')
+        return cthulhu.cthulhuApp.settingsManager.getSetting('enableSpeechIndentation')
 
-    @staticmethod
-    def _sync_indentation_presentation_mode(enable_speech):
-        mode = _settings_manager.getSetting('indentationPresentationMode') \
+    def _sync_indentation_presentation_mode(self, enable_speech):
+        mode = self.app.getSettingsManager().getSetting('indentationPresentationMode') \
             or settings.indentationPresentationMode
         if enable_speech:
             if mode == settings.INDENTATION_PRESENTATION_OFF:
@@ -1024,13 +1025,13 @@ class SpeechAndVerbosityManager:
             elif mode == settings.INDENTATION_PRESENTATION_SPEECH_AND_BEEPS:
                 mode = settings.INDENTATION_PRESENTATION_BEEPS
 
-        _settings_manager.setSetting('indentationPresentationMode', mode)
+        self.app.getSettingsManager().setSetting('indentationPresentationMode', mode)
 
     @dbus_service.setter
     def set_speak_indentation_and_justification(self, value: bool) -> bool:
         """Sets whether speaking of indentation and justification is enabled."""
         try:
-            _settings_manager.setSetting('enableSpeechIndentation', value)
+            cthulhu.cthulhuApp.settingsManager.setSetting('enableSpeechIndentation', value)
             self._sync_indentation_presentation_mode(value)
             return True
         except Exception as e:
@@ -1040,7 +1041,7 @@ class SpeechAndVerbosityManager:
     @dbus_service.getter
     def get_punctuation_level(self) -> str:
         """Returns the current punctuation level."""
-        level = _settings_manager.getSetting('verbalizePunctuationStyle')
+        level = cthulhu.cthulhuApp.settingsManager.getSetting('verbalizePunctuationStyle')
         if level == settings.PUNCTUATION_STYLE_NONE:
             return "none"
         elif level == settings.PUNCTUATION_STYLE_SOME:
@@ -1058,13 +1059,13 @@ class SpeechAndVerbosityManager:
         try:
             value_lower = value.lower()
             if value_lower == "none":
-                _settings_manager.setSetting('verbalizePunctuationStyle', settings.PUNCTUATION_STYLE_NONE)
+                cthulhu.cthulhuApp.settingsManager.setSetting('verbalizePunctuationStyle', settings.PUNCTUATION_STYLE_NONE)
             elif value_lower == "some":
-                _settings_manager.setSetting('verbalizePunctuationStyle', settings.PUNCTUATION_STYLE_SOME)
+                cthulhu.cthulhuApp.settingsManager.setSetting('verbalizePunctuationStyle', settings.PUNCTUATION_STYLE_SOME)
             elif value_lower == "most":
-                _settings_manager.setSetting('verbalizePunctuationStyle', settings.PUNCTUATION_STYLE_MOST)
+                cthulhu.cthulhuApp.settingsManager.setSetting('verbalizePunctuationStyle', settings.PUNCTUATION_STYLE_MOST)
             elif value_lower == "all":
-                _settings_manager.setSetting('verbalizePunctuationStyle', settings.PUNCTUATION_STYLE_ALL)
+                cthulhu.cthulhuApp.settingsManager.setSetting('verbalizePunctuationStyle', settings.PUNCTUATION_STYLE_ALL)
             else:
                 return False
             return True
@@ -1075,7 +1076,7 @@ class SpeechAndVerbosityManager:
     @dbus_service.getter
     def get_capitalization_style(self) -> str:
         """Returns the current capitalization style."""
-        style = _settings_manager.getSetting('capitalizationStyle')
+        style = cthulhu.cthulhuApp.settingsManager.getSetting('capitalizationStyle')
         if style == settings.CAPITALIZATION_STYLE_NONE:
             return "none"
         elif style == settings.CAPITALIZATION_STYLE_ICON:
@@ -1091,11 +1092,11 @@ class SpeechAndVerbosityManager:
         try:
             value_lower = value.lower()
             if value_lower == "none":
-                _settings_manager.setSetting('capitalizationStyle', settings.CAPITALIZATION_STYLE_NONE)
+                cthulhu.cthulhuApp.settingsManager.setSetting('capitalizationStyle', settings.CAPITALIZATION_STYLE_NONE)
             elif value_lower == "icon":
-                _settings_manager.setSetting('capitalizationStyle', settings.CAPITALIZATION_STYLE_ICON)
+                cthulhu.cthulhuApp.settingsManager.setSetting('capitalizationStyle', settings.CAPITALIZATION_STYLE_ICON)
             elif value_lower == "spell":
-                _settings_manager.setSetting('capitalizationStyle', settings.CAPITALIZATION_STYLE_SPELL)
+                cthulhu.cthulhuApp.settingsManager.setSetting('capitalizationStyle', settings.CAPITALIZATION_STYLE_SPELL)
             else:
                 return False
             self.update_capitalization_style()
@@ -1111,13 +1112,13 @@ class SpeechAndVerbosityManager:
     @dbus_service.getter
     def get_speak_misspelled_indicator(self) -> bool:
         """Returns whether the misspelled indicator is spoken."""
-        return _settings_manager.getSetting('speakMisspelledIndicator')
+        return cthulhu.cthulhuApp.settingsManager.getSetting('speakMisspelledIndicator')
 
     @dbus_service.setter
     def set_speak_misspelled_indicator(self, value: bool) -> bool:
         """Sets whether the misspelled indicator is spoken."""
         try:
-            _settings_manager.setSetting('speakMisspelledIndicator', value)
+            cthulhu.cthulhuApp.settingsManager.setSetting('speakMisspelledIndicator', value)
             return True
         except Exception as e:
             debug.printMessage(debug.LEVEL_WARNING, f"Error setting speak misspelled indicator: {e}", True)
@@ -1126,13 +1127,13 @@ class SpeechAndVerbosityManager:
     @dbus_service.getter
     def get_speak_description(self) -> bool:
         """Returns whether object descriptions are spoken."""
-        return _settings_manager.getSetting('speakDescription')
+        return cthulhu.cthulhuApp.settingsManager.getSetting('speakDescription')
 
     @dbus_service.setter
     def set_speak_description(self, value: bool) -> bool:
         """Sets whether object descriptions are spoken."""
         try:
-            _settings_manager.setSetting('speakDescription', value)
+            cthulhu.cthulhuApp.settingsManager.setSetting('speakDescription', value)
             return True
         except Exception as e:
             debug.printMessage(debug.LEVEL_WARNING, f"Error setting speak description: {e}", True)
@@ -1141,13 +1142,13 @@ class SpeechAndVerbosityManager:
     @dbus_service.getter
     def get_speak_position_in_set(self) -> bool:
         """Returns whether the position and set size of objects are spoken."""
-        return _settings_manager.getSetting('enablePositionSpeaking')
+        return cthulhu.cthulhuApp.settingsManager.getSetting('enablePositionSpeaking')
 
     @dbus_service.setter
     def set_speak_position_in_set(self, value: bool) -> bool:
         """Sets whether the position and set size of objects are spoken."""
         try:
-            _settings_manager.setSetting('enablePositionSpeaking', value)
+            cthulhu.cthulhuApp.settingsManager.setSetting('enablePositionSpeaking', value)
             return True
         except Exception as e:
             debug.printMessage(debug.LEVEL_WARNING, f"Error setting speak position in set: {e}", True)
@@ -1156,13 +1157,13 @@ class SpeechAndVerbosityManager:
     @dbus_service.getter
     def get_speak_widget_mnemonic(self) -> bool:
         """Returns whether widget mnemonics are spoken."""
-        return _settings_manager.getSetting('enableMnemonicSpeaking')
+        return cthulhu.cthulhuApp.settingsManager.getSetting('enableMnemonicSpeaking')
 
     @dbus_service.setter
     def set_speak_widget_mnemonic(self, value: bool) -> bool:
         """Sets whether widget mnemonics are spoken."""
         try:
-            _settings_manager.setSetting('enableMnemonicSpeaking', value)
+            cthulhu.cthulhuApp.settingsManager.setSetting('enableMnemonicSpeaking', value)
             return True
         except Exception as e:
             debug.printMessage(debug.LEVEL_WARNING, f"Error setting speak widget mnemonic: {e}", True)
@@ -1171,13 +1172,13 @@ class SpeechAndVerbosityManager:
     @dbus_service.getter
     def get_speak_tutorial_messages(self) -> bool:
         """Returns whether tutorial messages are spoken."""
-        return _settings_manager.getSetting('enableTutorialMessages')
+        return cthulhu.cthulhuApp.settingsManager.getSetting('enableTutorialMessages')
 
     @dbus_service.setter
     def set_speak_tutorial_messages(self, value: bool) -> bool:
         """Sets whether tutorial messages are spoken."""
         try:
-            _settings_manager.setSetting('enableTutorialMessages', value)
+            cthulhu.cthulhuApp.settingsManager.setSetting('enableTutorialMessages', value)
             return True
         except Exception as e:
             debug.printMessage(debug.LEVEL_WARNING, f"Error setting speak tutorial messages: {e}", True)
@@ -1186,13 +1187,13 @@ class SpeechAndVerbosityManager:
     @dbus_service.getter
     def get_insert_pauses_between_utterances(self) -> bool:
         """Returns whether pauses are inserted between utterances, e.g. between name and role."""
-        return _settings_manager.getSetting('enablePauseBreaks')
+        return cthulhu.cthulhuApp.settingsManager.getSetting('enablePauseBreaks')
 
     @dbus_service.setter
     def set_insert_pauses_between_utterances(self, value: bool) -> bool:
         """Sets whether pauses are inserted between utterances, e.g. between name and role."""
         try:
-            _settings_manager.setSetting('enablePauseBreaks', value)
+            cthulhu.cthulhuApp.settingsManager.setSetting('enablePauseBreaks', value)
             return True
         except Exception as e:
             debug.printMessage(debug.LEVEL_WARNING, f"Error setting insert pauses: {e}", True)
@@ -1201,13 +1202,13 @@ class SpeechAndVerbosityManager:
     @dbus_service.getter
     def get_repeated_character_limit(self) -> int:
         """Returns the count at which repeated, non-alphanumeric symbols will be described."""
-        return _settings_manager.getSetting('repeatCharacterLimit')
+        return cthulhu.cthulhuApp.settingsManager.getSetting('repeatCharacterLimit')
 
     @dbus_service.setter
     def set_repeated_character_limit(self, value: int) -> bool:
         """Sets the count at which repeated, non-alphanumeric symbols will be described."""
         try:
-            _settings_manager.setSetting('repeatCharacterLimit', value)
+            cthulhu.cthulhuApp.settingsManager.setSetting('repeatCharacterLimit', value)
             return True
         except Exception as e:
             debug.printMessage(debug.LEVEL_WARNING, f"Error setting repeated character limit: {e}", True)
@@ -1216,13 +1217,13 @@ class SpeechAndVerbosityManager:
     @dbus_service.getter
     def get_use_pronunciation_dictionary(self) -> bool:
         """Returns whether the user's pronunciation dictionary should be applied."""
-        return _settings_manager.getSetting('usePronunciationDictionary')
+        return cthulhu.cthulhuApp.settingsManager.getSetting('usePronunciationDictionary')
 
     @dbus_service.setter
     def set_use_pronunciation_dictionary(self, value: bool) -> bool:
         """Sets whether the user's pronunciation dictionary should be applied."""
         try:
-            _settings_manager.setSetting('usePronunciationDictionary', value)
+            cthulhu.cthulhuApp.settingsManager.setSetting('usePronunciationDictionary', value)
             return True
         except Exception as e:
             debug.printMessage(debug.LEVEL_WARNING, f"Error setting use pronunciation dictionary: {e}", True)
@@ -1231,13 +1232,13 @@ class SpeechAndVerbosityManager:
     @dbus_service.getter
     def get_messages_are_detailed(self) -> bool:
         """Returns whether informative messages will be detailed or brief."""
-        return _settings_manager.getSetting('messagesAreDetailed')
+        return cthulhu.cthulhuApp.settingsManager.getSetting('messagesAreDetailed')
 
     @dbus_service.setter
     def set_messages_are_detailed(self, value: bool) -> bool:
         """Sets whether informative messages will be detailed or brief."""
         try:
-            _settings_manager.setSetting('messagesAreDetailed', value)
+            cthulhu.cthulhuApp.settingsManager.setSetting('messagesAreDetailed', value)
             return True
         except Exception as e:
             debug.printMessage(debug.LEVEL_WARNING, f"Error setting messages are detailed: {e}", True)
@@ -1246,13 +1247,13 @@ class SpeechAndVerbosityManager:
     @dbus_service.getter
     def get_speak_indentation_only_if_changed(self) -> bool:
         """Returns whether indentation will be announced only if it has changed."""
-        return _settings_manager.getSetting('speakIndentationOnlyIfChanged')
+        return cthulhu.cthulhuApp.settingsManager.getSetting('speakIndentationOnlyIfChanged')
 
     @dbus_service.setter
     def set_speak_indentation_only_if_changed(self, value: bool) -> bool:
         """Sets whether indentation will be announced only if it has changed."""
         try:
-            _settings_manager.setSetting('speakIndentationOnlyIfChanged', value)
+            cthulhu.cthulhuApp.settingsManager.setSetting('speakIndentationOnlyIfChanged', value)
             return True
         except Exception as e:
             debug.printMessage(debug.LEVEL_WARNING, f"Error setting speak indentation only if changed: {e}", True)
@@ -1265,13 +1266,13 @@ class SpeechAndVerbosityManager:
     @dbus_service.getter
     def get_speak_blank_lines(self) -> bool:
         """Returns whether blank lines will be spoken."""
-        return _settings_manager.getSetting('speakBlankLines')
+        return cthulhu.cthulhuApp.settingsManager.getSetting('speakBlankLines')
 
     @dbus_service.setter
     def set_speak_blank_lines(self, value: bool) -> bool:
         """Sets whether blank lines will be spoken."""
         try:
-            _settings_manager.setSetting('speakBlankLines', value)
+            cthulhu.cthulhuApp.settingsManager.setSetting('speakBlankLines', value)
             return True
         except Exception as e:
             debug.printMessage(debug.LEVEL_WARNING, f"Error setting speak blank lines: {e}", True)
@@ -1280,13 +1281,13 @@ class SpeechAndVerbosityManager:
     @dbus_service.getter
     def get_speak_row_in_gui_table(self) -> bool:
         """Returns whether Up/Down in GUI tables speaks the row or just the cell."""
-        return _settings_manager.getSetting('readFullRowInGUITable')
+        return cthulhu.cthulhuApp.settingsManager.getSetting('readFullRowInGUITable')
 
     @dbus_service.setter
     def set_speak_row_in_gui_table(self, value: bool) -> bool:
         """Sets whether Up/Down in GUI tables speaks the row or just the cell."""
         try:
-            _settings_manager.setSetting('readFullRowInGUITable', value)
+            cthulhu.cthulhuApp.settingsManager.setSetting('readFullRowInGUITable', value)
             return True
         except Exception as e:
             debug.printMessage(debug.LEVEL_WARNING, f"Error setting speak row in GUI table: {e}", True)
@@ -1295,13 +1296,13 @@ class SpeechAndVerbosityManager:
     @dbus_service.getter
     def get_speak_row_in_document_table(self) -> bool:
         """Returns whether Up/Down in text-document tables speaks the row or just the cell."""
-        return _settings_manager.getSetting('readFullRowInDocumentTable')
+        return cthulhu.cthulhuApp.settingsManager.getSetting('readFullRowInDocumentTable')
 
     @dbus_service.setter
     def set_speak_row_in_document_table(self, value: bool) -> bool:
         """Sets whether Up/Down in text-document tables speaks the row or just the cell."""
         try:
-            _settings_manager.setSetting('readFullRowInDocumentTable', value)
+            cthulhu.cthulhuApp.settingsManager.setSetting('readFullRowInDocumentTable', value)
             return True
         except Exception as e:
             debug.printMessage(debug.LEVEL_WARNING, f"Error setting speak row in document table: {e}", True)
@@ -1310,13 +1311,13 @@ class SpeechAndVerbosityManager:
     @dbus_service.getter
     def get_speak_row_in_spreadsheet(self) -> bool:
         """Returns whether Up/Down in spreadsheets speaks the row or just the cell."""
-        return _settings_manager.getSetting('readFullRowInSpreadSheet')
+        return cthulhu.cthulhuApp.settingsManager.getSetting('readFullRowInSpreadSheet')
 
     @dbus_service.setter
     def set_speak_row_in_spreadsheet(self, value: bool) -> bool:
         """Sets whether Up/Down in spreadsheets speaks the row or just the cell."""
         try:
-            _settings_manager.setSetting('readFullRowInSpreadSheet', value)
+            cthulhu.cthulhuApp.settingsManager.setSetting('readFullRowInSpreadSheet', value)
             return True
         except Exception as e:
             debug.printMessage(debug.LEVEL_WARNING, f"Error setting speak row in spreadsheet: {e}", True)
@@ -1325,13 +1326,13 @@ class SpeechAndVerbosityManager:
     @dbus_service.getter
     def get_announce_cell_span(self) -> bool:
         """Returns whether cell spans are announced when greater than 1."""
-        return _settings_manager.getSetting('speakCellSpan')
+        return cthulhu.cthulhuApp.settingsManager.getSetting('speakCellSpan')
 
     @dbus_service.setter
     def set_announce_cell_span(self, value: bool) -> bool:
         """Sets whether cell spans are announced when greater than 1."""
         try:
-            _settings_manager.setSetting('speakCellSpan', value)
+            cthulhu.cthulhuApp.settingsManager.setSetting('speakCellSpan', value)
             return True
         except Exception as e:
             debug.printMessage(debug.LEVEL_WARNING, f"Error setting announce cell span: {e}", True)
@@ -1340,13 +1341,13 @@ class SpeechAndVerbosityManager:
     @dbus_service.getter
     def get_announce_cell_coordinates(self) -> bool:
         """Returns whether (non-spreadsheet) cell coordinates are announced."""
-        return _settings_manager.getSetting('speakCellCoordinates')
+        return cthulhu.cthulhuApp.settingsManager.getSetting('speakCellCoordinates')
 
     @dbus_service.setter
     def set_announce_cell_coordinates(self, value: bool) -> bool:
         """Sets whether (non-spreadsheet) cell coordinates are announced."""
         try:
-            _settings_manager.setSetting('speakCellCoordinates', value)
+            cthulhu.cthulhuApp.settingsManager.setSetting('speakCellCoordinates', value)
             return True
         except Exception as e:
             debug.printMessage(debug.LEVEL_WARNING, f"Error setting announce cell coordinates: {e}", True)
@@ -1355,13 +1356,13 @@ class SpeechAndVerbosityManager:
     @dbus_service.getter
     def get_announce_spreadsheet_cell_coordinates(self) -> bool:
         """Returns whether spreadsheet cell coordinates are announced."""
-        return _settings_manager.getSetting('speakSpreadsheetCoordinates')
+        return cthulhu.cthulhuApp.settingsManager.getSetting('speakSpreadsheetCoordinates')
 
     @dbus_service.setter
     def set_announce_spreadsheet_cell_coordinates(self, value: bool) -> bool:
         """Sets whether spreadsheet cell coordinates are announced."""
         try:
-            _settings_manager.setSetting('speakSpreadsheetCoordinates', value)
+            cthulhu.cthulhuApp.settingsManager.setSetting('speakSpreadsheetCoordinates', value)
             return True
         except Exception as e:
             debug.printMessage(debug.LEVEL_WARNING, f"Error setting announce spreadsheet cell coordinates: {e}", True)
@@ -1370,13 +1371,13 @@ class SpeechAndVerbosityManager:
     @dbus_service.getter
     def get_always_announce_selected_range_in_spreadsheet(self) -> bool:
         """Returns whether the selected range in spreadsheets is always announced."""
-        return _settings_manager.getSetting('alwaysSpeakSelectedSpreadsheetRange')
+        return cthulhu.cthulhuApp.settingsManager.getSetting('alwaysSpeakSelectedSpreadsheetRange')
 
     @dbus_service.setter
     def set_always_announce_selected_range_in_spreadsheet(self, value: bool) -> bool:
         """Sets whether the selected range in spreadsheets is always announced."""
         try:
-            _settings_manager.setSetting('alwaysSpeakSelectedSpreadsheetRange', value)
+            cthulhu.cthulhuApp.settingsManager.setSetting('alwaysSpeakSelectedSpreadsheetRange', value)
             return True
         except Exception as e:
             debug.printMessage(debug.LEVEL_WARNING, f"Error setting always announce selected range: {e}", True)
@@ -1385,13 +1386,13 @@ class SpeechAndVerbosityManager:
     @dbus_service.getter
     def get_announce_cell_headers(self) -> bool:
         """Returns whether cell headers are announced."""
-        return _settings_manager.getSetting('speakCellHeaders')
+        return cthulhu.cthulhuApp.settingsManager.getSetting('speakCellHeaders')
 
     @dbus_service.setter
     def set_announce_cell_headers(self, value: bool) -> bool:
         """Sets whether cell headers are announced."""
         try:
-            _settings_manager.setSetting('speakCellHeaders', value)
+            cthulhu.cthulhuApp.settingsManager.setSetting('speakCellHeaders', value)
             return True
         except Exception as e:
             debug.printMessage(debug.LEVEL_WARNING, f"Error setting announce cell headers: {e}", True)
@@ -1404,13 +1405,13 @@ class SpeechAndVerbosityManager:
     @dbus_service.getter
     def get_announce_blockquote(self) -> bool:
         """Returns whether blockquotes are announced when entered."""
-        return _settings_manager.getSetting('speakContextBlockquote')
+        return cthulhu.cthulhuApp.settingsManager.getSetting('speakContextBlockquote')
 
     @dbus_service.setter
     def set_announce_blockquote(self, value: bool) -> bool:
         """Sets whether blockquotes are announced when entered."""
         try:
-            _settings_manager.setSetting('speakContextBlockquote', value)
+            cthulhu.cthulhuApp.settingsManager.setSetting('speakContextBlockquote', value)
             return True
         except Exception as e:
             debug.printMessage(debug.LEVEL_WARNING, f"Error setting announce blockquote: {e}", True)
@@ -1419,13 +1420,13 @@ class SpeechAndVerbosityManager:
     @dbus_service.getter
     def get_announce_form(self) -> bool:
         """Returns whether non-landmark forms are announced when entered."""
-        return _settings_manager.getSetting('speakContextNonLandmarkForm')
+        return cthulhu.cthulhuApp.settingsManager.getSetting('speakContextNonLandmarkForm')
 
     @dbus_service.setter
     def set_announce_form(self, value: bool) -> bool:
         """Sets whether non-landmark forms are announced when entered."""
         try:
-            _settings_manager.setSetting('speakContextNonLandmarkForm', value)
+            cthulhu.cthulhuApp.settingsManager.setSetting('speakContextNonLandmarkForm', value)
             return True
         except Exception as e:
             debug.printMessage(debug.LEVEL_WARNING, f"Error setting announce form: {e}", True)
@@ -1434,13 +1435,13 @@ class SpeechAndVerbosityManager:
     @dbus_service.getter
     def get_announce_grouping(self) -> bool:
         """Returns whether groupings are announced when entered."""
-        return _settings_manager.getSetting('speakContextPanel')
+        return cthulhu.cthulhuApp.settingsManager.getSetting('speakContextPanel')
 
     @dbus_service.setter
     def set_announce_grouping(self, value: bool) -> bool:
         """Sets whether groupings are announced when entered."""
         try:
-            _settings_manager.setSetting('speakContextPanel', value)
+            cthulhu.cthulhuApp.settingsManager.setSetting('speakContextPanel', value)
             return True
         except Exception as e:
             debug.printMessage(debug.LEVEL_WARNING, f"Error setting announce grouping: {e}", True)
@@ -1449,13 +1450,13 @@ class SpeechAndVerbosityManager:
     @dbus_service.getter
     def get_announce_landmark(self) -> bool:
         """Returns whether landmarks are announced when entered."""
-        return _settings_manager.getSetting('speakContextLandmark')
+        return cthulhu.cthulhuApp.settingsManager.getSetting('speakContextLandmark')
 
     @dbus_service.setter
     def set_announce_landmark(self, value: bool) -> bool:
         """Sets whether landmarks are announced when entered."""
         try:
-            _settings_manager.setSetting('speakContextLandmark', value)
+            cthulhu.cthulhuApp.settingsManager.setSetting('speakContextLandmark', value)
             return True
         except Exception as e:
             debug.printMessage(debug.LEVEL_WARNING, f"Error setting announce landmark: {e}", True)
@@ -1464,13 +1465,13 @@ class SpeechAndVerbosityManager:
     @dbus_service.getter
     def get_announce_list(self) -> bool:
         """Returns whether lists are announced when entered."""
-        return _settings_manager.getSetting('speakContextList')
+        return cthulhu.cthulhuApp.settingsManager.getSetting('speakContextList')
 
     @dbus_service.setter
     def set_announce_list(self, value: bool) -> bool:
         """Sets whether lists are announced when entered."""
         try:
-            _settings_manager.setSetting('speakContextList', value)
+            cthulhu.cthulhuApp.settingsManager.setSetting('speakContextList', value)
             return True
         except Exception as e:
             debug.printMessage(debug.LEVEL_WARNING, f"Error setting announce list: {e}", True)
@@ -1479,13 +1480,13 @@ class SpeechAndVerbosityManager:
     @dbus_service.getter
     def get_announce_table(self) -> bool:
         """Returns whether tables are announced when entered."""
-        return _settings_manager.getSetting('speakContextTable')
+        return cthulhu.cthulhuApp.settingsManager.getSetting('speakContextTable')
 
     @dbus_service.setter
     def set_announce_table(self, value: bool) -> bool:
         """Sets whether tables are announced when entered."""
         try:
-            _settings_manager.setSetting('speakContextTable', value)
+            cthulhu.cthulhuApp.settingsManager.setSetting('speakContextTable', value)
             return True
         except Exception as e:
             debug.printMessage(debug.LEVEL_WARNING, f"Error setting announce table: {e}", True)
@@ -1494,13 +1495,13 @@ class SpeechAndVerbosityManager:
     @dbus_service.getter
     def get_use_color_names(self) -> bool:
         """Returns whether colors are announced by name or as RGB values."""
-        return _settings_manager.getSetting('useColorNames')
+        return cthulhu.cthulhuApp.settingsManager.getSetting('useColorNames')
 
     @dbus_service.setter
     def set_use_color_names(self, value: bool) -> bool:
         """Sets whether colors are announced by name or as RGB values."""
         try:
-            _settings_manager.setSetting('useColorNames', value)
+            cthulhu.cthulhuApp.settingsManager.setSetting('useColorNames', value)
             return True
         except Exception as e:
             debug.printMessage(debug.LEVEL_WARNING, f"Error setting use color names: {e}", True)
@@ -1559,7 +1560,7 @@ class SpeechAndVerbosityManager:
     def set_speech_is_enabled(self, value: bool) -> bool:
         """Sets whether the speech server is enabled. See also is-muted."""
         try:
-            _settings_manager.setSetting('enableSpeech', value)
+            cthulhu.cthulhuApp.settingsManager.setSetting('enableSpeech', value)
             if value:
                 self.start_speech()
             else:
@@ -1572,7 +1573,7 @@ class SpeechAndVerbosityManager:
     @dbus_service.getter
     def get_speech_is_enabled(self) -> bool:
         """Returns whether the speech server is enabled. See also is-muted."""
-        return _settings_manager.getSetting('enableSpeech')
+        return cthulhu.cthulhuApp.settingsManager.getSetting('enableSpeech')
 
     @dbus_service.command
     def decrease_rate(self, script=None, event=None):
@@ -1723,7 +1724,7 @@ class SpeechAndVerbosityManager:
     def cycle_capitalization_style(self, script=None, event=None):
         """Cycle through the speech-dispatcher capitalization styles."""
 
-        current_style = _settings_manager.getSetting('capitalizationStyle')
+        current_style = cthulhu.cthulhuApp.settingsManager.getSetting('capitalizationStyle')
         if current_style == settings.CAPITALIZATION_STYLE_NONE:
             new_style = settings.CAPITALIZATION_STYLE_SPELL
             full = messages.CAPITALIZATION_SPELL_FULL
@@ -1737,7 +1738,7 @@ class SpeechAndVerbosityManager:
             full = messages.CAPITALIZATION_NONE_FULL
             brief = messages.CAPITALIZATION_NONE_BRIEF
 
-        _settings_manager.setSetting('capitalizationStyle', new_style)
+        cthulhu.cthulhuApp.settingsManager.setSetting('capitalizationStyle', new_style)
         if script:
             script.presentMessage(full, brief)
         self.update_capitalization_style()
@@ -1747,7 +1748,7 @@ class SpeechAndVerbosityManager:
     def cycle_punctuation_level(self, script=None, event=None):
         """Cycle through the punctuation levels for speech."""
 
-        current_level = _settings_manager.getSetting('verbalizePunctuationStyle')
+        current_level = cthulhu.cthulhuApp.settingsManager.getSetting('verbalizePunctuationStyle')
         if current_level == settings.PUNCTUATION_STYLE_NONE:
             new_level = settings.PUNCTUATION_STYLE_SOME
             full = messages.PUNCTUATION_SOME_FULL
@@ -1765,7 +1766,7 @@ class SpeechAndVerbosityManager:
             full = messages.PUNCTUATION_NONE_FULL
             brief = messages.PUNCTUATION_NONE_BRIEF
 
-        _settings_manager.setSetting('verbalizePunctuationStyle', new_level)
+        cthulhu.cthulhuApp.settingsManager.setSetting('verbalizePunctuationStyle', new_level)
         if script:
             script.presentMessage(full, brief)
         self.update_punctuation_level()
@@ -1775,9 +1776,9 @@ class SpeechAndVerbosityManager:
     def cycle_key_echo(self, script=None, event=None):
         """Cycle through the key echo levels."""
         (new_key, new_word, new_sentence) = (False, False, False)
-        key = _settings_manager.getSetting('enableKeyEcho')
-        word = _settings_manager.getSetting('enableEchoByWord')
-        sentence = _settings_manager.getSetting('enableEchoBySentence')
+        key = cthulhu.cthulhuApp.settingsManager.getSetting('enableKeyEcho')
+        word = cthulhu.cthulhuApp.settingsManager.getSetting('enableEchoByWord')
+        sentence = cthulhu.cthulhuApp.settingsManager.getSetting('enableEchoBySentence')
 
         if (key, word, sentence) == (False, False, False):
             (new_key, new_word, new_sentence) = (True, False, False)
@@ -1804,9 +1805,9 @@ class SpeechAndVerbosityManager:
             full = messages.KEY_ECHO_NONE_FULL
             brief = messages.KEY_ECHO_NONE_BRIEF
 
-        _settings_manager.setSetting('enableKeyEcho', new_key)
-        _settings_manager.setSetting('enableEchoByWord', new_word)
-        _settings_manager.setSetting('enableEchoBySentence', new_sentence)
+        cthulhu.cthulhuApp.settingsManager.setSetting('enableKeyEcho', new_key)
+        cthulhu.cthulhuApp.settingsManager.setSetting('enableEchoByWord', new_word)
+        cthulhu.cthulhuApp.settingsManager.setSetting('enableEchoBySentence', new_sentence)
         if script:
             script.presentMessage(full, brief)
         return True
@@ -1815,7 +1816,7 @@ class SpeechAndVerbosityManager:
     def change_number_style(self, script=None, event=None):
         """Changes spoken number style between digits and words."""
 
-        speak_digits = _settings_manager.getSetting('speakNumbersAsDigits')
+        speak_digits = cthulhu.cthulhuApp.settingsManager.getSetting('speakNumbersAsDigits')
         if speak_digits:
             brief = messages.NUMBER_STYLE_WORDS_BRIEF
             full = messages.NUMBER_STYLE_WORDS_FULL
@@ -1823,7 +1824,7 @@ class SpeechAndVerbosityManager:
             brief = messages.NUMBER_STYLE_DIGITS_BRIEF
             full = messages.NUMBER_STYLE_DIGITS_FULL
 
-        _settings_manager.setSetting('speakNumbersAsDigits', not speak_digits)
+        cthulhu.cthulhuApp.settingsManager.setSetting('speakNumbersAsDigits', not speak_digits)
         if script:
             script.presentMessage(full, brief)
         return True
@@ -1833,39 +1834,39 @@ class SpeechAndVerbosityManager:
         """Toggles speech."""
 
         script.presentationInterrupt()
-        if _settings_manager.getSetting('silenceSpeech'):
-            _settings_manager.setSetting('silenceSpeech', False)
+        if self.app.getSettingsManager().getSetting('silenceSpeech'):
+            self.app.getSettingsManager().setSetting('silenceSpeech', False)
             script.presentMessage(messages.SPEECH_ENABLED)
-        elif not _settings_manager.getSetting('enableSpeech'):
-            _settings_manager.setSetting('enableSpeech', True)
+        elif not self.app.getSettingsManager().getSetting('enableSpeech'):
+            self.app.getSettingsManager().setSetting('enableSpeech', True)
             speech.init()
             script.presentMessage(messages.SPEECH_ENABLED)
         else:
             script.presentMessage(messages.SPEECH_DISABLED)
-            _settings_manager.setSetting('silenceSpeech', True)
+            self.app.getSettingsManager().setSetting('silenceSpeech', True)
         return True
 
     @dbus_service.command
     def toggle_verbosity(self, script, event=None):
         """Toggles speech verbosity level between verbose and brief."""
 
-        value = _settings_manager.getSetting('speechVerbosityLevel')
+        value = self.app.getSettingsManager().getSetting('speechVerbosityLevel')
         if value == settings.VERBOSITY_LEVEL_BRIEF:
             script.presentMessage(messages.SPEECH_VERBOSITY_VERBOSE)
-            _settings_manager.setSetting('speechVerbosityLevel', settings.VERBOSITY_LEVEL_VERBOSE)
+            self.app.getSettingsManager().setSetting('speechVerbosityLevel', settings.VERBOSITY_LEVEL_VERBOSE)
         else:
             script.presentMessage(messages.SPEECH_VERBOSITY_BRIEF)
-            _settings_manager.setSetting('speechVerbosityLevel', settings.VERBOSITY_LEVEL_BRIEF)
+            self.app.getSettingsManager().setSetting('speechVerbosityLevel', settings.VERBOSITY_LEVEL_BRIEF)
         return True
 
     @dbus_service.command
     def toggle_indentation_and_justification(self, script=None, event=None):
         """Toggles the speaking of indentation and justification."""
 
-        value = _settings_manager.getSetting('enableSpeechIndentation')
-        _settings_manager.setSetting('enableSpeechIndentation', not value)
+        value = self.app.getSettingsManager().getSetting('enableSpeechIndentation')
+        self.app.getSettingsManager().setSetting('enableSpeechIndentation', not value)
         self._sync_indentation_presentation_mode(not value)
-        if _settings_manager.getSetting('enableSpeechIndentation'):
+        if self.app.getSettingsManager().getSetting('enableSpeechIndentation'):
             full = messages.INDENTATION_JUSTIFICATION_ON_FULL
             brief = messages.INDENTATION_JUSTIFICATION_ON_BRIEF
         else:
@@ -1894,8 +1895,8 @@ class SpeechAndVerbosityManager:
         else:
             setting_name = 'readFullRowInDocumentTable'
 
-        speak_row = _settings_manager.getSetting(setting_name)
-        _settings_manager.setSetting(setting_name, not speak_row)
+        speak_row = cthulhu.cthulhuApp.settingsManager.getSetting(setting_name)
+        cthulhu.cthulhuApp.settingsManager.setSetting(setting_name, not speak_row)
 
         if not speak_row:
             msg = messages.TABLE_MODE_ROW
@@ -1908,8 +1909,9 @@ class SpeechAndVerbosityManager:
 _manager = None
 def getManager():
     """Returns the Speech and Verbosity Manager"""
-    
+
     global _manager
     if _manager is None:
-        _manager = SpeechAndVerbosityManager()
+        from . import cthulhu
+        _manager = SpeechAndVerbosityManager(cthulhu.cthulhuApp)
     return _manager

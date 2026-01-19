@@ -109,13 +109,14 @@ class AXUtilities:
             AXTable.clear_cache_now(reason)
 
     @staticmethod
-    def can_be_active_window(window: Atspi.Accessible) -> bool:
+    def can_be_active_window(window: Atspi.Accessible, clear_cache: bool = True) -> bool:
         """Returns True if window can be the active window based on its state."""
 
         if window is None:
             return False
 
-        AXObject.clear_cache(window, False, "Checking if window can be the active window")
+        if clear_cache:
+            AXObject.clear_cache(window, False, "Checking if window can be the active window")
         app = AXUtilitiesApplication.get_application(window)
         tokens = ["AXUtilities:", window, "from", app]
 
@@ -126,6 +127,11 @@ class AXUtilities:
 
         if not AXUtilitiesState.is_showing(window):
             tokens.append("lacks showing state")
+            debug.print_tokens(debug.LEVEL_INFO, tokens, True)
+            return False
+
+        if not AXUtilitiesState.is_visible(window):
+            tokens.append("lacks visible state")
             debug.print_tokens(debug.LEVEL_INFO, tokens, True)
             return False
 
@@ -174,35 +180,27 @@ class AXUtilities:
         tokens = ["AXUtilities: These windows all claim to be active:", candidates]
         debug.print_tokens(debug.LEVEL_INFO, tokens, True)
 
-        # Some electron apps running in the background claim to be active even when they
-        # are not. These are the ones we know about. We can add others as we go.
-        suspect_apps = ["slack",
-                        "discord",
-                        "outline-client",
-                        "whatsapp-desktop-linux"]
-        filtered = []
+        focused_candidates = []
         for frame in candidates:
-            if AXObject.get_name(AXUtilitiesApplication.get_application(frame)) in suspect_apps:
-                tokens = ["AXUtilities: Suspecting", frame, "is a non-active Electron app"]
-                debug.print_tokens(debug.LEVEL_INFO, tokens, True)
-            else:
-                filtered.append(frame)
+            if AXUtilitiesState.is_focused(frame):
+                focused_candidates.append(frame)
+                continue
+            focused = AXUtilities.get_focused_object(frame)
+            if focused is not None:
+                focused_candidates.append(frame)
 
-        if len(filtered) == 1:
-            tokens = ["AXUtilities: Active window is believed to be", filtered[0]]
+        if len(focused_candidates) == 1:
+            tokens = ["AXUtilities: Active window has focus:", focused_candidates[0]]
             debug.print_tokens(debug.LEVEL_INFO, tokens, True)
-            return filtered[0]
+            return focused_candidates[0]
 
-        guess: Optional[Atspi.Accessible] = None
-        if filtered:
-            tokens = ["AXUtilities: Still have multiple active windows:", filtered]
+        if not focused_candidates and len(candidates) > 1:
+            tokens = ["AXUtilities: No focused active window found"]
             debug.print_tokens(debug.LEVEL_INFO, tokens, True)
-            guess = filtered[0]
+            return None
 
-        if guess is not None:
-            tokens = ["AXUtilities: Returning", guess, "as active window"]
-        else:
-            tokens = ["AXUtilities: No active window found"]
+        guess = focused_candidates[0] if focused_candidates else candidates[0]
+        tokens = ["AXUtilities: Returning", guess, "as active window"]
         debug.print_tokens(debug.LEVEL_INFO, tokens, True)
         return guess
 
@@ -811,11 +809,13 @@ class AXUtilities:
     @staticmethod
     def is_on_screen(
         obj: Atspi.Accessible,
-        bounding_box: Optional[Atspi.Rect] = None
+        bounding_box: Optional[Atspi.Rect] = None,
+        clear_cache: bool = True
     ) -> bool:
         """Returns true if obj should be treated as being on screen."""
 
-        AXObject.clear_cache(obj, False, "Updating to check if object is on screen.")
+        if clear_cache:
+            AXObject.clear_cache(obj, False, "Updating to check if object is on screen.")
 
         tokens = ["AXUtilities: Checking if", obj, "is showing and visible...."]
         debug.print_tokens(debug.LEVEL_INFO, tokens, True)
@@ -836,7 +836,7 @@ class AXUtilities:
         tokens = ["AXUtilities:", obj, "is not hidden. Checking size and rect..."]
         debug.print_tokens(debug.LEVEL_INFO, tokens, True)
 
-        if AXComponent.has_no_size_or_invalid_rect(obj):
+        if AXComponent.has_no_size_or_invalid_rect(obj, clear_cache=clear_cache):
             tokens = ["AXUtilities: Rect of", obj, "is unhelpful. Treating as on screen."]
             debug.print_tokens(debug.LEVEL_INFO, tokens, True)
             return True
@@ -975,6 +975,8 @@ class AXUtilities:
         debug.print_tokens(debug.LEVEL_INFO, tokens, True)
         return result
 
+# Dynamically expose helper methods for compatibility with older callers.
+# Keep side effects explicit in the underlying helpers (e.g., clear_cache flags).
 for method_name, method in inspect.getmembers(AXUtilitiesApplication, predicate=inspect.isfunction):
     setattr(AXUtilities, method_name, method)
 

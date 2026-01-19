@@ -42,7 +42,7 @@ import cthulhu.settings_manager as settings_manager
 from cthulhu.ax_object import AXObject
 from cthulhu.ax_utilities import AXUtilities
 
-_settingsManager = settings_manager.getManager()
+_settingsManager = None  # Removed - use cthulhuApp.settingsManager
 
 class BrailleGenerator(braille_generator.BrailleGenerator):
 

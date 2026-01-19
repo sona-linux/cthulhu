@@ -60,10 +60,26 @@ from .ax_object import AXObject
 from .ax_hypertext import AXHypertext
 from .cthulhu_platform import tablesdir
 
-_logger = logger.getLogger()
-log = _logger.newLog("braille")
+# Lazy initialization to avoid circular imports
+_logger = None
+log = None
 _monitor = None
-_settingsManager = settings_manager.getManager()
+_settingsManager = None
+
+def _ensureLogger():
+    """Ensure logger is initialized."""
+    global _logger, log
+    if _logger is None:
+        from . import cthulhu
+        _logger = cthulhu.cthulhuApp.logger
+        log = _logger.newLog("braille")
+
+def _ensureSettingsManager():
+    """Ensure settings manager is initialized."""
+    global _settingsManager
+    if _settingsManager is None:
+        from . import cthulhu
+        _settingsManager = cthulhu.cthulhuApp.settingsManager
 
 try:
     msg = "BRAILLE: About to import brlapi."
@@ -1223,6 +1239,8 @@ def disableBraille():
     """Hand off control to other screen readers, shutting down the BrlAPI
     connection if needed"""
 
+    _ensureSettingsManager()
+
     global idle
 
     tokens = ["BRAILLE: Disabling braille. BrlAPI running:", _brlAPIRunning]
@@ -1232,6 +1250,7 @@ def disableBraille():
         msg = "BRAILLE: BrlApi running and not idle."
         debug.printMessage(debug.LEVEL_INFO, msg, True)
 
+        _ensureSettingsManager()
         if not _idleBraille() and not _settingsManager.getSetting('enableBraille'):
             # BrlAPI before 0.8 and we really want to shut down
             msg = "BRAILLE: could not go idle, completely shut down"
@@ -1240,6 +1259,8 @@ def disableBraille():
 
 def checkBrailleSetting():
     """Disable Braille if it got disabled in the preferences"""
+
+    _ensureSettingsManager()
 
     msg = "BRAILLE: Checking braille setting."
     debug.printMessage(debug.LEVEL_INFO, msg, True)
@@ -1271,6 +1292,9 @@ def refresh(panToCursor=True, targetCursorCell=0, getLinkMask=True, stopFlash=Tr
 
     # TODO - JD: Split this work out into smaller methods.
 
+    _ensureLogger()
+    _ensureSettingsManager()
+
     global endIsShowing
     global beginningIsShowing
     global cursorCell
@@ -1284,6 +1308,7 @@ def refresh(panToCursor=True, targetCursorCell=0, getLinkMask=True, stopFlash=Tr
         killFlash(restoreSaved=False)
 
     # TODO - JD: This should be taken care of in cthulhu.py.
+    _ensureSettingsManager()
     if not _settingsManager.getSetting('enableBraille') \
        and not _settingsManager.getSetting('enableBrailleMonitor'):
         if _brlAPIRunning:
@@ -1433,6 +1458,7 @@ def refresh(panToCursor=True, targetCursorCell=0, getLinkMask=True, stopFlash=Tr
 
     submask += '\x00' * (len(substring) - len(submask))
 
+    _ensureSettingsManager()
     if _settingsManager.getSetting('enableBraille'):
         _enableBraille()
 

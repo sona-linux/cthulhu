@@ -32,6 +32,7 @@ import copy
 import time
 from gi.repository import GLib
 
+from . import cthulhu  # Need access to cthulhuApp
 from . import cmdnames
 from . import chnames
 from . import debug
@@ -45,7 +46,7 @@ from .ax_object import AXObject
 from .ax_text import AXText
 from .ax_utilities_relation import AXUtilitiesRelation
 
-_settingsManager = settings_manager.getManager()
+_settingsManager = None  # Removed - use cthulhu.cthulhuApp.settingsManager
 
 # define 'live' property types
 LIVE_OFF       = -1
@@ -310,7 +311,7 @@ class LiveRegionManager:
     def advancePoliteness(self, script, inputEvent):
         """Advance the politeness level of the given object"""
 
-        if not _settingsManager.getSetting('inferLiveRegions'):
+        if not cthulhu.cthulhuApp.settingsManager.getSetting('inferLiveRegions'):
             self._script.presentMessage(messages.LIVE_REGIONS_OFF)
             return
 
@@ -353,7 +354,7 @@ class LiveRegionManager:
         """Speak the given number cached message"""
 
         msgnum = int(inputEvent.event_string[1:])
-        if not _settingsManager.getSetting('inferLiveRegions'):
+        if not cthulhu.cthulhuApp.settingsManager.getSetting('inferLiveRegions'):
             self._script.presentMessage(messages.LIVE_REGIONS_OFF)
             return
 
@@ -366,7 +367,7 @@ class LiveRegionManager:
         """User toggle to set all live regions to LIVE_OFF or back to their
         original politeness."""
 
-        if not _settingsManager.getSetting('inferLiveRegions'):
+        if not cthulhu.cthulhuApp.settingsManager.getSetting('inferLiveRegions'):
             self._script.presentMessage(messages.LIVE_REGIONS_OFF)
             return
 
@@ -599,10 +600,10 @@ class LiveRegionManager:
             obj = AXObject.get_parent(obj)
 
     def toggleMonitoring(self, script, inputEvent):
-        if not _settingsManager.getSetting('inferLiveRegions'):
-            _settingsManager.setSetting('inferLiveRegions', True)
+        if not cthulhu.cthulhuApp.settingsManager.getSetting('inferLiveRegions'):
+            cthulhu.cthulhuApp.settingsManager.setSetting('inferLiveRegions', True)
             self._script.presentMessage(messages.LIVE_REGIONS_MONITORING_ON)
         else:
-            _settingsManager.setSetting('inferLiveRegions', False)
+            cthulhu.cthulhuApp.settingsManager.setSetting('inferLiveRegions', False)
             self.flushMessages()
             self._script.presentMessage(messages.LIVE_REGIONS_MONITORING_OFF)

@@ -36,7 +36,9 @@ from gi.repository import GLib
 import queue
 import threading
 import time
+from typing import Optional, Dict, List, Tuple, Any
 
+from . import cthulhu
 from . import debug
 from . import input_event
 from . import input_event_manager
@@ -46,28 +48,27 @@ from . import settings
 from .ax_object import AXObject
 from .ax_utilities import AXUtilities
 
-_scriptManager = script_manager.get_manager()
-
 class EventManager:
 
-    EMBEDDED_OBJECT_CHARACTER = '\ufffc'
+    EMBEDDED_OBJECT_CHARACTER: str = '\ufffc'
 
-    def __init__(self, asyncMode=True):
+    def __init__(self, app: Any, asyncMode: bool = True) -> None:  # app is CthulhuApp instance
         debug.printMessage(debug.LEVEL_INFO, 'EVENT MANAGER: Initializing', True)
         debug.printMessage(debug.LEVEL_INFO, f'EVENT MANAGER: Async Mode is {asyncMode}', True)
-        self._asyncMode = asyncMode
-        self._scriptListenerCounts = {}
-        self._active = False
-        self._enqueueCount = 0
-        self._dequeueCount = 0
-        self._cmdlineCache = {}
-        self._eventQueue     = queue.Queue(0)
-        self._gidleId        = 0
-        self._gidleLock      = threading.Lock()
-        self._gilSleepTime = 0.00001
-        self._synchronousToolkits = ['VCL']
-        self._eventsSuspended = False
-        self._listener = Atspi.EventListener.new(self._enqueue)
+        self.app: Any = app
+        self._asyncMode: bool = asyncMode
+        self._scriptListenerCounts: Dict[str, int] = {}
+        self._active: bool = False
+        self._enqueueCount: int = 0
+        self._dequeueCount: int = 0
+        self._cmdlineCache: Dict[int, str] = {}
+        self._eventQueue: queue.Queue = queue.Queue(0)
+        self._gidleId: int = 0
+        self._gidleLock: threading.Lock = threading.Lock()
+        self._gilSleepTime: float = 0.00001
+        self._synchronousToolkits: List[str] = ['VCL']
+        self._eventsSuspended: bool = False
+        self._listener: Atspi.EventListener = Atspi.EventListener.new(self._enqueue)
 
         # Note: These must match what the scripts registered for, otherwise
         # Atspi might segfault.
@@ -75,32 +76,59 @@ class EventManager:
         # Events we don't want to suspend include:
         # object:text-changed:insert - marco
         # object:property-change:accessible-name - gnome-shell issue #6925
-        self._suspendableEvents = ['object:children-changed:add',
-                                   'object:children-changed:remove',
-                                   'object:state-changed:sensitive',
-                                   'object:state-changed:showing',
-                                   'object:text-changed:delete']
-        self._eventsTriggeringSuspension = []
-        self._ignoredEvents = ['object:bounds-changed',
-                               'object:state-changed:defunct',
-                               'object:property-change:accessible-parent']
-        self._parentsOfDefunctDescendants = []
+        self._suspendableEvents: List[str] = ['object:children-changed:add',
+                                               'object:children-changed:remove',
+                                               'object:state-changed:sensitive',
+                                               'object:state-changed:showing',
+                                               'object:text-changed:delete']
+        self._eventsTriggeringSuspension: List[Any] = []  # List of events
+        self._ignoredEvents: List[str] = ['object:bounds-changed',
+                                           'object:state-changed:defunct',
+                                           'object:property-change:accessible-parent']
+        self._parentsOfDefunctDescendants: List[Any] = []  # List[Atspi.Accessible]
 
         cthulhu_state.device = None
-        self._keyHandlingActive = False
-        self._inputEventManager = None
+        self._keyHandlingActive: bool = False
+        self._inputEventManager: Optional[Any] = None  # Optional[InputEventManager]
 
         debug.printMessage(debug.LEVEL_INFO, 'Event manager initialized', True)
 
-    def activate(self):
+    def activate(self) -> None:
         """Called when this event manager is activated."""
 
         debug.printMessage(debug.LEVEL_INFO, 'EVENT MANAGER: Activating', True)
         self._activateKeyHandling()
         self._active = True
+        GLib.idle_add(self._sync_focus_on_startup)
         debug.printMessage(debug.LEVEL_INFO, 'EVENT MANAGER: Activated', True)
 
-    def _activateKeyHandling(self):
+    def _sync_focus_on_startup(self) -> bool:
+        """Initialize active window and focus when startup missed focus events."""
+
+        focus = cthulhu_state.locusOfFocus
+        if focus and not AXObject.is_dead(focus):
+            return False
+
+        window = cthulhu_state.activeWindow
+        if not AXUtilities.can_be_active_window(window, clear_cache=True):
+            window = AXUtilities.find_active_window()
+            if window is not None:
+                tokens = ["EVENT MANAGER: Setting initial active window to", window]
+                debug.printTokens(debug.LEVEL_INFO, tokens, True)
+                cthulhu.setActiveWindow(window, alsoSetLocusOfFocus=True, notifyScript=False)
+
+        if window is None:
+            return False
+
+        focused = AXUtilities.get_focused_object(window)
+        if focused is not None and focused != cthulhu_state.locusOfFocus:
+            cthulhu.setLocusOfFocus(None, focused, notifyScript=True, force=True)
+        elif cthulhu_state.locusOfFocus is None:
+            cthulhu.setLocusOfFocus(None, window, notifyScript=True, force=True)
+
+        return False
+
+    def _activateKeyHandling(self) -> None:
         """Activates keyboard handling using InputEventManager with Atspi.Device."""
 
         if self._keyHandlingActive:
@@ -113,7 +141,7 @@ class EventManager:
         self._keyHandlingActive = True
         debug.printMessage(debug.LEVEL_INFO, 'EVENT MANAGER: Keyboard handling activated', True)
 
-    def _deactivateKeyHandling(self):
+    def _deactivateKeyHandling(self) -> None:
         """Deactivates keyboard handling."""
 
         if not self._keyHandlingActive:
@@ -126,18 +154,7 @@ class EventManager:
         self._keyHandlingActive = False
         debug.printMessage(debug.LEVEL_INFO, 'EVENT MANAGER: Keyboard handling deactivated', True)
 
-    def setKeyHandling(self, enable):
-        """Enables or disables keyboard handling.
-
-        Arguments:
-        - enable: if True, activate keyboard handling; if False, deactivate.
-        """
-        if enable:
-            self._activateKeyHandling()
-        else:
-            self._deactivateKeyHandling()
-
-    def deactivate(self):
+    def deactivate(self) -> None:
         """Called when this event manager is deactivated."""
 
         debug.printMessage(debug.LEVEL_INFO, 'EVENT MANAGER: Deactivating', True)
@@ -147,23 +164,23 @@ class EventManager:
         self._deactivateKeyHandling()
         debug.printMessage(debug.LEVEL_INFO, 'EVENT MANAGER: Deactivated', True)
 
-    def ignoreEventTypes(self, eventTypeList):
+    def ignoreEventTypes(self, eventTypeList: List[str]) -> None:
         for eventType in eventTypeList:
             if eventType not in self._ignoredEvents:
                 self._ignoredEvents.append(eventType)
 
-    def unignoreEventTypes(self, eventTypeList):
+    def unignoreEventTypes(self, eventTypeList: List[str]) -> None:
         for eventType in eventTypeList:
             if eventType in self._ignoredEvents:
                 self._ignoredEvents.remove(eventType)
 
-    def _isDuplicateEvent(self, event):
+    def _isDuplicateEvent(self, event: Any) -> bool:  # event: Atspi.Event
         """Returns True if this event is already in the event queue."""
 
         if self._inFlood() and self._prioritizeDuringFlood(event):
             return False
 
-        def isSame(x):
+        def isSame(x: Any) -> bool:
             return x.type == event.type \
                 and x.source == event.source \
                 and x.detail1 == event.detail1 \
@@ -176,7 +193,7 @@ class EventManager:
 
         return False
 
-    def _getAppCmdline(self, app):
+    def _getAppCmdline(self, app: Any) -> str:  # app: Atspi.Accessible
         pid = AXObject.get_process_id(app)
         if pid == -1:
             return ""
@@ -187,7 +204,7 @@ class EventManager:
             self._cmdlineCache[pid] = cmdline
         return cmdline
 
-    def _isSteamApp(self, app):
+    def _isSteamApp(self, app: Any) -> bool:  # app: Atspi.Accessible
         name = AXObject.get_name(app)
         if not name:
             nameLower = ""
@@ -200,7 +217,7 @@ class EventManager:
         cmdline = self._getAppCmdline(app)
         return "steamwebhelper" in cmdline
 
-    def _isSteamNotificationEvent(self, event):
+    def _isSteamNotificationEvent(self, event: Any) -> bool:  # event: Atspi.Event
         for obj in (event.any_data, event.source):
             if not isinstance(obj, Atspi.Accessible):
                 continue
@@ -213,7 +230,7 @@ class EventManager:
 
         return False
 
-    def _ignore(self, event):
+    def _ignore(self, event: Any) -> bool:  # event: Atspi.Event
         """Returns True if this event should be ignored."""
 
         app = AXObject.get_application(event.source)
@@ -221,40 +238,44 @@ class EventManager:
         tokens = ["EVENT MANAGER:", event.type, "from", app]
         debug.printTokens(debug.LEVEL_INFO, tokens, True)
 
+        def _log_ignore(reason, message):
+            debug.print_log(debug.LEVEL_INFO, "EVENT MANAGER",
+                            f"Ignoring - {message}", reason, True)
+
+        def _log_allow(reason, message):
+            debug.print_log(debug.LEVEL_INFO, "EVENT MANAGER",
+                            f"Not ignoring - {message}", reason, True)
+
+        def _ignore_with_reason(reason, message):
+            _log_ignore(reason, message)
+            return True
+
+        def _allow_with_reason(reason, message):
+            _log_allow(reason, message)
+            return False
+
         if self._eventsSuspended:
             tokens = ["EVENT MANAGER: Suspended events:", ', '.join(self._suspendableEvents)]
             debug.printTokens(debug.LEVEL_INFO, tokens, True)
 
         if not self._active:
-            msg = 'EVENT MANAGER: Ignoring because event manager is not active'
-            debug.printMessage(debug.LEVEL_INFO, msg, True)
-            return True
+            return _ignore_with_reason("inactive", "event manager is not active")
 
         if list(filter(event.type.startswith, self._ignoredEvents)):
-            msg = 'EVENT MANAGER: Ignoring because event type is ignored'
-            debug.printMessage(debug.LEVEL_INFO, msg, True)
-            return True
+            return _ignore_with_reason("type-ignored", "event type is ignored")
 
         if AXObject.get_name(app) == 'gnome-shell':
             if event.type.startswith('object:children-changed:remove'):
-                msg = 'EVENT MANAGER: Ignoring event based on type and app'
-                debug.printMessage(debug.LEVEL_INFO, msg, True)
-                return True
+                return _ignore_with_reason("gnome-shell", "children-changed:remove")
 
         if event.type.startswith('window'):
-            msg = 'EVENT MANAGER: Not ignoring because event type is never ignored'
-            debug.printMessage(debug.LEVEL_INFO, msg, True)
-            return False
+            return _allow_with_reason("window-event", "event type is never ignored")
 
         if event.type.startswith('mouse:button'):
-            msg = 'EVENT MANAGER: Not ignoring because event type is never ignored'
-            debug.printMessage(debug.LEVEL_INFO, msg, True)
-            return False
+            return _allow_with_reason("mouse-event", "event type is never ignored")
 
         if self._isDuplicateEvent(event):
-            msg = 'EVENT MANAGER: Ignoring duplicate event'
-            debug.printMessage(debug.LEVEL_INFO, msg, True)
-            return True
+            return _ignore_with_reason("duplicate", "duplicate event")
 
         # Thunderbird spams us with these when a message list thread is expanded or collapsed.
         if event.type.endswith('system') \
@@ -262,40 +283,29 @@ class EventManager:
             if AXUtilities.is_table_related(event.source) \
               or AXUtilities.is_tree_related(event.source) \
               or AXUtilities.is_section(event.source):
-                msg = 'EVENT MANAGER: Ignoring system event based on role'
-                debug.printMessage(debug.LEVEL_INFO, msg, True)
-                return True
+                return _ignore_with_reason("thunderbird-system", "system event based on role")
 
         if self._inDeluge() and self._ignoreDuringDeluge(event):
-            msg = 'EVENT MANAGER: Ignoring event type due to deluge'
-            debug.printMessage(debug.LEVEL_INFO, msg, True)
-            return True
+            return _ignore_with_reason("deluge", "event type during deluge")
 
         script = cthulhu_state.activeScript
         if event.type.startswith('object:children-changed') \
            or event.type.startswith('object:state-changed:sensitive'):
             if not script:
-                msg = 'EVENT MANAGER: Ignoring because there is no active script'
-                debug.printMessage(debug.LEVEL_INFO, msg, True)
-                return True
+                return _ignore_with_reason("no-active-script", "no active script")
             if script.app != app:
                 # Allow Steam notifications from inactive apps.
                 if self._isSteamApp(app) and self._isSteamNotificationEvent(event):
-                    msg = 'EVENT MANAGER: Allowing Steam notification from inactive app'
-                    debug.printMessage(debug.LEVEL_INFO, msg, True)
+                    _log_allow("steam-notification", "inactive app notification")
                 else:
-                    msg = 'EVENT MANAGER: Ignoring because event is not from active app'
-                    debug.printMessage(debug.LEVEL_INFO, msg, True)
-                    return True
+                    return _ignore_with_reason("inactive-app", "event not from active app")
 
         if event.type.startswith('object:text-changed') \
            and self.EMBEDDED_OBJECT_CHARACTER in event.any_data \
            and not event.any_data.replace(self.EMBEDDED_OBJECT_CHARACTER, ""):
             # We should also get children-changed events telling us the same thing.
             # Getting a bunch of both can result in a flood that grinds us to a halt.
-            msg = 'EVENT MANAGER: Ignoring because changed text is only embedded objects'
-            debug.printMessage(debug.LEVEL_INFO, msg, True)
-            return True
+            return _ignore_with_reason("embedded-only", "changed text only embedded objects")
 
         # TODO - JD: For now we won't ask for the name. Simply asking for the name should
         # not break anything, and should be a reliable way to quickly identify defunct
@@ -305,14 +315,10 @@ class EventManager:
         #name = Atspi.Accessible.get_name(event.source)
 
         if AXUtilities.has_no_state(event.source):
-            msg = 'EVENT MANAGER: Ignoring event due to empty state set'
-            debug.printMessage(debug.LEVEL_INFO, msg, True)
-            return True
+            return _ignore_with_reason("empty-state", "empty state set")
 
         if AXUtilities.is_defunct(event.source):
-            msg = 'EVENT MANAGER: Ignoring event from defunct source'
-            debug.printMessage(debug.LEVEL_INFO, msg, True)
-            return True
+            return _ignore_with_reason("defunct-source", "defunct source")
 
         role = AXObject.get_role(event.source)
         if event.type.startswith('object:property-change:accessible-name'):
@@ -328,28 +334,20 @@ class EventManager:
                         Atspi.Role.IMAGE,      # Thunderbird spam
                         Atspi.Role.MENU,
                         Atspi.Role.MENU_ITEM]:
-                msg = 'EVENT MANAGER: Ignoring event type due to role'
-                debug.printMessage(debug.LEVEL_INFO, msg, True)
-                return True
+                return _ignore_with_reason("name-change-role", "role filtered")
             # TeamTalk5 is notoriously spammy here, and name change events on widgets are
             # typically only presented if they are focused.
             if not AXUtilities.is_focused(event.source) \
                and role in [Atspi.Role.PUSH_BUTTON,
                             Atspi.Role.CHECK_BOX,
                             Atspi.Role.RADIO_BUTTON]:
-                msg = 'EVENT MANAGER: Ignoring event type due to role and state'
-                debug.printMessage(debug.LEVEL_INFO, msg, True)
-                return True
+                return _ignore_with_reason("name-change-unfocused", "role and state")
         elif event.type.startswith('object:property-change:accessible-value'):
             if role == Atspi.Role.SPLIT_PANE and not AXUtilities.is_focused(event.source):
-                msg = 'EVENT MANAGER: Ignoring event type due to role and state'
-                debug.printMessage(debug.LEVEL_INFO, msg, True)
-                return True
+                return _ignore_with_reason("value-change-unfocused", "role and state")
         elif event.type.startswith('object:text-changed:insert') and event.detail2 > 1000 \
              and role in [Atspi.Role.TEXT, Atspi.Role.STATIC]:
-            msg = 'EVENT MANAGER: Ignoring because inserted text has more than 1000 chars'
-            debug.printMessage(debug.LEVEL_INFO, msg, True)
-            return True
+            return _ignore_with_reason("text-insert-large", "inserted text > 1000 chars")
         elif event.type.startswith('object:state-changed:sensitive'):
             if role in [Atspi.Role.MENU_ITEM,
                         Atspi.Role.MENU,
@@ -357,14 +355,10 @@ class EventManager:
                         Atspi.Role.PANEL,
                         Atspi.Role.CHECK_MENU_ITEM,
                         Atspi.Role.RADIO_MENU_ITEM]:
-                msg = 'EVENT MANAGER: Ignoring event type due to role'
-                debug.printMessage(debug.LEVEL_INFO, msg, True)
-                return True
+                return _ignore_with_reason("sensitive-role", "role filtered")
         elif event.type.startswith('object:state-changed:selected'):
             if not event.detail1 and role in [Atspi.Role.PUSH_BUTTON]:
-                msg = 'EVENT MANAGER: Ignoring event type due to role and detail1'
-                debug.printMessage(debug.LEVEL_INFO, msg, True)
-                return True
+                return _ignore_with_reason("selected-button-false", "role and detail1")
         elif event.type.startswith('object:state-changed:showing'):
             if role not in [Atspi.Role.ALERT,
                             Atspi.Role.ANIMATION,
@@ -374,39 +368,27 @@ class EventManager:
                             Atspi.Role.DIALOG,
                             Atspi.Role.STATUS_BAR,
                             Atspi.Role.TOOL_TIP]:
-                msg = 'EVENT MANAGER: Ignoring event type due to role'
-                debug.printMessage(debug.LEVEL_INFO, msg, True)
-                return True
+                return _ignore_with_reason("showing-role", "role filtered")
 
         elif event.type.startswith('object:text-caret-moved'):
             if role in [Atspi.Role.LABEL] and not AXUtilities.is_focused(event.source):
-                msg = 'EVENT MANAGER: Ignoring event type due to role and state'
-                debug.printMessage(debug.LEVEL_INFO, msg, True)
-                return True
+                return _ignore_with_reason("caret-unfocused-label", "role and state")
 
         elif event.type.startswith('object:selection-changed'):
             if event.source in self._parentsOfDefunctDescendants:
-                msg = 'EVENT MANAGER: Ignoring event from parent of defunct descendants'
-                debug.printMessage(debug.LEVEL_INFO, msg, True)
-                return True
+                return _ignore_with_reason("defunct-descendant-parent", "parent of defunct descendants")
 
             if AXObject.is_dead(event.source):
-                msg = 'EVENT MANAGER: Ignoring event from dead source'
-                debug.printMessage(debug.LEVEL_INFO, msg, True)
-                return True
+                return _ignore_with_reason("dead-source", "dead source")
 
         if event.type.startswith('object:children-changed') \
            or event.type.startswith('object:active-descendant-changed'):
             if role in [Atspi.Role.MENU,
                         Atspi.Role.LAYERED_PANE,
                         Atspi.Role.MENU_ITEM]:
-                msg = 'EVENT MANAGER: Ignoring event type due to role'
-                debug.printMessage(debug.LEVEL_INFO, msg, True)
-                return True
+                return _ignore_with_reason("children-role", "role filtered")
             if event.any_data is None:
-                msg = 'EVENT_MANAGER: Ignoring due to lack of event.any_data'
-                debug.printMessage(debug.LEVEL_INFO, msg, True)
-                return True
+                return _ignore_with_reason("missing-any-data", "no event.any_data")
             if event.type.endswith('remove'):
                 if event.any_data == cthulhu_state.locusOfFocus:
                     msg = 'EVENT MANAGER: Locus of focus is being destroyed'
@@ -423,8 +405,7 @@ class EventManager:
 
             defunct = AXObject.is_dead(event.any_data) or AXUtilities.is_defunct(event.any_data)
             if defunct:
-                msg = 'EVENT MANAGER: Ignoring event for potentially-defunct child/descendant'
-                debug.printMessage(debug.LEVEL_INFO, msg, True)
+                _log_ignore("defunct-child", "potentially defunct child/descendant")
                 if AXUtilities.manages_descendants(event.source) \
                    and event.source not in self._parentsOfDefunctDescendants:
                     self._parentsOfDefunctDescendants.append(event.source)
@@ -439,21 +420,15 @@ class EventManager:
             # reason for ignoring it here rather than quickly processing it is the
             # potential for event floods like we're seeing from matrix.org.
             if AXUtilities.is_image(event.any_data):
-                msg = 'EVENT MANAGER: Ignoring event type due to role'
-                debug.printMessage(debug.LEVEL_INFO, msg, True)
-                return True
+                return _ignore_with_reason("child-image", "role filtered")
 
             # In normal apps we would have caught this from the parent role.
             # But gnome-shell has panel parents adding/removing menu items.
             if event.type.startswith('object:children-changed'):
                 if AXUtilities.is_menu_item(event.any_data):
-                    msg = 'EVENT MANAGER: Ignoring event type due to child role'
-                    debug.printMessage(debug.LEVEL_INFO, msg, True)
-                    return True
+                    return _ignore_with_reason("child-menu-item", "child role filtered")
 
-        msg = 'EVENT MANAGER: Not ignoring due to lack of cause'
-        debug.printMessage(debug.LEVEL_INFO, msg, True)
-        return False
+        return _allow_with_reason("no-cause", "no ignore condition met")
 
     def _addToQueue(self, event, asyncMode):
         debugging = debug.debugEventQueue
@@ -636,7 +611,7 @@ class EventManager:
                 # To decrease the likelihood that the popup will be destroyed before we
                 # have its contents.
                 asyncMode = False
-            script = _scriptManager.get_script(AXObject.get_application(e.source), e.source)
+            script = cthulhu.cthulhuApp.scriptManager.get_script(AXObject.get_application(e.source), e.source)
             script.eventCache[e.type] = (e, time.time())
 
         self._addToQueue(e, asyncMode)
@@ -658,8 +633,8 @@ class EventManager:
         if not self._isNoFocus():
             return False
 
-        defaultScript = _scriptManager.get_default_script()
-        _scriptManager.set_active_script(defaultScript, 'No focus')
+        defaultScript = cthulhu.cthulhuApp.scriptManager.get_default_script()
+        cthulhu.cthulhuApp.scriptManager.set_active_script(defaultScript, 'focus: none')
         defaultScript.idleMessage()
         return False
 
@@ -727,7 +702,7 @@ class EventManager:
 
         return rerun
 
-    def registerListener(self, eventType):
+    def registerListener(self, eventType: str) -> None:
         """Tells this module to listen for the given event type.
 
         Arguments:
@@ -743,7 +718,7 @@ class EventManager:
             self._listener.register(eventType)
             self._scriptListenerCounts[eventType] = 1
 
-    def deregisterListener(self, eventType):
+    def deregisterListener(self, eventType: str) -> None:
         """Tells this module to stop listening for the given event type.
 
         Arguments:
@@ -761,7 +736,7 @@ class EventManager:
             self._listener.deregister(eventType)
             del self._scriptListenerCounts[eventType]
 
-    def registerScriptListeners(self, script):
+    def registerScriptListeners(self, script: Any) -> None:  # script: Script
         """Tells the event manager to start listening for all the event types
         of interest to the script.
 
@@ -775,7 +750,7 @@ class EventManager:
         for eventType in script.listeners.keys():
             self.registerListener(eventType)
 
-    def deregisterScriptListeners(self, script):
+    def deregisterScriptListeners(self, script: Any) -> None:  # script: Script
         """Tells the event manager to stop listening for all the event types
         of interest to the script.
 
@@ -823,11 +798,11 @@ class EventManager:
         debug.printMessage(debug.eventDebugLevel, msg, False)
 
     @staticmethod
-    def _get_scriptForEvent(event):
+    def _get_scriptForEvent(event: Any) -> Optional[Any]:  # Returns Optional[Script]
         """Returns the script associated with event."""
 
         if event.type.startswith("mouse:"):
-            return _scriptManager.get_script_for_mouse_button_event(event)
+            return cthulhu.cthulhuApp.scriptManager.get_script_for_mouse_button_event(event)
 
         script = None
         app = AXObject.get_application(event.source)
@@ -856,12 +831,12 @@ class EventManager:
         tokens = ["EVENT MANAGER: Getting script for", app, "check:", check]
         debug.printTokens(debug.LEVEL_INFO, tokens, True)
 
-        script = _scriptManager.get_script(app, event.source, sanity_check=check)
+        script = cthulhu.cthulhuApp.scriptManager.get_script(app, event.source, sanity_check=check)
         tokens = ["EVENT MANAGER: Script is ", script]
         debug.printTokens(debug.LEVEL_INFO, tokens, True)
         return script
 
-    def _isActivatableEvent(self, event, script=None):
+    def _isActivatableEvent(self, event: Any, script: Optional[Any] = None) -> Tuple[bool, str]:
         """Determines if the event is one which should cause us to
         change which script is currently active.
 
@@ -883,6 +858,15 @@ class EventManager:
 
         if not script.isActivatableEvent(event):
             return False, "The script says not to activate for this event."
+
+        if cthulhu_state.activeScript is None:
+            active_window = cthulhu_state.activeWindow
+            if AXUtilities.is_focused(event.source):
+                return True, "No active script and event source is focused."
+            if active_window and AXObject.is_ancestor(event.source, active_window, inclusive=True):
+                return True, "No active script and event is in active window."
+            if AXUtilities.is_frame(event.source) or AXUtilities.is_window(event.source):
+                return True, "No active script and event source is window/frame."
 
         if script.forceScriptActivation(event):
             return True, "The script insists it should be activated for this event."
@@ -918,7 +902,7 @@ class EventManager:
 
         return False, "No reason found to activate a different script."
 
-    def _eventSourceIsDead(self, event):
+    def _eventSourceIsDead(self, event: Any) -> bool:  # event: Atspi.Event
         if AXObject.is_dead(event.source):
             tokens = ["EVENT MANAGER: source of", event.type, "is dead"]
             debug.printTokens(debug.LEVEL_INFO, tokens, True)
@@ -926,7 +910,7 @@ class EventManager:
 
         return False
 
-    def _ignoreDuringDeluge(self, event):
+    def _ignoreDuringDeluge(self, event: Any) -> bool:  # event: Atspi.Event
         """Returns true if this event should be ignored during a deluge."""
 
         if self._eventSourceIsDead(event):
@@ -953,7 +937,7 @@ class EventManager:
 
         return event.source != cthulhu_state.locusOfFocus
 
-    def _inDeluge(self):
+    def _inDeluge(self) -> bool:
         size = self._eventQueue.qsize()
         if size > 100:
             msg = f"EVENT MANAGER: DELUGE! Queue size is {size}"
@@ -962,7 +946,7 @@ class EventManager:
 
         return False
 
-    def _processDuringFlood(self, event):
+    def _processDuringFlood(self, event: Any) -> bool:  # event: Atspi.Event
         """Returns true if this event should be processed during a flood."""
 
         if self._eventSourceIsDead(event):
@@ -989,7 +973,7 @@ class EventManager:
 
         return event.source == cthulhu_state.locusOfFocus
 
-    def _prioritizeDuringFlood(self, event):
+    def _prioritizeDuringFlood(self, event: Any) -> bool:  # event: Atspi.Event
         """Returns true if this event should be prioritized during a flood."""
 
         if event.type.startswith("object:state-changed:focused"):
@@ -1018,7 +1002,7 @@ class EventManager:
 
         return False
 
-    def _pruneEventsDuringFlood(self):
+    def _pruneEventsDuringFlood(self) -> None:
         """Gets rid of events we don't care about during a flood."""
 
         oldSize = self._eventQueue.qsize()
@@ -1041,7 +1025,7 @@ class EventManager:
         msg = f"EVENT MANAGER: {oldSize - newSize} events pruned. New size: {newSize}"
         debug.printMessage(debug.LEVEL_INFO, msg, True)
 
-    def _inFlood(self):
+    def _inFlood(self) -> bool:
         size = self._eventQueue.qsize()
         if size > 50:
             msg = f"EVENT MANAGER: FLOOD? Queue size is {size}"
@@ -1062,14 +1046,14 @@ class EventManager:
 
         if eType.startswith("object:children-changed:remove") \
            and event.source == AXUtilities.get_desktop():
-            _scriptManager.reclaim_scripts()
+            cthulhu.cthulhuApp.scriptManager.reclaim_scripts()
             return
 
         if eType.startswith("window:") and not eType.endswith("create"):
-            _scriptManager.reclaim_scripts()
+            cthulhu.cthulhuApp.scriptManager.reclaim_scripts()
         elif eType.startswith("object:state-changed:active") \
            and AXUtilities.is_frame(event.source):
-            _scriptManager.reclaim_scripts()
+            cthulhu.cthulhuApp.scriptManager.reclaim_scripts()
 
         if AXObject.is_dead(event.source) or AXUtilities.is_defunct(event.source):
             tokens = ["EVENT MANAGER: Ignoring defunct object:", event.source]
@@ -1081,7 +1065,7 @@ class EventManager:
                 debug.printMessage(debug.LEVEL_INFO, msg, True)
                 cthulhu_state.locusOfFocus = None
                 cthulhu_state.activeWindow = None
-                _scriptManager.set_active_script(None, "Active window is dead or defunct")
+                cthulhu.cthulhuApp.scriptManager.set_active_script(None, "focus: active-window-dead")
             return
 
         if AXUtilities.is_iconified(event.source):
@@ -1120,12 +1104,12 @@ class EventManager:
             return
 
         setNewActiveScript, reason = self._isActivatableEvent(event, script)
-        msg = f'EVENT MANAGER: Change active script: {setNewActiveScript} ({reason})'
-        debug.printMessage(debug.LEVEL_INFO, msg, True)
+        debug.print_log(debug.LEVEL_INFO, "EVENT MANAGER",
+                        f"Change active script: {setNewActiveScript}", reason, True)
 
         if setNewActiveScript:
             try:
-                _scriptManager.set_active_script(script, reason)
+                cthulhu.cthulhuApp.scriptManager.set_active_script(script, reason)
             except Exception as error:
                 tokens = ["EVENT MANAGER: Exception setting active script for",
                           event.source, ":", error]
@@ -1149,7 +1133,7 @@ class EventManager:
                 msg = f"EVENT MANAGER: {key}: {value}"
                 debug.printMessage(debug.LEVEL_INFO, msg, True)
 
-    def processBrailleEvent(self, brailleEvent):
+    def processBrailleEvent(self, brailleEvent: Any) -> bool:  # brailleEvent: BrailleEvent
         """Called whenever a cursor key is pressed on the Braille display.
 
         Arguments:
@@ -1165,7 +1149,10 @@ class EventManager:
         else:
             return False
 
-_manager = EventManager()
+_manager: Optional[EventManager] = None
 
-def getManager():
+def getManager() -> EventManager:
+    global _manager
+    if _manager is None:
+        _manager = cthulhu.cthulhuApp.eventManager
     return _manager

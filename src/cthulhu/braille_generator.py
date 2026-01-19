@@ -36,10 +36,12 @@ gi.require_version("Atspi", "2.0")
 from gi.repository import Atspi
 
 from . import braille
+from . import cthulhu  # Need access to cthulhuApp
 from . import debug
 from . import generator
 from . import messages
 from . import object_properties
+from . import role_keys
 from . import cthulhu_state
 from . import settings
 from . import settings_manager
@@ -49,7 +51,7 @@ from .ax_utilities import AXUtilities
 from .ax_utilities_relation import AXUtilitiesRelation
 from .braille_rolenames import shortRoleNames
 
-_settingsManager = settings_manager.getManager()
+_settingsManager = None  # Removed - use cthulhu.cthulhuApp.settingsManager
 
 class Space:
     """A dummy class to indicate we want to insert a space into an
@@ -96,8 +98,8 @@ class BrailleGenerator(generator.Generator):
         return AXObject.get_name(obj) == AXObject.get_name(region.accessible)
 
     def generateBraille(self, obj, **args):
-        if not _settingsManager.getSetting('enableBraille') \
-           and not _settingsManager.getSetting('enableBrailleMonitor'):
+        if not cthulhu.cthulhuApp.settingsManager.getSetting('enableBraille') \
+           and not cthulhu.cthulhuApp.settingsManager.getSetting('enableBrailleMonitor'):
             debug.printMessage(debug.LEVEL_INFO, "BRAILLE GENERATOR: generation disabled", True)
             return [[], None]
 
@@ -163,12 +165,12 @@ class BrailleGenerator(generator.Generator):
         """
 
         if args.get('isProgressBarUpdate') \
-           and not _settingsManager.getSetting('brailleProgressBarUpdates'):
+           and not cthulhu.cthulhuApp.settingsManager.getSetting('brailleProgressBarUpdates'):
             return []
 
         result = []
         role = args.get('role', AXObject.get_role(obj))
-        verbosityLevel = _settingsManager.getSetting('brailleVerbosityLevel')
+        verbosityLevel = cthulhu.cthulhuApp.settingsManager.getSetting('brailleVerbosityLevel')
 
         doNotPresent = [Atspi.Role.UNKNOWN,
                         Atspi.Role.REDUNDANT_OBJECT,
@@ -200,7 +202,7 @@ class BrailleGenerator(generator.Generator):
         - obj: an Accessible object
         """
 
-        if _settingsManager.getSetting('brailleRolenameStyle') \
+        if cthulhu.cthulhuApp.settingsManager.getSetting('brailleRolenameStyle') \
                 == settings.BRAILLE_ROLENAME_STYLE_SHORT:
             role = args.get('role', AXObject.get_role(obj))
             rv = shortRoleNames.get(role)
@@ -230,7 +232,7 @@ class BrailleGenerator(generator.Generator):
         or an empty array if no accelerator can be found.
         """
 
-        verbosityLevel = _settingsManager.getSetting('brailleVerbosityLevel')
+        verbosityLevel = cthulhu.cthulhuApp.settingsManager.getSetting('brailleVerbosityLevel')
         if verbosityLevel == settings.VERBOSITY_LEVEL_BRIEF:
             return []
 
@@ -275,7 +277,7 @@ class BrailleGenerator(generator.Generator):
         previous object with focus.
         """
         result = []
-        if not _settingsManager.getSetting('enableBrailleContext'):
+        if not cthulhu.cthulhuApp.settingsManager.getSetting('enableBrailleContext'):
             return result
         args['includeContext'] = False
 
@@ -417,14 +419,14 @@ class BrailleGenerator(generator.Generator):
         return []
 
     def _getProgressBarUpdateInterval(self):
-        interval = _settingsManager.getSetting('progressBarBrailleInterval')
+        interval = cthulhu.cthulhuApp.settingsManager.getSetting('progressBarBrailleInterval')
         if interval is None:
             return super()._getProgressBarUpdateInterval()
 
         return int(interval)
 
     def _shouldPresentProgressBarUpdate(self, obj, **args):
-        if not _settingsManager.getSetting('brailleProgressBarUpdates'):
+        if not cthulhu.cthulhuApp.settingsManager.getSetting('brailleProgressBarUpdates'):
             return False
 
         return super()._shouldPresentProgressBarUpdate(obj, **args)
@@ -453,7 +455,7 @@ class BrailleGenerator(generator.Generator):
             # We will provide the support for someone to override this,
             # however, so we use REAL_ROLE_SCROLL_PANE here.
             #
-            oldRole = self._overrideRole('REAL_ROLE_SCROLL_PANE', args)
+            oldRole = self._overrideRole(role_keys.REAL_ROLE_SCROLL_PANE, args)
             result.extend(self.generate(obj, **args))
             self._restoreRole(oldRole, args)
         return result
@@ -470,7 +472,7 @@ class BrailleGenerator(generator.Generator):
         # are on the very first line.  Otherwise, we show only the
         # line.
         #
-        include = _settingsManager.getSetting('enableBrailleContext')
+        include = cthulhu.cthulhuApp.settingsManager.getSetting('enableBrailleContext')
         if not include:
             return include
         if AXObject.supports_text(obj) \
@@ -493,7 +495,7 @@ class BrailleGenerator(generator.Generator):
 
     def _generateEol(self, obj, **args):
         result = []
-        if not _settingsManager.getSetting('disableBrailleEOL'):
+        if not cthulhu.cthulhuApp.settingsManager.getSetting('disableBrailleEOL'):
             if not args.get('mode', None):
                 args['mode'] = self._mode
             args['stringType'] = 'eol'

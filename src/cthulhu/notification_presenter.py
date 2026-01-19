@@ -33,6 +33,7 @@ __copyright__ = "Copyright (c) 2023 Igalia, S.L." \
 __license__   = "LGPL"
 
 import time
+from typing import Optional, Dict, List, Any, Callable
 
 import gi
 gi.require_version('Gtk', '3.0')
@@ -52,30 +53,30 @@ from . import cthulhu_state
 class NotificationPresenter:
     """Provides access to the notification history."""
 
-    def __init__(self):
-        self._gui = None
-        self._handlers = self._setup_handlers()
-        self._bindings = self._setup_bindings()
-        self._max_size = 55
+    def __init__(self) -> None:
+        self._gui: Optional[Any] = None  # Optional[Gtk.Window]
+        self._handlers: Dict[str, Callable] = self._setup_handlers()
+        self._bindings: keybindings.KeyBindings = self._setup_bindings()
+        self._max_size: int = 55
 
         # The list is arranged with the most recent message being at the end of
         # the list. The current index is relative to, and used directly, with the
         # python list, i.e. self._notifications[-3] would return the third-to-last
         # notification message.
-        self._notifications = []
-        self._current_index = -1
+        self._notifications: List[List[Any]] = []  # List of [message: str, time: float]
+        self._current_index: int = -1
 
-    def get_bindings(self):
+    def get_bindings(self) -> keybindings.KeyBindings:
         """Returns the notification-presenter keybindings."""
 
         return self._bindings
 
-    def get_handlers(self):
+    def get_handlers(self) -> Dict[str, Callable]:
         """Returns the notification-presenter handlers."""
 
         return self._handlers
 
-    def save_notification(self, message):
+    def save_notification(self, message: str) -> None:
         """Adds message to the list of notification messages."""
 
         tokens = ["NOTIFICATION PRESENTER: Adding '", message, "'."]
@@ -84,7 +85,7 @@ class NotificationPresenter:
         self._notifications = self._notifications[to_remove:]
         self._notifications.append([message, time.time()])
 
-    def clear_list(self):
+    def clear_list(self) -> None:
         """Clears the notifications list."""
 
         msg = "NOTIFICATION PRESENTER: Clearing list."
@@ -92,7 +93,7 @@ class NotificationPresenter:
         self._notifications = []
         self._current_index = -1
 
-    def _setup_handlers(self):
+    def _setup_handlers(self) -> Dict[str, Callable]:
         """Sets up and returns the notification-presenter input event handlers."""
 
         handlers = {}

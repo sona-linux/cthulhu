@@ -33,32 +33,34 @@ __copyright__ = "Copyright (c) 2005-2008 Sun Microsystems Inc." \
 __license__   = "LGPL"
 
 import time
+from typing import Optional, Dict, Callable, Any
 
+from . import cthulhu  # Need access to cthulhuApp
 from . import cmdnames
 from . import input_event
 from . import keybindings
 from . import settings_manager
 
-_settingsManager = settings_manager.getManager()
+_settingsManager = None  # Removed - use cthulhu.cthulhuApp.settingsManager
 
 class DateAndTimePresenter:
     """Provides commands to present the date and time."""
 
-    def __init__(self):
-        self._handlers = self._setup_handlers()
-        self._bindings = self._setup_bindings()
+    def __init__(self) -> None:
+        self._handlers: Dict[str, input_event.InputEventHandler] = self._setup_handlers()
+        self._bindings: keybindings.KeyBindings = self._setup_bindings()
 
-    def get_bindings(self):
+    def get_bindings(self) -> keybindings.KeyBindings:
         """Returns the date-and-time-presenter keybindings."""
 
         return self._bindings
 
-    def get_handlers(self):
+    def get_handlers(self) -> Dict[str, input_event.InputEventHandler]:
         """Returns the date-and-time-presenter handlers."""
 
         return self._handlers
 
-    def _setup_handlers(self):
+    def _setup_handlers(self) -> Dict[str, input_event.InputEventHandler]:
         """Sets up and returns the date-and-time-presenter input event handlers."""
 
         handlers = {}
@@ -75,7 +77,7 @@ class DateAndTimePresenter:
 
         return handlers
 
-    def _setup_bindings(self):
+    def _setup_bindings(self) -> keybindings.KeyBindings:
         """Sets up and returns the date-and-time-presenter key bindings."""
 
         bindings = keybindings.KeyBindings()
@@ -98,23 +100,24 @@ class DateAndTimePresenter:
 
         return bindings
 
-    def present_time(self, script, event=None):
+    def present_time(self, script: Any, event: Optional[Any] = None) -> bool:
         """Presents the current time."""
 
-        format = _settingsManager.getSetting('presentTimeFormat')
+        format = cthulhu.cthulhuApp.settingsManager.getSetting('presentTimeFormat')
         script.presentMessage(time.strftime(format, time.localtime()))
         return True
 
-    def present_date(self, script, event=None):
+    def present_date(self, script: Any, event: Optional[Any] = None) -> bool:
         """Presents the current date."""
 
-        format = _settingsManager.getSetting('presentDateFormat')
+        format = cthulhu.cthulhuApp.settingsManager.getSetting('presentDateFormat')
         script.presentMessage(time.strftime(format, time.localtime()))
         return True
 
 
-_presenter = None
-def getPresenter():
+_presenter: Optional[DateAndTimePresenter] = None
+
+def getPresenter() -> DateAndTimePresenter:
     global _presenter
     if _presenter is None:
         _presenter = DateAndTimePresenter()

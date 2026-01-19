@@ -44,12 +44,6 @@ from typing import TYPE_CHECKING, Optional
 import gi
 gi.require_version("Atspi", "2.0")
 from gi.repository import Atspi
-try:
-    gi.require_version("Wnck", "3.0")
-    from gi.repository import Wnck
-    _wnck_available = True
-except Exception:
-    _wnck_available = False
 
 from . import debug
 from . import focus_manager
@@ -59,7 +53,6 @@ from . import settings
 from . import cthulhu_state
 from .ax_object import AXObject
 from .ax_utilities import AXUtilities
-from .ax_utilities_application import AXUtilitiesApplication
 
 if TYPE_CHECKING:
     from . import keybindings
@@ -75,35 +68,6 @@ class InputEventManager:
         self._mapped_keysyms: list[int] = []
         self._grabbed_bindings: dict[int, keybindings.KeyBinding] = {}
         self._paused: bool = False
-
-    def _active_window_has_accessible_app(self) -> Optional[bool]:
-        """Returns True if the WM active window maps to an AT-SPI app."""
-
-        if not _wnck_available:
-            return None
-
-        screen = Wnck.Screen.get_default()
-        if not screen:
-            return None
-
-        try:
-            screen.force_update()
-            active_window = screen.get_active_window()
-        except Exception:
-            return None
-
-        if not active_window:
-            return None
-
-        try:
-            pid = active_window.get_pid()
-        except Exception:
-            return None
-
-        if pid <= 0:
-            return None
-
-        return AXUtilitiesApplication.get_application_with_pid(pid) is not None
 
     def start_key_watcher(self) -> None:
         """Starts the watcher for keyboard input events."""
@@ -136,16 +100,15 @@ class InputEventManager:
             msg = f"INPUT EVENT MANAGER: {grab_id} for: {binding}"
             debug.print_message(debug.LEVEL_INFO, msg, True)
 
+    def _get_key_definitions(self, binding: keybindings.KeyBinding) -> list[Atspi.KeyDefinition]:
+        if hasattr(binding, "key_definitions"):
+            return list(binding.key_definitions())
+        if hasattr(binding, "keyDefs"):
+            return list(binding.keyDefs())
+        return []
+
     def add_grabs_for_keybinding(self, binding: keybindings.KeyBinding) -> list[int]:
         """Adds grabs for binding if it is enabled, returns grab IDs."""
-
-        if not (binding.is_enabled() and binding.is_bound()):
-            return []
-
-        if binding.has_grabs():
-            tokens = ["INPUT EVENT MANAGER:", binding, "already has grabs."]
-            debug.print_tokens(debug.LEVEL_INFO, tokens, True)
-            return []
 
         if self._device is None:
             tokens = ["INPUT EVENT MANAGER: No device to add grab for", binding]
@@ -153,7 +116,13 @@ class InputEventManager:
             return []
 
         grab_ids = []
-        for kd in binding.key_definitions():
+        key_definitions = self._get_key_definitions(binding)
+        if not key_definitions:
+            tokens = ["INPUT EVENT MANAGER: No key definitions for", binding]
+            debug.print_tokens(debug.LEVEL_INFO, tokens, True)
+            return []
+
+        for kd in key_definitions:
             grab_id = self._device.add_key_grab(kd, None)
             # When we have double/triple-click bindings, the single-click binding will be
             # registered first, and subsequent attempts to register what is externally the
@@ -163,6 +132,10 @@ class InputEventManager:
                 continue
             grab_ids.append(grab_id)
             self._grabbed_bindings[grab_id] = binding
+
+        if grab_ids:
+            tokens = ["INPUT EVENT MANAGER: Added grabs", grab_ids, "for", binding]
+            debug.print_tokens(debug.LEVEL_INFO, tokens, True)
 
         return grab_ids
 
@@ -174,11 +147,19 @@ class InputEventManager:
             debug.print_tokens(debug.LEVEL_INFO, tokens, True)
             return
 
-        grab_ids = binding.get_grab_ids()
+        grab_ids = None
+        if hasattr(binding, "get_grab_ids"):
+            grab_ids = binding.get_grab_ids()
+        elif hasattr(binding, "_grab_ids"):
+            grab_ids = list(binding._grab_ids)
+
         if not grab_ids:
             tokens = ["INPUT EVENT MANAGER:", binding, "doesn't have grabs to remove."]
             debug.print_tokens(debug.LEVEL_INFO, tokens, True)
             return
+
+        tokens = ["INPUT EVENT MANAGER: Removing grabs", grab_ids, "for", binding]
+        debug.print_tokens(debug.LEVEL_INFO, tokens, True)
 
         for grab_id in grab_ids:
             self._device.remove_key_grab(grab_id)
@@ -186,6 +167,28 @@ class InputEventManager:
             if removed is None:
                 msg = f"INPUT EVENT MANAGER: No key binding for grab id {grab_id}"
                 debug.print_message(debug.LEVEL_INFO, msg, True)
+            if hasattr(binding, "_grab_ids") and grab_id in binding._grab_ids:
+                binding._grab_ids.remove(grab_id)
+        if hasattr(binding, "_grab_ids") and not binding._grab_ids:
+            delattr(binding, "_grab_ids")
+
+    def remove_grab_by_id(self, grab_id: int) -> None:
+        """Removes a grab by id."""
+
+        if self._device is None:
+            msg = f"INPUT EVENT MANAGER: No device to remove grab id {grab_id}"
+            debug.print_message(debug.LEVEL_INFO, msg, True)
+            return
+
+        self._device.remove_key_grab(grab_id)
+        binding = self._grabbed_bindings.pop(grab_id, None)
+        if binding and hasattr(binding, "_grab_ids") and grab_id in binding._grab_ids:
+            binding._grab_ids.remove(grab_id)
+            if not binding._grab_ids:
+                delattr(binding, "_grab_ids")
+        if binding:
+            tokens = ["INPUT EVENT MANAGER: Removed grab", grab_id, "for", binding]
+            debug.print_tokens(debug.LEVEL_INFO, tokens, True)
 
     def map_keysym_to_modifier(self, keysym: int) -> int:
         """Maps keysym as a modifier, returns the newly-mapped modifier."""
@@ -197,6 +200,17 @@ class InputEventManager:
 
         self._mapped_keysyms.append(keysym)
         return self._device.map_keysym_modifier(keysym)
+
+    def map_keycode_to_modifier(self, keycode: int) -> int:
+        """Maps keycode as a modifier, returns the newly-mapped modifier."""
+
+        if self._device is None:
+            msg = f"INPUT EVENT MANAGER: No device to map keycode {keycode} to modifier"
+            debug.print_message(debug.LEVEL_INFO, msg, True)
+            return 0
+
+        self._mapped_keycodes.append(keycode)
+        return self._device.map_modifier(keycode)
 
     def unmap_all_modifiers(self) -> None:
         """Unmaps all previously mapped modifiers."""
@@ -317,14 +331,8 @@ class InputEventManager:
 
         manager = focus_manager.get_manager()
         if pressed:
-            has_accessible_app = self._active_window_has_accessible_app()
-            if has_accessible_app is False and manager.get_active_window() is not None:
-                msg = "INPUT EVENT MANAGER: Active window has no AT-SPI app. Clearing active window."
-                debug.print_message(debug.LEVEL_INFO, msg, True)
-                manager.set_active_window(None, notify_script=True)
-
             window = manager.get_active_window()
-            if not AXUtilities.can_be_active_window(window):
+            if not AXUtilities.can_be_active_window(window, clear_cache=True):
                 new_window = AXUtilities.find_active_window()
                 if new_window is not None:
                     window = new_window
@@ -335,6 +343,8 @@ class InputEventManager:
                     # One example: Brave's popup menus live in frames which lack the active state.
                     tokens = ["WARNING:", window, "cannot be active window. No alternative found."]
                     debug.print_tokens(debug.LEVEL_WARNING, tokens, True)
+                    window = None
+                    manager.set_active_window(None, notify_script=True)
             event.set_window(window)
             event.set_object(manager.get_locus_of_focus())
             event.set_script(script_manager.get_manager().get_active_script())

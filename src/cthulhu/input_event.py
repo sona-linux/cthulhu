@@ -39,6 +39,7 @@ from gi.repository import Atspi
 
 import math
 import time
+from typing import Optional, Any
 from gi.repository import Gdk
 from gi.repository import GLib
 
@@ -54,26 +55,26 @@ from . import settings
 from .ax_object import AXObject
 from .ax_utilities import AXUtilities
 
-KEYBOARD_EVENT     = "keyboard"
-BRAILLE_EVENT      = "braille"
-MOUSE_BUTTON_EVENT = "mouse:button"
-REMOTE_CONTROLLER_EVENT = "remote controller"
+KEYBOARD_EVENT: str = "keyboard"
+BRAILLE_EVENT: str = "braille"
+MOUSE_BUTTON_EVENT: str = "mouse:button"
+REMOTE_CONTROLLER_EVENT: str = "remote controller"
 
 class InputEvent:
 
-    def __init__(self, eventType):
+    def __init__(self, eventType: str) -> None:
         """Creates a new KEYBOARD_EVENT, BRAILLE_EVENT, or MOUSE_BUTTON_EVENT."""
 
-        self.type = eventType
-        self.time = time.time()
-        self._clickCount = 0
+        self.type: str = eventType
+        self.time: float = time.time()
+        self._clickCount: int = 0
 
-    def get_click_count(self):
+    def get_click_count(self) -> int:
         """Return the count of the number of clicks a user has made."""
 
         return self._clickCount
 
-    def set_click_count(self, count=None):
+    def set_click_count(self, count: Optional[int] = None) -> None:
         """Updates the count of the number of clicks a user has made."""
 
         if count is None:
@@ -81,35 +82,22 @@ class InputEvent:
 
         self._clickCount = count
 
-def _getXkbStickyKeysState():
-    from subprocess import check_output
-
-    try:
-        output = check_output(['xkbset', 'q'])
-        for line in output.decode('ASCII', errors='ignore').split('\n'):
-            if line.startswith('Sticky-Keys = '):
-                return line.endswith('On')
-    except Exception:
-        pass
-    return False
-
 class KeyboardEvent(InputEvent):
+    stickyKeys: bool = False
 
-    stickyKeys = _getXkbStickyKeysState()
-
-    duplicateCount = 0
-    cthulhuModifierPressed = False
+    duplicateCount: int = 0
+    cthulhuModifierPressed: bool = False
 
     # Whether last press of the Cthulhu modifier was alone
-    lastCthulhuModifierAlone = False
-    lastCthulhuModifierAloneTime = None
+    lastCthulhuModifierAlone: bool = False
+    lastCthulhuModifierAloneTime: Optional[float] = None
     # Whether the current press of the Cthulhu modifier is alone
-    currentCthulhuModifierAlone = False
-    currentCthulhuModifierAloneTime = None
+    currentCthulhuModifierAlone: bool = False
+    currentCthulhuModifierAloneTime: Optional[float] = None
     # When the second cthulhu press happened
-    secondCthulhuModifierTime = None
+    secondCthulhuModifierTime: Optional[float] = None
     # Sticky modifiers state, to be applied to the next keyboard event
-    cthulhuStickyModifiers = 0
+    cthulhuStickyModifiers: int = 0
 
     TYPE_UNKNOWN          = "unknown"
     TYPE_PRINTABLE        = "printable"
@@ -791,40 +779,50 @@ class KeyboardEvent(InputEvent):
 
         return self._handler
 
-    def _getUserHandler(self):
-        # TODO - JD: This should go away once plugin support is in place.
-        try:
-            bindings = settings.keyBindingsMap.get(self._script.__module__)
-        except Exception:
-            bindings = None
-        if not bindings:
-            try:
-                bindings = settings.keyBindingsMap.get("default")
-            except Exception:
-                bindings = None
+    def _resolveHandler(self):
+        """Resolve handler for this event, returning True if a global handler was used."""
 
-        try:
-            handler = bindings.getInputHandler(self)
-        except Exception:
-            handler = None
+        if not self._handler and self._script:
+            self._handler = self._script.keyBindings.getInputHandler(self)
 
-        return handler
+        if not self._handler:
+            globalHandler = self._getGlobalHandler()
+            if globalHandler:
+                self._handler = globalHandler
+                return True
+
+        return False
 
     def shouldConsume(self):
         """Returns True if this event should be consumed."""
 
         # Debug logging to understand handler matching
-        debugMsg = f"shouldConsume: key='{self.event_string}' hw_code={self.hw_code} modifiers={self.modifiers}"
-        debug.printMessage(debug.LEVEL_INFO, debugMsg, True)
+        debug.print_log(
+            debug.LEVEL_INFO,
+            "INPUT EVENT",
+            f"shouldConsume: key='{self.event_string}' hw_code={self.hw_code} modifiers={self.modifiers}",
+            timestamp=True,
+        )
 
         if not self.timestamp:
             return False, 'No timestamp'
 
+        globalHandlerUsed = False
         if not self._script:
-            debug.printMessage(debug.LEVEL_INFO, "shouldConsume: No active script", True)
-            return False, 'No active script when received'
+            globalHandler = self._getGlobalHandler()
+            if globalHandler:
+                self._handler = globalHandler
+                self._script = script_manager.get_manager().get_default_script()
+                globalHandlerUsed = True
+            else:
+                debug.print_log(debug.LEVEL_INFO, "INPUT EVENT",
+                                "shouldConsume: No active script",
+                                reason="no-active-script", timestamp=True)
+                return False, 'No active script when received'
 
-        debug.printMessage(debug.LEVEL_INFO, f"shouldConsume: Active script={self._script.__class__.__name__}", True)
+        debug.print_log(debug.LEVEL_INFO, "INPUT EVENT",
+                        f"shouldConsume: Active script={self._script.__class__.__name__}",
+                        timestamp=True)
 
         if self.is_duplicate:
             return False, 'Is duplicate'
@@ -835,19 +833,24 @@ class KeyboardEvent(InputEvent):
         if cthulhu_state.bypassNextCommand:
             return False, 'Bypass next command'
 
-        self._handler = self._getUserHandler() \
-            or self._script.keyBindings.getInputHandler(self)
+        globalHandlerUsed = globalHandlerUsed or self._resolveHandler()
 
         if self._handler:
-            debug.printMessage(debug.LEVEL_INFO, f"shouldConsume: Handler found: {self._handler.description}", True)
+            debug.print_log(debug.LEVEL_INFO, "INPUT EVENT",
+                            f"shouldConsume: Handler found: {self._handler.description}",
+                            timestamp=True)
         else:
-            debug.printMessage(debug.LEVEL_INFO, "shouldConsume: No handler found", True)
+            debug.print_log(debug.LEVEL_INFO, "INPUT EVENT",
+                            "shouldConsume: No handler found",
+                            reason="no-handler", timestamp=True)
 
-        # TODO - JD: Right now we need to always call consumesKeyboardEvent()
-        # because that method is updating state, even in instances where there
-        # is no handler.
-        scriptConsumes = self._script.consumesKeyboardEvent(self)
-        debug.printMessage(debug.LEVEL_INFO, f"shouldConsume: scriptConsumes={scriptConsumes}", True)
+        self._script.updateKeyboardEventState(self, self._handler)
+        scriptConsumes = self._script.shouldConsumeKeyboardEvent(self, self._handler)
+        if globalHandlerUsed:
+            scriptConsumes = True
+        debug.print_log(debug.LEVEL_INFO, "INPUT EVENT",
+                        f"shouldConsume: scriptConsumes={scriptConsumes}",
+                        timestamp=True)
 
         if self._isReleaseForLastNonModifierKeyEvent():
             return scriptConsumes, 'Is release for last non-modifier keyevent'
@@ -865,6 +868,18 @@ class KeyboardEvent(InputEvent):
             return False, 'No handler'
 
         return scriptConsumes, 'Script indication'
+
+    def _getGlobalHandler(self):
+        try:
+            plugin_manager = cthulhu.cthulhuApp.getPluginSystemManager()
+        except Exception:
+            return None
+        if not plugin_manager:
+            return None
+        global_bindings = plugin_manager.get_global_keybindings()
+        if not global_bindings:
+            return None
+        return global_bindings.getInputHandler(self)
 
     def didConsume(self):
         """Returns True if this event was consumed."""

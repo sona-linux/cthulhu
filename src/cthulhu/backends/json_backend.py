@@ -123,16 +123,44 @@ class Backend:
         self.keybindings = prefs['keybindings']
         self.profiles = prefs['profiles'].copy()
 
+    def _migrateSettings(self, settingsDict):
+        """Migrate old setting names to new ones."""
+        # Migration: enableSpeechIndentation -> enableIndentation
+        if 'enableSpeechIndentation' in settingsDict and 'enableIndentation' not in settingsDict:
+            settingsDict['enableIndentation'] = settingsDict['enableSpeechIndentation']
+
+        # Remove obsolete indentation settings that are now hardcoded
+        obsoleteKeys = [
+            'enableSpeechIndentation',
+            'indentationChangeMode',
+            'speakIndentationOnlyIfChanged',
+            'indentationSpeechStyle',
+            'indentationAudioUnit',
+            'indentationSpacesPerLevel',
+            'indentationTabWidth',
+            'indentationAudioBaseFrequency',
+            'indentationAudioStepFrequency',
+            'indentationAudioMaxFrequency',
+            'indentationAudioDuration',
+            'indentationAudioVolume',
+        ]
+        for key in obsoleteKeys:
+            settingsDict.pop(key, None)
+
+        return settingsDict
+
     def getGeneral(self, profile=None):
         """ Get general settings from default settings and
             override with profile values. """
         self._getSettings()
         generalSettings = self.general.copy()
+        generalSettings = self._migrateSettings(generalSettings)
         defaultProfile = generalSettings.get('startingProfile',
                                              ['Default', 'default'])
         if profile is None:
             profile = defaultProfile[1]
         profileSettings = self.profiles[profile].copy()
+        profileSettings = self._migrateSettings(profileSettings)
         for key, value in profileSettings.items():
             if key == 'voices':
                 for voiceType, voiceDef in value.items():

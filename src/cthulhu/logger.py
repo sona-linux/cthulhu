@@ -71,7 +71,3 @@ class Logger:
             stream = self._logs.get(name)
             stream.close()
 
-_logger = Logger()
-
-def getLogger():
-    return _logger

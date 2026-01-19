@@ -60,8 +60,7 @@ from .ax_object import AXObject
 from .ax_text import AXText
 from .ax_utilities import AXUtilities
 
-_scriptManager = script_manager.get_manager()
-_settingsManager = settings_manager.getManager()
+# Removed global cthulhu.cthulhuApp.scriptManager and cthulhu.cthulhuApp.settingsManager
 
 class _StringContext:
     """The textual information associated with an _ItemContext."""
@@ -341,8 +340,9 @@ class _ItemContext:
 class MouseReviewer:
     """Main class for the mouse-review feature."""
 
-    def __init__(self):
-        self._active = _settingsManager.getSetting("enableMouseReview")
+    def __init__(self, app):
+        self.app = app
+        self._active = self.app.getSettingsManager().getSetting("enableMouseReview")
         self._currentMouseOver = _ItemContext()
         self._pointer = None
         self._workspace = None
@@ -432,7 +432,7 @@ class MouseReviewer:
         script = None
         frame = None
         if obj:
-            script = _scriptManager.get_script(AXObject.get_application(obj), obj)
+            script = self.app.getScriptManager().get_script(AXObject.get_application(obj), obj)
         if script:
             frame = script.utilities.topLevelObject(obj)
         self._currentMouseOver = _ItemContext(obj=obj, frame=frame, script=script)
@@ -497,7 +497,7 @@ class MouseReviewer:
             return
 
         self._active = not self._active
-        _settingsManager.setSetting("enableMouseReview", self._active)
+        self.app.getSettingsManager().setSetting("enableMouseReview", self._active)
 
         if not self._active:
             self.deactivate()
@@ -621,7 +621,7 @@ class MouseReviewer:
         if not window:
             return
 
-        script = _scriptManager.get_script(AXObject.get_application(window))
+        script = self.app.getScriptManager().get_script(AXObject.get_application(window))
         if not script:
             return
 
@@ -643,7 +643,7 @@ class MouseReviewer:
         tokens = [f"MOUSE REVIEW: Object at ({pX}, {pY}) is", obj]
         debug.printTokens(debug.LEVEL_INFO, tokens, True)
 
-        script = _scriptManager.get_script(AXObject.get_application(window), obj)
+        script = self.app.getScriptManager().get_script(AXObject.get_application(window), obj)
         if menu and obj and not AXObject.find_ancestor(obj, AXUtilities.is_menu):
             if script.utilities.intersectingRegion(obj, menu) != (0, 0, 0, 0):
                 tokens = ["MOUSE REVIEW:", obj, "believed to be under", menu]
@@ -695,10 +695,14 @@ class MouseReviewer:
         msg += f"^^^^^ PROCESS OBJECT EVENT {event.type} ^^^^^\n"
         debug.printMessage(debug.LEVEL_INFO, msg, False)
 
-
 _reviewer = None
 def getReviewer():
+    """Returns the Mouse Reviewer"""
+
     global _reviewer
     if _reviewer is None:
-        _reviewer = MouseReviewer()
+        from . import cthulhu
+        _reviewer = MouseReviewer(cthulhu.cthulhuApp)
     return _reviewer
+
+

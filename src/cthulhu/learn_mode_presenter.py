@@ -60,7 +60,8 @@ from .ax_object import AXObject
 class LearnModePresenter:
     """Provides implementation of learn mode"""
 
-    def __init__(self):
+    def __init__(self, app):
+        self.app = app
         self._handlers = self._setup_handlers()
         self._bindings = self._setup_bindings()
         self._is_active = False
@@ -215,7 +216,7 @@ class LearnModePresenter:
         if event is None:
             event = cthulhu_state.lastNonModifierKeyEvent
 
-        layout = settings_manager.getManager().getSetting("keyboardLayout")
+        layout = self.app.getSettingsManager().getSetting("keyboardLayout")
         is_desktop = layout == settings.GENERAL_KEYBOARD_LAYOUT_DESKTOP
 
         items = 0
@@ -393,12 +394,14 @@ class CommandListGUI:
             time_stamp = Gtk.get_current_event_time()
         self._gui.present_with_time(time_stamp)
 
-
 _presenter = None
 def getPresenter():
     """Returns the Learn Mode Presenter"""
-    
+
     global _presenter
     if _presenter is None:
-        _presenter = LearnModePresenter()
+        from . import cthulhu
+        _presenter = LearnModePresenter(cthulhu.cthulhuApp)
     return _presenter
+
+
