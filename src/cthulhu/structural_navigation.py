@@ -1487,8 +1487,12 @@ class StructuralNavigation:
     def _chunkCriteria(self, arg=None):
         return AXCollection.create_match_rule(roles=self.OBJECT_ROLES + self.CONTAINER_ROLES)
 
-    def _chunkPredicate(self, obj, arg=None):
+    def _chunkPredicate(self, obj: Atspi.Accessible, arg=None) -> bool:
         if AXUtilities.is_heading(obj):
+            return True
+        if AXUtilities.is_list(obj):
+            return True
+        if AXUtilities.is_table(obj):
             return True
 
         text = self._script.utilities.queryNonEmptyText(obj)
