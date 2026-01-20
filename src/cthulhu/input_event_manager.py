@@ -39,7 +39,7 @@ __copyright__ = "Copyright (c) 2024 Igalia, S.L." \
                 "Copyright (c) 2024 GNOME Foundation Inc."
 __license__   = "LGPL"
 
-from typing import TYPE_CHECKING, Optional
+from typing import TYPE_CHECKING, Optional, Union, Tuple, List, Dict
 
 import gi
 gi.require_version("Atspi", "2.0")
@@ -64,9 +64,9 @@ class InputEventManager:
         self._last_input_event: Optional[input_event.InputEvent] = None
         self._last_non_modifier_key_event: Optional[input_event.KeyboardEvent] = None
         self._device: Optional[Atspi.Device] = None
-        self._mapped_keycodes: list[int] = []
-        self._mapped_keysyms: list[int] = []
-        self._grabbed_bindings: dict[int, keybindings.KeyBinding] = {}
+        self._mapped_keycodes: List[int] = []
+        self._mapped_keysyms: List[int] = []
+        self._grabbed_bindings: Dict[int, keybindings.KeyBinding] = {}
         self._paused: bool = False
 
     def start_key_watcher(self) -> None:
@@ -100,14 +100,14 @@ class InputEventManager:
             msg = f"INPUT EVENT MANAGER: {grab_id} for: {binding}"
             debug.print_message(debug.LEVEL_INFO, msg, True)
 
-    def _get_key_definitions(self, binding: keybindings.KeyBinding) -> list[Atspi.KeyDefinition]:
+    def _get_key_definitions(self, binding: keybindings.KeyBinding) -> List[Atspi.KeyDefinition]:
         if hasattr(binding, "key_definitions"):
             return list(binding.key_definitions())
         if hasattr(binding, "keyDefs"):
             return list(binding.keyDefs())
         return []
 
-    def add_grabs_for_keybinding(self, binding: keybindings.KeyBinding) -> list[int]:
+    def add_grabs_for_keybinding(self, binding: keybindings.KeyBinding) -> List[int]:
         """Adds grabs for binding if it is enabled, returns grab IDs."""
 
         if self._device is None:
@@ -427,7 +427,7 @@ class InputEventManager:
 
         return isinstance(self._last_input_event, input_event.MouseButtonEvent)
 
-    def is_release_for(self, event1, event2):
+    def is_release_for(self, event1: Optional[input_event.InputEvent], event2: Optional[input_event.InputEvent]) -> bool:
         """Returns True if event1 is a release for event2."""
 
         if event1 is None or event2 is None:
@@ -454,7 +454,7 @@ class InputEventManager:
         debug.print_message(debug.LEVEL_INFO, msg, True)
         return result
 
-    def last_event_equals_or_is_release_for_event(self, event):
+    def last_event_equals_or_is_release_for_event(self, event: Optional[input_event.InputEvent]) -> bool:
         """Returns True if the last event equals the provided event, or is the release for it."""
 
         if self._last_input_event is event:
@@ -471,7 +471,7 @@ class InputEventManager:
 
         return self.is_release_for(self._last_non_modifier_key_event, event)
 
-    def _last_key_and_modifiers(self):
+    def _last_key_and_modifiers(self) -> Tuple[str, int]:
         """Returns the last keyval name and modifiers"""
 
         if self._last_non_modifier_key_event is None:
@@ -480,9 +480,12 @@ class InputEventManager:
         if not self.last_event_was_keyboard():
             return "", 0
 
+        if self._last_input_event is None:
+            return self._last_non_modifier_key_event.keyval_name, 0
+
         return self._last_non_modifier_key_event.keyval_name, self._last_input_event.modifiers
 
-    def last_event_was_command(self):
+    def last_event_was_command(self) -> bool:
         """Returns True if the last event is believed to be a command."""
 
         if bool(self._last_key_and_modifiers()[1] & 1 << Atspi.ModifierType.CONTROL):
@@ -492,7 +495,7 @@ class InputEventManager:
 
         return False
 
-    def last_event_was_shortcut_for(self, obj):
+    def last_event_was_shortcut_for(self, obj: Atspi.Accessible) -> bool:
         """Returns True if the last event is believed to be a shortcut key for obj."""
 
         string = self._last_key_and_modifiers()[0]
@@ -511,12 +514,13 @@ class InputEventManager:
             debug.print_tokens(debug.LEVEL_INFO, tokens, True)
         return rv
 
-    def last_event_was_printable_key(self):
+    def last_event_was_printable_key(self) -> bool:
         """Returns True if the last event is believed to be a printable key."""
 
         if not self.last_event_was_keyboard():
             return False
 
+        assert isinstance(self._last_input_event, input_event.KeyboardEvent)
         if self._last_input_event.is_printable_key():
             msg = "INPUT EVENT MANAGER: Last event was printable key"
             debug.print_message(debug.LEVEL_INFO, msg, True)
@@ -524,7 +528,7 @@ class InputEventManager:
 
         return False
 
-    def last_event_was_caret_navigation(self):
+    def last_event_was_caret_navigation(self) -> bool:
         """Returns True if the last event is believed to be caret navigation."""
 
         return self.last_event_was_character_navigation() \
@@ -534,7 +538,7 @@ class InputEventManager:
             or self.last_event_was_file_boundary_navigation() \
             or self.last_event_was_page_navigation()
 
-    def last_event_was_caret_selection(self):
+    def last_event_was_caret_selection(self) -> bool:
         """Returns True if the last event is believed to be caret selection."""
 
         string, mods = self._last_key_and_modifiers()
@@ -548,7 +552,7 @@ class InputEventManager:
             debug.print_message(debug.LEVEL_INFO, msg, True)
         return rv
 
-    def last_event_was_backward_caret_navigation(self):
+    def last_event_was_backward_caret_navigation(self) -> bool:
         """Returns True if the last event is believed to be backward caret navigation."""
 
         string, mods = self._last_key_and_modifiers()
@@ -562,7 +566,7 @@ class InputEventManager:
             debug.print_message(debug.LEVEL_INFO, msg, True)
         return rv
 
-    def last_event_was_forward_caret_navigation(self):
+    def last_event_was_forward_caret_navigation(self) -> bool:
         """Returns True if the last event is believed to be forward caret navigation."""
 
         string, mods = self._last_key_and_modifiers()
@@ -576,7 +580,7 @@ class InputEventManager:
             debug.print_message(debug.LEVEL_INFO, msg, True)
         return rv
 
-    def last_event_was_forward_caret_selection(self):
+    def last_event_was_forward_caret_selection(self) -> bool:
         """Returns True if the last event is believed to be forward caret selection."""
 
         string, mods = self._last_key_and_modifiers()
@@ -590,7 +594,7 @@ class InputEventManager:
             debug.print_message(debug.LEVEL_INFO, msg, True)
         return rv
 
-    def last_event_was_character_navigation(self):
+    def last_event_was_character_navigation(self) -> bool:
         """Returns True if the last event is believed to be character navigation."""
 
         string, mods = self._last_key_and_modifiers()
@@ -606,7 +610,7 @@ class InputEventManager:
             debug.print_message(debug.LEVEL_INFO, msg, True)
         return rv
 
-    def last_event_was_word_navigation(self):
+    def last_event_was_word_navigation(self) -> bool:
         """Returns True if the last event is believed to be word navigation."""
 
         string, mods = self._last_key_and_modifiers()
@@ -620,7 +624,7 @@ class InputEventManager:
             debug.print_message(debug.LEVEL_INFO, msg, True)
         return rv
 
-    def last_event_was_previous_word_navigation(self):
+    def last_event_was_previous_word_navigation(self) -> bool:
         """Returns True if the last event is believed to be previous-word navigation."""
 
         string, mods = self._last_key_and_modifiers()
@@ -634,7 +638,7 @@ class InputEventManager:
             debug.print_message(debug.LEVEL_INFO, msg, True)
         return rv
 
-    def last_event_was_next_word_navigation(self):
+    def last_event_was_next_word_navigation(self) -> bool:
         """Returns True if the last event is believed to be next-word navigation."""
 
         string, mods = self._last_key_and_modifiers()
@@ -648,7 +652,7 @@ class InputEventManager:
             debug.print_message(debug.LEVEL_INFO, msg, True)
         return rv
 
-    def last_event_was_line_navigation(self):
+    def last_event_was_line_navigation(self) -> bool:
         """Returns True if the last event is believed to be line navigation."""
 
         string, mods = self._last_key_and_modifiers()
@@ -668,7 +672,7 @@ class InputEventManager:
             debug.print_message(debug.LEVEL_INFO, msg, True)
         return rv
 
-    def last_event_was_paragraph_navigation(self):
+    def last_event_was_paragraph_navigation(self) -> bool:
         """Returns True if the last event is believed to be paragraph navigation."""
 
         string, mods = self._last_key_and_modifiers()
@@ -682,7 +686,7 @@ class InputEventManager:
             debug.print_message(debug.LEVEL_INFO, msg, True)
         return rv
 
-    def last_event_was_line_boundary_navigation(self):
+    def last_event_was_line_boundary_navigation(self) -> bool:
         """Returns True if the last event is believed to be navigation to start/end of line."""
 
         string, mods = self._last_key_and_modifiers()
@@ -696,7 +700,7 @@ class InputEventManager:
             debug.print_message(debug.LEVEL_INFO, msg, True)
         return rv
 
-    def last_event_was_file_boundary_navigation(self):
+    def last_event_was_file_boundary_navigation(self) -> bool:
         """Returns True if the last event is believed to be navigation to top/bottom of file."""
 
         string, mods = self._last_key_and_modifiers()
@@ -710,7 +714,7 @@ class InputEventManager:
             debug.print_message(debug.LEVEL_INFO, msg, True)
         return rv
 
-    def last_event_was_page_navigation(self):
+    def last_event_was_page_navigation(self) -> bool:
         """Returns True if the last event is believed to be page navigation."""
 
         string, mods = self._last_key_and_modifiers()
@@ -730,7 +734,7 @@ class InputEventManager:
             debug.print_message(debug.LEVEL_INFO, msg, True)
         return rv
 
-    def last_event_was_page_switch(self):
+    def last_event_was_page_switch(self) -> bool:
         """Returns True if the last event is believed to be a page switch."""
 
         string, mods = self._last_key_and_modifiers()
@@ -746,7 +750,7 @@ class InputEventManager:
             debug.print_message(debug.LEVEL_INFO, msg, True)
         return rv
 
-    def last_event_was_tab_navigation(self):
+    def last_event_was_tab_navigation(self) -> bool:
         """Returns True if the last event is believed to be Tab navigation."""
 
         string, mods = self._last_key_and_modifiers()
@@ -762,7 +766,7 @@ class InputEventManager:
             debug.print_message(debug.LEVEL_INFO, msg, True)
         return rv
 
-    def last_event_was_table_sort(self):
+    def last_event_was_table_sort(self) -> bool:
         """Returns True if the last event is believed to be a table sort."""
 
         focus = focus_manager.get_manager().get_locus_of_focus()
@@ -780,7 +784,7 @@ class InputEventManager:
             debug.print_message(debug.LEVEL_INFO, msg, True)
         return rv
 
-    def last_event_was_unmodified_arrow(self):
+    def last_event_was_unmodified_arrow(self) -> bool:
         """Returns True if the last event is an unmodified arrow."""
 
         string, mods = self._last_key_and_modifiers()
@@ -799,83 +803,83 @@ class InputEventManager:
 
         return True
 
-    def last_event_was_alt_modified(self):
+    def last_event_was_alt_modified(self) -> bool:
         """Returns True if the last event was alt-modified."""
 
         mods = self._last_key_and_modifiers()[-1]
-        return mods & 1 << Atspi.ModifierType.ALT
+        return bool(mods & 1 << Atspi.ModifierType.ALT)
 
-    def last_event_was_backspace(self):
+    def last_event_was_backspace(self) -> bool:
         """Returns True if the last event is BackSpace."""
 
         return self._last_key_and_modifiers()[0] == "BackSpace"
 
-    def last_event_was_down(self):
+    def last_event_was_down(self) -> bool:
         """Returns True if the last event is Down."""
 
         return self._last_key_and_modifiers()[0] == "Down"
 
-    def last_event_was_f1(self):
+    def last_event_was_f1(self) -> bool:
         """Returns True if the last event is F1."""
 
         return self._last_key_and_modifiers()[0] == "F1"
 
-    def last_event_was_left(self):
+    def last_event_was_left(self) -> bool:
         """Returns True if the last event is Left."""
 
         return self._last_key_and_modifiers()[0] == "Left"
 
-    def last_event_was_left_or_right(self):
+    def last_event_was_left_or_right(self) -> bool:
         """Returns True if the last event is Left or Right."""
 
         return self._last_key_and_modifiers()[0] in ["Left", "Right"]
 
-    def last_event_was_page_up_or_page_down(self):
+    def last_event_was_page_up_or_page_down(self) -> bool:
         """Returns True if the last event is Page_Up or Page_Down."""
 
         return self._last_key_and_modifiers()[0] in ["Page_Up", "Page_Down"]
 
-    def last_event_was_right(self):
+    def last_event_was_right(self) -> bool:
         """Returns True if the last event is Right."""
 
         return self._last_key_and_modifiers()[0] == "Right"
 
-    def last_event_was_return(self):
+    def last_event_was_return(self) -> bool:
         """Returns True if the last event is Return."""
 
         return self._last_key_and_modifiers()[0] == "Return"
 
-    def last_event_was_return_or_space(self):
+    def last_event_was_return_or_space(self) -> bool:
         """Returns True if the last event is Return or space."""
 
         return self._last_key_and_modifiers()[0] in ["Return", "space", " "]
 
-    def last_event_was_return_tab_or_space(self):
+    def last_event_was_return_tab_or_space(self) -> bool:
         """Returns True if the last event is Return, Tab, or space."""
 
         return self._last_key_and_modifiers()[0] in ["Return", "Tab", "space", " "]
 
-    def last_event_was_space(self):
+    def last_event_was_space(self) -> bool:
         """Returns True if the last event is space."""
 
         return self._last_key_and_modifiers()[0] in [" ", "space"]
 
-    def last_event_was_tab(self):
+    def last_event_was_tab(self) -> bool:
         """Returns True if the last event is Tab."""
 
         return self._last_key_and_modifiers()[0] == "Tab"
 
-    def last_event_was_up(self):
+    def last_event_was_up(self) -> bool:
         """Returns True if the last event is Up."""
 
         return self._last_key_and_modifiers()[0] == "Up"
 
-    def last_event_was_up_or_down(self):
+    def last_event_was_up_or_down(self) -> bool:
         """Returns True if the last event is Up or Down."""
 
         return self._last_key_and_modifiers()[0] in ["Up", "Down"]
 
-    def last_event_was_delete(self):
+    def last_event_was_delete(self) -> bool:
         """Returns True if the last event is believed to be delete."""
 
         string, mods = self._last_key_and_modifiers()
@@ -891,7 +895,7 @@ class InputEventManager:
             debug.print_message(debug.LEVEL_INFO, msg, True)
         return rv
 
-    def last_event_was_cut(self):
+    def last_event_was_cut(self) -> bool:
         """Returns True if the last event is believed to be the cut command."""
 
         string, mods = self._last_key_and_modifiers()
@@ -904,39 +908,39 @@ class InputEventManager:
             return True
         return False
 
-    def last_event_was_copy(self):
+    def last_event_was_copy(self) -> bool:
         """Returns True if the last event is believed to be the copy command."""
 
         string, mods = self._last_key_and_modifiers()
         if string.lower() != "c" or not mods & 1 << Atspi.ModifierType.CONTROL:
             rv = False
         elif AXUtilities.is_terminal(self._last_input_event.get_object()):
-            rv = mods & 1 << Atspi.ModifierType.SHIFT
+            rv = bool(mods & 1 << Atspi.ModifierType.SHIFT)
         else:
-            rv = not mods & 1 << Atspi.ModifierType.SHIFT
+            rv = not bool(mods & 1 << Atspi.ModifierType.SHIFT)
 
         if rv:
             msg = "INPUT EVENT MANAGER: Last event was copy"
             debug.print_message(debug.LEVEL_INFO, msg, True)
         return rv
 
-    def last_event_was_paste(self):
+    def last_event_was_paste(self) -> bool:
         """Returns True if the last event is believed to be the paste command."""
 
         string, mods = self._last_key_and_modifiers()
         if string.lower() != "v" or not mods & 1 << Atspi.ModifierType.CONTROL:
             rv = False
         elif AXUtilities.is_terminal(self._last_input_event.get_object()):
-            rv = mods & 1 << Atspi.ModifierType.SHIFT
+            rv = bool(mods & 1 << Atspi.ModifierType.SHIFT)
         else:
-            rv = not mods & 1 << Atspi.ModifierType.SHIFT
+            rv = not bool(mods & 1 << Atspi.ModifierType.SHIFT)
 
         if rv:
             msg = "INPUT EVENT MANAGER: Last event was paste"
             debug.print_message(debug.LEVEL_INFO, msg, True)
         return rv
 
-    def last_event_was_undo(self):
+    def last_event_was_undo(self) -> bool:
         """Returns True if the last event is believed to be the undo command."""
 
         string, mods = self._last_key_and_modifiers()
@@ -948,16 +952,16 @@ class InputEventManager:
             return True
         return False
 
-    def last_event_was_redo(self):
+    def last_event_was_redo(self) -> bool:
         """Returns True if the last event is believed to be the redo command."""
 
         string, mods = self._last_key_and_modifiers()
         if string.lower() == "z":
-            rv = mods & 1 << Atspi.ModifierType.CONTROL and mods & 1 << Atspi.ModifierType.SHIFT
+            rv = bool(mods & 1 << Atspi.ModifierType.CONTROL and mods & 1 << Atspi.ModifierType.SHIFT)
         elif string.lower() == "y":
             # LibreOffice
-            rv = mods & 1 << Atspi.ModifierType.CONTROL \
-                and not mods & 1 << Atspi.ModifierType.SHIFT
+            rv = bool(mods & 1 << Atspi.ModifierType.CONTROL \
+                and not mods & 1 << Atspi.ModifierType.SHIFT)
         else:
             rv = False
 
@@ -966,7 +970,7 @@ class InputEventManager:
             debug.print_message(debug.LEVEL_INFO, msg, True)
         return rv
 
-    def last_event_was_select_all(self):
+    def last_event_was_select_all(self) -> bool:
         """Returns True if the last event is believed to be the select all command."""
 
         string, mods = self._last_key_and_modifiers()
@@ -979,7 +983,7 @@ class InputEventManager:
             return True
         return False
 
-    def last_event_was_primary_click(self):
+    def last_event_was_primary_click(self) -> bool:
         """Returns True if the last event is a primary mouse click."""
 
         if not self.last_event_was_mouse_button():
@@ -991,7 +995,7 @@ class InputEventManager:
             return True
         return False
 
-    def last_event_was_primary_release(self):
+    def last_event_was_primary_release(self) -> bool:
         """Returns True if the last event is a primary mouse release."""
 
         if not self.last_event_was_mouse_button():
@@ -1003,7 +1007,7 @@ class InputEventManager:
             return True
         return False
 
-    def last_event_was_primary_click_or_release(self):
+    def last_event_was_primary_click_or_release(self) -> bool:
         """Returns True if the last event is a primary mouse click or release."""
 
         if not self.last_event_was_mouse_button():
@@ -1015,7 +1019,7 @@ class InputEventManager:
             return True
         return False
 
-    def last_event_was_middle_click(self):
+    def last_event_was_middle_click(self) -> bool:
         """Returns True if the last event is a middle mouse click."""
 
         if not self.last_event_was_mouse_button():
@@ -1027,7 +1031,7 @@ class InputEventManager:
             return True
         return False
 
-    def last_event_was_middle_release(self):
+    def last_event_was_middle_release(self) -> bool:
         """Returns True if the last event is a middle mouse release."""
 
         if not self.last_event_was_mouse_button():
@@ -1039,7 +1043,7 @@ class InputEventManager:
             return True
         return False
 
-    def last_event_was_secondary_click(self):
+    def last_event_was_secondary_click(self) -> bool:
         """Returns True if the last event is a secondary mouse click."""
 
         if not self.last_event_was_mouse_button():
@@ -1051,7 +1055,7 @@ class InputEventManager:
             return True
         return False
 
-    def last_event_was_secondary_release(self):
+    def last_event_was_secondary_release(self) -> bool:
         """Returns True if the last event is a secondary mouse release."""
 
         if not self.last_event_was_mouse_button():
@@ -1064,7 +1068,10 @@ class InputEventManager:
         return False
 
 
-_manager = InputEventManager()
-def get_manager():
+_manager: Optional[InputEventManager] = None
+if _manager is None:
+    _manager = InputEventManager()
+
+def get_manager() -> InputEventManager:
     """Returns the Input Event Manager singleton."""
     return _manager

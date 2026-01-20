@@ -40,7 +40,7 @@ __copyright__ = "Copyright (c) 2005-2008 Sun Microsystems Inc." \
                 "Copyright (c) 2016-2023 Igalia, S.L."
 __license__   = "LGPL"
 
-from typing import TYPE_CHECKING, Optional
+from typing import TYPE_CHECKING, Optional, Tuple, Any
 
 import gi
 gi.require_version("Atspi", "2.0")
@@ -54,7 +54,13 @@ from . import script_manager
 from .ax_object import AXObject
 from .ax_table import AXTable
 from .ax_text import AXText
-def _get_ax_utilities():
+
+if TYPE_CHECKING:
+    from .cthulhu import Cthulhu
+    from .input_event import InputEvent
+    from .scripts import default
+
+def _get_ax_utilities() -> Any:
     # Avoid circular import with ax_utilities -> ax_utilities_event -> focus_manager.
     from .ax_utilities import AXUtilities
     return AXUtilities
@@ -64,10 +70,6 @@ def _log(message: str, reason: Optional[str] = None, timestamp: bool = True, sta
 
 def _log_tokens(tokens: list, reason: Optional[str] = None, timestamp: bool = True, stack: bool = False) -> None:
     debug.print_log_tokens(debug.LEVEL_INFO, "FOCUS MANAGER", tokens, reason, timestamp, stack)
-
-if TYPE_CHECKING:
-    from .input_event import InputEvent
-    from .scripts import default
 
 CARET_TRACKING = "caret-tracking"
 FOCUS_TRACKING = "focus-tracking"
@@ -80,15 +82,15 @@ SAY_ALL = "say-all"
 class FocusManager:
     """Manages the focused object, window, etc."""
 
-    def __init__(self, app) -> None: # Added app argument
-        self.app = app # Store app instance
+    def __init__(self, app: Cthulhu) -> None:
+        self.app: Cthulhu = app # Store app instance
         self._window: Optional[Atspi.Accessible] = cthulhu_state.activeWindow
         self._focus: Optional[Atspi.Accessible] = cthulhu_state.locusOfFocus
         self._object_of_interest: Optional[Atspi.Accessible] = cthulhu_state.objOfInterest
         self._active_mode: Optional[str] = cthulhu_state.activeMode
-        self._last_cell_coordinates: tuple[int, int] = (-1, -1)
-        self._last_cursor_position: tuple[Optional[Atspi.Accessible], int] = (None, -1)
-        self._penultimate_cursor_position: tuple[Optional[Atspi.Accessible], int] = (None, -1)
+        self._last_cell_coordinates: Tuple[int, int] = (-1, -1)
+        self._last_cursor_position: Tuple[Optional[Atspi.Accessible], int] = (None, -1)
+        self._penultimate_cursor_position: Tuple[Optional[Atspi.Accessible], int] = (None, -1)
 
         _log("Registering D-Bus commands.")
         controller = dbus_service.get_remote_controller()
@@ -188,20 +190,20 @@ class FocusManager:
 
     def get_active_mode_and_object_of_interest(
         self
-    ) -> tuple[Optional[str], Optional[Atspi.Accessible]]:
+    ) -> Tuple[Optional[str], Optional[Atspi.Accessible]]:
         """Returns the current mode and associated object of interest"""
 
         _log_tokens(["Active mode:", self._active_mode, "Object of interest:", self._object_of_interest])
         return self._active_mode, self._object_of_interest
 
-    def get_penultimate_cursor_position(self) -> tuple[Optional[Atspi.Accessible], int]:
+    def get_penultimate_cursor_position(self) -> Tuple[Optional[Atspi.Accessible], int]:
         """Returns the penultimate cursor position as a tuple of (object, offset)."""
 
         obj, offset = self._penultimate_cursor_position
         _log_tokens(["Penultimate cursor position:", obj, offset])
         return obj, offset
 
-    def get_last_cursor_position(self) -> tuple[Optional[Atspi.Accessible], int]:
+    def get_last_cursor_position(self) -> Tuple[Optional[Atspi.Accessible], int]:
         """Returns the last cursor position as a tuple of (object, offset)."""
 
         obj, offset = self._last_cursor_position
@@ -215,7 +217,7 @@ class FocusManager:
         self._penultimate_cursor_position = self._last_cursor_position
         self._last_cursor_position = obj, offset
 
-    def get_last_cell_coordinates(self) -> tuple[int, int]:
+    def get_last_cell_coordinates(self) -> Tuple[int, int]:
         """Returns the last known cell coordinates as a tuple of (row, column)."""
 
         row, column = self._last_cell_coordinates
@@ -437,12 +439,16 @@ class FocusManager:
             return script.browse_mode_is_sticky()
         return False
 
-_manager = None
-def get_manager():
+_manager: Optional[FocusManager] = None
+def get_manager() -> Optional[FocusManager]:
     """Returns the Focus Manager"""
 
     global _manager
     if _manager is None:
-        from . import cthulhu
-        _manager = FocusManager(cthulhu.cthulhuApp)
+        try:
+            from . import cthulhu
+            if cthulhu.cthulhuApp:
+                _manager = FocusManager(cthulhu.cthulhuApp)
+        except (ImportError, AttributeError):
+            pass
     return _manager

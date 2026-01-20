@@ -26,6 +26,8 @@
 """Settings manager module. This will load/save user settings from a 
 defined settings backend."""
 
+from __future__ import annotations
+
 __id__        = "$Id$"
 __version__   = "$Revision$"
 __date__      = "$Date$"
@@ -36,6 +38,8 @@ import copy
 import importlib
 import json
 import os
+from typing import TYPE_CHECKING, Any, Dict, List, Optional, Union
+
 from gi.repository import Gio, GLib
 
 from . import debug
@@ -46,6 +50,11 @@ from .acss import ACSS
 from .ax_object import AXObject
 from .keybindings import KeyBinding
 
+if TYPE_CHECKING:
+    from .cthulhu import Cthulhu
+    from .script import Script
+    from .input_event import InputEventHandler
+
 # Removed global cthulhuApp.scriptManager declaration.
 # Note: Do not import cthulhu module here to avoid circular import
 
@@ -53,14 +62,14 @@ class SettingsManager(object):
     """Settings backend manager. This class manages cthulhu user's settings
     using different backends"""
 
-    def __init__(self, app, backend='json'): # Modified signature
+    def __init__(self, app: Cthulhu, backend: str = 'json') -> None: # Modified signature
 
         debug.printMessage(debug.LEVEL_INFO, 'SETTINGS MANAGER: Initializing', True)
-        self.app = app # Store app instance
+        self.app: Cthulhu = app # Store app instance
         
         # Move _proxy initialization here
         try:
-            self._proxy = Gio.DBusProxy.new_for_bus_sync(
+            self._proxy: Optional[Gio.DBusProxy] = Gio.DBusProxy.new_for_bus_sync(
                 Gio.BusType.SESSION,
                 Gio.DBusProxyFlags.NONE,
                 None,
@@ -71,51 +80,51 @@ class SettingsManager(object):
         except Exception:
             self._proxy = None
 
-        self.backendModule = None
-        self._backend = None
-        self.profile = None
-        self.backendName = backend
-        self._prefsDir = None
+        self.backendModule: Optional[Any] = None
+        self._backend: Optional[Any] = None
+        self.profile: Optional[str] = None
+        self.backendName: str = backend
+        self._prefsDir: Optional[str] = None
 
         # Dictionaries for store the default values
         # The keys and values are defined at cthulhu.settings
         #
-        self.defaultGeneral = {}
-        self.defaultPronunciations = {}
-        self.defaultKeybindings = {}
+        self.defaultGeneral: Dict[str, Any] = {}
+        self.defaultPronunciations: Dict[str, Any] = {}
+        self.defaultKeybindings: Dict[str, Any] = {}
 
         # Dictionaries that store the key:value pairs which values are
         # different from the current profile and the default ones
         #
-        self.profileGeneral = {}
-        self.profilePronunciations = {}
-        self.profileKeybindings = {}
+        self.profileGeneral: Dict[str, Any] = {}
+        self.profilePronunciations: Dict[str, Any] = {}
+        self.profileKeybindings: Dict[str, Any] = {}
 
         # Dictionaries that store the current settings.
         # They are result to overwrite the default values with
         # the ones from the current active profile
-        self.general = {}
-        self.pronunciations = {}
-        self.keybindings = {}
+        self.general: Dict[str, Any] = {}
+        self.pronunciations: Dict[str, Any] = {}
+        self.keybindings: Dict[str, Any] = {}
 
-        self._activeApp = ""
-        self._appGeneral = {}
-        self._appPronunciations = {}
-        self._appKeybindings = {}
-        self._lastRoleSoundPresentation = None
+        self._activeApp: str = ""
+        self._appGeneral: Dict[str, Any] = {}
+        self._appPronunciations: Dict[str, Any] = {}
+        self._appKeybindings: Dict[str, Any] = {}
+        self._lastRoleSoundPresentation: Optional[Any] = None
 
         if not self._loadBackend():
             raise Exception('SettingsManager._loadBackend failed.')
 
-        self.customizedSettings = {}
-        self._customizationCompleted = False
+        self.customizedSettings: Dict[str, Any] = {}
+        self._customizationCompleted: bool = False
 
         # For handling the currently-"classic" application settings
-        self.settingsPackages = ["app-settings"]
+        self.settingsPackages: List[str] = ["app-settings"]
 
         debug.printMessage(debug.LEVEL_INFO, 'SETTINGS MANAGER: Initialized', True)
 
-    def activate(self, prefsDir=None, customSettings={}):
+    def activate(self, prefsDir: Optional[str] = None, customSettings: Dict[str, Any] = {}) -> None:
         debug.printMessage(debug.LEVEL_INFO, 'SETTINGS MANAGER: Activating', True)
 
         self.customizedSettings.update(customSettings)
@@ -123,12 +132,13 @@ class SettingsManager(object):
             or os.path.join(GLib.get_user_data_dir(), "cthulhu")
 
         # Load the backend and the default values
-        self._backend = self.backendModule.Backend(self._prefsDir)
+        if self.backendModule:
+            self._backend = self.backendModule.Backend(self._prefsDir)
         self._setDefaultGeneral()
         self._setDefaultPronunciations()
         self._setDefaultKeybindings()
         self.general = self.defaultGeneral.copy()
-        if not self.isFirstStart():
+        if not self.isFirstStart() and self._backend:
             self.general.update(self._backend.getGeneral())
         self.pronunciations = self.defaultPronunciations.copy()
         self.keybindings = self.defaultKeybindings.copy()
@@ -146,13 +156,14 @@ class SettingsManager(object):
         debug.printTokens(debug.LEVEL_INFO, tokens, True)
 
         if self.profile is None:
-            self.profile = self.general.get('startingProfile')[1]
+            self.profile = self.general.get('startingProfile')[1] # type: ignore
             tokens = ["SETTINGS MANAGER: Current profile is now", self.profile]
             debug.printTokens(debug.LEVEL_INFO, tokens, True)
 
-        self.setProfile(self.profile)
+        if self.profile:
+            self.setProfile(self.profile)
 
-    def _loadBackend(self):
+    def _loadBackend(self) -> bool:
         """Load specific backend for manage user settings"""
 
         try:
@@ -162,13 +173,16 @@ class SettingsManager(object):
         except Exception:
             return False
 
-    def _createDefaults(self):
+    def _createDefaults(self) -> None:
         """Let the active backend to create the initial structure
         for storing the settings and save the default ones from
         cthulhu.settings"""
-        def _createDir(dirName):
+        def _createDir(dirName: str) -> None:
             if not os.path.isdir(dirName):
                 os.makedirs(dirName)
+
+        if not self._prefsDir:
+            return
 
         # Set up the user's preferences directory
         # ($XDG_DATA_HOME/cthulhu by default).
@@ -200,20 +214,20 @@ class SettingsManager(object):
         if not os.path.exists(userCustomFile):
             os.close(os.open(userCustomFile, os.O_CREAT, 0o700))
 
-        if self.isFirstStart():
+        if self.isFirstStart() and self._backend:
             self._backend.saveDefaultSettings(self.defaultGeneral,
                                               self.defaultPronunciations,
                                               self.defaultKeybindings)
 
-    def _setDefaultPronunciations(self):
+    def _setDefaultPronunciations(self) -> None:
         """Get the pronunciations by default from cthulhu.settings"""
         self.defaultPronunciations = {}
 
-    def _setDefaultKeybindings(self):
+    def _setDefaultKeybindings(self) -> None:
         """Get the keybindings by default from cthulhu.settings"""
         self.defaultKeybindings = {}
 
-    def _setDefaultGeneral(self):
+    def _setDefaultGeneral(self) -> None:
         """Get the general settings by default from cthulhu.settings"""
         self._getCustomizedSettings()
         self.defaultGeneral = {}
@@ -241,7 +255,7 @@ class SettingsManager(object):
         if default_active_plugins is not None:
             self.defaultGeneral["activePlugins"] = default_active_plugins
 
-    def _load_default_general_overrides(self):
+    def _load_default_general_overrides(self) -> Dict[str, Any]:
         if not self._prefsDir:
             return {}
 
@@ -261,7 +275,7 @@ class SettingsManager(object):
         if not isinstance(general, dict):
             return {}
 
-        if hasattr(self._backend, "_migrateSettings"):
+        if self._backend and hasattr(self._backend, "_migrateSettings"):
             try:
                 general = self._backend._migrateSettings(dict(general))
             except Exception as error:
@@ -283,12 +297,12 @@ class SettingsManager(object):
 
         return general
 
-    def getDefaultSetting(self, settingName):
+    def getDefaultSetting(self, settingName: str) -> Any:
         if settingName in self.defaultGeneral:
             return self.defaultGeneral.get(settingName)
         return getattr(settings, settingName, None)
 
-    def _getCustomizedSettings(self):
+    def _getCustomizedSettings(self) -> Dict[str, Any]:
         if self._customizationCompleted:
             return self.customizedSettings
 
@@ -302,20 +316,25 @@ class SettingsManager(object):
             customValue = settings.__dict__.get(key)
             if value != customValue:
                 self.customizedSettings[key] = customValue
+        
+        return self.customizedSettings
 
-    def _loadUserCustomizations(self):
+    def _loadUserCustomizations(self) -> bool:
         """Attempt to load the user's cthulhu-customizations. Returns a boolean
         indicating our success at doing so, where success is measured by the
         likelihood that the results won't be different if we keep trying."""
 
         success = False
+        if not self._prefsDir:
+            return False
+
         pathList = [self._prefsDir]
         tokens = ["SETTINGS MANAGER: Attempt to load cthulhu-customizations"]
         module_path = pathList[0] + "/cthulhu-customizations.py"
 
         try:
             spec = importlib.util.spec_from_file_location("cthulhu-customizations", module_path)
-            if spec is not None:
+            if spec is not None and spec.loader:
                 module = importlib.util.module_from_spec(spec)
                 spec.loader.exec_module(module)
                 tokens.extend(["from", module_path, "succeeded."])
@@ -327,21 +346,21 @@ class SettingsManager(object):
         except Exception as error:
             # Treat this failure as a "success" so that we don't stomp on the existing file.
             success = True
-            tokens.extend(["failed due to:", error, ". Not loading customizations."])
+            tokens.extend(["failed due to:", str(error), ". Not loading customizations."])
 
         debug.printTokens(debug.LEVEL_ALL, tokens, True)
         return success
 
-    def getPrefsDir(self):
+    def getPrefsDir(self) -> Optional[str]:
         return self._prefsDir
 
-    def setSetting(self, settingName, settingValue):
+    def setSetting(self, settingName: str, settingValue: Any) -> None:
         self._setSettingsRuntime({settingName:settingValue})
 
-    def getSetting(self, settingName):
+    def getSetting(self, settingName: str) -> Any:
         return getattr(settings, settingName, None)
 
-    def getVoiceLocale(self, voice='default'):
+    def getVoiceLocale(self, voice: str = 'default') -> str:
         voices = self.getSetting('voices')
         v = ACSS(voices.get(voice, {}))
         lang = v.getLocale()
@@ -350,7 +369,7 @@ class SettingsManager(object):
             lang = f"{lang}_{dialect.upper()}"
         return lang
 
-    def getSpeechServerFactories(self):
+    def getSpeechServerFactories(self) -> List[Any]:
         """Imports all known SpeechServer factory modules."""
 
         factories = []
@@ -366,7 +385,7 @@ class SettingsManager(object):
 
         return factories
 
-    def _loadProfileSettings(self, profile=None):
+    def _loadProfileSettings(self, profile: Optional[str] = None) -> None:
         """Get from the active backend all the settings for the current
         profile and store them in the object's attributes.
         A profile can be passed as a parameter. This could be useful for
@@ -377,14 +396,16 @@ class SettingsManager(object):
 
         if profile is None:
             profile = self.profile
-        self.profileGeneral = self.getGeneralSettings(profile) or {}
-        self.profilePronunciations = self.getPronunciations(profile) or {}
-        self.profileKeybindings = self.getKeybindings(profile) or {}
+        
+        if profile:
+            self.profileGeneral = self.getGeneralSettings(profile) or {}
+            self.profilePronunciations = self.getPronunciations(profile) or {}
+            self.profileKeybindings = self.getKeybindings(profile) or {}
 
         tokens = ["SETTINGS MANAGER: Settings for", profile, "profile loaded"]
         debug.printTokens(debug.LEVEL_INFO, tokens, True)
 
-    def _mergeSettings(self):
+    def _mergeSettings(self) -> None:
         """Update the changed values on the profile settings
         over the current and active settings"""
 
@@ -402,7 +423,7 @@ class SettingsManager(object):
         msg = 'SETTINGS MANAGER: Settings merged.'
         debug.printMessage(debug.LEVEL_INFO, msg, True)
 
-    def _enableAccessibility(self):
+    def _enableAccessibility(self) -> bool:
         """Enables the GNOME accessibility flag.  Users need to log out and
         then back in for this to take effect.
 
@@ -416,22 +437,27 @@ class SettingsManager(object):
 
         return not alreadyEnabled
 
-    def isAccessibilityEnabled(self):
+    def isAccessibilityEnabled(self) -> bool:
         msg = 'SETTINGS MANAGER: Checking if accessibility is enabled.'
         debug.printMessage(debug.LEVEL_INFO, msg, True)
 
         msg = 'SETTINGS MANAGER: Accessibility enabled: '
+        rv = False
         if not self._proxy:
             rv = False
             msg += 'Error (no proxy)'
         else:
-            rv = self._proxy.Get('(ss)', 'org.a11y.Status', 'IsEnabled')
-            msg += str(rv)
+            try:
+                rv = self._proxy.Get('(ss)', 'org.a11y.Status', 'IsEnabled')
+                msg += str(rv)
+            except Exception:
+                rv = False
+                msg += 'Error calling DBus'
 
         debug.printMessage(debug.LEVEL_INFO, msg, True)
         return rv
 
-    def setAccessibility(self, enable):
+    def setAccessibility(self, enable: bool) -> Union[bool, None]:
         msg = f'SETTINGS MANAGER: Attempting to set accessibility to {enable}.'
         debug.printMessage(debug.LEVEL_INFO, msg, True)
 
@@ -440,38 +466,47 @@ class SettingsManager(object):
             debug.printMessage(debug.LEVEL_INFO, msg, True)
             return False
 
-        vEnable = GLib.Variant('b', enable)
-        self._proxy.Set('(ssv)', 'org.a11y.Status', 'IsEnabled', vEnable)
+        try:
+            vEnable = GLib.Variant('b', enable)
+            self._proxy.Set('(ssv)', 'org.a11y.Status', 'IsEnabled', vEnable)
+        except Exception:
+            pass
 
         msg = f'SETTINGS MANAGER: Finished setting accessibility to {enable}.'
         debug.printMessage(debug.LEVEL_INFO, msg, True)
+        return None
 
-    def isScreenReaderServiceEnabled(self):
+    def isScreenReaderServiceEnabled(self) -> bool:
         """Returns True if the screen reader service is enabled. Note that
         this does not necessarily mean that Cthulhu (or any other screen reader)
         is running at the moment."""
 
         msg = 'SETTINGS MANAGER: Is screen reader service enabled? '
 
+        rv = False
         if not self._proxy:
             rv = False
             msg += 'Error (no proxy)'
         else:
-            rv = self._proxy.Get('(ss)', 'org.a11y.Status', 'ScreenReaderEnabled')
-            msg += str(rv)
+            try:
+                rv = self._proxy.Get('(ss)', 'org.a11y.Status', 'ScreenReaderEnabled')
+                msg += str(rv)
+            except Exception:
+                rv = False
 
         debug.printMessage(debug.LEVEL_INFO, msg, True)
         return rv
 
-    def setStartingProfile(self, profile=None):
+    def setStartingProfile(self, profile: Optional[tuple] = None) -> None:
         if profile is None:
             profile = settings.profile
-        self._backend._setProfileKey('startingProfile', profile)
+        if self._backend:
+            self._backend._setProfileKey('startingProfile', profile)
 
-    def getProfile(self):
+    def getProfile(self) -> Optional[str]:
         return self.profile
 
-    def setProfile(self, profile='default', updateLocale=False):
+    def setProfile(self, profile: str = 'default', updateLocale: bool = False) -> None:
         """Set a specific profile as the active one.
         Also the settings from that profile will be loading
         and updated the current settings with them."""
@@ -497,10 +532,11 @@ class SettingsManager(object):
         tokens = ["SETTINGS MANAGER: Profile set to:", profile]
         debug.printTokens(debug.LEVEL_INFO, tokens, True)
 
-    def removeProfile(self, profile):
-        self._backend.removeProfile(profile)
+    def removeProfile(self, profile: str) -> None:
+        if self._backend:
+            self._backend.removeProfile(profile)
 
-    def _setSettingsRuntime(self, settingsDict):
+    def _setSettingsRuntime(self, settingsDict: Dict[str, Any]) -> None:
         msg = 'SETTINGS MANAGER: Setting runtime settings.'
         debug.printMessage(debug.LEVEL_INFO, msg, True)
 
@@ -514,7 +550,7 @@ class SettingsManager(object):
         debug.printMessage(debug.LEVEL_INFO, msg, True)
         self._logRoleSoundPresentationChange()
 
-    def _logRoleSoundPresentationChange(self):
+    def _logRoleSoundPresentationChange(self) -> None:
         current = getattr(settings, "roleSoundPresentation", None)
         if current == self._lastRoleSoundPresentation:
             return
@@ -526,31 +562,37 @@ class SettingsManager(object):
         debug.printMessage(debug.LEVEL_INFO, msg, True)
         self._lastRoleSoundPresentation = current
 
-    def _setPronunciationsRuntime(self, pronunciationsDict):
+    def _setPronunciationsRuntime(self, pronunciationsDict: Dict[str, Any]) -> None:
         pronunciation_dict.pronunciation_dict = {}
         for key, value in pronunciationsDict.values():
             if key and value:
                 pronunciation_dict.setPronunciation(key, value)
 
-    def getGeneralSettings(self, profile='default'):
+    def getGeneralSettings(self, profile: str = 'default') -> Dict[str, Any]:
         """Return the current general settings.
         Those settings comes from updating the default settings
         with the profiles' ones"""
-        return self._backend.getGeneral(profile)
+        if self._backend:
+            return self._backend.getGeneral(profile)
+        return {}
 
-    def getPronunciations(self, profile='default'):
+    def getPronunciations(self, profile: str = 'default') -> Dict[str, Any]:
         """Return the current pronunciations settings.
         Those settings comes from updating the default settings
         with the profiles' ones"""
-        return self._backend.getPronunciations(profile)
+        if self._backend:
+            return self._backend.getPronunciations(profile)
+        return {}
 
-    def getKeybindings(self, profile='default'):
+    def getKeybindings(self, profile: str = 'default') -> Dict[str, Any]:
         """Return the current keybindings settings.
         Those settings comes from updating the default settings
         with the profiles' ones"""
-        return self._backend.getKeybindings(profile)
+        if self._backend:
+            return self._backend.getKeybindings(profile)
+        return {}
 
-    def _setProfileGeneral(self, general):
+    def _setProfileGeneral(self, general: Dict[str, Any]) -> None:
         """Set the changed general settings from the defaults' ones
         as the profile's."""
 
@@ -572,7 +614,7 @@ class SettingsManager(object):
         msg = 'SETTINGS MANAGER: General settings for profile set'
         debug.printMessage(debug.LEVEL_INFO, msg, True)
 
-    def _setProfilePronunciations(self, pronunciations):
+    def _setProfilePronunciations(self, pronunciations: Dict[str, Any]) -> None:
         """Set the changed pronunciations settings from the defaults' ones
         as the profile's."""
 
@@ -585,7 +627,7 @@ class SettingsManager(object):
         msg = 'SETTINGS MANAGER: Pronunciation settings for profile set.'
         debug.printMessage(debug.LEVEL_INFO, msg, True)
 
-    def _setProfileKeybindings(self, keybindings):
+    def _setProfileKeybindings(self, keybindings: Dict[str, Any]) -> None:
         """Set the changed keybindings settings from the defaults' ones
         as the profile's."""
 
@@ -598,21 +640,24 @@ class SettingsManager(object):
         msg = 'SETTINGS MANAGER: Keybindings settings for profile set.'
         debug.printMessage(debug.LEVEL_INFO, msg, True)
 
-    def _saveAppSettings(self, appName, general, pronunciations, keybindings):
+    def _saveAppSettings(self, appName: str, general: Dict[str, Any], pronunciations: Dict[str, Any], keybindings: Dict[str, Any]) -> None:
+        if not self._backend:
+            return
+
         appGeneral = {}
-        profileGeneral = self.getGeneralSettings(self.profile)
+        profileGeneral = self.getGeneralSettings(self.profile) if self.profile else {}
         for key, value in general.items():
             if value != profileGeneral.get(key):
                 appGeneral[key] = value
 
         appPronunciations = {}
-        profilePronunciations = self.getPronunciations(self.profile)
+        profilePronunciations = self.getPronunciations(self.profile) if self.profile else {}
         for key, value in pronunciations.items():
             if value != profilePronunciations.get(key):
                 appPronunciations[key] = value
 
         appKeybindings = {}
-        profileKeybindings = self.getKeybindings(self.profile)
+        profileKeybindings = self.getKeybindings(self.profile) if self.profile else {}
         for key, value in keybindings.items():
             if value != profileKeybindings.get(key):
                 appKeybindings[key] = value
@@ -623,15 +668,17 @@ class SettingsManager(object):
                                       appPronunciations,
                                       appKeybindings)
 
-    def saveSettings(self, script, general, pronunciations, keybindings):
+    def saveSettings(self, script: Script, general: Dict[str, Any], pronunciations: Dict[str, Any], keybindings: Dict[str, Any]) -> Optional[bool]:
         """Save the settings provided for the script provided."""
 
         tokens = ["SETTINGS MANAGER: Saving settings for", script, "(app:", script.app, ")"]
         debug.printTokens(debug.LEVEL_INFO, tokens, True)
         app = script.app
         if app:
-            self._saveAppSettings(AXObject.get_name(app), general, pronunciations, keybindings)
-            return
+            appName = AXObject.get_name(app)
+            if appName:
+                self._saveAppSettings(appName, general, pronunciations, keybindings)
+                return None
 
         # Assign current profile
         _profile = general.get('profile', settings.profile)
@@ -650,16 +697,17 @@ class SettingsManager(object):
         tokens = ["SETTINGS MANAGER: Saving for backend", self._backend]
         debug.printTokens(debug.LEVEL_INFO, tokens, True)
 
-        self._backend.saveProfileSettings(self.profile,
-                                          self.profileGeneral,
-                                          self.profilePronunciations,
-                                          self.profileKeybindings)
+        if self._backend and self.profile:
+            self._backend.saveProfileSettings(self.profile,
+                                              self.profileGeneral,
+                                              self.profilePronunciations,
+                                              self.profileKeybindings)
 
         tokens = ["SETTINGS MANAGER: Settings for", script, "(app:", script.app, ") saved"]
         debug.printTokens(debug.LEVEL_INFO, tokens, True)
         return self._enableAccessibility()
 
-    def _adjustBindingTupleValues(self, bindingTuple):
+    def _adjustBindingTupleValues(self, bindingTuple: tuple) -> tuple:
         """Converts the values of bindingTuple into KeyBinding-ready values."""
 
         keysym, mask, mods, clicks = bindingTuple
@@ -670,10 +718,10 @@ class SettingsManager(object):
 
         return bindingTuple
 
-    def overrideKeyBindings(self, script, scriptKeyBindings):
+    def overrideKeyBindings(self, script: Script, scriptKeyBindings: Any) -> Any:
         keybindingsSettings = self.profileKeybindings
         for handlerString, bindingTuples in keybindingsSettings.items():
-            handler = script.inputEventHandlers.get(handlerString)
+            handler: Optional[InputEventHandler] = script.inputEventHandlers.get(handlerString)
             if not handler:
                 continue
 
@@ -686,23 +734,27 @@ class SettingsManager(object):
 
         return scriptKeyBindings
 
-    def isFirstStart(self):
+    def isFirstStart(self) -> bool:
         """Check if the firstStart key is True or false"""
-        return self._backend.isFirstStart()
+        if self._backend:
+            return self._backend.isFirstStart()
+        return False
 
-    def setFirstStart(self, value=False):
+    def setFirstStart(self, value: bool = False) -> None:
         """Set firstStart. This user-configurable setting is primarily
         intended to serve as an indication as to whether or not initial
         configuration is needed."""
-        self._backend.setFirstStart(value)
+        if self._backend:
+            self._backend.setFirstStart(value)
 
-    def availableProfiles(self):
+    def availableProfiles(self) -> List[str]:
         """Get available profiles from active backend"""
+        if self._backend:
+            return self._backend.availableProfiles()
+        return []
 
-        return self._backend.availableProfiles()
-
-    def getAppSetting(self, app, settingName, fallbackOnDefault=True):
-        if not app:
+    def getAppSetting(self, app: Any, settingName: str, fallbackOnDefault: bool = True) -> Any:
+        if not app or not self._backend:
             return None
 
         appPrefs = self._backend.getAppSettings(AXObject.get_name(app))
@@ -710,13 +762,13 @@ class SettingsManager(object):
         profilePrefs = profiles.get(self.profile, {})
         general = profilePrefs.get('general', {})
         appSetting = general.get(settingName)
-        if appSetting is None and fallbackOnDefault:
+        if appSetting is None and fallbackOnDefault and self.profile:
             general = self._backend.getGeneral(self.profile)
             appSetting = general.get(settingName)
 
         return appSetting
 
-    def loadAppSettings(self, script):
+    def loadAppSettings(self, script: Script) -> None:
         """Load the users application specific settings for an app.
 
         Arguments:
@@ -726,8 +778,12 @@ class SettingsManager(object):
         if not (script and script.app):
             return
 
-        for key in self._appPronunciations.keys():
-            self.pronunciations.pop(key)
+        if not self._backend:
+            return
+
+        for key in list(self._appPronunciations.keys()):
+            if key in self.pronunciations:
+                self.pronunciations.pop(key)
 
         prefs = self._backend.getAppSettings(AXObject.get_name(script.app))
         profiles = prefs.get('profiles', {})
@@ -736,7 +792,7 @@ class SettingsManager(object):
         self._appGeneral = profilePrefs.get('general', {})
         self._appKeybindings = profilePrefs.get('keybindings', {})
         self._appPronunciations = profilePrefs.get('pronunciations', {})
-        self._activeApp = AXObject.get_name(script.app)
+        self._activeApp = AXObject.get_name(script.app) or ""
 
         self._loadProfileSettings()
         self._mergeSettings()
@@ -744,9 +800,9 @@ class SettingsManager(object):
         self._setPronunciationsRuntime(self.pronunciations)
         script.keyBindings = self.overrideKeyBindings(script, script.getKeyBindings())
 
-_managerInstance = None
+_managerInstance: Optional[SettingsManager] = None
 
-def getManager():
+def getManager() -> Optional[SettingsManager]:
     """Get the settings manager instance. Compatibility function.
 
     This function provides backward compatibility for existing code that uses
@@ -759,7 +815,8 @@ def getManager():
     if _managerInstance is None:
         try:
             from . import cthulhu
-            _managerInstance = cthulhu.cthulhuApp.settingsManager
+            if cthulhu.cthulhuApp:
+                 _managerInstance = cthulhu.cthulhuApp.settingsManager
         except (ImportError, AttributeError):
             # During import phase, cthulhuApp may not exist yet
             pass

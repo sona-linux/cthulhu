@@ -23,6 +23,8 @@
 # Forked from Orca screen reader.
 # Cthulhu project: https://git.stormux.org/storm/cthulhu
 
+from __future__ import annotations
+
 __id__        = "$Id$"
 __version__   = "$Revision$"
 __date__      = "$Date$"
@@ -30,18 +32,24 @@ __copyright__ = "Copyright (c) 2011. Cthulhu Team."
 __license__   = "LGPL"
 
 import importlib
-from typing import Optional, Dict, Any
+from typing import TYPE_CHECKING, Optional, Dict, Any, List, Union
 
 from . import debug
 from . import cthulhu_state
 from .ax_object import AXObject
 from .scripts import apps, toolkits
 
+if TYPE_CHECKING:
+    from gi.repository import Atspi
+    from .cthulhu import Cthulhu
+    from .script import Script
+    from .input_event import InputEvent
+
 # Forward references to avoid circular imports
 # Script is defined in script.py
 # Atspi.Accessible comes from AT-SPI
 
-def _get_ax_utilities():
+def _get_ax_utilities() -> Any:
     # Avoid circular import with ax_utilities -> ax_utilities_event -> focus_manager -> braille -> settings_manager -> script_manager.
     from .ax_utilities import AXUtilities
     return AXUtilities
@@ -49,22 +57,22 @@ def _get_ax_utilities():
 def _log(message: str, reason: Optional[str] = None, timestamp: bool = True, stack: bool = False) -> None:
     debug.print_log(debug.LEVEL_INFO, "SCRIPT MANAGER", message, reason, timestamp, stack)
 
-def _log_tokens(tokens: list, reason: Optional[str] = None, timestamp: bool = True, stack: bool = False) -> None:
+def _log_tokens(tokens: list[Any], reason: Optional[str] = None, timestamp: bool = True, stack: bool = False) -> None:
     debug.print_log_tokens(debug.LEVEL_INFO, "SCRIPT MANAGER", tokens, reason, timestamp, stack)
 
 class ScriptManager:
 
-    def __init__(self, app: Any) -> None:  # app is the CthulhuApp instance
+    def __init__(self, app: Cthulhu) -> None:
         _log("Initializing")
-        self.app: Any = app  # Store app instance
-        self.appScripts: Dict[Any, Any] = {}  # Dict[Atspi.Accessible, Script]
-        self.toolkitScripts: Dict[Any, Dict[str, Any]] = {}  # Dict[Atspi.Accessible, Dict[str, Script]]
-        self.customScripts: Dict[Any, Dict[str, Any]] = {}  # Dict[Atspi.Accessible, Dict[str, Script]]
-        self._sleepModeScripts: Dict[Any, Any] = {}  # Dict[Atspi.Accessible, Script]
-        self._appModules: list = apps.__all__
-        self._toolkitModules: list = toolkits.__all__
-        self._defaultScript: Optional[Any] = None  # Optional[Script]
-        self._scriptPackages: list[str] = \
+        self.app: Cthulhu = app  # Store app instance
+        self.appScripts: Dict[Atspi.Accessible, Script] = {}
+        self.toolkitScripts: Dict[Atspi.Accessible, Dict[str, Script]] = {}
+        self.customScripts: Dict[Atspi.Accessible, Dict[str, Script]] = {}
+        self._sleepModeScripts: Dict[Atspi.Accessible, Script] = {}
+        self._appModules: List[str] = apps.__all__
+        self._toolkitModules: List[str] = toolkits.__all__
+        self._defaultScript: Optional[Script] = None
+        self._scriptPackages: List[str] = \
             ["cthulhu-scripts",
              "cthulhu.scripts",
              "cthulhu.scripts.apps",
@@ -92,7 +100,8 @@ class ScriptManager:
 
         _log("Activating")
         self._defaultScript = self.get_script(None)
-        self._defaultScript.registerEventListeners()
+        if self._defaultScript:
+            self._defaultScript.registerEventListeners()
         self.set_active_script(self._defaultScript, "lifecycle: activate")
         self._active = True
         _log("Activated")
@@ -111,7 +120,7 @@ class ScriptManager:
         self._active = False
         _log("Deactivated")
 
-    def get_module_name(self, app: Optional[Any]) -> Optional[str]:  # app: Optional[Atspi.Accessible]
+    def get_module_name(self, app: Optional[Atspi.Accessible]) -> Optional[str]:
         """Returns the module name of the script to use for application app."""
 
         if app is None:
@@ -148,19 +157,20 @@ class ScriptManager:
         _log_tokens(["Mapped", app, "to", name])
         return name
 
-    def _toolkit_for_object(self, obj: Optional[Any]) -> str:  # obj: Optional[Atspi.Accessible]
+    def _toolkit_for_object(self, obj: Optional[Atspi.Accessible]) -> Optional[str]:
         """Returns the name of the toolkit associated with obj."""
-
+        if obj is None:
+            return None
         name = AXObject.get_attribute(obj, 'toolkit')
         return self._toolkitNames.get(name, name)
 
-    def _script_for_role(self, obj: Optional[Any]) -> str:  # obj: Optional[Atspi.Accessible]
+    def _script_for_role(self, obj: Optional[Atspi.Accessible]) -> str:
         if _get_ax_utilities().is_terminal(obj):
             return 'terminal'
 
         return ''
 
-    def _new_named_script(self, app: Optional[Any], name: Optional[str]) -> Optional[Any]:  # Returns Optional[Script]
+    def _new_named_script(self, app: Optional[Atspi.Accessible], name: Optional[str]) -> Optional[Script]:
         """Attempts to locate and load the named module. If successful, returns
         a script based on this module."""
 
@@ -189,7 +199,7 @@ class ScriptManager:
 
         return script
 
-    def _create_script(self, app: Optional[Any], obj: Optional[Any] = None) -> Any:  # Returns Script
+    def _create_script(self, app: Optional[Atspi.Accessible], obj: Optional[Atspi.Accessible] = None) -> Script:
         """For the given application, create a new script instance."""
 
         moduleName = self.get_module_name(app)
@@ -212,7 +222,7 @@ class ScriptManager:
 
         return script
 
-    def get_default_script(self, app: Optional[Any] = None) -> Any:  # Returns Script
+    def get_default_script(self, app: Optional[Atspi.Accessible] = None) -> Script:
         if not app and self._defaultScript:
             return self._defaultScript
 
@@ -224,7 +234,7 @@ class ScriptManager:
 
         return script
 
-    def sanity_check_script(self, script: Any) -> Any:  # Returns Script
+    def sanity_check_script(self, script: Script) -> Script:
         if not self._active:
             return script
 
@@ -238,7 +248,8 @@ class ScriptManager:
         _log_tokens(["Failed to get a replacement script for", script.app], "replacement-missing")
         return script
 
-    def get_script_for_mouse_button_event(self, event: Any) -> Any:  # Returns Script
+    def get_script_for_mouse_button_event(self, event: Any) -> Script:
+        # Note: event type unspecified in original code, likely InputEvent or similar
         isActive = _get_ax_utilities().is_active(cthulhu_state.activeWindow)
         _log_tokens([cthulhu_state.activeWindow, "is active:", isActive])
 
@@ -256,10 +267,10 @@ class ScriptManager:
 
         return self.get_script(AXObject.get_application(activeWindow), activeWindow)
 
-    def get_active_script(self) -> Optional[Any]:  # Returns Optional[Script]
+    def get_active_script(self) -> Optional[Script]:
         return cthulhu_state.activeScript
 
-    def get_script(self, app: Optional[Any], obj: Optional[Any] = None, sanity_check: bool = False) -> Any:  # Returns Script
+    def get_script(self, app: Optional[Atspi.Accessible], obj: Optional[Atspi.Accessible] = None, sanity_check: bool = False) -> Script:
         """Get a script for an app (and make it if necessary).  This is used
         instead of a simple calls to Script's constructor.
 
@@ -275,21 +286,24 @@ class ScriptManager:
 
         roleName = self._script_for_role(obj)
         if roleName:
-            customScripts = self.customScripts.get(app, {})
+            customScripts = self.customScripts.get(app, {}) # type: ignore
             customScript = customScripts.get(roleName)
             if not customScript:
                 customScript = self._new_named_script(app, roleName)
-                customScripts[roleName] = customScript
-            self.customScripts[app] = customScripts
+                if customScript:
+                    customScripts[roleName] = customScript
+            if app:
+                self.customScripts[app] = customScripts
 
         objToolkit = self._toolkit_for_object(obj)
         if objToolkit:
-            toolkitScripts = self.toolkitScripts.get(app, {})
+            toolkitScripts = self.toolkitScripts.get(app, {}) # type: ignore
             toolkitScript = toolkitScripts.get(objToolkit)
             if not toolkitScript:
                 toolkitScript = self._create_script(app, obj)
                 toolkitScripts[objToolkit] = toolkitScript
-            self.toolkitScripts[app] = toolkitScripts
+            if app:
+                self.toolkitScripts[app] = toolkitScripts
 
         try:
             if not app:
@@ -317,7 +331,7 @@ class ScriptManager:
 
         return appScript
 
-    def get_or_create_sleep_mode_script(self, app: Any) -> Any:  # Returns Script
+    def get_or_create_sleep_mode_script(self, app: Atspi.Accessible) -> Script:
         """Gets or creates the sleep mode script."""
         script = self._sleepModeScripts.get(app)
         if script is not None:
@@ -329,7 +343,7 @@ class ScriptManager:
         self._sleepModeScripts[app] = script
         return script
 
-    def set_active_script(self, newScript: Optional[Any], reason: Optional[str] = None) -> None:  # newScript: Optional[Script]
+    def set_active_script(self, newScript: Optional[Script], reason: Optional[str] = None) -> None:
         """Set the new active script.
 
         Arguments:
@@ -351,12 +365,13 @@ class ScriptManager:
 
         # Emit signal that active script has changed, so PluginSystemManager can update keybindings
         from . import cthulhu
-        cthulhu.cthulhuApp.getSignalManager().emitSignal('active-script-changed', newScript)
+        if cthulhu.cthulhuApp:
+            cthulhu.cthulhuApp.getSignalManager().emitSignal('active-script-changed', newScript)
 
         _log_tokens(["Setting active script to", newScript], reason)
         self._log_active_state(reason)
 
-    def activate_script_for_context(self, app: Optional[Any], obj: Optional[Any], reason: Optional[str] = None) -> Any:  # Returns Script
+    def activate_script_for_context(self, app: Optional[Atspi.Accessible], obj: Optional[Atspi.Accessible], reason: Optional[str] = None) -> Script:
         script = self.get_script(app, obj)
         self.set_active_script(script, reason)
         return script
@@ -369,7 +384,7 @@ class ScriptManager:
             reason
         )
 
-    def _get_script_for_app_replicant(self, app: Any) -> Optional[Any]:  # Returns Optional[Script]
+    def _get_script_for_app_replicant(self, app: Atspi.Accessible) -> Optional[Script]:
         if not self._active:
             return None
 
@@ -439,11 +454,12 @@ class ScriptManager:
 
 _manager: Optional[ScriptManager] = None
 
-def get_manager() -> ScriptManager:
+def get_manager() -> Optional[ScriptManager]:
     """Returns the Script Manager"""
 
     global _manager
     if _manager is None:
         from . import cthulhu
-        _manager = ScriptManager(cthulhu.cthulhuApp)
+        if cthulhu.cthulhuApp:
+            _manager = ScriptManager(cthulhu.cthulhuApp)
     return _manager
