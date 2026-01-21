@@ -102,3 +102,4 @@ po/insert-header.sed
 !/help/C/*.xml
 /help/*/*.mo
 /help/*/*.stamp
+.aider*
