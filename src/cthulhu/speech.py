@@ -168,6 +168,7 @@ def setSpeechServer(speechServer: SpeechServer) -> None:
     global _speechserver
     _speechserver = speechServer
         shutdown()
+        shutdown()
     else:
         init()
 
