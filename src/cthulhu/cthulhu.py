@@ -36,13 +36,26 @@ __copyright__ = "Copyright (c) 2004-2009 Sun Microsystems Inc." \
 __license__   = "LGPL"
 
 import faulthandler
-from typing import TYPE_CHECKING, Any, Callable, Optional
+from typing import TYPE_CHECKING, Any, Callable, Dict, List, Optional, Union
 
 from . import dbus_service
 
 if TYPE_CHECKING:
     from types import FrameType
     from gi.repository.Gio import Settings as GSettings
+    from gi.repository import Gtk
+    
+    from .settings_manager import SettingsManager
+    from .script_manager import ScriptManager
+    from .plugin_system_manager import PluginSystemManager
+    from .input_event import InputEvent
+    from .input_event_manager import InputEventManager
+    from .event_manager import EventManager
+    from .signal_manager import SignalManager
+    from .dynamic_api_manager import DynamicApiManager
+    from .speech import Speech
+    from .braille import Braille
+    from .script import Script
 
 class APIHelper:
     """Helper class for plugin API interactions, including keybindings."""
@@ -54,7 +67,7 @@ class APIHelper:
         - app: the Cthulhu application
         """
         self.app: Cthulhu = app
-        self._gestureBindings: dict[Optional[str], list[Any]] = {}
+        self._gestureBindings: Dict[Optional[str], List[Any]] = {}
 
     def registerGestureByString(
         self,
@@ -914,7 +927,7 @@ def main() -> int:
 
 class Cthulhu(GObject.Object):
     # basic signals
-    __gsignals__: dict[str, tuple[Any, ...]] = {
+    __gsignals__: Dict[str, Tuple[Any, ...]] = {
         "start-application-completed":  (GObject.SignalFlags.RUN_LAST, None, ()),
         "stop-application-completed":  (GObject.SignalFlags.RUN_LAST, None, ()),
         "load-setting-begin": (GObject.SignalFlags.RUN_LAST, None, ()),
@@ -927,52 +940,69 @@ class Cthulhu(GObject.Object):
     def __init__(self) -> None:
         GObject.Object.__init__(self)
         # add members
-        self.resourceManager: Any = resource_manager.ResourceManager(self)
-        self.settingsManager: Any = settings_manager.SettingsManager(self) # Directly instantiate
-        self.eventManager: Any = event_manager.EventManager(self)         # Directly instantiate
-        self.scriptManager: Any = script_manager.ScriptManager(self)       # Directly instantiate
-        self.logger: Any = logger.Logger()                                 # Directly instantiate
-        self.signalManager: Any = signal_manager.SignalManager(self)
-        self.dynamicApiManager: Any = dynamic_api_manager.DynamicApiManager(self)
-        self.translationManager: Any = translation_manager.TranslationManager(self)
+        self.resourceManager: resource_manager.ResourceManager = resource_manager.ResourceManager(self)
+        self.settingsManager: SettingsManager = settings_manager.SettingsManager(self) # Directly instantiate
+        self.eventManager: EventManager = event_manager.EventManager(self)         # Directly instantiate
+        self.scriptManager: ScriptManager = script_manager.ScriptManager(self)       # Directly instantiate
+        self.logger: logger.Logger = logger.Logger()                                 # Directly instantiate
+        self.signalManager: SignalManager = signal_manager.SignalManager(self)
+        self.dynamicApiManager: DynamicApiManager = dynamic_api_manager.DynamicApiManager(self)
+        self.translationManager: TranslationManager = translation_manager.TranslationManager(self)
         self.debugManager: Any = debug
         self.APIHelper: APIHelper = APIHelper(self)
         self.createCompatAPI()
-        self.pluginSystemManager: Any = plugin_system_manager.PluginSystemManager(self)
+        self.pluginSystemManager: PluginSystemManager = plugin_system_manager.PluginSystemManager(self)
         # Scan for available plugins at startup
         self.pluginSystemManager.rescanPlugins()
+
     def getAPIHelper(self) -> APIHelper:
         return self.APIHelper
-    def getPluginSystemManager(self) -> Any:
+
+    def getPluginSystemManager(self) -> PluginSystemManager:
         return self.pluginSystemManager
-    def getDynamicApiManager(self) -> Any:
+
+    def getDynamicApiManager(self) -> DynamicApiManager:
         return self.dynamicApiManager
-    def getSignalManager(self) -> Any:
+
+    def getSignalManager(self) -> SignalManager:
         return self.signalManager
-    def getEventManager(self) -> Any:
+
+    def getEventManager(self) -> EventManager:
         return self.eventManager
-    def getSettingsManager(self) -> Any:
+
+    def getSettingsManager(self) -> SettingsManager:
         return self.settingsManager
-    def getScriptManager(self) -> Any:
+
+    def getScriptManager(self) -> ScriptManager:
         return self.scriptManager
-    def get_scriptManager(self) -> Any:
+
+    def get_scriptManager(self) -> ScriptManager:
         return self.scriptManager
+
     def getDebugManager(self) -> Any:
         return self.debugManager
-    def getTranslationManager(self) -> Any:
+
+    def getTranslationManager(self) -> TranslationManager:
         return self.translationManager
-    def getResourceManager(self) -> Any:
+
+    def getResourceManager(self) -> resource_manager.ResourceManager:
         return self.resourceManager
-    def getLogger(self) -> Any: # New getter for the logger
+
+    def getLogger(self) -> logger.Logger: # New getter for the logger
         return self.logger
-    def addKeyGrab(self, binding: Any) -> list[int]:
+
+    def addKeyGrab(self, binding: Any) -> List[int]:
         return addKeyGrab(binding)
+
     def removeKeyGrab(self, grab_id: int) -> None:
         return removeKeyGrab(grab_id)
+
     def run(self, cacheValues: bool = True) -> int:
         return main()
+
     def stop(self) -> None:
         pass
+
     def createCompatAPI(self) -> None:
         # for now add compatibility layer using Dynamic API
         # should be removed step by step

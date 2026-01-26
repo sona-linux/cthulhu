@@ -26,6 +26,8 @@
 """Manages the default speech server for cthulhu.  A script can use this
 as its speech server, or it can feel free to create one of its own."""
 
+from __future__ import annotations
+
 __id__        = "$Id$"
 __version__   = "$Revision$"
 __date__      = "$Date$"
@@ -34,6 +36,7 @@ __license__   = "LGPL"
 
 import importlib
 import time
+from typing import TYPE_CHECKING, Optional, List, Dict, Any, Union
 
 from . import debug
 from . import logger
@@ -46,26 +49,31 @@ from .speechserver import VoiceFamily
 from .acss import ACSS
 from . import speech_history
 
-# Lazy initialization to avoid circular imports
-_logger = None
-log = None
+if TYPE_CHECKING:
+    from .speechserver import SpeechServer
+    from .logger import Logger
 
-def _ensureLogger():
+# Lazy initialization to avoid circular imports
+_logger: Optional[Logger] = None
+log: Optional[Any] = None # Logger.newLog returns a log object, keeping Any for now as logger isn't typed
+
+def _ensureLogger() -> None:
     """Ensure logger is initialized."""
     global _logger, log
     if _logger is None:
         from . import cthulhu
-        _logger = cthulhu.cthulhuApp.logger
-        log = _logger.newLog("speech")
+        if cthulhu.cthulhuApp:
+            _logger = cthulhu.cthulhuApp.logger
+            log = _logger.newLog("speech")
 
 # The speech server to use for all speech operations.
 #
-_speechserver = None
+_speechserver: Optional[SpeechServer] = None
 
 # The last time something was spoken.
-_timestamp = 0
+_timestamp: float = 0.0
 
-def _initSpeechServer(moduleName, speechServerInfo):
+def _initSpeechServer(moduleName: Optional[str], speechServerInfo: Optional[Any]) -> None:
 
     global _speechserver
 
@@ -84,19 +92,20 @@ def _initSpeechServer(moduleName, speechServerInfo):
     # Now, get the speech server we care about.
     #
     speechServerInfo = settings.speechServerInfo
-    if speechServerInfo:
-        _speechserver = factory.SpeechServer.getSpeechServer(speechServerInfo)
-
-    if not _speechserver:
-        _speechserver = factory.SpeechServer.getSpeechServer()
+    if factory:
         if speechServerInfo:
-            tokens = ["SPEECH: Invalid speechServerInfo:", speechServerInfo]
-            debug.printTokens(debug.LEVEL_INFO, tokens, True)
+            _speechserver = factory.SpeechServer.getSpeechServer(speechServerInfo) # type: ignore
+
+        if not _speechserver:
+            _speechserver = factory.SpeechServer.getSpeechServer() # type: ignore
+            if speechServerInfo:
+                tokens = ["SPEECH: Invalid speechServerInfo:", speechServerInfo]
+                debug.printTokens(debug.LEVEL_INFO, tokens, True)
 
     if not _speechserver:
         raise Exception(f"ERROR: No speech server for factory: {moduleName}")
 
-def init():
+def init() -> None:
     debug.printMessage(debug.LEVEL_INFO, 'SPEECH: Initializing', True)
     if _speechserver:
         debug.printMessage(debug.LEVEL_INFO, 'SPEECH: Already initialized', True)
@@ -134,16 +143,32 @@ def init():
 
     debug.printMessage(debug.LEVEL_INFO, 'SPEECH: Initialized', True)
 
-def checkSpeechSetting():
+def checkSpeechSetting() -> None:
     msg = "SPEECH: Checking speech setting."
     debug.printMessage(debug.LEVEL_INFO, msg, True)
 
     if not settings.enableSpeech:
-        shutdown()
-    else:
+        if _speechserver:
+            shutdown()
+        return
+
+    if not _speechserver:
         init()
 
-def __resolveACSS(acss=None):
+def getSpeechServer() -> Optional[SpeechServer]:
+    """Returns the speech server instance."""
+    return _speechserver
+
+def setSpeechServer(speechServer: SpeechServer) -> None:
+    """Sets the speech server to be used.
+
+    Arguments:
+    - speechServer: the speech server to use.
+    """
+    global _speechserver
+    _speechserver = speechServer
+
+def __resolveACSS(acss: Optional[Any] = None) -> ACSS:
     if isinstance(acss, ACSS):
         family = acss.get(acss.FAMILY)
         try:
@@ -160,35 +185,36 @@ def __resolveACSS(acss=None):
         voices = settings.voices
         return ACSS(voices[settings.DEFAULT_VOICE])
 
-def sayAll(utteranceIterator, progressCallback):
+def sayAll(utteranceIterator: Any, progressCallback: Any) -> None:
     _ensureLogger()
     if settings.silenceSpeech:
         return
     if _speechserver:
-        def _speechHistorySayAllWrapper():
+        def _speechHistorySayAllWrapper() -> Any:
             for [context, acss] in utteranceIterator:
                 try:
                     utterance = getattr(context, "utterance", None)
                     if isinstance(utterance, str) and utterance.strip():
-                        speech_history.add(utterance, source="sayAll")
+                        speech_history.add(utterance, source="sayAll") # type: ignore
                 except Exception:
                     debug.printException(debug.LEVEL_INFO)
                 yield [context, acss]
 
-        _speechserver.sayAll(_speechHistorySayAllWrapper(), progressCallback)
+        _speechserver.sayAll(_speechHistorySayAllWrapper(), progressCallback) # type: ignore
     else:
-        for [context, acss] in utteranceIterator:
-            logLine = f"SPEECH OUTPUT: '{context.utterance}'"
-            debug.printMessage(debug.LEVEL_INFO, logLine, True)
-            log.info(logLine)
-            try:
-                utterance = getattr(context, "utterance", None)
-                if isinstance(utterance, str) and utterance.strip():
-                    speech_history.add(utterance, source="sayAll-fallback")
-            except Exception:
-                debug.printException(debug.LEVEL_INFO)
+        if log:
+            for [context, acss] in utteranceIterator:
+                logLine = f"SPEECH OUTPUT: '{context.utterance}'"
+                debug.printMessage(debug.LEVEL_INFO, logLine, True)
+                log.info(logLine)
+                try:
+                    utterance = getattr(context, "utterance", None)
+                    if isinstance(utterance, str) and utterance.strip():
+                        speech_history.add(utterance, source="sayAll-fallback") # type: ignore
+                except Exception:
+                    debug.printException(debug.LEVEL_INFO)
 
-def _speak(text, acss, interrupt):
+def _speak(text: str, acss: Optional[Any], interrupt: bool) -> None:
     """Speaks the individual string using the given ACSS."""
 
     _ensureLogger()
@@ -198,7 +224,7 @@ def _speak(text, acss, interrupt):
     from . import sleep_mode_manager
     if cthulhu_state.activeScript and hasattr(cthulhu_state.activeScript, 'app'):
         sleepModeManager = sleep_mode_manager.getManager()
-        if sleepModeManager.isActiveForApp(cthulhu_state.activeScript.app):
+        if sleepModeManager and sleepModeManager.isActiveForApp(cthulhu_state.activeScript.app):
             # Allow sleep mode status messages to get through
             if "Sleep mode enabled" in text or "Sleep mode disabled" in text:
                 debug.printMessage(debug.LEVEL_INFO, f"SPEECH: Allowing sleep mode status: '{text}'", True)
@@ -207,14 +233,15 @@ def _speak(text, acss, interrupt):
                 return
 
     try:
-        speech_history.add(text, source="speak")
+        speech_history.add(text, source="speak") # type: ignore
     except Exception:
         debug.printException(debug.LEVEL_INFO)
 
     if not _speechserver:
         logLine = f"SPEECH OUTPUT: '{text}' {acss}"
         debug.printMessage(debug.LEVEL_INFO, logLine, True)
-        log.info(logLine)
+        if log:
+            log.info(logLine)
         return
 
     voice = ACSS(settings.voices.get(settings.DEFAULT_VOICE))
@@ -227,9 +254,9 @@ def _speak(text, acss, interrupt):
     resolvedVoice = __resolveACSS(voice)
     msg = f"SPEECH OUTPUT: '{text}' {resolvedVoice}"
     debug.printMessage(debug.LEVEL_INFO, msg, True)
-    _speechserver.speak(text, resolvedVoice, interrupt)
+    _speechserver.speak(text, resolvedVoice, interrupt) # type: ignore
 
-def speak(content, acss=None, interrupt=True):
+def speak(content: Union[str, List[Any]], acss: Optional[Any] = None, interrupt: bool = True) -> None:
     """Speaks the given content.  The content can be either a simple
     string or an array of arrays of objects returned by a speech
     generator."""
@@ -242,7 +269,7 @@ def speak(content, acss=None, interrupt=True):
     from . import sleep_mode_manager
     if cthulhu_state.activeScript and hasattr(cthulhu_state.activeScript, 'app'):
         sleepModeManager = sleep_mode_manager.getManager()
-        if sleepModeManager.isActiveForApp(cthulhu_state.activeScript.app):
+        if sleepModeManager and sleepModeManager.isActiveForApp(cthulhu_state.activeScript.app):
             # Allow sleep mode status messages to get through
             if isinstance(content, str):
                 if "Sleep mode enabled" in content or "Sleep mode disabled" in content:
@@ -265,7 +292,7 @@ def speak(content, acss=None, interrupt=True):
     validTypes = (str, list, speech_generator.Pause,
                   speech_generator.LineBreak, ACSS, Icon)
     error = "SPEECH: bad content sent to speak(): '%s'"
-    if not isinstance(content, validTypes):
+    if not isinstance(content, validTypes): # type: ignore
         debug.printMessage(debug.LEVEL_INFO, error % content, True)
         return
 
@@ -288,13 +315,13 @@ def speak(content, acss=None, interrupt=True):
         return
 
     shouldInterrupt = interrupt
-    toSpeak = []
+    toSpeak: List[str] = []
     activeVoice = acss
     if acss is not None:
         activeVoice = ACSS(acss)
 
     for element in content:
-        if not isinstance(element, validTypes):
+        if not isinstance(element, validTypes): # type: ignore
             debug.printMessage(debug.LEVEL_INFO, error % element, True)
         elif isinstance(element, list):
             speak(element, acss, shouldInterrupt)
@@ -310,7 +337,8 @@ def speak(content, acss=None, interrupt=True):
                 toSpeak = []
             if element.isValid():
                 player = sound.getPlayer()
-                player.play(element, interrupt=interrupt)
+                if player:
+                    player.play(element, interrupt=interrupt)
         elif toSpeak:
             newVoice = ACSS(acss)
             newItemsToSpeak = []
@@ -338,7 +366,7 @@ def speak(content, acss=None, interrupt=True):
         string = " ".join(toSpeak)
         _speak(string, activeVoice, shouldInterrupt)
 
-def speakKeyEvent(event, acss=None):
+def speakKeyEvent(event: Any, acss: Optional[Any] = None) -> None:
     """Speaks a key event immediately.
 
     Arguments:
@@ -362,12 +390,13 @@ def speakKeyEvent(event, acss=None):
     msg = f"{keyname} {lockingStateString}"
     logLine = f"SPEECH OUTPUT: '{msg.strip()}' {acss}"
     debug.printMessage(debug.LEVEL_INFO, logLine, True)
-    log.info(logLine)
+    if log:
+        log.info(logLine)
 
     if _speechserver:
-        _speechserver.speakKeyEvent(event, acss)
+        _speechserver.speakKeyEvent(event, acss) # type: ignore
 
-def speakCharacter(character, acss=None):
+def speakCharacter(character: str, acss: Optional[Any] = None) -> None:
     """Speaks a single character immediately.
 
     Arguments:
@@ -393,32 +422,30 @@ def speakCharacter(character, acss=None):
     acss = __resolveACSS(acss)
     tokens = [f"SPEECH OUTPUT: '{character}'", acss]
     debug.printTokens(debug.LEVEL_INFO, tokens, True)
-    log.info(f"SPEECH OUTPUT: '{character}'")
+    if log:
+        log.info(f"SPEECH OUTPUT: '{character}'")
 
     if _speechserver:
-        _speechserver.speakCharacter(character, acss=acss)
+        _speechserver.speakCharacter(character, acss=acss) # type: ignore
 
-def getInfo():
+def getInfo() -> Optional[Any]:
     info = None
     if _speechserver:
-        info = _speechserver.getInfo()
+        info = _speechserver.getInfo() # type: ignore
 
     return info
 
-def stop():
+def stop() -> None:
     if _speechserver:
-        _speechserver.stop()
+        _speechserver.stop() # type: ignore
 
-def shutdown():
+def shutdown() -> None:
     debug.printMessage(debug.LEVEL_INFO, 'SPEECH: Shutting down', True)
     global _speechserver
     if _speechserver:
-        _speechserver.shutdownActiveServers()
+        _speechserver.shutdownActiveServers() # type: ignore
         _speechserver = None
 
-def reset(text=None, acss=None):
+def reset(text: Optional[str] = None, acss: Optional[Any] = None) -> None:
     if _speechserver:
-        _speechserver.reset(text, acss)
-
-def getSpeechServer():
-    return _speechserver
+        _speechserver.reset(text, acss) # type: ignore
