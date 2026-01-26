@@ -81,6 +81,8 @@ class ScriptManager:
             {'Icedove': 'Thunderbird',
              'Nereid': 'Banshee',
              'gnome-calculator': 'gcalctool',
+             'Steam': 'steamwebhelper',
+             'Steam Web Helper': 'steamwebhelper',
              'gtk-window-decorator': 'switcher',
              'marco': 'switcher',
              'xfce4-notifyd': 'notification-daemon',
