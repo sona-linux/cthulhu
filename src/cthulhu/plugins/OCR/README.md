@@ -140,21 +140,19 @@ Access comprehensive OCR settings through Cthulhu Preferences:
 
 ### Configuration File
 Settings are automatically stored in Cthulhu's configuration system:
-- **Global Settings**: `~/.local/share/cthulhu/user-settings.conf`
-- **Profile Settings**: `~/.local/share/cthulhu/app-settings/[profile]/`
+- **Global Settings**: `~/.local/share/cthulhu/user-settings.toml`
+- **Application Settings**: `~/.local/share/cthulhu/app-settings/<app>.toml`
 
 ### Example Configuration Values
-```json
-{
-  "ocrLanguageCode": "eng",
-  "ocrScaleFactor": 3,
-  "ocrGrayscaleImg": false,
-  "ocrInvertImg": false, 
-  "ocrBlackWhiteImg": false,
-  "ocrBlackWhiteImgValue": 200,
-  "ocrColorCalculation": false,
-  "ocrCopyToClipboard": true
-}
+```toml
+ocrLanguageCode = "eng"
+ocrScaleFactor = 3
+ocrGrayscaleImg = false
+ocrInvertImg = false
+ocrBlackWhiteImg = false
+ocrBlackWhiteImgValue = 200
+ocrColorCalculation = false
+ocrCopyToClipboard = true
 ```
 
 ## Troubleshooting
