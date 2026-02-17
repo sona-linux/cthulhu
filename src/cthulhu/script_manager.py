@@ -286,6 +286,7 @@ class ScriptManager:
             try:
                 from . import sleep_mode_manager
                 sleepModeManager = sleep_mode_manager.getManager()
+                sleepModeManager.refreshAutoSleepConfig()
                 if sleepModeManager and sleepModeManager.isActiveForApp(app):
                     return self.get_or_create_sleep_mode_script(app)
             except Exception as error:
