@@ -1834,6 +1834,16 @@ class Utilities(script_utilities.Utilities):
         prevObj, pOffset = self.findPreviousCaretInOrder(firstObj, firstStart)
         nextObj, nOffset = self.findNextCaretInOrder(lastObj, lastEnd - 1)
 
+        # If we're inside a content editable, don't expand line contents beyond
+        # its boundaries (e.g. don't include a "More options" button adjacent to
+        # a message entry just because it's on the same visual line).
+        contentEditableBoundary = None
+        if self.isContentEditableWithEmbeddedObjects(obj):
+            contentEditableBoundary = obj
+        else:
+            contentEditableBoundary = AXObject.find_ancestor(
+                obj, self.isContentEditableWithEmbeddedObjects)
+
         # Check for things on the same line to the left of this object.
         prevStartTime = time.time()
         while prevObj and self.getDocumentForObject(prevObj) == document:
@@ -1846,6 +1856,10 @@ class Utilities(script_utilities.Utilities):
                 break
 
             if objRow != AXObject.find_ancestor(prevObj, AXUtilities.is_table_row):
+                break
+
+            if contentEditableBoundary and prevObj != contentEditableBoundary \
+               and not AXObject.find_ancestor(prevObj, lambda x: x == contentEditableBoundary):
                 break
 
             onLeft = self._getContentsForObj(prevObj, pOffset, boundary)
@@ -1876,6 +1890,10 @@ class Utilities(script_utilities.Utilities):
                 break
 
             if objRow != AXObject.find_ancestor(nextObj, AXUtilities.is_table_row):
+                break
+
+            if contentEditableBoundary and nextObj != contentEditableBoundary \
+               and not AXObject.find_ancestor(nextObj, lambda x: x == contentEditableBoundary):
                 break
 
             onRight = self._getContentsForObj(nextObj, nOffset, boundary)
