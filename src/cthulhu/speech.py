@@ -36,7 +36,7 @@ __license__   = "LGPL"
 
 import importlib
 import time
-from typing import TYPE_CHECKING, Optional, List, Dict, Any, Union
+from typing import TYPE_CHECKING, Optional, List, Dict, Any, Union, Callable
 
 from . import debug
 from . import logger
@@ -72,6 +72,9 @@ _speechserver: Optional[SpeechServer] = None
 
 # The last time something was spoken.
 _timestamp: float = 0.0
+
+# Optional callback for live monitoring of spoken text.
+_monitorWriteTextCallback: Optional[Callable[[str], None]] = None
 
 def _initSpeechServer(moduleName: Optional[str], speechServerInfo: Optional[Any]) -> None:
 
@@ -168,6 +171,21 @@ def setSpeechServer(speechServer: SpeechServer) -> None:
     global _speechserver
     _speechserver = speechServer
 
+def set_monitor_callbacks(writeText: Optional[Callable[[str], None]] = None) -> None:
+    """Sets runtime callbacks for live speech monitoring."""
+    global _monitorWriteTextCallback
+    _monitorWriteTextCallback = writeText
+
+def _write_to_monitor(text: str) -> None:
+    """Writes text to the active speech monitor callback if set."""
+    if _monitorWriteTextCallback is None:
+        return
+
+    try:
+        _monitorWriteTextCallback(text)
+    except Exception:
+        debug.printException(debug.LEVEL_INFO)
+
 def __resolveACSS(acss: Optional[Any] = None) -> ACSS:
     if isinstance(acss, ACSS):
         family = acss.get(acss.FAMILY)
@@ -236,6 +254,8 @@ def _speak(text: str, acss: Optional[Any], interrupt: bool) -> None:
         speech_history.add(text, source="speak") # type: ignore
     except Exception:
         debug.printException(debug.LEVEL_INFO)
+
+    _write_to_monitor(text)
 
     if not _speechserver:
         logLine = f"SPEECH OUTPUT: '{text}' {acss}"
@@ -393,6 +413,8 @@ def speakKeyEvent(event: Any, acss: Optional[Any] = None) -> None:
     if log:
         log.info(logLine)
 
+    _write_to_monitor(msg.strip())
+
     if _speechserver:
         _speechserver.speakKeyEvent(event, acss) # type: ignore
 
@@ -424,6 +446,8 @@ def speakCharacter(character: str, acss: Optional[Any] = None) -> None:
     debug.printTokens(debug.LEVEL_INFO, tokens, True)
     if log:
         log.info(f"SPEECH OUTPUT: '{character}'")
+
+    _write_to_monitor(character)
 
     if _speechserver:
         _speechserver.speakCharacter(character, acss=acss) # type: ignore
