@@ -368,7 +368,11 @@ class SpeechAndVerbosityManager:
         if family is None:
             default_voice.pop(acss.ACSS.FAMILY, None)
         else:
-            default_voice[acss.ACSS.FAMILY] = dict(family)
+            family_dict = {
+                key: value for key, value in dict(family).items()
+                if value is not None
+            }
+            default_voice[acss.ACSS.FAMILY] = family_dict
         default_voice['established'] = True
 
     def _get_current_speech_setting(self):
@@ -581,7 +585,7 @@ class SpeechAndVerbosityManager:
             message = ""
 
         if message:
-            voice = self._get_default_voice() if setting == "voice" else None
+            voice = self._get_default_voice() if setting in ("voice", "module") else None
             self._present_message(script, message, voice=voice)
 
     @dbus_service.command
@@ -698,7 +702,11 @@ class SpeechAndVerbosityManager:
         else:
             self._set_default_voice_family({})
 
-        self._present_message(script, messages.SPEECH_MODULE_VALUE % new_module)
+        self._present_message(
+            script,
+            messages.SPEECH_MODULE_VALUE % new_module,
+            voice=self._get_default_voice(),
+        )
         return True
 
     def _adjust_voice(self, script, decrease):
