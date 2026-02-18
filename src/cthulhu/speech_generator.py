@@ -678,7 +678,9 @@ class SpeechGenerator(generator.Generator):
            and soundEnabled:
             roleSoundIcon = sound_theme_manager.getManager().getRoleSoundIcon(role)
         if roleSoundPresentation == settings.ROLE_SOUND_PRESENTATION_SOUND_ONLY \
-           and soundEnabled and roleSoundIcon:
+           and soundEnabled:
+            # Stateful controls present their role via state sounds; suppress
+            # spoken role names here even if no dedicated role icon exists.
             if AXUtilities.is_check_box(obj) \
                or AXUtilities.is_check_menu_item(obj) \
                or AXUtilities.is_radio_button(obj) \

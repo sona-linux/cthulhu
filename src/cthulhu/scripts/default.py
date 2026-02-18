@@ -1967,6 +1967,15 @@ class Script(script.Script):
             debug.printMessage(debug.LEVEL_INFO, msg, True)
             return
 
+        # Some toolkits emit transient window:deactivate/window:activate pairs
+        # while the same window remains active. Treat those as noise so we do
+        # not clear state and force a full script/settings reactivation.
+        AXObject.clear_cache(event.source)
+        if AXUtilities.is_active(event.source):
+            msg = "DEFAULT: Ignoring event. Source window still active."
+            debug.printMessage(debug.LEVEL_INFO, msg, True)
+            return
+
         if self.flatReviewPresenter.is_active():
             self.flatReviewPresenter.quit()
 

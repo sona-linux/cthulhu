@@ -2563,22 +2563,20 @@ class CthulhuSetupGUI(cthulhu_gtkbuilder.GtkBuilderWrapper):
         self._updateAIControlsState(enabled)
         
     def _updateAIControlsState(self, enabled):
-        """Enable or disable AI controls based on AI enabled state."""
-        self.aiProviderCombo.set_sensitive(enabled)
-        self.aiApiKeyEntry.set_sensitive(enabled)
-        self.aiOllamaModelEntry.set_sensitive(enabled)
-        self.aiOllamaEndpointEntry.set_sensitive(enabled)
-        self.aiConfirmationCheckButton.set_sensitive(enabled)
-        self.aiScreenshotQualityCombo.set_sensitive(enabled)
+        """Refresh AI controls while keeping configuration fields editable."""
+        _ = enabled  # kept for signal/call compatibility
+        # Keep settings editable even when AI assistant is disabled so users
+        # can configure providers/keys before enabling it.
+        self.aiProviderCombo.set_sensitive(True)
+        self.aiConfirmationCheckButton.set_sensitive(True)
+        self.aiScreenshotQualityCombo.set_sensitive(True)
         try:
-            self.get_widget("aiGetClaudeKeyButton").set_sensitive(enabled)
+            self.get_widget("aiGetClaudeKeyButton").set_sensitive(True)
         except:
             pass  # Button might not exist in older UI files
-        
-        # Update provider-specific controls if AI is enabled
-        if enabled:
-            current_provider = self.prefsDict.get("aiProvider", settings.aiProvider)
-            self._updateProviderControls(current_provider)
+
+        current_provider = self.prefsDict.get("aiProvider", settings.aiProvider)
+        self._updateProviderControls(current_provider)
 
     def _initIndentationState(self):
         """Initialize Indentation widgets with current settings."""
