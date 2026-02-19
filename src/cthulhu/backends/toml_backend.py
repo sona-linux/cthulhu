@@ -85,12 +85,16 @@ class Backend:
         with open(fileName, 'w', encoding='utf-8') as settingsFile:
             settingsFile.write(dumps(prefsDoc))
 
-    def _updateTable(self, targetTable, newValues):
+    def _updateTable(self, targetTable, newValues, preserveMissingKeys=None):
         if not isinstance(newValues, dict):
             return
 
+        preserveMissingKeys = set(preserveMissingKeys or [])
+
         for key in list(targetTable.keys()):
             if key not in newValues:
+                if key in preserveMissingKeys:
+                    continue
                 del targetTable[key]
                 continue
             newValue = newValues[key]
@@ -173,7 +177,12 @@ class Backend:
             profiles[profile] = {}
             profileTable = profiles[profile]
 
-        self._updateTable(profileTable, general)
+        # Keep plugin persistence keys when callers provide partial updates.
+        self._updateTable(
+            profileTable,
+            general,
+            preserveMissingKeys={"activePlugins", "pluginSources"},
+        )
         self._writeDocument(self.settingsFile, prefsDoc)
 
     def _getSettings(self):
@@ -219,6 +228,9 @@ class Backend:
         self._getSettings()
         generalSettings = self.general.copy()
         generalSettings = self._migrateSettings(generalSettings)
+        # Plugin state is profile-scoped; ignore legacy/global values.
+        generalSettings.pop('activePlugins', None)
+        generalSettings.pop('pluginSources', None)
         defaultProfile = generalSettings.get('startingProfile',
                                              ['Default', 'default'])
         if profile is None:
