@@ -314,6 +314,13 @@ class SettingsManager(object):
                     converted_voices[voice_type] = voice_def
             general["voices"] = converted_voices
 
+        echo_voice = general.get("echoVoice")
+        if isinstance(echo_voice, dict):
+            try:
+                general["echoVoice"] = ACSS(echo_voice)
+            except Exception:
+                general["echoVoice"] = echo_voice
+
         return general
 
     def getDefaultSetting(self, settingName: str) -> Any:
@@ -632,6 +639,14 @@ class SettingsManager(object):
         debug.printMessage(debug.LEVEL_INFO, msg, True)
 
         self.profileGeneral = {}
+        alwaysPersistKeys = {
+            'useCustomEchoVoice',
+            'useCustomEchoSpeechServer',
+            'useCustomEchoForKey',
+            'useCustomEchoForCharacter',
+            'useCustomEchoForWord',
+            'useCustomEchoForSentence',
+        }
 
         for key, value in general.items():
             if key in ['startingProfile', 'activeProfile']:
@@ -639,6 +654,8 @@ class SettingsManager(object):
             elif key == 'profile':
                 self.profileGeneral[key] = value
             elif key in ['activePlugins', 'pluginSources']:
+                self.profileGeneral[key] = copy.deepcopy(value)
+            elif key in alwaysPersistKeys:
                 self.profileGeneral[key] = copy.deepcopy(value)
             elif value != self.defaultGeneral.get(key):
                 self.profileGeneral[key] = value

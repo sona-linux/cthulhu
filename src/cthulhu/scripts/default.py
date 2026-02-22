@@ -44,6 +44,7 @@ from gi.repository import Gdk
 import re
 import time
 
+import cthulhu.acss as acss
 import cthulhu.braille as braille
 import cthulhu.cmdnames as cmdnames
 import cthulhu.dbus_service as dbus_service
@@ -1818,6 +1819,9 @@ class Script(script.Script):
         if len(string) != 1:
             return
 
+        if not cthulhu.cthulhuApp.settingsManager.getSetting('enableKeyEcho'):
+            return
+
         if cthulhu.cthulhuApp.settingsManager.getSetting('enableEchoBySentence') \
            and self.echoPreviousSentence(event.source):
             return
@@ -2228,9 +2232,12 @@ class Script(script.Script):
             sentence = self.utilities.substring(obj, sentenceStartOffset + 1,
                                          sentenceEndOffset + 1)
 
-        voice = self.speechGenerator.voice(obj=obj, string=sentence)
         sentence = self.utilities.adjustForRepeats(sentence)
-        self.speakMessage(sentence, voice)
+        if self._shouldUseCustomEchoVoice("sentence"):
+            speech.speakEchoText(sentence, self._getCustomEchoVoice())
+        else:
+            voice = self.speechGenerator.voice(obj=obj, string=sentence)
+            self.speakMessage(sentence, voice)
         return True
 
     def echoPreviousWord(self, obj, offset=None):
@@ -2297,9 +2304,12 @@ class Script(script.Script):
             word = self.utilities.\
                 substring(obj, wordStartOffset + 1, wordEndOffset + 1)
 
-        voice = self.speechGenerator.voice(obj=obj, string=word)
         word = self.utilities.adjustForRepeats(word)
-        self.speakMessage(word, voice)
+        if self._shouldUseCustomEchoVoice("word"):
+            speech.speakEchoText(word, self._getCustomEchoVoice())
+        else:
+            voice = self.speechGenerator.voice(obj=obj, string=word)
+            self.speakMessage(word, voice)
         return True
 
     def sayCharacter(self, obj):
@@ -2901,6 +2911,9 @@ class Script(script.Script):
         if not event.shouldEcho or event.isCthulhuModified():
             return False
 
+        if not cthulhu.cthulhuApp.settingsManager.getSetting('enableKeyEcho'):
+            return False
+
         role = AXObject.get_role(cthulhu_state.locusOfFocus)
         if role in [Atspi.Role.DIALOG, Atspi.Role.FRAME, Atspi.Role.WINDOW]:
             focusedObject = AXUtilities.get_focused_object(cthulhu_state.activeWindow)
@@ -3341,6 +3354,47 @@ class Script(script.Script):
     #                                                                      #
     ########################################################################
 
+    def _shouldUseCustomEchoVoice(self, echoType):
+        """Returns True if custom echo settings should be used for the given type."""
+
+        settingForType = {
+            "key": "useCustomEchoForKey",
+            "character": "useCustomEchoForCharacter",
+            "word": "useCustomEchoForWord",
+            "sentence": "useCustomEchoForSentence",
+        }
+
+        settingName = settingForType.get(echoType)
+        if not settingName:
+            return False
+
+        settingsManager = cthulhu.cthulhuApp.settingsManager
+        if not settingsManager.getSetting("enableKeyEcho"):
+            return False
+
+        if not settingsManager.getSetting("useCustomEchoVoice"):
+            return False
+
+        return settingsManager.getSetting(settingName)
+
+    def _getCustomEchoVoice(self):
+        """Returns the effective ACSS voice for custom echo output."""
+
+        settingsManager = cthulhu.cthulhuApp.settingsManager
+        voices = settingsManager.getSetting("voices") or {}
+        defaultVoice = acss.ACSS(voices.get(settings.DEFAULT_VOICE, {}))
+
+        echoVoice = settingsManager.getSetting("echoVoice")
+        if not echoVoice:
+            return defaultVoice
+
+        try:
+            defaultVoice.update(acss.ACSS(echoVoice))
+        except Exception:
+            debug.printException(debug.LEVEL_INFO)
+
+        return defaultVoice
+
     def speakKeyEvent(self, event):
         """Method to speak a keyboard event. Scripts should use this method
         rather than calling speech.speakKeyEvent directly."""
@@ -3349,12 +3403,20 @@ class Script(script.Script):
         if event.is_printable_key():
             string = event.event_string
 
+        if self._shouldUseCustomEchoVoice("key"):
+            speech.speakEchoKeyEvent(event, self._getCustomEchoVoice())
+            return
+
         voice = self.speechGenerator.voice(string=string)
         speech.speakKeyEvent(event, voice)
 
     def speakCharacter(self, character):
         """Method to speak a single character. Scripts should use this
         method rather than calling speech.speakCharacter directly."""
+
+        if self._shouldUseCustomEchoVoice("character"):
+            speech.speakEchoCharacter(character, self._getCustomEchoVoice())
+            return
 
         voice = self.speechGenerator.voice(string=character)
         speech.speakCharacter(character, voice)

@@ -23,5 +23,5 @@
 # Forked from Orca screen reader.
 # Cthulhu project: https://git.stormux.org/storm/cthulhu
 
-version = "2026.02.17"
-codeName = "master"
+version = "2026.02.22"
+codeName = "testing"

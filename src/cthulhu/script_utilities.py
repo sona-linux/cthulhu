@@ -5122,6 +5122,9 @@ class Utilities:
         if not event.type.startswith("object:text-changed:insert"):
             return False
 
+        if not cthulhu.cthulhuApp.settingsManager.getSetting("enableKeyEcho"):
+            return False
+
         if AXUtilities.is_focusable(event.source) \
            and not AXUtilities.is_focused(event.source) \
            and event.source != cthulhu_state.locusOfFocus:
