@@ -21,10 +21,8 @@ from gi.repository import Gtk, Gdk, Pango
 from cthulhu.plugin import Plugin, cthulhu_hookimpl
 from cthulhu import cthulhu
 from cthulhu import debug
-from cthulhu import settings_manager
 
 logger = logging.getLogger(__name__)
-_settingsManager = None  # Removed - use cthulhu.cthulhuApp.settingsManager
 
 
 class PluginManager(Plugin):
@@ -473,25 +471,11 @@ class PluginManager(Plugin):
                 current_general['activePlugins'] = active_plugins
 
                 cthulhu.cthulhuApp.settingsManager.profile = profile_name
-                cthulhu.cthulhuApp.settingsManager._setProfileGeneral(current_general)
-
-                pronunciations = cthulhu.cthulhuApp.settingsManager.getPronunciations(profile_name) or {}
-                keybindings = cthulhu.cthulhuApp.settingsManager.getKeybindings(profile_name) or {}
-
-                backend = cthulhu.cthulhuApp.settingsManager._backend
-                if backend:
-                    backend.saveProfileSettings(
-                        profile_name,
-                        cthulhu.cthulhuApp.settingsManager.profileGeneral,
-                        pronunciations,
-                        keybindings
-                    )
-                    debug.printMessage(debug.LEVEL_INFO, f"PluginManager: Settings saved to backend (profile {profile_name})", True)
-                else:
-                    debug.printMessage(debug.LEVEL_INFO, "PluginManager: No backend available for saving", True)
+                cthulhu.cthulhuApp.settingsManager.saveProfileSettings(current_general)
+                debug.printMessage(debug.LEVEL_INFO, f"PluginManager: Settings saved via settings manager (profile {profile_name})", True)
 
             except Exception as save_error:
-                debug.printMessage(debug.LEVEL_INFO, f"PluginManager: Error saving via backend: {save_error}", True)
+                debug.printMessage(debug.LEVEL_INFO, f"PluginManager: Error saving plugin state: {save_error}", True)
 
             debug.printMessage(debug.LEVEL_INFO, f"PluginManager: Updated active plugins: {active_plugins}", True)
 

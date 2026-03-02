@@ -325,7 +325,6 @@ class AIAssistant(Plugin):
         if not self._prefs_widgets:
             return
 
-        enabled = self._prefs_widgets["enable_check"].get_active()
         provider_values = self._prefs_widgets.get("provider_values", [])
         provider_index = self._prefs_widgets["provider_combo"].get_active()
         provider = provider_values[provider_index] if 0 <= provider_index < len(provider_values) else settings.aiProvider
@@ -333,12 +332,14 @@ class AIAssistant(Plugin):
         is_gemini = provider == settings.AI_PROVIDER_GEMINI
         is_ollama = provider == settings.AI_PROVIDER_OLLAMA
 
-        self._prefs_widgets["provider_combo"].set_sensitive(enabled)
-        self._prefs_widgets["api_key_entry"].set_sensitive(enabled and is_gemini)
-        self._prefs_widgets["ollama_model_entry"].set_sensitive(enabled and is_ollama)
-        self._prefs_widgets["ollama_endpoint_entry"].set_sensitive(enabled and is_ollama)
-        self._prefs_widgets["confirmation_check"].set_sensitive(enabled)
-        self._prefs_widgets["quality_combo"].set_sensitive(enabled)
+        # Keep preferences editable even when the feature is disabled so users
+        # can prepare configuration before turning AI assistant on.
+        self._prefs_widgets["provider_combo"].set_sensitive(True)
+        self._prefs_widgets["api_key_entry"].set_sensitive(is_gemini)
+        self._prefs_widgets["ollama_model_entry"].set_sensitive(is_ollama)
+        self._prefs_widgets["ollama_endpoint_entry"].set_sensitive(is_ollama)
+        self._prefs_widgets["confirmation_check"].set_sensitive(True)
+        self._prefs_widgets["quality_combo"].set_sensitive(True)
         
     def refresh_settings(self):
         """Refresh plugin settings and reinitialize provider. Called when settings change."""

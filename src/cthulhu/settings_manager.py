@@ -314,6 +314,13 @@ class SettingsManager(object):
                     converted_voices[voice_type] = voice_def
             general["voices"] = converted_voices
 
+        echo_voice = general.get("echoVoice")
+        if isinstance(echo_voice, dict):
+            try:
+                general["echoVoice"] = ACSS(echo_voice)
+            except Exception:
+                general["echoVoice"] = echo_voice
+
         return general
 
     def getDefaultSetting(self, settingName: str) -> Any:
@@ -378,6 +385,18 @@ class SettingsManager(object):
 
     def getSetting(self, settingName: str) -> Any:
         return getattr(settings, settingName, None)
+
+    def _getListSetting(self, settingName: str) -> List[str]:
+        value = self.getSetting(settingName)
+        if isinstance(value, (list, tuple)):
+            return [item for item in value if isinstance(item, str)]
+        return []
+
+    def _ensurePluginPersistenceSettings(self, general: Dict[str, Any]) -> None:
+        if 'activePlugins' not in general:
+            general['activePlugins'] = self._getListSetting('activePlugins')
+        if 'pluginSources' not in general:
+            general['pluginSources'] = self._getListSetting('pluginSources')
 
     def getVoiceLocale(self, voice: str = 'default') -> str:
         voices = self.getSetting('voices')
@@ -620,12 +639,24 @@ class SettingsManager(object):
         debug.printMessage(debug.LEVEL_INFO, msg, True)
 
         self.profileGeneral = {}
+        alwaysPersistKeys = {
+            'useCustomEchoVoice',
+            'useCustomEchoSpeechServer',
+            'useCustomEchoForKey',
+            'useCustomEchoForCharacter',
+            'useCustomEchoForWord',
+            'useCustomEchoForSentence',
+        }
 
         for key, value in general.items():
             if key in ['startingProfile', 'activeProfile']:
                 continue
             elif key == 'profile':
                 self.profileGeneral[key] = value
+            elif key in ['activePlugins', 'pluginSources']:
+                self.profileGeneral[key] = copy.deepcopy(value)
+            elif key in alwaysPersistKeys:
+                self.profileGeneral[key] = copy.deepcopy(value)
             elif value != self.defaultGeneral.get(key):
                 self.profileGeneral[key] = value
             elif self.general.get(key) != value:
@@ -633,6 +664,46 @@ class SettingsManager(object):
 
         msg = 'SETTINGS MANAGER: General settings for profile set'
         debug.printMessage(debug.LEVEL_INFO, msg, True)
+
+    def saveProfileSettings(
+        self,
+        general: Dict[str, Any],
+        pronunciations: Optional[Dict[str, Any]] = None,
+        keybindings: Optional[Dict[str, Any]] = None,
+    ) -> None:
+        profileName: Optional[str] = self.profile
+        profileSetting = general.get('profile')
+        if isinstance(profileSetting, (list, tuple)) and len(profileSetting) > 1:
+            profileName = profileSetting[1]
+        elif not profileName:
+            defaultProfile = settings.profile
+            if isinstance(defaultProfile, (list, tuple)) and len(defaultProfile) > 1:
+                profileName = defaultProfile[1]
+            else:
+                profileName = 'default'
+
+        self.profile = profileName
+        generalCopy = dict(general)
+        self._ensurePluginPersistenceSettings(generalCopy)
+        self._setProfileGeneral(generalCopy)
+
+        if self.profile is None:
+            return
+
+        profileName = self.profile
+        if pronunciations is None:
+            pronunciations = self.getPronunciations(profileName) or {}
+        if keybindings is None:
+            keybindings = self.getKeybindings(profileName) or {}
+
+        self._setProfilePronunciations(pronunciations)
+        self._setProfileKeybindings(keybindings)
+
+        if self._backend:
+            self._backend.saveProfileSettings(self.profile,
+                                              self.profileGeneral,
+                                              self.profilePronunciations,
+                                              self.profileKeybindings)
 
     def _setProfilePronunciations(self, pronunciations: Dict[str, Any]) -> None:
         """Set the changed pronunciations settings from the defaults' ones
@@ -664,9 +735,12 @@ class SettingsManager(object):
         if not self._backend:
             return
 
+        profileScopedKeys = {'activePlugins', 'pluginSources'}
         appGeneral = {}
         profileGeneral = self.getGeneralSettings(self.profile) if self.profile else {}
         for key, value in general.items():
+            if key in profileScopedKeys:
+                continue
             if value != profileGeneral.get(key):
                 appGeneral[key] = value
 
@@ -705,23 +779,16 @@ class SettingsManager(object):
         currentProfile = _profile[1]
 
         self.profile = currentProfile
+        self._ensurePluginPersistenceSettings(general)
 
         # Elements that need to stay updated in main configuration.
         self.defaultGeneral['startingProfile'] = general.get('startingProfile',
                                                               _profile)
 
-        self._setProfileGeneral(general)
-        self._setProfilePronunciations(pronunciations)
-        self._setProfileKeybindings(keybindings)
+        self.saveProfileSettings(general, pronunciations, keybindings)
 
         tokens = ["SETTINGS MANAGER: Saving for backend", self._backend]
         debug.printTokens(debug.LEVEL_INFO, tokens, True)
-
-        if self._backend and self.profile:
-            self._backend.saveProfileSettings(self.profile,
-                                              self.profileGeneral,
-                                              self.profilePronunciations,
-                                              self.profileKeybindings)
 
         tokens = ["SETTINGS MANAGER: Settings for", script, "(app:", script.app, ") saved"]
         debug.printTokens(debug.LEVEL_INFO, tokens, True)

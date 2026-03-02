@@ -53,6 +53,14 @@ userCustomizableSettings = [
     "enableEchoByWord",
     "enableEchoBySentence",
     "enableKeyEcho",
+    "useCustomEchoVoice",
+    "useCustomEchoSpeechServer",
+    "echoSpeechServerInfo",
+    "echoVoice",
+    "useCustomEchoForKey",
+    "useCustomEchoForCharacter",
+    "useCustomEchoForWord",
+    "useCustomEchoForSentence",
     "gameMode",
     "nvda2cthulhuTranslateEnabled",
     "enableAlphabeticKeys",
@@ -352,6 +360,14 @@ enableDiacriticalKeys        = False
 enableEchoByCharacter        = False
 enableEchoByWord             = False
 enableEchoBySentence         = False
+useCustomEchoVoice           = False
+useCustomEchoSpeechServer    = False
+echoSpeechServerInfo         = None
+echoVoice                    = ACSS({})
+useCustomEchoForKey          = True
+useCustomEchoForCharacter    = True
+useCustomEchoForWord         = False
+useCustomEchoForSentence     = False
 presentLockingKeys           = None
 
 # Mouse review

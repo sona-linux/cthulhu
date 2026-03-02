@@ -69,6 +69,7 @@ def _ensureLogger() -> None:
 # The speech server to use for all speech operations.
 #
 _speechserver: Optional[SpeechServer] = None
+_echoSpeechserver: Optional[SpeechServer] = None
 
 # The last time something was spoken.
 _timestamp: float = 0.0
@@ -76,12 +77,15 @@ _timestamp: float = 0.0
 # Optional callback for live monitoring of spoken text.
 _monitorWriteTextCallback: Optional[Callable[[str], None]] = None
 
-def _initSpeechServer(moduleName: Optional[str], speechServerInfo: Optional[Any]) -> None:
+def _isSpeechDispatcherFactory(moduleName: Optional[str]) -> bool:
+    if not moduleName:
+        return False
+    return moduleName.split(".")[-1] == "speechdispatcherfactory"
 
-    global _speechserver
+def _initSpeechServer(moduleName: Optional[str], speechServerInfo: Optional[Any]) -> SpeechServer:
 
     if not moduleName:
-        return
+        raise Exception("ERROR: No speech server module name provided")
 
     factory = None
     try:
@@ -94,35 +98,58 @@ def _initSpeechServer(moduleName: Optional[str], speechServerInfo: Optional[Any]
 
     # Now, get the speech server we care about.
     #
-    speechServerInfo = settings.speechServerInfo
+    speech_server = None
     if factory:
         if speechServerInfo:
-            _speechserver = factory.SpeechServer.getSpeechServer(speechServerInfo) # type: ignore
+            speech_server = factory.SpeechServer.getSpeechServer(speechServerInfo) # type: ignore
 
-        if not _speechserver:
-            _speechserver = factory.SpeechServer.getSpeechServer() # type: ignore
+        if not speech_server:
+            speech_server = factory.SpeechServer.getSpeechServer() # type: ignore
             if speechServerInfo:
                 tokens = ["SPEECH: Invalid speechServerInfo:", speechServerInfo]
                 debug.printTokens(debug.LEVEL_INFO, tokens, True)
 
-    if not _speechserver:
+    if not speech_server:
         raise Exception(f"ERROR: No speech server for factory: {moduleName}")
 
+    return speech_server
+
+def _refreshEchoSpeechServer() -> None:
+    global _echoSpeechserver
+    _echoSpeechserver = None
+
+    if not settings.enableSpeech or not settings.useCustomEchoSpeechServer:
+        return
+
+    if not _isSpeechDispatcherFactory(settings.speechServerFactory):
+        return
+
+    try:
+        _echoSpeechserver = _initSpeechServer(
+            settings.speechServerFactory,
+            settings.echoSpeechServerInfo
+        )
+    except Exception:
+        debug.printException(debug.LEVEL_INFO)
+        _echoSpeechserver = None
+
 def init() -> None:
+    global _speechserver
     debug.printMessage(debug.LEVEL_INFO, 'SPEECH: Initializing', True)
     if _speechserver:
         debug.printMessage(debug.LEVEL_INFO, 'SPEECH: Already initialized', True)
+        _refreshEchoSpeechServer()
         return
 
     chosenModuleName = settings.speechServerFactory
     try:
-        _initSpeechServer(chosenModuleName, settings.speechServerInfo)
+        _speechserver = _initSpeechServer(chosenModuleName, settings.speechServerInfo)
     except Exception:
         moduleNames = settings.speechFactoryModules
         for moduleName in moduleNames:
             if moduleName != settings.speechServerFactory:
                 try:
-                    _initSpeechServer(moduleName, None)
+                    _speechserver = _initSpeechServer(moduleName, None)
                     if _speechserver:
                         chosenModuleName = moduleName
                         break
@@ -144,6 +171,7 @@ def init() -> None:
         msg = 'SPEECH: Not available'
         debug.printMessage(debug.LEVEL_INFO, msg, True)
 
+    _refreshEchoSpeechServer()
     debug.printMessage(debug.LEVEL_INFO, 'SPEECH: Initialized', True)
 
 def checkSpeechSetting() -> None:
@@ -157,6 +185,9 @@ def checkSpeechSetting() -> None:
 
     if not _speechserver:
         init()
+        return
+
+    _refreshEchoSpeechServer()
 
 def getSpeechServer() -> Optional[SpeechServer]:
     """Returns the speech server instance."""
@@ -170,6 +201,7 @@ def setSpeechServer(speechServer: SpeechServer) -> None:
     """
     global _speechserver
     _speechserver = speechServer
+    _refreshEchoSpeechServer()
 
 def set_monitor_callbacks(writeText: Optional[Callable[[str], None]] = None) -> None:
     """Sets runtime callbacks for live speech monitoring."""
@@ -418,6 +450,35 @@ def speakKeyEvent(event: Any, acss: Optional[Any] = None) -> None:
     if _speechserver:
         _speechserver.speakKeyEvent(event, acss) # type: ignore
 
+def speakEchoKeyEvent(event: Any, acss: Optional[Any] = None) -> None:
+    """Speaks a key event for key/typing echo using echo speech settings."""
+
+    _ensureLogger()
+
+    if settings.silenceSpeech:
+        return
+
+    global _timestamp
+    if _timestamp:
+        msg = f"SPEECH: Last spoke {time.time() - _timestamp:.4f} seconds ago"
+        debug.printMessage(debug.LEVEL_INFO, msg, True)
+    _timestamp = time.time()
+
+    keyname = event.getKeyName()
+    lockingStateString = event.getLockingStateString()
+    acss = __resolveACSS(acss)
+    msg = f"{keyname} {lockingStateString}"
+    logLine = f"SPEECH ECHO OUTPUT: '{msg.strip()}' {acss}"
+    debug.printMessage(debug.LEVEL_INFO, logLine, True)
+    if log:
+        log.info(logLine)
+
+    _write_to_monitor(msg.strip())
+
+    server = _echoSpeechserver or _speechserver
+    if server:
+        server.speakKeyEvent(event, acss) # type: ignore
+
 def speakCharacter(character: str, acss: Optional[Any] = None) -> None:
     """Speaks a single character immediately.
 
@@ -452,6 +513,58 @@ def speakCharacter(character: str, acss: Optional[Any] = None) -> None:
     if _speechserver:
         _speechserver.speakCharacter(character, acss=acss) # type: ignore
 
+def speakEchoCharacter(character: str, acss: Optional[Any] = None) -> None:
+    """Speaks a single character for key/typing echo using echo speech settings."""
+
+    _ensureLogger()
+
+    if settings.silenceSpeech:
+        return
+
+    global _timestamp
+    if _timestamp:
+        msg = f"SPEECH: Last spoke {time.time() - _timestamp:.4f} seconds ago"
+        debug.printMessage(debug.LEVEL_INFO, msg, True)
+    _timestamp = time.time()
+
+    acss = __resolveACSS(acss)
+    tokens = [f"SPEECH ECHO OUTPUT: '{character}'", acss]
+    debug.printTokens(debug.LEVEL_INFO, tokens, True)
+    if log:
+        log.info(f"SPEECH ECHO OUTPUT: '{character}'")
+
+    _write_to_monitor(character)
+
+    server = _echoSpeechserver or _speechserver
+    if server:
+        server.speakCharacter(character, acss=acss) # type: ignore
+
+def speakEchoText(text: str, acss: Optional[Any] = None, interrupt: bool = True) -> None:
+    """Speaks text for typing echo using echo speech settings."""
+
+    _ensureLogger()
+
+    if settings.silenceSpeech:
+        return
+
+    global _timestamp
+    if _timestamp:
+        msg = f"SPEECH: Last spoke {time.time() - _timestamp:.4f} seconds ago"
+        debug.printMessage(debug.LEVEL_INFO, msg, True)
+    _timestamp = time.time()
+
+    acss = __resolveACSS(acss)
+    logLine = f"SPEECH ECHO OUTPUT: '{text}' {acss}"
+    debug.printMessage(debug.LEVEL_INFO, logLine, True)
+    if log:
+        log.info(logLine)
+
+    _write_to_monitor(text)
+
+    server = _echoSpeechserver or _speechserver
+    if server:
+        server.speak(text, acss, interrupt) # type: ignore
+
 def getInfo() -> Optional[Any]:
     info = None
     if _speechserver:
@@ -462,13 +575,18 @@ def getInfo() -> Optional[Any]:
 def stop() -> None:
     if _speechserver:
         _speechserver.stop() # type: ignore
+    if _echoSpeechserver and _echoSpeechserver != _speechserver:
+        _echoSpeechserver.stop() # type: ignore
 
 def shutdown() -> None:
     debug.printMessage(debug.LEVEL_INFO, 'SPEECH: Shutting down', True)
-    global _speechserver
+    global _speechserver, _echoSpeechserver
     if _speechserver:
         _speechserver.shutdownActiveServers() # type: ignore
         _speechserver = None
+    elif _echoSpeechserver:
+        _echoSpeechserver.shutdownActiveServers() # type: ignore
+    _echoSpeechserver = None
 
 def reset(text: Optional[str] = None, acss: Optional[Any] = None) -> None:
     if _speechserver:
