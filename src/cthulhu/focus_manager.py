@@ -116,6 +116,13 @@ class FocusManager:
         _log_tokens(["Focused object in", self._window, "is", result])
         return result
 
+    def active_window_is_cthulhu(self) -> bool:
+        """Returns True if the active window belongs to Cthulhu itself."""
+
+        app = AXObject.get_application(self._window)
+        appName = (AXObject.get_name(app) or "").lower()
+        return appName == "cthulhu"
+
     def focus_and_window_are_unknown(self) -> bool:
         """Returns True if we have no knowledge about what is focused."""
 
@@ -350,18 +357,39 @@ class FocusManager:
             self._window = frame
             cthulhu_state.activeWindow = frame
 
+        contextObject = self._focus
         if set_window_as_focus:
             self.set_locus_of_focus(None, self._window, notify_script)
         elif not (self.focus_is_active_window() or self.focus_is_in_active_window()):
             _log_tokens(["Focus", self._focus, "is not in", self._window], stack=True)
 
-            # Don't update the focus to the active window if we can't get to the active window
-            # from the focused object. https://bugreports.qt.io/browse/QTBUG-130116
-            if not AXObject.has_broken_ancestry(self._focus):
-                self.set_locus_of_focus(None, self._window, notify_script=True)
+            if self.active_window_is_cthulhu():
+                _log_tokens(
+                    ["Skipping focused-object lookup and script activation for self-hosted window", self._window],
+                    "self-window",
+                )
+                return
+            else:
+                focusedObject = self.find_focused_object()
+                if focusedObject is not None and focusedObject != self._window:
+                    _log_tokens(["Using focused object", focusedObject, "from active window", self._window])
+                    self.set_locus_of_focus(None, focusedObject, notify_script=True)
+                    contextObject = focusedObject
+                elif self._focus is None:
+                    _log_tokens(["No previous focus. Falling back to active window", self._window])
+                    self.set_locus_of_focus(None, self._window, notify_script=True)
+                    contextObject = self._window
+                # Don't update the focus to the active window if we can't get to the active window
+                # from the focused object. https://bugreports.qt.io/browse/QTBUG-130116
+                elif not AXObject.has_broken_ancestry(self._focus):
+                    self.set_locus_of_focus(None, self._window, notify_script=True)
+                    contextObject = self._window
 
-        app = _get_ax_utilities().get_application(self._focus)
-        self.app.scriptManager.activate_script_for_context(app, self._focus, "focus: active-window")
+        if contextObject is None:
+            contextObject = self._window
+
+        app = _get_ax_utilities().get_application(contextObject)
+        self.app.scriptManager.activate_script_for_context(app, contextObject, "focus: active-window")
 
     @dbus_service.command
     def toggle_presentation_mode(

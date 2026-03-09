@@ -306,6 +306,10 @@ class InputEventManager:
             return False
 
         manager = focus_manager.get_manager()
+        pendingFocus = cthulhu_state.pendingSelfHostedFocus
+        if pendingFocus is not None:
+            tokens = ["INPUT EVENT MANAGER: Using pending self-hosted focus for keyboard event:", pendingFocus]
+            debug.print_tokens(debug.LEVEL_INFO, tokens, True)
         if pressed:
             window = manager.get_active_window()
             if not AXUtilities.can_be_active_window(window, clear_cache=True):
@@ -322,7 +326,7 @@ class InputEventManager:
                     window = None
                     manager.set_active_window(None, notify_script=True)
             event.set_window(window)
-            event.set_object(manager.get_locus_of_focus())
+            event.set_object(pendingFocus or manager.get_locus_of_focus())
             event.set_script(script_manager.get_manager().get_active_script())
         elif self.last_event_was_keyboard():
             assert isinstance(self._last_input_event, input_event.KeyboardEvent)
@@ -331,7 +335,7 @@ class InputEventManager:
             event.set_script(self._last_input_event.get_script())
         else:
             event.set_window(manager.get_active_window())
-            event.set_object(manager.get_locus_of_focus())
+            event.set_object(pendingFocus or manager.get_locus_of_focus())
             event.set_script(script_manager.get_manager().get_active_script())
 
         event._finalize_initialization()
