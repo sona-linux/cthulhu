@@ -277,6 +277,23 @@ class InputEventManager:
         self._last_input_event = event
         self._last_non_modifier_key_event = None
 
+    @staticmethod
+    def _get_top_level_window(obj: Optional[Atspi.Accessible]) -> Optional[Atspi.Accessible]:
+        """Returns the top-level window containing obj, if one can be found."""
+
+        if obj is None:
+            return None
+
+        if AXUtilities.is_frame(obj) or AXUtilities.is_window(obj) or AXUtilities.is_dialog_or_alert(obj):
+            return obj
+
+        return AXObject.find_ancestor(
+            obj,
+            lambda x: AXUtilities.is_frame(x)
+            or AXUtilities.is_window(x)
+            or AXUtilities.is_dialog_or_alert(x),
+        )
+
     # pylint: disable=too-many-arguments
     # pylint: disable=too-many-positional-arguments
     def process_keyboard_event(
@@ -320,11 +337,25 @@ class InputEventManager:
                     debug.print_tokens(debug.LEVEL_INFO, tokens, True)
                     manager.set_active_window(window)
                 else:
-                    # One example: Brave's popup menus live in frames which lack the active state.
-                    tokens = ["WARNING:", window, "cannot be active window. No alternative found."]
-                    debug.print_tokens(debug.LEVEL_WARNING, tokens, True)
-                    window = None
-                    manager.set_active_window(None, notify_script=True)
+                    focus_window = self._get_top_level_window(pendingFocus or manager.get_locus_of_focus())
+                    if focus_window is not None:
+                        window = focus_window
+                        tokens = [
+                            "INPUT EVENT MANAGER: Recovering active window from locus of focus:",
+                            window,
+                        ]
+                        debug.print_tokens(debug.LEVEL_INFO, tokens, True)
+                        manager.set_active_window(window)
+                    else:
+                        # One example: Brave's popup menus live in frames which lack the active
+                        # state. Failing to revalidate the window on a key press is inconclusive;
+                        # do not wipe out the last known window and focus state.
+                        tokens = [
+                            "WARNING:",
+                            window,
+                            "cannot be confirmed as active. No alternative found; preserving existing context.",
+                        ]
+                        debug.print_tokens(debug.LEVEL_WARNING, tokens, True)
             event.set_window(window)
             event.set_object(pendingFocus or manager.get_locus_of_focus())
             event.set_script(script_manager.get_manager().get_active_script())

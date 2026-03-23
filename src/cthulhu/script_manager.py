@@ -473,5 +473,5 @@ def get_manager() -> Optional[ScriptManager]:
     if _manager is None:
         from . import cthulhu
         if cthulhu.cthulhuApp:
-            _manager = ScriptManager(cthulhu.cthulhuApp)
+            _manager = cthulhu.cthulhuApp.scriptManager
     return _manager

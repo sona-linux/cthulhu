@@ -31,9 +31,13 @@ __date__      = "$Date:$"
 __copyright__ = "Copyright (c) 2016 Cthulhu Team"
 __license__   = "LGPL"
 
+import os
+import subprocess
+import sys
+
 import gi
 from gi.repository import GLib
-from typing import Optional, Any
+from typing import Optional, Any, Tuple
 
 try:
     gi.require_version('Gst', '1.0')
@@ -45,6 +49,8 @@ else:
 
 from . import debug
 from .sound_generator import Icon, Tone
+
+_soundSystemFailureReason: Optional[str] = None
 
 class Player:
     """Plays Icons and Tones."""
@@ -233,3 +239,75 @@ _player = Player()
 
 def getPlayer():
     return _player
+
+def disableSoundSystem(reason: str) -> None:
+    global _soundSystemFailureReason
+
+    if _soundSystemFailureReason == reason:
+        return
+
+    _soundSystemFailureReason = reason
+    msg = f"SOUND: Disabling sound system. Reason: {reason}"
+    debug.printMessage(debug.LEVEL_INFO, msg, True)
+
+def getSoundSystemFailureReason() -> Optional[str]:
+    return _soundSystemFailureReason
+
+def isSoundSystemAvailable() -> bool:
+    return _soundSystemFailureReason is None
+
+def _playIconInSubprocess(icon: Icon, timeoutSeconds: int = 10) -> Tuple[bool, Optional[str]]:
+    if not icon.isValid():
+        return False, f"Invalid sound icon: {icon.path}"
+
+    pythonPathEntries = []
+    for path in sys.path:
+        if not path:
+            path = os.getcwd()
+        if os.path.isdir(path) and path not in pythonPathEntries:
+            pythonPathEntries.append(path)
+
+    environment = os.environ.copy()
+    if pythonPathEntries:
+        environment["PYTHONPATH"] = os.pathsep.join(pythonPathEntries)
+
+    command = [
+        sys.executable,
+        "-m",
+        "cthulhu.sound_helper",
+        "--play-file",
+        icon.path,
+        "--timeout-seconds",
+        str(timeoutSeconds),
+    ]
+
+    try:
+        result = subprocess.run(
+            command,
+            capture_output=True,
+            text=True,
+            timeout=timeoutSeconds + 2,
+            check=False,
+            env=environment,
+        )
+    except subprocess.TimeoutExpired:
+        return False, f"Sound probe timed out after {timeoutSeconds} seconds"
+    except Exception as error:
+        return False, f"Sound probe failed to launch: {error}"
+
+    if result.returncode == 0:
+        return True, None
+
+    if result.returncode < 0:
+        reason = f"Sound probe exited via signal {-result.returncode}"
+    else:
+        reason = f"Sound probe exited with status {result.returncode}"
+
+    stderr = (result.stderr or "").strip()
+    if stderr:
+        reason = f"{reason}: {stderr.splitlines()[0]}"
+
+    return False, reason
+
+def playIconSafely(icon: Icon, timeoutSeconds: int = 10) -> Tuple[bool, Optional[str]]:
+    return _playIconInSubprocess(icon, timeoutSeconds)

@@ -349,9 +349,14 @@ class SoundThemeManager:
         try:
             icon = Icon(os.path.dirname(soundPath), os.path.basename(soundPath))
             if icon.isValid():
+                if wait:
+                    success, reason = sound.playIconSafely(icon)
+                    if not success:
+                        if reason:
+                            sound.disableSoundSystem(reason)
+                            self.app.getSettingsManager().setSetting('enableSound', False)
+                    return success
                 player = sound.getPlayer()
-                if wait and hasattr(player, "playAndWait"):
-                    return player.playAndWait(icon, interrupt=interrupt)
                 player.play(icon, interrupt=interrupt)
                 return True
         except Exception as e:
@@ -374,7 +379,8 @@ class SoundThemeManager:
         return self._playThemeSound(
             soundName,
             interrupt=interrupt,
-            wait=wait
+            wait=wait,
+            requireSoundSetting=True
         )
 
     def playFocusModeSound(self):
