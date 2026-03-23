@@ -349,14 +349,14 @@ class SoundThemeManager:
         try:
             icon = Icon(os.path.dirname(soundPath), os.path.basename(soundPath))
             if icon.isValid():
-                if wait:
-                    success, reason = sound.playIconSafely(icon)
-                    if not success:
-                        if reason:
-                            sound.disableSoundSystem(reason)
-                            self.app.getSettingsManager().setSetting('enableSound', False)
-                    return success
                 player = sound.getPlayer()
+                if wait and hasattr(player, "playAndWait"):
+                    success = player.playAndWait(icon, interrupt=interrupt)
+                    if not success:
+                        reason = "Failed to play theme sound via GStreamer"
+                        sound.disableSoundSystem(reason)
+                        self.app.getSettingsManager().setSetting('enableSound', False)
+                    return success
                 player.play(icon, interrupt=interrupt)
                 return True
         except Exception as e:

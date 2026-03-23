@@ -31,13 +31,9 @@ __date__      = "$Date:$"
 __copyright__ = "Copyright (c) 2016 Cthulhu Team"
 __license__   = "LGPL"
 
-import os
-import subprocess
-import sys
-
 import gi
 from gi.repository import GLib
-from typing import Optional, Any, Tuple
+from typing import Optional, Any
 
 try:
     gi.require_version('Gst', '1.0')
@@ -48,6 +44,7 @@ else:
     _gstreamerAvailable, args = Gst.init_check(None)
 
 from . import debug
+from . import settings
 from .sound_generator import Icon, Tone
 
 _soundSystemFailureReason: Optional[str] = None
@@ -58,6 +55,7 @@ class Player:
     def __init__(self) -> None:
         self._initialized: bool = False
         self._source: Optional[Any] = None  # Optional[Gst.Element]
+        self._volume: Optional[Any] = None  # Optional[Gst.Element]
         self._sink: Optional[Any] = None  # Optional[Gst.Element]
         self._player: Optional[Any] = None  # Optional[Gst.Element]
         self._pipeline: Optional[Any] = None  # Optional[Gst.Pipeline]
@@ -91,21 +89,43 @@ class Player:
         element.set_state(Gst.State.NULL)
         return False
 
+    @staticmethod
+    def _get_configured_volume() -> float:
+        """Returns the configured sound volume with a safe fallback."""
+
+        try:
+            from . import cthulhu
+            if cthulhu.cthulhuApp is not None:
+                volume = cthulhu.cthulhuApp.settingsManager.getSetting('soundVolume')
+                return max(0.0, float(volume))
+        except Exception:
+            pass
+
+        return max(0.0, float(settings.soundVolume))
+
     def _playIcon(self, icon: Icon, interrupt: bool = True) -> None:
         """Plays a sound icon, interrupting the current play first unless specified."""
+
+        if not self._player:
+            return
 
         if interrupt:
             self._player.set_state(Gst.State.NULL)
 
+        self._player.set_property('volume', self._get_configured_volume())
         self._player.set_property('uri', f'file://{icon.path}')
         self._player.set_state(Gst.State.PLAYING)
 
     def _playIconAndWait(self, icon: Icon, interrupt: bool = True, timeout_seconds: Optional[int] = 10) -> bool:
         """Plays a sound icon and waits for completion."""
 
+        if not self._player:
+            return False
+
         if interrupt:
             self._player.set_state(Gst.State.NULL)
 
+        self._player.set_property('volume', self._get_configured_volume())
         self._player.set_property('uri', f'file://{icon.path}')
         self._player.set_state(Gst.State.PLAYING)
 
@@ -133,10 +153,18 @@ class Player:
     def _playTone(self, tone: Tone, interrupt: bool = True) -> None:
         """Plays a tone, interrupting the current play first unless specified."""
 
+        if not self._pipeline or not self._source:
+            return
+
         if interrupt:
             self._pipeline.set_state(Gst.State.NULL)
 
-        self._source.set_property('volume', tone.volume)
+        self._pipeline.set_state(Gst.State.NULL)
+        if self._volume is not None:
+            self._volume.set_property('volume', tone.volume)
+            self._source.set_property('volume', 1.0)
+        else:
+            self._source.set_property('volume', tone.volume)
         self._source.set_property('freq', tone.frequency)
         self._source.set_property('wave', tone.wave)
         self._pipeline.set_state(Gst.State.PLAYING)
@@ -168,13 +196,20 @@ class Player:
         bus.connect("message", self._onPipelineMessage)
 
         self._source = Gst.ElementFactory.make('audiotestsrc', 'src')
+        self._volume = Gst.ElementFactory.make('volume', 'volume')
         self._sink = Gst.ElementFactory.make('autoaudiosink', 'output')
         if self._source is None or self._sink is None:
             return
 
         self._pipeline.add(self._source)
+        if self._volume is not None:
+            self._pipeline.add(self._volume)
         self._pipeline.add(self._sink)
-        self._source.link(self._sink)
+        if self._volume is not None:
+            self._source.link(self._volume)
+            self._volume.link(self._sink)
+        else:
+            self._source.link(self._sink)
 
         self._initialized = True
 
@@ -255,59 +290,3 @@ def getSoundSystemFailureReason() -> Optional[str]:
 
 def isSoundSystemAvailable() -> bool:
     return _soundSystemFailureReason is None
-
-def _playIconInSubprocess(icon: Icon, timeoutSeconds: int = 10) -> Tuple[bool, Optional[str]]:
-    if not icon.isValid():
-        return False, f"Invalid sound icon: {icon.path}"
-
-    pythonPathEntries = []
-    for path in sys.path:
-        if not path:
-            path = os.getcwd()
-        if os.path.isdir(path) and path not in pythonPathEntries:
-            pythonPathEntries.append(path)
-
-    environment = os.environ.copy()
-    if pythonPathEntries:
-        environment["PYTHONPATH"] = os.pathsep.join(pythonPathEntries)
-
-    command = [
-        sys.executable,
-        "-m",
-        "cthulhu.sound_helper",
-        "--play-file",
-        icon.path,
-        "--timeout-seconds",
-        str(timeoutSeconds),
-    ]
-
-    try:
-        result = subprocess.run(
-            command,
-            capture_output=True,
-            text=True,
-            timeout=timeoutSeconds + 2,
-            check=False,
-            env=environment,
-        )
-    except subprocess.TimeoutExpired:
-        return False, f"Sound probe timed out after {timeoutSeconds} seconds"
-    except Exception as error:
-        return False, f"Sound probe failed to launch: {error}"
-
-    if result.returncode == 0:
-        return True, None
-
-    if result.returncode < 0:
-        reason = f"Sound probe exited via signal {-result.returncode}"
-    else:
-        reason = f"Sound probe exited with status {result.returncode}"
-
-    stderr = (result.stderr or "").strip()
-    if stderr:
-        reason = f"{reason}: {stderr.splitlines()[0]}"
-
-    return False, reason
-
-def playIconSafely(icon: Icon, timeoutSeconds: int = 10) -> Tuple[bool, Optional[str]]:
-    return _playIconInSubprocess(icon, timeoutSeconds)
