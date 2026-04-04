@@ -1925,6 +1925,14 @@ class Script(script.Script):
         self.pointOfReference = {}
 
         cthulhu.setActiveWindow(window)
+
+        app = AXObject.get_application(window)
+        appName = (AXObject.get_name(app) or "").lower()
+        if appName == "cthulhu":
+            msg = "DEFAULT: Self-hosted window activated. Waiting for focused child event."
+            debug.printMessage(debug.LEVEL_INFO, msg, True)
+            return
+
         if self.utilities.isKeyGrabEvent(event):
             msg = "DEFAULT: Ignoring event. Likely from key grab."
             debug.printMessage(debug.LEVEL_INFO, msg, True)

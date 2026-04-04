@@ -618,8 +618,24 @@ class Utilities(script_utilities.Utilities):
         return self.queryNonEmptyText(obj, False) is None
 
     def isHidden(self, obj):
-        attrs = self.objectAttributes(obj, False)
-        return attrs.get('hidden', False)
+        hiddenValues = {"true", "1", "yes"}
+        hiddenStyles = {"none", "hidden", "collapse"}
+
+        current = obj
+        while current and self.inDocumentContent(current):
+            attrs = self.objectAttributes(current, False)
+            hidden = str(attrs.get("hidden", "")).lower()
+            display = str(attrs.get("display", "")).lower()
+            visibility = str(attrs.get("visibility", "")).lower()
+            if hidden in hiddenValues or display in hiddenStyles or visibility in hiddenStyles:
+                return True
+
+            parent = AXObject.get_parent(current)
+            if parent == current:
+                break
+            current = parent
+
+        return False
 
     def _isOrIsIn(self, child, parent):
         if not (child and parent):
@@ -4772,13 +4788,23 @@ class Utilities(script_utilities.Utilities):
         startTime = time.time()
         rv = None
         if AXUtilities.is_focusable(obj):
-            tokens = ["WEB: Focusable object can have caret context", obj]
-            debug.printTokens(debug.LEVEL_INFO, tokens, True)
-            rv = True
+            if self.isHidden(obj):
+                tokens = ["WEB: Hidden object cannot have caret context", obj]
+                debug.printTokens(debug.LEVEL_INFO, tokens, True)
+                rv = False
+            else:
+                tokens = ["WEB: Focusable object can have caret context", obj]
+                debug.printTokens(debug.LEVEL_INFO, tokens, True)
+                rv = True
         elif AXUtilities.is_editable(obj):
-            tokens = ["WEB: Editable object can have caret context", obj]
-            debug.printTokens(debug.LEVEL_INFO, tokens, True)
-            rv = True
+            if self.isHidden(obj):
+                tokens = ["WEB: Hidden object cannot have caret context", obj]
+                debug.printTokens(debug.LEVEL_INFO, tokens, True)
+                rv = False
+            else:
+                tokens = ["WEB: Editable object can have caret context", obj]
+                debug.printTokens(debug.LEVEL_INFO, tokens, True)
+                rv = True
         elif AXUtilities.is_landmark(obj):
             tokens = ["WEB: Landmark can have caret context", obj]
             debug.printTokens(debug.LEVEL_INFO, tokens, True)

@@ -41,6 +41,7 @@ else:
     _gstreamerAvailable, args = Gst.init_check(None)
 
 from . import debug
+from . import sound_sink
 
 
 class PiperAudioPlayer:
@@ -84,6 +85,7 @@ class PiperAudioPlayer:
 
         try:
             self._pipeline = Gst.Pipeline.new("piper-audio")
+            configuredSink = sound_sink.get_configured_sound_sink()
 
             self._appsrc = Gst.ElementFactory.make("appsrc", "source")
             if self._appsrc is None:
@@ -110,9 +112,9 @@ class PiperAudioPlayer:
                 debug.printMessage(debug.LEVEL_WARNING, msg, True)
                 return False
 
-            sink = Gst.ElementFactory.make("autoaudiosink", "sink")
+            sink, sinkName, sinkError = sound_sink.create_audio_sink("sink", configuredSink)
             if sink is None:
-                msg = 'PIPER AUDIO: Failed to create autoaudiosink element'
+                msg = f'PIPER AUDIO: {sinkError or "Failed to create audio sink"}'
                 debug.printMessage(debug.LEVEL_WARNING, msg, True)
                 return False
 
@@ -141,7 +143,10 @@ class PiperAudioPlayer:
             bus.connect("message", self._onMessage)
 
             self._initialized = True
-            msg = 'PIPER AUDIO: Pipeline initialized successfully'
+            msg = (
+                f'PIPER AUDIO: Pipeline initialized successfully using '
+                f'{sinkName} (soundSink={configuredSink})'
+            )
             debug.printMessage(debug.LEVEL_INFO, msg, True)
             return True
 

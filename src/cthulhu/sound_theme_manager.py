@@ -317,7 +317,7 @@ class SoundThemeManager:
         return None
 
     def _playThemeSound(self, soundName, interrupt=True, wait=False,
-                        requireSoundSetting=False):
+                        requireSoundSetting=False, timeoutSeconds=10):
         """Play a themed sound with optional gating and blocking.
 
         Args:
@@ -349,9 +349,17 @@ class SoundThemeManager:
         try:
             icon = Icon(os.path.dirname(soundPath), os.path.basename(soundPath))
             if icon.isValid():
+                if wait:
+                    success, reason = sound.playIconSafely(icon, timeoutSeconds=timeoutSeconds)
+                    if not success:
+                        failureReason = reason or f"Failed to play sound '{soundName}'"
+                        msg = (
+                            "SOUND THEME: Failed to play helper-isolated sound "
+                            f"'{soundName}'. Continuing with sound enabled. Reason: {failureReason}"
+                        )
+                        debug.printMessage(debug.LEVEL_INFO, msg, True)
+                    return success
                 player = sound.getPlayer()
-                if wait and hasattr(player, "playAndWait"):
-                    return player.playAndWait(icon, interrupt=interrupt)
                 player.play(icon, interrupt=interrupt)
                 return True
         except Exception as e:
@@ -360,7 +368,7 @@ class SoundThemeManager:
 
         return False
 
-    def playSound(self, soundName, interrupt=True, wait=False):
+    def playSound(self, soundName, interrupt=True, wait=False, timeoutSeconds=10):
         """Play a sound from the current theme if enabled.
 
         Args:
@@ -374,7 +382,9 @@ class SoundThemeManager:
         return self._playThemeSound(
             soundName,
             interrupt=interrupt,
-            wait=wait
+            wait=wait,
+            requireSoundSetting=True,
+            timeoutSeconds=timeoutSeconds
         )
 
     def playFocusModeSound(self):
@@ -389,22 +399,24 @@ class SoundThemeManager:
         """Play sound for button focus (future use)."""
         return self.playSound(SOUND_BUTTON)
 
-    def playStartSound(self, wait=False):
+    def playStartSound(self, wait=False, timeoutSeconds=10):
         """Play sound for application startup."""
         return self._playThemeSound(
             SOUND_START,
             interrupt=True,
             wait=wait,
-            requireSoundSetting=True
+            requireSoundSetting=True,
+            timeoutSeconds=timeoutSeconds
         )
 
-    def playStopSound(self, wait=False):
+    def playStopSound(self, wait=False, timeoutSeconds=10):
         """Play sound for application shutdown."""
         return self._playThemeSound(
             SOUND_STOP,
             interrupt=True,
             wait=wait,
-            requireSoundSetting=True
+            requireSoundSetting=True,
+            timeoutSeconds=timeoutSeconds
         )
 
 _manager = None

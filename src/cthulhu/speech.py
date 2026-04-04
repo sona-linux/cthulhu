@@ -82,6 +82,108 @@ def _isSpeechDispatcherFactory(moduleName: Optional[str]) -> bool:
         return False
     return moduleName.split(".")[-1] == "speechdispatcherfactory"
 
+def _matchesVoiceFamily(candidateFamily: Any, targetFamily: Any) -> bool:
+    if not candidateFamily or not targetFamily:
+        return False
+
+    for key in (VoiceFamily.NAME, VoiceFamily.LANG, VoiceFamily.DIALECT, VoiceFamily.VARIANT):
+        if candidateFamily.get(key) != targetFamily.get(key):
+            return False
+
+    return True
+
+def _resolveSpeechDispatcherServerInfo(
+    moduleName: Optional[str],
+    speechServerInfo: Optional[Any],
+    voice: Optional[Any] = None,
+    fallbackServerInfo: Optional[Any] = None,
+) -> Optional[Any]:
+
+    if not _isSpeechDispatcherFactory(moduleName):
+        return speechServerInfo
+
+    if speechServerInfo and len(speechServerInfo) >= 2 and speechServerInfo[1] != "default":
+        return speechServerInfo
+
+    if fallbackServerInfo and len(fallbackServerInfo) >= 2 and fallbackServerInfo[1] != "default":
+        tokens = [
+            "SPEECH: Resolving Speech Dispatcher server via fallback server info:",
+            fallbackServerInfo,
+        ]
+        debug.printTokens(debug.LEVEL_INFO, tokens, True)
+        return fallbackServerInfo
+
+    family = None
+    if voice:
+        try:
+            family = ACSS(voice).get(ACSS.FAMILY)
+        except Exception:
+            debug.printException(debug.LEVEL_INFO)
+
+    if not family:
+        try:
+            family = ACSS(settings.voices.get(settings.DEFAULT_VOICE, {})).get(ACSS.FAMILY)
+        except Exception:
+            debug.printException(debug.LEVEL_INFO)
+            family = None
+
+    if not family:
+        return speechServerInfo
+
+    factory = None
+    try:
+        factory = importlib.import_module(f"cthulhu.{moduleName}")
+    except Exception:
+        try:
+            factory = importlib.import_module(moduleName)
+        except Exception:
+            debug.printException(debug.LEVEL_INFO)
+
+    if factory is None:
+        return speechServerInfo
+
+    try:
+        servers = factory.SpeechServer.getSpeechServers() # type: ignore[attr-defined]
+    except Exception:
+        debug.printException(debug.LEVEL_INFO)
+        return speechServerInfo
+
+    for server in servers:
+        try:
+            info = server.getInfo()
+        except Exception:
+            debug.printException(debug.LEVEL_INFO)
+            continue
+
+        if not info or len(info) < 2 or info[1] == "default":
+            continue
+
+        try:
+            families = server.getVoiceFamilies() or []
+        except Exception:
+            debug.printException(debug.LEVEL_INFO)
+            continue
+
+        for candidate in families:
+            if not _matchesVoiceFamily(candidate, family):
+                continue
+
+            tokens = [
+                "SPEECH: Resolved Speech Dispatcher server info",
+                info,
+                "for voice family",
+                family,
+            ]
+            debug.printTokens(debug.LEVEL_INFO, tokens, True)
+            return info
+
+    tokens = [
+        "SPEECH: Could not resolve Speech Dispatcher server info for voice family",
+        family,
+    ]
+    debug.printTokens(debug.LEVEL_INFO, tokens, True)
+    return speechServerInfo
+
 def _initSpeechServer(moduleName: Optional[str], speechServerInfo: Optional[Any]) -> SpeechServer:
 
     if not moduleName:
@@ -125,9 +227,24 @@ def _refreshEchoSpeechServer() -> None:
         return
 
     try:
+        resolvedInfo = _resolveSpeechDispatcherServerInfo(
+            settings.speechServerFactory,
+            settings.echoSpeechServerInfo,
+            settings.echoVoice,
+            settings.speechServerInfo,
+        )
+        if resolvedInfo != settings.echoSpeechServerInfo:
+            tokens = [
+                "SPEECH: Updating echo speech server info from",
+                settings.echoSpeechServerInfo,
+                "to",
+                resolvedInfo,
+            ]
+            debug.printTokens(debug.LEVEL_INFO, tokens, True)
+            settings.echoSpeechServerInfo = resolvedInfo
         _echoSpeechserver = _initSpeechServer(
             settings.speechServerFactory,
-            settings.echoSpeechServerInfo
+            resolvedInfo
         )
     except Exception:
         debug.printException(debug.LEVEL_INFO)

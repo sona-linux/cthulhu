@@ -85,6 +85,7 @@ userCustomizableSettings = [
     "brailleLinkIndicator",
     "enableSound",
     "soundVolume",
+    "soundSink",
     "playSoundForRole",
     "playSoundForState",
     "playSoundForPositionInSet",
@@ -333,9 +334,20 @@ brailleVerbosityLevel          = VERBOSITY_LEVEL_VERBOSE
 ROLE_SOUND_PRESENTATION_SOUND_AND_SPEECH = "sound_and_speech"
 ROLE_SOUND_PRESENTATION_SPEECH_ONLY = "speech_only"
 ROLE_SOUND_PRESENTATION_SOUND_ONLY = "sound_only"
+SOUND_SINK_AUTO = "auto"
+SOUND_SINK_PIPEWIRE = "pipewire"
+SOUND_SINK_PULSE = "pulse"
+SOUND_SINK_ALSA = "alsa"
+SOUND_SINK_VALUES = (
+    SOUND_SINK_AUTO,
+    SOUND_SINK_PIPEWIRE,
+    SOUND_SINK_PULSE,
+    SOUND_SINK_ALSA,
+)
 
 enableSound = True
 soundVolume = 0.5
+soundSink = SOUND_SINK_AUTO
 playSoundForRole = False
 playSoundForState = False
 playSoundForPositionInSet = False
