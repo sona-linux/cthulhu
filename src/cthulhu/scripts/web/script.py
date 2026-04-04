@@ -1450,10 +1450,36 @@ class Script(default.Script):
 
         return None
 
+    def _getClickableActivationTarget(self):
+        obj = cthulhu_state.locusOfFocus
+        if self.inFocusMode():
+            return obj
+
+        if not self.utilities.inDocumentContent(obj):
+            return obj
+
+        contextObj, _ = self.utilities.getCaretContext(searchIfNeeded=False)
+        if contextObj and self.utilities.inDocumentContent(contextObj):
+            return contextObj
+
+        return obj
+
+    def _performClickableAction(self, obj):
+        from cthulhu import ax_object
+
+        actionNames = ["click", "click-ancestor", "press", "jump", "open", "activate"]
+        for actionName in actionNames:
+            if not ax_object.AXObject.has_action(obj, actionName):
+                continue
+            if ax_object.AXObject.do_named_action(obj, actionName):
+                return True
+
+        return False
+
     def _tryClickableActivation(self, keyboardEvent):
         """Try to activate clickable element - returns True if we should consume the event."""
-        
-        obj = cthulhu_state.locusOfFocus
+
+        obj = self._getClickableActivationTarget()
         if not obj or not self.utilities.inDocumentContent(obj):
             return False
 
@@ -1474,31 +1500,36 @@ class Script(default.Script):
         
         # First try the standard clickable detection
         if self.utilities.isClickableElement(obj):
-            from cthulhu import ax_event_synthesizer
-            # Give immediate feedback that activation is starting
             self.presentMessage("Activating...")
+            result = self._performClickableAction(obj)
+            if result:
+                self._presentDelayedMessage("Element activated", 50)
+                return True
+
+            from cthulhu import ax_event_synthesizer
             result = ax_event_synthesizer.AXEventSynthesizer.click_object(obj)
             if result:
-                # Schedule success message after a brief delay
                 self._presentDelayedMessage("Element activated", 50)
-                # Try to restore focus to the clicked element after a brief delay
                 self._restoreFocusAfterClick(original_focus)
                 return True
-        
+
         # If that didn't work, try a more permissive approach for any element with click action
         from cthulhu import ax_object
-        if ax_object.AXObject.has_action(obj, "click"):
-            from cthulhu import ax_event_synthesizer
-            # Give immediate feedback that activation is starting
+        if ax_object.AXObject.has_action(obj, "click") \
+           or ax_object.AXObject.has_action(obj, "click-ancestor"):
             self.presentMessage("Activating...")
+            result = self._performClickableAction(obj)
+            if result:
+                self._presentDelayedMessage("Element activated", 50)
+                return True
+
+            from cthulhu import ax_event_synthesizer
             result = ax_event_synthesizer.AXEventSynthesizer.click_object(obj)
             if result:
-                # Schedule success message after a brief delay
                 self._presentDelayedMessage("Element activated", 50)
-                # Try to restore focus to the clicked element after a brief delay
                 self._restoreFocusAfterClick(original_focus)
                 return True
-            
+
         return False
 
     def _restoreFocusAfterClick(self, original_focus):
