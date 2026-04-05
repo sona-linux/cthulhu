@@ -98,11 +98,11 @@ git status
 
 ## Dependencies
 
-- **Runtime**: python3, pygobject-3.0, pluggy, AT-SPI2
+- **Runtime**: python3, pygobject-3.0, pluggy, tomlkit, AT-SPI2
 - **Build**: meson, ninja, gettext
 - **Optional**: dasbus (for D-Bus service), BrlTTY, speech-dispatcher, piper-tts
 
 Install build dependencies on Arch Linux:
 ```bash
-sudo pacman -S meson ninja gettext python-dasbus
+sudo pacman -S meson ninja gettext python-dasbus python-tomlkit
 ```

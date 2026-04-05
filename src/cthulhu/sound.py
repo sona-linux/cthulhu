@@ -39,6 +39,11 @@ import threading
 from typing import Any, Optional, Tuple
 
 import gi
+from . import debug
+from . import gstreamer_support
+from . import settings
+from . import sound_sink
+from .sound_generator import Icon, Tone
 
 try:
     gi.require_version('Gst', '1.0')
@@ -46,12 +51,7 @@ try:
 except Exception:
     _gstreamerAvailable: bool = False
 else:
-    _gstreamerAvailable, _args = Gst.init_check(None)
-
-from . import debug
-from . import settings
-from . import sound_sink
-from .sound_generator import Icon, Tone
+    _gstreamerAvailable = gstreamer_support.gst_init_check_available(Gst)
 
 _soundSystemFailureReason: Optional[str] = None
 

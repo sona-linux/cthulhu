@@ -28,6 +28,7 @@ gi.require_version('GLib', '2.0')
 gi.require_version('Gst', '1.0')
 from gi.repository import GLib, Gst
 
+from . import gstreamer_support
 from . import settings
 from . import sound_sink
 
@@ -75,7 +76,7 @@ class SoundWorker:
     """Runs a long-lived GStreamer worker for icon and tone playback."""
 
     def __init__(self, soundSink: Optional[str] = None) -> None:
-        available, _args = Gst.init_check(None)
+        available = gstreamer_support.gst_init_check_available(Gst)
         if not available:
             raise RuntimeError("GStreamer is not available")
 
@@ -371,7 +372,7 @@ def play_file_once(
     soundSink: Optional[str] = None,
     volume: float = 1.0,
 ) -> int:
-    available, _args = Gst.init_check(None)
+    available = gstreamer_support.gst_init_check_available(Gst)
     if not available:
         print("GStreamer is not available", file=sys.stderr)
         return 1

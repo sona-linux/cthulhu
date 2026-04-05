@@ -19,6 +19,8 @@ from __future__ import annotations
 from typing import Any, Optional, Tuple
 
 import gi
+from . import gstreamer_support
+from . import settings
 
 try:
     gi.require_version('Gst', '1.0')
@@ -26,9 +28,7 @@ try:
 except Exception:
     _gstreamerAvailable: bool = False
 else:
-    _gstreamerAvailable, _args = Gst.init_check(None)
-
-from . import settings
+    _gstreamerAvailable = gstreamer_support.gst_init_check_available(Gst)
 
 _SINK_ELEMENT_BY_SETTING = {
     settings.SOUND_SINK_PIPEWIRE: "pipewiresink",

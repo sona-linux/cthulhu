@@ -31,6 +31,9 @@ import threading
 
 import gi
 from gi.repository import GLib
+from . import debug
+from . import gstreamer_support
+from . import sound_sink
 
 try:
     gi.require_version('Gst', '1.0')
@@ -38,10 +41,7 @@ try:
 except Exception:
     _gstreamerAvailable = False
 else:
-    _gstreamerAvailable, args = Gst.init_check(None)
-
-from . import debug
-from . import sound_sink
+    _gstreamerAvailable = gstreamer_support.gst_init_check_available(Gst)
 
 
 class PiperAudioPlayer:

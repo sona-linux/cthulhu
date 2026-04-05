@@ -48,6 +48,7 @@ cthulhu_python_sources = files([
   'formatting.py',
   'focus_manager.py',
   'generator.py',
+  'gstreamer_support.py',
   'guilabels.py',
   'highlighter.py',
   'input_event.py',

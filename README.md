@@ -179,6 +179,7 @@ Ensure you have the development dependencies installed:
 ```bash
 sudo pacman -S python python-gobject gtk3 at-spi2-core at-spi2-atk \
                python-speechd gstreamer python-pluggy python-dasbus \
+               python-tomlkit \
                meson ninja pkgconf intltool gettext
 ```
 
@@ -187,6 +188,7 @@ sudo pacman -S python python-gobject gtk3 at-spi2-core at-spi2-atk \
 sudo apt install python3 python3-gi python3-gi-cairo gir1.2-gtk-3.0 \
                  at-spi2-core libatk-adaptor python3-speechd \
                  gstreamer1.0-plugins-base python3-pluggy python3-dasbus \
+                 python3-tomlkit \
                  meson ninja-build pkg-config intltool gettext
 ```
 
