@@ -5093,7 +5093,9 @@ class Utilities(script_utilities.Utilities):
 
         obj, offset = None, -1
         notify = True
-        lastWasUp = input_event_manager.get_manager().last_event_was_up()
+        manager = input_event_manager.get_manager()
+        lastWasUp = manager.last_event_was_up()
+        lastWasDown = manager.last_event_was_down()
         childCount = AXObject.get_child_count(event.source)
         if lastWasUp:
             if event.detail1 >= childCount:
@@ -5112,7 +5114,7 @@ class Utilities(script_utilities.Utilities):
                 debug.printTokens(debug.LEVEL_INFO, tokens, True)
                 obj, offset = self.previousContext(prevObj, -1)
 
-        elif keyString == "Down":
+        elif lastWasDown:
             if event.detail1 == 0:
                 msg = "WEB: First child removed. Getting new location from start of parent."
                 debug.printMessage(debug.LEVEL_INFO, msg, True)

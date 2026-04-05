@@ -42,6 +42,7 @@ from cthulhu.ax_utilities import AXUtilities
 from cthulhu.ax_utilities_relation import AXUtilitiesRelation
 from cthulhu.ax_utilities_role import AXUtilitiesRole
 from cthulhu.scripts.toolkits import Chromium
+from .script_utilities import Utilities
 
 settingsManager = settings_manager.getManager()
 
@@ -88,6 +89,13 @@ class Script(Chromium.Script):
             re.IGNORECASE
         )
 
+    def shouldConsumeKeyboardEvent(self, keyboardEvent, handler) -> bool:
+        consumes = super().shouldConsumeKeyboardEvent(keyboardEvent, handler)
+        if consumes:
+            return True
+
+        return self._trySteamButtonActivation(keyboardEvent)
+
     def onShowingChanged(self, event):
         """Callback for object:state-changed:showing accessibility events."""
 
@@ -98,6 +106,9 @@ class Script(Chromium.Script):
 
         # Fall through to Chromium/web handling
         super().onShowingChanged(event)
+
+    def getUtilities(self):
+        return Utilities(self)
 
     def onChildrenAdded(self, event):
         """Callback for object:children-changed:add accessibility events."""
@@ -153,6 +164,40 @@ class Script(Chromium.Script):
 
         self._logSteamNavigationEvent("active-descendant-changed", event)
         return super().onActiveDescendantChanged(event)
+
+    def _trySteamButtonActivation(self, keyboardEvent) -> bool:
+        if keyboardEvent.event_string not in ["Return", "KP_Enter"]:
+            return False
+
+        if not keyboardEvent.is_pressed_key():
+            return False
+
+        if getattr(keyboardEvent, "modifiers", 0):
+            return False
+
+        obj = self._getClickableActivationTarget()
+        if not obj or not self.utilities.inDocumentContent(obj):
+            return False
+
+        if not (AXUtilities.is_button(obj) or AXUtilities.is_push_button(obj)):
+            return False
+
+        if not any(
+            AXObject.has_action(obj, actionName)
+            for actionName in ["press", "click", "click-ancestor", "activate", "open", "jump"]
+        ):
+            return False
+
+        if self._performClickableAction(obj):
+            return True
+
+        from cthulhu import ax_event_synthesizer
+        result = ax_event_synthesizer.AXEventSynthesizer.click_object(obj)
+        if result:
+            self._restoreFocusAfterClick(obj)
+            return True
+
+        return False
 
     def _isSteamNotification(self, obj):
         """Detect if object is a Steam notification.
@@ -253,29 +298,37 @@ class Script(Chromium.Script):
             return f"string('{text}')"
         if anyData is None:
             return "None"
+        if isinstance(anyData, (bool, int, float)):
+            return repr(anyData)
         return self._describeSteamObject(anyData)
 
     def _describeSteamObject(self, obj):
         if obj is None:
             return "None"
 
-        name = AXObject.get_name(obj) or ""
-        description = AXObject.get_description(obj) or ""
-        roleName = AXObject.get_role_name(obj) or ""
-        text = self.utilities.displayedText(obj) or ""
-        path = AXObject.get_path(obj)
+        try:
+            name = AXObject.get_name(obj) or ""
+            description = AXObject.get_description(obj) or ""
+            roleName = AXObject.get_role_name(obj) or ""
+            text = self.utilities.displayedText(obj) or ""
+            path = AXObject.get_path(obj)
 
-        name = self._normalizeSteamNotificationText(name)
-        description = self._normalizeSteamNotificationText(description)
-        text = self._normalizeSteamNotificationText(text)
+            name = self._normalizeSteamNotificationText(name)
+            description = self._normalizeSteamNotificationText(description)
+            text = self._normalizeSteamNotificationText(text)
 
-        return (
-            f"role='{roleName}' "
-            f"name='{name}' "
-            f"description='{description}' "
-            f"text='{text}' "
-            f"path={path}"
-        )
+            return (
+                f"role='{roleName}' "
+                f"name='{name}' "
+                f"description='{description}' "
+                f"text='{text}' "
+                f"path={path}"
+            )
+        except Exception as error:
+            return (
+                f"uninspectable(type={type(obj).__name__}, "
+                f"value={obj!r}, error={error})"
+            )
 
     def _presentSteamLiveRegionText(self, event):
         if not isinstance(event.any_data, str):
