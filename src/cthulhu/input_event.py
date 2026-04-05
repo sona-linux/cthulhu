@@ -870,6 +870,8 @@ class KeyboardEvent(InputEvent):
             return True, 'Cthulhu modifier'
 
         if not self._handler:
+            if scriptConsumes:
+                return True, 'Script consumed without handler'
             return False, 'No handler'
 
         return scriptConsumes, 'Script indication'
@@ -1044,7 +1046,7 @@ class KeyboardEvent(InputEvent):
             return False, 'Should not consume'
 
         if not (self._consumer or self._handler):
-            return False, 'No consumer or handler'
+            return True, 'Consumed during shouldConsume'
 
         if self._consumer or self._handler.function:
             GLib.timeout_add(1, self._consume)
