@@ -108,6 +108,7 @@ userCustomizableSettings = [
     "brailleProgressBarUpdates",
     "beepProgressBarUpdates",
     "progressBarUpdateInterval",
+    "progressBarBeepInterval",
     "progressBarVerbosity",
     "ignoreStatusBarProgressBars",
     "enableBrailleWordWrap",
