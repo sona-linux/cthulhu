@@ -1503,13 +1503,11 @@ class Script(default.Script):
             self.presentMessage("Activating...")
             result = self._performClickableAction(obj)
             if result:
-                self._presentDelayedMessage("Element activated", 50)
                 return True
 
             from cthulhu import ax_event_synthesizer
             result = ax_event_synthesizer.AXEventSynthesizer.click_object(obj)
             if result:
-                self._presentDelayedMessage("Element activated", 50)
                 self._restoreFocusAfterClick(original_focus)
                 return True
 
@@ -1520,13 +1518,11 @@ class Script(default.Script):
             self.presentMessage("Activating...")
             result = self._performClickableAction(obj)
             if result:
-                self._presentDelayedMessage("Element activated", 50)
                 return True
 
             from cthulhu import ax_event_synthesizer
             result = ax_event_synthesizer.AXEventSynthesizer.click_object(obj)
             if result:
-                self._presentDelayedMessage("Element activated", 50)
                 self._restoreFocusAfterClick(original_focus)
                 return True
 

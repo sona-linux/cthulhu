@@ -198,6 +198,8 @@ class CthulhuSetupGUI(cthulhu_gtkbuilder.GtkBuilderWrapper):
         self.soundThemeCombo = None
         self.soundSinkCombo = None
         self.roleSoundPresentationCombo = None
+        self.soundVolumeScale = None
+        self.progressBarBeepIntervalSpinButton = None
         self._isInitialSetup = False
         self._updatingSpeechFamilies = False
         self.selectedFamilyChoices = {}
@@ -3111,9 +3113,35 @@ print(json.dumps(result))
         self.soundSinkCombo = self.get_widget("soundSinkCombo")
         self.soundThemeCombo = self.get_widget("soundThemeCombo")
         self.roleSoundPresentationCombo = self.get_widget("roleSoundPresentationCombo")
+        self.soundVolumeScale = self.get_widget("soundVolumeScale")
+        self.progressBarBeepIntervalSpinButton = self.get_widget("progressBarBeepIntervalSpinButton")
         self.soundSinkCombo.set_can_focus(False)
         self.soundThemeCombo.set_can_focus(False)
         self.roleSoundPresentationCombo.set_can_focus(False)
+        self.get_widget("enableSoundCheckButton").set_active(
+            prefs.get("enableSound", settings.enableSound)
+        )
+        self.soundVolumeScale.set_value(
+            float(prefs.get("soundVolume", settings.soundVolume))
+        )
+        self.get_widget("playSoundForRoleCheckButton").set_active(
+            prefs.get("playSoundForRole", settings.playSoundForRole)
+        )
+        self.get_widget("playSoundForStateCheckButton").set_active(
+            prefs.get("playSoundForState", settings.playSoundForState)
+        )
+        self.get_widget("playSoundForPositionInSetCheckButton").set_active(
+            prefs.get("playSoundForPositionInSet", settings.playSoundForPositionInSet)
+        )
+        self.get_widget("playSoundForValueCheckButton").set_active(
+            prefs.get("playSoundForValue", settings.playSoundForValue)
+        )
+        self.get_widget("beepProgressBarUpdatesCheckButton").set_active(
+            prefs.get("beepProgressBarUpdates", settings.beepProgressBarUpdates)
+        )
+        self.progressBarBeepIntervalSpinButton.set_value(
+            int(prefs.get("progressBarBeepInterval", settings.progressBarBeepInterval))
+        )
 
         self._soundSinkChoices = [
             (settings.SOUND_SINK_AUTO, guilabels.SOUND_BACKEND_AUTO),
@@ -3198,6 +3226,14 @@ print(json.dumps(result))
             return
         value = self._roleSoundPresentationChoices[activeIndex][0]
         self.prefsDict["roleSoundPresentation"] = value
+
+    def soundVolumeValueChanged(self, widget):
+        """Signal handler for the sound volume scale."""
+        self.prefsDict["soundVolume"] = widget.get_value()
+
+    def progressBarBeepIntervalValueChanged(self, widget):
+        """Signal handler for the progress bar beep interval spin button."""
+        self.prefsDict["progressBarBeepInterval"] = widget.get_value_as_int()
 
 
     def _updateCthulhuModifier(self):
@@ -4974,6 +5010,7 @@ print(json.dumps(result))
         self._apply_plugin_changes()
         self.writeUserPreferences()
         cthulhu.loadUserSettings(self.script)
+        self._initSoundThemeState()
         self._refresh_dynamic_plugin_tabs()
         braille.checkBrailleSetting()
         self._initSpeechState()
@@ -5236,6 +5273,7 @@ print(json.dumps(result))
         cthulhu.loadUserSettings(skipReloadMessage=True)
 
         self._initGUIState()
+        self._initSoundThemeState()
 
         braille.checkBrailleSetting()
 
