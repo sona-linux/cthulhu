@@ -2011,6 +2011,21 @@ NOTIFICATION_LIST_BOTTOM = C_("notification", "Bottom")
 # list of notifications is reached.
 NOTIFICATION_LIST_TOP = C_("notification", "Top")
 
+# Translators: This message is presented when a live notification can no longer
+# be controlled because it has already been closed or replaced.
+NOTIFICATION_UNAVAILABLE = _("Notification is no longer available")
+
+# Translators: This message is presented when the selected live notification
+# does not expose any actions.
+NOTIFICATION_NO_ACTIONS = _("No notification actions available")
+
+# Translators: This message is presented after dismissing a live notification.
+NOTIFICATION_DISMISSED = _("Notification dismissed")
+
+# Translators: This message is presented after invoking an action on a live
+# notification.
+NOTIFICATION_ACTION_INVOKED = _("Notification action invoked")
+
 # Translators: This message is presented to the user when the notifications list
 # is empty.
 NOTIFICATION_NO_MESSAGES = _("No notification messages")

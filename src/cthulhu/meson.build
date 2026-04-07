@@ -60,6 +60,7 @@ cthulhu_python_sources = files([
   'learn_mode_presenter.py',
   'liveregions.py',
   'logger.py',
+  'mako_notification_monitor.py',
   'mathsymbols.py',
   'messages.py',
   'mouse_review.py',

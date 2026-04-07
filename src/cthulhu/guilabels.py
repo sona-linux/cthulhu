@@ -376,6 +376,22 @@ NOTIFICATIONS_COLUMN_HEADER = C_("notification presenter", "Notifications")
 # for the time, which will be relative (e.g. "10 minutes ago") or absolute.
 NOTIFICATIONS_RECEIVED_TIME = C_("notification presenter", "Received")
 
+# Translators: This is the label for a button which dismisses the selected live
+# notification from mako's queue.
+NOTIFICATIONS_DISMISS_BUTTON = C_("notification presenter", "Dismiss Notification")
+
+# Translators: This is the label for a button which opens the list of actions
+# for the selected live notification.
+NOTIFICATIONS_ACTIONS_BUTTON = C_("notification presenter", "Notification Actions")
+
+# Translators: This is the title for the dialog listing the actions associated
+# with the selected live notification.
+NOTIFICATIONS_ACTIONS_TITLE = C_("notification presenter", "Notification Actions")
+
+# Translators: This is the label for a button which invokes the selected action
+# from the notification actions dialog.
+NOTIFICATIONS_INVOKE_ACTION_BUTTON = C_("notification presenter", "Invoke Action")
+
 # Translators: This string is a label for the group of Cthulhu commands which
 # are associated with presenting notifications.
 KB_GROUP_NOTIFICATIONS = _("Notification presenter")

@@ -261,6 +261,7 @@ from . import event_manager
 from . import keybindings
 from . import learn_mode_presenter
 from . import logger
+from . import mako_notification_monitor
 from . import messages
 from . import notification_presenter
 from . import focus_manager
@@ -719,6 +720,7 @@ def start() -> None:
     debug.printMessage(debug.LEVEL_INFO, 'CTHULHU: Starting Atspi main event loop', True)
     
     # Start D-Bus remote controller service after ATSPI is ready
+    cthulhuApp.getMakoNotificationMonitor().start()
     GObject.idle_add(_start_dbus_service)
     
     Atspi.event_main()
@@ -771,6 +773,7 @@ def shutdown(script: Optional[Any] = None, inputEvent: Optional[Any] = None) -> 
     cthulhuApp.getSignalManager().emitSignal('stop-application-completed')
     sound_theme_manager.getManager().playStopSound(wait=True, timeoutSeconds=1)
     cthulhuApp.getPluginSystemManager().unloadAllPlugins(ForceAllPlugins=True)
+    cthulhuApp.getMakoNotificationMonitor().stop()
 
     # Deactivate the event manager first so that it clears its queue and will not
     # accept new events. Then let the script manager unregister script event listeners.
@@ -958,6 +961,8 @@ class Cthulhu(GObject.Object):
         self.translationManager: TranslationManager = translation_manager.TranslationManager(self)
         self.debugManager: Any = debug
         self.APIHelper: APIHelper = APIHelper(self)
+        self.makoNotificationMonitor: mako_notification_monitor.MakoNotificationMonitor = \
+            mako_notification_monitor.MakoNotificationMonitor(self)
         self.createCompatAPI()
         self.pluginSystemManager: PluginSystemManager = plugin_system_manager.PluginSystemManager(self)
         # Scan for available plugins at startup
@@ -968,6 +973,9 @@ class Cthulhu(GObject.Object):
 
     def getPluginSystemManager(self) -> PluginSystemManager:
         return self.pluginSystemManager
+
+    def getMakoNotificationMonitor(self) -> mako_notification_monitor.MakoNotificationMonitor:
+        return self.makoNotificationMonitor
 
     def getDynamicApiManager(self) -> DynamicApiManager:
         return self.dynamicApiManager
@@ -1027,6 +1035,7 @@ class Cthulhu(GObject.Object):
         self.getDynamicApiManager().registerAPI('Messages', messages)
         self.getDynamicApiManager().registerAPI('Cmdnames', cmdnames)
         self.getDynamicApiManager().registerAPI('NotificationPresenter', notification_presenter)
+        self.getDynamicApiManager().registerAPI('MakoNotificationMonitor', self.makoNotificationMonitor)
         self.getDynamicApiManager().registerAPI('CthulhuState', cthulhu_state)
         self.getDynamicApiManager().registerAPI('CthulhuPlatform', cthulhu_platform)
         self.getDynamicApiManager().registerAPI('Settings', settings)
