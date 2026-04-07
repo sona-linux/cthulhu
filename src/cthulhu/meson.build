@@ -108,6 +108,7 @@ cthulhu_python_sources = files([
   'translation_manager.py',
   'tutorialgenerator.py',
   'typing_echo_presenter.py',
+  'wnck_support.py',
   'where_am_i_presenter.py',
 ])
 

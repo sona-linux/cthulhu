@@ -27,6 +27,7 @@ from gi.repository import Atspi
 from cthulhu.plugin import Plugin, cthulhu_hookimpl
 from cthulhu import debug
 from cthulhu import settings_manager
+from cthulhu.wnck_support import load_wnck
 
 # Note: Removed complex beep system - simple announcements work perfectly!
 
@@ -68,16 +69,17 @@ try:
 except ImportError:
     WEBCOLORS_AVAILABLE = False
 
-# GTK/GDK/Wnck
+# GTK/GDK
 try:
-    import gi
     gi.require_version("Gtk", "3.0")
     gi.require_version("Gdk", "3.0")
-    gi.require_version("Wnck", "3.0")
-    from gi.repository import Gtk, Gdk, Wnck
+    from gi.repository import Gtk, Gdk
     GTK_AVAILABLE = True
-except ImportError:
+except Exception:
     GTK_AVAILABLE = False
+
+Wnck = load_wnck()
+WNCK_AVAILABLE = Wnck is not None
 
 logger = logging.getLogger(__name__)
 
@@ -151,7 +153,7 @@ class OCRDesktop(Plugin):
         if not PYTESSERACT_AVAILABLE:
             missing_deps.append("python-pytesseract")
         if not GTK_AVAILABLE:
-            missing_deps.append("GTK3/GDK/Wnck")
+            missing_deps.append("GTK3/GDK")
             
         if missing_deps:
             debug.printMessage(debug.LEVEL_INFO, 
@@ -358,6 +360,10 @@ class OCRDesktop(Plugin):
         """Take screenshot of active window."""
         if not GTK_AVAILABLE:
             debug.printMessage(debug.LEVEL_INFO, "OCRDesktop: GTK not available for screenshots", True)
+            return False
+
+        if not WNCK_AVAILABLE:
+            debug.printMessage(debug.LEVEL_INFO, "OCRDesktop: Wnck not available for active window screenshots", True)
             return False
             
         try:
