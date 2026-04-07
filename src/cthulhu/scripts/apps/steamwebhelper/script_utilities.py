@@ -41,6 +41,20 @@ class Utilities(ChromiumUtilities):
         super().clearCachedObjects()
         self._steamInferredButtonLabels = {}
 
+    def clearSteamVirtualizedListCaches(self) -> None:
+        self.clearContentCache()
+        self._steamInferredButtonLabels = {}
+
+    def isSteamVirtualizedList(self, obj) -> bool:
+        if not (obj and self.inDocumentContent(obj)):
+            return False
+
+        if not AXUtilities.is_list(obj):
+            return False
+
+        className = AXObject.get_attribute(obj, "class") or ""
+        return "ReactVirtualized__Grid__innerScrollContainer" in className
+
     def displayedLabel(self, obj):
         label = super().displayedLabel(obj)
         if label or not self._shouldInferSteamButtonLabel(obj):
