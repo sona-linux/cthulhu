@@ -597,6 +597,10 @@ class Script(script.Script):
         """ Removes this script's AT-SPI key grabs. """
         msg = "DEFAULT: removing key grabs"
         debug.printMessage(debug.LEVEL_INFO, msg, True)
+        if cthulhu_state.device is None:
+            self.grab_ids = []
+            self._modifierGrabIds = []
+            return
         for id in self.grab_ids:
             cthulhu.removeKeyGrab(id)
         self.grab_ids = []

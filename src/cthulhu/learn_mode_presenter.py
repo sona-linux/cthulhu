@@ -172,7 +172,8 @@ class LearnModePresenter:
            and event.getHandler() is None:
             cthulhu_state.activeScript.phoneticSpellCurrentItem(event.event_string)
 
-        if event.event_string == "Escape":
+        key_name = event.keyval_name or event.event_string
+        if key_name == "Escape":
             self.quit(script=None, event=event)
             return True
 
@@ -403,5 +404,4 @@ def getPresenter():
         from . import cthulhu
         _presenter = LearnModePresenter(cthulhu.cthulhuApp)
     return _presenter
-
 

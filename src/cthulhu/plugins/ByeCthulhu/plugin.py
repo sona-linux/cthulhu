@@ -23,6 +23,7 @@ class ByeCthulhu(Plugin):
         super().__init__(*args, **kwargs)
         logger.info("ByeCthulhu plugin initialized")
         self._signal_handler_id = None
+        self._is_connected = False
 
     @cthulhu_hookimpl
     def activate(self, plugin=None):
@@ -33,13 +34,14 @@ class ByeCthulhu(Plugin):
 
         logger.info("Activating ByeCthulhu plugin")
         try:
-            # Connect to the stop-application-completed signal
-            signal_manager = self.app.getSignalManager()
-            self._signal_handler_id = signal_manager.connectSignal(
-                "stop-application-completed", 
-                self.process,
-                "default"  # Add profile parameter
-            )
+            if not self._is_connected:
+                signal_manager = self.app.getSignalManager()
+                self._signal_handler_id = signal_manager.connectSignal(
+                    "stop-application-completed", 
+                    self.process,
+                    "default"  # Add profile parameter
+                )
+                self._is_connected = True
         except Exception as e:
             logger.error(f"Error activating ByeCthulhu plugin: {e}")
 
@@ -52,14 +54,14 @@ class ByeCthulhu(Plugin):
 
         logger.info("Deactivating ByeCthulhu plugin")
         try:
-            # Disconnect signal if we have an ID
-            if self._signal_handler_id is not None:
+            if self._is_connected and self._signal_handler_id is not None:
                 signal_manager = self.app.getSignalManager()
                 # Use disconnectSignalByFunction instead since disconnectSignal doesn't exist
                 signal_manager.disconnectSignalByFunction(
                     self.process
                 )
                 self._signal_handler_id = None
+                self._is_connected = False
         except Exception as e:
             logger.error(f"Error deactivating ByeCthulhu plugin: {e}")
 
