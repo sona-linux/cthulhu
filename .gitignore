@@ -103,3 +103,4 @@ po/insert-header.sed
 /help/*/*.mo
 /help/*/*.stamp
 .aider*
+.worktrees/
