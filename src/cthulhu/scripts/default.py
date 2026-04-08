@@ -2402,7 +2402,7 @@ class Script(script.Script):
 
                 voice = self.speechGenerator.voice(
                     obj=obj, string=string, language=language, dialect=dialect)
-                string = self.utilities.adjustForLinks(obj, string, start)
+                string, linkIcons = self.utilities.getLinkIndicatorPresentation(obj, string, start)
                 string = self.utilities.adjustForRepeats(string)
                 if self.utilities.shouldVerbalizeAllPunctuation(obj):
                     string = self.utilities.verbalizeAllPunctuation(string)
@@ -2414,6 +2414,7 @@ class Script(script.Script):
 
                 result = [string]
                 result.extend(voice)
+                result.extend(linkIcons)
                 utterance.append(result)
             speech.speak(utterance)
         else:

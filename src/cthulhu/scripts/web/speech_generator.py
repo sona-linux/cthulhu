@@ -570,7 +570,7 @@ class SpeechGenerator(speech_generator.SpeechGenerator):
         roleSoundIcon = None
         if roleSoundPresentation != settings.ROLE_SOUND_PRESENTATION_SPEECH_ONLY \
            and soundEnabled:
-            roleSoundIcon = sound_theme_manager.getManager().getRoleSoundIcon(role)
+            roleSoundIcon = self._getRoleSoundIcon(obj, role)
         if roleSoundPresentation == settings.ROLE_SOUND_PRESENTATION_SOUND_ONLY \
            and soundEnabled:
             # Stateful controls present their role via state sounds; suppress

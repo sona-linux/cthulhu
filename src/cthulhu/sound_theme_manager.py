@@ -303,6 +303,24 @@ class SoundThemeManager:
 
         return None
 
+    def getLinkSoundIcon(self, visited=False, themeName=None):
+        """Return an Icon for a plain or visited link sound from the current theme."""
+
+        themeName = themeName or self.app.getSettingsManager().getSetting('soundTheme') or 'default'
+        if themeName == THEME_NONE:
+            return None
+
+        candidates = ["link"]
+        if visited:
+            candidates.insert(0, "link_visited")
+
+        for candidate in candidates:
+            soundPath = self.getSoundPath(themeName, candidate)
+            if soundPath:
+                return Icon(os.path.dirname(soundPath), os.path.basename(soundPath))
+
+        return None
+
     def getRoleStateSoundIcon(self, role, stateKey, themeName=None):
         """Return an Icon for the role/state sound from the current theme, if any."""
         themeName = themeName or self.app.getSettingsManager().getSetting('soundTheme') or 'default'

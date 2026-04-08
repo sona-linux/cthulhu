@@ -914,6 +914,37 @@ class PluginSystemManager:
         inactive_plugins = [p.get_module_name() for p in self.plugins if not p.loaded]
         logger.info(f"Inactive plugins after sync: {inactive_plugins}")
 
+    @staticmethod
+    def _lifecycle_accepts_plugin_instance(method: Any) -> bool:
+        """Return True if the bound lifecycle method expects a plugin argument."""
+
+        try:
+            parameters = list(inspect.signature(method).parameters.values())
+        except (TypeError, ValueError):
+            return True
+
+        if any(parameter.kind == inspect.Parameter.VAR_POSITIONAL for parameter in parameters):
+            return True
+
+        positional_parameters = [
+            parameter for parameter in parameters
+            if parameter.kind in (
+                inspect.Parameter.POSITIONAL_ONLY,
+                inspect.Parameter.POSITIONAL_OR_KEYWORD,
+            )
+        ]
+        return bool(positional_parameters)
+
+    def _callPluginLifecycle(self, pluginInstance: Any, methodName: str) -> None:
+        """Call a plugin lifecycle method without replaying it through pluggy."""
+
+        method = getattr(pluginInstance, methodName)
+        if self._lifecycle_accepts_plugin_instance(method):
+            method(pluginInstance)
+            return
+
+        method()
+
     def loadPlugin(self, pluginInfo):
         """Load a plugin."""
         module_name = pluginInfo.get_module_name()
@@ -998,7 +1029,7 @@ class PluginSystemManager:
                 logger.info(f"Activating plugin: {module_name}")
                 # Lifecycle is per-plugin. Broadcasting through pluggy replays
                 # activate() on every previously-registered plugin.
-                plugin_instance.activate(plugin_instance)
+                self._callPluginLifecycle(plugin_instance, "activate")
             except Exception as e:
                 logger.error(f"Error activating plugin {module_name}: {e}")
                 import traceback
@@ -1039,7 +1070,7 @@ class PluginSystemManager:
                 try:
                     # Mirror targeted activation and only deactivate the plugin
                     # instance being unloaded.
-                    plugin_instance.deactivate(plugin_instance)
+                    self._callPluginLifecycle(plugin_instance, "deactivate")
                 except Exception as e:
                     logger.error(f"Error deactivating plugin {module_name}: {e}")
 

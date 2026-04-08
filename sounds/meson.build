@@ -10,6 +10,8 @@ default_theme_sounds = files(
   'default/checkbox_unchecked.wav',
   'default/combobox.wav',
   'default/focus_mode.wav',
+  'default/link.wav',
+  'default/link_visited.wav',
   'default/radiobutton_checked.wav',
   'default/radiobutton_unchecked.wav',
   'default/start.wav',

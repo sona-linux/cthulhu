@@ -118,6 +118,16 @@ class SpeechGenerator(generator.Generator):
     def __init__(self, script):
         generator.Generator.__init__(self, script, "speech")
 
+    def _getRoleSoundIcon(self, obj, role):
+        """Return the themed sound icon for obj's role, if any."""
+
+        if role == Atspi.Role.LINK or AXUtilities.is_link(obj):
+            return sound_theme_manager.getManager().getLinkSoundIcon(
+                visited=AXUtilities.is_visited(obj)
+            )
+
+        return sound_theme_manager.getManager().getRoleSoundIcon(role)
+
     def _addGlobals(self, globalsDict):
         """Other things to make available from the formatting string.
         """
@@ -676,7 +686,7 @@ class SpeechGenerator(generator.Generator):
         roleSoundIcon = None
         if roleSoundPresentation != settings.ROLE_SOUND_PRESENTATION_SPEECH_ONLY \
            and soundEnabled:
-            roleSoundIcon = sound_theme_manager.getManager().getRoleSoundIcon(role)
+            roleSoundIcon = self._getRoleSoundIcon(obj, role)
         if roleSoundPresentation == settings.ROLE_SOUND_PRESENTATION_SOUND_ONLY \
            and soundEnabled:
             # Stateful controls present their role via state sounds; suppress
@@ -1442,9 +1452,10 @@ class SpeechGenerator(generator.Generator):
                 args.pop("string")
 
             voice = self.voice(string=string, obj=obj, **args)
-            string = self._script.utilities.adjustForLinks(obj, string, start)
+            string, linkIcons = self._script.utilities.getLinkIndicatorPresentation(obj, string, start)
             rv = [self._script.utilities.adjustForRepeats(string)]
             rv.extend(voice)
+            rv.extend(linkIcons)
 
             # TODO - JD: speech.speak() has a bug which causes a list of utterances to
             # be presented before a string+voice pair that comes first. Until we can

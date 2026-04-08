@@ -41,7 +41,6 @@ import gi
 import locale
 import math
 import re
-import subprocess
 import time
 from difflib import SequenceMatcher
 from typing import Any, Callable, Generator, Optional, TYPE_CHECKING
@@ -200,7 +199,8 @@ class Utilities:
             return ""
 
         try:
-            cmdline = subprocess.getoutput(f"cat /proc/{pid}/cmdline")
+            with open(f"/proc/{pid}/cmdline", "rb") as cmdline_file:
+                cmdline = cmdline_file.read().decode("utf-8", errors="replace")
         except Exception:
             return ""
 
@@ -211,7 +211,9 @@ class Utilities:
             return False
 
         app = AXObject.get_application(window)
-        tokens = ["SCRIPT UTILITIES: Looking at", window, "from", app, self._getAppCommandLine(app)]
+        tokens = ["SCRIPT UTILITIES: Looking at", window, "from", app]
+        if debug.debugLevel <= debug.LEVEL_INFO:
+            tokens.append(self._getAppCommandLine(app))
         debug.printTokens(debug.LEVEL_INFO, tokens, True)
 
         if clearCache:
@@ -3081,6 +3083,56 @@ class Utilities:
             adjustedLine[index:index] = linkString
 
         return "".join(adjustedLine)
+
+    def getLinkIndicatorPresentation(self, obj: Atspi.Accessible, line: Any, startOffset: Any):
+        """Return the spoken text and any link icons for a line fragment."""
+
+        spoken = self.adjustForLinks(obj, line, startOffset)
+        roleSoundPresentation = cthulhu.cthulhuApp.settingsManager.getSetting('roleSoundPresentation')
+        if roleSoundPresentation == settings.ROLE_SOUND_PRESENTATION_SPEECH_ONLY:
+            return spoken, []
+
+        if not cthulhu.cthulhuApp.settingsManager.getSetting('enableSound'):
+            return spoken, []
+
+        if not AXObject.supports_hypertext(obj):
+            return spoken, []
+
+        from . import sound_theme_manager
+
+        manager = sound_theme_manager.getManager()
+        if manager is None:
+            return spoken, []
+
+        endOffset = startOffset + len(line)
+        icons = []
+        missingIcon = False
+        for link in AXHypertext.get_all_links(obj):
+            start_index = AXHypertext.get_link_start_offset(link)
+            end_index = AXHypertext.get_link_end_offset(link)
+            if start_index < 0 or end_index < 0:
+                continue
+
+            if startOffset < end_index <= endOffset:
+                pass
+            elif startOffset <= start_index < endOffset:
+                pass
+            else:
+                continue
+
+            icon = manager.getLinkSoundIcon(visited=AXUtilities.is_visited(link))
+            if icon:
+                icons.append(icon)
+            else:
+                missingIcon = True
+
+        if not icons:
+            return spoken, []
+
+        if roleSoundPresentation == settings.ROLE_SOUND_PRESENTATION_SOUND_ONLY and not missingIcon:
+            return line, icons
+
+        return spoken, icons
 
     def _processMultiCaseString(self, string: Any) -> Any:
         return re.sub(r'(?<=[a-z])(?=[A-Z])', ' ', string)
