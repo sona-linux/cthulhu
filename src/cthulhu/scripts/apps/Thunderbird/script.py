@@ -313,6 +313,7 @@ class Script(Gecko.Script):
 
             # Mozilla cannot seem to get their ":system" suffix right
             # to save their lives, so we'll add yet another sad hack.
+            # Intentional object-local check: autocomplete selection lives in this entry.
             selections = AXText.get_selected_ranges(event.source)
             hasSelection = bool(selections)
             if hasSelection or isSystemEvent:
@@ -332,6 +333,7 @@ class Script(Gecko.Script):
             return
 
         if self.utilities.isEditableMessage(obj) and self.spellcheck.isActive():
+            # Intentional object-local check: spellcheck position is tracked within this entry.
             selections = AXText.get_selected_ranges(obj)
             if selections:
                 selStart, selEnd = selections[0]

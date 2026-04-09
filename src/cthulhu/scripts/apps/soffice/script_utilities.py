@@ -333,6 +333,8 @@ class Utilities(script_utilities.Utilities):
         relations = filter(lambda r: r.getRelationType() in flows, relationSet)
         targets = [r.getTarget(0) for r in relations]
         for target in targets:
+            # Intentional object-local probe: we only care whether this related object
+            # itself currently exposes selected text.
             if AXText.get_selected_ranges(target):
                 return True
 

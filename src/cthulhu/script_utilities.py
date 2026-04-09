@@ -66,6 +66,7 @@ from . import pronunciation_dict
 from . import settings
 from . import settings_manager
 from . import text_attribute_names
+from .ax_document_selection import AXDocumentSelection
 from .ax_object import AXObject
 from .ax_selection import AXSelection
 from .ax_table import AXTable
@@ -161,6 +162,7 @@ class Utilities:
         self._clipboardHandlerId: Optional[int] = None
         self._lastIndentationData: dict[Any, Any] = {}
         self._selectedMenuBarMenu: dict[Any, Any] = {}
+        self._documentSelectionAdapter = AXDocumentSelection(self)
 
     #########################################################################
     #                                                                       #
@@ -2405,6 +2407,137 @@ class Utilities:
     #                                                                       #
     #########################################################################
 
+    def _getSelectionAdapter(self) -> AXDocumentSelection:
+        adapter = getattr(self, "_documentSelectionAdapter", None)
+        if adapter is None:
+            adapter = AXDocumentSelection(self)
+            self._documentSelectionAdapter = adapter
+        return adapter
+
+    def _getSelectionState(self) -> dict[Any, Any]:
+        state = self._script.pointOfReference.get('selectionState')
+        if state is None:
+            state = {'textSelections': {}}
+            self._script.pointOfReference['selectionState'] = state
+        state.setdefault('textSelections', {})
+        return state
+
+    def _getCachedSelectionData(self, obj: Atspi.Accessible) -> dict[str, Any]:
+        if not obj:
+            return {'ranges': [], 'start': 0, 'end': 0, 'string': ''}
+
+        cached = self._getSelectionState().get('textSelections', {}).get(hash(obj), {})
+        return {
+            'ranges': list(cached.get('ranges', [])),
+            'start': cached.get('start', 0),
+            'end': cached.get('end', 0),
+            'string': cached.get('string', ''),
+        }
+
+    def _cacheSelectionData(self, obj: Atspi.Accessible, data: dict[str, Any]) -> None:
+        textSelections = self._getSelectionState().setdefault('textSelections', {})
+
+        if hash(obj) in textSelections:
+            value = textSelections.pop(hash(obj))
+            for x in [k for k in textSelections.keys() if textSelections.get(k) == value]:
+                textSelections.pop(x)
+
+        textSelections[hash(obj)] = {
+            'ranges': list(data.get('ranges', [])),
+            'start': data.get('start', 0),
+            'end': data.get('end', 0),
+            'string': data.get('string', ''),
+        }
+
+    def _getSelectionTextFragment(self, obj: Atspi.Accessible, start: int, end: int) -> str:
+        text = self.expandEOCs(obj, start, end)
+        if text:
+            return text
+
+        fallback = AXText.get_substring(obj, start, end)
+        if fallback:
+            tokens = [
+                "SCRIPT UTILITIES: Falling back to raw substring for selection text in",
+                obj,
+                f"({start}, {end})",
+            ]
+            debug.printTokens(debug.LEVEL_INFO, tokens, True)
+            return fallback
+
+        return ""
+
+    def _getLocalSelectionData(self, obj: Atspi.Accessible) -> dict[str, Any]:
+        if not AXObject.supports_text(obj):
+            return {'ranges': [], 'start': 0, 'end': 0, 'string': ''}
+
+        textContents = ""
+        startOffset = endOffset = 0
+        ranges = AXText.get_selected_ranges(obj)
+        for start, end in ranges:
+            if start == end:
+                continue
+            selectedText = self._getSelectionTextFragment(obj, start, end)
+            if textContents:
+                textContents += " "
+            textContents += selectedText
+            if startOffset == endOffset == 0:
+                startOffset = start
+            endOffset = end
+
+        return {
+            'ranges': ranges,
+            'start': startOffset,
+            'end': endOffset,
+            'string': textContents,
+        }
+
+    def _getSelectionData(
+        self,
+        obj: Atspi.Accessible,
+        snapshot: Any = None,
+    ) -> dict[str, Any]:
+        if not AXObject.supports_text(obj):
+            return {'ranges': [], 'start': 0, 'end': 0, 'string': ''}
+
+        snapshot = snapshot if snapshot is not None else self._getSelectionAdapter().refresh_snapshot(obj)
+        if snapshot.is_authoritative:
+            projected = self._getSelectionAdapter().get_projected_selection(obj, snapshot)
+            return {
+                'ranges': list(projected.local_ranges),
+                'start': projected.start_offset,
+                'end': projected.end_offset,
+                'string': projected.text,
+            }
+
+        return self._getLocalSelectionData(obj)
+
+    @staticmethod
+    def _rangesToCharSet(ranges: list[tuple[int, int]]) -> set[int]:
+        chars = set()
+        for start, end in ranges:
+            chars.update(range(start, end))
+        return chars
+
+    @staticmethod
+    def _charSetToRanges(chars: set[int]) -> list[tuple[int, int]]:
+        if not chars:
+            return []
+
+        change = sorted(chars)
+        ranges = []
+        startOffset = change[0]
+        endOffset = change[0] + 1
+        for offset in change[1:]:
+            if offset == endOffset:
+                endOffset += 1
+                continue
+            ranges.append((startOffset, endOffset))
+            startOffset = offset
+            endOffset = offset + 1
+
+        ranges.append((startOffset, endOffset))
+        return ranges
+
     def adjustTextSelection(self, obj: Atspi.Accessible, offset: int) -> None:
         """Adjusts the end point of a text selection
 
@@ -2415,6 +2548,9 @@ class Utilities:
         """
 
         if not AXObject.supports_text(obj):
+            return
+
+        if self._getSelectionAdapter().adjust_selection(obj, offset):
             return
 
         selections = AXText.get_selected_ranges(obj)
@@ -2467,6 +2603,10 @@ class Utilities:
         offsets within the text for the given object.
         """
 
+        snapshot = self._getSelectionAdapter().refresh_snapshot(obj)
+        if snapshot.is_authoritative:
+            return self._getSelectionAdapter().get_all_selected_text(obj, snapshot)
+
         textContents, startOffset, endOffset = self.selectedText(obj)
         if textContents and self._script.pointOfReference.get('entireDocumentSelected'):
             return textContents, startOffset, endOffset
@@ -2505,6 +2645,10 @@ class Utilities:
         empty list if nothing is selected or if the accessible does not support
         the text interface.
         """
+
+        snapshot = self._getSelectionAdapter().refresh_snapshot(obj)
+        if snapshot.is_authoritative:
+            return self._getSelectionAdapter().get_projected_selection(obj, snapshot).local_ranges
 
         return AXText.get_selected_ranges(obj)
 
@@ -2587,6 +2731,11 @@ class Utilities:
         """
 
         if not AXObject.supports_text(obj):
+            return
+
+        if self._getSelectionAdapter().clear_selection(obj):
+            self._script.pointOfReference['entireDocumentSelected'] = False
+            self._getSelectionState()['textSelections'] = {}
             return
 
         for i in range(AXText._get_n_selections(obj)):
@@ -2738,20 +2887,8 @@ class Utilities:
         offsets within the text.
         """
 
-        textContents = ""
-        startOffset = endOffset = 0
-        for start, end in AXText.get_selected_ranges(obj):
-            if start == end:
-                continue
-            selectedText = self.expandEOCs(obj, start, end)
-            if textContents:
-                textContents += " "
-            textContents += selectedText
-            if startOffset == endOffset == 0:
-                startOffset = start
-            endOffset = end
-
-        return [textContents, startOffset, endOffset]
+        selectionData = self._getSelectionData(obj)
+        return [selectionData['string'], selectionData['start'], selectionData['end']]
 
     def getCaretContext(self) -> Any:
         obj = cthulhu_state.locusOfFocus
@@ -4841,8 +4978,8 @@ class Utilities:
         return ""
 
     def getCachedTextSelection(self, obj: Atspi.Accessible) -> Any:
-        textSelections = self._script.pointOfReference.get('textSelections', {})
-        start, end, string = textSelections.get(hash(obj), (0, 0, ''))
+        cached = self._getCachedSelectionData(obj)
+        start, end, string = cached['start'], cached['end'], cached['string']
         tokens = ["SCRIPT UTILITIES: Cached selection for", obj, f"is '{string}' ({start}, {end})"]
         debug.printTokens(debug.LEVEL_INFO, tokens, True)
         return start, end, string
@@ -4851,44 +4988,41 @@ class Utilities:
         if not AXObject.supports_text(obj):
             tokens = ["SCRIPT UTILITIES:", obj, "doesn't implement AtspiText"]
             debug.printTokens(debug.LEVEL_INFO, tokens, True)
-            text = None
-        else:
-            text = obj
+            self._cacheSelectionData(obj, {'ranges': [], 'start': 0, 'end': 0, 'string': ''})
+            return
 
         if self._script.pointOfReference.get('entireDocumentSelected'):
             selectedText, selectedStart, selectedEnd = self.allSelectedText(obj)
             if not selectedText:
                 self._script.pointOfReference['entireDocumentSelected'] = False
-                self._script.pointOfReference['textSelections'] = {}
+                self._getSelectionState()['textSelections'] = {}
 
-        textSelections = self._script.pointOfReference.get('textSelections', {})
+        snapshot = self._getSelectionAdapter().refresh_snapshot(obj)
+        selectionData = self._getSelectionData(obj, snapshot)
+        if snapshot.is_authoritative and not snapshot.ranges:
+            self._script.pointOfReference['entireDocumentSelected'] = False
+            self._getSelectionState()['textSelections'] = {}
 
-        # Because some apps and toolkits create, destroy, and duplicate objects
-        # and events.
-        if hash(obj) in textSelections:
-            value = textSelections.pop(hash(obj))
-            for x in [k for k in textSelections.keys() if textSelections.get(k) == value]:
-                textSelections.pop(x)
-
-        start, end, string = 0, 0, ''
-        if text:
-            string, start, end = self._getSingleSelectionText(obj)
-
-        tokens = ["SCRIPT UTILITIES: New selection for", obj, f"is '{string}' ({start}, {end})"]
+        tokens = [
+            "SCRIPT UTILITIES: New selection for",
+            obj,
+            f"is '{selectionData['string']}' ({selectionData['start']}, {selectionData['end']})",
+        ]
         debug.printTokens(debug.LEVEL_INFO, tokens, True)
-        textSelections[hash(obj)] = start, end, string
-        self._script.pointOfReference['textSelections'] = textSelections
+        self._cacheSelectionData(obj, selectionData)
 
     def _getSingleSelectionText(self, obj: Atspi.Accessible) -> Any:
         # NOTE: Does not handle multiple non-contiguous selections.
         string, start, end = AXText.get_selected_text(obj)
         if string:
-            string = self.expandEOCs(obj, start, end)
+            string = self._getSelectionTextFragment(obj, start, end)
         return string, start, end
 
     def onClipboardContentsChanged(self, *args: Any) -> None:
         script = cthulhu_state.activeScript
         if not script:
+            msg = "SCRIPT UTILITIES: Clipboard contents changed with no active script"
+            debug.printMessage(debug.LEVEL_INFO, msg, True)
             return
 
         if time.time() - Utilities._last_clipboard_update < 0.05:
@@ -4897,6 +5031,8 @@ class Utilities:
             return
 
         Utilities._last_clipboard_update = time.time()
+        tokens = ["SCRIPT UTILITIES: Clipboard contents changed for", script]
+        debug.printTokens(debug.LEVEL_INFO, tokens, True)
         script.onClipboardContentsChanged(*args)
 
     def connectToClipboard(self) -> None:
@@ -5243,6 +5379,10 @@ class Utilities:
         if not contents:
             return False
 
+        string, _, _ = self.allSelectedText(obj)
+        if string and string in contents:
+            return True
+
         string, start, end = self.selectedText(obj)
         if string and string in contents:
             return True
@@ -5251,7 +5391,11 @@ class Utilities:
         if AXObject.is_dead(obj):
             return False
 
-        return obj and AXObject.get_name(obj) in contents
+        name = AXObject.get_name(obj)
+        if obj and name in contents:
+            return True
+
+        return False
 
     def clearCachedCommandState(self) -> bool:
         self._script.pointOfReference['undo'] = False
@@ -5404,9 +5548,19 @@ class Utilities:
         if not AXObject.supports_text(obj):
             return False
 
-        oldStart, oldEnd, oldString = self.getCachedTextSelection(obj)
-        self.updateCachedTextSelection(obj)
-        newStart, newEnd, newString = self.getCachedTextSelection(obj)
+        oldSelection = self._getCachedSelectionData(obj)
+        oldStart = oldSelection['start']
+        oldEnd = oldSelection['end']
+        oldString = oldSelection['string']
+        oldRanges = oldSelection['ranges']
+
+        snapshot = self._getSelectionAdapter().refresh_snapshot(obj)
+        newSelection = self._getSelectionData(obj, snapshot)
+        self._cacheSelectionData(obj, newSelection)
+        newStart = newSelection['start']
+        newEnd = newSelection['end']
+        newString = newSelection['string']
+        newRanges = newSelection['ranges']
 
         if self._speakTextSelectionState(len(newString)):
             return True
@@ -5418,38 +5572,23 @@ class Utilities:
             return False
 
         changes = []
-        oldChars = set(range(oldStart, oldEnd))
-        newChars = set(range(newStart, newEnd))
+        oldChars = self._rangesToCharSet(oldRanges)
+        newChars = self._rangesToCharSet(newRanges)
         if not oldChars.union(newChars):
             return False
 
-        if oldChars and newChars and not oldChars.intersection(newChars):
-            # A simultaneous unselection and selection centered at one offset.
-            changes.append([oldStart, oldEnd, messages.TEXT_UNSELECTED])
-            changes.append([newStart, newEnd, messages.TEXT_SELECTED])
-        else:
-            change = sorted(oldChars.symmetric_difference(newChars))
-            if not change:
-                return False
+        for start, end in self._charSetToRanges(oldChars - newChars):
+            changes.append([start, end, messages.TEXT_UNSELECTED])
 
-            changeStart, changeEnd = change[0], change[-1] + 1
-            if oldChars < newChars:
-                changes.append([changeStart, changeEnd, messages.TEXT_SELECTED])
-                if oldString.endswith(self.EMBEDDED_OBJECT_CHARACTER) and oldEnd == changeStart:
-                    # There's a possibility that we have a link spanning multiple lines. If so,
-                    # we want to present the continuation that just became selected.
-                    child = self.findChildAtOffset(obj, oldEnd - 1)
-                    self.handleTextSelectionChange(child, False)
-            else:
-                changes.append([changeStart, changeEnd, messages.TEXT_UNSELECTED])
-                if newString.endswith(self.EMBEDDED_OBJECT_CHARACTER):
-                    # There's a possibility that we have a link spanning multiple lines. If so,
-                    # we want to present the continuation that just became unselected.
-                    child = self.findChildAtOffset(obj, newEnd - 1)
-                    self.handleTextSelectionChange(child, False)
+        for start, end in self._charSetToRanges(newChars - oldChars):
+            changes.append([start, end, messages.TEXT_SELECTED])
+
+        if not changes:
+            return False
 
         speakMessage = speakMessage and not cthulhu.cthulhuApp.settingsManager.getSetting('onlySpeakDisplayedText')
-        for start, end, message in changes:
+        maxFragments = 3
+        for start, end, message in changes[:maxFragments]:
             string = AXText.get_substring(obj, start, end)
             endsWithChild = string.endswith(self.EMBEDDED_OBJECT_CHARACTER)
             if endsWithChild:
@@ -5462,6 +5601,17 @@ class Utilities:
             if endsWithChild:
                 child = self.findChildAtOffset(obj, end)
                 self.handleTextSelectionChange(child, speakMessage)
+
+        remaining = changes[maxFragments:]
+        if speakMessage and remaining:
+            selectedCount = sum(1 for x in remaining if x[2] == messages.TEXT_SELECTED)
+            unselectedCount = sum(1 for x in remaining if x[2] == messages.TEXT_UNSELECTED)
+            if selectedCount and not unselectedCount:
+                self._script.speakMessage(f"{selectedCount} more ranges selected", interrupt=False)
+            elif unselectedCount and not selectedCount:
+                self._script.speakMessage(f"{unselectedCount} more ranges unselected", interrupt=False)
+            else:
+                self._script.speakMessage(f"{len(remaining)} more selection changes", interrupt=False)
 
         return True
 

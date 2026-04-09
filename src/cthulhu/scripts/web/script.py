@@ -129,6 +129,128 @@ class Script(default.Script):
         self.attributeNamesDict["text-align"] = "justification"
         self.attributeNamesDict["text-indent"] = "indent"
 
+    @staticmethod
+    def _selectionContentKey(content):
+        obj, start, end, string = content
+        return hash(obj), start, end, string
+
+    def _clearSyntheticWebSelection(self):
+        pointOfReference = getattr(self, "pointOfReference", None)
+        if isinstance(pointOfReference, dict):
+            pointOfReference.pop("syntheticWebSelection", None)
+
+    def _compareCaretContexts(self, firstObj, firstOffset, secondObj, secondOffset):
+        if firstObj == secondObj:
+            if firstOffset < secondOffset:
+                return -1
+            if firstOffset > secondOffset:
+                return 1
+            return 0
+
+        return self.utilities.pathComparison(AXObject.get_path(firstObj), AXObject.get_path(secondObj))
+
+    def _getContentsBetweenCaretContexts(self, startObj, startOffset, endObj, endOffset):
+        contents = []
+        currentObj, currentOffset = startObj, startOffset
+        seen = set()
+
+        while currentObj and (currentObj, currentOffset) != (endObj, endOffset):
+            key = (hash(currentObj), currentOffset)
+            if key in seen:
+                break
+            seen.add(key)
+
+            contents.extend(self.utilities.getCharacterContentsAtOffset(currentObj, currentOffset))
+            currentObj, currentOffset = self.utilities.nextContext(currentObj, currentOffset)
+
+        return contents
+
+    def _presentSyntheticCaretSelection(
+        self,
+        event,
+        document,
+        obj,
+        offset,
+        focusOverride=None,
+    ):
+        if not self.utilities.lastInputEventWasCaretNavWithSelection():
+            return False
+
+        if focusOverride is not None:
+            focusObj, focusOffset = focusOverride
+        else:
+            manager = input_event_manager.get_manager()
+            if manager.last_event_was_forward_caret_selection():
+                focusObj, focusOffset = self.utilities.nextContext(obj, offset)
+            elif manager.last_event_was_backward_caret_selection():
+                focusObj, focusOffset = self.utilities.previousContext(obj, offset)
+            else:
+                return False
+
+        if not focusObj:
+            return False
+
+        selectionState = self.pointOfReference.get("syntheticWebSelection", {})
+        if selectionState.get("document") == document:
+            anchorObj = selectionState.get("anchorObj", obj)
+            anchorOffset = selectionState.get("anchorOffset", offset)
+            oldContents = selectionState.get("contents", [])
+        else:
+            anchorObj, anchorOffset = obj, offset
+            oldContents = []
+
+        if self._compareCaretContexts(anchorObj, anchorOffset, focusObj, focusOffset) <= 0:
+            startObj, startOffset = anchorObj, anchorOffset
+            endObj, endOffset = focusObj, focusOffset
+        else:
+            startObj, startOffset = focusObj, focusOffset
+            endObj, endOffset = anchorObj, anchorOffset
+
+        newContents = self._getContentsBetweenCaretContexts(startObj, startOffset, endObj, endOffset)
+        self.utilities.setCaretContext(focusObj, focusOffset, document)
+        cthulhu.setLocusOfFocus(event, focusObj, False, True)
+        self.updateBraille(focusObj)
+
+        if not newContents:
+            self._clearSyntheticWebSelection()
+            if oldContents:
+                self.speakContents(oldContents)
+                self.speakMessage(messages.TEXT_UNSELECTED, interrupt=False)
+            return True
+
+        self.pointOfReference["syntheticWebSelection"] = {
+            "document": document,
+            "anchorObj": anchorObj,
+            "anchorOffset": anchorOffset,
+            "focusObj": focusObj,
+            "focusOffset": focusOffset,
+            "contents": newContents,
+            "string": "".join(item[3] for item in newContents),
+        }
+
+        oldKeys = [self._selectionContentKey(item) for item in oldContents]
+        newKeys = [self._selectionContentKey(item) for item in newContents]
+        deltaContents = newContents
+        message = messages.TEXT_SELECTED
+
+        if oldContents:
+            if len(newKeys) >= len(oldKeys) and newKeys[:len(oldKeys)] == oldKeys:
+                deltaContents = newContents[len(oldContents):]
+            elif len(newKeys) >= len(oldKeys) and newKeys[-len(oldKeys):] == oldKeys:
+                deltaContents = newContents[:-len(oldContents)]
+            elif len(oldKeys) >= len(newKeys) and oldKeys[:len(newKeys)] == newKeys:
+                deltaContents = oldContents[len(newContents):]
+                message = messages.TEXT_UNSELECTED
+            elif len(oldKeys) >= len(newKeys) and oldKeys[-len(newKeys):] == newKeys:
+                deltaContents = oldContents[:-len(newContents)]
+                message = messages.TEXT_UNSELECTED
+
+        if deltaContents:
+            self.speakContents(deltaContents)
+            self.speakMessage(message, interrupt=False)
+
+        return True
+
     def activate(self):
         """Called when this script is activated."""
 
@@ -600,6 +722,7 @@ class Script(default.Script):
         # won't know to dump the generator cache. See bgo#618827.
         self.generatorCache = {}
         self._lastMouseButtonContext = None, -1
+        super().updateKeyboardEventState(keyboardEvent, handler)
 
     def shouldConsumeKeyboardEvent(self, keyboardEvent, handler):
         """Returns True if the script will consume this keyboard event."""
@@ -770,7 +893,7 @@ class Script(default.Script):
         """Updates the context and presents the find results if appropriate."""
 
         text = self.utilities.queryNonEmptyText(obj)
-        selections = AXText.get_selected_ranges(obj) if text else []
+        selections = self.utilities.allTextSelections(obj) if text else []
         if not selections:
             return
 
@@ -1961,6 +2084,14 @@ class Script(default.Script):
         tokens = ["WEB: Context: ", obj, ", ", offset, "(focus: ", cthulhu_state.locusOfFocus, ")"]
         debug.printTokens(debug.LEVEL_INFO, tokens, True)
 
+        if self.utilities.lastInputEventWasCaretNavWithSelection() and event.detail1 < 0:
+            if self._presentSyntheticCaretSelection(event, document, obj, offset):
+                msg = "WEB: Event handled: synthetic caret selection"
+                debug.printMessage(debug.LEVEL_INFO, msg, True)
+                return True
+        else:
+            self._clearSyntheticWebSelection()
+
         if self._lastCommandWasCaretNav:
             msg = "WEB: Event ignored: Last command was caret nav"
             debug.printMessage(debug.LEVEL_INFO, msg, True)
@@ -2853,6 +2984,8 @@ class Script(default.Script):
     def onTextSelectionChanged(self, event):
         """Callback for object:text-selection-changed accessibility events."""
 
+        self._clearSyntheticWebSelection()
+
         if self.utilities.isZombie(event.source):
             msg = "WEB: Event source is Zombie"
             debug.printMessage(debug.LEVEL_INFO, msg, True)
@@ -2895,6 +3028,22 @@ class Script(default.Script):
             debug.printMessage(debug.LEVEL_INFO, msg, True)
             return True
 
+        if self.utilities.lastInputEventWasCaretNavWithSelection() \
+           and not AXText.get_selected_ranges(event.source):
+            document = self.utilities.getTopLevelDocumentForObject(event.source)
+            obj, offset = self.utilities.getCaretContext(document, False, False)
+            focusOffset = AXText.get_caret_offset(event.source)
+            if self._presentSyntheticCaretSelection(
+                event,
+                document,
+                obj,
+                offset,
+                focusOverride=(event.source, focusOffset),
+            ):
+                msg = "WEB: Event handled: synthetic selection from event source"
+                debug.printMessage(debug.LEVEL_INFO, msg, True)
+                return True
+
         if AXUtilities.is_text_input(event.source) \
            and AXUtilities.is_focused(event.source) \
            and event.source != cthulhu_state.locusOfFocus:
@@ -2930,6 +3079,7 @@ class Script(default.Script):
 
         msg = "WEB: Clearing command state"
         debug.printMessage(debug.LEVEL_INFO, msg, True)
+        self._clearSyntheticWebSelection()
         self._lastCommandWasCaretNav = False
         self._lastCommandWasStructNav = False
         self._lastCommandWasMouseButton = False
