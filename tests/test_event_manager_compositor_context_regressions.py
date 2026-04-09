@@ -103,6 +103,45 @@ class EventManagerCompositorContextRegressionTests(unittest.TestCase):
 
         self.assertEqual(list(self.manager._eventQueue.queue), [currentEvent])
 
+    def test_stale_background_event_does_not_activate_script_during_suppression(self) -> None:
+        script = mock.Mock()
+        script.isActivatableEvent.return_value = True
+        script.forceScriptActivation.return_value = False
+        self.manager._churnSuppressed = True
+        self.manager._prioritizedContextToken = "current"
+
+        event = FakeEvent("object:state-changed:showing", source="old")
+
+        result, reason = self.manager._isActivatableEvent(event, script)
+
+        self.assertFalse(result)
+        self.assertIn("compositor-prioritized context", reason)
+
+    def test_focus_event_syncs_accessible_context_back_into_adapter(self) -> None:
+        adapter = mock.Mock()
+        script = mock.Mock()
+        source = object()
+        event = FakeEvent("object:state-changed:focused", source=source, detail1=1)
+        self.manager._compositorStateAdapter = adapter
+        self.manager._get_scriptForEvent = mock.Mock(return_value=script)
+        self.manager._isActivatableEvent = mock.Mock(return_value=(False, "already active"))
+        self.manager._inFlood = mock.Mock(return_value=False)
+
+        with (
+            mock.patch.object(event_manager.debug, "printObjectEvent"),
+            mock.patch.object(event_manager.debug, "printDetails"),
+            mock.patch.object(event_manager.debug, "printMessage"),
+            mock.patch.object(event_manager.debug, "printTokens"),
+            mock.patch.object(event_manager.AXUtilities, "get_desktop", return_value=object()),
+            mock.patch.object(event_manager.AXUtilities, "is_defunct", return_value=False),
+            mock.patch.object(event_manager.AXUtilities, "is_iconified", return_value=False),
+            mock.patch.object(event_manager.AXUtilities, "is_frame", return_value=False),
+            mock.patch.object(event_manager.AXObject, "is_dead", return_value=False),
+        ):
+            self.manager._processObjectEvent(event)
+
+        adapter.sync_accessible_context.assert_called_once_with("object:state-changed:focused")
+
 
 if __name__ == "__main__":
     unittest.main()
