@@ -14,7 +14,7 @@ depends=(
   python-gobject
   python-cairo
   gtk3
-  
+    python-pywayland
   # Audio and speech
   speech-dispatcher
   gstreamer
