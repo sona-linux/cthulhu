@@ -11,6 +11,7 @@
 
 from __future__ import annotations
 
+from dataclasses import replace
 from collections.abc import Callable, Iterable
 from typing import Any, Optional
 
@@ -19,12 +20,16 @@ from .ax_object import AXObject
 from .compositor_state_types import (
     CompositorStateEvent,
     DesktopContextSnapshot,
+    DESKTOP_TRANSITION_FINISHED,
+    DESKTOP_TRANSITION_STARTED,
     DESKTOP_FOCUS_CONTEXT_CHANGED,
     FLUSH_STALE_ATSPI_EVENTS,
     PAUSE_ATSPI_CHURN,
     PRIORITIZE_FOCUS,
     RESUME_ATSPI_CHURN,
+    WORKSPACE_STATE_CHANGED,
 )
+from .compositor_state_wayland import NullWorkspaceBackend, WaylandSharedProtocolsBackend
 from .wnck_support import get_session_type
 
 
@@ -35,7 +40,12 @@ class CompositorStateAdapter:
         self,
         workspace_backends: Optional[Iterable[Any]] = None,
     ) -> None:
-        self._workspaceBackends = list(workspace_backends or [])
+        if workspace_backends is None:
+            workspace_backends = [
+                WaylandSharedProtocolsBackend(),
+                NullWorkspaceBackend(),
+            ]
+        self._workspaceBackends = list(workspace_backends)
         self._workspaceBackend: Optional[Any] = None
         self._listeners: list[Callable[[CompositorStateEvent], None]] = []
         self._snapshot = DesktopContextSnapshot(session_type=self.get_session_type())
@@ -75,9 +85,14 @@ class CompositorStateAdapter:
 
         active_window_snapshot = self._build_object_snapshot(active_window)
         locus_of_focus_snapshot = self._build_object_snapshot(locus_of_focus)
+        workspaceSnapshot = self._snapshot
         snapshot = DesktopContextSnapshot(
             session_type=self.get_session_type(),
             backend_name=self._backend_name(),
+            active_workspace_token=workspaceSnapshot.active_workspace_token,
+            active_workspace_name=workspaceSnapshot.active_workspace_name,
+            active_workspace_coordinates=workspaceSnapshot.active_workspace_coordinates,
+            workspace_transition_pending=workspaceSnapshot.workspace_transition_pending,
             active_window_token=active_window_snapshot["token"],
             locus_of_focus_token=locus_of_focus_snapshot["token"],
             active_window_pid=active_window_snapshot["pid"],
@@ -120,8 +135,89 @@ class CompositorStateAdapter:
 
         return {"token": token, "pid": pid, "name": name}
 
-    def _emit(self, event_type: str, reason: str, snapshot: Optional[DesktopContextSnapshot]) -> None:
-        event = CompositorStateEvent(event_type, reason=reason, snapshot=snapshot)
+    def handle_workspace_event(
+        self,
+        event_type: str,
+        *,
+        reason: str = "",
+        payload: Optional[dict[str, Any]] = None,
+    ) -> None:
+        eventPayload = dict(payload or {})
+
+        if event_type == DESKTOP_TRANSITION_STARTED:
+            snapshot = self._update_workspace_snapshot(
+                eventPayload,
+                transition_pending=True,
+                use_previous_workspace=True,
+            )
+            cthulhu_state.pauseAtspiChurn = True
+            self._emit(event_type, reason, snapshot, eventPayload)
+            self._emit(PAUSE_ATSPI_CHURN, reason, snapshot, eventPayload)
+            return
+
+        if event_type == WORKSPACE_STATE_CHANGED:
+            snapshot = self._update_workspace_snapshot(
+                eventPayload,
+                transition_pending=bool(eventPayload.get("is_transition_pending", False)),
+            )
+            self._emit(event_type, reason, snapshot, eventPayload)
+            return
+
+        if event_type == DESKTOP_TRANSITION_FINISHED:
+            snapshot = self._update_workspace_snapshot(
+                eventPayload,
+                transition_pending=False,
+            )
+            cthulhu_state.pauseAtspiChurn = False
+            self._emit(event_type, reason, snapshot, eventPayload)
+            self._emit(RESUME_ATSPI_CHURN, reason, snapshot, eventPayload)
+            self._emit(FLUSH_STALE_ATSPI_EVENTS, reason, snapshot, eventPayload)
+            return
+
+        if event_type == PAUSE_ATSPI_CHURN:
+            cthulhu_state.pauseAtspiChurn = True
+        elif event_type == RESUME_ATSPI_CHURN:
+            cthulhu_state.pauseAtspiChurn = False
+
+        self._emit(event_type, reason, self._snapshot, eventPayload)
+
+    def _update_workspace_snapshot(
+        self,
+        payload: dict[str, Any],
+        *,
+        transition_pending: Optional[bool] = None,
+        use_previous_workspace: bool = False,
+    ) -> DesktopContextSnapshot:
+        tokenKey = "previous_workspace_token" if use_previous_workspace else "workspace_token"
+        nameKey = "previous_workspace_name" if use_previous_workspace else "workspace_name"
+        coordinatesKey = (
+            "previous_workspace_coordinates" if use_previous_workspace else "workspace_coordinates"
+        )
+
+        coordinates = payload.get(coordinatesKey, self._snapshot.active_workspace_coordinates) or ()
+        snapshot = replace(
+            self._snapshot,
+            active_workspace_token=str(payload.get(tokenKey, self._snapshot.active_workspace_token) or ""),
+            active_workspace_name=str(payload.get(nameKey, self._snapshot.active_workspace_name) or ""),
+            active_workspace_coordinates=tuple(coordinates),
+            workspace_transition_pending=(
+                self._snapshot.workspace_transition_pending
+                if transition_pending is None
+                else bool(transition_pending)
+            ),
+        )
+        self._snapshot = snapshot
+        cthulhu_state.compositorSnapshot = snapshot
+        return snapshot
+
+    def _emit(
+        self,
+        event_type: str,
+        reason: str,
+        snapshot: Optional[DesktopContextSnapshot],
+        payload: Optional[dict[str, Any]] = None,
+    ) -> None:
+        event = CompositorStateEvent(event_type, reason=reason, snapshot=snapshot, payload=payload or {})
         for listener in list(self._listeners):
             listener(event)
 
@@ -134,18 +230,19 @@ class CompositorStateAdapter:
             return
 
         if any(marker in normalized for marker in ("start", "begin", "enter", "prepare", "opening")):
-            cthulhu_state.pauseAtspiChurn = True
-            self._emit(PAUSE_ATSPI_CHURN, signal_name, self._snapshot)
+            self.handle_workspace_event(DESKTOP_TRANSITION_STARTED, reason=signal_name)
             return
 
         if any(marker in normalized for marker in ("end", "complete", "finished", "finish", "leave", "exit", "stop", "done")):
-            cthulhu_state.pauseAtspiChurn = False
-            self._emit(RESUME_ATSPI_CHURN, signal_name, self._snapshot)
-            self._emit(FLUSH_STALE_ATSPI_EVENTS, signal_name, self._snapshot)
+            self.handle_workspace_event(DESKTOP_TRANSITION_FINISHED, reason=signal_name)
             return
 
         if "flush" in normalized or "stale" in normalized:
-            self._emit(FLUSH_STALE_ATSPI_EVENTS, signal_name, self._snapshot)
+            self.handle_workspace_event(FLUSH_STALE_ATSPI_EVENTS, reason=signal_name)
+            return
+
+        if "workspace" in normalized:
+            self.handle_workspace_event(WORKSPACE_STATE_CHANGED, reason=signal_name)
 
     def _backend_is_available(self, backend: Any) -> bool:
         if hasattr(backend, "is_available"):

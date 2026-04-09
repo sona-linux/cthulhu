@@ -19,6 +19,11 @@ dependencies = [
     "louis; extra == 'braille'"
 ]
 
+[project.optional-dependencies]
+wayland = [
+    "pywayland"
+]
+
 [project.scripts]
 cthulhu = "cthulhu.cthulhu:main"
 

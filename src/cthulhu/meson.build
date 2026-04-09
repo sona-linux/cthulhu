@@ -35,6 +35,7 @@ cthulhu_python_sources = files([
   'colornames.py',
   'compositor_state_adapter.py',
   'compositor_state_types.py',
+  'compositor_state_wayland.py',
   'common_keyboardmap.py',
   'cthulhuVersion.py',
   'cthulhu_modifier_manager.py',
@@ -180,4 +181,5 @@ install_data(
 # Subdirectories
 subdir('backends')
 subdir('scripts')
+subdir('wayland_protocols')
 subdir('plugins')

@@ -16,6 +16,9 @@ from typing import Any, Mapping, Optional
 
 DESKTOP_FOCUS_CONTEXT_CHANGED = "DESKTOP_FOCUS_CONTEXT_CHANGED"
 PRIORITIZE_FOCUS = "PRIORITIZE_FOCUS"
+WORKSPACE_STATE_CHANGED = "WORKSPACE_STATE_CHANGED"
+DESKTOP_TRANSITION_STARTED = "DESKTOP_TRANSITION_STARTED"
+DESKTOP_TRANSITION_FINISHED = "DESKTOP_TRANSITION_FINISHED"
 PAUSE_ATSPI_CHURN = "PAUSE_ATSPI_CHURN"
 RESUME_ATSPI_CHURN = "RESUME_ATSPI_CHURN"
 FLUSH_STALE_ATSPI_EVENTS = "FLUSH_STALE_ATSPI_EVENTS"
@@ -27,6 +30,10 @@ class DesktopContextSnapshot:
 
     session_type: str
     backend_name: str = ""
+    active_workspace_token: str = ""
+    active_workspace_name: str = ""
+    active_workspace_coordinates: tuple[Any, ...] = field(default_factory=tuple)
+    workspace_transition_pending: bool = False
     active_window_token: str = ""
     locus_of_focus_token: str = ""
     active_window_pid: int = -1

@@ -57,6 +57,7 @@ optional_modules = {
   'speechd': 'speech output',
   'dasbus': 'D-Bus remote controller',
   'psutil': 'system information commands',
+  'pywayland': 'Wayland shared workspace backend',
   'gi.repository.Wnck': 'mouse review',
   'pdf2image': 'PDF processing for OCR',
   'scipy': 'Scientific computing for OCR analysis',
