@@ -15,6 +15,11 @@ import os
 from collections.abc import Mapping, Sequence
 from typing import Any
 
+from .compositor_state_types import (
+    DESKTOP_TRANSITION_FINISHED,
+    DESKTOP_TRANSITION_STARTED,
+    WORKSPACE_STATE_CHANGED,
+)
 from .wayland_protocols import ext_workspace_v1
 from .wnck_support import get_session_type
 
@@ -25,16 +30,16 @@ class NullWorkspaceBackend:
     name = "null"
 
     def __init__(self) -> None:
-        self._adapter = None
+        self._emitSignal = None
 
     def is_available(self, session_type: str | None = None) -> bool:
         return True
 
-    def activate(self, adapter: Any = None) -> None:
-        self._adapter = adapter
+    def activate(self, emit_signal: Any = None) -> None:
+        self._emitSignal = emit_signal
 
-    def deactivate(self, adapter: Any = None) -> None:
-        self._adapter = None
+    def deactivate(self, emit_signal: Any = None) -> None:
+        self._emitSignal = None
 
 
 class WaylandSharedProtocolsBackend:
@@ -50,13 +55,13 @@ class WaylandSharedProtocolsBackend:
     ) -> None:
         self._environment = environment if environment is not None else os.environ
         self._protocols = protocols or ext_workspace_v1
-        self._adapter = None
+        self._emitSignal = None
         self._display = None
         self._registry = None
         self._workspaceManager = None
         self._workspaceStates: dict[Any, dict[str, Any]] = {}
-        self._activeWorkspace = None
         self._batchDirty = False
+        self._transitionPending = False
 
     def is_available(self, session_type: str | None = None) -> bool:
         effectiveSessionType = (session_type or get_session_type()).strip().lower()
@@ -66,15 +71,11 @@ class WaylandSharedProtocolsBackend:
             and bool(self._protocols.has_runtime_support())
         )
 
-    def activate(self, adapter: Any = None) -> None:
+    def activate(self, emit_signal: Any = None) -> None:
         self.deactivate()
-        self._adapter = adapter
-        sessionType = None
-        getSessionType = getattr(adapter, "get_session_type", None)
-        if callable(getSessionType):
-            sessionType = getSessionType()
+        self._emitSignal = emit_signal
 
-        if adapter is None or not self.is_available(sessionType):
+        if emit_signal is None or not self.is_available():
             return
 
         displayClass = self._protocols.get_display_class()
@@ -96,10 +97,10 @@ class WaylandSharedProtocolsBackend:
         except Exception:
             self.deactivate()
 
-    def deactivate(self, adapter: Any = None) -> None:
-        self._activeWorkspace = None
+    def deactivate(self, emit_signal: Any = None) -> None:
         self._workspaceStates = {}
         self._batchDirty = False
+        self._transitionPending = False
         self._safe_close_proxy(self._workspaceManager)
         self._safe_close_proxy(self._registry)
         self._workspaceManager = None
@@ -113,7 +114,7 @@ class WaylandSharedProtocolsBackend:
                 except Exception:
                     pass
         self._display = None
-        self._adapter = None
+        self._emitSignal = None
 
     def _bind_listener(self, target: Any, event_name: str, callback: Any) -> bool:
         dispatcher = getattr(target, "dispatcher", None)
@@ -204,70 +205,38 @@ class WaylandSharedProtocolsBackend:
             return
 
         self._workspaceStates[workspaceHandle] = {"active": False}
+        self._bind_listener(workspaceHandle, "id", self._handle_workspace_id)
         self._bind_listener(workspaceHandle, "state", self._handle_workspace_state)
-        self._bind_listener(workspaceHandle, "name", self._handle_workspace_name)
-        self._bind_listener(workspaceHandle, "coordinates", self._handle_workspace_coordinates)
         self._bind_listener(workspaceHandle, "removed", self._handle_workspace_removed)
 
-    def _handle_workspace_name(self, workspaceHandle: Any, name: str, *_args: Any) -> None:
+    def _handle_workspace_id(self, workspaceHandle: Any, workspaceId: str, *_args: Any) -> None:
         workspaceState = self._workspaceStates.setdefault(workspaceHandle, {"active": False})
-        workspaceState["name"] = (name or "").strip()
-        self._batchDirty = True
-
-    def _handle_workspace_coordinates(self, workspaceHandle: Any, coordinates: Sequence[Any], *_args: Any) -> None:
-        workspaceState = self._workspaceStates.setdefault(workspaceHandle, {"active": False})
-        workspaceState["coordinates"] = tuple(coordinates or ())
+        workspaceState["workspace_id"] = (workspaceId or "").strip()
         self._batchDirty = True
 
     def _handle_workspace_state(self, workspaceHandle: Any, stateValue: Any, value: Any = None, *_args: Any) -> None:
         workspaceState = self._workspaceStates.setdefault(workspaceHandle, {"active": False})
         workspaceState["active"] = self._workspace_is_active(stateValue, value)
         self._batchDirty = True
+        self._emit_transition_started("workspace-state-update")
 
     def _handle_workspace_removed(self, workspaceHandle: Any, *_args: Any) -> None:
         self._workspaceStates.pop(workspaceHandle, None)
-        if workspaceHandle is self._activeWorkspace:
-            self._activeWorkspace = None
         self._batchDirty = True
+        self._emit_transition_started("workspace-removed")
 
     def _handle_workspace_manager_done(self, *_args: Any) -> None:
         if not self._batchDirty:
             return
 
-        newActiveWorkspace = self._find_active_workspace()
-        previousWorkspace = self._activeWorkspace
-        transitionReason = "wayland-workspace-batch-done"
-        transitionPayload = self._build_workspace_payload(
-            newActiveWorkspace,
-            previousWorkspace,
-            is_transition_pending=True,
-        )
-        finalPayload = self._build_workspace_payload(
-            newActiveWorkspace,
-            previousWorkspace,
-            is_transition_pending=False,
-        )
-
-        if previousWorkspace is not None and previousWorkspace is not newActiveWorkspace:
-            self._emit_adapter_event("DESKTOP_TRANSITION_STARTED", transitionReason, transitionPayload)
-
-        if previousWorkspace is not newActiveWorkspace or newActiveWorkspace is not None:
-            self._emit_adapter_event("WORKSPACE_STATE_CHANGED", transitionReason, finalPayload)
-
-        if previousWorkspace is not None and previousWorkspace is not newActiveWorkspace:
-            self._emit_adapter_event("DESKTOP_TRANSITION_FINISHED", transitionReason, finalPayload)
-
-        self._activeWorkspace = newActiveWorkspace
+        activeWorkspaceIds = self._active_workspace_ids()
+        self._emit_signal(WORKSPACE_STATE_CHANGED, activeWorkspaceIds, "workspace-batch-done")
+        self._emit_signal(DESKTOP_TRANSITION_FINISHED, activeWorkspaceIds, "workspace-batch-done")
         self._batchDirty = False
+        self._transitionPending = False
 
     def _handle_workspace_manager_finished(self, *_args: Any) -> None:
         self._workspaceManager = None
-
-    def _find_active_workspace(self) -> Any:
-        for workspaceHandle, workspaceState in self._workspaceStates.items():
-            if workspaceState.get("active"):
-                return workspaceHandle
-        return None
 
     def _workspace_is_active(self, stateValue: Any, value: Any = None) -> bool:
         if isinstance(stateValue, str):
@@ -281,44 +250,30 @@ class WaylandSharedProtocolsBackend:
 
         return bool(stateValue)
 
-    def _build_workspace_payload(
-        self,
-        workspaceHandle: Any,
-        previousWorkspaceHandle: Any,
-        *,
-        is_transition_pending: bool,
-    ) -> dict[str, Any]:
-        workspaceState = self._workspaceStates.get(workspaceHandle, {})
-        previousWorkspaceState = self._workspaceStates.get(previousWorkspaceHandle, {})
-        return {
-            "workspace_handle": workspaceHandle,
-            "workspace_token": self._workspace_token(workspaceHandle),
-            "workspace_name": str(workspaceState.get("name", "") or ""),
-            "workspace_coordinates": tuple(workspaceState.get("coordinates", ()) or ()),
-            "previous_workspace_handle": previousWorkspaceHandle,
-            "previous_workspace_token": self._workspace_token(previousWorkspaceHandle),
-            "previous_workspace_name": str(previousWorkspaceState.get("name", "") or ""),
-            "previous_workspace_coordinates": tuple(previousWorkspaceState.get("coordinates", ()) or ()),
-            "is_transition_pending": is_transition_pending,
-        }
+    def _active_workspace_ids(self) -> set[str]:
+        workspaceIds = set()
+        for workspaceHandle, workspaceState in self._workspaceStates.items():
+            if not workspaceState.get("active"):
+                continue
+            workspaceId = (workspaceState.get("workspace_id") or "").strip()
+            if not workspaceId:
+                workspaceId = self._workspace_id(workspaceHandle)
+            workspaceIds.add(workspaceId)
+        return workspaceIds
 
-    def _workspace_token(self, workspaceHandle: Any) -> str:
-        if workspaceHandle is None:
-            return ""
+    def _workspace_id(self, workspaceHandle: Any) -> str:
         return f"workspace:{id(workspaceHandle)}"
 
-    def _emit_adapter_event(self, eventName: str, reason: str, payload: dict[str, Any]) -> None:
-        if self._adapter is None:
+    def _emit_transition_started(self, reason: str) -> None:
+        if self._transitionPending:
             return
+        self._transitionPending = True
+        self._emit_signal(DESKTOP_TRANSITION_STARTED, self._active_workspace_ids(), reason)
 
-        handleWorkspaceEvent = getattr(self._adapter, "handle_workspace_event", None)
-        if callable(handleWorkspaceEvent):
-            handleWorkspaceEvent(eventName, reason=reason, payload=payload)
+    def _emit_signal(self, signalType: str, workspaceIds: set[str], reason: str) -> None:
+        if callable(self._emitSignal):
+            self._emitSignal(signalType, workspaceIds, reason)
             return
-
-        legacyHandler = getattr(self._adapter, "_handle_workspace_signal", None)
-        if callable(legacyHandler):
-            legacyHandler(eventName, payload)
 
     def _parse_registry_global_args(self, args: Sequence[Any]) -> tuple[int, str, int]:
         if len(args) >= 4:

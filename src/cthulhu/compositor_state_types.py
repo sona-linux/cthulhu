@@ -30,9 +30,7 @@ class DesktopContextSnapshot:
 
     session_type: str
     backend_name: str = ""
-    active_workspace_token: str = ""
-    active_workspace_name: str = ""
-    active_workspace_coordinates: tuple[Any, ...] = field(default_factory=tuple)
+    active_workspace_ids: frozenset[str] = field(default_factory=frozenset)
     workspace_transition_pending: bool = False
     active_window_token: str = ""
     locus_of_focus_token: str = ""

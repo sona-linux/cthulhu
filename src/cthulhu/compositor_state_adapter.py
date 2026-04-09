@@ -73,11 +73,18 @@ class CompositorStateAdapter:
             self._backend_activate(backend)
             break
 
+        self._snapshot = DesktopContextSnapshot(
+            session_type=self.get_session_type(),
+            backend_name=self._backend_name(),
+        )
         self.sync_accessible_context("activate")
 
     def deactivate(self) -> None:
         self._deactivate_current_backend()
+        self._snapshot = DesktopContextSnapshot(session_type=self.get_session_type())
+        cthulhu_state.compositorSnapshot = None
         cthulhu_state.pauseAtspiChurn = False
+        cthulhu_state.prioritizedDesktopContextToken = None
 
     def sync_accessible_context(self, reason: str) -> DesktopContextSnapshot:
         active_window = cthulhu_state.activeWindow
@@ -89,9 +96,7 @@ class CompositorStateAdapter:
         snapshot = DesktopContextSnapshot(
             session_type=self.get_session_type(),
             backend_name=self._backend_name(),
-            active_workspace_token=workspaceSnapshot.active_workspace_token,
-            active_workspace_name=workspaceSnapshot.active_workspace_name,
-            active_workspace_coordinates=workspaceSnapshot.active_workspace_coordinates,
+            active_workspace_ids=workspaceSnapshot.active_workspace_ids,
             workspace_transition_pending=workspaceSnapshot.workspace_transition_pending,
             active_window_token=active_window_snapshot["token"],
             locus_of_focus_token=locus_of_focus_snapshot["token"],
@@ -135,80 +140,75 @@ class CompositorStateAdapter:
 
         return {"token": token, "pid": pid, "name": name}
 
-    def handle_workspace_event(
+    def _handle_workspace_signal(
         self,
-        event_type: str,
-        *,
+        signal_name: str,
+        workspace_ids: Optional[Iterable[str]] = None,
         reason: str = "",
-        payload: Optional[dict[str, Any]] = None,
     ) -> None:
-        eventPayload = dict(payload or {})
-
-        if event_type == DESKTOP_TRANSITION_STARTED:
-            snapshot = self._update_workspace_snapshot(
-                eventPayload,
-                transition_pending=True,
-                use_previous_workspace=True,
+        if workspace_ids is not None:
+            snapshot = replace(
+                self._snapshot,
+                active_workspace_ids=frozenset(str(workspaceId) for workspaceId in workspace_ids if workspaceId),
+                workspace_transition_pending=signal_name == DESKTOP_TRANSITION_STARTED,
             )
-            cthulhu_state.pauseAtspiChurn = True
-            self._emit(event_type, reason, snapshot, eventPayload)
-            self._emit(PAUSE_ATSPI_CHURN, reason, snapshot, eventPayload)
+            self._snapshot = snapshot
+            cthulhu_state.compositorSnapshot = snapshot
+
+            if signal_name == DESKTOP_TRANSITION_STARTED:
+                cthulhu_state.pauseAtspiChurn = True
+                self._emit(signal_name, reason, snapshot)
+                self._emit(PAUSE_ATSPI_CHURN, reason, snapshot)
+                return
+
+            if signal_name == DESKTOP_TRANSITION_FINISHED:
+                cthulhu_state.pauseAtspiChurn = False
+                self._emit(signal_name, reason, snapshot)
+                self._emit(RESUME_ATSPI_CHURN, reason, snapshot)
+                self._emit(FLUSH_STALE_ATSPI_EVENTS, reason, snapshot)
+                return
+
+            if signal_name == PAUSE_ATSPI_CHURN:
+                cthulhu_state.pauseAtspiChurn = True
+            elif signal_name == RESUME_ATSPI_CHURN:
+                cthulhu_state.pauseAtspiChurn = False
+
+            self._emit(signal_name, reason, snapshot)
             return
 
-        if event_type == WORKSPACE_STATE_CHANGED:
-            snapshot = self._update_workspace_snapshot(
-                eventPayload,
-                transition_pending=bool(eventPayload.get("is_transition_pending", False)),
-            )
-            self._emit(event_type, reason, snapshot, eventPayload)
+        normalized = (signal_name or "").strip().lower()
+        if not normalized:
             return
 
-        if event_type == DESKTOP_TRANSITION_FINISHED:
-            snapshot = self._update_workspace_snapshot(
-                eventPayload,
-                transition_pending=False,
-            )
-            cthulhu_state.pauseAtspiChurn = False
-            self._emit(event_type, reason, snapshot, eventPayload)
-            self._emit(RESUME_ATSPI_CHURN, reason, snapshot, eventPayload)
-            self._emit(FLUSH_STALE_ATSPI_EVENTS, reason, snapshot, eventPayload)
+        if "transition" not in normalized and "workspace" not in normalized:
             return
 
-        if event_type == PAUSE_ATSPI_CHURN:
-            cthulhu_state.pauseAtspiChurn = True
-        elif event_type == RESUME_ATSPI_CHURN:
-            cthulhu_state.pauseAtspiChurn = False
+        if any(marker in normalized for marker in ("start", "begin", "enter", "prepare", "opening")):
+            self._handle_workspace_signal(
+                DESKTOP_TRANSITION_STARTED,
+                self._snapshot.active_workspace_ids,
+                signal_name,
+            )
+            return
 
-        self._emit(event_type, reason, self._snapshot, eventPayload)
+        if any(marker in normalized for marker in ("end", "complete", "finished", "finish", "leave", "exit", "stop", "done")):
+            self._handle_workspace_signal(
+                DESKTOP_TRANSITION_FINISHED,
+                self._snapshot.active_workspace_ids,
+                signal_name,
+            )
+            return
 
-    def _update_workspace_snapshot(
-        self,
-        payload: dict[str, Any],
-        *,
-        transition_pending: Optional[bool] = None,
-        use_previous_workspace: bool = False,
-    ) -> DesktopContextSnapshot:
-        tokenKey = "previous_workspace_token" if use_previous_workspace else "workspace_token"
-        nameKey = "previous_workspace_name" if use_previous_workspace else "workspace_name"
-        coordinatesKey = (
-            "previous_workspace_coordinates" if use_previous_workspace else "workspace_coordinates"
-        )
+        if "flush" in normalized or "stale" in normalized:
+            self._emit(FLUSH_STALE_ATSPI_EVENTS, signal_name, self._snapshot)
+            return
 
-        coordinates = payload.get(coordinatesKey, self._snapshot.active_workspace_coordinates) or ()
-        snapshot = replace(
-            self._snapshot,
-            active_workspace_token=str(payload.get(tokenKey, self._snapshot.active_workspace_token) or ""),
-            active_workspace_name=str(payload.get(nameKey, self._snapshot.active_workspace_name) or ""),
-            active_workspace_coordinates=tuple(coordinates),
-            workspace_transition_pending=(
-                self._snapshot.workspace_transition_pending
-                if transition_pending is None
-                else bool(transition_pending)
-            ),
-        )
-        self._snapshot = snapshot
-        cthulhu_state.compositorSnapshot = snapshot
-        return snapshot
+        if "workspace" in normalized:
+            self._handle_workspace_signal(
+                WORKSPACE_STATE_CHANGED,
+                self._snapshot.active_workspace_ids,
+                signal_name,
+            )
 
     def _emit(
         self,
@@ -220,29 +220,6 @@ class CompositorStateAdapter:
         event = CompositorStateEvent(event_type, reason=reason, snapshot=snapshot, payload=payload or {})
         for listener in list(self._listeners):
             listener(event)
-
-    def _handle_workspace_signal(self, signal_name: str, *_args: Any) -> None:
-        normalized = (signal_name or "").strip().lower()
-        if not normalized:
-            return
-
-        if "transition" not in normalized and "workspace" not in normalized:
-            return
-
-        if any(marker in normalized for marker in ("start", "begin", "enter", "prepare", "opening")):
-            self.handle_workspace_event(DESKTOP_TRANSITION_STARTED, reason=signal_name)
-            return
-
-        if any(marker in normalized for marker in ("end", "complete", "finished", "finish", "leave", "exit", "stop", "done")):
-            self.handle_workspace_event(DESKTOP_TRANSITION_FINISHED, reason=signal_name)
-            return
-
-        if "flush" in normalized or "stale" in normalized:
-            self.handle_workspace_event(FLUSH_STALE_ATSPI_EVENTS, reason=signal_name)
-            return
-
-        if "workspace" in normalized:
-            self.handle_workspace_event(WORKSPACE_STATE_CHANGED, reason=signal_name)
 
     def _backend_is_available(self, backend: Any) -> bool:
         if hasattr(backend, "is_available"):
@@ -257,9 +234,12 @@ class CompositorStateAdapter:
     def _backend_activate(self, backend: Any) -> None:
         if hasattr(backend, "activate"):
             try:
-                backend.activate(self)
+                backend.activate(self._handle_workspace_signal)
             except TypeError:
-                backend.activate()
+                try:
+                    backend.activate(self)
+                except TypeError:
+                    backend.activate()
 
     def _backend_deactivate(self, backend: Any) -> None:
         if hasattr(backend, "deactivate"):
