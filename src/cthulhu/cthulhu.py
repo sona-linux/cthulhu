@@ -51,6 +51,7 @@ if TYPE_CHECKING:
     from .input_event import InputEvent
     from .input_event_manager import InputEventManager
     from .event_manager import EventManager
+    from .compositor_state_adapter import CompositorStateAdapter
     from .signal_manager import SignalManager
     from .dynamic_api_manager import DynamicApiManager
     from .speech import Speech
@@ -258,6 +259,7 @@ except Exception:
 from . import braille
 from . import debug
 from . import event_manager
+from . import compositor_state_adapter
 from . import keybindings
 from . import learn_mode_presenter
 from . import logger
@@ -492,6 +494,7 @@ def loadUserSettings(script: Optional[Any] = None, inputEvent: Optional[Any] = N
     cthulhu_modifier_manager.getManager().refreshCthulhuModifiers("Loading user settings.")
 
     # Activate core systems FIRST before loading plugins
+    cthulhuApp.compositorStateAdapter.activate()
     cthulhuApp.scriptManager.activate()
     cthulhuApp.eventManager.activate()
 
@@ -777,6 +780,7 @@ def shutdown(script: Optional[Any] = None, inputEvent: Optional[Any] = None) -> 
 
     # Deactivate the event manager first so that it clears its queue and will not
     # accept new events. Then let the script manager unregister script event listeners.
+    cthulhuApp.compositorStateAdapter.deactivate()
     cthulhuApp.eventManager.deactivate()
     cthulhuApp.scriptManager.deactivate()
 
@@ -953,6 +957,11 @@ class Cthulhu(GObject.Object):
         self.resourceManager: resource_manager.ResourceManager = resource_manager.ResourceManager(self)
         self.settingsManager: SettingsManager = settings_manager.SettingsManager(self) # Directly instantiate
         self.eventManager: EventManager = event_manager.EventManager(self)         # Directly instantiate
+        self.compositorStateAdapter: CompositorStateAdapter = compositor_state_adapter.CompositorStateAdapter(
+            self,
+            self.eventManager,
+        )
+        self.eventManager.set_compositor_state_adapter(self.compositorStateAdapter)
         self.scriptManager: ScriptManager = script_manager.ScriptManager(self)       # Directly instantiate
         script_manager._manager = self.scriptManager
         self.logger: logger.Logger = logger.Logger()                                 # Directly instantiate
@@ -985,6 +994,9 @@ class Cthulhu(GObject.Object):
 
     def getEventManager(self) -> EventManager:
         return self.eventManager
+
+    def getCompositorStateAdapter(self) -> CompositorStateAdapter:
+        return self.compositorStateAdapter
 
     def getSettingsManager(self) -> SettingsManager:
         return self.settingsManager

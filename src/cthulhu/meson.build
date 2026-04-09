@@ -33,6 +33,8 @@ cthulhu_python_sources = files([
   'chnames.py',
   'cmdnames.py',
   'colornames.py',
+  'compositor_state_adapter.py',
+  'compositor_state_types.py',
   'common_keyboardmap.py',
   'cthulhuVersion.py',
   'cthulhu_modifier_manager.py',

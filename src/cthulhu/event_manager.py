@@ -181,6 +181,11 @@ class EventManager:
         self._deactivateKeyHandling()
         debug.printMessage(debug.LEVEL_INFO, 'EVENT MANAGER: Deactivated', True)
 
+    def set_compositor_state_adapter(self, adapter: Any) -> None:
+        """Stores the compositor state adapter used for startup wiring."""
+
+        self._compositorStateAdapter = adapter
+
     def ignoreEventTypes(self, eventTypeList: List[str]) -> None:
         for eventType in eventTypeList:
             if eventType not in self._ignoredEvents:

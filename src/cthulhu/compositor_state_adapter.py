@@ -1,0 +1,177 @@
+#!/usr/bin/env python3
+#
+# Copyright (c) 2026 Stormux
+#
+# This library is free software; you can redistribute it and/or
+# modify it under the terms of the GNU Lesser General Public
+# License as published by the Free Software Foundation; either
+# version 2.1 of the License, or (at your option) any later version.
+
+"""Adapter that normalizes compositor and AT-SPI desktop context signals."""
+
+from __future__ import annotations
+
+from collections.abc import Callable, Iterable
+from typing import Any, Optional
+
+from . import cthulhu_state
+from .ax_object import AXObject
+from .compositor_state_types import (
+    CompositorStateEvent,
+    DesktopContextSnapshot,
+    DESKTOP_FOCUS_CONTEXT_CHANGED,
+    FLUSH_STALE_ATSPI_EVENTS,
+    PAUSE_ATSPI_CHURN,
+    PRIORITIZE_FOCUS,
+    RESUME_ATSPI_CHURN,
+)
+from .wnck_support import get_session_type
+
+
+class CompositorStateAdapter:
+    """Normalizes compositor state and desktop-focus context changes."""
+
+    def __init__(
+        self,
+        app: Optional[Any] = None,
+        event_manager: Optional[Any] = None,
+        workspace_backends: Optional[Iterable[Any]] = None,
+    ) -> None:
+        self.app = app
+        self.event_manager = event_manager
+        self._workspaceBackends = list(workspace_backends or [])
+        self._workspaceBackend: Optional[Any] = None
+        self._listeners: list[Callable[[CompositorStateEvent], None]] = []
+        self._snapshot = DesktopContextSnapshot(session_type=self.get_session_type())
+
+    def add_listener(self, listener: Callable[[CompositorStateEvent], None]) -> None:
+        if listener not in self._listeners:
+            self._listeners.append(listener)
+
+    def remove_listener(self, listener: Callable[[CompositorStateEvent], None]) -> None:
+        if listener in self._listeners:
+            self._listeners.remove(listener)
+
+    def get_snapshot(self) -> DesktopContextSnapshot:
+        return self._snapshot
+
+    def get_session_type(self) -> str:
+        return get_session_type()
+
+    def activate(self) -> None:
+        self._workspaceBackend = None
+        for backend in self._workspaceBackends:
+            if not self._backend_is_available(backend):
+                continue
+            self._workspaceBackend = backend
+            self._backend_activate(backend)
+            break
+
+        self.sync_accessible_context("activate")
+
+    def deactivate(self) -> None:
+        if self._workspaceBackend is not None:
+            self._backend_deactivate(self._workspaceBackend)
+        self._workspaceBackend = None
+        cthulhu_state.pauseAtspiChurn = False
+
+    def sync_accessible_context(self, reason: str) -> DesktopContextSnapshot:
+        active_window = cthulhu_state.activeWindow
+        locus_of_focus = cthulhu_state.locusOfFocus
+
+        active_window_snapshot = self._build_object_snapshot(active_window)
+        locus_of_focus_snapshot = self._build_object_snapshot(locus_of_focus)
+        snapshot = DesktopContextSnapshot(
+            session_type=self.get_session_type(),
+            active_window_token=active_window_snapshot["token"],
+            locus_of_focus_token=locus_of_focus_snapshot["token"],
+            active_window_pid=active_window_snapshot["pid"],
+            locus_of_focus_pid=locus_of_focus_snapshot["pid"],
+            active_window_name=active_window_snapshot["name"],
+            locus_of_focus_name=locus_of_focus_snapshot["name"],
+        )
+
+        previous_token = self._snapshot.active_window_token
+        self._snapshot = snapshot
+        cthulhu_state.compositorSnapshot = snapshot
+
+        if snapshot.active_window_token != previous_token:
+            cthulhu_state.prioritizedDesktopContextToken = snapshot.active_window_token or None
+            self._emit(
+                DESKTOP_FOCUS_CONTEXT_CHANGED,
+                reason,
+                snapshot,
+            )
+            self._emit(
+                PRIORITIZE_FOCUS,
+                reason,
+                snapshot,
+            )
+
+        return snapshot
+
+    def _build_object_snapshot(self, obj: Any) -> dict[str, Any]:
+        if obj is None:
+            return {"token": "", "pid": -1, "name": ""}
+
+        pid = AXObject.get_process_id(obj)
+        name = (AXObject.get_name(obj) or "").strip()
+        if not name:
+            name = AXObject.get_role_name(obj) or AXObject.get_accessible_id(obj) or "unknown"
+
+        token = ""
+        if pid >= 0 or name:
+            token = f"{max(pid, 0)}:{name}"
+
+        return {"token": token, "pid": pid, "name": name}
+
+    def _emit(self, event_type: str, reason: str, snapshot: Optional[DesktopContextSnapshot]) -> None:
+        event = CompositorStateEvent(event_type, reason=reason, snapshot=snapshot)
+        for listener in list(self._listeners):
+            listener(event)
+
+    def _handle_workspace_signal(self, signal_name: str, *_args: Any) -> None:
+        normalized = (signal_name or "").strip().lower()
+        if not normalized:
+            return
+
+        if "transition" not in normalized and "workspace" not in normalized:
+            return
+
+        if any(marker in normalized for marker in ("start", "begin", "enter", "prepare", "opening")):
+            cthulhu_state.pauseAtspiChurn = True
+            self._emit(PAUSE_ATSPI_CHURN, signal_name, self._snapshot)
+            return
+
+        if any(marker in normalized for marker in ("end", "complete", "finished", "finish", "leave", "exit", "stop", "done")):
+            cthulhu_state.pauseAtspiChurn = False
+            self._emit(RESUME_ATSPI_CHURN, signal_name, self._snapshot)
+            self._emit(FLUSH_STALE_ATSPI_EVENTS, signal_name, self._snapshot)
+            return
+
+        if "flush" in normalized or "stale" in normalized:
+            self._emit(FLUSH_STALE_ATSPI_EVENTS, signal_name, self._snapshot)
+
+    def _backend_is_available(self, backend: Any) -> bool:
+        if hasattr(backend, "is_available"):
+            try:
+                return bool(backend.is_available(self.get_session_type()))
+            except TypeError:
+                return bool(backend.is_available())
+        if hasattr(backend, "available"):
+            return bool(backend.available)
+        return True
+
+    def _backend_activate(self, backend: Any) -> None:
+        if hasattr(backend, "activate"):
+            try:
+                backend.activate(self)
+            except TypeError:
+                backend.activate()
+
+    def _backend_deactivate(self, backend: Any) -> None:
+        if hasattr(backend, "deactivate"):
+            try:
+                backend.deactivate(self)
+            except TypeError:
+                backend.deactivate()
