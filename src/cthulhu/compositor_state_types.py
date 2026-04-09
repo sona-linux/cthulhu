@@ -26,6 +26,7 @@ class DesktopContextSnapshot:
     """Immutable snapshot of the desktop context tracked by the adapter."""
 
     session_type: str
+    backend_name: str = ""
     active_window_token: str = ""
     locus_of_focus_token: str = ""
     active_window_pid: int = -1

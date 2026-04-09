@@ -143,6 +143,9 @@ class EventManager:
         elif cthulhu_state.locusOfFocus is None:
             cthulhu.setLocusOfFocus(None, window, notifyScript=True, force=True)
 
+        if getattr(self, "_compositorStateAdapter", None) is not None:
+            self._compositorStateAdapter.sync_accessible_context("event-manager-startup")
+
         return False
 
     def _activateKeyHandling(self) -> None:

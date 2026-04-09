@@ -957,10 +957,7 @@ class Cthulhu(GObject.Object):
         self.resourceManager: resource_manager.ResourceManager = resource_manager.ResourceManager(self)
         self.settingsManager: SettingsManager = settings_manager.SettingsManager(self) # Directly instantiate
         self.eventManager: EventManager = event_manager.EventManager(self)         # Directly instantiate
-        self.compositorStateAdapter: CompositorStateAdapter = compositor_state_adapter.CompositorStateAdapter(
-            self,
-            self.eventManager,
-        )
+        self.compositorStateAdapter: CompositorStateAdapter = compositor_state_adapter.CompositorStateAdapter()
         self.eventManager.set_compositor_state_adapter(self.compositorStateAdapter)
         self.scriptManager: ScriptManager = script_manager.ScriptManager(self)       # Directly instantiate
         script_manager._manager = self.scriptManager
