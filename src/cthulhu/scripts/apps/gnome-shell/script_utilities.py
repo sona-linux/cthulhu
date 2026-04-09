@@ -86,6 +86,7 @@ class Utilities(script_utilities.Utilities):
         debug.printTokens(debug.LEVEL_INFO, tokens, True)
 
         text = self.queryNonEmptyText(obj)
+        # Intentional object-local fallback for GNOME Shell's broken selection ranges.
         if AXText.get_selected_ranges(obj):
             string = AXText.get_all_text(obj)
             start, end = 0, len(string)

@@ -40,6 +40,7 @@ gi.require_version('Atspi', '2.0')
 gi.require_version('Gdk', '3.0')
 from gi.repository import Atspi
 from gi.repository import Gdk
+from gi.repository import GLib
 
 import re
 import time
@@ -66,6 +67,7 @@ import cthulhu.settings_manager as settings_manager
 import cthulhu.sound as sound
 import cthulhu.speech as speech
 import cthulhu.speechserver as speechserver
+import cthulhu.wnck_support as wnck_support
 from cthulhu.ax_object import AXObject
 from cthulhu.ax_value import AXValue
 from cthulhu.ax_text import AXText
@@ -85,6 +87,9 @@ class Script(script.Script):
 
     EMBEDDED_OBJECT_CHARACTER = '\ufffc'
     NO_BREAK_SPACE_CHARACTER  = '\u00a0'
+    KEYBOARD_CLIPBOARD_CHECK_DELAY_MS = 100
+    KEYBOARD_CLIPBOARD_MAX_CHECKS = 10
+    KEYBOARD_CLIPBOARD_RELEASE_MAX_AGE_S = 1.0
 
     # generatorCache
     #
@@ -133,6 +138,10 @@ class Script(script.Script):
         self._sayAllContexts = []
         self.grab_ids = []
         self._modifierGrabIds = []
+        self._pendingKeyboardClipboardCommand = None
+        self._pendingKeyboardClipboardRelease = None
+        self._keyboardClipboardCommandGeneration = 0
+        self._sessionType = None
 
         if app:
             Atspi.Accessible.set_cache_mask(
@@ -650,6 +659,394 @@ class Script(script.Script):
         super().deregisterEventListeners()
         self.utilities.disconnectFromClipboard()
 
+    @staticmethod
+    def _normalizeKeyboardCommandKeyName(keyboardEvent):
+        for value in [
+            getattr(keyboardEvent, "keyval_name", ""),
+            getattr(keyboardEvent, "event_string", ""),
+        ]:
+            keyName = (value or "").lower()
+            if not keyName:
+                continue
+
+            if len(keyName) == 1:
+                codePoint = ord(keyName)
+                if 1 <= codePoint <= 26:
+                    return chr(ord("a") + codePoint - 1)
+                return keyName
+
+            if keyName.startswith("0x"):
+                try:
+                    codePoint = int(keyName, 16)
+                except ValueError:
+                    continue
+                if 1 <= codePoint <= 26:
+                    return chr(ord("a") + codePoint - 1)
+
+            return keyName
+
+        return ""
+
+    @staticmethod
+    def _getKeyboardClipboardCommandType(keyboardEvent):
+        keyName = Script._normalizeKeyboardCommandKeyName(keyboardEvent)
+        modifiers = getattr(keyboardEvent, "modifiers", 0)
+        control = bool(modifiers & 1 << Atspi.ModifierType.CONTROL)
+        shift = bool(modifiers & 1 << Atspi.ModifierType.SHIFT)
+        obj = keyboardEvent.get_object()
+
+        if not control:
+            return None
+
+        if keyName == "c":
+            if AXUtilities.is_terminal(obj):
+                return "copy" if shift else None
+            return None if shift else "copy"
+
+        if keyName == "x":
+            return None if shift else "cut"
+
+        return None
+
+    def _rememberKeyboardClipboardCommand(self, commandType, sourceObj):
+        self._keyboardClipboardCommandGeneration += 1
+        capturedSelectionText = self._getKeyboardClipboardSelectionText(sourceObj)
+        expectedContents = self._getKeyboardClipboardExpectedContents(sourceObj)
+        self._pendingKeyboardClipboardCommand = {
+            "generation": self._keyboardClipboardCommandGeneration,
+            "command": commandType,
+            "source": sourceObj,
+            "clipboard": self.utilities.getClipboardContents(),
+            "capturedSelectionText": capturedSelectionText,
+            "expectedContents": expectedContents,
+            "callbackSeen": False,
+            "presented": False,
+            "checksRemaining": self.KEYBOARD_CLIPBOARD_MAX_CHECKS,
+            "scheduled": False,
+        }
+        tokens = ["DEFAULT: Tracking keyboard clipboard command", commandType, "from", sourceObj]
+        debug.printTokens(debug.LEVEL_INFO, tokens, True)
+        tokens = [
+            "DEFAULT: Captured keyboard clipboard expectations",
+            self._describeClipboardContents(expectedContents),
+        ]
+        debug.printTokens(debug.LEVEL_INFO, tokens, True)
+
+    def _getKeyboardClipboardExpectedContents(self, sourceObj):
+        expectedContents = []
+
+        for getter in [self.utilities.allSelectedText, self.utilities.selectedText]:
+            try:
+                result = getter(sourceObj)
+            except Exception:
+                continue
+
+            if not isinstance(result, tuple) or not result:
+                continue
+
+            string = result[0]
+            if string and string not in expectedContents:
+                expectedContents.append(string)
+
+        try:
+            name = AXObject.get_name(sourceObj)
+        except Exception:
+            name = ""
+
+        if name and name not in expectedContents:
+            expectedContents.append(name)
+
+        return expectedContents
+
+    def _getKeyboardClipboardSelectionText(self, sourceObj):
+        for getter in [self.utilities.allSelectedText, self.utilities.selectedText]:
+            try:
+                result = getter(sourceObj)
+            except Exception:
+                continue
+
+            if not isinstance(result, tuple) or not result:
+                continue
+
+            string = result[0]
+            if string:
+                return string
+
+        return ""
+
+    @staticmethod
+    def _clipboardContentsMatchExpectedContents(currentContents, expectedContents):
+        if not currentContents:
+            return False
+
+        for string in expectedContents or []:
+            if string and string in currentContents:
+                return True
+
+        return False
+
+    @staticmethod
+    def _describeClipboardContents(contents):
+        if isinstance(contents, (list, tuple)):
+            return [Script._describeClipboardContents(item) for item in contents]
+
+        if contents is None:
+            return {"len": 0, "text": ""}
+
+        string = str(contents)
+        if len(string) > 80:
+            string = f"{string[:77]}..."
+        string = string.replace("\n", "\\n")
+        return {"len": len(str(contents)), "text": string}
+
+    def _clipboardMatchesPendingKeyboardCommand(self, pending, currentContents):
+        if self._clipboardContentsMatchExpectedContents(
+            currentContents, pending.get("expectedContents")
+        ):
+            tokens = ["DEFAULT: Keyboard clipboard fallback matched captured contents for",
+                      pending.get("source")]
+            debug.printTokens(debug.LEVEL_INFO, tokens, True)
+            return True
+
+        sourceObj = pending.get("source")
+        if bool(currentContents) and self.utilities.objectContentsAreInClipboard(sourceObj):
+            return True
+
+        if sourceObj and self.utilities.isInActiveApp(sourceObj) \
+           and bool(currentContents) and self.utilities.objectContentsAreInClipboard():
+            tokens = ["DEFAULT: Keyboard clipboard fallback matched locusOfFocus after source",
+                      "mismatch", sourceObj, cthulhu_state.locusOfFocus]
+            debug.printTokens(debug.LEVEL_INFO, tokens, True)
+            return True
+
+        return False
+
+    def _schedulePendingKeyboardClipboardCheck(self):
+        pending = self._pendingKeyboardClipboardCommand
+        if not pending or pending.get("scheduled"):
+            return
+
+        pending["scheduled"] = True
+        GLib.timeout_add(
+            self.KEYBOARD_CLIPBOARD_CHECK_DELAY_MS,
+            self._checkPendingKeyboardClipboardCommand,
+            pending["generation"],
+        )
+
+    def _scheduleImmediateKeyboardClipboardPresentation(self):
+        pending = self._pendingKeyboardClipboardCommand
+        if not pending or pending.get("immediateScheduled") or pending.get("presented"):
+            return
+
+        pending["immediateScheduled"] = True
+        GLib.idle_add(
+            self._presentPendingKeyboardClipboardCommandIdle,
+            pending["generation"],
+        )
+
+    def _getSessionType(self):
+        sessionType = getattr(self, "_sessionType", None)
+        if sessionType is None:
+            sessionType = wnck_support.get_session_type()
+            self._sessionType = sessionType
+        return sessionType
+
+    def _shouldUseImmediateKeyboardClipboardPolicy(self, pending):
+        if not pending or self._getSessionType() != "wayland":
+            return False
+
+        if pending.get("command") not in ["copy", "cut"]:
+            return False
+
+        if not pending.get("capturedSelectionText") and not pending.get("expectedContents"):
+            return False
+
+        if pending.get("command") == "cut":
+            sourceObj = pending.get("source")
+            if AXUtilities.is_editable(sourceObj):
+                return False
+
+        return True
+
+    def _rememberKeyboardClipboardRelease(self, commandType):
+        self._pendingKeyboardClipboardRelease = {
+            "command": commandType,
+            "time": time.time(),
+        }
+
+    def _consumePendingKeyboardClipboardRelease(self, commandType):
+        pending = getattr(self, "_pendingKeyboardClipboardRelease", None)
+        self._pendingKeyboardClipboardRelease = None
+        if not pending or pending.get("command") != commandType:
+            return False
+
+        return time.time() - pending.get("time", 0.0) <= self.KEYBOARD_CLIPBOARD_RELEASE_MAX_AGE_S
+
+    def _presentPendingKeyboardClipboardCommand(self, pending, reason):
+        sourceObj = pending.get("source")
+        if pending.get("command") == "cut":
+            if AXUtilities.is_editable(sourceObj):
+                pending["scheduled"] = False
+                pending["immediateScheduled"] = False
+                self._pendingKeyboardClipboardCommand = None
+                return
+            self.presentMessage(messages.CLIPBOARD_CUT_FULL, messages.CLIPBOARD_CUT_BRIEF)
+        else:
+            self.presentMessage(messages.CLIPBOARD_COPIED_FULL, messages.CLIPBOARD_COPIED_BRIEF)
+
+        tokens = ["DEFAULT: Presented keyboard clipboard", reason, "for", pending.get("command")]
+        debug.printTokens(debug.LEVEL_INFO, tokens, True)
+        pending["scheduled"] = False
+        pending["immediateScheduled"] = False
+        pending["presented"] = True
+
+    def _presentPendingKeyboardClipboardCommandIdle(self, generation):
+        pending = self._pendingKeyboardClipboardCommand
+        if not pending or pending.get("generation") != generation:
+            return False
+
+        if pending.get("presented"):
+            pending["immediateScheduled"] = False
+            return False
+
+        self._presentPendingKeyboardClipboardCommand(pending, "immediately")
+        return False
+
+    def _checkPendingKeyboardClipboardCommand(self, generation):
+        pending = self._pendingKeyboardClipboardCommand
+        if not pending or pending.get("generation") != generation:
+            return False
+
+        if pending.get("presented"):
+            pending["scheduled"] = False
+            self._pendingKeyboardClipboardCommand = None
+            return False
+
+        pending["checksRemaining"] = max(pending.get("checksRemaining", 1) - 1, 0)
+        currentContents = self.utilities.getClipboardContents()
+        sourceObj = pending.get("source")
+        tokens = [
+            "DEFAULT: Keyboard clipboard retry snapshot",
+            {
+                "command": pending.get("command"),
+                "source": sourceObj,
+                "clipboard": self._describeClipboardContents(currentContents),
+                "expected": self._describeClipboardContents(pending.get("expectedContents")),
+                "checksRemaining": pending.get("checksRemaining"),
+            },
+        ]
+        debug.printTokens(debug.LEVEL_INFO, tokens, True)
+        clipboardMatchesSource = self._clipboardMatchesPendingKeyboardCommand(
+            pending, currentContents
+        )
+        selectionFallback = False
+        if not clipboardMatchesSource:
+            selectionFallback = self._shouldPresentKeyboardClipboardSelectionFallback(
+                pending, currentContents
+            )
+            if selectionFallback:
+                msg = "DEFAULT: Keyboard clipboard fallback matched captured selection without clipboard access"
+                debug.printMessage(debug.LEVEL_INFO, msg, True)
+                clipboardMatchesSource = True
+
+        if not clipboardMatchesSource:
+            if pending.get("checksRemaining", 0):
+                tokens = ["DEFAULT: Keyboard clipboard fallback retrying", pending.get("command"),
+                          "for", sourceObj, "checks remaining", pending.get("checksRemaining")]
+                debug.printTokens(debug.LEVEL_INFO, tokens, True)
+                return True
+
+            tokens = ["DEFAULT: Keyboard clipboard fallback did not match", sourceObj]
+            debug.printTokens(debug.LEVEL_INFO, tokens, True)
+            pending["scheduled"] = False
+            self._pendingKeyboardClipboardCommand = None
+            return False
+
+        if not selectionFallback and currentContents == pending.get("clipboard"):
+            if pending.get("command") != "copy":
+                msg = "DEFAULT: Keyboard clipboard fallback found no clipboard change"
+                debug.printMessage(debug.LEVEL_INFO, msg, True)
+                pending["scheduled"] = False
+                self._pendingKeyboardClipboardCommand = None
+                return False
+
+            msg = "DEFAULT: Keyboard clipboard fallback matched unchanged clipboard for copy"
+            debug.printMessage(debug.LEVEL_INFO, msg, True)
+
+        if pending.get("command") == "cut":
+            if AXUtilities.is_editable(sourceObj):
+                pending["scheduled"] = False
+                self._pendingKeyboardClipboardCommand = None
+                return False
+        self._presentPendingKeyboardClipboardCommand(pending, "fallback")
+        return False
+
+    @staticmethod
+    def _shouldPresentKeyboardClipboardSelectionFallback(pending, currentContents):
+        if pending.get("command") != "copy":
+            return False
+
+        if currentContents:
+            return False
+
+        return bool(pending.get("capturedSelectionText"))
+
+    def updateKeyboardEventState(self, keyboardEvent, handler):
+        super().updateKeyboardEventState(keyboardEvent, handler)
+
+        commandType = self._getKeyboardClipboardCommandType(keyboardEvent)
+        if not commandType:
+            return
+
+        if keyboardEvent.is_pressed_key():
+            self._rememberKeyboardClipboardCommand(commandType, keyboardEvent.get_object())
+            pending = self._pendingKeyboardClipboardCommand
+            if self._shouldUseImmediateKeyboardClipboardPolicy(pending):
+                self._consumePendingKeyboardClipboardRelease(commandType)
+                msg = "DEFAULT: Scheduling keyboard clipboard immediate presentation on press"
+                debug.printMessage(debug.LEVEL_INFO, msg, True)
+                self._scheduleImmediateKeyboardClipboardPresentation()
+                return
+
+            if self._consumePendingKeyboardClipboardRelease(commandType):
+                if self._shouldUseImmediateKeyboardClipboardPolicy(pending):
+                    msg = "DEFAULT: Scheduling keyboard clipboard immediate presentation after out-of-order release"
+                    debug.printMessage(debug.LEVEL_INFO, msg, True)
+                    self._scheduleImmediateKeyboardClipboardPresentation()
+                else:
+                    msg = "DEFAULT: Scheduling keyboard clipboard fallback after out-of-order release"
+                    debug.printMessage(debug.LEVEL_INFO, msg, True)
+                    self._schedulePendingKeyboardClipboardCheck()
+            return
+
+        pending = self._pendingKeyboardClipboardCommand
+        if self._getSessionType() == "wayland":
+            if pending is None:
+                return
+
+            if pending.get("command") == commandType and pending.get("immediateScheduled"):
+                msg = "DEFAULT: Ignoring keyboard clipboard release while immediate presentation is pending"
+                debug.printMessage(debug.LEVEL_INFO, msg, True)
+                return
+
+            if pending.get("command") == commandType and pending.get("presented"):
+                msg = "DEFAULT: Ignoring keyboard clipboard release after immediate presentation"
+                debug.printMessage(debug.LEVEL_INFO, msg, True)
+                self._pendingKeyboardClipboardCommand = None
+                return
+
+        if not pending or pending.get("command") != commandType:
+            self._rememberKeyboardClipboardRelease(commandType)
+            return
+
+        if self._shouldUseImmediateKeyboardClipboardPolicy(pending):
+            msg = "DEFAULT: Scheduling keyboard clipboard immediate presentation"
+            debug.printMessage(debug.LEVEL_INFO, msg, True)
+            self._scheduleImmediateKeyboardClipboardPresentation()
+            return
+
+        self._schedulePendingKeyboardClipboardCheck()
+
     def _saveFocusedObjectInfo(self, obj):
         """Saves some basic information about obj. Note that this method is
         intended to be called primarily (if not only) by locus_of_focus_changed().
@@ -1048,10 +1445,9 @@ class Script(script.Script):
 
         if caretOffset >= 0:
             self.utilities.adjustTextSelection(obj, caretOffset)
-            selections = AXText.get_selected_ranges(obj)
-            if selections:
-                startOffset, endOffset = selections[0]
-                self.utilities.setClipboardText(AXText.get_substring(obj, startOffset, endOffset))
+            selectedText, startOffset, endOffset = self.utilities.allSelectedText(obj)
+            if selectedText:
+                self.utilities.setClipboardText(selectedText)
 
         return True
 
@@ -1367,7 +1763,7 @@ class Script(script.Script):
             return
 
         self._saveLastCursorPosition(event.source, caretOffset)
-        if AXText.get_selected_ranges(event.source):
+        if self.utilities.allTextSelections(event.source):
             msg = "DEFAULT: Event source has text selections"
             debug.printMessage(debug.LEVEL_INFO, msg, True)
             self.utilities.handleTextSelectionChange(event.source)
@@ -2013,10 +2409,30 @@ class Script(script.Script):
         cthulhu.cthulhuApp.scriptManager.set_active_script(None, "focus: window-deactivated")
 
     def onClipboardContentsChanged(self, *args):
+        pending = self._pendingKeyboardClipboardCommand
+        currentContents = self.utilities.getClipboardContents()
+        tokens = [
+            "DEFAULT: Clipboard callback snapshot",
+            self._describeClipboardContents(currentContents),
+        ]
+        debug.printTokens(debug.LEVEL_INFO, tokens, True)
+        if pending is not None:
+            pending["callbackSeen"] = True
+            if pending.get("presented"):
+                self._pendingKeyboardClipboardCommand = None
+                return
+
         if self.flatReviewPresenter.is_active():
             return
 
-        if not self.utilities.objectContentsAreInClipboard():
+        if pending is not None:
+            clipboardMatchesSource = self._clipboardMatchesPendingKeyboardCommand(
+                pending, currentContents
+            )
+        else:
+            clipboardMatchesSource = False
+
+        if not clipboardMatchesSource and not self.utilities.objectContentsAreInClipboard():
             return
 
         if not self.utilities.topLevelObjectIsActiveAndCurrent():
@@ -2024,6 +2440,8 @@ class Script(script.Script):
 
         if self.utilities.lastInputEventWasCopy():
             self.presentMessage(messages.CLIPBOARD_COPIED_FULL, messages.CLIPBOARD_COPIED_BRIEF)
+            if self._pendingKeyboardClipboardCommand is pending:
+                self._pendingKeyboardClipboardCommand = None
             return
 
         if not self.utilities.lastInputEventWasCut():
@@ -2033,6 +2451,8 @@ class Script(script.Script):
             return
 
         self.presentMessage(messages.CLIPBOARD_CUT_FULL, messages.CLIPBOARD_CUT_BRIEF)
+        if self._pendingKeyboardClipboardCommand is pending:
+            self._pendingKeyboardClipboardCommand = None
 
     ########################################################################
     #                                                                      #
@@ -2162,9 +2582,8 @@ class Script(script.Script):
 
         # If there is a selection, clear it. See bug #489504 for more details.
         #
-        if AXText.get_selected_ranges(context.obj):
-            AXText.set_selected_text(
-                context.obj, context.currentOffset, context.currentOffset)
+        if self.utilities.allTextSelections(context.obj):
+            self.utilities.clearTextSelection(context.obj)
 
     def inSayAll(self, treatInterruptedAsIn=True):
         if self._inSayAll:

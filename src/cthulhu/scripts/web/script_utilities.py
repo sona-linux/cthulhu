@@ -721,6 +721,34 @@ class Utilities(script_utilities.Utilities):
 
         return prevobj, prevoffset
 
+    def getSyntheticSelection(self, obj=None):
+        obj = obj or cthulhu_state.locusOfFocus
+        state = self._script.pointOfReference.get("syntheticWebSelection")
+        if not state or not state.get("string"):
+            return None
+
+        if obj and self.inDocumentContent(obj):
+            document = self.getTopLevelDocumentForObject(obj)
+            if document != state.get("document"):
+                return None
+
+        return state
+
+    def allSelectedText(self, obj):
+        result = super().allSelectedText(obj)
+        if result[0] or not self.inDocumentContent(obj):
+            return result
+
+        state = self.getSyntheticSelection(obj)
+        if not state:
+            return result
+
+        string = state.get("string", "")
+        if not string:
+            return result
+
+        return [string, 0, len(string)]
+
     def lastContext(self, root):
         offset = 0
         text = self.queryNonEmptyText(root)
@@ -2164,30 +2192,28 @@ class Utilities(script_utilities.Utilities):
         if not self.inDocumentContent(obj):
             return super().handleTextSelectionChange(obj)
 
-        oldStart, oldEnd = \
-            self._script.pointOfReference.get('selectionAnchorAndFocus', (None, None))
-        start, end = self._getSelectionAnchorAndFocus(obj)
-        self._script.pointOfReference['selectionAnchorAndFocus'] = (start, end)
+        adapter = self._getSelectionAdapter()
+        oldSnapshot = adapter.get_cached_snapshot(obj)
+        newSnapshot = adapter.refresh_snapshot(obj)
 
         def _cmp(obj1, obj2):
             return self.pathComparison(AXObject.get_path(obj1), AXObject.get_path(obj2))
 
-        oldSubtree = self._getSubtree(oldStart, oldEnd)
-        if start == oldStart and end == oldEnd:
-            descendants = oldSubtree
-        else:
-            newSubtree = self._getSubtree(start, end)
-            descendants = sorted(set(oldSubtree).union(newSubtree), key=functools.cmp_to_key(_cmp))
+        descendants = []
+        seen = set()
+        for descendant in adapter.get_selected_objects(oldSnapshot) + adapter.get_selected_objects(newSnapshot):
+            if hash(descendant) in seen:
+                continue
+            seen.add(hash(descendant))
+            descendants.append(descendant)
+
+        descendants.sort(key=functools.cmp_to_key(_cmp))
 
         if not descendants:
-            return False
+            return super().handleTextSelectionChange(obj, speakMessage)
 
         for descendant in descendants:
-            if descendant not in (oldStart, oldEnd, start, end) \
-               and AXObject.find_ancestor(descendant, lambda x: x in descendants):
-                super().updateCachedTextSelection(descendant)
-            else:
-                super().handleTextSelectionChange(descendant, speakMessage)
+            super().handleTextSelectionChange(descendant, speakMessage)
 
         return True
 

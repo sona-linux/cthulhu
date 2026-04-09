@@ -6,6 +6,7 @@ cthulhu_python_sources = files([
   'ax_collection.py',
   'ax_component.py',
   'ax_document.py',
+  'ax_document_selection.py',
   'ax_event_synthesizer.py',
   'ax_hypertext.py',
   'ax_object.py',

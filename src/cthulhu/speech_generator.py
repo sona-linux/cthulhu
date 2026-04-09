@@ -1673,7 +1673,7 @@ class SpeechGenerator(generator.Generator):
 
         result = []
         if AXObject.supports_text(obj):
-            selections = AXText.get_selected_ranges(obj)
+            selections = self._script.utilities.allTextSelections(obj)
             if len(selections) == 1:
                 startOffset, endOffset = selections[0]
                 if startOffset == 0 and endOffset >= AXText.get_character_count(obj):
