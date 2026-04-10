@@ -1,5 +1,9 @@
 # Cthulhu Development Guide
 
+This document applies to the Cthulhu fork maintained by Storm Dragon.
+Cthulhu is forked from Orca; prior Orca maintainers and contributors are part
+of the upstream history, but they are not current maintainers of this fork.
+
 ## Local Development Build
 
 To develop Cthulhu without overwriting your system installation, use the provided build scripts:
