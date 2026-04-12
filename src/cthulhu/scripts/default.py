@@ -3370,7 +3370,7 @@ class Script(script.Script):
         return True
 
     def presentMessage(self, fullMessage, briefMessage=None, voice=None, resetStyles=True,
-                       force=False):
+                       force=False, interrupt=True):
         """Convenience method to speak a message and 'flash' it in braille.
 
         Arguments:
@@ -3398,7 +3398,13 @@ class Script(script.Script):
             else:
                 message = fullMessage
             if message:
-                self.speakMessage(message, voice=voice, resetStyles=resetStyles, force=force)
+                self.speakMessage(
+                    message,
+                    voice=voice,
+                    interrupt=interrupt,
+                    resetStyles=resetStyles,
+                    force=force,
+                )
 
         if (cthulhu.cthulhuApp.settingsManager.getSetting('enableBraille') \
              or cthulhu.cthulhuApp.settingsManager.getSetting('enableBrailleMonitor')) \
