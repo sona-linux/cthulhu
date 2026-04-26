@@ -59,8 +59,8 @@ cthulhu
 
 Cthulhu now includes a D-Bus service for remote control:
 
-- **Service**: `org.stormux.Cthulhu.Service`
-- **Path**: `/org/stormux/Cthulhu/Service`
+- **Service**: `org.stormux.Cthulhu1.Service`
+- **Path**: `/org/stormux/Cthulhu1/Service`
 - **Requires**: `dasbus` library (should be installed)
 
 ### Testing D-Bus Service
@@ -70,10 +70,10 @@ Cthulhu now includes a D-Bus service for remote control:
 ~/.local/bin/cthulhu
 
 # In another terminal, test the service
-busctl --user call org.stormux.Cthulhu.Service /org/stormux/Cthulhu/Service org.stormux.Cthulhu.Service GetVersion
+busctl --user call org.stormux.Cthulhu1.Service /org/stormux/Cthulhu1/Service org.stormux.Cthulhu1.Service GetVersion
 
 # Present a message via D-Bus
-busctl --user call org.stormux.Cthulhu.Service /org/stormux/Cthulhu/Service org.stormux.Cthulhu.Service PresentMessage s "Hello from D-Bus"
+busctl --user call org.stormux.Cthulhu1.Service /org/stormux/Cthulhu1/Service org.stormux.Cthulhu1.Service PresentMessage s "Hello from D-Bus"
 ```
 
 ## Development Workflow

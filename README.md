@@ -66,22 +66,21 @@ toolkit, OpenOffice/LibreOffice, Gecko, WebKitGtk, and KDE Qt toolkit.
 Cthulhu exposes a D-Bus service for external automation and integrations.
 
 ### Service Details
-- **Service Name**: `org.stormux.Cthulhu.Service`
-- **Main Object Path**: `/org/stormux/Cthulhu/Service`
-- **Module Object Paths**: `/org/stormux/Cthulhu/Service/<ModuleName>`
+- **Service Name**: `org.stormux.Cthulhu1.Service`
+- **Main Object Path**: `/org/stormux/Cthulhu1/Service`
+- **Module Object Paths**: `/org/stormux/Cthulhu1/Service/<ModuleName>`
+- **Module Interfaces**: `org.stormux.Cthulhu1.<ModuleName>`
 
 ### Discovering Capabilities
 
 ```bash
-# List registered modules
-gdbus call --session --dest org.stormux.Cthulhu.Service \
-  --object-path /org/stormux/Cthulhu/Service \
-  --method org.stormux.Cthulhu.Service.ListModules
+# List registered module object paths and introspect their methods/properties
+gdbus introspect --session --dest org.stormux.Cthulhu1.Service \
+  --object-path /org/stormux/Cthulhu1/Service --recurse
 
-# List commands on a module
-gdbus call --session --dest org.stormux.Cthulhu.Service \
-  --object-path /org/stormux/Cthulhu/Service/ModuleName \
-  --method org.stormux.Cthulhu.Module.ListCommands
+# Inspect one module
+gdbus introspect --session --dest org.stormux.Cthulhu1.Service \
+  --object-path /org/stormux/Cthulhu1/Service/ModuleName
 ```
 
 ### Plugin Modules
@@ -95,8 +94,8 @@ The `PluginSystemManager` module provides **session-only** plugin control (no pr
 
 - `ListPlugins`
 - `ListActivePlugins`
-- `IsPluginActive` (parameterized)
-- `SetPluginActive` (parameterized)
+- `IsPluginActive`
+- `SetPluginActive`
 - `RescanPlugins`
 
 ### Plugin Preferences Pages
