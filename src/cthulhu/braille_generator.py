@@ -178,7 +178,7 @@ class BrailleGenerator(generator.Generator):
                         Atspi.Role.EXTENDED,
                         Atspi.Role.LINK]
 
-        # egg-list-box, e.g. privacy panel in gnome-control-center
+        # egg-list-box-style containers can expose selected panels as list items.
         if AXUtilities.is_list_box(AXObject.get_parent(obj)):
             doNotPresent.append(AXObject.get_role(obj))
 

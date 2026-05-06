@@ -42,7 +42,6 @@ from . import dbus_service
 
 if TYPE_CHECKING:
     from types import FrameType
-    from gi.repository.Gio import Settings as GSettings
     from gi.repository import Gtk
     
     from .settings_manager import SettingsManager
@@ -250,12 +249,6 @@ from gi.repository import Atspi
 from gi.repository import Gdk
 from gi.repository import GObject
 
-try:
-    from gi.repository.Gio import Settings
-    a11yAppSettings: Optional[GSettings] = Settings(schema_id='org.gnome.desktop.a11y.applications')
-except Exception:
-    a11yAppSettings = None
-
 from . import braille
 from . import debug
 from . import event_manager
@@ -298,15 +291,6 @@ from . import resource_manager
 
 
 # Old global variables removed - now using cthulhuApp.* instead
-
-def onEnabledChanged(gsetting: GSettings, key: str) -> None:
-    try:
-        enabled: bool = gsetting.get_boolean(key)
-    except Exception:
-        return
-
-    if key == 'screen-reader-enabled' and not enabled:
-        shutdown()
 
 EXIT_CODE_HANG: int = 50
 
@@ -651,12 +635,6 @@ def init() -> bool:
         signal.alarm(0)
 
     _initialized = True
-    # In theory, we can do this through dbus. In practice, it fails to
-    # work sometimes. Until we know why, we need to leave this as-is
-    # so that we respond when gnome-control-center is used to stop Cthulhu.
-    if a11yAppSettings:
-        a11yAppSettings.connect('changed', onEnabledChanged)
-
     debug.printMessage(debug.LEVEL_INFO, 'CTHULHU: Initialized', True)
 
     return True

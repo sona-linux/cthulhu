@@ -462,8 +462,7 @@ class SettingsManager(object):
         debug.printMessage(debug.LEVEL_INFO, msg, True)
 
     def _enableAccessibility(self) -> bool:
-        """Enables the GNOME accessibility flag.  Users need to log out and
-        then back in for this to take effect.
+        """Enables the desktop accessibility bus flag when available.
 
         Returns True if an action was taken (i.e., accessibility was not
         set prior to this call).
