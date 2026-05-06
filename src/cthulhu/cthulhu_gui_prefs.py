@@ -4984,12 +4984,10 @@ print(json.dumps(result))
     def applyButtonClicked(self, widget):
         """Signal handler for the "clicked" signal for the applyButton
            GtkButton widget. The user has clicked the Apply button.
-           Write out the users preferences. If GNOME accessibility hadn't
-           previously been enabled, warn the user that they will need to
-           log out. Shut down any active speech servers that were started.
-           Reload the users preferences to get the new speech, braille and
-           key echo value to take effect. Do not dismiss the configuration
-           window.
+           Write out the users preferences. Shut down any active speech servers
+           that were started. Reload the users preferences to get the new
+           speech, braille and key echo value to take effect. Do not dismiss
+           the configuration window.
 
         Arguments:
         - widget: the component that generated the signal.
@@ -5042,11 +5040,10 @@ print(json.dumps(result))
     def okButtonClicked(self, widget=None):
         """Signal handler for the "clicked" signal for the okButton
            GtkButton widget. The user has clicked the OK button.
-           Write out the users preferences. If GNOME accessibility hadn't
-           previously been enabled, warn the user that they will need to
-           log out. Shut down any active speech servers that were started.
-           Reload the users preferences to get the new speech, braille and
-           key echo value to take effect. Hide the configuration window.
+           Write out the users preferences. Shut down any active speech servers
+           that were started. Reload the users preferences to get the new
+           speech, braille and key echo value to take effect. Hide the
+           configuration window.
 
         Arguments:
         - widget: the component that generated the signal.

@@ -717,7 +717,7 @@ class SpeechGenerator(generator.Generator):
            and AXUtilities.is_selected(obj):
             return []
 
-        # egg-list-box, e.g. privacy panel in gnome-control-center
+        # egg-list-box-style containers can expose selected panels as list items.
         if AXUtilities.is_list_box(parent):
             doNotPresent.append(AXObject.get_role(obj))
 

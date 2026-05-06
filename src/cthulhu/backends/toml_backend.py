@@ -109,6 +109,111 @@ class Backend:
             if key not in targetTable:
                 targetTable[key] = newValue
 
+    def _legacyProfileValue(self, profileTable, sectionName, legacyKey):
+        section = profileTable.get(sectionName)
+        if not isinstance(section, dict):
+            return None
+        return section.get(legacyKey)
+
+    def _normalizeLegacyValue(self, currentKey, legacyValue):
+        if currentKey == 'keyboardLayout' and isinstance(legacyValue, str):
+            layout = legacyValue.strip().lower()
+            if layout == 'desktop':
+                return settings.GENERAL_KEYBOARD_LAYOUT_DESKTOP
+            if layout == 'laptop':
+                return settings.GENERAL_KEYBOARD_LAYOUT_LAPTOP
+        return legacyValue
+
+    def _normalizeLegacyProfile(self, profileName, profileTable):
+        if not isinstance(profileTable, dict):
+            return profileTable
+
+        profileSettings = {}
+        legacySections = {
+            'metadata',
+            'plugins',
+            'ai-assistant',
+            'ocr',
+        }
+
+        for key, value in profileTable.items():
+            if key in legacySections:
+                continue
+            if key == 'keybindings':
+                if isinstance(value, dict):
+                    keybindings = dict(value)
+                    keybindings.pop('keyboard-layout', None)
+                    keybindings.pop('desktop-modifier-keys', None)
+                    keybindings.pop('laptop-modifier-keys', None)
+                    if keybindings:
+                        profileSettings[key] = keybindings
+                    continue
+            profileSettings[key] = value
+
+        displayName = self._legacyProfileValue(profileTable, 'metadata', 'display-name')
+        internalName = self._legacyProfileValue(profileTable, 'metadata', 'internal-name')
+        if 'profile' not in profileSettings and (displayName or internalName):
+            profileSettings['profile'] = [
+                displayName or str(profileName).title(),
+                internalName or profileName,
+            ]
+
+        legacyKeyMap = {
+            ('keybindings', 'keyboard-layout'): 'keyboardLayout',
+            ('keybindings', 'desktop-modifier-keys'): 'cthulhuModifierKeys',
+            ('keybindings', 'laptop-modifier-keys'): 'cthulhuModifierKeys',
+            ('plugins', 'active-plugins'): 'activePlugins',
+            ('plugins', 'plugin-sources'): 'pluginSources',
+            ('ai-assistant', 'enabled'): 'aiAssistantEnabled',
+            ('ai-assistant', 'provider'): 'aiProvider',
+            ('ai-assistant', 'api-key-file'): 'aiApiKeyFile',
+            ('ai-assistant', 'ollama-model'): 'aiOllamaModel',
+            ('ai-assistant', 'ollama-endpoint'): 'aiOllamaEndpoint',
+            ('ai-assistant', 'confirmation-required'): 'aiConfirmationRequired',
+            ('ai-assistant', 'action-timeout'): 'aiActionTimeout',
+            ('ai-assistant', 'screenshot-quality'): 'aiScreenshotQuality',
+            ('ai-assistant', 'max-context-length'): 'aiMaxContextLength',
+            ('ocr', 'language-code'): 'ocrLanguageCode',
+            ('ocr', 'scale-factor'): 'ocrScaleFactor',
+            ('ocr', 'grayscale-image'): 'ocrGrayscaleImg',
+            ('ocr', 'invert-image'): 'ocrInvertImg',
+            ('ocr', 'black-white-image'): 'ocrBlackWhiteImg',
+            ('ocr', 'black-white-threshold'): 'ocrBlackWhiteImgValue',
+            ('ocr', 'color-calculation'): 'ocrColorCalculation',
+            ('ocr', 'color-calculation-max'): 'ocrColorCalculationMax',
+            ('ocr', 'copy-to-clipboard'): 'ocrCopyToClipboard',
+        }
+
+        for (sectionName, legacyKey), currentKey in legacyKeyMap.items():
+            if currentKey in profileSettings:
+                continue
+            legacyValue = self._legacyProfileValue(profileTable, sectionName, legacyKey)
+            if legacyValue is not None:
+                profileSettings[currentKey] = self._normalizeLegacyValue(currentKey, legacyValue)
+
+        return profileSettings
+
+    def _normalizeProfiles(self, profiles):
+        if not isinstance(profiles, dict):
+            return {}
+        return {
+            profileName: self._normalizeLegacyProfile(profileName, profileTable)
+            for profileName, profileTable in profiles.items()
+        }
+
+    def _normalizeProfilesDocument(self, prefsDoc):
+        profiles = prefsDoc.get('profiles')
+        if not isinstance(profiles, dict):
+            return
+
+        for profileName in list(profiles.keys()):
+            profileTable = profiles[profileName]
+            normalizedProfile = self._normalizeLegacyProfile(profileName, profileTable)
+            profiles[profileName] = self._stripNone(normalizedProfile)
+
+        if 'format-version' in prefsDoc:
+            del prefsDoc['format-version']
+
     def saveDefaultSettings(self, general, pronunciations, keybindings):
         """ Save default settings for all the properties from
             cthulhu.settings. """
@@ -167,6 +272,7 @@ class Backend:
         general = self._stripNone(general)
 
         prefsDoc = self._readDocument(self.settingsFile)
+        self._normalizeProfilesDocument(prefsDoc)
         profiles = prefsDoc.get('profiles')
         if profiles is None or not isinstance(profiles, dict):
             prefsDoc['profiles'] = {}
@@ -192,7 +298,7 @@ class Backend:
             self.general = dict(prefsDoc.get('general', {}))
             self.pronunciations = dict(prefsDoc.get('pronunciations', {}))
             self.keybindings = dict(prefsDoc.get('keybindings', {}))
-            self.profiles = dict(prefsDoc.get('profiles', {}))
+            self.profiles = self._normalizeProfiles(dict(prefsDoc.get('profiles', {})))
         except Exception:
             return
 

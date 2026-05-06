@@ -17,7 +17,6 @@ This package requires the following packages, all available from SlackBuilds.org
 - at-spi2-core
 - brltty
 - gobject-introspection
-- gsettings-desktop-schemas
 - gstreamer
 - gst-plugins-base
 - gst-plugins-good

@@ -1525,6 +1525,106 @@ class Script(script.Script):
         for character in itemString:
             self.speakCharacter(character)
 
+    def _diagnostic_object_summary(self, obj):
+        if obj is None:
+            return "None"
+
+        try:
+            if AXObject.is_dead(obj):
+                return "dead"
+        except Exception:
+            pass
+
+        try:
+            name = AXObject.get_name(obj) or ""
+        except Exception:
+            name = "<error>"
+
+        try:
+            role = AXObject.get_role_name(obj) or ""
+        except Exception:
+            role = "<error>"
+
+        try:
+            pid = AXObject.get_process_id(obj)
+        except Exception:
+            pid = "<error>"
+
+        return f"name={name!r}, role={role!r}, pid={pid}"
+
+    def _diagnostic_callable_value(self, obj, methodName):
+        method = getattr(obj, methodName, None)
+        if not callable(method):
+            return "<unavailable>"
+        try:
+            return method()
+        except Exception as error:
+            return f"<error: {error}>"
+
+    @dbus_service.command
+    def getDiagnosticState(self, script=None, event=None, notify_user=True) -> str:
+        """Dumps runtime state useful for diagnosing sluggish web-app behavior."""
+
+        app = cthulhu.cthulhuApp
+        activeScript = cthulhu_state.activeScript
+        eventManager = getattr(app, "eventManager", None)
+        compositor = getattr(app, "compositorStateAdapter", None)
+        inputManager = getattr(eventManager, "_inputEventManager", None)
+
+        lines = [
+            f"timestamp={time.strftime('%Y-%m-%d %H:%M:%S')}",
+            f"default-script={self.__class__.__module__}.{self.__class__.__name__}",
+            f"active-script={activeScript.__class__.__module__}.{activeScript.__class__.__name__}" if activeScript else "active-script=None",
+            f"active-window={self._diagnostic_object_summary(cthulhu_state.activeWindow)}",
+            f"locus-of-focus={self._diagnostic_object_summary(cthulhu_state.locusOfFocus)}",
+            f"pending-self-hosted-focus={self._diagnostic_object_summary(getattr(cthulhu_state, 'pendingSelfHostedFocus', None))}",
+        ]
+
+        if eventManager is not None:
+            eventQueue = getattr(eventManager, "_eventQueue", None)
+            try:
+                queueSize = eventQueue.qsize() if eventQueue is not None else "<unavailable>"
+            except Exception as error:
+                queueSize = f"<error: {error}>"
+            prioritizedEvent = getattr(eventManager, "_prioritizedEvent", None)
+            lines.extend([
+                f"event-manager-active={getattr(eventManager, '_active', '<unavailable>')}",
+                f"event-queue-size={queueSize}",
+                f"events-suspended={getattr(eventManager, '_eventsSuspended', '<unavailable>')}",
+                f"churn-suppressed={getattr(eventManager, '_churnSuppressed', '<unavailable>')}",
+                f"state-pause-atspi-churn={cthulhu_state.pauseAtspiChurn}",
+                f"prioritized-context-token={getattr(eventManager, '_prioritizedContextToken', None)}",
+                f"state-prioritized-context-token={cthulhu_state.prioritizedDesktopContextToken}",
+                f"prioritized-event-type={getattr(prioritizedEvent, 'type', None)}",
+                f"gidle-id={getattr(eventManager, '_gidleId', '<unavailable>')}",
+                f"prioritized-idle-id={getattr(eventManager, '_prioritizedIdleId', '<unavailable>')}",
+            ])
+
+        if inputManager is not None:
+            lines.extend([
+                f"key-handling-active={getattr(eventManager, '_keyHandlingActive', '<unavailable>')}",
+                f"input-manager-device={getattr(inputManager, '_device', None)}",
+                f"input-manager-watcher={getattr(inputManager, '_keyWatcher', None)}",
+            ])
+
+        if compositor is not None:
+            snapshot = self._diagnostic_callable_value(compositor, "get_snapshot")
+            lines.append(f"compositor-snapshot={snapshot}")
+
+        if activeScript is not None:
+            lines.extend([
+                f"active-script-focus-mode={self._diagnostic_callable_value(activeScript, 'inFocusMode')}",
+                f"active-script-focus-sticky={self._diagnostic_callable_value(activeScript, 'focusModeIsSticky')}",
+                f"active-script-browse-sticky={self._diagnostic_callable_value(activeScript, 'browseModeIsSticky')}",
+                f"active-script-structural-navigation={getattr(getattr(activeScript, 'structuralNavigation', None), 'enabled', '<unavailable>')}",
+            ])
+
+        report = "\n".join(lines)
+        debug.printMessage(debug.LEVEL_INFO, "CTHULHU DIAGNOSTIC STATE:\n" + report, True)
+        if notify_user and script is not None:
+            script.presentMessage("Cthulhu diagnostic state written to debug log.")
+        return report
+
     @dbus_service.command
     def sayAll(self, inputEvent, obj=None, offset=None, notify_user=True):
         """Speaks the entire document or text, starting from the current position."""
