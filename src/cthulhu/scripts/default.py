@@ -1562,7 +1562,7 @@ class Script(script.Script):
             return f"<error: {error}>"
 
     @dbus_service.command
-    def getDiagnosticState(self, script=None, event=None, notify_user=True) -> str:
+    def get_diagnostic_state(self, script=None, event=None, notify_user=True) -> str:
         """Dumps runtime state useful for diagnosing sluggish web-app behavior."""
 
         app = cthulhu.cthulhuApp
