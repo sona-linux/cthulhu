@@ -66,6 +66,7 @@ from . import pronunciation_dict
 from . import settings
 from . import settings_manager
 from . import text_attribute_names
+from .ax_component import AXComponent
 from .ax_document_selection import AXDocumentSelection
 from .ax_object import AXObject
 from .ax_selection import AXSelection
@@ -3259,6 +3260,10 @@ class Utilities:
 
             icon = manager.getLinkSoundIcon(visited=AXUtilities.is_visited(link))
             if icon:
+                rect = None
+                if cthulhu.cthulhuApp.settingsManager.getSetting('spatializeObjectSounds'):
+                    rect = AXText.get_range_rect(obj, start_index, end_index)
+                self.spatializeSoundIcon(icon, link, rect)
                 icons.append(icon)
             else:
                 missingIcon = True
@@ -3270,6 +3275,65 @@ class Utilities:
             return line, icons
 
         return spoken, icons
+
+    def spatializeSoundIcon(
+        self,
+        icon: Any,
+        obj: Optional[Atspi.Accessible],
+        rect: Optional[Any] = None,
+    ) -> Any:
+        """Attach an optional stereo pan value to an icon based on object position."""
+
+        if not cthulhu.cthulhuApp.settingsManager.getSetting('spatializeObjectSounds'):
+            return icon
+
+        pan = self.getSoundPanForObject(obj, rect)
+        if pan is None:
+            return icon
+
+        try:
+            icon.pan = pan
+        except Exception:
+            pass
+        return icon
+
+    def getSoundPanForObject(
+        self,
+        obj: Optional[Atspi.Accessible],
+        rect: Optional[Any] = None,
+    ) -> Optional[float]:
+        """Return a conservative left/right pan value for obj, or None if unknown."""
+
+        if obj is None and rect is None:
+            return None
+
+        rect = rect or AXComponent.get_rect(obj)
+        width = getattr(rect, "width", 0)
+        if width <= 0:
+            return None
+
+        frame, dialog = self.frameAndDialog(obj)
+        reference = dialog or frame or self.activeWindow()
+        if reference is None:
+            return None
+
+        referenceRect = AXComponent.get_rect(reference)
+        referenceWidth = getattr(referenceRect, "width", 0)
+        if referenceWidth <= 0:
+            return None
+
+        centerX = getattr(rect, "x", 0) + width / 2
+        left = getattr(referenceRect, "x", 0)
+        position = (centerX - left) / referenceWidth
+        position = max(0.0, min(1.0, position))
+
+        edge = 0.05
+        if position <= edge:
+            return -1.0
+        if position >= 1.0 - edge:
+            return 1.0
+
+        return ((position - edge) / (1.0 - (2 * edge)) * 2.0) - 1.0
 
     def _processMultiCaseString(self, string: Any) -> Any:
         return re.sub(r'(?<=[a-z])(?=[A-Z])', ' ', string)

@@ -3136,6 +3136,9 @@ print(json.dumps(result))
         self.get_widget("playSoundForValueCheckButton").set_active(
             prefs.get("playSoundForValue", settings.playSoundForValue)
         )
+        self.get_widget("spatializeObjectSoundsCheckButton").set_active(
+            prefs.get("spatializeObjectSounds", settings.spatializeObjectSounds)
+        )
         self.get_widget("beepProgressBarUpdatesCheckButton").set_active(
             prefs.get("beepProgressBarUpdates", settings.beepProgressBarUpdates)
         )

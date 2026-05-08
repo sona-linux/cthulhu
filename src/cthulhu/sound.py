@@ -154,6 +154,7 @@ class Player:
                 "path": icon.path,
                 "volume": self._get_configured_volume(),
                 "interrupt": interrupt,
+                "pan": getattr(icon, "pan", 0.0),
             },
             waitForResponse=False,
         )
@@ -176,6 +177,7 @@ class Player:
                 "path": icon.path,
                 "volume": self._get_configured_volume(),
                 "interrupt": interrupt,
+                "pan": getattr(icon, "pan", 0.0),
             },
             waitForResponse=True,
             timeout=timeout,
@@ -215,6 +217,7 @@ class Player:
             "frequency": tone.frequency,
             "volume": tone.volume,
             "wave": tone.wave,
+            "pan": getattr(tone, "pan", 0.0),
             "interrupt": interrupt,
         }
 
@@ -582,6 +585,7 @@ def playIconSafely(icon: Icon, timeoutSeconds: int = 10) -> Tuple[bool, Optional
             "path": icon.path,
             "volume": Player._get_configured_volume(),
             "interrupt": True,
+            "pan": getattr(icon, "pan", 0.0),
         },
         waitForResponse=True,
         timeout=max(0.1, float(timeoutSeconds)),

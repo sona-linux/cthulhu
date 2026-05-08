@@ -40,6 +40,13 @@ def _clamp_volume(volume: Any) -> float:
         return 1.0
 
 
+def _clamp_pan(pan: Any) -> float:
+    try:
+        return max(-1.0, min(1.0, float(pan)))
+    except Exception:
+        return 0.0
+
+
 def _write_json_line(payload: dict[str, Any]) -> None:
     sys.stdout.write(json.dumps(payload) + "\n")
     sys.stdout.flush()
@@ -52,24 +59,28 @@ def _report_recovery_required(message: str) -> None:
 def _create_file_player(
     playerId: str,
     soundSink: Optional[str] = None,
-) -> tuple[Optional[Any], Optional[str], Optional[str]]:
+) -> tuple[Optional[Any], Optional[Any], Optional[str], Optional[str]]:
     player = Gst.ElementFactory.make("playbin", playerId)
     if player is None:
-        return None, None, "Failed to create playbin for file playback"
+        return None, None, None, "Failed to create playbin for file playback"
+
+    panorama = Gst.ElementFactory.make("audiopanorama", f"{playerId}-panorama")
+    if panorama is not None:
+        player.set_property("audio-filter", panorama)
 
     configuredSink = sound_sink.normalize_sound_sink_choice(soundSink)
     if configuredSink == settings.SOUND_SINK_AUTO:
-        return player, "playbin-default", None
+        return player, panorama, "playbin-default", None
 
     audioSink, sinkName, sinkError = sound_sink.create_audio_sink(
         f"{playerId}-output",
         configuredSink,
     )
     if audioSink is None:
-        return None, sinkName, sinkError or f"Failed to create audio sink for {configuredSink}"
+        return None, panorama, sinkName, sinkError or f"Failed to create audio sink for {configuredSink}"
 
     player.set_property("audio-sink", audioSink)
-    return player, sinkName or configuredSink, None
+    return player, panorama, sinkName or configuredSink, None
 
 
 class SoundWorker:
@@ -85,7 +96,7 @@ class SoundWorker:
         self._currentCommand: Optional[dict[str, Any]] = None
         self._toneTimeoutId = 0
 
-        self._filePlayer, fileSinkName, fileSinkError = _create_file_player(
+        self._filePlayer, self._filePanorama, fileSinkName, fileSinkError = _create_file_player(
             "cthulhu-sound-worker-file",
             soundSink,
         )
@@ -104,6 +115,7 @@ class SoundWorker:
 
         self._toneSource = Gst.ElementFactory.make('audiotestsrc', 'cthulhu-sound-worker-source')
         self._toneVolume = Gst.ElementFactory.make('volume', 'cthulhu-sound-worker-volume')
+        self._tonePanorama = Gst.ElementFactory.make('audiopanorama', 'cthulhu-sound-worker-panorama')
         toneSink, toneSinkName, toneSinkError = sound_sink.create_audio_sink(
             'cthulhu-sound-worker-tone-output',
             soundSink
@@ -115,14 +127,18 @@ class SoundWorker:
         self._tonePipeline.add(self._toneSource)
         if self._toneVolume is not None:
             self._tonePipeline.add(self._toneVolume)
+        if self._tonePanorama is not None:
+            self._tonePipeline.add(self._tonePanorama)
         self._tonePipeline.add(self._toneSink)
+        toneElements = [self._toneSource]
         if self._toneVolume is not None:
-            if not self._toneSource.link(self._toneVolume):
-                raise RuntimeError("Failed to link tone source to volume")
-            if not self._toneVolume.link(self._toneSink):
-                raise RuntimeError("Failed to link tone volume to sink")
-        elif not self._toneSource.link(self._toneSink):
-            raise RuntimeError("Failed to link tone source to sink")
+            toneElements.append(self._toneVolume)
+        if self._tonePanorama is not None:
+            toneElements.append(self._tonePanorama)
+        toneElements.append(self._toneSink)
+        for source, target in zip(toneElements, toneElements[1:]):
+            if not source.link(target):
+                raise RuntimeError("Failed to link tone playback pipeline")
 
         toneBus = self._tonePipeline.get_bus()
         if toneBus is None:
@@ -238,6 +254,8 @@ class SoundWorker:
         self._currentCommand = command
         self._filePlayer.set_property("uri", soundPath.resolve().as_uri())
         self._filePlayer.set_property("volume", _clamp_volume(command.get("volume", 1.0)))
+        if self._filePanorama is not None:
+            self._filePanorama.set_property("panorama", _clamp_pan(command.get("pan", 0.0)))
         stateChange = self._filePlayer.set_state(Gst.State.PLAYING)
         if stateChange == Gst.StateChangeReturn.FAILURE:
             self._currentCommand = None
@@ -266,6 +284,8 @@ class SoundWorker:
             self._toneSource.set_property('volume', 1.0)
         else:
             self._toneSource.set_property('volume', _clamp_volume(command.get("volume", 1.0)))
+        if self._tonePanorama is not None:
+            self._tonePanorama.set_property("panorama", _clamp_pan(command.get("pan", 0.0)))
         self._toneSource.set_property('freq', frequency)
         self._toneSource.set_property('wave', wave)
 
@@ -377,7 +397,7 @@ def play_file_once(
         print("GStreamer is not available", file=sys.stderr)
         return 1
 
-    player, sinkName, sinkError = _create_file_player(
+    player, panorama, sinkName, sinkError = _create_file_player(
         "cthulhu-sound-helper-once",
         soundSink,
     )
@@ -387,6 +407,8 @@ def play_file_once(
 
     player.set_property("uri", pathlib.Path(soundPath).resolve().as_uri())
     player.set_property("volume", _clamp_volume(volume))
+    if panorama is not None:
+        panorama.set_property("panorama", 0.0)
     player.set_state(Gst.State.PLAYING)
 
     bus = player.get_bus()

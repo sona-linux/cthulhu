@@ -52,8 +52,9 @@ METHOD_PREFIX = "_generate"
 class Icon:
     """Sound file representing a particular aspect of an object."""
 
-    def __init__(self, location, filename):
+    def __init__(self, location, filename, pan=0.0):
         self.path = os.path.join(location, filename)
+        self.pan = max(-1.0, min(1.0, float(pan)))
 
     def __str__(self):
         return f'Icon(path: {self.path}, isValid: {self.isValid()})'
@@ -83,6 +84,7 @@ class Tone:
         self.frequency = min(max(0, frequency), 20000)
         self.volume = cthulhu.cthulhuApp.settingsManager.getSetting('soundVolume') * volumeMultiplier
         self.wave = wave
+        self.pan = 0.0
 
     def __str__(self):
         return 'Tone(duration: %s, frequency: %s, volume: %s, wave: %s)' \
@@ -105,7 +107,24 @@ class SoundGenerator(generator.Generator):
     def generateSound(self, obj, **args):
         """Returns an array of sounds for the complete presentation of obj."""
 
-        return self.generate(obj, **args)
+        result = self.generate(obj, **args)
+        return self._spatializeSounds(result, obj)
+
+    def _spatializeSounds(self, sounds, obj):
+        if not cthulhu.cthulhuApp.settingsManager.getSetting('spatializeObjectSounds'):
+            return sounds
+
+        spatialize = getattr(self._script.utilities, "spatializeSoundIcon", None)
+        if spatialize is None:
+            return sounds
+
+        result = []
+        for sound in sounds or []:
+            if isinstance(sound, list):
+                result.append(self._spatializeSounds(sound, obj))
+            else:
+                result.append(spatialize(sound, obj))
+        return result
 
     #####################################################################
     #                                                                   #

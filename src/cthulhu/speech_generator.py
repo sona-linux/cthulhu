@@ -122,11 +122,30 @@ class SpeechGenerator(generator.Generator):
         """Return the themed sound icon for obj's role, if any."""
 
         if role == Atspi.Role.LINK or AXUtilities.is_link(obj):
-            return sound_theme_manager.getManager().getLinkSoundIcon(
+            icon = sound_theme_manager.getManager().getLinkSoundIcon(
                 visited=AXUtilities.is_visited(obj)
             )
+            return self._spatializeRoleSoundIcon(icon, obj)
 
-        return sound_theme_manager.getManager().getRoleSoundIcon(role)
+        icon = sound_theme_manager.getManager().getRoleSoundIcon(role)
+        return self._spatializeRoleSoundIcon(icon, obj)
+
+    def _spatializeRoleSoundIcon(self, icon, obj):
+        """Spatialize icon if the experimental object sound setting is enabled."""
+
+        try:
+            enabled = cthulhu.cthulhuApp.settingsManager.getSetting('spatializeObjectSounds')
+        except Exception:
+            enabled = False
+
+        if not enabled:
+            return icon
+
+        spatialize = getattr(self._script.utilities, "spatializeSoundIcon", None)
+        if spatialize is None:
+            return icon
+
+        return spatialize(icon, obj)
 
     def _addGlobals(self, globalsDict):
         """Other things to make available from the formatting string.
@@ -827,7 +846,7 @@ class SpeechGenerator(generator.Generator):
     #                                                                   #
     #####################################################################
 
-    def _applyStateSound(self, result, role, stateKey):
+    def _applyStateSound(self, result, role, stateKey, obj=None):
         if not result:
             return result
 
@@ -841,6 +860,7 @@ class SpeechGenerator(generator.Generator):
         icon = sound_theme_manager.getManager().getRoleStateSoundIcon(role, stateKey)
         if not icon:
             return result
+        icon = self._spatializeRoleSoundIcon(icon, obj)
 
         if roleSoundPresentation == settings.ROLE_SOUND_PRESENTATION_SOUND_ONLY:
             return [icon]
@@ -868,7 +888,7 @@ class SpeechGenerator(generator.Generator):
                 stateKey = "checked"
             else:
                 stateKey = "unchecked"
-            result = self._applyStateSound(result, role, stateKey)
+            result = self._applyStateSound(result, role, stateKey, obj)
         return result
 
     def _generateExpandableState(self, obj, **args):
@@ -909,7 +929,8 @@ class SpeechGenerator(generator.Generator):
             result = self._applyStateSound(
                 result,
                 Atspi.Role.CHECK_MENU_ITEM,
-                "checked"
+                "checked",
+                obj,
             )
         return result
 
@@ -941,7 +962,7 @@ class SpeechGenerator(generator.Generator):
             result.extend(self.voice(STATE, obj=obj, **args))
             stateKey = "checked" if AXUtilities.is_checked(obj) else "unchecked"
             role = args.get('role', AXObject.get_role(obj))
-            result = self._applyStateSound(result, role, stateKey)
+            result = self._applyStateSound(result, role, stateKey, obj)
         return result
 
     def _generateSwitchState(self, obj, **args):
@@ -955,7 +976,7 @@ class SpeechGenerator(generator.Generator):
             stateKey = "checked" if (AXUtilities.is_checked(obj) or AXUtilities.is_pressed(obj)) \
                 else "unchecked"
             role = args.get('role', AXObject.get_role(obj))
-            result = self._applyStateSound(result, role, stateKey)
+            result = self._applyStateSound(result, role, stateKey, obj)
         return result
 
     def _generateToggleState(self, obj, **args):
@@ -973,7 +994,7 @@ class SpeechGenerator(generator.Generator):
             stateKey = "checked" if (AXUtilities.is_checked(obj) or AXUtilities.is_pressed(obj)) \
                 else "unchecked"
             role = args.get('role', AXObject.get_role(obj))
-            result = self._applyStateSound(result, role, stateKey)
+            result = self._applyStateSound(result, role, stateKey, obj)
         return result
 
     #####################################################################

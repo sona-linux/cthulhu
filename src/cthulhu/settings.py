@@ -90,6 +90,7 @@ userCustomizableSettings = [
     "playSoundForState",
     "playSoundForPositionInSet",
     "playSoundForValue",
+    "spatializeObjectSounds",
     "roleSoundPresentation",
     "soundTheme",
     "verbalizePunctuationStyle",
@@ -353,6 +354,7 @@ playSoundForRole = False
 playSoundForState = False
 playSoundForPositionInSet = False
 playSoundForValue = False
+spatializeObjectSounds = False
 roleSoundPresentation = ROLE_SOUND_PRESENTATION_SOUND_AND_SPEECH
 soundTheme = "default"
 
