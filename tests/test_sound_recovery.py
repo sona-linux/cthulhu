@@ -38,8 +38,11 @@ from cthulhu import sound_sink
 
 
 class _FakeProcess:
+    def __init__(self, returnCode=None):
+        self.returnCode = returnCode
+
     def poll(self):
-        return None
+        return self.returnCode
 
 
 class SoundSinkTests(unittest.TestCase):
@@ -106,6 +109,23 @@ class PlayerRecoveryTests(unittest.TestCase):
 
         self.assertEqual(stopReasons, ["lost audio sink"])
         self.assertEqual(startedSinks, [settings.SOUND_SINK_AUTO])
+
+    def test_stop_does_not_start_worker_when_worker_is_not_running(self):
+        player = sound.Player()
+
+        with mock.patch.object(player, "_sendWorkerCommand") as sendCommand:
+            player.stop()
+
+        sendCommand.assert_not_called()
+
+    def test_stop_sends_command_to_running_worker(self):
+        player = sound.Player()
+        player._workerProcess = _FakeProcess()
+
+        with mock.patch.object(player, "_sendWorkerCommand") as sendCommand:
+            player.stop()
+
+        sendCommand.assert_called_once_with({"action": "stop"}, waitForResponse=False)
 
 
 if __name__ == "__main__":

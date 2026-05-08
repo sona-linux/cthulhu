@@ -128,6 +128,10 @@ class Player:
     def stop(self, _element: Any = None) -> None:
         """Stops current sound playback."""
 
+        with self._workerLock:
+            if self._workerProcess is None or self._workerProcess.poll() is not None:
+                return
+
         self._sendWorkerCommand({"action": "stop"}, waitForResponse=False)
 
     def shutdown(self) -> None:

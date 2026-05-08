@@ -694,6 +694,8 @@ def stop() -> None:
         _speechserver.stop() # type: ignore
     if _echoSpeechserver and _echoSpeechserver != _speechserver:
         _echoSpeechserver.stop() # type: ignore
+    player = sound.getPlayer()
+    player.stop()
 
 def shutdown() -> None:
     debug.printMessage(debug.LEVEL_INFO, 'SPEECH: Shutting down', True)
