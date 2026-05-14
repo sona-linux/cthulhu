@@ -58,7 +58,7 @@ fi
 
 cthulhuVersionFile="${scriptDir}/src/cthulhu/cthulhuVersion.py"
 mesonFile="${scriptDir}/meson.build"
-pkgbuildFile="${scriptDir}/distro-packages/Arch-Linux/PKGBUILD"
+pkgbuildFile="${scriptDir}/distro-packages/Arch-Linux/cthulhu/PKGBUILD"
 
 for path in "$cthulhuVersionFile" "$mesonFile" "$pkgbuildFile"; do
   if [[ ! -f "$path" ]]; then
