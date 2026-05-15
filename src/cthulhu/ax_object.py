@@ -148,14 +148,42 @@ class AXObject:
         if not toolkit_name.startswith("qt"):
             return False
 
+        if not AXObject._can_reach_application(obj):
+            tokens = ["AXObject:", obj, "has broken ancestry. See qt bug 130116."]
+            debug.print_tokens(debug.LEVEL_INFO, tokens, True)
+            return True
+
+        return False
+
+    @staticmethod
+    def _can_reach_application(obj: Atspi.Accessible) -> bool:
+        """Returns True if obj's ancestry reaches the application."""
+
         reached_app = False
         parent = AXObject.get_parent(obj)
         while parent and not reached_app:
             reached_app = AXObject.get_role(parent) == Atspi.Role.APPLICATION
             parent = AXObject.get_parent(parent)
 
-        if not reached_app:
-            tokens = ["AXObject:", obj, "has broken ancestry. See qt bug 130116."]
+        return reached_app
+
+    @staticmethod
+    def has_broken_popup_ancestry(obj: Atspi.Accessible) -> bool:
+        """Returns True if obj is a popup item whose ancestry is broken."""
+
+        if obj is None or AXObject.is_dead(obj):
+            return False
+
+        # Chromium Omnibox popups can lose their path back to the frame after
+        # the popup is closed and reopened.
+        if not AXObject.get_toolkit_name(obj).startswith("chromium"):
+            return False
+
+        if AXObject.get_role(obj) != Atspi.Role.LIST_ITEM:
+            return False
+
+        if not AXObject._can_reach_application(obj):
+            tokens = ["AXObject:", obj, "has broken popup ancestry."]
             debug.print_tokens(debug.LEVEL_INFO, tokens, True)
             return True
 

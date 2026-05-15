@@ -348,6 +348,13 @@ class FocusManager:
             tokens.extend(["in", app])
         _log_tokens(tokens)
 
+        if frame is None and AXObject.has_broken_popup_ancestry(self._focus):
+            _log_tokens(
+                ["Not clearing active window; focus", self._focus, "is in popup with broken ancestry"],
+                "broken-popup-ancestry",
+            )
+            return
+
         if frame == self._window:
             _log("Setting active window to existing active window", "no-change")
         elif frame is None:
