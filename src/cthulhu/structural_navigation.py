@@ -935,9 +935,9 @@ class StructuralNavigation:
             return
 
         if not isNext:
-            self._script.presentMessage(messages.WRAPPING_TO_BOTTOM)
+            wrapMessage = messages.WRAPPING_TO_BOTTOM
         else:
-            self._script.presentMessage(messages.WRAPPING_TO_TOP)
+            wrapMessage = messages.WRAPPING_TO_TOP
 
         matches = self._getAll(structuralNavigationObject, arg)
         if not isNext:
@@ -946,6 +946,7 @@ class StructuralNavigation:
         for match in matches:
             if _isValidMatch(match):
                 structuralNavigationObject.present(match, arg)
+                self._script.presentMessage(wrapMessage, interrupt=False)
                 return
 
         structuralNavigationObject.present(None, arg)
