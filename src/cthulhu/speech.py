@@ -425,10 +425,11 @@ def _speak(text: str, acss: Optional[Any], interrupt: bool) -> None:
     debug.printMessage(debug.LEVEL_INFO, msg, True)
     _speechserver.speak(text, resolvedVoice, interrupt) # type: ignore
 
-def speak(content: Union[str, List[Any]], acss: Optional[Any] = None, interrupt: bool = True) -> None:
+def speak(content: Union[str, List[Any]], acss: Optional[Any] = None, interrupt: bool = False) -> None:
     """Speaks the given content.  The content can be either a simple
     string or an array of arrays of objects returned by a speech
-    generator."""
+    generator. Speech queues by default; callers that need to cancel
+    current output should pass interrupt=True or call presentationInterrupt()."""
 
     if settings.silenceSpeech:
         return

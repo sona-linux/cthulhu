@@ -215,7 +215,7 @@ class Script(default.Script):
             self._clearSyntheticWebSelection()
             if oldContents:
                 self.speakContents(oldContents)
-                self.speakMessage(messages.TEXT_UNSELECTED, interrupt=False)
+                self.speakMessage(messages.TEXT_UNSELECTED)
             return True
 
         self.pointOfReference["syntheticWebSelection"] = {
@@ -247,7 +247,7 @@ class Script(default.Script):
 
         if deltaContents:
             self.speakContents(deltaContents)
-            self.speakMessage(message, interrupt=False)
+            self.speakMessage(message)
 
         return True
 
@@ -1083,7 +1083,7 @@ class Script(default.Script):
         """Speaks the specified contents."""
 
         utterances = self.speechGenerator.generateContents(contents, **args)
-        speech.speak(utterances, interrupt=args.get("interrupt", True))
+        speech.speak(utterances, interrupt=args.get("interrupt", False))
 
     def sayCharacter(self, obj):
         """Speaks the character at the current caret position."""
@@ -1504,7 +1504,6 @@ class Script(default.Script):
 
     def togglePresentationMode(self, inputEvent, documentFrame=None):
         [obj, characterOffset] = self.utilities.getCaretContext(documentFrame)
-        interrupt = inputEvent is not None
         if self._inFocusMode:
             parent = AXObject.get_parent(obj)
             if AXUtilities.is_list_box(parent):
@@ -1512,7 +1511,10 @@ class Script(default.Script):
             elif AXUtilities.is_menu(parent):
                 self.utilities.setCaretContext(AXObject.get_parent(parent), -1)
             if not self._loadingDocumentContent:
-                self.presentMessage(messages.MODE_BROWSE, interrupt=interrupt)
+                if inputEvent is not None:
+                    self.presentMessage(messages.MODE_BROWSE, interrupt=True)
+                else:
+                    self.presentMessage(messages.MODE_BROWSE)
                 if not self._shouldSuppressBrowseModeSound(obj, inputEvent):
                     sound_theme_manager.getManager().playBrowseModeSound()
         else:
@@ -1522,7 +1524,10 @@ class Script(default.Script):
                     or inputEvent):
                 self.utilities.grabFocus(obj)
 
-            self.presentMessage(messages.MODE_FOCUS, interrupt=interrupt)
+            if inputEvent is not None:
+                self.presentMessage(messages.MODE_FOCUS, interrupt=True)
+            else:
+                self.presentMessage(messages.MODE_FOCUS)
             sound_theme_manager.getManager().playFocusModeSound()
         self._inFocusMode = not self._inFocusMode
         self._focusModeIsSticky = False
@@ -2689,7 +2694,7 @@ class Script(default.Script):
             debug.printTokens(debug.LEVEL_INFO, tokens, True)
             return True
 
-        self.presentMessage(event.any_data, interrupt=False)
+        self.presentMessage(event.any_data)
         return True
 
     def onNameChanged(self, event):

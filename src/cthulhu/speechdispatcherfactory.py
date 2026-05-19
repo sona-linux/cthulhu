@@ -632,7 +632,7 @@ class SpeechServer(speechserver.SpeechServer):
 
         return families
 
-    def speak(self, text=None, acss=None, interrupt=True):
+    def speak(self, text=None, acss=None, interrupt=False):
         if not text:
             return
 

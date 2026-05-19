@@ -946,7 +946,7 @@ class StructuralNavigation:
         for match in matches:
             if _isValidMatch(match):
                 structuralNavigationObject.present(match, arg)
-                self._script.presentMessage(wrapMessage, interrupt=False)
+                self._script.presentMessage(wrapMessage)
                 return
 
         structuralNavigationObject.present(None, arg)
@@ -2219,14 +2219,13 @@ class StructuralNavigation:
         if settings.speakCellCoordinates:
             [row, col] = self.getCellCoordinates(cell)
             self._script.presentMessage(
-                messages.TABLE_CELL_COORDINATES % {"row": row + 1, "column": col + 1},
-                interrupt=False,
+                messages.TABLE_CELL_COORDINATES % {"row": row + 1, "column": col + 1}
             )
 
         rowspan, colspan = self._script.utilities.rowAndColumnSpan(cell)
         spanString = messages.cellSpan(rowspan, colspan)
         if spanString and settings.speakCellSpan:
-            self._script.presentMessage(spanString, interrupt=False)
+            self._script.presentMessage(spanString)
 
     ########################
     #                      #
