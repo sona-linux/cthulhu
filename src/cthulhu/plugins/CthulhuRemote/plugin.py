@@ -22,6 +22,7 @@ gi.require_version("Gtk", "3.0")
 from gi.repository import Gdk, Gtk
 
 from cthulhu import dbus_service
+from cthulhu import speech
 from cthulhu.plugin import Plugin, cthulhu_hookimpl
 
 from cthulhu.plugins.CthulhuRemote.connection_info import (
@@ -49,6 +50,7 @@ class CthulhuRemote(Plugin):
         self._connectionState = ConnectionState.DISCONNECTED
         self._localMachine = LocalMachine(self._present_message)
         self._muted = False
+        self._speechMonitorRegistered = False
 
     @cthulhu_hookimpl
     def activate(self, plugin=None):
@@ -145,6 +147,7 @@ class CthulhuRemote(Plugin):
             self._connectionState = ConnectionState.DISCONNECTING
             self._transport.close()
             self._transport = None
+        self._deregister_speech_monitor()
         self._connectionState = ConnectionState.DISCONNECTED
         if notify_user:
             self._present_message("Cthulhu Remote disconnected")
@@ -220,10 +223,35 @@ class CthulhuRemote(Plugin):
         self._transport = transport
         self._connectionInfo = connectionInfo
         self._connectionState = ConnectionState.CONNECTING
+        self._register_speech_monitor(connectionInfo.mode)
         transport.start()
         if notify_user:
             self._present_message("Cthulhu Remote connecting")
         return True
+
+    def _register_speech_monitor(self, mode: ConnectionMode) -> None:
+        if mode != ConnectionMode.SLAVE or self._speechMonitorRegistered:
+            return
+
+        speech.add_monitor_callback(self._send_local_speech)
+        self._speechMonitorRegistered = True
+
+    def _deregister_speech_monitor(self) -> None:
+        if not self._speechMonitorRegistered:
+            return
+
+        speech.remove_monitor_callback(self._send_local_speech)
+        self._speechMonitorRegistered = False
+
+    def _send_local_speech(self, text: str) -> None:
+        if not text or not text.strip():
+            return
+        if not self._connectionInfo or self._connectionInfo.mode != ConnectionMode.SLAVE:
+            return
+        if not self._transport or not self._transport.connected:
+            return
+
+        self._transport.send(RemoteMessageType.speak, sequence=[text])
 
     def _register_transport_handlers(self, transport: RelayTransport, mode: ConnectionMode) -> None:
         transport.register_inbound(RemoteMessageType.speak, self._localMachine.speak)

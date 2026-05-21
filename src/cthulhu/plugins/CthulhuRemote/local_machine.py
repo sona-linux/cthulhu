@@ -77,7 +77,8 @@ class LocalMachine:
             return
         text = self._speech_sequence_to_text(sequence)
         if text:
-            speech.speak(text, interrupt=False)
+            with speech.suppress_monitor_callbacks():
+                speech.speak(text, interrupt=False)
 
     def cancel_speech(self, **kwargs: Any) -> None:
         if not self.isMuted:
