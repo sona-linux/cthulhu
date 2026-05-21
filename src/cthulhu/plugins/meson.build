@@ -2,6 +2,7 @@
 subdir('AIAssistant')
 subdir('ByeCthulhu')
 subdir('Clipboard')
+subdir('CthulhuRemote')
 subdir('DisplayVersion')
 subdir('HelloCthulhu')
 subdir('GameMode')

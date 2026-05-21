@@ -1,0 +1,7 @@
+[Plugin]
+Name = Cthulhu Remote
+Module = CthulhuRemote
+Description = Remote access plugin compatible with NVDA Remote relay servers
+Authors = Storm Dragon <storm_dragon@stormux.org>
+Version = 0.1
+Category = Utilities
