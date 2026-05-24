@@ -276,6 +276,14 @@ class Utilities(script_utilities.Utilities):
 
     def sanityCheckActiveWindow(self):
         app = self._script.app
+        if app is None:
+            app = AXObject.get_application(cthulhu_state.activeWindow) \
+                or AXObject.get_application(cthulhu_state.locusOfFocus)
+            if app is not None:
+                tokens = ["WEB: recovered script app for active window check:", app]
+                debug.printTokens(debug.LEVEL_INFO, tokens, True)
+                self._script.app = app
+
         if AXObject.get_parent(cthulhu_state.activeWindow) == app:
             return True
 
@@ -299,6 +307,14 @@ class Utilities(script_utilities.Utilities):
                     setattr(self._script, attr, value)
 
         window = self.activeWindow(app)
+        if window is None:
+            tokens = [
+                "WARNING: WEB could not confirm a replacement active window; preserving",
+                cthulhu_state.activeWindow,
+            ]
+            debug.printTokens(debug.LEVEL_INFO, tokens, True)
+            return cthulhu_state.activeWindow is not None
+
         self._script.app = AXObject.get_application(window)
         tokens = ["WEB: updating script's app to", self._script.app]
         debug.printTokens(debug.LEVEL_INFO, tokens, True)
@@ -5034,7 +5050,8 @@ class Utilities(script_utilities.Utilities):
             debug.printMessage(debug.LEVEL_INFO, msg, True)
             return False
 
-        if not AXObject.is_dead(cthulhu_state.locusOfFocus):
+        if not AXObject.is_dead(cthulhu_state.locusOfFocus) \
+           and not self.isSameObject(replicant, cthulhu_state.locusOfFocus, True, True):
             tokens = ["WEB: Not event from context replicant. locusOfFocus",
                       cthulhu_state.locusOfFocus, "is not dead."]
             debug.printTokens(debug.LEVEL_INFO, tokens, True)

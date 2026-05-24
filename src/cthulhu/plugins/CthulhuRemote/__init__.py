@@ -1,0 +1,1 @@
+"""Cthulhu Remote plugin package."""

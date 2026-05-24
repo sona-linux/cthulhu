@@ -215,7 +215,7 @@ class Script(default.Script):
             self._clearSyntheticWebSelection()
             if oldContents:
                 self.speakContents(oldContents)
-                self.speakMessage(messages.TEXT_UNSELECTED, interrupt=False)
+                self.speakMessage(messages.TEXT_UNSELECTED)
             return True
 
         self.pointOfReference["syntheticWebSelection"] = {
@@ -247,7 +247,7 @@ class Script(default.Script):
 
         if deltaContents:
             self.speakContents(deltaContents)
-            self.speakMessage(message, interrupt=False)
+            self.speakMessage(message)
 
         return True
 
@@ -1083,7 +1083,7 @@ class Script(default.Script):
         """Speaks the specified contents."""
 
         utterances = self.speechGenerator.generateContents(contents, **args)
-        speech.speak(utterances)
+        speech.speak(utterances, interrupt=args.get("interrupt", False))
 
     def sayCharacter(self, obj):
         """Speaks the character at the current caret position."""
@@ -1511,7 +1511,10 @@ class Script(default.Script):
             elif AXUtilities.is_menu(parent):
                 self.utilities.setCaretContext(AXObject.get_parent(parent), -1)
             if not self._loadingDocumentContent:
-                self.presentMessage(messages.MODE_BROWSE)
+                if inputEvent is not None:
+                    self.presentMessage(messages.MODE_BROWSE, interrupt=True)
+                else:
+                    self.presentMessage(messages.MODE_BROWSE)
                 if not self._shouldSuppressBrowseModeSound(obj, inputEvent):
                     sound_theme_manager.getManager().playBrowseModeSound()
         else:
@@ -1521,7 +1524,10 @@ class Script(default.Script):
                     or inputEvent):
                 self.utilities.grabFocus(obj)
 
-            self.presentMessage(messages.MODE_FOCUS)
+            if inputEvent is not None:
+                self.presentMessage(messages.MODE_FOCUS, interrupt=True)
+            else:
+                self.presentMessage(messages.MODE_FOCUS)
             sound_theme_manager.getManager().playFocusModeSound()
         self._inFocusMode = not self._inFocusMode
         self._focusModeIsSticky = False
@@ -1873,11 +1879,15 @@ class Script(default.Script):
                 debug.printMessage(debug.LEVEL_INFO, msg, True)
                 return True
 
+        if self.utilities.shouldInterruptForLocusOfFocusChange(oldFocus, newFocus, event):
+            self.presentationInterrupt()
+
+        args["interrupt"] = False
         if contents:
             self.speakContents(contents, **args)
         else:
             utterances = self.speechGenerator.generateSpeech(newFocus, **args)
-            speech.speak(utterances)
+            speech.speak(utterances, interrupt=False)
 
         self._saveFocusedObjectInfo(newFocus)
 
@@ -2266,7 +2276,10 @@ class Script(default.Script):
                 tokens = ["WEB: Dumping cache and context: source is focus",
                           cthulhu_state.locusOfFocus]
                 debug.printTokens(debug.LEVEL_INFO, tokens, True)
-                self.utilities.dumpCache(document, preserveContext=False)
+                self.utilities.dumpCache(
+                    document,
+                    preserveContext=not AXObject.is_dead(event.source),
+                )
             elif AXObject.is_dead(cthulhu_state.locusOfFocus):
                 msg = "WEB: Dumping cache: dead focus"
                 debug.printMessage(debug.LEVEL_INFO, msg, True)
@@ -2379,7 +2392,10 @@ class Script(default.Script):
                 tokens = ["WEB: Dumping cache and context: source is focus",
                           cthulhu_state.locusOfFocus]
                 debug.printTokens(debug.LEVEL_INFO, tokens, True)
-                self.utilities.dumpCache(document, preserveContext=False)
+                self.utilities.dumpCache(
+                    document,
+                    preserveContext=not AXObject.is_dead(event.source),
+                )
             elif AXObject.is_dead(cthulhu_state.locusOfFocus):
                 msg = "WEB: Dumping cache: dead focus"
                 debug.printMessage(debug.LEVEL_INFO, msg, True)
@@ -2584,6 +2600,14 @@ class Script(default.Script):
             else:
                 msg = "WEB: Search for caret context failed"
                 debug.printMessage(debug.LEVEL_INFO, msg, True)
+                if AXUtilities.is_focusable(event.source) \
+                   and AXUtilities.is_focused(event.source) \
+                   and self.utilities.inDocumentContent(event.source):
+                    msg = "WEB: Falling back to focused event source as caret context"
+                    debug.printMessage(debug.LEVEL_INFO, msg, True)
+                    cthulhu.setLocusOfFocus(event, event.source, False)
+                    self.utilities.setCaretContext(event.source, 0)
+                    obj, offset = event.source, 0
 
         if self._lastCommandWasCaretNav:
             msg = "WEB: Event ignored: Last command was caret nav"
@@ -2648,6 +2672,44 @@ class Script(default.Script):
         self._lastCommandWasStructNav = False
         self._lastCommandWasMouseButton = True
         return False
+
+    def onDescriptionChanged(self, event):
+        """Callback for object:property-change:accessible-description events."""
+
+        if self.utilities.eventIsBrowserUINoise(event):
+            msg = "WEB: Ignoring event believed to be browser UI noise"
+            debug.printMessage(debug.LEVEL_INFO, msg, True)
+            return True
+
+        obj = event.source
+        if not self.utilities.inDocumentContent(obj):
+            return False
+
+        descriptions = self.pointOfReference.get('descriptions', {})
+        oldDescription = descriptions.get(hash(obj))
+        if oldDescription == event.any_data:
+            tokens = ["WEB: Old description (", oldDescription, ") is the same as new one"]
+            debug.printTokens(debug.LEVEL_INFO, tokens, True)
+            return True
+
+        descriptions[hash(obj)] = event.any_data
+        self.pointOfReference['descriptions'] = descriptions
+        if obj != cthulhu_state.locusOfFocus:
+            msg = "WEB: Description change is for object other than locusOfFocus"
+            debug.printMessage(debug.LEVEL_INFO, msg, True)
+            return True
+
+        if not event.any_data:
+            return True
+
+        name = AXObject.get_name(obj)
+        if self.utilities.stringsAreRedundant(name, event.any_data):
+            tokens = ["WEB: Description change is redundant with name for", obj]
+            debug.printTokens(debug.LEVEL_INFO, tokens, True)
+            return True
+
+        self.presentMessage(event.any_data)
+        return True
 
     def onNameChanged(self, event):
         """Callback for object:property-change:accessible-name events."""

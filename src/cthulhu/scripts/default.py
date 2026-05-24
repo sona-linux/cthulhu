@@ -3470,7 +3470,7 @@ class Script(script.Script):
         return True
 
     def presentMessage(self, fullMessage, briefMessage=None, voice=None, resetStyles=True,
-                       force=False, interrupt=True):
+                       force=False, interrupt=False):
         """Convenience method to speak a message and 'flash' it in braille.
 
         Arguments:
@@ -3484,6 +3484,8 @@ class Script(script.Script):
           the briefMessage should set briefMessage to an empty string.
         - voice: The voice to use when speaking this message. By default, the
           "system" voice will be used.
+        - interrupt: If True, any current speech should be interrupted
+          prior to speaking the new text. The default queues the message.
         """
 
         if not fullMessage:
@@ -3959,7 +3961,7 @@ class Script(script.Script):
         voice = self.speechGenerator.voice(string=character)
         speech.speakCharacter(character, voice)
 
-    def speakMessage(self, string, voice=None, interrupt=True, resetStyles=True, force=False):
+    def speakMessage(self, string, voice=None, interrupt=False, resetStyles=True, force=False):
         """Method to speak a single string. Scripts should use this
         method rather than calling speech.speak directly.
 
@@ -3967,7 +3969,7 @@ class Script(script.Script):
         - voice: The voice to use. By default, the "system" voice will
           be used.
         - interrupt: If True, any current speech should be interrupted
-          prior to speaking the new text.
+          prior to speaking the new text. The default queues the message.
         """
 
         if not cthulhu.cthulhuApp.settingsManager.getSetting('enableSpeech') \
