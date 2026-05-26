@@ -25,6 +25,14 @@ This package requires the following packages, all available from SlackBuilds.org
 - libwnck3
 - python3-atspi
 - python3-cairo
+- python3-dasbus
 - python3-gobject
+- python3-pluggy
+- python3-pywayland
 - python3-setproctitle
+- python3-tomlkit
 - speech-dispatcher
+
+BUILD DEPENDENCIES:
+- meson
+- ninja

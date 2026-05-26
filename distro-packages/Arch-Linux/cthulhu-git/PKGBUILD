@@ -2,7 +2,7 @@
 
 pkgname=cthulhu-git
 _pkgname=cthulhu
-pkgver=2026.05.14.r396.ge2f9a7c
+pkgver=2026.05.25.r407.gc39f231
 pkgrel=1
 pkgdesc="Desktop-agnostic screen reader with plugin system, forked from Orca"
 url="https://git.stormux.org/storm/cthulhu"

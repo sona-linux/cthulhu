@@ -30,7 +30,8 @@ __license__   = "LGPL"
 
 # $CTHULHU_VERSION
 #
-version = f"Cthulhu screen reader version {cthulhuVersion.version}-{cthulhuVersion.codeName}"
+versionSuffix = f"-{cthulhuVersion.codeName}" if cthulhuVersion.codeName else ""
+version = f"Cthulhu screen reader version {cthulhuVersion.version}{versionSuffix}"
 
 # The revision if built from git; otherwise an empty string
 #

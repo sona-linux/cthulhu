@@ -35,7 +35,8 @@ class DisplayVersion(Plugin):
 
     def _get_version_string(self):
         """Generate the full version string with AT-SPI and session information."""
-        msg = f'Cthulhu screen reader version {cthulhuVersion.version}-{cthulhuVersion.codeName}'
+        version_suffix = f'-{cthulhuVersion.codeName}' if cthulhuVersion.codeName else ''
+        msg = f'Cthulhu screen reader version {cthulhuVersion.version}{version_suffix}'
         if cthulhu_platform.revision:
             msg += f' revision {cthulhu_platform.revision}'
 
