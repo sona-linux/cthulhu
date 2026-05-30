@@ -300,19 +300,21 @@ class SpeechServer(speechserver.SpeechServer):
         return voiceInfo.sampleRate if voiceInfo else None
 
     def _mapRate(self, acssRate):
-        """Map ACSS rate (0-99) to Piper length_scale.
+        """Map ACSS rate (0-100) to Piper length_scale.
 
         ACSS rate 50 (default) = length_scale 1.0
         Higher ACSS rate = lower length_scale (faster)
         Lower ACSS rate = higher length_scale (slower)
 
         Arguments:
-        - acssRate: Rate value from 0-99
+        - acssRate: Rate value from 0-100
         """
         rate = acssRate if acssRate is not None else 50
-        rate = max(0, min(99, rate))
-        lengthScale = 2.0 - (rate / 99.0) * 1.5
-        return max(0.5, min(2.0, lengthScale))
+        rate = max(0.0, min(100.0, float(rate)))
+        if rate <= 50.0:
+            return 2.0 - (rate / 50.0)
+
+        return 1.0 - ((rate - 50.0) / 50.0) * 0.75
 
     def _mapPitch(self, acssPitch):
         """Map ACSS pitch (0-9) to pitch adjustment factor.
@@ -614,7 +616,7 @@ class SpeechServer(speechserver.SpeechServer):
             rate = acss[ACSS.RATE]
         except KeyError:
             rate = 50
-        acss[ACSS.RATE] = max(0, min(99, rate + delta))
+        acss[ACSS.RATE] = max(0, min(100, rate + delta))
         msg = f"PIPER: Rate set to {acss[ACSS.RATE]}"
         debug.printMessage(debug.LEVEL_INFO, msg, True)
         self.speak(

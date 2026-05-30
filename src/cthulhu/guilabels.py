@@ -870,6 +870,19 @@ SPEECH_DISPATCHER = _("Speech Dispatcher")
 # Translators: This label refers to the Piper neural text-to-speech system.
 # (https://github.com/rhasspy/piper)
 PIPER_TTS = _("Piper Neural TTS")
+# Translators: This label refers to external hardware serial speech synthesizers.
+HARDWARE_SPEECH = _("Hardware Speech Synthesizer")
+# Translators: This label refers to the LiteTalk hardware speech synthesizer.
+HARDWARE_LITETALK = _("LiteTalk")
+# Translators: This label refers to the DoubleTalk LT hardware speech synthesizer.
+HARDWARE_DOUBLETALK = _("DoubleTalk LT")
+# Translators: This label refers to the TripleTalk hardware speech synthesizer.
+HARDWARE_TRIPLETALK = _("TripleTalk")
+# Translators: This label refers to the Dectalk hardware synthesizer.
+HARDWARE_DECTALK = _("Dectalk")
+# Translators: This is the label for the combo box that lets the user choose
+# the serial device used by a hardware speech synthesizer.
+HARDWARE_SERIAL_DEVICE = _("Serial _device:")
 
 # Translators: This is a label for a group of options related to Cthulhu's behavior
 # when presenting an application's spell check dialog.

@@ -168,6 +168,9 @@ class CthulhuSetupGUI(cthulhu_gtkbuilder.GtkBuilderWrapper):
         self.speechFamiliesChoice = None
         self.speechFamiliesChoices = None
         self.speechFamiliesModel = None
+        self.hardwareDeviceChoice = None
+        self.hardwareDeviceChoices = None
+        self.hardwareDeviceModel = None
         self.speechLanguagesChoice = None
         self.speechLanguagesChoices = None
         self.speechLanguagesModel = None
@@ -405,6 +408,11 @@ class CthulhuSetupGUI(cthulhu_gtkbuilder.GtkBuilderWrapper):
                         self._initComboBox(self.get_widget("speechLanguages"))
         self.speechFamiliesModel = \
                         self._initComboBox(self.get_widget("speechFamilies"))
+        try:
+            self.hardwareDeviceModel = \
+                            self._initComboBox(self.get_widget("hardwareDeviceCombo"))
+        except AttributeError:
+            self.hardwareDeviceModel = None
         self.echoSpeechServersModel = \
                         self._initComboBox(self.get_widget("echoSpeechServers"))
         self.echoSpeechFamiliesModel = \
@@ -1703,6 +1711,8 @@ class CthulhuSetupGUI(cthulhu_gtkbuilder.GtkBuilderWrapper):
         #
         self.initializingSpeech = True
         self._setupSpeechSystems(factories)
+        self._setupHardwareDevice()
+        self._updateHardwareDeviceVisibility()
         self.initializingSpeech = False
 
     def _getSpeechDispatcherFactory(self):
@@ -3847,6 +3857,118 @@ print(json.dumps(result))
         self.prefsDict["onlySpeakDisplayedText"] = enable
         self.get_widget("contextOptionsGrid").set_sensitive(not enable)
 
+
+    def _scanSerialDevices(self):
+        """Scan for available serial devices and return a list of paths."""
+        import glob
+        devices = []
+        patterns = [
+            "/dev/ttyUSB*",
+            "/dev/ttyACM*",
+            "/dev/ttyS*",
+            "/dev/ttyAMA*",
+            "/dev/rfcomm*",
+            "/dev/serial/by-id/*",
+        ]
+        for pattern in patterns:
+            devices.extend(glob.glob(pattern))
+        devices = sorted(set(devices))
+        return devices
+
+    def _setupHardwareDevice(self):
+        """Sets up the hardware device combo box with available serial ports.
+
+        Populates the combo with scanned serial devices and restores the
+        previously saved selection if still available.
+        """
+        if self.hardwareDeviceModel is None:
+            return
+        combobox = self.get_widget("hardwareDeviceCombo")
+        combobox.set_model(None)
+        self.hardwareDeviceModel.clear()
+        self.hardwareDeviceChoices = []
+
+        devices = self._scanSerialDevices()
+        saved_device = self.prefsDict.get("hardwareSpeechDevice",
+                                           settings.hardwareSpeechDevice)
+
+        # Always include a "(none)" option so the user can clear the device
+        self.hardwareDeviceChoices.append("")
+        self.hardwareDeviceModel.append((0, "(none)"))
+        i = 1
+        for device in devices:
+            self.hardwareDeviceChoices.append(device)
+            self.hardwareDeviceModel.append((i, device))
+            i += 1
+
+        # If the saved device is not in the scanned list but is non-empty,
+        # append it so the user still sees their configured device.
+        if saved_device and saved_device not in devices:
+            self.hardwareDeviceChoices.append(saved_device)
+            self.hardwareDeviceModel.append((i, saved_device))
+            i += 1
+
+        combobox.set_model(self.hardwareDeviceModel)
+        self._setHardwareDeviceChoice(saved_device)
+
+    def _setHardwareDeviceChoice(self, device_name):
+        """Set the active item in the hardware device combo box.
+
+        Arguments:
+        - device_name: the device path to select.
+        """
+        if not self.hardwareDeviceChoices:
+            self.hardwareDeviceChoice = None
+            return
+
+        for i, choice in enumerate(self.hardwareDeviceChoices):
+            if choice == device_name:
+                self.get_widget("hardwareDeviceCombo").set_active(i)
+                self.hardwareDeviceChoice = choice
+                return
+
+        self.get_widget("hardwareDeviceCombo").set_active(0)
+        self.hardwareDeviceChoice = self.hardwareDeviceChoices[0]
+
+    def _updateHardwareDeviceVisibility(self):
+        """Show or hide the hardware device combo based on speech system.
+
+        The hardware device selector is only visible when the hardware
+        speech synthesizer factory is active.
+        """
+        if self.hardwareDeviceModel is None:
+            return
+        is_hardware = False
+        if self.speechSystemsChoice:
+            try:
+                is_hardware = (
+                    self.speechSystemsChoice.__name__ == "hardwarefactory"
+                )
+            except Exception:
+                pass
+
+        self.get_widget("hardwareDeviceLabel").set_visible(is_hardware)
+        self.get_widget("hardwareDeviceCombo").set_visible(is_hardware)
+
+    def hardwareDeviceChanged(self, widget):
+        """Signal handler for the hardware device combo box changed signal.
+
+        Arguments:
+        - widget: the component that generated the signal.
+        """
+        if self.initializingSpeech:
+            return
+
+        selected_index = widget.get_active()
+        if selected_index >= 0 and selected_index < len(self.hardwareDeviceChoices):
+            self.hardwareDeviceChoice = self.hardwareDeviceChoices[selected_index]
+        else:
+            self.hardwareDeviceChoice = None
+
+        # Update runtime settings so the factory sees the new device
+        if self.hardwareDeviceChoice is not None:
+            settings.hardwareSpeechDevice = self.hardwareDeviceChoice
+
     def speechSystemsChanged(self, widget):
         """Signal handler for the "changed" signal for the speechSystems
            GtkComboBox widget. The user has selected a different speech
@@ -3866,6 +3988,7 @@ print(json.dumps(result))
         self._setupSpeechServers()
         self._setupEchoSpeechServers()
         self._setEchoVoiceItems()
+        self._updateHardwareDeviceVisibility()
 
     def speechServersChanged(self, widget):
         """Signal handler for the "changed" signal for the speechServers
@@ -4926,6 +5049,16 @@ print(json.dumps(result))
         if self.speechSystemsChoice:
             self.prefsDict["speechServerFactory"] = \
                 self.speechSystemsChoice.__name__
+
+        # Save hardware speech device setting when hardware factory is active
+        if self.speechSystemsChoice and \
+           self.speechSystemsChoice.__name__ == "hardwarefactory":
+            if self.hardwareDeviceChoice is not None:
+                self.prefsDict["hardwareSpeechDevice"] = self.hardwareDeviceChoice
+            else:
+                self.prefsDict["hardwareSpeechDevice"] = ""
+        else:
+            self.prefsDict["hardwareSpeechDevice"] = settings.hardwareSpeechDevice
 
         speechServerChoice = self._getSpeechServerChoiceForSave()
         if speechServerChoice:

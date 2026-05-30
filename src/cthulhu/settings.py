@@ -42,6 +42,8 @@ userCustomizableSettings = [
     "onlySpeakDisplayedText",
     "speechServerFactory",
     "speechServerInfo",
+    "hardwareSpeechDevice",
+    "hardwareSpeechBaudRate",
     "voices",
     "speechVerbosityLevel",
     "readFullRowInGUITable",
@@ -265,9 +267,11 @@ activeProfile   = ['Default', 'default']
 profile         = ['Default', 'default']
 
 # Speech
-speechFactoryModules         = ["speechdispatcherfactory", "piperfactory"]
+speechFactoryModules         = ["speechdispatcherfactory", "piperfactory", "hardwarefactory"]
 speechServerFactory          = "speechdispatcherfactory"
 speechServerInfo             = None # None means let the factory decide.
+hardwareSpeechDevice         = ""
+hardwareSpeechBaudRate       = 9600
 enableSpeech                 = True
 silenceSpeech                = False
 enableTutorialMessages       = False

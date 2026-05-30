@@ -101,6 +101,7 @@ cthulhu_python_sources = files([
   'speech.py',
   'spellcheck.py',
   'speechdispatcherfactory.py',
+  'hardwarefactory.py',
   'speech_generator.py',
   'speechserver.py',
   'piperfactory.py',
