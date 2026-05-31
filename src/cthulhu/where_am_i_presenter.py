@@ -33,6 +33,7 @@ __copyright__ = "Copyright (c) 2005-2008 Sun Microsystems Inc." \
 __license__   = "LGPL"
 
 from . import cmdnames
+from . import cthulhu
 from . import debug
 from . import input_event
 from . import keybindings
@@ -319,9 +320,32 @@ class WhereAmIPresenter:
             return True
 
         title = script.speechGenerator.generateTitle(obj)
+        fallbackTitle = self._get_fallback_title(title)
+        if fallbackTitle:
+            script.presentMessage(fallbackTitle)
+            return True
+
         for (string, voice) in title:
             script.presentMessage(string, voice=voice)
         return True
+
+    @staticmethod
+    def _get_fallback_title(generatedTitle):
+        """Returns a non-AT-SPI title when the active title reader can provide one."""
+
+        try:
+            reader = cthulhu.getManager().getDynamicApiManager().getAPI("WindowTitleReader")
+        except Exception:
+            return ""
+
+        if reader is None:
+            return ""
+
+        atspiTitle = " ".join(
+            str(item[0]) for item in generatedTitle
+            if isinstance(item, (list, tuple)) and item
+        )
+        return reader.get_fallback_title(atspiTitle)
 
     def _present_default_button(self, script, event=None, dialog=None, error_messages=True):
         """Presents the default button of the current dialog."""
