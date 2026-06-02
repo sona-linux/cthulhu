@@ -57,9 +57,9 @@ toolkit, OpenOffice/LibreOffice, Gecko, WebKitGtk, and KDE Qt toolkit.
 - **Preserves exit key**: Only sleep toggle remains active
 
 ### Self-Voicing
-- **Unix socket interface**: Direct speech output via `/tmp/cthulhu.sock`
+- **Unix socket interface**: Direct speech output via `${XDG_RUNTIME_DIR}/cthulhu.sock`
 - **External integration**: Other applications can speak through Cthulhu
-- **Simple protocol**: `echo "text" | socat - UNIX-CLIENT:/tmp/cthulhu.sock`
+- **Simple protocol**: `echo "text" | socat - UNIX-CLIENT:"${XDG_RUNTIME_DIR}/cthulhu.sock"`
 
 ## D-Bus Remote Controller
 
@@ -275,9 +275,9 @@ Cthulhu offers a mechanism through which messages may be spoken directly by the 
 
 ```bash
 # Speak hello world.
-echo "Hello world." | socat - UNIX-CLIENT:/tmp/cthulhu.sock
+echo "Hello world." | socat - UNIX-CLIENT:"${XDG_RUNTIME_DIR}/cthulhu.sock"
 # Speak Hello world without interrupting the previous speech.
-echo "<!#APPEND#!>Hello world." | socat - UNIX-CLIENT:/tmp/cthulhu.sock
-# Make hello world persistant in Braille.
-echo "Hello world.<#APPEND#>" | socat - UNIX-CLIENT:/tmp/cthulhu.sock
+echo "<#APPEND#>Hello world." | socat - UNIX-CLIENT:"${XDG_RUNTIME_DIR}/cthulhu.sock"
+# Make hello world persistent in Braille.
+echo "Hello world.<#PERSISTENT#>" | socat - UNIX-CLIENT:"${XDG_RUNTIME_DIR}/cthulhu.sock"
 ```
