@@ -26,6 +26,7 @@ import select
 import logging
 import threading
 from threading import Thread, Lock
+from typing import Optional
 from cthulhu.plugin import Plugin, cthulhu_hookimpl
 
 logger = logging.getLogger(__name__)
@@ -33,6 +34,13 @@ logger = logging.getLogger(__name__)
 # Special codes for message handling
 APPEND_CODE = '<#APPEND#>'
 PERSISTENT_CODE = '<#PERSISTENT#>'
+
+def _get_socket_file() -> Optional[str]:
+    runtimeDir = os.environ.get('XDG_RUNTIME_DIR')
+    if not runtimeDir:
+        return None
+
+    return os.path.join(runtimeDir, 'cthulhu.sock')
 
 class SelfVoice(Plugin):
     """Plugin that provides a socket interface for external applications to send text to Cthulhu."""
@@ -115,10 +123,11 @@ class SelfVoice(Plugin):
     
     def voiceWorker(self):
         """Worker thread that listens on a socket for messages to speak."""
-        socketFile = '/tmp/cthulhu.sock'
-        # For testing purposes
-        # socketFile = '/tmp/cthulhu-plugin.sock'
-        
+        socketFile = _get_socket_file()
+        if not socketFile:
+            logger.error("XDG_RUNTIME_DIR is not set; Self Voice plugin cannot create its socket")
+            return
+
         # Clean up any existing socket file
         if os.path.exists(socketFile):
             try:
