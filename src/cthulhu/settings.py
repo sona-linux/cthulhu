@@ -497,7 +497,6 @@ presentLiveRegionFromInactiveTab = False
 
 # Plugins
 activePlugins = [
-    'PluginManager',
     'ByeCthulhu',
     'Clipboard',
     'HelloCthulhu',

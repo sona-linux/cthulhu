@@ -1758,7 +1758,8 @@ class Script(default.Script):
         if not document:
             msg = "WEB: Locus of focus changed to non-document obj"
             self._madeFindAnnouncement = False
-            self._inFocusMode = False
+            if not self._focusModeIsSticky:
+                self._inFocusMode = False
             self._setNavigationSuspended(True, "focus left document content")
             debug.printMessage(debug.LEVEL_INFO, msg, True)
             oldDocument = self.utilities.getTopLevelDocumentForObject(oldFocus)
@@ -1778,6 +1779,19 @@ class Script(default.Script):
         # Focus is in document content - unsuspend navigation if it was suspended
         if self._navSuspended:
             self._setNavigationSuspended(False, "focus entered document content")
+
+        if self._focusModeIsSticky and not self._inFocusMode:
+            msg = "WEB: Restoring sticky focus mode after returning to document content"
+            debug.printMessage(debug.LEVEL_INFO, msg, True)
+            self._inFocusMode = True
+            self.presentMessage(messages.MODE_FOCUS_IS_STICKY)
+            self.refreshKeyGrabs()
+        elif self._browseModeIsSticky and self._inFocusMode:
+            msg = "WEB: Restoring sticky browse mode after returning to document content"
+            debug.printMessage(debug.LEVEL_INFO, msg, True)
+            self._inFocusMode = False
+            self.presentMessage(messages.MODE_BROWSE_IS_STICKY)
+            self.refreshKeyGrabs()
 
         if self.flatReviewPresenter.is_active():
             self.flatReviewPresenter.quit()
@@ -2551,6 +2565,7 @@ class Script(default.Script):
             if self._browseModeIsSticky:
                 msg = "WEB: Web app descendant claimed focus, but browse mode is sticky"
                 debug.printMessage(debug.LEVEL_INFO, msg, True)
+                return True
             elif AXUtilities.is_tool_tip(event.source) \
               and AXObject.find_ancestor(cthulhu_state.locusOfFocus, lambda x: x == event.source):
                 msg = "WEB: Event believed to be side effect of tooltip navigation."

@@ -36,6 +36,10 @@ LEGACY_PLUGIN_NAME_ALIASES: Dict[str, str] = {
     "ocrdesktop": "OCR",
 }
 
+OBSOLETE_PLUGIN_NAMES = {
+    "pluginmanager",
+}
+
 LEGACY_PLUGIN_DIR_ALIASES: Dict[str, str] = {
     "OCRDesktop": "OCR",
 }
@@ -721,6 +725,9 @@ class PluginSystemManager:
             if not name:
                 continue
             name_lower = name.lower()
+            if name_lower in OBSOLETE_PLUGIN_NAMES:
+                logger.info(f"Dropping obsolete plugin name {name}")
+                continue
             alias = LEGACY_PLUGIN_NAME_ALIASES.get(name_lower)
             if alias:
                 logger.info(f"Mapping legacy plugin name {name} to {alias}")

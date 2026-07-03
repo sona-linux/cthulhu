@@ -164,6 +164,16 @@ class Script(Chromium.Script):
 
         super().onTextInserted(event)
 
+    def onCaretMoved(self, event):
+        """Callback for object:text-caret-moved accessibility events."""
+
+        if self._isSteamLoadingSpinnerCaretEvent(event):
+            msg = "STEAM: Ignoring caret event from transient loading spinner"
+            debug.printMessage(debug.LEVEL_INFO, msg, True)
+            return True
+
+        return super().onCaretMoved(event)
+
     def onSelectionChanged(self, event):
         """Callback for object:selection-changed accessibility events."""
 
@@ -192,6 +202,34 @@ class Script(Chromium.Script):
         msg = "STEAM: Skipping generic web cache dump for virtualized list churn near focus"
         debug.printMessage(debug.LEVEL_INFO, msg, True)
         return True
+
+    def _isSteamLoadingSpinnerCaretEvent(self, event) -> bool:
+        if not (event and event.type.startswith("object:text-caret-moved")):
+            return False
+
+        source = getattr(event, "source", None)
+        if not source or not self.utilities.inDocumentContent(source):
+            return False
+
+        if AXObject.get_name(source):
+            return False
+
+        try:
+            children = list(AXObject.iter_children(source))
+        except Exception:
+            return False
+
+        if not children:
+            return False
+
+        for child in children:
+            if not AXUtilities.is_image_or_canvas(child):
+                continue
+            name = AXObject.get_name(child) or ""
+            if name.strip().casefold() == "steam spinner":
+                return True
+
+        return False
 
     def _trySteamButtonActivation(self, keyboardEvent) -> bool:
         if keyboardEvent.event_string not in ["Return", "KP_Enter"]:

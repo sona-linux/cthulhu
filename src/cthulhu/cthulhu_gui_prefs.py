@@ -619,7 +619,7 @@ class CthulhuSetupGUI(cthulhu_gtkbuilder.GtkBuilderWrapper):
             for plugin_info in sorted(plugin_infos, key=lambda item: (item.get_name() or item.get_module_name()).lower()):
                 plugin_name = plugin_info.get_module_name()
                 canonical_name = plugin_info.get_canonical_name()
-                if plugin_info.hidden or canonical_name == "PluginManager":
+                if plugin_info.hidden:
                     continue
 
                 self._plugin_canonical_map[plugin_name] = canonical_name
@@ -3911,6 +3911,11 @@ print(json.dumps(result))
         combobox.set_model(self.hardwareDeviceModel)
         self._setHardwareDeviceChoice(saved_device)
 
+    @staticmethod
+    def _isHardwareSpeechFactory(factory):
+        moduleName = getattr(factory, "__name__", "")
+        return moduleName.split(".")[-1] == "hardwarefactory"
+
     def _setHardwareDeviceChoice(self, device_name):
         """Set the active item in the hardware device combo box.
 
@@ -3941,9 +3946,7 @@ print(json.dumps(result))
         is_hardware = False
         if self.speechSystemsChoice:
             try:
-                is_hardware = (
-                    self.speechSystemsChoice.__name__ == "hardwarefactory"
-                )
+                is_hardware = self._isHardwareSpeechFactory(self.speechSystemsChoice)
             except Exception:
                 pass
 
@@ -5052,7 +5055,7 @@ print(json.dumps(result))
 
         # Save hardware speech device setting when hardware factory is active
         if self.speechSystemsChoice and \
-           self.speechSystemsChoice.__name__ == "hardwarefactory":
+           self._isHardwareSpeechFactory(self.speechSystemsChoice):
             if self.hardwareDeviceChoice is not None:
                 self.prefsDict["hardwareSpeechDevice"] = self.hardwareDeviceChoice
             else:
