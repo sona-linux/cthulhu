@@ -165,6 +165,8 @@ class SpeechServer(speechserver.SpeechServer):
             SpeechServer._active_servers[serverId] = self
 
         self._lastKeyEchoTime = None
+        self._say_all_generation = 0
+        self._cancelled_say_all_generation = None
 
     def _init(self):
         self._client = client = speechd.SSIPClient('Cthulhu', component=self._id)
@@ -489,22 +491,42 @@ class SpeechServer(speechserver.SpeechServer):
         self._debug_sd_values(f"Speaking '{ssml}' ")
         self._send_command(self._client.speak, ssml, **kwargs)
 
-    def _say_all(self, iterator, cthulhu_callback):
+    def _say_all(self, iterator, cthulhu_callback, generation):
         """Process another sayAll chunk.
 
         Called by the gidle thread.
 
         """
+        if generation != self._say_all_generation:
+            return False
+
+        if generation == self._cancelled_say_all_generation:
+            return False
+
         try:
             context, acss = next(iterator)
         except StopIteration:
             pass
         else:
+            def dispatch_callback(context_copy, progress_type, allow_interrupted=False):
+                if not allow_interrupted and generation != self._say_all_generation:
+                    return False
+                cthulhu_callback(context_copy, progress_type)
+                return False
+
             def callback(callbackType, index_mark=None):
                 # This callback is called in Speech Dispatcher listener thread.
                 # No subsequent Speech Dispatcher interaction is allowed here,
                 # so we pass the calls to the gidle thread.
                 t = self._CALLBACK_TYPE_MAP[callbackType]
+                if generation != self._say_all_generation:
+                    return
+                if generation == self._cancelled_say_all_generation:
+                    if t == speechserver.SayAllContext.INTERRUPTED:
+                        self._say_all_generation += 1
+                        self._cancelled_say_all_generation = None
+                        GLib.idle_add(dispatch_callback, context.copy(), t, True)
+                    return
                 if t == speechserver.SayAllContext.PROGRESS:
                     if index_mark:
                         index = index_mark.split(':')
@@ -524,14 +546,15 @@ class SpeechServer(speechserver.SpeechServer):
                 elif t == speechserver.SayAllContext.COMPLETED:
                     context.currentOffset = context.endOffset
                     context.currentEndOffset = None
-                GLib.idle_add(cthulhu_callback, context.copy(), t)
+                GLib.idle_add(dispatch_callback, context.copy(), t)
                 if t == speechserver.SayAllContext.COMPLETED:
-                    GLib.idle_add(self._say_all, iterator, cthulhu_callback)
+                    GLib.idle_add(self._say_all, iterator, cthulhu_callback, generation)
             self._speak(context.utterance, acss, callback=callback,
                         event_types=list(self._CALLBACK_TYPE_MAP.keys()))
         return False # to indicate, that we don't want to be called again.
 
     def _cancel(self):
+        self._cancelled_say_all_generation = self._say_all_generation
         self._send_command(self._client.cancel)
 
     def _change_default_speech_rate(self, step, decrease=False):
@@ -657,7 +680,14 @@ class SpeechServer(speechserver.SpeechServer):
             self._speak(text, acss)
 
     def sayAll(self, utteranceIterator, progressCallback):
-        GLib.idle_add(self._say_all, utteranceIterator, progressCallback)
+        self._say_all_generation += 1
+        self._cancelled_say_all_generation = None
+        GLib.idle_add(
+            self._say_all,
+            utteranceIterator,
+            progressCallback,
+            self._say_all_generation,
+        )
 
     def speakCharacter(self, character, acss=None):
         self._apply_acss(acss)

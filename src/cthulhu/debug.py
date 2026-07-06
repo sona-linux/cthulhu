@@ -37,13 +37,15 @@ __copyright__ = "Copyright (c) 2005-2008 Sun Microsystems Inc."
 __license__   = "LGPL"
 
 import inspect
+from contextlib import contextmanager
 import traceback
 import os
 import re
 import subprocess
 import sys
+import time
 import types
-from typing import Any, Optional, TextIO, Pattern, TYPE_CHECKING
+from typing import Any, Generator, Optional, TextIO, Pattern, TYPE_CHECKING
 from datetime import datetime
 
 import gi
@@ -148,6 +150,13 @@ eventDebugFilter: Optional[Pattern[str]] = None
 # bogging down event handling.
 #
 debugEventQueue: bool = False
+
+# Startup timing is intentionally separate from normal event tracing. When
+# explicitly enabled, it can print concise phase timings without turning on the
+# full debug stream.
+startupTimingEnabled: bool = False
+_startupTimingStartTime: Optional[float] = None
+_startupTimingLastTime: Optional[float] = None
 
 # What module(s) should be traced if traceit is being used. By default
 # we'll just attend to ourself. (And by default, we will not enable
@@ -281,6 +290,70 @@ def print_log_tokens(level: int, prefix: str, tokens: list[Any], reason: Optiona
                      timestamp: bool = False, stack: bool = False) -> None:
     text = format_log_message(prefix, _format_tokens(tokens), reason)
     printMessage(level, text, timestamp, stack)
+
+def reset_startup_timing() -> None:
+    """Reset the startup timing baseline."""
+
+    global _startupTimingStartTime
+    global _startupTimingLastTime
+
+    now = time.monotonic()
+    _startupTimingStartTime = now
+    _startupTimingLastTime = now
+
+def set_startup_timing_enabled(enabled: bool = True) -> None:
+    """Enable or disable concise startup phase timing output."""
+
+    global startupTimingEnabled
+
+    startupTimingEnabled = enabled
+    if enabled and _startupTimingStartTime is None:
+        reset_startup_timing()
+
+def is_startup_timing_enabled() -> bool:
+    """Returns True when startup timing output should be emitted."""
+
+    return startupTimingEnabled or debugLevel <= LEVEL_INFO
+
+def _startup_timing_level() -> int:
+    if debugLevel <= LEVEL_INFO:
+        return LEVEL_INFO
+    return LEVEL_SEVERE
+
+def print_startup_timing(phase: str) -> None:
+    """Print elapsed startup timing for a named phase."""
+
+    global _startupTimingStartTime
+    global _startupTimingLastTime
+
+    if not is_startup_timing_enabled():
+        return
+
+    now = time.monotonic()
+    if _startupTimingStartTime is None or _startupTimingLastTime is None:
+        _startupTimingStartTime = now
+        _startupTimingLastTime = now
+
+    delta = now - _startupTimingLastTime
+    total = now - _startupTimingStartTime
+    _startupTimingLastTime = now
+
+    text = f"STARTUP TIMING: {phase}: +{delta:.3f}s, total {total:.3f}s"
+    printMessage(_startup_timing_level(), text, True)
+
+@contextmanager
+def startup_timing(phase: str) -> Generator[None, None, None]:
+    """Context manager for timing a startup phase."""
+
+    if not is_startup_timing_enabled():
+        yield
+        return
+
+    print_startup_timing(f"{phase} start")
+    try:
+        yield
+    finally:
+        print_startup_timing(f"{phase} end")
 
 def printTokens(level: int, tokens: list[Any], timestamp: bool = False, stack: bool = False) -> None:
     if level < debugLevel:

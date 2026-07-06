@@ -545,31 +545,40 @@ class SpeechServer(speechserver.SpeechServer):
         - utteranceIterator: Iterator yielding [SayAllContext, acss] tuples
         - progressCallback: Called with progress updates
         """
-        GLib.idle_add(self._sayAllWorker, utteranceIterator, progressCallback)
+        with self._lock:
+            self._stopEvent.clear()
+            self._speakGeneration += 1
+            generation = self._speakGeneration
+        GLib.idle_add(self._sayAllWorker, utteranceIterator, progressCallback, generation)
 
-    def _sayAllWorker(self, iterator, callback):
+    def _sayAllWorker(self, iterator, callback, generation):
         """Process one utterance at a time (called via GLib.idle_add).
 
         Arguments:
         - iterator: Utterance iterator
         - callback: Progress callback
         """
+        with self._lock:
+            if self._stopEvent.is_set() or generation != self._speakGeneration:
+                return False
+
         try:
             context, acss = next(iterator)
         except StopIteration:
             return False
 
         def onComplete():
+            with self._lock:
+                if self._stopEvent.is_set() or generation != self._speakGeneration:
+                    return False
             context.currentOffset = context.endOffset
             callback(context.copy(), speechserver.SayAllContext.COMPLETED)
-            GLib.idle_add(self._sayAllWorker, iterator, callback)
+            GLib.idle_add(self._sayAllWorker, iterator, callback, generation)
+            return False
 
         context.currentOffset = context.startOffset
         callback(context.copy(), speechserver.SayAllContext.PROGRESS)
 
-        with self._lock:
-            self._stopEvent.clear()
-            generation = self._speakGeneration
         self._currentFuture = self._executor.submit(
             self._synthesizeAndPlay, context.utterance, acss, onComplete, generation
         )

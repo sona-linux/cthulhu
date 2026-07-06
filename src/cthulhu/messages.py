@@ -293,6 +293,11 @@ CLI_HELP = _("Show this help message and exit")
 # start with 'debug' and end with '.out', regardless of the locale.).
 CLI_ENABLE_DEBUG = _("Send debug output to debug-YYYY-MM-DD-HH:MM:SS.out")
 
+# Translators: This is the description of command line option '--debug-startup'
+# which causes Cthulhu to print concise startup timing information without
+# enabling the full debug output stream.
+CLI_ENABLE_STARTUP_DEBUG = _("Send concise startup timing output")
+
 # Translators: This is the description of command line option '--debug-file'
 # which allows the user to override the default date-based name of the debugging
 # output file.

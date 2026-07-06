@@ -196,6 +196,8 @@ class Parser(argparse.ArgumentParser):
             help=messages.CLI_DEBUG_FILE, metavar=messages.CLI_DEBUG_FILE_NAME)
         self.add_argument(
             "--debug", action="store_true", help=messages.CLI_ENABLE_DEBUG)
+        self.add_argument(
+            "--debug-startup", action="store_true", help=messages.CLI_ENABLE_STARTUP_DEBUG)
 
         self._optionals.title = messages.CLI_OPTIONAL_ARGUMENTS
 
@@ -323,6 +325,8 @@ def cleanup(sigval):
         time.sleep(0.5)
 
 def main():
+    debug.reset_startup_timing()
+
     setProcessName('cthulhu')
 
     parser = Parser()
@@ -333,16 +337,26 @@ def main():
         debug.eventDebugLevel = debug.LEVEL_OFF
         debug.debugFile = open(args.debug_file, 'w')
 
+    debug.set_startup_timing_enabled(args.debug or args.debug_startup)
+    debug.print_startup_timing("launcher main start")
+
     if args.replace:
-        cleanup(signal.SIGKILL)
+        with debug.startup_timing("replace cleanup"):
+            cleanup(signal.SIGKILL)
 
     settingsDict = getattr(args, 'settings', {})
 
-    if not inGraphicalDesktop():
+    with debug.startup_timing("graphical desktop check"):
+        graphicalDesktop = inGraphicalDesktop()
+    if not graphicalDesktop:
         print(messages.CLI_NO_DESKTOP_ERROR)
         return 1
 
-    sessionType = getSessionType()
+    with debug.startup_timing("session check"):
+        sessionType = getSessionType()
+        xServerVendor = None
+        if sessionType == "x11":
+            xServerVendor = getXServerVendor()
     sessionDetails = []
     xdgSessionType = os.environ.get("XDG_SESSION_TYPE")
     if xdgSessionType:
@@ -355,9 +369,8 @@ def main():
         display = os.environ.get("DISPLAY")
         if display:
             sessionDetails.append(f"DISPLAY={display}")
-        vendor = getXServerVendor()
-        if vendor:
-            sessionDetails.append(f"X server vendor={vendor}")
+        if xServerVendor:
+            sessionDetails.append(f"X server vendor={xServerVendor}")
 
     if sessionDetails:
         msg = f"INFO: Session: {sessionType} ({', '.join(sessionDetails)})"
@@ -367,7 +380,9 @@ def main():
 
     debug.printMessage(debug.LEVEL_INFO, "INFO: Preparing to launch.", True)
 
+    debug.print_startup_timing("cthulhu import start")
     from cthulhu import cthulhu
+    debug.print_startup_timing("cthulhu import complete")
     manager = cthulhu.cthulhuApp.settingsManager
 
     if not manager:
@@ -375,25 +390,32 @@ def main():
         return 1
 
     debug.printMessage(debug.LEVEL_INFO, "INFO: About to activate settings manager.", True)
-    manager.activate(args.user_prefs, settingsDict)
+    with debug.startup_timing("settings manager launcher activation"):
+        manager.activate(args.user_prefs, settingsDict)
     sys.path.insert(0, manager.getPrefsDir())
 
     if args.profile:
-        try:
-            manager.setProfile(args.profile)
-        except Exception:
-            print(messages.CLI_LOAD_PROFILE_ERROR % args.profile)
-            manager.setProfile()
+        with debug.startup_timing("profile selection"):
+            try:
+                manager.setProfile(args.profile)
+            except Exception:
+                print(messages.CLI_LOAD_PROFILE_ERROR % args.profile)
+                manager.setProfile()
 
     if args.setup:
-        cleanup(signal.SIGKILL)
-        cthulhu.showPreferencesGUI()
+        with debug.startup_timing("setup cleanup"):
+            cleanup(signal.SIGKILL)
+        with debug.startup_timing("preferences GUI startup"):
+            cthulhu.showPreferencesGUI()
 
-    if otherCthulhus():
+    with debug.startup_timing("other instance check"):
+        otherInstances = otherCthulhus()
+    if otherInstances:
         print(messages.CLI_OTHER_CTHULHUS_ERROR)
         return 1
 
     debug.printMessage(debug.LEVEL_INFO, "INFO: About to launch Cthulhu.", True)
+    debug.print_startup_timing("cthulhu main handoff")
     return cthulhu.main()
 
 if __name__ == "__main__":

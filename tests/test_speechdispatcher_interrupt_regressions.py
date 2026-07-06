@@ -7,6 +7,7 @@ from unittest import mock
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
 from cthulhu import speechdispatcherfactory
+from cthulhu import speechserver
 import speechd
 
 
@@ -20,7 +21,23 @@ class SpeechDispatcherInterruptRegressionTests(unittest.TestCase):
         server._speak = mock.Mock()
         server._client = mock.Mock()
         server._client.char = mock.Mock()
+        server._say_all_generation = 0
+        server._cancelled_say_all_generation = None
+        server._CALLBACK_TYPE_MAP = {
+            speechd.CallbackType.BEGIN: speechserver.SayAllContext.PROGRESS,
+            speechd.CallbackType.CANCEL: speechserver.SayAllContext.INTERRUPTED,
+            speechd.CallbackType.END: speechserver.SayAllContext.COMPLETED,
+            speechd.CallbackType.INDEX_MARK: speechserver.SayAllContext.PROGRESS,
+        }
         return server
+
+    def _make_say_all_context(self, utterance):
+        return speechserver.SayAllContext(
+            mock.Mock(),
+            utterance,
+            0,
+            len(utterance),
+        )
 
     def test_interrupting_string_speech_cancels_active_output_first(self):
         server = self._make_server()
@@ -46,6 +63,41 @@ class SpeechDispatcherInterruptRegressionTests(unittest.TestCase):
 
         server._cancel.assert_not_called()
         server._speak.assert_called_once_with("next", None)
+
+    def test_stop_invalidates_pending_say_all_continuation(self):
+        server = self._make_server()
+        first = self._make_say_all_context("first")
+        second = self._make_say_all_context("second")
+        callback = mock.Mock()
+        iterator = iter([[first, None], [second, None]])
+
+        server.sayAll(iterator, callback)
+        server._say_all(iterator, callback, 1)
+        speechd_callback = server._speak.call_args.kwargs["callback"]
+
+        server.stop()
+        speechd_callback(speechd.CallbackType.END)
+
+        self.assertEqual(1, server._speak.call_count)
+        callback.assert_not_called()
+
+    def test_interrupting_speech_invalidates_pending_say_all_continuation(self):
+        server = self._make_server()
+        first = self._make_say_all_context("first")
+        second = self._make_say_all_context("second")
+        callback = mock.Mock()
+        iterator = iter([[first, None], [second, None]])
+
+        server.sayAll(iterator, callback)
+        server._say_all(iterator, callback, 1)
+        speechd_callback = server._speak.call_args.kwargs["callback"]
+
+        server.speak("new speech", interrupt=True)
+        speechd_callback(speechd.CallbackType.END)
+
+        self.assertEqual(2, server._speak.call_count)
+        self.assertEqual("new speech", server._speak.call_args.args[0])
+        callback.assert_not_called()
 
     def test_send_command_logs_and_recovers_from_command_errors(self):
         server = self._make_server()

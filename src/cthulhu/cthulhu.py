@@ -402,53 +402,59 @@ def loadUserSettings(script: Optional[Any] = None, inputEvent: Optional[Any] = N
     """
 
     debug.printMessage(debug.LEVEL_INFO, 'CTHULHU: Loading User Settings', True)
+    debug.print_startup_timing("load user settings start")
 
     global _userSettings
 
     # Shutdown the output drivers and give them a chance to die.
 
-    player = sound.getPlayer()
-    player.shutdown()
-    speech.shutdown()
-    braille.shutdown()
+    with debug.startup_timing("output driver shutdown"):
+        player = sound.getPlayer()
+        player.shutdown()
+        speech.shutdown()
+        braille.shutdown()
 
-    cthulhuApp.scriptManager.deactivate()
-    cthulhuApp.getSignalManager().emitSignal('load-setting-begin')
+    with debug.startup_timing("script manager deactivate for settings load"):
+        cthulhuApp.scriptManager.deactivate()
+        cthulhuApp.getSignalManager().emitSignal('load-setting-begin')
 
     reloaded: bool = False
-    if _userSettings:
-        _profile = cthulhuApp.settingsManager.getSetting('activeProfile')[1]
-        try:
-            _userSettings = cthulhuApp.settingsManager.getGeneralSettings(_profile)
-            cthulhuApp.settingsManager.setProfile(_profile)
-            reloaded = True
-        except ImportError:
-            debug.printException(debug.LEVEL_INFO)
-        except Exception:
-            debug.printException(debug.LEVEL_SEVERE)
-    else:
-        _profile = cthulhuApp.settingsManager.profile
-        try:
-            _userSettings = cthulhuApp.settingsManager.getGeneralSettings(_profile)
-        except ImportError:
-            debug.printException(debug.LEVEL_INFO)
-        except Exception:
-            debug.printException(debug.LEVEL_SEVERE)
+    with debug.startup_timing("settings profile load"):
+        if _userSettings:
+            _profile = cthulhuApp.settingsManager.getSetting('activeProfile')[1]
+            try:
+                _userSettings = cthulhuApp.settingsManager.getGeneralSettings(_profile)
+                cthulhuApp.settingsManager.setProfile(_profile)
+                reloaded = True
+            except ImportError:
+                debug.printException(debug.LEVEL_INFO)
+            except Exception:
+                debug.printException(debug.LEVEL_SEVERE)
+        else:
+            _profile = cthulhuApp.settingsManager.profile
+            try:
+                _userSettings = cthulhuApp.settingsManager.getGeneralSettings(_profile)
+            except ImportError:
+                debug.printException(debug.LEVEL_INFO)
+            except Exception:
+                debug.printException(debug.LEVEL_SEVERE)
 
     if not script:
         script = cthulhuApp.scriptManager.get_default_script()
 
-    cthulhuApp.settingsManager.loadAppSettings(script)
+    with debug.startup_timing("app settings load"):
+        cthulhuApp.settingsManager.loadAppSettings(script)
 
     if cthulhuApp.settingsManager.getSetting('enableSpeech'):
         msg = 'CTHULHU: About to enable speech'
         debug.printMessage(debug.LEVEL_INFO, msg, True)
-        try:
-            speech.init()
-            if reloaded and not skipReloadMessage:
-                script.speakMessage(messages.SETTINGS_RELOADED)
-        except Exception:
-            debug.printException(debug.LEVEL_SEVERE)
+        with debug.startup_timing("speech initialization"):
+            try:
+                speech.init()
+                if reloaded and not skipReloadMessage:
+                    script.speakMessage(messages.SETTINGS_RELOADED)
+            except Exception:
+                debug.printException(debug.LEVEL_SEVERE)
     else:
         msg = 'CTHULHU: Speech is not enabled in settings'
         debug.printMessage(debug.LEVEL_INFO, msg, True)
@@ -456,31 +462,36 @@ def loadUserSettings(script: Optional[Any] = None, inputEvent: Optional[Any] = N
     if cthulhuApp.settingsManager.getSetting('enableBraille'):
         msg = 'CTHULHU: About to enable braille'
         debug.printMessage(debug.LEVEL_INFO, msg, True)
-        try:
-            braille.init(_processBrailleEvent)
-        except Exception:
-            debug.printException(debug.LEVEL_WARNING)
-            msg = 'CTHULHU: Could not initialize connection to braille.'
-            debug.printMessage(debug.LEVEL_WARNING, msg, True)
+        with debug.startup_timing("braille initialization"):
+            try:
+                braille.init(_processBrailleEvent)
+            except Exception:
+                debug.printException(debug.LEVEL_WARNING)
+                msg = 'CTHULHU: Could not initialize connection to braille.'
+                debug.printMessage(debug.LEVEL_WARNING, msg, True)
     else:
         msg = 'CTHULHU: Braille is not enabled in settings'
         debug.printMessage(debug.LEVEL_INFO, msg, True)
 
 
-    if cthulhuApp.settingsManager.getSetting('enableMouseReview'):
-        mouse_review.getReviewer().activate()
-    else:
-        mouse_review.getReviewer().deactivate()
+    with debug.startup_timing("mouse review update"):
+        if cthulhuApp.settingsManager.getSetting('enableMouseReview'):
+            mouse_review.getReviewer().activate()
+        else:
+            mouse_review.getReviewer().deactivate()
 
     if cthulhuApp.settingsManager.getSetting('enableSound'):
-        player.init()
+        with debug.startup_timing("sound initialization"):
+            player.init()
 
-    cthulhu_modifier_manager.getManager().refreshCthulhuModifiers("Loading user settings.")
+    with debug.startup_timing("cthulhu modifier refresh"):
+        cthulhu_modifier_manager.getManager().refreshCthulhuModifiers("Loading user settings.")
 
     # Activate core systems FIRST before loading plugins
-    cthulhuApp.compositorStateAdapter.activate()
-    cthulhuApp.scriptManager.activate()
-    cthulhuApp.eventManager.activate()
+    with debug.startup_timing("core manager activation"):
+        cthulhuApp.compositorStateAdapter.activate()
+        cthulhuApp.scriptManager.activate()
+        cthulhuApp.eventManager.activate()
 
     cthulhuApp.getSignalManager().emitSignal('load-setting-begin')
 
@@ -498,14 +509,17 @@ def loadUserSettings(script: Optional[Any] = None, inputEvent: Optional[Any] = N
     )
     activePlugins = list(activePluginsSetting)
     debug.printMessage(debug.LEVEL_INFO, f'CTHULHU: Loading active plugins: {activePlugins}', True)
-    cthulhuApp.getPluginSystemManager().setActivePlugins(activePlugins)
+    with debug.startup_timing("active plugin load"):
+        cthulhuApp.getPluginSystemManager().setActivePlugins(activePlugins)
 
     # Refresh keybindings to include plugin bindings (after script manager is active)
-    cthulhuApp.getPluginSystemManager().refresh_active_script_keybindings()
+    with debug.startup_timing("plugin keybinding refresh"):
+        cthulhuApp.getPluginSystemManager().refresh_active_script_keybindings()
 
     cthulhuApp.getSignalManager().emitSignal('load-setting-completed')
 
     debug.printMessage(debug.LEVEL_INFO, 'CTHULHU: User Settings Loaded', True)
+    debug.print_startup_timing("load user settings complete")
 
     return True
 
@@ -612,6 +626,7 @@ def init() -> bool:
     """
 
     debug.printMessage(debug.LEVEL_INFO, 'CTHULHU: Initializing', True)
+    debug.print_startup_timing("cthulhu init start")
 
     global _initialized
 
@@ -627,15 +642,18 @@ def init() -> bool:
 
     # Activate settings manager before loading user settings
     debug.printMessage(debug.LEVEL_INFO, 'CTHULHU: Activating settings manager', True)
-    cthulhuApp.settingsManager.activate()
+    with debug.startup_timing("settings manager init activation"):
+        cthulhuApp.settingsManager.activate()
 
-    loadUserSettings()
+    with debug.startup_timing("load user settings"):
+        loadUserSettings()
 
     if settings.timeoutCallback and (settings.timeoutTime > 0):
         signal.alarm(0)
 
     _initialized = True
     debug.printMessage(debug.LEVEL_INFO, 'CTHULHU: Initialized', True)
+    debug.print_startup_timing("cthulhu init complete")
 
     return True
 
@@ -672,6 +690,7 @@ def start() -> None:
     """Starts Cthulhu."""
 
     debug.printMessage(debug.LEVEL_INFO, 'CTHULHU: Starting', True)
+    debug.print_startup_timing("cthulhu start begin")
 
     if not _initialized:
         init()
@@ -689,21 +708,25 @@ def start() -> None:
     # Used to re-create the Xmodmap when a new keyboard is plugged in.
     # Necessary, because plugging in a new keyboard resets the Xmodmap
     # and stomps our changes
-    display = Gdk.Display.get_default()
-    devmanager=display.get_device_manager()
-    devmanager.connect("device-added", deviceChangeHandler)
-    devmanager.connect("device-removed", deviceChangeHandler)
+    with debug.startup_timing("input device monitor setup"):
+        display = Gdk.Display.get_default()
+        devmanager = display.get_device_manager()
+        devmanager.connect("device-added", deviceChangeHandler)
+        devmanager.connect("device-removed", deviceChangeHandler)
 
-    Gdk.notify_startup_complete()
+    with debug.startup_timing("desktop startup notification"):
+        Gdk.notify_startup_complete()
     msg = 'CTHULHU: Startup complete notification made'
     debug.printMessage(debug.LEVEL_INFO, msg, True)
 
     debug.printMessage(debug.LEVEL_INFO, 'CTHULHU: Starting Atspi main event loop', True)
     
     # Start D-Bus remote controller service after ATSPI is ready
-    cthulhuApp.getMakoNotificationMonitor().start()
-    GObject.idle_add(_start_dbus_service)
+    with debug.startup_timing("startup idle services"):
+        cthulhuApp.getMakoNotificationMonitor().start()
+        GObject.idle_add(_start_dbus_service)
     
+    debug.print_startup_timing("AT-SPI main loop start")
     Atspi.event_main()
 
 def die(exitCode: int = 1) -> None:
@@ -851,11 +874,13 @@ def main() -> int:
     if session:
         msg += f" session: {session}"
     debug.printMessage(debug.LEVEL_INFO, msg, True)
+    debug.print_startup_timing("cthulhu main start")
 
-    if debug.debugFile and os.path.exists(debug.debugFile.name):
-        faulthandler.enable(file=debug.debugFile, all_threads=True)
-    else:
-        faulthandler.enable(all_threads=False)
+    with debug.startup_timing("faulthandler setup"):
+        if debug.debugFile and os.path.exists(debug.debugFile.name):
+            faulthandler.enable(file=debug.debugFile, all_threads=True)
+        else:
+            faulthandler.enable(all_threads=False)
 
     # Method to call when we think something might be hung.
     #
@@ -863,53 +888,59 @@ def main() -> int:
 
     # Various signal handlers we want to listen for.
     #
-    signal.signal(signal.SIGHUP, shutdownOnSignal)
-    signal.signal(signal.SIGINT, shutdownOnSignal)
-    signal.signal(signal.SIGTERM, shutdownOnSignal)
-    signal.signal(signal.SIGQUIT, shutdownOnSignal)
-    signal.signal(signal.SIGSEGV, crashOnSignal)
+    with debug.startup_timing("signal handler setup"):
+        signal.signal(signal.SIGHUP, shutdownOnSignal)
+        signal.signal(signal.SIGINT, shutdownOnSignal)
+        signal.signal(signal.SIGTERM, shutdownOnSignal)
+        signal.signal(signal.SIGQUIT, shutdownOnSignal)
+        signal.signal(signal.SIGSEGV, crashOnSignal)
 
     debug.printMessage(debug.LEVEL_INFO, "CTHULHU: Enabling accessibility (if needed).", True)
-    if not cthulhuApp.settingsManager.isAccessibilityEnabled():
-        cthulhuApp.settingsManager.setAccessibility(True)
+    with debug.startup_timing("accessibility enable check"):
+        if not cthulhuApp.settingsManager.isAccessibilityEnabled():
+            cthulhuApp.settingsManager.setAccessibility(True)
 
     debug.printMessage(debug.LEVEL_INFO, "CTHULHU: Initializing.", True)
-    init()
+    with debug.startup_timing("cthulhu init"):
+        init()
     debug.printMessage(debug.LEVEL_INFO, "CTHULHU: Initialized.", True)
 
     script = cthulhu_state.activeScript
-    sound_theme_manager.getManager().playStartSound(wait=False)
-    soundFailureReason = sound.getSoundSystemFailureReason()
+    with debug.startup_timing("startup sound"):
+        sound_theme_manager.getManager().playStartSound(wait=False)
+        soundFailureReason = sound.getSoundSystemFailureReason()
     if soundFailureReason:
         debug.printMessage(
             debug.LEVEL_INFO,
             f"CTHULHU: Startup sound failed. Continuing without sound. Reason: {soundFailureReason}",
             True
         )
-    cthulhuApp.getSignalManager().emitSignal('start-application-completed')
-    if script:
-        window = script.utilities.activeWindow()
+    with debug.startup_timing("startup focus recovery"):
+        cthulhuApp.getSignalManager().emitSignal('start-application-completed')
+        if script:
+            window = script.utilities.activeWindow()
 
-        if window and not cthulhu_state.locusOfFocus:
-            app = AXObject.get_application(window)
-            setActiveWindow(window, app, alsoSetLocusOfFocus=True, notifyScript=True)
+            if window and not cthulhu_state.locusOfFocus:
+                app = AXObject.get_application(window)
+                setActiveWindow(window, app, alsoSetLocusOfFocus=True, notifyScript=True)
 
-            # setActiveWindow does some corrective work needed thanks to
-            # mutter-x11-frames. So retrieve the window just in case.
-            window = cthulhu_state.activeWindow
-            cthulhuApp.scriptManager.activate_script_for_context(app, window, "startup: launch")
+                # setActiveWindow does some corrective work needed thanks to
+                # mutter-x11-frames. So retrieve the window just in case.
+                window = cthulhu_state.activeWindow
+                cthulhuApp.scriptManager.activate_script_for_context(app, window, "startup: launch")
 
-            focusedObject = AXUtilities.get_focused_object(window)
-            tokens = ["CTHULHU: Focused object is:", focusedObject]
-            debug.printTokens(debug.LEVEL_INFO, tokens, True)
-            if focusedObject:
-                setLocusOfFocus(None, focusedObject)
-                cthulhuApp.scriptManager.activate_script_for_context(
-                    AXObject.get_application(focusedObject), focusedObject, "startup: focused-object")
+                focusedObject = AXUtilities.get_focused_object(window)
+                tokens = ["CTHULHU: Focused object is:", focusedObject]
+                debug.printTokens(debug.LEVEL_INFO, tokens, True)
+                if focusedObject:
+                    setLocusOfFocus(None, focusedObject)
+                    cthulhuApp.scriptManager.activate_script_for_context(
+                        AXObject.get_application(focusedObject), focusedObject, "startup: focused-object")
 
     try:
         msg = "CTHULHU: Starting ATSPI registry."
         debug.printMessage(debug.LEVEL_INFO, msg, True)
+        debug.print_startup_timing("AT-SPI registry start")
         start() # waits until we stop the registry
     except Exception:
         msg = "CTHULHU: Exception starting ATSPI registry."
@@ -930,27 +961,44 @@ class Cthulhu(GObject.Object):
         "active-script-changed": (GObject.SignalFlags.RUN_LAST, None, (GObject.TYPE_PYOBJECT,)), # New signal to indicate active script change
     }
     def __init__(self) -> None:
+        debug.print_startup_timing("cthulhuApp construction start")
         GObject.Object.__init__(self)
         # add members
-        self.resourceManager: resource_manager.ResourceManager = resource_manager.ResourceManager(self)
-        self.settingsManager: SettingsManager = settings_manager.SettingsManager(self) # Directly instantiate
-        self.eventManager: EventManager = event_manager.EventManager(self)         # Directly instantiate
-        self.compositorStateAdapter: CompositorStateAdapter = compositor_state_adapter.CompositorStateAdapter()
-        self.eventManager.set_compositor_state_adapter(self.compositorStateAdapter)
-        self.scriptManager: ScriptManager = script_manager.ScriptManager(self)       # Directly instantiate
-        script_manager._manager = self.scriptManager
-        self.logger: logger.Logger = logger.Logger()                                 # Directly instantiate
-        self.signalManager: SignalManager = signal_manager.SignalManager(self)
-        self.dynamicApiManager: DynamicApiManager = dynamic_api_manager.DynamicApiManager(self)
-        self.translationManager: TranslationManager = translation_manager.TranslationManager(self)
+        with debug.startup_timing("resource manager construction"):
+            self.resourceManager: resource_manager.ResourceManager = resource_manager.ResourceManager(self)
+        with debug.startup_timing("settings manager construction"):
+            self.settingsManager: SettingsManager = settings_manager.SettingsManager(self)
+        with debug.startup_timing("event manager construction"):
+            self.eventManager: EventManager = event_manager.EventManager(self)
+        with debug.startup_timing("compositor adapter construction"):
+            self.compositorStateAdapter: CompositorStateAdapter = \
+                compositor_state_adapter.CompositorStateAdapter()
+            self.eventManager.set_compositor_state_adapter(self.compositorStateAdapter)
+        with debug.startup_timing("script manager construction"):
+            self.scriptManager: ScriptManager = script_manager.ScriptManager(self)
+            script_manager._manager = self.scriptManager
+        with debug.startup_timing("logger construction"):
+            self.logger: logger.Logger = logger.Logger()
+        with debug.startup_timing("signal manager construction"):
+            self.signalManager: SignalManager = signal_manager.SignalManager(self)
+        with debug.startup_timing("dynamic API manager construction"):
+            self.dynamicApiManager: DynamicApiManager = dynamic_api_manager.DynamicApiManager(self)
+        with debug.startup_timing("translation manager construction"):
+            self.translationManager: TranslationManager = translation_manager.TranslationManager(self)
         self.debugManager: Any = debug
-        self.APIHelper: APIHelper = APIHelper(self)
-        self.makoNotificationMonitor: mako_notification_monitor.MakoNotificationMonitor = \
-            mako_notification_monitor.MakoNotificationMonitor(self)
-        self.createCompatAPI()
-        self.pluginSystemManager: PluginSystemManager = plugin_system_manager.PluginSystemManager(self)
+        with debug.startup_timing("API helper construction"):
+            self.APIHelper: APIHelper = APIHelper(self)
+        with debug.startup_timing("notification monitor construction"):
+            self.makoNotificationMonitor: mako_notification_monitor.MakoNotificationMonitor = \
+                mako_notification_monitor.MakoNotificationMonitor(self)
+        with debug.startup_timing("compat API registration"):
+            self.createCompatAPI()
+        with debug.startup_timing("plugin manager construction"):
+            self.pluginSystemManager: PluginSystemManager = plugin_system_manager.PluginSystemManager(self)
         # Scan for available plugins at startup
-        self.pluginSystemManager.rescanPlugins()
+        with debug.startup_timing("plugin scan"):
+            self.pluginSystemManager.rescanPlugins()
+        debug.print_startup_timing("cthulhuApp construction complete")
 
     def getAPIHelper(self) -> APIHelper:
         return self.APIHelper
