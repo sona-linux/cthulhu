@@ -230,6 +230,7 @@ class Utilities(script_utilities.Utilities):
         self._shouldInferLabelFor = {}
         self._treatAsTextObject = {}
         self._treatAsDiv = {}
+        self.clearContentCache()
         self._paths = {}
         self._contextPathsRolesAndNames = {}
         self._canHaveCaretContextDecision = {}
@@ -1793,6 +1794,21 @@ class Utilities(script_utilities.Utilities):
         self._canHaveCaretContextDecision = {}
         return rv
 
+    def _trimContentsBeforeEmbeddedObjectBoundary(self, contents, obj, offset):
+        if not contents:
+            return contents
+
+        firstObj, firstStart, firstEnd, firstString = contents[0]
+        if firstObj != obj or not (firstStart < offset < firstEnd):
+            return contents
+
+        char = AXText.get_character_at_offset(obj, firstStart)[0]
+        if char != self.EMBEDDED_OBJECT_CHARACTER:
+            return contents
+
+        string = AXText.get_substring(obj, offset, firstEnd)
+        return [[firstObj, offset, firstEnd, string]] + contents[1:]
+
     def _getLineContentsAtOffset(self, obj, offset, layoutMode=None, useCache=True):
         startTime = time.time()
         if not obj:
@@ -1879,6 +1895,13 @@ class Utilities(script_utilities.Utilities):
                 self._currentLineContents = objects
 
             self._debugContentsInfo(obj, offset, objects, "Line (not layout mode)")
+            return objects
+
+        if self.isLink(obj) and objects and objects[0][0] == obj and objects[0][1] > 0:
+            if useCache:
+                self._currentLineContents = objects
+
+            self._debugContentsInfo(obj, offset, objects, "Line (wrapped link)")
             return objects
 
         firstObj, firstStart, firstEnd, firstString = objects[0]
@@ -2027,6 +2050,13 @@ class Utilities(script_utilities.Utilities):
         tokens = ["WEB: Previous context is: ", obj, ", ", offset]
         debug.printTokens(debug.LEVEL_INFO, tokens, True)
 
+        if obj == firstObj and 0 <= offset < firstOffset and self.isLink(obj):
+            contents = self.getLineContentsAtOffset(obj, offset, layoutMode=False, useCache=False)
+            if contents and contents != line:
+                msg = "WEB: Using same-link non-layout previous line contents."
+                debug.printMessage(debug.LEVEL_INFO, msg, True)
+                return contents
+
         contents = self.getLineContentsAtOffset(obj, offset, layoutMode, useCache)
         if not contents:
             tokens = ["WEB: Could not get line contents for ", obj, ", ", offset]
@@ -2091,6 +2121,23 @@ class Utilities(script_utilities.Utilities):
 
         tokens = ["WEB: Next context is: ", obj, ", ", offset]
         debug.printTokens(debug.LEVEL_INFO, tokens, True)
+
+        if obj == lastObj and offset > lastOffset and self.isLink(obj):
+            contents = self.getLineContentsAtOffset(obj, offset, layoutMode=False, useCache=False)
+            if contents and contents != line:
+                msg = "WEB: Using same-link non-layout next line contents."
+                debug.printMessage(debug.LEVEL_INFO, msg, True)
+                return contents
+
+        if self.isLink(lastObj):
+            start, end = self.getHyperlinkRange(lastObj)
+            if obj == AXObject.get_parent(lastObj) and end >= 0 and offset >= end:
+                contents = self.getLineContentsAtOffset(obj, offset, layoutMode=False, useCache=False)
+                contents = self._trimContentsBeforeEmbeddedObjectBoundary(contents, obj, offset)
+                if contents and contents != line:
+                    msg = "WEB: Using non-layout line after split link."
+                    debug.printMessage(debug.LEVEL_INFO, msg, True)
+                    return contents
 
         contents = self.getLineContentsAtOffset(obj, offset, layoutMode, useCache)
         if line == contents:

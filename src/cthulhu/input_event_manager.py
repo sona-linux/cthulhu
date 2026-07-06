@@ -109,6 +109,21 @@ class InputEventManager:
         debug.print_message(debug.LEVEL_INFO, msg, True)
         self._device = None
 
+    def get_debug_snapshot(self) -> Dict[str, object]:
+        """Returns read-only counters useful for long-uptime diagnostics."""
+
+        return {
+            "device_active": self._device is not None,
+            "pointer_watcher_active": self._pointer_moved_id != 0,
+            "mapped_keycodes": len(self._mapped_keycodes),
+            "mapped_keysyms": len(self._mapped_keysyms),
+            "grabbed_bindings": len(self._grabbed_bindings),
+            "paused": self._paused,
+            "suspended_xterm_script_present": self._scriptWithSuspendedGrabsForXterm is not None,
+            "last_input_event_present": self._last_input_event is not None,
+            "last_non_modifier_key_event_present": self._last_non_modifier_key_event is not None,
+        }
+
     def enable_pointer_monitoring(self) -> bool:
         """Enables pointer monitoring on the current device, if possible."""
 

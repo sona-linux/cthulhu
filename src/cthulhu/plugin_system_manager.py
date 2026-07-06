@@ -1102,3 +1102,25 @@ class PluginSystemManager:
         for pluginInfo in self.plugins:
             if ForceAllPlugins or pluginInfo.loaded:
                 self.unloadPlugin(pluginInfo)
+
+    def get_debug_snapshot(self) -> Dict[str, object]:
+        """Returns read-only counters useful for long-uptime diagnostics."""
+
+        loadedPlugins = [info for info in self._plugins.values() if info.loaded]
+        try:
+            pluggyRegisteredPlugins = len(self.plugin_manager.get_plugins())
+        except Exception:
+            pluggyRegisteredPlugins = -1
+
+        return {
+            "scanned_plugins": len(self._plugins),
+            "active_plugins": len(self._active_plugins),
+            "loaded_plugins": len(loadedPlugins),
+            "builtin_plugins": sum(1 for info in self._plugins.values() if info.builtin),
+            "hidden_plugins": sum(1 for info in self._plugins.values() if info.hidden),
+            "plugin_keybinding_contexts": len(self._plugin_keybindings),
+            "plugin_keybindings": sum(len(bindings) for bindings in self._plugin_keybindings.values()),
+            "global_keybindings": len(self._global_bindings),
+            "last_active_script_present": self._last_active_script is not None,
+            "pluggy_registered_plugins": pluggyRegisteredPlugins,
+        }

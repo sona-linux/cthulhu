@@ -698,6 +698,17 @@ class CthulhuDBusServiceInterface(Publishable):
         debug.print_message(debug.LEVEL_INFO, msg, True)
         return result
 
+    def GetRuntimeStateSnapshot(self) -> str:  # pylint: disable=invalid-name
+        """Returns read-only runtime state counters for diagnostics."""
+
+        msg = "DBUS SERVICE: GetRuntimeStateSnapshot called."
+        debug.print_message(debug.LEVEL_INFO, msg, True)
+
+        from . import cthulhu  # pylint: disable=import-outside-toplevel
+
+        snapshot = cthulhu.cthulhuApp.get_debug_snapshot()
+        return debug.format_runtime_state_snapshot(snapshot)
+
     def Quit(self) -> bool:  # pylint: disable=invalid-name
         """Quits Cthulhu."""
 

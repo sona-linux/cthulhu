@@ -329,6 +329,34 @@ class WebFocusSpeechInterruptionRegressionTests(unittest.TestCase):
         speak.assert_called_once_with(["focus speech"], interrupt=False)
 
 
+class WebCaretMovedRegressionTests(unittest.TestCase):
+    def _make_script(self):
+        testScript = web_script.Script.__new__(web_script.Script)
+        testScript._lastCommandWasCaretNav = False
+        testScript._lastCommandWasStructNav = False
+        testScript._lastCommandWasMouseButton = False
+        testScript._clearSyntheticWebSelection = mock.Mock()
+        testScript.utilities = mock.Mock()
+        testScript.utilities.isZombie.return_value = False
+        testScript.utilities.getTopLevelDocumentForObject.return_value = "document"
+        testScript.utilities.getCaretContext.return_value = ("source", 4)
+        testScript.utilities.lastInputEventWasCaretNavWithSelection.return_value = False
+        testScript.utilities.lastInputEventWasCharNav.return_value = True
+        return testScript
+
+    def test_matching_char_nav_caret_event_is_consumed_without_duplicate_presentation(self):
+        testScript = self._make_script()
+        source = "source"
+        event = mock.Mock(source=source, detail1=4)
+
+        with mock.patch.object(web_script.cthulhu, "setLocusOfFocus") as setLocusOfFocus:
+            result = web_script.Script.onCaretMoved(testScript, event)
+
+        self.assertTrue(result)
+        testScript.utilities.setCaretContext.assert_not_called()
+        setLocusOfFocus.assert_not_called()
+
+
 class WebDescriptionChangeRegressionTests(unittest.TestCase):
     def _make_script(self):
         testScript = web_script.Script.__new__(web_script.Script)
@@ -451,6 +479,35 @@ class WebDynamicContentRecoveryRegressionTests(unittest.TestCase):
         self.assertTrue(result)
         setLocusOfFocus.assert_called_once_with(event, source, False)
         testScript.utilities.setCaretContext.assert_called_once_with(source, 0)
+
+    def test_focused_link_replaces_stale_section_context_after_caret_nav(self):
+        testScript = self._make_dynamic_script()
+        document = object()
+        section = object()
+        link = object()
+        event = mock.Mock(detail1=1, source=link)
+        testScript._lastCommandWasCaretNav = True
+        testScript.utilities.getDocumentForObject.return_value = document
+        testScript.utilities.isWebAppDescendant.return_value = False
+        testScript.utilities.handleEventFromContextReplicant.return_value = False
+        testScript.utilities.getCaretContext.return_value = (section, 4)
+        testScript.utilities.isLink.side_effect = lambda obj: obj is link
+
+        with (
+            mock.patch.object(web_script.cthulhu_state, "locusOfFocus", section),
+            mock.patch.object(web_script.AXUtilities, "is_editable", return_value=False),
+            mock.patch.object(web_script.AXUtilities, "is_dialog_or_alert", return_value=False),
+            mock.patch.object(web_script.AXUtilities, "is_focusable", return_value=True),
+            mock.patch.object(web_script.AXUtilities, "is_focused", return_value=True),
+            mock.patch.object(web_script.AXUtilities, "is_section", side_effect=lambda obj: obj is section),
+            mock.patch.object(web_script.cthulhu, "setLocusOfFocus") as setLocusOfFocus,
+        ):
+            result = web_script.Script.onFocusedChanged(testScript, event)
+
+        self.assertTrue(result)
+        setLocusOfFocus.assert_called_once_with(event, link, False)
+        testScript.utilities.setCaretContext.assert_called_once_with(link, 0)
+        testScript.utilities.searchForCaretContext.assert_not_called()
 
     def test_browse_mode_sticky_blocks_web_app_descendant_focus_claim(self):
         testScript = self._make_dynamic_script()
@@ -635,3 +692,178 @@ class WebSelectionRegressionTests(unittest.TestCase):
             result = web_script_utilities.Utilities.allSelectedText(utilities, obj)
 
         self.assertEqual(result, ["Dark", 0, 4])
+
+
+class WebContentCacheRegressionTests(unittest.TestCase):
+    def test_clear_cached_objects_clears_current_line_contents(self):
+        utilities = web_script_utilities.Utilities.__new__(web_script_utilities.Utilities)
+        utilities._currentObjectContents = ["object"]
+        utilities._currentSentenceContents = ["sentence"]
+        utilities._currentLineContents = ["line"]
+        utilities._currentWordContents = ["word"]
+        utilities._currentCharacterContents = ["character"]
+        utilities._currentTextAttrs = {"attrs": True}
+        utilities._cleanupContexts = mock.Mock()
+
+        web_script_utilities.Utilities.clearCachedObjects(utilities)
+
+        self.assertIsNone(utilities._currentObjectContents)
+        self.assertIsNone(utilities._currentSentenceContents)
+        self.assertIsNone(utilities._currentLineContents)
+        self.assertIsNone(utilities._currentWordContents)
+        self.assertIsNone(utilities._currentCharacterContents)
+        self.assertEqual(utilities._currentTextAttrs, {})
+        utilities._cleanupContexts.assert_called_once_with()
+
+
+class WebSplitLinkLineNavigationRegressionTests(unittest.TestCase):
+    def _make_utilities(self, link):
+        utilities = web_script_utilities.Utilities.__new__(web_script_utilities.Utilities)
+        utilities.isZombie = mock.Mock(return_value=False)
+        utilities.getMathAncestor = mock.Mock(return_value=None)
+        utilities.isLink = mock.Mock(side_effect=lambda obj: obj is link)
+        utilities.clearCachedObjects = mock.Mock()
+        return utilities
+
+    def test_next_line_uses_non_layout_contents_for_split_link(self):
+        link = object()
+        utilities = self._make_utilities(link)
+        currentLine = [[link, 0, 20, "https://stormux.org/"]]
+        nextLine = [[link, 20, 29, "downloads"]]
+        utilities.nextContext = mock.Mock(return_value=(link, 20))
+        utilities.getLineContentsAtOffset = mock.Mock(side_effect=[currentLine, nextLine])
+
+        manager = mock.Mock()
+        manager.get_speak_blank_lines.return_value = False
+        with mock.patch.object(
+            web_script_utilities.speech_and_verbosity_manager,
+            "getManager",
+            return_value=manager,
+        ):
+            result = web_script_utilities.Utilities.getNextLineContents(utilities, link, 0)
+
+        self.assertEqual(result, nextLine)
+        utilities.nextContext.assert_called_once_with(link, 19, True)
+        self.assertEqual(
+            utilities.getLineContentsAtOffset.call_args_list,
+            [
+                mock.call(link, 0, None, True),
+                mock.call(link, 20, layoutMode=False, useCache=False),
+            ],
+        )
+
+    def test_previous_line_uses_non_layout_contents_for_split_link(self):
+        link = object()
+        utilities = self._make_utilities(link)
+        previousLine = [[link, 0, 20, "https://stormux.org/"]]
+        currentLine = [[link, 20, 29, "downloads"]]
+        utilities.previousContext = mock.Mock(return_value=(link, 19))
+        utilities.getLineContentsAtOffset = mock.Mock(side_effect=[currentLine, previousLine])
+
+        manager = mock.Mock()
+        manager.get_speak_blank_lines.return_value = False
+        with mock.patch.object(
+            web_script_utilities.speech_and_verbosity_manager,
+            "getManager",
+            return_value=manager,
+        ):
+            result = web_script_utilities.Utilities.getPreviousLineContents(utilities, link, 20)
+
+        self.assertEqual(result, previousLine)
+        utilities.previousContext.assert_called_once_with(link, 20, True)
+        self.assertEqual(
+            utilities.getLineContentsAtOffset.call_args_list,
+            [
+                mock.call(link, 20, None, True),
+                mock.call(link, 19, layoutMode=False, useCache=False),
+            ],
+        )
+
+    def test_current_line_on_wrapped_link_continuation_does_not_expand_to_parent(self):
+        link = object()
+        utilities = self._make_utilities(link)
+        utilities._currentLineContents = None
+        utilities._debugContentsInfo = mock.Mock()
+        utilities.findObjectInContents = mock.Mock(return_value=-1)
+        utilities.treatAsEndOfLine = mock.Mock(return_value=False)
+        utilities.getExtents = mock.Mock(return_value=[321, 763, 86, 19])
+        utilities.isInlineListDescendant = mock.Mock(return_value=False)
+        utilities._getContentsForObj = mock.Mock(
+            return_value=[[link, 20, 29, "downloads"]]
+        )
+        utilities.getDocumentForObject = mock.Mock()
+
+        with (
+            mock.patch.object(web_script_utilities.AXObject, "is_dead", return_value=False),
+            mock.patch.object(web_script_utilities.AXObject, "find_ancestor", return_value=None),
+            mock.patch.object(web_script_utilities.AXUtilities, "is_tool_bar", return_value=False),
+            mock.patch.object(web_script_utilities.AXUtilities, "is_menu_bar", return_value=False),
+        ):
+            result = web_script_utilities.Utilities._getLineContentsAtOffset(
+                utilities,
+                link,
+                23,
+                layoutMode=True,
+            )
+
+        self.assertEqual(result, [[link, 20, 29, "downloads"]])
+        utilities.getDocumentForObject.assert_not_called()
+        utilities._debugContentsInfo.assert_called_once_with(
+            link,
+            23,
+            [[link, 20, 29, "downloads"]],
+            "Line (wrapped link)",
+        )
+
+    def test_next_line_after_split_link_uses_parent_line_after_embedded_marker(self):
+        link = object()
+        paragraph = object()
+        utilities = self._make_utilities(link)
+        currentLine = [[link, 20, 29, "downloads"]]
+        paragraphLine = [[paragraph, 95, 191, "[OBJ]. On first boot"]]
+        expectedLine = [[paragraph, 96, 191, ". On first boot"]]
+        utilities.nextContext = mock.Mock(return_value=(paragraph, 96))
+        utilities.getLineContentsAtOffset = mock.Mock(
+            side_effect=[currentLine, paragraphLine]
+        )
+        utilities.getHyperlinkRange = mock.Mock(return_value=(95, 96))
+
+        manager = mock.Mock()
+        manager.get_speak_blank_lines.return_value = False
+        with (
+            mock.patch.object(
+                web_script_utilities.speech_and_verbosity_manager,
+                "getManager",
+                return_value=manager,
+            ),
+            mock.patch.object(
+                web_script_utilities.AXObject,
+                "get_parent",
+                return_value=paragraph,
+            ),
+            mock.patch.object(
+                web_script_utilities.AXText,
+                "get_character_at_offset",
+                return_value=(utilities.EMBEDDED_OBJECT_CHARACTER, 95, 96),
+            ),
+            mock.patch.object(
+                web_script_utilities.AXText,
+                "get_substring",
+                return_value=". On first boot",
+            ),
+        ):
+            result = web_script_utilities.Utilities.getNextLineContents(
+                utilities,
+                link,
+                23,
+            )
+
+        self.assertEqual(result, expectedLine)
+        utilities.nextContext.assert_called_once_with(link, 28, True)
+        self.assertEqual(
+            utilities.getLineContentsAtOffset.call_args_list,
+            [
+                mock.call(link, 23, None, True),
+                mock.call(paragraph, 96, layoutMode=False, useCache=False),
+            ],
+        )

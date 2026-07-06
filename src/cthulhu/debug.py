@@ -45,7 +45,7 @@ import subprocess
 import sys
 import time
 import types
-from typing import Any, Generator, Optional, TextIO, Pattern, TYPE_CHECKING
+from typing import Any, Generator, Mapping, Optional, TextIO, Pattern, TYPE_CHECKING
 from datetime import datetime
 
 import gi
@@ -290,6 +290,20 @@ def print_log_tokens(level: int, prefix: str, tokens: list[Any], reason: Optiona
                      timestamp: bool = False, stack: bool = False) -> None:
     text = format_log_message(prefix, _format_tokens(tokens), reason)
     printMessage(level, text, timestamp, stack)
+
+def format_runtime_state_snapshot(snapshot: Mapping[str, Any]) -> str:
+    """Formats read-only runtime state counters for debug capture."""
+
+    lines = ["CTHULHU RUNTIME STATE SNAPSHOT"]
+    for section, values in snapshot.items():
+        lines.append(f"[{section}]")
+        if not isinstance(values, Mapping):
+            lines.append(f"value: {values}")
+            continue
+        for key in sorted(values):
+            lines.append(f"{key}: {values[key]}")
+
+    return "\n".join(lines)
 
 def reset_startup_timing() -> None:
     """Reset the startup timing baseline."""

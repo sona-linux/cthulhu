@@ -194,6 +194,30 @@ class EventManager:
         self._deactivateKeyHandling()
         debug.printMessage(debug.LEVEL_INFO, 'EVENT MANAGER: Deactivated', True)
 
+    def get_debug_snapshot(self) -> Dict[str, object]:
+        """Returns read-only counters useful for long-uptime diagnostics."""
+
+        return {
+            "active": self._active,
+            "async_mode": self._asyncMode,
+            "event_queue_size": self._eventQueue.qsize(),
+            "prioritized_event_present": self._prioritizedEvent is not None,
+            "idle_source_id": self._gidleId,
+            "prioritized_idle_source_id": self._prioritizedIdleId,
+            "events_suspended": self._eventsSuspended,
+            "suspendable_event_types": len(self._suspendableEvents),
+            "events_triggering_suspension": len(self._eventsTriggeringSuspension),
+            "ignored_event_types": len(self._ignoredEvents),
+            "script_listener_types": len(self._scriptListenerCounts),
+            "parents_of_defunct_descendants": len(self._parentsOfDefunctDescendants),
+            "cmdline_cache_size": len(self._cmdlineCache),
+            "relevance_burst_history_size": len(self._relevanceBurstHistory),
+            "churn_suppressed": self._churnSuppressed,
+            "prioritized_context_token_present": self._prioritizedContextToken is not None,
+            "key_handling_active": self._keyHandlingActive,
+            "input_event_manager_present": self._inputEventManager is not None,
+        }
+
     def set_compositor_state_adapter(self, adapter: Any) -> None:
         """Stores the compositor state adapter used for startup wiring."""
 

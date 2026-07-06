@@ -1042,6 +1042,32 @@ class Cthulhu(GObject.Object):
     def getLogger(self) -> logger.Logger: # New getter for the logger
         return self.logger
 
+    def get_debug_snapshot(self) -> Dict[str, Dict[str, object]]:
+        """Returns read-only runtime counters useful for diagnostics."""
+
+        speechServer = speech.getSpeechServer()
+        snapshot: Dict[str, Dict[str, object]] = {
+            "cthulhu_state": {
+                "active_window_present": cthulhu_state.activeWindow is not None,
+                "locus_of_focus_present": cthulhu_state.locusOfFocus is not None,
+                "active_script_present": cthulhu_state.activeScript is not None,
+                "pending_self_hosted_focus_present": cthulhu_state.pendingSelfHostedFocus is not None,
+                "device_present": cthulhu_state.device is not None,
+                "pause_atspi_churn": cthulhu_state.pauseAtspiChurn,
+                "prioritized_desktop_context_token_present":
+                    cthulhu_state.prioritizedDesktopContextToken is not None,
+            },
+            "speech": {
+                "speech_server_present": speechServer is not None,
+                "speech_server": speechServer.__class__.__name__ if speechServer else "",
+            },
+            "event_manager": self.eventManager.get_debug_snapshot(),
+            "script_manager": self.scriptManager.get_debug_snapshot(),
+            "input_event_manager": input_event_manager.get_manager().get_debug_snapshot(),
+            "plugin_system_manager": self.pluginSystemManager.get_debug_snapshot(),
+        }
+        return snapshot
+
     def addKeyGrab(self, binding: Any) -> List[int]:
         return addKeyGrab(binding)
 

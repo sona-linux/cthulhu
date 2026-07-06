@@ -396,6 +396,31 @@ class ScriptManager:
             reason
         )
 
+    def get_debug_snapshot(self) -> Dict[str, object]:
+        """Returns read-only counters useful for long-uptime diagnostics."""
+
+        activeScript = cthulhu_state.activeScript
+        activeApp = getattr(activeScript, "app", None)
+        activeAppName = ""
+        if activeApp is not None:
+            try:
+                activeAppName = AXObject.get_name(activeApp) or ""
+            except Exception:
+                activeAppName = "[unavailable]"
+
+        return {
+            "active": self._active,
+            "active_script": activeScript.__class__.__name__ if activeScript else "",
+            "active_script_app": activeAppName,
+            "default_script_present": self._defaultScript is not None,
+            "app_scripts": len(self.appScripts),
+            "toolkit_script_apps": len(self.toolkitScripts),
+            "toolkit_scripts": sum(len(scripts) for scripts in self.toolkitScripts.values()),
+            "custom_script_apps": len(self.customScripts),
+            "custom_scripts": sum(len(scripts) for scripts in self.customScripts.values()),
+            "sleep_mode_scripts": len(self._sleepModeScripts),
+        }
+
     def _get_script_for_app_replicant(self, app: Atspi.Accessible) -> Optional[Script]:
         if not self._active:
             return None

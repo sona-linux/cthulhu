@@ -2116,6 +2116,11 @@ class Script(default.Script):
         else:
             self._clearSyntheticWebSelection()
 
+        if self.utilities.lastInputEventWasCharNav() and (event.source, event.detail1) == (obj, offset):
+            msg = "WEB: Event ignored: Character navigation already presented this context"
+            debug.printMessage(debug.LEVEL_INFO, msg, True)
+            return True
+
         if self._lastCommandWasCaretNav:
             msg = "WEB: Event ignored: Last command was caret nav"
             debug.printMessage(debug.LEVEL_INFO, msg, True)
@@ -2623,6 +2628,20 @@ class Script(default.Script):
                     cthulhu.setLocusOfFocus(event, event.source, False)
                     self.utilities.setCaretContext(event.source, 0)
                     obj, offset = event.source, 0
+
+        if self._lastCommandWasCaretNav \
+           and obj is not event.source \
+           and AXUtilities.is_focusable(event.source) \
+           and AXUtilities.is_focused(event.source) \
+           and self.utilities.inDocumentContent(event.source) \
+           and self.utilities.isLink(event.source) \
+           and obj \
+           and AXUtilities.is_section(obj):
+            msg = "WEB: Event handled: Replacing stale section context with focused link"
+            debug.printMessage(debug.LEVEL_INFO, msg, True)
+            cthulhu.setLocusOfFocus(event, event.source, False)
+            self.utilities.setCaretContext(event.source, 0)
+            return True
 
         if self._lastCommandWasCaretNav:
             msg = "WEB: Event ignored: Last command was caret nav"
