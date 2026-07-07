@@ -722,8 +722,15 @@ class Utilities(script_utilities.Utilities):
 
         nextobj, nextoffset = self.findNextCaretInOrder(obj, offset)
         if skipSpace:
-            while nextobj and AXText.get_character_at_offset(nextobj, nextoffset)[0].isspace():
+            seen = {(nextobj, nextoffset)}
+            while self.treatAsTextObject(nextobj) \
+                    and AXText.get_character_at_offset(nextobj, nextoffset)[0].isspace():
                 nextobj, nextoffset = self.findNextCaretInOrder(nextobj, nextoffset)
+                if (nextobj, nextoffset) in seen:
+                    msg = "WEB: Cycle detected in nextContext skipSpace. Breaking."
+                    debug.printMessage(debug.LEVEL_INFO, msg, True)
+                    break
+                seen.add((nextobj, nextoffset))
 
         return nextobj, nextoffset
 
@@ -733,8 +740,15 @@ class Utilities(script_utilities.Utilities):
 
         prevobj, prevoffset = self.findPreviousCaretInOrder(obj, offset)
         if skipSpace:
-            while prevobj and AXText.get_character_at_offset(prevobj, prevoffset)[0].isspace():
+            seen = {(prevobj, prevoffset)}
+            while self.treatAsTextObject(prevobj) \
+                    and AXText.get_character_at_offset(prevobj, prevoffset)[0].isspace():
                 prevobj, prevoffset = self.findPreviousCaretInOrder(prevobj, prevoffset)
+                if (prevobj, prevoffset) in seen:
+                    msg = "WEB: Cycle detected in previousContext skipSpace. Breaking."
+                    debug.printMessage(debug.LEVEL_INFO, msg, True)
+                    break
+                seen.add((prevobj, prevoffset))
 
         return prevobj, prevoffset
 

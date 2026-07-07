@@ -61,13 +61,7 @@ class Utilities(web.Utilities):
         boundary = args.get('boundary')
 
         # Gecko fails to implement this boundary type.
-        if boundary == Atspi.TextBoundaryType.SENTENCE_START:
-            return True
-
-        if self.isContentEditableWithEmbeddedObjects(obj):
-            return boundary == Atspi.TextBoundaryType.WORD_START
-
-        return True
+        return boundary == Atspi.TextBoundaryType.SENTENCE_START
 
     def _treatAsLeafNode(self, obj):
         if AXUtilities.is_table_row(obj):
