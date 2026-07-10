@@ -328,6 +328,118 @@ class EventManager:
     def _isSteamNotificationEvent(self, event: Atspi.Event) -> bool:
         return self._isLiveOrNotificationEvent(event)
 
+    def _isSteamOverlayNavigationEvent(self, event: Atspi.Event, app: Atspi.Accessible) -> bool:
+        if not self._isSteamApp(app):
+            return False
+
+        if not event.type.startswith((
+            "object:property-change:accessible-name",
+            "object:active-descendant-changed",
+        )):
+            return False
+
+        if not self._activeX11WindowIsSteamSelectionContext():
+            return False
+
+        return self._eventHasSteamQuickAccessContext(event)
+
+    def _eventHasSteamQuickAccessContext(self, event: Atspi.Event) -> bool:
+        for obj in (event.source, getattr(event, "any_data", None)):
+            if obj is None or isinstance(obj, (str, bytes, int, float, bool)):
+                continue
+            try:
+                if self._hasSteamQuickAccessMarker(obj):
+                    return True
+            except Exception:
+                continue
+
+        return False
+
+    @staticmethod
+    def _hasSteamQuickAccessMarker(obj: Any) -> bool:
+        def hasMarker(candidate: Any) -> bool:
+            if candidate is None:
+                return False
+
+            name = AXObject.get_name(candidate) or ""
+            if name.startswith("QuickAccess_uid"):
+                return True
+
+            accessibleId = AXObject.get_attribute(candidate, "id") or ""
+            if accessibleId.startswith("quickaccess_"):
+                return True
+
+            className = AXObject.get_attribute(candidate, "class") or ""
+            return "quickaccess" in className.casefold()
+
+        return AXObject.find_ancestor_inclusive(obj, hasMarker) is not None
+
+    def _activeX11WindowIsSteamSelectionContext(self) -> bool:
+        window = input_event_manager.get_manager()._get_active_x11_window()
+        return self._x11WindowHasSteamGameClass(window) or self._x11WindowIsSteamBigPicture(window)
+
+    @classmethod
+    def _x11WindowHasSteamGameClass(cls, window: Any) -> bool:
+        if window is None:
+            return False
+
+        identifiers = [
+            cls._safeSteamWindowCall(window, "get_class_group_name"),
+            cls._safeSteamWindowCall(window, "get_class_instance_name"),
+        ]
+        classGroup = cls._safeSteamWindowCall(window, "get_class_group")
+        if classGroup is not None:
+            identifiers.extend([
+                cls._safeSteamWindowCall(classGroup, "get_name"),
+                cls._safeSteamWindowCall(classGroup, "get_res_class"),
+            ])
+
+        return any(cls._isSteamGameWindowIdentifier(identifier) for identifier in identifiers)
+
+    @classmethod
+    def _x11WindowIsSteamBigPicture(cls, window: Any) -> bool:
+        if window is None:
+            return False
+
+        name = cls._safeSteamWindowCall(window, "get_name")
+        if not isinstance(name, str) or name.strip() != "Steam Big Picture Mode":
+            return False
+
+        identifiers = [
+            cls._safeSteamWindowCall(window, "get_class_group_name"),
+            cls._safeSteamWindowCall(window, "get_class_instance_name"),
+        ]
+        classGroup = cls._safeSteamWindowCall(window, "get_class_group")
+        if classGroup is not None:
+            identifiers.extend([
+                cls._safeSteamWindowCall(classGroup, "get_name"),
+                cls._safeSteamWindowCall(classGroup, "get_res_class"),
+            ])
+
+        normalized = {
+            identifier.strip().casefold()
+            for identifier in identifiers
+            if isinstance(identifier, str)
+        }
+        return bool(normalized.intersection({"steam", "steamwebhelper"}))
+
+    @staticmethod
+    def _safeSteamWindowCall(window: Any, attrName: str):
+        attr = getattr(window, attrName, None)
+        if not callable(attr):
+            return None
+
+        try:
+            return attr()
+        except Exception:
+            return None
+
+    @staticmethod
+    def _isSteamGameWindowIdentifier(identifier: Any) -> bool:
+        if not isinstance(identifier, str):
+            return False
+        return identifier.strip().casefold().startswith("steam_app_")
+
     def _isLiveOrNotificationObject(self, obj: Any) -> bool:
         if obj is None or isinstance(obj, (str, bytes, int, float, bool)):
             return False
@@ -559,17 +671,26 @@ class EventManager:
         if self._inDeluge() and self._ignoreDuringDeluge(event):
             return _ignore_with_reason("deluge", "event type during deluge")
 
+        isSteamOverlayNavigationEvent = self._isSteamOverlayNavigationEvent(event, app)
         script = cthulhu_state.activeScript
         if event.type.startswith('object:children-changed') \
            or event.type.startswith('object:state-changed:sensitive'):
             if not script:
-                return _ignore_with_reason("no-active-script", "no active script")
-            if script.app != app:
+                if isSteamOverlayNavigationEvent:
+                    _log_allow("steam-overlay-navigation", "no active script")
+                else:
+                    return _ignore_with_reason("no-active-script", "no active script")
+            elif script.app != app:
                 # Allow Steam notifications from inactive apps.
                 if self._isSteamApp(app) and self._isSteamNotificationEvent(event):
                     _log_allow("steam-notification", "inactive app notification")
+                elif isSteamOverlayNavigationEvent:
+                    _log_allow("steam-overlay-navigation", "inactive app overlay navigation")
                 else:
                     return _ignore_with_reason("inactive-app", "event not from active app")
+
+        if isSteamOverlayNavigationEvent:
+            return _allow_with_reason("steam-overlay-navigation", "Steam overlay navigation event")
 
         relevance = self._classifyRelevance(event, app)
         if relevance == self.RELEVANCE_DROP:
