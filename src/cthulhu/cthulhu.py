@@ -257,6 +257,7 @@ from . import keybindings
 from . import learn_mode_presenter
 from . import logger
 from . import mako_notification_monitor
+from . import screen_lock_monitor
 from . import messages
 from . import notification_presenter
 from . import focus_manager
@@ -724,6 +725,7 @@ def start() -> None:
     # Start D-Bus remote controller service after ATSPI is ready
     with debug.startup_timing("startup idle services"):
         cthulhuApp.getMakoNotificationMonitor().start()
+        cthulhuApp.getScreenLockMonitor().start()
         GObject.idle_add(_start_dbus_service)
     
     debug.print_startup_timing("AT-SPI main loop start")
@@ -772,11 +774,13 @@ def shutdown(script: Optional[Any] = None, inputEvent: Optional[Any] = None) -> 
         signal.signal(signal.SIGALRM, settings.timeoutCallback)
         signal.alarm(settings.timeoutTime)
 
-    cthulhu_state.activeScript.presentationInterrupt()
+    if cthulhu_state.activeScript is not None:
+        cthulhu_state.activeScript.presentationInterrupt()
 
     cthulhuApp.getSignalManager().emitSignal('stop-application-completed')
     sound_theme_manager.getManager().playStopSound(wait=True, timeoutSeconds=1)
     cthulhuApp.getPluginSystemManager().unloadAllPlugins(ForceAllPlugins=True)
+    cthulhuApp.getScreenLockMonitor().stop()
     cthulhuApp.getMakoNotificationMonitor().stop()
 
     # Deactivate the event manager first so that it clears its queue and will not
@@ -991,6 +995,9 @@ class Cthulhu(GObject.Object):
         with debug.startup_timing("notification monitor construction"):
             self.makoNotificationMonitor: mako_notification_monitor.MakoNotificationMonitor = \
                 mako_notification_monitor.MakoNotificationMonitor(self)
+        with debug.startup_timing("screen lock monitor construction"):
+            self.screenLockMonitor: screen_lock_monitor.ScreenLockMonitor = \
+                screen_lock_monitor.ScreenLockMonitor(self)
         with debug.startup_timing("compat API registration"):
             self.createCompatAPI()
         with debug.startup_timing("plugin manager construction"):
@@ -1008,6 +1015,9 @@ class Cthulhu(GObject.Object):
 
     def getMakoNotificationMonitor(self) -> mako_notification_monitor.MakoNotificationMonitor:
         return self.makoNotificationMonitor
+
+    def getScreenLockMonitor(self) -> screen_lock_monitor.ScreenLockMonitor:
+        return self.screenLockMonitor
 
     def getDynamicApiManager(self) -> DynamicApiManager:
         return self.dynamicApiManager
@@ -1061,6 +1071,7 @@ class Cthulhu(GObject.Object):
                 "speech_server_present": speechServer is not None,
                 "speech_server": speechServer.__class__.__name__ if speechServer else "",
             },
+            "sound": sound.get_debug_snapshot(),
             "event_manager": self.eventManager.get_debug_snapshot(),
             "script_manager": self.scriptManager.get_debug_snapshot(),
             "input_event_manager": input_event_manager.get_manager().get_debug_snapshot(),
@@ -1097,6 +1108,7 @@ class Cthulhu(GObject.Object):
         self.getDynamicApiManager().registerAPI('Cmdnames', cmdnames)
         self.getDynamicApiManager().registerAPI('NotificationPresenter', notification_presenter)
         self.getDynamicApiManager().registerAPI('MakoNotificationMonitor', self.makoNotificationMonitor)
+        self.getDynamicApiManager().registerAPI('ScreenLockMonitor', self.screenLockMonitor)
         self.getDynamicApiManager().registerAPI('CthulhuState', cthulhu_state)
         self.getDynamicApiManager().registerAPI('CthulhuPlatform', cthulhu_platform)
         self.getDynamicApiManager().registerAPI('Settings', settings)

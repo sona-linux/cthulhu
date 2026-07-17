@@ -2,6 +2,7 @@ import sys
 import types
 import unittest
 import importlib
+import os
 from pathlib import Path
 from unittest import mock
 
@@ -67,6 +68,18 @@ class SoundSinkTests(unittest.TestCase):
 
         for module in reloadedModules:
             importlib.reload(module)
+
+    def test_sound_helper_environment_defaults_to_orc_backup(self):
+        with mock.patch.dict(os.environ, {}, clear=True):
+            environment = sound._buildSoundHelperEnvironment()
+
+        self.assertEqual("backup", environment["ORC_CODE"])
+
+    def test_sound_helper_environment_preserves_explicit_orc_code(self):
+        with mock.patch.dict(os.environ, {"ORC_CODE": "debug"}, clear=True):
+            environment = sound._buildSoundHelperEnvironment()
+
+        self.assertEqual("debug", environment["ORC_CODE"])
 
 
 class PlayerRecoveryTests(unittest.TestCase):

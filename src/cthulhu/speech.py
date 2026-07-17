@@ -540,7 +540,9 @@ def speak(content: Union[str, List[Any]], acss: Optional[Any] = None, interrupt:
             if element.isValid():
                 player = sound.getPlayer()
                 if player:
-                    player.play(element, interrupt=interrupt)
+                    # Role/state icons are short UI cues. Speech can be queued, but
+                    # sound cues should not pile up behind stale or previous sounds.
+                    player.play(element, interrupt=True)
         elif toSpeak:
             newVoice = ACSS(acss)
             newItemsToSpeak = []

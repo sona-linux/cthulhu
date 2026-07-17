@@ -87,6 +87,7 @@ cthulhu_python_sources = files([
   'script.py',
   'script_manager.py',
   'script_utilities.py',
+  'screen_lock_monitor.py',
   'settings.py',
   'settings_manager.py',
   'signal_manager.py',

@@ -64,6 +64,10 @@ compositorSnapshot: Optional[Any] = None
 #
 pauseAtspiChurn: bool = False
 
+# Whether a trusted screen locker has requested secure-input isolation.
+#
+screenLockActive: bool = False
+
 # The desktop-context token that should be prioritized next.
 #
 prioritizedDesktopContextToken: Optional[str] = None

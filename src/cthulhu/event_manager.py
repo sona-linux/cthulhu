@@ -41,7 +41,9 @@ import time
 from typing import TYPE_CHECKING, Optional, Dict, List, Tuple, Any, Union
 
 from . import cthulhu
+from . import braille
 from . import debug
+from . import focus_manager
 from . import input_event
 from . import input_event_manager
 from . import cthulhu_state
@@ -132,6 +134,9 @@ class EventManager:
     def _sync_focus_on_startup(self) -> bool:
         """Initialize active window and focus when startup missed focus events."""
 
+        if cthulhu_state.screenLockActive:
+            return False
+
         focus = cthulhu_state.locusOfFocus
         if focus and not AXObject.is_dead(focus):
             return False
@@ -216,7 +221,48 @@ class EventManager:
             "prioritized_context_token_present": self._prioritizedContextToken is not None,
             "key_handling_active": self._keyHandlingActive,
             "input_event_manager_present": self._inputEventManager is not None,
+            "screen_lock_active": cthulhu_state.screenLockActive,
         }
+
+    def set_screen_lock_active(self, active: bool, schedule_focus_resync: bool = True) -> None:
+        """Isolates screen-reader state while I38Lock owns secure input."""
+
+        if cthulhu_state.screenLockActive == active:
+            return
+
+        cthulhu_state.screenLockActive = active
+        reason = (
+            "I38Lock secure screen lock active"
+            if active
+            else "I38Lock secure screen lock released"
+        )
+        input_event_manager.get_manager().set_secure_input_active(active, reason)
+        self._discard_queued_events_for_screen_lock()
+
+        active_script = self.app.scriptManager.get_active_script()
+        if active and active_script is not None:
+            active_script.presentationInterrupt()
+        if active:
+            braille.clear()
+
+        self.app.scriptManager.set_active_script(None, reason)
+        manager = focus_manager.get_manager()
+        if manager is not None:
+            manager.clear_state(reason)
+        cthulhu_state.pendingSelfHostedFocus = None
+
+        if not active and schedule_focus_resync:
+            GLib.idle_add(self._sync_focus_on_startup)
+
+    def _discard_queued_events_for_screen_lock(self) -> None:
+        """Drops queued accessibility events at both lock-state boundaries."""
+
+        self._gidleLock.acquire()
+        try:
+            self._eventQueue = queue.Queue(0)
+            self._prioritizedEvent = None
+        finally:
+            self._gidleLock.release()
 
     def set_compositor_state_adapter(self, adapter: Any) -> None:
         """Stores the compositor state adapter used for startup wiring."""
@@ -604,6 +650,16 @@ class EventManager:
     def _ignore(self, event: Atspi.Event) -> bool:
         """Returns True if this event should be ignored."""
 
+        if cthulhu_state.screenLockActive:
+            debug.print_log(
+                debug.LEVEL_INFO,
+                "EVENT MANAGER",
+                "Ignoring - secure screen lock is active",
+                "screen-lock-active",
+                True,
+            )
+            return True
+
         app = AXObject.get_application(event.source)
         debug.printMessage(debug.LEVEL_INFO, '')
         tokens = ["EVENT MANAGER:", event.type, "from", app]
@@ -965,6 +1021,11 @@ class EventManager:
         - e: an at-spi event.
         """
 
+        if cthulhu_state.screenLockActive:
+            msg = "EVENT MANAGER: Dropping event during secure screen lock."
+            debug.printMessage(debug.LEVEL_INFO, msg, True)
+            return
+
         if debug.debugEventQueue:
             if self._enqueueCount:
                 msg = f"EVENT MANAGER: _enqueue entered before exiting (count={self._enqueueCount})"
@@ -1098,6 +1159,9 @@ class EventManager:
         return True
 
     def _onNoFocus(self) -> bool:
+        if cthulhu_state.screenLockActive:
+            return False
+
         if not self._isNoFocus():
             return False
 
@@ -1300,7 +1364,7 @@ class EventManager:
         - event: an instance of BrailleEvent or a KeyboardEvent
         """
 
-        if not cthulhu_state.activeScript:
+        if cthulhu_state.screenLockActive or not cthulhu_state.activeScript:
             return
 
         if not isinstance(event, input_event.BrailleEvent):
@@ -1657,6 +1721,9 @@ class EventManager:
         Arguments:
         - e: an at-spi event.
         """
+
+        if cthulhu_state.screenLockActive:
+            return
 
         debug.printObjectEvent(debug.LEVEL_INFO, event, timestamp=True)
         eType = event.type

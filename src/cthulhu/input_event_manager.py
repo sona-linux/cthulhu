@@ -73,6 +73,7 @@ class InputEventManager:
         self._mapped_keysyms: List[int] = []
         self._grabbed_bindings: Dict[int, keybindings.KeyBinding] = {}
         self._paused: bool = False
+        self._secure_input_active: bool = False
         self._wnck = None
         self._did_attempt_wnck_load: bool = False
         self._scriptWithSuspendedGrabsForXterm = None
@@ -119,6 +120,7 @@ class InputEventManager:
             "mapped_keysyms": len(self._mapped_keysyms),
             "grabbed_bindings": len(self._grabbed_bindings),
             "paused": self._paused,
+            "secure_input_active": self._secure_input_active,
             "suspended_xterm_script_present": self._scriptWithSuspendedGrabsForXterm is not None,
             "last_input_event_present": self._last_input_event is not None,
             "last_non_modifier_key_event_present": self._last_non_modifier_key_event is not None,
@@ -187,6 +189,18 @@ class InputEventManager:
         msg = f"INPUT EVENT MANAGER: Pause queueing: {pause}. {reason}"
         debug.print_message(debug.LEVEL_INFO, msg, True)
         self._paused = pause
+
+    def set_secure_input_active(self, active: bool, reason: str = "") -> None:
+        """Suppresses ordinary keyboard processing while a trusted lock screen is active."""
+
+        if self._secure_input_active == active:
+            return
+
+        self._secure_input_active = active
+        self._last_input_event = None
+        self._last_non_modifier_key_event = None
+        msg = f"INPUT EVENT MANAGER: Secure input active: {active}. {reason}"
+        debug.print_message(debug.LEVEL_INFO, msg, True)
 
     def check_grabbed_bindings(self) -> None:
         """Checks the grabbed key bindings."""
@@ -753,6 +767,10 @@ class InputEventManager:
     ) -> bool:
         """Processes this Atspi keyboard event."""
 
+        if self._secure_input_active:
+            msg = "INPUT EVENT MANAGER: Ignoring keyboard event during secure screen lock."
+            debug.print_message(debug.LEVEL_INFO, msg, True)
+            return False
         if self._paused:
             msg = "INPUT EVENT MANAGER: Keyboard event processing is paused."
             debug.print_message(debug.LEVEL_INFO, msg, True)

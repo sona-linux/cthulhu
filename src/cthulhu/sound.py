@@ -144,6 +144,37 @@ class Player:
             self._stopWorkerLocked("Sound system shutdown")
             self._initialized = False
 
+    def get_debug_snapshot(self) -> dict[str, Any]:
+        """Returns read-only sound worker state for runtime diagnostics."""
+
+        with self._workerLock:
+            process = self._workerProcess
+            workerExitStatus: Any = ""
+            workerAlive = False
+            workerPid = 0
+            if process is not None:
+                workerPid = process.pid
+                workerExitStatus = process.poll()
+                workerAlive = workerExitStatus is None
+
+            with self._responseLock:
+                pendingResponseCount = len(self._pendingResponses)
+
+            return {
+                "gstreamer_available": _gstreamerAvailable,
+                "sound_system_available": isSoundSystemAvailable(),
+                "failure_reason": getSoundSystemFailureReason() or "",
+                "initialized": self._initialized,
+                "worker_present": process is not None,
+                "worker_alive": workerAlive,
+                "worker_pid": workerPid,
+                "worker_exit_status": workerExitStatus if workerExitStatus is not None else "",
+                "worker_sink": self._workerSink or "",
+                "worker_restart_required": self._workerRestartRequired,
+                "worker_restart_reason": self._workerRestartReason or "",
+                "pending_responses": pendingResponseCount,
+            }
+
     def _playIcon(self, icon: Icon, interrupt: bool = True) -> None:
         if not icon.isValid():
             return
@@ -555,6 +586,7 @@ def _buildSoundHelperEnvironment() -> dict[str, str]:
     environment = os.environ.copy()
     if pythonPathEntries:
         environment["PYTHONPATH"] = os.pathsep.join(pythonPathEntries)
+    environment.setdefault("ORC_CODE", "backup")
     return environment
 
 
@@ -569,6 +601,10 @@ _player = Player()
 
 def getPlayer() -> Player:
     return _player
+
+
+def get_debug_snapshot() -> dict[str, Any]:
+    return _player.get_debug_snapshot()
 
 
 def play(item: Any, interrupt: bool = True) -> None:
