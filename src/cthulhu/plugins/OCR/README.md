@@ -83,7 +83,7 @@ To add support for other languages, install additional Tesseract language packs:
 ## Usage
 
 1. **Enable the Plugin**: The OCR plugin is enabled by default in Cthulhu. If disabled, you can enable it through:
-   - Cthulhu Preferences → Plugins → Check "OCR"
+   - Cthulhu Preferences → Plugins → Select "OCR Desktop" and choose "Enabled"
    - Or add `OCR` to your `activePlugins` preference
 
 2. **Basic OCR Workflow**:
