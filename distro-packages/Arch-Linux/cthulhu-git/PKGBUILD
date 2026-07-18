@@ -3,7 +3,7 @@
 pkgbase=cthulhu-git
 pkgname=(cthulhu-git cthulhu-wine-access-git)
 _pkgname=cthulhu
-pkgver=2026.05.25.r407.gc39f231
+pkgver=2026.05.25.r423.g0576b6f
 pkgrel=1
 pkgdesc="Desktop-agnostic screen reader with plugin system, forked from Orca"
 url="https://git.stormux.org/storm/cthulhu"
