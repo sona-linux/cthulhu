@@ -24,4 +24,4 @@
 # Cthulhu project: https://git.stormux.org/storm/cthulhu
 
 version = "2026.07.18"
-codeName = "master"
+codeName = "testing"
