@@ -121,6 +121,9 @@ class InputEventManager:
         self._wnck = None
         self._did_attempt_wnck_load: bool = False
         self._scriptWithSuspendedGrabsForXterm = None
+        self._xtermFocusScreen = None
+        self._xtermFocusHandlerId: int = 0
+        self._xtermRecoverySourceId: int = 0
 
     def activate_device(self) -> Atspi.Device:
         """Creates and returns the AT-SPI device used by this manager."""
@@ -196,6 +199,9 @@ class InputEventManager:
         self._key_pressed_id = 0
         self._key_released_id = 0
         self._device = None
+        self._stop_xterm_focus_monitor()
+        self._stop_xterm_recovery_timer()
+        self._scriptWithSuspendedGrabsForXterm = None
 
     def get_debug_snapshot(self) -> Dict[str, object]:
         """Returns read-only counters useful for long-uptime diagnostics."""
@@ -315,17 +321,27 @@ class InputEventManager:
             return []
 
         grab_ids = []
-        for kd in binding.key_definitions():
-            definitionKeycode = kd.keycode or binding.keycode
-            if self._signal_event_uses_selective_legacy_listener(
-                definitionKeycode, kd.modifiers
-            ):
-                continue
-            grab_id = self._device.add_key_grab(kd, None)
-            if grab_id == 0:
-                continue
-            grab_ids.append(grab_id)
-            self._grabbed_bindings[grab_id] = binding
+        try:
+            for kd in binding.key_definitions():
+                definitionKeycode = kd.keycode or binding.keycode
+                if self._signal_event_uses_selective_legacy_listener(
+                    definitionKeycode, kd.modifiers
+                ):
+                    continue
+                grab_id = self._device.add_key_grab(kd, None)
+                if grab_id == 0:
+                    continue
+                grab_ids.append(grab_id)
+                self._grabbed_bindings[grab_id] = binding
+        except Exception:
+            for grab_id in grab_ids:
+                try:
+                    self._device.remove_key_grab(grab_id)
+                except Exception as error:
+                    msg = f"INPUT EVENT MANAGER: Could not roll back key grab {grab_id}: {error}"
+                    debug.print_message(debug.LEVEL_INFO, msg, True)
+                self._grabbed_bindings.pop(grab_id, None)
+            raise
 
         return grab_ids
 
@@ -519,6 +535,7 @@ class InputEventManager:
             screen = wnck.Screen.get_default()
             if screen is None:
                 return None
+            self._ensure_xterm_focus_monitor(screen)
             screen.force_update()
             return screen.get_active_window()
         except Exception as error:
@@ -588,10 +605,118 @@ class InputEventManager:
         ]
         debug.print_tokens(debug.LEVEL_INFO, tokens, True)
 
+    def _stop_xterm_focus_monitor(self) -> None:
+        """Stops monitoring X11 focus changes used for XTerm grab recovery."""
+
+        screen = self._xtermFocusScreen
+        handlerId = self._xtermFocusHandlerId
+        self._xtermFocusScreen = None
+        self._xtermFocusHandlerId = 0
+        if screen is None or not handlerId:
+            return
+
+        try:
+            screen.disconnect(handlerId)
+        except Exception as error:
+            msg = f"INPUT EVENT MANAGER: Could not stop XTerm focus monitor: {error}"
+            debug.print_message(debug.LEVEL_INFO, msg, True)
+
+    def _ensure_xterm_focus_monitor(self, screen: Any) -> None:
+        """Monitors X11 focus so suspended grabs recover without another key event."""
+
+        if screen is self._xtermFocusScreen and self._xtermFocusHandlerId:
+            return
+
+        self._stop_xterm_focus_monitor()
+        try:
+            handlerId = screen.connect(
+                "active-window-changed",
+                self._on_active_x11_window_changed,
+            )
+        except Exception as error:
+            msg = f"INPUT EVENT MANAGER: Could not start XTerm focus monitor: {error}"
+            debug.print_message(debug.LEVEL_INFO, msg, True)
+            return
+
+        self._xtermFocusScreen = screen
+        self._xtermFocusHandlerId = handlerId
+
+    def _stop_xterm_recovery_timer(self) -> None:
+        """Stops the fallback timer used to recover XTerm-suspended grabs."""
+
+        sourceId = self._xtermRecoverySourceId
+        self._xtermRecoverySourceId = 0
+        if not sourceId:
+            return
+
+        try:
+            GLib.source_remove(sourceId)
+        except GLib.GError as error:
+            msg = f"INPUT EVENT MANAGER: Could not stop XTerm recovery timer: {error}"
+            debug.print_message(debug.LEVEL_INFO, msg, True)
+
+    def _ensure_xterm_recovery_timer(self) -> None:
+        """Starts fallback recovery when X11 focus notifications are insufficient."""
+
+        if self._device is None or self._xtermRecoverySourceId:
+            return
+
+        self._xtermRecoverySourceId = GLib.timeout_add(
+            100,
+            self._poll_xterm_grab_recovery,
+        )
+
+    def _poll_xterm_grab_recovery(self) -> bool:
+        """Checks whether XTerm-suspended grabs can now be restored."""
+
+        if self._scriptWithSuspendedGrabsForXterm is None:
+            self._xtermRecoverySourceId = 0
+            return False
+
+        match = self._active_x11_window_xterm_match()
+        tokens = ["INPUT EVENT MANAGER: XTerm recovery matcher returned", match]
+        debug.print_tokens(debug.LEVEL_INFO, tokens, True)
+        if match is False:
+            self._xtermRecoverySourceId = 0
+            self._restore_key_grabs_after_xterm()
+            return False
+
+        keepPolling = not self._xtermFocusHandlerId or match is None
+        if not keepPolling:
+            self._xtermRecoverySourceId = 0
+        return keepPolling
+
+    def _on_active_x11_window_changed(self, screen: Any, _previousWindow: Any) -> None:
+        """Restores suspended grabs as soon as X11 focus leaves XTerm."""
+
+        if self._scriptWithSuspendedGrabsForXterm is None:
+            return
+
+        try:
+            window = screen.get_active_window()
+        except Exception as error:
+            msg = f"INPUT EVENT MANAGER: Could not check changed X11 focus: {error}"
+            debug.print_message(debug.LEVEL_INFO, msg, True)
+            self._ensure_xterm_recovery_timer()
+            return
+
+        match = self._x11_window_xterm_match(window)
+        tokens = ["INPUT EVENT MANAGER: XTerm focus-change matcher returned", match]
+        debug.print_tokens(debug.LEVEL_INFO, tokens, True)
+        if match is False:
+            self._restore_key_grabs_after_xterm()
+        elif match is None:
+            self._ensure_xterm_recovery_timer()
+
     def _active_x11_window_xterm_match(self) -> Optional[bool]:
         """Returns whether the active X11 window is XTerm, or None when unknown."""
 
         window = self._get_active_x11_window()
+        return self._x11_window_xterm_match(window)
+
+    def _x11_window_xterm_match(self, window: Any) -> Optional[bool]:
+        """Returns whether window is XTerm, or None when it cannot be identified."""
+
         if window is None:
             msg = "INPUT EVENT MANAGER: XTerm matcher cannot identify active X11 window."
             debug.print_message(debug.LEVEL_INFO, msg, True)
@@ -816,12 +941,13 @@ class InputEventManager:
         debug.print_tokens(debug.LEVEL_INFO, tokens, True)
         removeGrabs()
         self._scriptWithSuspendedGrabsForXterm = script
+        if not self._xtermFocusHandlerId:
+            self._ensure_xterm_recovery_timer()
 
     def _restore_key_grabs_after_xterm(self) -> None:
         """Restores key grabs after leaving XTerm."""
 
         script = self._scriptWithSuspendedGrabsForXterm
-        self._scriptWithSuspendedGrabsForXterm = None
         if script is None:
             return
 
@@ -833,6 +959,8 @@ class InputEventManager:
                 activeScript,
             ]
             debug.print_tokens(debug.LEVEL_INFO, tokens, True)
+            self._scriptWithSuspendedGrabsForXterm = None
+            self._stop_xterm_recovery_timer()
             return
 
         addGrabs = getattr(script, "addKeyGrabs", None)
@@ -844,7 +972,29 @@ class InputEventManager:
             script,
         ]
         debug.print_tokens(debug.LEVEL_INFO, tokens, True)
-        addGrabs()
+        try:
+            addGrabs()
+        except Exception as error:
+            msg = f"INPUT EVENT MANAGER: Could not restore XTerm-suspended key grabs: {error}"
+            debug.print_message(debug.LEVEL_INFO, msg, True)
+            removeGrabs = getattr(script, "removeKeyGrabs", None)
+            if callable(removeGrabs):
+                try:
+                    removeGrabs()
+                except Exception as rollbackError:
+                    msg = (
+                        "INPUT EVENT MANAGER: Could not roll back partial XTerm grab "
+                        f"restoration: {rollbackError}"
+                    )
+                    debug.print_message(debug.LEVEL_INFO, msg, True)
+                    self._scriptWithSuspendedGrabsForXterm = None
+                    self._stop_xterm_recovery_timer()
+                    return
+            self._ensure_xterm_recovery_timer()
+            return
+
+        self._scriptWithSuspendedGrabsForXterm = None
+        self._stop_xterm_recovery_timer()
 
     # pylint: disable=too-many-arguments
     # pylint: disable=too-many-positional-arguments

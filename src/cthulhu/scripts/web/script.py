@@ -2175,14 +2175,18 @@ class Script(default.Script):
             debug.printMessage(debug.LEVEL_INFO, msg, True)
             return True
 
-        if self.utilities.textEventIsDueToInsertion(event):
-            msg = "WEB: Event handled: Updating position due to insertion"
+        typingReasons = (TextEventReason.TYPING, TextEventReason.TYPING_ECHOABLE)
+        if reason in typingReasons \
+           and event.source == cthulhu_state.locusOfFocus \
+           and AXUtilities.is_editable(event.source):
+            msg = f"WEB: Event handled: Updating position due to {reason}"
             debug.printMessage(debug.LEVEL_INFO, msg, True)
             self._saveLastCursorPosition(event.source, event.detail1)
             return True
 
-        if self.utilities.textEventIsDueToDeletion(event):
-            msg = "WEB: Event handled: Updating position due to deletion"
+        deletionReasons = (TextEventReason.BACKSPACE, TextEventReason.DELETE)
+        if reason in deletionReasons and AXUtilities.is_editable(event.source):
+            msg = f"WEB: Event handled: Updating position due to {reason}"
             debug.printMessage(debug.LEVEL_INFO, msg, True)
             self._saveLastCursorPosition(event.source, event.detail1)
             return True
@@ -2885,7 +2889,7 @@ class Script(default.Script):
         self._currentTextAttrs = {}
         return False
 
-    def onTextDeleted(self, event):
+    def onTextDeleted(self, event: Atspi.Event) -> bool:
         """Callback for object:text-changed:delete accessibility events."""
 
         if self.utilities.isZombie(event.source):
@@ -2893,25 +2897,51 @@ class Script(default.Script):
             debug.printMessage(debug.LEVEL_INFO, msg, True)
             return True
 
+        reason = AXUtilitiesEvent.get_text_event_reason(event)
+        if reason == TextEventReason.PAGE_SWITCH:
+            msg = f"WEB: Deletion is due to {reason}"
+            debug.printMessage(debug.LEVEL_INFO, msg, True)
+            return True
+
+        # UI and live-region classification precedes page-switch classification.
+        # Preserve page-switch ownership when those conditions overlap.
         if self.utilities.lastInputEventWasPageSwitch():
-            msg = "WEB: Deletion is believed to be due to page switch"
+            msg = "WEB: Deletion is due to legacy page-switch fallback"
             debug.printMessage(debug.LEVEL_INFO, msg, True)
             return True
 
+        if reason == TextEventReason.LIVE_REGION_UPDATE:
+            msg = f"WEB: Ignoring deletion due to {reason}"
+            debug.printMessage(debug.LEVEL_INFO, msg, True)
+            return True
+
+        # Preserve web-specific live-region detection for values the shared
+        # classifier does not currently identify.
         if self.utilities.isLiveRegion(event.source):
-            msg = "WEB: Ignoring deletion from live region"
-            debug.printMessage(debug.LEVEL_INFO, msg, True)
-            return True
-
-        if self.utilities.eventIsBrowserUINoise(event):
-            msg = "WEB: Ignoring event believed to be browser UI noise"
+            msg = "WEB: Ignoring deletion from legacy live-region fallback"
             debug.printMessage(debug.LEVEL_INFO, msg, True)
             return True
 
         if not self.utilities.inDocumentContent(event.source):
             msg = "WEB: Event source is not in document content"
             debug.printMessage(debug.LEVEL_INFO, msg, True)
+
+            if reason == TextEventReason.UI_UPDATE:
+                msg = f"WEB: Ignoring browser UI event due to {reason}"
+                debug.printMessage(debug.LEVEL_INFO, msg, True)
+                return True
+
+            if self.utilities.eventIsBrowserUINoise(event):
+                msg = "WEB: Ignoring event believed to be browser UI noise"
+                debug.printMessage(debug.LEVEL_INFO, msg, True)
+                return True
+
             return False
+
+        if reason == TextEventReason.SPIN_BUTTON_VALUE_CHANGE:
+            msg = f"WEB: Ignoring event due to {reason}"
+            debug.printMessage(debug.LEVEL_INFO, msg, True)
+            return True
 
         if self.utilities.eventIsSpinnerNoise(event):
             msg = "WEB: Ignoring: Event believed to be spinner noise"
@@ -2927,13 +2957,26 @@ class Script(default.Script):
         debug.printMessage(debug.LEVEL_INFO, msg, True)
         self.utilities.clearContentCache()
 
-        if self.utilities.textEventIsDueToDeletion(event):
-            msg = "WEB: Event believed to be due to editable text deletion"
+        deletionReasons = (TextEventReason.BACKSPACE, TextEventReason.DELETE)
+        if reason in deletionReasons \
+           and AXUtilities.is_editable(event.source) \
+           and (reason == TextEventReason.DELETE or not self.utilities.isHidden(event.source)):
+            msg = f"WEB: Event is due to editable text deletion: {reason}"
             debug.printMessage(debug.LEVEL_INFO, msg, True)
             return False
 
-        if self.utilities.textEventIsDueToInsertion(event):
-            msg = "WEB: Ignoring event believed to be due to text insertion"
+        inputEvent = cthulhu_state.lastNonModifierKeyEvent
+        unmodifiedPrintableInput = \
+            isinstance(cthulhu_state.lastInputEvent, input_event.KeyboardEvent) \
+            and inputEvent \
+            and inputEvent.is_printable_key() \
+            and not inputEvent.modifiers
+        typingReasons = (TextEventReason.TYPING, TextEventReason.TYPING_ECHOABLE)
+        if reason in typingReasons \
+           and event.source == cthulhu_state.locusOfFocus \
+           and AXUtilities.is_editable(event.source) \
+           and unmodifiedPrintableInput:
+            msg = f"WEB: Ignoring insertion-caused deletion: {reason}"
             debug.printMessage(debug.LEVEL_INFO, msg, True)
             return True
 
@@ -2986,13 +3029,33 @@ class Script(default.Script):
             debug.printMessage(debug.LEVEL_INFO, msg, True)
             return True
 
-        if self.utilities.lastInputEventWasPageSwitch():
-            msg = "WEB: Insertion is believed to be due to page switch"
+        reason = AXUtilitiesEvent.get_text_event_reason(event)
+        if reason == TextEventReason.PAGE_SWITCH:
+            msg = f"WEB: Insertion is due to {reason}"
             debug.printMessage(debug.LEVEL_INFO, msg, True)
             return True
 
+        # UI and live-region classification precedes page-switch classification.
+        # Preserve page-switch ownership when those conditions overlap.
+        if self.utilities.lastInputEventWasPageSwitch():
+            msg = "WEB: Insertion is due to legacy page-switch fallback"
+            debug.printMessage(debug.LEVEL_INFO, msg, True)
+            return True
+
+        if reason == TextEventReason.LIVE_REGION_UPDATE:
+            if self.utilities.handleAsLiveRegion(event):
+                msg = f"WEB: Event handled as {reason}"
+                debug.printMessage(debug.LEVEL_INFO, msg, True)
+                self.liveRegionManager.handleEvent(event)
+            else:
+                msg = f"WEB: Ignoring unpresented {reason}"
+                debug.printMessage(debug.LEVEL_INFO, msg, True)
+            return True
+
+        # Preserve web-specific live-region detection for values the shared
+        # classifier does not currently identify, such as container-live=off.
         if self.utilities.handleAsLiveRegion(event):
-            msg = "WEB: Event to be handled as live region"
+            msg = "WEB: Event handled by legacy live-region fallback"
             debug.printMessage(debug.LEVEL_INFO, msg, True)
             self.liveRegionManager.handleEvent(event)
             return True
@@ -3002,20 +3065,38 @@ class Script(default.Script):
             debug.printMessage(debug.LEVEL_INFO, msg, True)
             return True
 
-        if self.utilities.eventIsEOCAdded(event):
-            msg = "WEB: Ignoring: Event was for embedded object char"
+        if reason == TextEventReason.CHILDREN_CHANGE:
+            msg = f"WEB: Ignoring event due to {reason}"
             debug.printMessage(debug.LEVEL_INFO, msg, True)
             return True
 
-        if self.utilities.eventIsBrowserUINoise(event):
-            msg = "WEB: Ignoring event believed to be browser UI noise"
+        # Preserve the broader legacy match for whitespace plus embedded
+        # object characters until the shared classifier owns that pattern.
+        if self.utilities.eventIsEOCAdded(event):
+            msg = "WEB: Ignoring: Event was for embedded object char"
             debug.printMessage(debug.LEVEL_INFO, msg, True)
             return True
 
         if not self.utilities.inDocumentContent(event.source):
             msg = "WEB: Event source is not in document content"
             debug.printMessage(debug.LEVEL_INFO, msg, True)
+
+            if reason == TextEventReason.UI_UPDATE:
+                msg = f"WEB: Ignoring browser UI event due to {reason}"
+                debug.printMessage(debug.LEVEL_INFO, msg, True)
+                return True
+
+            if self.utilities.eventIsBrowserUINoise(event):
+                msg = "WEB: Ignoring event believed to be browser UI noise"
+                debug.printMessage(debug.LEVEL_INFO, msg, True)
+                return True
+
             return False
+
+        if reason == TextEventReason.SPIN_BUTTON_VALUE_CHANGE:
+            msg = f"WEB: Ignoring event due to {reason}"
+            debug.printMessage(debug.LEVEL_INFO, msg, True)
+            return True
 
         if self.utilities.eventIsSpinnerNoise(event):
             msg = "WEB: Ignoring: Event believed to be spinner noise"
@@ -3026,6 +3107,11 @@ class Script(default.Script):
             msg = "WEB: Ignoring: Event believed to be autocomplete noise"
             debug.printMessage(debug.LEVEL_INFO, msg, True)
             return True
+
+        if reason == TextEventReason.AUTO_INSERTION_PRESENTABLE:
+            msg = f"WEB: Deferring presentable event due to {reason}"
+            debug.printMessage(debug.LEVEL_INFO, msg, True)
+            return False
 
         msg = "WEB: Clearing content cache due to text insertion"
         debug.printMessage(debug.LEVEL_INFO, msg, True)

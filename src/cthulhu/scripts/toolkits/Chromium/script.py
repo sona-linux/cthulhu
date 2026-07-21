@@ -34,6 +34,7 @@ __license__   = "LGPL"
 from cthulhu import debug
 from cthulhu import cthulhu
 from cthulhu import cthulhu_state
+from cthulhu import keybindings
 from cthulhu.ax_object import AXObject
 from cthulhu.ax_utilities import AXUtilities
 from cthulhu.scripts import default
@@ -49,6 +50,7 @@ class Script(web.Script):
         super().__init__(app)
 
         self.presentIfInactive = False
+        self._lastAutocompletePopupItem = None
 
     def getBrailleGenerator(self):
         """Returns the braille generator for this script."""
@@ -325,7 +327,9 @@ class Script(web.Script):
                 if AXUtilities.is_frame(parent) and not AXObject.get_name(parent):
                     msg = "CHROMIUM: Event source believed to be in autocomplete popup"
                     debug.printMessage(debug.LEVEL_INFO, msg, True)
-                    cthulhu_state.locusOfFocus = event.source
+                    if event.source != self._lastAutocompletePopupItem:
+                        self.presentObject(event.source, interrupt=True)
+                        self._lastAutocompletePopupItem = event.source
                     return
 
         msg = "CHROMIUM: Passing along event to default script"
@@ -416,6 +420,22 @@ class Script(web.Script):
         if not self.utilities.canBeActiveWindow(event.source):
             return
 
+        autocomplete = self.utilities.autocompletePopupForFrame(event.source)
+        if autocomplete:
+            msg = "CHROMIUM: Treating nameless listbox frame as autocomplete popup"
+            debug.printMessage(debug.LEVEL_INFO, msg, True)
+
+            selected = self.utilities.selectedChildren(autocomplete)
+            activeItem = selected[0] if len(selected) == 1 else None
+            if activeItem is None:
+                activeItem = AXUtilities.get_focused_object(autocomplete)
+            activeItem = activeItem or autocomplete
+            tokens = ["CHROMIUM: Presenting active autocomplete popup item", activeItem]
+            debug.printTokens(debug.LEVEL_INFO, tokens, True)
+            self.presentObject(activeItem, interrupt=True)
+            self._lastAutocompletePopupItem = activeItem
+            return
+
         # If this is a frame for a popup menu, we don't want to treat
         # it like a proper window:activate event because it's not as
         # far as the end-user experience is concerned.
@@ -459,6 +479,30 @@ class Script(web.Script):
 
     def onWindowDeactivated(self, event):
         """Callback for window:deactivate accessibility events."""
+
+        if self.utilities.autocompletePopupForFrame(event.source):
+            msg = "CHROMIUM: Ignoring autocomplete popup deactivation"
+            debug.printMessage(debug.LEVEL_INFO, msg, True)
+            self._lastAutocompletePopupItem = None
+            return
+
+        focus = cthulhu_state.locusOfFocus
+        isAutocompleteCombo = AXUtilities.is_combo_box(focus) \
+            and AXUtilities.supports_autocompletion(focus)
+        if isAutocompleteCombo:
+            lastKey, mods = self.utilities.lastKeyAndModifiers()
+            if lastKey in ("Down", "Up") and mods & keybindings.ALT_MODIFIER_MASK:
+                msg = "CHROMIUM: Preserving state while opening autocomplete popup"
+                debug.printMessage(debug.LEVEL_INFO, msg, True)
+                return
+
+            app = AXObject.get_application(event.source)
+            for child in AXObject.iter_children(app):
+                popup = self.utilities.autocompletePopupForFrame(child)
+                if popup and AXUtilities.is_showing(child):
+                    msg = "CHROMIUM: Preserving state during autocomplete popup activation"
+                    debug.printMessage(debug.LEVEL_INFO, msg, True)
+                    return
 
         if super().onWindowDeactivated(event):
             return
