@@ -170,6 +170,20 @@ class Utilities(web.Utilities):
         debug.printTokens(debug.LEVEL_INFO, tokens, True)
         return menu
 
+    def autocompletePopupForFrame(self, obj):
+        """Returns the listbox in a Chromium autocomplete popup frame."""
+
+        if not AXUtilities.is_frame(obj) or AXObject.get_name(obj):
+            return None
+
+        # Native datalist/autofill popups are exposed as a direct listbox child
+        # of a separate nameless frame, without a popup-for relation.
+        if AXObject.get_child_count(obj) != 1:
+            return None
+
+        child = AXObject.get_child(obj, 0)
+        return child if AXUtilities.is_list_box(child) else None
+
     def topLevelObject(self, obj, useFallbackSearch=False):
         if not obj:
             return None

@@ -347,7 +347,120 @@ class WebCaretMovedRegressionTests(unittest.TestCase):
         testScript.utilities.getCaretContext.return_value = ("source", 4)
         testScript.utilities.lastInputEventWasCaretNavWithSelection.return_value = False
         testScript.utilities.lastInputEventWasCharNav.return_value = True
+        testScript.utilities.inFindContainer.return_value = False
+        testScript.utilities.eventIsFromLocusOfFocusDocument.return_value = True
+        testScript.utilities.isItemForEditableComboBox.return_value = False
+        testScript.utilities.lastInputEventWasLineBoundaryNav.return_value = False
+        testScript.utilities.eventIsAutocompleteNoise.return_value = False
+        testScript.utilities.caretMovedOutsideActiveGrid.return_value = False
+        testScript.utilities.treatEventAsSpinnerValueChange.return_value = False
+        testScript._saveLastCursorPosition = mock.Mock()
         return testScript
+
+    def test_typing_reasons_update_cursor_for_editable_focus(self):
+        for reason in (TextEventReason.TYPING, TextEventReason.TYPING_ECHOABLE):
+            with self.subTest(reason=reason):
+                testScript = self._make_script()
+                source = object()
+                event = mock.Mock(type="object:text-caret-moved", source=source, detail1=5)
+                testScript.utilities.lastInputEventWasCharNav.return_value = False
+                testScript.utilities.textEventIsDueToInsertion.return_value = False
+                testScript.utilities.textEventIsDueToDeletion.return_value = False
+
+                with (
+                    mock.patch.object(
+                        AXUtilitiesEvent,
+                        "get_text_event_reason",
+                        return_value=reason,
+                    ),
+                    mock.patch.object(web_script.cthulhu_state, "locusOfFocus", source),
+                    mock.patch.object(web_script.AXUtilities, "is_editable", return_value=True),
+                ):
+                    result = web_script.Script.onCaretMoved(testScript, event)
+
+                self.assertTrue(result)
+                testScript._saveLastCursorPosition.assert_called_once_with(source, 5)
+                testScript.utilities.textEventIsDueToInsertion.assert_not_called()
+                testScript.utilities.textEventIsDueToDeletion.assert_not_called()
+                testScript.utilities.isItemForEditableComboBox.assert_not_called()
+
+    def test_typing_reason_from_non_focus_source_continues(self):
+        testScript = self._make_script()
+        source = object()
+        event = mock.Mock(type="object:text-caret-moved", source=source, detail1=5)
+        testScript.utilities.lastInputEventWasCharNav.return_value = False
+        testScript.utilities.textEventIsDueToInsertion.return_value = True
+        testScript.utilities.isItemForEditableComboBox.return_value = True
+
+        with (
+            mock.patch.object(
+                AXUtilitiesEvent,
+                "get_text_event_reason",
+                return_value=TextEventReason.TYPING,
+            ),
+            mock.patch.object(web_script.cthulhu_state, "locusOfFocus", object()),
+            mock.patch.object(web_script.AXUtilities, "is_editable", return_value=True),
+        ):
+            result = web_script.Script.onCaretMoved(testScript, event)
+
+        self.assertTrue(result)
+        testScript._saveLastCursorPosition.assert_not_called()
+        testScript.utilities.textEventIsDueToInsertion.assert_not_called()
+        testScript.utilities.textEventIsDueToDeletion.assert_not_called()
+        testScript.utilities.isItemForEditableComboBox.assert_called_once()
+
+    def test_deletion_reasons_update_cursor_for_editable_source(self):
+        for reason in (TextEventReason.BACKSPACE, TextEventReason.DELETE):
+            with self.subTest(reason=reason):
+                testScript = self._make_script()
+                source = object()
+                event = mock.Mock(type="object:text-caret-moved", source=source, detail1=3)
+                testScript.utilities.lastInputEventWasCharNav.return_value = False
+                testScript.utilities.textEventIsDueToInsertion.return_value = False
+                testScript.utilities.textEventIsDueToDeletion.return_value = False
+
+                with (
+                    mock.patch.object(
+                        AXUtilitiesEvent,
+                        "get_text_event_reason",
+                        return_value=reason,
+                    ),
+                    mock.patch.object(web_script.cthulhu_state, "locusOfFocus", object()),
+                    mock.patch.object(web_script.AXUtilities, "is_editable", return_value=True),
+                ):
+                    result = web_script.Script.onCaretMoved(testScript, event)
+
+                self.assertTrue(result)
+                testScript._saveLastCursorPosition.assert_called_once_with(source, 3)
+                testScript.utilities.textEventIsDueToInsertion.assert_not_called()
+                testScript.utilities.textEventIsDueToDeletion.assert_not_called()
+                testScript.utilities.isItemForEditableComboBox.assert_not_called()
+
+    def test_deletion_reason_from_embedded_contenteditable_source_continues(self):
+        testScript = self._make_script()
+        source = object()
+        event = mock.Mock(type="object:text-caret-moved", source=source, detail1=3)
+        testScript.utilities.lastInputEventWasCharNav.return_value = False
+        testScript.utilities.textEventIsDueToInsertion.return_value = False
+        testScript.utilities.textEventIsDueToDeletion.return_value = True
+        testScript.utilities.isItemForEditableComboBox.return_value = True
+
+        with (
+            mock.patch.object(
+                AXUtilitiesEvent,
+                "get_text_event_reason",
+                return_value=TextEventReason.DELETE,
+            ),
+            mock.patch.object(web_script.cthulhu_state, "locusOfFocus", source),
+            mock.patch.object(web_script.AXUtilities, "is_editable", return_value=False),
+        ):
+            result = web_script.Script.onCaretMoved(testScript, event)
+
+        self.assertTrue(result)
+        testScript._saveLastCursorPosition.assert_not_called()
+        testScript.utilities.textEventIsDueToInsertion.assert_not_called()
+        testScript.utilities.textEventIsDueToDeletion.assert_not_called()
+        testScript.utilities.isItemForEditableComboBox.assert_called_once()
 
     def test_matching_char_nav_caret_event_is_consumed_without_duplicate_presentation(self):
         testScript = self._make_script()
@@ -396,6 +509,261 @@ class WebCaretMovedRegressionTests(unittest.TestCase):
 
 
 class TextEventReasonRegressionTests(unittest.TestCase):
+    @staticmethod
+    def _make_input_manager():
+        manager = mock.Mock()
+        methods = (
+            "last_event_was_page_switch",
+            "last_event_was_backspace",
+            "last_event_was_delete",
+            "last_event_was_cut",
+            "last_event_was_paste",
+            "last_event_was_undo",
+            "last_event_was_redo",
+            "last_event_was_command",
+            "last_event_was_space",
+            "last_event_was_tab",
+            "last_event_was_return",
+            "last_event_was_printable_key",
+            "last_event_was_middle_click",
+            "last_event_was_middle_release",
+            "last_event_was_up_or_down",
+            "last_event_was_page_up_or_page_down",
+        )
+        for method in methods:
+            getattr(manager, method).return_value = False
+        return manager
+
+    def _classify_insertion(
+        self,
+        event,
+        manager,
+        *,
+        role=Atspi.Role.ENTRY,
+        isLiveRegion=False,
+        isEditable=False,
+        spinAncestor=None,
+    ):
+        with (
+            mock.patch("cthulhu.input_event_manager.get_manager", return_value=manager),
+            mock.patch.object(
+                web_script.AXObject,
+                "get_role",
+                return_value=role,
+            ),
+            mock.patch(
+                "cthulhu.ax_utilities_event.AXUtilitiesRole.is_live_region",
+                return_value=isLiveRegion,
+            ),
+            mock.patch(
+                "cthulhu.ax_utilities_event.AXUtilitiesState.is_editable",
+                return_value=isEditable,
+            ),
+            mock.patch(
+                "cthulhu.ax_utilities_event.AXUtilitiesRole.is_terminal",
+                return_value=False,
+            ),
+            mock.patch(
+                "cthulhu.ax_utilities_event.AXUtilitiesRole.is_spin_button",
+                return_value=False,
+            ),
+            mock.patch.object(
+                web_script.AXObject,
+                "find_ancestor",
+                return_value=spinAncestor,
+            ),
+            mock.patch(
+                "cthulhu.ax_utilities_event.AXText.get_selected_text",
+                return_value=("", 0, 0),
+            ),
+        ):
+            return AXUtilitiesEvent._get_text_insertion_event_reason(event)
+
+    def _classify_deletion(
+        self,
+        event,
+        manager,
+        *,
+        role=Atspi.Role.ENTRY,
+        isLiveRegion=False,
+        isEditable=False,
+        spinAncestor=None,
+        selectedText="",
+    ):
+        with (
+            mock.patch("cthulhu.input_event_manager.get_manager", return_value=manager),
+            mock.patch.object(
+                web_script.AXObject,
+                "get_role",
+                return_value=role,
+            ),
+            mock.patch(
+                "cthulhu.ax_utilities_event.AXUtilitiesRole.is_live_region",
+                return_value=isLiveRegion,
+            ),
+            mock.patch(
+                "cthulhu.ax_utilities_event.AXUtilitiesState.is_editable",
+                return_value=isEditable,
+            ),
+            mock.patch(
+                "cthulhu.ax_utilities_event.AXUtilitiesRole.is_terminal",
+                return_value=False,
+            ),
+            mock.patch(
+                "cthulhu.ax_utilities_event.AXUtilitiesRole.is_spin_button",
+                return_value=False,
+            ),
+            mock.patch.object(
+                web_script.AXObject,
+                "find_ancestor",
+                return_value=spinAncestor,
+            ),
+            mock.patch(
+                "cthulhu.ax_utilities_event.AXText.get_cached_selected_text",
+                return_value=(selectedText, 0, len(selectedText)),
+            ),
+        ):
+            return AXUtilitiesEvent._get_text_deletion_event_reason(event)
+
+    def test_insertion_classifier_covers_initial_handler_reasons(self):
+        cases = (
+            ("ui update", TextEventReason.UI_UPDATE, {"role": Atspi.Role.LABEL}, {}),
+            (
+                "live region",
+                TextEventReason.LIVE_REGION_UPDATE,
+                {"isLiveRegion": True},
+                {},
+            ),
+            (
+                "page switch",
+                TextEventReason.PAGE_SWITCH,
+                {},
+                {"last_event_was_page_switch": True},
+            ),
+            (
+                "children change",
+                TextEventReason.CHILDREN_CHANGE,
+                {},
+                {},
+            ),
+            (
+                "spin button",
+                TextEventReason.SPIN_BUTTON_VALUE_CHANGE,
+                {"isEditable": True, "spinAncestor": object()},
+                {"last_event_was_up_or_down": True},
+            ),
+            (
+                "automatic insertion",
+                TextEventReason.AUTO_INSERTION_PRESENTABLE,
+                {"isEditable": True},
+                {"last_event_was_up_or_down": True},
+            ),
+        )
+
+        for name, expected, classifierKwargs, managerResults in cases:
+            with self.subTest(name=name):
+                manager = self._make_input_manager()
+                for method, result in managerResults.items():
+                    getattr(manager, method).return_value = result
+                anyData = "\ufffc" if expected == TextEventReason.CHILDREN_CHANGE else "x"
+                event = mock.Mock(
+                    type="object:text-changed:insert",
+                    source=object(),
+                    any_data=anyData,
+                )
+
+                reason = self._classify_insertion(
+                    event,
+                    manager,
+                    **classifierKwargs,
+                )
+
+                self.assertEqual(reason, expected)
+
+    def test_deletion_classifier_covers_initial_handler_reasons(self):
+        cases = (
+            ("ui update", TextEventReason.UI_UPDATE, {"role": Atspi.Role.LABEL}, {}),
+            (
+                "live region",
+                TextEventReason.LIVE_REGION_UPDATE,
+                {"isLiveRegion": True},
+                {},
+            ),
+            (
+                "page switch",
+                TextEventReason.PAGE_SWITCH,
+                {},
+                {"last_event_was_page_switch": True},
+            ),
+            (
+                "backspace",
+                TextEventReason.BACKSPACE,
+                {"isEditable": True},
+                {"last_event_was_backspace": True},
+            ),
+            (
+                "delete",
+                TextEventReason.DELETE,
+                {"isEditable": True},
+                {"last_event_was_delete": True},
+            ),
+            (
+                "typing",
+                TextEventReason.TYPING,
+                {"isEditable": True},
+                {"last_event_was_printable_key": True},
+            ),
+            (
+                "spin button",
+                TextEventReason.SPIN_BUTTON_VALUE_CHANGE,
+                {"isEditable": True, "spinAncestor": object()},
+                {"last_event_was_up_or_down": True},
+            ),
+            (
+                "automatic deletion",
+                TextEventReason.AUTO_DELETION,
+                {"isEditable": True},
+                {"last_event_was_up_or_down": True},
+            ),
+            (
+                "selected text",
+                TextEventReason.SELECTED_TEXT_DELETION,
+                {"isEditable": True, "selectedText": "selected"},
+                {},
+            ),
+            (
+                "children change",
+                TextEventReason.CHILDREN_CHANGE,
+                {},
+                {},
+            ),
+        )
+
+        for name, expected, classifierKwargs, managerResults in cases:
+            with self.subTest(name=name):
+                manager = self._make_input_manager()
+                for method, result in managerResults.items():
+                    getattr(manager, method).return_value = result
+                if expected == TextEventReason.CHILDREN_CHANGE:
+                    anyData = "\ufffc"
+                elif expected == TextEventReason.SELECTED_TEXT_DELETION:
+                    anyData = "selected"
+                else:
+                    anyData = "x"
+                event = mock.Mock(
+                    type="object:text-changed:delete",
+                    source=object(),
+                    any_data=anyData,
+                )
+
+                reason = self._classify_deletion(
+                    event,
+                    manager,
+                    **classifierKwargs,
+                )
+
+                self.assertEqual(reason, expected)
+
     def test_tab_is_classified_as_focus_change_before_editable_state(self):
         oldFocus = object()
         source = object()
@@ -432,6 +800,632 @@ class TextEventReasonRegressionTests(unittest.TestCase):
 
         self.assertEqual(reason, TextEventReason.FOCUS_CHANGE)
         isEditable.assert_not_called()
+
+
+class WebTextInsertedReasonRegressionTests(unittest.TestCase):
+    @staticmethod
+    def _make_script():
+        testScript = web_script.Script.__new__(web_script.Script)
+        testScript.utilities = mock.Mock()
+        testScript.utilities.isZombie.return_value = False
+        testScript.utilities.lastInputEventWasPageSwitch.return_value = False
+        testScript.utilities.handleAsLiveRegion.return_value = False
+        testScript.utilities.isLiveRegion.return_value = False
+        testScript.utilities.eventIsEOCAdded.return_value = False
+        testScript.utilities.eventIsBrowserUINoise.return_value = False
+        testScript.utilities.inDocumentContent.return_value = True
+        testScript.utilities.eventIsSpinnerNoise.return_value = False
+        testScript.utilities.eventIsAutocompleteNoise.return_value = False
+        testScript.utilities.getTopLevelDocumentForObject.return_value = "document"
+        testScript.utilities.queryNonEmptyText.return_value = "text"
+        testScript.utilities.isClickableElement.return_value = False
+        testScript.liveRegionManager = mock.Mock()
+        testScript.structuralNavigation = mock.Mock()
+        return testScript
+
+    def test_page_switch_reason_owns_insertion(self):
+        testScript = self._make_script()
+        event = mock.Mock(type="object:text-changed:insert", source=object(), any_data="x")
+        testScript.utilities.eventIsAutocompleteNoise.return_value = True
+
+        with mock.patch.object(
+            AXUtilitiesEvent,
+            "get_text_event_reason",
+            return_value=TextEventReason.PAGE_SWITCH,
+        ):
+            result = web_script.Script.onTextInserted(testScript, event)
+
+        self.assertTrue(result)
+        testScript.utilities.lastInputEventWasPageSwitch.assert_not_called()
+        testScript.utilities.clearContentCache.assert_not_called()
+
+    def test_page_switch_fallback_precedes_overlapping_live_region_reason(self):
+        testScript = self._make_script()
+        event = mock.Mock(type="object:text-changed:insert", source=object(), any_data="x")
+        testScript.utilities.lastInputEventWasPageSwitch.return_value = True
+        testScript.utilities.handleAsLiveRegion.return_value = True
+
+        with mock.patch.object(
+            AXUtilitiesEvent,
+            "get_text_event_reason",
+            return_value=TextEventReason.LIVE_REGION_UPDATE,
+        ):
+            result = web_script.Script.onTextInserted(testScript, event)
+
+        self.assertTrue(result)
+        testScript.utilities.lastInputEventWasPageSwitch.assert_called_once()
+        testScript.utilities.handleAsLiveRegion.assert_not_called()
+        testScript.liveRegionManager.handleEvent.assert_not_called()
+
+    def test_live_region_reason_selects_live_region_owner(self):
+        testScript = self._make_script()
+        event = mock.Mock(type="object:text-changed:insert", source=object(), any_data="x")
+        testScript.utilities.handleAsLiveRegion.return_value = True
+
+        with mock.patch.object(
+            AXUtilitiesEvent,
+            "get_text_event_reason",
+            return_value=TextEventReason.LIVE_REGION_UPDATE,
+        ):
+            result = web_script.Script.onTextInserted(testScript, event)
+
+        self.assertTrue(result)
+        testScript.liveRegionManager.handleEvent.assert_called_once_with(event)
+        testScript.utilities.isLiveRegion.assert_not_called()
+        testScript.utilities.clearContentCache.assert_not_called()
+
+    def test_unpresented_live_region_reason_is_consumed(self):
+        testScript = self._make_script()
+        event = mock.Mock(type="object:text-changed:insert", source=object(), any_data="x")
+        testScript.utilities.isLiveRegion.return_value = True
+
+        with mock.patch.object(
+            AXUtilitiesEvent,
+            "get_text_event_reason",
+            return_value=TextEventReason.LIVE_REGION_UPDATE,
+        ):
+            result = web_script.Script.onTextInserted(testScript, event)
+
+        self.assertTrue(result)
+        testScript.liveRegionManager.handleEvent.assert_not_called()
+        testScript.utilities.isLiveRegion.assert_not_called()
+        testScript.utilities.clearContentCache.assert_not_called()
+
+    def test_unknown_reason_uses_legacy_live_region_fallback(self):
+        testScript = self._make_script()
+        event = mock.Mock(type="object:text-changed:insert", source=object(), any_data="x")
+        testScript.utilities.handleAsLiveRegion.return_value = True
+
+        with mock.patch.object(
+            AXUtilitiesEvent,
+            "get_text_event_reason",
+            return_value=TextEventReason.UNKNOWN,
+        ):
+            result = web_script.Script.onTextInserted(testScript, event)
+
+        self.assertTrue(result)
+        testScript.liveRegionManager.handleEvent.assert_called_once_with(event)
+
+    def test_children_change_reason_owns_insertion(self):
+        testScript = self._make_script()
+        event = mock.Mock(type="object:text-changed:insert", source=object(), any_data="\ufffc")
+        testScript.utilities.eventIsAutocompleteNoise.return_value = True
+
+        with mock.patch.object(
+            AXUtilitiesEvent,
+            "get_text_event_reason",
+            return_value=TextEventReason.CHILDREN_CHANGE,
+        ):
+            result = web_script.Script.onTextInserted(testScript, event)
+
+        self.assertTrue(result)
+        testScript.utilities.eventIsEOCAdded.assert_not_called()
+        testScript.utilities.clearContentCache.assert_not_called()
+
+    def test_unknown_reason_uses_legacy_embedded_object_fallback(self):
+        testScript = self._make_script()
+        event = mock.Mock(
+            type="object:text-changed:insert",
+            source=object(),
+            any_data=" \ufffc",
+        )
+        testScript.utilities.eventIsEOCAdded.return_value = True
+
+        with mock.patch.object(
+            AXUtilitiesEvent,
+            "get_text_event_reason",
+            return_value=TextEventReason.UNKNOWN,
+        ):
+            result = web_script.Script.onTextInserted(testScript, event)
+
+        self.assertTrue(result)
+        testScript.utilities.eventIsEOCAdded.assert_called_once_with(event)
+        testScript.utilities.clearContentCache.assert_not_called()
+
+    def test_ui_update_reason_owns_insertion_outside_document(self):
+        testScript = self._make_script()
+        event = mock.Mock(type="object:text-changed:insert", source=object(), any_data="x")
+        testScript.utilities.inDocumentContent.return_value = False
+
+        with mock.patch.object(
+            AXUtilitiesEvent,
+            "get_text_event_reason",
+            return_value=TextEventReason.UI_UPDATE,
+        ):
+            result = web_script.Script.onTextInserted(testScript, event)
+
+        self.assertTrue(result)
+        testScript.utilities.eventIsBrowserUINoise.assert_not_called()
+        testScript.utilities.clearContentCache.assert_not_called()
+
+    def test_spin_button_reason_owns_insertion(self):
+        testScript = self._make_script()
+        event = mock.Mock(type="object:text-changed:insert", source=object(), any_data="1")
+        testScript.utilities.eventIsAutocompleteNoise.return_value = True
+
+        with mock.patch.object(
+            AXUtilitiesEvent,
+            "get_text_event_reason",
+            return_value=TextEventReason.SPIN_BUTTON_VALUE_CHANGE,
+        ):
+            result = web_script.Script.onTextInserted(testScript, event)
+
+        self.assertTrue(result)
+        testScript.utilities.eventIsSpinnerNoise.assert_not_called()
+        testScript.utilities.clearContentCache.assert_not_called()
+
+    def test_presentable_automatic_insertion_reaches_default_owner(self):
+        testScript = self._make_script()
+        event = mock.Mock(type="object:text-changed:insert", source=object(), any_data="choice")
+
+        with mock.patch.object(
+            AXUtilitiesEvent,
+            "get_text_event_reason",
+            return_value=TextEventReason.AUTO_INSERTION_PRESENTABLE,
+        ):
+            result = web_script.Script.onTextInserted(testScript, event)
+
+        self.assertFalse(result)
+        testScript.utilities.eventIsSpinnerNoise.assert_called_once_with(event)
+        testScript.utilities.eventIsAutocompleteNoise.assert_called_once_with(event)
+        testScript.utilities.clearContentCache.assert_not_called()
+
+    def test_autocomplete_noise_precedes_presentable_automatic_insertion(self):
+        testScript = self._make_script()
+        event = mock.Mock(type="object:text-changed:insert", source=object(), any_data="choice")
+        testScript.utilities.eventIsAutocompleteNoise.return_value = True
+
+        with mock.patch.object(
+            AXUtilitiesEvent,
+            "get_text_event_reason",
+            return_value=TextEventReason.AUTO_INSERTION_PRESENTABLE,
+        ):
+            result = web_script.Script.onTextInserted(testScript, event)
+
+        self.assertTrue(result)
+        testScript.utilities.eventIsAutocompleteNoise.assert_called_once_with(event)
+        testScript.utilities.clearContentCache.assert_not_called()
+
+
+class WebTextDeletedReasonRegressionTests(unittest.TestCase):
+    @staticmethod
+    def _make_script():
+        testScript = web_script.Script.__new__(web_script.Script)
+        testScript.utilities = mock.Mock()
+        testScript.utilities.isZombie.return_value = False
+        testScript.utilities.lastInputEventWasPageSwitch.return_value = False
+        testScript.utilities.isLiveRegion.return_value = False
+        testScript.utilities.eventIsBrowserUINoise.return_value = False
+        testScript.utilities.inDocumentContent.return_value = True
+        testScript.utilities.eventIsSpinnerNoise.return_value = False
+        testScript.utilities.eventIsAutocompleteNoise.return_value = False
+        testScript.utilities.textEventIsDueToDeletion.return_value = False
+        testScript.utilities.textEventIsDueToInsertion.return_value = False
+        testScript.utilities.isHidden.return_value = False
+        testScript.utilities.getCaretContext.return_value = (None, -1)
+        testScript.utilities.getDocumentForObject.return_value = None
+        testScript.utilities.isLink.return_value = False
+        testScript.utilities.isContentEditableWithEmbeddedObjects.return_value = True
+        testScript._inMouseOverObject = False
+        testScript._lastMouseOverObject = None
+        testScript.restorePreMouseOverContext = mock.Mock()
+        testScript.structuralNavigation = mock.Mock()
+        return testScript
+
+    def test_page_switch_reason_owns_deletion(self):
+        testScript = self._make_script()
+        event = mock.Mock(type="object:text-changed:delete", source=object(), any_data="x")
+        testScript.utilities.eventIsAutocompleteNoise.return_value = True
+
+        with mock.patch.object(
+            AXUtilitiesEvent,
+            "get_text_event_reason",
+            return_value=TextEventReason.PAGE_SWITCH,
+        ):
+            result = web_script.Script.onTextDeleted(testScript, event)
+
+        self.assertTrue(result)
+        testScript.utilities.lastInputEventWasPageSwitch.assert_not_called()
+        testScript.utilities.clearContentCache.assert_not_called()
+
+    def test_page_switch_fallback_precedes_overlapping_live_region_reason(self):
+        testScript = self._make_script()
+        event = mock.Mock(type="object:text-changed:delete", source=object(), any_data="x")
+        testScript.utilities.lastInputEventWasPageSwitch.return_value = True
+        testScript.utilities.isLiveRegion.return_value = True
+
+        with mock.patch.object(
+            AXUtilitiesEvent,
+            "get_text_event_reason",
+            return_value=TextEventReason.LIVE_REGION_UPDATE,
+        ):
+            result = web_script.Script.onTextDeleted(testScript, event)
+
+        self.assertTrue(result)
+        testScript.utilities.lastInputEventWasPageSwitch.assert_called_once()
+        testScript.utilities.isLiveRegion.assert_not_called()
+        testScript.utilities.clearContentCache.assert_not_called()
+
+    def test_live_region_reason_owns_deletion(self):
+        testScript = self._make_script()
+        event = mock.Mock(type="object:text-changed:delete", source=object(), any_data="x")
+
+        with mock.patch.object(
+            AXUtilitiesEvent,
+            "get_text_event_reason",
+            return_value=TextEventReason.LIVE_REGION_UPDATE,
+        ):
+            result = web_script.Script.onTextDeleted(testScript, event)
+
+        self.assertTrue(result)
+        testScript.utilities.isLiveRegion.assert_not_called()
+        testScript.utilities.clearContentCache.assert_not_called()
+
+    def test_unknown_reason_uses_legacy_live_region_fallback(self):
+        testScript = self._make_script()
+        event = mock.Mock(type="object:text-changed:delete", source=object(), any_data="x")
+        testScript.utilities.isLiveRegion.return_value = True
+
+        with mock.patch.object(
+            AXUtilitiesEvent,
+            "get_text_event_reason",
+            return_value=TextEventReason.UNKNOWN,
+        ):
+            result = web_script.Script.onTextDeleted(testScript, event)
+
+        self.assertTrue(result)
+        testScript.utilities.isLiveRegion.assert_called_once_with(event.source)
+        testScript.utilities.clearContentCache.assert_not_called()
+
+    def test_ui_update_reason_owns_deletion_outside_document(self):
+        testScript = self._make_script()
+        event = mock.Mock(type="object:text-changed:delete", source=object(), any_data="x")
+        testScript.utilities.inDocumentContent.return_value = False
+
+        with mock.patch.object(
+            AXUtilitiesEvent,
+            "get_text_event_reason",
+            return_value=TextEventReason.UI_UPDATE,
+        ):
+            result = web_script.Script.onTextDeleted(testScript, event)
+
+        self.assertTrue(result)
+        testScript.utilities.eventIsBrowserUINoise.assert_not_called()
+        testScript.utilities.clearContentCache.assert_not_called()
+
+    def test_unknown_browser_ui_noise_uses_legacy_fallback(self):
+        testScript = self._make_script()
+        event = mock.Mock(type="object:text-changed:delete", source=object(), any_data="x")
+        testScript.utilities.inDocumentContent.return_value = False
+        testScript.utilities.eventIsBrowserUINoise.return_value = True
+
+        with mock.patch.object(
+            AXUtilitiesEvent,
+            "get_text_event_reason",
+            return_value=TextEventReason.UNKNOWN,
+        ):
+            result = web_script.Script.onTextDeleted(testScript, event)
+
+        self.assertTrue(result)
+        testScript.utilities.eventIsBrowserUINoise.assert_called_once_with(event)
+        testScript.utilities.clearContentCache.assert_not_called()
+
+    def test_spin_button_reason_owns_deletion(self):
+        testScript = self._make_script()
+        event = mock.Mock(type="object:text-changed:delete", source=object(), any_data="1")
+        testScript.utilities.eventIsAutocompleteNoise.return_value = True
+
+        with mock.patch.object(
+            AXUtilitiesEvent,
+            "get_text_event_reason",
+            return_value=TextEventReason.SPIN_BUTTON_VALUE_CHANGE,
+        ):
+            result = web_script.Script.onTextDeleted(testScript, event)
+
+        self.assertTrue(result)
+        testScript.utilities.eventIsSpinnerNoise.assert_not_called()
+        testScript.utilities.eventIsAutocompleteNoise.assert_not_called()
+        testScript.utilities.clearContentCache.assert_not_called()
+
+    def test_autocomplete_noise_precedes_automatic_deletion(self):
+        testScript = self._make_script()
+        event = mock.Mock(type="object:text-changed:delete", source=object(), any_data="choice")
+        testScript.utilities.eventIsAutocompleteNoise.return_value = True
+
+        with mock.patch.object(
+            AXUtilitiesEvent,
+            "get_text_event_reason",
+            return_value=TextEventReason.AUTO_DELETION,
+        ):
+            result = web_script.Script.onTextDeleted(testScript, event)
+
+        self.assertTrue(result)
+        testScript.utilities.eventIsSpinnerNoise.assert_called_once_with(event)
+        testScript.utilities.eventIsAutocompleteNoise.assert_called_once_with(event)
+        testScript.utilities.clearContentCache.assert_not_called()
+
+    def test_unknown_reason_uses_legacy_spinner_fallback(self):
+        testScript = self._make_script()
+        event = mock.Mock(type="object:text-changed:delete", source=object(), any_data="1")
+        testScript.utilities.eventIsSpinnerNoise.return_value = True
+
+        with mock.patch.object(
+            AXUtilitiesEvent,
+            "get_text_event_reason",
+            return_value=TextEventReason.UNKNOWN,
+        ):
+            result = web_script.Script.onTextDeleted(testScript, event)
+
+        self.assertTrue(result)
+        testScript.utilities.eventIsSpinnerNoise.assert_called_once_with(event)
+        testScript.utilities.eventIsAutocompleteNoise.assert_not_called()
+        testScript.utilities.clearContentCache.assert_not_called()
+
+    def test_automatic_deletion_keeps_legacy_caret_relevance_path(self):
+        testScript = self._make_script()
+        source = object()
+        event = mock.Mock(type="object:text-changed:delete", source=source, any_data="choice")
+        testScript.utilities.getCaretContext.return_value = (source, 0)
+
+        with (
+            mock.patch.object(
+                AXUtilitiesEvent,
+                "get_text_event_reason",
+                return_value=TextEventReason.AUTO_DELETION,
+            ),
+            mock.patch.object(web_script.AXUtilities, "is_editable", return_value=True),
+        ):
+            result = web_script.Script.onTextDeleted(testScript, event)
+
+        self.assertFalse(result)
+        testScript.utilities.clearContentCache.assert_called_once()
+        testScript.utilities.getCaretContext.assert_called_once_with(getZombieReplicant=False)
+
+    def test_editable_deletion_reasons_reach_default_owner(self):
+        for reason in (TextEventReason.BACKSPACE, TextEventReason.DELETE):
+            with self.subTest(reason=reason):
+                testScript = self._make_script()
+                source = object()
+                event = mock.Mock(
+                    type="object:text-changed:delete",
+                    source=source,
+                    any_data="x",
+                )
+
+                with (
+                    mock.patch.object(
+                        AXUtilitiesEvent,
+                        "get_text_event_reason",
+                        return_value=reason,
+                    ),
+                    mock.patch.object(web_script.AXUtilities, "is_editable", return_value=True),
+                ):
+                    result = web_script.Script.onTextDeleted(testScript, event)
+
+                self.assertFalse(result)
+                testScript.utilities.clearContentCache.assert_called_once()
+                testScript.utilities.textEventIsDueToDeletion.assert_not_called()
+                testScript.utilities.textEventIsDueToInsertion.assert_not_called()
+                testScript.utilities.getCaretContext.assert_not_called()
+
+    def test_hidden_backspace_reason_keeps_caret_relevance_path(self):
+        testScript = self._make_script()
+        source = object()
+        event = mock.Mock(type="object:text-changed:delete", source=source, any_data="x")
+        testScript.utilities.isHidden.return_value = True
+        testScript.utilities.getCaretContext.return_value = (source, 0)
+
+        with (
+            mock.patch.object(
+                AXUtilitiesEvent,
+                "get_text_event_reason",
+                return_value=TextEventReason.BACKSPACE,
+            ),
+            mock.patch.object(web_script.AXUtilities, "is_editable", return_value=True),
+        ):
+            result = web_script.Script.onTextDeleted(testScript, event)
+
+        self.assertFalse(result)
+        testScript.utilities.getCaretContext.assert_called_once_with(getZombieReplicant=False)
+
+    def test_hidden_delete_reason_reaches_default_owner(self):
+        testScript = self._make_script()
+        source = object()
+        event = mock.Mock(type="object:text-changed:delete", source=source, any_data="x")
+        testScript.utilities.isHidden.return_value = True
+
+        with (
+            mock.patch.object(
+                AXUtilitiesEvent,
+                "get_text_event_reason",
+                return_value=TextEventReason.DELETE,
+            ),
+            mock.patch.object(web_script.AXUtilities, "is_editable", return_value=True),
+        ):
+            result = web_script.Script.onTextDeleted(testScript, event)
+
+        self.assertFalse(result)
+        testScript.utilities.getCaretContext.assert_not_called()
+
+    def test_deletion_reason_from_non_editable_source_continues(self):
+        testScript = self._make_script()
+        source = object()
+        event = mock.Mock(type="object:text-changed:delete", source=source, any_data="x")
+        testScript.utilities.getCaretContext.return_value = (source, 0)
+
+        with (
+            mock.patch.object(
+                AXUtilitiesEvent,
+                "get_text_event_reason",
+                return_value=TextEventReason.DELETE,
+            ),
+            mock.patch.object(web_script.AXUtilities, "is_editable", return_value=False),
+        ):
+            result = web_script.Script.onTextDeleted(testScript, event)
+
+        self.assertFalse(result)
+        testScript.utilities.textEventIsDueToDeletion.assert_not_called()
+        testScript.utilities.textEventIsDueToInsertion.assert_not_called()
+        testScript.utilities.getCaretContext.assert_called_once_with(getZombieReplicant=False)
+
+    def test_deletion_reason_from_ordinary_non_editable_source_is_consumed_late(self):
+        testScript = self._make_script()
+        source = object()
+        event = mock.Mock(type="object:text-changed:delete", source=source, any_data="x")
+        testScript.utilities.getCaretContext.return_value = (source, 0)
+        testScript.utilities.isContentEditableWithEmbeddedObjects.return_value = False
+
+        with (
+            mock.patch.object(
+                AXUtilitiesEvent,
+                "get_text_event_reason",
+                return_value=TextEventReason.DELETE,
+            ),
+            mock.patch.object(web_script.AXUtilities, "is_editable", return_value=False),
+        ):
+            result = web_script.Script.onTextDeleted(testScript, event)
+
+        self.assertTrue(result)
+        testScript.utilities.getCaretContext.assert_called_once_with(getZombieReplicant=False)
+
+    def test_typing_reason_owns_insertion_caused_deletion_for_editable_focus(self):
+        testScript = self._make_script()
+        source = object()
+        event = mock.Mock(type="object:text-changed:delete", source=source, any_data="x")
+        keyboardEvent = mock.Mock(spec=web_script.input_event.KeyboardEvent)
+        nonModifierEvent = mock.Mock(modifiers=0)
+        nonModifierEvent.is_printable_key.return_value = True
+
+        with (
+            mock.patch.object(
+                AXUtilitiesEvent,
+                "get_text_event_reason",
+                return_value=TextEventReason.TYPING,
+            ),
+            mock.patch.object(web_script.cthulhu_state, "locusOfFocus", source),
+            mock.patch.object(web_script.cthulhu_state, "lastInputEvent", keyboardEvent),
+            mock.patch.object(
+                web_script.cthulhu_state,
+                "lastNonModifierKeyEvent",
+                nonModifierEvent,
+            ),
+            mock.patch.object(web_script.AXUtilities, "is_editable", return_value=True),
+        ):
+            result = web_script.Script.onTextDeleted(testScript, event)
+
+        self.assertTrue(result)
+        testScript.utilities.clearContentCache.assert_called_once()
+        testScript.utilities.textEventIsDueToDeletion.assert_not_called()
+        testScript.utilities.textEventIsDueToInsertion.assert_not_called()
+        testScript.utilities.getCaretContext.assert_not_called()
+
+    def test_modified_typing_reason_keeps_caret_relevance_path(self):
+        testScript = self._make_script()
+        source = object()
+        event = mock.Mock(type="object:text-changed:delete", source=source, any_data="x")
+        testScript.utilities.getCaretContext.return_value = (source, 0)
+        keyboardEvent = mock.Mock(spec=web_script.input_event.KeyboardEvent)
+        nonModifierEvent = mock.Mock(modifiers=Atspi.ModifierType.ALT)
+        nonModifierEvent.is_printable_key.return_value = True
+
+        with (
+            mock.patch.object(
+                AXUtilitiesEvent,
+                "get_text_event_reason",
+                return_value=TextEventReason.TYPING,
+            ),
+            mock.patch.object(web_script.cthulhu_state, "locusOfFocus", source),
+            mock.patch.object(web_script.cthulhu_state, "lastInputEvent", keyboardEvent),
+            mock.patch.object(
+                web_script.cthulhu_state,
+                "lastNonModifierKeyEvent",
+                nonModifierEvent,
+            ),
+            mock.patch.object(web_script.AXUtilities, "is_editable", return_value=True),
+        ):
+            result = web_script.Script.onTextDeleted(testScript, event)
+
+        self.assertFalse(result)
+        testScript.utilities.getCaretContext.assert_called_once_with(getZombieReplicant=False)
+
+    def test_typing_reason_from_non_focus_source_continues(self):
+        testScript = self._make_script()
+        source = object()
+        event = mock.Mock(type="object:text-changed:delete", source=source, any_data="x")
+        testScript.utilities.getCaretContext.return_value = (source, 0)
+
+        with (
+            mock.patch.object(
+                AXUtilitiesEvent,
+                "get_text_event_reason",
+                return_value=TextEventReason.TYPING,
+            ),
+            mock.patch.object(web_script.cthulhu_state, "locusOfFocus", object()),
+            mock.patch.object(web_script.AXUtilities, "is_editable", return_value=True),
+        ):
+            result = web_script.Script.onTextDeleted(testScript, event)
+
+        self.assertFalse(result)
+        testScript.utilities.textEventIsDueToDeletion.assert_not_called()
+        testScript.utilities.textEventIsDueToInsertion.assert_not_called()
+        testScript.utilities.getCaretContext.assert_called_once_with(getZombieReplicant=False)
+
+    def test_unknown_reason_preserves_zombie_caret_context_recovery(self):
+        testScript = self._make_script()
+        source = object()
+        zombie = object()
+        replacement = object()
+        document = object()
+        event = mock.Mock(type="object:text-changed:delete", source=source, any_data="x")
+        testScript.utilities.isZombie.side_effect = lambda obj: obj is zombie
+        testScript.utilities.getCaretContext.side_effect = ((zombie, 2), (replacement, 3))
+        testScript.utilities.getDocumentForObject.return_value = document
+
+        with (
+            mock.patch.object(
+                AXUtilitiesEvent,
+                "get_text_event_reason",
+                return_value=TextEventReason.UNKNOWN,
+            ),
+            mock.patch.object(web_script.AXObject, "find_ancestor", return_value=source),
+            mock.patch.object(web_script.AXUtilities, "is_editable", return_value=True),
+            mock.patch.object(web_script.cthulhu, "setLocusOfFocus") as setLocusOfFocus,
+        ):
+            result = web_script.Script.onTextDeleted(testScript, event)
+
+        self.assertFalse(result)
+        testScript.utilities.clearContentCache.assert_called_once()
+        testScript.utilities.textEventIsDueToDeletion.assert_not_called()
+        testScript.utilities.textEventIsDueToInsertion.assert_not_called()
+        self.assertEqual(
+            testScript.utilities.getCaretContext.call_args_list,
+            [
+                mock.call(getZombieReplicant=False),
+                mock.call(getZombieReplicant=True),
+            ],
+        )
+        setLocusOfFocus.assert_called_once_with(event, replacement, notifyScript=False)
+        testScript.structuralNavigation.clearCache.assert_called_once_with(document)
 
 
 class WebDescriptionChangeRegressionTests(unittest.TestCase):

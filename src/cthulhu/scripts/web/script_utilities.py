@@ -40,7 +40,6 @@ import time
 import urllib
 
 from cthulhu import debug
-from cthulhu import input_event
 from cthulhu import input_event_manager
 from cthulhu import messages
 from cthulhu import cthulhu
@@ -4680,32 +4679,6 @@ class Utilities(script_utilities.Utilities):
 
         msg = "WEB: Selection changed event is relevant (no reason found to ignore it)"
         debug.printMessage(debug.LEVEL_INFO, msg, True)
-        return False
-
-    def textEventIsDueToDeletion(self, event):
-        if not self.inDocumentContent(event.source) \
-           or not AXUtilities.is_editable(event.source):
-            return False
-
-        if self.isDeleteCommandTextDeletionEvent(event) \
-           or self.isBackSpaceCommandTextDeletionEvent(event):
-            return True
-
-        return False
-
-    def textEventIsDueToInsertion(self, event):
-        if not event.type.startswith("object:text-"):
-            return False
-
-        if not self.inDocumentContent(event.source) \
-           or event.source != cthulhu_state.locusOfFocus \
-           or not AXUtilities.is_editable(event.source):
-            return False
-
-        if isinstance(cthulhu_state.lastInputEvent, input_event.KeyboardEvent):
-            inputEvent = cthulhu_state.lastNonModifierKeyEvent
-            return inputEvent and inputEvent.is_printable_key() and not inputEvent.modifiers
-
         return False
 
     def textEventIsForNonNavigableTextObject(self, event):
