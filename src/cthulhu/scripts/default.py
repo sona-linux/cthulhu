@@ -1127,9 +1127,11 @@ class Script(script.Script):
             newLocusOfFocus,
             priorObj=oldLocusOfFocus)
 
-        if self.utilities.shouldInterruptForLocusOfFocusChange(
-           oldLocusOfFocus, newLocusOfFocus, event):
-            self.presentationInterrupt()
+        self.interrupt_presentation_for_focus_change(
+            oldLocusOfFocus,
+            newLocusOfFocus,
+            event,
+        )
         speech.speak(utterances, interrupt=False)
         cthulhu.emitRegionChanged(newLocusOfFocus)
         self._saveFocusedObjectInfo(newLocusOfFocus)
@@ -3407,6 +3409,17 @@ class Script(script.Script):
         debug.printMessage(debug.LEVEL_INFO, msg, True)
         speech.stop()
         braille.killFlash()
+
+    def interrupt_presentation_for_focus_change(
+        self,
+        oldFocus: object,
+        newFocus: object,
+        event: object | None = None,
+    ) -> None:
+        """Interrupts presentation when a focus change requires it."""
+
+        if self.utilities.shouldInterruptForLocusOfFocusChange(oldFocus, newFocus, event):
+            self.presentationInterrupt()
 
     def presentKeyboardEvent(self, event):
         """Convenience method to present the KeyboardEvent event. Returns True

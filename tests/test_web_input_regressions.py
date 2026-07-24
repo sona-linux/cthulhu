@@ -332,6 +332,28 @@ class WebFocusSpeechInterruptionRegressionTests(unittest.TestCase):
         testScript.presentationInterrupt.assert_called_once_with()
         speak.assert_called_once_with(["focus speech"], interrupt=False)
 
+    def test_focus_generated_speech_appends_when_interruption_is_not_needed(self):
+        testScript = self._make_script()
+        testScript.utilities.shouldInterruptForLocusOfFocusChange.return_value = False
+        oldFocus = object()
+        newFocus = object()
+        event = mock.Mock(type="object:state-changed:focused", source=newFocus)
+
+        with (
+            mock.patch.object(web_script.AXObject, "is_dead", return_value=False),
+            mock.patch.object(web_script.AXUtilities, "is_unknown_or_redundant", return_value=False),
+            mock.patch.object(web_script.AXUtilities, "is_heading", return_value=False),
+            mock.patch.object(web_script.speech, "speak") as speak,
+            mock.patch.object(web_script.cthulhu, "emitRegionChanged"),
+        ):
+            result = web_script.Script.locus_of_focus_changed(
+                testScript, event, oldFocus, newFocus
+            )
+
+        self.assertTrue(result)
+        testScript.presentationInterrupt.assert_not_called()
+        speak.assert_called_once_with(["focus speech"], interrupt=False)
+
 
 class WebCaretMovedRegressionTests(unittest.TestCase):
     def _make_script(self):

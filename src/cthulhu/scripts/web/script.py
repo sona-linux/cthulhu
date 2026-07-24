@@ -1898,8 +1898,7 @@ class Script(default.Script):
                 debug.printMessage(debug.LEVEL_INFO, msg, True)
                 return True
 
-        if self.utilities.shouldInterruptForLocusOfFocusChange(oldFocus, newFocus, event):
-            self.presentationInterrupt()
+        self.interrupt_presentation_for_focus_change(oldFocus, newFocus, event)
 
         args["interrupt"] = False
         if contents:
