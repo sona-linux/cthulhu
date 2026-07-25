@@ -1221,7 +1221,13 @@ class StructuralNavigation:
             return
 
         AXEventSynthesizer.scroll_to_top_edge(obj)
-        self._script.presentObject(obj, offset=offset, priorObj=priorObj, interrupt=True)
+        self._script.presentObject(
+            obj,
+            offset=offset,
+            priorObj=priorObj,
+            interrupt=True,
+            interrupt_already_handled=True,
+        )
 
     def _presentWithSayAll(self, obj, offset):
         if self._script.inSayAll() \
