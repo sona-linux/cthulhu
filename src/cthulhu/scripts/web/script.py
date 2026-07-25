@@ -1183,7 +1183,13 @@ class Script(default.Script):
             super().presentObject(obj, **args)
             return
 
-        interrupt = args.get("interrupt", False)
+        has_interrupt_request = "interrupt" in args
+        interrupt = self.should_interrupt_for_object_presentation(
+            args.get("interrupt", False),
+            args.pop("interrupt_already_handled", False),
+        )
+        if has_interrupt_request:
+            args["interrupt"] = interrupt
         tokens = ["WEB: Presenting object", obj, ". Interrupt:", interrupt]
         debug.printTokens(debug.LEVEL_INFO, tokens, True)
 
