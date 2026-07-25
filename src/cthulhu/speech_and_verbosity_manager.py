@@ -375,6 +375,7 @@ class SpeechAndVerbosityManager:
             }
             default_voice[acss.ACSS.FAMILY] = family_dict
         default_voice['established'] = True
+        self.app.getSettingsManager().set_session_setting("voices", settings.voices)
 
     def _get_current_speech_setting(self):
         order = self._get_speech_settings_order()
@@ -405,6 +406,7 @@ class SpeechAndVerbosityManager:
         default_voice = self._get_default_voice()
         default_voice[acss.ACSS.RATE] = int(value)
         default_voice['established'] = True
+        self.app.getSettingsManager().set_session_setting("voices", settings.voices)
 
     def _get_pitch_value(self):
         from . import acss
@@ -416,6 +418,7 @@ class SpeechAndVerbosityManager:
         default_voice = self._get_default_voice()
         default_voice[acss.ACSS.AVERAGE_PITCH] = float(value)
         default_voice['established'] = True
+        self.app.getSettingsManager().set_session_setting("voices", settings.voices)
 
     def _get_volume_value(self):
         from . import acss
@@ -427,6 +430,7 @@ class SpeechAndVerbosityManager:
         default_voice = self._get_default_voice()
         default_voice[acss.ACSS.GAIN] = float(value)
         default_voice['established'] = True
+        self.app.getSettingsManager().set_session_setting("voices", settings.voices)
 
     def _get_current_voice_name(self, server=None):
         from . import acss
@@ -708,6 +712,10 @@ class SpeechAndVerbosityManager:
                 debug.printMessage(debug.LEVEL_WARNING, f"Error setting output module: {e}", True)
                 return True
         settings.speechServerInfo = [new_module, new_module]
+        self.app.getSettingsManager().set_session_setting(
+            "speechServerInfo",
+            settings.speechServerInfo,
+        )
         msg = f"SPEECH AND VERBOSITY MANAGER: speechServerInfo set to {settings.speechServerInfo}"
         debug.printMessage(debug.LEVEL_INFO, msg, True)
 

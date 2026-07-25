@@ -112,6 +112,7 @@ class SettingsManager(object):
         self._appPronunciations: Dict[str, Any] = {}
         self._appKeybindings: Dict[str, Any] = {}
         self._lastRoleSoundPresentation: Optional[Any] = None
+        self._session_settings: Dict[str, Any] = {}
 
         if not self._loadBackend():
             raise Exception('SettingsManager._loadBackend failed.')
@@ -383,6 +384,12 @@ class SettingsManager(object):
     def setSetting(self, settingName: str, settingValue: Any) -> None:
         self._setSettingsRuntime({settingName:settingValue})
 
+    def set_session_setting(self, setting_name: str, setting_value: Any) -> None:
+        """Set a process-lifetime setting which survives application changes."""
+
+        self._session_settings[setting_name] = copy.deepcopy(setting_value)
+        self._setSettingsRuntime({setting_name: setting_value})
+
     def getSetting(self, settingName: str) -> Any:
         return getattr(settings, settingName, None)
 
@@ -582,6 +589,8 @@ class SettingsManager(object):
         self._getCustomizedSettings()
         for key, value in self.customizedSettings.items():
             setattr(settings, str(key), value)
+        for key, value in self._session_settings.items():
+            setattr(settings, str(key), copy.deepcopy(value))
 
         msg = 'SETTINGS MANAGER: Runtime settings set.'
         debug.printMessage(debug.LEVEL_INFO, msg, True)
