@@ -64,6 +64,7 @@ from cthulhu.ax_utilities_event import AXUtilitiesEvent, TextEventReason
 
 from .bookmarks import Bookmarks
 from .braille_generator import BrailleGenerator
+from .event_router import WebEventRouter
 from .sound_generator import SoundGenerator
 from .speech_generator import SpeechGenerator
 from .tutorial_generator import TutorialGenerator
@@ -79,6 +80,8 @@ def _log_tokens(tokens, reason=None, timestamp=True, stack=False):
 
 
 class Script(default.Script):
+
+    _eventRouter = WebEventRouter()
 
     def __init__(self, app):
         super().__init__(app)
