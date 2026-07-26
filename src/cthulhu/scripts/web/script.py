@@ -1523,7 +1523,11 @@ class Script(default.Script):
                 self.utilities.setCaretContext(AXObject.get_parent(parent), -1)
             if not self._loadingDocumentContent:
                 if inputEvent is not None:
-                    self.presentMessage(messages.MODE_BROWSE, interrupt=True)
+                    interrupt = self.should_interrupt_for_mode_announcement(
+                        True,
+                        already_handled=True,
+                    )
+                    self.presentMessage(messages.MODE_BROWSE, interrupt=interrupt)
                 else:
                     self.presentMessage(messages.MODE_BROWSE)
                 if not self._shouldSuppressBrowseModeSound(obj, inputEvent):
@@ -1536,7 +1540,11 @@ class Script(default.Script):
                 self.utilities.grabFocus(obj)
 
             if inputEvent is not None:
-                self.presentMessage(messages.MODE_FOCUS, interrupt=True)
+                interrupt = self.should_interrupt_for_mode_announcement(
+                    True,
+                    already_handled=True,
+                )
+                self.presentMessage(messages.MODE_FOCUS, interrupt=interrupt)
             else:
                 self.presentMessage(messages.MODE_FOCUS)
             sound_theme_manager.getManager().playFocusModeSound()
