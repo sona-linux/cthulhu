@@ -3441,6 +3441,20 @@ class Script(script.Script):
 
         return requested
 
+    def should_interrupt_for_mode_announcement(
+        self,
+        requested: bool,
+        already_handled: bool = False,
+    ) -> bool:
+        """Returns whether a mode announcement should interrupt prior output."""
+
+        if requested and already_handled:
+            msg = "DEFAULT: Mode announcement interruption already handled by input dispatch"
+            debug.printMessage(debug.LEVEL_INFO, msg, True)
+            return False
+
+        return requested
+
     def presentKeyboardEvent(self, event):
         """Convenience method to present the KeyboardEvent event. Returns True
         if we fully present the event; False otherwise."""

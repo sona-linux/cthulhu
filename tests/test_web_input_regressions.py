@@ -269,13 +269,33 @@ class WebPresentationModeSpeechRegressionTests(unittest.TestCase):
         self.assertFalse(testScript._browseModeIsSticky)
         testScript.refreshKeyGrabs.assert_called_once_with()
 
-    def test_manual_presentation_mode_toggle_still_interrupts(self):
+    def test_manual_focus_mode_announcement_does_not_interrupt_after_keyboard_dispatch(self):
         testScript = self._make_script(inFocusMode=False)
 
         with mock.patch.object(web_script.sound_theme_manager, "getManager", return_value=mock.Mock()):
             web_script.Script.togglePresentationMode(testScript, object(), "document")
 
-        testScript.presentMessage.assert_called_once_with(messages.MODE_FOCUS, interrupt=True)
+        testScript.presentMessage.assert_called_once_with(messages.MODE_FOCUS, interrupt=False)
+
+    def test_manual_browse_mode_announcement_does_not_interrupt_after_keyboard_dispatch(self):
+        testScript = self._make_script(inFocusMode=True)
+
+        with (
+            mock.patch.object(web_script.AXObject, "get_parent", return_value=None),
+            mock.patch.object(web_script.AXUtilities, "is_list_box", return_value=False),
+            mock.patch.object(web_script.AXUtilities, "is_menu", return_value=False),
+            mock.patch.object(web_script.sound_theme_manager, "getManager", return_value=mock.Mock()),
+        ):
+            web_script.Script.togglePresentationMode(testScript, object(), "document")
+
+        testScript.presentMessage.assert_called_once_with(messages.MODE_BROWSE, interrupt=False)
+
+    def test_non_keyboard_mode_announcement_keeps_interrupt_request(self):
+        testScript = self._make_script(inFocusMode=False)
+
+        result = web_script.Script.should_interrupt_for_mode_announcement(testScript, True)
+
+        self.assertTrue(result)
 
 
 class WebObjectPresentationInterruptionRegressionTests(unittest.TestCase):

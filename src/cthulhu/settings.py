@@ -493,7 +493,7 @@ structNavTriggersFocusMode = False
 caretNavTriggersFocusMode = False
 nativeNavTriggersFocusMode = True
 
-layoutMode = True
+layoutMode = False
 
 rewindAndFastForwardInSayAll = False
 structNavInSayAll = False
