@@ -622,6 +622,60 @@ class WebCaretMovedRegressionTests(unittest.TestCase):
         setLocusOfFocus.assert_not_called()
 
 
+class WebMultilineEditorLinePresentationRegressionTests(unittest.TestCase):
+    def test_native_multiline_editor_uses_visual_web_line(self):
+        testScript = web_script.Script.__new__(web_script.Script)
+        testScript._lastCommandWasCaretNav = False
+        testScript._lastCommandWasStructNav = False
+        testScript.pointOfReference = {}
+        testScript.utilities = mock.Mock()
+        testScript.utilities.isContentEditableWithEmbeddedObjects.return_value = False
+        testScript.utilities.inDocumentContent.return_value = True
+        testScript.utilities.getTopLevelDocumentForObject.return_value = "document"
+        testScript.utilities.getPriorContext.return_value = ("prior", 20)
+        testScript.utilities.getCaretContext.return_value = ("editor", 42)
+        visualLine = [["editor", 40, 55, "wrapped line"]]
+        testScript.utilities.getLineContentsAtOffset.return_value = visualLine
+        testScript.speakContents = mock.Mock()
+
+        with (
+            mock.patch.object(web_script.AXUtilities, "is_editable", return_value=True),
+            mock.patch.object(web_script.AXUtilities, "is_multi_line", return_value=True),
+            mock.patch.object(web_script.default.Script, "sayLine") as defaultSayLine,
+        ):
+            web_script.Script.sayLine(testScript, "editor")
+
+        defaultSayLine.assert_not_called()
+        testScript.utilities.getLineContentsAtOffset.assert_called_once_with(
+            "editor",
+            42,
+            useCache=True,
+        )
+        testScript.speakContents.assert_called_once_with(
+            visualLine,
+            priorObj="prior",
+            alreadyFocused=True,
+        )
+
+    def test_native_multiline_editor_is_visual_line_boundary(self):
+        editor = object()
+        utilities = web_script_utilities.Utilities.__new__(
+            web_script_utilities.Utilities
+        )
+        utilities.isContentEditableWithEmbeddedObjects = mock.Mock(return_value=False)
+        utilities.inDocumentContent = mock.Mock(return_value=True)
+
+        with (
+            mock.patch.object(web_script_utilities.AXUtilities, "is_editable", return_value=True),
+            mock.patch.object(web_script_utilities.AXUtilities, "is_multi_line", return_value=True),
+            mock.patch.object(web_script_utilities.AXObject, "find_ancestor") as findAncestor,
+        ):
+            boundary = utilities._getEditableLineBoundary(editor)
+
+        self.assertIs(boundary, editor)
+        findAncestor.assert_not_called()
+
+
 class TextEventReasonRegressionTests(unittest.TestCase):
     @staticmethod
     def _make_input_manager():

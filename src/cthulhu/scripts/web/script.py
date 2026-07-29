@@ -1152,7 +1152,13 @@ class Script(default.Script):
     def sayLine(self, obj):
         """Speaks the line at the current caret position."""
 
-        isEditable = self.utilities.isContentEditableWithEmbeddedObjects(obj)
+        isNativeMultilineEditable = (
+            self.utilities.inDocumentContent(obj)
+            and AXUtilities.is_editable(obj)
+            and AXUtilities.is_multi_line(obj)
+        )
+        isEditable = self.utilities.isContentEditableWithEmbeddedObjects(obj) \
+            or isNativeMultilineEditable
         if not (self._lastCommandWasCaretNav or self._lastCommandWasStructNav) and not isEditable:
             super().sayLine(obj)
             return
@@ -1164,7 +1170,10 @@ class Script(default.Script):
 
         obj, offset = self.utilities.getCaretContext(documentFrame=document)
         contents = self.utilities.getLineContentsAtOffset(obj, offset, useCache=True)
-        self.speakContents(contents, priorObj=priorObj)
+        if isNativeMultilineEditable:
+            self.speakContents(contents, priorObj=priorObj, alreadyFocused=True)
+        else:
+            self.speakContents(contents, priorObj=priorObj)
         self.pointOfReference["lastTextUnitSpoken"] = "line"
 
     def presentObject(self, obj, **args):

@@ -85,6 +85,7 @@ class WebLayoutModeLineRegressionTests(unittest.TestCase):
         utilities.findPreviousCaretInOrder = mock.Mock(return_value=(None, -1))
         utilities.findNextCaretInOrder = mock.Mock(return_value=(None, -1))
         utilities.isContentEditableWithEmbeddedObjects = mock.Mock(return_value=False)
+        utilities.inDocumentContent = mock.Mock(return_value=False)
         return utilities, obj, contents
 
     def _get_line_for_setting(self, layoutMode):

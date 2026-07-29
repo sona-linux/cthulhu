@@ -608,6 +608,8 @@ class InputEventManager:
         except Exception as error:
             msg = f"INPUT EVENT MANAGER: Could not read EWMH active window: {error}"
             debug.print_message(debug.LEVEL_INFO, msg, True)
+            self._close_x11_display()
+            self._didAttemptX11Display = False
             return None
 
     def _close_x11_display(self) -> None:
@@ -769,11 +771,15 @@ class InputEventManager:
             self._xtermRecoverySourceId = 0
             return False
 
-        match = self._active_x11_window_xterm_match()
-        if match is True:
-            self._suspend_key_grabs_for_xterm()
-        elif match is False:
-            self._restore_key_grabs_after_xterm()
+        try:
+            match = self._active_x11_window_xterm_match()
+            if match is True:
+                self._suspend_key_grabs_for_xterm()
+            elif match is False:
+                self._restore_key_grabs_after_xterm()
+        except Exception as error:
+            msg = f"INPUT EVENT MANAGER: XTerm recovery poll failed: {error}"
+            debug.print_message(debug.LEVEL_INFO, msg, True)
         return True
 
     def _on_active_x11_window_changed(self, screen: Any, _previousWindow: Any) -> None:
