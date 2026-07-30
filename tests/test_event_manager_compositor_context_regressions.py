@@ -91,6 +91,75 @@ class EventManagerCompositorContextRegressionTests(unittest.TestCase):
         self.assertFalse(cthulhu_state.pauseAtspiChurn)
         self.assertFalse(self.manager._churnSuppressed)
 
+    def test_confirmed_empty_i3_workspace_clears_stale_web_context(self) -> None:
+        staleScript = mock.Mock()
+        defaultScript = mock.Mock()
+        focusManager = mock.Mock()
+        self.manager.app.scriptManager.get_active_script.return_value = staleScript
+        self.manager.app.scriptManager.get_default_script.return_value = defaultScript
+        snapshot = compositor_state_types.DesktopContextSnapshot(
+            session_type="x11",
+            backend_name="i3-ipc",
+            active_workspace_ids=frozenset({"9"}),
+            focused_workspace_empty=True,
+        )
+
+        with mock.patch.object(
+            event_manager.focus_manager,
+            "get_manager",
+            return_value=focusManager,
+        ):
+            self.manager._handle_compositor_signal(
+                compositor_state_types.CompositorStateEvent(
+                    compositor_state_types.DESKTOP_TRANSITION_FINISHED,
+                    reason="workspace-focus",
+                    snapshot=snapshot,
+                )
+            )
+
+        staleScript.presentationInterrupt.assert_called_once_with()
+        focusManager.clear_state.assert_called_once_with("confirmed empty i3 workspace")
+        self.manager.app.scriptManager.set_active_script.assert_called_once_with(
+            defaultScript,
+            "focus: confirmed-empty-i3-workspace",
+        )
+        self.assertTrue(self.manager._desktopContextConfirmedEmpty)
+
+    def test_atspi_event_is_ignored_while_i3_workspace_is_confirmed_empty(self) -> None:
+        self.manager._desktopContextConfirmedEmpty = True
+        event = FakeEvent("object:state-changed:focused", source=object(), detail1=1)
+        self.manager._get_scriptForEvent = mock.Mock()
+
+        with (
+            mock.patch.object(event_manager.debug, "printObjectEvent"),
+            mock.patch.object(event_manager.debug, "printMessage"),
+        ):
+            self.manager._processObjectEvent(event)
+
+        self.manager._get_scriptForEvent.assert_not_called()
+
+    def test_nonempty_i3_workspace_schedules_focus_resync_after_empty_workspace(self) -> None:
+        self.manager._desktopContextConfirmedEmpty = True
+        snapshot = compositor_state_types.DesktopContextSnapshot(
+            session_type="x11",
+            backend_name="i3-ipc",
+            active_workspace_ids=frozenset({"8"}),
+            focused_window_id=0x200000C,
+            focused_workspace_empty=False,
+        )
+
+        with mock.patch.object(event_manager.GLib, "idle_add") as idleAdd:
+            self.manager._handle_compositor_signal(
+                compositor_state_types.CompositorStateEvent(
+                    compositor_state_types.WORKSPACE_STATE_CHANGED,
+                    reason="window-focus",
+                    snapshot=snapshot,
+                )
+            )
+
+        self.assertFalse(self.manager._desktopContextConfirmedEmpty)
+        idleAdd.assert_called_once_with(self.manager._sync_focus_on_startup)
+
     def test_stale_context_event_is_obsolete_while_churn_is_paused(self) -> None:
         self.manager._churnSuppressed = True
         self.manager._prioritizedContextToken = "current"

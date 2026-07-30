@@ -80,7 +80,7 @@ class WindowTitleReader(Plugin):
             self,
             overwrite=True,
         )
-        if xlibAvailable:
+        if xlibAvailable or self._get_i3_title_context() is not None:
             self._start_tracking()
         self._activated = True
         debug.printMessage(debug.LEVEL_INFO, "WindowTitleReader: Activated", True)
@@ -136,7 +136,7 @@ class WindowTitleReader(Plugin):
             self._present_message("Window title reader off")
             return True
 
-        if not xlibAvailable:
+        if not xlibAvailable and self._get_i3_title_context() is None:
             self._present_message("Window title reader unavailable")
             debug.printMessage(
                 debug.LEVEL_INFO,
@@ -167,7 +167,7 @@ class WindowTitleReader(Plugin):
                     self._present_message("Window title reader on")
                 return True
 
-            if not xlibAvailable:
+            if not xlibAvailable and self._get_i3_title_context() is None:
                 if notify_user:
                     self._present_message("Window title reader unavailable")
                 debug.printMessage(
@@ -218,9 +218,9 @@ class WindowTitleReader(Plugin):
             return True
 
         try:
-            self._display = xDisplay.Display()
-            self._root = self._display.screen().root
-            self._init_atoms()
+            if self._get_i3_title_context() is None:
+                if not self._ensure_x11_display():
+                    return False
             self._pollSourceId = GLib.timeout_add(self._pollIntervalMs, self._poll_window_title)
             self._poll_window_title()
             return True
@@ -273,17 +273,24 @@ class WindowTitleReader(Plugin):
             return False
 
         try:
-            activeWindow = self._get_active_window()
-            if not activeWindow:
+            i3Context = self._get_i3_title_context()
+            if i3Context is not None:
+                activeWindowId, windowTitle = i3Context
+            else:
+                if not self._ensure_x11_display():
+                    self._lastTitle = None
+                    return True
+                activeWindow = self._get_active_window()
+                if not activeWindow:
+                    self._lastTitle = None
+                    return True
+                activeWindowId = activeWindow.id
+                windowTitle = self._get_current_title(activeWindow)
+
+            if activeWindowId is None or not windowTitle:
                 self._lastTitle = None
                 return True
 
-            windowTitle = self._get_current_title(activeWindow)
-            if not windowTitle:
-                self._lastTitle = None
-                return True
-
-            activeWindowId = activeWindow.id
             if self._lastActiveWindowId is None:
                 self._lastActiveWindowId = activeWindowId
             elif activeWindowId != self._lastActiveWindowId:
@@ -321,11 +328,24 @@ class WindowTitleReader(Plugin):
     def get_fallback_title(self, atspiTitle=None):
         """Returns the X11 title when AT-SPI has not exposed an equivalent title."""
 
+        i3Context = self._get_i3_title_context()
+        if i3Context is not None:
+            _windowId, titleText = i3Context
+            if not titleText:
+                return ""
+            if atspiTitle is None:
+                atspiTitle = self._get_atspi_title()
+            if self._titles_match(atspiTitle, titleText):
+                return ""
+            return titleText
+
         if not xlibAvailable and self._display is None:
             return ""
 
         startedTracking = self._pollSourceId is not None
         if not startedTracking and not self._start_tracking():
+            return ""
+        if not self._ensure_x11_display():
             return ""
 
         activeWindow = self._get_active_window()
@@ -340,6 +360,65 @@ class WindowTitleReader(Plugin):
             return ""
 
         return titleText
+
+    def _get_i3_title_context(self):
+        """Returns authoritative i3 window id/title, or None when i3 is not active."""
+
+        if not self.app:
+            return None
+
+        try:
+            adapter = self.app.getCompositorStateAdapter()
+            snapshot = adapter.get_snapshot() if adapter else None
+        except Exception:
+            return None
+
+        if snapshot is None or getattr(snapshot, "backend_name", "") != "i3-ipc":
+            return None
+
+        if getattr(snapshot, "focused_workspace_empty", None) is True:
+            return (None, "")
+
+        windowId = getattr(snapshot, "focused_window_id", None)
+        titleText = str(getattr(snapshot, "focused_window_title", "") or "").strip()
+        if windowId is None:
+            return None
+
+        if not titleText or self._is_wine_desktop_title(titleText):
+            if not self._ensure_x11_display():
+                return None
+            try:
+                activeWindow = self._display.create_resource_object("window", windowId)
+            except Exception:
+                return None
+            titleText = self._get_current_title(activeWindow)
+            if not titleText:
+                return None
+
+        return (windowId, titleText)
+
+    def _ensure_x11_display(self):
+        """Lazily opens the generic X11 title source when i3 IPC is unavailable."""
+
+        if self._display is not None:
+            return True
+        if not xlibAvailable:
+            return False
+
+        try:
+            self._display = xDisplay.Display()
+            self._root = self._display.screen().root
+            self._init_atoms()
+        except Exception as error:
+            debug.printMessage(
+                debug.LEVEL_INFO,
+                f"WindowTitleReader: Failed to open X11 fallback: {error}",
+                True,
+            )
+            self._cleanup_display()
+            return False
+
+        return True
 
     def _get_atspi_title(self):
         if not self.app:
@@ -386,9 +465,11 @@ class WindowTitleReader(Plugin):
 
     def _get_wine_desktop_title(self, desktopWindow):
         focusWindow = self._get_focus_window()
-        if focusWindow and focusWindow.id != desktopWindow.id:
+        if focusWindow \
+           and focusWindow.id != desktopWindow.id \
+           and self._window_is_descendant_of(focusWindow, desktopWindow):
             focusTitle = self._get_window_title(focusWindow)
-            if focusTitle and not self._is_wine_desktop_title(focusTitle):
+            if self._is_usable_wine_child_title(focusWindow, focusTitle):
                 return focusTitle
 
         return self._find_child_title(desktopWindow)
@@ -404,7 +485,7 @@ class WindowTitleReader(Plugin):
             window = childQueue.pop(0)
             checkedCount += 1
             titleText = self._get_window_title(window)
-            if titleText and not self._is_wine_desktop_title(titleText):
+            if self._is_usable_wine_child_title(window, titleText):
                 return titleText
 
             try:
@@ -413,6 +494,47 @@ class WindowTitleReader(Plugin):
                 continue
 
         return ""
+
+    def _window_is_descendant_of(self, window, ancestor):
+        if not window or not ancestor:
+            return False
+
+        current = window
+        for _hop in range(64):
+            if current.id == ancestor.id:
+                return True
+            try:
+                parent = current.query_tree().parent
+            except xError.XError:
+                return False
+            if not parent or parent.id == current.id:
+                return False
+            current = parent
+
+        return False
+
+    def _is_usable_wine_child_title(self, window, titleText):
+        if not titleText or self._is_wine_desktop_title(titleText):
+            return False
+
+        normalizedTitle = " ".join(titleText.casefold().split())
+        if normalizedTitle in ("default ime", "program manager"):
+            return False
+
+        try:
+            windowClass = window.get_wm_class() or ()
+        except xError.XError:
+            windowClass = ()
+        normalizedClass = {
+            str(value or "").strip().casefold()
+            for value in windowClass
+        }
+        if "cthulhu-wine-access.exe" in normalizedClass:
+            return False
+        if normalizedTitle == "nvda" and "nvda.exe" in normalizedClass:
+            return False
+
+        return True
 
     def _is_wine_desktop_title(self, titleText):
         return self._wineDesktopLabel.lower() in titleText.lower()

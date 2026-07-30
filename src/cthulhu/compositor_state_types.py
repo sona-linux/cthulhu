@@ -38,6 +38,9 @@ class DesktopContextSnapshot:
     locus_of_focus_pid: int = -1
     active_window_name: str = ""
     locus_of_focus_name: str = ""
+    focused_window_id: Optional[int] = None
+    focused_window_title: str = ""
+    focused_workspace_empty: Optional[bool] = None
 
 
 @dataclass(frozen=True, slots=True)

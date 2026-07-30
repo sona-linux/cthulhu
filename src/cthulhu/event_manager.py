@@ -60,6 +60,7 @@ from .compositor_state_types import (
     PAUSE_ATSPI_CHURN,
     PRIORITIZE_FOCUS,
     RESUME_ATSPI_CHURN,
+    WORKSPACE_STATE_CHANGED,
 )
 
 if TYPE_CHECKING:
@@ -113,6 +114,7 @@ class EventManager:
         self._compositorStateAdapter: Optional[Any] = None
         self._churnSuppressed: bool = cthulhu_state.pauseAtspiChurn
         self._prioritizedContextToken: Optional[str] = cthulhu_state.prioritizedDesktopContextToken
+        self._desktopContextConfirmedEmpty: bool = False
         self._relevanceBurstWindow: float = 0.15
         self._relevanceBurstHistory: Dict[Tuple[str, str, str], float] = {}
 
@@ -292,6 +294,9 @@ class EventManager:
             if not contextToken:
                 contextToken = snapshotToken or None
 
+        if signalType in (WORKSPACE_STATE_CHANGED, DESKTOP_TRANSITION_FINISHED):
+            self._update_i3_workspace_context(snapshot)
+
         if signalType in (DESKTOP_FOCUS_CONTEXT_CHANGED, PRIORITIZE_FOCUS):
             self._prioritizedContextToken = contextToken
             cthulhu_state.prioritizedDesktopContextToken = contextToken
@@ -317,6 +322,43 @@ class EventManager:
 
         if signalType == FLUSH_STALE_ATSPI_EVENTS:
             self._flush_stale_atspi_events()
+
+    def _update_i3_workspace_context(self, snapshot: Any) -> None:
+        """Clears stale accessible state when i3 confirms a blank workspace."""
+
+        if snapshot is None or snapshot.backend_name != "i3-ipc":
+            return
+
+        workspaceEmpty = snapshot.focused_workspace_empty
+        if workspaceEmpty is None:
+            return
+
+        if not workspaceEmpty:
+            if self._desktopContextConfirmedEmpty:
+                self._desktopContextConfirmedEmpty = False
+                GLib.idle_add(self._sync_focus_on_startup)
+            return
+
+        if self._desktopContextConfirmedEmpty:
+            return
+
+        self._desktopContextConfirmedEmpty = True
+        activeScript = self.app.scriptManager.get_active_script()
+        if activeScript is not None:
+            activeScript.presentationInterrupt()
+
+        manager = focus_manager.get_manager()
+        if manager is not None:
+            manager.clear_state("confirmed empty i3 workspace")
+        cthulhu_state.pendingSelfHostedFocus = None
+        self._prioritizedContextToken = None
+        cthulhu_state.prioritizedDesktopContextToken = None
+
+        defaultScript = self.app.scriptManager.get_default_script()
+        self.app.scriptManager.set_active_script(
+            defaultScript,
+            "focus: confirmed-empty-i3-workspace",
+        )
 
     def ignoreEventTypes(self, eventTypeList: List[str]) -> None:
         for eventType in eventTypeList:
@@ -1770,6 +1812,12 @@ class EventManager:
 
         debug.printObjectEvent(debug.LEVEL_INFO, event, timestamp=True)
         eType = event.type
+
+        if self._desktopContextConfirmedEmpty \
+           and not self._is_notification_event_during_xterm_handoff(event):
+            msg = "EVENT MANAGER: Ignoring AT-SPI event on confirmed empty i3 workspace."
+            debug.printMessage(debug.LEVEL_INFO, msg, True)
+            return
 
         refreshXtermHandoff = self._event_refreshes_xterm_handoff(event)
         isNotification = self._is_notification_event_during_xterm_handoff(event)

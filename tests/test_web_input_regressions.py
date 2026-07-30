@@ -1858,7 +1858,7 @@ class WebDynamicContentRecoveryRegressionTests(unittest.TestCase):
         setLocusOfFocus.assert_called_once_with(event, source, False)
         testScript.utilities.setCaretContext.assert_called_once_with(source, 0)
 
-    def test_focused_link_replaces_stale_section_context_after_caret_nav(self):
+    def test_delayed_focused_link_does_not_rewind_section_context_after_caret_nav(self):
         testScript = self._make_dynamic_script()
         document = object()
         section = object()
@@ -1883,8 +1883,8 @@ class WebDynamicContentRecoveryRegressionTests(unittest.TestCase):
             result = web_script.Script.onFocusedChanged(testScript, event)
 
         self.assertTrue(result)
-        setLocusOfFocus.assert_called_once_with(event, link, False)
-        testScript.utilities.setCaretContext.assert_called_once_with(link, 0)
+        setLocusOfFocus.assert_not_called()
+        testScript.utilities.setCaretContext.assert_not_called()
         testScript.utilities.searchForCaretContext.assert_not_called()
     def test_browse_mode_sticky_blocks_web_app_descendant_focus_claim(self):
         testScript = self._make_dynamic_script()

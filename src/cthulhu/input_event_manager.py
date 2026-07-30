@@ -125,12 +125,15 @@ class InputEventManager:
         self._netActiveWindowAtom = None
         self._x11AnyPropertyType = None
         self._didAttemptX11Display: bool = False
+        self._lastEwmhReadWindowId: Optional[int] = None
         self._lastEwmhActiveWindowId: Optional[int] = None
         self._lastEwmhXtermMatch: Optional[bool] = None
         self._scriptWithSuspendedGrabsForXterm = None
         self._xtermFocusScreen = None
         self._xtermFocusHandlerId: int = 0
         self._xtermRecoverySourceId: int = 0
+        self._xtermRecoveryPollCount: int = 0
+        self._xtermHandoffHistory: List[str] = []
 
     def activate_device(self) -> Atspi.Device:
         """Creates and returns the AT-SPI device used by this manager."""
@@ -229,6 +232,14 @@ class InputEventManager:
             "suspended_xterm_script_present": self._scriptWithSuspendedGrabsForXterm is not None,
             "xterm_focus_monitor_active": self._xtermFocusHandlerId != 0,
             "xterm_recovery_timer_active": self._xtermRecoverySourceId != 0,
+            "xterm_recovery_source_present": self._xterm_recovery_source_is_present(),
+            "xterm_recovery_poll_count": self._xtermRecoveryPollCount,
+            "xterm_handoff_history": " | ".join(self._xtermHandoffHistory),
+            "last_ewmh_read_window_id": (
+                hex(self._lastEwmhReadWindowId)
+                if self._lastEwmhReadWindowId is not None
+                else ""
+            ),
             "last_ewmh_active_window_id": (
                 hex(self._lastEwmhActiveWindowId)
                 if self._lastEwmhActiveWindowId is not None
@@ -578,22 +589,7 @@ class InputEventManager:
     def _get_ewmh_active_x11_window_id(self) -> Optional[int]:
         """Returns _NET_ACTIVE_WINDOW from the X11 root window when available."""
 
-        if not self._didAttemptX11Display:
-            self._didAttemptX11Display = True
-            try:
-                from Xlib import X  # pylint: disable=import-outside-toplevel
-                from Xlib import display as xDisplay  # pylint: disable=import-outside-toplevel
-
-                self._x11Display = xDisplay.Display()
-                self._x11Root = self._x11Display.screen().root
-                self._netActiveWindowAtom = self._x11Display.intern_atom("_NET_ACTIVE_WINDOW")
-                self._x11AnyPropertyType = X.AnyPropertyType
-            except Exception as error:
-                msg = f"INPUT EVENT MANAGER: EWMH active-window lookup unavailable: {error}"
-                debug.print_message(debug.LEVEL_INFO, msg, True)
-                self._close_x11_display()
-
-        if self._x11Root is None or self._netActiveWindowAtom is None:
+        if not self._ensure_x11_display():
             return None
 
         try:
@@ -612,6 +608,33 @@ class InputEventManager:
             self._didAttemptX11Display = False
             return None
 
+    def _ensure_x11_display(self) -> bool:
+        """Initializes the optional exact-X11 metadata connection."""
+
+        if self._x11Display is not None:
+            return True
+
+        if not self._didAttemptX11Display:
+            self._didAttemptX11Display = True
+            try:
+                from Xlib import X  # pylint: disable=import-outside-toplevel
+                from Xlib import display as xDisplay  # pylint: disable=import-outside-toplevel
+
+                self._x11Display = xDisplay.Display()
+                self._x11Root = self._x11Display.screen().root
+                self._netActiveWindowAtom = self._x11Display.intern_atom("_NET_ACTIVE_WINDOW")
+                self._x11AnyPropertyType = X.AnyPropertyType
+            except Exception as error:
+                msg = f"INPUT EVENT MANAGER: EWMH active-window lookup unavailable: {error}"
+                debug.print_message(debug.LEVEL_INFO, msg, True)
+                self._close_x11_display()
+
+        return (
+            self._x11Display is not None
+            and self._x11Root is not None
+            and self._netActiveWindowAtom is not None
+        )
+
     def _close_x11_display(self) -> None:
         """Closes the optional X11 display used for EWMH focus lookup."""
 
@@ -620,6 +643,7 @@ class InputEventManager:
         self._x11Root = None
         self._netActiveWindowAtom = None
         self._x11AnyPropertyType = None
+        self._lastEwmhReadWindowId = None
         self._lastEwmhActiveWindowId = None
         self._lastEwmhXtermMatch = None
         if x11Display is None:
@@ -764,9 +788,22 @@ class InputEventManager:
             self._poll_xterm_grab_recovery,
         )
 
+    def _xterm_recovery_source_is_present(self) -> bool:
+        """Returns whether GLib still owns the recorded recovery source."""
+
+        if not self._xtermRecoverySourceId:
+            return False
+
+        try:
+            context = GLib.MainContext.default()
+            return context.find_source_by_id(self._xtermRecoverySourceId) is not None
+        except Exception:
+            return False
+
     def _poll_xterm_grab_recovery(self) -> bool:
         """Updates XTerm handoff state from the authoritative EWMH active window."""
 
+        self._xtermRecoveryPollCount += 1
         if self._device is None:
             self._xtermRecoverySourceId = 0
             return False
@@ -781,6 +818,15 @@ class InputEventManager:
             msg = f"INPUT EVENT MANAGER: XTerm recovery poll failed: {error}"
             debug.print_message(debug.LEVEL_INFO, msg, True)
         return True
+
+    def _record_xterm_handoff_action(self, action: str) -> None:
+        """Retains a short history of XTerm focus and grab-state transitions."""
+
+        if self._xtermHandoffHistory and self._xtermHandoffHistory[-1] == action:
+            return
+
+        self._xtermHandoffHistory.append(action)
+        self._xtermHandoffHistory = self._xtermHandoffHistory[-12:]
 
     def _on_active_x11_window_changed(self, screen: Any, _previousWindow: Any) -> None:
         """Updates grab suspension as soon as X11 focus changes."""
@@ -799,7 +845,24 @@ class InputEventManager:
     def _active_x11_window_xterm_match(self) -> Optional[bool]:
         """Returns whether the active X11 window is XTerm, or None when unknown."""
 
-        windowId = self._get_ewmh_active_x11_window_id()
+        snapshot = cthulhu_state.compositorSnapshot
+        usingI3Context = snapshot is not None and snapshot.backend_name == "i3-ipc"
+        if usingI3Context and snapshot.focused_workspace_empty is True:
+            self._record_xterm_handoff_action("i3:confirmed-empty-workspace")
+            self._lastEwmhReadWindowId = None
+            return False
+
+        if usingI3Context and snapshot.focused_window_id is not None:
+            windowId = snapshot.focused_window_id
+        else:
+            windowId = self._get_ewmh_active_x11_window_id()
+
+        previousWindowId = self._lastEwmhReadWindowId
+        if windowId != previousWindowId:
+            previousText = hex(previousWindowId) if previousWindowId is not None else "unknown"
+            currentText = hex(windowId) if windowId is not None else "unknown"
+            self._record_xterm_handoff_action(f"ewmh:{previousText}->{currentText}")
+        self._lastEwmhReadWindowId = windowId
         if (
             windowId is not None
             and windowId == self._lastEwmhActiveWindowId
@@ -807,8 +870,10 @@ class InputEventManager:
         ):
             return self._lastEwmhXtermMatch
 
-        window = self._get_active_x11_window(ewmhWindowId=windowId)
-        match = self._x11_window_xterm_match(window)
+        if windowId is None:
+            return None
+
+        match = self._x11_window_id_xterm_match(windowId)
         if windowId is not None and match is not None:
             self._lastEwmhActiveWindowId = windowId
             self._lastEwmhXtermMatch = match
@@ -869,6 +934,80 @@ class InputEventManager:
             return False
 
         return self._identifier_is_xterm(executable)
+
+    def _get_x11_window_metadata(
+        self,
+        windowId: int,
+    ) -> Optional[Tuple[List[str], int]]:
+        """Returns identifiers and pid directly from the exact X11 window id."""
+
+        if not self._ensure_x11_display():
+            return None
+
+        try:
+            window = self._x11Display.create_resource_object("window", windowId)
+            identifiers = [
+                value
+                for value in (window.get_wm_class() or ())
+                if isinstance(value, str) and value.strip()
+            ]
+
+            name = window.get_wm_name()
+            if isinstance(name, str) and name.strip():
+                identifiers.append(name)
+
+            netWmNameAtom = self._x11Display.intern_atom("_NET_WM_NAME")
+            utf8StringAtom = self._x11Display.intern_atom("UTF8_STRING")
+            nameProperty = window.get_full_property(netWmNameAtom, utf8StringAtom)
+            if nameProperty is not None and nameProperty.value:
+                value = nameProperty.value
+                if isinstance(value, bytes):
+                    value = value.decode(errors="ignore")
+                if isinstance(value, str) and value.strip():
+                    identifiers.append(value)
+
+            netWmPidAtom = self._x11Display.intern_atom("_NET_WM_PID")
+            pidProperty = window.get_full_property(
+                netWmPidAtom,
+                self._x11AnyPropertyType,
+            )
+            pid = -1
+            if pidProperty is not None and pidProperty.value:
+                pid = int(pidProperty.value[0])
+        except Exception as error:
+            msg = (
+                "INPUT EVENT MANAGER: Could not read metadata for X11 window "
+                f"{hex(windowId)}: {error}"
+            )
+            debug.print_message(debug.LEVEL_INFO, msg, True)
+            return None
+
+        return identifiers, pid
+
+    def _x11_window_id_xterm_match(self, windowId: int) -> Optional[bool]:
+        """Returns whether the exact EWMH X11 window id identifies XTerm."""
+
+        metadata = self._get_x11_window_metadata(windowId)
+        if metadata is None:
+            return None
+
+        identifiers, pid = metadata
+        if any(self._identifier_is_xterm(value) for value in identifiers):
+            return True
+
+        if pid > 0:
+            try:
+                with open(f"/proc/{pid}/cmdline", "rb") as cmdlineFile:
+                    executable = cmdlineFile.read().split(b"\0", 1)[0].decode(errors="ignore")
+                if self._identifier_is_xterm(executable):
+                    return True
+            except OSError:
+                pass
+
+        if identifiers or pid > 0:
+            return False
+
+        return None
 
     def _active_x11_window_is_xterm(self) -> bool:
         """Returns True when the active X11 window appears to be XTerm."""
@@ -1043,7 +1182,17 @@ class InputEventManager:
         """Suspends active-script key grabs so XTerm/Fenrir can receive them."""
 
         script = script_manager.get_manager().get_active_script()
-        if script is None or script is self._scriptWithSuspendedGrabsForXterm:
+        if script is None:
+            self._record_xterm_handoff_action("suspend:skipped-no-active-script")
+            return
+
+        if script is self._scriptWithSuspendedGrabsForXterm:
+            grabIds = getattr(script, "grab_ids", [])
+            scriptGrabCount = len(grabIds) if isinstance(grabIds, list) else -1
+            self._record_xterm_handoff_action(
+                f"suspend:already-marked:script-grabs={scriptGrabCount}:"
+                f"all-grabs={len(self._grabbed_bindings)}"
+            )
             return
 
         if self._scriptWithSuspendedGrabsForXterm is not None:
@@ -1060,6 +1209,9 @@ class InputEventManager:
         debug.print_tokens(debug.LEVEL_INFO, tokens, True)
         removeGrabs()
         self._scriptWithSuspendedGrabsForXterm = script
+        self._record_xterm_handoff_action(
+            f"suspend:success:all-grabs={len(self._grabbed_bindings)}"
+        )
         self._ensure_xterm_recovery_timer()
 
     def _restore_key_grabs_after_xterm(self) -> None:
@@ -1071,6 +1223,7 @@ class InputEventManager:
 
         activeScript = script_manager.get_manager().get_active_script()
         if script is not activeScript:
+            self._record_xterm_handoff_action("restore:dropped-active-script-changed")
             tokens = [
                 "INPUT EVENT MANAGER: Not restoring XTerm-suspended key grabs; active script changed:",
                 script,
@@ -1092,6 +1245,7 @@ class InputEventManager:
         try:
             addGrabs()
         except Exception as error:
+            self._record_xterm_handoff_action(f"restore:failed:{type(error).__name__}")
             msg = f"INPUT EVENT MANAGER: Could not restore XTerm-suspended key grabs: {error}"
             debug.print_message(debug.LEVEL_INFO, msg, True)
             removeGrabs = getattr(script, "removeKeyGrabs", None)
@@ -1110,6 +1264,9 @@ class InputEventManager:
             return
 
         self._scriptWithSuspendedGrabsForXterm = None
+        self._record_xterm_handoff_action(
+            f"restore:success:all-grabs={len(self._grabbed_bindings)}"
+        )
 
     # pylint: disable=too-many-arguments
     # pylint: disable=too-many-positional-arguments

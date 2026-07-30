@@ -29,6 +29,7 @@ from .compositor_state_types import (
     RESUME_ATSPI_CHURN,
     WORKSPACE_STATE_CHANGED,
 )
+from .compositor_state_i3 import I3WorkspaceBackend
 from .compositor_state_wayland import NullWorkspaceBackend, WaylandSharedProtocolsBackend
 from .wnck_support import get_session_type
 
@@ -42,6 +43,7 @@ class CompositorStateAdapter:
     ) -> None:
         if workspace_backends is None:
             workspace_backends = [
+                I3WorkspaceBackend(),
                 WaylandSharedProtocolsBackend(),
                 NullWorkspaceBackend(),
             ]
@@ -70,13 +72,15 @@ class CompositorStateAdapter:
             if not self._backend_is_available(backend):
                 continue
             self._workspaceBackend = backend
+            self._snapshot = DesktopContextSnapshot(
+                session_type=self.get_session_type(),
+                backend_name=self._backend_name(),
+            )
             self._backend_activate(backend)
             break
 
-        self._snapshot = DesktopContextSnapshot(
-            session_type=self.get_session_type(),
-            backend_name=self._backend_name(),
-        )
+        if self._workspaceBackend is None:
+            self._snapshot = DesktopContextSnapshot(session_type=self.get_session_type())
         self.sync_accessible_context("activate")
 
     def deactivate(self) -> None:
@@ -104,6 +108,9 @@ class CompositorStateAdapter:
             locus_of_focus_pid=locus_of_focus_snapshot["pid"],
             active_window_name=active_window_snapshot["name"],
             locus_of_focus_name=locus_of_focus_snapshot["name"],
+            focused_window_id=workspaceSnapshot.focused_window_id,
+            focused_window_title=workspaceSnapshot.focused_window_title,
+            focused_workspace_empty=workspaceSnapshot.focused_workspace_empty,
         )
 
         previous_token = self._snapshot.active_window_token
@@ -145,27 +152,49 @@ class CompositorStateAdapter:
         signal_name: str,
         workspace_ids: Optional[Iterable[str]] = None,
         reason: str = "",
+        payload: Optional[dict[str, Any]] = None,
     ) -> None:
         if workspace_ids is not None:
+            payload = payload or {}
+            focusedWorkspaceEmpty = payload.get(
+                "focused_workspace_empty",
+                self._snapshot.focused_workspace_empty,
+            )
+            clearAccessibleContext = focusedWorkspaceEmpty is True
             snapshot = replace(
                 self._snapshot,
                 active_workspace_ids=frozenset(str(workspaceId) for workspaceId in workspace_ids if workspaceId),
                 workspace_transition_pending=signal_name == DESKTOP_TRANSITION_STARTED,
+                active_window_token="" if clearAccessibleContext else self._snapshot.active_window_token,
+                locus_of_focus_token="" if clearAccessibleContext else self._snapshot.locus_of_focus_token,
+                active_window_pid=-1 if clearAccessibleContext else self._snapshot.active_window_pid,
+                locus_of_focus_pid=-1 if clearAccessibleContext else self._snapshot.locus_of_focus_pid,
+                active_window_name="" if clearAccessibleContext else self._snapshot.active_window_name,
+                locus_of_focus_name="" if clearAccessibleContext else self._snapshot.locus_of_focus_name,
+                focused_window_id=payload.get(
+                    "focused_window_id",
+                    self._snapshot.focused_window_id,
+                ),
+                focused_window_title=payload.get(
+                    "focused_window_title",
+                    self._snapshot.focused_window_title,
+                ),
+                focused_workspace_empty=focusedWorkspaceEmpty,
             )
             self._snapshot = snapshot
             cthulhu_state.compositorSnapshot = snapshot
 
             if signal_name == DESKTOP_TRANSITION_STARTED:
                 cthulhu_state.pauseAtspiChurn = True
-                self._emit(signal_name, reason, snapshot)
-                self._emit(PAUSE_ATSPI_CHURN, reason, snapshot)
+                self._emit(signal_name, reason, snapshot, payload)
+                self._emit(PAUSE_ATSPI_CHURN, reason, snapshot, payload)
                 return
 
             if signal_name == DESKTOP_TRANSITION_FINISHED:
                 cthulhu_state.pauseAtspiChurn = False
-                self._emit(signal_name, reason, snapshot)
-                self._emit(RESUME_ATSPI_CHURN, reason, snapshot)
-                self._emit(FLUSH_STALE_ATSPI_EVENTS, reason, snapshot)
+                self._emit(signal_name, reason, snapshot, payload)
+                self._emit(RESUME_ATSPI_CHURN, reason, snapshot, payload)
+                self._emit(FLUSH_STALE_ATSPI_EVENTS, reason, snapshot, payload)
                 return
 
             if signal_name == PAUSE_ATSPI_CHURN:
@@ -173,7 +202,7 @@ class CompositorStateAdapter:
             elif signal_name == RESUME_ATSPI_CHURN:
                 cthulhu_state.pauseAtspiChurn = False
 
-            self._emit(signal_name, reason, snapshot)
+            self._emit(signal_name, reason, snapshot, payload)
             return
 
         normalized = (signal_name or "").strip().lower()
