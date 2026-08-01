@@ -42,6 +42,7 @@ class FakeWorkspaceBackend:
         self.name = name
         self.activate_calls = []
         self.deactivate_calls = []
+        self.refresh_calls = []
 
     def is_available(self, session_type: str | None = None) -> bool:
         return self.available
@@ -51,6 +52,9 @@ class FakeWorkspaceBackend:
 
     def deactivate(self, emit_signal=None) -> None:
         self.deactivate_calls.append(emit_signal)
+
+    def refresh_context(self, reason: str) -> None:
+        self.refresh_calls.append(reason)
 
 
 class CompositorStateAdapterRegressionTests(unittest.TestCase):
@@ -110,6 +114,16 @@ class CompositorStateAdapterRegressionTests(unittest.TestCase):
         self.assertEqual(snapshot.focused_window_id, 0x200000C)
         self.assertEqual(snapshot.focused_window_title, "9 devel")
         self.assertFalse(snapshot.focused_workspace_empty)
+
+    def test_refresh_workspace_context_queries_selected_backend(self) -> None:
+        backend = FakeWorkspaceBackend(True, "i3-ipc")
+        adapter = compositor_state_adapter.CompositorStateAdapter(workspace_backends=[backend])
+        adapter.activate()
+
+        snapshot = adapter.refresh_workspace_context("xterm-handoff-check")
+
+        self.assertEqual(backend.refresh_calls, ["xterm-handoff-check"])
+        self.assertIs(snapshot, adapter.get_snapshot())
 
     def test_confirmed_empty_workspace_clears_stale_accessible_context(self) -> None:
         backend = FakeWorkspaceBackend(True, "i3-ipc")

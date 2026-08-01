@@ -658,6 +658,43 @@ class InputEventManagerX11FocusRegressionTests(unittest.TestCase):
         matcher.assert_called_once_with(0x2600003)
         getEwmhWindowId.assert_not_called()
 
+    def test_xterm_match_refreshes_i3_context_before_reusing_cached_match(self) -> None:
+        manager = input_event_manager.InputEventManager()
+        staleSnapshot = compositor_state_types.DesktopContextSnapshot(
+            session_type="x11",
+            backend_name="i3-ipc",
+            focused_window_id=0x200000C,
+            focused_workspace_empty=False,
+        )
+        freshSnapshot = compositor_state_types.DesktopContextSnapshot(
+            session_type="x11",
+            backend_name="i3-ipc",
+            focused_window_id=0x2600003,
+            focused_workspace_empty=False,
+        )
+        adapter = mock.Mock()
+
+        def refresh_context(_reason: str) -> compositor_state_types.DesktopContextSnapshot:
+            input_event_manager.cthulhu_state.compositorSnapshot = freshSnapshot
+            return freshSnapshot
+
+        adapter.refresh_workspace_context.side_effect = refresh_context
+        input_event_manager.cthulhu_state.compositorSnapshot = staleSnapshot
+        manager._lastEwmhActiveWindowId = 0x200000C
+        manager._lastEwmhXtermMatch = True
+
+        manager.set_compositor_state_adapter(adapter)
+        with mock.patch.object(
+            manager,
+            "_x11_window_id_xterm_match",
+            return_value=False,
+        ) as matcher:
+            result = manager._active_x11_window_xterm_match()
+
+        self.assertFalse(result)
+        adapter.refresh_workspace_context.assert_called_once_with("xterm-handoff-check")
+        matcher.assert_called_once_with(0x2600003)
+
     def test_i3_exact_xid_initializes_x11_before_matching_xterm(self):
         manager = input_event_manager.InputEventManager()
         snapshot = compositor_state_types.DesktopContextSnapshot(
@@ -696,6 +733,8 @@ class InputEventManagerX11FocusRegressionTests(unittest.TestCase):
 
     def test_confirmed_empty_i3_workspace_is_definitely_not_xterm(self):
         manager = input_event_manager.InputEventManager()
+        manager._lastEwmhActiveWindowId = 0x200000C
+        manager._lastEwmhXtermMatch = True
         snapshot = compositor_state_types.DesktopContextSnapshot(
             session_type="x11",
             backend_name="i3-ipc",
@@ -710,6 +749,8 @@ class InputEventManagerX11FocusRegressionTests(unittest.TestCase):
             result = manager._active_x11_window_xterm_match()
 
         self.assertFalse(result)
+        self.assertIsNone(manager._lastEwmhActiveWindowId)
+        self.assertFalse(manager._lastEwmhXtermMatch)
         getEwmhWindowId.assert_not_called()
         matcher.assert_not_called()
 
