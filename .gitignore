@@ -74,9 +74,11 @@ debug.log
 
 # Package artifacts
 *.pkg.tar.zst
-distro-packages/*/cthulhu/
-distro-packages/*/cthulhu-git/
-distro-packages/*/pkg/
+distro-packages/**/.SRCINFO
+distro-packages/**/*.log
+distro-packages/*/*/cthulhu/
+distro-packages/*/*/cthulhu-git/
+distro-packages/*/*/pkg/
 
 # Generated makefiles (should not be committed)
 Makefile

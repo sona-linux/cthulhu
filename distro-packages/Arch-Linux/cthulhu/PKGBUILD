@@ -3,7 +3,7 @@
 
 pkgbase=cthulhu
 pkgname=cthulhu
-pkgver=2026.07.18
+pkgver=2026.05.25
 pkgrel=1
 pkgdesc="Desktop-agnostic screen reader with plugin system, forked from Orca"
 url="https://git.stormux.org/storm/cthulhu"
@@ -63,9 +63,6 @@ optdepends=(
   'python-pytesseract: Python wrapper for Tesseract OCR engine'
   'tesseract: OCR engine for text recognition'
 )
-optdepends_x86_64=(
-  'cthulhu-wine-access: Wine, Proton, NVDA Controller, and Tolk integration'
-)
 makedepends=(
   git
   meson
@@ -75,7 +72,7 @@ sha512sums=('SKIP')
 
 build() {
   cd cthulhu
-  arch-meson _build -Dwine-access=disabled
+  arch-meson _build
   meson compile -C _build
 }
 

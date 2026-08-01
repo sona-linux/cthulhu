@@ -23,6 +23,7 @@ provides=(cthulhu-wine-access)
 conflicts=(cthulhu-wine-access)
 source=("${_pkgname}::git+https://git.stormux.org/storm/${_pkgname}.git#branch=master")
 sha512sums=('SKIP')
+options=(!lto)
 
 pkgver() {
   cd "${_pkgname}"
