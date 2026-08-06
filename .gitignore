@@ -73,12 +73,13 @@ debug.log
 *.pot
 
 # Package artifacts
-*.pkg.tar.zst
+*.pkg.tar.*
 distro-packages/**/.SRCINFO
 distro-packages/**/*.log
 distro-packages/*/*/cthulhu/
 distro-packages/*/*/cthulhu-git/
 distro-packages/*/*/pkg/
+distro-packages/*/*/src/
 
 # Generated makefiles (should not be committed)
 Makefile

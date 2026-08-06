@@ -1,5 +1,5 @@
 project('cthulhu',
-  version: '2026.07.18',
+  version: '2026.08.06',
   meson_version: '>= 1.0.0',
 )
 
