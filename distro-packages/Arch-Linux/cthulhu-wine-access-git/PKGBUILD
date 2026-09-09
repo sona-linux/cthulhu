@@ -3,7 +3,7 @@
 
 pkgname=cthulhu-wine-access-git
 _pkgname=cthulhu
-pkgver=2026.07.18.r465.g050ae25
+pkgver=2026.09.03.r475.gd4bec38
 pkgrel=1
 pkgdesc="Optional Wine and Proton accessibility bridge for Cthulhu"
 url="https://git.stormux.org/storm/cthulhu"
