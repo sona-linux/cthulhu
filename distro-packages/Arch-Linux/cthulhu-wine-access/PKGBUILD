@@ -18,7 +18,7 @@ makedepends=(
 )
 source=("git+https://git.stormux.org/storm/cthulhu.git#tag=${pkgver}")
 sha512sums=('SKIP')
-options=(!lto)
+options=(!lto !debug)
 
 build() {
   local sourceDir="${srcdir}/cthulhu"
