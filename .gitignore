@@ -13,3 +13,4 @@ __pycache__/
 /distro-packages/**/*.log
 /distro-packages/**/*.pkg.tar.zst
 /distro-packages/**/*.pkg.tar.xz
+/distro-packages/Arch-Linux/cthulhu-git/*/

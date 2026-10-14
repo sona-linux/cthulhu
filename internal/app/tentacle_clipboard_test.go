@@ -3,7 +3,6 @@ package app
 import (
 	"bytes"
 	"context"
-	"git.stormux.org/storm/cthulhu-go/internal/tentaclewire"
 	"image"
 	"image/png"
 	"net/url"
@@ -12,6 +11,8 @@ import (
 	"path/filepath"
 	"testing"
 	"time"
+
+	"git.stormux.org/storm/cthulhu/internal/tentaclewire"
 )
 
 func TestTentacleClipboardRequiresOneLocalFile(t *testing.T) {

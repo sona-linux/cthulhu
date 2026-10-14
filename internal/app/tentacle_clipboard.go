@@ -5,7 +5,6 @@ package app
 import (
 	"context"
 	"errors"
-	"git.stormux.org/storm/cthulhu-go/internal/tentaclewire"
 	"io"
 	"net/url"
 	"os"
@@ -13,6 +12,8 @@ import (
 	"path/filepath"
 	"strings"
 	"time"
+
+	"git.stormux.org/storm/cthulhu/internal/tentaclewire"
 )
 
 func readClipboardTarget(ctx context.Context, target string) (string, error) {
