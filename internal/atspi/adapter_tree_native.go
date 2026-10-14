@@ -376,6 +376,9 @@ func cthulhuAtspiTreeCaptureCallback(userData unsafe.Pointer) {
 	} else if request.activate {
 		err := adapter.activateNativeDocumentObject(request.ctx, request.position, request.reviewFocus)
 		request.result <- treeCaptureResult{err: err}
+	} else if request.soundObjects[0].Valid() {
+		geometry, err := adapter.captureNativeDocumentSoundGeometry(request.ctx, request.soundObjects)
+		request.result <- treeCaptureResult{soundGeometry: geometry, err: err}
 	} else if request.position.Valid() {
 		err := adapter.setNativeDocumentPosition(request.ctx, request.position, request.reviewFocus, request.positionOffset, request.usePositionOffset)
 		request.result <- treeCaptureResult{err: err}

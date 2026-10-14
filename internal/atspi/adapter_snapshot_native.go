@@ -158,11 +158,7 @@ func snapshotFromNativeWithOptions(source *C.AtspiAccessible, text, caretCharact
 	snapshot.MinimumIncrement = float64(captured.minimumIncrement)
 	snapshot.ValueText = sanitizeSnapshotField(C.GoString(captured.valueText))
 	snapshot.TextBeforeCaret = sanitizeTextContext(C.GoString(captured.textBeforeCaret))
-	snapshot.SoundGeometry = SoundGeometry{
-		Object:      Rectangle{X: int32(captured.objectX), Y: int32(captured.objectY), Width: int32(captured.objectWidth), Height: int32(captured.objectHeight)},
-		Reference:   Rectangle{X: int32(captured.referenceX), Y: int32(captured.referenceY), Width: int32(captured.referenceWidth), Height: int32(captured.referenceHeight)},
-		ObjectKnown: captured.objectGeometryKnown != 0, ReferenceKnown: captured.referenceGeometryKnown != 0,
-	}
+	snapshot.SoundGeometry = soundGeometryFromNative(captured)
 	C.g_free(C.gpointer(captured.applicationName))
 	C.g_free(C.gpointer(captured.name))
 	C.g_free(C.gpointer(captured.role))
@@ -175,6 +171,14 @@ func snapshotFromNativeWithOptions(source *C.AtspiAccessible, text, caretCharact
 	C.g_free(C.gpointer(captured.htmlTag))
 	C.g_free(C.gpointer(captured.elementID))
 	return snapshot
+}
+
+func soundGeometryFromNative(captured C.cthulhu_snapshot) SoundGeometry {
+	return SoundGeometry{
+		Object:      Rectangle{X: int32(captured.objectX), Y: int32(captured.objectY), Width: int32(captured.objectWidth), Height: int32(captured.objectHeight)},
+		Reference:   Rectangle{X: int32(captured.referenceX), Y: int32(captured.referenceY), Width: int32(captured.referenceWidth), Height: int32(captured.referenceHeight)},
+		ObjectKnown: captured.objectGeometryKnown != 0, ReferenceKnown: captured.referenceGeometryKnown != 0,
+	}
 }
 
 func nativeObjectID(source *C.AtspiAccessible) ObjectID {

@@ -170,19 +170,21 @@ type nativeDocumentWindow struct {
 }
 
 type treeCaptureResult struct {
-	item       TransferItem
-	actions    ActionSet
-	point      PointReview
-	ocr        OCRGeometry
-	attributes CharacterAttributes
-	content    DocumentContent
-	tree       *AccessibleTree
-	owner      DocumentContext
-	caret      DocumentCaretText
-	err        error
+	soundGeometry [2]SoundGeometry
+	item          TransferItem
+	actions       ActionSet
+	point         PointReview
+	ocr           OCRGeometry
+	attributes    CharacterAttributes
+	content       DocumentContent
+	tree          *AccessibleTree
+	owner         DocumentContext
+	caret         DocumentCaretText
+	err           error
 }
 
 type treeCaptureRequest struct {
+	soundObjects      [2]ObjectReference
 	transferItem      bool
 	listActions       bool
 	actionTarget      *ActionTarget

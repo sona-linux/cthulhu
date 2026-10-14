@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"git.stormux.org/storm/cthulhu/internal/atspi"
+	"git.stormux.org/storm/cthulhu/internal/presentation"
 	"git.stormux.org/storm/cthulhu/internal/review"
 )
 
@@ -73,6 +74,9 @@ func TestNativeLinkedHeadings(t *testing.T) {
 			t.Fatal(ctx.Err())
 		}
 	}
+	t.Run("sound geometry after scrolling", func(t *testing.T) {
+		testLinkedHeadingSoundGeometry(t, ctx, adapter, focus)
+	})
 	for _, tc := range []struct {
 		level       int
 		name, title string
@@ -139,6 +143,72 @@ func TestNativeLinkedHeadings(t *testing.T) {
 	}
 	if target, err := cursor.ActivationTarget(); !errors.Is(err, review.ErrNoCurrent) {
 		t.Fatalf("ambiguous activation target = %v, %v", target, err)
+	}
+}
+
+func testLinkedHeadingSoundGeometry(t *testing.T, ctx context.Context, adapter *atspi.Adapter, focus atspi.ObjectID) {
+	t.Helper()
+	tree, err := adapter.CaptureDocument(ctx, focus)
+	if err != nil {
+		t.Fatal(err)
+	}
+	cursor, err := review.NewDocumentCursor(tree)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := cursor.SyncFocus(ctx, focus); err != nil {
+		t.Fatal(err)
+	}
+	cold, err := cursor.Move(ctx, review.DocumentHeading, 6, false)
+	if err != nil || !cold.Moved || cold.Position.LinkedHeading == nil {
+		t.Fatalf("cold offscreen heading = %+v, %v", cold, err)
+	}
+	if cold.Position.LinkedHeading.SoundGeometry.ObjectKnown {
+		t.Fatal("fixture heading must start offscreen without captured sound geometry")
+	}
+	worker, err := review.NewWorker(adapter, 2*time.Second)
+	if err != nil {
+		t.Fatal(err)
+	}
+	worker.SyncFocus(focus)
+	if err := worker.Start(ctx); err != nil {
+		t.Fatal(err)
+	}
+	defer worker.Stop(context.Background())
+	for _, step := range []struct {
+		backwards bool
+		name      string
+	}{
+		{false, "Offscreen first topic"},
+		{false, "Offscreen second topic"},
+		{true, "Offscreen first topic"},
+	} {
+		if err := worker.MoveDocument(review.DocumentHeading, 6, step.backwards); err != nil {
+			t.Fatal(err)
+		}
+		select {
+		case result := <-worker.Results():
+			if result.Err != nil || result.CaretErr != nil || result.DocumentSoundErr != nil ||
+				!result.Moved || result.DocumentPosition.Snapshot.Name != step.name {
+				t.Fatalf("scrolled heading result = %+v", result)
+			}
+			link := result.DocumentPosition.LinkedHeading
+			if link == nil || !link.SoundGeometry.ObjectKnown || !link.SoundGeometry.ReferenceKnown {
+				t.Fatalf("scrolled link lacks fresh geometry: %+v", link)
+			}
+			if !result.DocumentPosition.Snapshot.SoundGeometry.ObjectKnown {
+				t.Fatal("scrolled heading lacks fresh geometry")
+			}
+			cues := presentation.SoundCues(*link, presentation.Options{
+				EnableSound: true, PlaySoundForRole: true, SpatializeObjectSounds: true,
+			})
+			if len(cues) != 1 || cues[0].Pan >= -0.3 {
+				t.Fatalf("left-column link lost leftward sound: %+v", cues)
+			}
+			t.Logf("%s after scroll: bounds=%+v pan=%g", step.name, link.SoundGeometry.Object, cues[0].Pan)
+		case <-ctx.Done():
+			t.Fatal(ctx.Err())
+		}
 	}
 }
 

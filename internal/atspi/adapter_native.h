@@ -88,6 +88,7 @@ cthulhu_snapshot cthulhu_capture_snapshot(AtspiAccessible *source, gboolean capt
                                                   gboolean captureDocumentMetadata,
                                                   gboolean captureSoundGeometry,
                                                   gboolean captureApplicationName);
+void cthulhu_capture_sound_geometry(AtspiAccessible *source, cthulhu_snapshot *snapshot);
 gchar *cthulhu_collect_notification_text(AtspiAccessible *source);
 gchar *cthulhu_collect_simple_prompt_text(AtspiAccessible *source);
 gchar *cthulhu_radio_group_name(AtspiAccessible *source);

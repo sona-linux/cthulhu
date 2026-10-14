@@ -83,6 +83,57 @@ func (adapter *Adapter) SetDocumentPosition(ctx context.Context, position Object
 	return err
 }
 
+// CaptureDocumentSoundGeometry refreshes only the presented object and its
+// optional linked heading target, after navigation has scrolled them into view.
+// It never changes the cached document semantics or retains new native handles.
+func (adapter *Adapter) CaptureDocumentSoundGeometry(ctx context.Context, object, link ObjectReference) ([2]SoundGeometry, error) {
+	if !object.Valid() {
+		return [2]SoundGeometry{}, ErrStaleObject
+	}
+	if !adapter.captureSound.Load() {
+		return [2]SoundGeometry{}, nil
+	}
+	result, err := adapter.documentOperation(ctx, treeCaptureRequest{soundObjects: [2]ObjectReference{object, link}})
+	return result.soundGeometry, err
+}
+
+func (adapter *Adapter) captureNativeDocumentSoundGeometry(ctx context.Context, objects [2]ObjectReference) ([2]SoundGeometry, error) {
+	var geometry [2]SoundGeometry
+	if !adapter.captureSound.Load() {
+		return geometry, nil
+	}
+	adapter.treeMutex.Lock()
+	tree := adapter.documentTree
+	adapter.treeMutex.Unlock()
+	if tree == nil {
+		return geometry, ErrStaleObject
+	}
+	for index, object := range objects {
+		if !object.Valid() {
+			continue
+		}
+		if err := ctx.Err(); err != nil {
+			return [2]SoundGeometry{}, err
+		}
+		if _, err := tree.Resolve(object); err != nil {
+			return [2]SoundGeometry{}, err
+		}
+		source := adapter.nativeDocument[object.ID()]
+		if source == nil {
+			return [2]SoundGeometry{}, ErrStaleObject
+		}
+		// SHOWING can still reflect the pre-scroll viewport in libatspi's cache.
+		C.atspi_accessible_clear_cache_single(source)
+		var captured C.cthulhu_snapshot
+		C.cthulhu_capture_sound_geometry(source, &captured)
+		geometry[index] = soundGeometryFromNative(captured)
+	}
+	if err := ctx.Err(); err != nil {
+		return [2]SoundGeometry{}, err
+	}
+	return geometry, nil
+}
+
 // SetDocumentCaretPosition also places the browser caret at the virtual browse
 // offset, so native Tab traversal starts from the announced location.
 func (adapter *Adapter) SetDocumentCaretPosition(ctx context.Context, position ObjectReference, focus ObjectID, offset int) error {

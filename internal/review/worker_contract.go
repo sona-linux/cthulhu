@@ -77,6 +77,7 @@ type Result struct {
 	DocumentCaretContext []atspi.Snapshot
 	DocumentBrailleLine  *atspi.DocumentCaretText
 	DocumentBrailleErr   error
+	DocumentSoundErr     error
 	DocumentBackwards    bool
 	DocumentLevel        int
 	DocumentWrapped      bool

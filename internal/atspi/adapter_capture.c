@@ -125,7 +125,7 @@ static gboolean cthulhu_capture_sound_rect(AtspiAccessible *source, gint *x, gin
 	return TRUE;
 }
 
-static void cthulhu_capture_sound_geometry(AtspiAccessible *source, cthulhu_snapshot *snapshot) {
+void cthulhu_capture_sound_geometry(AtspiAccessible *source, cthulhu_snapshot *snapshot) {
 	snapshot->objectGeometryKnown = cthulhu_capture_sound_rect(
 		source, &snapshot->objectX, &snapshot->objectY,
 		&snapshot->objectWidth, &snapshot->objectHeight);
