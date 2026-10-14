@@ -60,7 +60,7 @@ sha512sums=('SKIP')
 
 prepare() {
   cd "${_pkgname}"
-  git checkout testing
+  git checkout -B testing origin/testing
 }
 
 pkgver() {
