@@ -181,15 +181,20 @@ func processEventsWithAttributes(
 		event, _ := state.pending.terminalDeletion.take()
 		speak(event)
 	}
-	clearOwnedFocus := func() {
+	clearObjectFocus := func() {
 		ocrSession.Retire()
-		titles.reset()
 		state.clearOwnedFocus(brailleOutput, browser, objectReview, speech)
+	}
+	clearOwnedFocus := func() {
+		titles.reset()
+		clearObjectFocus()
 	}
 	var wineReview *wineReviewFocusController
 	var wineReviewChanges <-chan struct{}
 	if live != nil && live.wineReview != nil {
-		wineReview = &wineReviewFocusController{registry: live.wineReview, logger: logger, state: &state, foreground: foreground, titles: titles.source, gate: focusGate, worker: objectReview, clear: clearOwnedFocus}
+		// Wine control revisions reset object review, but a pending title and
+		// its duplicate history belong to the foreground window's lifetime.
+		wineReview = &wineReviewFocusController{registry: live.wineReview, logger: logger, state: &state, foreground: foreground, titles: titles.source, gate: focusGate, worker: objectReview, clear: clearObjectFocus}
 		wineReviewChanges = live.wineReview.Changes()
 		wineReview.changed()
 		defer wineReview.retire()

@@ -6,6 +6,7 @@ package app
 
 import (
 	"context"
+	"fmt"
 	"log/slog"
 	"path/filepath"
 	"testing"
@@ -393,5 +394,99 @@ func TestWineTitleReportsCannotClaimUnrelatedForeground(t *testing.T) {
 	titles.flush()
 	if len(queue.requests) != 0 {
 		t.Fatal("background helper title was announced")
+	}
+}
+
+func TestWineReviewFocusDoesNotSuppressTitleIntroduction(t *testing.T) {
+	for _, desktop := range []bool{false, true} {
+		for _, reviewFirst := range []bool{false, true} {
+			t.Run(fmt.Sprintf("desktop=%t/reviewFirst=%t", desktop, reviewFirst), func(t *testing.T) {
+				c, registry, source, worker := reviewFocusSetup(t)
+				titles, queue, _ := titleControllerFixture(t)
+				titles.state = c.state
+				titles.source, titles.foreground = source, source
+				settings := titles.live.Load()
+				settings.Reading.AutomaticallyReadTitleChanges = false
+				titles.live.Store(settings)
+				if desktop {
+					source.title.Title.TitleWindow = 21
+					source.title.Title.Client.Window = 21
+				}
+				introduce := func() {
+					if reviewFirst {
+						c.changed()
+					}
+					titles.nativeChanged()
+					c.changed() // The event loop syncs review focus again before flushing.
+					titles.wineChanged(wineWindowTitle{text: "Same title", foreground: source.title})
+					titles.flush()
+				}
+				introduce()
+				if len(queue.requests) != 1 || queue.requests[0].Text != "Same title" {
+					t.Fatalf("Wine introduction = %+v", queue.requests)
+				}
+				if worker.Focus() != registry.notices[0].ID() || c.state.owner.title != "Same title" {
+					t.Fatal("title presentation changed Wine review ownership")
+				}
+				c.changed()
+				titles.nativeChanged()
+				titles.wineChanged(wineWindowTitle{text: "Same title", foreground: source.title})
+				titles.flush()
+				if len(queue.requests) != 1 {
+					t.Fatal("duplicate Wine title was spoken")
+				}
+				registry.notices[0].Title = "Status changed"
+				source.title.Title.Title = "Status changed"
+				c.changed()
+				titles.nativeChanged()
+				titles.flush()
+				if len(queue.requests) != 1 {
+					t.Fatal("Wine title change bypassed disabled preference")
+				}
+				// Returning to the same Wine window must introduce it again.
+				c.retire()
+				source.state.Epoch++
+				source.title.Epoch = source.state.Epoch
+				registry.notices[0].Title = "Same title"
+				source.title.Title.Title = "Same title"
+				introduce()
+				if len(queue.requests) != 2 || queue.requests[1].Text != "Same title" {
+					t.Fatalf("return to Wine window = %+v", queue.requests)
+				}
+			})
+		}
+	}
+}
+
+func TestWineReviewTitlesUseNativeApplicationPreferences(t *testing.T) {
+	c, registry, source, _ := reviewFocusSetup(t)
+	titles, queue, _ := titleControllerFixture(t)
+	titles.state = c.state
+	titles.source, titles.foreground = source, source
+	var application string
+	titles.live.onApplication = func(name string) { application = name }
+	previousApplication := "Other Application"
+	titles.live.application.Store(&previousApplication)
+	c.changed()
+	titles.nativeChanged()
+	titles.flush()
+	if application != "fixture.exe" || len(queue.requests) != 0 || titles.pending == nil {
+		t.Fatalf("Wine title raced application settings: application=%q requests=%+v", application, queue.requests)
+	}
+	settings := titles.live.Load()
+	settings.Reading.AutomaticallyReadTitleChanges = false
+	titles.live.Store(settings)
+	titles.live.application.Store(&application)
+	titles.flush()
+	if len(queue.requests) != 1 || queue.requests[0].Text != "Same title" {
+		t.Fatalf("Wine introduction = %+v", queue.requests)
+	}
+	registry.notices[0].Title = "Changed status"
+	source.title.Title.Title = "Changed status"
+	c.changed()
+	titles.nativeChanged()
+	titles.flush()
+	if len(queue.requests) != 1 {
+		t.Fatal("Wine title ignored its application preference")
 	}
 }

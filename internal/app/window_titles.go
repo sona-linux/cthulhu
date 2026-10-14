@@ -11,6 +11,7 @@ import (
 
 	"git.stormux.org/storm/cthulhu/internal/atspi"
 	"git.stormux.org/storm/cthulhu/internal/platform/xorg"
+	"git.stormux.org/storm/cthulhu/internal/wine"
 )
 
 type windowTitleSource interface {
@@ -151,10 +152,16 @@ func (titles *windowTitleController) nativeChanged() {
 	}
 	switched := latest.Epoch != previous.Epoch || latest.Title.Window != previous.Title.Window ||
 		latest.Title.TitleWindow != previous.Title.TitleWindow
+	// Wine review establishes navigation ownership without speaking an
+	// activation. Its stored title is metadata, not an announced title.
+	accessibleActivation := titles.state.owner.activated && !wine.IsReviewID(titles.state.owner.window)
 	if switched {
 		titles.clearPending()
 		// An AT-SPI activation may already have introduced this client.
 		titles.lastTitle = titles.state.owner.title
+		if wine.IsReviewID(titles.state.owner.window) {
+			titles.lastTitle = ""
+		}
 		if strings.EqualFold(latest.Title.Application, "xterm") {
 			titles.lastTitle = ""
 		}
@@ -167,7 +174,7 @@ func (titles *windowTitleController) nativeChanged() {
 	changed := !switched
 	// AT-SPI can introduce a window before its first X11 title sample. A
 	// later differing sample is still a title change, not a new activation.
-	if switched && titles.state.owner.activated && titles.state.owner.title != "" &&
+	if switched && accessibleActivation && titles.state.owner.title != "" &&
 		latest.Title.TitleWindow == latest.Title.Window && !strings.EqualFold(latest.Title.Application, "xterm") {
 		changed = true
 	}
@@ -212,7 +219,7 @@ func (titles *windowTitleController) flush() {
 		}
 		pending.window = titles.state.owner.window
 		pending.application = titles.application
-		if !pending.window.Valid() || pending.native.TitleWindow != pending.native.Window {
+		if !pending.window.Valid() || wine.IsReviewID(pending.window) || pending.native.TitleWindow != pending.native.Window {
 			pending.application = pending.native.Application
 		}
 	} else if pending.window != titles.state.owner.window {
