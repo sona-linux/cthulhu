@@ -1,6 +1,6 @@
 pkgbase = cthulhu-git
 	pkgdesc = Desktop-agnostic screen reader with speech, Braille, and Tentacle support
-	pkgver = 2026.10.12.r1.ga998fe6
+	pkgver = 2026.10.14.r3.ge5049b9
 	pkgrel = 1
 	url = https://git.stormux.org/storm/cthulhu
 	arch = x86_64
@@ -31,12 +31,12 @@ pkgbase = cthulhu-git
 	optdepends = git: Discover and update Tentacle repositories
 	optdepends = tesseract: OCR engine for text recognition
 	optdepends = tesseract-data-eng: English OCR language data
-	provides = cthulhu=2026.10.12.r1.ga998fe6
+	provides = cthulhu=2026.10.14.r3.ge5049b9
 	conflicts = cthulhu
 	options = !debug
 	options = !lto
 	source = cthulhu::git+https://git.stormux.org/storm/cthulhu.git#branch=master
 	sha512sums = SKIP
-	optdepends_x86_64 = cthulhu-wine-access: Wine, Proton, NVDA Controller, and Tolk integration
+	optdepends_x86_64 = wine-access: Wine, Proton, NVDA Controller, and Tolk integration
 
 pkgname = cthulhu-git

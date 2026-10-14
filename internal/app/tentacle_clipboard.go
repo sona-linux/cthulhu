@@ -5,7 +5,7 @@ package app
 import (
 	"context"
 	"errors"
-	"git.stormux.org/storm/cthulhu/internal/tentaclewire"
+	"git.stormux.org/storm/cthulhu-go/internal/tentaclewire"
 	"io"
 	"net/url"
 	"os"
