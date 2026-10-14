@@ -12,6 +12,7 @@ import (
 	"git.stormux.org/storm/cthulhu/internal/config"
 	"git.stormux.org/storm/cthulhu/internal/presentation"
 	"git.stormux.org/storm/cthulhu/internal/sound"
+	"git.stormux.org/storm/cthulhu/internal/webscripts"
 )
 
 type ProgressBarEntry struct {
@@ -64,7 +65,8 @@ func (history *ProgressBarHistory) report(id atspi.ObjectID, percentage float64,
 // Handle progress before ordinary focused-object filtering. This path never
 // changes window ownership, native focus, review or browser mode.
 func (handler *accessibilityEventHandler) handle_progress_bar(event atspi.Event) bool {
-	if !isValueChangeEvent(event.Type) || event.Source.Role != "progress bar" {
+	percentage, shaderProgress := webscripts.ShaderProgress(event.Source.ApplicationProcess, event.Type, event.Source.Role, event.Source.Name)
+	if !shaderProgress && (!isValueChangeEvent(event.Type) || event.Source.Role != "progress bar") {
 		return false
 	}
 	settings := config.DefaultSettings()
@@ -75,9 +77,15 @@ func (handler *accessibilityEventHandler) handle_progress_bar(event atspi.Event)
 		// NVDA falls back to ordinary focused-control value reporting here.
 		return false
 	}
-	percentage, valid := presentation.ProgressPercentage(event.Source)
-	if !valid {
+	if shaderProgress && (event.Source.Defunct || event.Source.Indeterminate) {
 		return false
+	}
+	if !shaderProgress {
+		var valid bool
+		percentage, valid = presentation.ProgressPercentage(event.Source)
+		if !valid {
+			return false
+		}
 	}
 	state := handler.state
 	if handler.foreground != nil && event.Foreground.Epoch != state.foregroundState.Epoch {

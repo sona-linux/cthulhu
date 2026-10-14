@@ -10,6 +10,30 @@ import (
 	"time"
 )
 
+func TestSteamShaderProgress(t *testing.T) {
+	for _, step := range []struct {
+		process, eventType, role, name string
+		percentage                     float64
+		valid                          bool
+	}{
+		{"steamwebhelper", "object:property-change:accessible-name", "static", "Processing Vulkan shaders (0%)", 0, true},
+		{"steamwebhelper", "object:property-change:accessible-name", "static", "Processing Vulkan shaders (37%)", 37, true},
+		{"steamwebhelper", "object:property-change:accessible-name", "static", "Processing Vulkan shaders (100%)", 100, true},
+		{"brave", "object:property-change:accessible-name", "static", "Processing Vulkan shaders (37%)", 0, false},
+		{"Chromium", "object:property-change:accessible-name", "static", "Processing Vulkan shaders (37%)", 0, false},
+		{"steamwebhelper", "object:property-change:accessible-name", "section", "Processing Vulkan shaders (37%) SKIP", 0, false},
+		{"steamwebhelper", "object:state-changed:focused", "static", "Processing Vulkan shaders (37%)", 0, false},
+		{"steamwebhelper", "object:property-change:accessible-name", "static", "Download (37%)", 0, false},
+		{"steamwebhelper", "object:property-change:accessible-name", "static", "Processing Vulkan shaders (101%)", 0, false},
+		{"steamwebhelper", "object:property-change:accessible-name", "static", "Processing Vulkan shaders (-1%)", 0, false},
+	} {
+		percentage, valid := ShaderProgress(step.process, step.eventType, step.role, step.name)
+		if valid != step.valid || valid && percentage != step.percentage {
+			t.Fatalf("%+v: percentage=%g valid=%t", step, percentage, valid)
+		}
+	}
+}
+
 func TestSteamNotificationMatchingAndRoot(t *testing.T) {
 	message := &Notification{BusName: ":1.42", RootPath: "/toast", Text: "Username is now online"}
 	for _, process := range []string{"Chromium", "chromium", "brave", "", "steamwebhelper.exe"} {
