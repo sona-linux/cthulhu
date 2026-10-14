@@ -36,6 +36,7 @@ type Snapshot struct {
 	SpeechContext     []Snapshot // Bounded copied ancestor metadata, without native handles.
 	BrailleContext    []Snapshot // Nearest ancestor first, including window/application.
 	Spreadsheet       bool
+	LibreOffice       *LibreOfficeContext
 	// BrowserTab identifies browser chrome, excluding page-authored tab widgets.
 	BrowserTab bool
 	// ExplicitName distinguishes an author-supplied link label from a name

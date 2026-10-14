@@ -135,6 +135,11 @@ func (handler *accessibilityEventHandler) handle(event atspi.Event) {
 		}
 		return
 	}
+	var applicationSuppressed bool
+	event, applicationSuppressed = handler.prepareApplicationEvent(event)
+	if applicationSuppressed {
+		return
+	}
 	if handler.handleLifecycle(event) {
 		return
 	}

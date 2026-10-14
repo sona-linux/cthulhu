@@ -160,6 +160,9 @@ func brailleFocusFrameWithOptions(s atspi.Snapshot, options config.BrailleOption
 }
 
 func braille_object_frame(s atspi.Snapshot, options config.BrailleOptions, configured ...config.TextAttributeSettings) braille.Frame {
+	if frame, handled := libreOfficeBrailleFrame(s, options); handled {
+		return frame
+	}
 	name, role := strings.TrimSpace(s.Name), s.Role
 	if role == "terminal" || brailleTextRole(role) && s.TextCaretKnown {
 		label := name

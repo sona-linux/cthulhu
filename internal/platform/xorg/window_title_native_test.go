@@ -68,7 +68,7 @@ func TestNativeWindowTitleDiscovery(t *testing.T) {
 			foundExample = true
 		case "game.exe":
 			foundGame = application.Wine
-		case "cthulhu-wine-access.exe", "hidden.exe":
+		case "wine-access.exe", "cthulhu-wine-access.exe", "hidden.exe":
 			t.Fatalf("infrastructure/hidden Wine window listed: %+v", application)
 		}
 	}

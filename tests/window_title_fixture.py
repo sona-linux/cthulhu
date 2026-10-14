@@ -25,7 +25,8 @@ def main():
 
     normal = make_window(root, "Example title")
     desktop = make_window(root, "Wine Desktop")
-    helper = make_window(desktop, "NVDA", "cthulhu-wine-access.exe")
+    helper = make_window(desktop, "NVDA", "wine-access.exe")
+    oldHelper = make_window(desktop, "NVDA", "cthulhu-wine-access.exe")
     ime = make_window(desktop, "Default IME")
     hidden = make_window(desktop, "Hidden game", "hidden.exe")
     hidden.unmap()
@@ -33,7 +34,7 @@ def main():
     control = make_window(game, "")
     second = make_window(desktop, "Wine dialog", "game.exe")
     unrelated = make_window(root, "Unrelated title")
-    windows = dict(normal=normal, desktop=desktop, helper=helper, ime=ime,
+    windows = dict(normal=normal, desktop=desktop, helper=helper, oldHelper=oldHelper, ime=ime,
                    hidden=hidden, game=game, control=control, second=second,
                    unrelated=unrelated)
     root.change_property(activeAtom, Xatom.WINDOW, 32, [normal.id])

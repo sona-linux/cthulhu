@@ -104,7 +104,8 @@ static int usable_child(Display *display, Window window, WindowTitle *result) {
     const char *identifiers[] = {hint.res_name, hint.res_class};
     int infrastructure = 0;
     for (unsigned int i = 0; i < 2; i++) {
-        if (identifiers[i] && (!strcasecmp(identifiers[i], "cthulhu-wine-access.exe") ||
+        if (identifiers[i] && (!strcasecmp(identifiers[i], "wine-access.exe") ||
+                !strcasecmp(identifiers[i], "cthulhu-wine-access.exe") ||
                 (!strcasecmp(identifiers[i], "nvda.exe") && !strcasecmp(title, "NVDA"))))
             infrastructure = 1;
     }
