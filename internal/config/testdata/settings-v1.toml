@@ -1,0 +1,34 @@
+schema-version = 1
+
+[general]
+enable-sound = true
+sound-volume = 0.5
+sound-sink = "auto"
+sound-theme = "default"
+play-sound-for-role = false
+play-sound-for-state = false
+role-sound-presentation = "sound_and_speech"
+enable-speech = true
+speech-server-factory = "speechdispatcherfactory"
+speak-description = false
+speech-verbosity-level = 1
+verbalize-punctuation-style = 2
+capitalization-style = "none"
+keyboard-layout = 1
+cthulhu-modifier-keys = ["Insert", "KP_Insert"]
+enable-key-echo = true
+enable-echo-by-character = false
+enable-echo-by-word = false
+enable-echo-by-sentence = false
+enable-alphabetic-keys = true
+enable-numeric-keys = true
+enable-punctuation-keys = true
+enable-space = true
+enable-modifier-keys = true
+enable-function-keys = true
+enable-action-keys = true
+enable-navigation-keys = false
+enable-diacritical-keys = false
+
+[general.default-voice]
+rate = 65.0

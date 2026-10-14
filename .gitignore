@@ -1,0 +1,13 @@
+.cache/
+build/
+dist/
+coverage.out
+/cthulhu
+/cthulhu-braille
+/parityledger
+__pycache__/
+*.py[cod]
+.aider.tags.cache.*/
+.pytest_cache/
+/.codex
+/distro-packages/**/*.log

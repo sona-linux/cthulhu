@@ -1,0 +1,4 @@
+schema-version = 3
+active-profile = "default"
+
+[profiles.default]

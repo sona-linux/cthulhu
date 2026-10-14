@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>Cthulhu Browser Probe: fragmented response</title>
+<style>
+.reply { width: 210px; }
+.reply span { display: inline-block; width: 70px; }
+.rank-icon::before { content: "\f005"; }
+</style>
+<body>
+<h1>Fragmented response</h1>
+<p class="reply"><span>One </span><span>two </span><span>three.</span><span>Four </span><span>five </span><span>six.</span></p>
+<p>Next paragraph.</p>
+<p>Before <a href="#after">ordinary link</a> after.</p>
+<h2 id="after"><span>Split </span><span>heading</span></h2>
+<pre><span>Code first</span>
+<span>Code second</span></pre>
+<p>Member rank</p>
+<div><span class="rank-icon"></span><span class="rank-icon"></span><span class="rank-icon"></span><span class="rank-icon"></span><span class="rank-icon"></span></div>
+<p>Join Date</p>
+<button tabindex="-1" aria-label="Rating details"><span class="rank-icon"></span></button>
+<p>Mixed &#xf005; text.</p>
+<p>&#x2605;</p>
+<textarea aria-label="Fragment probe focus">Editable text</textarea>
+</body>
+</html>

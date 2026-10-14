@@ -1,0 +1,227 @@
+// Cthulhu screen reader.
+// Copyright (c) 2026 Storm Dragon
+// Authors: Storm Dragon, Angus Kola
+//
+// This program is free software: you can redistribute it and/or modify it
+// under the terms of the GNU General Public License as published by the Free
+// Software Foundation, either version 3 of the License, or (at your option)
+// any later version.
+//
+// This program is distributed in the hope that it will be useful, but WITHOUT
+// ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or
+// FITNESS FOR A PARTICULAR PURPOSE. See the GNU General Public License for
+// more details.
+//
+// You should have received a copy of the GNU General Public License along with
+// this program. If not, see <https://www.gnu.org/licenses/gpl-3.0.html>.
+
+package main
+
+import (
+	"context"
+	"errors"
+	"flag"
+	"fmt"
+	"io"
+	"log/slog"
+	"os"
+	"os/signal"
+	"syscall"
+	"time"
+
+	"git.stormux.org/storm/cthulhu/internal/app"
+	"git.stormux.org/storm/cthulhu/internal/atspi"
+	"git.stormux.org/storm/cthulhu/internal/clipboard"
+	"git.stormux.org/storm/cthulhu/internal/config"
+	"git.stormux.org/storm/cthulhu/internal/logging"
+	"git.stormux.org/storm/cthulhu/internal/notificationui"
+	"git.stormux.org/storm/cthulhu/internal/ocrcapture"
+	"git.stormux.org/storm/cthulhu/internal/ocrconfirm"
+	"git.stormux.org/storm/cthulhu/internal/preferences"
+	"git.stormux.org/storm/cthulhu/internal/shortcutui"
+	"git.stormux.org/storm/cthulhu/internal/speechhistoryui"
+	"git.stormux.org/storm/cthulhu/internal/tentacle"
+	"git.stormux.org/storm/cthulhu/internal/version"
+)
+
+func main() {
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+	if err := run(ctx, os.Args[1:], os.Stdout, os.Stderr); err != nil {
+		fmt.Fprintf(os.Stderr, "cthulhu: %v\n", err)
+		os.Exit(1)
+	}
+}
+
+func run(ctx context.Context, arguments []string, stdout, stderr io.Writer) (result error) {
+	options := flag.NewFlagSet("cthulhu", flag.ContinueOnError)
+	options.SetOutput(stderr)
+	tentacleFile := options.String("tentacles", "", "explicit local tentacle launch list (experimental JSON)")
+	tentacleParent := options.String("tentacle-cgroup-parent", "auto", "delegated cgroup v2 parent for local tentacles, or auto")
+	noTentacles := options.Bool("no-tentacles", false, "start without tentacles, ignoring saved tentacles and the local launch list")
+	tentacleGuardian := options.String("tentacle-guardian", "", "run the internal tentacle lifetime helper")
+	showVersion := options.Bool("version", false, "print version and exit")
+	shortVersion := options.Bool("v", false, "print version and exit")
+	replace := options.Bool("replace", false, "stop the running Cthulhu instance before starting")
+	shortReplace := options.Bool("r", false, "stop the running Cthulhu instance before starting")
+	checkConfig := options.Bool("check-config", false, "validate configuration and exit")
+	shortSettings := options.Bool("s", false, "open the preferences window at startup")
+	settingsFlag := options.Bool("settings", false, "open the preferences window at startup")
+	preferencesUI := options.Bool("preferences-ui", false, "run the internal preferences helper (private pipe protocol)")
+	notificationListUI := options.Bool("notification-list-ui", false, "run the internal notification list helper (private pipe protocol)")
+	speechHistoryUI := options.Bool("speech-history-ui", false, "run the internal speech history helper (private pipe protocol)")
+	shortcutListUI := options.Bool("shortcut-list-ui", false, "run the internal shortcut list helper (private pipe protocol)")
+	clipboardRead := options.Bool("clipboard-read", false, "run the internal clipboard reader (private pipe protocol)")
+	clipboardWatch := options.Bool("clipboard-watch", false, "run the internal clipboard change helper (private pipe protocol)")
+	ocrCapture := options.Bool("ocr-capture", false, "run the internal OCR capture helper (private pipe protocol)")
+	ocrConfirm := options.Bool("ocr-confirm", false, "run the internal OCR click confirmation helper")
+	debugFile := options.String("debug-file", "", "enable debug logging and append logs only to this file")
+	speechSocket := options.String(
+		"speech-socket",
+		"",
+		"Speech Dispatcher SSIP socket (overrides SPEECHD_ADDRESS and SPEECHD_SOCKET)",
+	)
+	configPath := options.String(
+		"config",
+		"",
+		"TOML configuration file (default: $XDG_DATA_HOME/cthulhu/user-settings-go.toml)",
+	)
+	options.Usage = func() {
+		fmt.Fprintln(stdout, version.Details(
+			atspi.Version(),
+			os.Getenv("XDG_SESSION_TYPE"),
+			os.Getenv("XDG_SESSION_DESKTOP"),
+		))
+		fmt.Fprintln(stdout)
+		fmt.Fprintln(stdout, "Usage: cthulhu [options]")
+		fmt.Fprintln(stdout)
+		fmt.Fprintln(stdout, "Options:")
+		// Helpers remain parseable but are not part of the public help.
+		visibleOptions := flag.NewFlagSet("cthulhu", flag.ContinueOnError)
+		visibleOptions.SetOutput(stderr)
+		options.VisitAll(func(option *flag.Flag) {
+			switch option.Name {
+			case "preferences-ui", "notification-list-ui", "speech-history-ui", "shortcut-list-ui",
+				"clipboard-read", "clipboard-watch", "ocr-capture", "ocr-confirm", "tentacle-guardian":
+				return
+			}
+			visibleOptions.Var(option.Value, option.Name, option.Usage)
+			visibleOptions.Lookup(option.Name).DefValue = option.DefValue
+		})
+		visibleOptions.PrintDefaults()
+	}
+
+	if err := options.Parse(arguments); err != nil {
+		if errors.Is(err, flag.ErrHelp) {
+			return nil
+		}
+		return fmt.Errorf("parse command line: %w", err)
+	}
+	if options.NArg() != 0 {
+		return fmt.Errorf("unexpected argument %q", options.Arg(0))
+	}
+	if *showVersion || *shortVersion {
+		fmt.Fprintln(stdout, version.Details(
+			atspi.Version(),
+			os.Getenv("XDG_SESSION_TYPE"),
+			os.Getenv("XDG_SESSION_DESKTOP"),
+		))
+		return nil
+	}
+	if *preferencesUI {
+		return preferences.Run(ctx, os.Stdin, stdout)
+	}
+	if *tentacleGuardian != "" {
+		stopInput := context.AfterFunc(ctx, func() { os.Stdin.Close() })
+		defer stopInput()
+		return tentacle.RunGuardian(os.Stdin, stdout, *tentacleGuardian)
+	}
+	if *ocrConfirm {
+		return ocrconfirm.Run(os.Stdin, stdout)
+	}
+	if *notificationListUI {
+		return notificationui.Run(ctx, os.Stdin, stdout)
+	}
+	if *shortcutListUI {
+		return shortcutui.Run(os.Stdin)
+	}
+	if *speechHistoryUI {
+		return speechhistoryui.Run(ctx, os.Stdin, stdout)
+	}
+	if *clipboardRead {
+		return clipboard.WriteMessage(stdout)
+	}
+	if *clipboardWatch {
+		return clipboard.WatchText(ctx, os.Stdin, stdout)
+	}
+	if *ocrCapture {
+		return ocrcapture.Run(ctx, os.Stdin, stdout)
+	}
+	logger := slog.New(slog.DiscardHandler)
+	if *debugFile != "" {
+		fileWriter, err := logging.OpenFile(*debugFile, nil)
+		if err != nil {
+			return fmt.Errorf("open debug log: %w", err)
+		}
+		diagnostics := logging.NewAsync(fileWriter, logging.AsyncOptions{
+			Options: logging.Options{Level: slog.LevelDebug, AddSource: true},
+		})
+		defer func() {
+			stopContext, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+			defer cancel()
+			if err := diagnostics.Stop(stopContext); err != nil {
+				result = errors.Join(result, fmt.Errorf("stop diagnostics: %w", err))
+			}
+		}()
+		logger = diagnostics.Logger()
+	}
+	logger.Info("starting Cthulhu", "version", version.String(), "pid", os.Getpid())
+	settings, err := config.Load(*configPath)
+	if err != nil {
+		logger.Error("load configuration", "error", err)
+		return err
+	}
+	if *checkConfig {
+		if settings.Loaded && settings.ActiveProfile != "" {
+			fmt.Fprintf(stdout, "Configuration is valid; active profile: %s.\n", settings.ActiveProfile)
+		} else if settings.Loaded {
+			fmt.Fprintln(stdout, "Configuration is valid.")
+		} else {
+			fmt.Fprintln(stdout, "Configuration file not found; built-in defaults are valid.")
+		}
+		return nil
+	}
+	if *replace || *shortReplace {
+		if err := replaceRunning(ctx); err != nil {
+			return fmt.Errorf("replace running Cthulhu: %w", err)
+		}
+	}
+
+	if settings.Loaded {
+		logger.Info("loaded configuration", "profile", settings.ActiveProfile,
+			"keyboard_layout", settings.KeyboardLayout, "cthulhu_modifier_keys", settings.CthulhuModifierKeys)
+	} else {
+		logger.Info("configuration not found; using defaults")
+	}
+	registryPath := tentacle.RegistryPath(settings.Path)
+	if *noTentacles {
+		*tentacleFile = ""
+		registryPath = ""
+	}
+	err = app.Run(ctx, app.Options{
+		TentacleFile:         *tentacleFile,
+		TentacleRegistry:     registryPath,
+		TentacleCgroupParent: *tentacleParent,
+		EnableRemote:         true,
+		OpenPreferences:      *shortSettings || *settingsFlag,
+		Logger:               logger,
+		SpeechSocket:         *speechSocket,
+		Settings:             &settings,
+	})
+	if err != nil {
+		logger.Error("Cthulhu stopped with an error", "error", err)
+	} else {
+		logger.Info("Cthulhu stopped")
+	}
+	return err
+}
