@@ -24,10 +24,13 @@ const (
 )
 
 type Activity struct {
-	Selecting bool
-	Intent    Intent
-	Sequence  uint64
-	Clipboard ClipboardAction
+	// Unlike presentation intent, this counter never expires. Deferred titles
+	// may be waiting for application settings after ordinary input has aged out.
+	TitleInterruptionSequence uint64
+	Selecting                 bool
+	Intent                    Intent
+	Sequence                  uint64
+	Clipboard                 ClipboardAction
 }
 
 type ClipboardAction uint8
@@ -40,13 +43,14 @@ const (
 )
 
 type IntentTracker struct {
-	sequence  uint64
-	mutex     sync.Mutex
-	held      map[string]bool
-	intent    Intent
-	clipboard ClipboardAction
-	selecting bool
-	at        time.Time
+	titleInterruptionSequence uint64
+	sequence                  uint64
+	mutex                     sync.Mutex
+	held                      map[string]bool
+	intent                    Intent
+	clipboard                 ClipboardAction
+	selecting                 bool
+	at                        time.Time
 }
 
 func (tracker *IntentTracker) Observe(event Event) {
@@ -54,6 +58,9 @@ func (tracker *IntentTracker) Observe(event Event) {
 	defer tracker.mutex.Unlock()
 	if event.Pressed {
 		tracker.sequence++
+	}
+	if ShouldInterruptTitle(event) {
+		tracker.titleInterruptionSequence++
 	}
 	if tracker.held == nil {
 		tracker.held = make(map[string]bool)
@@ -129,7 +136,8 @@ func (tracker *IntentTracker) RecentInput() Activity {
 	tracker.mutex.Lock()
 	defer tracker.mutex.Unlock()
 	if time.Since(tracker.at) > time.Second {
-		return Activity{}
+		return Activity{TitleInterruptionSequence: tracker.titleInterruptionSequence}
 	}
-	return Activity{Intent: tracker.intent, Sequence: tracker.sequence, Clipboard: tracker.clipboard, Selecting: tracker.selecting}
+	return Activity{Intent: tracker.intent, Sequence: tracker.sequence, Clipboard: tracker.clipboard, Selecting: tracker.selecting,
+		TitleInterruptionSequence: tracker.titleInterruptionSequence}
 }

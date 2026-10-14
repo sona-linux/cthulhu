@@ -38,6 +38,7 @@ type commandOwner struct {
 	uiWindow, uiFocus             C.Window
 	lastLocks, lastFocusMatch     C.int
 	lastFocusCheck, drainDeadline time.Time
+	steamFocus                    steamFocusRepair
 }
 
 func (listener *CommandListener) runCommandLoop(workerContext context.Context, device *C.CommandDevice, layout input.KeyboardLayout, modifiers []string, core, tentacles []input.BindingOverride, symbols []uint32) {
@@ -72,6 +73,7 @@ func (owner *commandOwner) run() {
 		}
 		if time.Since(owner.lastFocusCheck) >= xtermFocusCheckInterval {
 			owner.publishFocus()
+			owner.check_steam_focus()
 		}
 		owner.resetForSecureInput()
 		if !owner.syncGrabs() {

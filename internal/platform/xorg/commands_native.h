@@ -30,11 +30,14 @@ typedef struct {
     unsigned long window;
 } Foreground;
 typedef struct { int known, pid, x, y; unsigned long window; } PointerPosition;
+typedef struct { int known, pid, steam, innerFocus; Window window, focus; } SteamFocusSample;
 
 int cthulhu_active_window_is_xterm(void);
 int cthulhu_display_active_window_xterm_match(Display *display);
 Foreground read_foreground(Display *display);
 PointerPosition cthulhu_read_pointer(Display *display);
+SteamFocusSample cthulhu_read_steam_focus(Display *display);
+int cthulhu_restore_steam_focus(Display *display, Window wrapper, int pid, Window target);
 void cthulhu_x11_begin_read(Display *display);
 int cthulhu_x11_end_read(Display *display);
 int set_command_keys(CommandDevice *device, int enabled);

@@ -123,3 +123,9 @@ func (modifiers ModifierKeycodes) Contains(keycode uint8) bool {
 func ShouldInterruptSpeech(event Event) bool {
 	return event.Pressed
 }
+
+// Automatic titles survive held-key repeats, but fresh input and explicit
+// stop keys cancel both scheduled and already queued title speech.
+func ShouldInterruptTitle(event Event) bool {
+	return event.Pressed && (!event.Repeat || event.Name == "Control_L" || event.Name == "Control_R" || event.Name == "Escape")
+}

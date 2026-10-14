@@ -19,6 +19,5 @@ func (policy *titleInputPolicy) observe(request speechRequest) {
 }
 
 func (policy *titleInputPolicy) preserves(event input.Event) bool {
-	return policy.protectRepeats && event.Repeat && event.Pressed &&
-		event.Name != "Control_L" && event.Name != "Control_R" && event.Name != "Escape"
+	return policy.protectRepeats && event.Pressed && !input.ShouldInterruptTitle(event)
 }
