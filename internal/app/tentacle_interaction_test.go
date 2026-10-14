@@ -79,7 +79,17 @@ func interactiveFixture(t *testing.T, mode string) (*tentacleRuntime, *internalU
 	if err := runtime.Start(ctx); err != nil {
 		t.Fatal(err)
 	}
-	waitTentacle(t, func() bool { return len(bindings.TentacleBindings()) != 0 })
+	waitTentacle(t, func() bool {
+		published := bindings.TentacleBindings()
+		if len(published) == 0 {
+			return false
+		}
+		// Native bindings are installed before activation publishes dispatch.
+		runtime.mutex.Lock()
+		defer runtime.mutex.Unlock()
+		_, ready := runtime.commands[published[0].Command]
+		return ready
+	})
 	runtime.Invoke(ctx, bindings.TentacleBindings()[0].Command)
 	return runtime, ui, keys, marker
 }
