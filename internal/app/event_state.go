@@ -45,11 +45,12 @@ type eventForegroundState struct {
 }
 
 type eventFocusState struct {
-	current             atspi.Snapshot
-	brailleSnapshot     atspi.Snapshot
-	focusedID           atspi.ObjectID
-	managedContainerID  atspi.ObjectID
-	managedDescendantID atspi.ObjectID
+	libreOfficeSelection libreOfficeSelectionState
+	current              atspi.Snapshot
+	brailleSnapshot      atspi.Snapshot
+	focusedID            atspi.ObjectID
+	managedContainerID   atspi.ObjectID
+	managedDescendantID  atspi.ObjectID
 }
 
 type eventDocumentState struct {
@@ -137,6 +138,7 @@ func (state *eventLoopState) clearOwnedFocus(brailleOutput brailleFrameEnqueuer,
 // Review metadata can change without new input or a foreground switch. Reset
 // its navigation state independently so title announcements keep playing.
 func (state *eventLoopState) clearObjectFocus(brailleOutput brailleFrameEnqueuer, browser *browserModeController, objectReview *review.Worker) {
+	state.libreOfficeSelection = libreOfficeSelectionState{}
 	state.selection = textSelection{}
 	state.documentSelection = textSelection{}
 	state.lastClipboardSequence = 0

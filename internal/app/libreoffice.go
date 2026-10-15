@@ -46,8 +46,8 @@ func prepareLibreOfficeEvent(event atspi.Event, current atspi.Snapshot, owner wi
 	}
 	if context != nil && context.InSpreadsheet && event.Type == atspi.SelectionChangedEvent {
 		// Selection can name the first cell of a range rather than the
-		// active cell. Movement follows active-descendant events; range
-		// presentation belongs to the later selection-support slice.
+		// active cell. Dedicated selection presentation consumes copied
+		// sheet metadata without changing logical focus or review.
 		result.suppress = true
 	}
 	if context != nil && context.InSpreadsheet && event.Source.Role == "table" &&

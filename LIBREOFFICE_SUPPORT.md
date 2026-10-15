@@ -22,13 +22,15 @@ presentation code never retain native objects or perform provider queries.
 `internal/presentation/libreoffice.go` owns the corresponding speech
 formatting; LibreOffice Braille formatting stays beside its controller.
 
-The first implementation has no independent mutable application state:
-logical focus belongs to the existing event loop. Future selections and
-dynamic headers must be keyed by application bus, document, and sheet identity.
-Retire them on document/sheet destruction or application exit. Focus loss
-must cancel pending output while preserving document header choices; shutdown
-and screen lock must retire pending operations. Add command routing when the
-first real Office command requires it, using the existing input machinery.
+Logical focus belongs to the existing event loop. Selection comparison keeps
+one bounded snapshot for the focused sheet, keyed by its application bus and
+accessible sheet path and admitted only within the owned document window.
+It is retired on sheet/application focus changes and ordinary owned-focus
+reset, including destruction, foreground loss, and screen lock. There are no
+selection workers, timers, or retained native references. Future dynamic
+headers must be keyed by application bus, document, and sheet identity;
+focus loss must cancel output while preserving document header choices.
+Use the existing input machinery for additional Office commands.
 Application code must not bypass security/foreground gates or manage its own
 speech connection, key grabs, or background event loop.
 
@@ -87,16 +89,52 @@ References inspected: Orca commit `cd58a88ed` (2026-10-14),
   routes or formula suffix. The explicit formula command uses the existing
   system-message flash path and its Braille preferences, as in Orca.
 
+## Selection slice
+
+- Shift+Arrow selection growth and shrinkage announce selected/unselected
+  coordinates. Adjacent cells form compact rectangles; disjoint cells retain
+  their gaps. The active anchor is left to ordinary cell presentation.
+- Full rows and columns use row/column labels. Select All says “All cells
+  selected”; leaving a selection says “Selection cleared.” Ctrl+A can first
+  select the used area; press it again to select the entire sheet.
+  These announcements require a provider event. An independent AT-SPI observer
+  on LibreOffice 26.2.6.3 confirmed that Shift+Up after extending whole rows,
+  and Shift+Left after extending whole columns, change the selection without
+  emitting a selection event. Ctrl+Home can also clear those selections without
+  an event. Immediate announcements for those cases remain unsupported; the
+  next selection event refreshes the snapshot. The reader does not poll or
+  infer selection changes from keystrokes.
+- Small selections capture at most 64 cells, rows, or columns. Messages with
+  more than eight rectangles use a count. Larger selections use a count and
+  two boundary samples for duplicate suppression, without treating endpoints
+  as proof of a filled rectangle. Overlapping count-only selections report
+  the new total rather than falsely announcing the entire old range unselected.
+- The GTK bridge caps cell counts at 2147483647; partial-sheet selections at
+  that limit say “At least … cells selected.” Whole-sheet selection is checked
+  separately. Large selections with identical counts and boundary samples
+  cannot be distinguished by this bounded snapshot; interior-only changes may
+  therefore be suppressed. Full topology/delta reporting remains future work.
+- Native capture uses a fixed number of count queries and at most 64 selected
+  positions. It requests no selected-row/column arrays. Ordinary small cell
+  selections skip full-row/column counts; LibreOffice itself scans its row
+  marks when larger selections need a selected-row count. Fixed RPC counts
+  do not guarantee a provider's response time.
+- Selection events keep both logical and retained native focus on the active
+  cell. Formula commands, object review, cell Braille frames, and routing
+  continue to use that cell. Selection messages use the existing system-message
+  Braille flash path and preferences. Only-displayed-text mode suppresses them.
+- Current Orca's selection callbacks and utilities guide the behavior. The
+  [LibreOffice spreadsheet provider](https://github.com/LibreOffice/core/blob/libreoffice-26-2/sc/source/ui/Accessibility/AccessibleSpreadsheet.cxx)
+  and [GTK selection bridge](https://github.com/LibreOffice/core/blob/libreoffice-26-2/vcl/unx/gtk3/a11y/atkselection.cxx)
+  were also inspected for selection ordering, row-count cost, and count limits.
+
 ## Next slices
 
-1. Selected/unselected ranges, rows, columns, and Select All. Represent ranges
-   compactly; do not expand every selected cell as Orca's current comparison
-   does. Test very large and disjoint selections.
-2. Dynamic row/column headers, sheet-scoped state, preferences and bindings.
+1. Dynamic row/column headers, sheet-scoped state, preferences and bindings.
    Inspect current Orca's shared table navigator rather than copying only
    the soffice directory. Spreadsheet full-row reading also needs a bounded,
    explicitly defined extent; the generic setting is not full Calc support.
-3. Writer paragraph navigation, selection, Say All, spell-check presentation,
+2. Writer paragraph navigation, selection, Say All, spell-check presentation,
    and Braille panning. Compare each actual workflow with current Orca.
 
 Merged cells, overflow announcements, large-sheet responsiveness, other
@@ -123,6 +161,10 @@ cancellation, Enter commit, caret movement inside an existing numeric cell,
 and switching between two sheets. Formula assertions cover a numeric result,
 an empty string result, literal spaces, replacement with a number, formula
 and basic Where Am I requests, and non-formula cells on a second sheet.
+Selection checks cover cell-range growth/shrinkage, clearing, row/column extension,
+Select All, disjoint cells made through the provider selection
+API, a 2097150-cell selection, and a partial-sheet selection above GTK's count
+limit. Formula commands during selection verify preservation of the active cell.
 The native listener tests check the desktop formula shortcut before key release;
 the Calc harness sends semantic requests through the production event loop.
 No active reader is replaced and no normal Office profile is changed.
@@ -144,7 +186,15 @@ physical Braille. Before submission, review the diff and test a rebuilt binary:
    the formula bar, and another application; check logical focus recovery.
 5. Check the cell value/address, spacing, editor cursor and return to cell
    display on physical Braille. Text routing applies inside the editor.
-6. Repeat ordinary GTK table movement/multiselection, browser typing and table
+6. Use Shift+Arrows to grow and shrink a range; check selected/unselected
+   addresses and continued active-cell/formula output. Try Ctrl+Space,
+   Shift+Space, their Shift+Arrow extensions, and Ctrl+A twice. Clear each
+   selection with an arrow. Select disjoint areas with Ctrl+click and a large
+   area with Ctrl+Shift+Arrows; check gaps in small selections and count summaries
+   for large ones. Enable Braille flash messages and verify selection messages
+   restore the cell display. Enable only-displayed-text and verify selection
+   chatter is omitted. Repeat on another sheet and in a second workbook.
+7. Repeat ordinary GTK table movement/multiselection, browser typing and table
    reading, and Steam navigation. Check lock/unlock and stale/background events.
 
 Human review and testing remain required by `CONTRIBUTING.md`. Passing this
@@ -171,6 +221,16 @@ The broader native listener suite also has an existing C helper link failure
 for missing xkbcommon symbols; the formula shortcut was tested directly using
 the command above. Audible formula speech, physical input/Braille, and real
 workbook acceptance remain pending.
+
+Selection-slice verification passed the isolated real Calc harness (including
+disjoint and capped selections), focused race tests, vet/build, parity-ledger
+validation, and ordinary GTK table/multiselection checks. The full affected-package
+race run again hit the startup timing test above; all remaining affected-package
+race tests passed with
+`go test -race ./internal/atspi ./internal/app ./internal/presentation -skip '^TestRunReachesSoundStopAfterEarlierServiceStopError$' -count=1`.
+The whole-row/column contraction event gaps described above were independently
+observed without the reader. Audible output, physical input/Braille, and
+independent-workbook acceptance remain pending.
 
 ## Calc startup focus diagnosis
 
