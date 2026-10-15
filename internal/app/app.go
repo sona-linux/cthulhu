@@ -29,6 +29,8 @@ import (
 	"git.stormux.org/storm/cthulhu/internal/input"
 	"git.stormux.org/storm/cthulhu/internal/lifecycle"
 	"git.stormux.org/storm/cthulhu/internal/logging"
+	"git.stormux.org/storm/cthulhu/internal/platform/session"
+	"git.stormux.org/storm/cthulhu/internal/platform/wayland"
 	"git.stormux.org/storm/cthulhu/internal/platform/xorg"
 	"git.stormux.org/storm/cthulhu/internal/sound"
 	"git.stormux.org/storm/cthulhu/internal/tentacle"
@@ -171,8 +173,16 @@ func Run(ctx context.Context, options Options) error {
 	}
 
 	if options.newCommands == nil {
-		options.newCommands = func() commandListener {
-			return xorg.NewCommands(settings.CthulhuModifierKeys, input.KeyboardLayout(settings.KeyboardLayout))
+		if session.Wayland() {
+			keyboard := wayland.New(settings.CthulhuModifierKeys, input.KeyboardLayout(settings.KeyboardLayout), logger)
+			options.newCommands = func() commandListener { return keyboard }
+			if options.newInput == nil {
+				options.newInput = func() InputListener { return keyboard.Monitor() }
+			}
+		} else {
+			options.newCommands = func() commandListener {
+				return xorg.NewCommands(settings.CthulhuModifierKeys, input.KeyboardLayout(settings.KeyboardLayout))
+			}
 		}
 	}
 	commands := options.newCommands()

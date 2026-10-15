@@ -38,12 +38,12 @@ func sessionAddress() (string, error) {
 
 // Connect uses GLib's session address discovery and godbus's private connection.
 // Bus IDs let debug logs identify mismatched buses without exposing addresses.
-func Connect(logger *slog.Logger, component string) (*dbus.Conn, error) {
+func Connect(logger *slog.Logger, component string, options ...dbus.ConnOption) (*dbus.Conn, error) {
 	address, err := sessionAddress()
 	if err != nil {
 		return nil, err
 	}
-	connection, err := dbus.Connect(address)
+	connection, err := dbus.Connect(address, options...)
 	if err != nil {
 		return nil, err
 	}
