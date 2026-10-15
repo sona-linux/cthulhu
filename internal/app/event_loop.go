@@ -194,7 +194,13 @@ func processEventsWithAttributes(
 	if live != nil && live.wineReview != nil {
 		// Wine control revisions reset object review, but a pending title and
 		// its duplicate history belong to the foreground window's lifetime.
-		wineReview = &wineReviewFocusController{registry: live.wineReview, logger: logger, state: &state, foreground: foreground, titles: titles.source, gate: focusGate, worker: objectReview, clear: clearObjectFocus}
+		// These notices carry metadata, not an instruction to stop speech.
+		// Foreground switches and user input already own speech cancellation.
+		clearWineReviewFocus := func() {
+			ocrSession.Retire()
+			state.clearObjectFocus(brailleOutput, browser, objectReview)
+		}
+		wineReview = &wineReviewFocusController{registry: live.wineReview, logger: logger, state: &state, foreground: foreground, titles: titles.source, gate: focusGate, worker: objectReview, clear: clearWineReviewFocus}
 		wineReviewChanges = live.wineReview.Changes()
 		wineReview.changed()
 		defer wineReview.retire()

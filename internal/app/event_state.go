@@ -130,6 +130,13 @@ func (state *eventLoopState) ownedAutocompletePopup(event atspi.Event) bool {
 // clearOwnedFocus retires only the state cleared by the former event-loop
 // closure. Session presentation history and chrome load verification survive.
 func (state *eventLoopState) clearOwnedFocus(brailleOutput brailleFrameEnqueuer, browser *browserModeController, objectReview *review.Worker, speech speechEnqueuer) {
+	state.clearObjectFocus(brailleOutput, browser, objectReview)
+	speech.Interrupt()
+}
+
+// Review metadata can change without new input or a foreground switch. Reset
+// its navigation state independently so title announcements keep playing.
+func (state *eventLoopState) clearObjectFocus(brailleOutput brailleFrameEnqueuer, browser *browserModeController, objectReview *review.Worker) {
 	state.selection = textSelection{}
 	state.documentSelection = textSelection{}
 	state.lastClipboardSequence = 0
@@ -169,7 +176,6 @@ func (state *eventLoopState) clearOwnedFocus(brailleOutput brailleFrameEnqueuer,
 	if objectReview != nil {
 		objectReview.ClearFocus()
 	}
-	speech.Interrupt()
 }
 
 func (state *eventLoopState) syncForeground(foreground foregroundMonitor, logger *slog.Logger, clearOwnedFocus func()) {
