@@ -56,9 +56,14 @@ func (repair *steamFocusRepair) observe(sample steamFocusSample) uint64 {
 	return repair.target
 }
 
-func read_steam_focus(display *C.Display) steamFocusSample {
-	value := C.cthulhu_read_steam_focus(display)
-	return steamFocusSample{window: uint64(value.window), focus: uint64(value.focus), pid: int(value.pid),
+func read_command_focus(display *C.Display, steamEnabled bool) (int, steamFocusSample) {
+	var enabled C.int
+	if steamEnabled {
+		enabled = 1
+	}
+	result := C.cthulhu_read_command_focus(display, enabled)
+	value := result.steam
+	return int(result.xterm), steamFocusSample{window: uint64(value.window), focus: uint64(value.focus), pid: int(value.pid),
 		known: value.known != 0, steam: value.steam != 0, innerFocus: value.innerFocus != 0}
 }
 
@@ -66,12 +71,11 @@ func restore_steam_focus(display *C.Display, window uint64, pid int, target uint
 	return C.cthulhu_restore_steam_focus(display, C.Window(window), C.int(pid), C.Window(target)) != 0
 }
 
-func (owner *commandOwner) check_steam_focus() {
+func (owner *commandOwner) check_steam_focus(sample steamFocusSample) {
 	if owner.listener.secure.Load() || owner.workerContext.Err() != nil {
 		owner.steamFocus.checksLeft = 0
 		return
 	}
-	sample := read_steam_focus(owner.device.display)
 	target := owner.steamFocus.observe(sample)
 	if target == 0 || !owner.commandGrabsAllowed() || len(owner.held) != 0 || owner.device.active != 0 ||
 		owner.learnMode || owner.uiSession != 0 || owner.ocrReview || owner.ocrPending {

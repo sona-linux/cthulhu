@@ -72,8 +72,7 @@ func (owner *commandOwner) run() {
 			return
 		}
 		if time.Since(owner.lastFocusCheck) >= xtermFocusCheckInterval {
-			owner.publishFocus()
-			owner.check_steam_focus()
+			owner.check_steam_focus(owner.publishFocus())
 		}
 		owner.resetForSecureInput()
 		if !owner.syncGrabs() {
@@ -104,16 +103,17 @@ func (owner *commandOwner) run() {
 	}
 }
 
-func (owner *commandOwner) publishFocus() {
-	match := C.cthulhu_display_active_window_xterm_match(owner.device.display)
+func (owner *commandOwner) publishFocus() steamFocusSample {
+	match, steam := read_command_focus(owner.device.display, !owner.listener.secure.Load() && owner.workerContext.Err() == nil)
 	owner.lastFocusCheck = time.Now()
-	if match == 0 || match == owner.lastFocusMatch {
-		return
+	if match == 0 || C.int(match) == owner.lastFocusMatch {
+		return steam
 	}
-	owner.lastFocusMatch = match
+	owner.lastFocusMatch = C.int(match)
 	state := FocusState{Known: true, XTerm: match == 1}
 	owner.listener.SetCommandGrabs(!state.XTerm)
 	owner.listener.publishFocusState(state)
+	return steam
 }
 
 // Native xterm focus vetoes delayed accessibility requests to restore grabs.

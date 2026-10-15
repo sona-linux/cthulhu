@@ -61,19 +61,20 @@ static int steam_browser_child(Display *display, Window wrapper, int pid, Window
     return 0;
 }
 
-SteamFocusSample cthulhu_read_steam_focus(Display *display) {
-    SteamFocusSample sample = {0};
+CommandFocusSample cthulhu_read_command_focus(Display *display, int steam_enabled) {
+    CommandFocusSample result = {0};
+    SteamFocusSample *sample = &result.steam;
     cthulhu_x11_begin_read(display);
-    sample.known = steam_active_window(display, &sample.window);
-    if (sample.known && sample.window != None && steam_wrapper(display, sample.window)) {
-        sample.pid = steam_window_pid(display, sample.window);
-        sample.steam = sample.pid > 0;
+    result.xterm = cthulhu_focus_metadata_unchecked(display, steam_enabled ? sample : NULL);
+    if (sample->steam) {
+        sample->pid = steam_window_pid(display, sample->window);
+        sample->steam = sample->pid > 0;
         int revert;
-        XGetInputFocus(display, &sample.focus, &revert);
-        if (sample.steam) sample.innerFocus = steam_browser_child(display, sample.window, sample.pid, sample.focus);
+        XGetInputFocus(display, &sample->focus, &revert);
+        if (sample->steam) sample->innerFocus = steam_browser_child(display, sample->window, sample->pid, sample->focus);
     }
-    if (cthulhu_x11_end_read(display)) sample = (SteamFocusSample){0};
-    return sample;
+    if (cthulhu_x11_end_read(display)) result = (CommandFocusSample){0};
+    return result;
 }
 
 int cthulhu_restore_steam_focus(Display *display, Window wrapper, int pid, Window target) {

@@ -171,7 +171,7 @@ Foreground read_foreground(Display *display) {
     pthread_mutex_unlock(&error_mutex);
     return result;
 }
-static int cthulhu_display_active_window_xterm_match_unchecked(Display *display) {
+int cthulhu_focus_metadata_unchecked(Display *display, SteamFocusSample *steam) {
     Window root = DefaultRootWindow(display);
     Atom activeAtom = XInternAtom(display, "_NET_ACTIVE_WINDOW", False);
     Atom type = None;
@@ -184,6 +184,10 @@ static int cthulhu_display_active_window_xterm_match_unchecked(Display *display)
     }
     Window window = ((Window *)data)[0];
     XFree(data);
+    if (steam != NULL) {
+        steam->known = 1;
+        steam->window = window;
+    }
     if (window == None || window == root) {
         return 0;
     }
@@ -197,6 +201,10 @@ static int cthulhu_display_active_window_xterm_match_unchecked(Display *display)
         char *identifier = (char *)data;
         if (cthulhu_identifier_is_xterm(identifier)) matched = 1;
         char *classIdentifier = identifier + strlen(identifier) + 1;
+        if (steam != NULL && (unsigned char *)classIdentifier < data + items) {
+            steam->steam = strcmp(identifier, "steamwebhelper") == 0 &&
+                strcmp(classIdentifier, "steam") == 0;
+        }
         if (!matched && (unsigned char *)classIdentifier < data + items) {
             matched = cthulhu_identifier_is_xterm(classIdentifier);
         }
@@ -236,7 +244,7 @@ int cthulhu_display_active_window_xterm_match(Display *display) {
     XSync(display,False);
     error_display=display; grab_error=0;
     previous_error_handler=XSetErrorHandler(command_error);
-    int match=cthulhu_display_active_window_xterm_match_unchecked(display);
+    int match=cthulhu_focus_metadata_unchecked(display, NULL);
     XSync(display,False);
     if (grab_error) match=0;
     XSetErrorHandler(previous_error_handler); error_display=NULL;

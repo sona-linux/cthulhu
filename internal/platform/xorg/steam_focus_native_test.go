@@ -66,7 +66,19 @@ func TestNativeSteamFocusRepair(t *testing.T) {
 		t.Fatal("cannot open private X11 display")
 	}
 	defer reader.Close()
-	sample := read_steam_focus(reader.display)
+	readSteam := func() steamFocusSample {
+		t.Helper()
+		match, sample := read_command_focus(reader.display, true)
+		if match != 2 {
+			t.Fatalf("Steam/ordinary window XTerm match = %d", match)
+		}
+		return sample
+	}
+	match, disabled := read_command_focus(reader.display, false)
+	if match != 2 || disabled != (steamFocusSample{}) {
+		t.Fatalf("disabled Steam sampling = %d, %+v", match, disabled)
+	}
+	sample := readSteam()
 	if !sample.steam || !sample.innerFocus || sample.focus != windows["browser"] {
 		t.Fatalf("initial browser focus not recognized: %+v", sample)
 	}
@@ -75,12 +87,16 @@ func TestNativeSteamFocusRepair(t *testing.T) {
 	roundTrip := func() uint64 {
 		t.Helper()
 		command("activate", "other")
-		repair.observe(read_steam_focus(reader.display))
+		other := readSteam()
+		if !other.known || other.window != windows["other"] || other.steam || other.focus != 0 || other.pid != 0 {
+			t.Fatalf("ordinary window queried Steam details: %+v", other)
+		}
+		repair.observe(other)
 		command("activate", "steam")
-		if target := repair.observe(read_steam_focus(reader.display)); target != 0 {
+		if target := repair.observe(readSteam()); target != 0 {
 			t.Fatal("Steam restoration grace sample was skipped")
 		}
-		return repair.observe(read_steam_focus(reader.display))
+		return repair.observe(readSteam())
 	}
 	target := roundTrip()
 	if target != windows["browser"] || !restore_steam_focus(reader.display, sample.window, sample.pid, target) {
@@ -107,7 +123,7 @@ func TestNativeSteamFocusRepair(t *testing.T) {
 		t.Fatalf("Escape was not delivered to restored browser: %+v", events)
 	}
 	command("focus", "popup")
-	if target := repair.observe(read_steam_focus(reader.display)); target != 0 {
+	if target := repair.observe(readSteam()); target != 0 {
 		t.Fatal("valid popup focus was overridden")
 	}
 	target = roundTrip()
@@ -147,7 +163,17 @@ func TestNativeSteamFocusRepair(t *testing.T) {
 		t.Fatal("repair focused a destroyed popup")
 	}
 	command("class", "steam")
-	if read_steam_focus(reader.display).steam || restore_steam_focus(reader.display, sample.window, sample.pid, windows["browser"]) {
+	if readSteam().steam || restore_steam_focus(reader.display, sample.window, sample.pid, windows["browser"]) {
 		t.Fatal("repair changed focus in an ordinary application")
+	}
+	command("xterm", "steam")
+	match, terminal := read_command_focus(reader.display, true)
+	if match != 1 || !terminal.known || terminal.steam || terminal.focus != 0 {
+		t.Fatalf("XTerm class change = %d, %+v", match, terminal)
+	}
+	command("unknown", "steam")
+	match, unknown := read_command_focus(reader.display, true)
+	if match != 0 || unknown != (steamFocusSample{}) {
+		t.Fatalf("unknown foreground = %d, %+v", match, unknown)
 	}
 }
