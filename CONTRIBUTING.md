@@ -27,6 +27,30 @@ go run ./cmd/parityledger validate testdata/parity-ledger.csv
 
 Start verification with the affected packages; run broader checks when the change affects shared behavior or before submission where practical. Format edited Go files with `gofmt`; run `shellcheck` for edited shell scripts. Use deterministic tests and synchronization instead of timing sleeps. Keep fixtures generic, without real usernames or personal identifiers.
 
+### Speech regression push check
+
+Run `python3 tests/check_speech.py` for speech queue, title, Wine review metadata,
+held-key repeat and fresh-key interruption regressions. This uses a private
+D-Bus session, the race detector and the native build dependencies above;
+it requires Python 3 and `dbus-run-session`. Required tests must pass: deleting
+or skipping a required test fails the check. It does not use the active reader,
+the desktop display, or audible speech.
+
+To enable this check for local pushes in a clone with no existing pre-push hook:
+
+```sh
+ln -s ../../hooks/pre-push .git/hooks/pre-push
+```
+
+Preserve and integrate any existing pre-push hook rather than overwriting it.
+The hook tests each distinct pushed commit tip in a temporary snapshot, so
+uncommitted fixes cannot mask a broken commit and pushing another branch tests
+that branch. Failed checks stop a normal local push. Git hooks are local and
+can be bypassed with `--no-verify`; they do not enforce policy for other clones.
+Server enforcement needs a required CI check on protected branches. Neither
+hook results nor CI replace human review, real application listening, physical
+keyboard checks or Braille acceptance.
+
 Before extending application orchestration, an event loop, native callback, or settings mapper, identify the subsystem responsible for the policy. Keep ordering and routing in coordinators and feature policy with its existing owner. Specify the owner, lifetime, reset conditions, and cancellation of new mutable state. Prefer cohesive files in existing packages; avoid unnecessary interfaces or packages. If responsibilities need separating, use a behavior-preserving change. Record any urgent-fix follow-up in the contribution description.
 
 Preserve event order, GLib/cgo ownership, and native lifetimes. Balance key grabs and releases, recover from dead AT-SPI objects, and clean up on shutdown. Keep core input and focus handling bounded and responsive.
