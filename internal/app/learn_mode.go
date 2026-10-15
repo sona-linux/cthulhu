@@ -171,6 +171,8 @@ func learnCommandDescription(command input.Command) string {
 		return "Choose an application and open its preferences."
 	case input.WhereAmI:
 		return "Speak details of the current item."
+	case input.PresentCellFormula:
+		return "Present the formula for the current cell."
 	case input.PresentCharacterAttributes:
 		return "Read the current character's font and formatting attributes."
 	case input.ReadAll:

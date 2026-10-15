@@ -33,7 +33,7 @@ func processEventsWithReview(
 	logger *slog.Logger,
 	speech speechEnqueuer,
 	adapter Adapter,
-	reviewRequests <-chan struct{},
+	reviewRequests <-chan input.Command,
 	debounce time.Duration,
 	configuredPresentation ...presentation.Options,
 ) error {
@@ -45,12 +45,12 @@ func processEventsWithObjectReview(
 	logger *slog.Logger,
 	speech speechEnqueuer,
 	adapter Adapter,
-	whereAmIRequests <-chan struct{},
+	reviewRequests <-chan input.Command,
 	objectReview *review.Worker,
 	debounce time.Duration,
 	configuredPresentation ...presentation.Options,
 ) error {
-	return processEventsWithSettings(ctx, logger, speech, adapter, whereAmIRequests, objectReview, debounce, nil, configuredPresentation...)
+	return processEventsWithSettings(ctx, logger, speech, adapter, reviewRequests, objectReview, debounce, nil, configuredPresentation...)
 }
 
 func processEventsWithSettings(
@@ -58,13 +58,13 @@ func processEventsWithSettings(
 	logger *slog.Logger,
 	speech speechEnqueuer,
 	adapter Adapter,
-	whereAmIRequests <-chan struct{},
+	reviewRequests <-chan input.Command,
 	objectReview *review.Worker,
 	debounce time.Duration,
 	live *liveSettings,
 	configuredPresentation ...presentation.Options,
 ) error {
-	return processEventsWithInput(ctx, logger, speech, adapter, whereAmIRequests, objectReview, debounce, live, nil, nil, nil, configuredPresentation...)
+	return processEventsWithInput(ctx, logger, speech, adapter, reviewRequests, objectReview, debounce, live, nil, nil, nil, configuredPresentation...)
 }
 
 func processEventsWithInput(
@@ -72,7 +72,7 @@ func processEventsWithInput(
 	logger *slog.Logger,
 	speech speechEnqueuer,
 	adapter Adapter,
-	whereAmIRequests <-chan struct{},
+	reviewRequests <-chan input.Command,
 	objectReview *review.Worker,
 	debounce time.Duration,
 	live *liveSettings,
@@ -81,7 +81,7 @@ func processEventsWithInput(
 	notifications *notification.Presenter,
 	configuredPresentation ...presentation.Options,
 ) error {
-	return processEventsWithOCR(ctx, logger, speech, adapter, whereAmIRequests, objectReview, debounce, live, inputSource, focusGate, notifications, nil, configuredPresentation...)
+	return processEventsWithOCR(ctx, logger, speech, adapter, reviewRequests, objectReview, debounce, live, inputSource, focusGate, notifications, nil, configuredPresentation...)
 }
 
 func processEventsWithOCR(
@@ -89,7 +89,7 @@ func processEventsWithOCR(
 	logger *slog.Logger,
 	speech speechEnqueuer,
 	adapter Adapter,
-	whereAmIRequests <-chan struct{},
+	reviewRequests <-chan input.Command,
 	objectReview *review.Worker,
 	debounce time.Duration,
 	live *liveSettings,
@@ -99,7 +99,7 @@ func processEventsWithOCR(
 	ocrSession *ocrSession,
 	configuredPresentation ...presentation.Options,
 ) error {
-	return processEventsWithAttributes(ctx, logger, speech, adapter, whereAmIRequests, nil, objectReview, debounce, live, inputSource, focusGate, notifications, ocrSession, configuredPresentation...)
+	return processEventsWithAttributes(ctx, logger, speech, adapter, reviewRequests, nil, objectReview, debounce, live, inputSource, focusGate, notifications, ocrSession, configuredPresentation...)
 }
 
 func processEventsWithAttributes(
@@ -107,7 +107,7 @@ func processEventsWithAttributes(
 	logger *slog.Logger,
 	speech speechEnqueuer,
 	adapter Adapter,
-	whereAmIRequests <-chan struct{},
+	reviewRequests <-chan input.Command,
 	attributeRequests <-chan struct{},
 	objectReview *review.Worker,
 	debounce time.Duration,
@@ -316,8 +316,12 @@ func processEventsWithAttributes(
 			}
 			event, _ := state.pending.terminalDeletion.take()
 			speak(event)
-		case <-whereAmIRequests:
-			reviewHandler.whereAmI()
+		case command := <-reviewRequests:
+			if command == input.PresentCellFormula {
+				reviewHandler.presentCellFormula()
+			} else {
+				reviewHandler.whereAmI()
+			}
 		case <-attributeRequests:
 			if !focusGate.Locked() {
 				syncForeground()

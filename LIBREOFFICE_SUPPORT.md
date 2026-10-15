@@ -61,31 +61,58 @@ References inspected: Orca commit `cd58a88ed` (2026-10-14),
 `speech_generator.py`, `braille_generator.py`, and shared
 `speech_generator.py` / `ax_utilities_table.py`.
 
+## Formula slice
+
+- Normal cell speech appends “has formula” after the value and address.
+  Only-displayed-text mode continues to omit synthetic metadata.
+- Basic Where Am I includes the formula after the cell information.
+- **Cthulhu+=** presents the current cell's formula in the desktop layout,
+  following Orca's `where_am_i_presenter.py:present_cell_formula`. The semantic
+  command is `present-cell-formula`; it is listed in preferences and Learn Mode.
+  As in current Orca, the laptop layout leaves it unbound; assign a shortcut
+  in Key Bindings if desired.
+- A cell without a formula gives its value, or “empty” for an empty cell.
+  The command currently applies to Calc cells; other focus reports “Not in a
+  table.” Temporary F2 editors are separate objects, so leave editing before
+  requesting the cell's formula.
+- Native capture reads the uncached `formula` attribute (or `Formula`, as
+  accepted by Orca) alongside the existing bounded cell metadata. Formula
+  string-literal spacing is preserved. Expressions are bounded to the native
+  snapshot field limit, retaining the beginning of long expressions.
+  Commands consume the latest accepted focus snapshot; they never scan a sheet
+  or query a provider from the event loop. A provider change without an event
+  requires revisiting the cell to refresh its snapshot.
+- Formula speech uses the existing command and speech queues, foreground and
+  screen-lock gates. Normal Braille retains the value and address, with no new
+  routes or formula suffix. The explicit formula command uses the existing
+  system-message flash path and its Braille preferences, as in Orca.
+
 ## Next slices
 
-1. Formula presence and an on-demand formula command, using current Orca's
-   `where_am_i_presenter.py:present_cell_formula` and cell attributes.
-2. Selected/unselected ranges, rows, columns, and Select All. Represent ranges
+1. Selected/unselected ranges, rows, columns, and Select All. Represent ranges
    compactly; do not expand every selected cell as Orca's current comparison
    does. Test very large and disjoint selections.
-3. Dynamic row/column headers, sheet-scoped state, preferences and bindings.
+2. Dynamic row/column headers, sheet-scoped state, preferences and bindings.
    Inspect current Orca's shared table navigator rather than copying only
    the soffice directory. Spreadsheet full-row reading also needs a bounded,
    explicitly defined extent; the generic setting is not full Calc support.
-4. Writer paragraph navigation, selection, Say All, spell-check presentation,
+3. Writer paragraph navigation, selection, Say All, spell-check presentation,
    and Braille panning. Compare each actual workflow with current Orca.
 
 Merged cells, overflow announcements, large-sheet responsiveness, other
 LibreOffice backends, and independent-workbook acceptance remain separate
-checks. This first slice does not establish complete Office support.
+checks. These slices do not establish complete Office support.
 
 ## Verification
 
 ```sh
-GOCACHE=/tmp/cthulhu-go-cache go test -race ./internal/atspi ./internal/app ./internal/presentation -count=1
+GOCACHE=/tmp/cthulhu-go-cache go test -race ./internal/atspi ./internal/app ./internal/presentation ./internal/input ./internal/platform/xorg -count=1
 /usr/bin/python3 tests/native_libreoffice.py
 python3 tests/native_atspi.py --table-only
-python3 tests/native_x11.py
+GOCACHE=/tmp/cthulhu-go-cache go build -o /tmp/cthulhu-libreoffice ./cmd/cthulhu
+GOCACHE=/tmp/cthulhu-go-cache go test -c -o /tmp/cthulhu-libreoffice-xorg.test ./internal/platform/xorg
+CTHULHU_BINARY=/tmp/cthulhu-libreoffice python3 tests/native_x11.py
+xvfb-run -a env CTHULHU_NATIVE_X11=1 /tmp/cthulhu-libreoffice-xorg.test -test.run '^TestNativeDispatchBeforeRelease$' -test.v
 ```
 
 The Calc harness launches installed LibreOffice with a disposable profile,
@@ -93,7 +120,11 @@ document, virtual X11 display, and private session/accessibility buses.
 It exercises the production native adapter and event loop; recorded speech
 and Braille are asserted for cell movement and blanks, F2 typing, Escape
 cancellation, Enter commit, caret movement inside an existing numeric cell,
-and switching between two sheets.
+and switching between two sheets. Formula assertions cover a numeric result,
+an empty string result, literal spaces, replacement with a number, formula
+and basic Where Am I requests, and non-formula cells on a second sheet.
+The native listener tests check the desktop formula shortcut before key release;
+the Calc harness sends semantic requests through the production event loop.
 No active reader is replaced and no normal Office profile is changed.
 
 These automated checks do not establish audible speech, physical input, or
@@ -101,13 +132,19 @@ physical Braille. Before submission, review the diff and test a rebuilt binary:
 
 1. In a disposable Calc workbook, populate text, numbers, formulas and blanks.
    Arrow between them and listen for the value followed by its address.
-2. Press F2, edit, cancel with Escape, then edit and commit with Enter. Check
+2. Visit a formula cell: listen for “has formula,” then use **Cthulhu+=**
+   and basic Where Am I. With Braille flash messages enabled, verify that the
+   formula command flashes its result and restores the cell display. Try a formula returning an empty string, a formula
+   containing a string literal with repeated spaces, a number, and a blank.
+   Replace a formula with a number and revisit it; the formula cue must clear.
+   With only-displayed-text enabled, automatic speech should omit the cue.
+3. Press F2, edit, cancel with Escape, then edit and commit with Enter. Check
    character/word navigation in an existing cell editor and continued arrows.
-3. Switch sheets and switch between two workbooks. Return from menus, dialogs,
+4. Switch sheets and switch between two workbooks. Return from menus, dialogs,
    the formula bar, and another application; check logical focus recovery.
-4. Check the cell value/address, spacing, editor cursor and return to cell
+5. Check the cell value/address, spacing, editor cursor and return to cell
    display on physical Braille. Text routing applies inside the editor.
-5. Repeat ordinary GTK table movement/multiselection, browser typing and table
+6. Repeat ordinary GTK table movement/multiselection, browser typing and table
    reading, and Steam navigation. Check lock/unlock and stale/background events.
 
 Human review and testing remain required by `CONTRIBUTING.md`. Passing this
@@ -120,6 +157,20 @@ failed on an extra title announcement both here and on untouched commit
 `8e76d23`. Browser modes initially failed to focus a heading after reload,
 then passed on the baseline and on a rerun here; the cause of that first
 failure was not established. Physical acceptance remains pending.
+
+Formula-slice verification passed the isolated real Calc harness, focused
+race tests, vet/build, ordinary GTK table/multiselection checks, and the rebuilt
+reader's Xorg smoke test. A separate private X11 listener test verified the
+formula shortcut with both release orders. The broader app race run exposed
+`TestRunReachesSoundStopAfterEarlierServiceStopError`: it can cancel during
+startup and receive `context canceled` instead of its expected shutdown error.
+The same failure reproduced on unchanged commit `e0c8c61` with
+`GOMAXPROCS=8 go test -race ./internal/app -run '^TestRunReachesSoundStopAfterEarlierServiceStopError$' -count=100`.
+The remaining app race tests passed with that one test excluded.
+The broader native listener suite also has an existing C helper link failure
+for missing xkbcommon symbols; the formula shortcut was tested directly using
+the command above. Audible formula speech, physical input/Braille, and real
+workbook acceptance remain pending.
 
 ## Calc startup focus diagnosis
 

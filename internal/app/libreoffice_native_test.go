@@ -16,6 +16,7 @@ import (
 
 	"git.stormux.org/storm/cthulhu/internal/atspi"
 	"git.stormux.org/storm/cthulhu/internal/braille"
+	"git.stormux.org/storm/cthulhu/internal/input"
 	"git.stormux.org/storm/cthulhu/internal/presentation"
 )
 
@@ -49,12 +50,13 @@ func TestNativeLibreOfficeCalc(t *testing.T) {
 	speech := &fakeSpeechQueue{spoken: make(chan string, 256)}
 	frames := make(chan braille.Frame, 256)
 	done := make(chan error, 1)
+	commands := make(chan input.Command, 1)
 	var logBuffer bytes.Buffer
 	logger := slog.New(slog.NewTextHandler(&logBuffer, &slog.HandlerOptions{Level: slog.LevelDebug}))
 	options := presentation.DefaultOptions()
 	options.EnableEchoByCharacter = true
 	go func() {
-		done <- processEvents(ctx, logger, outputQueue{speech: speech, braille: calcFrameQueue{frames}}, adapter, 0, options)
+		done <- processEventsWithReview(ctx, logger, outputQueue{speech: speech, braille: calcFrameQueue{frames}}, adapter, commands, 0, options)
 	}()
 	defer func() {
 		cancel()
@@ -168,4 +170,32 @@ func TestNativeLibreOfficeCalc(t *testing.T) {
 	press("ctrl+F6", "Down")
 	waitSpeech("Beta, B2")
 	waitFrame("Beta B2")
+	press("ctrl+Home", "Right", "Right")
+	waitSpeech("43, C1, has formula")
+	waitFrame("43 C1")
+	commands <- input.PresentCellFormula
+	waitSpeech("B1+1")
+	commands <- input.WhereAmI
+	waitSpeech("43, C1, has formula, B1+1")
+	press("Right")
+	waitSpeech("blank, D1, has formula")
+	commands <- input.PresentCellFormula
+	waitSpeech(`""`)
+	// Replacing a formula must refresh metadata for the same cell identity.
+	press("7", "Return", "Up")
+	waitSpeech("7, D1")
+	commands <- input.PresentCellFormula
+	waitSpeech("7")
+	press("Right")
+	waitSpeech("two  spaces, E1, has formula")
+	commands <- input.PresentCellFormula
+	waitSpeech(`"two  spaces"`)
+	press("Right")
+	waitSpeech("blank, F1")
+	commands <- input.PresentCellFormula
+	waitSpeech("empty")
+	press("ctrl+Page_Down", "ctrl+Home", "Right", "Right")
+	waitSpeech("blank, C1")
+	commands <- input.PresentCellFormula
+	waitSpeech("empty")
 }

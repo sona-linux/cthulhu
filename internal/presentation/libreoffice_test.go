@@ -44,3 +44,49 @@ func TestLibreOfficePresentationRequiresVerifiedCellContext(t *testing.T) {
 		}
 	}
 }
+
+func TestLibreOfficeFormulaPresentation(t *testing.T) {
+	for _, value := range []string{"43", ""} {
+		snapshot := atspi.Snapshot{Role: "table cell", ApplicationProcess: "soffice.bin",
+			LibreOffice: &atspi.LibreOfficeContext{InSpreadsheet: true, Cell: true,
+				Coordinates: "C1", CellText: value, Formula: "=B1+1"}}
+		want := value + ", C1, has formula"
+		if value == "" {
+			want = "blank, C1, has formula"
+		}
+		if got := FocusText(snapshot); got != want {
+			t.Fatalf("formula cell = %q, want %q", got, want)
+		}
+		if got := LibreOfficeFormulaText(snapshot); got != "=B1+1" {
+			t.Fatalf("formula command = %q", got)
+		}
+		options := DefaultOptions()
+		reading := config.DefaultSettings().Reading
+		reading.OnlySpeakDisplayedText = true
+		options.Reading = &reading
+		if got := FocusTextWithOptions(snapshot, options); got != value {
+			t.Fatalf("displayed text includes formula metadata: %q", got)
+		}
+		snapshot.LibreOffice.Formula = ""
+		want = value
+		if value == "" {
+			want = "empty"
+		}
+		if got := LibreOfficeFormulaText(snapshot); got != want {
+			t.Fatalf("non-formula command = %q, want %q", got, want)
+		}
+	}
+	for _, snapshot := range []atspi.Snapshot{
+		{},
+		{Role: "paragraph", ApplicationProcess: "soffice.bin"},
+		{Role: "table cell", ApplicationProcess: "chromium", LibreOffice: &atspi.LibreOfficeContext{InSpreadsheet: true, Cell: true, Formula: "wrong"}},
+		{Role: "table cell", Defunct: true, ApplicationProcess: "soffice.bin", LibreOffice: &atspi.LibreOfficeContext{InSpreadsheet: true, Cell: true, Formula: "wrong"}},
+	} {
+		if got := LibreOfficeFormulaText(snapshot); got != "Not in a table." {
+			t.Fatalf("unverified cell = %q", got)
+		}
+		if got := LibreOfficeCellFormula(snapshot); got != "" {
+			t.Fatalf("unverified formula = %q", got)
+		}
+	}
+}

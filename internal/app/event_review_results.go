@@ -45,6 +45,9 @@ func (handler *eventReviewHandler) whereAmI() {
 	reviewOptions := state.presentationOptions
 	reviewOptions.EnableSound = false
 	spoken := presentation.FocusSpeechWithOptions(state.current, reviewOptions)
+	if formula := presentation.LibreOfficeCellFormula(state.current); formula != "" {
+		spoken = spoken.Append(formula, ", ")
+	}
 	text := spoken.Text
 	role := state.current.Role
 	if text == "" {
