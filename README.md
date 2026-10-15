@@ -23,6 +23,23 @@ system locations, and the old name on `PATH` follows the new name.
 Restart Cthulhu after changing the selected helper. Keep the launcher, its
 `.exe.so` sidecar, and the native hooks together in the installed directory.
 
+With an updated Wine Access helper, the log records the running helper's
+embedded release version, Git revision and modified-build flag, followed by
+initialization status for its workers, hooks, controller and control poll.
+The process-start message alone does not establish successful initialization.
+Debug logs also identify the selected executable, Wine loader and prefix;
+check those paths for an older local copy when machines behave differently.
+Helpers built before identity reporting do not provide these identity/status
+records. The installed helper's `--version` option can be used for a manual
+check; it does not require a running reader.
+
+Helper-prefixed stderr diagnostics are captured with a 4096-byte line limit,
+a 64-record queue and up to 32 distinct records per ten-second window. Repeated,
+oversized and excess records are counted in a suppression notice. Unrelated
+Wine/application stderr is ignored. Capture does not log accessible control
+contents or change speech delivery; output already present in debug speech
+logs can still contain private text. Review debug logs before sharing them.
+
 Wine typing feedback in standard Edit controls follows the current key echo
 settings, including the master switch, character echo, and alphabetic, numeric,
 punctuation, space and diacritical categories. Tabs and line breaks follow
