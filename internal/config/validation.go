@@ -137,7 +137,7 @@ func validate(settings Settings) error {
 	}
 	if settings.SpeechServerFactory == "hardwarefactory" {
 		if settings.UseCustomEchoVoice && settings.UseCustomEchoSpeechServer {
-			return errors.New("a separate echo synthesizer requires Speech Dispatcher; disable that option for hardware speech")
+			return errors.New("a separate echo synthesizer requires Speech Dispatcher; disable custom echo voice for hardware speech")
 		}
 		switch settings.SpeechOutputModule {
 		case "litetalk", "doubletalk", "tripletalk", "dectalk":

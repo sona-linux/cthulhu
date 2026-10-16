@@ -241,6 +241,9 @@ func (speaker *hardwareSpeaker) speak_character(ctx context.Context, text string
 	return speaker.speak(ctx, text, echo, kind)
 }
 func (speaker *hardwareSpeaker) SpeakVoice(ctx context.Context, text, kind string) error {
+	if kind == "echo" {
+		return speaker.SpeakEcho(ctx, text)
+	}
 	return speaker.speak(ctx, text, false, kind)
 }
 func (speaker *hardwareSpeaker) speak(ctx context.Context, text string, echo bool, kind string) error {

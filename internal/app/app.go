@@ -310,6 +310,9 @@ func Run(ctx context.Context, options Options) error {
 		speechOutput.Enqueue(speechRequest{Text: message, Role: "system", Cause: "preferences-applied", Confirmation: true})
 		brailleOutput.FlashConfirmation(message, live.Load().Braille)
 	}
+	preferences.announceEchoPreview = func(label, value string) {
+		speechOutput.Enqueue(echo_preview_speech(label, value))
+	}
 	services = append(services, lifecycle.Service{Name: "preferences", Start: preferences.Start, Stop: preferences.Stop})
 
 	notifications, onNotificationList, notificationServices := newNotificationRuntime(logger, speechOutput, brailleOutput, live, options.onNotificationList)

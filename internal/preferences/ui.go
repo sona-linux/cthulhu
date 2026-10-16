@@ -70,6 +70,7 @@ func Run(ctx context.Context, input io.Reader, output io.Writer) error {
 	tentacles.populate(initial.Tentacles)
 	var tentaclePending *tentacle.ManagementRequest
 	C.prefs_voice_changed()
+	C.prefs_echo_preview(nil)
 	status(initial.Message, false)
 	canSave, busy := initial.CanSave, false
 	previewPending, previewDirty := false, false
@@ -122,6 +123,7 @@ func Run(ctx context.Context, input io.Reader, output io.Writer) error {
 			if response.Accepted {
 				session.setValues(response.Values)
 				C.prefs_voice_changed()
+				C.prefs_echo_preview(nil)
 			}
 			C.prefs_busy(0, boolean(canSave))
 			status(response.Message, !response.Accepted)
@@ -182,7 +184,15 @@ func Run(ctx context.Context, input io.Reader, output io.Writer) error {
 				C.prefs_busy(1, boolean(canSave))
 				continue
 			}
-			if !previewDirty || previewPending || busy {
+			if previewPending || busy {
+				continue
+			}
+			echoPreview := ""
+			var echoFocus C.int
+			if control := int(C.prefs_echo_preview(&echoFocus)); control != 0 {
+				echoPreview = []string{"rate", "pitch", "volume", "synthesizer", "person"}[control-1]
+			}
+			if !previewDirty && echoPreview == "" {
 				continue
 			}
 			values, err := session.getValues()
@@ -191,7 +201,7 @@ func Run(ctx context.Context, input io.Reader, output io.Writer) error {
 				previewDirty = false
 				continue
 			}
-			if err := encoder.Encode(Request{Values: values, Preview: true}); err != nil {
+			if err := encoder.Encode(Request{Values: values, Preview: true, EchoPreview: echoPreview, EchoPreviewFocus: echoFocus != 0}); err != nil {
 				return err
 			}
 			previewPending = true

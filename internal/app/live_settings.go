@@ -15,6 +15,7 @@ import (
 type liveSettings struct {
 	editFieldFocused     func() bool // Installed before workers start; reads cached focus only.
 	current              atomic.Pointer[config.Settings]
+	preferencesPID       atomic.Int64 // Owned by the preferences window lifetime; zero when closed.
 	application          atomic.Pointer[string]
 	requestedApplication atomic.Pointer[string]
 	clipboardChanges     chan struct{}

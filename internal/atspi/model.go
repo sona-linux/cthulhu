@@ -122,6 +122,8 @@ type Snapshot struct {
 	ApplicationName  string
 	// ApplicationProcess is resolved from the provider PID, not page content.
 	ApplicationProcess string
+	// ApplicationPID identifies owned preferences controls during voice previews.
+	ApplicationPID int
 	// ToolkitName is captured for name-change events to select web policy
 	// even before document focus or an address-bar event has arrived.
 	ToolkitName string

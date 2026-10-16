@@ -7,6 +7,7 @@ void prefs_set_application(const char *name);
 void prefs_iterate(void);
 int prefs_action(void);
 int prefs_voice_changed(void);
+int prefs_echo_preview(int *focused);
 void prefs_busy(int busy, int can_save);
 void prefs_present(void);
 void prefs_close(void);

@@ -55,16 +55,17 @@ type preferencesWorker struct {
 	bindings            interface {
 		SetKeyBindings(context.Context, []input.BindingOverride) error
 	}
-	braille        brailleSettingsUpdater
-	documentReview *review.Worker
-	socket         string
-	speechCommands chan input.Command
-	remoteChanges  chan remoteSettingsChange
-	speechSetting  int
-	announce       func(string)
-	announceApply  func(string)
-	catalog        speech.Catalog
-	discover       func(context.Context, string) (speech.Catalog, error)
+	braille             brailleSettingsUpdater
+	documentReview      *review.Worker
+	socket              string
+	speechCommands      chan input.Command
+	remoteChanges       chan remoteSettingsChange
+	speechSetting       int
+	announce            func(string)
+	announceApply       func(string)
+	announceEchoPreview func(string, string)
+	catalog             speech.Catalog
+	discover            func(context.Context, string) (speech.Catalog, error)
 }
 
 func newPreferencesWorker(logger *slog.Logger, settings config.Settings, updater any) *preferencesWorker {

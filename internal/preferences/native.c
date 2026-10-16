@@ -6,6 +6,10 @@
 static GtkBuilder *builder;
 static int action;
 static int voice_changed;
+static int echoPreview;
+static gboolean echoPreviewFocus;
+static const char *echoControls[] = {"echoRateScale", "echoPitchScale", "echoVolumeScale",
+                                     "echoSpeechServers", "echoSpeechFamilies"};
 // Borrowed from the builder for the duration of one Apply/OK request.
 static GtkWidget *busy_focus;
 void prefs_set_action(int value) { action = value; }
@@ -73,6 +77,29 @@ static void voice_value_changed(GtkWidget *control, gpointer data) {
     (void)control; (void)data;
     voice_changed = 1;
 }
+static gboolean echo_control_focused(GtkWidget *control) {
+    GtkWidget *focus = gtk_window_get_focus(GTK_WINDOW(prefs_widget("window")));
+    return focus && (focus == control || gtk_widget_is_ancestor(focus, control));
+}
+static void echo_value_changed(GtkWidget *control, gpointer data) {
+    if (echo_control_focused(control) && prefs_check_get("useCustomEchoVoiceCheckButton")) {
+        echoPreview = GPOINTER_TO_INT(data);
+        echoPreviewFocus = FALSE;
+    }
+}
+static void echo_focus_changed(GtkWindow *window, GtkWidget *focus, gpointer data) {
+    (void)window; (void)data;
+    echoPreview = 0;
+    if (!focus || !prefs_check_get("useCustomEchoVoiceCheckButton")) return;
+    for (unsigned i = 0; i < G_N_ELEMENTS(echoControls); i++) {
+        GtkWidget *control = prefs_widget(echoControls[i]);
+        if (focus == control || gtk_widget_is_ancestor(focus, control)) {
+            echoPreview = i + 1;
+            echoPreviewFocus = TRUE;
+            return;
+        }
+    }
+}
 static gboolean voice_scale_key_press(GtkWidget *control, GdkEventKey *event, gpointer data) {
     (void)data;
     if (event->state & gtk_accelerator_get_default_mod_mask()) return FALSE;
@@ -99,9 +126,8 @@ static void echo_sensitivity(GtkToggleButton *button, gpointer data) {
         "enableDiacriticalKeysCheckButton"};
     for (unsigned i = 0; i < G_N_ELEMENTS(categories); i++) gtk_widget_set_sensitive(prefs_widget(categories[i]), enabled);
     int custom = prefs_check_get("useCustomEchoVoiceCheckButton");
-    const char *voice[] = {"useCustomEchoSpeechServerCheckButton", "echoSpeechFamilies", "echoRateScale", "echoPitchScale", "echoVolumeScale"};
+    const char *voice[] = {"echoSpeechServers", "echoSpeechFamilies", "echoRateScale", "echoPitchScale", "echoVolumeScale"};
     for (unsigned i = 0; i < G_N_ELEMENTS(voice); i++) gtk_widget_set_sensitive(prefs_widget(voice[i]), custom);
-    gtk_widget_set_sensitive(prefs_widget("echoSpeechServers"), custom && prefs_check_get("useCustomEchoSpeechServerCheckButton"));
     gtk_widget_set_sensitive(prefs_widget("useCustomEchoForKeyCheckButton"), custom && enabled);
     gtk_widget_set_sensitive(prefs_widget("useCustomEchoForCharacterCheckButton"), custom && prefs_check_get("enableEchoByCharacterCheckButton"));
     gtk_widget_set_sensitive(prefs_widget("useCustomEchoForWordCheckButton"), custom && prefs_check_get("enableEchoByWordCheckButton"));
@@ -159,9 +185,12 @@ int prefs_init(const char *xml) {
         atk_object_set_description(gtk_widget_get_accessible(control),
                                   "Up and Down change by 1; Left and Right change by 0.1.");
     }
+    for (unsigned i = 0; i < G_N_ELEMENTS(echoControls); i++)
+        g_signal_connect(prefs_widget(echoControls[i]), i < 3 ? "value-changed" : "changed",
+                         G_CALLBACK(echo_value_changed), GINT_TO_POINTER(i + 1));
+    g_signal_connect(prefs_widget("window"), "set-focus", G_CALLBACK(echo_focus_changed), NULL);
     const char *voiceCombos[] = {
         "speechSystems", "speechServers", "speechLanguages", "speechFamilies", "voiceTypesCombo", "hardwareBaudCombo",
-        "echoSpeechServers", "echoSpeechFamilies",
     };
     for (unsigned i = 0; i < G_N_ELEMENTS(voiceCombos); i++) {
         g_signal_connect(prefs_widget(voiceCombos[i]), "changed",
@@ -231,7 +260,7 @@ int prefs_init(const char *xml) {
     };
     set_focus_chain("keyboard_layout_controls", keyboard_focus,
                     G_N_ELEMENTS(keyboard_focus));
-    const char *echo_toggles[] = {"keyEchoDisabledRadio", "keyEchoEnabledRadio", "keyEchoEditFieldsRadio", "useCustomEchoVoiceCheckButton", "useCustomEchoSpeechServerCheckButton", "enableEchoByCharacterCheckButton", "enableEchoByWordCheckButton", "enableEchoBySentenceCheckButton"};
+    const char *echo_toggles[] = {"keyEchoDisabledRadio", "keyEchoEnabledRadio", "keyEchoEditFieldsRadio", "useCustomEchoVoiceCheckButton", "enableEchoByCharacterCheckButton", "enableEchoByWordCheckButton", "enableEchoBySentenceCheckButton"};
     for (unsigned i = 0; i < G_N_ELEMENTS(echo_toggles); i++) g_signal_connect(prefs_widget(echo_toggles[i]), "toggled", G_CALLBACK(echo_sensitivity), NULL);
     echo_sensitivity(NULL, NULL);
     g_signal_connect(prefs_widget("enableSoundCheckButton"), "toggled", G_CALLBACK(sound_sensitivity), NULL);
@@ -262,6 +291,14 @@ void prefs_set_application(const char *name) {
 void prefs_iterate(void) { for (int i = 0; i < 64 && g_main_context_pending(NULL); i++) g_main_context_iteration(NULL, FALSE); }
 int prefs_action(void) { int result = action; action = 0; return result; }
 int prefs_voice_changed(void) { int result = voice_changed; voice_changed = 0; return result; }
+int prefs_echo_preview(int *focused) {
+    int result = echoPreview;
+    echoPreview = 0;
+    if (focused) *focused = echoPreviewFocus;
+    if (result && (!echo_control_focused(prefs_widget(echoControls[result - 1])) ||
+                   !prefs_check_get("useCustomEchoVoiceCheckButton"))) return 0;
+    return result;
+}
 void prefs_busy(int busy, int can_save) {
     gtk_widget_set_sensitive(prefs_widget("notebook"), !busy);
     gtk_widget_set_sensitive(prefs_widget("apply"), !busy);

@@ -37,6 +37,12 @@ func (presenter *eventPresenter) speak(event atspi.Event, capturedIntent ...inpu
 	foreground := presenter.foreground
 	inputSource := presenter.inputSource
 	live := presenter.live
+	if live != nil && state.echoPreview.owns(event, live.preferencesPID.Load()) {
+		state.comboHistory.observe(event)
+		// Focus labels and values are serialized by the private preview path.
+		// GTK selection descendants belong to that same presentation.
+		return
+	}
 	browser := presenter.browser
 	ownedAutocompletePopup := state.ownedAutocompletePopup
 	if foreground != nil && !eventBypassesXTermHandoff(event) &&

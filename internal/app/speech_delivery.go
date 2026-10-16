@@ -92,7 +92,9 @@ func (worker *speechWorker) deliver(ctx context.Context, request speechRequest) 
 				}
 			}
 			text := worker.transformText(worker.line_text(part.Text, part.Line))
-			worker.logDelivery(ctx, request, text, index)
+			delivery := request
+			delivery.VoiceType, delivery.CustomEcho = part.VoiceType, part.VoiceType == "echo"
+			worker.logDelivery(ctx, delivery, text, index)
 			if worker.history != nil && !request.ExcludeFromHistory && request.Cause != "speech-history" {
 				worker.history.add(text, request.Role)
 			}

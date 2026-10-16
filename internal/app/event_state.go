@@ -98,6 +98,7 @@ type eventPresentationState struct {
 	lastLiveText        string
 	lastLiveAt          time.Time
 	comboHistory        comboPresentation
+	echoPreview         echoPreviewPresentation
 	// Retain this identity after the history window closes so delayed GTK
 	// events cannot enter speech history.
 	historyWindow               atspi.ObjectID
@@ -167,6 +168,7 @@ func (state *eventLoopState) clearObjectFocus(brailleOutput brailleFrameEnqueuer
 	state.lastSpokenPath, state.lastSpokenText, state.lastSound = "", "", ""
 	state.lastLiveText, state.lastLiveAt = "", time.Time{}
 	state.comboHistory = comboPresentation{}
+	state.echoPreview = echoPreviewPresentation{}
 	state.typingPath, state.typingText, state.suppressNextCaretPath = "", "", ""
 	state.lastAutocompletePopupItem = atspi.ObjectID{}
 	state.autocompleteTyping = autocompleteEcho{}

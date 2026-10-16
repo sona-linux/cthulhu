@@ -111,6 +111,10 @@ func (adapter *Adapter) captureNativeEventSnapshot(event *C.AtspiEvent, target *
 	}
 	snapshot := snapshotFromNativeWithCaret(target, captureCaret, eventType == CaretEvent, false, adapter.captureSound.Load(), adapter.captureTextAttributes.Load())
 	snapshot.ApplicationProcess = adapter.applicationProcess(target)
+	if snapshot.Role == "slider" ||
+		snapshot.Role == "combo box" && (snapshot.Name == "Key echo speech synthesizer" || snapshot.Name == "Key echo person") {
+		snapshot.ApplicationPID = int(C.atspi_accessible_get_process_id(target, nil))
+	}
 	if snapshot.Role == "combo box" && strings.EqualFold(snapshot.ApplicationProcess, "firefox") {
 		snapshot.Autocomplete = snapshot.Autocomplete ||
 			isFirefoxChromeAutocomplete(snapshot, C.cthulhu_in_active_document(target) != 0)

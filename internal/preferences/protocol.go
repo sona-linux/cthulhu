@@ -90,6 +90,11 @@ type Request struct {
 	// Preview applies the default voice controls to the running speech
 	// backend without committing session or persistent settings.
 	Preview bool
+	// EchoPreview identifies the focused echo control (rate, pitch, volume,
+	// synthesizer or person). Only its value uses the draft echo voice.
+	EchoPreview string `json:",omitempty"`
+	// Focus previews include the control label in the normal voice before its value.
+	EchoPreviewFocus bool `json:",omitempty"`
 	// Cancel restores the last committed settings after a live preview.
 	Cancel bool
 }

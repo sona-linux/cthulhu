@@ -39,7 +39,6 @@ func echoChecks(values *Values) []struct {
 		{"enableEchoByWordCheckButton", &values.EnableEchoByWord},
 		{"enableEchoBySentenceCheckButton", &values.EnableEchoBySentence},
 		{"useCustomEchoVoiceCheckButton", &values.UseCustomEchoVoice},
-		{"useCustomEchoSpeechServerCheckButton", &values.UseCustomEchoSpeechServer},
 		{"useCustomEchoForKeyCheckButton", &values.UseCustomEchoForKey},
 		{"useCustomEchoForCharacterCheckButton", &values.UseCustomEchoForCharacter},
 		{"useCustomEchoForWordCheckButton", &values.UseCustomEchoForWord},
@@ -48,6 +47,10 @@ func echoChecks(values *Values) []struct {
 }
 
 func (session *uiSession) setEchoVoice(values Values) {
+	module := values.SpeechOutputModule
+	if values.UseCustomEchoSpeechServer {
+		module = values.EchoSpeechServer
+	}
 	session.echoModules = []string{""}
 	for module := range session.catalog {
 		if module != "" {
@@ -56,26 +59,21 @@ func (session *uiSession) setEchoVoice(values Values) {
 	}
 	sort.Strings(session.echoModules[1:])
 	selected := 0
-	if values.EchoSpeechServer != "" {
+	if module != "" {
 		selected = -1
-		for i, module := range session.echoModules {
-			if module == values.EchoSpeechServer {
+		for i, candidate := range session.echoModules {
+			if candidate == module {
 				selected = i
 			}
 		}
 		if selected < 0 {
 			selected = len(session.echoModules)
-			session.echoModules = append(session.echoModules, values.EchoSpeechServer)
+			session.echoModules = append(session.echoModules, module)
 		}
 	}
 	labels := append([]string(nil), session.echoModules...)
 	labels[0] = "Default"
 	comboItems("echoSpeechServers", labels, selected)
-	// The toggle state is installed by setValues before the next GTK iteration.
-	module := ""
-	if values.UseCustomEchoSpeechServer {
-		module = values.EchoSpeechServer
-	}
 	session.populateEchoFamilies(module, values.EchoVoice.Family)
 	for _, item := range []struct {
 		id       string
@@ -129,10 +127,7 @@ func (session *uiSession) selectedEchoModule() string {
 }
 
 func (session *uiSession) refreshEchoVoices() {
-	module := ""
-	if getCheck("useCustomEchoSpeechServerCheckButton") {
-		module = session.selectedEchoModule()
-	}
+	module := session.selectedEchoModule()
 	if module != session.activeEchoModule {
 		session.populateEchoFamilies(module, nil)
 	}

@@ -342,6 +342,9 @@ func (session *uiSession) get_speech_values(values *Values) error {
 	values.UppercaseVoice, values.HyperlinkVoice, values.SystemVoice = session.voiceDrafts[1], session.voiceDrafts[2], session.voiceDrafts[3]
 	values.VoiceType = []string{"default", "uppercase", "hyperlink", "system"}[session.activeVoiceType]
 	values.EchoVoice, values.EchoSpeechServer = session.getEchoVoice()
+	// The synthesizer dropdown now owns this choice directly. Retain the
+	// existing settings field so older profiles keep their meaning on load.
+	values.UseCustomEchoSpeechServer = true
 	values.SpeechServerFactory = "speechdispatcherfactory"
 	if session.activeSpeechSystem == 1 {
 		values.SpeechServerFactory = "hardwarefactory"

@@ -20,6 +20,27 @@ and custom echo voice settings, and Apply takes effect immediately. Existing
 configurations keep their previous enabled or disabled behavior. The new setting
 is `edit-fields-only` in the profile's `key-echo` table.
 
+Enable **Use custom echo voice** to choose the echo synthesizer, voice, rate,
+pitch and volume. The synthesizer starts with the main speech synthesizer unless
+a separate echo synthesizer was previously configured. No additional synthesizer
+checkbox is needed. Under **Use the custom voice for:**, choose **Key names**
+(such as Enter, Shift and arrows), **Typed characters**, **Words** or **Sentences**.
+These choices select the voice; the corresponding echo settings still control
+what is spoken. Turn off custom echo voice to use the main speech settings.
+
+Changing the custom echo synthesizer, person, rate, pitch or volume speaks the
+selected value using the echo voice and its draft settings, before Apply.
+Tab and Shift+Tab announce the field label in the main voice, followed by its
+current value in the echo voice. Other controls use the main voice.
+Apply saves the changes; Cancel restores the previous settings.
+
+For the combined reader, GTK and recorded-speech regression check, build a test
+binary and run `CTHULHU_BINARY=/path/to/test-binary CTHULHU_PREFS_ECHO_RUNTIME_ONLY=1 /usr/bin/python3 tests/native_preferences.py`.
+This uses private Xvfb, D-Bus and SSIP services. Live listening still needs a
+separate check: Tab and Shift+Tab across all five fields, change synthesizer
+and person with arrows and their popups, and confirm labels use the main voice
+while values finish in the selected echo voice.
+
 Native controls must expose editable accessibility metadata. This includes
 standard entries, text editors and editable browser controls. Read-only fields,
 password contents, buttons, menus and terminals do not enable this mode. Controls

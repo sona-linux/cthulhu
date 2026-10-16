@@ -18,6 +18,7 @@ import (
 
 	"git.stormux.org/storm/cthulhu/internal/atspi"
 	"git.stormux.org/storm/cthulhu/internal/config"
+	"git.stormux.org/storm/cthulhu/internal/preferences"
 	"git.stormux.org/storm/cthulhu/internal/remote"
 )
 
@@ -34,8 +35,9 @@ func test_echo_speaker(t *testing.T, wrapped bool) {
 		t.Fatal(err)
 	}
 	type utterance struct {
-		module, text string
-		rate, pitch  string
+		module, text  string
+		rate, pitch   string
+		volume, voice string
 	}
 	spoken := make(chan utterance, 10)
 	var handlers sync.WaitGroup
@@ -53,6 +55,8 @@ func test_echo_speaker(t *testing.T, wrapped bool) {
 				defer conn.Close()
 				reader := bufio.NewReader(conn)
 				module, rate, pitch := "", "", ""
+				volume, voice := "", ""
+				notifications := false
 				for {
 					line, err := reader.ReadString('\n')
 					if err != nil {
@@ -60,6 +64,11 @@ func test_echo_speaker(t *testing.T, wrapped bool) {
 					}
 					command := strings.TrimSpace(line)
 					response := "200 OK\r\n"
+					if command == "SET SELF NOTIFICATION ALL on" {
+						notifications = true
+					} else if command == "SET SELF NOTIFICATION ALL off" {
+						notifications = false
+					}
 					if strings.HasPrefix(command, "SET SELF OUTPUT_MODULE ") {
 						module = strings.TrimPrefix(command, "SET SELF OUTPUT_MODULE ")
 					}
@@ -69,6 +78,12 @@ func test_echo_speaker(t *testing.T, wrapped bool) {
 					if strings.HasPrefix(command, "SET SELF PITCH ") {
 						pitch = strings.TrimPrefix(command, "SET SELF PITCH ")
 					}
+					if strings.HasPrefix(command, "SET SELF VOLUME ") {
+						volume = strings.TrimPrefix(command, "SET SELF VOLUME ")
+					}
+					if strings.HasPrefix(command, "SET SELF SYNTHESIS_VOICE ") {
+						voice = strings.TrimPrefix(command, "SET SELF SYNTHESIS_VOICE ")
+					}
 					if command == "SET SELF OUTPUT_MODULE rejected" {
 						response = "400 Module unavailable\r\n"
 					}
@@ -76,7 +91,7 @@ func test_echo_speaker(t *testing.T, wrapped bool) {
 						response = fmt.Sprintf("245-%d\r\n245 OK\r\n", id)
 					}
 					if strings.HasPrefix(command, "CHAR ") {
-						spoken <- utterance{module, strings.TrimPrefix(command, "CHAR "), rate, pitch}
+						spoken <- utterance{module, strings.TrimPrefix(command, "CHAR "), rate, pitch, volume, voice}
 					}
 					if command == "SPEAK" {
 						var text strings.Builder
@@ -90,8 +105,11 @@ func test_echo_speaker(t *testing.T, wrapped bool) {
 							}
 							text.WriteString(strings.TrimSuffix(part, "\r\n"))
 						}
-						spoken <- utterance{module, text.String(), rate, pitch}
+						spoken <- utterance{module, text.String(), rate, pitch, volume, voice}
 						response = "230 OK\r\n200 QUEUED\r\n"
+						if notifications {
+							response += fmt.Sprintf("701-1\r\n701-%d\r\n701 BEGIN\r\n702-1\r\n702-%d\r\n702 END\r\n", id, id)
+						}
 					}
 					if _, err := conn.Write([]byte(response)); err != nil {
 						return
@@ -140,6 +158,47 @@ func test_echo_speaker(t *testing.T, wrapped bool) {
 		}
 	}
 	check(false, "", "")
+	check(true, "echo-module", "62")
+	// Preview unsaved echo selections through the real SSIP clients. Only the
+	// numeric request uses that endpoint; subsequent dialog speech stays main.
+	previewWorker := newPreferencesWorker(slog.New(slog.DiscardHandler), settings, speaker)
+	previewValues := preferences.FromSettings(settings)
+	previewRate, previewPitch, previewVolume := 70.0, 6.0, 10.0
+	previewValues.EchoSpeechServer = "preview-module"
+	previewValues.EchoVoice = config.Voice{Rate: &previewRate, AveragePitch: &previewPitch, Gain: &previewVolume,
+		Family: &config.VoiceFamily{Name: "Preview voice", Lang: "en"}}
+	previewSpeech := newSpeechWorker(slog.New(slog.DiscardHandler), speaker)
+	previewWorker.announceEchoPreview = func(label, value string) {
+		if err := previewSpeech.deliver(ctx, echo_preview_speech(label, value)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, test := range []struct{ slider, text string }{{"rate", "70.0"}, {"pitch", "6.0"}, {"volume", "10.0"}, {"synthesizer", "preview-module"}, {"person", "Preview voice (en)"}} {
+		if response := previewWorker.preview(ctx, preferences.Request{Values: previewValues, Preview: true, EchoPreview: test.slider, EchoPreviewFocus: true}); !response.Accepted {
+			t.Fatalf("echo preview rejected: %+v", response)
+		}
+		select {
+		case got := <-spoken:
+			if !strings.HasPrefix(got.text, "Key echo ") || got.module != "" || got.voice != "" {
+				t.Fatalf("echo focus label did not use the normal voice: %+v", got)
+			}
+		case <-ctx.Done():
+			t.Fatal("echo focus label missing")
+		}
+		select {
+		case got := <-spoken:
+			if got.text != test.text || got.module != "preview-module" || got.voice != "Preview voice" ||
+				got.rate != "42" || got.pitch != "30" || got.volume != "100" {
+				t.Fatalf("echo slider SSIP request = %+v", got)
+			}
+		case <-ctx.Done():
+			t.Fatal("echo slider SSIP request missing")
+		}
+		check(false, "", "")
+	}
+	if response := previewWorker.restorePreview(ctx); !response.Accepted {
+		t.Fatalf("restore echo preview: %+v", response)
+	}
 	check(true, "echo-module", "62")
 	checkCharacters := func(wantNormal string) {
 		t.Helper()
