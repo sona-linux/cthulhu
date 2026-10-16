@@ -139,6 +139,10 @@ func (state *eventLoopState) clearOwnedFocus(brailleOutput brailleFrameEnqueuer,
 // its navigation state independently so title announcements keep playing.
 func (state *eventLoopState) clearObjectFocus(brailleOutput brailleFrameEnqueuer, browser *browserModeController, objectReview *review.Worker) {
 	state.libreOfficeSelection = libreOfficeSelectionState{}
+	if calcSheet(state.current).Valid() {
+		state.lastTable = atspi.ObjectID{}
+		state.lastTableCell = atspi.ObjectID{}
+	}
 	state.selection = textSelection{}
 	state.documentSelection = textSelection{}
 	state.lastClipboardSequence = 0

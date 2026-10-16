@@ -29,6 +29,7 @@ type eventReviewHandler struct {
 	syncForeground func()
 	speak          func(atspi.Event, ...input.Intent)
 	wineReview     *wineReviewFocusController
+	calcHeaders    libreOfficeHeaderConfigurer
 }
 
 func (handler *eventReviewHandler) whereAmI() {

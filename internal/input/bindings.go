@@ -55,6 +55,14 @@ func CommandLabel(command Command) string {
 	switch command {
 	case PresentCellFormula:
 		return "Present the formula for the current cell"
+	case SetColumnHeadersRow:
+		return "Use the current row as Calc column headers"
+	case ClearColumnHeadersRow:
+		return "Clear Calc column headers"
+	case SetRowHeadersColumn:
+		return "Use the current column as Calc row headers"
+	case ClearRowHeadersColumn:
+		return "Clear Calc row headers"
 	case OCRObject:
 		return "Recognize object of interest"
 	case OCRWindow:
@@ -166,7 +174,7 @@ func BindingRows(layout KeyboardLayout, overrides []BindingOverride) []BindingRo
 			groups[command] = append(groups[command], FormatCommandChord(chord))
 		}
 		if scope == "global" {
-			for _, command := range []Command{PresentCellFormula, PresentDate, StickyFocusMode, StickyBrowseMode, PresentPreviousNotification, PresentNextNotification, OCRObject, OCRWindow, OCRDesktop, OCRClipboard} {
+			for _, command := range []Command{PresentCellFormula, SetColumnHeadersRow, ClearColumnHeadersRow, SetRowHeadersColumn, ClearRowHeadersColumn, PresentDate, StickyFocusMode, StickyBrowseMode, PresentPreviousNotification, PresentNextNotification, OCRObject, OCRWindow, OCRDesktop, OCRClipboard} {
 				if _, exists := groups[command]; !exists {
 					groups[command] = nil
 				}

@@ -56,6 +56,7 @@ func (adapter *Adapter) Start(ctx context.Context) error {
 			C.g_object_unref(C.gpointer(focus.source))
 		}
 		adapter.nativeFocus = nil
+		adapter.libreOfficeHeaders.reset()
 		for _, known := range adapter.documentWindows {
 			C.g_object_unref(C.gpointer(known.source))
 		}

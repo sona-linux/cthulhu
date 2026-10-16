@@ -27,9 +27,13 @@ one bounded snapshot for the focused sheet, keyed by its application bus and
 accessible sheet path and admitted only within the owned document window.
 It is retired on sheet/application focus changes and ordinary owned-focus
 reset, including destruction, foreground loss, and screen lock. There are no
-selection workers, timers, or retained native references. Future dynamic
-headers must be keyed by application bus, document, and sheet identity;
-focus loss must cancel output while preserving document header choices.
+selection workers, timers, or retained native references. Dynamic header
+choices live in the adapter's bounded, synchronized store of copied identities
+and coordinates. Commands update that store without provider queries; the
+native owner captures header text. Choices use application bus, document/view,
+window and the provider's sheet name. Calc recreates table objects on tab
+switches, so a table path cannot identify a sheet across those switches.
+Focus loss cancels output while preserving document header choices.
 Use the existing input machinery for additional Office commands.
 Application code must not bypass security/foreground gates or manage its own
 speech connection, key grabs, or background event loop.
@@ -128,11 +132,48 @@ References inspected: Orca commit `cd58a88ed` (2026-10-14),
   and [GTK selection bridge](https://github.com/LibreOffice/core/blob/libreoffice-26-2/vcl/unx/gtk3/a11y/atkselection.cxx)
   were also inspected for selection ordering, row-count cost, and count limits.
 
+## Dynamic headers slice
+
+- In **Preferences → Key Bindings**, assign shortcuts to “Use the current row
+  as Calc column headers,” “Use the current column as Calc row headers,” and
+  the corresponding clear commands. All four are available in both layouts
+  and Learn Mode, and are unbound by default. Orca's Cthulhu+Shift+C equivalent
+  conflicts with Cthulhu's existing clipboard command; it is preserved.
+  Semantic commands are `set-column-headers-row`, `set-row-headers-column`,
+  `clear-column-headers-row` and `clear-row-headers-column`.
+- Set column headers from any cell in the heading row, and row headers from
+  any cell in the label column. Each axis can be changed or cleared separately.
+  This follows Orca's shared `table_navigator.py` and `ax_utilities_table.py`,
+  rather than just its soffice script.
+- Automatic speech prefixes the row heading when the row changes and the
+  column heading when the column changes. A cell does not repeat itself as
+  its own heading. Blank headings add no label. Basic Where Am I includes both
+  headings; normal Braille includes both through its existing context path.
+  Only-displayed-text suppresses automatic speech metadata. Formula commands,
+  active-cell focus, selections and editor routing retain their existing paths.
+- Header text is read afresh with at most two direct cell lookups per snapshot,
+  bounded to the normal field limit. There is no row/sheet enumeration, polling,
+  worker or native reference retained by the header feature. Provider response
+  times still apply. Commands consume the accepted cell snapshot; a provider
+  mutation without a new event requires revisiting the cell.
+- Choices survive sheet/workbook switches and lock/unlock for this reader
+  session. They are separate per document/view and sheet; they are not saved to
+  the workbook or settings. A reader restart or document/window destruction
+  clears them. The store accepts up to 64 sheets; clearing both axes frees a slot.
+- Sheet names come from the verified provider's uncached `page-name` attribute,
+  preserving exact whitespace. Missing or oversized identity metadata disables
+  these commands. This metadata is exposed by LibreOffice's
+  [spreadsheet document provider](https://github.com/LibreOffice/core/blob/libreoffice-26-2/sc/source/ui/Accessibility/AccessibleDocument.cxx).
+  Tab-list child changes and tab-name events conservatively clear choices for
+  that document window. Reassign headers
+  after adding, removing or renaming sheets. This depends on provider events;
+  silent structural mutations cannot be detected. Tab selection alone preserves
+  choices. Merged headings and structural row/column edits remain unverified;
+  header choices are coordinates, not references that follow moved content.
+
 ## Next slices
 
-1. Dynamic row/column headers, sheet-scoped state, preferences and bindings.
-   Inspect current Orca's shared table navigator rather than copying only
-   the soffice directory. Spreadsheet full-row reading also needs a bounded,
+1. Spreadsheet full-row reading needs a bounded,
    explicitly defined extent; the generic setting is not full Calc support.
 2. Writer paragraph navigation, selection, Say All, spell-check presentation,
    and Braille panning. Compare each actual workflow with current Orca.
@@ -167,6 +208,12 @@ API, a 2097150-cell selection, and a partial-sheet selection above GTK's count
 limit. Formula commands during selection verify preservation of the active cell.
 The native listener tests check the desktop formula shortcut before key release;
 the Calc harness sends semantic requests through the production event loop.
+Dynamic-header checks exercise both axes, automatic axis-change speech,
+Where Am I, complete Braille context, heading edits, independent clearing,
+sheet round trips, and a second workbook with matching sheet names. Returning
+to the original workbook is a separate pending acceptance check below.
+Header command bindings are checked through
+the shared binding resolver in both layouts.
 No active reader is replaced and no normal Office profile is changed.
 
 These automated checks do not establish audible speech, physical input, or
@@ -194,7 +241,20 @@ physical Braille. Before submission, review the diff and test a rebuilt binary:
    for large ones. Enable Braille flash messages and verify selection messages
    restore the cell display. Enable only-displayed-text and verify selection
    chatter is omitted. Repeat on another sheet and in a second workbook.
-7. Repeat ordinary GTK table movement/multiselection, browser typing and table
+7. Assign the four header commands in Key Bindings. In a workbook with headings
+   across row 1 and labels down column A, set both axes. Move horizontally and
+   vertically; listen for the changed axis's heading, value and coordinate.
+   Use Where Am I to hear both headings. Try a blank heading and a formula
+   heading, edit a heading and revisit a data cell, then clear each axis
+   separately. Check complete Braille context and that command flashes restore
+   the updated cell frame. Verify assignment/persistence of shortcuts after
+   reopening preferences; header choices themselves last only for this session.
+   Switch sheets, switch to a second workbook with the same sheet names, leave
+   Calc and return, and lock/unlock. Check independent choices and resumed
+   headings. Add, remove and rename a disposable sheet; reassign headers after
+   the conservative reset. Test structural row/column edits and merged headings
+   separately; these cases have no acceptance claim yet.
+8. Repeat ordinary GTK table movement/multiselection, browser typing and table
    reading, and Steam navigation. Check lock/unlock and stale/background events.
 
 Human review and testing remain required by `CONTRIBUTING.md`. Passing this
@@ -231,6 +291,18 @@ race tests passed with
 The whole-row/column contraction event gaps described above were independently
 observed without the reader. Audible output, physical input/Braille, and
 independent-workbook acceptance remain pending.
+
+Dynamic-header verification passed focused race checks, the full affected-package
+race run in a private D-Bus session, vet/build, parity-ledger validation and
+ordinary GTK table/multiselection checks. Recorded Calc checks cover both axes,
+heading edits, independent clearing, sheet round trips and isolation in a second
+workbook with identical sheet names. A synthetic return to the original workbook
+produced stale/timed-out accessibility objects after window activation, even
+with Ctrl+F6 and explicit window raising. Its cause was not established, and
+baseline behavior was not compared. This is not evidence of working workbook
+return; verify that workflow separately. Tab rename/add/remove event delivery,
+physical speech, physical input/Braille and independent real-workbook acceptance
+remain pending.
 
 ## Calc startup focus diagnosis
 

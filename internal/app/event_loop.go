@@ -217,6 +217,7 @@ func processEventsWithAttributes(
 		focusGate: focusGate, syncForeground: syncForeground, speak: speak,
 		wineReview: wineReview,
 	}
+	reviewHandler.calcHeaders, _ = adapter.(libreOfficeHeaderConfigurer)
 	eventHandler := accessibilityEventHandler{
 		state: &state, titles: titles, logger: logger, speech: speech, adapter: adapter,
 		objectReview: objectReview, browser: browser, inputSource: inputSource,
@@ -317,9 +318,12 @@ func processEventsWithAttributes(
 			event, _ := state.pending.terminalDeletion.take()
 			speak(event)
 		case command := <-reviewRequests:
-			if command == input.PresentCellFormula {
+			switch command {
+			case input.PresentCellFormula:
 				reviewHandler.presentCellFormula()
-			} else {
+			case input.SetColumnHeadersRow, input.ClearColumnHeadersRow, input.SetRowHeadersColumn, input.ClearRowHeadersColumn:
+				reviewHandler.configureCalcHeader(command)
+			default:
 				reviewHandler.whereAmI()
 			}
 		case <-attributeRequests:

@@ -302,6 +302,7 @@ func (adapter *Adapter) enrichNativeWindowEvent(event *C.AtspiEvent, target *C.A
 	}
 	if !focusEvent.ForegroundMismatch {
 		captureLibreOfficeContext(target, &snapshot)
+		adapter.captureLibreOfficeHeaders(target, &snapshot, focusEvent.Window)
 		if eventType == SelectionChangedEvent && snapshot.Role == "table" &&
 			snapshot.LibreOffice != nil && snapshot.LibreOffice.InSpreadsheet {
 			snapshot.LibreOffice.Selection = captureLibreOfficeSelection(target)
@@ -383,15 +384,20 @@ func cthulhuAtspiEventCallback(event *C.AtspiEvent, userData unsafe.Pointer) {
 		return
 	}
 	secureEpoch := adapter.secureEpoch.Load()
+	// Retire copied header identities even while locked. Tab lifecycle only
+	// checks roles; it never captures text or presents output.
+	nativeEventType := C.GoString(C.cthulhu_event_type(event))
+	eventType := canonicalTextChangeEventType(nativeEventType)
+	originID := nativeObjectID(event.source)
+	if eventType != DefunctStateEvent || C.cthulhu_event_detail1(event) != 0 {
+		adapter.retireLibreOfficeHeaders(event.source, eventType, originID)
+	}
 	if adapter.secure.Load() {
 		return
 	}
 
 	adapter.applySecureReset()
 	adapter.refreshForeground()
-	nativeEventType := C.GoString(C.cthulhu_event_type(event))
-	eventType := canonicalTextChangeEventType(nativeEventType)
-	originID := nativeObjectID(event.source)
 	if eventType == DefunctStateEvent && C.cthulhu_event_detail1(event) != 0 {
 		adapter.forgetDocumentWindow(originID)
 	} else if eventType == WindowDestroyedEvent {

@@ -107,6 +107,7 @@ var eventTypes = []string{
 }
 
 type Adapter struct {
+	libreOfficeHeaders   libreOfficeHeaderStore // copied choices shared with the event loop
 	applicationProcesses map[string]string      // GLib owner; bounded provider identity cache
 	webNotificationRoots map[ObjectID]bool      // copied identities only; no native references
 	foregroundReader     *xorg.ForegroundReader // GLib thread only

@@ -110,6 +110,24 @@ func captureLibreOfficeContext(source *C.AtspiAccessible, snapshot *Snapshot) {
 		}
 		if role == C.ATSPI_ROLE_DOCUMENT_SPREADSHEET {
 			context.InSpreadsheet = true
+			context.Document = nativeObjectID(current)
+			if snapshot.Role == "table cell" {
+				// The document/view survives sheet switches; its table does not.
+				// Read the provider's uncached page-name, never a localized title.
+				C.atspi_accessible_clear_cache_single(current)
+				attributes := C.atspi_accessible_get_attributes(current, nil)
+				if attributes != nil {
+					key := C.CString("page-name")
+					// Identity must preserve whitespace: distinct sheet names
+					// must not collapse onto the same key. Reject oversized names.
+					context.SheetName = C.GoString((*C.gchar)(C.g_hash_table_lookup(attributes, C.gconstpointer(key))))
+					if len(context.SheetName) > maxSnapshotFieldLength {
+						context.SheetName = ""
+					}
+					C.free(unsafe.Pointer(key))
+					C.g_hash_table_unref(attributes)
+				}
+			}
 			C.g_object_unref(C.gpointer(current))
 			current = nil
 			break

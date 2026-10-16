@@ -65,7 +65,7 @@ func (presenter *eventPresenter) speak(event atspi.Event, capturedIntent ...inpu
 	if table.skip {
 		return
 	}
-	spoken := presentation.EventSpeechWithOptions(event, table.options)
+	spoken := presentation.EventSpeechWithOptions(state.calcHeaderSpeechEvent(event), table.options)
 	spoken, appendTableFocus := state.decorateGUITable(event, spoken, table)
 	text := spoken.Text
 	prompt := newPromptPresentation(state, event)

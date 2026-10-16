@@ -21,6 +21,8 @@ type LibreOfficeContext struct {
 	CellText         string
 	Coordinates      string
 	Formula          string
+	Document         ObjectID
+	SheetName        string // provider's page-name; table objects are recreated on tab switches
 	Selection        *LibreOfficeSelection
 }
 

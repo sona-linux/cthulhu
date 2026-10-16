@@ -134,6 +134,33 @@ func TestCellFormulaBindingAndLaptopOverride(t *testing.T) {
 	}
 }
 
+func TestCalcHeaderCommandsCanBeBoundInBothLayouts(t *testing.T) {
+	commands := []Command{SetColumnHeadersRow, ClearColumnHeadersRow, SetRowHeadersColumn, ClearRowHeadersColumn}
+	keys := []string{"Cthulhu+Ctrl+Shift+r", "Cthulhu+Ctrl+Alt+r", "Cthulhu+Ctrl+Shift+c", "Cthulhu+Ctrl+Alt+c"}
+	for _, layout := range []KeyboardLayout{DesktopKeyboardLayout, LaptopKeyboardLayout} {
+		var overrides []BindingOverride
+		for index, command := range commands {
+			overrides = append(overrides, BindingOverride{Layout: layout, Scope: "global", Command: command, Keys: []string{keys[index]}})
+		}
+		if err := ValidateBindingOverrides(overrides); err != nil {
+			t.Fatal(err)
+		}
+		bindings, err := ResolveCommandBindings(layout, false, overrides)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for index, command := range commands {
+			chord, _ := ParseCommandChord(keys[index])
+			if bindings[chord] != command {
+				t.Fatalf("layout %v: %s did not bind", layout, command)
+			}
+		}
+		if got := bindings[CommandChord{Symbol: 'c', Modifiers: 1, CthulhuModifier: true}]; got != PresentClipboard {
+			t.Fatalf("header commands displaced clipboard: %s", got)
+		}
+	}
+}
+
 func TestCharacterAttributesShortcutInBothLayouts(t *testing.T) {
 	for _, layout := range []KeyboardLayout{DesktopKeyboardLayout, LaptopKeyboardLayout} {
 		bindings := DefaultCommandBindings(layout)

@@ -228,11 +228,13 @@ func (worker commandRuntime) run(ctx context.Context) error {
 				if onNotificationList != nil {
 					onNotificationList()
 				}
-			case input.WhereAmI, input.PresentCellFormula:
+			case input.WhereAmI, input.PresentCellFormula, input.SetColumnHeadersRow, input.ClearColumnHeadersRow, input.SetRowHeadersColumn, input.ClearRowHeadersColumn:
 				if command == input.WhereAmI {
 					logger.Info("where am I command received")
-				} else {
+				} else if command == input.PresentCellFormula {
 					logger.Info("cell formula command received")
+				} else {
+					logger.Info("Calc header command received", "command", command)
 				}
 				select {
 				case reviewRequests <- command:

@@ -34,7 +34,7 @@ func TestNativeLibreOfficeCalc(t *testing.T) {
 	if window == "" {
 		t.Fatal("Calc window missing")
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), 35*time.Second)
+	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
 	defer cancel()
 	adapter := atspi.New()
 	if err := adapter.Start(ctx); err != nil {
@@ -246,4 +246,96 @@ func TestNativeLibreOfficeCalc(t *testing.T) {
 	waitSpeech("2097150 cells selected.")
 	press("Right")
 	waitSpeech("Selection cleared.")
+	// Dynamic headers are real provider cell reads, isolated per sheet.
+	press("ctrl+Page_Up", "ctrl+Home")
+	waitSpeech("Alpha, A1")
+	commands <- input.SetColumnHeadersRow
+	waitSpeech("Row 1 set as column headers.")
+	commands <- input.SetRowHeadersColumn
+	waitSpeech("Column A set as row headers.")
+	press("Right")
+	waitSpeech("42, B1")
+	press("Down")
+	waitSpeech("y row header, Beta, B2")
+	waitFrame("y 42 Beta B2")
+	commands <- input.WhereAmI
+	waitSpeech("y row header, 42 column header, Beta, B2")
+	press("Right")
+	waitSpeech("43 column header, blank, C2")
+	press("Down")
+	waitSpeech("blank, C3")
+	press("Up")
+	waitSpeech("y row header, blank, C2")
+	press("ctrl+Page_Down", "ctrl+Home")
+	waitSpeech("Gamma, A1")
+	commands <- input.SetColumnHeadersRow
+	waitSpeech("Row 1 set as column headers.")
+	press("Down")
+	waitSpeech("blank, A2") // Same column: only Where Am I repeats its header.
+	commands <- input.WhereAmI
+	waitSpeech("Gamma column header, blank, A2")
+	press("ctrl+Page_Up", "ctrl+Home", "Right", "Down")
+	waitSpeech("y row header, Beta, B2")
+	// A heading edit is visible on the next cell snapshot, without a cache.
+	press("Up", "8", "Return")
+	waitSpeech("y row header, Beta, B2")
+	waitFrame("y 8 Beta B2")
+	commands <- input.WhereAmI
+	waitSpeech("y row header, 8 column header, Beta, B2")
+	commands <- input.ClearColumnHeadersRow
+	waitSpeech("Column headers cleared.")
+	commands <- input.WhereAmI
+	waitSpeech("y row header, Beta, B2")
+	commands <- input.ClearRowHeadersColumn
+	waitSpeech("Row headers cleared.")
+	commands <- input.WhereAmI
+	waitSpeech("Beta, B2")
+	press("Up", "Down")
+	waitSpeech("Beta, B2")
+	press("ctrl+Page_Down", "ctrl+Home", "Down")
+	waitSpeech("blank, A2")
+	commands <- input.WhereAmI
+	waitSpeech("Gamma column header, blank, A2")
+	// A second workbook in the same provider bus must not inherit choices.
+	profile, document := os.Getenv("CTHULHU_CALC_PROFILE"), os.Getenv("CTHULHU_CALC_SECOND_DOCUMENT")
+	if profile == "" || document == "" {
+		t.Fatal("private second-workbook fixture missing")
+	}
+	if output, err := exec.CommandContext(ctx, "libreoffice", "-env:UserInstallation="+profile, "--calc", document).CombinedOutput(); err != nil {
+		t.Fatalf("open second private workbook: %v: %s", err, output)
+	}
+	secondWindow := ""
+	deadline := time.Now().Add(5 * time.Second)
+	for secondWindow == "" && time.Now().Before(deadline) {
+		output, _ := exec.CommandContext(ctx, "xdotool", "search", "--onlyvisible", "--class", "libreoffice-calc").Output()
+		for _, candidate := range strings.Fields(string(output)) {
+			if candidate != window {
+				secondWindow = candidate
+			}
+		}
+		if secondWindow == "" {
+			time.Sleep(20 * time.Millisecond)
+		}
+	}
+	if secondWindow == "" {
+		t.Fatal("second private workbook window missing")
+	}
+	// A virtual display without a window manager does not focus new windows.
+	if err := exec.CommandContext(ctx, "xdotool", "windowfocus", secondWindow).Run(); err != nil {
+		t.Fatal(err)
+	}
+	press("ctrl+F6", "ctrl+Page_Down", "ctrl+Home", "Down")
+	waitSpeech("blank, A2")
+	commands <- input.WhereAmI
+	waitSpeech("blank, A2")
+	press("Up", "d", "Return")
+	waitSpeech("blank, A2")
+	press("Up")
+	waitSpeech("d, A1")
+	commands <- input.SetColumnHeadersRow
+	waitSpeech("Row 1 set as column headers.")
+	press("Down")
+	waitSpeech("blank, A2")
+	commands <- input.WhereAmI
+	waitSpeech("d column header, blank, A2")
 }
