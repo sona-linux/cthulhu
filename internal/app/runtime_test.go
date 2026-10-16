@@ -174,13 +174,19 @@ func TestRunReachesSoundStopAfterEarlierServiceStopError(t *testing.T) {
 	}
 	sounds := &recordingSound{started: make(chan struct{})}
 	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
 	completed := make(chan error, 1)
+	// Sound starts first; cancellation there races later service startup.
+	// The startup callback runs only once the complete runtime is ready.
+	runtimeStarted := make(chan struct{})
 
 	go func() {
 		completed <- Run(ctx, Options{
-			Logger:   slog.New(slog.DiscardHandler),
-			Settings: &settings,
-			newSound: func() soundService { return sounds },
+			Logger:          slog.New(slog.DiscardHandler),
+			Settings:        &settings,
+			OpenPreferences: true,
+			onPreferences:   func() { close(runtimeStarted) },
+			newSound:        func() soundService { return sounds },
 			newCommands: func() commandListener {
 				return silentCommands{}
 			},
@@ -190,9 +196,9 @@ func TestRunReachesSoundStopAfterEarlierServiceStopError(t *testing.T) {
 	}()
 
 	select {
-	case <-sounds.started:
+	case <-runtimeStarted:
 	case <-time.After(time.Second):
-		t.Fatal("sound service did not start")
+		t.Fatal("runtime did not finish startup")
 	}
 	cancel()
 	select {
@@ -217,13 +223,17 @@ func TestRunReportsSoundStopError(t *testing.T) {
 	soundError := errors.New("stop cue failed")
 	sounds := &recordingSound{started: make(chan struct{}), stopError: soundError}
 	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
 	completed := make(chan error, 1)
+	runtimeStarted := make(chan struct{})
 
 	go func() {
 		completed <- Run(ctx, Options{
-			Logger:   slog.New(slog.DiscardHandler),
-			Settings: &settings,
-			newSound: func() soundService { return sounds },
+			Logger:          slog.New(slog.DiscardHandler),
+			Settings:        &settings,
+			OpenPreferences: true,
+			onPreferences:   func() { close(runtimeStarted) },
+			newSound:        func() soundService { return sounds },
 			newCommands: func() commandListener {
 				return silentCommands{}
 			},
@@ -235,9 +245,9 @@ func TestRunReportsSoundStopError(t *testing.T) {
 	}()
 
 	select {
-	case <-sounds.started:
+	case <-runtimeStarted:
 	case <-time.After(time.Second):
-		t.Fatal("sound service did not start")
+		t.Fatal("runtime did not finish startup")
 	}
 	cancel()
 	select {

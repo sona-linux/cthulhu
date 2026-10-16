@@ -11,14 +11,18 @@ import "C"
 
 import "unsafe"
 
-// libreOfficeFocusTarget resolves a Calc editor's direct text children and
-// preserves the sheet source for selection events. F2 focuses its temporary
-// panel; the paragraph can appear later, on typing.
+// libreOfficeFocusTarget keeps Office frame activation separate from document
+// focus, resolves a Calc editor's direct text children, and preserves the sheet
+// source for selection events. F2 focuses its temporary panel; the paragraph
+// can appear later, on typing.
 // The callback owns and releases the returned reference. No sheet is walked.
 func (adapter *Adapter) libreOfficeFocusTarget(event *C.AtspiEvent, eventType string) *C.AtspiAccessible {
-	if eventType != FocusEvent && eventType != FocusedStateEvent && eventType != SelectionChangedEvent ||
+	if eventType != FocusEvent && eventType != FocusedStateEvent && eventType != SelectionChangedEvent && eventType != WindowActivatedEvent ||
 		!IsLibreOfficeProcess(adapter.applicationProcess(event.source)) {
 		return nil
+	}
+	if eventType == WindowActivatedEvent {
+		return adapter.libreOfficeFrameTarget(event.source)
 	}
 	role := C.atspi_accessible_get_role(event.source, nil)
 	if eventType == SelectionChangedEvent {
@@ -77,6 +81,18 @@ func (adapter *Adapter) libreOfficeFocusTarget(event *C.AtspiEvent, eventType st
 		C.g_object_unref(C.gpointer(child))
 	}
 	return nil
+}
+
+// Both real activation events and X11 foreground recovery must avoid searching
+// Calc's previous view while it rebuilds controls on workbook return. Own the
+// frame and let the following cell/editor events establish document focus.
+// Dialogs retain ordinary focused-control resolution. The caller owns the ref.
+func (adapter *Adapter) libreOfficeFrameTarget(source *C.AtspiAccessible) *C.AtspiAccessible {
+	if !IsLibreOfficeProcess(adapter.applicationProcess(source)) ||
+		C.atspi_accessible_get_role(source, nil) != C.ATSPI_ROLE_FRAME {
+		return nil
+	}
+	return (*C.AtspiAccessible)(C.g_object_ref(C.gpointer(source)))
 }
 
 func captureLibreOfficeContext(source *C.AtspiAccessible, snapshot *Snapshot) {

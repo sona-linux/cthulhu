@@ -47,6 +47,12 @@ reorganizing unrelated reader code or building a speculative plugin framework.
 
 - Calc active-cell events establish logical focus, including after editing
   and when the sheet changes.
+- LibreOffice frame activation and X11 foreground recovery establish window
+  ownership without the generic focused-descendant search. Calc's following
+  cell/editor events establish document focus. Searching the previous view
+  during workbook activation caused stale-object queries and timeouts on return;
+  leaving activation on the frame avoids that work. Dialogs retain normal
+  focused-control resolution.
 - Cell contents and addresses are separate. Normal speech gives the value,
   then the address; an empty value gives “blank.” Only-displayed-text mode
   omits the address and the synthetic blank label.
@@ -185,17 +191,21 @@ checks. These slices do not establish complete Office support.
 ## Verification
 
 ```sh
-GOCACHE=/tmp/cthulhu-go-cache go test -race ./internal/atspi ./internal/app ./internal/presentation ./internal/input ./internal/platform/xorg -count=1
+dbus-run-session -- env GOCACHE=/tmp/cthulhu-go-cache go test -race ./... -count=1
+dbus-run-session -- env GOCACHE=/tmp/cthulhu-go-cache go test -tags brlapi ./... -count=1
+python3 tests/check_speech.py
 /usr/bin/python3 tests/native_libreoffice.py
 python3 tests/native_atspi.py --table-only
 GOCACHE=/tmp/cthulhu-go-cache go build -o /tmp/cthulhu-libreoffice ./cmd/cthulhu
 GOCACHE=/tmp/cthulhu-go-cache go test -c -o /tmp/cthulhu-libreoffice-xorg.test ./internal/platform/xorg
-CTHULHU_BINARY=/tmp/cthulhu-libreoffice python3 tests/native_x11.py
+CTHULHU_BINARY=/tmp/cthulhu-libreoffice CTHULHU_XRECORD_TEST=/tmp/cthulhu-libreoffice-xorg.test python3 tests/native_x11.py
 xvfb-run -a env CTHULHU_NATIVE_X11=1 /tmp/cthulhu-libreoffice-xorg.test -test.run '^TestNativeDispatchBeforeRelease$' -test.v
 ```
 
-The Calc harness launches installed LibreOffice with a disposable profile,
-document, virtual X11 display, and private session/accessibility buses.
+The Calc harness requires i3 as well as LibreOffice, Xvfb, xdotool, xprop,
+the Python AT-SPI bindings and the normal native build dependencies. It launches
+installed LibreOffice with a disposable profile, document, private i3 window
+manager, virtual X11 display, and private session/accessibility buses.
 It exercises the production native adapter and event loop; recorded speech
 and Braille are asserted for cell movement and blanks, F2 typing, Escape
 cancellation, Enter commit, caret movement inside an existing numeric cell,
@@ -210,8 +220,11 @@ The native listener tests check the desktop formula shortcut before key release;
 the Calc harness sends semantic requests through the production event loop.
 Dynamic-header checks exercise both axes, automatic axis-change speech,
 Where Am I, complete Braille context, heading edits, independent clearing,
-sheet round trips, and a second workbook with matching sheet names. Returning
-to the original workbook is a separate pending acceptance check below.
+sheet round trips, and both return directions between workbooks with matching
+sheet names and different headings, using normal navigation without Ctrl+F6
+recovery. Recorded speech, Where Am I and Braille must retain each workbook's
+own headings. Find and Replace typing and
+cancellation check the ordinary focused-control path and return to the sheet.
 Header command bindings are checked through
 the shared binding resolver in both layouts.
 No active reader is replaced and no normal Office profile is changed.
@@ -260,49 +273,31 @@ physical Braille. Before submission, review the diff and test a rebuilt binary:
 Human review and testing remain required by `CONTRIBUTING.md`. Passing this
 fixture alone is not sufficient for submission or live accessibility acceptance.
 
-Initial verification against LibreOffice 26.2.6.3 passed the Calc harness,
-affected-package race tests, vet/build, GTK table/multiselection checks, and
-Xorg input checks. Browser tab and table checks also passed. Browser editing
-failed on an extra title announcement both here and on untouched commit
-`8e76d23`. Browser modes initially failed to focus a heading after reload,
-then passed on the baseline and on a rerun here; the cause of that first
-failure was not established. Physical acceptance remains pending.
+The tightening pass against LibreOffice 26.2.6.3 verifies the existing cell,
+editor, formula, selection and dynamic-header slices and adds workbook return
+coverage. Returning to the original workbook previously reproduced stale-object
+timeouts through the production adapter. Keeping LibreOffice frame activation
+out of the generic descendant search makes the recorded return checks pass;
+header choices remain independent in both workbooks. Foreground recovery uses
+the same policy, preventing raw sheet-state chatter before the first cell event.
+The virtual-display driver uses window-manager activation and waits for the
+heading cell before editing it.
 
-Formula-slice verification passed the isolated real Calc harness, focused
-race tests, vet/build, ordinary GTK table/multiselection checks, and the rebuilt
-reader's Xorg smoke test. A separate private X11 listener test verified the
-formula shortcut with both release orders. The broader app race run exposed
-`TestRunReachesSoundStopAfterEarlierServiceStopError`: it can cancel during
-startup and receive `context canceled` instead of its expected shutdown error.
-The same failure reproduced on unchanged commit `e0c8c61` with
-`GOMAXPROCS=8 go test -race ./internal/app -run '^TestRunReachesSoundStopAfterEarlierServiceStopError$' -count=100`.
-The remaining app race tests passed with that one test excluded.
-The broader native listener suite also has an existing C helper link failure
-for missing xkbcommon symbols; the formula shortcut was tested directly using
-the command above. Audible formula speech, physical input/Braille, and real
-workbook acceptance remain pending.
+Full default, race and BrlAPI-tagged Go suites, the speech regression gate,
+vet/build, parity-ledger validation, ordinary GTK table/multiselection checks,
+and the isolated X11 reader/listener harness pass. The former shutdown test
+failure is fixed by waiting for completed runtime startup before cancellation.
+A process-cleanup assertion also now accepts ESRCH when a killed task disappears
+during a procfs read. Neither correction skips the underlying shutdown checks.
+The earlier native probe linker failure no longer reproduces with the current
+listener harness.
 
-Selection-slice verification passed the isolated real Calc harness (including
-disjoint and capped selections), focused race tests, vet/build, parity-ledger
-validation, and ordinary GTK table/multiselection checks. The full affected-package
-race run again hit the startup timing test above; all remaining affected-package
-race tests passed with
-`go test -race ./internal/atspi ./internal/app ./internal/presentation -skip '^TestRunReachesSoundStopAfterEarlierServiceStopError$' -count=1`.
-The whole-row/column contraction event gaps described above were independently
-observed without the reader. Audible output, physical input/Braille, and
-independent-workbook acceptance remain pending.
-
-Dynamic-header verification passed focused race checks, the full affected-package
-race run in a private D-Bus session, vet/build, parity-ledger validation and
-ordinary GTK table/multiselection checks. Recorded Calc checks cover both axes,
-heading edits, independent clearing, sheet round trips and isolation in a second
-workbook with identical sheet names. A synthetic return to the original workbook
-produced stale/timed-out accessibility objects after window activation, even
-with Ctrl+F6 and explicit window raising. Its cause was not established, and
-baseline behavior was not compared. This is not evidence of working workbook
-return; verify that workflow separately. Tab rename/add/remove event delivery,
-physical speech, physical input/Braille and independent real-workbook acceptance
-remain pending.
+These results establish recorded private-session behavior. Audible output,
+physical input/Braille, normal-profile workbook return, tab rename/add/remove
+event delivery, merged/structurally edited headings, large-sheet responsiveness
+and independent real-workbook acceptance still need their own checks. Earlier
+browser checks recorded an editing-title failure and one non-reproducible mode
+failure; this pass does not establish current live browser acceptance.
 
 ## Calc startup focus diagnosis
 
@@ -323,9 +318,11 @@ LibreOffice documents this shortcut in its
 Automatic focus stealing would interfere with intentional toolbar use and
 is not part of the reader's handling.
 
-The native Calc test focuses its window once and uses ordinary key sequences
-afterward. It also checks F6 followed by Ctrl+F6 and resumed cell speech/Braille.
-Its fresh-profile virtual display does not cover this normal-profile startup
+The native Calc test activates its initial window, establishes document focus
+with F6 followed by Ctrl+F6, and uses ordinary key sequences within each document.
+Explicit window-manager activation switches workbooks and focuses the dialog.
+It also checks later F6/Ctrl+F6 recovery and resumed cell speech/Braille.
+Its fresh-profile private i3 display does not cover this normal-profile startup
 failure. The same production test also passed under private i3 with the copied
 normal profile after Ctrl+F6 recovery, asserting recorded cell speech and
 Braille along with editing and sheet switching. Verify startup and recovery

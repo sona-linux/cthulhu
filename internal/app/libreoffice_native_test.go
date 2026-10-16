@@ -130,12 +130,16 @@ func TestNativeLibreOfficeCalc(t *testing.T) {
 			}
 		}
 	}
+	activate := func(window string) {
+		t.Helper()
+		if err := exec.CommandContext(ctx, "xdotool", "windowactivate", "--sync", window).Run(); err != nil {
+			t.Fatal(err)
+		}
+	}
 	// Focus once. Refocusing before every key sequence can hide failures
 	// to retain or recover Calc's document focus during normal keyboard use.
-	if err := exec.CommandContext(ctx, "xdotool", "windowfocus", window).Run(); err != nil {
-		t.Fatal(err)
-	}
-	press("Escape", "ctrl+Home", "Right")
+	activate(window)
+	press("Escape", "F6", "ctrl+F6", "ctrl+Home", "Right")
 	waitSpeech("42, B1")
 	waitFrame("42 B1")
 	press("Down")
@@ -277,7 +281,9 @@ func TestNativeLibreOfficeCalc(t *testing.T) {
 	press("ctrl+Page_Up", "ctrl+Home", "Right", "Down")
 	waitSpeech("y row header, Beta, B2")
 	// A heading edit is visible on the next cell snapshot, without a cache.
-	press("Up", "8", "Return")
+	press("Up")
+	waitSpeech("Alpha row header, 42, B1")
+	press("8", "Return")
 	waitSpeech("y row header, Beta, B2")
 	waitFrame("y 8 Beta B2")
 	commands <- input.WhereAmI
@@ -320,10 +326,7 @@ func TestNativeLibreOfficeCalc(t *testing.T) {
 	if secondWindow == "" {
 		t.Fatal("second private workbook window missing")
 	}
-	// A virtual display without a window manager does not focus new windows.
-	if err := exec.CommandContext(ctx, "xdotool", "windowfocus", secondWindow).Run(); err != nil {
-		t.Fatal(err)
-	}
+	activate(secondWindow)
 	press("ctrl+F6", "ctrl+Page_Down", "ctrl+Home", "Down")
 	waitSpeech("blank, A2")
 	commands <- input.WhereAmI
@@ -335,6 +338,57 @@ func TestNativeLibreOfficeCalc(t *testing.T) {
 	commands <- input.SetColumnHeadersRow
 	waitSpeech("Row 1 set as column headers.")
 	press("Down")
+	waitSpeech("blank, A2")
+	commands <- input.WhereAmI
+	waitSpeech("d column header, blank, A2")
+	// Return to the first workbook, then back again: identical sheet names
+	// must retain independent choices and fresh cells in both directions.
+	// Use normal navigation here, without the Ctrl+F6 recovery shortcut.
+	activate(window)
+	press("ctrl+Home", "Down")
+	waitSpeech("blank, A2")
+	commands <- input.WhereAmI
+	waitSpeech("Gamma column header, blank, A2")
+	waitFrame("Gamma A2")
+	activate(secondWindow)
+	press("ctrl+Home", "Down")
+	waitSpeech("blank, A2")
+	commands <- input.WhereAmI
+	waitSpeech("d column header, blank, A2")
+	waitFrame("d A2")
+	// Dialog activation still resolves its focused control. Cancelling it
+	// must leave the document navigable with the same header choices.
+	press("ctrl+h")
+	dialogWindow := ""
+	deadline = time.Now().Add(5 * time.Second)
+	for dialogWindow == "" && time.Now().Before(deadline) {
+		output, _ := exec.CommandContext(ctx, "xdotool", "search", "--onlyvisible", "--name", "^Find and Replace$").Output()
+		if candidates := strings.Fields(string(output)); len(candidates) == 1 {
+			dialogWindow = candidates[0]
+		} else {
+			time.Sleep(20 * time.Millisecond)
+		}
+	}
+	if dialogWindow == "" {
+		t.Fatal("private Find and Replace dialog window missing")
+	}
+	activate(dialogWindow)
+	press("x")
+	waitSpeech("x")
+	press("Escape")
+	deadline = time.Now().Add(5 * time.Second)
+	for {
+		output, _ := exec.CommandContext(ctx, "xdotool", "search", "--onlyvisible", "--name", "^Find and Replace$").Output()
+		if len(strings.Fields(string(output))) == 0 {
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatal("private Find and Replace dialog did not close")
+		}
+		time.Sleep(20 * time.Millisecond)
+	}
+	activate(secondWindow)
+	press("ctrl+F6", "ctrl+Home", "Down")
 	waitSpeech("blank, A2")
 	commands <- input.WhereAmI
 	waitSpeech("d column header, blank, A2")

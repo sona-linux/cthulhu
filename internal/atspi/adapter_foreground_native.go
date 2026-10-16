@@ -184,7 +184,11 @@ func (adapter *Adapter) recoverForeground() {
 				continue
 			}
 			if state.Epoch == adapter.Foreground().Epoch && adapter.matchesForeground(window, nativeObjectID(window)) {
-				target := C.cthulhu_focused_descendant(window)
+				target := adapter.libreOfficeFrameTarget(window)
+				officeFrame := target != nil
+				if target == nil {
+					target = C.cthulhu_focused_descendant(window)
+				}
 				if target == nil {
 					target = (*C.AtspiAccessible)(C.g_object_ref(C.gpointer(window)))
 				}
@@ -202,6 +206,9 @@ func (adapter *Adapter) recoverForeground() {
 					target = child
 				}
 				snapshot := snapshotFromNativeWithCaret(target, true, false, false, adapter.captureSound.Load(), adapter.captureTextAttributes.Load())
+				if officeFrame {
+					snapshot.ApplicationProcess = adapter.applicationProcess(target)
+				}
 				event := NewEvent(WindowActivatedEvent, snapshot)
 				event.Window = nativeObjectID(window)
 				name := C.atspi_accessible_get_name(window, nil)
