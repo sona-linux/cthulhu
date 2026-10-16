@@ -26,6 +26,9 @@ func TestTentacleReaderPeer(t *testing.T) {
 	}
 	marker := os.Args[len(os.Args)-1]
 	presentation := strings.HasPrefix(filepath.Base(marker), "present")
+	if filepath.Base(marker) == "bad-startup" {
+		os.Exit(2)
+	}
 	if filepath.Base(marker) == "stall" {
 		time.Sleep(time.Minute)
 		os.Exit(0)
@@ -110,6 +113,9 @@ func readerTentacleFixture(t *testing.T, mode string, contained bool) (*tentacle
 	}
 	bindings := &tentacleBindingRecorder{reject: mode == "reject"}
 	runtime := newTentacleRuntime(slog.New(slog.DiscardHandler), bindings, path, "auto")
+	if contained {
+		runtime.guardianProgram = []string{executable, "-test.run=^TestManagedTentacleGuardianPeer$", "--", "managed-guardian"}
+	}
 	if !contained {
 		runtime.newManager = func() (*tentacle.Manager, error) { return tentacle.NewManager(tentacle.DefaultLimits(), nil) }
 	}

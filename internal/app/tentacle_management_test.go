@@ -21,6 +21,13 @@ func managed_tentacle_fixture(t *testing.T, path string, contained bool) (*tenta
 	runtime := newTentacleRuntime(slog.New(slog.DiscardHandler), bindings, "", "auto")
 	runtime.registry = &tentacle.Registry{Path: path}
 	runtime.requests = make(chan tentacleManagementCall, 16)
+	if contained {
+		executable, err := os.Executable()
+		if err != nil {
+			t.Fatal(err)
+		}
+		runtime.guardianProgram = []string{executable, "-test.run=^TestManagedTentacleGuardianPeer$", "--", "managed-guardian"}
+	}
 	if !contained {
 		runtime.newManager = func() (*tentacle.Manager, error) { return tentacle.NewManager(tentacle.DefaultLimits(), nil) }
 	}
@@ -219,19 +226,16 @@ func TestPreferencesTentacleOperationsAreGlobalAndSeparate(t *testing.T) {
 }
 
 func TestManagedTentacleGuardianPeer(t *testing.T) {
-	if len(os.Args) < 3 || os.Args[len(os.Args)-2] != "managed-guardian" {
+	if len(os.Args) < 2 || os.Args[len(os.Args)-1] != "managed-guardian" {
 		return
 	}
-	if err := tentacle.RunGuardian(os.Stdin, os.Stdout, os.Args[len(os.Args)-1]); err != nil {
+	if err := tentacle.RunSupervisor(context.Background()); err != nil {
 		os.Exit(1)
 	}
 	os.Exit(0)
 }
 
-func TestNativeManagedTentacle(t *testing.T) {
-	if os.Getenv("CTHULHU_TENTACLE_MANAGED") != "1" {
-		t.Skip("requires a systemd user manager and cgroup v2")
-	}
+func TestManagedSupervisedTentacle(t *testing.T) {
 	runtime, bindings := managed_tentacle_fixture(t, filepath.Join(t.TempDir(), "tentacles.toml"), true)
 	readerGroup, err := os.ReadFile("/proc/self/cgroup")
 	if err != nil {
@@ -258,11 +262,15 @@ func TestNativeManagedTentacle(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	childGroup := filepath.Join("/sys/fs/cgroup", strings.TrimSpace(strings.TrimPrefix(string(membership), "0::")))
-	for name, want := range map[string]string{"cpu.max": "25000 100000", "memory.max": "268435456", "pids.max": "64"} {
-		value, err := os.ReadFile(filepath.Join(childGroup, name))
-		if err != nil || strings.TrimSpace(string(value)) != want {
-			t.Fatalf("%s: %q %v", name, value, err)
+	var aggregateGroup string
+	if os.Getenv("CTHULHU_TENTACLE_CGROUP_PARENT") != "" {
+		childGroup := filepath.Join("/sys/fs/cgroup", strings.TrimSpace(strings.TrimPrefix(string(membership), "0::")))
+		aggregateGroup = filepath.Dir(childGroup)
+		for name, want := range map[string]string{"cpu.max": "25000 100000", "memory.max": "268435456", "pids.max": "64"} {
+			value, err := os.ReadFile(filepath.Join(childGroup, name))
+			if err != nil || strings.TrimSpace(string(value)) != want {
+				t.Fatalf("%s: %q %v", name, value, err)
+			}
 		}
 	}
 	afterGroup, err := os.ReadFile("/proc/self/cgroup")
@@ -278,6 +286,54 @@ func TestNativeManagedTentacle(t *testing.T) {
 	if err := runtime.Stop(ctx); err != nil {
 		t.Fatal(err)
 	}
-	serviceGroup := filepath.Dir(filepath.Dir(childGroup))
-	waitTentacle(t, func() bool { _, err := os.Stat(serviceGroup); return os.IsNotExist(err) })
+	if aggregateGroup != "" {
+		waitTentacle(t, func() bool { _, err := os.Stat(aggregateGroup); return os.IsNotExist(err) })
+	}
+}
+
+func TestManagedTentacleCancelledStartupAndConcurrentDisable(t *testing.T) {
+	for _, operation := range []string{"cancel", "disable", "remove"} {
+		t.Run(operation, func(t *testing.T) {
+			registryPath := filepath.Join(t.TempDir(), "tentacles.toml")
+			owner, bindings := managed_tentacle_fixture(t, registryPath, false)
+			if err := owner.Start(context.Background()); err != nil {
+				t.Fatal(err)
+			}
+			entry := probe_entry(t, "probe", "stall")
+			manage_tentacle(t, owner, "add", entry.ID, &entry)
+			ctx, cancel := context.WithCancel(context.Background())
+			defer cancel()
+			result := make(chan error, 1)
+			go func() { result <- owner.Manage(ctx, tentacle.ManagementRequest{Action: "enable", ID: entry.ID}) }()
+			wait_managed_state(t, owner, entry.ID, "starting")
+			if operation == "cancel" {
+				cancel()
+			} else {
+				manage_tentacle(t, owner, operation, entry.ID, nil)
+			}
+			select {
+			case err := <-result:
+				if err == nil {
+					t.Fatal("cancelled startup reported success")
+				}
+			case <-time.After(5 * time.Second):
+				t.Fatal("startup cancellation did not complete")
+			}
+			snapshot := owner.Snapshot()
+			if operation == "remove" {
+				if len(snapshot.Entries) != 0 {
+					t.Fatal(snapshot)
+				}
+			} else if len(snapshot.Entries) != 1 || snapshot.Entries[0].Entry.Enabled {
+				t.Fatal(snapshot)
+			}
+			if len(bindings.TentacleBindings()) != 0 {
+				t.Fatal("cancelled startup published bindings")
+			}
+			disk, err := (&tentacle.Registry{Path: registryPath}).Load()
+			if err != nil || len(disk) > 0 && disk[0].Enabled {
+				t.Fatalf("cancelled startup remained enabled: %+v %v", disk, err)
+			}
+		})
+	}
 }

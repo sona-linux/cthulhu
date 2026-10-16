@@ -5,6 +5,7 @@ package tentacle
 
 import (
 	"bufio"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -96,7 +97,25 @@ func (session *Session) run() {
 		return
 	}
 	command := exec.Command(session.spec.Program[0], session.spec.Program[1:]...)
-	command.Dir = session.spec.Directory
+	supervised := len(session.manager.supervisorProgram) != 0
+	var lifetime, childLifetime, configuration, childConfiguration *os.File
+	if supervised {
+		childLifetime, lifetime, err = newPipe()
+		if err != nil {
+			session.fail(ErrSupervision)
+			return
+		}
+		childConfiguration, configuration, err = newPipe()
+		if err != nil {
+			session.fail(ErrSupervision)
+			return
+		}
+		program := session.manager.supervisorProgram
+		command = exec.Command(program[0], program[1:]...)
+		command.ExtraFiles = []*os.File{childLifetime, childConfiguration}
+	} else {
+		command.Dir = session.spec.Directory
+	}
 	command.Stdin, command.Stdout, command.Stderr = childInput, childOutput, childDiagnostics
 	command.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
 	var group *cgroup
@@ -112,23 +131,13 @@ func (session *Session) run() {
 		command.SysProcAttr.UseCgroupFD = true
 		command.SysProcAttr.CgroupFD = int(group.file.Fd())
 	}
-	var pid int
-	var exited <-chan struct{}
-	if session.manager.delegation != nil {
-		var closeLaunch func()
-		pid, exited, closeLaunch, err = session.manager.delegation.launch(session.ctx, session.spec, childInput, childOutput, childDiagnostics, group.file)
-		if err == nil {
-			defer closeLaunch()
-		}
-	} else {
-		err = command.Start()
-		if err == nil {
-			pid = command.Process.Pid
-			done := make(chan struct{})
-			exited = done
-			go func() { _ = command.Wait(); close(done) }()
-		}
+	var waitError error
+	exited := make(chan struct{})
+	err = command.Start()
+	if err == nil {
+		go func() { waitError = command.Wait(); close(exited) }()
 	}
+
 	if err != nil {
 		// Do not retain the command line, environment or child-supplied text.
 		if group != nil {
@@ -147,25 +156,52 @@ func (session *Session) run() {
 	childOutput.Close()
 	childDiagnostics.Close()
 	var workers sync.WaitGroup
+	if supervised {
+		childLifetime.Close()
+		childConfiguration.Close()
+		workers.Add(1)
+		go func() {
+			defer workers.Done()
+			_ = json.NewEncoder(configuration).Encode(session.spec)
+			configuration.Close()
+		}()
+	}
 	workers.Add(3)
 	go func() { defer workers.Done(); session.write_requests(input) }()
 	go func() { defer workers.Done(); session.read_replies(output) }()
 	go func() { defer workers.Done(); session.drain_diagnostics(diagnostics) }()
 	defer func() {
 		session.cancel()
+		if supervised {
+			lifetime.Close()
+			configuration.Close()
+		}
 		if group != nil {
 			_ = write_control(group.path, "cgroup.kill", "1")
 			if command.Process != nil {
 				_ = command.Process.Kill()
 			}
-		} else {
+		} else if !supervised {
 			// Explicit trusted-fixture mode only; detached descendants escape.
-			_ = syscall.Kill(-pid, syscall.SIGKILL)
+			_ = syscall.Kill(-command.Process.Pid, syscall.SIGKILL)
 		}
 		input.Close()
 		output.Close()
 		diagnostics.Close()
-		<-exited
+		if supervised && group == nil {
+			select {
+			case <-exited:
+				if waitError != nil {
+					cleanupError = ErrSupervision
+				}
+			case <-time.After(DefaultResourceLimits().CleanupTimeout + time.Second):
+				cleanupError = ErrSupervision
+				_ = command.Process.Kill()
+				<-exited
+			}
+		} else {
+			<-exited
+		}
 		workers.Wait()
 	}()
 

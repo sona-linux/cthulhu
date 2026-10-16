@@ -8,13 +8,15 @@ import (
 )
 
 func TestDelegatedReaderParent(t *testing.T) {
-	parent, err := delegated_parent("0::/user.slice/test.service/reader\n")
-	if err != nil || parent != "/sys/fs/cgroup/user.slice/test.service" {
-		t.Fatalf("%s %v", parent, err)
-	}
-	for _, path := range []string{"0::/", "0::/test.service", "0::/session.scope/reader", "0::/test.service/../reader", "1:cpu:/test.service/reader"} {
-		if _, err := delegated_parent(path); err == nil {
-			t.Fatalf("accepted %q", path)
+	for _, value := range []string{"", "relative", "/sys/fs/cgroup/../outside", "/sys/fs/cgroup/extensions"} {
+		t.Setenv("CTHULHU_TENTACLE_CGROUP_PARENT", value)
+		parent, err := DelegatedParent()
+		if value == "/sys/fs/cgroup/extensions" {
+			if err != nil || parent != value {
+				t.Fatalf("%q: %s %v", value, parent, err)
+			}
+		} else if err == nil {
+			t.Fatalf("accepted %q", value)
 		}
 	}
 }

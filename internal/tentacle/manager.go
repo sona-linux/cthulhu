@@ -8,6 +8,7 @@ import (
 	"crypto/rand"
 	"encoding/hex"
 	"errors"
+	"os"
 	"path/filepath"
 	"strings"
 	"sync"
@@ -48,30 +49,44 @@ type Stats struct {
 }
 
 type Manager struct {
-	mutex        sync.Mutex
-	limits       Limits
-	sessions     map[string]*Session
-	starting     chan struct{}
-	pending      chan struct{}
-	closed       bool
-	coreBindings map[input.KeyboardLayout]input.CommandBindings
-	containment  *containment
-	delegation   *Delegation
-	cleanupError error
+	mutex             sync.Mutex
+	limits            Limits
+	sessions          map[string]*Session
+	starting          chan struct{}
+	pending           chan struct{}
+	closed            bool
+	coreBindings      map[input.KeyboardLayout]input.CommandBindings
+	containment       *containment
+	supervisorProgram []string
+	cleanupError      error
 }
 
-// NewDelegatedManager keeps exec inside the delegated service. This is required
-// when the reader's own cgroup is outside that service's delegation boundary.
-func NewDelegatedManager(delegation *Delegation) (*Manager, error) {
-	manager, err := NewContainedManager(DefaultLimits(), nil, delegation.Parent, DefaultResourceLimits())
+// NewSupervisedManager launches a private lifetime helper for each Tentacle.
+// The default needs no administrator setup. An explicit cgroup parent (or the
+// CTHULHU_TENTACLE_CGROUP_PARENT environment variable in auto mode) opts into
+// kernel resource limits; a broken explicit configuration never falls back.
+func NewSupervisedManager(program []string, parent string) (*Manager, error) {
+	if len(program) == 0 || !filepath.IsAbs(program[0]) {
+		return nil, errors.New("tentacle supervisor must be an absolute program")
+	}
+	if parent == "" || parent == "auto" {
+		parent = os.Getenv("CTHULHU_TENTACLE_CGROUP_PARENT")
+	}
+	var manager *Manager
+	var err error
+	if parent == "" {
+		manager, err = NewManager(DefaultLimits(), nil)
+	} else {
+		manager, err = NewContainedManager(DefaultLimits(), nil, parent, DefaultResourceLimits())
+	}
 	if err == nil {
-		manager.delegation = delegation
+		manager.supervisorProgram = append([]string(nil), program...)
 	}
 	return manager, err
 }
 
-// NewManager is the uncontained host for explicit trusted protocol fixtures.
-// Reader integration must use NewContainedManager; there is no implicit fallback.
+// NewManager is the plain process-group host for trusted protocol fixtures.
+// Reader integration uses NewSupervisedManager to clean up detached descendants.
 func NewManager(limits Limits, overrides []input.BindingOverride) (*Manager, error) {
 	if limits.Processes < 1 || limits.Starting < 1 || limits.Starting > limits.Processes ||
 		limits.PendingPerProcess < 1 || limits.PendingTotal < limits.PendingPerProcess ||

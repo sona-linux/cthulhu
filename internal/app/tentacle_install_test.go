@@ -8,6 +8,7 @@ import (
 	"compress/gzip"
 	"context"
 	"crypto/sha256"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -18,6 +19,8 @@ import (
 	"testing"
 	"time"
 
+	"git.stormux.org/storm/cthulhu/internal/config"
+	"git.stormux.org/storm/cthulhu/internal/preferences"
 	"git.stormux.org/storm/cthulhu/internal/tentacle"
 )
 
@@ -76,10 +79,7 @@ func TestRepositoryPackageInstallEnableDisableRemoveAndOfflineRestart(t *testing
 	test_repository_package_install(t, false)
 }
 
-func TestNativeRepositoryPackageInstall(t *testing.T) {
-	if os.Getenv("CTHULHU_TENTACLE_MANAGED") != "1" {
-		t.Skip("requires a systemd user manager and cgroup v2")
-	}
+func TestSupervisedRepositoryPackageInstall(t *testing.T) {
 	test_repository_package_install(t, true)
 }
 
@@ -207,6 +207,73 @@ func TestRepositoryPackageInstallFailureCancellationAndChangedCatalog(t *testing
 			}
 			if len(files) != 0 {
 				t.Fatal("failed installation left files", files)
+			}
+		})
+	}
+}
+
+func TestInstallEnableReportsActivationAndDisablesFailedStarts(t *testing.T) {
+	for _, problem := range []string{"none", "manager", "program", "registration", "bindings"} {
+		t.Run(problem, func(t *testing.T) {
+			repository, data := install_fixture(t)
+			set_install_transport(t, func(*http.Request) (*http.Response, error) {
+				return &http.Response{StatusCode: 200, Body: io.NopCloser(bytes.NewReader(data)), Header: make(http.Header)}, nil
+			})
+			registryPath := filepath.Join(t.TempDir(), "tentacles.toml")
+			owner, bindings := managed_tentacle_fixture(t, registryPath, false)
+			if problem == "manager" {
+				owner.newManager = func() (*tentacle.Manager, error) { return nil, errors.New("fixture containment unavailable") }
+			}
+			bindings.reject = problem == "bindings"
+			owner.preparePackage = func(ctx context.Context, root string, repo tentacle.Repository, id string) (*tentacle.PreparedPackage, error) {
+				prepared, err := tentacle.PreparePackage(ctx, root, repo, id)
+				if err == nil {
+					if problem == "program" {
+						if err := os.Remove(prepared.Entry.Program[0]); err != nil {
+							t.Fatal(err)
+						}
+					}
+					if problem == "registration" {
+						prepared.Entry.Program[len(prepared.Entry.Program)-1] = filepath.Join(t.TempDir(), "bad-startup")
+					}
+				}
+				return prepared, err
+			}
+			owner.fetchRepository = func(context.Context, string) (tentacle.Repository, error) { return repository, nil }
+			if err := owner.Start(context.Background()); err != nil {
+				t.Fatal(err)
+			}
+			if err := owner.Manage(context.Background(), tentacle.ManagementRequest{Action: "repository-add", URL: repository.URL}); err != nil {
+				t.Fatal(err)
+			}
+			worker := newPreferencesWorker(owner.logger, config.DefaultSettings(), nil)
+			worker.tentacles = owner
+			response := worker.manage_tentacle(context.Background(), preferences.Request{Tentacle: &tentacle.ManagementRequest{Action: "install-enable", URL: repository.URL, ID: "echo"}})
+			if response.Accepted != (problem == "none") {
+				t.Fatalf("unexpected installation response: %+v", response)
+			}
+			if response.Tentacles == nil || len(response.Tentacles.Entries) != 1 {
+				t.Fatalf("missing installed state: %+v", response)
+			}
+			status := response.Tentacles.Entries[0]
+			if problem == "none" {
+				if status.State != "active" || !status.Entry.Enabled || !strings.Contains(response.Message, "active") {
+					t.Fatalf("success before activation: %+v %s", status, response.Message)
+				}
+			} else {
+				if status.Entry.Enabled || status.Message == "" || strings.Contains(response.Message, "installed and") {
+					t.Fatalf("failed startup reported success: %+v %s", status, response.Message)
+				}
+				if len(bindings.TentacleBindings()) != 0 {
+					t.Fatal("failed startup retained bindings")
+				}
+				if err := owner.Manage(context.Background(), tentacle.ManagementRequest{Action: "enable", ID: status.Entry.ID}); err == nil {
+					t.Fatal("failed enable reported success")
+				}
+			}
+			disk, err := (&tentacle.Registry{Path: registryPath}).Load()
+			if err != nil || len(disk) != 1 || disk[0].Enabled != (problem == "none") {
+				t.Fatalf("incorrect persisted enablement: %+v %v", disk, err)
 			}
 		})
 	}

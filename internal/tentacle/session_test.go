@@ -420,6 +420,16 @@ func TestTentacleChild(t *testing.T) {
 	if !found {
 		return
 	}
+	if mode == "descendant-chain" {
+		executable, _ := os.Executable()
+		child := exec.Command(executable, "-test.run=^TestTentacleChild$", "--", "tentacle-child:descendant")
+		child.SysProcAttr = &syscall.SysProcAttr{Setsid: true}
+		if child.Start() != nil {
+			os.Exit(8)
+		}
+		fmt.Fprintln(os.Stdout, child.Process.Pid)
+		os.Exit(0)
+	}
 	if mode == "descendant" {
 		<-time.After(time.Hour)
 		os.Exit(0)
@@ -482,6 +492,9 @@ func TestTentacleChild(t *testing.T) {
 			}
 			reply(registration)
 		case "initialized":
+			if mode == "exit-active" {
+				os.Exit(7)
+			}
 			if mode == "blocked-input" {
 				<-time.After(time.Hour)
 			}
@@ -491,10 +504,29 @@ func TestTentacleChild(t *testing.T) {
 				os.Exit(7)
 			case "timeout", "cancel", "disable":
 				continue
-			case "spawn":
+			case "spawn", "spawn-detached", "spawn-chain":
 				executable, _ := os.Executable()
 				child := exec.Command(executable, "-test.run=^TestTentacleChild$", "--", "tentacle-child:descendant")
 				child.Stdout, child.Stderr = os.Stdout, os.Stderr
+				if mode == "spawn-detached" {
+					child.SysProcAttr = &syscall.SysProcAttr{Setsid: true}
+				}
+				if mode == "spawn-chain" {
+					child.Args[len(child.Args)-1] = "tentacle-child:descendant-chain"
+					child.Stdout = nil
+					output, err := child.StdoutPipe()
+					if err != nil || child.Start() != nil {
+						os.Exit(8)
+					}
+					var pid int
+					if _, err := fmt.Fscanln(output, &pid); err != nil {
+						os.Exit(8)
+					}
+					_ = child.Wait()
+					output.Close()
+					reply(pid)
+					continue
+				}
 				if child.Start() != nil {
 					os.Exit(8)
 				}

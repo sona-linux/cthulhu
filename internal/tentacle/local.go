@@ -7,7 +7,6 @@ import (
 	"io"
 	"os"
 	"path/filepath"
-	"strings"
 	"syscall"
 )
 
@@ -58,35 +57,12 @@ func LoadLocalSpecs(path string) ([]Spec, error) {
 	return specs, nil
 }
 
-// DelegatedParent enables controllers only within the launcher's explicitly
-// delegated unit. The reader already lives in its own leaf; it is never moved
-// here. Other launchers can supply an already configured absolute parent.
+// DelegatedParent reads an explicitly configured optional cgroup parent.
+// It does not inspect init-system naming conventions or move the reader.
 func DelegatedParent() (string, error) {
-	data, err := os.ReadFile("/proc/self/cgroup")
-	if err != nil {
-		return "", err
-	}
-	parent, err := delegated_parent(string(data))
-	if err != nil {
-		return "", err
-	}
-	if err := write_control(parent, "cgroup.subtree_control", "+cpu +memory +pids"); err != nil {
-		return "", err
+	parent := os.Getenv("CTHULHU_TENTACLE_CGROUP_PARENT")
+	if !filepath.IsAbs(parent) || filepath.Clean(parent) != parent {
+		return "", fmt.Errorf("%w: configure CTHULHU_TENTACLE_CGROUP_PARENT with an absolute delegated cgroup v2 directory", ErrContainment)
 	}
 	return parent, nil
-}
-
-func delegated_parent(membership string) (string, error) {
-	for _, line := range strings.Split(membership, "\n") {
-		if !strings.HasPrefix(line, "0::/") {
-			continue
-		}
-		path := strings.TrimPrefix(line, "0::")
-		if filepath.Clean(path) != path || filepath.Base(path) != "reader" ||
-			!strings.HasSuffix(filepath.Dir(path), ".service") {
-			break
-		}
-		return filepath.Join("/sys/fs/cgroup", filepath.Dir(path)), nil
-	}
-	return "", fmt.Errorf("%w: reader requires a delegated service with DelegateSubgroup=reader", ErrContainment)
 }

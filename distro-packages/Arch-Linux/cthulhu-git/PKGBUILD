@@ -4,7 +4,7 @@
 pkgbase=cthulhu-git
 pkgname=cthulhu-git
 _pkgname=cthulhu
-pkgver=2026.10.14.r6.gb2f558c
+pkgver=2026.10.15.r26.g4be35fc
 pkgrel=1
 pkgdesc="Desktop-agnostic screen reader with speech, Braille, and Tentacle support"
 url="https://git.stormux.org/storm/cthulhu"
@@ -36,9 +36,8 @@ depends=(
   libxkbcommon
   xclip
 
-  # Private D-Bus services and contained Tentacle processes
+  # Private D-Bus services
   dbus
-  systemd
 )
 optdepends=(
   'git: Discover and update Tentacle repositories'

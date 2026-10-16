@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"log/slog"
+	"os"
 	"strings"
 	"sync"
 	"time"
@@ -130,18 +131,7 @@ func (runtime *tentacleRuntime) run(ctx context.Context) error {
 	if err != nil || len(specs) == 0 {
 		return err
 	}
-	var manager *tentacle.Manager
-	if runtime.newManager != nil {
-		manager, err = runtime.newManager()
-	} else {
-		parent := runtime.parent
-		if parent == "auto" {
-			parent, err = tentacle.DelegatedParent()
-		}
-		if err == nil {
-			manager, err = tentacle.NewContainedManager(tentacle.DefaultLimits(), nil, parent, tentacle.DefaultResourceLimits())
-		}
-	}
+	manager, err := runtime.makeManager()
 	if err != nil {
 		return err
 	}
@@ -421,4 +411,20 @@ func (runtime *tentacleRuntime) report(message string) {
 	case runtime.announcements <- message:
 	default:
 	}
+}
+
+// makeManager runs on the lifecycle worker, never on input or GTK callbacks.
+func (runtime *tentacleRuntime) makeManager() (*tentacle.Manager, error) {
+	if runtime.newManager != nil {
+		return runtime.newManager()
+	}
+	program := runtime.guardianProgram
+	if len(program) == 0 {
+		executable, err := os.Executable()
+		if err != nil {
+			return nil, err
+		}
+		program = []string{executable, "--tentacle-guardian"}
+	}
+	return tentacle.NewSupervisedManager(program, runtime.parent)
 }

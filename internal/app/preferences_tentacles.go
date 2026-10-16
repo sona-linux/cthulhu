@@ -52,13 +52,13 @@ func (worker *preferencesWorker) manage_tentacle(ctx context.Context, request pr
 			response.Message = "Tentacle status."
 		}
 		if request.Tentacle.Action == "retry" {
-			response.Message = "Tentacle retry requested."
+			response.Message = "Tentacle is active."
 		}
 		switch request.Tentacle.Action {
 		case "install":
 			response.Message = "Tentacle installed and saved. Enable it when you are ready."
 		case "install-enable":
-			response.Message = "Tentacle installed and enabled; runtime status is shown separately."
+			response.Message = "Tentacle installed and active."
 		case "repository-add":
 			response.Message = "Repository added. Its tentacles are listed in the table."
 		case "repository-refresh":

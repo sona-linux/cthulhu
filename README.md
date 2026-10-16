@@ -104,3 +104,24 @@ arrows, selection and Backspace still report editing feedback. Re-enable it
 and check capital/lowercase voices and password exclusion. Automated tests
 cover queued speech and Braille; audible speech and a physical Braille display
 still require live verification.
+
+## Tentacle process supervision
+
+Installed Tentacles run as the current user and require no administrator setup or
+particular init system. Each session has a private Linux subreaper helper. The
+helper watches a reader-owned lifetime pipe and terminates and reaps its child
+and detached descendants when the session ends, including abrupt reader exit.
+Installation and enabling report success only after registration, keyboard
+shortcut setup and activation succeed. A failed start leaves the installed
+package disabled, with an error in Preferences; enabling it again retries.
+
+Only install Tentacles from publishers you trust. They inherit your account's
+file and network access. Protocol sizes, request deadlines and host admission
+limits always apply. CPU, memory and task limits require an explicitly configured,
+writable cgroup v2 parent with the `cpu`, `memory` and `pids` controllers enabled.
+Set `CTHULHU_TENTACLE_CGROUP_PARENT` or pass
+`--tentacle-cgroup-parent /absolute/delegated/parent` to opt in. Provisioning that
+parent is an administrator or session-launcher responsibility, independent of
+any init system. An invalid explicit parent fails startup rather than silently
+ignoring the requested limits. Without that configuration, supervision works
+without kernel resource quotas; it does not provide a security sandbox.
