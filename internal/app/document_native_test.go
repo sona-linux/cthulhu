@@ -293,7 +293,9 @@ func TestNativeBrowserEditing(t *testing.T) {
 	done := make(chan struct{})
 	go func() {
 		defer close(done)
-		processEventsWithInput(ctx, logger, queue, observed, nil, nil, 20*time.Millisecond, nil, listener, nil, nil)
+		options := presentation.DefaultOptions()
+		options.KeyEchoInEditFieldsOnly = true
+		processEventsWithInput(ctx, logger, queue, observed, nil, nil, 20*time.Millisecond, nil, listener, nil, nil, options)
 	}()
 	defer func() { cancel(); <-done }()
 	keys := func(chord string) {
@@ -321,6 +323,9 @@ func TestNativeBrowserEditing(t *testing.T) {
 	}
 	keys("ctrl+l")
 	collect()
+	if !adapter.EditFieldFocused() {
+		t.Fatal("browser address bar did not enable edit-field key echo")
+	}
 	for _, letter := range []string{"c", "t", "h"} {
 		for len(queue.interrupt) > 0 {
 			<-queue.interrupt
@@ -406,6 +411,9 @@ func TestNativeBrowserEditing(t *testing.T) {
 	// exercises real selected inline completion without external networking.
 	keys("ctrl+l")
 	collect()
+	if !adapter.EditFieldFocused() {
+		t.Fatal("browser address bar did not enable edit-field key echo")
+	}
 	if out, err := exec.CommandContext(ctx, "xdotool", "type", "--clearmodifiers", "--delay", "20", "brave://version").CombinedOutput(); err != nil {
 		t.Fatalf("type URL: %v %s", err, out)
 	}
@@ -414,6 +422,9 @@ func TestNativeBrowserEditing(t *testing.T) {
 	collect()
 	keys("ctrl+l")
 	collect()
+	if !adapter.EditFieldFocused() {
+		t.Fatal("browser address bar did not enable edit-field key echo")
+	}
 	selectedCompletion.Store(false)
 	for _, letter := range []string{"b", "r", "a"} {
 		keys(letter)

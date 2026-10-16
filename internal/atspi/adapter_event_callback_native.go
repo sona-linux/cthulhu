@@ -389,6 +389,7 @@ func cthulhuAtspiEventCallback(event *C.AtspiEvent, userData unsafe.Pointer) {
 	nativeEventType := C.GoString(C.cthulhu_event_type(event))
 	eventType := canonicalTextChangeEventType(nativeEventType)
 	originID := nativeObjectID(event.source)
+	adapter.retireEchoFocus(eventType, int(C.cthulhu_event_detail1(event)), originID)
 	if eventType != DefunctStateEvent || C.cthulhu_event_detail1(event) != 0 {
 		adapter.retireLibreOfficeHeaders(event.source, eventType, originID)
 	}

@@ -92,7 +92,7 @@ static gboolean voice_scale_key_press(GtkWidget *control, GdkEventKey *event, gp
 }
 static void echo_sensitivity(GtkToggleButton *button, gpointer data) {
     (void)button; (void)data;
-    int enabled = prefs_check_get("keyEchoCheckButton");
+    int enabled = !prefs_check_get("keyEchoDisabledRadio");
     const char *categories[] = {"enableAlphabeticKeysCheckButton", "enableNumericKeysCheckButton",
         "enablePunctuationKeysCheckButton", "enableSpaceCheckButton", "enableModifierKeysCheckButton",
         "enableFunctionKeysCheckButton", "enableActionKeysCheckButton", "enableNavigationKeysCheckButton",
@@ -231,7 +231,7 @@ int prefs_init(const char *xml) {
     };
     set_focus_chain("keyboard_layout_controls", keyboard_focus,
                     G_N_ELEMENTS(keyboard_focus));
-    const char *echo_toggles[] = {"keyEchoCheckButton", "useCustomEchoVoiceCheckButton", "useCustomEchoSpeechServerCheckButton", "enableEchoByCharacterCheckButton", "enableEchoByWordCheckButton", "enableEchoBySentenceCheckButton"};
+    const char *echo_toggles[] = {"keyEchoDisabledRadio", "keyEchoEnabledRadio", "keyEchoEditFieldsRadio", "useCustomEchoVoiceCheckButton", "useCustomEchoSpeechServerCheckButton", "enableEchoByCharacterCheckButton", "enableEchoByWordCheckButton", "enableEchoBySentenceCheckButton"};
     for (unsigned i = 0; i < G_N_ELEMENTS(echo_toggles); i++) g_signal_connect(prefs_widget(echo_toggles[i]), "toggled", G_CALLBACK(echo_sensitivity), NULL);
     echo_sensitivity(NULL, NULL);
     g_signal_connect(prefs_widget("enableSoundCheckButton"), "toggled", G_CALLBACK(sound_sensitivity), NULL);

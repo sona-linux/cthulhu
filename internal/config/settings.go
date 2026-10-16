@@ -150,6 +150,7 @@ type Settings struct {
 	KeyboardLayout            int
 	CthulhuModifierKeys       []string
 	EnableKeyEcho             bool
+	KeyEchoInEditFieldsOnly   bool
 	EnableEchoByCharacter     bool
 	EnableEchoByWord          bool
 	EnableEchoBySentence      bool

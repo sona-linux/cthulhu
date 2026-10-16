@@ -31,6 +31,7 @@ func TypingEchoText(event atspi.Event, previousText string, options Options) str
 }
 
 func TypingEcho(event atspi.Event, previousText string, options Options) (string, string) {
+	options = insertionEchoOptions(event, options)
 	kind := ""
 	if event.Type == atspi.TextInsertedEvent && utf8.RuneCountInString(event.Payload) == 1 {
 		kind = "key"
@@ -110,6 +111,14 @@ func isWordDelimiter(value string) bool {
 func firstRune(value string) rune {
 	r, _ := utf8.DecodeRuneInString(value)
 	return r
+}
+
+// Edit-fields-only changes typing echo, not pasted text or application output.
+func insertionEchoOptions(event atspi.Event, options Options) Options {
+	if options.KeyEchoInEditFieldsOnly && !atspi.IsEchoEditField(event.Source) {
+		options.EnableKeyEcho = false
+	}
+	return options
 }
 
 func shouldEchoInsertion(text string, options Options) bool {

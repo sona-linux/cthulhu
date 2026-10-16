@@ -24,6 +24,7 @@ def run_inside():
         return
     if os.environ.get("CTHULHU_SPEECH_METADATA") == "1":
         run_probe("list")
+        run_probe("list", echo_focus=True)
         return
     # Keep the original ListBox defunct proof; GtkBox also forwards additions.
     for container in ("list", "box"):
@@ -104,7 +105,7 @@ def run_table_probe(multi: bool = False, screen_lock: bool = False) -> None:
         fixture.wait(timeout=3)
 
 
-def run_probe(container, flat=False, terminal=False, terminal_mode=""):
+def run_probe(container, flat=False, terminal=False, terminal_mode="", echo_focus=False):
     environment = dict(os.environ, CTHULHU_TREE_CONTAINER=container)
     environment["CTHULHU_VTE_MODE"] = terminal_mode
     fixture = subprocess.Popen([
@@ -137,6 +138,7 @@ def run_probe(container, flat=False, terminal=False, terminal_mode=""):
                 "./internal/review" if flat else "./internal/atspi",
                 "-run",
                 "^TestNativeMouseReviewPointerAndHitTest$" if os.environ.get("CTHULHU_MOUSE_REVIEW") == "1" else
+                "^TestNativeEchoEditFieldFocus$" if echo_focus else
                 "^TestNativeSpeechMetadata$" if os.environ.get("CTHULHU_SPEECH_METADATA") == "1" else
                 "^TestNativeTerminalFlatReview$" if terminal else "^TestNativeFlatReview$" if flat else "^TestNativeTreeCaptureDefunctAndShutdownInvalidation$",
                 "-count=1",

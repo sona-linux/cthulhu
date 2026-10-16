@@ -234,6 +234,9 @@ func Run(ctx context.Context, options Options) error {
 	}
 	services = append(services, reviewServices...)
 	live := &liveSettings{clipboardChanges: make(chan struct{}, 1), wineReview: wineReview}
+	if source, ok := adapter.(interface{ EditFieldFocused() bool }); ok {
+		live.editFieldFocused = source.EditFieldFocused
+	}
 	live.Store(settings)
 	if pointAdapter, ok := adapter.(pointReviewAdapter); ok {
 		services = append(services, mouseReviewService(logger, pointAdapter,

@@ -42,6 +42,7 @@ func FromSettings(settings config.Settings) Values {
 		Reading:                   settings.Reading,
 		SpeakDescription:          settings.SpeakDescription,
 		EnableKeyEcho:             settings.EnableKeyEcho,
+		KeyEchoInEditFieldsOnly:   settings.KeyEchoInEditFieldsOnly,
 		EnableAlphabeticKeys:      settings.EnableAlphabeticKeys,
 		EnableNumericKeys:         settings.EnableNumericKeys,
 		EnablePunctuationKeys:     settings.EnablePunctuationKeys,
@@ -92,6 +93,7 @@ func (values Values) Merge(settings config.Settings) (config.Settings, error) {
 	settings.ProgressBar = values.ProgressBar
 	settings.RoleSoundPresentation = values.RoleSoundPresentation
 	settings.EnableKeyEcho = values.EnableKeyEcho
+	settings.KeyEchoInEditFieldsOnly = values.KeyEchoInEditFieldsOnly
 	settings.EnableAlphabeticKeys = values.EnableAlphabeticKeys
 	settings.EnableNumericKeys = values.EnableNumericKeys
 	settings.EnablePunctuationKeys = values.EnablePunctuationKeys

@@ -82,6 +82,9 @@ func processInputEvents(
 				settings := live.Load()
 				echo.settings = inputEchoSettingsFromConfig(settings)
 				custom = customEcho(settings, "key")
+				if settings.KeyEchoInEditFieldsOnly && (live.editFieldFocused == nil || !live.editFieldFocused()) {
+					echo.settings.EnableKeyEcho = false
+				}
 			}
 			if text := echo.Text(event); text != "" {
 				speech.Enqueue(speechRequest{Text: text, Role: "key", Cause: "key-echo", CustomEcho: custom})

@@ -276,6 +276,7 @@ func TestWineEditorCharacterSpeechRouting(t *testing.T) {
 			t.Fatalf("braille changed: %v", braille.text)
 		}
 	}
+	settings.EnableEchoByCharacter = true
 	settings.UseCustomEchoForCharacter = false
 	live.Store(settings)
 	presenter.PresentAccessibleEvent(remote.AccessibleEvent{SourceID: "edit", EventType: "text", Name: "A", States: "kind=8"})

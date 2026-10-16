@@ -25,6 +25,7 @@ func (adapter *Adapter) Start(ctx context.Context) error {
 		return errors.New("AT-SPI adapter already started")
 	}
 
+	adapter.echoFocus.Store(nil)
 	adapter.loopDone = make(chan struct{})
 	setupDone := make(chan error, 1)
 	go func() {
@@ -56,6 +57,7 @@ func (adapter *Adapter) Start(ctx context.Context) error {
 			C.g_object_unref(C.gpointer(focus.source))
 		}
 		adapter.nativeFocus = nil
+		adapter.echoFocus.Store(nil)
 		adapter.libreOfficeHeaders.reset()
 		for _, known := range adapter.documentWindows {
 			C.g_object_unref(C.gpointer(known.source))

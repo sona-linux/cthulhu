@@ -34,6 +34,7 @@ func TestNativeSessionBusWineEvents(t *testing.T) {
 	}
 	output := &wineTestOutput{speech: make(chan speechRequest, 32), braille: make(chan string, 32)}
 	settings := config.DefaultSettings()
+	settings.KeyEchoInEditFieldsOnly = true
 	live := &liveSettings{}
 	live.Store(settings)
 	handler := remoteSpeech{speech: output, braille: output, live: live}

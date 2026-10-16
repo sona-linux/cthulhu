@@ -158,3 +158,101 @@ func TestCustomEchoVoiceInheritanceAndRouting(t *testing.T) {
 		t.Fatal("custom echo survived master disable")
 	}
 }
+
+func TestEditFieldsOnlyKeyNamesAndVoice(t *testing.T) {
+	for _, tc := range []struct {
+		name                          string
+		only, enabled, focused, known bool
+		want                          bool
+	}{
+		{"all fields", false, true, false, false, true},
+		{"disabled", true, false, true, true, false},
+		{"editor", true, true, true, true, true},
+		{"button", true, true, false, true, false},
+		{"unknown", true, true, false, false, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			settings := config.DefaultSettings()
+			settings.EnableKeyEcho = tc.enabled
+			settings.KeyEchoInEditFieldsOnly = tc.only
+			settings.UseCustomEchoVoice = true
+			settings.UseCustomEchoForKey = true
+			settings.UseCustomEchoForCharacter = false
+			live := &liveSettings{}
+			live.Store(settings)
+			if tc.known {
+				live.editFieldFocused = func() bool { return tc.focused }
+			}
+			listener := &fakeInputListener{events: make(chan input.Event, 1)}
+			listener.events <- input.NewKeyEvent(67, true, "F1")
+			close(listener.events)
+			speech := &remoteSpeechQueue{}
+			processInputEvents(context.Background(), slog.New(slog.DiscardHandler), speech, listener, inputEchoSettingsFromConfig(settings), live, nil)
+			if (len(speech.requests) != 0) != tc.want {
+				t.Fatalf("requests=%+v", speech.requests)
+			}
+			if tc.want && (speech.requests[0].Text != "f1" || !speech.requests[0].CustomEcho) {
+				t.Fatalf("key voice lost: %+v", speech.requests[0])
+			}
+		})
+	}
+}
+
+func TestEditFieldsOnlyPreferencesApplyAndReload(t *testing.T) {
+	settings := config.DefaultSettings()
+	settings.Path = filepath.Join(t.TempDir(), "settings.toml")
+	live := &liveSettings{}
+	live.Store(settings)
+	worker := newPreferencesWorker(slog.New(slog.DiscardHandler), settings, nil)
+	worker.live = live
+	values := preferences.FromSettings(settings)
+	values.KeyEchoInEditFieldsOnly = true
+	response := worker.apply(context.Background(), preferences.Request{Values: values, Save: true})
+	if !response.Accepted {
+		t.Fatalf("Apply: %+v", response)
+	}
+	loaded, err := config.Load(settings.Path)
+	if err != nil || !loaded.EnableKeyEcho || !loaded.KeyEchoInEditFieldsOnly {
+		t.Fatalf("reload: %+v, %v", loaded, err)
+	}
+	if !live.Load().KeyEchoInEditFieldsOnly || !presentationSettingsFromConfig(live.Load(), false).KeyEchoInEditFieldsOnly {
+		t.Fatal("Apply did not reach typing policy")
+	}
+	values.KeyEchoInEditFieldsOnly = false
+	response = worker.apply(context.Background(), preferences.Request{Values: values, Save: true})
+	if !response.Accepted || live.Load().KeyEchoInEditFieldsOnly {
+		t.Fatal("could not return to unrestricted echo")
+	}
+}
+
+func TestEditFieldsOnlyNativeTypingVoice(t *testing.T) {
+	settings := config.DefaultSettings()
+	settings.KeyEchoInEditFieldsOnly = true
+	settings.UseCustomEchoVoice = true
+	settings.UseCustomEchoForKey = true
+	settings.UseCustomEchoForCharacter = false
+	live := &liveSettings{}
+	live.Store(settings)
+	queue := &remoteSpeechQueue{}
+	state := &eventLoopState{}
+	state.presentationOptions = presentationSettingsFromConfig(settings, false)
+	presenter := eventPresenter{state: state, live: live, speech: queue, logger: slog.New(slog.DiscardHandler)}
+	source := atspi.Snapshot{Role: "text", Editable: true, Focused: true}
+	presenter.speak(atspi.Event{Type: atspi.TextInsertedEvent, Source: source, Payload: "A"})
+	if len(queue.requests) != 1 || !queue.requests[0].CustomEcho || !queue.requests[0].Character {
+		t.Fatalf("typed key voice: %+v", queue.requests)
+	}
+	source.Role = "terminal"
+	source.Editable = false
+	presenter.speak(atspi.Event{Type: atspi.TextInsertedEvent, Source: source, Payload: "b"})
+	if len(queue.requests) != 1 {
+		t.Fatal("terminal echoed typed key")
+	}
+	source.Role = "section"
+	source.LiveRegion = true
+	source.LivePoliteness = "polite"
+	presenter.speak(atspi.Event{Type: atspi.TextInsertedEvent, Source: source, Payload: "c"})
+	if len(queue.requests) != 2 || queue.requests[1].Text != "c" || queue.requests[1].CustomEcho {
+		t.Fatalf("live region changed: %+v", queue.requests)
+	}
+}

@@ -11,6 +11,28 @@ Cthulhu is a Linux screen reader written in Go.
 
 AI-assisted contributions are welcome. Contributors remain responsible for human review and testing before submission; see the [full policy](CONTRIBUTING.md#ai-assisted-contributions).
 
+## Key echo
+
+The Key Echo preferences page offers three radio choices: Disable key echo,
+Enable key echo, and Key echo in edit fields. The last choice limits typing
+and key-name echo to writable edit controls. It uses the existing key categories
+and custom echo voice settings, and Apply takes effect immediately. Existing
+configurations keep their previous enabled or disabled behavior. The new setting
+is `edit-fields-only` in the profile's `key-echo` table.
+
+Native controls must expose editable accessibility metadata. This includes
+standard entries, text editors and editable browser controls. Read-only fields,
+password contents, buttons, menus and terminals do not enable this mode. Controls
+that omit editable metadata stay quiet. Pasted text, terminal output containing
+multiple characters, live regions, navigation and deletion feedback retain their
+existing presentation rules; those announcements are distinct from key echo.
+
+Wine Access supplies edit-control focus and typing feedback, including standard
+Edit controls and its supported Scintilla editors. Key-name echo also requires
+matching current X11 foreground metadata; without that evidence it stays quiet.
+Wine insertion feedback uses the custom key voice when character echo is off,
+and the custom character voice when character echo is on.
+
 ## Wine Access
 
 Install the separate `wine-access` helper for Wine application accessibility.

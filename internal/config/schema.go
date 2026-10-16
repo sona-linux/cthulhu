@@ -181,6 +181,7 @@ type writableKeyEcho struct {
 	EchoSpeechServer          *string `toml:"speech-server,omitempty"`
 
 	Enabled        *bool `toml:"enabled,omitempty"`
+	EditFieldsOnly *bool `toml:"edit-fields-only,omitempty"`
 	ByCharacter    *bool `toml:"by-character,omitempty"`
 	ByWord         *bool `toml:"by-word,omitempty"`
 	BySentence     *bool `toml:"by-sentence,omitempty"`

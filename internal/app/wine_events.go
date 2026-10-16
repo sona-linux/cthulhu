@@ -29,6 +29,11 @@ type wineEventPresenter struct {
 	pending         *winePresentation
 	focused         string
 	protected       bool
+	editable        bool
+	echoEpoch       uint64
+	echoTitle       string
+	foreground      foregroundMonitor
+	titles          windowTitleSource
 	window          string
 	lastKey         string
 	lastTime        time.Time
@@ -58,7 +63,7 @@ func wineTypingEchoEnabled(text string, settings config.Settings) bool {
 	if utf8.RuneCountInString(text) != 1 {
 		return false
 	}
-	event := atspi.Event{Type: atspi.TextInsertedEvent, Payload: text}
+	event := atspi.Event{Type: atspi.TextInsertedEvent, Payload: text, Source: atspi.Snapshot{Role: "text", Editable: true}}
 	return presentation.EventTextWithOptions(event, presentationSettingsFromConfig(settings, false)) != ""
 }
 
@@ -75,6 +80,11 @@ func (owner *wineEventPresenter) present_event(event remote.AccessibleEvent, edi
 	}
 	if kind == "focus" {
 		owner.focused = event.SourceID
+		owner.editable = wineEchoEditField(event)
+		owner.echoTitle = event.WindowTitle
+		if owner.foreground != nil {
+			owner.echoEpoch = owner.foreground.Foreground().Epoch
+		}
 		owner.protected = event.Description == "password" || slices.Contains(strings.Split(event.States, ", "), "password")
 	} else if kind != "value" && kind != "selection" && kind != "text" && kind != "name" && kind != "state" {
 		return false
@@ -88,6 +98,11 @@ func (owner *wineEventPresenter) present_event(event remote.AccessibleEvent, edi
 		}
 	}
 	if kind == "state" {
+		if event.Role != "" {
+			owner.editable = wineEchoEditField(event)
+		} else if slices.Contains(strings.Split(event.States, ", "), "read only") {
+			owner.editable = false
+		}
 		owner.protected = slices.Contains(strings.Split(event.States, ", "), "password") || event.Description == "password"
 	}
 	if owner.protected && event.SourceID == owner.focused {
@@ -107,6 +122,11 @@ func (owner *wineEventPresenter) present_event(event remote.AccessibleEvent, edi
 		// Retain action metadata so character output uses the reader's
 		// uppercase and custom typing voices after focus/password filtering.
 		if editor != nil {
+			if owner.editable {
+				event.Role = "edit"
+			} else {
+				event.Role = ""
+			}
 			return editor(event)
 		}
 		return owner.present(event.Name)

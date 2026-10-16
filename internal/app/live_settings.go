@@ -13,6 +13,7 @@ import (
 // Published settings are immutable snapshots shared by the preferences, input,
 // and accessibility workers. Each event uses one complete snapshot.
 type liveSettings struct {
+	editFieldFocused     func() bool // Installed before workers start; reads cached focus only.
 	current              atomic.Pointer[config.Settings]
 	application          atomic.Pointer[string]
 	requestedApplication atomic.Pointer[string]

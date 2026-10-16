@@ -41,6 +41,7 @@ type Values struct {
 	SpatializeObjectSounds    bool
 	RoleSoundPresentation     string
 	EnableKeyEcho             bool
+	KeyEchoInEditFieldsOnly   bool
 	EnableAlphabeticKeys      bool
 	EnableNumericKeys         bool
 	EnablePunctuationKeys     bool

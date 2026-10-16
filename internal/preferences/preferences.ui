@@ -196,7 +196,9 @@
             <child type="tab"><object class="GtkLabel"><property name="label">Braille</property></object></child>
 
             <child><object class="GtkScrolledWindow" id="key_echo_page"><property name="hscrollbar-policy">never</property><child><object class="GtkBox" id="key_echo_controls"><property name="orientation">vertical</property><property name="border-width">12</property><property name="spacing">7</property>
-              <child><object class="GtkCheckButton" id="keyEchoCheckButton"><property name="label">Enable key echo</property><property name="can-focus">True</property></object></child>
+              <child><object class="GtkRadioButton" id="keyEchoDisabledRadio"><property name="label">Disable key echo</property><property name="can-focus">True</property></object></child>
+              <child><object class="GtkRadioButton" id="keyEchoEnabledRadio"><property name="label">Enable key echo</property><property name="can-focus">True</property><property name="group">keyEchoDisabledRadio</property></object></child>
+              <child><object class="GtkRadioButton" id="keyEchoEditFieldsRadio"><property name="label">Key echo in edit fields</property><property name="can-focus">True</property><property name="group">keyEchoDisabledRadio</property></object></child>
               <child><object class="GtkCheckButton" id="enableAlphabeticKeysCheckButton"><property name="label">Enable alphabetic keys</property><property name="can-focus">True</property></object></child>
               <child><object class="GtkCheckButton" id="enableNumericKeysCheckButton"><property name="label">Enable numeric keys</property><property name="can-focus">True</property></object></child>
               <child><object class="GtkCheckButton" id="enablePunctuationKeysCheckButton"><property name="label">Enable punctuation keys</property><property name="can-focus">True</property></object></child>

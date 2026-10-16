@@ -100,13 +100,17 @@ func (presenter remoteSpeech) presentWineEditor(event remote.AccessibleEvent) bo
 	if presenter.live != nil {
 		settings = presenter.live.Load()
 	}
-	if inserted && !wineTypingEchoEnabled(event.Name, settings) {
+	if inserted && (settings.KeyEchoInEditFieldsOnly && !wineEchoEditField(event) || !wineTypingEchoEnabled(event.Name, settings)) {
 		return false
 	}
 	character := inserted || utf8.RuneCountInString(event.Name) == 1
 	custom := false
 	if character && presenter.live != nil && (inserted || slices.Contains(kinds, "kind=7")) {
-		custom = customEcho(settings, "character")
+		kind := "character"
+		if inserted && !settings.EnableEchoByCharacter {
+			kind = "key"
+		}
+		custom = customEcho(settings, kind)
 	}
 	return presenter.presentRequest(speechRequest{
 		Text: event.Name, Role: "system", Cause: "wine-accessible-event", Append: true,

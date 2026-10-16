@@ -100,6 +100,7 @@ var eventTypes = []string{
 	"object:state-changed:invalid-entry",
 	"object:state-changed:pressed",
 	"object:state-changed:read-only",
+	"object:state-changed:editable",
 	"object:state-changed:required",
 	SelectedStateEvent,
 	"object:state-changed:sensitive",
@@ -112,6 +113,7 @@ type Adapter struct {
 	webNotificationRoots map[ObjectID]bool      // copied identities only; no native references
 	foregroundReader     *xorg.ForegroundReader // GLib thread only
 	foreground           atomic.Pointer[ForegroundState]
+	echoFocus            atomic.Pointer[echoFocus]
 	foregroundChanges    chan struct{}
 	foregroundTitle      atomic.Pointer[ForegroundTitle]
 	titleChanges         chan struct{}

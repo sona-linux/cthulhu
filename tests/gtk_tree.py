@@ -88,6 +88,7 @@ def on_key_press(_window, event):
             mnemonic_button.grab_focus()
             return True
         if event.keyval == Gdk.KEY_F10:
+            indentation_entry.set_editable(not bool(event.state & Gdk.ModifierType.SHIFT_MASK))
             indentation_entry.grab_focus()
             return True
         if event.keyval == Gdk.KEY_F11:

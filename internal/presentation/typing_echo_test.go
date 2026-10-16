@@ -123,3 +123,44 @@ func TestTypingEchoTextAppliesWordAndSentenceSettings(t *testing.T) {
 		t.Fatalf("disabled key echo sentence = %q", got)
 	}
 }
+
+func TestTypingEchoInEditFieldsOnly(t *testing.T) {
+	options := DefaultOptions()
+	options.KeyEchoInEditFieldsOnly = true
+	options.EnableEchoByWord = true
+	options.EnableEchoBySentence = true
+	for _, tc := range []struct {
+		name   string
+		source atspi.Snapshot
+		want   bool
+	}{
+		{"entry", atspi.Snapshot{Role: "text", Editable: true}, true},
+		{"contenteditable", atspi.Snapshot{Role: "section", Editable: true}, true},
+		{"readonly", atspi.Snapshot{Role: "text", Editable: true, ReadOnly: true}, false},
+		{"terminal", atspi.Snapshot{Role: "terminal"}, false},
+		{"unknown", atspi.Snapshot{Role: "text"}, false},
+		{"password", atspi.Snapshot{Role: "password text", Editable: true}, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			for _, payload := range []string{"a", " "} {
+				event := atspi.Event{Type: atspi.TextInsertedEvent, Source: tc.source, Payload: payload}
+				event.Source.TextBeforeCaret = "Hello. "
+				text, _ := TypingEcho(event, "", options)
+				if (text != "") != tc.want {
+					t.Fatalf("payload=%q echo=%q wanted enabled=%v", payload, text, tc.want)
+				}
+			}
+			if tc.source.Role != "password text" {
+				event := atspi.Event{Type: atspi.TextInsertedEvent, Source: tc.source, Payload: "pasted or application text"}
+				if got := TypingEchoText(event, "", options); got != event.Payload {
+					t.Fatalf("ordinary text lost: %q", got)
+				}
+				event.Type = atspi.TextDeletedEvent
+				event.Payload = "a"
+				if got := EventTextWithOptions(event, options); got != "a" {
+					t.Fatalf("deletion lost: %q", got)
+				}
+			}
+		})
+	}
+}

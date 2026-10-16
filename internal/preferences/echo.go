@@ -26,7 +26,6 @@ func echoChecks(values *Values) []struct {
 		id    string
 		value *bool
 	}{
-		{"keyEchoCheckButton", &values.EnableKeyEcho},
 		{"enableAlphabeticKeysCheckButton", &values.EnableAlphabeticKeys},
 		{"enableNumericKeysCheckButton", &values.EnableNumericKeys},
 		{"enablePunctuationKeysCheckButton", &values.EnablePunctuationKeys},
@@ -160,12 +159,17 @@ func (session *uiSession) getEchoVoice() (config.Voice, string) {
 }
 
 func set_echo_checks(values Values) {
+	setCheck("keyEchoDisabledRadio", !values.EnableKeyEcho)
+	setCheck("keyEchoEnabledRadio", values.EnableKeyEcho && !values.KeyEchoInEditFieldsOnly)
+	setCheck("keyEchoEditFieldsRadio", values.EnableKeyEcho && values.KeyEchoInEditFieldsOnly)
 	for _, check := range echoChecks(&values) {
 		setCheck(check.id, *check.value)
 	}
 }
 
 func get_echo_checks(values *Values) {
+	values.EnableKeyEcho = !getCheck("keyEchoDisabledRadio")
+	values.KeyEchoInEditFieldsOnly = getCheck("keyEchoEditFieldsRadio")
 	for _, check := range echoChecks(values) {
 		*check.value = getCheck(check.id)
 	}

@@ -149,7 +149,8 @@ func profileFromSettings(settings Settings) writableProfile {
 			UseCustomEchoForSentence:  boolPointer(settings.UseCustomEchoForSentence),
 			EchoVoice:                 voicePointer(settings.EchoVoice), EchoSpeechServer: stringPointer(settings.EchoSpeechServer),
 
-			Enabled: boolPointer(settings.EnableKeyEcho), ByCharacter: boolPointer(settings.EnableEchoByCharacter),
+			EditFieldsOnly: boolPointer(settings.KeyEchoInEditFieldsOnly),
+			Enabled:        boolPointer(settings.EnableKeyEcho), ByCharacter: boolPointer(settings.EnableEchoByCharacter),
 			ByWord: boolPointer(settings.EnableEchoByWord), BySentence: boolPointer(settings.EnableEchoBySentence),
 			Alphabetic: boolPointer(settings.EnableAlphabeticKeys), Numeric: boolPointer(settings.EnableNumericKeys),
 			Punctuation: boolPointer(settings.EnablePunctuationKeys), Space: boolPointer(settings.EnableSpace),
@@ -503,6 +504,9 @@ func apply_profile_keyboard(settings *Settings, profile writableProfile) {
 func apply_profile_echo_keys(settings *Settings, profile writableProfile) {
 	if value := profile.KeyEcho.Enabled; value != nil {
 		settings.EnableKeyEcho = *value
+	}
+	if value := profile.KeyEcho.EditFieldsOnly; value != nil {
+		settings.KeyEchoInEditFieldsOnly = *value
 	}
 	if value := profile.KeyEcho.ByCharacter; value != nil {
 		settings.EnableEchoByCharacter = *value

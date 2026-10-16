@@ -63,6 +63,14 @@ func newRemoteRuntimeServices(deps remoteServiceDependencies) []lifecycle.Servic
 		return remoteHandler.presentMessage(message, "wine-accessible-event")
 	})
 	wineEvents.logger = deps.logger
+	wineEvents.foreground, _ = deps.adapter.(foregroundMonitor)
+	wineEvents.titles, _ = deps.adapter.(windowTitleSource)
+	if deps.live != nil {
+		nativeEditField := deps.live.editFieldFocused
+		deps.live.editFieldFocused = func() bool {
+			return wineEvents.EditFieldFocused() || nativeEditField != nil && nativeEditField()
+		}
+	}
 	connectWineWindowTitles(wineEvents, deps.live, deps.adapter)
 	remoteHandler.wine = wineEvents
 	if deps.live != nil {

@@ -24,6 +24,7 @@ func (adapter *Adapter) SetSecureInputActive(active bool) {
 		adapter.secureCancel()
 	}
 	adapter.secure.Store(active)
+	adapter.echoFocus.Store(nil)
 	adapter.secureEpoch.Add(1)
 	adapter.secureReset.Store(true)
 	if !active {
@@ -83,6 +84,11 @@ func (adapter *Adapter) enqueueSecureEvent(event Event, epoch uint64) {
 	adapter.secureMutex.Lock()
 	defer adapter.secureMutex.Unlock()
 	if adapter.secure.Load() || epoch != adapter.secureEpoch.Load() {
+		return
+	}
+	adapter.observeEchoFocus(event)
+	// Editable transitions refresh key echo without adding a spoken state.
+	if event.Type == "object:state-changed:editable" {
 		return
 	}
 	select {
