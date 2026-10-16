@@ -177,7 +177,7 @@ func (adapter *Adapter) activateNativeDocumentObject(ctx context.Context, positi
 	if len(adapter.nativeFocus) > 0 {
 		latest := adapter.nativeFocus[len(adapter.nativeFocus)-1].id
 		if latest != focus {
-			if err := documentPositionMatchesFocus(tree, position, latest); err != nil {
+			if err := document_position_matches_retained_focus(tree, position, adapter.nativeFocus[len(adapter.nativeFocus)-1]); err != nil {
 				return err
 			}
 		}
@@ -428,11 +428,17 @@ func (adapter *Adapter) setNativeDocumentPosition(ctx context.Context, position 
 	if source == nil {
 		return ErrStaleObject
 	}
+	// Document captures are rooted at the outermost web document. Its
+	// identity remains valid when an unrelated changing label is marked stale.
+	document, err := tree.Root()
+	if err != nil {
+		return err
+	}
 	// Recheck on the GLib owner: focus can change after the worker queues us.
 	if len(adapter.nativeFocus) > 0 {
 		latest := adapter.nativeFocus[len(adapter.nativeFocus)-1].id
 		if latest != focus {
-			if err := documentPositionMatchesFocus(tree, position, latest); err != nil {
+			if err := document_position_matches_retained_focus(tree, position, adapter.nativeFocus[len(adapter.nativeFocus)-1]); err != nil {
 				return err
 			}
 		}
@@ -462,6 +468,7 @@ func (adapter *Adapter) setNativeDocumentPosition(ctx context.Context, position 
 		// without a native text caret. Python's web setCaretPosition likewise
 		// only attempts SetCaretOffset when the object supports text.
 		adapter.rememberNativeFocus(source, position.ID())
+		adapter.nativeFocus[len(adapter.nativeFocus)-1].navigationDocument = document
 		return nil
 	}
 	defer C.g_object_unref(C.gpointer(text))
@@ -498,6 +505,26 @@ func (adapter *Adapter) setNativeDocumentPosition(ctx context.Context, position 
 		return errors.New("browser refused document caret")
 	}
 	adapter.rememberNativeFocus(source, position.ID())
+	adapter.nativeFocus[len(adapter.nativeFocus)-1].navigationDocument = document
+	return nil
+}
+
+// A dynamic page can replace the text at a successfully placed browse caret
+// before the next command. That remembered position is not evidence that native
+// focus left the document. Retain its generation-checked document proof while
+// continuing to reject actual focus changes to chrome or another document.
+func document_position_matches_retained_focus(tree *AccessibleTree, position ObjectReference, focus nativeFocusReference) error {
+	err := documentPositionMatchesFocus(tree, position, focus.id)
+	if !errors.Is(err, ErrObjectNotFound) || !focus.navigationDocument.Valid() {
+		return err
+	}
+	owner, targetErr := tree.DocumentContext(position)
+	if targetErr != nil {
+		return targetErr
+	}
+	if owner.TopLevel != focus.navigationDocument {
+		return err
+	}
 	return nil
 }
 

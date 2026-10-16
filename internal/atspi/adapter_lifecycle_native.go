@@ -115,6 +115,19 @@ func (adapter *Adapter) initialize() error {
 	}
 	adapter.callbackHandle = callbackHandle
 	adapter.callbackData = callbackData
+	// Own one listener for all subscriptions, as Orca does. The callback
+	// convenience API lost mouse delivery when mixed with object subscriptions
+	// in the private native probe.
+	adapter.eventListener = C.atspi_event_listener_new(
+		C.AtspiEventListenerCB(C.cthulhu_event_callback_pointer()), C.gpointer(callbackData), nil)
+	if adapter.eventListener == nil {
+		C.cthulhu_callback_data_free(callbackData)
+		adapter.callbackHandle = 0
+		adapter.callbackData = nil
+		callbackHandle.Delete()
+		C.atspi_exit()
+		return errors.New("allocate AT-SPI event listener")
+	}
 
 	for _, eventType := range eventTypes {
 		if err := adapter.registerEvent(eventType); err != nil {
@@ -135,13 +148,7 @@ func (adapter *Adapter) initialize() error {
 func (adapter *Adapter) registerEvent(eventType string) error {
 	nativeEventType := C.CString(eventType)
 	var registerError *C.GError
-	registered := C.atspi_event_listener_register_from_callback(
-		C.AtspiEventListenerCB(C.cthulhu_event_callback_pointer()),
-		unsafe.Pointer(adapter.callbackData),
-		nil,
-		nativeEventType,
-		&registerError,
-	)
+	registered := C.atspi_event_listener_register(adapter.eventListener, nativeEventType, &registerError)
 	C.free(unsafe.Pointer(nativeEventType))
 	if registerError != nil {
 		err := nativeError("register AT-SPI event listener "+eventType, registerError)
@@ -159,17 +166,16 @@ func (adapter *Adapter) deregisterEvents() error {
 	for _, eventType := range eventTypes {
 		nativeEventType := C.CString(eventType)
 		var deregisterError *C.GError
-		C.atspi_event_listener_deregister_from_callback(
-			C.AtspiEventListenerCB(C.cthulhu_event_callback_pointer()),
-			unsafe.Pointer(adapter.callbackData),
-			nativeEventType,
-			&deregisterError,
-		)
+		C.atspi_event_listener_deregister(adapter.eventListener, nativeEventType, &deregisterError)
 		C.free(unsafe.Pointer(nativeEventType))
 		if deregisterError != nil {
 			stopErr = errors.Join(stopErr, nativeError("deregister AT-SPI event listener "+eventType, deregisterError))
 			C.g_error_free(deregisterError)
 		}
+	}
+	if adapter.eventListener != nil {
+		C.g_object_unref(C.gpointer(adapter.eventListener))
+		adapter.eventListener = nil
 	}
 	return stopErr
 }

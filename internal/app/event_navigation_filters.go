@@ -62,14 +62,6 @@ func (handler *accessibilityEventHandler) filterNavigationAndNames(event atspi.E
 		logger.Debug("skipped name change outside focused object", "role", event.Source.Role)
 		return true
 	}
-	if browser != nil && browser.retainsBrowseCaret(event) && event.Type == atspi.CaretEvent &&
-		!event.Source.Editable && !activity.Selecting &&
-		(activity.Intent == input.CharacterIntent || activity.Intent == input.WordIntent || activity.Intent == input.LineIntent) {
-		// Unshifted browse arrows are handled by Go. A delayed native
-		// echo from an earlier move must not reset the next queued move.
-		logger.Debug("skipped native caret during Go browse navigation")
-		return true
-	}
 	if browser != nil && browser.suppressNavigationEcho(event) {
 		logger.Debug("skipped structural navigation echo", "type", event.Type, "role", event.Source.Role)
 		return true

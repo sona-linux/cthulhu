@@ -10,6 +10,7 @@ import time
 
 
 BROWSER_PROOFS = {
+    "pointer": ("./internal/atspi", "^TestNativePointerInput$", 15, 20),
     "progress": ("./internal/app", "^TestNativeBrowserProgress$", 30, 35, "browser-progress.html"),
     "fragments": ("./internal/review", "^TestNativeBrowserFragmentLines$", 30, 35, "browser-fragments.html"),
     "positions": ("./internal/atspi", "^TestNativeBrowserSetPositions$", 25, 30, "browser-positions.html"),

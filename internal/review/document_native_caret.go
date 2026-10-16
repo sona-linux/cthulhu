@@ -34,6 +34,7 @@ func (cursor *DocumentCursor) syncNativeCaret(ctx context.Context, reader Docume
 
 	place.object, place.offset, place.origin = node.Reference, offset, CaretNavigation
 	place.tableCell = atspi.ObjectID{}
+	remember_text_parent(doc, place)
 	return nil
 }
 

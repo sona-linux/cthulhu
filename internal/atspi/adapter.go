@@ -43,6 +43,7 @@ const (
 	WindowDestroyedEvent       = "window:destroy"
 	WindowCreateEvent          = "window:create"
 	CaretEvent                 = "object:text-caret-moved"
+	MouseButtonEvent           = "mouse:button"
 	TextSelectionChangedEvent  = "object:text-selection-changed"
 	TextInsertedEvent          = "object:text-changed:insert"
 	TextDeletedEvent           = "object:text-changed:delete"
@@ -105,6 +106,7 @@ var eventTypes = []string{
 	SelectedStateEvent,
 	"object:state-changed:sensitive",
 	"object:state-changed:visited",
+	MouseButtonEvent,
 }
 
 type Adapter struct {
@@ -114,6 +116,7 @@ type Adapter struct {
 	foregroundReader     *xorg.ForegroundReader // GLib thread only
 	foreground           atomic.Pointer[ForegroundState]
 	echoFocus            atomic.Pointer[echoFocus]
+	eventListener        *C.AtspiEventListener // GLib owner; released with subscriptions.
 	foregroundChanges    chan struct{}
 	foregroundTitle      atomic.Pointer[ForegroundTitle]
 	titleChanges         chan struct{}
@@ -165,6 +168,9 @@ type Adapter struct {
 type nativeFocusReference struct {
 	id     ObjectID
 	source *C.AtspiAccessible
+	// Only programmatic browse positions carry this proof. A subsequent native
+	// focus event replaces the entry and clears it, even for the same object.
+	navigationDocument ObjectReference
 }
 
 type nativeDocumentWindow struct {

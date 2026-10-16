@@ -296,6 +296,9 @@ func processEventsWithAttributes(
 			if !ocrSession.Observe(event) {
 				eventHandler.handle(event)
 			}
+		case <-state.pending.browserButtonName.ready:
+			syncForeground()
+			eventHandler.flush_browser_button_name()
 		case <-state.pending.caret.ready:
 			if focusGate.Locked() {
 				state.pending.clear()

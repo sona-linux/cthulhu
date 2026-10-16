@@ -65,6 +65,14 @@ func (handler *accessibilityEventHandler) handle(event atspi.Event) {
 	if focusGate.Locked() {
 		return
 	}
+	if event.Type == atspi.MouseButtonEvent {
+		state.pending.clear()
+		if browser != nil {
+			browser.pointer_input()
+		}
+		logger.Debug("released virtual caret for pointer input")
+		return
+	}
 	if overflow := adapter.Overflow(); overflow > state.lastOverflow {
 		logger.Warn("AT-SPI event queue overflow", "dropped_events", overflow-state.lastOverflow)
 		state.lastOverflow = overflow
@@ -246,6 +254,9 @@ func (handler *accessibilityEventHandler) handle(event atspi.Event) {
 		}
 	}
 	if handler.acceptFocusedEvent(event, activity) {
+		return
+	}
+	if handler.defer_browser_button_name(event, activity) {
 		return
 	}
 	if handler.handleSelectionAndClipboard(event, activity, intent) {

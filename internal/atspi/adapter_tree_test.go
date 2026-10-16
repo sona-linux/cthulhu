@@ -404,6 +404,52 @@ func TestQueuedDocumentPositionRejectsDepartedFocus(t *testing.T) {
 	}
 }
 
+func TestRemovedBrowseCaretRetainsOnlyItsDocument(t *testing.T) {
+	for _, test := range []struct {
+		name, path, document string
+		staleDocument        bool
+		allowed              bool
+	}{
+		{"removed browse text", "/gone", "/doc", false, true},
+		{"removed native focus", "/gone", "", false, false},
+		{"browser chrome", "/chrome", "/doc", false, false},
+		{"other document", "/other", "/doc", false, false},
+		{"removed other-tab caret", "/gone", "/other", false, false},
+		{"replaced document generation", "/gone", "/doc", true, false},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			tree, err := NewAccessibleTree(testID("/root"), documentTestNodes())
+			if err != nil {
+				t.Fatal(err)
+			}
+			focus := nativeFocusReference{id: testID(test.path)}
+			if test.document != "" {
+				focus.navigationDocument, err = tree.Reference(testID(test.document))
+				if err != nil {
+					t.Fatal(err)
+				}
+			}
+			if test.staleDocument {
+				tree.Invalidate(testID("/doc"))
+				if err := tree.Replace(testID("/root"), documentTestNodes()); err != nil {
+					t.Fatal(err)
+				}
+			}
+			position, err := tree.Reference(testID("/heading"))
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err := document_position_matches_retained_focus(tree, position, focus); (err == nil) != test.allowed {
+				t.Fatalf("caret ownership error = %v, allowed = %t", err, test.allowed)
+			}
+			tree.Invalidate(position.ID())
+			if err := document_position_matches_retained_focus(tree, position, focus); err == nil {
+				t.Fatal("removed target accepted")
+			}
+		})
+	}
+}
+
 func TestSecureInputCancelsCapturesAcrossLockTransitions(t *testing.T) {
 	adapter := New()
 	before, cancelBefore := adapter.secureRequestContext(context.Background())

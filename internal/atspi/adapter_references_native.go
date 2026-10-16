@@ -155,7 +155,7 @@ func (adapter *Adapter) rememberNativeFocus(source *C.AtspiAccessible, id Object
 		adapter.nativeFocus = adapter.nativeFocus[1:]
 	}
 	owned := (*C.AtspiAccessible)(C.g_object_ref(C.gpointer(source)))
-	adapter.nativeFocus = append(adapter.nativeFocus, nativeFocusReference{id, owned})
+	adapter.nativeFocus = append(adapter.nativeFocus, nativeFocusReference{id: id, source: owned})
 }
 
 // Keep an exact document-to-frame association across Chromium tab switches.

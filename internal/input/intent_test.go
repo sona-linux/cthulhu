@@ -113,3 +113,12 @@ func TestTitleInterruptionTracksFreshPressesAndStopKeys(t *testing.T) {
 		t.Fatalf("reset lost interruption history: %d", got)
 	}
 }
+
+func TestNavigationInputIdentitySurvivesIdle(t *testing.T) {
+	tracker := &IntentTracker{}
+	tracker.Observe(NewKeyEvent(0, true, "h"))
+	tracker.at = time.Now().Add(-2 * time.Second)
+	if got := tracker.RecentInput(); got.InputSequence != 1 || got.Sequence != 0 || got.Intent != NoIntent {
+		t.Fatalf("idle input identity = %+v", got)
+	}
+}

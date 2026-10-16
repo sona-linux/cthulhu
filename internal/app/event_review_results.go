@@ -165,7 +165,10 @@ func (handler *eventReviewHandler) handle(result review.Result) {
 		} else {
 			presentDocumentResult(logger, speech, result, state.presentationOptions)
 		}
-		if result.Moved && result.Err == nil && result.CaretErr == nil {
+		// The virtual move is authoritative. Native placement can fail when
+		// a page replaces its text after we read it; that must not leave the
+		// browser controller or Braille at the previous virtual position.
+		if result.Moved && result.Err == nil {
 			if result.DocumentCaretCommand != review.CaretReadLine || result.DocumentBrailleRoute {
 				state.documentSelection = textSelection{}
 			}

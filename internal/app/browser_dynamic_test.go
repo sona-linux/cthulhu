@@ -7,6 +7,7 @@ package app
 import (
 	"context"
 	"fmt"
+	"log/slog"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -16,6 +17,7 @@ import (
 	"time"
 
 	"git.stormux.org/storm/cthulhu/internal/atspi"
+	"git.stormux.org/storm/cthulhu/internal/input"
 	"git.stormux.org/storm/cthulhu/internal/review"
 )
 
@@ -27,7 +29,7 @@ func TestNativeBrowserDynamicNavigation(t *testing.T) {
 	defer cancel()
 	page := `<!doctype html><title>Dynamic navigation regression</title>
 <a href="#end">Start of page</a>
-<button aria-label="Counter" onfocus="this.setAttribute('aria-label', 'Counter updated')">Counter</button>
+<button aria-label="Counter" onfocus="this.setAttribute('aria-label', 'Counter updated'); let n = 0; const timer = setInterval(() => { this.setAttribute('aria-label', 'Counter ' + ++n); if (n === 6) clearInterval(timer); }, 150)">Counter</button>
 <p>After control</p>
 <svg role="img" aria-label="Avatar" width="16" height="16"><circle cx="8" cy="8" r="8"/></svg>
 <button aria-label="Add content" onfocus="const p = document.createElement('p'); p.textContent = 'New content'; document.body.appendChild(p); this.setAttribute('aria-label', 'Add content done')">Add content</button>`
@@ -109,20 +111,55 @@ func TestNativeBrowserDynamicNavigation(t *testing.T) {
 	}
 	next("Start of page")
 	next("Counter")
-	waitName := func(name string) {
+	waitName := func(name string) atspi.Event {
 		t.Helper()
 		for {
 			select {
 			case event := <-adapter.Events():
 				if event.Type == atspi.AccessibleNameEvent && event.Source.Name == name {
-					return
+					return event
 				}
 			case <-ctx.Done():
 				t.Fatalf("name change to %q was not observed", name)
 			}
 		}
 	}
-	waitName("Counter updated")
+	counter := waitName("Counter updated")
+	// Exercise actual browser name events at the reported update cadence.
+	// The separate event-loop regression covers routing and immediate Braille.
+	state := &eventLoopState{}
+	state.current, state.focusedID, state.owner.window = counter.Source, counter.Source.ID(), counter.Window
+	browser := newBrowserModeController(nil, &modeKeys{}, nil)
+	browser.ready, browser.focus, browser.document = true, counter.Source.ID(), document
+	namePresentations := 0
+	handler := &accessibilityEventHandler{state: state, browser: browser, logger: slog.New(slog.DiscardHandler), speak: func(event atspi.Event, _ ...input.Intent) {
+		namePresentations++
+		if event.Source.Name != "Counter 6" {
+			t.Fatalf("changing native counter spoke before settling: %q", event.Source.Name)
+		}
+	}}
+	defer state.pending.clear()
+	updates := 0
+	for namePresentations == 0 {
+		select {
+		case event := <-adapter.Events():
+			if event.Type == atspi.AccessibleNameEvent && event.Source.ID() == counter.Source.ID() {
+				updates++
+				state.current = event.Source
+				if !handler.defer_browser_button_name(event, input.Activity{}) {
+					t.Fatal("native web button name was not coalesced")
+				}
+			}
+		case <-state.pending.browserButtonName.ready:
+			handler.flush_browser_button_name()
+		case <-ctx.Done():
+			t.Fatal("native counter did not finish: ", ctx.Err())
+		}
+	}
+	if updates < 2 {
+		t.Fatalf("observed only %d native counter updates", updates)
+	}
+	t.Logf("coalesced %d native counter updates into one settled announcement", updates)
 	next("After control")
 	next("Avatar")
 	next("Add content")

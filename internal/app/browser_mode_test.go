@@ -7,11 +7,13 @@ package app
 import (
 	"context"
 	"errors"
+	"log/slog"
 	"testing"
 	"time"
 
 	"git.stormux.org/storm/cthulhu/internal/atspi"
 	"git.stormux.org/storm/cthulhu/internal/input"
+	"git.stormux.org/storm/cthulhu/internal/presentation"
 	"git.stormux.org/storm/cthulhu/internal/review"
 	"git.stormux.org/storm/cthulhu/internal/sound"
 )
@@ -523,9 +525,124 @@ func TestBrowserNavigationEchoSurvivesFastStructuralRepeat(t *testing.T) {
 	browser.navigated(review.DocumentPosition{Document: owner.TopLevel, Snapshot: target}, target.ID())
 
 	tracker.Observe(input.NewKeyEvent(0, true, "h"))
+	browser.observeCommand(input.DocumentNextHeading)
 	child := atspi.Snapshot{BusName: ":1.42", Path: "/replacement", Role: "static"}
 	if !browser.suppressNavigationEcho(atspi.NewEvent(atspi.CaretEvent, child)) {
 		t.Fatal("fast repeated structural command exposed prior caret echo")
+	}
+}
+
+func TestBrowserNavigationOwnershipSurvivesQueuedReaderCommands(t *testing.T) {
+	for _, test := range []struct {
+		name, key string
+		command   input.Command
+	}{
+		{"heading", "h", input.DocumentNextHeading},
+		{"reverse heading", "h", input.DocumentPreviousHeading},
+		{"line", "Down", input.DocumentCaretNextLine},
+		{"character", "Right", input.DocumentCaretNextCharacter},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			tracker := &input.IntentTracker{}
+			tracker.Observe(input.NewKeyEvent(0, true, "h"))
+			browser := newBrowserModeController(tracker, &modeKeys{}, nil)
+			owner := modeContext(t, "heading", false)
+			target := owner.Ancestors[0]
+			browser.navigated(review.DocumentPosition{Document: owner.TopLevel, Snapshot: target}, owner.TopLevel.ID())
+			tracker.Observe(input.NewKeyEvent(0, true, test.key))
+			browser.observeCommand(test.command)
+			child := atspi.Snapshot{BusName: target.BusName, Path: "/old-heading-child", Role: "static"}
+			if !browser.suppressNavigationEcho(atspi.NewEvent(atspi.CaretEvent, child)) {
+				t.Fatal("delayed caret reset the cursor while a reader command was pending")
+			}
+			tracker.Observe(input.NewKeyEvent(0, true, "Tab"))
+			if browser.suppressNavigationEcho(atspi.NewEvent(atspi.FocusEvent, child)) {
+				t.Fatal("native Tab did not release navigation ownership")
+			}
+		})
+	}
+}
+
+func TestBrowserNavigationOwnershipSurvivesIdleAndEndsOnPointer(t *testing.T) {
+	source := &fixedInputActivity{activity: input.Activity{InputSequence: 1, Sequence: 1, Intent: input.TypingIntent}}
+	browser := newBrowserModeController(source, &modeKeys{}, nil)
+	owner := modeContext(t, "heading", false)
+	target := owner.Ancestors[0]
+	browser.navigated(review.DocumentPosition{Document: owner.TopLevel, Snapshot: target}, owner.TopLevel.ID())
+	source.activity = input.Activity{InputSequence: 1}
+	if !browser.suppressNavigationEcho(atspi.NewEvent(atspi.CaretEvent, target)) {
+		t.Fatal("expired speech intent released the virtual caret")
+	}
+	for _, snapshot := range []atspi.Snapshot{
+		{BusName: target.BusName, Path: "/entry", Role: "entry", Editable: true},
+		{BusName: target.BusName, Path: "/menu", Role: "menu"},
+		{BusName: target.BusName, Path: "/other-document", Role: "document web"},
+	} {
+		if browser.suppressNavigationEcho(atspi.NewEvent(atspi.FocusEvent, snapshot)) {
+			t.Fatalf("suppressed focus on %s", snapshot.Role)
+		}
+	}
+	chrome := atspi.NewEvent(atspi.FocusEvent, target)
+	chrome.FocusOutsideDocument = atspi.NewObjectID(target.BusName, "/chrome")
+	if browser.suppressNavigationEcho(chrome) {
+		t.Fatal("suppressed chrome focus")
+	}
+	handler := &accessibilityEventHandler{state: &eventLoopState{}, browser: browser, logger: slog.New(slog.DiscardHandler)}
+	handler.handle(atspi.Event{Type: atspi.MouseButtonEvent})
+	if browser.suppressNavigationEcho(atspi.NewEvent(atspi.CaretEvent, target)) {
+		t.Fatal("pointer click did not release the virtual caret")
+	}
+}
+
+func TestQueuedHeadingOwnsCaretAfterActivation(t *testing.T) {
+	tracker := &input.IntentTracker{}
+	browser := newBrowserModeController(tracker, &modeKeys{}, nil)
+	owner := modeContext(t, "link", false)
+	target := owner.Ancestors[0]
+	browser.navigated(review.DocumentPosition{Document: owner.TopLevel, Snapshot: target}, owner.TopLevel.ID())
+	tracker.Observe(input.NewKeyEvent(0, true, "Return"))
+	browser.observeCommand(input.DocumentActivate)
+	tracker.Observe(input.NewKeyEvent(0, true, "h"))
+	browser.observeCommand(input.DocumentNextHeading)
+	// A fragment activation can emit multiple paragraph caret events. The
+	// second can arrive after the heading request but before its result.
+	paragraph := atspi.Snapshot{BusName: target.BusName, Path: "/fragment", Role: "paragraph"}
+	if !browser.suppressNavigationEcho(atspi.NewEvent(atspi.CaretEvent, paragraph)) {
+		t.Fatal("activation caret was allowed to queue behind the heading move")
+	}
+}
+
+func TestBrowserVirtualPositionSurvivesNativePlacementFailure(t *testing.T) {
+	worker, err := review.NewWorker(&documentLineCapturer{}, time.Second)
+	if err != nil {
+		t.Fatal(err)
+	}
+	owner := modeContext(t, "heading", false)
+	anchor := owner.TopLevel.ID()
+	worker.SyncFocus(anchor)
+	browser := newBrowserModeController(nil, &modeKeys{}, nil)
+	initial := review.DocumentPosition{Document: owner.TopLevel, Snapshot: owner.Ancestors[0]}
+	browser.navigated(initial, anchor)
+	state := &eventLoopState{}
+	state.current, state.presentationOptions = initial.Snapshot, presentation.DefaultOptions()
+	queue := &fakeSpeechQueue{spoken: make(chan string, 8)}
+	handler := &eventReviewHandler{state: state, browser: browser, objectReview: worker, speech: queue,
+		logger: slog.New(slog.DiscardHandler), syncForeground: func() {}}
+	target := atspi.Snapshot{BusName: anchor.BusName, Path: "/replacement-text", Role: "static", Name: "Current total"}
+	result := review.Result{DocumentEpoch: worker.DocumentEpoch(), DocumentFocus: anchor,
+		DocumentCaretCommand: review.CaretNextLine, DocumentCaretText: target.Name, Moved: true,
+		DocumentPosition: review.DocumentPosition{Document: owner.TopLevel, Snapshot: target, Offset: 4},
+		CaretErr:         atspi.ErrStaleSnapshot}
+	handler.handle(result)
+	if state.current.ID() != target.ID() || browser.navigation != target.ID() || worker.Focus() != anchor {
+		t.Fatal("native placement failure displaced the virtual position or its native anchor")
+	}
+	// A late result still cannot overwrite a newly focused browser control.
+	browser.follow(atspi.NewObjectID(anchor.BusName, "/address"))
+	state.current = atspi.Snapshot{BusName: anchor.BusName, Path: "/address", Role: "entry", Editable: true}
+	handler.handle(result)
+	if state.current.Path != "/address" {
+		t.Fatal("late virtual move displaced browser chrome")
 	}
 }
 

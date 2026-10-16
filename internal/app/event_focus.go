@@ -34,6 +34,9 @@ func (handler *accessibilityEventHandler) acceptFocusedEvent(event atspi.Event, 
 		presentation.FocusTextWithOptions(event.Source, state.presentationOptions) == presentation.FocusTextWithOptions(state.current, state.presentationOptions) &&
 		slices.Equal(presentation.SoundCues(event.Source, state.presentationOptions), presentation.SoundCues(state.current, state.presentationOptions))
 	if isFocusEvent(event.Type) {
+		if !duplicateFocus {
+			state.pending.browserButtonName.clear()
+		}
 		focusID := event.Source.ID()
 		if isFocusGainEvent(event) {
 			state.focusCaretID = focusID

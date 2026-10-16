@@ -59,6 +59,15 @@ matching current X11 foreground metadata; without that evidence it stays quiet.
 Wine insertion feedback uses the custom key voice when character echo is off,
 and the custom character voice when character echo is on.
 
+## Browser button updates
+
+Web buttons announce their current label when focused. Automatic label changes
+wait for 350 milliseconds without another change before speaking, so a rapidly
+updating counter does not continually interrupt reading. Braille receives each
+update immediately. Moving focus, navigating, changing tabs or windows, and
+locking the session discard pending announcements. Live regions retain their
+existing announcement behavior.
+
 ## Wine Access
 
 Install the separate `wine-access` helper for Wine application accessibility.
@@ -125,3 +134,30 @@ parent is an administrator or session-launcher responsibility, independent of
 any init system. An invalid explicit parent fails startup rather than silently
 ignoring the requested limits. Without that configuration, supervision works
 without kernel resource quotas; it does not provide a security sandbox.
+
+## Browser navigation
+
+Heading and browse-caret commands retain the virtual reading position while
+the browser reports delayed native caret events. Each reader command takes
+ownership before its result arrives. Native keyboard input, text selection,
+pointer presses, document loads and leaving the document release that ownership.
+An unsuccessful native caret placement does not undo a successful virtual move.
+
+When a page replaces a paragraph or heading's only plain text child, navigation
+can retain its offset through the same surviving parent and document generation.
+Ambiguous children, editable controls and replaced parents do not inherit it.
+
+The generic changing-document regression starts a private reader, browser
+profile, X display, accessibility bus and speech protocol recorder:
+
+```sh
+go build -o /tmp/cthulhu-browser-review ./cmd/cthulhu
+CTHULHU_BINARY=/tmp/cthulhu-browser-review python3 tests/native_browser_navigation.py
+CTHULHU_NATIVE_BROWSER_TESTS=pointer,positions,dynamic,linkedheadings,document,editing,selection,tabs,modes python3 tests/native_browser.py
+```
+
+These checks leave the desktop reader unchanged. They verify synthetic X11
+input and recorded speech requests; real-page listening, physical keyboard
+and Braille checks remain necessary. On an updating page, traverse headings in
+both directions, pause and continue, read changing lines with arrows and word
+commands, then verify Tab, selection, editable fields and browser chrome.

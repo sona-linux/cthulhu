@@ -45,13 +45,15 @@ func (pending *pendingPresentation) take() (atspi.Event, input.Intent) {
 // pendingPresentations bounds delayed presentation to one event per family.
 // Its lifetime is the event loop's lifetime, including adapter closure.
 type pendingPresentations struct {
-	caret            pendingPresentation
-	terminalFocus    pendingPresentation
-	terminalDeletion pendingPresentation
+	caret             pendingPresentation
+	terminalFocus     pendingPresentation
+	terminalDeletion  pendingPresentation
+	browserButtonName pendingBrowserButtonName
 }
 
 func (pending *pendingPresentations) clear() {
 	pending.caret.clear()
 	pending.terminalFocus.clear()
 	pending.terminalDeletion.clear()
+	pending.browserButtonName.clear()
 }

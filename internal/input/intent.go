@@ -24,6 +24,10 @@ const (
 )
 
 type Activity struct {
+	// InputSequence counts every key press without expiring with presentation
+	// intent. Virtual navigation uses it to distinguish
+	// native input from delayed application events, even after a quiet period.
+	InputSequence uint64
 	// Unlike presentation intent, this counter never expires. Deferred titles
 	// may be waiting for application settings after ordinary input has aged out.
 	TitleInterruptionSequence uint64
@@ -136,8 +140,8 @@ func (tracker *IntentTracker) RecentInput() Activity {
 	tracker.mutex.Lock()
 	defer tracker.mutex.Unlock()
 	if time.Since(tracker.at) > time.Second {
-		return Activity{TitleInterruptionSequence: tracker.titleInterruptionSequence}
+		return Activity{InputSequence: tracker.sequence, TitleInterruptionSequence: tracker.titleInterruptionSequence}
 	}
-	return Activity{Intent: tracker.intent, Sequence: tracker.sequence, Clipboard: tracker.clipboard, Selecting: tracker.selecting,
+	return Activity{InputSequence: tracker.sequence, Intent: tracker.intent, Sequence: tracker.sequence, Clipboard: tracker.clipboard, Selecting: tracker.selecting,
 		TitleInterruptionSequence: tracker.titleInterruptionSequence}
 }

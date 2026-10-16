@@ -54,7 +54,6 @@ type browserModeController struct {
 	navigationDocument atspi.ObjectID
 	navigationFocus    atspi.ObjectID
 	navigationInput    input.Activity
-	navigationAt       time.Time
 	commandAt          time.Time
 	state              review.DocumentModeState
 	mode               review.DocumentMode
@@ -220,7 +219,9 @@ func (browser *browserModeController) accept(result browserModeResult, speech sp
 		return
 	}
 	if result.owner.TopLevel.ID() != browser.document {
+		browser.mutex.Lock()
 		browser.document = result.owner.TopLevel.ID()
+		browser.mutex.Unlock()
 		browser.state = review.DocumentModeState{}
 		browser.state.SetSticky(browser.stickyModes[browser.document.BusName])
 	}
@@ -288,10 +289,9 @@ func (browser *browserModeController) navigated(position review.DocumentPosition
 	browser.navigation = position.Snapshot.ID()
 	browser.navigationDocument = position.Document.ID()
 	browser.navigationInput = browser.RecentInput()
-	browser.navigationAt = time.Now()
+	browser.document = position.Document.ID()
 	browser.invalidateCaptureContextLocked()
 	browser.mutex.Unlock()
-	browser.document = position.Document.ID()
 	browser.state = review.DocumentModeState{}
 	browser.state.SetSticky(browser.stickyModes[browser.document.BusName])
 	browser.mode = browser.state.Current()
@@ -334,11 +334,10 @@ func (browser *browserModeController) loaded(focus atspi.ObjectID) {
 	browser.focus = atspi.ObjectID{}
 	browser.navigation = atspi.ObjectID{}
 	browser.navigationDocument = atspi.ObjectID{}
-	browser.navigationAt = time.Time{}
 	browser.navigationFocus = atspi.ObjectID{}
+	browser.document = atspi.ObjectID{}
 	browser.invalidateCaptureContextLocked()
 	browser.mutex.Unlock()
-	browser.document = atspi.ObjectID{}
 	browser.mode = review.InactiveMode
 	browser.state = review.DocumentModeState{}
 	browser.follow(focus)
@@ -357,7 +356,6 @@ func (browser *browserModeController) loading() {
 	browser.navigation = atspi.ObjectID{}
 	browser.navigationDocument = atspi.ObjectID{}
 	browser.navigationFocus = atspi.ObjectID{}
-	browser.navigationAt = time.Time{}
 	browser.mode = review.InactiveMode
 	browser.state = review.DocumentModeState{}
 	browser.invalidateCaptureContextLocked()
@@ -369,12 +367,28 @@ func (browser *browserModeController) observeCommand(command input.Command) {
 	target, _, _ := documentReviewCommand(command)
 	browser.mutex.Lock()
 	browser.commandAt = time.Now()
-	if target == 0 {
+	if target != 0 || documentCaretCommand(command) != 0 {
+		// Reader commands continue virtual navigation. Native events from a
+		// previous placement remain echoes while the next request is pending.
+		// Activation or native input may have cleared the previous protection;
+		// arm it now, before the new worker result can arrive.
+		if browser.document.Valid() {
+			browser.navigation = browser.focus
+			browser.navigationDocument = browser.document
+		}
+		browser.navigationInput = browser.RecentInput()
+	} else {
 		browser.navigation = atspi.ObjectID{}
 		browser.navigationDocument = atspi.ObjectID{}
-		browser.navigationAt = time.Time{}
 	}
 	browser.mutex.Unlock()
+}
+
+func (browser *browserModeController) pointer_input() {
+	browser.mutex.Lock()
+	defer browser.mutex.Unlock()
+	browser.navigation = atspi.ObjectID{}
+	browser.navigationDocument = atspi.ObjectID{}
 }
 
 // recentConsumedCommand reports whether X11 just dispatched one of Cthulhu's
@@ -390,32 +404,23 @@ func (browser *browserModeController) recentConsumedCommand() bool {
 	return !browser.commandAt.IsZero() && time.Since(browser.commandAt) <= 100*time.Millisecond
 }
 
-// A new unshifted browse arrow is owned by Go. Retain its cursor when the
-// previous placement's native caret arrives after that arrow was queued.
-func (browser *browserModeController) retainsBrowseCaret(event atspi.Event) bool {
-	browser.mutex.Lock()
-	defer browser.mutex.Unlock()
-	return browser.ready && browser.mode == review.BrowseMode && browser.navigationDocument.Valid() &&
-		browser.navigationDocument.BusName == event.Source.BusName
-}
-
 func (browser *browserModeController) suppressNavigationEcho(event atspi.Event) bool {
-	if event.Type == atspi.WindowActivatedEvent || isMenuRole(event.Source.Role) {
+	if event.Type == atspi.WindowActivatedEvent || isMenuRole(event.Source.Role) ||
+		event.Source.Editable || event.FocusOutsideDocument.Valid() {
 		return false
 	}
 	browser.mutex.Lock()
 	activity := browser.RecentInput()
-	// A fast repeat can press the next structural-navigation key before
-	// Chromium emits the caret/focus events caused by the previous placement.
-	// Keep a very short grace period for typing-intent keys (the single-letter
-	// structural bindings), while native caret and focus-navigation keys still
-	// end suppression immediately.
-	recentStructural := activity.Intent == input.TypingIntent &&
-		!browser.navigationAt.IsZero() && time.Since(browser.navigationAt) <= 100*time.Millisecond
-	if activity.Sequence != browser.navigationInput.Sequence && !recentStructural {
+	// Like Orca, preserve the virtual position while the last input was a
+	// reader navigation command. Intent expires; input identity does not.
+	// An active passive grab also covers the short interval before dispatch.
+	grabActive := false
+	if keys, ok := browser.keys.(commandGrabState); ok {
+		grabActive = keys.CommandGrabActive()
+	}
+	if activity.InputSequence != browser.navigationInput.InputSequence && !grabActive {
 		browser.navigation = atspi.ObjectID{}
 		browser.navigationDocument = atspi.ObjectID{}
-		browser.navigationAt = time.Time{}
 	}
 	target, document := browser.navigation, browser.navigationDocument
 	browser.mutex.Unlock()
@@ -424,6 +429,9 @@ func (browser *browserModeController) suppressNavigationEcho(event atspi.Event) 
 		return true
 	}
 	if event.Type != atspi.CaretEvent && !isFocusEvent(event.Type) {
+		return false
+	}
+	if atspi.IsWebDocumentRole(event.Source.Role) && event.Source.ID() != document {
 		return false
 	}
 	if target.Valid() && event.Source.ID() == target {

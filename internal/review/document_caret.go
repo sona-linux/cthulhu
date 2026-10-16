@@ -100,11 +100,17 @@ func (cursor *DocumentCursor) MoveCaret(ctx context.Context, reader DocumentCare
 	if len(indices) == 0 {
 		return DocumentCaretMove{Position: documentPosition(doc, *place)}, nil
 	}
+	var movement DocumentCaretMove
 	switch command {
 	case CaretNextWord, CaretPreviousWord, CaretNextCharacter, CaretPreviousCharacter:
-		return moveCaretText(ctx, reader, doc, place, indices, current,
+		movement, err = moveCaretText(ctx, reader, doc, place, indices, current,
 			command == CaretPreviousWord || command == CaretPreviousCharacter,
 			command == CaretNextWord || command == CaretPreviousWord)
+	default:
+		movement, err = move_caret_line(ctx, reader, cursor.tree, doc, place, indices, current, command)
 	}
-	return move_caret_line(ctx, reader, cursor.tree, doc, place, indices, current, command)
+	if err == nil && movement.Moved {
+		remember_text_parent(doc, place)
+	}
+	return movement, err
 }

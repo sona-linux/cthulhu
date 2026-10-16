@@ -391,6 +391,15 @@ func cthulhuAtspiEventCallback(event *C.AtspiEvent, userData unsafe.Pointer) {
 	// Retire copied header identities even while locked. Tab lifecycle only
 	// checks roles; it never captures text or presents output.
 	nativeEventType := C.GoString(C.cthulhu_event_type(event))
+	if strings.HasPrefix(nativeEventType, MouseButtonEvent+":") {
+		if !adapter.secure.Load() && strings.HasSuffix(nativeEventType, "p") {
+			// Like Orca, observe the shared AT-SPI pointer signal. No object
+			// capture or pointer coordinates are needed for navigation handoff.
+			clear(adapter.navigationEcho)
+			adapter.enqueueSecureEvent(Event{Type: MouseButtonEvent}, secureEpoch)
+		}
+		return
+	}
 	eventType := canonicalTextChangeEventType(nativeEventType)
 	originID := nativeObjectID(event.source)
 	adapter.retireEchoFocus(eventType, int(C.cthulhu_event_detail1(event)), originID)

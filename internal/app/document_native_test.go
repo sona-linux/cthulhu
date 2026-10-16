@@ -487,6 +487,13 @@ func TestNativeBrowserModes(t *testing.T) {
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 35*time.Second)
 	defer cancel()
+	diagnostics, err := os.CreateTemp("", "cthulhu-browser-modes-*.log")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer diagnostics.Close()
+	t.Logf("event diagnostics: %s", diagnostics.Name())
+	logger := slog.New(slog.NewJSONHandler(diagnostics, &slog.HandlerOptions{Level: slog.LevelDebug}))
 	adapter := atspi.New()
 	if err := adapter.Start(ctx); err != nil {
 		t.Fatal(err)
@@ -522,6 +529,7 @@ func TestNativeBrowserModes(t *testing.T) {
 	// depends on fonts and browser layout. Compare speech with the actual
 	// native range rather than a hard-coded paragraph prefix.
 	nativeSelections := make(chan atspi.Snapshot, 16)
+	nativeLoads := make(chan atspi.Event, 16)
 	events := make(chan atspi.Event, 64)
 	probe := &browserEventProbe{Adapter: adapter, events: events}
 	probeDone := make(chan struct{})
@@ -544,13 +552,20 @@ func TestNativeBrowserModes(t *testing.T) {
 				case <-ctx.Done():
 					return
 				}
+				if event.Type == atspi.DocumentLoadCompleteEvent {
+					select {
+					case nativeLoads <- event:
+					case <-ctx.Done():
+						return
+					}
+				}
 			}
 		}
 	}()
 	done := make(chan struct{})
 	go func() {
 		defer close(done)
-		processEventsWithInput(ctx, slog.New(slog.DiscardHandler), outputQueue{speech: queue, braille: browserBrailleProbe{frames: brailleFrames}}, probe, nil, worker, 20*time.Millisecond, nil, browser, nil, nil)
+		processEventsWithInput(ctx, logger, outputQueue{speech: queue, braille: browserBrailleProbe{frames: brailleFrames}}, probe, nil, worker, 20*time.Millisecond, nil, browser, nil, nil)
 	}()
 	commandDone := make(chan struct{})
 	go func() {
@@ -561,6 +576,8 @@ func TestNativeBrowserModes(t *testing.T) {
 				return
 			case event := <-commands.Commands():
 				command := event.Command
+				logger.Debug("native probe command", "command", command, "input_timestamp", event.Timestamp, "activity", listener.RecentInput())
+				browser.observeCommand(command)
 				if command == input.ToggleDocumentMode || command == input.StickyFocusMode || command == input.StickyBrowseMode {
 					browser.toggles <- command
 				} else if target, level, backwards := documentReviewCommand(command); target != 0 {
@@ -645,6 +662,29 @@ func TestNativeBrowserModes(t *testing.T) {
 			}
 		}
 	}
+	waitLoaded := func(name string) {
+		t.Helper()
+		// A title can arrive before busy/load events retire the old browse
+		// grabs. Wait for the actual document completion and its new anchor.
+		for {
+			select {
+			case event := <-nativeLoads:
+				if event.Source.Name != name {
+					continue
+				}
+				for worker.Focus() != event.Source.ID() || !commands.BrowseNavigationEnabled() {
+					select {
+					case <-time.After(time.Millisecond):
+					case <-ctx.Done():
+						t.Fatal(ctx.Err())
+					}
+				}
+				return
+			case <-ctx.Done():
+				t.Fatal(ctx.Err())
+			}
+		}
+	}
 	waitBraille := func(text string, cursor int) braille.Frame {
 		t.Helper()
 		timer := time.NewTimer(3 * time.Second)
@@ -673,6 +713,7 @@ func TestNativeBrowserModes(t *testing.T) {
 	keys("Return")
 	// Reload resets focus; Tab reaches the fixture's first focusable heading.
 	keys("ctrl+l")
+	waitPrefix("Address and search bar")
 	fixture, err := filepath.Abs("../../tests/browser.html")
 	if err != nil {
 		t.Fatal(err)
@@ -682,6 +723,7 @@ func TestNativeBrowserModes(t *testing.T) {
 	}
 	keys("Return")
 	waitPrefix("Cthulhu Browser Probe")
+	waitLoaded("Cthulhu Browser Probe")
 	// Browser chrome can insert a tab-strip stop after a reload. Follow the
 	// actual focus announcements until the first document heading is reached.
 	foundHeading := false
@@ -727,12 +769,14 @@ func TestNativeBrowserModes(t *testing.T) {
 	}
 	keys("Return")
 	waitPrefix("Cthulhu Second Page")
+	waitLoaded("Cthulhu Second Page")
 	keys("ctrl+w")
 	wait("Reading section, heading level 2")
 	browseReady()
 	// Page changes must reset the virtual position without a Tab/arrow nudge.
 	// Exercise both an address-bar load and activation of a real page link.
 	keys("ctrl+l")
+	waitPrefix("Address and search bar")
 	nextFixture, err := filepath.Abs("../../tests/browser-next.html")
 	if err != nil {
 		t.Fatal(err)
@@ -742,6 +786,7 @@ func TestNativeBrowserModes(t *testing.T) {
 	}
 	keys("Return")
 	waitPrefix("Cthulhu Second Page")
+	waitLoaded("Cthulhu Second Page")
 	browseReady()
 	keys("KP_Add")
 	select {
@@ -762,6 +807,7 @@ func TestNativeBrowserModes(t *testing.T) {
 	browseReady()
 	keys("Return")
 	waitPrefix("Cthulhu Browser Probe")
+	waitLoaded("Cthulhu Browser Probe")
 	browseReady()
 	keys("h")
 	wait("Browser foundation, heading level 1")

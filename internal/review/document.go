@@ -62,6 +62,9 @@ type documentPlace struct {
 	offset                int
 	tableCell             atspi.ObjectID
 	tableRow, tableColumn int
+	// A single text child can be replaced while its paragraph remains live.
+	// Retain the generation-checked parent rather than search by label/index.
+	textParent atspi.ObjectReference
 }
 
 // DocumentCursor remembers at most 16 document positions in least-recently-
@@ -187,6 +190,10 @@ func (cursor *DocumentCursor) SyncFocus(ctx context.Context, focus atspi.ObjectI
 			if _, ok := documentObject(doc, saved.object); ok {
 				place = saved
 				place.focus = ref
+			} else if replacement, ok := replacement_text_node(doc, saved); ok {
+				place = saved
+				place.focus, place.object = ref, replacement.Reference
+				place.offset = min(saved.offset, max(0, replacement.Snapshot.CharacterCount-1))
 			}
 		}
 		cursor.places = append(cursor.places[:index], cursor.places[index+1:]...)
