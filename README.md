@@ -28,6 +28,11 @@ checkbox is needed. Under **Use the custom voice for:**, choose **Key names**
 These choices select the voice; the corresponding echo settings still control
 what is spoken. Turn off custom echo voice to use the main speech settings.
 
+Key names finish before the resulting navigation or focus announcement starts.
+For example, Right speaks "right" in the selected key echo voice, followed by
+the character at the caret in the normal reading voice. A new key press still
+interrupts the previous key's speech and discards its pending feedback.
+
 Changing the custom echo synthesizer, person, rate, pitch or volume speaks the
 selected value using the echo voice and its draft settings, before Apply.
 Tab and Shift+Tab announce the field label in the main voice, followed by its

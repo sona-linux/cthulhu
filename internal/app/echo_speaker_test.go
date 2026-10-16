@@ -159,6 +159,22 @@ func test_echo_speaker(t *testing.T, wrapped bool) {
 	}
 	check(false, "", "")
 	check(true, "echo-module", "62")
+	// Key names use completion notifications on the selected voice's real
+	// SSIP connection, so following navigation cannot cancel an active echo.
+	keySpeech := newSpeechWorker(slog.New(slog.DiscardHandler), speaker)
+	for _, custom := range []bool{false, true} {
+		if err := keySpeech.deliver(ctx, speechRequest{Text: "right", Role: "key", Cause: "key-echo", CustomEcho: custom}); err != nil {
+			t.Fatal(err)
+		}
+		got := <-spoken
+		wantModule, wantRate := "", ""
+		if custom {
+			wantModule, wantRate = "echo-module", "62"
+		}
+		if got.text != "right" || got.module != wantModule || got.rate != wantRate {
+			t.Fatalf("key echo custom=%v: %+v", custom, got)
+		}
+	}
 	// Preview unsaved echo selections through the real SSIP clients. Only the
 	// numeric request uses that endpoint; subsequent dialog speech stays main.
 	previewWorker := newPreferencesWorker(slog.New(slog.DiscardHandler), settings, speaker)

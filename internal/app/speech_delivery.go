@@ -174,6 +174,22 @@ func (worker *speechWorker) deliver(ctx context.Context, request speechRequest) 
 			speak = echo.SpeakEcho
 		}
 	}
+	// A key name and its resulting caret/focus feedback arrive separately.
+	// Wait for the key name's END before the next request can cancel it,
+	// including when the echo voice uses a different synthesizer. New input
+	// still cancels active speech through the worker's cancellation barrier.
+	if request.Cause == "key-echo" {
+		if voiced, ok := worker.speaker.(interface {
+			SpeakVoiceAndWait(context.Context, string, string, func()) error
+		}); ok {
+			if request.CustomEcho {
+				kind = "echo"
+			}
+			speak = func(ctx context.Context, text string) error {
+				return voiced.SpeakVoiceAndWait(ctx, text, kind, nil)
+			}
+		}
+	}
 	chunks := request.Chunks
 	if len(chunks) == 0 {
 		chunks = []string{request.Text}
