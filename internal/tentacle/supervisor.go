@@ -10,6 +10,7 @@ import (
 	"io"
 	"os"
 	"os/exec"
+	"os/signal"
 	"path/filepath"
 	"runtime"
 	"strconv"
@@ -79,6 +80,9 @@ func RunSupervisor(ctx context.Context) error {
 	command.Dir = spec.Directory
 	command.Stdin, command.Stdout, command.Stderr = os.Stdin, os.Stdout, os.Stderr
 	command.SysProcAttr = &syscall.SysProcAttr{Setpgid: true, Pdeathsig: syscall.SIGKILL}
+	childSignals := make(chan os.Signal, 1)
+	signal.Notify(childSignals, syscall.SIGCHLD)
+	defer signal.Stop(childSignals)
 	if err := command.Start(); err != nil {
 		// No process was started. Protocol EOF reports the startup failure;
 		// successful cleanup keeps the manager available for a later retry.
@@ -86,13 +90,74 @@ func RunSupervisor(ctx context.Context) error {
 	}
 	exited := make(chan struct{})
 	go func() { _ = command.Wait(); close(exited) }()
-	select {
-	case <-ctx.Done():
-		_ = command.Process.Kill()
-		<-exited
-	case <-exited:
+	var supervisionError error
+running:
+	for {
+		select {
+		case <-ctx.Done():
+			break running
+		case <-exited:
+			break running
+		case <-childSignals:
+			// The subreaper owns orphaned descendants for the entire session,
+			// not just teardown. Only command.Wait may reap the main child.
+			supervisionError = reap_exited_supervised_children(command.Process.Pid)
+			if supervisionError != nil {
+				break running
+			}
+		}
 	}
-	return reap_supervised_children(DefaultResourceLimits().CleanupTimeout)
+	_ = command.Process.Kill()
+	<-exited
+	return errors.Join(supervisionError, reap_supervised_children(DefaultResourceLimits().CleanupTimeout))
+}
+
+func supervised_children() ([]int, error) {
+	paths, err := filepath.Glob("/proc/self/task/*/children")
+	if err != nil || len(paths) == 0 {
+		return nil, ErrSupervision
+	}
+	var children []int
+	for _, path := range paths {
+		data, err := os.ReadFile(path)
+		if os.IsNotExist(err) || errors.Is(err, syscall.ESRCH) { // A runtime thread exited during the scan.
+			continue
+		}
+		if err != nil {
+			return nil, ErrSupervision
+		}
+		for _, value := range strings.Fields(string(data)) {
+			pid, err := strconv.Atoi(value)
+			if err != nil || pid <= 1 {
+				return nil, ErrSupervision
+			}
+			children = append(children, pid)
+		}
+	}
+	return children, nil
+}
+
+func reap_exited_supervised_children(mainPID int) error {
+	children, err := supervised_children()
+	if err != nil {
+		return err
+	}
+	for _, childPID := range children {
+		if childPID == mainPID {
+			continue
+		}
+		for {
+			_, err := syscall.Wait4(childPID, nil, syscall.WNOHANG, nil)
+			if err == syscall.EINTR {
+				continue
+			}
+			if err != nil && err != syscall.ECHILD {
+				return fmt.Errorf("%w: reap exited descendant: %w", ErrSupervision, err)
+			}
+			break
+		}
+	}
+	return nil
 }
 
 // Only this helper's children are killed. A child PID cannot be reused until
@@ -104,26 +169,13 @@ func reap_supervised_children(timeout time.Duration) error {
 	tick := time.NewTicker(5 * time.Millisecond)
 	defer tick.Stop()
 	for {
-		paths, err := filepath.Glob("/proc/self/task/*/children")
-		if err != nil || len(paths) == 0 {
-			return ErrSupervision
+		children, err := supervised_children()
+		if err != nil {
+			return err
 		}
-		for _, path := range paths {
-			data, err := os.ReadFile(path)
-			if os.IsNotExist(err) || errors.Is(err, syscall.ESRCH) { // A runtime thread exited during the scan.
-				continue
-			}
-			if err != nil {
-				return ErrSupervision
-			}
-			for _, value := range strings.Fields(string(data)) {
-				pid, err := strconv.Atoi(value)
-				if err != nil || pid <= 1 {
-					return ErrSupervision
-				}
-				if err := syscall.Kill(pid, syscall.SIGKILL); err != nil && err != syscall.ESRCH {
-					return fmt.Errorf("%w: terminate descendant: %w", ErrSupervision, err)
-				}
+		for _, pid := range children {
+			if err := syscall.Kill(pid, syscall.SIGKILL); err != nil && err != syscall.ESRCH {
+				return fmt.Errorf("%w: terminate descendant: %w", ErrSupervision, err)
 			}
 		}
 		for {

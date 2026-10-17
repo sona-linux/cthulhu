@@ -148,6 +148,22 @@ func TestSupervisionCleansDescendantsAfterReaderDeath(t *testing.T) {
 	wait_supervised_reap(t, pid)
 }
 
+func TestSupervisionReapsExitedDescendantWhileSessionActive(t *testing.T) {
+	t.Setenv("CTHULHU_TENTACLE_CGROUP_PARENT", "")
+	manager := supervised_manager(t)
+	session := start_active(t, manager, "sample", "spawn-chain")
+	pid := supervised_descendant(t, session)
+	if err := syscall.Kill(pid, syscall.SIGKILL); err != nil {
+		t.Fatal(err)
+	}
+	wait_supervised_reap(t, pid)
+	if state, err := session.Status(); state != Active || err != nil {
+		t.Fatalf("descendant exit retired the live session: %s %v", state, err)
+	}
+	// A status flag alone does not prove the main child's protocol still works.
+	_ = supervised_descendant(t, session)
+}
+
 func TestSupervisionMissingProgramReleasesCapacity(t *testing.T) {
 	t.Setenv("CTHULHU_TENTACLE_CGROUP_PARENT", "")
 	manager := supervised_manager(t)

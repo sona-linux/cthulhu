@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"git.stormux.org/storm/cthulhu/internal/config"
+	"git.stormux.org/storm/cthulhu/internal/input"
 	"git.stormux.org/storm/cthulhu/internal/preferences"
 	"git.stormux.org/storm/cthulhu/internal/tentacle"
 )
@@ -335,5 +336,71 @@ func TestManagedTentacleCancelledStartupAndConcurrentDisable(t *testing.T) {
 				t.Fatalf("cancelled startup remained enabled: %+v %v", disk, err)
 			}
 		})
+	}
+}
+
+func TestManagedTentacleEnableRestartsFailedSession(t *testing.T) {
+	owner, bindings := managed_tentacle_fixture(t, filepath.Join(t.TempDir(), "tentacles.toml"), false)
+	if err := owner.Start(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	entry := probe_entry(t, "probe", "crash")
+	entry.Enabled = true
+	manage_tentacle(t, owner, "add", entry.ID, &entry)
+	command := bindings.TentacleBindings()[0].Command
+	owner.Invoke(context.Background(), command)
+	wait_managed_state(t, owner, entry.ID, "failed")
+	manage_tentacle(t, owner, "enable", entry.ID, nil)
+	status := owner.Snapshot().Entries[0]
+	if status.State != "active" || !status.Entry.Enabled || status.Message != "" {
+		t.Fatalf("enable reported success without restarting: %+v", status)
+	}
+	if current := bindings.TentacleBindings(); len(current) != 1 || current[0].Command == command {
+		t.Fatalf("enable did not publish a new session: %+v", current)
+	}
+}
+
+type cancellingTentacleBindings struct {
+	*tentacleBindingRecorder
+	cancel context.CancelFunc
+}
+
+func (bindings *cancellingTentacleBindings) SetTentacleBindings(ctx context.Context, next []input.BindingOverride) error {
+	err := bindings.tentacleBindingRecorder.SetTentacleBindings(ctx, next)
+	if len(next) > 1 {
+		// Cancellation arrives after native grabs succeed, before activation.
+		bindings.cancel()
+	}
+	return err
+}
+
+func TestManagedTentacleCancellationDuringBindingsRollsBack(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "tentacles.toml")
+	owner, bindings := managed_tentacle_fixture(t, path, false)
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	owner.input = &cancellingTentacleBindings{tentacleBindingRecorder: bindings, cancel: cancel}
+	if err := owner.Start(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	first := probe_entry(t, "first", "called")
+	first.Enabled = true
+	manage_tentacle(t, owner, "add", first.ID, &first)
+	firstCommand := bindings.TentacleBindings()[0].Command
+	second := probe_entry(t, "second", "called")
+	manage_tentacle(t, owner, "add", second.ID, &second)
+	if err := owner.Manage(ctx, tentacle.ManagementRequest{Action: "enable", ID: second.ID}); err == nil {
+		t.Fatal("startup cancelled during binding reported success")
+	}
+	status := owner.Snapshot().Entries
+	if len(status) != 2 || status[0].State != "active" || status[1].Entry.Enabled {
+		t.Fatalf("incorrect rollback state: %+v", status)
+	}
+	if current := bindings.TentacleBindings(); len(current) != 1 || current[0].Command != firstCommand {
+		t.Fatalf("rollback did not preserve the first session's bindings: %+v", current)
+	}
+	disk, err := (&tentacle.Registry{Path: path}).Load()
+	if err != nil || len(disk) != 2 || !disk[0].Enabled || disk[1].Enabled {
+		t.Fatalf("incorrect persisted rollback: %+v %v", disk, err)
 	}
 }

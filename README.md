@@ -136,9 +136,12 @@ Installed Tentacles run as the current user and require no administrator setup o
 particular init system. Each session has a private Linux subreaper helper. The
 helper watches a reader-owned lifetime pipe and terminates and reaps its child
 and detached descendants when the session ends, including abrupt reader exit.
+Exited orphaned descendants are also reaped while the Tentacle remains active.
 Installation and enabling report success only after registration, keyboard
 shortcut setup and activation succeed. A failed start leaves the installed
 package disabled, with an error in Preferences; enabling it again retries.
+Enabling an already enabled Tentacle restarts it if its session has failed.
+Cancelling startup during shortcut setup restores the other Tentacles' shortcuts.
 
 Only install Tentacles from publishers you trust. They inherit your account's
 file and network access. Protocol sizes, request deadlines and host admission
