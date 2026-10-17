@@ -52,9 +52,10 @@ func selectNativeEventTarget(event *C.AtspiEvent, eventType string) (*C.AtspiAcc
 		// A table's first selected child is its active child only when the
 		// selection is unique. Multi-selection changes use their own events.
 		targetRole := C.atspi_accessible_get_role(target, nil)
-		if targetRole == C.ATSPI_ROLE_MENU || targetRole == C.ATSPI_ROLE_TABLE {
+		listTable := targetRole == C.ATSPI_ROLE_LIST && C.cthulhu_is_gtk_list_table(target) != 0
+		if targetRole == C.ATSPI_ROLE_MENU || targetRole == C.ATSPI_ROLE_TABLE || listTable {
 			var child *C.AtspiAccessible
-			if targetRole == C.ATSPI_ROLE_TABLE {
+			if targetRole == C.ATSPI_ROLE_TABLE || listTable {
 				child = C.cthulhu_table_selected_child(target)
 			} else {
 				child = C.cthulhu_selected_child(target)
@@ -89,7 +90,7 @@ func selectNativeEventTarget(event *C.AtspiEvent, eventType string) (*C.AtspiAcc
 			// child list. Tab creation/removal makes that list stale.
 			C.atspi_accessible_clear_cache_single(event.source)
 		}
-		if C.atspi_accessible_get_role(event.source, nil) == C.ATSPI_ROLE_TABLE {
+		if C.atspi_accessible_get_role(event.source, nil) == C.ATSPI_ROLE_TABLE || C.cthulhu_is_gtk_list_table(event.source) != 0 {
 			target = C.cthulhu_table_selected_child(event.source)
 		} else {
 			target = C.cthulhu_selected_child(event.source)

@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"git.stormux.org/storm/cthulhu/internal/atspi"
+	"git.stormux.org/storm/cthulhu/internal/config"
 	"git.stormux.org/storm/cthulhu/internal/presentation"
 )
 
@@ -24,6 +25,7 @@ func (state *eventLoopState) prepareGUITable(event atspi.Event, sequence uint64)
 	if event.Type == atspi.WindowActivatedEvent {
 		state.tableDescriptionWindow = atspi.ObjectID{}
 		state.tableDescriptionText = ""
+		state.tableDescriptionAt = time.Time{}
 		state.lastTable = atspi.ObjectID{}
 		state.lastTableCell = atspi.ObjectID{}
 	} else if isFocusGainEvent(event) && event.Source.Role != "table" && event.Source.Role != "table cell" {
@@ -65,7 +67,22 @@ func (state *eventLoopState) decorateGUITable(event atspi.Event, spoken presenta
 		result.table != state.lastTable && event.Source.TableName != "" &&
 		(isFocusGainEvent(event) || isManagedDescendantEvent(event.Type)) &&
 		event.Type != atspi.WindowActivatedEvent {
-		spoken = spoken.Prepend(event.Source.TableName, ", ")
+		// A GTK table exposed as a list already gets its name from list
+		// context. Retain the table label when that context is disabled.
+		listContext := false
+		for _, ancestor := range event.Source.SpeechContext {
+			if ancestor.ID() == result.table && ancestor.Role == "list" && ancestor.Name == event.Source.TableName {
+				reading := config.DefaultSettings().Reading
+				if result.options.Reading != nil {
+					reading = *result.options.Reading
+				}
+				listContext = presentation.ContextEnabled("list", reading)
+				break
+			}
+		}
+		if !listContext {
+			spoken = spoken.Prepend(event.Source.TableName, ", ")
+		}
 	}
 	appendFocus := isFocusGainEvent(event) && event.Type != atspi.WindowActivatedEvent &&
 		state.tableDescriptionWindow.Valid() && event.Window == state.tableDescriptionWindow &&

@@ -20,11 +20,205 @@ package app
 import (
 	"context"
 	"log/slog"
+	"os"
+	"os/exec"
+	"strings"
 	"testing"
 	"time"
 
 	"git.stormux.org/storm/cthulhu/internal/atspi"
+	"git.stormux.org/storm/cthulhu/internal/config"
+	"git.stormux.org/storm/cthulhu/internal/input"
+	"git.stormux.org/storm/cthulhu/internal/presentation"
 )
+
+func TestNativeGUIListTableSpeech(t *testing.T) {
+	if os.Getenv("CTHULHU_NATIVE_GUI_LIST_TABLE") != "1" {
+		t.Skip("requires isolated GTK table with list role")
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 12*time.Second)
+	defer cancel()
+	adapter := atspi.New()
+	if err := adapter.Start(ctx); err != nil {
+		t.Fatal(err)
+	}
+	defer func() {
+		stopCtx, stopCancel := context.WithTimeout(context.Background(), 3*time.Second)
+		defer stopCancel()
+		if err := adapter.Stop(stopCtx); err != nil {
+			t.Errorf("stop adapter: %v", err)
+		}
+	}()
+	tree, err := adapter.CaptureDesktop(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var entry atspi.Snapshot
+	var window atspi.ObjectID
+	root, err := tree.Root()
+	if err != nil {
+		t.Fatal(err)
+	}
+	pending := []atspi.ObjectReference{root}
+	for len(pending) > 0 {
+		reference := pending[len(pending)-1]
+		pending = pending[:len(pending)-1]
+		snapshot, err := tree.Resolve(reference)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if snapshot.Name == "Command" {
+			entry = snapshot
+		}
+		if snapshot.Name == "Table presentation probe" {
+			window = snapshot.ID()
+		}
+		for child, ok, err := tree.FirstChild(reference); ; child, ok, err = tree.NextSibling(child) {
+			if err != nil {
+				t.Fatal(err)
+			}
+			if !ok {
+				break
+			}
+			pending = append(pending, child)
+		}
+	}
+	if !entry.ID().Valid() || !window.Valid() {
+		t.Fatal("launcher entry or window missing")
+	}
+	queue := &fakeSpeechQueue{spoken: make(chan string, 32), requests: make(chan speechRequest, 32)}
+	logger := slog.New(slog.DiscardHandler)
+	state := &eventLoopState{}
+	state.presentationOptions = presentation.DefaultOptions()
+	state.focusedID, state.current = entry.ID(), entry
+	presenter := eventPresenter{state: state, logger: logger, speech: queue}
+	handler := accessibilityEventHandler{state: state, logger: logger}
+	speaker := &fakeSpeaker{spoken: make(chan string, 64)}
+	worker := newSpeechWorker(logger, speaker)
+	worker.reading = func() config.ReadingSettings { return config.DefaultSettings().Reading }
+	worker.verbosity = func() int { return 1 }
+	activation := atspi.NewEvent(atspi.WindowActivatedEvent, entry)
+	activation.Window, activation.WindowTitle = window, "Table presentation probe"
+	activation.WindowDescription = "Select an item and press Enter to open it."
+	presenter.speak(activation)
+	deliver := func() {
+		t.Helper()
+		for len(queue.requests) > 0 {
+			if err := worker.deliver(ctx, <-queue.requests); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+	deliver()
+	for index, step := range []struct{ key, name string }{{"Down", "Alpha"}, {"Down", "Beta"}, {"shift+Tab", "Command"}} {
+		if err := exec.Command("xdotool", "key", step.key).Run(); err != nil {
+			t.Fatal(err)
+		}
+	matched:
+		for {
+			select {
+			case <-ctx.Done():
+				t.Fatalf("no focus/selection for %s", step.name)
+			case event := <-adapter.Events():
+				if !isFocusGainEvent(event) && !isManagedDescendantEvent(event.Type) {
+					continue
+				}
+				if !handler.acceptFocusedEvent(event, input.Activity{Sequence: uint64(index + 1)}) {
+					presenter.speak(event)
+				}
+				deliver()
+				if event.Source.Name == step.name {
+					break matched
+				}
+			}
+		}
+	}
+	var parts []string
+	for len(speaker.spoken) > 0 {
+		parts = append(parts, <-speaker.spoken)
+	}
+	text := strings.Join(parts, " | ")
+	t.Log(text)
+	if strings.Count(text, activation.WindowDescription) != 1 || strings.Count(text, "Leaving Probe items list.") != 1 ||
+		strings.Count(text, "Alpha") != 1 || strings.Count(text, "Beta") != 1 || strings.Count(text, "Probe items") != 2 {
+		t.Fatalf("unexpected launcher speech: %s", text)
+	}
+	// Exiting through Shift+Tab should produce the only list-exit message.
+	if len(parts) < 3 || parts[len(parts)-3] != "Leaving Probe items list." {
+		t.Fatalf("list exit occurred before returning to the entry: %s", text)
+	}
+}
+
+func TestGUIListTableNameHonorsContextSettings(t *testing.T) {
+	for _, contextEnabled := range []bool{true, false} {
+		state := &eventLoopState{}
+		state.presentationOptions = presentation.DefaultOptions()
+		reading := config.DefaultSettings().Reading
+		reading.SpeakContextList = contextEnabled
+		state.presentationOptions.Reading = &reading
+		list := atspi.Snapshot{BusName: ":1.24", Path: "/results", Role: "list", Name: "Results"}
+		cell := atspi.Snapshot{BusName: list.BusName, Path: "/results/alpha", Name: "Alpha", Role: "table cell",
+			GUITable: true, TablePath: list.Path, TableName: list.Name, SpeechContext: []atspi.Snapshot{list}}
+		event := atspi.NewManagedDescendantEvent(atspi.SelectionChangedEvent, list.Path, cell)
+		result := state.prepareGUITable(event, 1)
+		spoken, _ := state.decorateGUITable(event, presentation.Speech{Text: "Alpha"}, result)
+		want := "Alpha"
+		if !contextEnabled {
+			want = "Results, Alpha"
+		}
+		if spoken.Text != want {
+			t.Fatalf("list context enabled=%t: got %q, want %q", contextEnabled, spoken.Text, want)
+		}
+	}
+}
+
+func TestTableDescriptionAlreadyReadWithEntryActivation(t *testing.T) {
+	queue := &fakeSpeechQueue{spoken: make(chan string, 8), requests: make(chan speechRequest, 8)}
+	state := &eventLoopState{}
+	state.presentationOptions = presentation.DefaultOptions()
+	presenter := eventPresenter{state: state, logger: slog.New(slog.DiscardHandler), speech: queue}
+	window := atspi.NewObjectID(":1.24", "/launcher")
+	entry := atspi.NewSnapshot("/launcher/entry", "Command", "text", "", "")
+	entry.BusName = window.BusName
+	event := atspi.NewEvent(atspi.WindowActivatedEvent, entry)
+	event.Window, event.WindowTitle = window, "Launcher"
+	event.WindowDescription = "Choose a result and press Enter."
+	presenter.speak(event)
+	if got := (<-queue.requests).Text; got != "Launcher, Command, text, Choose a result and press Enter." {
+		t.Fatalf("entry activation = %q", got)
+	}
+	cell := atspi.NewSnapshot("/launcher/results/alpha", "Alpha", "table cell", "", "")
+	cell.BusName = window.BusName
+	event.Type, event.Source = atspi.SelectionChangedEvent, cell
+	presenter.speak(event)
+	if got := (<-queue.requests).Text; got != "Alpha" {
+		t.Fatalf("first result repeated window description: %q", got)
+	}
+	// Changed help and help in another window must still be presented.
+	event.WindowDescription = "Updated result help."
+	presenter.speak(event)
+	if got := (<-queue.requests).Text; got != "Alpha, Updated result help." {
+		t.Fatalf("changed description = %q", got)
+	}
+	event.Window = atspi.NewObjectID(window.BusName, "/other")
+	event.Source.Path = "/other/results/alpha"
+	presenter.speak(event)
+	if got := (<-queue.requests).Text; got != "Alpha, Updated result help." {
+		t.Fatalf("other window description = %q", got)
+	}
+	// Opening with descriptions disabled must not consume help which becomes
+	// enabled before the user enters the results.
+	state.presentationOptions.SpeakDescription = false
+	event.Type, event.Source, event.Window = atspi.WindowActivatedEvent, entry, window
+	presenter.speak(event)
+	<-queue.requests
+	state.presentationOptions.SpeakDescription = true
+	event.Type, event.Source = atspi.SelectionChangedEvent, cell
+	presenter.speak(event)
+	if got := (<-queue.requests).Text; got != "Alpha, Updated result help." {
+		t.Fatalf("newly enabled description = %q", got)
+	}
+}
 
 func TestTableWindowDescriptionSurvivesImmediateTableFocus(t *testing.T) {
 	speech := &fakeSpeechQueue{spoken: make(chan string, 3), requests: make(chan speechRequest, 3)}

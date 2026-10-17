@@ -105,6 +105,7 @@ gchar *cthulhu_live_attribute(AtspiAccessible *source, const gchar *key);
 AtspiAccessible *cthulhu_event_active_descendant(AtspiEvent *event);
 AtspiAccessible *cthulhu_selected_child(AtspiAccessible *source);
 AtspiAccessible *cthulhu_table_selected_child(AtspiAccessible *source);
+gboolean cthulhu_is_gtk_list_table(AtspiAccessible *source);
 void cthulhu_refresh_frame_children(AtspiAccessible *window);
 AtspiAccessible *cthulhu_focused_descendant(AtspiAccessible *window);
 AtspiAccessible *cthulhu_showing_web_document(AtspiAccessible *window);

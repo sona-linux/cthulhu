@@ -84,6 +84,19 @@ AtspiAccessible *cthulhu_selected_child(AtspiAccessible *source) {
     return child;
 }
 
+// GtkTreeView can override its role to LIST while retaining table cells and
+// table selection. Ordinary lists and browser content keep their own policy.
+gboolean cthulhu_is_gtk_list_table(AtspiAccessible *source) {
+    if (atspi_accessible_get_role(source, NULL) != ATSPI_ROLE_LIST) return FALSE;
+    AtspiTable *table = atspi_accessible_get_table_iface(source);
+    if (table == NULL) return FALSE;
+    g_object_unref(table);
+    gchar *toolkit = atspi_accessible_get_toolkit_name(source, NULL);
+    gboolean matches = g_ascii_strcasecmp(toolkit != NULL ? toolkit : "", "gtk") == 0;
+    g_free(toolkit);
+    return matches;
+}
+
 // Selection counts cells, so a single GTK row with two columns already has
 // two selected children. Query the table's selected rows before treating its
 // first selected cell as the focus target.

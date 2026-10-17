@@ -100,6 +100,61 @@ selectedRow:
 	}
 }
 
+func TestNativeGUIListTableFocus(t *testing.T) {
+	if os.Getenv("CTHULHU_NATIVE_GUI_LIST_TABLE") != "1" {
+		t.Skip("requires isolated GTK table with list role")
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 12*time.Second)
+	defer cancel()
+	adapter := New()
+	if err := adapter.Start(ctx); err != nil {
+		t.Fatal(err)
+	}
+	defer func() {
+		stopCtx, stopCancel := context.WithTimeout(context.Background(), 3*time.Second)
+		defer stopCancel()
+		if err := adapter.Stop(stopCtx); err != nil {
+			t.Errorf("stop adapter: %v", err)
+		}
+	}()
+	tree, err := adapter.CaptureDesktop(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	list := findNamedReference(t, tree, "Probe items")
+	snapshot, err := tree.Resolve(list)
+	if err != nil || snapshot.Role != "list" {
+		t.Fatalf("fixture list role = %q, %v", snapshot.Role, err)
+	}
+	for _, name := range []string{"Alpha", "Beta"} {
+		if err := exec.Command("xdotool", "key", "Down").Run(); err != nil {
+			t.Fatal(err)
+		}
+	selected:
+		for {
+			select {
+			case <-ctx.Done():
+				t.Fatalf("list table did not present %s", name)
+			case event := <-adapter.Events():
+				if event.Type != FocusEvent && event.Type != FocusedStateEvent && event.Type != SelectionChangedEvent {
+					continue
+				}
+				if event.Source.ID() == list.ID() {
+					t.Fatalf("list table focus was not normalized to its selected cell: %#v", event.Source)
+				}
+				if event.Source.Name != name {
+					continue
+				}
+				if event.Source.Role != "table cell" || !event.Source.GUITable ||
+					!event.Source.TablePositionKnown || event.Source.TablePath != list.ID().Path {
+					t.Fatalf("list table selected cell = %#v", event.Source)
+				}
+				break selected
+			}
+		}
+	}
+}
+
 func TestNativeGUITableFocusPresentsSelectedChild(t *testing.T) {
 	if os.Getenv("CTHULHU_NATIVE_GUI_TABLE") != "1" {
 		t.Skip("requires isolated GTK table fixture")
@@ -203,7 +258,11 @@ func TestNativeGUITableMultiselectionFocus(t *testing.T) {
 			if event.Source.Role == "button" || event.Source.Role == "push button" {
 				continue
 			}
-			if event.Source.Role != "table" || event.Source.Name != "Probe items" {
+			wantRole := "table"
+			if os.Getenv("CTHULHU_NATIVE_GUI_LIST_TABLE") == "1" {
+				wantRole = "list"
+			}
+			if event.Source.Role != wantRole || event.Source.Name != "Probe items" {
 				t.Fatalf("multiselection focus guessed a row: %#v", event.Source)
 			}
 			return

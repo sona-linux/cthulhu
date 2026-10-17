@@ -225,6 +225,14 @@ func (presenter *eventPresenter) speak(event atspi.Event, capturedIntent ...inpu
 			event.Source.Role == "terminal" && event.Type == atspi.TextInsertedEvent,
 		BypassFocusGate: eventBypassesXTermHandoff(event),
 	})
+	// Activation can describe the window while focus is still in its entry.
+	// Remember that help before the first table row is selected. Keep the
+	// immediate table-focus append timing owned by decorateGUITable.
+	if event.Type == atspi.WindowActivatedEvent && !prompt.activation &&
+		state.presentationOptions.SpeakDescription && event.Window.Valid() && event.WindowDescription != "" {
+		state.tableDescriptionWindow = event.Window
+		state.tableDescriptionText = event.WindowDescription
+	}
 	state.rememberGUITable(event, table)
 	if event.Source.LiveRegion {
 		state.lastLiveText, state.lastLiveAt = text, time.Now()

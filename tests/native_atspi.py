@@ -35,6 +35,9 @@ def run_inside():
     run_probe("box", flat=True, terminal=True, terminal_mode="prompt")
     run_table_probe()
     run_table_probe(multi=True)
+    run_table_probe(list_role=True)
+    run_table_probe(multi=True, list_role=True)
+    run_table_probe(list_role=True, speech=True)
     if os.environ.get("CTHULHU_TEST_THUNAR") == "1":
         run_thunar_probe()
 
@@ -71,10 +74,12 @@ def run_thunar_probe():
             fixture.wait(timeout=3)
 
 
-def run_table_probe(multi: bool = False, screen_lock: bool = False) -> None:
+def run_table_probe(multi: bool = False, screen_lock: bool = False, list_role: bool = False, speech: bool = False) -> None:
     fixture_env = dict(os.environ)
     if multi:
         fixture_env["CTHULHU_GTK_TABLE_MULTI"] = "1"
+    if list_role:
+        fixture_env["CTHULHU_GTK_TABLE_LIST"] = "1"
     fixture = subprocess.Popen([sys.executable, str(Path(__file__).with_name("gtk_table.py"))], env=fixture_env)
     try:
         def find_window():
@@ -87,6 +92,8 @@ def run_table_probe(multi: bool = False, screen_lock: bool = False) -> None:
         window = wait_for(find_window, "GTK table probe window missing")
         subprocess.run(["xdotool", "windowfocus", window], check=True)
         environment = dict(os.environ, CTHULHU_NATIVE_GUI_TABLE="1", CTHULHU_GUI_TABLE_WINDOW=window)
+        if list_role:
+            environment["CTHULHU_NATIVE_GUI_LIST_TABLE"] = "1"
         if multi:
             environment["CTHULHU_NATIVE_GUI_TABLE_MULTI"] = "1"
         environment.setdefault("GOCACHE", "/tmp/cthulhu-cache")
@@ -95,8 +102,10 @@ def run_table_probe(multi: bool = False, screen_lock: bool = False) -> None:
             test_name = "^TestNativeGUITableScreenLockRecovery$"
         elif multi:
             test_name = "^TestNativeGUITableMultiselectionFocus$"
+        elif list_role:
+            test_name = "^TestNativeGUIListTableSpeech$" if speech else "^TestNativeGUIListTableFocus$"
         subprocess.run(
-            ["go", "test", "./internal/atspi", "-run", test_name, "-count=1", "-timeout=20s"],
+            ["go", "test", "./internal/app" if speech else "./internal/atspi", "-v", "-run", test_name, "-count=1", "-timeout=20s"],
             cwd=Path(__file__).resolve().parents[1], env=environment, check=True, timeout=25,
         )
     finally:
@@ -165,6 +174,9 @@ def main() -> None:
     if len(sys.argv) == 2 and sys.argv[1] == "--inside-table":
         run_table_probe()
         run_table_probe(multi=True)
+        run_table_probe(list_role=True)
+        run_table_probe(multi=True, list_role=True)
+        run_table_probe(list_role=True, speech=True)
         return
     with tempfile.TemporaryDirectory(prefix="cthulhu-atspi-"):
         read_fd, write_fd = os.pipe()

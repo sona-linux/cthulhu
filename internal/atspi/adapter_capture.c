@@ -27,7 +27,8 @@ gchar *cthulhu_table_context(AtspiAccessible *source, gint *rows, gint *columns,
         }
         if (tableAccessible == NULL) {
             AtspiAccessible *parent = atspi_accessible_get_parent(source, NULL);
-            if (parent != NULL && atspi_accessible_get_role(parent, NULL) == ATSPI_ROLE_TABLE) {
+            if (parent != NULL && (atspi_accessible_get_role(parent, NULL) == ATSPI_ROLE_TABLE ||
+                                  cthulhu_is_gtk_list_table(parent))) {
                 tableAccessible = parent;
                 gint index = atspi_accessible_get_index_in_parent(source, NULL);
                 AtspiTable *parentTable = atspi_accessible_get_table_iface(parent);
