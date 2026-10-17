@@ -462,6 +462,20 @@ func cthulhuAtspiEventCallback(event *C.AtspiEvent, userData unsafe.Pointer) {
 	}
 	payload := C.cthulhu_event_payload(event)
 	snapshot, popupFor := adapter.captureNativeEventSnapshot(event, target, eventType, originID)
+	var inlineMenuID ObjectID
+	if eventType == SelectedStateEvent && C.cthulhu_event_detail1(event) == 1 && !snapshot.Defunct &&
+		(snapshot.Role == "button" || snapshot.Role == "push button" || snapshot.Role == "toggle button" ||
+			snapshot.Role == "menu item" || snapshot.Role == "check menu item" || snapshot.Role == "radio menu item") {
+		if menu := C.cthulhu_inline_menu_container(target); menu != nil {
+			inlineMenuID = nativeObjectID(menu)
+			C.g_object_unref(C.gpointer(menu))
+			if inlineMenuID.Valid() && inlineMenuID.BusName == snapshot.BusName {
+				// The event's detail is authoritative even when libatspi still
+				// caches the previous SELECTED state on the first visit.
+				eventType, snapshot.Selected = ActiveDescendantEvent, true
+			}
+		}
+	}
 	// Chromium can drop ACTIVE from its visible main frame while a tiny
 	// same-process sibling claims it. On X11, the correlated foreground
 	// window is the stronger ownership check performed below. Keep the
@@ -525,6 +539,9 @@ func cthulhuAtspiEventCallback(event *C.AtspiEvent, userData unsafe.Pointer) {
 		clear(adapter.navigationEcho)
 	}
 	focusEvent.OriginPath = sanitizeSnapshotField(C.GoString(C.cthulhu_accessible_path(event.source)))
+	if eventType == ActiveDescendantEvent && inlineMenuID.Valid() {
+		focusEvent.OriginPath = inlineMenuID.Path
+	}
 	C.g_free(C.gpointer(payload))
 	if ownedTarget {
 		C.g_object_unref(C.gpointer(target))

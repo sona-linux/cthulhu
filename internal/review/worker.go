@@ -261,6 +261,11 @@ func (worker *Worker) run(ctx context.Context, done chan<- struct{}) {
 				documentEpoch = epoch
 				failedDocumentBefore = time.Time{}
 			}
+			if request.documentList != nil {
+				list, err := worker.listDocument(ctx, document, request.documentList)
+				request.documentList.result <- documentListReply{list, err}
+				continue
+			}
 			if request.interest != nil {
 				interest, err := resolve_interest(request.interest.ctx, interestFocus, explicitInterest, cursor, flat, flatTree, document)
 				worker.stateMutex.Lock()
@@ -275,18 +280,20 @@ func (worker *Worker) run(ctx context.Context, done chan<- struct{}) {
 				request.interest.result <- interestReply{interest, err}
 				continue
 			}
-			if (request.brailleRoute != nil || request.nativeCaret || request.readAll != nil || request.line || request.target != 0 || request.caretCommand != 0 || request.activate || request.fragment != "" || request.unit != 0) && request.documentEpoch != documentEpoch {
+			if (request.brailleRoute != nil || request.nativeCaret || request.readAll != nil || request.line || request.listSelection != nil || request.target != 0 || request.caretCommand != 0 || request.activate || request.fragment != "" || request.unit != 0) && request.documentEpoch != documentEpoch {
 				if request.brailleRoute != nil {
 					request.brailleRoute.done <- atspi.ErrStaleObject
 				}
 				continue
 			}
-			documentCommand := request.target != 0 || request.caretCommand != 0 || request.activate || request.fragment != ""
+			documentCommand := request.listSelection != nil || request.target != 0 || request.caretCommand != 0 || request.activate || request.fragment != ""
 			if documentCommand && request.queuedAt.Before(failedDocumentBefore) {
 				continue
 			}
 			var result Result
-			if request.brailleRoute != nil {
+			if request.listSelection != nil {
+				result, document = worker.selectDocumentList(ctx, document, request.listSelection)
+			} else if request.brailleRoute != nil {
 				result = worker.route_document_braille(ctx, document, request)
 			} else if request.nativeCaret {
 				result, document = worker.syncDocumentCaret(ctx, document, request)
@@ -335,7 +342,7 @@ func (worker *Worker) run(ctx context.Context, done chan<- struct{}) {
 					explicitInterest = flatInterest
 				} else if request.direction != 0 {
 					explicitInterest = objectInterest
-				} else if request.brailleRoute != nil || request.target != 0 || request.caretCommand != 0 || request.nativeCaret || request.fragment != "" || request.readPosition != nil {
+				} else if request.brailleRoute != nil || request.listSelection != nil || request.target != 0 || request.caretCommand != 0 || request.nativeCaret || request.fragment != "" || request.readPosition != nil {
 					explicitInterest = implicitInterest
 				}
 				worker.stateMutex.Lock()
@@ -352,7 +359,7 @@ func (worker *Worker) run(ctx context.Context, done chan<- struct{}) {
 				// can try again; successful navigation keeps its ordered steps.
 				failedDocumentBefore = time.Now()
 			}
-			if request.brailleRoute != nil || request.target != 0 || request.caretCommand != 0 || request.fragment != "" {
+			if request.brailleRoute != nil || request.listSelection != nil || request.target != 0 || request.caretCommand != 0 || request.fragment != "" {
 				result = worker.readDocumentBraille(ctx, result)
 				result.Elapsed = time.Since(request.queuedAt)
 			}

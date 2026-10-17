@@ -100,6 +100,20 @@ type Session struct {
 const maxTextLength = 8192
 
 func NewSession(form Form) (*Session, error) {
+	return new_session(form, 256)
+}
+
+// NewNavigationSession is for core document lists. External forms retain
+// their smaller protocol limit. The selected row follows the reading caret.
+func NewNavigationSession(title string, items []Item, selected int) (*Session, error) {
+	session, err := new_session(Form{Title: title, Elements: []Element{{ID: "items", Label: title, Kind: List, Items: items}}}, 65536)
+	if err == nil && selected >= 0 && selected < len(items) && !items[selected].Disabled {
+		session.elements[0].selected = selected
+	}
+	return session, err
+}
+
+func new_session(form Form, maxItems int) (*Session, error) {
 	if form.Title == "" || len(form.Title) > 1024 || len(form.Elements) == 0 || len(form.Elements) > 64 {
 		return nil, errors.New("a titled form with 1 to 64 controls is required")
 	}
@@ -127,7 +141,7 @@ func NewSession(form Form) (*Session, error) {
 		element.Items = append([]Item(nil), element.Items...)
 		state := elementState{element: element, selected: -1, caret: len([]rune(element.Text)), anchor: len([]rune(element.Text))}
 		itemIDs := map[string]bool{}
-		if len(element.Items) > 256 {
+		if len(element.Items) > maxItems {
 			return nil, errors.New("too many list items")
 		}
 		for index, item := range element.Items {

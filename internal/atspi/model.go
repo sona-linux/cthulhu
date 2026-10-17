@@ -274,7 +274,7 @@ type Event struct {
 	NavigationEcho   bool
 	SnapshotDuration time.Duration
 	Type             string
-	// NativeType retains an AT-SPI text-change origin suffix for debug logs.
+	// NativeType retains the original AT-SPI type when an event is normalized.
 	// Presentation policies use the canonical Type.
 	NativeType string
 	Source     Snapshot

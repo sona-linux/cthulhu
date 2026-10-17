@@ -315,6 +315,9 @@ const (
 	DocumentVisitedLink
 	DocumentClickable
 	DocumentChunk
+	DocumentAnnotation
+	DocumentInternalFrame
+	DocumentMath
 )
 
 // Move searches in accessible tree order, wrapping once to the opposite end.
@@ -425,7 +428,7 @@ func (cursor *DocumentCursor) Move(ctx context.Context, target DocumentTarget, l
 }
 
 func validDocumentTarget(target DocumentTarget) bool {
-	return target >= DocumentHeading && target <= DocumentChunk
+	return target >= DocumentHeading && target <= DocumentMath
 }
 
 func documentTargetMatches(target DocumentTarget, node atspi.DocumentNode, level int) bool {
@@ -474,6 +477,12 @@ func documentTargetMatches(target DocumentTarget, node atspi.DocumentNode, level
 		return snapshot.Role == "link" && snapshot.Focusable && snapshot.Visited
 	case DocumentClickable:
 		return snapshot.SupportsClick && !snapshot.Focusable && !documentClickExcludedRole(snapshot) && !documentHasXMLRole(snapshot, "gridcell")
+	case DocumentAnnotation:
+		return snapshot.Role == "content deletion" || snapshot.Role == "content insertion" || snapshot.Role == "mark"
+	case DocumentInternalFrame:
+		return snapshot.Role == "internal frame"
+	case DocumentMath:
+		return snapshot.Role == "math"
 	case DocumentChunk:
 		if documentChunkRole(snapshot) {
 			return snapshot.Role == "heading" || snapshot.Role == "list" || snapshot.Role == "table" ||

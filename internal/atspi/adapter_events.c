@@ -454,6 +454,49 @@ AtspiAccessible *cthulhu_popup_menu_target(AtspiAccessible *window) {
     return menu;
 }
 
+// Compound native menu rows can report selection on an inner control without
+// changing the menu's selected child. Return its menu only when a menu-item
+// ancestor precedes that menu, and the chain reaches a native window without
+// entering document content. The caller owns the returned reference.
+AtspiAccessible *cthulhu_inline_menu_container(AtspiAccessible *source) {
+    AtspiAccessible *current = atspi_accessible_get_parent(source, NULL);
+    AtspiAccessible *menu = NULL;
+    gboolean inRow = FALSE;
+    for (int depth = 0; current != NULL && depth < 32; depth++) {
+        GError *error = NULL;
+        AtspiRole role = atspi_accessible_get_role(current, &error);
+        if (error != NULL) { g_error_free(error); break; }
+        if (role == ATSPI_ROLE_DOCUMENT_WEB || role == ATSPI_ROLE_DOCUMENT_FRAME ||
+            role == ATSPI_ROLE_EMBEDDED || role == ATSPI_ROLE_APPLICATION) break;
+        if (role == ATSPI_ROLE_FRAME || role == ATSPI_ROLE_WINDOW) {
+            g_object_unref(current);
+            return menu;
+        }
+        if (menu == NULL) {
+            if (role == ATSPI_ROLE_MENU) {
+                if (!inRow) break; // Ordinary menu entries keep their existing events.
+                AtspiStateSet *states = atspi_accessible_get_state_set(current);
+                gboolean showing = states != NULL &&
+                    atspi_state_set_contains(states, ATSPI_STATE_SHOWING) &&
+                    !atspi_state_set_contains(states, ATSPI_STATE_DEFUNCT);
+                if (states != NULL) g_object_unref(states);
+                if (!showing) break;
+                menu = g_object_ref(current);
+            } else if (role == ATSPI_ROLE_MENU_ITEM || role == ATSPI_ROLE_CHECK_MENU_ITEM ||
+                       role == ATSPI_ROLE_RADIO_MENU_ITEM) {
+                inRow = TRUE;
+            }
+        }
+        AtspiAccessible *parent = atspi_accessible_get_parent(current, &error);
+        g_object_unref(current);
+        current = parent;
+        if (error != NULL) { g_error_free(error); break; }
+    }
+    if (current != NULL) g_object_unref(current);
+    if (menu != NULL) g_object_unref(menu);
+    return NULL;
+}
+
 const gchar *cthulhu_accessible_path(AtspiAccessible *source) {
     return source != NULL ? ATSPI_OBJECT(source)->path : NULL;
 }

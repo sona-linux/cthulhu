@@ -166,6 +166,16 @@ func TestNativeBrowserFragmentLines(t *testing.T) {
 	if !rankFound {
 		t.Fatal("Read All did not reach member rank")
 	}
+	var editableLines []string
+	for _, line := range result.ReadAllLines {
+		text := strings.TrimSpace(line.Contents[0].Text)
+		if text == "Review the code." || text == "Report actionable issues." || text == "After the suggestion." {
+			editableLines = append(editableLines, text)
+		}
+	}
+	if strings.Join(editableLines, "|") != "Review the code.|Report actionable issues.|After the suggestion." {
+		t.Fatalf("Read All skipped or duplicated embedded editor text: %q", editableLines)
+	}
 	// Fragmented headings must also hand Down to following content as a unit.
 	if _, err := cursor.MoveCaret(ctx, adapter, CaretDocumentStart); err != nil {
 		t.Fatal(err)
@@ -177,5 +187,28 @@ func TestNativeBrowserFragmentLines(t *testing.T) {
 	next, err := cursor.MoveCaret(ctx, adapter, CaretNextLine)
 	if err != nil || next.Text != "Code first" {
 		t.Fatalf("Down after split heading: %+v, %v", next, err)
+	}
+	move, err = cursor.Move(ctx, DocumentHeading, 2, false)
+	if err != nil || !move.Moved || move.Position.Snapshot.Name != "Embedded suggestion" {
+		t.Fatalf("editor heading: %q, %v", move.Position.Snapshot.Name, err)
+	}
+	for _, step := range []struct {
+		command DocumentCaretCommand
+		want    string
+	}{
+		{CaretNextLine, ""}, // Stop on the editor control before entering its text.
+		{CaretNextLine, "Review the code."},
+		{CaretNextLine, "Report actionable issues."},
+		{CaretNextLine, "After the suggestion."},
+		{CaretPreviousLine, "Report actionable issues."},
+		{CaretPreviousLine, "Review the code."},
+		{CaretNextCharacter, "e"},
+		{CaretNextWord, "Review"},
+	} {
+		movement, err := cursor.MoveCaret(ctx, adapter, step.command)
+		if err != nil || !movement.Moved || strings.TrimSpace(movement.Text) != step.want {
+			t.Fatalf("embedded editor %s: %q (%s, %s, count %d), moved %t, %v; want %q", step.command, movement.Text,
+				movement.Position.Snapshot.Role, movement.Position.Snapshot.Path, movement.Position.Snapshot.CharacterCount, movement.Moved, err, step.want)
+		}
 	}
 }

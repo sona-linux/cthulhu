@@ -52,6 +52,9 @@ func bindingDefaults(layout KeyboardLayout, scope string) CommandBindings {
 }
 
 func CommandLabel(command Command) string {
+	if binding, ok := LookupDocumentList(command); ok {
+		return "List " + strings.ToLower(binding.Title)
+	}
 	switch command {
 	case PresentCellFormula:
 		return "Present the formula for the current cell"
@@ -172,6 +175,13 @@ func BindingRows(layout KeyboardLayout, overrides []BindingOverride) []BindingRo
 		groups := make(map[Command][]string)
 		for chord, command := range bindingDefaults(layout, scope) {
 			groups[command] = append(groups[command], FormatCommandChord(chord))
+		}
+		if scope == "browse" {
+			for _, binding := range DocumentListBindings() {
+				if _, exists := groups[binding.Command]; !exists {
+					groups[binding.Command] = nil
+				}
+			}
 		}
 		if scope == "global" {
 			for _, command := range []Command{PresentCellFormula, SetColumnHeadersRow, ClearColumnHeadersRow, SetRowHeadersColumn, ClearRowHeadersColumn, PresentDate, StickyFocusMode, StickyBrowseMode, PresentPreviousNotification, PresentNextNotification, OCRObject, OCRWindow, OCRDesktop, OCRClipboard} {

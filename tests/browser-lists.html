@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><title>Cthulhu Browser Probe</title>
+<body>
+<h1 tabindex="0">Browser foundation</h1>
+<h2>Second heading</h2>
+<a href="#destination">First link</a>
+<a href="#destination">Second link</a>
+<a href="#destination" hidden>Hidden link</a>
+<div onclick="this.textContent='Activated'">Custom clickable</div>
+<p id="destination">Link destination</p>
+<div id="links"></div>
+<script>
+for (let index = 0; index < 300; index++) {
+  const link = document.createElement('a');
+  link.href = '#destination';
+  link.textContent = `Extra link ${index}`;
+  document.getElementById('links').append(link, document.createElement('br'));
+}
+</script>
+</body></html>

@@ -435,6 +435,11 @@ func BrowseCommandBindings(layout KeyboardLayout) CommandBindings {
 		bindings[CommandChord{Symbol: binding.symbol}] = binding.next
 		bindings[CommandChord{Symbol: binding.symbol, Modifiers: 1}] = binding.previous
 	}
+	for _, binding := range DocumentListBindings() {
+		if binding.Symbol != 0 {
+			bindings[CommandChord{Symbol: binding.Symbol, Modifiers: 1 | 8}] = binding.Command
+		}
+	}
 	headingLevels := []struct {
 		level    int
 		next     Command

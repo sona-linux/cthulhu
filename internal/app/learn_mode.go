@@ -150,6 +150,9 @@ func spokenLearnKey(event input.CommandEvent) string {
 }
 
 func learnCommandDescription(command input.Command) string {
+	if _, ok := input.LookupDocumentList(command); ok {
+		return input.CommandLabel(command)
+	}
 	switch command {
 	case input.ShowActions:
 		return "Show the actions available for the current object"

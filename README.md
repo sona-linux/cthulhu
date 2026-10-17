@@ -156,6 +156,12 @@ without kernel resource quotas; it does not provide a security sandbox.
 
 ## Browser navigation
 
+Browser element lists use **Alt+Shift** plus the structural navigation
+key: **K** for links, **A** for clickables, **H** for headings, and **1–6** for
+headings at a specific level. Use arrows or type a name to select an item,
+Enter to move to it, and Escape to cancel. See [browser element lists](docs/testing/browser-lists.md)
+for every list shortcut and verification steps.
+
 Heading and browse-caret commands retain the virtual reading position while
 the browser reports delayed native caret events. Each reader command takes
 ownership before its result arrives. Native keyboard input, text selection,
@@ -180,6 +186,14 @@ refuses native caret placement; synchronization failures remain in diagnostic lo
 Stale native placement gets one refresh and retry at the same target and offset.
 Braille routing also recognizes the temporary caret produced by clearing a
 selection, so it cannot reset the routed reading position.
+
+Browse-mode arrows and Read All include text inside embedded editors. Reading
+continues through the editor's paragraphs before reaching the following page
+content.
+
+Native menu rows can contain several controls. Up and Down announce those
+controls individually, including Brave's Sidebar choices and Zoom controls.
+Check this workflow with `CTHULHU_NATIVE_BROWSER_TESTS=menu python3 tests/native_browser.py`.
 
 See [browser release review](docs/testing/browser-release-review.md) for findings,
 automated checks and remaining live acceptance.

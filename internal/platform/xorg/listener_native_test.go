@@ -433,6 +433,12 @@ func TestNativeBrowseKeyTransitions(t *testing.T) {
 	listener.SetBrowseNavigation(false)
 	key("keyup", "h")
 	ready(false)
+	key("key", "alt+shift+k", "alt+shift+a")
+	select {
+	case got := <-listener.Commands():
+		t.Fatalf("list shortcut consumed outside browse mode: %s", got.Command)
+	case <-time.After(100 * time.Millisecond):
+	}
 	listener.SetBrowseNavigation(true)
 	ready(true)
 	key("key", "Num_Lock")

@@ -73,6 +73,10 @@ func caret_node_indices(nodes []atspi.DocumentNode, object atspi.ObjectReference
 		if node.Hidden || skipped[node.Reference.ID()] {
 			continue
 		}
+		if snapshot.Role == "password text" {
+			skipChildren(node.Children)
+			continue
+		}
 		if !protected[node.Reference.ID()] && decorative_caret_glyph(node) {
 			continue
 		}
@@ -83,7 +87,10 @@ func caret_node_indices(nodes []atspi.DocumentNode, object atspi.ObjectReference
 			(node.Snapshot.Role == "entry" || node.Snapshot.Role == "text") &&
 			(node.Snapshot.CharacterCount == 0 || len(node.Children) == 0) {
 			indices = append(indices, index)
-		} else if !node.Snapshot.Editable && len(node.Children) == 0 && node.Snapshot.CharacterCount > 0 {
+		} else if len(node.Children) == 0 && node.Snapshot.CharacterCount > 0 {
+			// Rich editors expose their contents as editable text leaves.
+			// Browse reading must descend into them just like ordinary text;
+			// the entry's embedded-object placeholders are not its contents.
 			indices = append(indices, index)
 		}
 	}

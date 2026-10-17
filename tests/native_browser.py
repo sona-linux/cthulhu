@@ -10,6 +10,8 @@ import time
 
 
 BROWSER_PROOFS = {
+    "menu": ("./internal/app", "^TestNativeBrowserMenuControls$", 30, 35),
+    "lists": ("./internal/app", "^TestNativeBrowserLists$", 35, 40, "browser-lists.html"),
     "pointer": ("./internal/atspi", "^TestNativePointerInput$", 15, 20),
     "progress": ("./internal/app", "^TestNativeBrowserProgress$", 30, 35, "browser-progress.html"),
     "fragments": ("./internal/review", "^TestNativeBrowserFragmentLines$", 30, 35, "browser-fragments.html"),

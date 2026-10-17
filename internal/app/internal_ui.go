@@ -9,6 +9,7 @@ import (
 	"errors"
 	"io"
 	"os/exec"
+	"strconv"
 	"strings"
 	"time"
 
@@ -50,9 +51,10 @@ type internalUIRequest struct {
 // keeps AT-SPI/clipboard latency off the native input and command consumers.
 // Core clients can Open a form and receive its submitted values/cancellation.
 type internalUI struct {
-	keys     internalUIKeys
-	actions  accessibleActionSource
-	interest interface {
+	documents documentListSource
+	keys      internalUIKeys
+	actions   accessibleActionSource
+	interest  interface {
 		ObjectOfInterest(context.Context) (review.Interest, error)
 	}
 	speech   speechEnqueuer
@@ -104,7 +106,8 @@ func (ui *internalUI) Notice(ctx context.Context, value tentaclewire.Presentatio
 	}
 }
 func (ui *internalUI) Handle(event input.CommandEvent) bool {
-	if ui == nil || event.Command != input.ShowActions && event.Command != input.InternalUIKey && event.Command != input.InternalUIDismiss {
+	_, browserList := input.LookupDocumentList(event.Command)
+	if ui == nil || !browserList && event.Command != input.ShowActions && event.Command != input.InternalUIKey && event.Command != input.InternalUIDismiss {
 		return false
 	}
 	select {
@@ -137,6 +140,7 @@ func (ui *internalUI) run(ctx context.Context) {
 	var session *interaction.Session
 	var sessionID uint64
 	var target atspi.ActionTarget
+	var documentList review.DocumentListSnapshot
 	var result chan internalUIResult
 	var requestDone <-chan struct{}
 	finish := func(reply internalUIResult) error {
@@ -163,6 +167,7 @@ func (ui *internalUI) run(ctx context.Context) {
 		}
 		session, sessionID, result, requestDone = nil, 0, nil, nil
 		target = atspi.ActionTarget{}
+		documentList = review.DocumentListSnapshot{}
 		return closeErr
 	}
 	defer func() { finish(internalUIResult{Cancelled: true}) }()
@@ -201,6 +206,33 @@ func (ui *internalUI) run(ctx context.Context) {
 			ui.present(session.Opening())
 			request.ready <- nil
 		case event := <-ui.events:
+			if binding, ok := input.LookupDocumentList(event.Command); ok {
+				if sessionID != 0 {
+					continue
+				}
+				lookupCtx, cancel := context.WithTimeout(ctx, 3*time.Second)
+				var err error
+				sessionID, err = ui.keys.BeginInternalUI(lookupCtx)
+				if err == nil {
+					session, documentList, err = ui.browserList(lookupCtx, binding)
+				}
+				cancel()
+				if sessionID == 0 || ui.keys.InternalUISession() != sessionID {
+					finish(internalUIResult{Cancelled: true})
+					continue
+				}
+				if err != nil || session == nil {
+					message := binding.Title + ": 0 items found"
+					if err != nil {
+						message = "Browser list unavailable"
+					}
+					finish(internalUIResult{Err: err})
+					ui.browserListMessage(message)
+					continue
+				}
+				ui.present(session.Opening())
+				continue
+			}
 			if event.Command == input.ShowActions {
 				if sessionID != 0 {
 					finish(internalUIResult{Cancelled: true})
@@ -303,7 +335,17 @@ func (ui *internalUI) run(ctx context.Context) {
 			if effect.Activated != "" {
 				values := session.Values()
 				actionTarget := target
+				selectedList := documentList
 				closeErr := finish(internalUIResult{Activated: effect.Activated, Values: values})
+				if len(selectedList.Entries) > 0 && closeErr == nil && !ui.gate.Locked() && !ui.gate.Suspended() {
+					index, err := strconv.Atoi(effect.Activated)
+					if err == nil {
+						err = ui.documents.SelectDocumentList(selectedList, index)
+					}
+					if err != nil {
+						ui.browserListMessage("Browser item unavailable")
+					}
+				}
 				if actionTarget.Object.Valid() && closeErr == nil {
 					actionCtx, cancel := context.WithTimeout(ctx, 2*time.Second)
 					err := ui.actions.PerformAccessibleAction(actionCtx, actionTarget, effect.Activated)

@@ -5,9 +5,27 @@
 package interaction
 
 import (
+	"strconv"
 	"strings"
 	"testing"
 )
+
+func TestNavigationListsRetainExternalFormLimit(t *testing.T) {
+	items := make([]Item, 300)
+	for index := range items {
+		items[index] = Item{ID: strconv.Itoa(index), Label: "Example item"}
+	}
+	if _, err := NewSession(Form{Title: "External form", Elements: []Element{{ID: "items", Label: "Items", Kind: List, Items: items}}}); err == nil {
+		t.Fatal("external form exceeded its protocol limit")
+	}
+	session, err := NewNavigationSession("Links", items, 299)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if effect := session.Handle(Event{Key: Enter}); effect.Activated != "299" {
+		t.Fatalf("lost initial selection: %+v", effect)
+	}
+}
 
 func TestListNavigationAndIndependentSessions(t *testing.T) {
 	form := Form{Title: "Actions", Elements: []Element{{ID: "actions", Label: "Actions", Kind: List, Items: []Item{{ID: "click", Label: "Click"}, {ID: "skip", Label: "Unavailable", Disabled: true}, {ID: "press", Label: "Press"}, {ID: "ancestor", Label: "Click ancestor"}}}}}
