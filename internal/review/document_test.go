@@ -104,7 +104,7 @@ func TestLinkedHeadingNavigationAndActivation(t *testing.T) {
 			}
 			target, err := cursor.ActivationTarget()
 			if tc.multiple {
-				if move.Position.LinkedHeading != nil || !errors.Is(err, ErrNoCurrent) {
+				if move.Position.LinkedHeading != nil || !errors.Is(err, ErrNoDocumentAction) {
 					t.Fatalf("ambiguous heading resolved: %+v, %v", move.Position.LinkedHeading, err)
 				}
 			} else if err != nil || target.ID() != webID(tc.link) || move.Position.LinkedHeading == nil || !move.Position.LinkedHeading.Visited {

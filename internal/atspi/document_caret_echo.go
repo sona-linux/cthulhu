@@ -4,6 +4,28 @@
 
 package atspi
 
+func documentNavigationEchoBit(event Event, offset int, selectionOffsets map[int]bool) uint8 {
+	switch event.Type {
+	case FocusEvent:
+		return 1
+	case FocusedStateEvent:
+		return 2
+	case CaretEvent:
+		// New native selection is user input, even if its endpoint happens
+		// to match a previously requested caret or collapsed selection.
+		if event.Source.TextCaretKnown && event.Source.SelectionEnd > event.Source.SelectionStart {
+			return 0
+		}
+		if event.Detail1 == offset {
+			return 4
+		}
+		if event.Source.TextCaretKnown && selectionOffsets[event.Detail1] {
+			return 8
+		}
+	}
+	return 0
+}
+
 // Chromium can echo a static text caret on its enclosing label/paragraph.
 // Include only a single-child chain sharing the complete text offset domain.
 // Composite parents have their own hypertext offsets and cannot be matched.

@@ -141,7 +141,7 @@ func TestNativeLinkedHeadings(t *testing.T) {
 	if err != nil || !move.Moved || move.Position.LinkedHeading != nil {
 		t.Fatalf("plain-text heading with multiple links: %+v, %v", move, err)
 	}
-	if target, err := cursor.ActivationTarget(); !errors.Is(err, review.ErrNoCurrent) {
+	if target, err := cursor.ActivationTarget(); target.Valid() || !errors.Is(err, review.ErrNoDocumentAction) {
 		t.Fatalf("ambiguous activation target = %v, %v", target, err)
 	}
 }

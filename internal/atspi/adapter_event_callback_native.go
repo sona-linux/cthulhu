@@ -517,17 +517,7 @@ func cthulhuAtspiEventCallback(event *C.AtspiEvent, userData unsafe.Pointer) {
 		}
 	}
 	focusEvent.SnapshotDuration = time.Since(snapshotStarted)
-	bit := uint8(0)
-	switch eventType {
-	case FocusEvent:
-		bit = 1
-	case FocusedStateEvent:
-		bit = 2
-	case CaretEvent:
-		if focusEvent.Detail1 == adapter.navigationCaretOffset {
-			bit = 4
-		}
-	}
+	bit := documentNavigationEchoBit(focusEvent, adapter.navigationCaretOffset, adapter.navigationSelectionOffsets)
 	if adapter.navigationEcho[snapshot.ID()]&bit != 0 {
 		focusEvent.NavigationEcho = true
 		adapter.navigationEcho[snapshot.ID()] &^= bit

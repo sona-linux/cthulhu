@@ -12,17 +12,48 @@ import "git.stormux.org/storm/cthulhu/internal/atspi"
 // generations cannot establish that the old offset still belongs here.
 func remember_text_parent(doc atspi.DocumentSnapshot, place *documentPlace) {
 	place.textParent = atspi.ObjectReference{}
-	for _, parent := range doc.Nodes {
-		if !replacement_text_parent(parent) || parent.Children[0] != place.object.ID() {
+	place.recoveryParents = nil
+	// Nodes are in provider preorder. Walking backwards follows the parent
+	// chain in one scan, without rescanning all nodes for each ancestor.
+	var parentID atspi.ObjectID
+	plainText := false
+	for index := len(doc.Nodes) - 1; index >= 0; index-- {
+		node := doc.Nodes[index]
+		if node.Reference == place.object {
+			parentID, plainText = node.Parent, replacement_text_leaf(node)
 			continue
 		}
-		for _, child := range doc.Nodes {
-			if child.Reference == place.object && replacement_text_leaf(child) {
-				place.textParent = parent.Reference
-				return
+		if !parentID.Valid() || node.Reference.ID() != parentID {
+			continue
+		}
+		if len(place.recoveryParents) == 0 && plainText && replacement_text_parent(node) {
+			place.textParent = node.Reference
+		}
+		if node.Reference == place.document || len(place.recoveryParents) == 32 {
+			break
+		}
+		place.recoveryParents = append(place.recoveryParents, node.Reference)
+		parentID = node.Parent
+	}
+}
+
+// Navigation may restart within a surviving container when a page replaces
+// several text children at once. Never transfer offsets or use this fallback
+// for actions, and never cross a document generation, hidden or editable area.
+func survivingDocumentParent(doc atspi.DocumentSnapshot, saved documentPlace) (atspi.DocumentNode, bool) {
+	if saved.document != doc.Context.TopLevel {
+		return atspi.DocumentNode{}, false
+	}
+	for _, parent := range saved.recoveryParents {
+		for _, node := range doc.Nodes {
+			if node.Reference == parent && !node.Hidden && !node.ParentEditable &&
+				!node.Snapshot.Editable && !node.Snapshot.Focusable && !node.Snapshot.SupportsClick &&
+				!atspi.IsWebDocumentRole(node.Snapshot.Role) {
+				return node, true
 			}
 		}
 	}
+	return atspi.DocumentNode{}, false
 }
 
 func replacement_text_node(doc atspi.DocumentSnapshot, saved documentPlace) (atspi.DocumentNode, bool) {

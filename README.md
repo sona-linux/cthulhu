@@ -161,7 +161,25 @@ An unsuccessful native caret placement does not undo a successful virtual move.
 
 When a page replaces a paragraph or heading's only plain text child, navigation
 can retain its offset through the same surviving parent and document generation.
-Ambiguous children, editable controls and replaced parents do not inherit it.
+When a larger subtree disappears, navigation can restart within its nearest
+surviving noninteractive container. Ambiguous children, editable controls and
+replaced parents do not inherit the old offset. Removing a native focus anchor
+does not reset a still-valid virtual reading position elsewhere in that document.
+
+Enter activates the current link or clickable, including explicitly named custom
+controls and clickable ancestors of ordinary text. Activation itself is silent
+whether it succeeds or fails; the page's own focus changes and live regions still
+speak. Ordinary text does not cause an unnecessary document recapture. A removed
+target or replaced document cannot silently substitute a different action.
+
+Successful virtual navigation presents the requested content even if the browser
+refuses native caret placement; synchronization failures remain in diagnostic logs.
+Stale native placement gets one refresh and retry at the same target and offset.
+Braille routing also recognizes the temporary caret produced by clearing a
+selection, so it cannot reset the routed reading position.
+
+See [browser release review](docs/testing/browser-release-review.md) for findings,
+automated checks and remaining live acceptance.
 
 The generic changing-document regression starts a private reader, browser
 profile, X display, accessibility bus and speech protocol recorder:

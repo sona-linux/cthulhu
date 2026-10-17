@@ -112,8 +112,6 @@ func (handler *eventReviewHandler) handle(result review.Result) {
 		}
 		if result.Err != nil {
 			logger.Debug("document activation failed", "error", result.Err)
-			speech.Interrupt()
-			speech.Enqueue(speechRequest{Text: "Could not activate current item.", Role: "system", Cause: "document-activate"})
 		} else {
 			logger.Debug("document activation completed", "elapsed", result.Elapsed)
 		}

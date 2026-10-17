@@ -54,6 +54,10 @@ type DocumentMoveResult struct {
 	Wrapped  bool
 }
 
+// ErrNoDocumentAction is a valid reading location without an unambiguous
+// activation target. It does not require a document recapture.
+var ErrNoDocumentAction = errors.New("current document item has no activation target")
+
 type documentPlace struct {
 	document              atspi.ObjectReference
 	object                atspi.ObjectReference
@@ -65,6 +69,8 @@ type documentPlace struct {
 	// A single text child can be replaced while its paragraph remains live.
 	// Retain the generation-checked parent rather than search by label/index.
 	textParent atspi.ObjectReference
+	// Bounded surviving ancestry is a navigation fallback, never an action target.
+	recoveryParents []atspi.ObjectReference
 }
 
 // DocumentCursor remembers at most 16 document positions in least-recently-
@@ -158,13 +164,13 @@ func (cursor *DocumentCursor) ActivationTarget() (atspi.ObjectReference, error) 
 			return link.Reference, nil
 		}
 		if ambiguous {
-			return atspi.ObjectReference{}, ErrNoCurrent
+			return atspi.ObjectReference{}, ErrNoDocumentAction
 		}
 	}
 	if clickable.Valid() {
 		return clickable, nil
 	}
-	return atspi.ObjectReference{}, ErrNoCurrent
+	return atspi.ObjectReference{}, ErrNoDocumentAction
 }
 
 func (cursor *DocumentCursor) SyncFocus(ctx context.Context, focus atspi.ObjectID) (DocumentPosition, error) {
@@ -209,11 +215,15 @@ func (cursor *DocumentCursor) sync_focus(ctx context.Context, focus atspi.Object
 				place = saved
 				place.focus, place.object = ref, replacement.Reference
 				place.offset = min(saved.offset, max(0, replacement.Snapshot.CharacterCount-1))
+			} else if parent, ok := survivingDocumentParent(doc, saved); ok {
+				recovery = "surviving-parent"
+				place.object = parent.Reference
 			}
 		}
 		cursor.places = append(cursor.places[:index], cursor.places[index+1:]...)
 		break
 	}
+	remember_text_parent(doc, &place)
 	if len(cursor.places) == 16 {
 		cursor.places = cursor.places[1:]
 	}
@@ -376,6 +386,7 @@ func (cursor *DocumentCursor) Move(ctx context.Context, target DocumentTarget, l
 			place.object = node.Reference
 			place.origin = StructuralNavigation
 			place.offset = 0
+			remember_text_parent(doc, place)
 			return DocumentMoveResult{Position: documentPosition(doc, *place), Moved: true}, nil
 		}
 	}
@@ -403,6 +414,7 @@ func (cursor *DocumentCursor) Move(ctx context.Context, target DocumentTarget, l
 		place.object = node.Reference
 		place.origin = StructuralNavigation
 		place.offset = 0
+		remember_text_parent(doc, place)
 		return DocumentMoveResult{
 			Position: documentPosition(doc, *place),
 			Moved:    true,

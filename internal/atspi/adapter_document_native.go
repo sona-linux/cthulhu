@@ -207,13 +207,27 @@ func (adapter *Adapter) activateNativeDocumentObject(ctx context.Context, positi
 	}
 	defer C.g_object_unref(C.gpointer(action))
 	names := []string{"click", "click-ancestor", "press", "jump", "open", "activate"}
-	count := int(C.atspi_action_get_n_actions(action, nil))
+	var nativeErr *C.GError
+	count := int(C.atspi_action_get_n_actions(action, &nativeErr))
+	if nativeErr != nil {
+		err := nativeError("get document actions", nativeErr)
+		C.g_error_free(nativeErr)
+		return err
+	}
+	// Read each action name once. Previously each preferred spelling caused
+	// another full round of synchronous accessibility calls.
+	actionNames := make([]string, min(max(count, 0), 64))
+	for index := range actionNames {
+		if err := ctx.Err(); err != nil {
+			return err
+		}
+		name := C.atspi_action_get_name(action, C.gint(index), nil)
+		actionNames[index] = C.GoString(name)
+		C.g_free(C.gpointer(name))
+	}
 	for _, wanted := range names {
-		for index := 0; index < count; index++ {
-			name := C.atspi_action_get_name(action, C.gint(index), nil)
-			matched := strings.EqualFold(C.GoString(name), wanted)
-			C.g_free(C.gpointer(name))
-			if !matched {
+		for index, name := range actionNames {
+			if !strings.EqualFold(name, wanted) {
 				continue
 			}
 			if err := ctx.Err(); err != nil {
@@ -449,9 +463,10 @@ func (adapter *Adapter) setNativeDocumentPosition(ctx context.Context, position 
 	}
 	echoIDs = append(echoIDs, documentCaretEchoAncestors(tree, position)...)
 	adapter.navigationCaretOffset = offset
+	adapter.navigationSelectionOffsets = nil
 	adapter.navigationEcho = make(map[ObjectID]uint8, len(echoIDs))
 	for _, id := range echoIDs {
-		adapter.navigationEcho[id] = 7
+		adapter.navigationEcho[id] = 15
 	}
 	component := C.atspi_accessible_get_component_iface(source)
 	if component != nil {
@@ -491,6 +506,18 @@ func (adapter *Adapter) setNativeDocumentPosition(ctx context.Context, position 
 	adapter.navigationCaretOffset = int(caretOffset)
 	// Python clears the previous selection before moving its browse caret.
 	for selections := min(int(C.atspi_text_get_n_selections(text, nil)), 16); selections > 0; selections-- {
+		// Removing a selection can first collapse to its start or end. Those
+		// intermediate caret events must not overwrite the requested position,
+		// particularly when routing Braille before the result reaches the UI.
+		selection := C.atspi_text_get_selection(text, 0, nil)
+		if selection != nil {
+			if adapter.navigationSelectionOffsets == nil {
+				adapter.navigationSelectionOffsets = make(map[int]bool)
+			}
+			adapter.navigationSelectionOffsets[int(selection.start_offset)] = true
+			adapter.navigationSelectionOffsets[int(selection.end_offset)] = true
+			C.g_free(C.gpointer(selection))
+		}
 		C.atspi_text_remove_selection(text, 0, nil)
 	}
 	moved := C.atspi_text_set_caret_offset(text, caretOffset, &nativeErr)

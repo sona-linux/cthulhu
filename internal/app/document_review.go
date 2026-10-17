@@ -450,10 +450,6 @@ func presentDocumentResult(logger *slog.Logger, speech speechEnqueuer, result re
 		}
 		if result.CaretErr != nil {
 			logger.Warn("document caret synchronization failed", "error", result.CaretErr)
-			spoken = spoken.Append("Could not move the browser caret.", ". ")
-			text = spoken.Text
-			fallbackSpeech = fallbackSpeech.Append("Could not move the browser caret.", ". ")
-			fallbackText = fallbackSpeech.Text
 		}
 	}
 	speech.Interrupt()

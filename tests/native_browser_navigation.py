@@ -119,6 +119,28 @@ enabled = false
             move("Down", lambda text: text == "Following stable line")
             move("Up", lambda text: text.startswith("Current total "))
             move("Up", lambda text: text == "Statistics")
+
+        move("Down", lambda text: text.startswith("Current total "))
+        move("Down", lambda text: text == "Following stable line")
+        logOffset, speechOffset = len(logs()), len(server.snapshot())
+        key("Return")
+        wait_for(lambda: any(row.get("message") == "document activation failed"
+                             for row in logs()[logOffset:]), "plain-text Enter did not complete")
+        time.sleep(0.2)
+        assert not server.snapshot()[speechOffset:], "plain-text Enter produced reader feedback"
+
+        move("Down", lambda text: text == "Custom action")
+        for count in (1, 2):
+            logOffset, speechOffset = len(logs()), len(server.snapshot())
+            key("Return")
+            wait_for(lambda: any(row.get("message") == "document activation completed"
+                                 for row in logs()[logOffset:]), "custom clickable activation failed")
+            wait_for(lambda: any(record["text"] == f"Action count {count}"
+                                 for record in server.snapshot()[speechOffset:]),
+                     "page did not report exactly one activation")
+            time.sleep(0.2)
+            speech = [record["text"] for record in server.snapshot()[speechOffset:]]
+            assert speech == [f"Action count {count}"], ("activation added feedback", speech)
         logOffset = len(logs())
         subprocess.run(["xdotool", "click", "1"], check=True)
         wait_for(lambda: any(row.get("message") == "released virtual caret for pointer input"

@@ -52,6 +52,11 @@ func TestProcessEventsCoalescesWebButtonNames(t *testing.T) {
 	case <-time.After(time.Second):
 		t.Fatal("missing focus Braille")
 	}
+	// Structural navigation also owns this button. Updates must still reach
+	// Braille and the coalescer while delayed caret/focus echoes are suppressed.
+	browser.mutex.Lock()
+	browser.navigation, browser.navigationDocument = button.ID(), browser.document
+	browser.mutex.Unlock()
 	// Match the reported page's six updates per second for longer than the
 	// quiet window. Frame delivery acknowledges each event's processing.
 	ticker := time.NewTicker(150 * time.Millisecond)
@@ -75,6 +80,8 @@ func TestProcessEventsCoalescesWebButtonNames(t *testing.T) {
 		default:
 		}
 	}
+	// Native input releases echo ownership before the next focus event.
+	browser.pointer_input()
 	// A redundant native focus notification must not discard the final name.
 	event.Type = atspi.FocusEvent
 	adapter.events <- event

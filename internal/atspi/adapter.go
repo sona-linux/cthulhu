@@ -127,42 +127,43 @@ type Adapter struct {
 	foregroundRecovery   int // GLib thread: bounded retries while a new client publishes AT-SPI
 	recoveringForeground bool
 
-	events                chan Event
-	treeRequests          chan treeCaptureRequest
-	overflow              atomic.Uint64
-	treeInvalidations     atomic.Uint64
-	secureMutex           sync.Mutex
-	secureContext         context.Context
-	secureCancel          context.CancelFunc
-	secureEpoch           atomic.Uint64
-	secure                atomic.Bool
-	secureReset           atomic.Bool
-	secureResync          atomic.Bool
-	captureSound          atomic.Bool
-	captureTextAttributes atomic.Bool
-	running               atomic.Bool
-	ready                 atomic.Bool
-	loopDone              chan struct{}
-	stopMutex             sync.Mutex
-	treeMutex             sync.Mutex
-	tree                  *AccessibleTree
-	documentTree          *AccessibleTree
-	documentTextTree      *AccessibleTree
-	nativeDocument        map[ObjectID]*C.AtspiAccessible
-	documentLineCache     map[ObjectID]DocumentCaretText // GLib owner; at most 64 bounded text objects
-	nativeReview          map[ObjectID]*C.AtspiAccessible
-	nativeReviewBus       string
-	navigationEcho        map[ObjectID]uint8
-	navigationCaretOffset int
-	nativeFocus           []nativeFocusReference // owned only by the GLib thread
-	mouseApplication      *C.AtspiAccessible     // GLib owner; released on shutdown
-	mouseApplicationPID   int
-	documentWindows       map[ObjectID]nativeDocumentWindow
-	documentWindowIDs     []ObjectID
-	selectedTabWindow     ObjectID
-	activeDocument        ObjectID
-	callbackHandle        cgo.Handle
-	callbackData          *C.cthulhu_callback_data
+	events                     chan Event
+	treeRequests               chan treeCaptureRequest
+	overflow                   atomic.Uint64
+	treeInvalidations          atomic.Uint64
+	secureMutex                sync.Mutex
+	secureContext              context.Context
+	secureCancel               context.CancelFunc
+	secureEpoch                atomic.Uint64
+	secure                     atomic.Bool
+	secureReset                atomic.Bool
+	secureResync               atomic.Bool
+	captureSound               atomic.Bool
+	captureTextAttributes      atomic.Bool
+	running                    atomic.Bool
+	ready                      atomic.Bool
+	loopDone                   chan struct{}
+	stopMutex                  sync.Mutex
+	treeMutex                  sync.Mutex
+	tree                       *AccessibleTree
+	documentTree               *AccessibleTree
+	documentTextTree           *AccessibleTree
+	nativeDocument             map[ObjectID]*C.AtspiAccessible
+	documentLineCache          map[ObjectID]DocumentCaretText // GLib owner; at most 64 bounded text objects
+	nativeReview               map[ObjectID]*C.AtspiAccessible
+	nativeReviewBus            string
+	navigationEcho             map[ObjectID]uint8
+	navigationCaretOffset      int
+	navigationSelectionOffsets map[int]bool
+	nativeFocus                []nativeFocusReference // owned only by the GLib thread
+	mouseApplication           *C.AtspiAccessible     // GLib owner; released on shutdown
+	mouseApplicationPID        int
+	documentWindows            map[ObjectID]nativeDocumentWindow
+	documentWindowIDs          []ObjectID
+	selectedTabWindow          ObjectID
+	activeDocument             ObjectID
+	callbackHandle             cgo.Handle
+	callbackData               *C.cthulhu_callback_data
 }
 
 type nativeFocusReference struct {

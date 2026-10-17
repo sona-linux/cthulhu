@@ -39,6 +39,37 @@ type boundaryNavigator struct {
 	offset   int
 }
 
+type refreshingCaretNavigator struct {
+	*readAllCapturer
+	caretTextReader
+	placements []int
+}
+
+func (navigator *refreshingCaretNavigator) SetDocumentCaretPosition(_ context.Context, _ atspi.ObjectReference, _ atspi.ObjectID, offset int) error {
+	navigator.placements = append(navigator.placements, offset)
+	if len(navigator.placements) == 1 {
+		return atspi.ErrStaleSnapshot
+	}
+	return nil
+}
+
+func TestWorkerRetriesNativeCaretPlacementWithoutRepeatingMovement(t *testing.T) {
+	text := caretTextReader{webID("/text"): "First line"}
+	cursor := newCaretTextCursor(t, text)
+	navigator := &refreshingCaretNavigator{readAllCapturer: &readAllCapturer{tree: cursor.tree}, caretTextReader: text}
+	worker, _ := NewWorker(navigator, time.Second)
+	worker.SyncFocus(webID("/text"))
+	result, _ := worker.moveDocumentCaret(context.Background(), cursor, CaretNextCharacter, 0)
+	if result.Err != nil || result.CaretErr != nil || result.DocumentCaretText != "i" || result.DocumentPosition.Offset != 1 ||
+		len(navigator.placements) != 2 || navigator.placements[0] != 1 || navigator.placements[1] != 1 {
+		t.Fatalf("retry skipped or lost requested character: %+v, placements %v", result, navigator.placements)
+	}
+	next, _ := worker.moveDocumentCaret(context.Background(), cursor, CaretNextCharacter, 0)
+	if next.Err != nil || next.DocumentCaretText != "r" || next.DocumentPosition.Offset != 2 {
+		t.Fatalf("retry lost the saved position: %+v", next)
+	}
+}
+
 func (navigator *boundaryNavigator) SetDocumentCaretPosition(_ context.Context, position atspi.ObjectReference, focus atspi.ObjectID, offset int) error {
 	navigator.position, navigator.focus, navigator.offset = position, focus, offset
 	return nil

@@ -507,8 +507,19 @@ cthulhu_snapshot cthulhu_capture_snapshot(AtspiAccessible *source, gboolean capt
             if (error != NULL) {
                 g_clear_error(&error);
             }
-            if (g_strcmp0(actionName, "click") == 0) {
+            // Web providers use different action names for activation. Keep
+            // this list aligned with activateNativeDocumentObject so browse
+            // Enter can reach objects exposing click-ancestor or press.
+            if (actionName != NULL &&
+                (g_ascii_strcasecmp(actionName, "click") == 0 ||
+                 g_ascii_strcasecmp(actionName, "click-ancestor") == 0 ||
+                 g_ascii_strcasecmp(actionName, "press") == 0 ||
+                 g_ascii_strcasecmp(actionName, "jump") == 0 ||
+                 g_ascii_strcasecmp(actionName, "open") == 0 ||
+                 g_ascii_strcasecmp(actionName, "activate") == 0)) {
                 snapshot.supportsClick = TRUE;
+                g_free(actionName);
+                break;
             }
             g_free(actionName);
         }

@@ -7,6 +7,7 @@ package review
 import (
 	"context"
 	"errors"
+	"reflect"
 	"strings"
 	"testing"
 	"time"
@@ -206,7 +207,7 @@ func TestDocumentFragmentErrorsDoNotMoveCursor(t *testing.T) {
 		reader.err = failure
 		before := cursor.places[0]
 		_, err := cursor.MoveCaret(context.Background(), reader, CaretNextLine)
-		if !errors.Is(err, failure) || cursor.places[0] != before {
+		if !errors.Is(err, failure) || !reflect.DeepEqual(cursor.places[0], before) {
 			t.Fatalf("error %v: %v; changed cursor", failure, err)
 		}
 	}

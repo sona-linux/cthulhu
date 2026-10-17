@@ -92,7 +92,7 @@ func TestPauseChunksPreservePresentationDecorations(t *testing.T) {
 			presentDocumentResult(logger, queue, review.Result{Moved: true, DocumentWrapped: true,
 				DocumentPosition: review.DocumentPosition{Snapshot: atspi.Snapshot{Name: "Read, draft", Role: "link"}},
 				CaretErr:         errors.New("caret unavailable")}, options)
-		}, []string{"Read, draft", "link", "Wrapping to top.", "Could not move the browser caret."}},
+		}, []string{"Read, draft", "link", "Wrapping to top."}},
 		{"tooltip", func(queue *fakeSpeechQueue) {
 			handler := accessibilityEventHandler{state: &eventLoopState{}, speech: queue, live: live}
 			event := atspi.NewEvent(atspi.ShowingStateEvent, atspi.Snapshot{Name: "Save, draft", Role: "tool tip"})

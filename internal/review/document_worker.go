@@ -150,7 +150,13 @@ func (worker *Worker) jumpDocumentFragment(ctx context.Context, cursor *Document
 }
 
 func (worker *Worker) placeDocumentWithRetry(ctx context.Context, cursor *DocumentCursor, result Result) Result {
-	result = worker.placeDocument(ctx, cursor, result)
+	place := func(result Result) Result {
+		if result.DocumentCaretCommand != 0 {
+			return worker.placeDocumentCaret(ctx, result)
+		}
+		return worker.placeDocument(ctx, cursor, result)
+	}
+	result = place(result)
 	if !documentCaretNeedsRecapture(result.CaretErr) || !worker.CurrentDocumentResult(result) {
 		return result
 	}
@@ -160,7 +166,9 @@ func (worker *Worker) placeDocumentWithRetry(ctx context.Context, cursor *Docume
 	oldPosition := result.DocumentPosition
 	result.DocumentDiagnostics.CaptureAttempts++
 	captureContext, cancel := context.WithTimeout(ctx, worker.captureTimeout)
+	captureStarted := time.Now()
 	tree, err := worker.capturer.CaptureDocument(captureContext, result.DocumentFocus)
+	result.CaptureDuration += time.Since(captureStarted)
 	cancel()
 	if err != nil || tree == nil || !worker.CurrentDocumentResult(result) {
 		return result
@@ -181,7 +189,7 @@ func (worker *Worker) placeDocumentWithRetry(ctx context.Context, cursor *Docume
 	result.DocumentPosition.Document = owner.TopLevel
 	result.DocumentPosition.Snapshot = snapshot
 	result.CaretErr = nil
-	result = worker.placeDocument(ctx, cursor, result)
+	result = place(result)
 	if result.Err == nil && result.CaretErr == nil && cursor != nil {
 		cursor.rebindPlace(tree, oldPosition, result.DocumentPosition)
 	}
@@ -249,7 +257,7 @@ func (worker *Worker) moveDocumentCaret(ctx context.Context, cursor *DocumentCur
 	}
 	result.Err = move()
 	if !documentNeedsCapture(result.Err) {
-		return worker.placeDocumentCaret(ctx, result), cursor
+		return worker.placeDocumentWithRetry(ctx, cursor, result), cursor
 	}
 	result.CaptureReason = result.Err
 	result.DocumentDiagnostics.CaptureAttempts++
@@ -277,7 +285,7 @@ func (worker *Worker) moveDocumentCaret(ctx context.Context, cursor *DocumentCur
 	result.Err = move()
 	if result.Moved || !documentNeedsCapture(result.Err) ||
 		!worker.CurrentDocumentResult(result) || worker.focus() != result.DocumentFocus {
-		return worker.placeDocumentCaret(ctx, result), cursor
+		return worker.placeDocumentWithRetry(ctx, cursor, result), cursor
 	}
 	// A dynamic page can replace the captured target between recapture and
 	// SyncFocus. Retry once only if the first attempt did not move the caret.
@@ -295,7 +303,7 @@ func (worker *Worker) moveDocumentCaret(ctx context.Context, cursor *DocumentCur
 		cursor, _ = NewDocumentCursor(tree)
 	}
 	result.Err = move()
-	return worker.placeDocumentCaret(ctx, result), cursor
+	return worker.placeDocumentWithRetry(ctx, cursor, result), cursor
 }
 
 func (worker *Worker) placeDocumentCaret(ctx context.Context, result Result) Result {
@@ -416,7 +424,8 @@ func (worker *Worker) refreshDocumentCursor(ctx context.Context, cursor *Documen
 		return cursor, err
 	}
 	if saved.document.Valid() && (saved.focus.ID() == focus || saved.object.ID() == focus) {
-		if saved.document.ID() != position.Document.ID() {
+		if saved.document.ID() != position.Document.ID() ||
+			cursor.tree == tree && saved.document != position.Document {
 			return cursor, atspi.ErrStaleObject
 		}
 		target, err := tree.Reference(saved.object.ID())
@@ -449,6 +458,17 @@ func (worker *Worker) recoverCapturedDocumentFocus(cursor *DocumentCursor, tree 
 	}
 	if !worker.recoverDocumentFocus(result.DocumentFocus, root.ID(), result.DocumentEpoch) {
 		return false
+	}
+	// Losing the native anchor does not invalidate a virtual position elsewhere
+	// in the same generation. Rebind only the anchor so SyncFocus can retain
+	// the selected text or recover its surviving parent after this capture.
+	if cursor.tree == tree {
+		cursor.mu.Lock()
+		place := &cursor.places[len(cursor.places)-1]
+		if place.document == root && place.focus.ID() == result.DocumentFocus {
+			place.focus = root
+		}
+		cursor.mu.Unlock()
 	}
 	result.DocumentFocus = root.ID()
 	result.DocumentDiagnostics.FocusRecovered = true

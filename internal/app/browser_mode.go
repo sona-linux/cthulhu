@@ -424,7 +424,8 @@ func (browser *browserModeController) suppressNavigationEcho(event atspi.Event) 
 	}
 	target, document := browser.navigation, browser.navigationDocument
 	browser.mutex.Unlock()
-	if document.Valid() && event.Type == atspi.AccessibleNameEvent &&
+	if document.Valid() && event.Type == atspi.AccessibleNameEvent && !event.Source.LiveRegion &&
+		event.Source.Role != "button" && event.Source.Role != "push button" && event.Source.Role != "toggle button" &&
 		event.Source.ID().BusName == document.BusName {
 		return true
 	}
