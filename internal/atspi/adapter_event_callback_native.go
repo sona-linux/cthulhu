@@ -110,6 +110,13 @@ func (adapter *Adapter) captureNativeEventSnapshot(event *C.AtspiEvent, target *
 		captureCaret = role != C.ATSPI_ROLE_DOCUMENT_WEB && role != C.ATSPI_ROLE_DOCUMENT_FRAME && role != C.ATSPI_ROLE_EMBEDDED
 	}
 	snapshot := snapshotFromNativeWithCaret(target, captureCaret, eventType == CaretEvent, false, adapter.captureSound.Load(), adapter.captureTextAttributes.Load())
+	if snapshot.Editable && (eventType == CaretEvent || eventType == TextInsertedEvent ||
+		eventType == TextDeletedEvent || eventType == TextSelectionChangedEvent) {
+		if editor := C.cthulhu_editable_document(target); editor != nil {
+			snapshot.EditableRoot = nativeObjectID(editor)
+			C.g_object_unref(C.gpointer(editor))
+		}
+	}
 	snapshot.ApplicationProcess = adapter.applicationProcess(target)
 	if snapshot.Role == "slider" ||
 		snapshot.Role == "combo box" && (snapshot.Name == "Key echo speech synthesizer" || snapshot.Name == "Key echo person") {

@@ -6,9 +6,18 @@ package atspi
 
 import (
 	"math"
+	"slices"
 
 	"git.stormux.org/storm/cthulhu/internal/platform/xorg"
 )
+
+// The native caller supplies a complete, fresh, bounded application window
+// list, and separately checks the candidate's process, state and geometry.
+func foregroundWindowReplaced(previous, candidate ObjectID, windows []ObjectID) bool {
+	return previous.Valid() && candidate.Valid() && previous != candidate &&
+		previous.BusName == candidate.BusName && slices.Contains(windows, candidate) &&
+		!slices.Contains(windows, previous)
+}
 
 // Epoch changes with the foreground client, including departure to an empty
 // workspace. Moving/resizing the same client does not reset reading ownership.

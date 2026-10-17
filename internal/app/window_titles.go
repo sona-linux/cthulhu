@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"git.stormux.org/storm/cthulhu/internal/atspi"
+	"git.stormux.org/storm/cthulhu/internal/input"
 	"git.stormux.org/storm/cthulhu/internal/platform/xorg"
 	"git.stormux.org/storm/cthulhu/internal/wine"
 )
@@ -21,6 +22,7 @@ type windowTitleSource interface {
 
 type pendingWindowTitle struct {
 	text          string
+	previousText  string
 	window        atspi.ObjectID
 	epoch         uint64
 	native        xorg.WindowTitle
@@ -103,6 +105,9 @@ func (titles *windowTitleController) queue(pending pendingWindowTitle) {
 	if titles.pending != nil {
 		// Coalescing must not revive a burst interrupted since its first sample.
 		pending.inputSequence = titles.pending.inputSequence
+		// Compare the whole burst so an intervening status change cannot
+		// disappear behind a later title which mirrors an edit.
+		pending.previousText = titles.pending.previousText
 	}
 	if previous := titles.pending; previous != nil && !previous.changed && previous.epoch == pending.epoch &&
 		previous.window == pending.window && previous.native.Window == pending.native.Window &&
@@ -137,11 +142,13 @@ func (titles *windowTitleController) accessible(event atspi.Event) bool {
 		titles.lastTitle = ""
 		return true
 	}
+	previousTitle := titles.state.owner.title
 	if !titles.state.owner.changeTitle(event) {
 		return true
 	}
 	titles.queue(pendingWindowTitle{text: strings.TrimSpace(event.Source.Name),
-		window: titles.state.owner.window, epoch: titles.state.foregroundState.Epoch,
+		previousText: previousTitle,
+		window:       titles.state.owner.window, epoch: titles.state.foregroundState.Epoch,
 		changed: true, application: titles.application})
 	return true
 }
@@ -185,7 +192,11 @@ func (titles *windowTitleController) nativeChanged() {
 		latest.Title.TitleWindow == latest.Title.Window && !strings.EqualFold(latest.Title.Application, "xterm") {
 		changed = true
 	}
-	titles.queue(pendingWindowTitle{text: latest.Title.Title, epoch: latest.Epoch,
+	previousTitle := previous.Title.Title
+	if switched {
+		previousTitle = ""
+	}
+	titles.queue(pendingWindowTitle{text: latest.Title.Title, previousText: previousTitle, epoch: latest.Epoch,
 		native: latest.Title, changed: changed})
 }
 
@@ -201,6 +212,31 @@ func equivalentWindowTitles(first, second string) bool {
 
 func (titles *windowTitleController) enabled() bool {
 	return titles.live == nil || titles.live.Load().Reading.AutomaticallyReadTitleChanges
+}
+
+// repeats_focused_edit recognizes titles whose only changed portion mirrors
+// the owned entry. Use copied focus and input evidence, never application names
+// or field labels. Window introductions and unrelated status changes still speak.
+func (titles *windowTitleController) repeats_focused_edit(previousTitle, title string) bool {
+	current := titles.state.current
+	if previousTitle == "" || !current.Editable || current.ReadOnly || !current.Focused ||
+		!titles.state.focusedID.Valid() || current.ID() != titles.state.focusedID ||
+		titles.state.owner.focus != current.ID() || current.BusName != titles.state.owner.window.BusName {
+		return false
+	}
+	activity := recentInput(titles.inputSource)
+	if activity.Intent != input.TypingIntent && activity.Intent != input.DeleteIntent &&
+		activity.Clipboard != input.CutAction && activity.Clipboard != input.PasteAction {
+		return false
+	}
+	text := strings.TrimSpace(current.Text)
+	if text == "" || strings.Count(title, text) != 1 {
+		return false
+	}
+	start := strings.Index(title, text)
+	prefix, suffix := title[:start], title[start+len(text):]
+	return len(previousTitle) >= len(prefix)+len(suffix) &&
+		strings.HasPrefix(previousTitle, prefix) && strings.HasSuffix(previousTitle, suffix)
 }
 
 func (titles *windowTitleController) flush() {
@@ -253,6 +289,9 @@ func (titles *windowTitleController) flush() {
 		return
 	}
 	titles.lastTitle = pending.text
+	if pending.changed && titles.repeats_focused_edit(pending.previousText, pending.text) {
+		return
+	}
 	if pending.inputSequence != recentInput(titles.inputSource).TitleInterruptionSequence {
 		return
 	}

@@ -544,6 +544,33 @@ AtspiAccessible *cthulhu_window_ancestor(AtspiAccessible *source) {
 	return NULL;
 }
 
+// Editable documents can retain native focus while their paragraphs emit
+// typing/caret/selection events. Stop at the nearest document boundary so an
+// unrelated outer editor cannot claim events from a nested read-only document.
+AtspiAccessible *cthulhu_editable_document(AtspiAccessible *source) {
+    AtspiAccessible *current = source != NULL ? g_object_ref(source) : NULL;
+    for (gint depth = 0; current != NULL && depth < 64; depth++) {
+        AtspiRole role = atspi_accessible_get_role(current, NULL);
+        if (role == ATSPI_ROLE_DOCUMENT_WEB || role == ATSPI_ROLE_DOCUMENT_FRAME) {
+            AtspiStateSet *states = atspi_accessible_get_state_set(current);
+            gboolean editable = states != NULL &&
+                atspi_state_set_contains(states, ATSPI_STATE_EDITABLE) &&
+                !atspi_state_set_contains(states, ATSPI_STATE_READ_ONLY) &&
+                !atspi_state_set_contains(states, ATSPI_STATE_DEFUNCT);
+            if (states != NULL) g_object_unref(states);
+            if (editable) return current;
+            g_object_unref(current);
+            return NULL;
+        }
+        if (role == ATSPI_ROLE_FRAME || role == ATSPI_ROLE_WINDOW || role == ATSPI_ROLE_APPLICATION) break;
+        AtspiAccessible *parent = atspi_accessible_get_parent(current, NULL);
+        g_object_unref(current);
+        current = parent;
+    }
+    if (current != NULL) g_object_unref(current);
+    return NULL;
+}
+
 // Chromium can detach an existing document from its frame's AT-SPI parent
 // chain while returning to a tab. Its document identity remains usable.
 AtspiAccessible *cthulhu_document_ancestor(AtspiAccessible *source) {

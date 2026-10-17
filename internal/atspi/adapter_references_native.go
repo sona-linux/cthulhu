@@ -158,6 +158,26 @@ func (adapter *Adapter) rememberNativeFocus(source *C.AtspiAccessible, id Object
 	adapter.nativeFocus = append(adapter.nativeFocus, nativeFocusReference{id: id, source: owned})
 }
 
+// An unregistered bridge window must not remain a focused chrome candidate
+// after its replacement has acquired the same X11 client. Other windows keep
+// their retained focus references. This runs only on the GLib owner.
+func (adapter *Adapter) forgetNativeWindowFocus(windowID ObjectID) {
+	retained := adapter.nativeFocus[:0]
+	for _, item := range adapter.nativeFocus {
+		window := C.cthulhu_window_ancestor(item.source)
+		retired := nativeObjectID(window) == windowID
+		if window != nil {
+			C.g_object_unref(C.gpointer(window))
+		}
+		if retired {
+			C.g_object_unref(C.gpointer(item.source))
+		} else {
+			retained = append(retained, item)
+		}
+	}
+	adapter.nativeFocus = retained
+}
+
 // Keep an exact document-to-frame association across Chromium tab switches.
 // Some returned tabs temporarily lose their AT-SPI parent chain, although
 // their document identity and the already correlated frame remain live.

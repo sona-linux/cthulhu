@@ -96,6 +96,7 @@ func (handler *accessibilityEventHandler) handle(event atspi.Event) {
 			"prompt_message_present", event.Source.Text != "" && (event.Source.Role == "frame" || event.Source.Role == "alert") || event.WindowMessage != "",
 			"snapshot_duration", event.SnapshotDuration,
 			"editable", event.Source.Editable,
+			"editable_root", event.Source.EditableRoot.Path,
 			"autocomplete", event.Source.Autocomplete,
 			"autocomplete_popup", event.Source.AutocompletePopup,
 			"event_detail1", event.Detail1,
@@ -185,9 +186,14 @@ func (handler *accessibilityEventHandler) handle(event atspi.Event) {
 		activity = browser.RecentInput()
 	}
 	intent := activity.Intent
+	if event.Type == atspi.CaretEvent && event.Source.EditableRoot.Valid() && state.focusedID.Valid() &&
+		!belongsToFocusedEditor(event.Source, state.focusedID) {
+		logger.Debug("skipped caret outside focused editor", "role", event.Source.Role)
+		return
+	}
 	if isTextChangeEvent(event.Type) && event.Source.Editable &&
 		event.Source.Role != "terminal" && !event.Source.LiveRegion && state.focusedID.Path != "" &&
-		event.Source.ID() != state.focusedID && event.Source.ID() != state.managedDescendantID {
+		!belongsToFocusedEditor(event.Source, state.focusedID) && event.Source.ID() != state.managedDescendantID {
 		// Settings pages initialize editable number fields while focus
 		// remains in their navigation tree. These are not user edits.
 		logger.Debug("skipped text change outside focused editor", "type", event.Type, "role", event.Source.Role)

@@ -68,6 +68,12 @@ func speaksTextChanges(snapshot atspi.Snapshot) bool {
 		(snapshot.Editable && !snapshot.ReadOnly && snapshot.Role != "password text")
 }
 
+func belongsToFocusedEditor(source atspi.Snapshot, focus atspi.ObjectID) bool {
+	return focus.Path != "" && (source.ID() == focus || focus.Valid() && source.Editable && !source.ReadOnly &&
+		source.Role != "password text" && source.EditableRoot.Valid() && source.EditableRoot == focus &&
+		source.BusName == focus.BusName)
+}
+
 func isTextChangeEvent(eventType string) bool {
 	return eventType == atspi.TextInsertedEvent || eventType == atspi.TextDeletedEvent
 }

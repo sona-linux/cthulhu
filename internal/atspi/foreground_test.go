@@ -72,3 +72,29 @@ func TestForegroundMenuPopupCorrelation(t *testing.T) {
 		})
 	}
 }
+
+func TestForegroundWindowReplacement(t *testing.T) {
+	previous := NewObjectID(":1.40", "/gtk_frame")
+	candidate := NewObjectID(":1.40", "/gecko_frame")
+	sibling := NewObjectID(":1.40", "/other_window")
+	for _, test := range []struct {
+		name                string
+		previous, candidate ObjectID
+		windows             []ObjectID
+		want                bool
+	}{
+		{"replaced application root", previous, candidate, []ObjectID{candidate, sibling}, true},
+		{"existing sibling cannot take ownership", previous, candidate, []ObjectID{previous, candidate}, false},
+		{"unregistered candidate", previous, candidate, []ObjectID{sibling}, false},
+		{"missing window list", previous, candidate, nil, false},
+		{"other provider", previous, NewObjectID(":1.41", "/frame"), []ObjectID{NewObjectID(":1.41", "/frame")}, false},
+		{"no previous owner", ObjectID{}, candidate, []ObjectID{candidate}, false},
+		{"unchanged owner", candidate, candidate, []ObjectID{candidate}, false},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			if got := foregroundWindowReplaced(test.previous, test.candidate, test.windows); got != test.want {
+				t.Fatalf("replacement = %v, want %v", got, test.want)
+			}
+		})
+	}
+}

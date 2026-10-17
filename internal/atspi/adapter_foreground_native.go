@@ -84,10 +84,9 @@ func (adapter *Adapter) matchForeground(window *C.AtspiAccessible, id ObjectID, 
 		}
 		matched := foregroundMenuPopupMatches(state, adapter.foregroundWindow, id, pid,
 			focusedMenuItem || C.cthulhu_active_menu_window(window) != 0)
-		if !matched && check != nil {
-			check.Reason = "different accessible window from correlated foreground"
+		if matched {
+			return true
 		}
-		return matched
 	}
 	// Same-process maximized windows can have identical bounds. As in
 	// Python canBeActiveWindow(clearCache=True), only correlate a freshly
@@ -144,9 +143,102 @@ func (adapter *Adapter) matchForeground(window *C.AtspiAccessible, id ObjectID, 
 		}
 		return false
 	}
+	// Mozilla can replace its GTK application root with a Gecko root without
+	// changing the X11 client. Only inspect its window list after fresh state
+	// and geometry match. Existing siblings cannot retire the previous owner.
+	if adapter.foregroundWindow.Valid() && !adapter.replacesForegroundWindow(window, id, state.PID, pid) {
+		if check != nil {
+			check.Reason = "different accessible window from correlated foreground"
+		}
+		return false
+	}
+	if adapter.foregroundWindow.Valid() {
+		adapter.forgetNativeWindowFocus(adapter.foregroundWindow)
+		adapter.forgetWindowDocuments(adapter.foregroundWindow)
+	}
 	adapter.foregroundWindow = id
 	adapter.foregroundRecovery = 0
 	return true
+}
+
+func (adapter *Adapter) replacesForegroundWindow(window *C.AtspiAccessible, id ObjectID, foregroundPID, pid int) bool {
+	if foregroundPID <= 0 || pid != foregroundPID || id.BusName != adapter.foregroundWindow.BusName {
+		return false
+	}
+	application := C.atspi_accessible_get_parent(window, nil)
+	if application == nil {
+		return false
+	}
+	defer C.g_object_unref(C.gpointer(application))
+	if C.atspi_accessible_get_role(application, nil) != C.ATSPI_ROLE_APPLICATION {
+		return false
+	}
+	// A retired GTK bridge can still answer queries after Gecko registers
+	// its replacement application. Do not let that detached root reclaim
+	// the client. GetApplication itself can use libatspi's old root cache.
+	desktop := C.atspi_get_desktop(0)
+	if desktop == nil {
+		return false
+	}
+	defer C.g_object_unref(C.gpointer(desktop))
+	C.atspi_accessible_clear_cache_single(desktop)
+	var queryError *C.GError
+	applications := int(C.atspi_accessible_get_child_count(desktop, &queryError))
+	if queryError != nil {
+		C.g_error_free(queryError)
+		return false
+	}
+	if applications <= 0 || applications > 128 {
+		return false
+	}
+	registered := false
+	for index := 0; index < applications; index++ {
+		child := C.atspi_accessible_get_child_at_index(desktop, C.gint(index), &queryError)
+		if queryError != nil {
+			C.g_error_free(queryError)
+		}
+		if child == nil {
+			return false
+		}
+		matches := nativeObjectID(child) == nativeObjectID(application)
+		C.g_object_unref(C.gpointer(child))
+		if queryError != nil {
+			return false
+		}
+		if matches {
+			registered = true
+			break
+		}
+	}
+	if !registered {
+		return false
+	}
+	C.atspi_accessible_clear_cache_single(application)
+	count := int(C.atspi_accessible_get_child_count(application, &queryError))
+	if queryError != nil {
+		C.g_error_free(queryError)
+		return false
+	}
+	if count <= 0 || count > 128 {
+		return false
+	}
+	windows := make([]ObjectID, 0, count)
+	for index := 0; index < count; index++ {
+		child := C.atspi_accessible_get_child_at_index(application, C.gint(index), &queryError)
+		if queryError != nil {
+			C.g_error_free(queryError)
+		}
+		if child == nil {
+			return false
+		}
+		childID := nativeObjectID(child)
+		C.g_object_unref(C.gpointer(child))
+		if queryError != nil || !childID.Valid() {
+			return false
+		}
+		windows = append(windows, childID)
+	}
+	return foregroundWindowReplaced(adapter.foregroundWindow, id, windows)
 }
 
 // Recovery runs only at foreground transitions, off the event consumer. It

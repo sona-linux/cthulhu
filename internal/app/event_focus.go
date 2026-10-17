@@ -95,6 +95,13 @@ func (handler *accessibilityEventHandler) acceptFocusedEvent(event atspi.Event, 
 		logger.Debug("skipped selected state already presented by focus", "role", event.Source.Role)
 		return true
 	}
+	// Keep native focus on the editor, but present the paragraph which owns
+	// its current caret/selection. Leaving that editor immediately revokes
+	// this relationship; no extra mutable ownership state is retained.
+	if belongsToFocusedEditor(event.Source, state.focusedID) &&
+		(isTextChangeEvent(event.Type) || event.Type == atspi.CaretEvent || event.Type == atspi.TextSelectionChangedEvent) {
+		state.current = event.Source
+	}
 	if isFocusEvent(event.Type) || isManagedDescendantEvent(event.Type) ||
 		event.Type == atspi.AccessibleNameEvent && presentsReusedRow(event.Source) &&
 			event.Source.ID() == state.managedDescendantID ||

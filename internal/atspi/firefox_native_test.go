@@ -149,6 +149,12 @@ chromeFocus:
 				if err != nil {
 					t.Fatal(err)
 				}
+				for _, name := range []string{"Firefox baseline heading", "Firefox baseline link"} {
+					item, err := page.Resolve(findNamedReference(t, page, name))
+					if err != nil || item.CharacterCount != len([]rune(name)) {
+						t.Errorf("Firefox document text metadata for %q: characters=%d err=%v", name, item.CharacterCount, err)
+					}
+				}
 				for _, node := range captured.Nodes {
 					if node.Snapshot.Role == "paragraph" {
 						paragraph = node.Reference

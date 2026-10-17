@@ -108,6 +108,89 @@ func TestScheduledTitleInterruptedBeforeSpeechQueue(t *testing.T) {
 	}
 }
 
+func TestAutomaticTitleDoesNotRepeatFocusedEdit(t *testing.T) {
+	for _, native := range []bool{false, true} {
+		t.Run(fmt.Sprintf("native=%v", native), func(t *testing.T) {
+			titles, queue, changed := titleControllerFixture(t)
+			tracker := &input.IntentTracker{}
+			titles.inputSource = tracker
+			entry := atspi.Snapshot{BusName: changed.Source.BusName, Path: "/entry", Role: "entry", Editable: true, Focused: true}
+			titles.state.current = entry
+			titles.state.focusedID, titles.state.owner.focus = entry.ID(), entry.ID()
+			titles.state.owner.title, titles.lastTitle = "Compose: (empty) - Mail", "Compose: (empty) - Mail"
+			source := &titleProbeSource{title: atspi.ForegroundTitle{Epoch: 1, Title: xorg.WindowTitle{Window: 20, TitleWindow: 20, Title: titles.lastTitle}}}
+			if native {
+				titles.source, titles.foreground, titles.lastNative = source, source, source.title
+			}
+			change := func(text string) {
+				if native {
+					source.title.Title.Title = text
+					titles.nativeChanged()
+				} else {
+					changed.Source.Name = text
+					titles.accessible(changed)
+				}
+				titles.flush()
+			}
+			for _, step := range []struct{ key, text string }{{"D", "D"}, {"r", "Dr"}, {"BackSpace", "D"}} {
+				tracker.Observe(input.NewKeyEvent(0, true, step.key))
+				titles.state.current.Text = step.text
+				change("Compose: " + step.text + " - Mail")
+			}
+			if len(queue.requests) != 0 {
+				t.Fatalf("titles repeated the edited text: %+v", queue.requests)
+			}
+			// The entry still owns focus and input is still recent. A changed
+			// status outside the edited value must nevertheless be announced.
+			change("Compose: D - Mail (saved)")
+			if len(queue.requests) != 1 || queue.requests[0].Text != "Compose: D - Mail (saved)" {
+				t.Fatalf("unrelated status title = %+v", queue.requests)
+			}
+		})
+	}
+}
+
+func TestAutomaticTitleEditFilterRequiresOwnedEdit(t *testing.T) {
+	for _, name := range []string{"no-input", "navigation", "read-only", "unfocused", "other-focus", "other-window", "empty", "ambiguous", "introduction"} {
+		t.Run(name, func(t *testing.T) {
+			titles, queue, changed := titleControllerFixture(t)
+			tracker := &input.IntentTracker{}
+			titles.inputSource = tracker
+			tracker.Observe(input.NewKeyEvent(0, true, "r"))
+			titles.state.current = atspi.Snapshot{BusName: changed.Source.BusName, Path: "/entry", Role: "entry", Text: "Draft", Editable: true, Focused: true}
+			titles.state.focusedID, titles.state.owner.focus = titles.state.current.ID(), titles.state.current.ID()
+			titles.state.owner.title, titles.lastTitle = "Compose: Draf - Mail", "Compose: Draf - Mail"
+			changed.Source.Name = "Compose: Draft - Mail"
+			switch name {
+			case "no-input":
+				titles.inputSource = nil
+			case "navigation":
+				tracker.Observe(input.NewKeyEvent(0, true, "Left"))
+			case "read-only":
+				titles.state.current.ReadOnly = true
+			case "unfocused":
+				titles.state.current.Focused = false
+			case "other-focus":
+				titles.state.owner.focus.Path = "/other"
+			case "other-window":
+				titles.state.current.BusName = ":1.99"
+				titles.state.focusedID, titles.state.owner.focus = titles.state.current.ID(), titles.state.current.ID()
+			case "empty":
+				titles.state.current.Text = ""
+			case "ambiguous":
+				changed.Source.Name = "Compose: Draft - Draft"
+			case "introduction":
+				titles.state.owner.title, titles.lastTitle = "", ""
+			}
+			titles.accessible(changed)
+			titles.flush()
+			if len(queue.requests) != 1 || queue.requests[0].Text != changed.Source.Name {
+				t.Fatalf("title without matching edit = %+v", queue.requests)
+			}
+		})
+	}
+}
+
 func TestScheduledNativeIntroductionPreservesSwitchAndRepeatInput(t *testing.T) {
 	titles, queue, _ := titleControllerFixture(t)
 	titles.state.owner.clear()

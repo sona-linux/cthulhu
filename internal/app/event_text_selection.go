@@ -29,13 +29,19 @@ func (handler *accessibilityEventHandler) handleSelectionAndClipboard(event atsp
 		return true
 	}
 	if event.Type == atspi.TextSelectionChangedEvent {
-		if event.Source.ID() != state.focusedID || !event.Source.Editable || event.Source.ReadOnly ||
+		if !belongsToFocusedEditor(event.Source, state.focusedID) || !event.Source.Editable || event.Source.ReadOnly ||
 			event.Source.Role == "password text" || event.Source.Autocomplete {
 			return true
 		}
 		fragmentLimit := selectionFragmentLimit
 		if activity.Selecting && intent == input.LineIntent {
 			fragmentLimit = lineSelectionFragmentLimit
+		}
+		if event.Source.EditableRoot == state.focusedID && event.Source.ID() != state.focusedID &&
+			state.selection.id != event.Source.ID() {
+			// Native focus stays on the document. The first selection in a
+			// newly visited paragraph still needs its selected text spoken.
+			state.selection.reset(atspi.Snapshot{BusName: event.Source.BusName, Path: event.Source.Path})
 		}
 		message := state.selection.changedWithLimit(event.Source, fragmentLimit)
 		if message != "" {
@@ -50,7 +56,7 @@ func (handler *accessibilityEventHandler) handleSelectionAndClipboard(event atsp
 		return true
 	}
 	if activity.Sequence != 0 && activity.Sequence != state.lastClipboardSequence &&
-		event.Source.ID() == state.focusedID && event.Source.Editable && !event.Source.ReadOnly &&
+		belongsToFocusedEditor(event.Source, state.focusedID) && event.Source.Editable && !event.Source.ReadOnly &&
 		!event.Source.Autocomplete && event.Source.Role != "password text" {
 		message := ""
 		if event.Type == atspi.TextDeletedEvent && activity.Clipboard == input.CutAction {
