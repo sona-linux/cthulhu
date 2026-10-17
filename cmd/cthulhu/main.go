@@ -173,7 +173,10 @@ func run(ctx context.Context, arguments []string, stdout, stderr io.Writer) (res
 		}()
 		logger = diagnostics.Logger()
 	}
-	logger.Info("starting Cthulhu", "version", version.String(), "pid", os.Getpid())
+	logger.Info("starting Cthulhu", "version", version.String(), "pid", os.Getpid(),
+		"build", version.RuntimeIdentity(), "atspi_version", atspi.Version(),
+		"session_type", os.Getenv("XDG_SESSION_TYPE"), "session_desktop", os.Getenv("XDG_SESSION_DESKTOP"),
+		"x11_display_available", os.Getenv("DISPLAY") != "", "wayland_display_available", os.Getenv("WAYLAND_DISPLAY") != "")
 	settings, err := config.Load(*configPath)
 	if err != nil {
 		logger.Error("load configuration", "error", err)

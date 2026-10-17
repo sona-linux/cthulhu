@@ -68,6 +68,22 @@ update immediately. Moving focus, navigating, changing tabs or windows, and
 locking the session discard pending announcements. Live regions retain their
 existing announcement behavior.
 
+For browser bug reports, start Cthulhu with `--debug-file /tmp/cthulhu-browser.log`
+and reproduce the affected navigation. The startup record includes the release
+version, embedded Git revision and modified-build status, Go and AT-SPI versions,
+and session information. Builds without Go VCS stamps report `unknown`; a
+modified build identifies its base commit, not the exact uncommitted changes.
+Display availability does not establish whether the browser uses native Wayland
+or XWayland. Include the browser version and its actual display backend separately.
+
+Navigation records include focus and document identities, the cursor before and
+after focus synchronization and movement, recovery decisions, capture attempts,
+errors and structural-navigation wrapping. For example, `preserved` retains the
+saved position, `replaced-text-child` recovers a replacement under its surviving
+parent, and `saved-object-missing` falls back to native focus. These records help
+distinguish a cursor reset from an intentional wrap without extra native queries.
+Review debug logs before sharing: they also contain spoken page text.
+
 ## Wine Access
 
 Install the separate `wine-access` helper for Wine application accessibility.

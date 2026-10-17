@@ -51,15 +51,25 @@ func TestDocumentCaretRecoversSingleReplacedTextChild(t *testing.T) {
 			if err := tree.Replace(webID("/doc"), nodes); err != nil {
 				t.Fatal(err)
 			}
-			position, err := cursor.SyncFocus(ctx, webID("/doc"))
+			position, recovery, err := cursor.sync_focus(ctx, webID("/doc"))
 			if err != nil {
 				t.Fatal(err)
 			}
 			if kind != "single text" {
+				wantRecovery := "saved-object-missing"
+				if kind == "replaced document" {
+					wantRecovery = "document-replaced"
+				}
+				if recovery != wantRecovery {
+					t.Fatalf("recovery = %q, want %q", recovery, wantRecovery)
+				}
 				if position.Object.ID() == webID("/new") {
 					t.Fatal("ambiguous or replaced context inherited the old caret")
 				}
 				return
+			}
+			if recovery != "replaced-text-child" {
+				t.Fatalf("replacement recovery = %q", recovery)
 			}
 			move, err = cursor.MoveCaret(ctx, reader, CaretNextCharacter)
 			if err != nil || move.Text != "u" || move.Position.Offset != 1 || move.Position.Object.ID() != webID("/new") {

@@ -166,6 +166,13 @@ func TestDebugFileCapturesStartupFailureAndAppends(t *testing.T) {
 		if record["source"] == nil {
 			t.Fatalf("debug-file did not enable sources: %s", line)
 		}
+		if record["message"] == "starting Cthulhu" {
+			build, ok := record["build"].(map[string]any)
+			if !ok || build["go_version"] == "" || build["vcs_revision"] == nil || build["vcs_modified"] == nil ||
+				record["version"] != version.String() || record["atspi_version"] == nil || record["session_type"] == nil {
+				t.Fatalf("startup identity missing: %s", line)
+			}
+		}
 		if record["level"] == "ERROR" {
 			message, ok := record["error"].(string)
 			if !ok || !strings.Contains(message, "connect to Speech Dispatcher") {

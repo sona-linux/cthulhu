@@ -168,6 +168,13 @@ func (cursor *DocumentCursor) ActivationTarget() (atspi.ObjectReference, error) 
 }
 
 func (cursor *DocumentCursor) SyncFocus(ctx context.Context, focus atspi.ObjectID) (DocumentPosition, error) {
+	position, _, err := cursor.sync_focus(ctx, focus)
+	return position, err
+}
+
+// The outcome explains whether focus synchronization retained the reading
+// position, recovered a replacement text child, or fell back to native focus.
+func (cursor *DocumentCursor) sync_focus(ctx context.Context, focus atspi.ObjectID) (DocumentPosition, string, error) {
 	cursor.mu.Lock()
 	defer cursor.mu.Unlock()
 	// Failed ownership resolution must never leave web navigation active for
@@ -175,22 +182,30 @@ func (cursor *DocumentCursor) SyncFocus(ctx context.Context, focus atspi.ObjectI
 	cursor.active = atspi.ObjectReference{}
 	ref, err := cursor.tree.Reference(focus)
 	if err != nil {
-		return DocumentPosition{}, err
+		return DocumentPosition{}, "focus-unresolved", err
 	}
 	doc, err := cursor.tree.Document(ctx, ref)
 	if err != nil {
-		return DocumentPosition{}, err
+		return DocumentPosition{}, "document-unresolved", err
 	}
 	place := documentPlace{document: doc.Context.TopLevel, object: ref, focus: ref}
+	recovery := "new-document"
 	for index, saved := range cursor.places {
 		if saved.document != place.document {
+			if saved.document.ID() == place.document.ID() {
+				recovery = "document-replaced"
+			}
 			continue
 		}
+		recovery = "focus-changed"
 		if saved.focus == ref || saved.object == ref {
+			recovery = "saved-object-missing"
 			if _, ok := documentObject(doc, saved.object); ok {
+				recovery = "preserved"
 				place = saved
 				place.focus = ref
 			} else if replacement, ok := replacement_text_node(doc, saved); ok {
+				recovery = "replaced-text-child"
 				place = saved
 				place.focus, place.object = ref, replacement.Reference
 				place.offset = min(saved.offset, max(0, replacement.Snapshot.CharacterCount-1))
@@ -204,7 +219,7 @@ func (cursor *DocumentCursor) SyncFocus(ctx context.Context, focus atspi.ObjectI
 	}
 	cursor.places = append(cursor.places, place)
 	cursor.active = place.document
-	return documentPosition(doc, place), nil
+	return documentPosition(doc, place), recovery, nil
 }
 
 // JumpToFragment follows a browser document load whose URI names an element.

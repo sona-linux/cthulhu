@@ -44,13 +44,19 @@ func (worker *Worker) moveDocument(ctx context.Context, cursor *DocumentCursor, 
 		result.Err = ErrNoCurrent
 		return result, cursor
 	}
-	move := func() error {
+	move := func() (moveErr error) {
+		attempt := DocumentAttempt{Focus: result.DocumentFocus, Before: cursor.diagnostic_state(), Stage: "focus"}
+		defer func() { result.record_document_attempt(cursor, attempt, moveErr) }()
 		if cursor == nil {
+			attempt.Recovery = "no-cursor"
 			return ErrNoCurrent
 		}
-		if _, err := cursor.SyncFocus(ctx, result.DocumentFocus); err != nil {
+		_, recovery, err := cursor.sync_focus(ctx, result.DocumentFocus)
+		attempt.Recovery, attempt.Synced = recovery, cursor.diagnostic_state()
+		if err != nil {
 			return err
 		}
+		attempt.Stage = "move"
 		move, err := cursor.Move(ctx, target, level, backwards)
 		result.DocumentPosition = move.Position
 		result.Moved = move.Moved
@@ -64,6 +70,7 @@ func (worker *Worker) moveDocument(ctx context.Context, cursor *DocumentCursor, 
 	// A bounded refresh plus one retry handles a second replacement without
 	// allowing a constantly mutating page to loop indefinitely.
 	result.CaptureReason = result.Err
+	result.DocumentDiagnostics.CaptureAttempts++
 	captureContext, cancel := context.WithTimeout(ctx, worker.captureTimeout)
 	captureStarted := time.Now()
 	tree, err := worker.capturer.CaptureDocument(captureContext, result.DocumentFocus)
@@ -79,6 +86,7 @@ func (worker *Worker) moveDocument(ctx context.Context, cursor *DocumentCursor, 
 	}
 	recovered := worker.recoverCapturedDocumentFocus(cursor, tree, &result)
 	if cursor == nil || cursor.tree != tree {
+		result.DocumentDiagnostics.CursorRecreated = true
 		cursor, _ = NewDocumentCursor(tree)
 	}
 	if !recovered {
@@ -89,6 +97,7 @@ func (worker *Worker) moveDocument(ctx context.Context, cursor *DocumentCursor, 
 		worker.CurrentDocumentResult(result) && worker.focus() == result.DocumentFocus {
 		// A second replacement can race the first capture. Retry once while
 		// the navigation has not moved, so the heading is not skipped.
+		result.DocumentDiagnostics.CaptureAttempts++
 		retryContext, retryCancel := context.WithTimeout(ctx, worker.captureTimeout)
 		retryStarted := time.Now()
 		tree, err = worker.capturer.CaptureDocument(retryContext, result.DocumentFocus)
@@ -96,6 +105,7 @@ func (worker *Worker) moveDocument(ctx context.Context, cursor *DocumentCursor, 
 		retryCancel()
 		if err == nil && tree != nil && worker.CurrentDocumentResult(result) && worker.focus() == result.DocumentFocus {
 			if cursor == nil || cursor.tree != tree {
+				result.DocumentDiagnostics.CursorRecreated = true
 				cursor, _ = NewDocumentCursor(tree)
 			}
 			result.Err = move()
@@ -148,6 +158,7 @@ func (worker *Worker) placeDocumentWithRetry(ctx context.Context, cursor *Docume
 	// and placing its native caret. Retry only the same target after one fresh
 	// capture; repeating the navigation command could skip to another target.
 	oldPosition := result.DocumentPosition
+	result.DocumentDiagnostics.CaptureAttempts++
 	captureContext, cancel := context.WithTimeout(ctx, worker.captureTimeout)
 	tree, err := worker.capturer.CaptureDocument(captureContext, result.DocumentFocus)
 	cancel()
@@ -193,13 +204,19 @@ func (worker *Worker) moveDocumentCaret(ctx context.Context, cursor *DocumentCur
 		result.Err = errors.New("document caret reader unavailable")
 		return result, cursor
 	}
-	move := func() error {
+	move := func() (moveErr error) {
+		attempt := DocumentAttempt{Focus: result.DocumentFocus, Before: cursor.diagnostic_state(), Stage: "focus"}
+		defer func() { result.record_document_attempt(cursor, attempt, moveErr) }()
 		if cursor == nil {
+			attempt.Recovery = "no-cursor"
 			return ErrNoCurrent
 		}
-		if _, err := cursor.SyncFocus(ctx, result.DocumentFocus); err != nil {
+		_, recovery, err := cursor.sync_focus(ctx, result.DocumentFocus)
+		attempt.Recovery, attempt.Synced = recovery, cursor.diagnostic_state()
+		if err != nil {
 			return err
 		}
+		attempt.Stage = "move"
 		// A word move can cross whitespace and several objects. Bound the
 		// whole navigation, not just each individual native text request.
 		navigationContext, cancel := context.WithTimeout(ctx, worker.captureTimeout)
@@ -235,6 +252,7 @@ func (worker *Worker) moveDocumentCaret(ctx context.Context, cursor *DocumentCur
 		return worker.placeDocumentCaret(ctx, result), cursor
 	}
 	result.CaptureReason = result.Err
+	result.DocumentDiagnostics.CaptureAttempts++
 	captureContext, cancel := context.WithTimeout(ctx, worker.captureTimeout)
 	captureStarted := time.Now()
 	tree, err := worker.capturer.CaptureDocument(captureContext, result.DocumentFocus)
@@ -250,6 +268,7 @@ func (worker *Worker) moveDocumentCaret(ctx context.Context, cursor *DocumentCur
 	}
 	recovered := worker.recoverCapturedDocumentFocus(cursor, tree, &result)
 	if cursor == nil || cursor.tree != tree {
+		result.DocumentDiagnostics.CursorRecreated = true
 		cursor, _ = NewDocumentCursor(tree)
 	}
 	if !recovered {
@@ -262,6 +281,7 @@ func (worker *Worker) moveDocumentCaret(ctx context.Context, cursor *DocumentCur
 	}
 	// A dynamic page can replace the captured target between recapture and
 	// SyncFocus. Retry once only if the first attempt did not move the caret.
+	result.DocumentDiagnostics.CaptureAttempts++
 	retryContext, retryCancel := context.WithTimeout(ctx, worker.captureTimeout)
 	retryStarted := time.Now()
 	tree, err = worker.capturer.CaptureDocument(retryContext, result.DocumentFocus)
@@ -271,6 +291,7 @@ func (worker *Worker) moveDocumentCaret(ctx context.Context, cursor *DocumentCur
 		return result, cursor
 	}
 	if cursor == nil || cursor.tree != tree {
+		result.DocumentDiagnostics.CursorRecreated = true
 		cursor, _ = NewDocumentCursor(tree)
 	}
 	result.Err = move()
@@ -430,6 +451,7 @@ func (worker *Worker) recoverCapturedDocumentFocus(cursor *DocumentCursor, tree 
 		return false
 	}
 	result.DocumentFocus = root.ID()
+	result.DocumentDiagnostics.FocusRecovered = true
 	return true
 }
 

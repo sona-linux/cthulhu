@@ -100,6 +100,10 @@ func TestNativeBrowserDynamicNavigation(t *testing.T) {
 			if result.DocumentPosition.Snapshot.ApplicationName != applicationName {
 				t.Fatalf("document target application = %q, want %q", result.DocumentPosition.Snapshot.ApplicationName, applicationName)
 			}
+			attempts := result.DocumentDiagnostics.Attempts
+			if len(attempts) == 0 || attempts[len(attempts)-1].After.Object != result.DocumentPosition.Object.ID() {
+				t.Fatalf("navigation diagnostics do not match the browser position: %+v", result.DocumentDiagnostics)
+			}
 			t.Logf("line=%q elapsed=%s capture=%s reason=%v", got, result.Elapsed, result.CaptureDuration, result.CaptureReason)
 		case <-ctx.Done():
 			t.Fatal(ctx.Err())

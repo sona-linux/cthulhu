@@ -785,6 +785,16 @@ func TestWorkerDocumentRecapturePreservesPosition(t *testing.T) {
 		r.DocumentWrapped || r.DocumentPosition.Object.ID() != webID("/first") {
 		t.Fatalf("recapture lost place: %+v", r)
 	}
+	diagnostics := r.DocumentDiagnostics
+	if diagnostics.CaptureAttempts != 1 || diagnostics.CursorRecreated || len(diagnostics.Attempts) != 2 {
+		t.Fatalf("recapture diagnostics = %+v", diagnostics)
+	}
+	failed, recovered := diagnostics.Attempts[0], diagnostics.Attempts[1]
+	if failed.Stage != "focus" || failed.Recovery != "document-unresolved" || failed.Error == "" ||
+		recovered.Recovery != "preserved" || recovered.Error != "" || recovered.Before.Object != webID("/second") ||
+		recovered.Synced.Object != webID("/second") || recovered.After.Object != webID("/first") {
+		t.Fatalf("recapture lost diagnostic history: %+v", diagnostics)
+	}
 }
 
 func TestWorkerPlaceDocumentAcceptsSameDocumentFocusTransition(t *testing.T) {

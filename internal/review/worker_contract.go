@@ -57,6 +57,7 @@ type Result struct {
 	ReadAllProgress      func(int)
 	ReadAllPosition      bool
 	DocumentEpoch        uint64
+	DocumentDiagnostics  DocumentDiagnostics
 	Elapsed              time.Duration
 	CaptureDuration      time.Duration
 	CaptureReason        error

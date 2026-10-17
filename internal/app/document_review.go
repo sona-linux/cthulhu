@@ -187,6 +187,10 @@ func documentCaretCommand(command input.Command) review.DocumentCaretCommand {
 func presentDocumentCaretResult(logger *slog.Logger, speech speechEnqueuer, result review.Result, options presentation.Options) {
 	if logger.Enabled(context.Background(), slog.LevelDebug) {
 		logger.Debug("document caret navigation completed", "elapsed", result.Elapsed,
+			"error", result.Err, "document_epoch", result.DocumentEpoch,
+			"focus", result.DocumentFocus, "document", result.DocumentPosition.Document.ID(),
+			"application", result.DocumentPosition.Snapshot.ApplicationName, "role", result.DocumentPosition.Snapshot.Role,
+			"navigation", result.DocumentDiagnostics,
 			"capture_duration", result.CaptureDuration, "capture_reason", result.CaptureReason,
 			"moved", result.Moved, "command", result.DocumentCaretCommand.String(),
 			"bus", result.DocumentPosition.Object.ID().BusName,
@@ -313,6 +317,10 @@ func documentResultMatchesCurrent(result review.Result, current atspi.Snapshot) 
 func presentDocumentResult(logger *slog.Logger, speech speechEnqueuer, result review.Result, options presentation.Options) {
 	if logger.Enabled(context.Background(), slog.LevelDebug) {
 		logger.Debug("document navigation completed", "elapsed", result.Elapsed,
+			"error", result.Err, "document_epoch", result.DocumentEpoch,
+			"focus", result.DocumentFocus, "document", result.DocumentPosition.Document.ID(),
+			"application", result.DocumentPosition.Snapshot.ApplicationName, "role", result.DocumentPosition.Snapshot.Role,
+			"wrapped", result.DocumentWrapped, "navigation", result.DocumentDiagnostics,
 			"capture_duration", result.CaptureDuration, "capture_reason", result.CaptureReason,
 			"moved", result.Moved, "target", result.DocumentTarget,
 			"level", result.DocumentLevel, "backwards", result.DocumentBackwards,
