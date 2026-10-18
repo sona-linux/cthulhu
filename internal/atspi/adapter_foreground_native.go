@@ -29,6 +29,9 @@ func (adapter *Adapter) refreshForeground() {
 		return
 	}
 	state := ForegroundState{Client: value, Epoch: previous.Epoch}
+	if value.Window != previous.Client.Window || value.PID != previous.Client.PID || value.Known != previous.Client.Known {
+		clear(adapter.foregroundProcesses)
+	}
 	if value.Known != previous.Client.Known || value.Window != previous.Client.Window {
 		state.Epoch++
 		adapter.foregroundWindow = ObjectID{}
@@ -78,6 +81,7 @@ func (adapter *Adapter) matchForeground(window *C.AtspiAccessible, id ObjectID, 
 	if check != nil {
 		check.AccessiblePID = pid
 	}
+	pid = adapter.foregroundProcessID(pid)
 	if adapter.foregroundWindow.Valid() {
 		if adapter.foregroundWindow == id {
 			return true
@@ -265,7 +269,7 @@ func (adapter *Adapter) recoverForeground() {
 			continue
 		}
 		pid := int(C.atspi_accessible_get_process_id(application, nil))
-		if pid != state.Client.PID {
+		if adapter.foregroundProcessID(pid) != state.Client.PID {
 			C.g_object_unref(C.gpointer(application))
 			continue
 		}

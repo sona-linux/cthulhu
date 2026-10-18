@@ -22,6 +22,7 @@ pkgbase = cthulhu-git
 	depends = brltty
 	depends = liblouis
 	depends = libx11
+	depends = libxres
 	depends = libxtst
 	depends = libxfixes
 	depends = libxkbcommon

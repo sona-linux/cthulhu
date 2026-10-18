@@ -114,6 +114,7 @@ type Adapter struct {
 	applicationProcesses map[string]string      // GLib owner; bounded provider identity cache
 	webNotificationRoots map[ObjectID]bool      // copied identities only; no native references
 	foregroundReader     *xorg.ForegroundReader // GLib thread only
+	foregroundProcesses  map[int]bool           // GLib thread; provider PID matches for current client
 	foreground           atomic.Pointer[ForegroundState]
 	echoFocus            atomic.Pointer[echoFocus]
 	eventListener        *C.AtspiEventListener // GLib owner; released with subscriptions.

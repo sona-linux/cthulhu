@@ -60,6 +60,35 @@ func TestNativeWindowTitleDiscovery(t *testing.T) {
 		t.Fatal("cannot open X11")
 	}
 	defer reader.Close()
+	// Flatpak's _NET_WM_PID is in a different namespace from the AT-SPI
+	// provider. XRes must identify the actual local connection owner instead.
+	xres := os.Getenv("CTHULHU_XRES_DISABLED") != "1"
+	if reader.clientPIDs != xres {
+		t.Fatalf("XRes client PID support = %v; want %v", reader.clientPIDs, xres)
+	}
+	checkPID := func(property int) {
+		t.Helper()
+		want := property
+		if xres {
+			want = fixture.Process.Pid
+		}
+		foreground := reader.Read()
+		if foreground.PID != want || foreground.PropertyPID != property {
+			t.Fatalf("foreground = %+v; want PID %d and property %d", foreground, want, property)
+		}
+	}
+	checkPID(0)
+	command("pid", "normal", "252")
+	checkPID(252)
+	checkPID(252) // cached reads must retain the host identity
+	command("pid", "normal", "253")
+	checkPID(253)
+	command("empty", "normal", "")
+	if foreground := reader.Read(); foreground.Window != 0 || foreground.PID != 0 || foreground.PropertyPID != 0 {
+		t.Fatalf("empty workspace retained a client: %+v", foreground)
+	}
+	command("activate", "normal", "")
+	checkPID(253)
 	applications := reader.ApplicationWindows()
 	var foundExample, foundGame bool
 	for _, application := range applications {
@@ -89,6 +118,7 @@ func TestNativeWindowTitleDiscovery(t *testing.T) {
 	command("legacy", "normal", "Legacy title")
 	expect("normal", "normal", "Legacy title", "example")
 	command("activate", "desktop", "")
+	checkPID(0)
 	command("focus", "control", "")
 	expect("desktop", "game", "Wine game", "game.exe")
 	command("title", "game", "Wine game loading")
@@ -100,9 +130,13 @@ func TestNativeWindowTitleDiscovery(t *testing.T) {
 	command("hide", "game", "")
 	expect("desktop", "second", "Wine dialog", "game.exe")
 	command("destroy", "desktop", "")
+	if foreground := reader.Read(); foreground.Window != 0 || foreground.PID != 0 {
+		t.Fatalf("destroyed window retained a client: %+v", foreground)
+	}
 	if value := reader.ReadTitle(windows["desktop"]); value != (WindowTitle{}) {
 		t.Fatalf("destroyed desktop = %+v", value)
 	}
 	command("activate", "normal", "")
+	checkPID(253)
 	expect("normal", "normal", "Legacy title", "example")
 }

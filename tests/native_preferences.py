@@ -1325,19 +1325,31 @@ def inside():
         focus(named("Use custom echo voice")); key("space")
         echo_rate = named("Key echo rate")
         wait_for(lambda: echo_rate.getState().contains(pyatspi.STATE_SENSITIVE), "custom voice controls disabled")
-        focus(echo_rate); echo_rate.queryValue().currentValue = 83
-        focus(named("Key echo pitch")); named("Key echo pitch").queryValue().currentValue = 7.5
-        focus(named("Key echo volume")); named("Key echo volume").queryValue().currentValue = 10
+        # Only one preview may be outstanding. Read and acknowledge each
+        # changed value before moving focus, which discards stale previews.
+        for control, field, value in (("rate", "Rate", 83),
+                                      ("pitch", "AveragePitch", 7.5),
+                                      ("volume", "Gain", 10)):
+            slider = named("Key echo " + control)
+            focus(slider)
+            slider.queryValue().currentValue = value
+            preview = request()
+            assert preview["Preview"] and preview.get("EchoPreview") == control, preview
+            assert preview["Values"]["EchoVoice"][field] == value, preview
+            send({"Preview": True, "Accepted": True})
         family = named("Key echo person")
-        family.querySelection().selectChild(1)
+        # Echo selection previews require keyboard focus in the selector.
+        focus(named("Use custom echo voice")); key("Tab", "Tab", "Down")
+        preview = request()
+        assert preview["Preview"] and preview.get("EchoPreview") == "person", preview
+        assert preview["Values"]["EchoVoice"]["Family"]["Name"] == "Test voice", preview
+        assert family.querySelection().getSelectedChild(0).name == "Test voice (en)"
+        send({"Preview": True, "Accepted": True})
         word_voice = named("Words")
         assert not word_voice.getState().contains(pyatspi.STATE_CHECKED)
         focus(word_voice); key("space")
         wait_for(lambda: word_voice.getState().contains(pyatspi.STATE_CHECKED),
                  "custom word voice did not become checked")
-        preview = request()
-        assert preview["Preview"], preview
-        send({"Preview": True, "Accepted": True, "Message": "Speech settings previewed."})
         focus(named("OK")); key("space")
         echo_saved = request()
         ev = echo_saved["Values"]

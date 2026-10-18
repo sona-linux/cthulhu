@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 """Isolated native AT-SPI tree capture and invalidation proof."""
 import os
+import ast
+import json
 from pathlib import Path
 import subprocess
 import sys
@@ -19,6 +21,12 @@ def wait_for(check, message, timeout=15):
 
 
 def run_inside():
+    if os.environ.get("CTHULHU_FOREGROUND_PID") == "1":
+        if os.environ.get("CTHULHU_FOREGROUND_PROXY") == "1":
+            run_proxy_probe()
+        else:
+            run_probe("list")
+        return
     if os.environ.get("CTHULHU_MOUSE_REVIEW") == "1":
         run_probe("list")
         return
@@ -114,14 +122,71 @@ def run_table_probe(multi: bool = False, screen_lock: bool = False, list_role: b
         fixture.wait(timeout=3)
 
 
-def run_probe(container, flat=False, terminal=False, terminal_mode="", echo_focus=False):
+def run_proxy_probe():
+    # Real D-Bus proxy and separate mount namespaces, with the shared instance
+    # metadata Flatpak gives its application and proxy. No installed Flatpak
+    # application or running desktop reader is used.
+    address = ast.literal_eval(subprocess.check_output([
+        "gdbus", "call", "--session", "--dest", "org.a11y.Bus",
+        "--object-path", "/org/a11y/bus", "--method", "org.a11y.Bus.GetAddress",
+    ], text=True))[0]
+    with tempfile.TemporaryDirectory(prefix="cthulhu-flatpak-") as directory:
+        root = Path(directory)
+        info = root / "info"
+        info.write_text("[Application]\nname=org.example.AccessibilityProbe\n"
+                        "[Instance]\ninstance-id=12345\n")
+        # A fresh tmpfs root lets us add the metadata without writing to /.
+        prefix = ["bwrap", "--die-with-parent"]
+        for path in ("/usr", "/etc", "/var", "/run", "/tmp", "/home", "/proc",
+                     "/bin", "/sbin", "/lib", "/lib64"):
+            if Path(path).is_symlink():
+                prefix += ["--symlink", os.readlink(path), path]
+            elif Path(path).exists():
+                prefix += ["--ro-bind", path, path]
+        prefix += ["--dev", "/dev", "--bind", directory, directory,
+                   "--ro-bind", str(info), "/.flatpak-info"]
+        read_fd, write_fd = os.pipe()
+        socket = str(root / "bus")
+        proxy = subprocess.Popen(prefix + ["xdg-dbus-proxy", address, socket,
+                                           "--fd=" + str(write_fd)], pass_fds=(write_fd,))
+        os.close(write_fd)
+        try:
+            with os.fdopen(read_fd, "rb") as ready:
+                if ready.read(1) != b"x":
+                    raise RuntimeError("Accessibility proxy failed to start")
+                fixture_prefix = prefix
+                if os.environ.get("CTHULHU_FOREGROUND_PROXY_OTHER") == "1":
+                    other = root / "other-info"
+                    other.write_text(info.read_text().replace("12345", "67890"))
+                    fixture_prefix = prefix + ["--ro-bind", str(other), "/.flatpak-info"]
+                run_probe("list", fixture_prefix=fixture_prefix,
+                          fixture_overrides={"AT_SPI_BUS_ADDRESS": "unix:path=" + socket,
+                                             "GSETTINGS_BACKEND": "memory"})
+        finally:
+            proxy.terminate()
+            proxy.wait(timeout=3)
+
+
+def run_probe(container, flat=False, terminal=False, terminal_mode="", echo_focus=False,
+              fixture_prefix=(), fixture_overrides=None):
     environment = dict(os.environ, CTHULHU_TREE_CONTAINER=container)
     environment["CTHULHU_VTE_MODE"] = terminal_mode
-    fixture = subprocess.Popen([
+    prefix = list(fixture_prefix)
+    pass_fds = ()
+    if prefix:
+        read_fd, write_fd = os.pipe()
+        prefix += ["--info-fd", str(write_fd)]
+        pass_fds = (write_fd,)
+    fixture = subprocess.Popen(prefix + [
         sys.executable,
         str(Path(__file__).with_name("vte_terminal.py" if terminal else "gtk_tree.py")),
-    ], env=environment)
+    ], env=dict(environment, **(fixture_overrides or {})), pass_fds=pass_fds)
     try:
+        fixture_pid = fixture.pid
+        if prefix:
+            os.close(write_fd)
+            with os.fdopen(read_fd) as information:
+                fixture_pid = json.load(information)["child-pid"]
         def find_window():
             result = subprocess.run(
                 ["xdotool", "search", "--onlyvisible", "--name", "^Cthulhu Tree Probe$"],
@@ -132,6 +197,10 @@ def run_probe(container, flat=False, terminal=False, terminal_mode="", echo_focu
 
         window = wait_for(find_window, "GTK tree probe window missing")
         subprocess.run(["xdotool", "windowfocus", window], check=True)
+        if os.environ.get("CTHULHU_FOREGROUND_PID") == "1":
+            environment["CTHULHU_TREE_PID"] = str(fixture_pid)
+            subprocess.run(["xprop", "-id", window, "-f", "_NET_WM_PID", "32c",
+                            "-set", "_NET_WM_PID", "252"], check=True)
         environment.update(CTHULHU_NATIVE_ATSPI="1", CTHULHU_TREE_WINDOW=window)
         if os.environ.get("CTHULHU_MOUSE_REVIEW") == "1":
             environment["CTHULHU_NATIVE_MOUSE_REVIEW"] = "1"
@@ -146,6 +215,7 @@ def run_probe(container, flat=False, terminal=False, terminal_mode="", echo_focu
                 "test",
                 "./internal/review" if flat else "./internal/atspi",
                 "-run",
+                "^TestNativeForegroundProcessIdentity$" if os.environ.get("CTHULHU_FOREGROUND_PID") == "1" else
                 "^TestNativeMouseReviewPointerAndHitTest$" if os.environ.get("CTHULHU_MOUSE_REVIEW") == "1" else
                 "^TestNativeEchoEditFieldFocus$" if echo_focus else
                 "^TestNativeSpeechMetadata$" if os.environ.get("CTHULHU_SPEECH_METADATA") == "1" else

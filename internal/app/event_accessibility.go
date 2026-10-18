@@ -132,7 +132,7 @@ func (handler *accessibilityEventHandler) handle(event atspi.Event) {
 				"bus", event.Window.BusName, "window_path", event.Window.Path,
 				"x_window", client.Window, "epoch", event.Foreground.Epoch,
 				"current_epoch", state.foregroundState.Epoch, "reason", check.Reason,
-				"x_pid", client.PID, "accessible_pid", check.AccessiblePID,
+				"x_pid", client.PID, "x_property_pid", client.PropertyPID, "accessible_pid", check.AccessiblePID,
 				"active", check.Active, "showing", check.Showing, "iconified", check.Iconified,
 				"accessible_bounds", check.Bounds,
 				"x_bounds", [4]int{client.X, client.Y, client.Width, client.Height},

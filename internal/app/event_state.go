@@ -195,7 +195,8 @@ func (state *eventLoopState) syncForeground(foreground foregroundMonitor, logger
 		state.owner.clear()
 		clearOwnedFocus()
 		logger.Debug("X11 foreground ownership changed", "x_window", latest.Client.Window,
-			"pid", latest.Client.PID, "known", latest.Client.Known, "epoch", latest.Epoch)
+			"pid", latest.Client.PID, "property_pid", latest.Client.PropertyPID,
+			"known", latest.Client.Known, "epoch", latest.Epoch)
 	}
 	state.foregroundState = latest
 }

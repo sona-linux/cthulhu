@@ -36,6 +36,8 @@ typedef struct { int xterm; SteamFocusSample steam; } CommandFocusSample;
 int cthulhu_active_window_is_xterm(void);
 int cthulhu_display_active_window_xterm_match(Display *display);
 Foreground read_foreground(Display *display);
+int cthulhu_xres_client_pids_supported(Display *display);
+int cthulhu_xres_client_pid(Display *display, Window window);
 PointerPosition cthulhu_read_pointer(Display *display);
 // Caller holds the X11 read guard; optional Steam metadata shares the same
 // active-window and WM_CLASS reads as the XTerm match.

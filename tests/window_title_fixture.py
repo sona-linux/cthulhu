@@ -57,6 +57,11 @@ def main():
             window.set_wm_name(command["title"])
         elif action == "class":
             window.set_wm_class(command["instance"], command["class"])
+        elif action == "pid":
+            window.change_property(connection.intern_atom("_NET_WM_PID"),
+                                   Xatom.CARDINAL, 32, [int(command["title"])])
+        elif action == "empty":
+            root.change_property(activeAtom, Xatom.WINDOW, 32, [0])
         elif action == "hide":
             window.unmap()
         elif action == "destroy":

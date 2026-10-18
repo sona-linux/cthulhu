@@ -97,7 +97,7 @@ func (adapter *Adapter) nativeOCRGeometry(ctx context.Context, object ObjectID, 
 		return OCRGeometry{}, ErrOCRGeometry
 	}
 	defer C.g_object_unref(C.gpointer(window))
-	if int(C.atspi_accessible_get_process_id(window, nil)) != before.Client.PID || (adapter.foregroundWindow.Valid() && adapter.foregroundWindow != nativeObjectID(window)) {
+	if adapter.foregroundProcessID(int(C.atspi_accessible_get_process_id(window, nil))) != before.Client.PID || (adapter.foregroundWindow.Valid() && adapter.foregroundWindow != nativeObjectID(window)) {
 		return OCRGeometry{}, ErrOCRGeometry
 	}
 	states := C.atspi_accessible_get_state_set(window)
