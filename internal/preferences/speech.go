@@ -306,7 +306,9 @@ func set_speech_numbers(values Values, inherited config.Voice) {
 
 func set_speech_presentation(values Values) {
 	setChoice("punctuation", values.Punctuation)
-	setCombo("capitalization", map[string]int{"none": 0, "spell": 1, "icon": 2}[values.Capitalization])
+	setCheck("raisePitchForCapitals", values.RaisePitchForCapitals)
+	setCheck("beepForCapitals", values.BeepForCapitals)
+	setCheck("sayCapForCapitals", values.SayCapForCapitals)
 	setReading(values)
 }
 
@@ -357,17 +359,15 @@ func (session *uiSession) get_speech_values(values *Values) error {
 	values.HardwareSpeechBaudRate = hardwareBaudRates[indexBaud]
 	values.SpeechOutputModule = session.selectedSpeechModule()
 	values.Punctuation = getChoice("punctuation")
-	index := getCombo("capitalization")
-	if index < 0 || index > 2 {
-		return errors.New("Choose a capitalization style.")
-	}
-	values.Capitalization = []string{"none", "spell", "icon"}[index]
+	values.RaisePitchForCapitals = getCheck("raisePitchForCapitals")
+	values.BeepForCapitals = getCheck("beepForCapitals")
+	values.SayCapForCapitals = getCheck("sayCapForCapitals")
 	return nil
 }
 
 func (session *uiSession) load_voice_editor() {
 	voice := session.voiceDrafts[session.activeVoiceType]
-	settings := config.Settings{DefaultVoice: session.voiceDrafts[0], UppercaseVoice: session.voiceDrafts[1], HyperlinkVoice: session.voiceDrafts[2], SystemVoice: session.voiceDrafts[3]}
+	settings := config.Settings{RaisePitchForCapitals: true, DefaultVoice: session.voiceDrafts[0], UppercaseVoice: session.voiceDrafts[1], HyperlinkVoice: session.voiceDrafts[2], SystemVoice: session.voiceDrafts[3]}
 	kind := []string{"default", "uppercase", "hyperlink", "system"}[session.activeVoiceType]
 	set_speech_numbers(Values{Rate: voice.Rate, Pitch: voice.AveragePitch, Volume: voice.Gain}, config.EffectiveVoice(settings, kind))
 	C.prefs_voice_defaults(C.int(session.activeVoiceType))

@@ -89,6 +89,9 @@ func newRuntimeBackends(options *Options, settings config.Settings, logger *slog
 	if beeper, ok := backends.sounds.(interface{ SpeechBeep(context.Context) error }); ok {
 		backends.speechMessages.beep = beeper.SpeechBeep
 	}
+	if beeper, ok := backends.sounds.(interface{ CapitalBeep(context.Context) error }); ok {
+		backends.speechMessages.capitalBeep = beeper.CapitalBeep
+	}
 	backends.history = newSpeechHistory(settings.SpeechHistoryLimit)
 	backends.speechMessages.history = backends.history
 	backends.speechOutput = backends.speechMessages

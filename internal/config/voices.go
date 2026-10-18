@@ -5,7 +5,7 @@
 package config
 
 // EffectiveVoice resolves a sparse voice over Default. Uppercase retains the
-// established pitch of 7 unless the user explicitly chooses another pitch.
+// established automatic pitch unless overridden or capital pitch is disabled.
 func EffectiveVoice(settings Settings, kind string) Voice {
 	voice := cloneVoice(settings.DefaultVoice)
 	var override Voice
@@ -15,8 +15,13 @@ func EffectiveVoice(settings Settings, kind string) Voice {
 		if voice.AveragePitch != nil {
 			pitch = min(9, max(pitch, *voice.AveragePitch+2))
 		}
-		voice.AveragePitch = &pitch
+		if settings.RaisePitchForCapitals {
+			voice.AveragePitch = &pitch
+		}
 		override = settings.UppercaseVoice
+		if !settings.RaisePitchForCapitals {
+			override.AveragePitch = nil
+		}
 	case "hyperlink":
 		override = settings.HyperlinkVoice
 	case "system":

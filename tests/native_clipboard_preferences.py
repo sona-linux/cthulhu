@@ -180,7 +180,7 @@ def inside():
                        "Values": {"KeyboardLayout": 1, "CthulhuModifierKeys": ["KP_Insert"],
                                   "TimeFormat": "24-hour", "DateFormat": "numbers-mdy",
                                   "SpeechHistoryLimit": 50, "Punctuation": 1,
-                                  "Capitalization": "none"}})
+                                  "RaisePitchForCapitals": True}})
         wait_for(lambda: find_window("Cthulhu Preferences for game.exe"), "chosen application preferences missing")
         focus_window("Cthulhu Preferences for game.exe")
         key("Escape")

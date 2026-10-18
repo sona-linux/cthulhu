@@ -243,6 +243,10 @@ func Run(ctx context.Context, options Options) error {
 			gatedSpeech{speech: speechOutput, gate: focusGate}, brailleOutput, live, focusGate))
 	}
 	if speechMessages != nil {
+		speechMessages.capitalization = func() (bool, bool) {
+			settings := live.Load()
+			return settings.BeepForCapitals, settings.SayCapForCapitals
+		}
 		speechMessages.reading = func() config.ReadingSettings { return live.Load().Reading }
 		speechMessages.verbosity = func() int { return live.Load().SpeechVerbosityLevel }
 		speechMessages.indentationCue = func(cue sound.Cue) {

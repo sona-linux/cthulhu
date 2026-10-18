@@ -145,7 +145,10 @@ type Settings struct {
 	Pronunciations            []PronunciationEntry
 	TextAttributes            TextAttributeSettings
 	VerbalizePunctuationStyle int
-	CapitalizationStyle       string
+	CapitalizationStyle       string // Compatibility with older settings and the remote API.
+	RaisePitchForCapitals     bool
+	BeepForCapitals           bool
+	SayCapForCapitals         bool
 	KeyBindings               []input.BindingOverride
 	KeyboardLayout            int
 	CthulhuModifierKeys       []string

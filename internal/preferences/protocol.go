@@ -76,7 +76,9 @@ type Values struct {
 	SystemVoice            config.Voice
 	VoiceType              string // Preview selection; never persisted as reader state.
 	Punctuation            int
-	Capitalization         string
+	RaisePitchForCapitals  bool
+	BeepForCapitals        bool
+	SayCapForCapitals      bool
 	Reading                config.ReadingSettings
 	SpeakDescription       bool
 }

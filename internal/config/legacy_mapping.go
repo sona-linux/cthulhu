@@ -227,7 +227,7 @@ func apply_legacy_speech_formats(settings *Settings, values rawSettings) {
 		settings.VerbalizePunctuationStyle = *values.VerbalizePunctuationStyle
 	}
 	if values.CapitalizationStyle != nil {
-		settings.CapitalizationStyle = *values.CapitalizationStyle
+		settings.SetCapitalizationStyle(*values.CapitalizationStyle)
 	}
 	if values.TimeFormat != nil {
 		settings.TimeFormat = *values.TimeFormat

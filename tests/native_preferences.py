@@ -80,7 +80,8 @@ def inside():
                           "SpeechHistoryLimit": 50,
                           "Reading": {"AutomaticallyReadTitleChanges": True},
                           "KeyboardLayout": 1, "CthulhuModifierKeys": ["Insert", "KP_Insert"],
-                          "Punctuation": 1, "Capitalization": "none",
+                          "Punctuation": 1, "RaisePitchForCapitals": True,
+                          "BeepForCapitals": False, "SayCapForCapitals": False,
                           "TimeFormat": "24-hour", "DateFormat": "ymd",
                           "EnableSound": True, "SoundVolume": 0.5,
                           "SpeechVerbosityLevel": 1,
@@ -643,6 +644,46 @@ def inside():
             assert process.wait(timeout=5) == 0
             print("PASS: hardware system/synth/device/baud, Apply, software restore, serial keyboard navigation, Cancel")
             return
+        if os.environ.get("CTHULHU_PREFS_CAPITALS_ONLY") == "1":
+            focus(named("Desktop"))
+            for page in ("Sounds", "Speech"):
+                key("ctrl+Page_Down")
+                wait_for(lambda page=page: named(page).getState().contains(pyatspi.STATE_SELECTED), page + " missing")
+            labels = ("Raise pitch for capital letters", "Beep for capital letters", "Say “cap” before capital letters")
+            fields = ("RaisePitchForCapitals", "BeepForCapitals", "SayCapForCapitals")
+            checks = [named(label) for label in labels]
+            assert all(check.getRole() == pyatspi.ROLE_CHECK_BOX for check in checks)
+            assert checks[0].getState().contains(pyatspi.STATE_CHECKED)
+            assert not any(check.getState().contains(pyatspi.STATE_CHECKED) for check in checks[1:])
+            focus(checks[0])
+            key("shift+Tab")
+            previous = next(n for n in nodes if n.getState().contains(pyatspi.STATE_FOCUSED))
+            assert previous.getRole() == pyatspi.ROLE_SLIDER and "Rate" in previous.name, previous.name
+            key("Tab")
+            for check in checks:
+                wait_for(lambda check=check: check.getState().contains(pyatspi.STATE_FOCUSED), "capital checkbox Tab order")
+                key("Tab")
+            following = next(n for n in nodes if n.getState().contains(pyatspi.STATE_FOCUSED))
+            assert following not in checks
+            for check in reversed(checks):
+                key("shift+Tab")
+                wait_for(lambda check=check: check.getState().contains(pyatspi.STATE_FOCUSED), "capital checkbox Shift+Tab order")
+            for mask in range(8):
+                for bit, check in enumerate(checks):
+                    if check.getState().contains(pyatspi.STATE_CHECKED) != bool(mask & (1 << bit)):
+                        focus(check); key("space")
+                focus(named("Apply")); key("space")
+                applied = request()
+                assert not applied.get("Preview"), applied
+                assert all(applied["Values"][field] == bool(mask & (1 << bit)) for bit, field in enumerate(fields)), applied
+                send(dict(initial, Values=applied["Values"], Message="Capital letter settings saved."))
+                wait_for(lambda: named("Apply").getState().contains(pyatspi.STATE_SENSITIVE), "Apply busy")
+                for bit, check in enumerate(checks):
+                    assert check.getState().contains(pyatspi.STATE_CHECKED) == bool(mask & (1 << bit))
+            focus(named("Cancel")); key("space")
+            assert process.wait(timeout=5) == 0
+            print("PASS: capital checkboxes, default pitch, Tab/Shift+Tab, eight independent combinations, Apply/reload")
+            return
         if os.environ.get("CTHULHU_PREFS_VOICE_TYPES_ONLY") == "1":
             focus(named("Desktop"))
             for page in ("Sounds", "Speech"):
@@ -1072,23 +1113,25 @@ def inside():
         selected_time = time_selection.getSelectedChild(0).name
         assert time_format.description == selected_time, (
             "combo value missing", time_format.description, selected_time)
-        capitalization = next(n for n in nodes if n.name == "Capitalization style" and
-                              n.getRole() == pyatspi.ROLE_COMBO_BOX)
-        capitalization_selection = capitalization.querySelection()
-        assert capitalization.description == capitalization_selection.getSelectedChild(0).name
+        capital_pitch = named("Raise pitch for capital letters")
+        capital_beep = named("Beep for capital letters")
+        capital_cap = named("Say “cap” before capital letters")
+        assert capital_pitch.getState().contains(pyatspi.STATE_CHECKED)
+        assert not capital_beep.getState().contains(pyatspi.STATE_CHECKED)
+        assert not capital_cap.getState().contains(pyatspi.STATE_CHECKED)
         date_format = next(n for n in nodes if n.name == "Date format" and
                            n.getRole() == pyatspi.ROLE_COMBO_BOX)
-        changed = dict(initial, Values=dict(initial["Values"], Capitalization="spell", TimeFormat="12-hour", DateFormat="dmy"))
+        changed = dict(initial, Values=dict(initial["Values"], BeepForCapitals=True, SayCapForCapitals=True, TimeFormat="12-hour", DateFormat="dmy"))
         send(changed)
-        wait_for(lambda: capitalization.description == "Spell",
-                 "changed combo value was not exposed")
-        assert capitalization.querySelection().getSelectedChild(0).name == "Spell"
+        wait_for(lambda: capital_cap.getState().contains(pyatspi.STATE_CHECKED),
+                 "changed capital checkbox value was not exposed")
+        assert capital_beep.getState().contains(pyatspi.STATE_CHECKED)
         wait_for(lambda: time_format.description == time_selection.getSelectedChild(0).name,
                  "time format did not initialize")
         assert date_format.description == date_format.querySelection().getSelectedChild(0).name
         send(initial)
-        wait_for(lambda: capitalization.description == "None",
-                 "restored combo value was not exposed")
+        wait_for(lambda: not capital_cap.getState().contains(pyatspi.STATE_CHECKED),
+                 "restored capital checkbox value was not exposed")
         progress = named("Progress bar output")
         assert progress.description == "Beep", progress.description
         background = named("Report background progress bars")

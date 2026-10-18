@@ -205,8 +205,8 @@ int prefs_init(const char *xml) {
     gtk_entry_set_completion(GTK_ENTRY(prefs_widget("hardwareDeviceEntry")), completion);
     g_object_unref(completion);
     g_object_unref(devices);
-    const char *labelled[] = {"rate", "pitch", "volume", "capitalization"};
-    for (int i = 0; i < 4; i++) {
+    const char *labelled[] = {"rate", "pitch", "volume"};
+    for (unsigned i = 0; i < G_N_ELEMENTS(labelled); i++) {
         gchar *id = g_strconcat(labelled[i], "_label", NULL);
         name_widget(labelled[i], gtk_label_get_text(GTK_LABEL(prefs_widget(id))));
         g_free(id);
@@ -226,7 +226,6 @@ int prefs_init(const char *xml) {
         {"speechFamilies", "Person"},
         {"speechHistoryLimitSpinButton", "Speech history entries"},
         {"voiceTypesCombo", "Voice type"},
-        {"capitalization", "Capitalization style"},
         {"hardwareDeviceEntry", "Serial device"},
         {"hardwareBaudCombo", "Serial baud rate"},
         {"contractionTableCombo", "Contraction table"},

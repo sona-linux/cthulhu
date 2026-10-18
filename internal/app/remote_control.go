@@ -85,6 +85,16 @@ func remoteValue(settings config.Settings, module, property string) (dbus.Varian
 			return dbus.MakeVariant(float64(10)), true
 		case "SpeechIsEnabled":
 			return dbus.MakeVariant(settings.EnableSpeech), true
+		case "CapitalizationStyle":
+			// The old API cannot represent both cues; prefer the spoken cue.
+			style := "none"
+			if settings.BeepForCapitals {
+				style = "icon"
+			}
+			if settings.SayCapForCapitals {
+				style = "spell"
+			}
+			return dbus.MakeVariant(style), true
 		case "PunctuationLevel":
 			return dbus.MakeVariant([]string{"all", "most", "some", "none"}[settings.VerbalizePunctuationStyle]), true
 		}
@@ -239,6 +249,13 @@ func setRemoteValue(settings *config.Settings, module, property string, value db
 				settings.DefaultVoice.Family = &family
 			}
 			settings.DefaultVoice.Family.Name = v
+			return true
+		case "CapitalizationStyle":
+			v, ok := value.Value().(string)
+			if !ok || (v != "none" && v != "spell" && v != "icon") {
+				return false
+			}
+			settings.SetCapitalizationStyle(v)
 			return true
 		case "PunctuationLevel":
 			v, ok := value.Value().(string)

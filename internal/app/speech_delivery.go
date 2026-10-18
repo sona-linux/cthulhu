@@ -185,6 +185,9 @@ func (worker *speechWorker) deliver(ctx context.Context, request speechRequest) 
 			if request.CustomEcho {
 				kind = "echo"
 			}
+			if request.Character && capitalCharacter(request.Text) {
+				kind = capitalVoice(request.CustomEcho)
+			}
 			speak = func(ctx context.Context, text string) error {
 				return voiced.SpeakVoiceAndWait(ctx, text, kind, nil)
 			}
@@ -214,6 +217,11 @@ func (worker *speechWorker) deliver(ctx context.Context, request speechRequest) 
 		historyRow := request.ExcludeFromHistory && request.Role == "table cell"
 		if !historyRow && !(request.Character && utf8.RuneCountInString(chunk) == 1) {
 			text = worker.transformText(chunk)
+		}
+		if (request.Character && capitalCharacter(chunk)) || request.VoiceType == "uppercase" {
+			if err := worker.present_capital(ctx, request); err != nil {
+				return err
+			}
 		}
 		part := request
 		part.Append = request.Append || index > 0

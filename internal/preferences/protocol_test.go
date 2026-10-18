@@ -140,3 +140,20 @@ func TestKeyboardValuesMergeAndOwnership(t *testing.T) {
 		t.Fatalf("cannot disable all modifiers: %v", err)
 	}
 }
+
+func TestCapitalCheckboxesRoundTrip(t *testing.T) {
+	for mask := 0; mask < 8; mask++ {
+		settings := config.DefaultSettings()
+		values := FromSettings(settings)
+		values.RaisePitchForCapitals = mask&1 != 0
+		values.BeepForCapitals = mask&2 != 0
+		values.SayCapForCapitals = mask&4 != 0
+		merged, err := values.Merge(settings)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := FromSettings(merged); !reflect.DeepEqual(got, values) {
+			t.Fatalf("mask %d did not round trip", mask)
+		}
+	}
+}

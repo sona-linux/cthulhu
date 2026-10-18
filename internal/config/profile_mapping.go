@@ -112,11 +112,14 @@ func profileFromSettings(settings Settings) writableProfile {
 			Enabled:          boolPointer(settings.EnableSpeech), ServerFactory: stringPointer(settings.SpeechServerFactory),
 			HistoryLimit: intPointer(settings.SpeechHistoryLimit),
 			Punctuation:  intPointer(settings.VerbalizePunctuationStyle), Capitalization: stringPointer(settings.CapitalizationStyle),
-			DefaultVoice:   voicePointer(settings.DefaultVoice),
-			UppercaseVoice: voicePointer(settings.UppercaseVoice),
-			HyperlinkVoice: voicePointer(settings.HyperlinkVoice),
-			SystemVoice:    voicePointer(settings.SystemVoice),
-			OutputModule:   stringPointer(settings.SpeechOutputModule),
+			RaisePitchForCapitals: boolPointer(settings.RaisePitchForCapitals),
+			BeepForCapitals:       boolPointer(settings.BeepForCapitals),
+			SayCapForCapitals:     boolPointer(settings.SayCapForCapitals),
+			DefaultVoice:          voicePointer(settings.DefaultVoice),
+			UppercaseVoice:        voicePointer(settings.UppercaseVoice),
+			HyperlinkVoice:        voicePointer(settings.HyperlinkVoice),
+			SystemVoice:           voicePointer(settings.SystemVoice),
+			OutputModule:          stringPointer(settings.SpeechOutputModule),
 		},
 		Braille: writableBraille{Enabled: boolPointer(settings.EnableBraille),
 			Contracted:       boolPointer(settings.EnableContractedBraille),
@@ -440,7 +443,16 @@ func apply_profile_speech(settings *Settings, profile writableProfile) {
 		settings.VerbalizePunctuationStyle = *value
 	}
 	if value := profile.Speech.Capitalization; value != nil {
-		settings.CapitalizationStyle = *value
+		settings.SetCapitalizationStyle(*value)
+	}
+	if value := profile.Speech.RaisePitchForCapitals; value != nil {
+		settings.RaisePitchForCapitals = *value
+	}
+	if value := profile.Speech.BeepForCapitals; value != nil {
+		settings.BeepForCapitals = *value
+	}
+	if value := profile.Speech.SayCapForCapitals; value != nil {
+		settings.SayCapForCapitals = *value
 	}
 	if value := profile.Speech.OutputModule; value != nil {
 		settings.SpeechOutputModule = *value

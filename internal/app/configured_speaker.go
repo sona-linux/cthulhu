@@ -244,6 +244,9 @@ func (speaker *hardwareSpeaker) SpeakVoice(ctx context.Context, text, kind strin
 	if kind == "echo" {
 		return speaker.SpeakEcho(ctx, text)
 	}
+	if kind == "uppercase-echo" {
+		return speaker.speak(ctx, text, true, "uppercase")
+	}
 	return speaker.speak(ctx, text, false, kind)
 }
 func (speaker *hardwareSpeaker) speak(ctx context.Context, text string, echo bool, kind string) error {

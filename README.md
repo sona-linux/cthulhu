@@ -59,6 +59,23 @@ matching current X11 foreground metadata; without that evidence it stays quiet.
 Wine insertion feedback uses the custom key voice when character echo is off,
 and the custom character voice when character echo is on.
 
+## Capital letters
+
+Speech preferences group three independent checkboxes under Capital letters:
+Raise pitch for capital letters (on by default), Beep for capital letters,
+and Say “cap” before capital letters (both off by default). Any combination,
+including all off, is supported. These settings apply to character navigation,
+spelling, and typing feedback, including a custom key echo voice. Word and line
+reading keep their normal presentation.
+
+The beep matches NVDA's generated 2000 Hz, 50 ms capital-letter tone. It uses
+the Sounds volume and audio backend, independently of role sounds and themes.
+The pitch checkbox enables the existing Uppercase voice pitch; that voice's
+pitch editor still allows an explicit pitch or automatic adjustment. Apply
+changes the running reader, and saved choices survive restart and can be set
+per application. Older capitalization styles are imported into the corresponding
+beep or “cap” checkbox.
+
 ## Browser button updates
 
 Web buttons announce their current label when focused. Automatic label changes

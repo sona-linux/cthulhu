@@ -40,7 +40,7 @@ func TestSpeechSettingsFromConfig(t *testing.T) {
 		got.Volume == nil || *got.Volume != 40 {
 		t.Fatalf("converted voice values = rate %v pitch %v volume %v", got.Rate, got.Pitch, got.Volume)
 	}
-	if got.Punctuation != "some" || got.Capitalization != "icon" ||
+	if got.Punctuation != "some" || got.Capitalization != "none" ||
 		got.Language != "en-US" || got.SynthesisVoice != "Generic Voice" {
 		t.Fatalf("converted speech settings = %#v", got)
 	}

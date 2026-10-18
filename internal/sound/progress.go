@@ -33,12 +33,17 @@ func progress_percentage(cue string) (float64, bool) {
 // Reference: nvaccess/nvda a4a89720ccbf3973a0e1e50a76dd8bff38db3d15,
 // source/NVDAObjects/behaviors.py and nvdaHelper/local/beeps.cpp.
 func progress_tone_wav(percentage float64) []byte {
+	return nvda_tone_wav(110*math.Pow(2, percentage/25), 40)
+}
+
+// nvda_tone_wav also supplies the capital-letter beep (2000 Hz, 50 ms).
+func nvda_tone_wav(hz float64, milliseconds int) []byte {
 	const sampleRate = 44100
-	frequency := float64(float32(110 * math.Pow(2, percentage/25)))
+	frequency := float64(float32(hz))
 	// sampleRate/hz is evaluated as a float in NVDA's C++ generator.
 	cycleLength := float64(float32(sampleRate) / float32(frequency))
 	samplesPerCycle := int(cycleLength)
-	sampleCount := int(0.040 / (1.0 / sampleRate))
+	sampleCount := int((float64(milliseconds) / 1000) / (1.0 / sampleRate))
 	sampleCount += samplesPerCycle - sampleCount%samplesPerCycle
 	dataSize := sampleCount * 4
 	buffer := bytes.NewBuffer(make([]byte, 0, 44+dataSize))

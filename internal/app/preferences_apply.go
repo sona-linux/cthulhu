@@ -115,7 +115,8 @@ func (worker *preferencesWorker) applyRuntime(ctx context.Context, next config.S
 			}
 		}()
 	}
-	speechChanged := next.SpeechServerFactory != worker.settings.SpeechServerFactory ||
+	speechChanged := next.RaisePitchForCapitals != worker.settings.RaisePitchForCapitals ||
+		next.SpeechServerFactory != worker.settings.SpeechServerFactory ||
 		!reflect.DeepEqual(next.UppercaseVoice, worker.settings.UppercaseVoice) ||
 		!reflect.DeepEqual(next.HyperlinkVoice, worker.settings.HyperlinkVoice) ||
 		!reflect.DeepEqual(next.SystemVoice, worker.settings.SystemVoice) ||

@@ -68,6 +68,7 @@ func DefaultSettings() Settings {
 		},
 		VerbalizePunctuationStyle: 1,
 		CapitalizationStyle:       "none",
+		RaisePitchForCapitals:     true,
 		KeyboardLayout:            1,
 		CthulhuModifierKeys:       []string{"Insert", "KP_Insert"},
 		UseCustomEchoForKey:       true,

@@ -330,6 +330,109 @@ func test_echo_speaker(t *testing.T, wrapped bool) {
 			t.Fatalf("custom character echo = %+v; want pitch %s", got, wantPitch)
 		}
 	}
+
+	capitalPreferences := newPreferencesWorker(slog.New(slog.DiscardHandler), settings, speaker)
+	capitalLive := &liveSettings{}
+	capitalLive.Store(settings)
+	capitalPreferences.live = capitalLive
+	for mask := 0; mask < 8; mask++ {
+		choices := settings
+		echoPitch := 6.0
+		choices.EchoVoice.AveragePitch = &echoPitch
+		choices.RaisePitchForCapitals = mask&1 != 0
+		choices.BeepForCapitals = mask&2 != 0
+		choices.SayCapForCapitals = mask&4 != 0
+		if response := capitalPreferences.apply(ctx, preferences.Request{Values: preferences.FromSettings(choices)}); !response.Accepted {
+			t.Fatalf("capital choices Apply failed: %+v", response)
+		}
+		capitals := newSpeechWorker(slog.New(slog.DiscardHandler), speaker)
+		capitals.capitalization = func() (bool, bool) {
+			current := capitalLive.Load()
+			return current.BeepForCapitals, current.SayCapForCapitals
+		}
+		beeps := 0
+		capitals.capitalBeep = func(context.Context) error { beeps++; return nil }
+		for _, custom := range []bool{false, true} {
+			for _, tc := range []struct {
+				text, cause, voice string
+				character, capital bool
+			}{
+				{"A", "character-echo", "", true, true},
+				{"É", "document-caret-character", "", true, true},
+				{"𐐀", "flat-review", "", true, true},
+				{"A", "key-echo", "", true, true},
+				{"a", "character-echo", "", true, false},
+				{"ABC", "word-echo", "", false, false},
+				{"A", "focus", "", false, false},
+			} {
+				before := beeps
+				request := speechRequest{Text: tc.text, Cause: tc.cause, VoiceType: tc.voice, Character: tc.character, CustomEcho: custom}
+				if err := capitals.deliver(ctx, request); err != nil {
+					t.Fatal(err)
+				}
+				wantPitch, wantModule := "", ""
+				if custom {
+					wantPitch, wantModule = "30", "echo-module"
+				}
+				if tc.capital && choices.RaisePitchForCapitals {
+					wantPitch = "50"
+					if custom {
+						wantPitch = "70"
+					}
+				}
+				if tc.capital && choices.SayCapForCapitals {
+					got := <-spoken
+					if got.text != "cap" || got.pitch != wantPitch || got.module != wantModule {
+						t.Fatalf("mask %d cap prefix: %+v", mask, got)
+					}
+				}
+				got := <-spoken
+				if got.text != tc.text || got.pitch != wantPitch || got.module != wantModule {
+					t.Fatalf("mask %d custom=%v request=%+v: %+v", mask, custom, request, got)
+				}
+				wantBeeps := 0
+				if tc.capital && choices.BeepForCapitals {
+					wantBeeps = 1
+				}
+				if beeps-before != wantBeeps {
+					t.Fatalf("mask %d beeps=%d", mask, beeps-before)
+				}
+			}
+		}
+		// Phonetic spelling carries uppercase metadata despite lowercase words.
+		for _, character := range []bool{false, true} {
+			text := "alpha"
+			if character {
+				text = "A"
+			}
+			request := speechRequest{Spelling: []string{text, "b"}, SpellingVoices: []string{"uppercase", ""}, Character: character}
+			before := beeps
+			if err := capitals.deliver(ctx, request); err != nil {
+				t.Fatal(err)
+			}
+			if choices.SayCapForCapitals {
+				if got := <-spoken; got.text != "cap" {
+					t.Fatalf("spelled prefix: %+v", got)
+				}
+			}
+			if got := <-spoken; got.text != text {
+				t.Fatalf("spelled capital: %+v", got)
+			}
+			if got := <-spoken; got.text != "b" || got.pitch != "" {
+				t.Fatalf("spelled lowercase: %+v", got)
+			}
+			wantBeeps := 0
+			if choices.BeepForCapitals {
+				wantBeeps = 1
+			}
+			if beeps-before != wantBeeps {
+				t.Fatal("spelling beep count")
+			}
+		}
+	}
+	if err := speaker.UpdateConfiguration(ctx, settings); err != nil {
+		t.Fatal(err)
+	}
 	upperPitch, linkPitch, systemPitch := 8.0, 1.0, 2.0
 	settings.UppercaseVoice.AveragePitch = &upperPitch
 	settings.HyperlinkVoice.AveragePitch = &linkPitch

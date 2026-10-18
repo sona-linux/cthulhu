@@ -87,6 +87,8 @@ type speechWorker struct {
 	speaker        Speaker
 	history        *speechHistory
 	beep           func(context.Context) error
+	capitalBeep    func(context.Context) error
+	capitalization func() (beep, sayCap bool)
 	textTransform  func(string) string
 	reading        func() config.ReadingSettings
 	verbosity      func() int

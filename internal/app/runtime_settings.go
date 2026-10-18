@@ -29,7 +29,7 @@ func speechSettingsFromConfig(settings config.Settings) speech.Settings {
 	speechSettings := speech.Settings{
 		OutputModule:   settings.SpeechOutputModule,
 		Punctuation:    map[int]string{0: "all", 1: "most", 2: "some", 3: "none"}[settings.VerbalizePunctuationStyle],
-		Capitalization: settings.CapitalizationStyle,
+		Capitalization: "none",
 	}
 	if settings.DefaultVoice.Rate != nil {
 		value := int(2*(*settings.DefaultVoice.Rate) - 98)

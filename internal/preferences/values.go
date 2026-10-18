@@ -30,7 +30,10 @@ func FromSettings(settings config.Settings) Values {
 		ProgressBar:            settings.ProgressBar,
 		RoleSoundPresentation:  settings.RoleSoundPresentation,
 		Rate:                   settings.DefaultVoice.Rate, Pitch: settings.DefaultVoice.AveragePitch,
-		Volume: settings.DefaultVoice.Gain, Punctuation: settings.VerbalizePunctuationStyle, Capitalization: settings.CapitalizationStyle,
+		Volume: settings.DefaultVoice.Gain, Punctuation: settings.VerbalizePunctuationStyle,
+		RaisePitchForCapitals:     settings.RaisePitchForCapitals,
+		BeepForCapitals:           settings.BeepForCapitals,
+		SayCapForCapitals:         settings.SayCapForCapitals,
 		SpeechOutputModule:        settings.SpeechOutputModule,
 		SpeechServerFactory:       settings.SpeechServerFactory,
 		HardwareSpeechDevice:      settings.HardwareSpeechDevice,
@@ -126,7 +129,10 @@ func (values Values) Merge(settings config.Settings) (config.Settings, error) {
 	settings.HyperlinkVoice = values.HyperlinkVoice
 	settings.SystemVoice = values.SystemVoice
 	settings.VerbalizePunctuationStyle = values.Punctuation
-	settings.CapitalizationStyle = values.Capitalization
+	settings.CapitalizationStyle = "none"
+	settings.RaisePitchForCapitals = values.RaisePitchForCapitals
+	settings.BeepForCapitals = values.BeepForCapitals
+	settings.SayCapForCapitals = values.SayCapForCapitals
 	settings.Reading = values.Reading
 	settings.SpeakDescription = values.SpeakDescription
 	return settings, config.Validate(settings)

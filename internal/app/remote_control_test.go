@@ -68,3 +68,27 @@ func TestRemoteSettingsUseWorkerWithoutSaving(t *testing.T) {
 		t.Fatalf("remote setter wrote settings file: %v", err)
 	}
 }
+
+func TestLegacyRemoteCapitalStyleControlsIndependentCues(t *testing.T) {
+	settings := config.DefaultSettings()
+	for _, style := range []string{"icon", "spell", "none"} {
+		if !setRemoteValue(&settings, "SpeechManager", "CapitalizationStyle", dbus.MakeVariant(style)) {
+			t.Fatal("style rejected")
+		}
+		if !settings.RaisePitchForCapitals || settings.BeepForCapitals != (style == "icon") || settings.SayCapForCapitals != (style == "spell") {
+			t.Fatalf("style %s cue mapping", style)
+		}
+		value, ok := remoteValue(settings, "SpeechManager", "CapitalizationStyle")
+		if !ok || value.Value() != style {
+			t.Fatalf("style %s getter: %v", style, value)
+		}
+	}
+	settings.BeepForCapitals, settings.SayCapForCapitals = true, true
+	value, ok := remoteValue(settings, "SpeechManager", "CapitalizationStyle")
+	if !ok || value.Value() != "spell" {
+		t.Fatal("combined style compatibility")
+	}
+	if setRemoteValue(&settings, "SpeechManager", "CapitalizationStyle", dbus.MakeVariant("invalid")) {
+		t.Fatal("invalid style accepted")
+	}
+}
