@@ -643,7 +643,7 @@ func (navigator *fakeDocumentNavigator) SetDocumentPosition(ctx context.Context,
 }
 
 func TestWorkerRetriesStaleDocumentCaretOnSameTarget(t *testing.T) {
-	for _, failure := range []error{atspi.ErrStaleObject, atspi.ErrObjectNotFound} {
+	for _, failure := range []error{atspi.ErrStaleObject, atspi.ErrObjectNotFound, atspi.ErrDeadObject} {
 		t.Run(failure.Error(), func(t *testing.T) {
 			tree, _ := webCursor(t)
 			navigator := newFakeDocumentNavigator()
@@ -691,6 +691,74 @@ func TestWorkerRetriesStaleDocumentCaretOnSameTarget(t *testing.T) {
 				t.Fatalf("next move after retry = %+v", next)
 			}
 		})
+	}
+}
+
+func TestWorkerRemovedEntryIsNotPresentedAndNextCommandRecovers(t *testing.T) {
+	tree, _ := webCursor(t)
+	nodes := webNodes()
+	for index := range nodes {
+		if nodes[index].Snapshot.Path == "/first" || nodes[index].Snapshot.Path == "/second" {
+			nodes[index].Snapshot.Role = "combo box"
+			nodes[index].Snapshot.Editable = true
+			nodes[index].Snapshot.Focusable = true
+		}
+	}
+	if err := tree.Replace(webID("/root"), nodes); err != nil {
+		t.Fatal(err)
+	}
+	navigator := newFakeDocumentNavigator()
+	worker, cancel := startWorker(t, navigator, time.Second)
+	defer worker.Stop(context.Background())
+	defer cancel()
+	worker.SyncFocus(webID("/button"))
+	navigator.placementErr <- atspi.ErrDeadObject
+	if err := worker.MoveDocument(DocumentEntry, 0, true); err != nil {
+		t.Fatal(err)
+	}
+	initial := <-navigator.fakeCapturer.calls
+	initial.result <- captureResult{tree: tree}
+	first := <-navigator.calls
+	if first.position.ID() != webID("/second") {
+		t.Fatalf("initial entry target = %+v", first)
+	}
+	retry := <-navigator.fakeCapturer.calls
+	// The native adapter retires a confirmed missing target before recapture.
+	tree.Invalidate(webID("/second"))
+	retry.result <- captureResult{tree: tree}
+	result := waitResult(t, worker)
+	if result.Moved || !errors.Is(result.Err, atspi.ErrDeadObject) {
+		t.Fatalf("removed entry reported as a successful move: %+v", result)
+	}
+	if err := worker.MoveDocument(DocumentEntry, 0, true); err != nil {
+		t.Fatal(err)
+	}
+	placement := <-navigator.calls
+	if placement.position.ID() != webID("/first") {
+		t.Fatalf("next command revisited removed entry: %+v", placement)
+	}
+	next := waitResult(t, worker)
+	if next.Err != nil || next.CaretErr != nil || !next.Moved {
+		t.Fatalf("next entry navigation failed: %+v", next)
+	}
+}
+
+func TestWorkerCaretRefusalKeepsVirtualMove(t *testing.T) {
+	_, cursor := webCursor(t)
+	navigator := newFakeDocumentNavigator()
+	worker, err := NewWorker(navigator, time.Second)
+	if err != nil {
+		t.Fatal(err)
+	}
+	worker.SyncFocus(webID("/first"))
+	failure := errors.New("browser refused document caret")
+	navigator.placementErr <- failure
+	result, _ := worker.moveDocument(context.Background(), cursor, DocumentHeading, 0, false, worker.DocumentEpoch())
+	if result.Err != nil || result.CaretErr != failure || !result.Moved || result.DocumentPosition.Object.ID() != webID("/second") {
+		t.Fatalf("ordinary caret refusal lost virtual reading position: %+v", result)
+	}
+	if len(navigator.fakeCapturer.calls) != 0 {
+		t.Fatal("ordinary caret refusal unnecessarily recaptured the document")
 	}
 }
 

@@ -117,6 +117,13 @@ parent, and `saved-object-missing` falls back to native focus. These records hel
 distinguish a cursor reset from an intentional wrap without extra native queries.
 Review debug logs before sharing: they also contain spoken page text.
 
+When the browser confirms that a navigation target no longer exists, Cthulhu
+retires the cached object and refreshes its parent's child list. It retries
+caret placement only if the same target survives the refresh. Otherwise the
+move reports a location failure; repeat the navigation command to find a live
+target from the retained browser focus. An ordinary native caret refusal still
+allows a successful virtual reading move.
+
 ## Wine Access
 
 Install the separate `wine-access` helper for Wine application accessibility.

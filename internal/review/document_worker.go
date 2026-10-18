@@ -157,6 +157,12 @@ func (worker *Worker) placeDocumentWithRetry(ctx context.Context, cursor *Docume
 		return worker.placeDocument(ctx, cursor, result)
 	}
 	result = place(result)
+	if errors.Is(result.CaretErr, atspi.ErrDeadObject) {
+		// A native caret refusal can leave a valid virtual position. A provider
+		// confirming that the target no longer exists cannot: do not announce
+		// its cached label as a successful move, even if recapture fails.
+		result.Err, result.Moved = result.CaretErr, false
+	}
 	if !documentCaretNeedsRecapture(result.CaretErr) || !worker.CurrentDocumentResult(result) {
 		return result
 	}
@@ -188,8 +194,12 @@ func (worker *Worker) placeDocumentWithRetry(ctx context.Context, cursor *Docume
 	result.DocumentPosition.Object = target
 	result.DocumentPosition.Document = owner.TopLevel
 	result.DocumentPosition.Snapshot = snapshot
+	result.Err, result.Moved = nil, true
 	result.CaretErr = nil
 	result = place(result)
+	if errors.Is(result.CaretErr, atspi.ErrDeadObject) {
+		result.Err, result.Moved = result.CaretErr, false
+	}
 	if result.Err == nil && result.CaretErr == nil && cursor != nil {
 		cursor.rebindPlace(tree, oldPosition, result.DocumentPosition)
 	}
@@ -198,7 +208,7 @@ func (worker *Worker) placeDocumentWithRetry(ctx context.Context, cursor *Docume
 
 func documentCaretNeedsRecapture(err error) bool {
 	return errors.Is(err, atspi.ErrObjectNotFound) || errors.Is(err, atspi.ErrStaleObject) ||
-		errors.Is(err, atspi.ErrStaleSnapshot)
+		errors.Is(err, atspi.ErrStaleSnapshot) || errors.Is(err, atspi.ErrDeadObject)
 }
 
 func (worker *Worker) moveDocumentCaret(ctx context.Context, cursor *DocumentCursor, command DocumentCaretCommand, epoch uint64) (Result, *DocumentCursor) {
@@ -477,7 +487,7 @@ func (worker *Worker) recoverCapturedDocumentFocus(cursor *DocumentCursor, tree 
 
 func documentNeedsCapture(err error) bool {
 	return errors.Is(err, ErrNoCurrent) || errors.Is(err, atspi.ErrObjectNotFound) ||
-		errors.Is(err, atspi.ErrStaleObject) || errors.Is(err, atspi.ErrIncompleteTree) ||
+		errors.Is(err, atspi.ErrStaleObject) || errors.Is(err, atspi.ErrDeadObject) || errors.Is(err, atspi.ErrIncompleteTree) ||
 		errors.Is(err, atspi.ErrStaleText) || errors.Is(err, atspi.ErrStaleGeometry) || errors.Is(err, atspi.ErrStaleSnapshot)
 }
 

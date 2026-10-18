@@ -287,7 +287,7 @@ func (adapter *Adapter) readNativeDocumentCaret(ctx context.Context, position Ob
 	var nativeErr *C.GError
 	count := int(C.atspi_text_get_character_count(text, &nativeErr))
 	if nativeErr != nil {
-		err := nativeError("get document text count", nativeErr)
+		err := adapter.document_object_error(position.ID(), nativeError("get document text count", nativeErr))
 		C.g_error_free(nativeErr)
 		return DocumentCaretText{}, err
 	}
@@ -340,7 +340,7 @@ func (adapter *Adapter) readNativeDocumentCaret(ctx context.Context, position Ob
 	}
 	rangeText := C.atspi_text_get_string_at_offset(text, C.gint(offset), granularity, &nativeErr)
 	if nativeErr != nil {
-		err := nativeError("read document text", nativeErr)
+		err := adapter.document_object_error(position.ID(), nativeError("read document text", nativeErr))
 		C.g_error_free(nativeErr)
 		return DocumentCaretText{}, err
 	}
@@ -494,7 +494,7 @@ func (adapter *Adapter) setNativeDocumentPosition(ctx context.Context, position 
 	} else {
 		caretOffset = C.atspi_text_get_caret_offset(text, &nativeErr)
 		if nativeErr != nil {
-			err := nativeError("get document caret", nativeErr)
+			err := adapter.document_object_error(position.ID(), nativeError("get document caret", nativeErr))
 			C.g_error_free(nativeErr)
 			clear(adapter.navigationEcho)
 			return err
@@ -522,7 +522,7 @@ func (adapter *Adapter) setNativeDocumentPosition(ctx context.Context, position 
 	}
 	moved := C.atspi_text_set_caret_offset(text, caretOffset, &nativeErr)
 	if nativeErr != nil {
-		err := nativeError("set document caret", nativeErr)
+		err := adapter.document_object_error(position.ID(), nativeError("set document caret", nativeErr))
 		C.g_error_free(nativeErr)
 		clear(adapter.navigationEcho)
 		return err
