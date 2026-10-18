@@ -90,6 +90,7 @@ func (handler *accessibilityEventHandler) handle(event atspi.Event) {
 			"window_recovered", event.WindowRecovered,
 			"focus_outside_document", event.FocusOutsideDocument.Path,
 			"role", event.Source.Role,
+			"focused", event.Source.Focused,
 			"browser_tab", event.Source.BrowserTab,
 			"selected", event.Source.Selected,
 			"radio_group_name", event.Source.RadioGroupName,

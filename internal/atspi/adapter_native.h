@@ -29,6 +29,7 @@ typedef struct {
     gboolean focusable;
     gboolean focused;
     gboolean hasPopup;
+    gboolean checkable;
     gboolean checked;
     gboolean defunct;
     gboolean editable;
@@ -75,6 +76,10 @@ typedef struct {
 	gboolean objectGeometryKnown;
 	gboolean referenceGeometryKnown;
 } cthulhu_snapshot;
+
+void cthulhu_capture_menu_checkability(AtspiAccessible *source, cthulhu_snapshot *snapshot);
+void cthulhu_note_menu_checkability(AtspiAccessible *source);
+void cthulhu_forget_menu_checkability(AtspiAccessible *source);
 
 typedef struct {
     uintptr_t callback;

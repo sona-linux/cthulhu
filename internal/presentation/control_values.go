@@ -88,7 +88,7 @@ func controlValue(snapshot atspi.Snapshot) string {
 
 func controlStates(snapshot atspi.Snapshot) []string {
 	var states []string
-	switch snapshot.Role {
+	switch snapshot.ControlRole() {
 	case "check box", "check menu item":
 		switch {
 		case snapshot.Indeterminate:

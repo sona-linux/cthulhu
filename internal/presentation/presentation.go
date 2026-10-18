@@ -86,7 +86,7 @@ func FocusSpeechWithOptions(snapshot atspi.Snapshot, options Options) Speech {
 	}
 	reading := reading_options(options)
 	var parts []string
-	role := snapshot.Role
+	role := snapshot.ControlRole()
 	if role == "entry" && snapshot.Autocomplete {
 		role = "autocomplete"
 	}

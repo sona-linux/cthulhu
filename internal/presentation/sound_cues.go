@@ -151,7 +151,7 @@ func stateSoundCue(snapshot atspi.Snapshot, options Options) (sound.Cue, bool) {
 		"radio menu item": "radiobutton",
 		"toggle button":   "togglebutton",
 		"switch":          "switch",
-	}[snapshot.Role]
+	}[snapshot.ControlRole()]
 	switch {
 	case stateBase == "":
 	case snapshot.Indeterminate && stateBase == "checkbox":

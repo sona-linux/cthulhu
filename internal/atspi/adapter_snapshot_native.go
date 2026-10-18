@@ -112,6 +112,7 @@ func snapshotFromNativeWithOptions(source *C.AtspiAccessible, text, caretCharact
 	snapshot.Focusable = captured.focusable != 0
 	snapshot.Focused = captured.focused != 0
 	snapshot.HasPopup = captured.hasPopup != 0
+	snapshot.Checkable = captured.checkable != 0
 	snapshot.Checked = captured.checked != 0
 	snapshot.Defunct = captured.defunct != 0
 	snapshot.Editable = captured.editable != 0

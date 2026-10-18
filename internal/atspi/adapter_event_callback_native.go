@@ -268,7 +268,7 @@ func (adapter *Adapter) enrichNativeWindowEvent(event *C.AtspiEvent, target *C.A
 	}
 	focusEvent.Foreground = adapter.Foreground()
 	focusedMenuItem := (eventType == FocusEvent || eventType == FocusedStateEvent) &&
-		snapshot.Role == "menu item" && snapshot.Focused
+		(snapshot.Role == "menu item" || snapshot.Role == "check menu item" || snapshot.Role == "radio menu item") && snapshot.Focused
 	if eventType == WindowActivatedEvent {
 		focusEvent.ForegroundMismatch = !adapter.matchForeground(window, focusEvent.Window, &focusEvent.ForegroundCheck, false)
 	} else {
@@ -410,12 +410,19 @@ func cthulhuAtspiEventCallback(event *C.AtspiEvent, userData unsafe.Pointer) {
 	}
 	eventType := canonicalTextChangeEventType(nativeEventType)
 	originID := nativeObjectID(event.source)
+	if eventType == AccessibleNameEvent || eventType == DefunctStateEvent && C.cthulhu_event_detail1(event) != 0 {
+		C.cthulhu_forget_menu_checkability(event.source)
+	}
 	adapter.retireEchoFocus(eventType, int(C.cthulhu_event_detail1(event)), originID)
 	if eventType != DefunctStateEvent || C.cthulhu_event_detail1(event) != 0 {
 		adapter.retireLibreOfficeHeaders(event.source, eventType, originID)
 	}
 	if adapter.secure.Load() {
 		return
+	}
+	if eventType == "object:state-changed:checked" &&
+		C.atspi_accessible_get_role(event.source, nil) == C.ATSPI_ROLE_MENU_ITEM {
+		C.cthulhu_note_menu_checkability(event.source)
 	}
 
 	adapter.applySecureReset()
@@ -457,6 +464,12 @@ func cthulhuAtspiEventCallback(event *C.AtspiEvent, userData unsafe.Pointer) {
 	if target == nil {
 		return
 	}
+	if (eventType == FocusEvent || eventType == FocusedStateEvent) &&
+		C.atspi_accessible_get_role(target, nil) == C.ATSPI_ROLE_MENU_ITEM {
+		// Qt menus can change their checked state without a state-change
+		// event. Reopening the menu must capture the current provider state.
+		C.atspi_accessible_clear_cache_single(target)
+	}
 	if (eventType == SelectedStateEvent || eventType == SelectionChangedEvent) &&
 		C.atspi_accessible_get_role(target, nil) == C.ATSPI_ROLE_PAGE_TAB {
 		// Firefox can emit selected-state events from the previous tab;
@@ -470,6 +483,17 @@ func cthulhuAtspiEventCallback(event *C.AtspiEvent, userData unsafe.Pointer) {
 	}
 	payload := C.cthulhu_event_payload(event)
 	snapshot, popupFor := adapter.captureNativeEventSnapshot(event, target, eventType, originID)
+	// Shared Qt actions can report focus through their original, hidden menu
+	// even while another menu emits focus-gained for that very accessible.
+	// The explicit event establishes focus; the queried state may disagree.
+	// Do not transfer this evidence to a redirected descendant or a dead item.
+	if snapshot.ID() == originID && !snapshot.Defunct &&
+		(eventType == FocusEvent || eventType == FocusedStateEvent && C.cthulhu_event_detail1(event) == 1) {
+		switch snapshot.Role {
+		case "menu item", "check menu item", "radio menu item":
+			snapshot.Focused = true
+		}
+	}
 	var inlineMenuID ObjectID
 	if eventType == SelectedStateEvent && C.cthulhu_event_detail1(event) == 1 && !snapshot.Defunct &&
 		(snapshot.Role == "button" || snapshot.Role == "push button" || snapshot.Role == "toggle button" ||

@@ -163,7 +163,7 @@ func braille_object_frame(s atspi.Snapshot, options config.BrailleOptions, confi
 	if frame, handled := libreOfficeBrailleFrame(s, options); handled {
 		return frame
 	}
-	name, role := strings.TrimSpace(s.Name), s.Role
+	name, role := strings.TrimSpace(s.Name), s.ControlRole()
 	if role == "terminal" || brailleTextRole(role) && s.TextCaretKnown {
 		label := name
 		if role == "terminal" || role == "heading" || role == "static" {

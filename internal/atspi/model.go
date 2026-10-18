@@ -83,6 +83,7 @@ type Snapshot struct {
 	Focused          bool
 	HasPopup         bool
 	HeadingLevel     int
+	Checkable        bool
 	Checked          bool
 	Defunct          bool
 	Editable         bool
@@ -142,6 +143,16 @@ type Snapshot struct {
 	// event-loop thread. Presentation and audio workers never retain or query
 	// the native accessibles from which it was derived.
 	SoundGeometry SoundGeometry
+}
+
+// ControlRole includes checkable menu semantics even when a provider exposes
+// the ordinary menu-item role. Checked and mixed states also establish this
+// capability when the provider omits STATE_CHECKABLE.
+func (snapshot Snapshot) ControlRole() string {
+	if snapshot.Role == "menu item" && (snapshot.Checkable || snapshot.Checked || snapshot.Indeterminate) {
+		return "check menu item"
+	}
+	return snapshot.Role
 }
 
 // TextAttributeRun is the native attribute range at the caret, copied without
@@ -312,6 +323,11 @@ func NewSnapshotWithCaretCharacter(path, name, role, description, text, caretCha
 
 func NewEvent(eventType string, source Snapshot) Event {
 	eventType = sanitizeSnapshotField(eventType)
+	// A checked-state transition proves checkability even when the provider
+	// omits STATE_CHECKABLE and the new checked value is false.
+	if eventType == "object:state-changed:checked" && source.Role == "menu item" {
+		source.Checkable = true
+	}
 	event := Event{Type: canonicalTextChangeEventType(eventType), Source: source, OriginPath: source.Path}
 	if event.Type != eventType {
 		event.NativeType = eventType

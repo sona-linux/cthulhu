@@ -18,7 +18,7 @@ import (
 )
 
 func TestRepeatedControlFocusAfterStateChange(t *testing.T) {
-	for _, role := range []string{"radio button", "check box", "toggle button"} {
+	for _, role := range []string{"radio button", "check box", "toggle button", "check menu item", "menu item"} {
 		for _, mode := range []string{"speech_only", "sound_and_speech", "sound_only"} {
 			t.Run(role+"/"+mode, func(t *testing.T) {
 				queue := &fakeSpeechQueue{spoken: make(chan string, 16), requests: make(chan speechRequest, 16)}
@@ -39,6 +39,7 @@ func TestRepeatedControlFocusAfterStateChange(t *testing.T) {
 					return true
 				}
 				control := atspi.Snapshot{BusName: ":1.7", Path: "/option", Role: role, Name: "Some", RadioGroupName: "Punctuation Level"}
+				control.Checkable = role == "menu item"
 				focus := atspi.NewEvent(atspi.FocusedStateEvent, control)
 				focus.Detail1 = 1
 				present(focus)
@@ -54,7 +55,7 @@ func TestRepeatedControlFocusAfterStateChange(t *testing.T) {
 						t.Fatalf("state sound = %+v", changed)
 					}
 				} else {
-					want := map[string]string{"radio button": "selected", "check box": "checked", "toggle button": "pressed"}[role]
+					want := map[string]string{"radio button": "selected", "check box": "checked", "toggle button": "pressed", "check menu item": "checked", "menu item": "checked"}[role]
 					if changed.Text != want {
 						t.Fatalf("state speech = %q, want %q", changed.Text, want)
 					}
@@ -67,6 +68,21 @@ func TestRepeatedControlFocusAfterStateChange(t *testing.T) {
 				if frame := <-frames; frame.Text != checkedFrame.Text || !state.current.Checked || !state.brailleSnapshot.Checked {
 					t.Fatalf("repeated focus lost the checked state: %+v", frame)
 				}
+				control.Checked = false
+				present(atspi.NewEvent("object:state-changed:checked", control))
+				changed = <-queue.requests
+				if mode == "sound_only" {
+					if changed.Text != "" || len(changed.Sound) != 1 {
+						t.Fatalf("unchecked state sound = %+v", changed)
+					}
+				} else {
+					want := map[string]string{"radio button": "not selected", "check box": "not checked", "toggle button": "not pressed", "check menu item": "not checked", "menu item": "not checked"}[role]
+					if changed.Text != want {
+						t.Fatalf("unchecked state speech = %q, want %q", changed.Text, want)
+					}
+				}
+				<-frames
+				focus.Source = control
 				// New semantics at the same identity still need an announcement.
 				focus.Source.Name = "Most"
 				if !present(focus) || len(queue.requests) != 1 {

@@ -362,6 +362,7 @@ cthulhu_snapshot cthulhu_capture_snapshot(AtspiAccessible *source, gboolean capt
         snapshot.focused = atspi_state_set_contains(states, ATSPI_STATE_FOCUSED);
         snapshot.hasPopup = atspi_state_set_contains(states, ATSPI_STATE_HAS_POPUP);
         snapshot.sensitiveKnown = TRUE;
+        snapshot.checkable = atspi_state_set_contains(states, ATSPI_STATE_CHECKABLE);
         snapshot.checked = atspi_state_set_contains(states, ATSPI_STATE_CHECKED) || atspi_state_set_contains(states, ATSPI_STATE_PRESSED);
         snapshot.defunct = atspi_state_set_contains(states, ATSPI_STATE_DEFUNCT);
         snapshot.editable = atspi_state_set_contains(states, ATSPI_STATE_EDITABLE);
@@ -388,6 +389,7 @@ cthulhu_snapshot cthulhu_capture_snapshot(AtspiAccessible *source, gboolean capt
         g_error_free(error);
         error = NULL;
     }
+    cthulhu_capture_menu_checkability(source, &snapshot);
     if (!snapshot.defunct && (g_strcmp0(snapshot.role, "list") == 0 ||
         g_strcmp0(snapshot.role, "list box") == 0)) {
         snapshot.childCount = atspi_accessible_get_child_count(source, &error);
