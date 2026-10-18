@@ -9,6 +9,7 @@ import sys
 
 sys.dont_write_bytecode = True
 from native_x11 import wait_for
+from native_test_session import run_private_session
 
 
 def inside():
@@ -161,7 +162,7 @@ def main():
         )
         for key in ("DBUS_SESSION_BUS_ADDRESS", "AT_SPI_BUS_ADDRESS", "WAYLAND_DISPLAY"):
             environment.pop(key, None)
-        subprocess.run(
+        run_private_session(
             ["dbus-run-session", "--", sys.executable, str(Path(__file__).resolve()), "--inside"],
             env=environment, check=True, timeout=60,
         )

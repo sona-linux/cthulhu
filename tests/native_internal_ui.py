@@ -8,6 +8,8 @@ import sys
 import tempfile
 import time
 
+from native_test_session import run_private_session
+
 
 def run_inside():
     root = Path(__file__).resolve().parents[1]
@@ -112,6 +114,6 @@ if __name__ == "__main__":
     elif "--inside" in sys.argv:
         run_inside()
     else:
-        subprocess.run(["xvfb-run", "-a", "dbus-run-session", "--", sys.executable,
+        run_private_session(["xvfb-run", "-a", "dbus-run-session", "--", sys.executable,
                         __file__, "--inside"], check=True,
                        env=dict(os.environ, GTK_MODULES="gail:atk-bridge", NO_AT_BRIDGE="0"))

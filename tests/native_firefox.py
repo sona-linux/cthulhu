@@ -9,6 +9,8 @@ import sys
 import tempfile
 import time
 
+from native_test_session import run_private_session
+
 
 ROOT = Path(__file__).resolve().parents[1]
 PAGE = Path(__file__).with_name("firefox-baseline.html")
@@ -97,7 +99,7 @@ def main():
         environment.pop("DBUS_SESSION_BUS_ADDRESS", None)
         environment.pop("AT_SPI_BUS_ADDRESS", None)
         environment.pop("WAYLAND_DISPLAY", None)
-        subprocess.run(
+        run_private_session(
             ["dbus-run-session", "--", sys.executable, str(Path(__file__).resolve()), "--inside"],
             env=environment, check=True, timeout=90,
         )

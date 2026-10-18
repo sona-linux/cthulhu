@@ -8,6 +8,8 @@ import sys
 import tempfile
 import time
 
+from native_test_session import run_private_session
+
 
 BROWSER_PROOFS = {
     "menu": ("./internal/app", "^TestNativeBrowserMenuControls$", 30, 35),
@@ -122,7 +124,7 @@ def main():
             environment.pop("DBUS_SESSION_BUS_ADDRESS", None)
             environment.pop("AT_SPI_BUS_ADDRESS", None)
             environment.pop("WAYLAND_DISPLAY", None)
-            subprocess.run(
+            run_private_session(
                 ["dbus-run-session", "--", sys.executable, str(Path(__file__).resolve()), "--inside"],
                 env=environment,
                 check=True,

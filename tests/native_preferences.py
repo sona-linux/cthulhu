@@ -11,6 +11,7 @@ import time
 
 sys.dont_write_bytecode = True
 from native_x11 import wait_for
+from native_test_session import run_private_session
 
 
 class ResponseReader:
@@ -1411,7 +1412,7 @@ def main():
             env["LC_ALL"] = "en_US.UTF-8"
         for key in ("DBUS_SESSION_BUS_ADDRESS", "AT_SPI_BUS_ADDRESS", "WAYLAND_DISPLAY"):
             env.pop(key, None)
-        subprocess.run(["dbus-run-session", "--", sys.executable, str(Path(__file__).resolve()), "--inside"], env=env, check=True, timeout=90)
+        run_private_session(["dbus-run-session", "--", sys.executable, str(Path(__file__).resolve()), "--inside"], env=env, check=True, timeout=90)
     finally:
         server.terminate()
         server.wait(timeout=5)

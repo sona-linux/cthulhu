@@ -5,6 +5,8 @@ from pathlib import Path
 import subprocess
 import sys
 
+from native_test_session import run_private_session
+
 
 def main() -> None:
     if sys.argv[1:] == ["--inside"]:
@@ -30,7 +32,7 @@ def main() -> None:
         environment = dict(os.environ, DISPLAY=":" + display, XDG_SESSION_TYPE="x11")
         for key in ("DBUS_SESSION_BUS_ADDRESS", "AT_SPI_BUS_ADDRESS", "WAYLAND_DISPLAY"):
             environment.pop(key, None)
-        subprocess.run(
+        run_private_session(
             ["dbus-run-session", "--", sys.executable, str(Path(__file__).resolve()), "--inside"],
             env=environment, check=True, timeout=45,
         )

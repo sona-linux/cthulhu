@@ -9,6 +9,8 @@ import sys
 import tempfile
 import time
 
+from native_test_session import run_private_session
+
 
 def wait_for(check, message, timeout=15):
     deadline = time.monotonic() + timeout
@@ -717,7 +719,7 @@ def main():
             environment.pop('AT_SPI_BUS_ADDRESS', None)
             environment.pop('WAYLAND_DISPLAY', None)
             environment['XDG_SESSION_TYPE'] = 'x11'
-            subprocess.run(['dbus-run-session', '--', sys.executable, str(Path(__file__).resolve()), '--inside', directory], env=environment, check=True, timeout=60)
+            run_private_session(['dbus-run-session', '--', sys.executable, str(Path(__file__).resolve()), '--inside', directory], env=environment, check=True, timeout=60)
         finally:
             server.terminate()
             server.wait(timeout=3)

@@ -90,6 +90,24 @@ Preserve versioned TOML settings. The default file is `$XDG_DATA_HOME/cthulhu/us
 
 Native `*_native_test.go` checks require fixtures and environment flags. Use the relevant isolated harness in `tests/`, such as `python3 tests/native_atspi.py` or `python3 tests/native_preferences.py`. Shared browser changes also need the relevant browser harness and real-browser regression checks.
 
+Native harnesses must launch their private D-Bus session through
+`tests/native_test_session.py:run_private_session`. It gives activated services
+a disposable mode-0700 `XDG_RUNTIME_DIR` and removes inherited desktop bus
+addresses. Start Xvfb before D-Bus: service activation inherits the bus daemon's
+display, even when the test client later changes `DISPLAY`. Sharing the desktop
+runtime directory can let another AT-SPI launcher replace its live socket.
+
+For a one-off native test or diagnostic command, use the same launcher:
+
+```sh
+python3 tests/native_test_session.py env CTHULHU_NATIVE_WINDOW_TITLES=1 go test ./internal/app -run '^TestNativeAutomaticTitleDispatchLatency$' -count=1 -v
+python3 tests/test_native_test_session.py -v
+```
+
+The second command checks environment and cleanup boundaries and activates a
+real AT-SPI bus against disposable canary sockets, without contacting the
+desktop display or accessibility bus.
+
 Automated and private native tests establish different facts from installed-binary behavior, physical keyboard input, audible speech, and physical Braille. Report which checks actually ran and which remain pending. Rebuild the tested binary before live checks, preserve fresh logs before restarting, and obtain authorization before replacing an active reader.
 
 ## Diagnostic Logging

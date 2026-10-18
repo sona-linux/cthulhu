@@ -5,6 +5,8 @@ from pathlib import Path
 import subprocess
 import sys
 
+from native_test_session import run_private_session
+
 
 def main():
     if len(sys.argv) == 2 and sys.argv[1] == "--inside":
@@ -29,7 +31,7 @@ def main():
                            GDK_BACKEND="x11", GTK_MODULES="gail:atk-bridge", GIO_USE_VFS="local")
         for name in ("DBUS_SESSION_BUS_ADDRESS", "AT_SPI_BUS_ADDRESS", "WAYLAND_DISPLAY"):
             environment.pop(name, None)
-        subprocess.run(["dbus-run-session", "--", sys.executable, str(Path(__file__).resolve()),
+        run_private_session(["dbus-run-session", "--", sys.executable, str(Path(__file__).resolve()),
                         "--inside"], env=environment, check=True, timeout=45)
     finally:
         server.terminate()

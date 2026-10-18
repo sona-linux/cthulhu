@@ -9,6 +9,8 @@ import sys
 import tempfile
 import time
 
+from native_test_session import run_private_session
+
 
 def wait_for(check, message, timeout=15):
     deadline = time.monotonic() + timeout
@@ -265,7 +267,7 @@ def main() -> None:
             environment.pop("DBUS_SESSION_BUS_ADDRESS", None)
             environment.pop("AT_SPI_BUS_ADDRESS", None)
             environment.pop("WAYLAND_DISPLAY", None)
-            subprocess.run(
+            run_private_session(
                 ["dbus-run-session", "--", sys.executable, str(Path(__file__).resolve()),
                  "--inside-screen-lock" if len(sys.argv) == 2 and sys.argv[1] == "--screen-lock" else
                  "--inside-table" if len(sys.argv) == 2 and sys.argv[1] == "--table-only" else "--inside"],

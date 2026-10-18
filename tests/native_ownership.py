@@ -12,6 +12,7 @@ import tempfile
 
 sys.dont_write_bytecode = True
 from native_x11 import wait_for
+from native_test_session import run_private_session
 
 
 def fixture(toolkit):
@@ -347,7 +348,7 @@ def main():
             environment = dict(os.environ, DISPLAY=":"+display, XDG_SESSION_TYPE="x11", QT_ACCESSIBILITY="1", QT_LINUX_ACCESSIBILITY_ALWAYS_ON="1")
             for name in ("DBUS_SESSION_BUS_ADDRESS", "AT_SPI_BUS_ADDRESS", "WAYLAND_DISPLAY", "I3SOCK"):
                 environment.pop(name, None)
-            subprocess.run(["dbus-run-session", "--", sys.executable, __file__, "--inside", directory], env=environment, check=True, timeout=100)
+            run_private_session(["dbus-run-session", "--", sys.executable, __file__, "--inside", directory], env=environment, check=True, timeout=100)
         finally:
             server.terminate(); server.wait(timeout=3)
 

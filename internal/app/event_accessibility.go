@@ -278,6 +278,10 @@ func (handler *accessibilityEventHandler) handle(event atspi.Event) {
 		return
 	}
 	if event.Type == atspi.TextDeletedEvent && event.Source.Role == "terminal" {
+		if should_ignore_terminal_scrollback(event) {
+			logger.Debug("skipped terminal scrollback deletion", "role", event.Source.Role)
+			return
+		}
 		state.pending.terminalDeletion.schedule(event, input.NoIntent, terminalMutationDebounce)
 		return
 	}

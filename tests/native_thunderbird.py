@@ -15,6 +15,7 @@ sys.dont_write_bytecode = True
 from native_echo_preview import PreviewSpeechServer
 from native_mozilla import walk, write_profile
 from native_x11 import wait_for
+from native_test_session import run_private_session
 
 
 SUBJECTS = ["First test message", "Second test message"]
@@ -372,7 +373,7 @@ def main():
         for name in ("DBUS_SESSION_BUS_ADDRESS", "AT_SPI_BUS_ADDRESS", "WAYLAND_DISPLAY"):
             environment.pop(name, None)
         with (directory / "session.log").open("w") as log:
-            subprocess.run(["xvfb-run", "-a", "-s", "-screen 0 1280x900x24", "dbus-run-session", "--",
+            run_private_session(["xvfb-run", "-a", "-s", "-screen 0 1280x900x24", "dbus-run-session", "--",
                             sys.executable, str(Path(__file__).resolve()), "--format", composeFormat, "--inside"],
                            env=environment, stderr=log, check=True, timeout=120)
 

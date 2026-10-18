@@ -11,6 +11,7 @@ import tempfile
 
 sys.dont_write_bytecode = True
 from native_x11 import wait_for
+from native_test_session import run_private_session
 
 
 def fixture(version):
@@ -107,5 +108,5 @@ if __name__ == '__main__':
                                QT_QPA_PLATFORM='xcb', QT_LINUX_ACCESSIBILITY_ALWAYS_ON='1',
                                NO_AT_BRIDGE='0')
             environment.pop('AT_SPI_BUS_ADDRESS', None)
-            subprocess.run(['xvfb-run', '-a', 'dbus-run-session', '--', sys.executable,
+            run_private_session(['xvfb-run', '-a', 'dbus-run-session', '--', sys.executable,
                             __file__, '--inside'], env=environment, check=True)

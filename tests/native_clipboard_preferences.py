@@ -10,6 +10,7 @@ import threading
 
 sys.dont_write_bytecode = True
 from native_x11 import wait_for
+from native_test_session import run_private_session
 
 
 def owner():
@@ -211,7 +212,7 @@ def main():
         env = dict(os.environ, DISPLAY=":" + display, GDK_BACKEND="x11", GTK_MODULES="gail:atk-bridge", GIO_USE_VFS="local")
         for name in ("DBUS_SESSION_BUS_ADDRESS", "AT_SPI_BUS_ADDRESS", "WAYLAND_DISPLAY"):
             env.pop(name, None)
-        subprocess.run(["dbus-run-session", "--", sys.executable, __file__, "--inside"], env=env, check=True, timeout=75)
+        run_private_session(["dbus-run-session", "--", sys.executable, __file__, "--inside"], env=env, check=True, timeout=75)
     finally:
         server.terminate()
         server.wait(timeout=5)

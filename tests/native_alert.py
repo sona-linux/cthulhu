@@ -8,6 +8,7 @@ import tempfile
 import time
 
 sys.dont_write_bytecode = True
+from native_test_session import run_private_session
 
 
 def inside():
@@ -69,7 +70,7 @@ def main():
             environment.pop("DBUS_SESSION_BUS_ADDRESS", None)
             environment.pop("AT_SPI_BUS_ADDRESS", None)
             environment.pop("WAYLAND_DISPLAY", None)
-            subprocess.run(
+            run_private_session(
                 ["dbus-run-session", "--", sys.executable, str(Path(__file__).resolve()), "--inside"],
                 env=environment, check=True, timeout=50,
             )

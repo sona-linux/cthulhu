@@ -181,6 +181,16 @@ func TestNewEventWithPayloadSanitizesPayload(t *testing.T) {
 	}
 }
 
+func TestTextChangeRetainsOriginalRangeMetadata(t *testing.T) {
+	source := NewSnapshot("/accessible/terminal", "", "terminal", "", "")
+	for _, eventType := range []string{TextInsertedEvent, TextDeletedEvent, TextDeletedEvent + ":system"} {
+		event := NewEventWithPayload(eventType, source, "猫  command\r\n")
+		if event.Payload != "猫 command" || event.TextChangeLength != 12 || !event.TextChangeEndsLine {
+			t.Fatalf("text change = %#v", event)
+		}
+	}
+}
+
 func TestNewEventWithPayloadPreservesInsertedSpace(t *testing.T) {
 	event := NewEventWithPayload(TextInsertedEvent, NewSnapshot("/accessible/editor", "", "text", "", ""), " ")
 	if event.Payload != " " {

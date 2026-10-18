@@ -8,6 +8,8 @@ import subprocess
 import sys
 import tempfile
 
+from native_test_session import run_private_session
+
 
 requiredTests = {
     "TestPrivateWineReviewUpdatesPreserveQueuedTitleSpeech",
@@ -34,7 +36,7 @@ def run_checks(sourceRoot: Path) -> None:
         "./internal/app", "./internal/input", "./internal/speech", "./internal/wine",
     ]
     print("Checking speech queues, Wine metadata and key interruption...", flush=True)
-    result = subprocess.run(command, cwd=sourceRoot, env=testEnv, text=True,
+    result = run_private_session(command, cwd=sourceRoot, env=testEnv, text=True,
                             stdout=subprocess.PIPE, stderr=subprocess.STDOUT, check=False)
     passedTests = set()
     diagnostics = []

@@ -11,6 +11,8 @@ import sys
 import tempfile
 import time
 
+from native_test_session import run_private_session
+
 
 def wait_for(check, message, timeout=15):
     deadline = time.monotonic() + timeout
@@ -166,7 +168,7 @@ def main():
                            XDG_DATA_HOME=temporary)
         for name in ("DBUS_SESSION_BUS_ADDRESS", "AT_SPI_BUS_ADDRESS", "WAYLAND_DISPLAY", "I3SOCK"):
             environment.pop(name, None)
-        subprocess.run(
+        run_private_session(
             ["xvfb-run", "-a", "dbus-run-session", "--", sys.executable,
              str(Path(__file__).resolve()), "--inside"],
             env=environment, check=True, timeout=120,

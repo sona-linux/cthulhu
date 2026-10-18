@@ -295,6 +295,10 @@ type Event struct {
 	OriginPath string
 	Payload    string
 	Detail1    int
+	// TextChangeLength and TextChangeEndsLine describe the original payload,
+	// before speech normalization collapses whitespace and limits its length.
+	TextChangeLength   int
+	TextChangeEndsLine bool
 }
 
 type ForegroundCheck struct {
@@ -375,6 +379,10 @@ func NewManagedDescendantEvent(eventType, originPath string, source Snapshot) Ev
 func NewEventWithPayload(eventType string, source Snapshot, payload string) Event {
 	event := NewEvent(eventType, source)
 	event.Payload = sanitizeTextPayload(payload)
+	if event.Type == TextInsertedEvent || event.Type == TextDeletedEvent {
+		event.TextChangeLength = utf8.RuneCountInString(payload)
+		event.TextChangeEndsLine = strings.HasSuffix(payload, "\n")
+	}
 	return event
 }
 
