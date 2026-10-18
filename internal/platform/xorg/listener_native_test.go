@@ -713,6 +713,7 @@ func TestNativeDispatchBeforeRelease(t *testing.T) {
 			if layout == input.DesktopKeyboardLayout {
 				cases = append(cases, bindingCase{[]string{"KP_Add"}, input.ReadAll}, bindingCase{[]string{"Insert", "equal"}, input.PresentCellFormula})
 				cases = append(cases, bindingCase{[]string{"KP_Enter"}, input.WhereAmI}, bindingCase{[]string{"KP_Up"}, input.ReviewCurrentLine})
+				cases = append(cases, bindingCase{[]string{"Insert", "KP_Enter"}, input.PresentWindowTitle})
 				cases = append(cases,
 					bindingCase{[]string{"KP_Down"}, input.ReviewCurrentCharacter},
 					bindingCase{[]string{"KP_Down"}, input.ReviewPhoneticCharacter},
@@ -722,6 +723,7 @@ func TestNativeDispatchBeforeRelease(t *testing.T) {
 			} else {
 				cases = append(cases, bindingCase{[]string{"Insert", "semicolon"}, input.ReadAll})
 				cases = append(cases, bindingCase{[]string{"Insert", "Return"}, input.WhereAmI}, bindingCase{[]string{"Insert", "i"}, input.ReviewCurrentLine})
+				cases = append(cases, bindingCase{[]string{"Insert", "slash"}, input.PresentWindowTitle})
 				cases = append(cases,
 					bindingCase{[]string{"Insert", "comma"}, input.ReviewCurrentCharacter},
 					bindingCase{[]string{"Insert", "comma"}, input.ReviewPhoneticCharacter},

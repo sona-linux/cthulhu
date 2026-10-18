@@ -27,6 +27,28 @@ keeps the pending title and that later review revisions do not repeat it.
 Unit tests cover both arrival orders, Wine desktop children, returning to the
 same window, native application preferences, and XTerm handoff.
 
+## Read the title on demand
+
+The desktop command is **Cthulhu+Numpad Enter**; the laptop command is
+**Cthulhu+Slash**. Both use the existing copied foreground title metadata,
+with the owned accessible window title available when native title metadata
+is unavailable. The command reports when no title is available, respects
+screen locking and terminal handoff, and does not move focus or the browse
+cursor. Automatic title preferences and duplicate suppression do not prevent
+an explicit request. Repeated presses repeat the title; status-bar reading
+is not implemented.
+
+```sh
+go test ./internal/input ./internal/app -run 'WindowTitle|WhereAmI|CommandRuntimeRoutesFocusPresentationRequests' -count=1
+xvfb-run -a env CTHULHU_NATIVE_X11=1 go test ./internal/platform/xorg -run '^TestNativeDispatchBeforeRelease$' -count=1 -v
+```
+
+The native automatic-title fixture above also checks the desktop title chord
+through actual X11 command dispatch and the event loop with automatic changes
+disabled. The native command test checks desktop and laptop bindings on press
+with both release orders. Event-loop tests check changed titles and preserved
+Where Am I focus; a queue test checks Braille flash delivery.
+
 For live acceptance, use a rebuilt reader after arranging any active reader
 replacement with its user. Review and listening are required before submission.
 
@@ -49,6 +71,16 @@ replacement with its user. Review and listening are required before submission.
    speaks once. The editing fixture's F8 key changes its title to
    "Cthulhu Browser Probe updated". Check address suggestions, deletion, and
    native caret movement still announce their usual output.
+8. Use Cthulhu+Numpad Enter on desktop or Cthulhu+Slash on laptop in a native
+   application, a browser page and a Wine application. Confirm the foreground
+   title is spoken, including an active dialog. Repeat after switching tabs
+   and windows and after disabling automatic title changes. Repeating the
+   command should repeat the title. Check the Braille flash if enabled.
+9. Navigate to a browser heading, read the title, then continue heading and
+   arrow navigation in both directions. The reading position must remain
+   intact. Plain Numpad Enter on desktop or Cthulhu+Enter on laptop should
+   still describe the focused item. Check learn mode describes the title
+   command, and confirm its binding can be changed in Preferences.
 
 Automated queue assertions do not establish physical Alt+Tab, audible speech,
 installed-binary behavior, or physical Braille acceptance.

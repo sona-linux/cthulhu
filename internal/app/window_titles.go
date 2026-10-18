@@ -214,6 +214,39 @@ func (titles *windowTitleController) enabled() bool {
 	return titles.live == nil || titles.live.Load().Reading.AutomaticallyReadTitleChanges
 }
 
+// Explicit requests bypass automatic-title preferences and duplicate suppression.
+// Read copied foreground metadata only; never block the event loop on native I/O
+// or move either the browser cursor or object focus.
+func (titles *windowTitleController) present() {
+	if titles.gate.Locked() || titles.gate.Suspended() {
+		return
+	}
+	foreground := titles.state.foregroundState
+	if titles.foreground != nil && titles.foreground.Foreground().Epoch != foreground.Epoch {
+		return
+	}
+	titles.clearPending()
+	window := titles.state.owner.window
+	text := ""
+	if titles.source != nil {
+		latest := titles.source.ForegroundTitle()
+		if latest.Epoch == foreground.Epoch && latest.Title.Window != 0 && latest.Title.Window == foreground.Client.Window {
+			text = strings.TrimSpace(latest.Title.Title)
+		}
+	}
+	if text == "" && window.Valid() {
+		text = strings.TrimSpace(titles.state.owner.title)
+	}
+	if text == "" {
+		text = "Could not find current window title."
+	} else {
+		titles.lastTitle = text
+	}
+	titles.speech.Interrupt()
+	titles.speech.Enqueue(speechRequest{Text: text, Role: "system", Cause: "present-window-title",
+		Window: window, ExcludeFromHistory: titles.state.historyWindow.Valid() && window == titles.state.historyWindow})
+}
+
 // repeats_focused_edit recognizes titles whose only changed portion mirrors
 // the owned entry. Use copied focus and input evidence, never application names
 // or field labels. Window introductions and unrelated status changes still speak.

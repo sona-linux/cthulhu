@@ -229,9 +229,11 @@ func (worker commandRuntime) run(ctx context.Context) error {
 				if onNotificationList != nil {
 					onNotificationList()
 				}
-			case input.WhereAmI, input.PresentCellFormula, input.SetColumnHeadersRow, input.ClearColumnHeadersRow, input.SetRowHeadersColumn, input.ClearRowHeadersColumn:
+			case input.WhereAmI, input.PresentWindowTitle, input.PresentCellFormula, input.SetColumnHeadersRow, input.ClearColumnHeadersRow, input.SetRowHeadersColumn, input.ClearRowHeadersColumn:
 				if command == input.WhereAmI {
 					logger.Info("where am I command received")
+				} else if command == input.PresentWindowTitle {
+					logger.Info("window title command received")
 				} else if command == input.PresentCellFormula {
 					logger.Info("cell formula command received")
 				} else {

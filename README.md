@@ -77,6 +77,20 @@ changes the running reader, and saved choices survive restart and can be set
 per application. Older capitalization styles are imported into the corresponding
 beep or “cap” checkbox.
 
+## Read the current window title
+
+Press **Cthulhu+Numpad Enter** in the desktop keyboard layout, or
+**Cthulhu+Slash** in the laptop layout, to read the current window title.
+In a browser this normally includes the active page title. The command also
+flashes the title on Braille when flash messages are enabled. It works with
+automatic title announcements disabled and can repeat the same title without
+moving focus or the browser reading position.
+
+These bindings match Orca's title command. Plain **Numpad Enter** on desktop
+and **Cthulhu+Enter** on laptop retain their Where Am I behavior. Repeated title
+commands read the title again; a double press does not read the status bar.
+See [window title checks](tests/window_titles.md) for verification.
+
 ## Browser button updates
 
 Web buttons announce their current label when focused. Automatic label changes

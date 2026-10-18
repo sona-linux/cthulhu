@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"git.stormux.org/storm/cthulhu/internal/atspi"
+	"git.stormux.org/storm/cthulhu/internal/config"
 	"git.stormux.org/storm/cthulhu/internal/input"
 	"git.stormux.org/storm/cthulhu/internal/platform/xorg"
 )
@@ -54,6 +55,9 @@ func TestNativeAutomaticTitleDispatchLatency(t *testing.T) {
 	}
 	defer listener.Stop(context.Background())
 	queue := &fakeSpeechQueue{spoken: make(chan string, 8)}
+	live := &liveSettings{}
+	live.Store(config.DefaultSettings())
+	requests := make(chan input.Command, 1)
 	inputDone := make(chan struct{})
 	go func() {
 		defer close(inputDone)
@@ -62,7 +66,7 @@ func TestNativeAutomaticTitleDispatchLatency(t *testing.T) {
 	defer func() { cancel(); <-inputDone }()
 	completed := make(chan error, 1)
 	go func() {
-		completed <- processEventsWithInput(ctx, slog.New(slog.DiscardHandler), queue, adapter, nil, nil, 0, nil, listener, nil, nil)
+		completed <- processEventsWithInput(ctx, slog.New(slog.DiscardHandler), queue, adapter, requests, nil, 0, live, listener, nil, nil)
 	}()
 	defer func() {
 		cancel()
@@ -121,5 +125,33 @@ func TestNativeAutomaticTitleDispatchLatency(t *testing.T) {
 	case got := <-queue.spoken:
 		t.Fatalf("duplicate window title: %q", got)
 	case <-time.After(2 * windowTitleIntroductionDelay):
+	}
+
+	// Exercise the actual desktop chord through command dispatch and the event
+	// loop, with automatic title changes disabled and no new focus event.
+	settings := live.Load()
+	settings.Reading.AutomaticallyReadTitleChanges = false
+	live.Store(settings)
+	commands := xorg.NewCommands([]string{"Insert"}, input.DesktopKeyboardLayout)
+	if err = commands.Start(ctx); err != nil {
+		t.Fatal(err)
+	}
+	defer commands.Stop(context.Background())
+	commandDone := make(chan error, 1)
+	go func() {
+		commandDone <- (commandRuntime{logger: slog.New(slog.DiscardHandler), commands: commands,
+			reviewRequests: requests, stopRun: cancel}).run(ctx)
+	}()
+	defer func() {
+		cancel()
+		if err := <-commandDone; err != nil {
+			t.Error(err)
+		}
+	}()
+	for range 2 {
+		if out, err := exec.CommandContext(ctx, "xdotool", "key", "--clearmodifiers", "Insert+KP_Enter").CombinedOutput(); err != nil {
+			t.Fatalf("title keys: %v %s", err, out)
+		}
+		wait("Status three", time.After(time.Second))
 	}
 }

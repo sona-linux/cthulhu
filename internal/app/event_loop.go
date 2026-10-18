@@ -322,6 +322,9 @@ func processEventsWithAttributes(
 			speak(event)
 		case command := <-reviewRequests:
 			switch command {
+			case input.PresentWindowTitle:
+				syncForeground()
+				titles.present()
 			case input.PresentCellFormula:
 				reviewHandler.presentCellFormula()
 			case input.SetColumnHeadersRow, input.ClearColumnHeadersRow, input.SetRowHeadersColumn, input.ClearRowHeadersColumn:

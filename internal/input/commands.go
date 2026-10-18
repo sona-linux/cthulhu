@@ -113,6 +113,7 @@ const (
 	SetRowHeadersColumn             Command = "set-row-headers-column"
 	ClearRowHeadersColumn           Command = "clear-row-headers-column"
 	WhereAmI                        Command = "where-am-i"
+	PresentWindowTitle              Command = "present-window-title"
 	PresentCharacterAttributes      Command = "present-character-attributes"
 	PresentLastNotification         Command = "present-last-notification"
 	PresentPreviousNotification     Command = "present-previous-notification"
@@ -233,6 +234,7 @@ func DefaultCommandBindings(layout KeyboardLayout) CommandBindings {
 		bindings[CommandChord{Symbol: 'o', CthulhuModifier: true}] = OCRWindow
 		bindings[CommandChord{Symbol: 0xffab}] = ReadAll // KP_Add
 		bindings[CommandChord{Symbol: keypadEnterKeySymbol}] = WhereAmI
+		bindings[CommandChord{Symbol: keypadEnterKeySymbol, CthulhuModifier: true}] = PresentWindowTitle
 		bindings[CommandChord{Symbol: '=', CthulhuModifier: true}] = PresentCellFormula
 		bindings[CommandChord{Symbol: 0xff95, CthulhuModifier: true}] = ReviewWindowStart
 		bindings[CommandChord{Symbol: 0xff9a, CthulhuModifier: true}] = ReviewWindowEnd
@@ -244,6 +246,7 @@ func DefaultCommandBindings(layout KeyboardLayout) CommandBindings {
 		bindings[CommandChord{Symbol: 'u', Modifiers: 1, CthulhuModifier: true}] = CycleProgressBarOutput
 		bindings[CommandChord{Symbol: ';', CthulhuModifier: true}] = ReadAll
 		bindings[CommandChord{Symbol: returnKeySymbol, CthulhuModifier: true}] = WhereAmI
+		bindings[CommandChord{Symbol: '/', CthulhuModifier: true}] = PresentWindowTitle
 		bindings[CommandChord{Symbol: 'u', Modifiers: controlModifier, CthulhuModifier: true}] = ReviewWindowStart
 		bindings[CommandChord{Symbol: 'o', Modifiers: controlModifier, CthulhuModifier: true}] = ReviewWindowEnd
 		bindings[CommandChord{Symbol: 'j', Modifiers: controlModifier, CthulhuModifier: true}] = ReviewWordAbove
