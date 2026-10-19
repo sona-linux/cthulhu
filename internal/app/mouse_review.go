@@ -144,17 +144,11 @@ func mouseReviewService(logger *slog.Logger, adapter pointReviewAdapter, speech 
 					state.position = position
 					continue
 				}
-				objectChanged := point.Snapshot.ID() != state.last.Snapshot.ID() || point.Window != state.last.Window
-				dx, dy := position.X-state.position.X, position.Y-state.position.Y
-				interrupt := objectChanged || dx*dx+dy*dy > 25*25
 				spoken := state.presentation(point, settings)
 				message := spoken.Text
 				state.position = position
 				if message == "" {
 					continue
-				}
-				if interrupt {
-					speech.Interrupt()
 				}
 				speech.Enqueue(speechRequest{Text: message, Chunks: spoken.Chunks, Role: point.Snapshot.Role, Cause: "mouse-review"})
 				braille.EnqueueMessage(message)

@@ -125,7 +125,6 @@ type speechWorker struct {
 	confirmationID     uint64 // Owned under mutex; reset on completion or user interruption.
 	confirmationSerial uint64
 
-	presentationDelivery   context.Context // Replaced when the next request reaches delivery.
 	presentationRevision   uint64
 	uninterruptibleContext context.Context
 	uninterruptibleCancel  context.CancelFunc
@@ -183,10 +182,6 @@ func (worker *speechWorker) Enqueue(request speechRequest) {
 		completeSpeechRequest(request, context.Canceled)
 		return
 	}
-	if worker.readAllCancel != nil && request.Cause != "read-all" && !request.Append {
-		worker.readAllCancel()
-		worker.readAllCancel = nil
-	}
 	if request.context != nil && request.context.Err() != nil {
 		worker.mutex.Unlock()
 		completeSpeechRequest(request, request.context.Err())
@@ -196,6 +191,13 @@ func (worker *speechWorker) Enqueue(request speechRequest) {
 		worker.mutex.Unlock()
 		completeSpeechRequest(request, errors.New("speech worker is not running"))
 		return
+	}
+	request.Append = true
+	// A Tentacle ticket gates admission, not the lifetime of accepted speech.
+	// Passive focus changes can retire the ticket while this output finishes.
+	// Fresh input still cancels through the worker generation/barrier.
+	if request.presentationGeneration != nil && !request.Uninterruptible {
+		request.context = worker.workerContext
 	}
 	if request.Confirmation {
 		worker.confirmationSerial++
@@ -403,10 +405,6 @@ func (worker *speechWorker) next() (speechRequest, bool) {
 	request := worker.pending[0]
 	if request.Uninterruptible {
 		worker.uninterruptibleContext, worker.uninterruptibleCancel = request.context, request.cancel
-	}
-	worker.presentationDelivery = nil
-	if request.presentationGeneration != nil {
-		worker.presentationDelivery = request.context
 	}
 	request.deliveryGeneration = worker.generation
 	copy(worker.pending, worker.pending[1:])

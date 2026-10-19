@@ -118,7 +118,7 @@ func (speaker *continuousSpeaker) SpeakAndWait(ctx context.Context, text string,
 	}
 }
 
-func TestReadAllPacesSpeechAndInterruptsOnNewInputOrFocus(t *testing.T) {
+func TestReadAllQueuesPassiveFocusAndInterruptsOnNewInput(t *testing.T) {
 	for _, cause := range []string{"key", "focus"} {
 		t.Run(cause, func(t *testing.T) {
 			speaker := &continuousSpeaker{started: make(chan string, 4), finish: make(chan struct{})}
@@ -167,15 +167,27 @@ func TestReadAllPacesSpeechAndInterruptsOnNewInputOrFocus(t *testing.T) {
 				}
 			}
 			worker.Enqueue(speechRequest{Text: "New focus", Cause: "focus:"})
+			if cause == "focus" {
+				if ctx.Err() != nil {
+					t.Fatal("passive focus canceled Say All")
+				}
+				speaker.finish <- struct{}{}
+				waitText("Third")
+				if <-progress != 3 {
+					t.Fatal("passive focus changed the reading position")
+				}
+				speaker.finish <- struct{}{}
+			} else {
+				if ctx.Err() == nil {
+					t.Fatal("new input did not cancel Say All")
+				}
+				select {
+				case <-progress:
+					t.Fatal("reading position advanced after interruption")
+				default:
+				}
+			}
 			waitText("New focus")
-			if ctx.Err() == nil {
-				t.Fatal("read all was not canceled")
-			}
-			select {
-			case <-progress:
-				t.Fatal("reading position advanced after interruption")
-			default:
-			}
 		})
 	}
 }

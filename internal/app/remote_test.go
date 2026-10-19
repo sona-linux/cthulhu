@@ -106,14 +106,14 @@ func TestRemoteSpeechQueuesWithoutInterruptingByDefault(t *testing.T) {
 	}
 }
 
-func TestRemoteSpeechInterruptsBeforeRequestedSpeech(t *testing.T) {
+func TestRemoteSpeechQueuesRegardlessOfInterruptFlag(t *testing.T) {
 	queue := &remoteSpeechQueue{}
 	presenter := remoteSpeech{speech: queue}
 	if !presenter.SpeakText("Now", true) {
 		t.Fatal("SpeakText rejected available speech")
 	}
-	if queue.interrupts != 1 {
-		t.Fatalf("interrupts = %d, want 1", queue.interrupts)
+	if queue.interrupts != 0 {
+		t.Fatalf("interrupts = %d, want 0", queue.interrupts)
 	}
 	if len(queue.requests) != 1 || queue.requests[0].Text != "Now" || !queue.requests[0].Append {
 		t.Fatalf("request = %+v, want queued Now speech", queue.requests)

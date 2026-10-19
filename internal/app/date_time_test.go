@@ -68,8 +68,8 @@ func TestDateTimeFormats(t *testing.T) {
 		if got := <-queue.spoken; got != tc.want {
 			t.Errorf("%s: %q want %q", tc.format, got, tc.want)
 		}
-		if len(queue.interrupt) != 1 {
-			t.Fatal("command did not interrupt")
+		if len(queue.interrupt) != 0 {
+			t.Fatal("delayed command result interrupted speech again")
 		}
 	}
 }

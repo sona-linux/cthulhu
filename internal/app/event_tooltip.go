@@ -23,7 +23,6 @@ func (handler *accessibilityEventHandler) handleTooltip(event atspi.Event) bool 
 	options := presentationSettingsFromConfig(handler.live.Load(), true)
 	spoken := presentation.FocusSpeechWithOptions(event.Source, options)
 	if text := strings.TrimSpace(spoken.Text); text != "" && text != "tool tip" {
-		handler.speech.Interrupt()
 		handler.speech.Enqueue(speechRequest{Text: text, Chunks: spoken.WithText(text).Chunks, Role: "system", Cause: "tooltip"})
 	}
 	return true

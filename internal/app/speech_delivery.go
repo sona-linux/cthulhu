@@ -34,14 +34,8 @@ func (worker *speechWorker) deliver(ctx context.Context, request speechRequest) 
 	if handled, err := worker.deliver_mode(ctx, request); handled {
 		return err
 	}
-	if !request.Append {
-		if err := worker.speaker.Cancel(ctx); err != nil {
-			if ctx.Err() != nil {
-				return ctx.Err()
-			}
-			worker.logger.Warn("cancel previous speech", "role", request.Role, "error", err)
-		}
-	}
+	// Incoming output always queues. Only input/command handling may cancel
+	// earlier speech; a delayed state or focus event is not another user action.
 	if len(request.Spelling) != 0 {
 		// One parent request owns its context; letter recursion must not
 		// re-announce it or alter the original character's voice choice.
@@ -258,7 +252,7 @@ func (worker *speechWorker) logDelivery(ctx context.Context, request speechReque
 	}
 	worker.logger.DebugContext(ctx, "delivering accessible presentation",
 		"role", request.Role, "cause", request.Cause, "utterance", text,
-		"append", request.Append, "interrupt_previous", !request.Append && readAllIndex <= 0,
+		"append", true, "interrupt_previous", false,
 		"character", request.Character, "custom_echo", request.CustomEcho,
 		"read_all_index", readAllIndex)
 }

@@ -133,12 +133,12 @@ func (presenter remoteSpeech) presentRequest(request speechRequest) bool {
 	return accepted
 }
 
-func (presenter remoteSpeech) SpeakText(text string, interrupt bool) bool {
+// The protocol's interrupt flag does not establish user input. External
+// announcements obey the same queue policy as accessibility events; callers
+// requesting an explicit stop can use CancelSpeech.
+func (presenter remoteSpeech) SpeakText(text string, _ bool) bool {
 	if presenter.speech == nil || text == "" {
 		return false
-	}
-	if interrupt {
-		presenter.speech.Interrupt()
 	}
 	presenter.speech.Enqueue(speechRequest{
 		Text:   text,

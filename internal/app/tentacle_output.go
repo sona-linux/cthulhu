@@ -65,8 +65,8 @@ func (owner *tentacleOutput) Retire() {
 	owner.retireLocked()
 }
 
-// Stop additionally revokes accepted protected speech during reader shutdown
-// or terminal handoff. Ordinary focus/command retirement only retires replies.
+// Stop additionally revokes accepted protected speech during reader shutdown,
+// screen lock or explicit disable. Ordinary retirement only retires replies.
 func (owner *tentacleOutput) Stop() {
 	if owner == nil {
 		return
@@ -95,9 +95,6 @@ func (owner *tentacleOutput) retireLocked() {
 		return
 	}
 	owner.cancel()
-	if owner.speech != nil {
-		owner.speech.revokePresentation(owner.current)
-	}
 	if owner.braille != nil {
 		owner.braille.retirePresentation(owner.current)
 	}

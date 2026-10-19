@@ -81,7 +81,7 @@ func TestCommandSpeechSurvivesDelayedInitiatingInput(t *testing.T) {
 					t.Fatalf("command interrupted by initiating input at %d", timestamp)
 				}
 			}
-			if len(worker.pending) != 1 || worker.generation != 0 {
+			if len(worker.pending) != 1 || worker.generation != 1 {
 				t.Fatal("command speech was discarded")
 			}
 			if !worker.InterruptForInput(input.Event{Pressed: true, Timestamp: 101}) || len(worker.pending) != 0 {

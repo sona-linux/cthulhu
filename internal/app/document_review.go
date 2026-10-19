@@ -286,7 +286,6 @@ func presentDocumentCaretResult(logger *slog.Logger, speech speechEnqueuer, resu
 		fallbackSpeech := presentation.DocumentLineSpeechWithOptions(line, fallback)
 		request.FallbackText, request.FallbackChunks = fallbackSpeech.Text, fallbackSpeech.Chunks
 	}
-	speech.Interrupt()
 	if request.Text == "" && len(request.Sound) == 0 {
 		return
 	}
@@ -452,7 +451,6 @@ func presentDocumentResult(logger *slog.Logger, speech speechEnqueuer, result re
 			logger.Warn("document caret synchronization failed", "error", result.CaretErr)
 		}
 	}
-	speech.Interrupt()
 	voiceType := ancestor_voice(result.DocumentCaretContext)
 	if result.DocumentPosition.LinkedHeading != nil {
 		voiceType = "hyperlink"

@@ -25,15 +25,11 @@ import (
 	"git.stormux.org/storm/cthulhu/internal/input"
 )
 
-// Interrupt drops retained requests and wakes the owned cancellation worker.
+// Interrupt is for explicit user actions, never automatic presentation.
+// It drops retained requests and wakes the owned cancellation worker.
 // It must never perform backend I/O in the caller's event loop.
 func (worker *speechWorker) Interrupt() {
-	worker.mutex.Lock()
-	defer worker.mutex.Unlock()
-	if worker.confirmationID != 0 || worker.has_uninterruptible_locked() {
-		return
-	}
-	worker.interruptLocked()
+	worker.InterruptForUser()
 }
 
 // The preferences worker changes speech availability after the backend has
@@ -56,7 +52,6 @@ func (worker *speechWorker) interruptLocked() {
 	if worker.uninterruptibleCancel != nil {
 		worker.uninterruptibleCancel()
 	}
-	worker.presentationDelivery = nil
 	worker.confirmationID = 0
 	if worker.beepCancel != nil {
 		worker.beepCancel()
@@ -127,7 +122,7 @@ func (worker *speechWorker) InterruptForInput(event input.Event) bool {
 }
 
 // ProtectCommand ignores delayed copies of input which already dispatched a
-// command. A newly dispatched command also interrupts confirmation speech,
+// command. A newly dispatched command interrupts existing speech,
 // even when its XRecord input has not arrived yet.
 func (worker *speechWorker) ProtectCommand(timestamp uint32) {
 	worker.mutex.Lock()
@@ -138,7 +133,8 @@ func (worker *speechWorker) ProtectCommand(timestamp uint32) {
 	if timestamp != 0 {
 		worker.commandTimestamp = timestamp
 	}
-	if worker.confirmationID != 0 && !worker.has_uninterruptible_locked() {
+	if !worker.has_uninterruptible_locked() {
+		worker.startupUntil = time.Time{}
 		worker.interruptLocked()
 	}
 }

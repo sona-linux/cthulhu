@@ -28,10 +28,10 @@ func TestWindowTitleQueuesFollowingPresentation(t *testing.T) {
 			activation := ownerEvent(atspi.WindowActivatedEvent, ":1.70", "/window", "/window")
 			activation.Source.Name, activation.Source.Role = title, "dialog"
 			activation.WindowTitle = title
-			presenter.speak(activation)
-			close(expectSpeechCall(t, speaker, "cancel").done)
-			titleCall := expectSpeechCall(t, speaker, title)
 			worker.ProtectCommand(100)
+			close(expectSpeechCall(t, speaker, "cancel").done)
+			presenter.speak(activation)
+			titleCall := expectSpeechCall(t, speaker, title)
 			if worker.InterruptForInput(input.Event{Pressed: true, Timestamp: 100}) {
 				t.Fatal("delayed initiating shortcut interrupted the title")
 			}
@@ -49,14 +49,13 @@ func TestWindowTitleQueuesFollowingPresentation(t *testing.T) {
 
 			focus.Source.Path, focus.Source.Name = "/speech", "Speech"
 			presenter.speak(focus)
-			close(expectSpeechCall(t, speaker, "cancel").done)
 			close(expectSpeechCall(t, speaker, "Speech").done)
 			close(expectSpeechCall(t, speaker, "page tab").done)
 		})
 	}
 }
 
-func TestWindowTitlePairingIsScoped(t *testing.T) {
+func TestWindowTitlesAndOtherWindowsQueueUntilUserInterruption(t *testing.T) {
 	for _, test := range []struct {
 		name      string
 		window    atspi.ObjectID
@@ -80,7 +79,6 @@ func TestWindowTitlePairingIsScoped(t *testing.T) {
 			}
 			t.Cleanup(func() { worker.Stop(context.Background()) })
 			worker.Enqueue(speechRequest{Text: "Window title", Window: atspi.NewObjectID(":1.70", "/window"), IntroducesWindow: !test.untitled})
-			close(expectSpeechCall(t, speaker, "cancel").done)
 			titleCall := expectSpeechCall(t, speaker, "Window title")
 			if test.interrupt != nil {
 				test.interrupt(worker)
@@ -88,10 +86,9 @@ func TestWindowTitlePairingIsScoped(t *testing.T) {
 			}
 			worker.Enqueue(speechRequest{Text: "Next control", Window: test.window})
 			close(titleCall.done)
-			close(expectSpeechCall(t, speaker, "cancel").done)
 			if test.interrupt != nil {
 				// The cancellation barrier settles the in-flight title
-				// before the new focus request performs its own CANCEL.
+				// before the new focus request can speak.
 				close(expectSpeechCall(t, speaker, "cancel").done)
 			}
 			close(expectSpeechCall(t, speaker, "Next control").done)

@@ -35,7 +35,6 @@ func runClipboardWorker(ctx context.Context, requests <-chan struct{}, speech sp
 				if err == nil {
 					message = result
 				}
-				speech.Interrupt()
 				speech.Enqueue(speechRequest{Text: message, Role: "system", Cause: "clipboard"})
 			}
 		}

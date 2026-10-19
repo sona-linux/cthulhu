@@ -26,7 +26,7 @@ func TestPresentWindowTitleRepeatsDespiteAutomaticPolicy(t *testing.T) {
 	for range 2 {
 		titles.present()
 	}
-	if len(queue.requests) != 2 || queue.interruptions != 2 || titles.pending != nil {
+	if len(queue.requests) != 2 || queue.interruptions != 0 || titles.pending != nil {
 		t.Fatalf("explicit titles = %+v; interruptions %d; pending %+v", queue.requests, queue.interruptions, titles.pending)
 	}
 	for _, request := range queue.requests {

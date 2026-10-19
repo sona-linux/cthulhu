@@ -264,6 +264,10 @@ func (service *Service) playQueued(ctx context.Context, cue queuedCue) error {
 		}
 		service.mutex.Unlock()
 	}
+	if err := playContext.Err(); err != nil {
+		return err
+	}
+	service.logger.Debug("playing object sound", "cue", cue.Name)
 	return player.Play(playContext, data, volume, normalizedPan(cue.Pan))
 }
 

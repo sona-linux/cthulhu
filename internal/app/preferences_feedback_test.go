@@ -36,16 +36,13 @@ func TestPreferencesConfirmationSurvivesAutomaticFocusUntilSpeechEnds(t *testing
 	}
 	t.Cleanup(func() { worker.Stop(context.Background()) })
 	worker.Enqueue(speechRequest{Text: "Settings applied", Confirmation: true})
-	close(expectSpeechCall(t, &speaker.controlledSpeaker, "cancel").done)
 	confirmation := expectSpeechCall(t, &speaker.controlledSpeaker, "Settings applied")
-	worker.Interrupt() // The window activated after OK must not cancel feedback.
 	worker.Enqueue(speechRequest{Text: "Window title"})
 	worker.Enqueue(speechRequest{Text: "Focused control"})
 	close(confirmation.done) // Represents the synth's END event, not SPEAK acknowledgement.
 	close(expectSpeechCall(t, &speaker.controlledSpeaker, "Window title").done)
 	close(expectSpeechCall(t, &speaker.controlledSpeaker, "Focused control").done)
 	worker.Enqueue(speechRequest{Text: "Later output"})
-	close(expectSpeechCall(t, &speaker.controlledSpeaker, "cancel").done)
 	close(expectSpeechCall(t, &speaker.controlledSpeaker, "Later output").done)
 }
 
@@ -63,7 +60,6 @@ func TestPreferencesConfirmationAllowsUserInterruption(t *testing.T) {
 	gate := &focusGate{braille: display}
 	output := gatedSpeech{speech: worker, gate: gate}
 	worker.Enqueue(speechRequest{Text: "Settings applied", Confirmation: true})
-	close(expectSpeechCall(t, &speaker.controlledSpeaker, "cancel").done)
 	confirmation := expectSpeechCall(t, &speaker.controlledSpeaker, "Settings applied")
 	worker.Enqueue(speechRequest{Text: "Discarded focus"})
 	if !output.InterruptForInput(input.Event{Pressed: true, Name: "Tab", Timestamp: 101}) {

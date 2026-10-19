@@ -15,7 +15,6 @@ import (
 )
 
 func presentNotifications(speech speechEnqueuer, messages []string) {
-	speech.Interrupt()
 	for _, message := range messages {
 		// Notifications remain audible while XTerm owns keyboard handling.
 		// The output gate still rejects these requests during screen lock.
@@ -53,7 +52,6 @@ func (announcer *notificationAnnouncer) Announce(entry notification.Entry) {
 		Urgency:          entry.Urgency,
 		DesktopEntry:     entry.DesktopEntry,
 	})
-	announcer.speech.Interrupt()
 	message := entry.Message
 	if announcer.live != nil && !announcer.live.Load().Reading.MessagesAreDetailed && entry.Summary != "" {
 		message = entry.Summary

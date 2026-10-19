@@ -25,7 +25,6 @@ func (ui *internalUI) browserListMessage(message string) {
 	if ui.gate.Locked() || ui.gate.Suspended() {
 		return
 	}
-	ui.speech.Interrupt()
 	ui.speech.Enqueue(speechRequest{Text: message, Role: "system", Cause: "browser-list"})
 	if ui.braille != nil {
 		ui.braille.EnqueueMessage(message)

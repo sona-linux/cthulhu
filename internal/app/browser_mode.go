@@ -247,9 +247,6 @@ func (browser *browserModeController) set(mode review.DocumentMode, speech speec
 		text = "Focus mode"
 		cue = "focus_mode"
 	}
-	if manual {
-		speech.Interrupt()
-	}
 	// Append automatic changes so they do not replace the focused control.
 	speech.Enqueue(speechRequest{Text: text, Role: "system", Sound: []sound.Cue{{Name: cue}}, Cause: "document-mode", Append: !manual})
 }
@@ -466,6 +463,5 @@ func (browser *browserModeController) sticky(mode review.DocumentMode, speech sp
 	if mode == review.FocusMode {
 		text = "Focus mode is sticky."
 	}
-	speech.Interrupt()
 	speech.Enqueue(speechRequest{Text: text, Role: "system", Cause: "document-mode"})
 }

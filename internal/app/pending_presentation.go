@@ -49,6 +49,7 @@ type pendingPresentations struct {
 	terminalFocus     pendingPresentation
 	terminalDeletion  pendingPresentation
 	browserButtonName pendingBrowserButtonName
+	radioSound        pendingRadioSound
 }
 
 func (pending *pendingPresentations) clear() {
@@ -56,4 +57,5 @@ func (pending *pendingPresentations) clear() {
 	pending.terminalFocus.clear()
 	pending.terminalDeletion.clear()
 	pending.browserButtonName.clear()
+	pending.radioSound.clear()
 }

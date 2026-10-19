@@ -97,8 +97,8 @@ func TestXTermFocusSuspendsAndResumesPresentationAndCommandGrabs(t *testing.T) {
 		t.Helper()
 		select {
 		case <-speech.interrupt:
-		case <-time.After(time.Second):
-			t.Fatal("XTerm focus did not interrupt Cthulhu speech")
+			t.Fatal("passive XTerm focus interrupted Cthulhu speech")
+		default:
 		}
 	}
 	waitForGrabs := func(want []bool) {
@@ -199,8 +199,8 @@ func TestXTermFocusDiscardsPendingSpeech(t *testing.T) {
 
 	select {
 	case <-speech.interrupt:
-	case <-time.After(time.Second):
-		t.Fatal("XTerm focus did not interrupt pending speech")
+		t.Fatal("passive XTerm focus interrupted pending speech")
+	default:
 	}
 	time.Sleep(30 * time.Millisecond)
 	select {

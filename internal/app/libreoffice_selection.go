@@ -102,7 +102,6 @@ func (handler *accessibilityEventHandler) handleLibreOfficeSelection(event atspi
 	}
 	if text := strings.Join(messages, " "); text != "" {
 		state.pending.clear()
-		handler.speech.Interrupt()
 		handler.speech.Enqueue(speechRequest{Text: text, Role: "system", Cause: "calc-selection"})
 	}
 }

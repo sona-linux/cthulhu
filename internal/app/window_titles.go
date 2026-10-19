@@ -242,7 +242,6 @@ func (titles *windowTitleController) present() {
 	} else {
 		titles.lastTitle = text
 	}
-	titles.speech.Interrupt()
 	titles.speech.Enqueue(speechRequest{Text: text, Role: "system", Cause: "present-window-title",
 		Window: window, ExcludeFromHistory: titles.state.historyWindow.Valid() && window == titles.state.historyWindow})
 }

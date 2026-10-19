@@ -122,11 +122,6 @@ func (ui *internalUI) present(output interaction.Presentation) {
 	if ui.gate.Locked() || ui.gate.Suspended() {
 		return
 	}
-	if speech, ok := ui.speech.(interface{ InterruptInternalUI() }); ok {
-		speech.InterruptInternalUI()
-	} else {
-		ui.speech.Interrupt()
-	}
 	if output.Speech != "" {
 		ui.speech.Enqueue(speechRequest{Text: output.Speech, Role: "system", Cause: "internal-ui"})
 	}
@@ -149,11 +144,6 @@ func (ui *internalUI) run(ctx context.Context) {
 			closeCtx, cancel := context.WithTimeout(ctx, time.Second)
 			closeErr = ui.keys.EndInternalUI(closeCtx, sessionID)
 			cancel()
-		}
-		if speech, ok := ui.speech.(interface{ InterruptInternalUI() }); ok {
-			speech.InterruptInternalUI()
-		} else {
-			ui.speech.Interrupt()
 		}
 		if ui.braille != nil {
 			ui.braille.SetInternalUIFrame(nil)
@@ -263,7 +253,6 @@ func (ui *internalUI) run(ctx context.Context) {
 					if err != nil {
 						message = "Actions unavailable"
 					}
-					ui.speech.Interrupt()
 					ui.speech.Enqueue(speechRequest{Text: message, Role: "system", Cause: "internal-ui"})
 					if ui.braille != nil {
 						ui.braille.EnqueueMessage(message)

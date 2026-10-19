@@ -84,7 +84,6 @@ func TestStartupSpeechSurvivesAutomaticFocusInterruption(t *testing.T) {
 	case <-time.After(time.Second):
 		t.Fatal("startup speech did not begin")
 	}
-	worker.Interrupt() // Automatic window focus must not cancel the welcome.
 	worker.Enqueue(speechRequest{Text: "Focused control", Cause: "focus:"})
 	worker.mutex.Lock()
 	retained := len(worker.pending) == 1 && worker.pending[0].Text == "Focused control" && worker.pending[0].Append
@@ -259,7 +258,6 @@ func TestInterruptDropsPendingAndOrdersNextSpeech(t *testing.T) {
 	}
 	t.Cleanup(func() { worker.Stop(context.Background()) })
 	worker.Enqueue(speechRequest{Text: "Active"})
-	close(expectSpeechCall(t, speaker, "cancel").done)
 	active := expectSpeechCall(t, speaker, "Active")
 	worker.Enqueue(speechRequest{Text: "Discarded"})
 	worker.Interrupt()
@@ -355,7 +353,7 @@ func TestTerminalOutputAndPromptDoNotCancelEachOther(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if got := fmt.Sprint(speaker.calls); got != "[Command output Prompt cancel Save]" {
+	if got := fmt.Sprint(speaker.calls); got != "[Command output Prompt Save]" {
 		t.Fatalf("speech order = %s", got)
 	}
 }

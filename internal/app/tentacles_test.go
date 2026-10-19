@@ -258,8 +258,8 @@ func TestReaderTentaclePresentation(t *testing.T) {
 					t.Fatal("reader did not present the command result")
 				}
 				runtime.Disable()
-				if pending[0].context.Err() == nil || owner.braille.current().Text != "Core focus" {
-					t.Fatal("disable left accepted output live")
+				if pending[0].context.Err() != nil || owner.braille.current().Text != "Core focus" {
+					t.Fatal("disable did not preserve accepted speech and retire the flash")
 				}
 			} else {
 				if len(pending) != 0 || owner.braille.current().Text != "Core focus" {

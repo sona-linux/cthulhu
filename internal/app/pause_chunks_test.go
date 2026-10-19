@@ -28,14 +28,12 @@ func TestPauseChunksInterruptRemainingAnnouncement(t *testing.T) {
 		logger: slog.New(slog.DiscardHandler), speech: worker}
 	presenter.state.presentationOptions = presentation.DefaultOptions()
 	presenter.speak(atspi.NewEvent(atspi.FocusEvent, atspi.Snapshot{Name: "Save, draft", Role: "button", Description: "Save document"}))
-	close(expectSpeechCall(t, speaker, "cancel").done)
 	first := expectSpeechCall(t, speaker, "Save, draft")
 	worker.InterruptForUser()
 	close(expectSpeechCall(t, speaker, "cancel").done)
 	worker.Enqueue(speechRequest{Text: "New focus"})
 	close(first.done)
 	close(expectSpeechCall(t, speaker, "cancel").done) // Settle the interrupted call.
-	close(expectSpeechCall(t, speaker, "cancel").done) // Begin the new announcement.
 	close(expectSpeechCall(t, speaker, "New focus").done)
 }
 

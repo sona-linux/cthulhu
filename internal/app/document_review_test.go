@@ -73,10 +73,8 @@ func TestDocumentPresentation(t *testing.T) {
 		if got := <-queue.spoken; got != tc.want {
 			t.Fatalf("got %q want %q", got, tc.want)
 		}
-		select {
-		case <-queue.interrupt:
-		default:
-			t.Fatal("did not interrupt speech")
+		if len(queue.interrupt) != 0 {
+			t.Fatal("delayed document result interrupted speech again")
 		}
 	}
 }

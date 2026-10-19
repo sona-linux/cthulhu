@@ -172,6 +172,7 @@ func (presenter *eventPresenter) speak(event atspi.Event, capturedIntent ...inpu
 		// The control's own focus event will present its role and cue.
 		cues = nil
 	}
+	cues = presenter.coalesce_radio_sound(event, cues)
 	cueParts := make([]string, 0, len(cues))
 	for _, cue := range cues {
 		cueParts = append(cueParts, cue.Name+":"+strconv.FormatFloat(cue.Pan, 'g', -1, 64))

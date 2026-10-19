@@ -55,7 +55,6 @@ func (handler *eventReviewHandler) whereAmI() {
 		text = "Could not find current location."
 		role = "system"
 	}
-	handler.speech.Interrupt()
 	handler.speech.Enqueue(speechRequest{Text: text, Chunks: spoken.WithText(text).Chunks, Role: role, Cause: "where-am-i"})
 	handler.logger.Debug("queued where am I presentation", "role", role)
 }
@@ -137,7 +136,6 @@ func (handler *eventReviewHandler) handle(result review.Result) {
 		fallbackOptions := state.presentationOptions
 		fallbackOptions.RoleSoundPresentation = "sound_and_speech"
 		fallback := presentation.DocumentLineSpeechWithOptions(result.DocumentLineData, fallbackOptions)
-		speech.Interrupt()
 		if text == "" && len(cues) == 0 {
 			return
 		}
@@ -262,7 +260,6 @@ func presentObjectReviewResult(logger *slog.Logger, speech speechEnqueuer, resul
 			role = "system"
 		}
 	}
-	speech.Interrupt()
 	speech.Enqueue(speechRequest{Text: text, Chunks: spoken.WithText(text).Chunks, Role: role, Cause: "object-review"})
 	logger.Debug("queued object review presentation", "direction", result.Direction.String(), "moved", result.Moved, "role", role)
 }

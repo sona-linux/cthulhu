@@ -68,11 +68,6 @@ func TestProcessEventsWhereAmIRepeatsCurrentFocus(t *testing.T) {
 	}
 	reviewRequests <- input.WhereAmI
 	select {
-	case <-speech.interrupt:
-	case <-time.After(time.Second):
-		t.Fatal("where am I did not interrupt stale speech")
-	}
-	select {
 	case text := <-speech.spoken:
 		if text != "Example, button, Runs the example" {
 			t.Fatalf("where am I speech = %q", text)

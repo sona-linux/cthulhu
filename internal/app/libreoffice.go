@@ -100,6 +100,5 @@ func (handler *eventReviewHandler) presentCellFormula() {
 	handler.syncForeground()
 	handler.state.pending.clear()
 	text := presentation.LibreOfficeFormulaText(handler.state.current)
-	handler.speech.Interrupt()
 	handler.speech.Enqueue(speechRequest{Text: text, Role: "system", Cause: "cell-formula"})
 }

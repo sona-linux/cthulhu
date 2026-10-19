@@ -46,6 +46,10 @@ class ResponseReader:
 
 
 def inside():
+    if os.environ.get("CTHULHU_PREFS_RADIO_RUNTIME_ONLY") == "1":
+        from native_echo_preview import check_runtime
+        check_runtime(radioOnly=True)
+        return
     if os.environ.get("CTHULHU_PREFS_ECHO_RUNTIME_ONLY") == "1":
         from native_echo_preview import check_runtime
         check_runtime()

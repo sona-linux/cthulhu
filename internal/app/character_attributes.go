@@ -113,7 +113,6 @@ func presentCharacterAttributes(speech speechEnqueuer, result characterAttribute
 			message = "No text attributes to speak."
 		}
 	}
-	speech.Interrupt()
 	speech.Enqueue(speechRequest{Text: message, Role: "system", Cause: "character-attributes"})
 }
 

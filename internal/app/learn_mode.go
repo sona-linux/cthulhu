@@ -44,7 +44,6 @@ func (presenter *learnModePresenter) handle(event input.CommandEvent) {
 		if entering {
 			presenter.active = true
 			presenter.lastTime = 0
-			presenter.speech.Interrupt()
 			presenter.speech.Enqueue(speechRequest{Text: version.String(), Role: "system", Cause: "learn-mode"})
 			presenter.speech.Enqueue(speechRequest{Text: learnModeInstructions, Role: "system", Cause: "learn-mode"})
 			presenter.braille.EnqueueMessage("Learn mode. Press Escape, Cthulhu H, or Cthulhu F1 to exit.")
@@ -79,7 +78,6 @@ func (presenter *learnModePresenter) key(event input.CommandEvent) {
 	if !presenter.active {
 		return
 	}
-	presenter.speech.Interrupt()
 	name := spokenLearnKey(event)
 	presenter.present(name, "learn-key")
 	settings := presenter.live.Load()

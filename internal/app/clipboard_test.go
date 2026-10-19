@@ -38,8 +38,8 @@ func TestClipboardWorkerAnnouncesContentAndAccessError(t *testing.T) {
 			case <-time.After(time.Second):
 				t.Fatal("clipboard announcement missing")
 			}
-			if len(speech.interrupt) != 1 {
-				t.Fatal("clipboard announcement did not interrupt prior speech")
+			if len(speech.interrupt) != 0 {
+				t.Fatal("clipboard result interrupted earlier speech")
 			}
 			cancel()
 			select {

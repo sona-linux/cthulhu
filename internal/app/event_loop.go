@@ -195,7 +195,7 @@ func processEventsWithAttributes(
 		// Wine control revisions reset object review, but a pending title and
 		// its duplicate history belong to the foreground window's lifetime.
 		// These notices carry metadata, not an instruction to stop speech.
-		// Foreground switches and user input already own speech cancellation.
+		// User input owns speech cancellation; metadata changes preserve it.
 		clearWineReviewFocus := func() {
 			ocrSession.Retire()
 			state.clearObjectFocus(brailleOutput, browser, objectReview)
@@ -299,6 +299,9 @@ func processEventsWithAttributes(
 		case <-state.pending.browserButtonName.ready:
 			syncForeground()
 			eventHandler.flush_browser_button_name()
+		case <-state.pending.radioSound.ready:
+			syncForeground()
+			presenter.flush_radio_sound(focusGate)
 		case <-state.pending.caret.ready:
 			if focusGate.Locked() {
 				state.pending.clear()

@@ -168,7 +168,7 @@ int main(void) {
 		case <-ctx.Done():
 			t.Fatal("presentation did not complete")
 		}
-		if got := presenter.interrupts.Load(); got != int32(index+1) {
+		if got := presenter.interrupts.Load(); got != 0 {
 			t.Fatalf("feedback %d interrupts=%d", index, got)
 		}
 		if got := display.current().Text; got != message {

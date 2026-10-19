@@ -19,8 +19,8 @@ func TestPresentVersion(t *testing.T) {
 	presentVersion(speech, "2.58.0", "x11", "GNOME")
 	select {
 	case <-speech.interrupt:
+		t.Fatal("version result interrupted speech again")
 	default:
-		t.Fatal("version presentation did not interrupt speech")
 	}
 	request := <-speech.requests
 	want := version.Details("2.58.0", "x11", "GNOME")

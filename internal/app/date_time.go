@@ -21,6 +21,5 @@ func presentDateTime(speech speechEnqueuer, settings config.Settings, command in
 	} else {
 		text, _ = datetime.FormatTime(settings.TimeFormat, now)
 	}
-	speech.Interrupt()
 	speech.Enqueue(speechRequest{Text: text, Role: "system", Cause: cause})
 }

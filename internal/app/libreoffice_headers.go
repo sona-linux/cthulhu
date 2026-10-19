@@ -58,7 +58,6 @@ func (handler *eventReviewHandler) configureCalcHeader(command input.Command) {
 		}
 	}
 	state.pending.clear()
-	handler.speech.Interrupt()
 	handler.speech.Enqueue(speechRequest{Text: text, Role: "system", Cause: "calc-headers"})
 }
 

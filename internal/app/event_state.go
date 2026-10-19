@@ -133,7 +133,6 @@ func (state *eventLoopState) ownedAutocompletePopup(event atspi.Event) bool {
 // closure. Session presentation history and chrome load verification survive.
 func (state *eventLoopState) clearOwnedFocus(brailleOutput brailleFrameEnqueuer, browser *browserModeController, objectReview *review.Worker, speech speechEnqueuer) {
 	state.clearObjectFocus(brailleOutput, browser, objectReview)
-	speech.Interrupt()
 }
 
 // Review metadata can change without new input or a foreground switch. Reset

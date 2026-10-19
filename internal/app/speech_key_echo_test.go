@@ -34,7 +34,6 @@ func TestSpeechWorkerKeyEchoCompletesBeforeCaretSpeech(t *testing.T) {
 			}
 			t.Cleanup(func() { worker.Stop(context.Background()) })
 			worker.Enqueue(speechRequest{Text: "right", Role: "key", Cause: "key-echo", CustomEcho: custom})
-			close(expectSpeechCall(t, &speaker.controlledSpeaker, "cancel").done)
 			voice := ""
 			if custom {
 				voice = "echo"
@@ -47,7 +46,6 @@ func TestSpeechWorkerKeyEchoCompletesBeforeCaretSpeech(t *testing.T) {
 			default:
 			}
 			close(echo.done)
-			close(expectSpeechCall(t, &speaker.controlledSpeaker, "cancel").done)
 			close(expectSpeechCall(t, &speaker.controlledSpeaker, "h").done)
 		})
 	}
@@ -61,7 +59,6 @@ func TestSpeechWorkerKeyEchoWaitStillAllowsInputInterruption(t *testing.T) {
 	}
 	t.Cleanup(func() { worker.Stop(context.Background()) })
 	worker.Enqueue(speechRequest{Text: "right", Role: "key", Cause: "key-echo", CustomEcho: true})
-	close(expectSpeechCall(t, &speaker.controlledSpeaker, "cancel").done)
 	echo := expectSpeechCall(t, &speaker.controlledSpeaker, "completed:echo:right")
 	worker.Enqueue(speechRequest{Text: "stale character", Cause: "object:text-caret-moved"})
 	if !worker.InterruptForInput(input.Event{Pressed: true, Name: "Left", Timestamp: 100}) {

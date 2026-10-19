@@ -85,7 +85,6 @@ func (controller *webScriptController) present(messages []string) {
 			}
 			controller.braille.Flash(message, options)
 		}
-		controller.speech.Interrupt()
 		controller.speech.Enqueue(speechRequest{
 			Text: message, Role: "notification", Cause: "steam-notification", BypassFocusGate: true,
 		})

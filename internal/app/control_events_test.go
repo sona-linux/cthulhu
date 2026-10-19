@@ -298,3 +298,30 @@ func TestFocusedTreeSelectionStateChangesRemainAudible(t *testing.T) {
 		}
 	}
 }
+
+// Drive focus and checked-state events through the real event loop and speech
+// worker. The backend call stays in flight while the selection arrives, so any
+// automatic CANCEL (including one after SPEAK returns) fails the expected order.
+func TestSpeechWorkerRadioSelectionDoesNotCancelLabel(t *testing.T) {
+	logger := slog.New(slog.DiscardHandler)
+	speaker := &controlledSpeaker{calls: make(chan speechCall, 8)}
+	worker := newSpeechWorker(logger, speaker)
+	if err := worker.Start(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { worker.Stop(context.Background()) })
+	adapter := &fakeAdapter{events: make(chan atspi.Event, 2)}
+	option := atspi.Snapshot{BusName: ":1.7", Path: "/option", Name: "Laptop", Role: "radio button"}
+	adapter.events <- atspi.NewEvent(atspi.FocusEvent, option)
+	option.Checked = true
+	selected := atspi.NewEvent("object:state-changed:checked", option)
+	selected.Detail1 = 1
+	adapter.events <- selected
+	close(adapter.events)
+	if err := processEvents(t.Context(), logger, worker, adapter, 0); err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{"Laptop", "radio button", "not selected", "selected"} {
+		close(expectSpeechCall(t, speaker, want).done)
+	}
+}

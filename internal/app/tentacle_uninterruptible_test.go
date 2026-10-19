@@ -39,7 +39,6 @@ func TestTentacleUninterruptibleSurvivesInputAndFocusUntilEnd(t *testing.T) {
 	if owner.speech.InterruptForInput(input.Event{Timestamp: 101, Pressed: true}) {
 		t.Fatal("queued greeting was interrupted")
 	}
-	close(expectSpeechCall(t, &speaker.controlledSpeaker, "cancel").done)
 	greeting := expectSpeechCall(t, &speaker.controlledSpeaker, "Hello world!")
 	owner.speech.Interrupt()
 	owner.speech.InterruptForUser()
@@ -70,7 +69,7 @@ func TestTentacleUninterruptibleSurvivesInputAndFocusUntilEnd(t *testing.T) {
 }
 
 func TestTentacleUninterruptibleStillRevokes(t *testing.T) {
-	for _, action := range []string{"session", "disable", "lock", "handoff", "speech off", "mode", "stop", "lifetime"} {
+	for _, action := range []string{"session", "disable", "lock", "speech off", "mode", "stop", "lifetime"} {
 		t.Run(action, func(t *testing.T) {
 			owner, speaker := protected_output_fixture(t)
 			parent, cancel := context.WithCancel(t.Context())
@@ -84,7 +83,6 @@ func TestTentacleUninterruptibleStillRevokes(t *testing.T) {
 			if !bounded || time.Until(deadline) > uninterruptibleSpeechTimeout {
 				t.Fatal("unbounded protected speech")
 			}
-			close(expectSpeechCall(t, &speaker.controlledSpeaker, "cancel").done)
 			_ = expectSpeechCall(t, &speaker.controlledSpeaker, "Protected greeting")
 			switch action {
 			case "session":
@@ -93,8 +91,6 @@ func TestTentacleUninterruptibleStillRevokes(t *testing.T) {
 				owner.Stop()
 			case "lock":
 				owner.gate.SetLocked(true, nil, nil, nil, owner.speech, owner.braille)
-			case "handoff":
-				owner.gate.SetSuspended(true)
 			case "speech off":
 				owner.speech.SetEnabled(false)
 			case "mode":
@@ -181,7 +177,6 @@ func TestTentacleUninterruptibleCannotResurrectStaleReply(t *testing.T) {
 func TestTentacleProtectedStopPreservesCoreQueue(t *testing.T) {
 	owner, speaker := protected_output_fixture(t)
 	owner.Present(owner.Capture(t.Context()), tentaclewire.Presentation{Speech: "Greeting", Uninterruptible: true}, "tentacle/test/hello")
-	close(expectSpeechCall(t, &speaker.controlledSpeaker, "cancel").done)
 	_ = expectSpeechCall(t, &speaker.controlledSpeaker, "Greeting")
 	owner.speech.Enqueue(speechRequest{Text: "Core output"})
 	owner.Stop()

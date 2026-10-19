@@ -4,7 +4,6 @@ import (
 	"context"
 	"log/slog"
 	"testing"
-	"time"
 
 	"git.stormux.org/storm/cthulhu/internal/braille"
 	"git.stormux.org/storm/cthulhu/internal/config"
@@ -23,6 +22,7 @@ func tentacleOutputFixture(t *testing.T) *tentacleOutput {
 	display := &brailleWorker{logger: slog.New(slog.DiscardHandler), cancel: func() {}, connected: true, wake: make(chan struct{}, 1),
 		frame: braille.Frame{Text: "Core focus", Cursor: -1}, baseFrame: braille.Frame{Text: "Core focus", Cursor: -1}}
 	speech := newSpeechWorker(slog.New(slog.DiscardHandler), nil)
+	speech.workerContext = t.Context()
 	speech.running = true // Inspect the bounded queue without a delivery goroutine.
 	owner := &tentacleOutput{speech: speech, braille: display, gate: newFocusGate(nil), live: live}
 	owner.gate.tentacleOutput = owner
@@ -62,7 +62,7 @@ func TestTentacleIndependentOutputOwnership(t *testing.T) {
 			for _, request := range owner.speech.pending {
 				if request.Text == "Tentacle speech" {
 					gotSpeech = true
-					if request.context != ticket.ctx || request.ForceSpeech || request.BypassFocusGate || request.Role != "system" {
+					if request.context != owner.speech.workerContext || request.ForceSpeech || request.BypassFocusGate || request.Role != "system" {
 						t.Fatal("unsafe speech request")
 					}
 				}
@@ -119,17 +119,16 @@ func TestTentacleAcceptedOutputRetirement(t *testing.T) {
 			owner.speech.Enqueue(speechRequest{Text: "New core output"})
 			owner.braille.Flash("New core flash", owner.live.Load().Braille)
 		}
-		cancel() // Reply was already consumed; its session still owns output lifetime.
+		cancel() // Retiring the reply cannot cut off speech already accepted.
 		if !newer && owner.braille.current().Text != "Core focus" {
 			t.Fatal("revoked flash survived consumption")
 		}
 		owner.RetireRevoked()
-		if newer {
-			if owner.braille.current().Text != "New core flash" || len(owner.speech.pending) != 1 || owner.speech.pending[0].Text != "New core output" {
-				t.Fatal("retirement displaced core output")
-			}
-		} else if len(owner.speech.pending) != 0 {
-			t.Fatal("queued retired speech remains")
+		if len(owner.speech.pending) == 0 || owner.speech.pending[0].Text != "Queued speech" || owner.speech.pending[0].context.Err() != nil {
+			t.Fatal("retirement discarded accepted speech")
+		}
+		if newer && (owner.braille.current().Text != "New core flash" || len(owner.speech.pending) != 2 || owner.speech.pending[1].Text != "New core output") {
+			t.Fatal("retirement displaced core output")
 		}
 	}
 }
@@ -190,26 +189,9 @@ func TestTentacleRevocationPreservesQueuedCoreSpeech(t *testing.T) {
 	t.Cleanup(func() { owner.speech.Stop(context.Background()) })
 	ticket := owner.Capture(context.Background())
 	owner.Present(ticket, tentaclewire.Presentation{Speech: "Tentacle output"}, "tentacle/test/probe")
-	close(expectSpeechCall(t, speaker, "cancel").done)
-	_ = expectSpeechCall(t, speaker, "Tentacle output") // Remains in flight until context cancellation.
+	active := expectSpeechCall(t, speaker, "Tentacle output")
 	owner.speech.Enqueue(speechRequest{Text: "Later core speech", Append: true})
 	owner.Retire()
-	cancellations := 0
-	deadline := time.After(time.Second)
-	for {
-		select {
-		case call := <-speaker.calls:
-			close(call.done)
-			if call.text == "cancel" {
-				cancellations++
-				continue
-			}
-			if call.text != "Later core speech" || cancellations == 0 {
-				t.Fatalf("unexpected delivery after revocation: %q", call.text)
-			}
-			return
-		case <-deadline:
-			t.Fatal("core speech failed to resume after revocation")
-		}
-	}
+	close(active.done)
+	close(expectSpeechCall(t, speaker, "Later core speech").done)
 }

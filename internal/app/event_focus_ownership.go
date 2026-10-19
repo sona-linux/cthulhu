@@ -54,7 +54,6 @@ func (handler *accessibilityEventHandler) acceptFocusOwnership(event atspi.Event
 					text += event.WindowMessage
 				}
 				if text != "" {
-					speech.Interrupt()
 					speech.Enqueue(speechRequest{Text: text, Role: "frame", Cause: event.Type,
 						Window: eventWindow(event), IntroducesWindow: true,
 						ExcludeFromHistory: state.historyWindow.Valid() && eventWindow(event) == state.historyWindow})

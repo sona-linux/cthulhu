@@ -93,6 +93,7 @@ func (handler *accessibilityEventHandler) handle(event atspi.Event) {
 			"focused", event.Source.Focused,
 			"browser_tab", event.Source.BrowserTab,
 			"selected", event.Source.Selected,
+			"checked", event.Source.Checked,
 			"radio_group_name", event.Source.RadioGroupName,
 			"prompt_message_present", event.Source.Text != "" && (event.Source.Role == "frame" || event.Source.Role == "alert") || event.WindowMessage != "",
 			"snapshot_duration", event.SnapshotDuration,
@@ -217,7 +218,6 @@ func (handler *accessibilityEventHandler) handle(event atspi.Event) {
 		status := strings.TrimSpace(event.Source.Name)
 		if state.lastFileManagerStatusWindow != state.owner.window || status != state.lastFileManagerStatus {
 			state.lastFileManagerStatusWindow, state.lastFileManagerStatus = state.owner.window, status
-			speech.Interrupt()
 			speech.Enqueue(speechRequest{Text: status, Role: "status bar", Cause: event.Type})
 			if brailleOutput != nil {
 				brailleOptions := config.DefaultSettings().Braille

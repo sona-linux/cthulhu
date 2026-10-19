@@ -24,8 +24,8 @@ func (worker *speechWorker) has_uninterruptible_locked() bool {
 	return false
 }
 
-// Preserve unrelated queued speech, just as ordinary presentation revocation
-// does. The existing cancellation barrier prevents CANCEL overtaking it.
+// Preserve unrelated queued speech when explicitly stopping protected output.
+// The existing cancellation barrier prevents CANCEL overtaking it.
 func (worker *speechWorker) stop_uninterruptible() {
 	worker.mutex.Lock()
 	defer worker.mutex.Unlock()
@@ -43,7 +43,6 @@ func (worker *speechWorker) stop_uninterruptible() {
 		return
 	}
 	worker.uninterruptibleCancel()
-	worker.presentationDelivery = nil
 	if worker.beepCancel != nil {
 		worker.beepCancel()
 	}

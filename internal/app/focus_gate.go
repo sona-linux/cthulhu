@@ -64,12 +64,6 @@ func (gate *focusGate) SetSuspended(suspended bool) bool {
 		return false
 	}
 	gate.retireTentacleOutput()
-	if suspended {
-		gate.tentacleOutput.Stop()
-	}
-	if suspended && !gate.secure.Load() && gate.speech != nil {
-		gate.speech.Interrupt()
-	}
 	if gate.commands != nil {
 		gate.commands.SetCommandGrabs(!suspended && !gate.secure.Load())
 	}

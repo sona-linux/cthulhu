@@ -50,6 +50,21 @@ LightDM or audio, restart a reader, or create a restricted login mode.
 Native X11 grab-window regression:
 `python3 tests/native_test_session.py env CTHULHU_NATIVE_GRAB_FOREGROUND=1 go test ./internal/platform/xorg -run '^TestNativeInputOnlyGrabForeground$' -count=1`.
 
+## Speech interruption
+
+Incoming announcements queue in order. Focus, selection, state changes,
+notifications, tooltips and terminal output let earlier speech finish.
+Passive announcements also queue behind Say All. A new key press or reader
+command stops earlier speech and clears its pending announcements. Delayed
+copies of the key that started a command preserve that command's response.
+
+Screen lock, shutdown, speech configuration changes and explicit stop requests
+retain their lifecycle behavior. Existing Tentacle requests marked
+uninterruptible retain their bounded protection. The speech queue remains
+bounded against excessive output.
+See [speech queue verification](docs/testing/speech-queue.md) for automated
+checks and the listening procedure.
+
 ## Key echo
 
 The Key Echo preferences page offers three radio choices: Disable key echo,
