@@ -13,6 +13,43 @@ Cthulhu is a Linux screen reader written in Go.
 
 AI-assisted contributions are welcome. Contributors remain responsible for human review and testing before submission; see the [full policy](CONTRIBUTING.md#ai-assisted-contributions).
 
+## Login greeter settings
+
+Copy your saved active profile into the LightDM account's default Cthulhu
+settings location, without starting or replacing a reader:
+
+```sh
+cthulhu --greeter lightdm
+```
+
+Run this as your normal user. Cthulhu requests sudo authentication to run the
+copy as the `lightdm` account. It discovers that account's home directory and
+writes `.local/share/cthulhu/user-settings-go.toml` there, creating directories
+as needed. The destination belongs to that account and has mode `0600`.
+Cthulhu must be installed where the greeter account can execute it.
+LightDM's default greeter account is `lightdm`; custom greeter accounts are
+not currently supported.
+
+Use `cthulhu --greeter lightdm --config FILE` to copy from an alternative
+configuration. Your normal configuration remains unchanged. The copy contains
+one complete active profile, including speech, Braille and keyboard preferences;
+application profiles and Tentacles are not copied. Save preferences first:
+unsaved changes are not included. Repeating the command updates the installed
+settings. A missing source file selects built-in defaults, as at normal startup.
+
+Configure the LightDM GTK greeter's reader command as
+`cthulhu --no-tentacles` so it uses that account's default settings. Remove any
+explicit `--config` path from an existing reader command to use the new location.
+Changes take effect when the greeter reader next starts.
+
+The greeter account needs its own accessibility bus and working audio setup.
+Selected voices, Braille tables and custom sound assets must also be installed
+and readable by that account. The command copies settings; it does not configure
+LightDM or audio, restart a reader, or create a restricted login mode.
+
+Native X11 grab-window regression:
+`python3 tests/native_test_session.py env CTHULHU_NATIVE_GRAB_FOREGROUND=1 go test ./internal/platform/xorg -run '^TestNativeInputOnlyGrabForeground$' -count=1`.
+
 ## Key echo
 
 The Key Echo preferences page offers three radio choices: Disable key echo,

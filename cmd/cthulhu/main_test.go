@@ -90,6 +90,18 @@ func TestCheckConfig(t *testing.T) {
 	}
 }
 
+func TestUnsupportedGreeterDoesNotStartOrReplaceReader(t *testing.T) {
+	t.Setenv("DBUS_SESSION_BUS_ADDRESS", "unix:path=/nonexistent/session-bus")
+	var output bytes.Buffer
+	err := run(context.Background(), []string{"--greeter", "unsupported", "--replace"}, &output, &output)
+	if err == nil || !strings.Contains(err.Error(), "unsupported greeter") {
+		t.Fatalf("unsupported greeter error = %v", err)
+	}
+	if output.Len() != 0 {
+		t.Fatalf("unexpected output: %q", output.String())
+	}
+}
+
 func TestCheckVersionedConfig(t *testing.T) {
 	for _, test := range []struct {
 		name      string

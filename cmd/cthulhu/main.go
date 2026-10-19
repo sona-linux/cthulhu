@@ -26,6 +26,7 @@ import (
 	"log/slog"
 	"os"
 	"os/signal"
+	"os/user"
 	"syscall"
 	"time"
 
@@ -65,6 +66,8 @@ func run(ctx context.Context, arguments []string, stdout, stderr io.Writer) (res
 	replace := options.Bool("replace", false, "stop the running Cthulhu instance before starting")
 	shortReplace := options.Bool("r", false, "stop the running Cthulhu instance before starting")
 	checkConfig := options.Bool("check-config", false, "validate configuration and exit")
+	greeterStdin := options.Bool("greeter-settings-stdin", false, "receive an internal greeter settings snapshot")
+	greeter := options.String("greeter", "", "copy the saved active profile to a greeter account and exit (supported: lightdm)")
 	shortSettings := options.Bool("s", false, "open the preferences window at startup")
 	settingsFlag := options.Bool("settings", false, "open the preferences window at startup")
 	preferencesUI := options.Bool("preferences-ui", false, "run the internal preferences helper (private pipe protocol)")
@@ -102,7 +105,7 @@ func run(ctx context.Context, arguments []string, stdout, stderr io.Writer) (res
 		options.VisitAll(func(option *flag.Flag) {
 			switch option.Name {
 			case "preferences-ui", "notification-list-ui", "speech-history-ui", "shortcut-list-ui",
-				"clipboard-read", "clipboard-watch", "ocr-capture", "ocr-confirm", "tentacle-guardian":
+				"clipboard-read", "clipboard-watch", "ocr-capture", "ocr-confirm", "tentacle-guardian", "greeter-settings-stdin":
 				return
 			}
 			visibleOptions.Var(option.Value, option.Name, option.Usage)
@@ -155,6 +158,20 @@ func run(ctx context.Context, arguments []string, stdout, stderr io.Writer) (res
 	if *ocrCapture {
 		return ocrcapture.Run(ctx, os.Stdin, stdout)
 	}
+	var greeterAccount *user.User
+	if *greeterStdin && (*greeter == "" || *configPath != "") {
+		return errors.New("--greeter-settings-stdin requires --greeter and cannot be combined with --config")
+	}
+	if *greeter != "" {
+		var err error
+		greeterAccount, err = greeter_account(*greeter)
+		if err != nil {
+			return err
+		}
+		if os.Geteuid() == 0 && *configPath == "" {
+			return errors.New("run --greeter as your normal user; it requests sudo authentication when needed (root must supply --config FILE)")
+		}
+	}
 	logger := slog.New(slog.DiscardHandler)
 	if *debugFile != "" {
 		fileWriter, err := logging.OpenFile(*debugFile, nil)
@@ -177,7 +194,13 @@ func run(ctx context.Context, arguments []string, stdout, stderr io.Writer) (res
 		"build", version.RuntimeIdentity(), "atspi_version", atspi.Version(),
 		"session_type", os.Getenv("XDG_SESSION_TYPE"), "session_desktop", os.Getenv("XDG_SESSION_DESKTOP"),
 		"x11_display_available", os.Getenv("DISPLAY") != "", "wayland_display_available", os.Getenv("WAYLAND_DISPLAY") != "")
-	settings, err := config.Load(*configPath)
+	var settings config.Settings
+	var err error
+	if *greeterStdin {
+		settings, err = config.ReadGreeterSettings(os.Stdin)
+	} else {
+		settings, err = config.Load(*configPath)
+	}
 	if err != nil {
 		logger.Error("load configuration", "error", err)
 		return err
@@ -191,6 +214,9 @@ func run(ctx context.Context, arguments []string, stdout, stderr io.Writer) (res
 			fmt.Fprintln(stdout, "Configuration file not found; built-in defaults are valid.")
 		}
 		return nil
+	}
+	if greeterAccount != nil {
+		return copy_greeter_settings(ctx, settings, greeterAccount, stdout, stderr)
 	}
 	if *replace || *shortReplace {
 		if err := replaceRunning(ctx); err != nil {

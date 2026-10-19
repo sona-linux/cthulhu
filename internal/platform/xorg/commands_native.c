@@ -80,6 +80,73 @@ static unsigned char *cthulhu_window_property(
     }
     return data;
 }
+
+static unsigned long cthulhu_single_window_property(Display *display, Window window,
+                                                   Atom property, Atom expectedType) {
+    Atom type = None;
+    int format = 0;
+    unsigned long items = 0, value = 0;
+    unsigned char *data = cthulhu_window_property(display, window, property, &type, &format, &items);
+    if (data != NULL && type == expectedType && format == 32 && items == 1)
+        value = ((unsigned long *)data)[0];
+    if (data != NULL) XFree(data);
+    return value;
+}
+
+// A minimal window manager can focus GTK's input-only keyboard grab window
+// when a combo popup appears. Resolve only a mapped transient popup in that
+// grab's explicit window group, with matching process metadata throughout.
+// The caller holds the X11 error guard; disappearing windows fail closed.
+static Window cthulhu_input_grab_owner(Display *display, Window focus) {
+    Window root = DefaultRootWindow(display);
+    XWindowAttributes attributes;
+    if (focus == None || focus == PointerRoot || focus == root ||
+        !XGetWindowAttributes(display, focus, &attributes) ||
+        attributes.class != InputOnly || !attributes.override_redirect ||
+        attributes.map_state != IsViewable)
+        return focus;
+
+    Atom leaderAtom = XInternAtom(display, "WM_CLIENT_LEADER", False);
+    Atom pidAtom = XInternAtom(display, "_NET_WM_PID", False);
+    Atom typeAtom = XInternAtom(display, "_NET_WM_WINDOW_TYPE", False);
+    Window leader = cthulhu_single_window_property(display, focus, leaderAtom, XA_WINDOW);
+    unsigned long pid = cthulhu_single_window_property(display, focus, pidAtom, XA_CARDINAL);
+    if (leader == None || pid == 0) return focus;
+
+    Window treeRoot, parent, *children = NULL;
+    unsigned int count = 0;
+    if (!XQueryTree(display, root, &treeRoot, &parent, &children, &count)) return focus;
+    Window result = focus;
+    if (count <= 256) {
+        Atom comboType = XInternAtom(display, "_NET_WM_WINDOW_TYPE_COMBO", False);
+        Atom popupType = XInternAtom(display, "_NET_WM_WINDOW_TYPE_POPUP_MENU", False);
+        Atom dropdownType = XInternAtom(display, "_NET_WM_WINDOW_TYPE_DROPDOWN_MENU", False);
+        // XQueryTree returns stacking order, bottom to top.
+        for (unsigned int index = count; index > 0; index--) {
+            Window candidate = children[index - 1], owner = None;
+            if (candidate == focus || !XGetWindowAttributes(display, candidate, &attributes) ||
+                attributes.class != InputOutput || !attributes.override_redirect ||
+                attributes.map_state != IsViewable)
+                continue;
+            Atom type = cthulhu_single_window_property(display, candidate, typeAtom, XA_ATOM);
+            if (type != comboType && type != popupType && type != dropdownType) continue;
+            if (cthulhu_single_window_property(display, candidate, leaderAtom, XA_WINDOW) != leader ||
+                cthulhu_single_window_property(display, candidate, pidAtom, XA_CARDINAL) != pid ||
+                !XGetTransientForHint(display, candidate, &owner) || owner == None ||
+                owner == root || owner == candidate ||
+                !XGetWindowAttributes(display, owner, &attributes) ||
+                attributes.class != InputOutput || attributes.override_redirect ||
+                attributes.map_state != IsViewable ||
+                cthulhu_single_window_property(display, owner, leaderAtom, XA_WINDOW) != leader ||
+                cthulhu_single_window_property(display, owner, pidAtom, XA_CARDINAL) != pid)
+                continue;
+            result = owner;
+            break;
+        }
+    }
+    if (children != NULL) XFree(children);
+    return result;
+}
 // Follow the mapped child under the pointer. The client PID is usually on a
 // descendant of the window-manager frame; keep the first PID found on that path.
 PointerPosition cthulhu_read_pointer(Display *display) {
@@ -124,7 +191,7 @@ Foreground read_foreground(Display *display) {
         result.known=1; window=((Window *)data)[0];
     } else {
         // Non-EWMH X11 sessions (including the native fixture): resolve
-        // input focus to its client ancestor. Keyboard grabs do not change it.
+        // input focus to its client ancestor and resolve input-only popup grabs.
         int revert; XGetInputFocus(display,&window,&revert);
         result.known=1;
         for (int depth=0; window!=None && window!=PointerRoot && window!=root && depth<64; depth++) {
@@ -139,6 +206,7 @@ Foreground read_foreground(Display *display) {
             if (parent==root || parent==None) break;
             window=parent;
         }
+        window=cthulhu_input_grab_owner(display,window);
     }
     if (data) XFree(data);
     if (window!=None && window!=PointerRoot && window!=root) {
