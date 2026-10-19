@@ -8,6 +8,46 @@ static gchar *cthulhu_capture_text(AtspiAccessible *source, gchar **beforeCaret,
 static void cthulhu_capture_document_metrics(AtspiAccessible *source, cthulhu_snapshot *snapshot);
 static gchar *cthulhu_table_cell_label(AtspiAccessible *source, guint depth, guint *remaining);
 
+// Some native entries leave Name empty and expose their label only through
+// LABELLED_BY. Follow explicit relationships, never nearby text or field values.
+static gchar *cthulhu_text_control_label(AtspiAccessible *source) {
+    GArray *relations = atspi_accessible_get_relation_set(source, NULL);
+    if (relations == NULL) return NULL;
+    GString *result = g_string_new("");
+    guint remaining = 16;
+    for (guint i = 0; i < relations->len && remaining > 0; i++) {
+        AtspiRelation *relation = g_array_index(relations, AtspiRelation *, i);
+        if (atspi_relation_get_relation_type(relation) != ATSPI_RELATION_LABELLED_BY) continue;
+        gint targets = atspi_relation_get_n_targets(relation);
+        for (gint j = 0; j < targets && remaining > 0; j++, remaining--) {
+            AtspiAccessible *label = atspi_relation_get_target(relation, j);
+            if (label == NULL) continue;
+            gchar *name = atspi_accessible_get_name(label, NULL);
+            if ((name == NULL || *name == '\0') &&
+                atspi_accessible_get_role(label, NULL) == ATSPI_ROLE_LABEL) {
+                AtspiText *text = atspi_accessible_get_text(label);
+                if (text != NULL) {
+                    gint count = atspi_text_get_character_count(text, NULL);
+                    g_free(name);
+                    name = count > 0 ? atspi_text_get_text(text, 0, MIN(count, 1024), NULL) : NULL;
+                    g_object_unref(text);
+                }
+            }
+            if (name != NULL && *g_strstrip(name) != '\0' &&
+                result->len + strlen(name) + 1 <= 4096) {
+                if (result->len > 0) g_string_append_c(result, ' ');
+                g_string_append(result, name);
+            }
+            g_free(name);
+            g_object_unref(label);
+        }
+    }
+    for (guint i = 0; i < relations->len; i++)
+        g_object_unref(g_array_index(relations, AtspiRelation *, i));
+    g_array_unref(relations);
+    return g_string_free(result, FALSE);
+}
+
 // Collect only the selected row. Walking an entire table on every arrow key
 // would block input in large application tables.
 gchar *cthulhu_table_context(AtspiAccessible *source, gint *rows, gint *columns,
@@ -389,6 +429,12 @@ cthulhu_snapshot cthulhu_capture_snapshot(AtspiAccessible *source, gboolean capt
         g_error_free(error);
         error = NULL;
     }
+    if (!snapshot.defunct && (snapshot.name == NULL || *snapshot.name == '\0') &&
+        (g_strcmp0(snapshot.role, "text") == 0 || g_strcmp0(snapshot.role, "entry") == 0 ||
+         g_strcmp0(snapshot.role, "password text") == 0)) {
+        g_free(snapshot.name);
+        snapshot.name = cthulhu_text_control_label(source);
+    }
     cthulhu_capture_menu_checkability(source, &snapshot);
     if (!snapshot.defunct && (g_strcmp0(snapshot.role, "list") == 0 ||
         g_strcmp0(snapshot.role, "list box") == 0)) {
@@ -556,7 +602,7 @@ static gchar *cthulhu_capture_text(AtspiAccessible *source, gchar **beforeCaret,
         g_object_unref(text);
         return NULL;
     }
-    AtspiTextRange *range = atspi_text_get_string_at_offset(
+    AtspiTextRange *range = cthulhu_text_get_string_at_offset(
         text, caretOffset, ATSPI_TEXT_GRANULARITY_LINE, &error);
     // AXText.get_line_at_offset retries Chromium's invalid end-of-text
     // range. A valid empty range is a real blank line and must stay empty.
@@ -568,7 +614,7 @@ static gchar *cthulhu_capture_text(AtspiAccessible *source, gchar **beforeCaret,
         }
         if (retry) {
             g_boxed_free(atspi_text_range_get_type(), range);
-            range = atspi_text_get_string_at_offset(
+            range = cthulhu_text_get_string_at_offset(
                 text, caretOffset - 1, ATSPI_TEXT_GRANULARITY_LINE, &error);
         }
     }
@@ -836,7 +882,7 @@ gchar *cthulhu_capture_caret_unit(AtspiAccessible *source, AtspiTextGranularity 
         g_object_unref(text);
         return NULL;
     }
-    AtspiTextRange *range = atspi_text_get_string_at_offset(
+    AtspiTextRange *range = cthulhu_text_get_string_at_offset(
         text, caretOffset, unit, &error);
     g_object_unref(text);
     if (error != NULL) {

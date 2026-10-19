@@ -62,4 +62,33 @@ func TestNativeBrowserLogicalLines(t *testing.T) {
 			t.Fatalf("preserved %s line = %+v, %v", test.name, line, err)
 		}
 	}
+	for _, name := range []string{"Truncated preview…", "猫🐈…", "…"} {
+		ref := findNamedReference(t, tree, name)
+		if !ref.Valid() {
+			t.Fatalf("ellipsis object %q missing", name)
+		}
+		offset := len([]rune(name)) - 1
+		for _, unit := range []DocumentCaretUnit{DocumentCaretLine, DocumentCaretBrailleLine, DocumentCaretLineRemainder} {
+			line, err := adapter.ReadDocumentCaret(ctx, ref, offset, unit)
+			if err != nil || line.End != offset+1 || !strings.HasSuffix(line.Text, "…") {
+				t.Fatalf("ellipsis %q unit %d = %+v, %v", name, unit, line, err)
+			}
+		}
+		if err := adapter.SetDocumentCaretPosition(ctx, ref, focus, offset); err != nil {
+			t.Fatalf("place caret on ellipsis: %v", err)
+		}
+		// Drain the actual native caret event, exercising snapshot text,
+		// character/word capture and logical-line repair before proceeding.
+		for {
+			select {
+			case event := <-adapter.Events():
+				if event.Type == CaretEvent && strings.HasSuffix(event.Source.BrailleLine, "…") {
+					goto caretCaptured
+				}
+			case <-ctx.Done():
+				t.Fatal("ellipsis caret event missing: ", ctx.Err())
+			}
+		}
+	caretCaptured:
+	}
 }

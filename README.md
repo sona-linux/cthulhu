@@ -227,6 +227,14 @@ Stale native placement gets one refresh and retry at the same target and offset.
 Braille routing also recognizes the temporary caret produced by clearing a
 selection, so it cannot reset the routed reading position.
 
+Reading a final ellipsis avoids the provider's native line-boundary request:
+Chromium can calculate a boundary past truncated text and abort the browser.
+At that character, Cthulhu reads a bounded logical line using explicit line
+breaks; visual wrapping may be combined. Ordinary line, character and word
+navigation retain their existing boundaries. The regression checks are
+`go test ./internal/atspi -run TestTextBoundaryAvoidsProviderEllipsisAbort`
+and `CTHULHU_NATIVE_BROWSER_TESTS=lines python3 tests/native_browser.py`.
+
 Browse-mode arrows and Read All include text inside embedded editors. Reading
 continues through the editor's paragraphs before reaching the following page
 content.

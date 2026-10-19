@@ -101,6 +101,8 @@ void cthulhu_capture_set_position(AtspiAccessible *source, GHashTable *attribute
 gboolean cthulhu_has_set_position(const gchar *role);
 gchar *cthulhu_live_content(AtspiAccessible *source);
 gchar *cthulhu_capture_caret_unit(AtspiAccessible *source, AtspiTextGranularity unit);
+AtspiTextRange *cthulhu_text_get_string_at_offset(AtspiText *text, gint offset,
+                                                AtspiTextGranularity unit, GError **error);
 guint start_foreground_timer(gpointer data);
 const gchar *cthulhu_event_type(AtspiEvent *event);
 gint cthulhu_event_detail1(AtspiEvent *event);

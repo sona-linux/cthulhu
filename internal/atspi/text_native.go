@@ -19,7 +19,7 @@ package atspi
 
 /*
 #cgo pkg-config: atspi-2
-#include <atspi/atspi.h>
+#include "adapter_native.h"
 #include <string.h>
 // Bound the Go copy even when an application returns an oversized line.
 static int review_text_length(const gchar *text, int limit) {
@@ -176,7 +176,7 @@ func (source nativeReviewText) line(ctx context.Context, offset int) (TextRange,
 		return TextRange{}, err
 	}
 	var nativeErr *C.GError
-	line := C.atspi_text_get_string_at_offset(source.text, C.gint(offset), C.ATSPI_TEXT_GRANULARITY_LINE, &nativeErr)
+	line := C.cthulhu_text_get_string_at_offset(source.text, C.gint(offset), C.ATSPI_TEXT_GRANULARITY_LINE, &nativeErr)
 	if line != nil {
 		defer C.g_boxed_free(C.atspi_text_range_get_type(), C.gpointer(line))
 	}

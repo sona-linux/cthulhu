@@ -160,7 +160,7 @@ func nativePointText(ctx context.Context, source, window *C.AtspiAccessible, x, 
 	}
 	read := func(granularity C.AtspiTextGranularity) (string, int) {
 		var err *C.GError
-		value := C.atspi_text_get_string_at_offset(text, offset, granularity, &err)
+		value := C.cthulhu_text_get_string_at_offset(text, offset, granularity, &err)
 		if err != nil {
 			C.g_error_free(err)
 		}
