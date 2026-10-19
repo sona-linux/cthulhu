@@ -315,6 +315,15 @@ func TestBrowseBrailleUsesVirtualOffsetAndAncestorIndicators(t *testing.T) {
 	}
 }
 
+func TestBrowseBrailleNamedLinkUsesLabelCursorWithoutNativeRoutes(t *testing.T) {
+	result := review.Result{DocumentPosition: review.DocumentPosition{Offset: 4,
+		Snapshot: atspi.Snapshot{Role: "link", ExplicitName: true, Name: "É猫 Info", CharacterCount: 1}}}
+	frame := brailleDocumentFrame(result, config.DefaultSettings().Braille)
+	if !strings.HasPrefix(frame.Text, "É猫 Info") || frame.Cursor != 4 || len(frame.Routes) != 0 {
+		t.Fatalf("named link lost label cursor or exposed synthetic native routes: %+v", frame)
+	}
+}
+
 func TestBrowseBrailleFragmentLineKeepsNativeCursor(t *testing.T) {
 	first := atspi.NewSnapshot("/first", "", "static", "", "")
 	first.BusName = ":1.999"

@@ -65,11 +65,13 @@ type DocumentCaretMove struct {
 	TableRowHeader, TableColumnHeader string
 
 	Moved bool
-	// Native text range used for this move, in Unicode character offsets.
+	// Text range used for this move, in Unicode character offsets. Named
+	// links use accessible-label offsets rather than native text offsets.
 	Start, End int
 }
 
-// MoveCaret advances the independent browse position using AT-SPI text units.
+// MoveCaret advances the independent browse position using AT-SPI text units
+// or accessible-label units for explicitly named links.
 // It does not depend on Chromium's retained native caret. A stale captured
 // document is reported to the worker for one bounded refresh.
 func (cursor *DocumentCursor) MoveCaret(ctx context.Context, reader DocumentCaretReader, command DocumentCaretCommand) (DocumentCaretMove, error) {

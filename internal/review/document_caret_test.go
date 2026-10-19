@@ -10,6 +10,7 @@ import (
 	"errors"
 	"fmt"
 	"testing"
+	"time"
 	"unicode"
 	"unicode/utf8"
 
@@ -258,6 +259,10 @@ func TestDocumentCaretExplicitLinkPreservesNameInsteadOfBadge(t *testing.T) {
 		path, text string
 	}{
 		{CaretNextLine, "/card", ""},
+		{CaretNextCharacter, "/card", "x"},
+		{CaretPreviousCharacter, "/card", "E"},
+		{CaretNextWord, "/card", "Example "},
+		{CaretNextWord, "/card", "Game "},
 		{CaretNextLine, "/ordinary_text", "Ordinary link"},
 		{CaretNextCharacter, "/ordinary_text", "r"},
 		{CaretPreviousLine, "/card", ""},
@@ -270,6 +275,73 @@ func TestDocumentCaretExplicitLinkPreservesNameInsteadOfBadge(t *testing.T) {
 		if step.path == "/card" && move.Position.Snapshot.Name != "Example Game 2 copies" {
 			t.Fatalf("lost card label: %+v", move.Position.Snapshot)
 		}
+	}
+}
+
+func TestDocumentCaretNamedLinkCharacterBoundaries(t *testing.T) {
+	for _, nativeText := range []string{"", "2", "\ufffc"} {
+		t.Run(fmt.Sprintf("native=%q", nativeText), func(t *testing.T) {
+			reader := caretTextReader{webID("/text"): nativeText, webID("/next"): "."}
+			cursor := newCaretTextCursor(t, reader)
+			ctx := context.Background()
+			ref, err := cursor.tree.Reference(webID("/text"))
+			if err != nil {
+				t.Fatal(err)
+			}
+			snapshot, err := cursor.tree.Resolve(ref)
+			if err != nil {
+				t.Fatal(err)
+			}
+			snapshot.Role, snapshot.Name, snapshot.ExplicitName = "link", "É猫 Info", true
+			if err := cursor.tree.Replace(webID("/doc"), []atspi.TreeNode{
+				{Snapshot: atspi.Snapshot{BusName: webID("/doc").BusName, Path: "/doc", Role: "document web"}, Children: []atspi.ObjectID{webID("/text"), webID("/next")}},
+				{Snapshot: snapshot},
+				{Snapshot: atspi.Snapshot{BusName: webID("/next").BusName, Path: "/next", Role: "static", CharacterCount: 1}},
+			}); err != nil {
+				t.Fatal(err)
+			}
+			if _, err := cursor.SyncFocus(ctx, webID("/text")); err != nil {
+				t.Fatal(err)
+			}
+			for _, step := range []struct {
+				command DocumentCaretCommand
+				text    string
+				offset  int
+			}{
+				{CaretNextCharacter, "猫", 1},
+				{CaretPreviousCharacter, "É", 0},
+				{CaretNextCharacter, "猫", 1},
+				{CaretNextCharacter, " ", 2},
+				{CaretNextCharacter, "I", 3},
+				{CaretNextCharacter, "n", 4},
+				{CaretNextCharacter, "f", 5},
+				{CaretNextCharacter, "o", 6},
+				{CaretNextCharacter, ".", 0},
+				{CaretPreviousCharacter, "o", 6},
+				{CaretPreviousWord, "Info", 3},
+				{CaretPreviousWord, "É猫 ", 0},
+				{CaretLineEnd, "o", 6},
+				{CaretLineStart, "É", 0},
+			} {
+				move, err := cursor.MoveCaret(ctx, reader, step.command)
+				if err != nil || !move.Moved || move.Text != step.text || move.Position.Offset != step.offset {
+					t.Fatalf("%v: %+v, %v; want %q at %d", step.command, move, err, step.text, step.offset)
+				}
+			}
+			navigator := &boundaryNavigator{fakeCapturer: &fakeCapturer{}, caretTextReader: reader}
+			worker, err := NewWorker(navigator, time.Second)
+			if err != nil {
+				t.Fatal(err)
+			}
+			worker.SyncFocus(webID("/text"))
+			for index, want := range []string{"猫", " "} {
+				result, _ := worker.moveDocumentCaret(ctx, cursor, CaretNextCharacter, 0)
+				if result.Err != nil || result.CaretErr != nil || result.DocumentCaretText != want ||
+					result.DocumentPosition.Offset != index+1 || navigator.offset != 0 || navigator.position != result.DocumentPosition.Object {
+					t.Fatalf("label offset changed native anchor or lost review progress: %+v; native offset=%d", result, navigator.offset)
+				}
+			}
+		})
 	}
 }
 

@@ -32,7 +32,7 @@ func moveCaretText(ctx context.Context, reader DocumentCaretReader, doc atspi.Do
 	} else if backwards {
 		position--
 		if position >= 0 {
-			offset = doc.Nodes[indices[position]].Snapshot.CharacterCount - 1
+			offset = caret_text_count(doc.Nodes[indices[position]].Snapshot) - 1
 		}
 	} else if place.origin == StructuralNavigation {
 		// Structural jumps speak the first descendant at offset zero.
@@ -43,7 +43,8 @@ func moveCaretText(ctx context.Context, reader DocumentCaretReader, doc atspi.Do
 			return DocumentCaretMove{}, err
 		}
 		node := doc.Nodes[indices[position]]
-		if node.Snapshot.CharacterCount == 0 || wholeCaretNode(node.Snapshot) {
+		count := caret_text_count(node.Snapshot)
+		if count == 0 || wholeCaretNode(node.Snapshot) && named_link_label(node.Snapshot) == "" {
 			if node.Reference != place.object {
 				place.object, place.offset, place.origin = node.Reference, 0, CaretNavigation
 				return DocumentCaretMove{Position: documentPosition(doc, *place), Moved: true}, nil
@@ -51,12 +52,12 @@ func moveCaretText(ctx context.Context, reader DocumentCaretReader, doc atspi.Do
 			position += step
 			offset = 0
 			if backwards && position >= 0 {
-				offset = doc.Nodes[indices[position]].Snapshot.CharacterCount - 1
+				offset = caret_text_count(doc.Nodes[indices[position]].Snapshot) - 1
 			}
 			continue
 		}
-		if offset >= 0 && offset < node.Snapshot.CharacterCount {
-			character, err := reader.ReadDocumentCaret(ctx, node.Reference, offset, atspi.DocumentCaretCharacter)
+		if offset >= 0 && offset < count {
+			character, err := read_caret_text(ctx, reader, node, offset, atspi.DocumentCaretCharacter)
 			if err != nil && !errors.Is(err, atspi.ErrNoDocumentCaret) {
 				return DocumentCaretMove{}, err
 			}
@@ -70,7 +71,7 @@ func moveCaretText(ctx context.Context, reader DocumentCaretReader, doc atspi.Do
 					place.object, place.offset, place.origin = node.Reference, character.Start, CaretNavigation
 					return DocumentCaretMove{Position: documentPosition(doc, *place), Text: character.Text, Misspelled: character.Misspelled, Moved: true, Start: character.Start, End: character.End}, nil
 				}
-				word, err := reader.ReadDocumentCaret(ctx, node.Reference, offset, atspi.DocumentCaretWord)
+				word, err := read_caret_text(ctx, reader, node, offset, atspi.DocumentCaretWord)
 				if err != nil {
 					return DocumentCaretMove{}, err
 				}
@@ -89,7 +90,7 @@ func moveCaretText(ctx context.Context, reader DocumentCaretReader, doc atspi.Do
 					nextOffset = word.End
 					// WORD ranges may contain a trailing delimiter. Query its
 					// actual character; spoken word text can be normalized.
-					last, err := reader.ReadDocumentCaret(ctx, node.Reference, word.End-1, atspi.DocumentCaretCharacter)
+					last, err := read_caret_text(ctx, reader, node, word.End-1, atspi.DocumentCaretCharacter)
 					if err != nil {
 						return DocumentCaretMove{}, err
 					}
@@ -105,7 +106,7 @@ func moveCaretText(ctx context.Context, reader DocumentCaretReader, doc atspi.Do
 		position += step
 		offset = 0
 		if backwards && position >= 0 {
-			offset = doc.Nodes[indices[position]].Snapshot.CharacterCount - 1
+			offset = caret_text_count(doc.Nodes[indices[position]].Snapshot) - 1
 		}
 	}
 	return DocumentCaretMove{Position: documentPosition(doc, *place)}, nil

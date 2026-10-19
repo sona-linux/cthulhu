@@ -215,6 +215,11 @@ surviving noninteractive container. Ambiguous children, editable controls and
 replaced parents do not inherit the old offset. Removing a native focus anchor
 does not reset a still-valid virtual reading position elsewhere in that document.
 
+Explicitly named links retain their complete accessible label when reading by
+line. Left/Right, Ctrl+Left/Right, and Home/End review that label by character,
+word, or boundary, including links with no native text or only a numeric badge.
+The label's review position remains separate from the browser's text caret.
+
 Enter activates the current link or clickable, including explicitly named custom
 controls and clickable ancestors of ordinary text. Activation itself is silent
 whether it succeeds or fails; the page's own focus changes and live regions still

@@ -332,7 +332,13 @@ func (worker *Worker) placeDocumentCaret(ctx context.Context, result Result) Res
 	}
 	deadline, cancel := context.WithTimeout(ctx, worker.captureTimeout)
 	defer cancel()
-	result.CaretErr = navigator.SetDocumentCaretPosition(deadline, result.DocumentPosition.Object, result.DocumentFocus, result.DocumentPosition.Offset)
+	nativeOffset := result.DocumentPosition.Offset
+	if named_link_label(result.DocumentPosition.Snapshot) != "" {
+		// The label's review offset has no relationship to the native badge
+		// or embedded-object text. Place only the link's native anchor.
+		nativeOffset = 0
+	}
+	result.CaretErr = navigator.SetDocumentCaretPosition(deadline, result.DocumentPosition.Object, result.DocumentFocus, nativeOffset)
 	return result
 }
 

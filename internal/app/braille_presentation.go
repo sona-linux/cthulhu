@@ -21,6 +21,10 @@ func brailleDocumentFrame(result review.Result, options config.BrailleOptions, c
 	if line == nil && assembled == nil || snapshot.Role == "password text" {
 		frame := brailleFocusFrameWithOptions(snapshot, options, configured...)
 		frame.Routes = nil
+		if snapshot.Role == "link" && snapshot.ExplicitName && strings.TrimSpace(snapshot.Name) != "" && !snapshot.Editable {
+			// Accessible-label review has no native text route.
+			frame.Cursor = min(result.DocumentPosition.Offset, utf8.RuneCountInString(strings.TrimSpace(snapshot.Name)))
+		}
 		textLength := utf8.RuneCountInString(snapshot.Name)
 		if textLength == 0 {
 			textLength = utf8.RuneCountInString(snapshot.Text)

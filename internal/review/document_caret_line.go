@@ -50,6 +50,18 @@ func move_caret_object_line(ctx context.Context, reader DocumentCaretReader, doc
 			return DocumentCaretMove{Position: documentPosition(doc, *place)}, nil
 		}
 		node := doc.Nodes[indices[position]]
+		if named_link_label(node.Snapshot) != "" && (command == CaretLineStart || command == CaretLineEnd) {
+			offset = 0
+			if command == CaretLineEnd {
+				offset = caret_text_count(node.Snapshot) - 1
+			}
+			character, err := read_caret_text(ctx, reader, node, offset, atspi.DocumentCaretCharacter)
+			if err != nil {
+				return DocumentCaretMove{}, err
+			}
+			place.object, place.offset, place.origin = node.Reference, offset, CaretNavigation
+			return DocumentCaretMove{Position: documentPosition(doc, *place), Text: character.Text, Moved: true, Start: character.Start, End: character.End}, nil
+		}
 		if node.Snapshot.CharacterCount == 0 || wholeCaretNode(node.Snapshot) {
 			if (command == CaretNextLine || command == CaretPreviousLine) && node.Reference == place.object {
 				if backwards {
