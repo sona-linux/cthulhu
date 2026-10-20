@@ -107,6 +107,7 @@ const (
 	Preferences                     Command = "preferences"
 	ApplicationPreferences          Command = "application-preferences"
 	ChooseApplicationPreferences    Command = "choose-application-preferences"
+	PresentCellFormula              Command = "present-cell-formula"
 	WhereAmI                        Command = "where-am-i"
 	PresentCharacterAttributes      Command = "present-character-attributes"
 	PresentLastNotification         Command = "present-last-notification"
@@ -228,6 +229,7 @@ func DefaultCommandBindings(layout KeyboardLayout) CommandBindings {
 		bindings[CommandChord{Symbol: 'o', CthulhuModifier: true}] = OCRWindow
 		bindings[CommandChord{Symbol: 0xffab}] = ReadAll // KP_Add
 		bindings[CommandChord{Symbol: keypadEnterKeySymbol}] = WhereAmI
+		bindings[CommandChord{Symbol: '=', CthulhuModifier: true}] = PresentCellFormula
 		bindings[CommandChord{Symbol: 0xff95, CthulhuModifier: true}] = ReviewWindowStart
 		bindings[CommandChord{Symbol: 0xff9a, CthulhuModifier: true}] = ReviewWindowEnd
 		bindings[CommandChord{Symbol: 0xff96, CthulhuModifier: true}] = ReviewWordAbove

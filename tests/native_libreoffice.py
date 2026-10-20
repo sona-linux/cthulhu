@@ -100,7 +100,37 @@ def run_inside():
             application.wait(timeout=5)
 
 
+def select_disjoint():
+    """Mutate only the disposable fixture, without walking sheet cells."""
+    if os.environ.get("CTHULHU_NATIVE_LIBREOFFICE") != "1":
+        raise RuntimeError("Selection helper requires the private Calc harness")
+    import gi
+    gi.require_version("Atspi", "2.0")
+    from gi.repository import Atspi
+
+    pending = [Atspi.get_desktop(0)]
+    remaining = 2500
+    while pending and remaining:
+        node = pending.pop()
+        remaining -= 1
+        if node.get_role_name() == "table":
+            if node.get_name() == "Sheet Second":
+                node.clear_selection()
+                node.select_child(0)
+                node.select_child(2)
+                return
+            continue
+        for index in range(min(node.get_child_count(), 200)):
+            child = node.get_child_at_index(index)
+            if child is not None:
+                pending.append(child)
+    raise RuntimeError("Disposable selection fixture missing")
+
+
 def main():
+    if sys.argv[1:] == ["--select-disjoint"]:
+        select_disjoint()
+        return
     if sys.argv[1:] == ["--inside"]:
         run_inside()
         return

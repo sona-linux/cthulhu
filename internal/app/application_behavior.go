@@ -16,12 +16,15 @@ type applicationEventResult struct {
 // prepareApplicationEvent runs after security/foreground checks and before
 // generic focus and text filters. Application policy receives copied semantics;
 // the reader retains ownership, review, cancellation, and output services.
-// The first handler is stateless: document-specific state can be owned here
-// when a concrete feature needs it, rather than hidden in native callbacks.
+// Application-specific state stays on the event loop with an explicit focus
+// lifetime, rather than hidden in native callbacks.
 func (handler *accessibilityEventHandler) prepareApplicationEvent(event atspi.Event) (atspi.Event, bool) {
 	result := applicationEventResult{event: event}
 	if atspi.IsLibreOfficeProcess(event.Source.ApplicationProcess) {
 		result = prepareLibreOfficeEvent(event, handler.state.current, handler.state.owner)
+	}
+	if !result.suppress || event.Type == atspi.SelectionChangedEvent {
+		handler.handleLibreOfficeSelection(result.event)
 	}
 	if result.adoptFocus {
 		if handler.focusGate.Suspended() {

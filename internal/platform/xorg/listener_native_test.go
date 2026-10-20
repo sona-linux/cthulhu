@@ -705,7 +705,7 @@ func TestNativeDispatchBeforeRelease(t *testing.T) {
 				{[]string{"Insert", "a"}, input.ToggleDocumentMode},
 			}
 			if layout == input.DesktopKeyboardLayout {
-				cases = append(cases, bindingCase{[]string{"KP_Add"}, input.ReadAll})
+				cases = append(cases, bindingCase{[]string{"KP_Add"}, input.ReadAll}, bindingCase{[]string{"Insert", "equal"}, input.PresentCellFormula})
 				cases = append(cases, bindingCase{[]string{"KP_Enter"}, input.WhereAmI}, bindingCase{[]string{"KP_Up"}, input.ReviewCurrentLine})
 				cases = append(cases,
 					bindingCase{[]string{"KP_Down"}, input.ReviewCurrentCharacter},

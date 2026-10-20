@@ -115,6 +115,25 @@ func TestLaptopBindingRoutesWhereAmI(t *testing.T) {
 	}
 }
 
+func TestCellFormulaBindingAndLaptopOverride(t *testing.T) {
+	chord := CommandChord{Symbol: '=', CthulhuModifier: true}
+	if got := DefaultCommandBindings(DesktopKeyboardLayout)[chord]; got != PresentCellFormula {
+		t.Fatalf("desktop formula binding = %q", got)
+	}
+	if got := DefaultCommandBindings(LaptopKeyboardLayout)[chord]; got != "" {
+		t.Fatalf("laptop formula should be unbound by default: %q", got)
+	}
+	overrides := []BindingOverride{{Layout: LaptopKeyboardLayout, Scope: "global",
+		Command: PresentCellFormula, Keys: []string{"Cthulhu+="}}}
+	if err := ValidateBindingOverrides(overrides); err != nil {
+		t.Fatal(err)
+	}
+	bindings, err := ResolveCommandBindings(LaptopKeyboardLayout, false, overrides)
+	if err != nil || bindings[chord] != PresentCellFormula {
+		t.Fatalf("laptop formula override = %q, %v", bindings[chord], err)
+	}
+}
+
 func TestCharacterAttributesShortcutInBothLayouts(t *testing.T) {
 	for _, layout := range []KeyboardLayout{DesktopKeyboardLayout, LaptopKeyboardLayout} {
 		bindings := DefaultCommandBindings(layout)

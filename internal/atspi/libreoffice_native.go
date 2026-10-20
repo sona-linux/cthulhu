@@ -11,15 +11,31 @@ import "C"
 
 import "unsafe"
 
-// libreOfficeFocusTarget resolves only a Calc editor's direct text children.
-// F2 focuses its temporary panel; the paragraph can appear later, on typing.
+// libreOfficeFocusTarget resolves a Calc editor's direct text children and
+// preserves the sheet source for selection events. F2 focuses its temporary
+// panel; the paragraph can appear later, on typing.
 // The callback owns and releases the returned reference. No sheet is walked.
 func (adapter *Adapter) libreOfficeFocusTarget(event *C.AtspiEvent, eventType string) *C.AtspiAccessible {
-	if eventType != FocusEvent && eventType != FocusedStateEvent ||
+	if eventType != FocusEvent && eventType != FocusedStateEvent && eventType != SelectionChangedEvent ||
 		!IsLibreOfficeProcess(adapter.applicationProcess(event.source)) {
 		return nil
 	}
 	role := C.atspi_accessible_get_role(event.source, nil)
+	if eventType == SelectionChangedEvent {
+		// Keep the sheet as the selection source. Its first selected cell
+		// is not necessarily the active cell (and can be far offscreen).
+		if role == C.ATSPI_ROLE_TABLE {
+			parent := C.atspi_accessible_get_parent(event.source, nil)
+			if parent != nil {
+				spreadsheet := C.atspi_accessible_get_role(parent, nil) == C.ATSPI_ROLE_DOCUMENT_SPREADSHEET
+				C.g_object_unref(C.gpointer(parent))
+				if spreadsheet {
+					return (*C.AtspiAccessible)(C.g_object_ref(C.gpointer(event.source)))
+				}
+			}
+		}
+		return nil
+	}
 	if role == C.ATSPI_ROLE_TABLE {
 		parent := C.atspi_accessible_get_parent(event.source, nil)
 		if parent != nil {
@@ -120,6 +136,9 @@ func captureLibreOfficeContext(source *C.AtspiAccessible, snapshot *Snapshot) {
 			grandparentRole == C.ATSPI_ROLE_DOCUMENT_SPREADSHEET
 	if context.Cell {
 		context.Coordinates = snapshot.Name
+		// Orca requests uncached attributes: editing can replace a formula
+		// without replacing the accessible cell.
+		C.atspi_accessible_clear_cache_single(source)
 		attributes := C.atspi_accessible_get_attributes(source, nil)
 		if attributes != nil {
 			columnKey, rowKey := C.CString("colindextext"), C.CString("rowindextext")
@@ -129,6 +148,16 @@ func captureLibreOfficeContext(source *C.AtspiAccessible, snapshot *Snapshot) {
 			C.free(unsafe.Pointer(rowKey))
 			if column != "" && row != "" {
 				context.Coordinates = sanitizeSnapshotField(column + row)
+			}
+			// Current providers use lowercase; Orca also accepts Formula.
+			for _, key := range []string{"formula", "Formula"} {
+				name := C.CString(key)
+				value := C.g_hash_table_lookup(attributes, C.gconstpointer(name))
+				C.free(unsafe.Pointer(name))
+				if value != nil {
+					context.Formula = sanitizeLibreOfficeFormula(C.GoString((*C.gchar)(value)))
+					break
+				}
 			}
 			C.g_hash_table_unref(attributes)
 		}
