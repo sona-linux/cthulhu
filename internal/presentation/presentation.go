@@ -166,7 +166,7 @@ func FocusSpeechWithOptions(snapshot atspi.Snapshot, options Options) Speech {
 		fields = append(fields, fmt.Sprintf("%d of %d", snapshot.PositionInSet, snapshot.SetSize))
 	}
 	if reading.EnableMnemonicSpeaking && snapshot.Mnemonic != "" {
-		fields = append(fields, snapshot.Mnemonic)
+		fields = append(fields, spokenMnemonic(snapshot.Mnemonic))
 	}
 	if reading.EnableTutorialMessages {
 		fields = append(fields, control_tutorial(snapshot))
@@ -183,6 +183,12 @@ func FocusSpeechWithOptions(snapshot atspi.Snapshot, options Options) Speech {
 		}
 	}
 	return SpeechWithOptions(parts, options)
+}
+
+func spokenMnemonic(value string) string {
+	value = strings.ReplaceAll(value, "<", "")
+	value = strings.ReplaceAll(value, ">", " ")
+	return strings.Join(strings.Fields(value), " ")
 }
 
 func removeReplacedState(states []string) []string {

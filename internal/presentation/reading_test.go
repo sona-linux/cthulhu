@@ -48,6 +48,20 @@ func TestReadingPreferencesChangeControlOutput(t *testing.T) {
 	}
 }
 
+func TestMnemonicSpeechFiltersAngleBracketsWithoutChangingNames(t *testing.T) {
+	settings := config.DefaultSettings()
+	settings.Reading.EnableMnemonicSpeaking = true
+	options := DefaultOptions()
+	options.Reading = &settings.Reading
+	snapshot := atspi.Snapshot{Name: "<Alt>o", Role: "button", Mnemonic: "<Alt>o"}
+	want := "<Alt>o, button, Alt o"
+	for settings.VerbalizePunctuationStyle = 0; settings.VerbalizePunctuationStyle <= 3; settings.VerbalizePunctuationStyle++ {
+		if got := FocusTextWithOptions(snapshot, options); got != want {
+			t.Fatalf("punctuation style %d = %q, want %q", settings.VerbalizePunctuationStyle, got, want)
+		}
+	}
+}
+
 func TestDocumentAndSpreadsheetFullRowsUseIndependentFlags(t *testing.T) {
 	reading := config.DefaultSettings().Reading
 	options := DefaultOptions()
