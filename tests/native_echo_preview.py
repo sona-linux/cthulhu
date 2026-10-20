@@ -140,7 +140,52 @@ def check_radio_buttons(controls, tabs, server, readerLog):
     assert not errors, errors
 
 
-def check_runtime(radioOnly=False):
+def check_flat_review(tabs, server, readerLog):
+    def records():
+        return [json.loads(line) for line in readerLog.read_text().splitlines() if line.startswith("{")]
+
+    def key(*keys):
+        subprocess.run(["xdotool", "key", "--clearmodifiers", *keys], check=True)
+
+    assert tabs.querySelection().selectChild(0)
+    key("ctrl+Page_Down", "ctrl+Page_Up")
+    wait_for(lambda: any(record["text"] == "General" for record in server.snapshot()) and
+             server.snapshot()[-1]["finished"], "General tab was not announced")
+    time.sleep(0.4)
+    for command in ("KP_Up", "KP_Page_Up", "KP_Right", "KP_Page_Down", "KP_End", "KP_Home"):
+        logOffset = len(records())
+        speechOffset = len(server.snapshot())
+        key(command)
+        def review_delivered():
+            return any(record.get("message") == "delivering accessible presentation" and
+                       record.get("cause") == "flat-review" for record in records()[logOffset:])
+        wait_for(review_delivered, "flat review did not speak: " + command)
+        wait_for(lambda: len(server.snapshot()) > speechOffset and server.snapshot()[-1]["finished"],
+                 "review speech did not finish: " + command)
+        # Include the focus replay after the key grab has been released.
+        time.sleep(0.4)
+        deliveries = [record for record in records()[logOffset:]
+                      if record.get("message") == "delivering accessible presentation"]
+        assert deliveries and all(record.get("cause") == "flat-review" for record in deliveries), deliveries
+        assert not any(record["canceled"] for record in server.snapshot()[speechOffset:])
+        assert tabs.querySelection().getSelectedChild(0).name == "General"
+
+    speechOffset = len(server.snapshot())
+    nextTab = tabs[1].name
+    key("Right")
+    wait_for(lambda: any(record["text"] == nextTab for record in server.snapshot()[speechOffset:]) and
+             server.snapshot()[-1]["finished"], "new tab focus was suppressed")
+    speechOffset = len(server.snapshot())
+    key("Tab")
+    wait_for(lambda: len(server.snapshot()) > speechOffset and server.snapshot()[-1]["finished"],
+             "Tab into the page did not speak")
+    speechOffset = len(server.snapshot())
+    key("shift+Tab")
+    wait_for(lambda: any(record["text"] == nextTab for record in server.snapshot()[speechOffset:]) and
+             server.snapshot()[-1]["finished"], "return to tab header was suppressed")
+
+
+def check_runtime(radioOnly=False, flatReviewOnly=False):
     import pyatspi
     directory = Path(tempfile.mkdtemp(prefix="cthulhu-echo-runtime-"))
     binary = os.environ["CTHULHU_BINARY"]
@@ -212,6 +257,10 @@ lang = "en"
         xid = subprocess.check_output(["xdotool", "search", "--onlyvisible", "--name", "^Cthulhu Preferences$"], text=True).splitlines()[0]
         subprocess.run(["xdotool", "windowactivate", "--sync", xid], check=True)
         tabs = next(node for node in walk(window) if node.getRole() == pyatspi.ROLE_PAGE_TAB_LIST)
+        if flatReviewOnly:
+            check_flat_review(tabs, server, directory / "reader.log")
+            print(f"PASS: notebook flat review has no repeated tab speech; tab changes and focus returns speak; evidence: {directory}")
+            return
         if radioOnly:
             check_radio_buttons(controls, tabs, server, directory / "reader.log")
             print(f"PASS: real GTK Desktop/Laptop arrows play only the final selected sound and retain labels; evidence: {directory}")

@@ -605,6 +605,9 @@ AtspiAccessible *cthulhu_document_ancestor(AtspiAccessible *source) {
 
 static void cthulhu_event_callback(AtspiEvent *event, void *userData) {
     cthulhuAtspiEventCallback(event, userData);
+    // libatspi passes each listener an owned boxed copy. Go retains only
+    // copied metadata and explicitly referenced accessibles.
+    if (event != NULL) g_boxed_free(ATSPI_TYPE_EVENT, event);
 }
 
 AtspiEventListenerCB cthulhu_event_callback_pointer(void) {
@@ -629,20 +632,42 @@ gboolean cthulhu_request_event_loop_quit(void) {
     return source_id != 0;
 }
 
+typedef struct {
+    cthulhu_callback_data *owner;
+    GSource *source;
+} cthulhu_pending_capture;
+
 static gboolean cthulhu_capture_tree_callback(gpointer userData) {
-    cthulhuAtspiTreeCaptureCallback(userData);
+    cthulhu_pending_capture *capture = userData;
+    cthulhuAtspiTreeCaptureCallback(capture->owner);
     return G_SOURCE_REMOVE;
 }
 
+static void cthulhu_capture_destroy(gpointer userData) {
+    cthulhu_pending_capture *capture = userData;
+    g_mutex_lock(&capture->owner->mutex);
+    capture->owner->captures = g_list_remove(capture->owner->captures, capture);
+    g_mutex_unlock(&capture->owner->mutex);
+    g_source_unref(capture->source);
+    g_free(capture);
+}
+
 gboolean cthulhu_request_tree_capture(gpointer userData) {
+    cthulhu_callback_data *data = userData;
     GSource *source = g_idle_source_new();
     if (source == NULL) {
         return FALSE;
     }
+    cthulhu_pending_capture *capture = g_new0(cthulhu_pending_capture, 1);
+    capture->owner = data;
+    capture->source = source;
     g_source_set_priority(source, G_PRIORITY_HIGH);
-    g_source_set_callback(source, cthulhu_capture_tree_callback, userData, NULL);
+    g_source_set_callback(source, cthulhu_capture_tree_callback, capture, cthulhu_capture_destroy);
+    g_mutex_lock(&data->mutex);
+    data->captures = g_list_prepend(data->captures, capture);
     guint source_id = g_source_attach(source, g_main_context_default());
-    g_source_unref(source);
+    g_mutex_unlock(&data->mutex);
+    if (source_id == 0) g_source_destroy(source);
     return source_id != 0;
 }
 
@@ -652,6 +677,7 @@ cthulhu_callback_data *cthulhu_callback_data_new(uintptr_t callback) {
     cthulhu_callback_data *data = g_new0(cthulhu_callback_data, 1);
     if (data != NULL) {
         data->callback = callback;
+        g_mutex_init(&data->mutex);
     }
     return data;
 }
@@ -661,5 +687,13 @@ uintptr_t cthulhu_callback_value(const cthulhu_callback_data *data) {
 }
 
 void cthulhu_callback_data_free(cthulhu_callback_data *data) {
+    if (data == NULL) return;
+    // Dispatch has stopped and the Go request mutex excludes new sources.
+    // Destroy notifications remove each source and release its retained ref.
+    while (data->captures != NULL) {
+        cthulhu_pending_capture *capture = data->captures->data;
+        g_source_destroy(capture->source);
+    }
+    g_mutex_clear(&data->mutex);
     g_free(data);
 }

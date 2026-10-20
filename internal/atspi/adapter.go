@@ -144,6 +144,8 @@ type Adapter struct {
 	running                    atomic.Bool
 	ready                      atomic.Bool
 	loopDone                   chan struct{}
+	loopError                  error // published by closing loopDone
+	stopRequested              bool  // stopMutex; keep Stop retries from queuing stale quit sources
 	stopMutex                  sync.Mutex
 	treeMutex                  sync.Mutex
 	tree                       *AccessibleTree

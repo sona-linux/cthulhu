@@ -83,6 +83,8 @@ void cthulhu_forget_menu_checkability(AtspiAccessible *source);
 
 typedef struct {
     uintptr_t callback;
+    GMutex mutex;
+    GList *captures;
 } cthulhu_callback_data;
 
 gchar *cthulhu_table_context(AtspiAccessible *source, gint *rows, gint *columns,

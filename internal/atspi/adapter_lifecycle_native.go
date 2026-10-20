@@ -17,20 +17,38 @@ import (
 	"git.stormux.org/storm/cthulhu/internal/platform/xorg"
 	"runtime"
 	"runtime/cgo"
+	"sync"
 	"unsafe"
 )
 
+// libatspi and its default GLib loop are process globals. Adapters may take
+// turns owning them, but must never run concurrently. atspi_exit is reserved
+// for process exit: its caches do not support an exit/init cycle.
+var nativeAdapterOwner sync.Mutex
+var nativeAdapterInit sync.Once
+var nativeAdapterInitError error
+
 func (adapter *Adapter) Start(ctx context.Context) error {
+	adapter.stopMutex.Lock()
+	defer adapter.stopMutex.Unlock()
 	if !adapter.running.CompareAndSwap(false, true) {
 		return errors.New("AT-SPI adapter already started")
 	}
+	if !nativeAdapterOwner.TryLock() {
+		adapter.running.Store(false)
+		return errors.New("another AT-SPI adapter is running")
+	}
 
 	adapter.echoFocus.Store(nil)
+	adapter.loopError = nil
+	adapter.stopRequested = false
 	adapter.loopDone = make(chan struct{})
 	setupDone := make(chan error, 1)
 	go func() {
 		runtime.LockOSThread()
 		defer runtime.UnlockOSThread()
+		defer close(adapter.loopDone)
+		defer nativeAdapterOwner.Unlock()
 		if err := adapter.initialize(); err != nil {
 			setupDone <- err
 			return
@@ -51,6 +69,9 @@ func (adapter *Adapter) Start(ctx context.Context) error {
 		if timer != 0 {
 			C.g_source_remove(timer)
 		}
+		// Deregistration can dispatch queued D-Bus events synchronously. Keep
+		// foreground state and retained accessibles alive until it finishes.
+		adapter.loopError = adapter.releaseNativeCallbacks()
 		adapter.foregroundReader.Close()
 		adapter.foregroundReader = nil
 		for _, focus := range adapter.nativeFocus {
@@ -67,17 +88,17 @@ func (adapter *Adapter) Start(ctx context.Context) error {
 		adapter.clearNativeDocument()
 		adapter.clearNativeReview()
 		adapter.clearMouseApplication()
-		close(adapter.loopDone)
 	}()
 
 	select {
 	case err := <-setupDone:
 		if err != nil {
+			<-adapter.loopDone
 			adapter.running.Store(false)
 			return err
 		}
 		if err := ctx.Err(); err != nil {
-			C.atspi_event_quit()
+			C.cthulhu_request_event_loop_quit()
 			<-adapter.loopDone
 			adapter.running.Store(false)
 			return err
@@ -87,10 +108,11 @@ func (adapter *Adapter) Start(ctx context.Context) error {
 	case <-ctx.Done():
 		err := <-setupDone
 		if err != nil {
+			<-adapter.loopDone
 			adapter.running.Store(false)
 			return err
 		}
-		C.atspi_event_quit()
+		C.cthulhu_request_event_loop_quit()
 		<-adapter.loopDone
 		adapter.running.Store(false)
 		return ctx.Err()
@@ -98,8 +120,13 @@ func (adapter *Adapter) Start(ctx context.Context) error {
 }
 
 func (adapter *Adapter) initialize() error {
-	if result := C.atspi_init(); result != 0 {
-		return fmt.Errorf("initialize AT-SPI: result %d", int(result))
+	nativeAdapterInit.Do(func() {
+		if result := C.atspi_init(); result > 1 {
+			nativeAdapterInitError = fmt.Errorf("initialize AT-SPI: result %d", int(result))
+		}
+	})
+	if nativeAdapterInitError != nil {
+		return nativeAdapterInitError
 	}
 	// libatspi's ordinary default is 800 ms, but its startup grace period is
 	// much longer. Keep both bounded so a newly connected or wedged provider
@@ -110,7 +137,6 @@ func (adapter *Adapter) initialize() error {
 	callbackData := C.cthulhu_callback_data_new(C.uintptr_t(callbackHandle))
 	if callbackData == nil {
 		callbackHandle.Delete()
-		C.atspi_exit()
 		return errors.New("allocate AT-SPI callback data")
 	}
 	adapter.callbackHandle = callbackHandle
@@ -125,19 +151,14 @@ func (adapter *Adapter) initialize() error {
 		adapter.callbackHandle = 0
 		adapter.callbackData = nil
 		callbackHandle.Delete()
-		C.atspi_exit()
 		return errors.New("allocate AT-SPI event listener")
 	}
 
 	for _, eventType := range eventTypes {
 		if err := adapter.registerEvent(eventType); err != nil {
-			if cleanupErr := adapter.deregisterEvents(); cleanupErr != nil {
+			if cleanupErr := adapter.releaseNativeCallbacks(); cleanupErr != nil {
 				err = errors.Join(err, cleanupErr)
 			}
-			C.cthulhu_callback_data_free(callbackData)
-			adapter.callbackHandle = 0
-			adapter.callbackData = nil
-			C.atspi_exit()
 			return err
 		}
 	}
@@ -180,6 +201,24 @@ func (adapter *Adapter) deregisterEvents() error {
 	return stopErr
 }
 
+// Called only by the GLib owner, after dispatch has stopped and request callers
+// have been excluded. Destroy pending idle captures before releasing their
+// callback data/handle; deregistration prevents later adapters reaching us.
+func (adapter *Adapter) releaseNativeCallbacks() error {
+	err := adapter.deregisterEvents()
+	C.cthulhu_callback_data_free(adapter.callbackData)
+	adapter.callbackData = nil
+	if adapter.callbackHandle != 0 {
+		adapter.callbackHandle.Delete()
+		adapter.callbackHandle = 0
+	}
+	for len(adapter.treeRequests) != 0 {
+		request := <-adapter.treeRequests
+		request.result <- treeCaptureResult{err: errors.New("AT-SPI adapter stopped")}
+	}
+	return err
+}
+
 func (adapter *Adapter) Stop(ctx context.Context) error {
 	adapter.stopMutex.Lock()
 	defer adapter.stopMutex.Unlock()
@@ -192,8 +231,12 @@ func (adapter *Adapter) Stop(ctx context.Context) error {
 	// AT-SPI documents event-loop quit as an event-handler operation. Schedule
 	// it on the default GLib context owned by atspi_event_main instead of calling
 	// it synchronously from this arbitrary shutdown goroutine.
-	if C.cthulhu_request_event_loop_quit() == 0 {
-		stopErr = errors.New("request AT-SPI event loop quit")
+	if !adapter.stopRequested {
+		if C.cthulhu_request_event_loop_quit() == 0 {
+			stopErr = errors.New("request AT-SPI event loop quit")
+		} else {
+			adapter.stopRequested = true
+		}
 	}
 
 	select {
@@ -201,13 +244,7 @@ func (adapter *Adapter) Stop(ctx context.Context) error {
 	case <-ctx.Done():
 		return errors.Join(stopErr, fmt.Errorf("wait for AT-SPI event loop: %w", ctx.Err()))
 	}
-	if result := C.atspi_exit(); result != 0 {
-		stopErr = errors.Join(stopErr, fmt.Errorf("exit AT-SPI: result %d", int(result)))
-	}
-	C.cthulhu_callback_data_free(adapter.callbackData)
-	adapter.callbackData = nil
-	adapter.callbackHandle.Delete()
-	adapter.callbackHandle = 0
+	stopErr = errors.Join(stopErr, adapter.loopError)
 	adapter.running.Store(false)
 	adapter.invalidateTree()
 	return stopErr

@@ -53,7 +53,10 @@ func selectNativeEventTarget(event *C.AtspiEvent, eventType string) (*C.AtspiAcc
 		// selection is unique. Multi-selection changes use their own events.
 		targetRole := C.atspi_accessible_get_role(target, nil)
 		listTable := targetRole == C.ATSPI_ROLE_LIST && C.cthulhu_is_gtk_list_table(target) != 0
-		if targetRole == C.ATSPI_ROLE_MENU || targetRole == C.ATSPI_ROLE_TABLE || listTable {
+		// GTK notebooks report container focus before the active tab when an
+		// X11 key grab ends. Resolve that container to its selected tab, as
+		// with menus, so ordinary duplicate-focus handling preserves review.
+		if targetRole == C.ATSPI_ROLE_MENU || targetRole == C.ATSPI_ROLE_PAGE_TAB_LIST || targetRole == C.ATSPI_ROLE_TABLE || listTable {
 			var child *C.AtspiAccessible
 			if targetRole == C.ATSPI_ROLE_TABLE || listTable {
 				child = C.cthulhu_table_selected_child(target)

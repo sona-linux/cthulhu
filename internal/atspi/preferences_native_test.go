@@ -150,6 +150,59 @@ func TestNativePreferencesDropdownEscape(t *testing.T) {
 	}
 	window := xdotool("search", "--onlyvisible", "--name", "^Cthulhu Preferences$")
 	xdotool("windowfocus", window)
+	capture_review := func(name, wantName string, focus ObjectID) {
+		t.Helper()
+		captureCtx, stop := context.WithTimeout(ctx, 2*time.Second)
+		defer stop()
+		started := time.Now()
+		tree, err := adapter.CaptureReviewWindow(captureCtx, focus)
+		if err != nil {
+			t.Fatalf("%s review capture after %s: %v", name, time.Since(started), err)
+		}
+		snapshot, err := tree.ReviewWindow(captureCtx, focus)
+		if err != nil {
+			t.Fatalf("%s review window: %v", name, err)
+		}
+		ranges, found := 0, false
+		for _, node := range snapshot.Nodes {
+			ranges += len(node.Text.Ranges)
+			if node.Geometry.Visible && node.Geometry.Showing && node.Geometry.BoundsKnown && node.Snapshot.Name == wantName {
+				found = true
+			}
+			if node.Geometry.VisibilityKnown && (!node.Geometry.Visible || !node.Geometry.Showing) && len(node.Children) != 0 {
+				t.Fatalf("%s review traversed hidden %s %q", name, node.Snapshot.Role, node.Snapshot.Name)
+			}
+		}
+		if !found {
+			t.Fatalf("%s review is missing visible %q", name, wantName)
+		}
+		t.Logf("%s review: %d nodes, %d text ranges in %s", name, len(snapshot.Nodes), ranges, time.Since(started))
+	}
+	// Match the reported workflow: focus the General tab header itself.
+	xdotool("key", "ctrl+Page_Down", "ctrl+Page_Up")
+	general := wait_event(5*time.Second, focused("General"))
+	capture_review("General", "Desktop", general.Source.ID())
+	xdotool("key", "ctrl+Page_Down", "ctrl+Page_Down")
+	speech := wait_event(5*time.Second, focused("Speech"))
+	capture_review("Speech", "Enable speech", speech.Source.ID())
+	xdotool("key", "Tab", "Tab")
+	wait_event(5*time.Second, focused("Speech system"))
+	xdotool("key", "alt+Down")
+	popup := wait_event(5*time.Second, focused("Speech Dispatcher"))
+	capture_review("open dropdown", "Speech Dispatcher", popup.Source.ID())
+	xdotool("key", "Escape")
+	combo := wait_event(1500*time.Millisecond, focused("Speech system"))
+	capture_review("closed dropdown", "Speech system", combo.Source.ID())
+	xdotool("key", "alt+Down")
+	popup = wait_event(5*time.Second, focused("Speech Dispatcher"))
+	capture_review("reopened dropdown", "Speech Dispatcher", popup.Source.ID())
+	xdotool("key", "Escape")
+	wait_event(1500*time.Millisecond, focused("Speech system"))
+	xdotool("key", "ctrl+Page_Up", "ctrl+Page_Up")
+	general = wait_event(5*time.Second, focused("Desktop"))
+	capture_review("returned General", "Desktop", general.Source.ID())
+	xdotool("key", "shift+Tab")
+	wait_event(5*time.Second, focused("General"))
 	xdotool("key", "--clearmodifiers", "ctrl+Page_Down", "ctrl+Page_Down")
 	wait_event(5*time.Second, focused("Speech"))
 	xdotool("key", "Tab", "Tab")
