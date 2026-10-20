@@ -31,6 +31,7 @@ type Activity struct {
 	// Unlike presentation intent, this counter never expires. Deferred titles
 	// may be waiting for application settings after ordinary input has aged out.
 	TitleInterruptionSequence uint64
+	PlainCharacterArrow       bool
 	Selecting                 bool
 	Intent                    Intent
 	Sequence                  uint64
@@ -53,6 +54,7 @@ type IntentTracker struct {
 	held                      map[string]bool
 	intent                    Intent
 	clipboard                 ClipboardAction
+	plainCharacterArrow       bool
 	selecting                 bool
 	at                        time.Time
 }
@@ -69,12 +71,13 @@ func (tracker *IntentTracker) Observe(event Event) {
 	if tracker.held == nil {
 		tracker.held = make(map[string]bool)
 	}
-	if event.Kind == KeyModifier {
+	if event.Kind == KeyModifier || event.Name == "Super_L" || event.Name == "Super_R" {
 		tracker.held[event.Name] = event.Pressed
 		if event.Pressed {
 			tracker.intent, tracker.at = OtherIntent, time.Now()
 			tracker.clipboard = NoClipboardAction
 			tracker.selecting = false
+			tracker.plainCharacterArrow = false
 		}
 		return
 	}
@@ -121,6 +124,9 @@ func (tracker *IntentTracker) Observe(event Event) {
 			}
 		}
 	}
+	tracker.plainCharacterArrow = (name == "Left" || name == "Right") && !ctrl && !shift && !alt &&
+		!tracker.held["Super_L"] && !tracker.held["Super_R"] &&
+		!tracker.held["ISO_Level3_Shift"] && !tracker.held["ISO_Level5_Shift"]
 	tracker.selecting = shift && (intent == CharacterIntent || intent == WordIntent || intent == LineIntent)
 	tracker.intent, tracker.at = intent, time.Now()
 }
@@ -134,6 +140,7 @@ func (tracker *IntentTracker) Reset() {
 	clear(tracker.held)
 	tracker.intent, tracker.at = OtherIntent, time.Time{}
 	tracker.clipboard, tracker.selecting = NoClipboardAction, false
+	tracker.plainCharacterArrow = false
 }
 
 func (tracker *IntentTracker) RecentInput() Activity {
@@ -142,6 +149,6 @@ func (tracker *IntentTracker) RecentInput() Activity {
 	if time.Since(tracker.at) > time.Second {
 		return Activity{InputSequence: tracker.sequence, TitleInterruptionSequence: tracker.titleInterruptionSequence}
 	}
-	return Activity{InputSequence: tracker.sequence, Intent: tracker.intent, Sequence: tracker.sequence, Clipboard: tracker.clipboard, Selecting: tracker.selecting,
+	return Activity{PlainCharacterArrow: tracker.plainCharacterArrow, InputSequence: tracker.sequence, Intent: tracker.intent, Sequence: tracker.sequence, Clipboard: tracker.clipboard, Selecting: tracker.selecting,
 		TitleInterruptionSequence: tracker.titleInterruptionSequence}
 }

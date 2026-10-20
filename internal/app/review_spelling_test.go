@@ -24,6 +24,9 @@ func TestFlatReviewSpellingPresentation(t *testing.T) {
 		character bool
 	}{
 		{input.ReviewCurrentWord, "book", nil, false},
+		{input.ReviewCurrentLine, "A book!", nil, false},
+		{input.ReviewSpellLine, "A book!", []string{"A", "space", "b", "o", "o", "k", "!"}, true},
+		{input.ReviewPhoneticLine, "A book!", []string{"alpha", "space", "bravo", "oscar", "oscar", "kilo", "!"}, false},
 		{input.ReviewCurrentCharacter, "b", nil, true},
 		{input.ReviewPhoneticCharacter, "B", []string{"bravo"}, false},
 		{input.ReviewSpellWord, "Book", []string{"B", "o", "o", "k"}, true},

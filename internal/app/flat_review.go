@@ -35,7 +35,7 @@ func flatReviewCommand(command input.Command) (review.FlatUnit, int) {
 		return review.WindowEnd, 0
 	case input.ReviewPreviousLine:
 		return review.Line, -1
-	case input.ReviewCurrentLine:
+	case input.ReviewCurrentLine, input.ReviewSpellLine, input.ReviewPhoneticLine:
 		return review.Line, 0
 	case input.ReviewNextLine:
 		return review.Line, 1

@@ -18,6 +18,7 @@ import (
 
 	"git.stormux.org/storm/cthulhu/internal/atspi"
 	"git.stormux.org/storm/cthulhu/internal/config"
+	"git.stormux.org/storm/cthulhu/internal/input"
 	"git.stormux.org/storm/cthulhu/internal/preferences"
 	"git.stormux.org/storm/cthulhu/internal/remote"
 )
@@ -428,6 +429,40 @@ func test_echo_speaker(t *testing.T, wrapped bool) {
 			if beeps-before != wantBeeps {
 				t.Fatal("spelling beep count")
 			}
+		}
+		// Delayed arrow hints must not repeat any capital cues. Exercise all
+		// capital combinations through SSIP, including a specialized source role.
+		capitals.reading = func() config.ReadingSettings {
+			return config.ReadingSettings{PhoneticCharacterHints: true}
+		}
+		capitals.inputActivity = func() input.Activity {
+			return input.Activity{PlainCharacterArrow: true, InputSequence: 1}
+		}
+		before := beeps
+		if err := capitals.deliver(ctx, speechRequest{Text: "T", Role: "system", Character: true, PhoneticHint: true}); err != nil {
+			t.Fatal(err)
+		}
+		wantPitch := ""
+		if choices.RaisePitchForCapitals {
+			wantPitch = "50"
+		}
+		if choices.SayCapForCapitals {
+			if got := <-spoken; got.text != "cap" || got.pitch != wantPitch {
+				t.Fatalf("mask %d initial character cap prefix: %+v", mask, got)
+			}
+		}
+		if got := <-spoken; got.text != "T" || got.pitch != wantPitch {
+			t.Fatalf("mask %d initial character: %+v", mask, got)
+		}
+		if got := <-spoken; got.text != "tango" || got.pitch != "" || got.module != "" {
+			t.Fatalf("mask %d delayed hint repeated capital or specialized voice: %+v", mask, got)
+		}
+		wantBeeps := 0
+		if choices.BeepForCapitals {
+			wantBeeps = 1
+		}
+		if beeps-before != wantBeeps {
+			t.Fatalf("mask %d delayed hint repeated capital beep: %d", mask, beeps-before)
 		}
 	}
 	if err := speaker.UpdateConfiguration(ctx, settings); err != nil {

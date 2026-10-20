@@ -221,6 +221,7 @@ func (presenter *eventPresenter) speak(event atspi.Event, capturedIntent ...inpu
 		Text: text, Chunks: spoken.WithText(text).Chunks, FallbackText: fallbackText, FallbackChunks: fallbackSpeech.WithText(fallbackText).Chunks, Role: event.Source.Role, Sound: cues, Cause: event.Type, CustomEcho: custom,
 		Line:               line,
 		ExcludeFromHistory: state.historyWindow.Valid() && eventWindow(event) == state.historyWindow,
+		PhoneticHint:       characterCaret,
 		Character:          event.Type == atspi.CaretEvent && text == event.Source.CaretCharacter || echoKind == "character" || echoKind == "key",
 		Append: appendTabFocus || appendTableFocus || appendPromptFocus || event.Source.LiveRegion && event.Source.LivePoliteness == "polite" ||
 			event.Source.Role == "terminal" && event.Type == atspi.TextInsertedEvent,

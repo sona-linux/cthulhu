@@ -49,6 +49,9 @@ func (worker *speechWorker) SetEnabled(enabled bool) {
 }
 
 func (worker *speechWorker) interruptLocked() {
+	if worker.hintCancel != nil {
+		worker.hintCancel()
+	}
 	if worker.uninterruptibleCancel != nil {
 		worker.uninterruptibleCancel()
 	}

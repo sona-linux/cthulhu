@@ -28,9 +28,9 @@ func TestReviewMultiPressSequences(t *testing.T) {
 			router := NewCommandRouter([]uint32{0xff63}, DefaultCommandBindings(layout))
 			now := time.Unix(100, 0)
 			router.now = func() time.Time { return now }
-			wordKey, charKey := uint32(0xff9d), uint32(0xff99)
+			wordKey, charKey, lineKey := uint32(0xff9d), uint32(0xff99), uint32(0xff97)
 			if layout == LaptopKeyboardLayout {
-				wordKey, charKey = 'k', ','
+				wordKey, charKey, lineKey = 'k', ',', 'i'
 			}
 			press := func(symbol uint32, want Command) {
 				t.Helper()
@@ -55,6 +55,12 @@ func TestReviewMultiPressSequences(t *testing.T) {
 				router.Reset()
 				router.ReplaceBindings(BrowseCommandBindings(layout))
 			}
+			press(lineKey, ReviewCurrentLine)
+			press(lineKey, ReviewSpellLine)
+			press(lineKey, ReviewPhoneticLine)
+			press(lineKey, ReviewCurrentLine)
+			now = now.Add(501 * time.Millisecond)
+			press(lineKey, ReviewCurrentLine)
 			press(charKey, ReviewCurrentCharacter)
 			now = now.Add(500 * time.Millisecond)
 			press(charKey, ReviewPhoneticCharacter)

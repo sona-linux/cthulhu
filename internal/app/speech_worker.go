@@ -28,6 +28,7 @@ import (
 
 	"git.stormux.org/storm/cthulhu/internal/atspi"
 	"git.stormux.org/storm/cthulhu/internal/config"
+	"git.stormux.org/storm/cthulhu/internal/input"
 	"git.stormux.org/storm/cthulhu/internal/sound"
 )
 
@@ -44,6 +45,7 @@ type speechRequest struct {
 	IntroducesWindow   bool
 	ReadAll            []readAllPart
 	CustomEcho         bool
+	PhoneticHint       bool // Eligible character navigation; gated by input and reading settings.
 	Character          bool
 	VoiceType          string
 	Line               *speechLine
@@ -90,6 +92,7 @@ type speechWorker struct {
 	capitalBeep    func(context.Context) error
 	capitalization func() (beep, sayCap bool)
 	textTransform  func(string) string
+	inputActivity  func() input.Activity
 	reading        func() config.ReadingSettings
 	verbosity      func() int
 	indentation    indentationHistory // Owned by the serialized delivery goroutine.
@@ -99,6 +102,7 @@ type speechWorker struct {
 	mutex              sync.Mutex
 	enabled            bool
 	mode               speechMode
+	hintCancel         context.CancelFunc // Active phonetic delay, owned under mutex.
 	beepCancel         context.CancelFunc
 	pending            []speechRequest
 	wake               chan struct{}

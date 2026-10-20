@@ -115,6 +115,7 @@ func (presenter remoteSpeech) presentWineEditor(event remote.AccessibleEvent) bo
 	return presenter.presentRequest(speechRequest{
 		Text: event.Name, Role: "system", Cause: "wine-accessible-event", Append: true,
 		Character: character, CustomEcho: custom,
+		PhoneticHint: slices.Contains(kinds, "kind=5"),
 	})
 }
 

@@ -41,6 +41,7 @@ func readingChecks(values *Values) []struct {
 		{"only_speak_displayed_text", &values.Reading.OnlySpeakDisplayedText},
 		{"automatically_read_title_changes", &values.Reading.AutomaticallyReadTitleChanges},
 		{"automatically_read_clipboard_changes", &values.Reading.AutomaticallyReadClipboardChanges},
+		{"phonetic_character_hints", &values.Reading.PhoneticCharacterHints},
 		{"enable_pause_breaks", &values.Reading.EnablePauseBreaks},
 		{"speak_numbers_as_digits", &values.Reading.SpeakNumbersAsDigits},
 		{"speak_multicase_strings_as_words", &values.Reading.SpeakMultiCaseStringsAsWords},

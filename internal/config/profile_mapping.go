@@ -74,6 +74,7 @@ func profileFromSettings(settings Settings) writableProfile {
 			Reading: writableReading{
 				AutomaticallyReadClipboardChanges: boolPointer(settings.Reading.AutomaticallyReadClipboardChanges),
 				AutomaticallyReadTitleChanges:     boolPointer(settings.Reading.AutomaticallyReadTitleChanges),
+				PhoneticCharacterHints:            boolPointer(settings.Reading.PhoneticCharacterHints),
 				EnablePauseBreaks:                 boolPointer(settings.Reading.EnablePauseBreaks),
 				SpeakNumbersAsDigits:              boolPointer(settings.Reading.SpeakNumbersAsDigits),
 				SpeakMultiCaseStringsAsWords:      boolPointer(settings.Reading.SpeakMultiCaseStringsAsWords),
@@ -291,6 +292,9 @@ func apply_profile_reading(settings *Settings, profile writableProfile) {
 	}
 	if value := profile.Presentation.Reading.OnlySpeakDisplayedText; value != nil {
 		settings.Reading.OnlySpeakDisplayedText = *value
+	}
+	if value := profile.Presentation.Reading.PhoneticCharacterHints; value != nil {
+		settings.Reading.PhoneticCharacterHints = *value
 	}
 	if value := profile.Presentation.Reading.EnablePauseBreaks; value != nil {
 		settings.Reading.EnablePauseBreaks = *value

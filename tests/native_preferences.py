@@ -864,7 +864,12 @@ def inside():
             assert clipboardCell.name == "unchecked" and not clipboardCell.getState().contains(pyatspi.STATE_CHECKED)
             focus(clipboardCell); key("space")
             wait_for(lambda: clipboardCell.name == "checked", "clipboard preference did not toggle")
-            for label, expected in (("Announce lists in Say All", "checked"),
+            hintRow = next(row for row in range(readingTable.nRows)
+                           if readingTable.getAccessibleAt(row, 1).name == "Phonetic character hints")
+            hintCell = readingTable.getAccessibleAt(hintRow, 0)
+            assert hintCell.name == "unchecked" and not hintCell.getState().contains(pyatspi.STATE_CHECKED)
+            for label, expected in (("Phonetic character hints", "checked"),
+                                    ("Announce lists in Say All", "checked"),
                                     ("Present tooltips", "checked"),
                                     ("Speak object under mouse", "checked")):
                 row = next(row for row in range(readingTable.nRows)
@@ -898,6 +903,7 @@ def inside():
             assert applied["Values"]["Reading"]["OnlySpeakDisplayedText"] != wasChecked, applied
             assert not applied["Values"]["Reading"]["AutomaticallyReadTitleChanges"], applied
             assert applied["Values"]["Reading"]["AutomaticallyReadClipboardChanges"], applied
+            assert applied["Values"]["Reading"]["PhoneticCharacterHints"], applied
             assert applied["Values"]["Reading"]["SayAllContextList"], applied
             assert applied["Values"]["Reading"]["PresentTooltips"], applied
             assert applied["Values"]["Reading"]["EnableMouseReview"], applied
@@ -906,6 +912,7 @@ def inside():
             assert readingTable.getAccessibleAt(0, 0).name == ("unchecked" if wasChecked else "checked")
             assert readingTable.getAccessibleAt(titleRow, 0).name == "unchecked"
             assert readingTable.getAccessibleAt(clipboardRow, 0).name == "checked"
+            assert readingTable.getAccessibleAt(hintRow, 0).name == "checked"
             assert readingTable.getAccessibleAt(next(row for row in range(readingTable.nRows)
                    if readingTable.getAccessibleAt(row, 1).name == "Announce lists in Say All"), 0).name == "checked"
             assert readingTable.getAccessibleAt(next(row for row in range(readingTable.nRows)

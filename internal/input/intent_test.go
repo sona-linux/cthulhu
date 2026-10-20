@@ -122,3 +122,27 @@ func TestNavigationInputIdentitySurvivesIdle(t *testing.T) {
 		t.Fatalf("idle input identity = %+v", got)
 	}
 }
+
+func TestPlainCharacterArrowsExcludeOtherNavigation(t *testing.T) {
+	for _, modifier := range []string{"", "Shift_L", "Control_L", "Alt_L", "Super_L", "ISO_Level3_Shift"} {
+		for _, key := range []string{"Left", "Right", "KP_Left", "Home", "End", "Up", "a"} {
+			var tracker IntentTracker
+			if modifier != "" {
+				tracker.Observe(NewKeyEvent(1, true, modifier))
+			}
+			tracker.Observe(NewKeyEvent(2, true, key))
+			want := modifier == "" && (key == "Left" || key == "Right" || key == "KP_Left")
+			if got := tracker.RecentInput().PlainCharacterArrow; got != want {
+				t.Fatalf("%s+%s hint = %t, want %t", modifier, key, got, want)
+			}
+			tracker.Observe(NewKeyEvent(2, false, key))
+			if tracker.RecentInput().PlainCharacterArrow != want {
+				t.Fatal("releasing arrow discarded presentation intent")
+			}
+			tracker.Reset()
+			if tracker.RecentInput().PlainCharacterArrow {
+				t.Fatal("reset retained phonetic arrow")
+			}
+		}
+	}
+}

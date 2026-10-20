@@ -8,6 +8,7 @@ static const struct { const char *id; const char *label; } reading_rows[] = {
     {"only_speak_displayed_text", "Only speak displayed text"},
     {"automatically_read_title_changes", "Automatically read title changes"},
     {"automatically_read_clipboard_changes", "Automatically read clipboard changes"},
+    {"phonetic_character_hints", "Phonetic character hints"},
     {"enable_pause_breaks", "Break speech into chunks between pauses"},
     {"speak_numbers_as_digits", "Speak numbers as digits"},
     {"speak_multicase_strings_as_words", "Speak multicase strings as words"},

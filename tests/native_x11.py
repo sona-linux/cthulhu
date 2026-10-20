@@ -564,6 +564,22 @@ def run_inside(directory):
                 flush_probe_events()
                 assert events.read_text().count(', ' + desktop_key + ')') == before_key, \
                     'desktop review key leaked: ' + desktop_key
+            for reviewKey, expectedCommands in (
+                    ('KP_Down', ('review-current-character', 'review-phonetic-character')),
+                    ('KP_Begin', ('review-current-word', 'review-spell-word', 'review-phonetic-word')),
+                    ('KP_Up', ('review-current-line', 'review-spell-line', 'review-phonetic-line'))):
+                beforeKey = events.read_text().count(', ' + reviewKey + ')')
+                beforeCommands = {command: count_records(log, '"message":"flat review command received"',
+                                                        '"command":"' + command + '"')
+                                  for command in expectedCommands}
+                subprocess.run(['xdotool', 'key', '--delay', '80'] + [reviewKey] * len(expectedCommands), check=True)
+                for expectedCommand in expectedCommands:
+                    wait_for(lambda command=expectedCommand: count_records(log, '"message":"flat review command received"',
+                             '"command":"' + command + '"') == beforeCommands[command] + 1,
+                             'review multipress missing: ' + expectedCommand)
+                flush_probe_events()
+                assert events.read_text().count(', ' + reviewKey + ')') == beforeKey, 'multipress review key leaked'
+            print('PASS: double character and triple word/line review commands with no application leakage')
             for desktop_key, command in [('KP_Home', 'review-window-start'), ('KP_Page_Up', 'review-window-end')]:
                 before_key = events.read_text().count(', ' + desktop_key + ')')
                 for modifier_first in (False, True):
@@ -652,6 +668,7 @@ def run_inside(directory):
                     expected_command = command
                     if modifier_first:
                         expected_command = {
+                            'review-current-line': 'review-spell-line',
                             'review-current-word': 'review-spell-word',
                             'review-current-character': 'review-phonetic-character',
                         }.get(command, command)

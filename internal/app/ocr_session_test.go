@@ -226,6 +226,8 @@ func TestOCRSessionCommandsOwnSourceAndRunePresentation(t *testing.T) {
 		parts   []string
 	}{
 		{input.ReviewSpellWord, []string{"o", "n", "e"}},
+		{input.ReviewSpellLine, []string{"é", "space", "o", "n", "e"}},
+		{input.ReviewPhoneticLine, []string{"é", "space", "oscar", "november", "echo"}},
 		{input.ReviewPhoneticWord, []string{"oscar", "november", "echo"}},
 		{input.ReviewPhoneticCharacter, []string{"oscar"}},
 	} {

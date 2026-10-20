@@ -38,6 +38,7 @@ type Voice struct {
 type ReadingSettings struct {
 	AutomaticallyReadClipboardChanges bool
 	AutomaticallyReadTitleChanges     bool
+	PhoneticCharacterHints            bool
 	EnablePauseBreaks                 bool
 	SpeakNumbersAsDigits              bool
 	SpeakMultiCaseStringsAsWords      bool

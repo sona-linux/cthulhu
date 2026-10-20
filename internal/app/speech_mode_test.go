@@ -45,7 +45,7 @@ func TestSpeechModesCoverEveryDeliveryPath(t *testing.T) {
 			worker.beep = func(context.Context) error { beeps++; return nil }
 			for _, request := range []speechRequest{
 				{Text: "Focused button"},
-				{Text: "A", Character: true},
+				{Text: "A", Character: true, PhoneticHint: true},
 				{Text: "book", Spelling: []string{"b", "o", "o", "k"}, Character: true},
 				{Text: "word", CustomEcho: true},
 				{Text: "External message", Cause: "remote-speak"},

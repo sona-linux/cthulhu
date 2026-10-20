@@ -247,6 +247,7 @@ func Run(ctx context.Context, options Options) error {
 			settings := live.Load()
 			return settings.BeepForCapitals, settings.SayCapForCapitals
 		}
+		speechMessages.inputActivity = func() input.Activity { return recentInput(inputListener) }
 		speechMessages.reading = func() config.ReadingSettings { return live.Load().Reading }
 		speechMessages.verbosity = func() int { return live.Load().SpeechVerbosityLevel }
 		speechMessages.indentationCue = func(cue sound.Cue) {

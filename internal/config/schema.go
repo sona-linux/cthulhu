@@ -84,6 +84,7 @@ type writableTextAttributes struct {
 type writableReading struct {
 	AutomaticallyReadClipboardChanges *bool   `toml:"automatically-read-clipboard-changes,omitempty"`
 	AutomaticallyReadTitleChanges     *bool   `toml:"automatically-read-title-changes,omitempty"`
+	PhoneticCharacterHints            *bool   `toml:"phonetic-character-hints,omitempty"`
 	EnablePauseBreaks                 *bool   `toml:"enable-pause-breaks,omitempty"`
 	SpeakNumbersAsDigits              *bool   `toml:"speak-numbers-as-digits,omitempty"`
 	SpeakMultiCaseStringsAsWords      *bool   `toml:"speak-multicase-strings-as-words,omitempty"`

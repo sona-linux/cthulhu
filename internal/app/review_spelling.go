@@ -25,9 +25,9 @@ func phoneticLetter(letter rune) string {
 
 func flat_review_speech(command input.Command) review.FlatSpeech {
 	switch command {
-	case input.ReviewSpellWord:
+	case input.ReviewSpellWord, input.ReviewSpellLine:
 		return review.FlatSpell
-	case input.ReviewPhoneticWord, input.ReviewPhoneticCharacter:
+	case input.ReviewPhoneticWord, input.ReviewPhoneticCharacter, input.ReviewPhoneticLine:
 		return review.FlatPhonetic
 	}
 	return review.FlatSpeak
@@ -39,6 +39,7 @@ func set_review_spelling(request *speechRequest, text string, style review.FlatS
 	if style == review.FlatSpeak || strings.TrimSpace(text) == "" {
 		return
 	}
+	request.Line = nil // Spelled lines must not re-announce indentation for each letter.
 	request.Character = style == review.FlatSpell
 	for _, letter := range text {
 		kind := ""

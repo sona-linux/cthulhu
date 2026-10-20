@@ -269,6 +269,7 @@ func TestWineEditorCharacterSpeechRouting(t *testing.T) {
 		}
 		request := speech.requests[len(speech.requests)-1]
 		if request.Text != tc.text || request.Character != tc.character || request.CustomEcho != tc.custom ||
+			request.PhoneticHint != (tc.states == "kind=5") ||
 			!request.Append || request.Cause != "wine-accessible-event" {
 			t.Fatalf("action %+v: request=%+v", tc, request)
 		}

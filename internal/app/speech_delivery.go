@@ -34,6 +34,9 @@ func (worker *speechWorker) deliver(ctx context.Context, request speechRequest) 
 	if handled, err := worker.deliver_mode(ctx, request); handled {
 		return err
 	}
+	if handled, err := worker.deliver_phonetic_hint(ctx, request); handled {
+		return err
+	}
 	// Incoming output always queues. Only input/command handling may cancel
 	// earlier speech; a delayed state or focus event is not another user action.
 	if len(request.Spelling) != 0 {

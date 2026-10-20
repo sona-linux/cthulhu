@@ -127,6 +127,8 @@ const (
 	ReviewWindowEnd                 Command = "review-window-end"
 	ReviewPreviousLine              Command = "review-previous-line"
 	ReviewCurrentLine               Command = "review-current-line"
+	ReviewSpellLine                 Command = "review-spell-line"
+	ReviewPhoneticLine              Command = "review-phonetic-line"
 	ReviewNextLine                  Command = "review-next-line"
 	ReviewPreviousWord              Command = "review-previous-word"
 	ReviewCurrentWord               Command = "review-current-word"

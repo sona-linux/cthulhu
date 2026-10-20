@@ -130,6 +130,27 @@ changes the running reader, and saved choices survive restart and can be set
 per application. Older capitalization styles are imported into the corresponding
 beep or “cap” checkbox.
 
+## Flat review spelling and phonetic hints
+
+Press Numpad 2 twice to hear the current character phonetically. Press Numpad 5
+once to read the current word, twice to spell it, or three times to spell it
+phonetically. Numpad 8 provides the same three choices for the current line.
+Successive presses must be within 500 milliseconds. Single presses speak
+immediately. Laptop equivalents are Cthulhu+Comma, Cthulhu+K and Cthulhu+I.
+
+Under Speech → Reading settings, **Phonetic character hints** is off by default.
+Enable it to hear a phonetic letter about 300 milliseconds after a character
+spoken by plain Left or Right, for example “a … alpha”. Further input cancels
+the pending hint. Selection, word navigation, Home/End and typing echo do not
+add hints. Spaces, punctuation and letters without a phonetic name keep their
+normal announcements. This applies to native text controls, browser character
+navigation and supported Wine editor character navigation.
+The delayed hint uses the normal voice without repeating capital beeps, pitch
+changes or “cap”. Explicit phonetic review commands retain capital indicators.
+
+See [phonetic review verification](docs/testing/phonetic-review.md) for checks
+and live listening steps.
+
 ## Read the current window title
 
 Press **Cthulhu+Numpad Enter** in the desktop keyboard layout, or

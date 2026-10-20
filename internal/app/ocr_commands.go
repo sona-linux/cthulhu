@@ -33,7 +33,7 @@ func ocr_cursor_command(command input.Command) (ocr.Unit, int) {
 		return ocr.PageUnit, -1
 	case input.OCRNextPage:
 		return ocr.PageUnit, 1
-	case input.ReviewCurrentLine, input.WhereAmI:
+	case input.ReviewCurrentLine, input.ReviewSpellLine, input.ReviewPhoneticLine, input.WhereAmI:
 		return ocr.LineUnit, 0
 	case input.OCRLineStart:
 		return ocr.LineStart, 0
