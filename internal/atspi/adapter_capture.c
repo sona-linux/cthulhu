@@ -8,44 +8,53 @@ static gchar *cthulhu_capture_text(AtspiAccessible *source, gchar **beforeCaret,
 static void cthulhu_capture_document_metrics(AtspiAccessible *source, cthulhu_snapshot *snapshot);
 static gchar *cthulhu_table_cell_label(AtspiAccessible *source, guint depth, guint *remaining);
 
-// Some native entries leave Name empty and expose their label only through
-// LABELLED_BY. Follow explicit relationships, never nearby text or field values.
+// Some toolkits expose an edit field's label only as a relation, leaving its
+// accessible name empty. Follow direct targets only, with a shared query and
+// output budget; never infer a label from neighbouring controls or field text.
 static gchar *cthulhu_text_control_label(AtspiAccessible *source) {
     GArray *relations = atspi_accessible_get_relation_set(source, NULL);
     if (relations == NULL) return NULL;
-    GString *result = g_string_new("");
+    GString *label = g_string_new("");
     guint remaining = 16;
-    for (guint i = 0; i < relations->len && remaining > 0; i++) {
+    for (guint i = 0; i < MIN(relations->len, 32) && remaining > 0 && label->len < 4096; i++) {
         AtspiRelation *relation = g_array_index(relations, AtspiRelation *, i);
         if (atspi_relation_get_relation_type(relation) != ATSPI_RELATION_LABELLED_BY) continue;
-        gint targets = atspi_relation_get_n_targets(relation);
-        for (gint j = 0; j < targets && remaining > 0; j++, remaining--) {
-            AtspiAccessible *label = atspi_relation_get_target(relation, j);
-            if (label == NULL) continue;
-            gchar *name = atspi_accessible_get_name(label, NULL);
-            if ((name == NULL || *name == '\0') &&
-                atspi_accessible_get_role(label, NULL) == ATSPI_ROLE_LABEL) {
-                AtspiText *text = atspi_accessible_get_text(label);
-                if (text != NULL) {
-                    gint count = atspi_text_get_character_count(text, NULL);
-                    g_free(name);
-                    name = count > 0 ? atspi_text_get_text(text, 0, MIN(count, 1024), NULL) : NULL;
-                    g_object_unref(text);
+        gint count = atspi_relation_get_n_targets(relation);
+        for (gint j = 0; j < count && remaining > 0 && label->len < 4096; j++) {
+            remaining--;
+            AtspiAccessible *target = atspi_relation_get_target(relation, j);
+            if (target == NULL) continue;
+            AtspiRole role = atspi_accessible_get_role(target, NULL);
+            gchar *text = NULL;
+            if (role != ATSPI_ROLE_PASSWORD_TEXT) {
+                text = atspi_accessible_get_name(target, NULL);
+                if ((text == NULL || *text == '\0') &&
+                    (role == ATSPI_ROLE_LABEL || role == ATSPI_ROLE_STATIC)) {
+                    g_free(text);
+                    AtspiText *labelText = atspi_accessible_get_text(target);
+                    if (labelText != NULL) {
+                        gint characterCount = atspi_text_get_character_count(labelText, NULL);
+                        text = characterCount > 0 ? atspi_text_get_text(labelText, 0, MIN(characterCount, 1024), NULL) : NULL;
+                        g_object_unref(labelText);
+                    } else {
+                        text = NULL;
+                    }
                 }
             }
-            if (name != NULL && *g_strstrip(name) != '\0' &&
-                result->len + strlen(name) + 1 <= 4096) {
-                if (result->len > 0) g_string_append_c(result, ' ');
-                g_string_append(result, name);
+            if (text != NULL && *g_strstrip(text) != '\0') {
+                if (label->len != 0) g_string_append_c(label, ' ');
+                const gchar *end = NULL;
+                g_utf8_validate(text, MIN(strlen(text), 4096 - label->len), &end);
+                g_string_append_len(label, text, end - text);
             }
-            g_free(name);
-            g_object_unref(label);
+            g_free(text);
+            g_object_unref(target);
         }
     }
     for (guint i = 0; i < relations->len; i++)
         g_object_unref(g_array_index(relations, AtspiRelation *, i));
     g_array_unref(relations);
-    return g_string_free(result, FALSE);
+    return g_string_free(label, FALSE);
 }
 
 // Collect only the selected row. Walking an entire table on every arrow key

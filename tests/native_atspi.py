@@ -23,6 +23,9 @@ def wait_for(check, message, timeout=15):
 
 
 def run_inside():
+    if os.environ.get("CTHULHU_NATIVE_EDIT_LABELS") == "1":
+        run_edit_label_probe()
+        return
     if os.environ.get("CTHULHU_FOREGROUND_PID") == "1":
         if os.environ.get("CTHULHU_FOREGROUND_PROXY") == "1":
             run_proxy_probe()
@@ -50,6 +53,27 @@ def run_inside():
     run_table_probe(list_role=True, speech=True)
     if os.environ.get("CTHULHU_TEST_THUNAR") == "1":
         run_thunar_probe()
+
+
+def run_edit_label_probe():
+    fixture = subprocess.Popen([sys.executable, str(Path(__file__).with_name("gtk_edit_labels.py"))])
+    try:
+        import pyatspi
+
+        def find_window():
+            return any(window.name == "Edit label probe"
+                       for app in pyatspi.Registry.getDesktop(0) for window in app)
+
+        wait_for(find_window, "edit label probe missing")
+        environment = dict(os.environ, GOCACHE="/tmp/cthulhu-go-cache", GOPROXY="off")
+        subprocess.run(
+            ["go", "test", "./internal/atspi", "-run", "^TestNativeEditFieldLabels$",
+             "-count=1", "-timeout=25s", "-v"],
+            cwd=Path(__file__).resolve().parents[1], env=environment, check=True,
+        )
+    finally:
+        fixture.terminate()
+        fixture.wait(timeout=3)
 
 
 def run_thunar_probe():
