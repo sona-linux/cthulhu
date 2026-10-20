@@ -955,6 +955,7 @@ static void cthulhu_capture_document_metrics(AtspiAccessible *source, cthulhu_sn
     gint characterCount = atspi_text_get_character_count(text, &error);
     if (error != NULL) {
         g_clear_error(&error);
+        g_object_unref(text);
         return;
     }
     snapshot->characterCount = characterCount;
@@ -972,4 +973,5 @@ static void cthulhu_capture_document_metrics(AtspiAccessible *source, cthulhu_sn
             g_free(contents);
         }
     }
+    g_object_unref(text);
 }

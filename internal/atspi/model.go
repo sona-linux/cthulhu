@@ -68,6 +68,9 @@ type Snapshot struct {
 	GUITable                            bool
 	CharacterCount                      int
 	EmbeddedObjectCount                 int
+	// TextChildren maps embedded-object characters to native child offsets.
+	// Captured for hypertext containers; nil leaves ordinary leaf traversal.
+	TextChildren []TextChild
 	// Selection offsets are captured for text-bearing focused events.
 	SelectionStart, SelectionEnd int
 	SelectionText                string
@@ -153,6 +156,13 @@ func (snapshot Snapshot) ControlRole() string {
 		return "check menu item"
 	}
 	return snapshot.Role
+}
+
+// TextChild is a single embedded-object character in an owned text container.
+// Its offset belongs to the parent; Child retains no native handle.
+type TextChild struct {
+	Offset int
+	Child  ObjectID
 }
 
 // TextAttributeRun is the native attribute range at the caret, copied without

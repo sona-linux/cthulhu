@@ -29,11 +29,11 @@ func (handler *accessibilityEventHandler) handleCaret(event atspi.Event, activit
 			}
 		}
 		if (event.Source.Autocomplete || activity.Sequence != 0 &&
-			(event.Source.Role == "spin button" || event.Source.Role == "button")) &&
+			(event.Source.Role == "spin button" || event.Source.Role == "button" || event.Source.Role == "link")) &&
 			event.Source.ID() == state.focusCaretID && activity.Sequence == state.focusCaretSequence &&
 			!activity.Selecting &&
 			(intent == input.NoIntent || intent == input.OtherIntent) {
-			// Address bars, spin buttons, and Gecko buttons move their
+			// Address bars, spin buttons, and Gecko buttons/links move their
 			// text caret on focus. With the same input sequence and no
 			// caret-navigation intent, this must not interrupt the label.
 			logger.Debug("skipped control caret caused by focus", "role", event.Source.Role)

@@ -313,6 +313,9 @@ func captureNativeTree(ctx context.Context, root *C.AtspiAccessible, reviewBusNa
 			pending = append(pending, pendingNode{source: child, clip: childClip, clipped: childClipped,
 				clipChanged: item.clipChanged || !known || cached.geometryInvalid, parentIndex: len(nodes)})
 		}
+		if document && refresh {
+			snapshot.TextChildren = nativeTextChildren(ctx, source, snapshot.CharacterCount, children)
+		}
 		nodes = append(nodes, TreeNode{Snapshot: snapshot, Children: children, Geometry: geometry, Text: text})
 		C.g_object_unref(C.gpointer(source))
 	}

@@ -144,6 +144,26 @@ chromeFocus:
 				if !ref.Valid() {
 					t.Fatal("Firefox heading missing from focused document capture")
 				}
+				for _, name := range []string{"Firefox baseline heading", "Firefox baseline link"} {
+					object := findNamedReference(t, page, name)
+					snapshot, err := page.Resolve(object)
+					if err != nil || snapshot.CharacterCount == 0 {
+						t.Fatalf("browse text metrics missing for %q: count=%d err=%v", name, snapshot.CharacterCount, err)
+					}
+				}
+				inline := findNamedReference(t, page, "Inline message link")
+				parent, ok, err := page.Parent(inline)
+				if err != nil || !ok {
+					t.Fatalf("inline parent: %v", err)
+				}
+				mixed, err := page.Resolve(parent)
+				if err != nil || len(mixed.TextChildren) != 1 || mixed.TextChildren[0].Offset != 13 || mixed.TextChildren[0].Child != inline.ID() {
+					t.Fatalf("mixed native text offsets: children=%v err=%v", mixed.TextChildren, err)
+				}
+				mixedLine, err := adapter.ReadDocumentCaret(ctx, parent, 0, DocumentCaretBrailleLine)
+				if err != nil || mixedLine.RawText != "Mixed before \ufffc after." {
+					t.Fatalf("mixed native line=%q err=%v", mixedLine.RawText, err)
+				}
 				var paragraph ObjectReference
 				captured, err := page.Document(ctx, ref)
 				if err != nil {

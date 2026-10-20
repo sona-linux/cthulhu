@@ -95,7 +95,8 @@ func (cursor *DocumentCursor) MoveCaret(ctx context.Context, reader DocumentCare
 		return cursor.moveTable(ctx, doc, place, command)
 	}
 	place.tableCell = atspi.ObjectID{}
-	indices, current := caret_node_indices(doc.Nodes, place.object)
+	_, current := caret_node_indices(doc.Nodes, place.object)
+	indices := caretNodeRanges(doc.Nodes)
 	if current < 0 {
 		return DocumentCaretMove{}, atspi.ErrStaleObject
 	}
