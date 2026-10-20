@@ -76,6 +76,14 @@ func TestProcessEventsPresentsFlatReviewThroughSpeechQueue(t *testing.T) {
 	expect("Review field, text")
 	worker.ReadFlat(review.Line, 0)
 	expect("a 猫!oo")
+	worker.ReadFlat(review.Line, -1)
+	expect("Top of screen.")
+	worker.ReadFlat(review.Line, 0)
+	expect("a 猫!oo")
+	worker.ReadFlat(review.Line, 1)
+	expect("Bottom of screen.")
+	worker.ReadFlat(review.Line, 0)
+	expect("a 猫!oo")
 	worker.ReadFlat(review.Character, 1)
 	expect("space")
 	worker.ReadFlat(review.Character, 1)
@@ -122,11 +130,47 @@ func TestFlatReviewResultUsesNativeFocusAndRejectsOldPage(t *testing.T) {
 	}
 }
 
+func TestFlatReviewLineBoundaryFeedback(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		step int
+		want string
+	}{
+		{"top", -1, "Top of screen."},
+		{"bottom", 1, "Bottom of screen."},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			queue := &autocompleteRequestQueue{requests: make(chan speechRequest, 1)}
+			result := review.Result{
+				FlatUnit: review.Line, FlatStep: tc.step, FlatSpeech: review.FlatSpell,
+				FlatPosition: review.FlatPosition{Text: "    Edge line"},
+			}
+			for range 2 {
+				presentFlatReviewResult(slog.New(slog.DiscardHandler), queue, result)
+				select {
+				case request := <-queue.requests:
+					if request.Text != tc.want || request.Cause != "flat-review" {
+						t.Fatalf("boundary request = %+v", request)
+					}
+					if request.Line != nil || request.Character || len(request.Spelling) != 0 {
+						t.Fatalf("boundary retained content speech metadata: %+v", request)
+					}
+				default:
+					t.Fatal("boundary was silent")
+				}
+			}
+		})
+	}
+}
+
 func TestFlatReviewErrorsAndSilentBoundary(t *testing.T) {
 	queue := &fakeSpeechQueue{spoken: make(chan string, 2)}
 	logger := slog.New(slog.DiscardHandler)
 	for _, result := range []review.Result{
-		{FlatUnit: review.Line, FlatStep: 1},
+		{FlatUnit: review.Word, FlatStep: -1},
+		{FlatUnit: review.Word, FlatStep: 1},
+		{FlatUnit: review.Character, FlatStep: -1},
+		{FlatUnit: review.Character, FlatStep: 1},
 		{FlatUnit: review.WordAbove},
 		{FlatUnit: review.WordBelow},
 	} {

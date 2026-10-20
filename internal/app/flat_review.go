@@ -64,6 +64,7 @@ func flatReviewCommand(command input.Command) (review.FlatUnit, int) {
 
 func presentFlatReviewResult(logger *slog.Logger, speech speechEnqueuer, result review.Result) {
 	text := ""
+	boundary := false
 	if result.Err != nil {
 		logger.Warn("flat review failed", "error", result.Err)
 		switch {
@@ -75,16 +76,24 @@ func presentFlatReviewResult(logger *slog.Logger, speech speechEnqueuer, result 
 			text = "Could not find current location."
 		}
 	} else if !result.Moved && (result.FlatStep != 0 || result.FlatUnit == review.WordAbove || result.FlatUnit == review.WordBelow) {
-		// Python's sequential review stops silently at window boundaries.
-		return
+		if result.FlatUnit != review.Line {
+			return
+		}
+		boundary = true
+		if result.FlatStep < 0 {
+			text = "Top of screen."
+		} else {
+			text = "Bottom of screen."
+		}
 	} else {
 		text = presentation.FlatReviewText(result.FlatPosition.Text, result.FlatUnit == review.Character || result.FlatUnit == review.LineEnd)
 	}
-	request := speechRequest{Text: text, Role: "text", Cause: "flat-review", Character: result.Err == nil && (result.FlatUnit == review.Character || result.FlatUnit == review.LineEnd)}
-	if result.Err == nil && result.FlatUnit == review.Line {
+	hasContent := result.Err == nil && !boundary
+	request := speechRequest{Text: text, Role: "text", Cause: "flat-review", Character: hasContent && (result.FlatUnit == review.Character || result.FlatUnit == review.LineEnd)}
+	if hasContent && result.FlatUnit == review.Line {
 		request.Line = &speechLine{Object: result.FlatPosition.Object, Raw: result.FlatPosition.Text}
 	}
-	if result.Err == nil {
+	if hasContent {
 		set_review_spelling(&request, result.FlatPosition.Text, result.FlatSpeech)
 	}
 	speech.Enqueue(request)

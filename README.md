@@ -130,6 +130,18 @@ changes the running reader, and saved choices survive restart and can be set
 per application. Older capitalization styles are imported into the corresponding
 beep or “cap” checkbox.
 
+## Reading settings descriptions
+
+Under Speech, the Reading settings table has three columns: Enabled, Setting
+and Description. Each description explains what the checkbox changes, with
+examples where useful. Use Left and Right to read individual cells and Space
+to toggle the selected setting from any column. With full-row reading enabled,
+moving between rows reads the state, title and description together. Further
+input interrupts speech as usual.
+
+See [reading settings verification](docs/testing/reading-settings.md) for
+automated checks and live listening steps.
+
 ## Flat review spelling and phonetic hints
 
 Press Numpad 2 twice to hear the current character phonetically. Press Numpad 5

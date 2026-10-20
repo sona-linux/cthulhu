@@ -79,17 +79,25 @@ func TestGUITableNormalizedFocusRetainsOwnerAndTitle(t *testing.T) {
 	other.Source.BusName = ":1.99"
 	adapter.events <- other
 	expect_speech(second, 6, "checked, Break speech into chunks between pauses")
+	// A third description cell participates in full-row speech, while
+	// horizontal movement reads just that cell.
+	description := "Reads numbers one digit at a time."
+	rowText := "unchecked, Speak numbers as digits, " + description
+	third := cell_event("/reading/2/state", "unchecked", rowText, 2, 0, atspi.SelectionChangedEvent)
+	expect_speech(third, 7, rowText)
+	descriptionCell := cell_event("/reading/2/description", description, rowText, 2, 2, atspi.ActiveDescendantEvent)
+	expect_speech(descriptionCell, 8, description)
 	button := atspi.NewSnapshot("/preferences/apply", "Apply", "button", "", "")
 	button.BusName = window.BusName
 	focus := atspi.NewEvent(atspi.FocusEvent, button)
 	focus.Window = window
-	expect_speech(focus, 7, "Apply, button")
+	expect_speech(focus, 9, "Apply, button")
 	adapter.events <- up // A table selection after leaving the table is noise.
 	// Returning through a cell focus event establishes ownership and speaks
 	// the table name again, without changing the user's row-reading option.
 	first.OriginPath = first.Source.Path
-	expect_speech(first, 8, "Reading settings, unchecked, Only speak displayed text")
-	expect_speech(second, 9, "checked, Break speech into chunks between pauses")
+	expect_speech(first, 10, "Reading settings, unchecked, Only speak displayed text")
+	expect_speech(second, 11, "checked, Break speech into chunks between pauses")
 	cancel()
 	<-completed
 }
