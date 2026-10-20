@@ -7,6 +7,49 @@
 static gchar *cthulhu_capture_text(AtspiAccessible *source, gchar **beforeCaret, gint *startOffset);
 static void cthulhu_capture_document_metrics(AtspiAccessible *source, cthulhu_snapshot *snapshot);
 static gchar *cthulhu_table_cell_label(AtspiAccessible *source, guint depth, guint *remaining);
+static gchar *cthulhu_label_text(AtspiAccessible *source);
+
+// Some toolkits expose an edit field's label only as a relation, leaving its
+// accessible name empty. Follow direct targets only, with a shared query and
+// output budget; never infer a label from neighbouring controls or field text.
+static gchar *cthulhu_edit_field_label(AtspiAccessible *source) {
+    GArray *relations = atspi_accessible_get_relation_set(source, NULL);
+    if (relations == NULL) return NULL;
+    GString *label = g_string_new("");
+    guint remaining = 16;
+    for (guint i = 0; i < MIN(relations->len, 32) && remaining > 0 && label->len < 4096; i++) {
+        AtspiRelation *relation = g_array_index(relations, AtspiRelation *, i);
+        if (atspi_relation_get_relation_type(relation) != ATSPI_RELATION_LABELLED_BY) continue;
+        gint count = atspi_relation_get_n_targets(relation);
+        for (gint j = 0; j < count && remaining > 0 && label->len < 4096; j++) {
+            remaining--;
+            AtspiAccessible *target = atspi_relation_get_target(relation, j);
+            if (target == NULL) continue;
+            AtspiRole role = atspi_accessible_get_role(target, NULL);
+            gchar *text = NULL;
+            if (role != ATSPI_ROLE_PASSWORD_TEXT) {
+                text = atspi_accessible_get_name(target, NULL);
+                if ((text == NULL || *text == '\0') &&
+                    (role == ATSPI_ROLE_LABEL || role == ATSPI_ROLE_STATIC)) {
+                    g_free(text);
+                    text = cthulhu_label_text(target);
+                }
+            }
+            if (text != NULL && *text != '\0') {
+                if (label->len != 0) g_string_append_c(label, ' ');
+                const gchar *end = NULL;
+                g_utf8_validate(text, MIN(strlen(text), 4096 - label->len), &end);
+                g_string_append_len(label, text, end - text);
+            }
+            g_free(text);
+            g_object_unref(target);
+        }
+    }
+    for (guint i = 0; i < relations->len; i++)
+        g_object_unref(g_array_index(relations, AtspiRelation *, i));
+    g_array_unref(relations);
+    return g_string_free(label, FALSE);
+}
 
 // Collect only the selected row. Walking an entire table on every arrow key
 // would block input in large application tables.
@@ -386,6 +429,12 @@ cthulhu_snapshot cthulhu_capture_snapshot(AtspiAccessible *source, gboolean capt
     if (error != NULL) {
         g_error_free(error);
         error = NULL;
+    }
+    if (!snapshot.defunct && (snapshot.name == NULL || *snapshot.name == '\0') &&
+        (g_strcmp0(snapshot.role, "text") == 0 || g_strcmp0(snapshot.role, "entry") == 0 ||
+         g_strcmp0(snapshot.role, "password text") == 0)) {
+        g_free(snapshot.name);
+        snapshot.name = cthulhu_edit_field_label(source);
     }
     if (!snapshot.defunct && (g_strcmp0(snapshot.role, "list") == 0 ||
         g_strcmp0(snapshot.role, "list box") == 0)) {
