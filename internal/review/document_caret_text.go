@@ -17,32 +17,28 @@ import (
 // Python caret_navigation starts a word move at the adjacent non-space
 // character, rather than the next/previous word boundary. In particular,
 // reversing at the end of a word must read that word, not skip over it.
-func moveCaretText(ctx context.Context, reader DocumentCaretReader, doc atspi.DocumentSnapshot, place *documentPlace, indices []int, current int, backwards, byWord bool) (DocumentCaretMove, error) {
+func moveCaretText(ctx context.Context, reader DocumentCaretReader, doc atspi.DocumentSnapshot, place *documentPlace, indices []caretRange, current int, backwards, byWord bool) (DocumentCaretMove, error) {
 	step := 1
 	if backwards {
 		step = -1
 	}
-	position := 0
-	for position < len(indices) && indices[position] < current {
-		position++
-	}
+	position, same := caretRangePosition(indices, current, place.offset)
 	offset := 0
-	if position < len(indices) && indices[position] == current {
+	if same {
 		offset = place.offset + step
 	} else if backwards {
 		position--
 		if position >= 0 {
-			offset = doc.Nodes[indices[position]].Snapshot.CharacterCount - 1
+			offset = indices[position].end - 1
 		}
 	} else if place.origin == StructuralNavigation {
-		// Structural jumps speak the first descendant at offset zero.
 		offset = 1
 	}
 	for position >= 0 && position < len(indices) {
 		if err := ctx.Err(); err != nil {
 			return DocumentCaretMove{}, err
 		}
-		node := doc.Nodes[indices[position]]
+		node := doc.Nodes[indices[position].index]
 		if node.Snapshot.CharacterCount == 0 || wholeCaretNode(node.Snapshot) {
 			if node.Reference != place.object {
 				place.object, place.offset, place.origin = node.Reference, 0, CaretNavigation
@@ -51,12 +47,15 @@ func moveCaretText(ctx context.Context, reader DocumentCaretReader, doc atspi.Do
 			position += step
 			offset = 0
 			if backwards && position >= 0 {
-				offset = doc.Nodes[indices[position]].Snapshot.CharacterCount - 1
+				offset = indices[position].end - 1
 			}
 			continue
 		}
-		if offset >= 0 && offset < node.Snapshot.CharacterCount {
-			character, err := reader.ReadDocumentCaret(ctx, node.Reference, offset, atspi.DocumentCaretCharacter)
+		if !backwards {
+			offset = max(offset, indices[position].start)
+		}
+		if offset >= indices[position].start && offset < indices[position].end {
+			character, err := readCaretRange(ctx, reader, doc, indices[position], offset, atspi.DocumentCaretCharacter)
 			if err != nil && !errors.Is(err, atspi.ErrNoDocumentCaret) {
 				return DocumentCaretMove{}, err
 			}
@@ -70,7 +69,7 @@ func moveCaretText(ctx context.Context, reader DocumentCaretReader, doc atspi.Do
 					place.object, place.offset, place.origin = node.Reference, character.Start, CaretNavigation
 					return DocumentCaretMove{Position: documentPosition(doc, *place), Text: character.Text, Misspelled: character.Misspelled, Moved: true, Start: character.Start, End: character.End}, nil
 				}
-				word, err := reader.ReadDocumentCaret(ctx, node.Reference, offset, atspi.DocumentCaretWord)
+				word, err := readCaretRange(ctx, reader, doc, indices[position], offset, atspi.DocumentCaretWord)
 				if err != nil {
 					return DocumentCaretMove{}, err
 				}
@@ -89,7 +88,7 @@ func moveCaretText(ctx context.Context, reader DocumentCaretReader, doc atspi.Do
 					nextOffset = word.End
 					// WORD ranges may contain a trailing delimiter. Query its
 					// actual character; spoken word text can be normalized.
-					last, err := reader.ReadDocumentCaret(ctx, node.Reference, word.End-1, atspi.DocumentCaretCharacter)
+					last, err := readCaretRange(ctx, reader, doc, indices[position], word.End-1, atspi.DocumentCaretCharacter)
 					if err != nil {
 						return DocumentCaretMove{}, err
 					}
@@ -105,7 +104,7 @@ func moveCaretText(ctx context.Context, reader DocumentCaretReader, doc atspi.Do
 		position += step
 		offset = 0
 		if backwards && position >= 0 {
-			offset = doc.Nodes[indices[position]].Snapshot.CharacterCount - 1
+			offset = indices[position].end - 1
 		}
 	}
 	return DocumentCaretMove{Position: documentPosition(doc, *place)}, nil

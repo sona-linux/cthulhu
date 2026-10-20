@@ -890,7 +890,9 @@ gchar *cthulhu_capture_caret_unit(AtspiAccessible *source, AtspiTextGranularity 
 
 static void cthulhu_capture_document_metrics(AtspiAccessible *source, cthulhu_snapshot *snapshot) {
     const gchar *role = snapshot->role;
-    if (g_strcmp0(role, "paragraph") != 0 &&
+    if (g_strcmp0(role, "heading") != 0 &&
+        g_strcmp0(role, "link") != 0 &&
+        g_strcmp0(role, "paragraph") != 0 &&
         g_strcmp0(role, "list item") != 0 &&
         g_strcmp0(role, "math") != 0 &&
         g_strcmp0(role, "static") != 0 &&
@@ -932,6 +934,7 @@ static void cthulhu_capture_document_metrics(AtspiAccessible *source, cthulhu_sn
     gint characterCount = atspi_text_get_character_count(text, &error);
     if (error != NULL) {
         g_clear_error(&error);
+        g_object_unref(text);
         return;
     }
     snapshot->characterCount = characterCount;
@@ -949,4 +952,5 @@ static void cthulhu_capture_document_metrics(AtspiAccessible *source, cthulhu_sn
             g_free(contents);
         }
     }
+    g_object_unref(text);
 }

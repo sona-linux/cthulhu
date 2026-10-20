@@ -48,7 +48,7 @@ func (reader *visualLineReader) ReadDocumentCaret(ctx context.Context, object at
 	return text, err
 }
 
-func move_caret_line(ctx context.Context, source DocumentCaretReader, tree *atspi.AccessibleTree, doc atspi.DocumentSnapshot, place *documentPlace, indices []int, current int, command DocumentCaretCommand) (DocumentCaretMove, error) {
+func move_caret_line(ctx context.Context, source DocumentCaretReader, tree *atspi.AccessibleTree, doc atspi.DocumentSnapshot, place *documentPlace, indices []caretRange, current int, command DocumentCaretCommand) (DocumentCaretMove, error) {
 	reader := &visualLineReader{DocumentCaretReader: source, cache: make(map[visualLineKey]atspi.DocumentCaretText)}
 	owners := visual_line_owners(doc.Nodes)
 	next := *place
@@ -58,7 +58,7 @@ func move_caret_line(ctx context.Context, source DocumentCaretReader, tree *atsp
 	if command == CaretNextLine || command == CaretPreviousLine {
 		position := -1
 		for i, index := range indices {
-			if index == current || place.origin == StructuralNavigation && index > current {
+			if index.index == current && place.offset >= index.start && place.offset < max(index.start+1, index.end) || place.origin == StructuralNavigation && index.index > current {
 				position = i
 				break
 			}
@@ -87,7 +87,7 @@ func move_caret_line(ctx context.Context, source DocumentCaretReader, tree *atsp
 	}
 	position := -1
 	for i, index := range indices {
-		if doc.Nodes[index].Reference == next.object {
+		if doc.Nodes[index.index].Reference == next.object && next.offset >= index.start && next.offset < max(index.start+1, index.end) {
 			position = i
 			break
 		}
@@ -159,8 +159,8 @@ func visual_line_owners(nodes []atspi.DocumentNode) map[int]atspi.ObjectID {
 	return owners
 }
 
-func collect_visual_line(ctx context.Context, reader DocumentCaretReader, doc atspi.DocumentSnapshot, indices []int, owners map[int]atspi.ObjectID, position, offset int, left bool) ([]visualLinePart, error) {
-	index := indices[position]
+func collect_visual_line(ctx context.Context, reader DocumentCaretReader, doc atspi.DocumentSnapshot, indices []caretRange, owners map[int]atspi.ObjectID, position, offset int, left bool) ([]visualLinePart, error) {
+	index := indices[position].index
 	node := doc.Nodes[index]
 	if !owners[index].Valid() || node.Snapshot.Editable || wholeCaretNode(node.Snapshot) || node.Snapshot.CharacterCount <= 0 {
 		return nil, nil
@@ -169,7 +169,7 @@ func collect_visual_line(ctx context.Context, reader DocumentCaretReader, doc at
 	if !left {
 		unit = atspi.DocumentCaretLineRemainder
 	}
-	text, err := reader.ReadDocumentCaret(ctx, node.Reference, min(offset, node.Snapshot.CharacterCount-1), unit)
+	text, err := readCaretRange(ctx, reader, doc, indices[position], min(offset, indices[position].end-1), unit)
 	if errors.Is(err, atspi.ErrNoDocumentCaret) {
 		return nil, nil
 	}
@@ -194,15 +194,15 @@ func collect_visual_line(ctx context.Context, reader DocumentCaretReader, doc at
 			continue
 		}
 		for next := position + direction; next >= 0 && next < len(indices); next += direction {
-			candidate := indices[next]
+			candidate := indices[next].index
 			if owners[candidate] != owners[index] {
 				break
 			}
-			probe := 0
+			probe := indices[next].start
 			if direction < 0 {
-				probe = doc.Nodes[candidate].Snapshot.CharacterCount - 1
+				probe = indices[next].end - 1
 			}
-			piece, err := reader.ReadDocumentCaret(ctx, doc.Nodes[candidate].Reference, probe, atspi.DocumentCaretLine)
+			piece, err := readCaretRange(ctx, reader, doc, indices[next], probe, atspi.DocumentCaretLine)
 			if errors.Is(err, atspi.ErrNoDocumentCaret) {
 				break
 			}

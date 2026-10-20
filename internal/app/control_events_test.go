@@ -164,7 +164,7 @@ func TestSettingsTreeSelectionSpeaksOnceAndIgnoresUnfocusedEdits(t *testing.T) {
 }
 
 func TestControlFocusCaretDoesNotInterruptButArrowCaretSpeaks(t *testing.T) {
-	for _, role := range []string{"spin button", "button"} {
+	for _, role := range []string{"spin button", "button", "link"} {
 		t.Run(role, func(t *testing.T) {
 			queue := &fakeSpeechQueue{spoken: make(chan string, 8)}
 			adapter := &fakeAdapter{events: make(chan atspi.Event, 8)}

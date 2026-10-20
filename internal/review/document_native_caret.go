@@ -12,7 +12,8 @@ import (
 
 // Native selections can report their caret on a label/paragraph rather than
 // its static text child. Transfer offsets only when both expose the identical
-// text range; embedded or ambiguous child offsets must never be guessed.
+// text range. Captured hypertext parents own their direct-text offsets;
+// embedded or ambiguous child offsets must never be guessed.
 func (cursor *DocumentCursor) syncNativeCaret(ctx context.Context, reader DocumentCaretReader, focus atspi.ObjectID, offset int) error {
 	if offset < 0 {
 		return atspi.ErrNoDocumentCaret
@@ -27,7 +28,7 @@ func (cursor *DocumentCursor) syncNativeCaret(ctx context.Context, reader Docume
 	if err != nil {
 		return err
 	}
-	node, err := native_caret_node(ctx, reader, doc, focus, offset)
+	node, offset, err := native_caret_node(ctx, reader, doc, focus, offset)
 	if err != nil {
 		return err
 	}
@@ -37,38 +38,56 @@ func (cursor *DocumentCursor) syncNativeCaret(ctx context.Context, reader Docume
 	return nil
 }
 
-func native_caret_node(ctx context.Context, reader DocumentCaretReader, doc atspi.DocumentSnapshot, focus atspi.ObjectID, offset int) (atspi.DocumentNode, error) {
+func native_caret_node(ctx context.Context, reader DocumentCaretReader, doc atspi.DocumentSnapshot, focus atspi.ObjectID, offset int) (atspi.DocumentNode, int, error) {
 	nodes := make(map[atspi.ObjectID]atspi.DocumentNode, len(doc.Nodes))
 	for _, node := range doc.Nodes {
 		nodes[node.Reference.ID()] = node
 	}
 	node := nodes[focus]
 	if !node.Reference.Valid() || offset < 0 || offset > node.Snapshot.CharacterCount || node.Snapshot.Editable || node.Snapshot.Role == "password text" {
-		return atspi.DocumentNode{}, atspi.ErrNoDocumentCaret
+		return atspi.DocumentNode{}, 0, atspi.ErrNoDocumentCaret
 	}
 	for len(node.Children) != 0 && !wholeCaretNode(node.Snapshot) {
+		if len(node.Snapshot.TextChildren) != 0 {
+			embedded := atspi.ObjectID{}
+			for _, child := range node.Snapshot.TextChildren {
+				if child.Offset == offset {
+					embedded = child.Child
+					break
+				}
+			}
+			if !embedded.Valid() {
+				return node, offset, nil
+			}
+			child, ok := nodes[embedded]
+			if !ok || child.Hidden || child.Snapshot.Editable || child.Snapshot.Role == "password text" {
+				return atspi.DocumentNode{}, 0, atspi.ErrNoDocumentCaret
+			}
+			node, offset = child, 0
+			continue
+		}
 		if len(node.Children) != 1 {
-			return atspi.DocumentNode{}, atspi.ErrNoDocumentCaret
+			return atspi.DocumentNode{}, 0, atspi.ErrNoDocumentCaret
 		}
 		child, ok := nodes[node.Children[0]]
 		if !ok || child.Hidden || child.Snapshot.Editable || child.Snapshot.CharacterCount != node.Snapshot.CharacterCount {
-			return atspi.DocumentNode{}, atspi.ErrNoDocumentCaret
+			return atspi.DocumentNode{}, 0, atspi.ErrNoDocumentCaret
 		}
 		probeOffset := max(0, min(offset, node.Snapshot.CharacterCount-1))
 		parentText, err := reader.ReadDocumentCaret(ctx, node.Reference, probeOffset, atspi.DocumentCaretBrailleLine)
 		if err != nil {
-			return atspi.DocumentNode{}, err
+			return atspi.DocumentNode{}, 0, err
 		}
 		childText, err := reader.ReadDocumentCaret(ctx, child.Reference, probeOffset, atspi.DocumentCaretBrailleLine)
 		if err != nil {
-			return atspi.DocumentNode{}, err
+			return atspi.DocumentNode{}, 0, err
 		}
 		if parentText.Start != childText.Start || parentText.End != childText.End || parentText.Text == "" || parentText.Text != childText.Text {
-			return atspi.DocumentNode{}, atspi.ErrNoDocumentCaret
+			return atspi.DocumentNode{}, 0, atspi.ErrNoDocumentCaret
 		}
 		node = child
 	}
-	return node, nil
+	return node, offset, nil
 }
 
 // Use the navigation FIFO so a subsequent intercepted arrow sees the native

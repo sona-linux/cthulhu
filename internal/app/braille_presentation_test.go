@@ -395,3 +395,19 @@ func TestTableNavigationUpdatesBrailleWithoutNativeCaretEvent(t *testing.T) {
 	}
 	wantFrame(t, frames, brailleFocusFrame(cell))
 }
+
+func TestBrowseBrailleRepeatedParentKeepsNativeCursor(t *testing.T) {
+	parent := atspi.NewSnapshot("/body", "", "paragraph", "", "")
+	parent.BusName = ":1.1"
+	child := atspi.NewSnapshot("/span", "", "section", "", "")
+	child.BusName = ":1.1"
+	result := review.Result{DocumentPosition: review.DocumentPosition{Snapshot: parent, Offset: 0}, DocumentCaretLine: &atspi.DocumentLine{Contents: []atspi.DocumentContent{
+		{Snapshot: parent, Start: 0, End: 7, RawText: "Before "},
+		{Snapshot: child, Start: 0, End: 9, RawText: "Read more"},
+		{Snapshot: parent, Start: 8, End: 15, RawText: " after."},
+	}}}
+	frame := brailleDocumentFrame(result, config.DefaultSettings().Braille)
+	if frame.Cursor != 0 {
+		t.Fatalf("text=%q cursor=%d; expected cursor=0", frame.Text, frame.Cursor)
+	}
+}

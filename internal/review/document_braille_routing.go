@@ -77,7 +77,7 @@ func (worker *Worker) route_document_braille(ctx context.Context, cursor *Docume
 		result.Err = err
 		return
 	}
-	node, err := native_caret_node(ctx, reader, doc, route.target, route.offset)
+	node, caretOffset, err := native_caret_node(ctx, reader, doc, route.target, route.offset)
 	if err != nil {
 		result.Err = err
 		return
@@ -101,10 +101,10 @@ func (worker *Worker) route_document_braille(ctx context.Context, cursor *Docume
 		return
 	}
 	place := &cursor.places[len(cursor.places)-1]
-	place.object, place.offset, place.origin = node.Reference, route.offset, CaretNavigation
+	place.object, place.offset, place.origin = node.Reference, caretOffset, CaretNavigation
 	place.tableCell = atspi.ObjectID{}
 	snapshot, err := cursor.tree.Resolve(node.Reference)
-	result.DocumentPosition = DocumentPosition{Document: owner.TopLevel, Object: node.Reference, Snapshot: snapshot, Offset: route.offset, Origin: CaretNavigation}
+	result.DocumentPosition = DocumentPosition{Document: owner.TopLevel, Object: node.Reference, Snapshot: snapshot, Offset: caretOffset, Origin: CaretNavigation}
 	cursor.mu.Unlock()
 	result.Err, result.Moved = err, err == nil
 	result.DocumentCaretContext = owner.Ancestors
@@ -113,16 +113,16 @@ func (worker *Worker) route_document_braille(ctx context.Context, cursor *Docume
 		// retaining the exact routed offset. It never repeats caret placement.
 		deadline, cancel := context.WithTimeout(ctx, 100*time.Millisecond)
 		defer cancel()
-		indices, _ := caret_node_indices(doc.Nodes, node.Reference)
+		indices := caretNodeRanges(doc.Nodes)
 		position := -1
 		for index, candidate := range indices {
-			if doc.Nodes[candidate].Reference == node.Reference {
+			if doc.Nodes[candidate.index].Reference == node.Reference && caretOffset >= candidate.start && caretOffset < candidate.end {
 				position = index
 				break
 			}
 		}
 		if position >= 0 {
-			parts, err := collect_visual_line(deadline, reader, doc, indices, visual_line_owners(doc.Nodes), position, route.offset, true)
+			parts, err := collect_visual_line(deadline, reader, doc, indices, visual_line_owners(doc.Nodes), position, caretOffset, true)
 			if err == nil && len(parts) > 1 {
 				line, _, _ := assemble_visual_line(cursor.tree, doc, parts)
 				result.DocumentCaretLine = &line

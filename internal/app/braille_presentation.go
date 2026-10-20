@@ -33,7 +33,7 @@ func brailleDocumentFrame(result review.Result, options config.BrailleOptions, c
 		start := utf8.RuneCountInString(frame.Text)
 		frame.Text += raw
 		length := utf8.RuneCountInString(raw)
-		if source.ID() == snapshot.ID() {
+		if source.ID() == snapshot.ID() && result.DocumentPosition.Offset >= sourceStart && result.DocumentPosition.Offset <= sourceStart+length {
 			frame.Cursor = start + result.DocumentPosition.Offset - sourceStart
 		}
 		if source.ID().Valid() && source.Role != "password text" && length > 0 {
