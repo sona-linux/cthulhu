@@ -12,6 +12,7 @@ from native_test_session import run_private_session
 
 
 BROWSER_PROOFS = {
+    "tooltips": ("./internal/app", "^TestNativeBrowserTooltipNavigation$", 30, 35),
     "menu": ("./internal/app", "^TestNativeBrowserMenuControls$", 30, 35),
     "lists": ("./internal/app", "^TestNativeBrowserLists$", 35, 40, "browser-lists.html"),
     "pointer": ("./internal/atspi", "^TestNativePointerInput$", 15, 20),

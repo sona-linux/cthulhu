@@ -34,6 +34,14 @@ func wholeCaretNode(snapshot atspi.Snapshot) bool {
 	return false
 }
 
+// Passive tooltips appear when their owner receives focus and disappear when
+// caret placement moves focus away. Entering their text can strand navigation
+// on a removed object and repeatedly recover to the owner's container. Match
+// Orca's web caret policy while retaining focusable/editable tooltip content.
+func passive_caret_tooltip(snapshot atspi.Snapshot) bool {
+	return snapshot.Role == "tool tip" && !snapshot.Focusable && !snapshot.Editable
+}
+
 // caret_node_indices preserves provider order and treats whole controls as one
 // stop. MoveCaret holds the document cursor lock while using these indices.
 func caret_node_indices(nodes []atspi.DocumentNode, object atspi.ObjectReference) ([]int, int) {
@@ -73,7 +81,7 @@ func caret_node_indices(nodes []atspi.DocumentNode, object atspi.ObjectReference
 		if node.Hidden || skipped[node.Reference.ID()] {
 			continue
 		}
-		if snapshot.Role == "password text" {
+		if snapshot.Role == "password text" || passive_caret_tooltip(snapshot) {
 			skipChildren(node.Children)
 			continue
 		}

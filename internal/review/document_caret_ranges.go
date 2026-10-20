@@ -31,7 +31,7 @@ func caretNodeRanges(nodes []atspi.DocumentNode) []caretRange {
 	var visit func(int)
 	visit = func(index int) {
 		node := nodes[index]
-		if node.Hidden || node.Snapshot.Role == "password text" {
+		if node.Hidden || node.Snapshot.Role == "password text" || passive_caret_tooltip(node.Snapshot) {
 			return
 		}
 		children := node.Snapshot.TextChildren

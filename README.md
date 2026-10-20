@@ -288,6 +288,13 @@ line. Left/Right, Ctrl+Left/Right, and Home/End review that label by character,
 word, or boundary, including links with no native text or only a numeric badge.
 The label's review position remains separate from the browser's text caret.
 
+Browse arrows, word navigation and Read All skip non-focusable, non-editable
+tooltips and their contents. This avoids repeatedly entering a tooltip that
+disappears when native caret placement moves focus away from its owner.
+Focusable or editable tooltip contents remain navigable. Verify the native
+focus-triggered case with
+`CTHULHU_NATIVE_BROWSER_TESTS=tooltips python3 tests/native_browser.py`.
+
 Enter activates the current link or clickable, including explicitly named custom
 controls and clickable ancestors of ordinary text. Activation itself is silent
 whether it succeeds or fails; the page's own focus changes and live regions still
