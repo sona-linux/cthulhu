@@ -455,6 +455,10 @@ func cthulhuAtspiEventCallback(event *C.AtspiEvent, userData unsafe.Pointer) {
 	if !shouldSpeakEvent(eventType, int(C.cthulhu_event_detail1(event))) {
 		return
 	}
+	if adapter.filterNativeBackgroundEvent(event, eventType, originID, webNotification != nil) {
+		adapter.backgroundEventsFiltered.Add(1)
+		return
+	}
 	if (isDocumentLifecycleEvent(eventType) || eventType == BusyStateEvent) && C.cthulhu_active_document(event.source) == 0 {
 		return
 	}

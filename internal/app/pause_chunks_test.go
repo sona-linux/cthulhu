@@ -127,6 +127,34 @@ type PauseWaitSpeaker struct {
 	line     int
 }
 
+func TestPauseChunksIncludeMnemonics(t *testing.T) {
+	for _, enabled := range []bool{false, true} {
+		settings := config.DefaultSettings()
+		settings.EnableSound = false
+		settings.Reading.EnablePauseBreaks = enabled
+		live := &liveSettings{}
+		live.Store(settings)
+		logger := slog.New(slog.DiscardHandler)
+		queue := &fakeSpeechQueue{spoken: make(chan string, 1), requests: make(chan speechRequest, 1)}
+		presenter := eventPresenter{state: &eventLoopState{}, logger: logger, speech: queue, live: live}
+		presenter.speak(atspi.NewEvent(atspi.FocusEvent, atspi.Snapshot{
+			Name: "Open", Role: "button", Mnemonic: "<Alt>o",
+		}))
+		speaker := &spellingTestSpeaker{}
+		worker := newSpeechWorker(logger, speaker)
+		if err := worker.deliver(context.Background(), <-queue.requests); err != nil {
+			t.Fatal(err)
+		}
+		want := []string{"Open button Alt o"}
+		if enabled {
+			want = []string{"Open", "button", "Alt o"}
+		}
+		if !reflect.DeepEqual(speaker.parts, want) {
+			t.Fatalf("pause breaks=%v: speech=%q, want %q", enabled, speaker.parts, want)
+		}
+	}
+}
+
 func (speaker *PauseWaitSpeaker) SpeakVoiceAndWait(ctx context.Context, text, voice string, began func()) error {
 	if began != nil {
 		began()

@@ -63,7 +63,7 @@ func (handler *eventReviewHandler) handle(result review.Result) {
 	handler.refreshPresentation()
 	state := handler.state
 	logger := handler.logger
-	speech := handler.speech
+	speech := contextSpeechQueue{speechEnqueuer: handler.speech, enabled: handler.browser.speech_context_enabled()}
 	objectReview := handler.objectReview
 	browser := handler.browser
 	brailleOutput := handler.brailleOutput

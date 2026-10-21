@@ -213,8 +213,9 @@ func (presenter *eventPresenter) speak(event atspi.Event, capturedIntent ...inpu
 		(event.Type == atspi.CaretEvent && intent == input.LineIntent || isFocusGainEvent(event)) {
 		line = &speechLine{Object: event.Source.ID(), Raw: event.Source.BrailleLine}
 	}
+	browseContext := browser.speech_context_enabled() && event.Source.BusName == browser.document.BusName
 	speech.Enqueue(speechRequest{
-		Context: event.Source.SpeechContext, VoiceType: ancestor_voice(event.Source.SpeechContext),
+		Context: event.Source.SpeechContext, ResetContext: !browseContext, VoiceType: ancestor_voice(event.Source.SpeechContext),
 		Window: eventWindow(event),
 		IntroducesWindow: (event.Type == atspi.WindowActivatedEvent || event.Type == atspi.WindowCreateEvent) &&
 			activationTitle(event) != "",

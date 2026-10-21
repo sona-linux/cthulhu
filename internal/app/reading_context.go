@@ -9,6 +9,7 @@ import (
 
 	"git.stormux.org/storm/cthulhu/internal/atspi"
 	"git.stormux.org/storm/cthulhu/internal/presentation"
+	"git.stormux.org/storm/cthulhu/internal/review"
 )
 
 func (worker *speechWorker) context_messages(ancestors []atspi.Snapshot) []string {
@@ -72,7 +73,27 @@ func (worker *speechWorker) context_messages_for(ancestors []atspi.Snapshot, say
 }
 
 func (worker *speechWorker) deliver_context(ctx context.Context, request speechRequest) error {
+	if request.ResetContext {
+		worker.speechContext = nil
+		return nil
+	}
 	return worker.deliver_context_for(ctx, request.Context, false)
+}
+
+func (browser *browserModeController) speech_context_enabled() bool {
+	return browser != nil && browser.ready && browser.mode == review.BrowseMode && browser.document.Valid()
+}
+
+// Review results can also come from focus mode or native text. Capture the
+// mode on the event loop rather than reading browser state on speech delivery.
+type contextSpeechQueue struct {
+	speechEnqueuer
+	enabled bool
+}
+
+func (queue contextSpeechQueue) Enqueue(request speechRequest) {
+	request.ResetContext = request.ResetContext || !queue.enabled
+	queue.speechEnqueuer.Enqueue(request)
 }
 
 func (worker *speechWorker) deliver_context_for(ctx context.Context, ancestors []atspi.Snapshot, sayAll bool) error {

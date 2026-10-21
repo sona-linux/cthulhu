@@ -50,6 +50,7 @@ type speechRequest struct {
 	VoiceType          string
 	Line               *speechLine
 	Context            []atspi.Snapshot
+	ResetContext       bool     // Silently discard browse context outside browse mode.
 	Spelling           []string // One cancellable queue item, with separate letter utterances.
 	SpellingVoices     []string
 	Sound              []sound.Cue

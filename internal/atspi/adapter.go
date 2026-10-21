@@ -132,6 +132,7 @@ type Adapter struct {
 	treeRequests               chan treeCaptureRequest
 	overflow                   atomic.Uint64
 	treeInvalidations          atomic.Uint64
+	backgroundEventsFiltered   atomic.Uint64 // rejected before native target/snapshot queries
 	secureMutex                sync.Mutex
 	secureContext              context.Context
 	secureCancel               context.CancelFunc

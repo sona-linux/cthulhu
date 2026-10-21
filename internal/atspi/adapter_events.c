@@ -521,6 +521,22 @@ const gchar *cthulhu_accessible_bus_name(AtspiAccessible *source) {
     return ATSPI_OBJECT(source)->app->bus_name;
 }
 
+// Cache-only classification: never contact an unrelated provider just to
+// decide whether its event can be ignored. Unknown cache entries retain the
+// ordinary validation path, including native alerts and notification daemons.
+gboolean cthulhu_may_be_background_notification(AtspiAccessible *source) {
+    if (source == NULL || !(source->cached_properties & ATSPI_CACHE_ROLE)) return TRUE;
+    if (source->role == ATSPI_ROLE_ALERT || source->role == ATSPI_ROLE_NOTIFICATION) return TRUE;
+    AtspiApplication *application = source->parent.app;
+    AtspiAccessible *root = application != NULL ? application->root : NULL;
+    if (root == NULL || !(root->cached_properties & ATSPI_CACHE_NAME)) return TRUE;
+    const gchar *name = root->name != NULL ? root->name : "";
+    return g_ascii_strcasecmp(name, "notification-daemon") == 0 ||
+        g_ascii_strcasecmp(name, "mate-notification-daemon") == 0 ||
+        g_ascii_strcasecmp(name, "xfce4-notifyd") == 0 ||
+        g_ascii_strcasecmp(name, "notify-osd") == 0;
+}
+
 // Return the containing top-level window. An embedded web dialog is part of
 // its frame; a standalone dialog directly below the application owns itself.
 AtspiAccessible *cthulhu_window_ancestor(AtspiAccessible *source) {

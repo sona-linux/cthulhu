@@ -62,6 +62,7 @@ func TestNativeWebScriptNotificationCapture(t *testing.T) {
 			fmt.Fprintln(input, "show")
 			if processName == "chromium" {
 				fmt.Fprintln(input, "update")
+				fmt.Fprintln(input, "barrier")
 			}
 			var root ObjectID
 			for !root.Valid() {
@@ -71,7 +72,10 @@ func TestNativeWebScriptNotificationCapture(t *testing.T) {
 						continue
 					}
 					if processName == "chromium" {
-						if event.Type != TextInsertedEvent || event.Payload != "Username is now online" {
+						if event.Type == TextInsertedEvent && event.Payload == "Username is now online" {
+							t.Fatal("ordinary background Chromium text reached snapshot delivery")
+						}
+						if event.Type != TextInsertedEvent || event.Payload != "Notification barrier" || event.Source.Role != "alert" {
 							continue
 						}
 						if event.WebNotification != nil {

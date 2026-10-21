@@ -26,6 +26,9 @@ body = Gtk.Label(label="Playing: Example Game")
 toast.add(username)
 toast.add(body)
 box.add(toast)
+barrier = Gtk.Label(label="Marker")
+barrier.get_accessible().set_role(Atk.Role.ALERT)
+box.add(barrier)
 window.connect("destroy", Gtk.main_quit)
 window.show_all()
 foreground = Gtk.Window(title="Foreground fixture")
@@ -52,6 +55,8 @@ def receive_command(source: object, condition: object) -> bool:
             toast.show_all()
         elif command == "update":
             body.set_text("Username is now online")
+        elif command == "barrier":
+            barrier.set_text("Notification barrier")
         elif command == "destroy":
             toast.destroy()
         elif command == "add":

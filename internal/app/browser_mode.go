@@ -248,7 +248,7 @@ func (browser *browserModeController) set(mode review.DocumentMode, speech speec
 		cue = "focus_mode"
 	}
 	// Append automatic changes so they do not replace the focused control.
-	speech.Enqueue(speechRequest{Text: text, Role: "system", Sound: []sound.Cue{{Name: cue}}, Cause: "document-mode", Append: !manual})
+	speech.Enqueue(speechRequest{Text: text, Role: "system", Sound: []sound.Cue{{Name: cue}}, Cause: "document-mode", Append: !manual, ResetContext: mode != review.BrowseMode})
 }
 func (browser *browserModeController) toggle(speech speechEnqueuer) {
 	if !browser.ready || browser.mode == review.InactiveMode {

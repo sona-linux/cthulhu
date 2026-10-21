@@ -139,17 +139,13 @@ func TestNativeGUIListTableSpeech(t *testing.T) {
 	}
 	text := strings.Join(parts, " | ")
 	t.Log(text)
-	if strings.Count(text, activation.WindowDescription) != 1 || strings.Count(text, "Leaving Probe items list.") != 1 ||
-		strings.Count(text, "Alpha") != 1 || strings.Count(text, "Beta") != 1 || strings.Count(text, "Probe items") != 2 {
+	if strings.Count(text, activation.WindowDescription) != 1 || strings.Contains(text, "Leaving ") ||
+		strings.Count(text, "Alpha") != 1 || strings.Count(text, "Beta") != 1 || strings.Count(text, "Probe items") != 1 {
 		t.Fatalf("unexpected launcher speech: %s", text)
-	}
-	// Exiting through Shift+Tab should produce the only list-exit message.
-	if len(parts) < 3 || parts[len(parts)-3] != "Leaving Probe items list." {
-		t.Fatalf("list exit occurred before returning to the entry: %s", text)
 	}
 }
 
-func TestGUIListTableNameHonorsContextSettings(t *testing.T) {
+func TestGUIListTableNameWithoutBrowseContext(t *testing.T) {
 	for _, contextEnabled := range []bool{true, false} {
 		state := &eventLoopState{}
 		state.presentationOptions = presentation.DefaultOptions()
@@ -162,10 +158,7 @@ func TestGUIListTableNameHonorsContextSettings(t *testing.T) {
 		event := atspi.NewManagedDescendantEvent(atspi.SelectionChangedEvent, list.Path, cell)
 		result := state.prepareGUITable(event, 1)
 		spoken, _ := state.decorateGUITable(event, presentation.Speech{Text: "Alpha"}, result)
-		want := "Alpha"
-		if !contextEnabled {
-			want = "Results, Alpha"
-		}
+		want := "Results, Alpha"
 		if spoken.Text != want {
 			t.Fatalf("list context enabled=%t: got %q, want %q", contextEnabled, spoken.Text, want)
 		}

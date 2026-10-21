@@ -503,7 +503,12 @@ func (adapter *Adapter) invalidateTreeEventWithPolicy(eventType string, detail1 
 		return
 	}
 	if eventType != CaretEvent {
-		clear(adapter.documentLineCache)
+		// Background providers cannot change the owned document's text lines.
+		for id := range adapter.documentLineCache {
+			if id.BusName == sourceID.BusName {
+				delete(adapter.documentLineCache, id)
+			}
+		}
 	}
 	adapter.treeMutex.Lock()
 	trees := []*AccessibleTree{adapter.tree, adapter.documentTree, adapter.documentTextTree}
