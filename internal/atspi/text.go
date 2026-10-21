@@ -20,6 +20,7 @@ package atspi
 import (
 	"context"
 	"errors"
+	"math"
 	"strings"
 	"unicode/utf8"
 )
@@ -27,10 +28,11 @@ import (
 const (
 	// A large terminal viewport can contain thousands of padded cells.
 	// Keep the per-line query and web line-repair budgets independently small.
-	maxReviewCharacters     = 1 << 16
-	maxReviewLineCharacters = 4096
-	maxReviewRanges         = 256
-	maxTreeTextBytes        = 1 << 20
+	maxReviewCharacters       = 1 << 16
+	maxReviewLineCharacters   = 4096
+	maxReviewRanges           = 256
+	maxTreeTextBytes          = 1 << 20
+	maxReviewBoundsCharacters = 128
 )
 
 var ErrStaleText = errors.New("accessible text requires recapture")
@@ -121,6 +123,42 @@ type reviewTextSource interface {
 	count(context.Context) (int, error)
 	line(context.Context, int) (TextRange, error)
 	bounds(context.Context, int, int) (Rectangle, error)
+}
+
+// bounded_review_bounds preserves the full range's bounding rectangle without
+// asking a provider to measure thousands of characters in one synchronous call.
+// GTK text cells can exceed libatspi's timeout on such requests. Union every
+// chunk rather than inferring bounds from endpoints, which would lose bidi runs.
+func bounded_review_bounds(ctx context.Context, start, end int, query func(context.Context, int, int) (Rectangle, error)) (Rectangle, error) {
+	var bounds Rectangle
+	for offset := start; offset < end; {
+		if err := ctx.Err(); err != nil {
+			return Rectangle{}, err
+		}
+		next := offset + min(end-offset, maxReviewBoundsCharacters)
+		chunk, err := query(ctx, offset, next)
+		if err != nil {
+			return Rectangle{}, err
+		}
+		offset = next
+		// Formatting characters can have no rectangle; other chunks still
+		// contribute to the complete range, just as in the provider's union.
+		if !chunk.Valid() {
+			continue
+		}
+		if !bounds.Valid() {
+			bounds = chunk
+			continue
+		}
+		left, top := min(bounds.X, chunk.X), min(bounds.Y, chunk.Y)
+		right := max(int64(bounds.X)+int64(bounds.Width), int64(chunk.X)+int64(chunk.Width))
+		bottom := max(int64(bounds.Y)+int64(bounds.Height), int64(chunk.Y)+int64(chunk.Height))
+		if right-int64(left) > math.MaxInt32 || bottom-int64(top) > math.MaxInt32 {
+			return Rectangle{}, errors.New("review range bounds exceed coordinate limits")
+		}
+		bounds = Rectangle{left, top, int32(right - int64(left)), int32(bottom - int64(top))}
+	}
+	return bounds, ctx.Err()
 }
 
 // VTE can report UTF-8 bytes as its character count while its text and line
@@ -240,21 +278,37 @@ func captureVisibleText(ctx context.Context, source reviewTextSource, clip Recta
 				result.Ranges = append(result.Ranges, TextRange{lineStart + start, lineStart + end, string(runes[start:end]), bounds})
 			} else if visible {
 				// A clipped rectangle alone cannot hide offscreen characters. Check each
-				// character only for partially clipped runs, preserving disjoint spans.
-				for i := start; i < end; i++ {
-					if err := ctx.Err(); err != nil {
-						return unknown, err
+				// visible character, preserving disjoint spans. Reject offscreen blocks
+				// first so a horizontally clipped long line does not require thousands
+				// of individual provider calls. Test every block for bidi text.
+				for blockStart := start; blockStart < end; {
+					blockEnd := blockStart + min(end-blockStart, maxReviewBoundsCharacters)
+					if end-start > maxReviewBoundsCharacters {
+						blockBounds, err := source.bounds(ctx, lineStart+blockStart, lineStart+blockEnd)
+						if err != nil {
+							return unknown, err
+						}
+						if _, ok := blockBounds.Intersection(clip); !ok {
+							blockStart = blockEnd
+							continue
+						}
 					}
-					charBounds, err := source.bounds(ctx, lineStart+i, lineStart+i+1)
-					if err != nil {
-						return unknown, err
+					for i := blockStart; i < blockEnd; i++ {
+						if err := ctx.Err(); err != nil {
+							return unknown, err
+						}
+						charBounds, err := source.bounds(ctx, lineStart+i, lineStart+i+1)
+						if err != nil {
+							return unknown, err
+						}
+						if charClip, ok := charBounds.Intersection(clip); ok {
+							result.Ranges = append(result.Ranges, TextRange{lineStart + i, lineStart + i + 1, string(runes[i]), charClip})
+						}
+						if len(result.Ranges) > maxReviewRanges {
+							return VisibleText{Limited: true}, nil
+						}
 					}
-					if charClip, ok := charBounds.Intersection(clip); ok {
-						result.Ranges = append(result.Ranges, TextRange{lineStart + i, lineStart + i + 1, string(runes[i]), charClip})
-					}
-					if len(result.Ranges) > maxReviewRanges {
-						return VisibleText{Limited: true}, nil
-					}
+					blockStart = blockEnd
 				}
 			}
 			if len(result.Ranges) > maxReviewRanges {

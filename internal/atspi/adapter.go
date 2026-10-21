@@ -21,6 +21,7 @@ import (
 	"errors"
 	"fmt"
 	"git.stormux.org/storm/cthulhu/internal/platform/xorg"
+	"log/slog"
 	"runtime/cgo"
 	"sync"
 	"sync/atomic"
@@ -110,6 +111,7 @@ var eventTypes = []string{
 }
 
 type Adapter struct {
+	captureLogger        atomic.Pointer[slog.Logger]
 	libreOfficeHeaders   libreOfficeHeaderStore // copied choices shared with the event loop
 	applicationProcesses map[string]string      // GLib owner; bounded provider identity cache
 	webNotificationRoots map[ObjectID]bool      // copied identities only; no native references
@@ -339,12 +341,23 @@ func (adapter *Adapter) CaptureDocumentText(ctx context.Context, focus ObjectID)
 	return adapter.capture(ctx, focus, "document text", true, true)
 }
 
-func (adapter *Adapter) capture(ctx context.Context, reviewFocus ObjectID, captureName string, document, documentText bool) (*AccessibleTree, error) {
+// SetCaptureLogger enables capture diagnostics when the logger accepts debug
+// records. It can be updated without touching the GLib thread or native state.
+func (adapter *Adapter) SetCaptureLogger(logger *slog.Logger) {
+	adapter.captureLogger.Store(logger)
+}
+
+func (adapter *Adapter) capture(ctx context.Context, reviewFocus ObjectID, captureName string, document, documentText bool) (tree *AccessibleTree, err error) {
 	if ctx == nil {
 		return nil, fmt.Errorf("capture AT-SPI %s: nil context", captureName)
 	}
 	ctx, cancel := adapter.secureRequestContext(ctx)
 	defer cancel()
+	var trace *captureDiagnostics
+	if !document && reviewFocus.Valid() {
+		ctx, trace = new_capture_diagnostics(ctx, adapter.captureLogger.Load(), reviewFocus)
+		defer func() { trace.finish(err) }()
+	}
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
@@ -365,6 +378,7 @@ func (adapter *Adapter) capture(ctx context.Context, reviewFocus ObjectID, captu
 		documentText: documentText,
 		result:       make(chan treeCaptureResult, 1),
 	}
+	trace.begin_stage("queue-wait", reviewFocus, "")
 	select {
 	case adapter.treeRequests <- request:
 	case <-ctx.Done():

@@ -195,6 +195,17 @@ func (source nativeReviewText) line(ctx context.Context, offset int) (TextRange,
 }
 
 func (source nativeReviewText) bounds(ctx context.Context, start, end int) (Rectangle, error) {
+	rect, err := bounded_review_bounds(ctx, start, end, source.range_bounds)
+	if err != nil {
+		return Rectangle{}, err
+	}
+	if !rect.Valid() {
+		return Rectangle{}, errors.New("invalid review range bounds")
+	}
+	return rect, ctx.Err()
+}
+
+func (source nativeReviewText) range_bounds(ctx context.Context, start, end int) (Rectangle, error) {
 	if err := ctx.Err(); err != nil {
 		return Rectangle{}, err
 	}
@@ -204,16 +215,14 @@ func (source nativeReviewText) bounds(ctx context.Context, start, end int) (Rect
 		defer C.g_free(C.gpointer(bounds))
 	}
 	if nativeErr != nil {
+		err := nativeError("query review range bounds", nativeErr)
 		C.g_error_free(nativeErr)
-		return Rectangle{}, errors.New("query review range bounds")
+		return Rectangle{}, err
 	}
 	if bounds == nil {
 		return Rectangle{}, errors.New("missing review range bounds")
 	}
 	rect := Rectangle{int32(bounds.x), int32(bounds.y), int32(bounds.width), int32(bounds.height)}
-	if !rect.Valid() {
-		return Rectangle{}, errors.New("invalid review range bounds")
-	}
 	return rect, ctx.Err()
 }
 

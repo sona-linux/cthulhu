@@ -169,7 +169,11 @@ func Run(ctx context.Context, options Options) error {
 		settings = *options.Settings
 	}
 	if options.newAdapter == nil {
-		options.newAdapter = func() Adapter { return atspi.New() }
+		options.newAdapter = func() Adapter {
+			adapter := atspi.New()
+			adapter.SetCaptureLogger(logger)
+			return adapter
+		}
 	}
 
 	if options.newCommands == nil {
