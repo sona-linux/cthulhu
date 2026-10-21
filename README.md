@@ -187,6 +187,11 @@ update immediately. Moving focus, navigating, changing tabs or windows, and
 locking the session discard pending announcements. Live regions retain their
 existing announcement behavior.
 
+Debug logging with `--debug-file PATH` replaces any existing log at that path.
+Add `--append` to preserve earlier sessions, for example
+`cthulhu --debug-file /tmp/cthulhu.log --append`.
+`--append` requires `--debug-file`. A log can still grow during a long session.
+
 For browser bug reports, start Cthulhu with `--debug-file /tmp/cthulhu-browser.log`
 and reproduce the affected navigation. The startup record includes the release
 version, embedded Git revision and modified-build status, Go and AT-SPI versions,

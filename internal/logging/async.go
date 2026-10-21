@@ -359,11 +359,17 @@ type fileWriter struct {
 	closeOnce sync.Once
 }
 
-func OpenFile(path string, fallback io.Writer) (DiagnosticsWriter, error) {
+func OpenFile(path string, fallback io.Writer, appendLog bool) (DiagnosticsWriter, error) {
 	if path == "" || path == "." || path == ".." {
 		return nil, errors.New("invalid diagnostics file path")
 	}
-	file, err := os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_APPEND, 0o600)
+	// Keep writes at the end even after truncation: an outgoing reader may
+	// still append its shutdown records while --replace is in progress.
+	flags := os.O_WRONLY | os.O_CREATE | os.O_APPEND
+	if !appendLog {
+		flags |= os.O_TRUNC
+	}
+	file, err := os.OpenFile(path, flags, 0o600)
 	if err != nil {
 		return nil, fmt.Errorf("open diagnostics file: %w", err)
 	}

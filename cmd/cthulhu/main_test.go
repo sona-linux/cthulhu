@@ -146,7 +146,7 @@ func TestDebugFileCapturesStartupFailureAndAppends(t *testing.T) {
 	for range 2 {
 		var stdout, stderr bytes.Buffer
 		err := run(context.Background(), []string{
-			"--debug-file", logPath,
+			"--debug-file", logPath, "--append",
 			"--config", configPath,
 			"--speech-socket", filepath.Join(directory, "absent.sock"),
 		}, &stdout, &stderr)
@@ -242,5 +242,33 @@ func TestStandaloneDebugFlagRejected(t *testing.T) {
 	err := run(context.Background(), []string{"--debug"}, &stdout, &stderr)
 	if err == nil || !strings.Contains(err.Error(), "flag provided but not defined: -debug") {
 		t.Fatalf("standalone --debug error = %v", err)
+	}
+}
+
+func TestAppendRequiresDebugFile(t *testing.T) {
+	var output bytes.Buffer
+	err := run(context.Background(), []string{"--append"}, &output, &output)
+	if err == nil || err.Error() != "--append requires --debug-file" {
+		t.Fatalf("error = %v", err)
+	}
+}
+
+func TestDebugFileStartsFresh(t *testing.T) {
+	logPath := filepath.Join(t.TempDir(), "debug.log")
+	configPath := filepath.Join(t.TempDir(), "absent.toml")
+	for range 2 {
+		var output bytes.Buffer
+		if err := run(context.Background(), []string{
+			"--check-config", "--config", configPath, "--debug-file", logPath,
+		}, &output, &output); err != nil {
+			t.Fatal(err)
+		}
+		data, err := os.ReadFile(logPath)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if strings.Count(string(data), `"message":"starting Cthulhu"`) != 1 {
+			t.Fatalf("expected only the current session: %s", data)
+		}
 	}
 }

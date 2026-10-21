@@ -78,7 +78,8 @@ func run(ctx context.Context, arguments []string, stdout, stderr io.Writer) (res
 	clipboardWatch := options.Bool("clipboard-watch", false, "run the internal clipboard change helper (private pipe protocol)")
 	ocrCapture := options.Bool("ocr-capture", false, "run the internal OCR capture helper (private pipe protocol)")
 	ocrConfirm := options.Bool("ocr-confirm", false, "run the internal OCR click confirmation helper")
-	debugFile := options.String("debug-file", "", "enable debug logging and append logs only to this file")
+	appendLog := options.Bool("append", false, "preserve existing debug log contents (requires --debug-file)")
+	debugFile := options.String("debug-file", "", "enable debug logging only to this file, replacing existing contents")
 	speechSocket := options.String(
 		"speech-socket",
 		"",
@@ -122,6 +123,9 @@ func run(ctx context.Context, arguments []string, stdout, stderr io.Writer) (res
 	}
 	if options.NArg() != 0 {
 		return fmt.Errorf("unexpected argument %q", options.Arg(0))
+	}
+	if *appendLog && *debugFile == "" {
+		return errors.New("--append requires --debug-file")
 	}
 	if *showVersion || *shortVersion {
 		fmt.Fprintln(stdout, version.Details(
@@ -174,7 +178,7 @@ func run(ctx context.Context, arguments []string, stdout, stderr io.Writer) (res
 	}
 	logger := slog.New(slog.DiscardHandler)
 	if *debugFile != "" {
-		fileWriter, err := logging.OpenFile(*debugFile, nil)
+		fileWriter, err := logging.OpenFile(*debugFile, nil, *appendLog)
 		if err != nil {
 			return fmt.Errorf("open debug log: %w", err)
 		}

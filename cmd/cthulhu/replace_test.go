@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"git.stormux.org/storm/cthulhu/internal/remote"
+	"git.stormux.org/storm/cthulhu/internal/sessionbus"
 	"github.com/godbus/dbus/v5"
 )
 
@@ -23,7 +24,7 @@ func TestReplaceHelper(t *testing.T) {
 	if os.Getenv("CTHULHU_REPLACE_HELPER") != "1" {
 		return
 	}
-	connection, err := dbus.ConnectSessionBus()
+	connection, err := sessionbus.Connect(nil, "replacement-test-reader")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -32,10 +33,10 @@ func TestReplaceHelper(t *testing.T) {
 	if err != nil || reply != dbus.RequestNameReplyPrimaryOwner {
 		t.Fatalf("own reader bus name: %v, %v", reply, err)
 	}
-	fmt.Println("READY")
 	signals := make(chan os.Signal, 1)
 	signal.Notify(signals, syscall.SIGTERM)
 	defer signal.Stop(signals)
+	fmt.Println("READY")
 	<-signals
 }
 
@@ -85,6 +86,9 @@ func TestReplaceRunningNative(t *testing.T) {
 	}
 	if err := replaceRunning(ctx); err != nil {
 		t.Fatal(err)
+	}
+	if state, _, err := processIdentity(command.Process.Pid); !os.IsNotExist(err) && (err != nil || state != "Z") {
+		t.Fatalf("replacement returned before reader exit: state=%q, error=%v", state, err)
 	}
 	if err := command.Wait(); err != nil {
 		t.Fatalf("running reader did not exit cleanly: %v", err)

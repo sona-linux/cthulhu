@@ -96,10 +96,18 @@ in the same desktop session:
 "$HOME/.local/bin/cthulhu" --replace
 ```
 
-The replacement command finds the running reader through its session D-Bus
-service. A terminal using a different session bus can start another reader
+The replacement command uses the same session-bus discovery as the reader's
+D-Bus service, including when `DBUS_SESSION_BUS_ADDRESS` is unset. It waits
+for the identified reader process to exit before starting the replacement.
+A terminal using a different session bus can start another reader
 instead of replacing the intended one. Preserve the original reader's desktop
 session environment when restarting it from automation.
+
+Check replacement and session-bus discovery without touching the desktop reader:
+
+```sh
+python3 tests/native_test_session.py env CTHULHU_NATIVE_REPLACE=1 CTHULHU_NATIVE_DBUS_TEST=1 go test ./cmd/cthulhu ./internal/sessionbus -run 'TestReplace|TestNativeDesktopSessionBusDiscovery' -count=1 -v
+```
 
 Wine accessibility also needs the separate standalone `wine-access`
 installation described in the [README](README.md#wine-access). Building the Go

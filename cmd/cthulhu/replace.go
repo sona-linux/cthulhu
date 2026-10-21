@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"git.stormux.org/storm/cthulhu/internal/remote"
+	"git.stormux.org/storm/cthulhu/internal/sessionbus"
 	"github.com/godbus/dbus/v5"
 )
 
@@ -23,7 +24,9 @@ const replaceWait = 8 * time.Second
 // replaceRunning identifies the active Go reader through its private session
 // bus name. It never signals a process merely because its name matches.
 func replaceRunning(ctx context.Context) error {
-	connection, err := dbus.ConnectSessionBus()
+	// Match the reader's service discovery without rewriting the environment.
+	// Other discovery paths can select another bus when the address is unset.
+	connection, err := sessionbus.Connect(nil, "replacement")
 	if err != nil {
 		return fmt.Errorf("connect to session bus: %w", err)
 	}
