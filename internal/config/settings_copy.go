@@ -22,6 +22,7 @@ import (
 )
 
 func cloneSettings(settings Settings) Settings {
+	settings.SpeechInterruption.Keys = append([]string(nil), settings.SpeechInterruption.Keys...)
 	settings.KeyBindings = input.CloneBindingOverrides(settings.KeyBindings)
 	settings.CthulhuModifierKeys = append([]string(nil), settings.CthulhuModifierKeys...)
 	settings.Pronunciations = append([]PronunciationEntry(nil), settings.Pronunciations...)

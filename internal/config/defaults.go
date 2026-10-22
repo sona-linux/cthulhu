@@ -17,6 +17,8 @@
 
 package config
 
+import "git.stormux.org/storm/cthulhu/internal/input"
+
 func DefaultSettings() Settings {
 	return Settings{
 		OCR:        OCRSettings{Layout: 3, Scale: 1, Threshold: 200, RefreshInterval: 1500, ConfirmClick: true},
@@ -27,6 +29,7 @@ func DefaultSettings() Settings {
 		RoleSoundPresentation: "sound_and_speech",
 		EnableSpeech:          true,
 		SpeechHistoryLimit:    DefaultSpeechHistoryLimit,
+		SpeechInterruption:    input.InterruptionSettings{Mode: input.InterruptAllKeys},
 		Braille: BrailleOptions{Verbosity: 1, SelectionIndicator: 0xc0, LinkIndicator: 0xc0,
 			FlashMessages: true, FlashTime: 5000, FlashDetailed: true},
 		SpeechServerFactory:    "speechdispatcherfactory",

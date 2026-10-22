@@ -585,10 +585,13 @@ cthulhu_snapshot cthulhu_capture_snapshot(AtspiAccessible *source, gboolean capt
     }
     // Text and caret capture make synchronous AT-SPI calls. Focus events for
     // ordinary controls do not use that text in presentation, so avoid stalling
-    // the GLib event loop for each Tab stop. Caret events still need line and
-    // character text even when they originate in static web content.
+    // the GLib event loop for each Tab stop. Focusable text controls include
+    // read-only entries: their current line is still part of focus speech.
+    // Caret events also need text when they originate in static web content.
+    gboolean focusableText = snapshot.focusable &&
+        (g_strcmp0(snapshot.role, "text") == 0 || g_strcmp0(snapshot.role, "entry") == 0);
     if (captureText && g_strcmp0(snapshot.role, "password text") != 0 &&
-        (snapshot.editable || g_strcmp0(snapshot.role, "terminal") == 0 || captureCaretCharacter)) {
+        (snapshot.editable || focusableText || g_strcmp0(snapshot.role, "terminal") == 0 || captureCaretCharacter)) {
         snapshot.text = cthulhu_capture_text(source, &snapshot.textBeforeCaret, &snapshot.textStartOffset);
     }
     if (captureCaretCharacter && g_strcmp0(snapshot.role, "password text") != 0) {

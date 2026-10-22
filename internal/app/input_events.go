@@ -64,7 +64,18 @@ func processInputEvents(
 			if len(ocrSessions) > 0 {
 				ocrSessions[0].Input(event)
 			}
-			if input.ShouldInterruptSpeech(event) {
+			interruption := input.InterruptionSettings{Mode: input.InterruptAllKeys}
+			custom := false
+			if live != nil {
+				settings := live.Load()
+				interruption = settings.SpeechInterruption
+				echo.settings = inputEchoSettingsFromConfig(settings)
+				custom = customEcho(settings, "key")
+				if settings.KeyEchoInEditFieldsOnly && (live.editFieldFocused == nil || !live.editFieldFocused()) {
+					echo.settings.EnableKeyEcho = false
+				}
+			}
+			if interruption.ShouldInterrupt(event) {
 				if interrupt, ok := speech.(interface{ InterruptForInput(input.Event) bool }); ok {
 					if !interrupt.InterruptForInput(event) {
 						continue
@@ -76,15 +87,6 @@ func processInputEvents(
 				}
 				logger.Debug("queued speech interrupted by key press", "input_timestamp", event.Timestamp,
 					"input_keycode", event.Keycode, "input_repeat", event.Repeat)
-			}
-			custom := false
-			if live != nil {
-				settings := live.Load()
-				echo.settings = inputEchoSettingsFromConfig(settings)
-				custom = customEcho(settings, "key")
-				if settings.KeyEchoInEditFieldsOnly && (live.editFieldFocused == nil || !live.editFieldFocused()) {
-					echo.settings.EnableKeyEcho = false
-				}
 			}
 			if text := echo.Text(event); text != "" {
 				speech.Enqueue(speechRequest{Text: text, Role: "key", Cause: "key-echo", CustomEcho: custom})

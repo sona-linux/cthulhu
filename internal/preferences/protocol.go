@@ -26,6 +26,7 @@ type Values struct {
 	EnableSound               bool
 	EnableSpeech              bool
 	SpeechHistoryLimit        int
+	SpeechInterruption        input.InterruptionSettings
 	SpeechVerbosityLevel      int
 	SayAllStyle               string
 	EnableBraille             bool

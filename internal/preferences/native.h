@@ -44,6 +44,10 @@ int prefs_binding_selected(void);
 void prefs_binding_select(int row);
 
 void prefs_modifier_set(const char *id, int enabled);
+void prefs_interruption_clear(void);
+void prefs_interruption_append(const char *name);
+int prefs_interruption_count(void);
+const char *prefs_interruption_key(int index);
 int prefs_modifier_get(const char *id);
 void prefs_init_pronunciation(void);
 void prefs_pronunciation_clear(void);

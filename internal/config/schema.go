@@ -118,21 +118,22 @@ type writableReading struct {
 }
 
 type writableSpeech struct {
-	HardwareDevice        *string `toml:"hardware-device,omitempty"`
-	HardwareBaudRate      *int    `toml:"hardware-baud-rate,omitempty"`
-	OutputModule          *string `toml:"output-module,omitempty"`
-	Enabled               *bool   `toml:"enabled,omitempty"`
-	HistoryLimit          *int    `toml:"history-limit,omitempty"`
-	ServerFactory         *string `toml:"server-factory,omitempty"`
-	Punctuation           *int    `toml:"punctuation-style,omitempty"`
-	Capitalization        *string `toml:"capitalization-style,omitempty"`
-	RaisePitchForCapitals *bool   `toml:"raise-pitch-for-capitals,omitempty"`
-	BeepForCapitals       *bool   `toml:"beep-for-capitals,omitempty"`
-	SayCapForCapitals     *bool   `toml:"say-cap-for-capitals,omitempty"`
-	DefaultVoice          *Voice  `toml:"default-voice,omitempty"`
-	UppercaseVoice        *Voice  `toml:"uppercase-voice,omitempty"`
-	HyperlinkVoice        *Voice  `toml:"hyperlink-voice,omitempty"`
-	SystemVoice           *Voice  `toml:"system-voice,omitempty"`
+	Interruption          *input.InterruptionSettings `toml:"interruption,omitempty"`
+	HardwareDevice        *string                     `toml:"hardware-device,omitempty"`
+	HardwareBaudRate      *int                        `toml:"hardware-baud-rate,omitempty"`
+	OutputModule          *string                     `toml:"output-module,omitempty"`
+	Enabled               *bool                       `toml:"enabled,omitempty"`
+	HistoryLimit          *int                        `toml:"history-limit,omitempty"`
+	ServerFactory         *string                     `toml:"server-factory,omitempty"`
+	Punctuation           *int                        `toml:"punctuation-style,omitempty"`
+	Capitalization        *string                     `toml:"capitalization-style,omitempty"`
+	RaisePitchForCapitals *bool                       `toml:"raise-pitch-for-capitals,omitempty"`
+	BeepForCapitals       *bool                       `toml:"beep-for-capitals,omitempty"`
+	SayCapForCapitals     *bool                       `toml:"say-cap-for-capitals,omitempty"`
+	DefaultVoice          *Voice                      `toml:"default-voice,omitempty"`
+	UppercaseVoice        *Voice                      `toml:"uppercase-voice,omitempty"`
+	HyperlinkVoice        *Voice                      `toml:"hyperlink-voice,omitempty"`
+	SystemVoice           *Voice                      `toml:"system-voice,omitempty"`
 }
 
 type writableBraille struct {

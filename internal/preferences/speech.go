@@ -19,6 +19,7 @@ import (
 	"unsafe"
 
 	"git.stormux.org/storm/cthulhu/internal/config"
+	"git.stormux.org/storm/cthulhu/internal/input"
 )
 
 func (session *uiSession) setSpeechVoice(values Values) {
@@ -271,6 +272,15 @@ func (session *uiSession) reconcile_voice_families(module string) {
 }
 
 func set_speech_support(values Values) {
+	setCheck("interruptAllKeysRadio", values.SpeechInterruption.Mode != input.InterruptCommonKeys && values.SpeechInterruption.Mode != input.InterruptCustomKeys)
+	setCheck("interruptCommonKeysRadio", values.SpeechInterruption.Mode == input.InterruptCommonKeys)
+	setCheck("interruptCustomKeysRadio", values.SpeechInterruption.Mode == input.InterruptCustomKeys)
+	C.prefs_interruption_clear()
+	for _, name := range values.SpeechInterruption.Keys {
+		key := C.CString(name)
+		C.prefs_interruption_append(key)
+		C.free(unsafe.Pointer(key))
+	}
 	setCheck("speechSupportCheckButton", values.EnableSpeech)
 	setSpin("speechHistoryLimitSpinButton", float64(values.SpeechHistoryLimit))
 	setCheck("speechBriefButton", values.SpeechVerbosityLevel == 0)
@@ -313,6 +323,15 @@ func set_speech_presentation(values Values) {
 }
 
 func get_speech_support(values *Values) {
+	values.SpeechInterruption.Mode = input.InterruptAllKeys
+	if getCheck("interruptCommonKeysRadio") {
+		values.SpeechInterruption.Mode = input.InterruptCommonKeys
+	} else if getCheck("interruptCustomKeysRadio") {
+		values.SpeechInterruption.Mode = input.InterruptCustomKeys
+	}
+	for i := C.int(0); i < C.prefs_interruption_count(); i++ {
+		values.SpeechInterruption.Keys = append(values.SpeechInterruption.Keys, C.GoString(C.prefs_interruption_key(i)))
+	}
 	values.EnableSpeech = getCheck("speechSupportCheckButton")
 	values.SpeechHistoryLimit = int(getSpin("speechHistoryLimitSpinButton"))
 	values.Reading.IndentationPresentationMode = "speech"

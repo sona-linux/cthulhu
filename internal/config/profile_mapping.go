@@ -108,6 +108,7 @@ func profileFromSettings(settings Settings) writableProfile {
 			},
 		},
 		Speech: writableSpeech{
+			Interruption:     interruption_pointer(settings.SpeechInterruption),
 			HardwareDevice:   stringPointer(settings.HardwareSpeechDevice),
 			HardwareBaudRate: intPointer(settings.HardwareSpeechBaudRate),
 			Enabled:          boolPointer(settings.EnableSpeech), ServerFactory: stringPointer(settings.SpeechServerFactory),
@@ -386,6 +387,9 @@ func apply_profile_reading(settings *Settings, profile writableProfile) {
 }
 
 func apply_profile_output(settings *Settings, profile writableProfile) {
+	if value := profile.Speech.Interruption; value != nil {
+		settings.SpeechInterruption = *interruption_pointer(*value)
+	}
 	if value := profile.Speech.Enabled; value != nil {
 		settings.EnableSpeech = *value
 	}
@@ -431,6 +435,11 @@ func apply_profile_output(settings *Settings, profile writableProfile) {
 	if value := profile.Braille.FlashDetailed; value != nil {
 		settings.Braille.FlashDetailed = *value
 	}
+}
+
+func interruption_pointer(settings input.InterruptionSettings) *input.InterruptionSettings {
+	settings.Keys = append([]string(nil), settings.Keys...)
+	return &settings
 }
 
 func apply_profile_speech(settings *Settings, profile writableProfile) {

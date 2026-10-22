@@ -11,6 +11,7 @@ GtkWidget *prefs_widget(const char *id);
 void prefs_set_action(int value);
 void prefs_init_key_bindings(void);
 void prefs_init_modifiers(void);
+void prefs_init_interruption(void);
 void prefs_init_reading_settings(void);
 void prefs_init_pronunciation(void);
 void prefs_init_text_attributes(void);

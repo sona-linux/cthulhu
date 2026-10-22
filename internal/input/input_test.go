@@ -19,7 +19,7 @@ func TestShouldInterruptSpeechOnKeyPress(t *testing.T) {
 
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
-			if got := ShouldInterruptSpeech(test.event); got != test.want {
+			if got := (InterruptionSettings{Mode: InterruptAllKeys}).ShouldInterrupt(test.event); got != test.want {
 				t.Fatalf("ShouldInterruptSpeech() = %v, want %v", got, test.want)
 			}
 		})

@@ -55,9 +55,25 @@ Native X11 grab-window regression:
 
 Incoming announcements queue in order. Focus, selection, state changes,
 notifications, tooltips and terminal output let earlier speech finish.
-Passive announcements also queue behind Say All. A new key press or reader
-command stops earlier speech and clears its pending announcements. Delayed
-copies of the key that started a command preserve that command's response.
+Passive announcements also queue behind Say All. By default, a new key press
+or reader command stops earlier speech and clears its pending announcements.
+Delayed copies of the key that started a command preserve that command's response.
+
+The Speech tab in Preferences offers **All keys interrupt**, **Control, Enter,
+Space, and Escape**, and **Define interruption keys**. The second choice includes
+both Control keys and the keypad Enter key. These choices apply immediately
+after Apply and are saved with the profile. Key echo remains independent;
+reader commands and explicit stop requests still interrupt speech in every mode.
+
+For custom keys, select **Define interruption keys**, then activate **Record
+interruption keys**. Press the individual keys to record, including Tab, Enter,
+Space or Escape. Press and release a modifier separately to record it; left and
+right modifiers can be selected independently. **Control+Enter** finishes and
+**Control+Escape** cancels. Neither finishing nor cancelling adds its Control
+key to the list. There is no timer. Recording replaces the previous list when
+finished and requires at least one key. Duplicate keys are ignored. Focus
+returns to the recording button, and the read-only **Defined interruption keys**
+field displays the result. Tab and Shift+Tab work normally outside recording.
 
 Screen lock, shutdown, speech configuration changes and explicit stop requests
 retain their lifecycle behavior. Existing Tentacle requests marked
@@ -85,8 +101,8 @@ what is spoken. Turn off custom echo voice to use the main speech settings.
 
 Key names finish before the resulting navigation or focus announcement starts.
 For example, Right speaks "right" in the selected key echo voice, followed by
-the character at the caret in the normal reading voice. A new key press still
-interrupts the previous key's speech and discards its pending feedback.
+the character at the caret in the normal reading voice. A configured interruption
+key still interrupts the previous key's speech and discards its pending feedback.
 
 Changing the custom echo synthesizer, person, rate, pitch or volume speaks the
 selected value using the echo voice and its draft settings, before Apply.

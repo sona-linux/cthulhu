@@ -159,6 +159,7 @@ int prefs_init(const char *xml) {
     prefs_init_reading_settings();
     prefs_init_key_bindings();
     prefs_init_modifiers();
+    prefs_init_interruption();
     prefs_init_pronunciation();
     prefs_init_text_attributes();
     prefs_init_tentacles();

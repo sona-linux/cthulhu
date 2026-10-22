@@ -54,6 +54,7 @@ func TestNativeTextLabelRelations(t *testing.T) {
 		{"Secret:", ""},
 		{"", "Unlabeled value"},
 		{"Account identifier", ""},
+		{"Read-only summary:", "Example summary"},
 	} {
 		if _, err := fmt.Fprintln(stdin, index); err != nil {
 			t.Fatal(err)
@@ -77,6 +78,9 @@ func TestNativeTextLabelRelations(t *testing.T) {
 				previous = snapshot.ID()
 				if snapshot.Name != probe.name {
 					t.Errorf("entry %d name = %q, want %q", index, snapshot.Name, probe.name)
+				}
+				if probe.name == "Read-only summary:" && snapshot.Editable {
+					t.Error("read-only fixture unexpectedly exposes editable state")
 				}
 				speech := FocusText(snapshot)
 				for _, part := range []string{probe.name, probe.value} {

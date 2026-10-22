@@ -132,6 +132,7 @@ type Settings struct {
 	ActiveProfile             string
 	EnableSpeech              bool
 	SpeechHistoryLimit        int
+	SpeechInterruption        input.InterruptionSettings
 	EnableBraille             bool
 	EnableContractedBraille   bool
 	BrailleContractionTable   string

@@ -17,8 +17,10 @@ func FromSettings(settings config.Settings) Values {
 		KeyboardLayout: settings.KeyboardLayout, CthulhuModifierKeys: append([]string(nil), settings.CthulhuModifierKeys...),
 		KeyBindings: input.CloneBindingOverrides(settings.KeyBindings), TimeFormat: settings.TimeFormat, DateFormat: settings.DateFormat,
 		EnableSound: settings.EnableSound, EnableBraille: settings.EnableBraille,
-		EnableSpeech:            settings.EnableSpeech,
-		SpeechHistoryLimit:      settings.SpeechHistoryLimit,
+		EnableSpeech:       settings.EnableSpeech,
+		SpeechHistoryLimit: settings.SpeechHistoryLimit,
+		SpeechInterruption: input.InterruptionSettings{Mode: settings.SpeechInterruption.Mode,
+			Keys: append([]string(nil), settings.SpeechInterruption.Keys...)},
 		SpeechVerbosityLevel:    settings.SpeechVerbosityLevel,
 		SayAllStyle:             settings.SayAllStyle,
 		EnableContractedBraille: settings.EnableContractedBraille, BrailleContractionTable: settings.BrailleContractionTable,
@@ -80,6 +82,8 @@ func (values Values) Merge(settings config.Settings) (config.Settings, error) {
 	settings.EnableSound = values.EnableSound
 	settings.EnableSpeech = values.EnableSpeech
 	settings.SpeechHistoryLimit = values.SpeechHistoryLimit
+	settings.SpeechInterruption = input.InterruptionSettings{Mode: values.SpeechInterruption.Mode,
+		Keys: append([]string(nil), values.SpeechInterruption.Keys...)}
 	settings.SpeechVerbosityLevel = values.SpeechVerbosityLevel
 	settings.SayAllStyle = values.SayAllStyle
 	settings.EnableBraille = values.EnableBraille

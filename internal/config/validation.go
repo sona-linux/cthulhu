@@ -33,6 +33,9 @@ import (
 func Validate(settings Settings) error { return validate(settings) }
 
 func validate(settings Settings) error {
+	if err := settings.SpeechInterruption.Validate(); err != nil {
+		return err
+	}
 	if settings.OCR.Layout != 3 && settings.OCR.Layout != 6 && settings.OCR.Layout != 11 ||
 		settings.OCR.Scale < 1 || settings.OCR.Scale > 4 || settings.OCR.Threshold < 0 || settings.OCR.Threshold > 255 ||
 		settings.OCR.RefreshInterval < 500 || settings.OCR.RefreshInterval > 60000 ||

@@ -5,7 +5,7 @@
 package preferences
 
 /*
-#cgo pkg-config: gtk+-3.0
+#cgo pkg-config: gtk+-3.0 xkbcommon
 #include <stdlib.h>
 #include "native.h"
 */
