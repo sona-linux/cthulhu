@@ -85,7 +85,7 @@ found:
 		text := entry.text
 		text.Ranges = append([]TextRange(nil), text.Ranges...)
 		nodes = append(nodes, TreeNode{Snapshot: entry.snapshot, Geometry: entry.geometry,
-			Text: text, Children: append([]ObjectID(nil), entry.children...)})
+			Text: text, Children: append([]ObjectID(nil), entry.children...), ChildrenUnavailable: entry.childrenUnavailable})
 		references[id] = newObjectReference(id, entry)
 		for i := len(entry.children) - 1; i >= 0; i-- {
 			pending = append(pending, entry.children[i])

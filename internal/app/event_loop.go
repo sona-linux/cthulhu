@@ -325,6 +325,8 @@ func processEventsWithAttributes(
 			speak(event)
 		case command := <-reviewRequests:
 			switch command {
+			case input.PresentCurrentLine, input.SpellCurrentLine, input.PhoneticCurrentLine:
+				reviewHandler.current_line(command)
 			case input.PresentWindowTitle:
 				syncForeground()
 				titles.present()

@@ -52,6 +52,8 @@ func (worker *Worker) nativeCapturerFor(id atspi.ObjectID) TreeCapturer {
 // Result describes one requested navigation step. A boundary has Moved false
 // and no error; Position remains the current object in that case.
 type Result struct {
+	CurrentLine          bool
+	CurrentLineBrowse    bool
 	ReadAllContext       context.Context
 	ReadAllLines         []atspi.DocumentLine
 	ReadAllProgress      func(int)
@@ -96,6 +98,8 @@ type Result struct {
 	FlatStep             int
 	FlatPosition         FlatPosition
 	FlatFocus            atspi.ObjectID
+	FlatCompleteness     FlatCompleteness
+	FlatWarning          bool
 	DocumentLine         bool
 	DocumentLineRequest  uint64
 	DocumentLineData     atspi.DocumentLine
@@ -108,6 +112,8 @@ type Result struct {
 // activation, fragment, flat unit, then object direction. Flags are deliberately
 // retained; epoch and timeout retirement depend on their distinct combinations.
 type request struct {
+	currentLine       bool
+	currentLineBrowse bool
 	documentList      *documentListRequest
 	listSelection     *documentListSelection
 	brailleRoute      *documentBrailleRequest

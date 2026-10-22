@@ -280,7 +280,7 @@ func (worker *Worker) run(ctx context.Context, done chan<- struct{}) {
 				request.interest.result <- interestReply{interest, err}
 				continue
 			}
-			if (request.brailleRoute != nil || request.nativeCaret || request.readAll != nil || request.line || request.listSelection != nil || request.target != 0 || request.caretCommand != 0 || request.activate || request.fragment != "" || request.unit != 0) && request.documentEpoch != documentEpoch {
+			if (request.currentLine || request.brailleRoute != nil || request.nativeCaret || request.readAll != nil || request.line || request.listSelection != nil || request.target != 0 || request.caretCommand != 0 || request.activate || request.fragment != "" || request.unit != 0) && request.documentEpoch != documentEpoch {
 				if request.brailleRoute != nil {
 					request.brailleRoute.done <- atspi.ErrStaleObject
 				}
@@ -291,7 +291,10 @@ func (worker *Worker) run(ctx context.Context, done chan<- struct{}) {
 				continue
 			}
 			var result Result
-			if request.listSelection != nil {
+			if request.currentLine {
+				result = worker.read_current_line(ctx, document, request.currentLineBrowse)
+				result.FlatSpeech = request.flatSpeech
+			} else if request.listSelection != nil {
 				result, document = worker.selectDocumentList(ctx, document, request.listSelection)
 			} else if request.brailleRoute != nil {
 				result = worker.route_document_braille(ctx, document, request)

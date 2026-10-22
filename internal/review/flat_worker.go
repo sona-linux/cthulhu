@@ -121,12 +121,19 @@ func (worker *Worker) readFlat(ctx context.Context, cursor *FlatCursor, tree *at
 		if origin, offset := worker.flatStart(); origin.Valid() {
 			if !cursor.seek(origin, offset, true) {
 				if !cursor.seek(origin, 0, false) {
-					cursor.seekDescendant(origin)
+					if !cursor.seekDescendant(origin) {
+						cursor.seek_ancestor(origin)
+					}
 				}
 			}
 		}
 		cursor.started = true
 	}
 	result.FlatPosition, result.Moved, result.Err = cursor.Read(unit, step)
+	result.FlatCompleteness = cursor.completeness
+	if result.Err == nil && cursor.completeness.Incomplete() && !cursor.warnedIncomplete {
+		result.FlatWarning = true
+		cursor.warnedIncomplete = true
+	}
 	return result, tree
 }

@@ -22,6 +22,7 @@ import (
 	"errors"
 	"math"
 	"strings"
+	"unicode"
 	"unicode/utf8"
 )
 
@@ -36,6 +37,20 @@ const (
 )
 
 var ErrStaleText = errors.New("accessible text requires recapture")
+
+var errReviewLineTooLong = errors.New("review line requires viewport retrieval")
+
+// TextCaptureIssue describes omitted text without retaining provider content.
+type TextCaptureIssue string
+
+const (
+	TextViewportUnavailable TextCaptureIssue = "viewport-unavailable"
+	TextCharacterLimit      TextCaptureIssue = "character-limit"
+	TextRangeLimit          TextCaptureIssue = "range-limit"
+	TextTreeLimit           TextCaptureIssue = "tree-byte-limit"
+	TextProviderFailure     TextCaptureIssue = "text-provider-failure"
+	TextViewportScanLimit   TextCaptureIssue = "viewport-query-limit"
+)
 
 // TextRange owns exact UTF-8 text and AT-SPI character offsets [Start, End).
 // Bounds are clipped screen coordinates. Offsets count Unicode code points,
@@ -52,6 +67,7 @@ type TextRange struct {
 type VisibleText struct {
 	Known       bool
 	Limited     bool
+	Issue       TextCaptureIssue
 	Ranges      []TextRange
 	CaretKnown  bool
 	CaretOffset int
@@ -61,7 +77,7 @@ func (text VisibleText) valid(geometry Geometry) bool {
 	if text.CaretKnown && (!text.Known || text.CaretOffset < 0) || !text.CaretKnown && text.CaretOffset != 0 {
 		return false
 	}
-	if text.Known && text.Limited || !text.Known && len(text.Ranges) != 0 || len(text.Ranges) > maxReviewRanges {
+	if text.Known && (text.Limited || text.Issue != "") || !text.Known && len(text.Ranges) != 0 || len(text.Ranges) > maxReviewRanges {
 		return false
 	}
 	if text.Known && !geometry.BoundsKnown {
@@ -123,6 +139,12 @@ type reviewTextSource interface {
 	count(context.Context) (int, error)
 	line(context.Context, int) (TextRange, error)
 	bounds(context.Context, int, int) (Rectangle, error)
+}
+
+// Optional spatial retrieval avoids requesting an entire enormous native line.
+// Implementations must bound copied characters and ranges before returning.
+type reviewViewportSource interface {
+	viewport(context.Context, int, int, Rectangle) ([]TextRange, error)
 }
 
 // bounded_review_bounds preserves the full range's bounding rectangle without
@@ -208,9 +230,18 @@ func captureVisibleText(ctx context.Context, source reviewTextSource, clip Recta
 		return unknown, errors.New("negative review character count")
 	}
 	start, end, err := visibleTextOffsets(ctx, source, count, clip)
+	if err != nil && count > maxReviewCharacters {
+		if ctx.Err() != nil {
+			return unknown, ctx.Err()
+		}
+		start, end, err = visible_line_offsets(ctx, source, count, clip)
+	}
 	if err != nil {
+		if ctx.Err() != nil {
+			return unknown, ctx.Err()
+		}
 		if count > maxReviewCharacters {
-			return VisibleText{Limited: true}, nil
+			return capture_review_viewport(ctx, source, count, clip, TextViewportUnavailable)
 		}
 		// Some otherwise usable GTK text providers do not expose per-character
 		// extents. Retain the established bounded line capture for those small
@@ -218,34 +249,80 @@ func captureVisibleText(ctx context.Context, source reviewTextSource, clip Recta
 		start, end = 0, count
 	}
 	if end-start > maxReviewCharacters {
-		return VisibleText{Limited: true}, nil
+		if spatial, ok := source.(reviewViewportSource); ok {
+			ranges, spatialErr := spatial.viewport(ctx, start, end, clip)
+			if spatialErr == nil && len(ranges) > 0 {
+				return capture_review_lines(ctx, source, count, 0, count, clip, ranges)
+			}
+			if errors.Is(spatialErr, errReviewViewportScanLimit) {
+				return VisibleText{Limited: true, Issue: TextViewportScanLimit}, ctx.Err()
+			}
+			if ctx.Err() != nil {
+				return unknown, ctx.Err()
+			}
+		}
+	}
+	if end-start > maxReviewCharacters {
+		return VisibleText{Limited: true, Issue: TextCharacterLimit}, nil
+	}
+	return capture_review_lines(ctx, source, count, start, end, clip, nil)
+}
+
+func capture_review_lines(ctx context.Context, source reviewTextSource, count, start, end int, clip Rectangle, spatial []TextRange) (VisibleText, error) {
+	unknown := VisibleText{}
+	if spatial != nil {
+		if err := validate_viewport_ranges(spatial, count); err != nil {
+			return unknown, err
+		}
+		spatial = split_viewport_lines(spatial)
 	}
 	result := VisibleText{Known: true}
+	characters := 0
 	for offset, lines := start, 0; offset < end; lines++ {
 		if err := ctx.Err(); err != nil {
 			return unknown, err
 		}
-		if lines >= maxReviewRanges {
-			return VisibleText{Limited: true}, nil
+		if spatial != nil && lines == len(spatial) {
+			break
 		}
-		line, err := source.line(ctx, offset)
+		if lines >= maxReviewRanges {
+			return VisibleText{Limited: true, Issue: TextRangeLimit}, nil
+		}
+		var line TextRange
+		var err error
+		if spatial != nil {
+			line = spatial[lines]
+			if line.Start < offset {
+				return unknown, errors.New("unordered review viewport ranges")
+			}
+			offset = line.Start
+		} else {
+			line, err = source.line(ctx, offset)
+		}
+		if errors.Is(err, errReviewLineTooLong) {
+			return capture_review_viewport(ctx, source, count, clip, TextCharacterLimit)
+		}
 		if err != nil {
 			return unknown, err
 		}
 		// Some AT-SPI providers return a line whose reported start is just
 		// after the requested offset. Python Cthulhu retries one character
 		// earlier for that provider quirk before rejecting the capture.
-		if line.Start > offset && offset > 0 {
+		if spatial == nil && line.Start > offset && offset > 0 {
 			line, err = source.line(ctx, offset-1)
 			if err != nil {
 				return unknown, err
 			}
 		}
-		if line.Start < 0 || line.Start > offset || line.End <= offset || line.End > count || len(line.Text) > maxReviewLineCharacters*utf8.UTFMax || !utf8.ValidString(line.Text) || utf8.RuneCountInString(line.Text) != line.End-line.Start {
+		if line.Start < 0 || line.Start > offset || line.End <= offset || line.End > count || len(line.Text) > maxReviewCharacters*utf8.UTFMax || !utf8.ValidString(line.Text) || utf8.RuneCountInString(line.Text) != line.End-line.Start {
 			return unknown, errors.New("invalid review line offsets or content")
 		}
 		lineStart := max(line.Start, offset)
 		lineEnd := min(line.End, end)
+		characters += lineEnd - lineStart
+		if characters > maxReviewCharacters {
+			return VisibleText{Limited: true, Issue: TextCharacterLimit}, nil
+		}
 		runes := []rune(line.Text)[lineStart-line.Start : lineEnd-line.Start]
 		// Python retains newline-only TextZones. Keep their exact offsets and
 		// native bounds so empty terminal rows remain navigable and speak blank.
@@ -273,14 +350,39 @@ func captureVisibleText(ctx context.Context, source reviewTextSource, clip Recta
 			if err != nil {
 				return unknown, err
 			}
+			if !bounds.Valid() {
+				return unknown, errors.New("unavailable review line geometry")
+			}
 			clipped, visible := bounds.Intersection(clip)
-			if visible && clipped == bounds {
-				result.Ranges = append(result.Ranges, TextRange{lineStart + start, lineStart + end, string(runes[start:end]), bounds})
+			singleRow := true
+			if spatial != nil && visible && end-start > 1 {
+				first, firstErr := source.bounds(ctx, lineStart+start, lineStart+start+1)
+				last, lastErr := source.bounds(ctx, lineStart+end-1, lineStart+end)
+				if firstErr != nil || lastErr != nil {
+					return unknown, errors.Join(firstErr, lastErr)
+				}
+				singleRow = first.Valid() && last.Valid() && first.Y == last.Y && first.Height == last.Height
+			}
+			if visible && singleRow && (clipped == bounds || clipped.X == bounds.X && clipped.Width == bounds.Width) {
+				// Vertical clipping of one visual row does not hide letters.
+				// This also supports providers with only line rectangles.
+				result.Ranges = append(result.Ranges, TextRange{lineStart + start, lineStart + end, string(runes[start:end]), clipped})
 			} else if visible {
 				// A clipped rectangle alone cannot hide offscreen characters. Check each
 				// visible character, preserving disjoint spans. Reject offscreen blocks
 				// first so a horizontally clipped long line does not require thousands
 				// of individual provider calls. Test every block for bidi text.
+				// Keep consecutive visible characters on the same visual row in
+				// one range. The budget bounds spans, not individual glyphs.
+				// Flush at an offset gap so bidi runs never include hidden text.
+				spanStart, spanEnd := -1, -1
+				var spanBounds Rectangle
+				flushSpan := func() {
+					if spanStart >= 0 {
+						result.Ranges = append(result.Ranges, TextRange{lineStart + spanStart, lineStart + spanEnd, string(runes[spanStart:spanEnd]), spanBounds})
+						spanStart = -1
+					}
+				}
 				for blockStart := start; blockStart < end; {
 					blockEnd := blockStart + min(end-blockStart, maxReviewBoundsCharacters)
 					if end-start > maxReviewBoundsCharacters {
@@ -301,24 +403,45 @@ func captureVisibleText(ctx context.Context, source reviewTextSource, clip Recta
 						if err != nil {
 							return unknown, err
 						}
-						if charClip, ok := charBounds.Intersection(clip); ok {
-							result.Ranges = append(result.Ranges, TextRange{lineStart + i, lineStart + i + 1, string(runes[i]), charClip})
+						charClip, ok := charBounds.Intersection(clip)
+						if !charBounds.Valid() && spanEnd == i && spanStart >= 0 && review_cluster_continuation(runes[i]) {
+							// Combining marks and joiners belong to the visible base
+							// even when they have no independent glyph rectangle.
+							charClip, ok = spanBounds, true
+						}
+						if ok {
+							if spanStart >= 0 && (spanEnd != i || spanBounds.Y != charClip.Y || spanBounds.Height != charClip.Height) {
+								flushSpan()
+							}
+							if spanStart < 0 {
+								spanStart, spanBounds = i, charClip
+							} else {
+								left := min(spanBounds.X, charClip.X)
+								right := max(int64(spanBounds.X)+int64(spanBounds.Width), int64(charClip.X)+int64(charClip.Width))
+								spanBounds.X, spanBounds.Width = left, int32(right-int64(left))
+							}
+							spanEnd = i + 1
 						}
 						if len(result.Ranges) > maxReviewRanges {
-							return VisibleText{Limited: true}, nil
+							return VisibleText{Limited: true, Issue: TextRangeLimit}, nil
 						}
 					}
 					blockStart = blockEnd
 				}
+				flushSpan()
 			}
 			if len(result.Ranges) > maxReviewRanges {
-				return VisibleText{Limited: true}, nil
+				return VisibleText{Limited: true, Issue: TextRangeLimit}, nil
 			}
 			start = end
 		}
 		offset = max(line.End, offset+1)
 	}
 	return result, ctx.Err()
+}
+
+func review_cluster_continuation(character rune) bool {
+	return unicode.IsMark(character) || character == '\u200c' || character == '\u200d'
 }
 
 // visibleTextOffsets uses character extents only to locate the native viewport;

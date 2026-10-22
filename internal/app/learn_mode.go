@@ -172,6 +172,8 @@ func learnCommandDescription(command input.Command) string {
 		return "Choose an application and open its preferences."
 	case input.WhereAmI:
 		return "Speak details of the current item."
+	case input.PresentCurrentLine:
+		return "Read the current line. Press twice to spell it, or three times for phonetics."
 	case input.PresentWindowTitle:
 		return "Read the current window title."
 	case input.PresentCellFormula:

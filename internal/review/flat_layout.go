@@ -28,9 +28,21 @@ import (
 )
 
 var (
-	ErrNoReviewContent = errors.New("no visible content for flat review")
-	ErrLimitedReview   = errors.New("visible text exceeds flat review capture limits")
+	ErrNoReviewContent   = errors.New("no visible content for flat review")
+	ErrLimitedReview     = errors.New("visible text exceeds flat review capture limits")
+	ErrUnavailableReview = errors.New("visible review content is unavailable")
 )
+
+// FlatCompleteness reports known omissions, rather than treating a partial
+// layout as a complete representation of the window.
+type FlatCompleteness struct {
+	OmittedObjects      int
+	UnavailableSubtrees int
+}
+
+func (status FlatCompleteness) Incomplete() bool {
+	return status.OmittedObjects != 0 || status.UnavailableSubtrees != 0
+}
 
 const (
 	maxFlatZones     = 16384
@@ -56,12 +68,27 @@ type flatLine struct{ zones []flatZone }
 // vertical extents and centres within five pixels. Compare to the first zone
 // so a staircase of overlapping objects cannot merge separate text rows.
 func buildFlatLines(ctx context.Context, nodes []atspi.TreeNode) ([]flatLine, error) {
+	lines, _, err := build_flat_layout(ctx, nodes)
+	return lines, err
+}
+
+func build_flat_layout(ctx context.Context, nodes []atspi.TreeNode) ([]flatLine, FlatCompleteness, error) {
+	var status FlatCompleteness
 	parents, nodeClips, hidden := flat_node_visibility(nodes)
-	zones, err := collect_flat_zones(ctx, nodes, parents, nodeClips, hidden)
+	zones, err := collect_flat_zones(ctx, nodes, parents, nodeClips, hidden, &status)
 	if err != nil {
-		return nil, err
+		return nil, status, err
 	}
-	return arrange_flat_lines(ctx, nodes, zones)
+	if len(zones) == 0 && status.Incomplete() {
+		for _, node := range nodes {
+			if node.Text.Limited && !hidden[node.Snapshot.ID()] {
+				return nil, status, ErrLimitedReview
+			}
+		}
+		return nil, status, ErrUnavailableReview
+	}
+	lines, err := arrange_flat_lines(ctx, nodes, zones)
+	return lines, status, err
 }
 
 func sameFlatLine(a, b flatZone) bool {
@@ -119,7 +146,7 @@ func flat_node_visibility(nodes []atspi.TreeNode) (map[atspi.ObjectID]atspi.Snap
 
 // collect_flat_zones walks children before parents to avoid repeating container
 // names and text. Password contents and partly clipped native runs stay excluded.
-func collect_flat_zones(ctx context.Context, nodes []atspi.TreeNode, parents map[atspi.ObjectID]atspi.Snapshot, nodeClips map[atspi.ObjectID]atspi.Rectangle, hidden map[atspi.ObjectID]bool) ([]flatZone, error) {
+func collect_flat_zones(ctx context.Context, nodes []atspi.TreeNode, parents map[atspi.ObjectID]atspi.Snapshot, nodeClips map[atspi.ObjectID]atspi.Rectangle, hidden map[atspi.ObjectID]bool, status *FlatCompleteness) ([]flatZone, error) {
 	var zones []flatZone
 	textBytes := 0
 	hasContent := make(map[atspi.ObjectID]bool, len(nodes))
@@ -135,11 +162,20 @@ func collect_flat_zones(ctx context.Context, nodes []atspi.TreeNode, parents map
 		if hasContent[id] {
 			hasContent[parent.ID()] = true
 		}
-		if !n.Geometry.BoundsKnown || hidden[id] {
+		if hidden[id] {
 			continue
 		}
-		if n.Text.Limited {
-			return nil, ErrLimitedReview
+		if n.ChildrenUnavailable {
+			status.UnavailableSubtrees++
+			hasContent[parent.ID()] = true
+		}
+		if !n.Geometry.BoundsKnown {
+			continue
+		}
+		if n.Text.Limited || n.Text.Issue != "" {
+			status.OmittedObjects++
+			hasContent[parent.ID()] = true
+			continue
 		}
 		base := flatZone{object: id, parent: parent.ID(), role: n.Snapshot.Role, parentRole: parent.Role, bounds: nodeClips[id]}
 		before := len(zones)
@@ -198,7 +234,7 @@ func collect_flat_zones(ctx context.Context, nodes []atspi.TreeNode, parents map
 				zones = append(zones, z)
 			}
 		}
-		if len(zones) == before && !hasContent[id] {
+		if len(zones) == before && !hasContent[id] && !n.ChildrenUnavailable {
 			// Never derive review text from focus-speech Text, ValueText, or
 			// password contents. Names are synthetic and have no text offset.
 			base.text = n.Snapshot.Name

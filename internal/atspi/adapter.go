@@ -211,6 +211,7 @@ type treeCaptureRequest struct {
 	ocrGeometry       bool
 	ocrZone           *Rectangle
 	readFocusedText   bool
+	readFocusedLine   bool
 	readAttributes    bool
 	setFocusedCaret   bool
 	brailleRoute      *BrailleRoute

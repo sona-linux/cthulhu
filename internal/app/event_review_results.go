@@ -83,6 +83,10 @@ func (handler *eventReviewHandler) handle(result review.Result) {
 	if !state.current.ID().Valid() {
 		return
 	}
+	if result.CurrentLine {
+		handler.present_current_line(result)
+		return
+	}
 	if result.ReadAllPosition {
 		if objectReview.CurrentDocumentResult(result) && result.DocumentFocus == objectReview.Focus() {
 			state.current = result.DocumentPosition.Snapshot

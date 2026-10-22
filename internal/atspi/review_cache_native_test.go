@@ -17,6 +17,7 @@ import (
 	"strings"
 	"testing"
 	"time"
+	"unicode/utf8"
 
 	"git.stormux.org/storm/cthulhu/internal/logging"
 )
@@ -33,6 +34,39 @@ func TestNativeFlatReviewBoundsSlowLongRanges(t *testing.T) {
 		t.Skip("requires private Xvfb/AT-SPI session")
 	}
 	test_native_review_provider(t, "bounds")
+}
+
+func TestNativeFlatReviewClippedViewport(t *testing.T) {
+	if os.Getenv("CTHULHU_NATIVE_REVIEW_CLIPPED") != "1" {
+		t.Skip("requires private Xvfb/AT-SPI session")
+	}
+	test_native_review_provider(t, "clipped")
+}
+
+func TestNativeFlatReviewLargeTextViewport(t *testing.T) {
+	if os.Getenv("CTHULHU_NATIVE_REVIEW_VIEWPORT") != "1" {
+		t.Skip("requires private Xvfb/AT-SPI session")
+	}
+	// Adapter ownership is process-global; each mode runs in its own process.
+	mode := os.Getenv("CTHULHU_NATIVE_REVIEW_VIEWPORT_MODE")
+	if mode != "lines" && mode != "long" {
+		t.Fatal("set viewport mode to lines or long")
+	}
+	test_native_review_provider(t, mode)
+}
+
+func TestNativeFlatReviewUnavailableSubtree(t *testing.T) {
+	if os.Getenv("CTHULHU_NATIVE_REVIEW_SUBTREE") != "1" {
+		t.Skip("requires private Xvfb/AT-SPI session")
+	}
+	test_native_review_provider(t, "children")
+}
+
+func TestNativeFlatReviewZeroAreaGlyph(t *testing.T) {
+	if os.Getenv("CTHULHU_NATIVE_REVIEW_GLYPHS") != "1" {
+		t.Skip("requires private Xvfb/AT-SPI session")
+	}
+	test_native_review_provider(t, "glyphs")
 }
 
 func test_native_review_provider(t *testing.T, mode string) {
@@ -96,10 +130,13 @@ func test_native_review_provider(t *testing.T, mode string) {
 			t.Fatalf("fixture %s: %q, %v", request, scanner.Text(), scanner.Err())
 		}
 	}
-	if mode == "bounds" {
+	if mode == "bounds" || mode == "clipped" || mode == "long" || mode == "lines" || mode == "glyphs" {
 		command("measure", "measuring")
-	} else {
+	} else if mode != "children" {
 		command("arm", "armed")
+	}
+	if mode == "lines" {
+		command("scroll", "scrolled")
 	}
 	tree, err := adapter.CaptureReviewWindow(ctx, focus)
 	if err != nil {
@@ -117,6 +154,33 @@ func test_native_review_provider(t *testing.T, mode string) {
 	if timing.Message != "flat review capture timing" || timing.RootScope != "window" || timing.CapturedNodes == 0 {
 		t.Fatalf("missing capture scope/progress: %+v", timing)
 	}
+	if mode == "children" {
+		broken := findNamedReference(t, tree, "Broken subtree")
+		if !broken.Valid() {
+			t.Fatal("broken subtree fixture missing")
+		}
+		command("arm", "armed")
+		tree.InvalidateChildren(broken.ID())
+		tree, err = adapter.CaptureReviewWindow(ctx, focus)
+		if err != nil {
+			t.Fatal(err)
+		}
+		snapshot, err := tree.ReviewWindow(ctx, focus)
+		if err != nil {
+			t.Fatal(err)
+		}
+		omitted, healthy := false, false
+		for _, node := range snapshot.Nodes {
+			omitted = omitted || node.Snapshot.ID() == broken.ID() && node.ChildrenUnavailable
+			for _, span := range node.Text.Ranges {
+				healthy = healthy || span.Text == "Cached review text"
+			}
+		}
+		if !omitted || !healthy {
+			t.Fatalf("subtree recovery: omission=%v healthy=%v", omitted, healthy)
+		}
+		return
+	}
 	for _, want := range []string{"queue-wait", "root-selection", "snapshot", "geometry", "visible-text", "table-viewport", "child-count", "child-enumeration", "tree-installation"} {
 		found := false
 		for _, stage := range timing.Stages {
@@ -128,7 +192,7 @@ func test_native_review_provider(t *testing.T, mode string) {
 			t.Errorf("capture timing missing stage %q: %+v", want, timing)
 		}
 	}
-	if mode == "bounds" {
+	if mode == "bounds" || mode == "clipped" || mode == "long" || mode == "lines" || mode == "glyphs" {
 		label := findNamedReference(t, tree, "Long review label")
 		if !label.Valid() {
 			t.Fatal("long label missing from review")
@@ -137,7 +201,28 @@ func test_native_review_provider(t *testing.T, mode string) {
 		if err != nil || !text.Known || text.Limited || len(text.Ranges) == 0 {
 			t.Fatalf("long label text: %+v, %v", text, err)
 		}
-		command("largest", "largest 128")
+		if mode == "bounds" {
+			command("largest", "largest 128")
+		}
+		if mode == "lines" && text.Ranges[0].Start <= maxReviewCharacters {
+			t.Fatalf("line viewport did not seek scrolled native offsets: %d", text.Ranges[0].Start)
+		}
+		if mode == "glyphs" {
+			for _, span := range text.Ranges {
+				if span.Start <= 5 && span.End > 5 {
+					t.Fatalf("zero-area glyph included as visible text: %+v", span)
+				}
+			}
+		}
+		if mode == "clipped" {
+			characters := 0
+			for _, span := range text.Ranges {
+				characters += utf8.RuneCountInString(span.Text)
+			}
+			if characters <= maxReviewRanges || len(text.Ranges) > 21 {
+				t.Fatalf("fixture must capture hundreds of characters as visual spans: characters=%d ranges=%d", characters, len(text.Ranges))
+			}
+		}
 		return
 	}
 	label := findNamedReference(t, tree, "Cached review text")

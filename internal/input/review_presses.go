@@ -10,7 +10,7 @@ import "time"
 // updates. Another key/chord, timeout, or the final press retires it. Held-key
 // repeats never reach this helper. Reset only clears held keys, as for time/date.
 func (router *CommandRouter) review_press(command Command, chord CommandChord) Command {
-	if command != ReviewCurrentCharacter && command != ReviewCurrentWord && command != ReviewCurrentLine {
+	if command != ReviewCurrentCharacter && command != ReviewCurrentWord && command != ReviewCurrentLine && command != PresentCurrentLine {
 		router.lastReviewPress = time.Time{}
 		return command
 	}
@@ -42,6 +42,15 @@ func (router *CommandRouter) review_press(command Command, chord CommandChord) C
 		case 3:
 			router.lastReviewPress = time.Time{}
 			return ReviewPhoneticLine
+		}
+	}
+	if command == PresentCurrentLine {
+		switch router.reviewPresses {
+		case 2:
+			return SpellCurrentLine
+		case 3:
+			router.lastReviewPress = time.Time{}
+			return PhoneticCurrentLine
 		}
 	}
 	return command

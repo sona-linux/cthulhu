@@ -67,6 +67,8 @@ type FlatCursor struct {
 	verticalTargetX   int64
 	hasVerticalTarget bool
 	started           bool
+	completeness      FlatCompleteness
+	warnedIncomplete  bool
 }
 
 func (cursor *FlatCursor) Refresh(ctx context.Context, tree *atspi.AccessibleTree, focus atspi.ObjectID) error {
@@ -78,11 +80,11 @@ func (cursor *FlatCursor) Refresh(ctx context.Context, tree *atspi.AccessibleTre
 		return err
 	}
 	nodes := snapshot.Nodes
-	lines, err := buildFlatLines(ctx, nodes)
+	lines, completeness, err := build_flat_layout(ctx, nodes)
 	if err != nil {
 		return err
 	}
-	next := FlatCursor{lines: lines, focus: focus, tree: tree, references: snapshot.References,
+	next := FlatCursor{lines: lines, focus: focus, tree: tree, references: snapshot.References, completeness: completeness,
 		parents: make(map[atspi.ObjectID]atspi.ObjectID, len(nodes))}
 	for _, n := range nodes {
 		for _, child := range n.Children {
@@ -91,7 +93,9 @@ func (cursor *FlatCursor) Refresh(ctx context.Context, tree *atspi.AccessibleTre
 	}
 	// Exact identity takes priority over a displayed descendant of focus.
 	if !next.seek(focus, 0, false) {
-		next.seekDescendant(focus)
+		if !next.seekDescendant(focus) {
+			next.seek_ancestor(focus)
+		}
 	}
 	for _, n := range nodes {
 		if n.Snapshot.ID() == focus && n.Text.CaretKnown {
@@ -109,8 +113,23 @@ func (cursor *FlatCursor) Refresh(ctx context.Context, tree *atspi.AccessibleTre
 		}
 	}
 	next.started = cursor.started && cursor.focus == focus
+	next.warnedIncomplete = cursor.warnedIncomplete && cursor.focus == focus && cursor.tree == tree && cursor.completeness == completeness
 	*cursor = next
 	return nil
+}
+
+// A focused leaf can have no displayed zone while its parent supplies the
+// text. Choose only an actual ancestor zone, never a sibling or window title.
+func (cursor *FlatCursor) seek_ancestor(object atspi.ObjectID) bool {
+	for id := cursor.parents[object]; id.Valid(); id = cursor.parents[id] {
+		if !cursor.parents[id].Valid() {
+			return false
+		}
+		if cursor.seek(id, 0, false) {
+			return true
+		}
+	}
+	return false
 }
 
 func (cursor *FlatCursor) seekDescendant(object atspi.ObjectID) bool {

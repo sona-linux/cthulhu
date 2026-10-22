@@ -189,18 +189,59 @@ func (source nativeReviewText) line(ctx context.Context, offset int) (TextRange,
 	}
 	length := int(C.review_text_length(line.content, C.int(maxReviewLineCharacters*utf8.UTFMax)))
 	if length < 0 || length > maxReviewLineCharacters*utf8.UTFMax {
-		return TextRange{}, errors.New("oversized or missing review line content")
+		return TextRange{}, errReviewLineTooLong
 	}
 	return TextRange{Start: int(line.start_offset), End: int(line.end_offset), Text: C.GoStringN(line.content, C.int(length))}, ctx.Err()
+}
+
+func (source nativeReviewText) viewport(ctx context.Context, start, end int, clip Rectangle) ([]TextRange, error) {
+	return point_review_viewport(ctx, source, start, end, clip)
+}
+
+func (source nativeReviewText) offset_at_point(ctx context.Context, x, y int32) (int, error) {
+	if err := ctx.Err(); err != nil {
+		return 0, err
+	}
+	var nativeErr *C.GError
+	offset := C.atspi_text_get_offset_at_point(source.text, C.gint(x), C.gint(y), C.ATSPI_COORD_TYPE_SCREEN, &nativeErr)
+	if nativeErr != nil {
+		C.g_error_free(nativeErr)
+		return 0, errors.New("query review offset at point")
+	}
+	return int(offset), ctx.Err()
+}
+
+func (source nativeReviewText) text_span(ctx context.Context, start, end int) (string, error) {
+	if err := ctx.Err(); err != nil {
+		return "", err
+	}
+	if end <= start || end-start > maxReviewBoundsCharacters {
+		return "", errors.New("invalid review span request")
+	}
+	var nativeErr *C.GError
+	content := C.atspi_text_get_text(source.text, C.gint(start), C.gint(end), &nativeErr)
+	if content != nil {
+		defer C.g_free(C.gpointer(content))
+	}
+	if nativeErr != nil {
+		C.g_error_free(nativeErr)
+		return "", errors.New("query review text span")
+	}
+	length := int(C.review_text_length(content, C.int((end-start)*utf8.UTFMax)))
+	if length < 0 || length > (end-start)*utf8.UTFMax {
+		return "", errors.New("invalid review span length")
+	}
+	value := C.GoStringN(content, C.int(length))
+	if !utf8.ValidString(value) || utf8.RuneCountInString(value) != end-start {
+		return "", errors.New("invalid review span offsets or content")
+	}
+	return value, ctx.Err()
 }
 
 func (source nativeReviewText) bounds(ctx context.Context, start, end int) (Rectangle, error) {
 	rect, err := bounded_review_bounds(ctx, start, end, source.range_bounds)
 	if err != nil {
 		return Rectangle{}, err
-	}
-	if !rect.Valid() {
-		return Rectangle{}, errors.New("invalid review range bounds")
 	}
 	return rect, ctx.Err()
 }
@@ -242,7 +283,13 @@ func textFromNative(ctx context.Context, accessible *C.AtspiAccessible, geometry
 	defer C.g_object_unref(C.gpointer(text))
 	result, err := captureVisibleText(ctx, nativeReviewText{text: text, terminal: role == "terminal"}, clip)
 	if err != nil {
-		return VisibleText{}, ctx.Err()
+		if ctx.Err() != nil {
+			return VisibleText{}, ctx.Err()
+		}
+		result = VisibleText{Issue: TextProviderFailure}
+	}
+	if result.Issue != "" {
+		capture_diagnostics(ctx).text_issue(result.Issue)
 	}
 	if result.Known && ctx.Err() == nil {
 		var nativeErr *C.GError

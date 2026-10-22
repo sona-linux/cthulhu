@@ -14,6 +14,9 @@ const (
 	PresentTime                     Command = "present-time"
 	PresentDate                     Command = "present-date"
 	PresentClipboard                Command = "present-clipboard"
+	PresentCurrentLine              Command = "present-current-line"
+	SpellCurrentLine                Command = "spell-current-line"
+	PhoneticCurrentLine             Command = "phonetic-current-line"
 	ShowSpeechHistory               Command = "show-speech-history"
 	ToggleSpeechMonitor             Command = "toggle-speech-monitor"
 	CycleSpeechMode                 Command = "cycle-speech-mode"
@@ -204,6 +207,7 @@ func DefaultCommandBindings(layout KeyboardLayout) CommandBindings {
 		{Symbol: rightKeySymbol, CthulhuModifier: true}:                             SelectNextSpeechSetting,
 		{Symbol: downKeySymbol, CthulhuModifier: true}:                              DecreaseSpeechSetting,
 		{Symbol: upKeySymbol, CthulhuModifier: true}:                                IncreaseSpeechSetting,
+		{Symbol: upKeySymbol, Modifiers: 1, CthulhuModifier: true}:                  PresentCurrentLine,
 		{Symbol: 's', Modifiers: controlModifier | 1, CthulhuModifier: true}:        SaveSpeechSettings,
 		{Symbol: 't', CthulhuModifier: true}:                                        PresentTime,
 		{Symbol: 'c', Modifiers: 1, CthulhuModifier: true}:                          PresentClipboard,

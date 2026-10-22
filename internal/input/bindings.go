@@ -56,6 +56,8 @@ func CommandLabel(command Command) string {
 		return "List " + strings.ToLower(binding.Title)
 	}
 	switch command {
+	case PresentCurrentLine:
+		return "Read the current line"
 	case PresentWindowTitle:
 		return "Read the current window title"
 	case PresentCellFormula:

@@ -38,8 +38,23 @@ type captureDiagnostics struct {
 	capturedNodes int
 	pendingNodes  int
 	textBytes     int
+	textIssues    map[TextCaptureIssue]int
 	timings       []captureStageTiming
 	finished      bool
+}
+
+func (trace *captureDiagnostics) text_issue(issue TextCaptureIssue) {
+	if trace == nil {
+		return
+	}
+	trace.mutex.Lock()
+	defer trace.mutex.Unlock()
+	if !trace.finished {
+		if trace.textIssues == nil {
+			trace.textIssues = make(map[TextCaptureIssue]int)
+		}
+		trace.textIssues[issue]++
+	}
 }
 
 func new_capture_diagnostics(ctx context.Context, logger *slog.Logger, focus ObjectID) (context.Context, *captureDiagnostics) {
@@ -128,5 +143,6 @@ func (trace *captureDiagnostics) finish(err error) {
 		"bus", trace.object.BusName, "object_path", trace.object.Path, "role", trace.role,
 		"root_bus", trace.root.BusName, "root_path", trace.root.Path, "root_scope", trace.rootScope,
 		"captured_nodes", trace.capturedNodes, "pending_nodes", trace.pendingNodes, "text_bytes", trace.textBytes,
+		"text_issues", trace.textIssues,
 		"stages", trace.timings)
 }

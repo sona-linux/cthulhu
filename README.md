@@ -164,6 +164,22 @@ changes or “cap”. Explicit phonetic review commands retain capital indicator
 See [phonetic review verification](docs/testing/phonetic-review.md) for checks
 and live listening steps.
 
+## Read the current line
+
+Press **Cthulhu+Shift+Up** in either keyboard layout to read the line at the
+application caret in native AT-SPI controls, or at the browse cursor on a webpage
+in browse mode.
+Press twice within 500 milliseconds to spell the line, or three times for
+phonetics. The command leaves the caret and flat-review position in place.
+Empty lines say “blank”; password contents are never read. Controls without
+a text interface read their accessible name. Cthulhu+Up still increases the
+selected speech setting.
+
+This follows NVDA's desktop NVDA+Up current-line command, rather than replaying
+the last spoken message. Numpad 8 (laptop: Cthulhu+I) continues to read the
+independent flat-review line.
+See [current-line verification](docs/testing/current-line.md) for checks.
+
 ## Read the current window title
 
 Press **Cthulhu+Numpad Enter** in the desktop keyboard layout, or

@@ -63,7 +63,7 @@ func TestCaptureVisibleTextUnicodeClippingAndEmbeddedObjects(t *testing.T) {
 	}}
 	got, err := captureVisibleText(context.Background(), source, clip)
 	want := VisibleText{Known: true, Ranges: []TextRange{
-		{1, 2, "猫", Rectangle{-10, 0, 10, 10}}, {2, 3, "x", Rectangle{0, 0, 10, 10}},
+		{1, 3, "猫x", Rectangle{-10, 0, 20, 10}},
 		{4, 5, "a", Rectangle{-10, 10, 5, 10}}, {6, 8, "bz", Rectangle{-5, 10, 10, 10}},
 	}}
 	if err != nil || !reflect.DeepEqual(got, want) {
@@ -175,6 +175,93 @@ func TestCaptureVisibleTextLimitsAndEmpty(t *testing.T) {
 	got, err := captureVisibleText(context.Background(), source, Rectangle{0, 0, 10, 10})
 	if err != nil || !got.Limited || len(got.Ranges) != 0 {
 		t.Fatalf("range limit = %#v %v", got, err)
+	}
+}
+
+// A horizontally clipped viewport has hundreds of visible characters, but
+// only a few visual rows. The range budget must count spans, not characters.
+type clippedReviewText struct{ rows, columns int }
+
+func (s clippedReviewText) count(context.Context) (int, error) { return s.rows * s.columns, nil }
+func (s clippedReviewText) line(_ context.Context, offset int) (TextRange, error) {
+	start := offset / s.columns * s.columns
+	return TextRange{Start: start, End: start + s.columns, Text: strings.Repeat("é", s.columns)}, nil
+}
+func (s clippedReviewText) bounds(_ context.Context, start, end int) (Rectangle, error) {
+	return Rectangle{X: int32(start%s.columns*10 - 50), Y: int32(start / s.columns * 12), Width: int32((end - start) * 10), Height: 12}, nil
+}
+
+func TestCaptureVisibleTextClippedViewportUsesSpans(t *testing.T) {
+	source := clippedReviewText{rows: 20, columns: 400}
+	clip := Rectangle{X: 3, Width: 394, Height: int32(source.rows * 12)}
+	got, err := captureVisibleText(context.Background(), source, clip)
+	if err != nil || !got.Known || got.Limited || len(got.Ranges) != source.rows {
+		t.Fatalf("clipped capture: known=%v limited=%v ranges=%d err=%v", got.Known, got.Limited, len(got.Ranges), err)
+	}
+	for row, span := range got.Ranges {
+		want := TextRange{Start: row*source.columns + 5, End: row*source.columns + 45, Text: strings.Repeat("é", 40), Bounds: Rectangle{X: 3, Y: int32(row * 12), Width: 394, Height: 12}}
+		if span != want {
+			t.Fatalf("row %d: %+v, want %+v", row, span, want)
+		}
+	}
+	if !got.valid(Geometry{BoundsKnown: true, Bounds: clip}) {
+		t.Fatal("clipped viewport rejected by tree validation")
+	}
+}
+
+func TestCaptureVisibleTextClippedSpanCrossesGeometryBlocks(t *testing.T) {
+	source := clippedReviewText{rows: 1, columns: 400}
+	got, err := captureVisibleText(context.Background(), source, Rectangle{X: 3, Width: 2594, Height: 12})
+	want := VisibleText{Known: true, Ranges: []TextRange{
+		{5, 265, strings.Repeat("é", 260), Rectangle{3, 0, 2594, 12}},
+	}}
+	if err != nil || !reflect.DeepEqual(got, want) {
+		t.Fatalf("cross-block capture = %+v %v, want %+v", got, err, want)
+	}
+}
+
+func TestCaptureVisibleTextClippedDisjointSpanLimit(t *testing.T) {
+	count := (maxReviewRanges + 1) * 2
+	source := fakeReviewText{characters: count, lines: map[int]TextRange{
+		0: {Start: 0, End: count, Text: strings.Repeat("x", count)},
+	}, rectangles: map[[2]int]Rectangle{{0, count}: {-10, 0, 30, 10}}}
+	for i := 0; i < count; i++ {
+		source.rectangles[[2]int{i, i + 1}] = Rectangle{X: int32(i % 2 * 20), Width: 10, Height: 10}
+	}
+	got, err := captureVisibleText(context.Background(), source, Rectangle{0, 0, 10, 10})
+	if err != nil || !got.Limited || got.Known || len(got.Ranges) != 0 {
+		t.Fatalf("disjoint span limit: %+v %v", got, err)
+	}
+}
+
+func TestCaptureVisibleTextClippedBidiKeepsHiddenGaps(t *testing.T) {
+	source := fakeReviewText{characters: 5, lines: map[int]TextRange{
+		0: {Start: 0, End: 5, Text: "אבXגד"},
+	}, rectangles: map[[2]int]Rectangle{
+		{0, 5}: {-10, 0, 70, 10},
+		{0, 1}: {30, 0, 10, 10}, {1, 2}: {20, 0, 10, 10},
+		{2, 3}: {50, 0, 10, 10},
+		{3, 4}: {10, 0, 10, 10}, {4, 5}: {0, 0, 10, 10},
+	}}
+	got, err := captureVisibleText(context.Background(), source, Rectangle{0, 0, 40, 10})
+	want := VisibleText{Known: true, Ranges: []TextRange{
+		{0, 2, "אב", Rectangle{20, 0, 20, 10}},
+		{3, 5, "גד", Rectangle{0, 0, 20, 10}},
+	}}
+	if err != nil || !reflect.DeepEqual(got, want) {
+		t.Fatalf("bidi capture = %+v %v, want %+v", got, err, want)
+	}
+}
+
+func BenchmarkCaptureVisibleTextClipped(b *testing.B) {
+	source := clippedReviewText{rows: 4, columns: 100}
+	clip := Rectangle{X: 3, Width: 394, Height: int32(source.rows * 12)}
+	b.ReportAllocs()
+	for b.Loop() {
+		got, err := captureVisibleText(context.Background(), source, clip)
+		if err != nil || !got.Known || got.Limited {
+			b.Fatalf("clipped capture: known=%v limited=%v err=%v", got.Known, got.Limited, err)
+		}
 	}
 }
 

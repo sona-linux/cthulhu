@@ -45,6 +45,8 @@ type TreeNode struct {
 	Text     VisibleText
 	Snapshot Snapshot
 	Children []ObjectID
+	// Review-only capture could not enumerate part of this object's children.
+	ChildrenUnavailable bool
 }
 
 // ObjectReference is a generation-checked reference to an owned snapshot. A
@@ -64,17 +66,18 @@ func (reference ObjectReference) Valid() bool {
 }
 
 type treeEntry struct {
-	snapshotInvalid bool
-	text            VisibleText
-	textInvalid     bool
-	geometry        Geometry
-	geometryInvalid bool
-	childrenInvalid bool
-	snapshot        Snapshot
-	children        []ObjectID
-	parent          ObjectID
-	hasParent       bool
-	generation      uint64
+	snapshotInvalid     bool
+	text                VisibleText
+	textInvalid         bool
+	geometry            Geometry
+	geometryInvalid     bool
+	childrenInvalid     bool
+	childrenUnavailable bool
+	snapshot            Snapshot
+	children            []ObjectID
+	parent              ObjectID
+	hasParent           bool
+	generation          uint64
 }
 
 // AccessibleTree owns a validated accessibility tree. It contains no native
@@ -485,7 +488,7 @@ func validateTree(root ObjectID, nodes []TreeNode) (map[ObjectID]treeEntry, erro
 		text := node.Text
 		text.Ranges = append([]TextRange(nil), text.Ranges...)
 		children := append([]ObjectID(nil), node.Children...)
-		entries[id] = treeEntry{snapshot: node.Snapshot, children: children, geometry: node.Geometry, text: text}
+		entries[id] = treeEntry{snapshot: node.Snapshot, children: children, geometry: node.Geometry, text: text, childrenUnavailable: node.ChildrenUnavailable}
 	}
 	if _, ok := entries[root]; !ok {
 		return nil, fmt.Errorf("%w: root is missing", ErrInvalidTree)
