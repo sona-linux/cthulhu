@@ -150,6 +150,7 @@ func collect_flat_zones(ctx context.Context, nodes []atspi.TreeNode, parents map
 	var zones []flatZone
 	textBytes := 0
 	hasContent := make(map[atspi.ObjectID]bool, len(nodes))
+	labelContent := make(map[atspi.ObjectID]bool, len(nodes))
 	// Reverse tree order allows container names to be suppressed when their
 	// children already supply displayed content.
 	for i := len(nodes) - 1; i >= 0; i-- {
@@ -161,6 +162,9 @@ func collect_flat_zones(ctx context.Context, nodes []atspi.TreeNode, parents map
 		parent := parents[id]
 		if hasContent[id] {
 			hasContent[parent.ID()] = true
+		}
+		if labelContent[id] && !flat_label_control(n.Snapshot.Role) {
+			labelContent[parent.ID()] = true
 		}
 		if hidden[id] {
 			continue
@@ -234,7 +238,12 @@ func collect_flat_zones(ctx context.Context, nodes []atspi.TreeNode, parents map
 				zones = append(zones, z)
 			}
 		}
-		if len(zones) == before && !hasContent[id] && !n.ChildrenUnavailable {
+		// An independently named child control (for example a tab's Close
+		// button) does not supply its parent's label. Ordinary text children
+		// still suppress that label, avoiding duplicate displayed text.
+		composite := n.Snapshot.Role == "page tab" || n.Snapshot.Role == "menu item"
+		needsName := !hasContent[id] || composite && !labelContent[id]
+		if len(zones) == before && needsName && !n.ChildrenUnavailable {
 			// Never derive review text from focus-speech Text, ValueText, or
 			// password contents. Names are synthetic and have no text offset.
 			base.text = n.Snapshot.Name
@@ -255,8 +264,22 @@ func collect_flat_zones(ctx context.Context, nodes []atspi.TreeNode, parents map
 		if len(zones) > before || hasContent[id] {
 			hasContent[parent.ID()] = true
 		}
+		if !flat_label_control(n.Snapshot.Role) && (len(zones) > before || labelContent[id]) {
+			labelContent[parent.ID()] = true
+		}
 	}
 	return zones, nil
+}
+
+// Named child controls represent independent actions rather than their
+// enclosing control's label. Text/label descendants retain normal deduplication.
+func flat_label_control(role string) bool {
+	switch role {
+	case "button", "push button", "toggle button", "check box", "radio button", "page tab",
+		"menu item", "check menu item", "radio menu item":
+		return true
+	}
+	return false
 }
 
 // arrange_flat_lines keeps stable provider order for geometry ties and computes

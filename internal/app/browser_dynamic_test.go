@@ -171,20 +171,35 @@ func TestNativeBrowserDynamicNavigation(t *testing.T) {
 	next("Unrelated paragraph 0")
 	next("Unrelated paragraph 1")
 	move(review.CaretDocumentEnd, "New content")
-	for _, unit := range []review.FlatUnit{review.WindowEnd, review.Line} {
+	// Browsing to the end scrolls paragraphs which were previously not
+	// showing into view. Flat review must capture those paragraphs even if
+	// the provider's state cache still describes the initial viewport.
+	for index, tc := range []struct {
+		unit  review.FlatUnit
+		step  int
+		text  string
+		moved bool
+	}{
+		{review.WindowEnd, 0, "New content", true},
+		{review.Line, -1, "End of page", true},
+		{review.Line, -1, "Unrelated paragraph 999", true},
+		{review.Line, 1, "End of page", true},
+		{review.Word, 1, "of", true},
+		{review.Character, 1, "f", true},
+		{review.WindowEnd, 0, "New content", true},
+		{review.Character, 0, "t", false},
+		{review.Line, 1, "New content", false},
+		{review.Line, -1, "End of page", true},
+	} {
 		started := time.Now()
-		step := 0
-		if unit == review.Line {
-			step = -1
-		}
-		if err := worker.ReadFlat(unit, step); err != nil {
+		if err := worker.ReadFlat(tc.unit, tc.step); err != nil {
 			t.Fatal(err)
 		}
 		select {
 		case result := <-worker.Results():
-			t.Logf("flat review unit %d elapsed=%s capture=%s reason=%v", unit, time.Since(started), result.CaptureDuration, result.CaptureReason)
-			if result.Err != nil || strings.TrimSpace(result.FlatPosition.Text) == "" || unit == review.Line && !result.Moved {
-				t.Fatalf("large-page flat review unit %d = %+v", unit, result)
+			t.Logf("flat review unit %d step=%d text=%q moved=%v elapsed=%s capture=%s reason=%v", tc.unit, tc.step, result.FlatPosition.Text, result.Moved, time.Since(started), result.CaptureDuration, result.CaptureReason)
+			if result.Err != nil || strings.TrimSpace(result.FlatPosition.Text) != tc.text || index > 0 && result.Moved != tc.moved {
+				t.Fatalf("large-page flat review unit %d step=%d want=%q moved=%v: %+v", tc.unit, tc.step, tc.text, tc.moved, result)
 			}
 		case <-ctx.Done():
 			t.Fatal(ctx.Err())

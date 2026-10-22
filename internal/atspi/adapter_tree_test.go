@@ -335,7 +335,7 @@ func TestAdapterTreeInvalidationPolicy(t *testing.T) {
 		}
 	})
 
-	t.Run("navigation defunct preserves semantic document", func(t *testing.T) {
+	t.Run("navigation defunct refreshes semantic children", func(t *testing.T) {
 		owned := testTree(t)
 		document := testTree(t)
 		visual := testTree(t)
@@ -343,15 +343,22 @@ func TestAdapterTreeInvalidationPolicy(t *testing.T) {
 		adapter.tree = owned
 		adapter.documentTree = document
 		adapter.documentTextTree = visual
+		root, _ := document.Root()
+		sibling, _ := document.Reference(testID("/second"))
 		target := testID("/first")
 		adapter.invalidateTreeEventWithPolicy(DefunctStateEvent, 1, target, ObjectID{}, true)
-		for name, tree := range map[string]*AccessibleTree{"owned": owned, "visual": visual} {
+		for name, tree := range map[string]*AccessibleTree{"owned": owned, "visual": visual, "document": document} {
 			if _, err := tree.Reference(target); !errors.Is(err, ErrObjectNotFound) {
 				t.Fatalf("%s target error = %v, want missing", name, err)
 			}
 		}
-		if _, err := document.Reference(target); err != nil {
-			t.Fatalf("semantic document target was invalidated: %v", err)
+		for _, reference := range []ObjectReference{root, sibling} {
+			if _, err := document.Resolve(reference); err != nil {
+				t.Fatalf("navigation defunct invalidated live context: %v", err)
+			}
+		}
+		if _, _, err := document.FirstChild(root); !errors.Is(err, ErrIncompleteTree) {
+			t.Fatalf("navigation defunct did not refresh parent children: %v", err)
 		}
 	})
 }

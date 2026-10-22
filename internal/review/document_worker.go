@@ -421,6 +421,17 @@ func (cursor *DocumentCursor) syncActionFocus(ctx context.Context, focus atspi.O
 // Refresh before an action, retaining the virtual position only within the same
 // document and focus. Never substitute another link if the selected one vanished.
 func (worker *Worker) refreshDocumentCursor(ctx context.Context, cursor *DocumentCursor, focus atspi.ObjectID) (*DocumentCursor, error) {
+	return worker.refresh_document_cursor(ctx, cursor, focus, false)
+}
+
+// Read All is navigation: a missing text child can recover within the same
+// captured tree using its generation-checked parent and sibling boundaries.
+// Activation keeps the stricter refreshDocumentCursor path above.
+func (worker *Worker) refresh_read_all_cursor(ctx context.Context, cursor *DocumentCursor, focus atspi.ObjectID) (*DocumentCursor, error) {
+	return worker.refresh_document_cursor(ctx, cursor, focus, true)
+}
+
+func (worker *Worker) refresh_document_cursor(ctx context.Context, cursor *DocumentCursor, focus atspi.ObjectID, recoverNavigation bool) (*DocumentCursor, error) {
 	var saved documentPlace
 	if cursor != nil && len(cursor.places) > 0 {
 		saved = cursor.places[len(cursor.places)-1]
@@ -429,6 +440,13 @@ func (worker *Worker) refreshDocumentCursor(ctx context.Context, cursor *Documen
 	defer cancel()
 	tree, err := worker.capturer.CaptureDocument(captureContext, focus)
 	if err != nil {
+		return cursor, err
+	}
+	if recoverNavigation && cursor != nil && cursor.tree == tree {
+		position, err := cursor.SyncFocus(ctx, focus)
+		if err == nil && saved.document.Valid() && (saved.focus.ID() == focus || saved.object.ID() == focus) && saved.document != position.Document {
+			return cursor, errors.New("read all: document changed")
+		}
 		return cursor, err
 	}
 	fresh, err := NewDocumentCursor(tree)

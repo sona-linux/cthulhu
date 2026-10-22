@@ -499,3 +499,54 @@ func searchTextOffset(ctx context.Context, source reviewTextSource, count int, a
 	}
 	return low, nil
 }
+
+// recover_review_component distinguishes synthetic Text interfaces from failed
+// text-bearing objects. It never invents offsets or uses editable values as names.
+// A label is usable only when it exactly matches the bounded native text and the
+// component is fully inside the clip. Embedded-only text belongs to children.
+func recover_review_component(ctx context.Context, source interface {
+	reviewTextSource
+	reviewSpanSource
+}, snapshot Snapshot, geometry Geometry, clip Rectangle) (VisibleText, bool) {
+	if snapshot.Editable {
+		return VisibleText{}, false
+	}
+	label := false
+	switch snapshot.Role {
+	case "button", "push button", "toggle button", "check box", "radio button", "page tab",
+		"menu item", "check menu item", "radio menu item", "link", "label", "static", "separator":
+		label = true
+	case "frame", "panel", "tool bar", "page tab list", "alert", "menu", "menu bar":
+	default:
+		return VisibleText{}, false
+	}
+	count, err := source.count(ctx)
+	if err != nil || count <= 0 || count > maxReviewLineCharacters {
+		return VisibleText{}, false
+	}
+	var content strings.Builder
+	for start := 0; start < count; {
+		end := start + min(count-start, maxReviewBoundsCharacters)
+		span, err := source.text_span(ctx, start, end)
+		if err != nil || !utf8.ValidString(span) || utf8.RuneCountInString(span) != end-start {
+			return VisibleText{}, false
+		}
+		content.WriteString(span)
+		start = end
+	}
+	if ctx.Err() != nil {
+		return VisibleText{}, false
+	}
+	value := content.String()
+	if strings.Trim(value, "\ufffc") == "" {
+		// Review will visit the embedded children and count unavailable
+		// subtrees separately. No text of this object's own was lost.
+		return VisibleText{Known: true}, true
+	}
+	if label && snapshot.Name != "" && value == snapshot.Name && geometry.BoundsKnown && geometry.Bounds == clip {
+		// Leave text unknown: layout uses the existing synthetic name path
+		// only if children do not already supply displayed content.
+		return VisibleText{}, true
+	}
+	return VisibleText{}, false
+}

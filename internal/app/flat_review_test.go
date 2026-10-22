@@ -29,7 +29,7 @@ import (
 	"git.stormux.org/storm/cthulhu/internal/review"
 )
 
-func TestFlatReviewPartialWarningPreservesSpellingAndFlashesBraille(t *testing.T) {
+func TestFlatReviewPartialDiagnosticsPreserveSpellingWithoutExtraMessages(t *testing.T) {
 	live := &liveSettings{}
 	live.Store(config.DefaultSettings())
 	braille := &flashRecorder{}
@@ -38,18 +38,22 @@ func TestFlatReviewPartialWarningPreservesSpellingAndFlashesBraille(t *testing.T
 	result := review.Result{FlatUnit: review.Word, FlatSpeech: review.FlatSpell, FlatWarning: true,
 		FlatCompleteness: review.FlatCompleteness{OmittedObjects: 1}, FlatPosition: review.FlatPosition{Text: "cat"}}
 	presentFlatReviewResult(slog.New(slog.DiscardHandler), output, result)
-	warning, content := <-queue.requests, <-queue.requests
-	if warning.Cause != "flat-review-warning" || len(warning.Spelling) != 0 || len(content.Spelling) != 3 || content.Text != "cat" {
-		t.Fatalf("warning/content metadata = %+v / %+v", warning, content)
+	content := <-queue.requests
+	if len(content.Spelling) != 3 || content.Text != "cat" || len(queue.requests) != 0 {
+		t.Fatalf("content metadata or extra message: %+v, queued=%d", content, len(queue.requests))
 	}
-	if len(braille.messages) != 1 || braille.messages[0] != warning.Text {
-		t.Fatalf("Braille warning missing: %v", braille.messages)
+	if len(braille.messages) != 0 {
+		t.Fatalf("unexpected Braille warning: %v", braille.messages)
 	}
-	result.FlatWarning = false
-	result.FlatUnit, result.FlatStep, result.Moved = review.Line, 1, false
+	result.FlatUnit, result.FlatStep, result.Moved = review.Line, -1, false
 	presentFlatReviewResult(slog.New(slog.DiscardHandler), output, result)
-	if boundary := <-queue.requests; boundary.Text != "Bottom of available content." {
-		t.Fatalf("partial boundary claimed complete screen: %+v", boundary)
+	if boundary := <-queue.requests; boundary.Text != "Top of screen." {
+		t.Fatalf("partial top boundary: %+v", boundary)
+	}
+	result.FlatStep = 1
+	presentFlatReviewResult(slog.New(slog.DiscardHandler), output, result)
+	if boundary := <-queue.requests; boundary.Text != "Bottom of screen." || len(queue.requests) != 0 {
+		t.Fatalf("partial bottom boundary or extra message: %+v", boundary)
 	}
 }
 

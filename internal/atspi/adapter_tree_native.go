@@ -135,12 +135,18 @@ func captureNativeTree(ctx context.Context, root *C.AtspiAccessible, reviewBusNa
 			// Reusing live siblings matches Python's event-driven web cache and
 			// prevents a small insertion from repeatedly timing out on a big page.
 			// New document and flat-review nodes already have libatspi's
-			// event-maintained cache. Clearing it forces another child-count
+			// cached child lists. Clearing them forces another child-count
 			// request even for a cached leaf, which can fail on a busy provider.
 			// Known dirty entries still need a fresh provider snapshot. Preserve
 			// the existing full refresh for desktop/object capture.
 			if known || (!document && !reviewOnly) {
 				C.atspi_accessible_clear_cache_single(source)
+			} else if reviewOnly {
+				// A browse scroll can leave SHOWING cached from the previous
+				// viewport without a state-change event for each descendant.
+				// Refresh states on entry to visual capture, while preserving
+				// cached children and interfaces for slow native providers.
+				source.cached_properties &^= C.ATSPI_CACHE_STATES
 			}
 			applicationName, knownApplication := applicationNames[nativeObjectID(source).BusName]
 			if knownApplication {
@@ -212,7 +218,7 @@ func captureNativeTree(ctx context.Context, root *C.AtspiAccessible, reviewBusNa
 				text = cached.text
 			} else {
 				var textErr error
-				text, textErr = textFromNative(ctx, source, geometry, snapshot.Role, clip)
+				text, textErr = textFromNative(ctx, source, geometry, snapshot, clip)
 				if textErr != nil {
 					C.g_object_unref(C.gpointer(source))
 					releasePending()
@@ -513,10 +519,9 @@ func (adapter *Adapter) applyTreeInvalidation(eventType string, event *C.AtspiEv
 	detail1 := int(C.cthulhu_event_detail1(event))
 	// Setting Chromium's caret can retire the target or one of its descendants
 	// and immediately replace it with a new provider object. That defunct event
-	// is part of the navigation echo, not evidence that the captured document
-	// order changed. Preserve the semantic document snapshot for the next move;
-	// object and visual-review trees still invalidate normally. Suppression is
-	// limited to the target subtree recorded immediately before caret placement.
+	// is part of the navigation echo, but its native object is still dead.
+	// Retain the document and live siblings while refreshing the affected
+	// parent's children, so navigation can recover the replacement.
 	navigationDefunct := eventType == DefunctStateEvent && detail1 != 0 && adapter.navigationEcho[sourceID] != 0
 	adapter.invalidateTreeEventWithPolicy(eventType, detail1, sourceID, childID, navigationDefunct)
 	if navigationDefunct {
@@ -551,7 +556,7 @@ func (adapter *Adapter) invalidateTreeEvent(eventType string, detail1 int, sourc
 	adapter.invalidateTreeEventWithPolicy(eventType, detail1, sourceID, childID, false)
 }
 
-func (adapter *Adapter) invalidateTreeEventWithPolicy(eventType string, detail1 int, sourceID, childID ObjectID, preserveDocument bool) {
+func (adapter *Adapter) invalidateTreeEventWithPolicy(eventType string, detail1 int, sourceID, childID ObjectID, navigationDefunct bool) {
 	if eventType == DefunctStateEvent && detail1 == 0 {
 		return
 	}
@@ -567,7 +572,14 @@ func (adapter *Adapter) invalidateTreeEventWithPolicy(eventType string, detail1 
 	trees := []*AccessibleTree{adapter.tree, adapter.documentTree, adapter.documentTextTree}
 	adapter.treeMutex.Unlock()
 	for index, tree := range trees {
-		if preserveDocument && index == 1 {
+		if navigationDefunct && index == 1 && tree != nil {
+			tree.mu.RLock()
+			entry := tree.nodes[sourceID]
+			tree.mu.RUnlock()
+			adapter.treeInvalidations.Add(uint64(tree.Invalidate(sourceID)))
+			if entry.hasParent {
+				adapter.treeInvalidations.Add(uint64(tree.MarkChildrenChanged(entry.parent)))
+			}
 			continue
 		}
 		// Structural matching consumes the semantic document snapshot. Other

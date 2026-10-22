@@ -84,14 +84,8 @@ func presentFlatReviewResult(logger *slog.Logger, speech speechEnqueuer, result 
 		boundary = true
 		if result.FlatStep < 0 {
 			text = "Top of screen."
-			if result.FlatCompleteness.Incomplete() {
-				text = "Top of available content."
-			}
 		} else {
 			text = "Bottom of screen."
-			if result.FlatCompleteness.Incomplete() {
-				text = "Bottom of available content."
-			}
 		}
 	} else {
 		text = presentation.FlatReviewText(result.FlatPosition.Text, result.FlatUnit == review.Character || result.FlatUnit == review.LineEnd)
@@ -107,7 +101,6 @@ func presentFlatReviewResult(logger *slog.Logger, speech speechEnqueuer, result 
 	if result.FlatWarning {
 		logger.Warn("flat review content incomplete", "omitted_text_objects", result.FlatCompleteness.OmittedObjects,
 			"unavailable_subtrees", result.FlatCompleteness.UnavailableSubtrees)
-		speech.Enqueue(speechRequest{Text: "Some visible content is unavailable for flat review.", Role: "system", Cause: "flat-review-warning"})
 	}
 	speech.Enqueue(request)
 	if logger.Enabled(context.Background(), slog.LevelDebug) {

@@ -346,12 +346,27 @@ ownership before its result arrives. Native keyboard input, text selection,
 pointer presses, document loads and leaving the document release that ownership.
 An unsuccessful native caret placement does not undo a successful virtual move.
 
-When a page replaces a paragraph or heading's only plain text child, navigation
-can retain its offset through the same surviving parent and document generation.
+When a page replaces a plain text child in a paragraph, heading, section or
+ordinary link, navigation can retain its offset through the same surviving
+parent and document generation. With multiple children, the replacement must
+remain between the same generation-checked adjacent siblings (or the same
+start/end boundary).
+This prevents repeatedly restarting a paragraph when an inline text object is
+recreated. No text-label matching is used to guess a replacement.
+This includes CSS-generated link prefixes such as `::before`, which browsers
+can recreate when placing the native caret. Explicitly named links retain their
+separate label-navigation behavior. Recovery never transfers an activation to
+a replacement link.
+Read All uses navigation recovery too, and stops if the document generation
+changes. Text that disappears during a native read requires a refresh rather
+than silently losing that part of the line.
 When a larger subtree disappears, navigation can restart within its nearest
 surviving noninteractive container. Ambiguous children, editable controls and
 replaced parents do not inherit the old offset. Removing a native focus anchor
 does not reset a still-valid virtual reading position elsewhere in that document.
+Verify repeated native replacements, forward/reverse lines and subsequent
+Read All with
+`CTHULHU_NATIVE_BROWSER_TESTS=replacement,generatedlinks python3 tests/native_browser.py`.
 
 Explicitly named links retain their complete accessible label when reading by
 line. Left/Right, Ctrl+Left/Right, and Home/End review that label by character,

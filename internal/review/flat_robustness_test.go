@@ -123,3 +123,48 @@ func TestFlatWorkerWarnsOnceAndClearsRecoveredCompleteness(t *testing.T) {
 		t.Fatalf("recovery result = %+v", result)
 	}
 }
+
+func TestFlatReviewCompositeControlKeepsLabelBesideChildAction(t *testing.T) {
+	for _, role := range []string{"page tab", "menu item"} {
+		for _, withLabel := range []bool{false, true} {
+			t.Run(role+map[bool]string{false: " action only", true: " with text label"}[withLabel], func(t *testing.T) {
+				parent := flatNode("/parent", "", 0, 0)
+				parent.Snapshot.Role, parent.Snapshot.Name = role, "Primary label"
+				parent.Text = atspi.VisibleText{Known: true}
+				child := flatNode("/child", "", 150, 0)
+				child.Geometry.Bounds.Width = 20
+				child.Snapshot.Role, child.Snapshot.Name = "button", "Close"
+				child.Text = atspi.VisibleText{}
+				parent.Children = []atspi.ObjectID{child.Snapshot.ID()}
+				nodes := []atspi.TreeNode{parent, child}
+				if withLabel {
+					label := flatNode("/label", "Primary label", 0, 0)
+					label.Snapshot.Role = "static"
+					label.Geometry.Bounds.Width = 100
+					label.Text.Ranges[0].Bounds = label.Geometry.Bounds
+					parent.Children = append(parent.Children, label.Snapshot.ID())
+					nodes[0] = parent
+					nodes = append(nodes, label)
+				}
+				lines, status, err := build_flat_layout(context.Background(), nodes)
+				if err != nil || status.Incomplete() {
+					t.Fatalf("layout: %+v %v", status, err)
+				}
+				names, actions := 0, 0
+				for _, line := range lines {
+					for _, zone := range line.zones {
+						if zone.text == "Primary label" {
+							names++
+						}
+						if zone.text == "Close" {
+							actions++
+						}
+					}
+				}
+				if names != 1 || actions != 1 {
+					t.Fatalf("label count=%d action count=%d", names, actions)
+				}
+			})
+		}
+	}
+}

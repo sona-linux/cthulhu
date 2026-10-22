@@ -23,15 +23,24 @@ func (worker *Worker) readAll(ctx context.Context, cursor *DocumentCursor) Resul
 	}
 	if cursor != nil {
 		cursor = &DocumentCursor{tree: cursor.tree, active: cursor.active, places: append([]documentPlace(nil), cursor.places...)}
-		_, result.Err = cursor.syncActionFocus(ctx, result.DocumentFocus)
+		var saved documentPlace
+		if len(cursor.places) > 0 {
+			saved = cursor.places[len(cursor.places)-1]
+		}
+		position, err := cursor.SyncFocus(ctx, result.DocumentFocus)
+		result.Err = err
+		if err == nil && saved.document.Valid() && (saved.focus.ID() == result.DocumentFocus || saved.object.ID() == result.DocumentFocus) && saved.document != position.Document {
+			result.Err = errors.New("read all: document changed")
+			return result
+		}
 	} else {
 		result.Err = ErrNoCurrent
 	}
 	if documentNeedsCapture(result.Err) {
-		cursor, result.Err = worker.refreshDocumentCursor(ctx, cursor, result.DocumentFocus)
+		cursor, result.Err = worker.refresh_read_all_cursor(ctx, cursor, result.DocumentFocus)
 	}
 	if documentNeedsCapture(result.Err) {
-		cursor, result.Err = worker.refreshDocumentCursor(ctx, cursor, result.DocumentFocus)
+		cursor, result.Err = worker.refresh_read_all_cursor(ctx, cursor, result.DocumentFocus)
 	}
 	if errors.Is(result.Err, atspi.ErrNotInDocument) {
 		if reader, ok := worker.nativeCapturerFor(result.DocumentFocus).(interface {
@@ -111,7 +120,7 @@ func (worker *Worker) readAll(ctx context.Context, cursor *DocumentCursor) Resul
 				result.Err = err
 				return result
 			}
-			refreshed, refreshErr := worker.refreshDocumentCursor(ctx, cursor, result.DocumentFocus)
+			refreshed, refreshErr := worker.refresh_read_all_cursor(ctx, cursor, result.DocumentFocus)
 			if refreshErr != nil {
 				result.Err = refreshErr
 				return result
@@ -147,7 +156,7 @@ func (worker *Worker) readAllMove(ctx context.Context, cursor *DocumentCursor, r
 	if err == nil || !documentNeedsCapture(err) {
 		return movement, cursor, err
 	}
-	cursor, refreshErr := worker.refreshDocumentCursor(ctx, cursor, focus)
+	cursor, refreshErr := worker.refresh_read_all_cursor(ctx, cursor, focus)
 	if refreshErr != nil {
 		return movement, cursor, refreshErr
 	}

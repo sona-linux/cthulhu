@@ -74,11 +74,42 @@ CTHULHU_NATIVE_BROWSER_TESTS=pointer,positions,dynamic,linkedheadings,document,e
 python3 tests/native_firefox.py
 ```
 
-## Live acceptance still required
+## Generated-link recovery acceptance (2026-10-22)
+
+The original reproduction was the attribution link on
+[the Techrights article](https://techrights.org/n/2026/10/22/Linux_Kernel_Needs_Diversity_and_Diversity_of_Good_Code_Not_LLM.shtml).
+Brave recreated its CSS-generated `::before` text during native caret placement.
+Navigation repeatedly fell back to the containing paragraph instead of advancing.
+The first paragraph-only replacement fixture did not cover that link structure.
+
+Recovery now recognizes a replaced plain text child within the same surviving
+ordinary link and adjacent sibling identities. Navigation-triggered defunct
+events refresh the affected parent's children while preserving live siblings.
+Native text disappearing during text/geometry queries requests a refresh instead
+of silently dropping the fragment. Read All uses navigation recovery and rejects
+document-generation changes; activation retains its stricter target checks.
+
+The `generatedlinks` browser fixture uses the page's CSS and reproduces the loop
+without a script forcing replacements. It fails with the first recovery fix and
+passes with the completed fix, including exact prefix/body text, both navigation
+directions and Read All. Three consecutive generated-link runs passed, followed
+by a passing combined run of `generatedlinks,replacement,tooltips,fragments,namedlinks,linkedheadings`.
+The AT-SPI, review and app race suites, reader build and diff checks passed.
+
+On 2026-10-22 the maintainer confirmed that the updated reader could read the
+entire original article without looping. This accepts full-article reading and
+navigation recovery for that live Brave page. The input method was not specified;
+separate manual reverse-navigation, Read All, activation and physical Braille
+acceptance were not reported. This result does not close the other workflows
+below or the separate dynamic-page flat-review failure reproduced before this fix.
+
+## Other live acceptance checks
 
 The contribution policy requires human review and live testing before submission.
 Automated speech requests and Braille frames do not verify audible output, physical
-keys or a physical Braille display. The active reader has not been replaced.
+keys or a physical Braille display. Those automated checks use private sessions
+rather than the desktop reader; the live reading result above was reported by
+the maintainer separately.
 
 1. Quit the current Cthulhu with Cthulhu+Q. Press Ctrl+Escape to enter i3 personal
    mode, then separately press Shift+G. These are separate key presses. Shift+G

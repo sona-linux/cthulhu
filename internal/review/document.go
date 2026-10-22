@@ -66,9 +66,9 @@ type documentPlace struct {
 	offset                int
 	tableCell             atspi.ObjectID
 	tableRow, tableColumn int
-	// A single text child can be replaced while its paragraph remains live.
-	// Retain the generation-checked parent rather than search by label/index.
-	textParent atspi.ObjectReference
+	// A text child can be replaced while its parent and adjacent siblings live.
+	// Generation-checked boundaries distinguish replacement from insertion.
+	textParent, textPrevious, textNext atspi.ObjectReference
 	// Bounded surviving ancestry is a navigation fallback, never an action target.
 	recoveryParents []atspi.ObjectReference
 }

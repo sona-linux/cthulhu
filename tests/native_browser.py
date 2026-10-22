@@ -12,6 +12,9 @@ from native_test_session import run_private_session
 
 
 BROWSER_PROOFS = {
+    "flat-chrome": ("./internal/review", "^TestNativeBrowserChromeFlatReview$", 35, 40),
+    "generatedlinks": ("./internal/app", "^TestNativeBrowserGeneratedLinkNavigation$", 30, 35),
+    "replacement": ("./internal/app", "^TestNativeBrowserInlineReplacementNavigation$", 30, 35),
     "tooltips": ("./internal/app", "^TestNativeBrowserTooltipNavigation$", 30, 35),
     "menu": ("./internal/app", "^TestNativeBrowserMenuControls$", 30, 35),
     "lists": ("./internal/app", "^TestNativeBrowserLists$", 35, 40, "browser-lists.html"),

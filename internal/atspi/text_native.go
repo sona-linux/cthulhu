@@ -269,11 +269,11 @@ func (source nativeReviewText) range_bounds(ctx context.Context, start, end int)
 
 // Only called from captureNativeTree on the adapter's GLib thread. Unsupported,
 // hidden, protected, and failed text queries remain unavailable to review.
-func textFromNative(ctx context.Context, accessible *C.AtspiAccessible, geometry Geometry, role string, clip Rectangle) (VisibleText, error) {
+func textFromNative(ctx context.Context, accessible *C.AtspiAccessible, geometry Geometry, snapshot Snapshot, clip Rectangle) (VisibleText, error) {
 	if err := ctx.Err(); err != nil {
 		return VisibleText{}, err
 	}
-	if !geometry.BoundsKnown || !clip.Valid() || role == "password text" {
+	if !geometry.BoundsKnown || !clip.Valid() || snapshot.Role == "password text" {
 		return VisibleText{}, nil
 	}
 	text := C.atspi_accessible_get_text_iface(accessible)
@@ -281,12 +281,20 @@ func textFromNative(ctx context.Context, accessible *C.AtspiAccessible, geometry
 		return VisibleText{}, ctx.Err()
 	}
 	defer C.g_object_unref(C.gpointer(text))
-	result, err := captureVisibleText(ctx, nativeReviewText{text: text, terminal: role == "terminal"}, clip)
+	result, err := captureVisibleText(ctx, nativeReviewText{text: text, terminal: snapshot.Role == "terminal"}, clip)
 	if err != nil {
 		if ctx.Err() != nil {
 			return VisibleText{}, ctx.Err()
 		}
 		result = VisibleText{Issue: TextProviderFailure}
+	}
+	if result.Issue == TextProviderFailure && ctx.Err() == nil {
+		// Some providers advertise Text on component-only controls and
+		// containers. Verify their bounded content before allowing the
+		// established accessible-name/child-content path to handle them.
+		if recovered, ok := recover_review_component(ctx, nativeReviewText{text: text}, snapshot, geometry, clip); ok {
+			result = recovered
+		}
 	}
 	if result.Issue != "" {
 		capture_diagnostics(ctx).text_issue(result.Issue)

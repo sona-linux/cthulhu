@@ -58,3 +58,28 @@ func TestDocumentCaretFailuresDoNotRetireLiveTargets(t *testing.T) {
 		})
 	}
 }
+
+func TestDocumentEmptyTextRefreshesMetadataAndParentWithoutRetiringTargets(t *testing.T) {
+	adapter := New()
+	tree := testTree(t)
+	adapter.documentTree = tree
+	object := testID("/second")
+	target, _ := tree.Reference(object)
+	sibling, _ := tree.Reference(testID("/first"))
+	if err := adapter.document_text_became_empty(object); !errors.Is(err, ErrStaleText) {
+		t.Fatalf("unexpected empty-text classification: %v", err)
+	}
+	if current, err := tree.Reference(object); err != nil || current != target {
+		t.Fatalf("empty text retired an unconfirmed target: %v", err)
+	}
+	if _, err := tree.Resolve(target); !errors.Is(err, ErrStaleSnapshot) {
+		t.Fatalf("text metadata did not require refresh: %v", err)
+	}
+	if _, err := tree.Resolve(sibling); err != nil {
+		t.Fatalf("live sibling was invalidated: %v", err)
+	}
+	root, _ := tree.Root()
+	if _, _, err := tree.FirstChild(root); !errors.Is(err, ErrIncompleteTree) {
+		t.Fatalf("parent's children did not require refresh: %v", err)
+	}
+}
