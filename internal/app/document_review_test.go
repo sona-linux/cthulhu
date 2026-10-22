@@ -127,11 +127,11 @@ func TestDocumentPresentationUsesObjectSoundPolicy(t *testing.T) {
 	if got := <-speech.spoken; got != "Power" {
 		t.Fatalf("sound-only structural speech = %q", got)
 	}
-	for _, name := range []string{"button", "togglebutton_checked"} {
-		cue := <-queue.sounds
-		if cue.Name != name || cue.Pan != -1 {
-			t.Fatalf("structural cue = %#v, want %s panned left", cue, name)
-		}
+	if len(queue.sounds) != 1 {
+		t.Fatalf("structural cues = %d, want one toggle state cue", len(queue.sounds))
+	}
+	if cue := <-queue.sounds; cue.Name != "togglebutton_checked" || cue.Pan != -1 {
+		t.Fatalf("structural cue = %#v, want togglebutton_checked panned left", cue)
 	}
 }
 

@@ -40,7 +40,10 @@ func TestRoleAndStateSoundPolicy(t *testing.T) {
 		{atspi.Snapshot{Role: "menu item", Checked: true}, []string{"checkbox_checked"}},
 		{atspi.Snapshot{Role: "menu item", Indeterminate: true}, []string{"checkbox_mixed"}},
 		{atspi.Snapshot{Role: "menu item"}, nil},
-		{atspi.Snapshot{Role: "toggle button", Checked: true}, []string{"button", "togglebutton_checked"}},
+		{atspi.Snapshot{Role: "toggle button", Checked: true}, []string{"togglebutton_checked"}},
+		{atspi.Snapshot{Role: "toggle button"}, []string{"togglebutton_unchecked"}},
+		{atspi.Snapshot{Role: "switch", Checked: true}, []string{"switch_on"}},
+		{atspi.Snapshot{Role: "switch"}, []string{"switch_off"}},
 		{atspi.Snapshot{Role: "link", Visited: true}, []string{"link_visited"}},
 		{atspi.Snapshot{Role: "entry"}, nil},
 		{atspi.Snapshot{Role: "terminal"}, nil},
@@ -88,7 +91,8 @@ func TestFocusedEventSoundCues(t *testing.T) {
 		{"button", atspi.Snapshot{Role: "button"}, []string{"button"}},
 		{"link", atspi.Snapshot{Role: "link"}, []string{"link"}},
 		{"visited link", atspi.Snapshot{Role: "link", Visited: true}, []string{"link_visited"}},
-		{"checked toggle", atspi.Snapshot{Role: "toggle button", Checked: true}, []string{"button", "togglebutton_checked"}},
+		{"checked toggle", atspi.Snapshot{Role: "toggle button", Checked: true}, []string{"togglebutton_checked"}},
+		{"unchecked toggle", atspi.Snapshot{Role: "toggle button"}, []string{"togglebutton_unchecked"}},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			for _, eventType := range []string{"focus:", "object:state-changed:focused"} {
@@ -106,6 +110,27 @@ func TestFocusedEventSoundCues(t *testing.T) {
 	autocompleteState := atspi.NewEvent("object:state-changed:selected", atspi.Snapshot{Role: "entry", Autocomplete: true})
 	if got := EventSoundCues(autocompleteState, options); got != nil {
 		t.Errorf("autocomplete state replayed role cue: %v", got)
+	}
+}
+
+func TestToggleSoundPreservesUnavailableStateFeedback(t *testing.T) {
+	options := Options{
+		EnableSound: true, PlaySoundForRole: true, PlaySoundForState: true,
+		RoleSoundPresentation: "sound_only",
+		SoundCueAvailable:     func(name string) bool { return name == "button" },
+	}
+	for _, checked := range []bool{false, true} {
+		snapshot := atspi.Snapshot{Name: "Power", Role: "toggle button", Checked: checked}
+		if got := cueNames(SoundCues(snapshot, options)); !reflect.DeepEqual(got, []string{"button"}) {
+			t.Fatalf("unavailable state cue, checked=%v: %v", checked, got)
+		}
+		wantText := "Power, not pressed"
+		if checked {
+			wantText = "Power, pressed"
+		}
+		if got := FocusTextWithOptions(snapshot, options); got != wantText {
+			t.Fatalf("unavailable state speech = %q, want %q", got, wantText)
+		}
 	}
 }
 
@@ -167,8 +192,8 @@ func TestElementPresentationStrategiesKeepRoleAndStateIndependent(t *testing.T) 
 		cues     []string
 	}{
 		{"speech_only", true, true, "Power, toggle button, pressed", nil},
-		{"sound_and_speech", true, true, "Power, toggle button, pressed", []string{"button", "togglebutton_checked"}},
-		{"sound_only", true, true, "Power", []string{"button", "togglebutton_checked"}},
+		{"sound_and_speech", true, true, "Power, toggle button, pressed", []string{"togglebutton_checked"}},
+		{"sound_only", true, true, "Power", []string{"togglebutton_checked"}},
 		{"sound_only", false, true, "Power, toggle button", []string{"togglebutton_checked"}},
 		{"sound_only", true, false, "Power, pressed", []string{"button"}},
 		{"sound_only", false, false, "Power, toggle button, pressed", nil},

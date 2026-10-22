@@ -73,12 +73,15 @@ func SoundCues(snapshot atspi.Snapshot, options Options) []sound.Cue {
 		return nil
 	}
 
+	stateCue, hasStateCue := stateSoundCue(snapshot, options)
 	var cues []sound.Cue
-	if cue, ok := roleSoundCue(snapshot, options); ok {
+	// A toggle's state cue already identifies the button. Keep role and state
+	// replacement decisions independent for speech and disabled/unavailable cues.
+	if cue, ok := roleSoundCue(snapshot, options); ok && !(snapshot.Role == "toggle button" && hasStateCue) {
 		cues = append(cues, cue)
 	}
-	if cue, ok := stateSoundCue(snapshot, options); ok {
-		cues = append(cues, cue)
+	if hasStateCue {
+		cues = append(cues, stateCue)
 	}
 	if cue, ok := position_sound_cue(snapshot, options); ok {
 		cues = append(cues, cue)
