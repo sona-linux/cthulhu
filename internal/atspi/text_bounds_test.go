@@ -88,3 +88,32 @@ func TestBoundedReviewBoundsStopsOnFailureOrCancellation(t *testing.T) {
 		t.Fatalf("cancellation: %v queries=%d", err, queries)
 	}
 }
+
+// Even a block entirely inside the viewport can contain zero-area glyphs.
+// A horizontally clipped line must retain its existing per-glyph exclusions.
+type zeroGlyphReviewText struct{ longReviewText }
+
+func (source *zeroGlyphReviewText) bounds(ctx context.Context, start, end int) (Rectangle, error) {
+	if start == 5 && end == 6 {
+		return Rectangle{}, ctx.Err()
+	}
+	return source.longReviewText.bounds(ctx, start, end)
+}
+
+func TestCaptureVisibleTextClippedInteriorBlockExcludesZeroAreaGlyph(t *testing.T) {
+	source := &zeroGlyphReviewText{longReviewText: longReviewText{runes: []rune(strings.Repeat("x", 400))}}
+	got, err := captureVisibleText(context.Background(), source, Rectangle{Width: 2000, Height: 20})
+	if err != nil || !got.Known || got.Limited {
+		t.Fatalf("capture: %+v, %v", got, err)
+	}
+	characters := 0
+	for _, span := range got.Ranges {
+		if span.Start <= 5 && span.End > 5 {
+			t.Fatalf("zero-area glyph included: %+v", span)
+		}
+		characters += span.End - span.Start
+	}
+	if characters != 199 {
+		t.Fatalf("visible characters=%d, want 199", characters)
+	}
+}

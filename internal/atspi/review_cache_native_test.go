@@ -203,6 +203,7 @@ func test_native_review_provider(t *testing.T, mode string) {
 		}
 		if mode == "bounds" {
 			command("largest", "largest 128")
+			command("repeated", "repeated 0")
 		}
 		if mode == "lines" && text.Ranges[0].Start <= maxReviewCharacters {
 			t.Fatalf("line viewport did not seek scrolled native offsets: %d", text.Ranges[0].Start)

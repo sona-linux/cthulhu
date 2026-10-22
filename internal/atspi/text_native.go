@@ -129,6 +129,9 @@ func expandNativeEmbeddedChild(source *C.AtspiAccessible, offset, depth int, bud
 type nativeReviewText struct {
 	text     *C.AtspiText
 	terminal bool
+	// Exact range rectangles belong to one synchronous text capture. Reuse
+	// block measurements during clipping without retaining state across commands.
+	boundsCache map[[2]int]Rectangle
 }
 
 func (source nativeReviewText) count(ctx context.Context) (int, error) {
@@ -250,6 +253,10 @@ func (source nativeReviewText) range_bounds(ctx context.Context, start, end int)
 	if err := ctx.Err(); err != nil {
 		return Rectangle{}, err
 	}
+	key := [2]int{start, end}
+	if bounds, known := source.boundsCache[key]; known {
+		return bounds, nil
+	}
 	var nativeErr *C.GError
 	bounds := C.atspi_text_get_range_extents(source.text, C.gint(start), C.gint(end), C.ATSPI_COORD_TYPE_SCREEN, &nativeErr)
 	if bounds != nil {
@@ -264,7 +271,13 @@ func (source nativeReviewText) range_bounds(ctx context.Context, start, end int)
 		return Rectangle{}, errors.New("missing review range bounds")
 	}
 	rect := Rectangle{int32(bounds.x), int32(bounds.y), int32(bounds.width), int32(bounds.height)}
-	return rect, ctx.Err()
+	if err := ctx.Err(); err != nil {
+		return Rectangle{}, err
+	}
+	if source.boundsCache != nil {
+		source.boundsCache[key] = rect
+	}
+	return rect, nil
 }
 
 // Only called from captureNativeTree on the adapter's GLib thread. Unsupported,
@@ -281,7 +294,8 @@ func textFromNative(ctx context.Context, accessible *C.AtspiAccessible, geometry
 		return VisibleText{}, ctx.Err()
 	}
 	defer C.g_object_unref(C.gpointer(text))
-	result, err := captureVisibleText(ctx, nativeReviewText{text: text, terminal: snapshot.Role == "terminal"}, clip)
+	source := nativeReviewText{text: text, terminal: snapshot.Role == "terminal", boundsCache: make(map[[2]int]Rectangle)}
+	result, err := captureVisibleText(ctx, source, clip)
 	if err != nil {
 		if ctx.Err() != nil {
 			return VisibleText{}, ctx.Err()
@@ -292,7 +306,7 @@ func textFromNative(ctx context.Context, accessible *C.AtspiAccessible, geometry
 		// Some providers advertise Text on component-only controls and
 		// containers. Verify their bounded content before allowing the
 		// established accessible-name/child-content path to handle them.
-		if recovered, ok := recover_review_component(ctx, nativeReviewText{text: text}, snapshot, geometry, clip); ok {
+		if recovered, ok := recover_review_component(ctx, source, snapshot, geometry, clip); ok {
 			result = recovered
 		}
 	}
