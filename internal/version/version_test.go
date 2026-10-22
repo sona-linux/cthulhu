@@ -27,7 +27,7 @@ func TestStringIncludesBuild(t *testing.T) {
 	Build = "test-build"
 	defer func() { Build = originalBuild }()
 
-	if got, want := String(), "Cthulhu screen reader version test-build-master"; got != want {
+	if got, want := String(), "Cthulhu screen reader version test-build-"+Channel; got != want {
 		t.Fatalf("String() = %q, want %q", got, want)
 	}
 }
@@ -36,14 +36,14 @@ func TestStringUsesCurrentVersionByDefault(t *testing.T) {
 	if Build != Version {
 		t.Fatalf("Build = %q, want %q", Build, Version)
 	}
-	if got, want := String(), "Cthulhu screen reader version "+Version+"-master"; got != want {
+	if got, want := String(), "Cthulhu screen reader version "+Version+"-"+Channel; got != want {
 		t.Fatalf("String() = %q, want %q", got, want)
 	}
 }
 
 func TestDetailsIncludesATSPIAndSession(t *testing.T) {
 	got := Details("2.58.0", "x11", "GNOME")
-	want := "Cthulhu screen reader version " + Version + "-master, AT-SPI2 version: 2.58.0, Session: x11 GNOME"
+	want := "Cthulhu screen reader version " + Version + "-" + Channel + ", AT-SPI2 version: 2.58.0, Session: x11 GNOME"
 	if got != want {
 		t.Fatalf("Details() = %q, want %q", got, want)
 	}
