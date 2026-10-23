@@ -116,7 +116,7 @@ func (adapter *Adapter) captureNativeEventSnapshot(event *C.AtspiEvent, target *
 	snapshot := snapshotFromNativeWithCaret(target, captureCaret, eventType == CaretEvent, false, adapter.captureSound.Load(), adapter.captureTextAttributes.Load())
 	if snapshot.Editable && (eventType == CaretEvent || eventType == TextInsertedEvent ||
 		eventType == TextDeletedEvent || eventType == TextSelectionChangedEvent) {
-		if editor := C.cthulhu_editable_document(target); editor != nil {
+		if editor := C.cthulhu_editable_root(target); editor != nil {
 			snapshot.EditableRoot = nativeObjectID(editor)
 			C.g_object_unref(C.gpointer(editor))
 		}

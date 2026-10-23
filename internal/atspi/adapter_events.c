@@ -581,25 +581,24 @@ AtspiAccessible *cthulhu_window_ancestor(AtspiAccessible *source) {
 	return NULL;
 }
 
-// Editable documents can retain native focus while their paragraphs emit
-// typing/caret/selection events. Stop at the nearest document boundary so an
-// unrelated outer editor cannot claim events from a nested read-only document.
-AtspiAccessible *cthulhu_editable_document(AtspiAccessible *source) {
+// Editors can retain native focus while their paragraphs emit typing/caret/
+// selection events. Use the nearest focusable writable ancestor or editable
+// document. Never cross a document, password, or read-only editor boundary.
+AtspiAccessible *cthulhu_editable_root(AtspiAccessible *source) {
     AtspiAccessible *current = source != NULL ? g_object_ref(source) : NULL;
     for (gint depth = 0; current != NULL && depth < 64; depth++) {
         AtspiRole role = atspi_accessible_get_role(current, NULL);
-        if (role == ATSPI_ROLE_DOCUMENT_WEB || role == ATSPI_ROLE_DOCUMENT_FRAME) {
-            AtspiStateSet *states = atspi_accessible_get_state_set(current);
-            gboolean editable = states != NULL &&
-                atspi_state_set_contains(states, ATSPI_STATE_EDITABLE) &&
-                !atspi_state_set_contains(states, ATSPI_STATE_READ_ONLY) &&
-                !atspi_state_set_contains(states, ATSPI_STATE_DEFUNCT);
-            if (states != NULL) g_object_unref(states);
-            if (editable) return current;
-            g_object_unref(current);
-            return NULL;
-        }
         if (role == ATSPI_ROLE_FRAME || role == ATSPI_ROLE_WINDOW || role == ATSPI_ROLE_APPLICATION) break;
+        AtspiStateSet *states = atspi_accessible_get_state_set(current);
+        gboolean blocked = states == NULL || role == ATSPI_ROLE_PASSWORD_TEXT ||
+            atspi_state_set_contains(states, ATSPI_STATE_READ_ONLY) ||
+            atspi_state_set_contains(states, ATSPI_STATE_DEFUNCT);
+        gboolean editable = !blocked && atspi_state_set_contains(states, ATSPI_STATE_EDITABLE);
+        gboolean focusable = !blocked && atspi_state_set_contains(states, ATSPI_STATE_FOCUSABLE);
+        if (states != NULL) g_object_unref(states);
+        gboolean document = role == ATSPI_ROLE_DOCUMENT_WEB || role == ATSPI_ROLE_DOCUMENT_FRAME;
+        if (editable && (focusable || document)) return current;
+        if (blocked || document || focusable) break;
         AtspiAccessible *parent = atspi_accessible_get_parent(current, NULL);
         g_object_unref(current);
         current = parent;

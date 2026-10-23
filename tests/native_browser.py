@@ -33,6 +33,7 @@ BROWSER_PROOFS = {
     "live": ("./internal/atspi", "^TestNativeBrowserLiveRegion$", 30, 35),
     "document": ("./internal/app", "^TestNativeBrowserDocumentCommands$", 45, 50),
     "editing": ("./internal/app", "^TestNativeBrowserEditing$", 45, 50),
+    "editor": ("./internal/app", "^TestNativeBrowserEditorTyping$", 30, 35, "browser-editor.html"),
     "selection": ("./internal/app", "^TestNativeBrowserSelection$", 35, 40),
     "modes": ("./internal/app", "^TestNativeBrowserModes$", 45, 50),
     "keys": ("./internal/platform/xorg", "^TestNativeBrowseKeyTransitions$", 20, 25),

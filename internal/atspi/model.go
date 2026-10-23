@@ -90,8 +90,8 @@ type Snapshot struct {
 	Checked          bool
 	Defunct          bool
 	Editable         bool
-	// EditableRoot identifies the nearest editable web document, copied while
-	// capturing native events. Paragraph events can belong to its native focus.
+	// EditableRoot identifies the nearest focusable writable editor or editable
+	// web document. Paragraph events can belong to its native focus.
 	EditableRoot     ObjectID
 	Expandable       bool
 	Expanded         bool
