@@ -61,6 +61,28 @@ func (runtime *tentacleRuntime) interact(ctx context.Context, command tentacleCo
 				value.Presentation = clipboardWriteFailure(value.Presentation)
 			}
 		}
+		if value.Reader != nil {
+			if !command.reader || runtime.readerSettings == nil || value.Next != "" && !runtime.reader_continuation(command, value.Next) {
+				command.session.Disable()
+				return
+			}
+			state, readerErr := runtime.readerSettings.request_reader(ctx, command.session, *value.Reader)
+			if value.Next == "" {
+				if readerErr != nil {
+					runtime.report("Tentacle settings were not applied: " + readerErr.Error())
+				}
+				return
+			}
+			submission := tentaclewire.Submission{Reader: state}
+			if readerErr != nil {
+				submission.Error = readerErr.Error()
+			}
+			raw, err = runtime.callInteraction(ctx, command, value.Next, submission)
+			if err != nil {
+				return
+			}
+			continue
+		}
 		if value.Form == nil && value.Source == "" {
 			runtime.output.Present(runtime.output.Capture(command.session.OutputContext()), value.Presentation, "tentacle/"+command.id)
 			return
@@ -173,7 +195,7 @@ func (runtime *tentacleRuntime) waitTentacleForm(ctx context.Context, command te
 				return internalUIResult{Cancelled: true}, nil
 			}
 			status, err := tentaclewire.DecodeInteraction(raw)
-			if err != nil || status.Form != nil || status.Source != "" || status.Next != "" {
+			if err != nil || status.Form != nil || status.Source != "" || status.Next != "" || status.Reader != nil {
 				command.session.Disable()
 				return internalUIResult{Cancelled: true}, nil
 			}

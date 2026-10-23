@@ -130,7 +130,7 @@ func echo_preview_speech(label, value string) speechRequest {
 
 func (worker *preferencesWorker) restorePreview(ctx context.Context) preferences.Response {
 	response := worker.response("Speech settings restored.", false)
-	if err := worker.updateSpeech(ctx, worker.settings); err != nil {
+	if err := worker.updateSpeech(ctx, worker.effective_settings(worker.settings)); err != nil {
 		response.Message = "Speech settings could not be restored: " + err.Error()
 		return response
 	}

@@ -115,6 +115,10 @@ func (worker *preferencesWorker) initial_response(childCtx context.Context) (pre
 	var err error
 	initial := worker.response("Apply and OK save settings. Cancel discards unapplied edits.", true)
 	initial.Application = worker.editApp
+	worker.sync_extensions(childCtx)
+	if worker.editApp == "" {
+		initial.ExtensionPages = worker.extension_pages()
+	}
 	if worker.editApp == "" {
 		snapshot := worker.tentacles.Snapshot()
 		initial.Tentacles = &snapshot
@@ -127,6 +131,13 @@ func (worker *preferencesWorker) initial_response(childCtx context.Context) (pre
 	cancelCatalog()
 	if err != nil {
 		worker.logger.Debug("discover echo voices", "error", err)
+	}
+	if worker.editApp == "" {
+		if err := worker.load_extension_pages(childCtx); err != nil {
+			worker.logger.Warn("load tentacle preference pages", "error", err)
+			initial.Message += " Some tentacle pages could not load; their last valid controls were retained."
+		}
+		initial.ExtensionPages = worker.extension_pages()
 	}
 	return initial, nil
 }
@@ -164,7 +175,7 @@ func (worker *preferencesWorker) serve_preferences(ctx, childCtx context.Context
 		}
 		restoreCtx, cancel := context.WithTimeout(context.Background(), 6*time.Second)
 		defer cancel()
-		if err := worker.updateSpeech(restoreCtx, worker.settings); err != nil {
+		if err := worker.updateSpeech(restoreCtx, worker.effective_settings(worker.settings)); err != nil {
 			worker.logger.Error("restore speech settings after preferences exit", "error", err)
 		}
 	}()
@@ -172,6 +183,15 @@ func (worker *preferencesWorker) serve_preferences(ctx, childCtx context.Context
 		select {
 		case <-ctx.Done():
 			return ctx.Err()
+		case <-worker.extension_changes():
+			worker.sync_extensions(ctx)
+			if worker.editApp == "" {
+				if err := encoder.Encode(preferences.Response{ExtensionsOnly: true, ExtensionPages: worker.extension_pages()}); err != nil {
+					return err
+				}
+			}
+		case call := <-worker.extensionRequests:
+			worker.handle_reader_call(ctx, call, true)
 		case command := <-worker.speechCommands:
 			if command == input.CycleProgressBarOutput {
 				worker.announceSpeechSetting("Close preferences before changing progress bar output with its shortcut.")

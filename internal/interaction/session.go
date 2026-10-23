@@ -100,22 +100,29 @@ type Session struct {
 const maxTextLength = 8192
 
 func NewSession(form Form) (*Session, error) {
-	return new_session(form, 256)
+	return new_session(form, 256, 64)
+}
+
+// ValidatePreferences shares control validation with internal forms, while
+// allowing a native, scrolling page to contain several full voice editors.
+func ValidatePreferences(form Form) error {
+	_, err := new_session(form, 256, 256)
+	return err
 }
 
 // NewNavigationSession is for core document lists. External forms retain
 // their smaller protocol limit. The selected row follows the reading caret.
 func NewNavigationSession(title string, items []Item, selected int) (*Session, error) {
-	session, err := new_session(Form{Title: title, Elements: []Element{{ID: "items", Label: title, Kind: List, Items: items}}}, 65536)
+	session, err := new_session(Form{Title: title, Elements: []Element{{ID: "items", Label: title, Kind: List, Items: items}}}, 65536, 64)
 	if err == nil && selected >= 0 && selected < len(items) && !items[selected].Disabled {
 		session.elements[0].selected = selected
 	}
 	return session, err
 }
 
-func new_session(form Form, maxItems int) (*Session, error) {
-	if form.Title == "" || len(form.Title) > 1024 || len(form.Elements) == 0 || len(form.Elements) > 64 {
-		return nil, errors.New("a titled form with 1 to 64 controls is required")
+func new_session(form Form, maxItems, maxElements int) (*Session, error) {
+	if form.Title == "" || len(form.Title) > 1024 || len(form.Elements) == 0 || len(form.Elements) > maxElements {
+		return nil, fmt.Errorf("a titled form with 1 to %d controls is required", maxElements)
 	}
 	session := &Session{title: form.Title, focus: -1}
 	ids := map[string]bool{}

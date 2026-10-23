@@ -215,6 +215,9 @@ func (session *Session) run() {
 		if session.spec.Interaction {
 			apis = append(apis, "interaction")
 		}
+		if session.spec.ReaderSettings {
+			apis = append(apis, "reader-settings")
+		}
 		initialized, err = session.request_locked(session.ctx, "initialize", Initialization{
 			Protocol: Version{Major: 1, Minor: 0}, Session: session.identity,
 			APIs: apis, Capabilities: apis,
@@ -239,14 +242,21 @@ func (session *Session) run() {
 			return
 		}
 		for _, command := range registration.Commands {
-			if command.Presentation && !session.spec.Presentation || command.Interaction && (!command.Presentation || !session.spec.Interaction) {
+			if command.Reader && !session.spec.ReaderSettings || command.Presentation && !session.spec.Presentation || command.Interaction && (!command.Presentation || !session.spec.Interaction) {
 				session.fail(ErrProtocol)
 				return
 			}
 		}
+		if registration.Extensions != nil && !session.spec.ReaderSettings {
+			session.fail(ErrProtocol)
+			return
+		}
 		session.mutex.Lock()
 		if session.state == Starting && session.ctx.Err() == nil {
 			session.commands = registration.Commands
+			if registration.Extensions != nil {
+				session.extensions = *registration.Extensions
+			}
 			session.state = Ready
 		}
 		session.mutex.Unlock()

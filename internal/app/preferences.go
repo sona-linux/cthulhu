@@ -14,6 +14,8 @@ import (
 	"git.stormux.org/storm/cthulhu/internal/input"
 	"git.stormux.org/storm/cthulhu/internal/review"
 	"git.stormux.org/storm/cthulhu/internal/speech"
+	"git.stormux.org/storm/cthulhu/internal/tentacle"
+	"git.stormux.org/storm/cthulhu/internal/tentaclewire"
 )
 
 type speechSettingsUpdater interface {
@@ -31,6 +33,16 @@ type brailleSettingsUpdater interface {
 type preferencesWorker struct {
 	tentacles           *tentacleRuntime
 	logger              *slog.Logger
+	stagedReader        *readerTransaction
+	extensionRequests   chan readerSettingsCall
+	extensions          map[string]*readerExtension
+	pageStore           *tentacle.PageStore
+	savedPages          tentacle.PageValues
+	pageLoadError       error
+	speechOverride      *tentaclewire.SpeechConfiguration
+	speechOverrideOwner string
+	extensionRevision   uint64
+	quickSettingKey     string
 	settings            config.Settings
 	globalSettings      config.Settings
 	appSettings         map[string]config.Settings
@@ -70,7 +82,7 @@ type preferencesWorker struct {
 
 func newPreferencesWorker(logger *slog.Logger, settings config.Settings, updater any) *preferencesWorker {
 	return &preferencesWorker{logger: logger, settings: settings, globalSettings: settings, appSettings: make(map[string]config.Settings), updater: updater,
-		speechCommands: make(chan input.Command, 16), remoteChanges: make(chan remoteSettingsChange, 16), discover: speech.Discover, open: make(chan string, 1), applicationChanges: make(chan string, 1), done: make(chan struct{})}
+		extensionRequests: make(chan readerSettingsCall, 16), extensions: make(map[string]*readerExtension), speechCommands: make(chan input.Command, 16), remoteChanges: make(chan remoteSettingsChange, 16), discover: speech.Discover, open: make(chan string, 1), applicationChanges: make(chan string, 1), done: make(chan struct{})}
 }
 
 func (worker *preferencesWorker) Start(ctx context.Context) error {
@@ -81,6 +93,10 @@ func (worker *preferencesWorker) Start(ctx context.Context) error {
 			select {
 			case <-ctx.Done():
 				return
+			case <-worker.extension_changes():
+				worker.sync_extensions(ctx)
+			case call := <-worker.extensionRequests:
+				worker.handle_reader_call(ctx, call, false)
 			case command := <-worker.speechCommands:
 				worker.handleSpeechCommand(ctx, command)
 			case change := <-worker.remoteChanges:

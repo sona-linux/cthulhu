@@ -8,6 +8,7 @@
 // Private C boundary. The window owner retains the builder and action slot;
 // widget models and signal callbacks stay with their respective tables.
 GtkWidget *prefs_widget(const char *id);
+void prefs_describe_combo(GtkWidget *control, const char *label);
 void prefs_set_action(int value);
 void prefs_init_key_bindings(void);
 void prefs_init_modifiers(void);

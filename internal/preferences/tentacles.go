@@ -238,6 +238,9 @@ func (page *tentaclePage) action(action int) (*tentacle.ManagementRequest, error
 		if slices.Contains(manifest.Capabilities, "interaction") {
 			permissions = "This tentacle can register reader commands, send speech and braille messages, open internal forms, read the focused item and clipboard when invoked, and write clipboard text."
 		}
+		if slices.Contains(manifest.Capabilities, "reader-settings") {
+			permissions += " It can also add preferences pages and quick settings, inspect speech voices, and temporarily change the reader voice configuration."
+		}
 		operation, label := "install", "Install"
 		if action == 11 {
 			operation, label = "install-enable", "Install and enable"

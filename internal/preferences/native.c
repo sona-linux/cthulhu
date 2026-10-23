@@ -49,6 +49,9 @@ static void combo_changed(GtkComboBox *combo, gpointer data) {
                         (const char *)data, value ? value : "");
     g_free(value);
 }
+void prefs_describe_combo(GtkWidget *control, const char *label) {
+    combo_changed(GTK_COMBO_BOX(control), (gpointer)label);
+}
 static void free_signal_data(gpointer data, GClosure *closure) {
     (void)closure;
     g_free(data);
@@ -309,7 +312,7 @@ void prefs_busy(int busy, int can_save) {
     }
 }
 void prefs_present(void) { gtk_window_present(GTK_WINDOW(prefs_widget("window"))); }
-void prefs_close(void) { busy_focus = NULL; gtk_widget_destroy(prefs_widget("window")); g_object_unref(builder); builder = NULL; }
+void prefs_close(void) { prefs_extensions_close(); busy_focus = NULL; gtk_widget_destroy(prefs_widget("window")); g_object_unref(builder); builder = NULL; }
 void prefs_status(const char *message, int focus) {
     gtk_entry_set_text(GTK_ENTRY(prefs_widget("status")), message);
     atk_object_set_name(gtk_widget_get_accessible(prefs_widget("status")), message);

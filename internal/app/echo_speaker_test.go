@@ -21,6 +21,7 @@ import (
 	"git.stormux.org/storm/cthulhu/internal/input"
 	"git.stormux.org/storm/cthulhu/internal/preferences"
 	"git.stormux.org/storm/cthulhu/internal/remote"
+	"git.stormux.org/storm/cthulhu/internal/tentaclewire"
 )
 
 func TestEchoSpeakerSwitchesBothVoicesTransactionally(t *testing.T) {
@@ -160,6 +161,37 @@ func test_echo_speaker(t *testing.T, wrapped bool) {
 	}
 	check(false, "", "")
 	check(true, "echo-module", "62")
+	if wrapped {
+		// Exercise the new request path through the actual configured backend
+		// and private SSIP connections, including a failure in the echo client
+		// after preparation of the new main client has already succeeded.
+		readerWorker, session, _ := reader_extension_fixture(t, "normal")
+		base := settings
+		base.Path = readerWorker.settings.Path
+		readerWorker.settings, readerWorker.globalSettings = base, base
+		readerWorker.updater = speaker
+		readerWorker.live.Store(base)
+		configuration := tentaclewire.SpeechFromSettings(base)
+		configuration.Module = "tentacle-module"
+		profileRate := 65.0
+		configuration.DefaultVoice.Rate = &profileRate
+		if _, err := readerWorker.apply_reader_request(ctx, session, tentaclewire.ReaderRequest{Speech: &configuration}, false); err != nil {
+			t.Fatal(err)
+		}
+		check(false, "tentacle-module", "32")
+		check(true, "echo-module", "62")
+		configuration.Module, configuration.EchoServer = "candidate-module", "rejected"
+		if _, err := readerWorker.apply_reader_request(ctx, session, tentaclewire.ReaderRequest{Speech: &configuration}, false); err == nil {
+			t.Fatal("failed echo client accepted through reader API")
+		}
+		check(false, "tentacle-module", "32")
+		check(true, "echo-module", "62")
+		if _, err := readerWorker.apply_reader_request(ctx, session, tentaclewire.ReaderRequest{RestoreSpeech: true}, false); err != nil {
+			t.Fatal(err)
+		}
+		check(false, "", "")
+		check(true, "echo-module", "62")
+	}
 	// Key names use completion notifications on the selected voice's real
 	// SSIP connection, so following navigation cannot cancel an active echo.
 	keySpeech := newSpeechWorker(slog.New(slog.DiscardHandler), speaker)

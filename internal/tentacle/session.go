@@ -10,6 +10,8 @@ import (
 	"strconv"
 	"sync"
 	"time"
+
+	"git.stormux.org/storm/cthulhu/internal/tentaclewire"
 )
 
 type State string
@@ -49,24 +51,25 @@ type Session struct {
 	outputContext context.Context
 	revokeOutput  context.CancelFunc
 
-	mutex     sync.Mutex
-	manager   *Manager
-	spec      Spec
-	identity  string
-	ctx       context.Context
-	cancel    context.CancelFunc
-	state     State
-	failure   error
-	commands  []Command
-	bindings  []BindingStatus
-	sequence  uint64
-	pending   map[string]*pendingCall
-	outbound  chan outgoing
-	ready     chan struct{}
-	done      chan struct{}
-	stop      chan struct{}
-	revoked   chan struct{}
-	callbacks sync.WaitGroup
+	mutex      sync.Mutex
+	manager    *Manager
+	spec       Spec
+	identity   string
+	ctx        context.Context
+	cancel     context.CancelFunc
+	state      State
+	failure    error
+	extensions tentaclewire.Extensions
+	commands   []Command
+	bindings   []BindingStatus
+	sequence   uint64
+	pending    map[string]*pendingCall
+	outbound   chan outgoing
+	ready      chan struct{}
+	done       chan struct{}
+	stop       chan struct{}
+	revoked    chan struct{}
+	callbacks  sync.WaitGroup
 }
 
 func (session *Session) Ready() <-chan struct{} { return session.ready }
@@ -85,6 +88,16 @@ func (session *Session) Status() (State, error) {
 	session.mutex.Lock()
 	defer session.mutex.Unlock()
 	return session.state, session.failure
+}
+
+// Extensions returns a private copy of the staged declarative registrations.
+func (session *Session) Extensions() tentaclewire.Extensions {
+	session.mutex.Lock()
+	defer session.mutex.Unlock()
+	data, _ := json.Marshal(session.extensions)
+	var value tentaclewire.Extensions
+	_ = json.Unmarshal(data, &value)
+	return value
 }
 
 // Commands returns a copy of staged or active registrations. A caller may
@@ -123,7 +136,7 @@ func (session *Session) Invoke(ctx context.Context, command string, arguments js
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
-	if len(arguments) > MaxArgumentBytes {
+	if len(arguments) > MaxReaderArgumentBytes {
 		return nil, ErrLimit
 	}
 	if len(arguments) == 0 {
@@ -138,8 +151,17 @@ func (session *Session) Invoke(ctx context.Context, command string, arguments js
 		return nil, ErrUnavailable
 	}
 	known := false
+	limit := MaxArgumentBytes
 	for _, registered := range session.commands {
-		known = known || registered.ID == command
+		if registered.ID == command {
+			known = true
+			if registered.Reader {
+				limit = MaxReaderArgumentBytes
+			}
+		}
+	}
+	if len(arguments) > limit {
+		return nil, ErrLimit
 	}
 	if !known {
 		return nil, ErrUnavailable
@@ -256,6 +278,7 @@ func (session *Session) fail_locked(err error) {
 	close(session.revoked)
 	session.revokeOutput()
 	session.commands = nil
+	session.extensions = tentaclewire.Extensions{}
 	session.bindings = nil
 	for id := range session.pending {
 		session.finish_locked(id, nil, err)
@@ -281,6 +304,7 @@ func (session *Session) Disable() {
 	close(session.revoked)
 	session.revokeOutput()
 	session.commands = nil
+	session.extensions = tentaclewire.Extensions{}
 	session.bindings = nil
 	for id := range session.pending {
 		session.finish_locked(id, nil, ErrDisabled)

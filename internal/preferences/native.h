@@ -71,3 +71,14 @@ void prefs_tentacle_repositories_clear(void);
 void prefs_tentacle_repository_append(const char *label);
 int prefs_tentacle_repository_selected(void);
 void prefs_tentacle_repository_select(int page);
+
+void prefs_extension_add(const char *key, const char *title);
+void prefs_extension_remove(const char *key);
+void prefs_extensions_close(void);
+const char *prefs_extension_selected(void);
+void prefs_extension_select(const char *key);
+void prefs_extension_control(const char *page, const char *id, const char *label, int kind, int row, int max_length, int disabled);
+void prefs_extension_option(const char *page, const char *id, const char *option, const char *label, int disabled);
+void prefs_extension_set(const char *page, const char *id, int kind, const char *text, int checked);
+const char *prefs_extension_text(const char *page, const char *id, int kind);
+int prefs_extension_checked(const char *page, const char *id);

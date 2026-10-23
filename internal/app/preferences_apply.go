@@ -13,6 +13,7 @@ import (
 	"git.stormux.org/storm/cthulhu/internal/config"
 	"git.stormux.org/storm/cthulhu/internal/input"
 	"git.stormux.org/storm/cthulhu/internal/preferences"
+	"git.stormux.org/storm/cthulhu/internal/tentaclewire"
 )
 
 func (worker *preferencesWorker) response(message string, accepted bool) preferences.Response {
@@ -24,7 +25,7 @@ func (worker *preferencesWorker) response(message string, accepted bool) prefere
 	if err == nil {
 		_, err = store.Load()
 	}
-	return preferences.Response{Values: preferences.FromSettings(settings), CanSave: err == nil,
+	return preferences.Response{Values: preferences.FromSettings(settings), ExtensionPages: worker.extension_pages(), CanSave: err == nil,
 		Message: message, Accepted: accepted}
 }
 
@@ -37,7 +38,20 @@ func (worker *preferencesWorker) apply(ctx context.Context, request preferences.
 	if err != nil {
 		return worker.response("Settings were not applied: "+err.Error(), false)
 	}
-	return worker.applyNext(ctx, next, request.Save, request.Close)
+	transaction, err := worker.prepare_extension_pages(ctx, request.ExtensionPages)
+	if err != nil {
+		return worker.response("Tentacle settings were not applied: "+err.Error(), false)
+	}
+	worker.stagedReader = &transaction
+	defer func() { worker.stagedReader = nil }()
+	response := worker.applyNext(ctx, next, request.Save, request.Close)
+	if response.Accepted && request.Save && len(request.ExtensionPages) > 0 {
+		if err := worker.save_extension_pages(); err != nil {
+			response.Message = "Applied for this session, but tentacle preferences could not be saved: " + err.Error()
+			response.Close = false
+		}
+	}
+	return response
 }
 
 func (worker *preferencesWorker) applyNext(ctx context.Context, next config.Settings, save, close bool) preferences.Response {
@@ -115,19 +129,35 @@ func (worker *preferencesWorker) applyRuntime(ctx context.Context, next config.S
 			}
 		}()
 	}
-	speechChanged := next.RaisePitchForCapitals != worker.settings.RaisePitchForCapitals ||
-		next.SpeechServerFactory != worker.settings.SpeechServerFactory ||
-		!reflect.DeepEqual(next.UppercaseVoice, worker.settings.UppercaseVoice) ||
-		!reflect.DeepEqual(next.HyperlinkVoice, worker.settings.HyperlinkVoice) ||
-		!reflect.DeepEqual(next.SystemVoice, worker.settings.SystemVoice) ||
-		next.HardwareSpeechDevice != worker.settings.HardwareSpeechDevice ||
-		next.HardwareSpeechBaudRate != worker.settings.HardwareSpeechBaudRate || !reflect.DeepEqual(speechSettingsFromConfig(next), speechSettingsFromConfig(worker.settings)) ||
-		next.UseCustomEchoVoice != worker.settings.UseCustomEchoVoice ||
-		(next.UseCustomEchoVoice && !reflect.DeepEqual(echoSpeechSettings(next), echoSpeechSettings(worker.settings)))
+	effectiveNext := worker.effective_settings(next)
+	effectiveCurrent := worker.effective_settings(worker.settings)
+	if worker.stagedReader != nil {
+		for _, extension := range worker.stagedReader.extensions {
+			if err := worker.reader_allowed(ctx, extension.session); err != nil {
+				return err
+			}
+		}
+		effectiveNext = next
+		if worker.stagedReader.override != nil {
+			effectiveNext = worker.stagedReader.override.Apply(next)
+		}
+	}
+	speechChanged := !reflect.DeepEqual(tentaclewire.SpeechFromSettings(effectiveNext), tentaclewire.SpeechFromSettings(effectiveCurrent))
+	speechApplied := false
+	defer func() {
+		if speechApplied && !bindingsCommitted {
+			restoreCtx, cancel := context.WithTimeout(context.Background(), 6*time.Second)
+			defer cancel()
+			if err := worker.updateSpeech(restoreCtx, effectiveCurrent); err != nil {
+				worker.logger.Error("restore speech after failed preferences apply", "error", err)
+			}
+		}
+	}()
 	if next.EnableSpeech && (speechChanged || !worker.settings.EnableSpeech) {
-		if message := worker.apply_speech_settings(ctx, next); message != "" {
+		if message := worker.apply_speech_settings(ctx, effectiveNext); message != "" {
 			return errors.New(message)
 		}
+		speechApplied = true
 	}
 	if next.EnableBraille != worker.settings.EnableBraille {
 		if worker.braille == nil {
@@ -142,6 +172,15 @@ func (worker *preferencesWorker) applyRuntime(ctx context.Context, next config.S
 		if updater, ok := worker.braille.(interface{ SetContraction(bool, string) }); ok {
 			updater.SetContraction(next.EnableContractedBraille, next.BrailleContractionTable)
 		}
+	}
+	if worker.stagedReader != nil {
+		for _, extension := range worker.stagedReader.extensions {
+			if err := worker.reader_allowed(ctx, extension.session); err != nil {
+				return err
+			}
+		}
+		worker.extensions = worker.stagedReader.extensions
+		worker.speechOverride, worker.speechOverrideOwner = worker.stagedReader.override, worker.stagedReader.owner
 	}
 	bindingsCommitted = true
 	worker.commit_settings(next)
@@ -216,7 +255,7 @@ func (worker *preferencesWorker) commit_settings(next config.Settings) {
 		worker.textAttributes.SetCaptureTextAttributes(captureTextAttributes(next))
 	}
 	if worker.live != nil {
-		worker.live.Store(next)
+		worker.live.Store(worker.effective_settings(next))
 	}
 	if worker.speechWorker != nil && next.EnableSpeech {
 		worker.speechWorker.SetEnabled(true)

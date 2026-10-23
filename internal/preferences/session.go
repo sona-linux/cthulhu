@@ -14,6 +14,7 @@ import (
 // uiSession lives for one helper window. Only the locked GTK thread in Run
 // accesses these fields; pipe readers deliver immutable responses by channel.
 type uiSession struct {
+	extensionPages       []ExtensionPage
 	progressBar          config.ProgressBarSettings
 	catalog              speech.Catalog
 	contractionTables    []braille.TableOption

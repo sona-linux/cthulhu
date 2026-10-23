@@ -9,8 +9,10 @@ package preferences
 import (
 	"git.stormux.org/storm/cthulhu/internal/config"
 	"git.stormux.org/storm/cthulhu/internal/input"
+	"git.stormux.org/storm/cthulhu/internal/interaction"
 	"git.stormux.org/storm/cthulhu/internal/speech"
 	"git.stormux.org/storm/cthulhu/internal/tentacle"
+	"git.stormux.org/storm/cthulhu/internal/tentaclewire"
 )
 
 type Values struct {
@@ -84,12 +86,26 @@ type Values struct {
 	SpeakDescription       bool
 }
 
+type ExtensionPage struct {
+	Session  string
+	Revision uint64
+	tentaclewire.PreferencePage
+}
+
+type PageDraft struct {
+	Session  string
+	ID       string
+	Revision uint64
+	Values   map[string]interaction.Value
+}
+
 type Request struct {
-	Tentacle    *tentacle.ManagementRequest
-	Application string
-	Values      Values
-	Save        bool
-	Close       bool
+	ExtensionPages []PageDraft `json:",omitempty"`
+	Tentacle       *tentacle.ManagementRequest
+	Application    string
+	Values         Values
+	Save           bool
+	Close          bool
 	// Preview applies the default voice controls to the running speech
 	// backend without committing session or persistent settings.
 	Preview bool
@@ -103,6 +119,8 @@ type Request struct {
 }
 
 type Response struct {
+	ExtensionPages    []ExtensionPage    `json:",omitempty"`
+	ExtensionsOnly    bool               `json:",omitempty"`
 	Tentacles         *tentacle.Snapshot `json:",omitempty"`
 	ChooseApplication bool
 	Catalog           speech.Catalog

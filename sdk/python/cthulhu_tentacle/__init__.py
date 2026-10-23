@@ -22,12 +22,18 @@ class Command:
     handle: object
     bindings: list = field(default_factory=list)
     presentation: bool = False
+    interaction: bool = False
+    settings: bool = False
+    reader: bool = False
 
     def declaration(self):
         declaration = {"id": self.id, "title": self.title, "description": self.description,
                        "bindings": self.bindings}
         if self.presentation:
             declaration["presentation"] = True
+        for name in ("interaction", "settings", "reader"):
+            if getattr(self, name):
+                declaration[name] = True
         return declaration
 
 
@@ -74,7 +80,7 @@ def _fields(value, required, optional=()):
         raise ProtocolError("Invalid fields")
 
 
-def serve(commands, inputStream=None, outputStream=None):
+def serve(commands, inputStream=None, outputStream=None, extensions=None):
     """Run in a dedicated child, then exit. Handlers receive (cancelled, arguments).
 
     cancelled is a threading.Event shared by the session. Up to eight handlers
@@ -138,6 +144,11 @@ def serve(commands, inputStream=None, outputStream=None):
         if (not 1 <= len(commands) <= 32 or len(handlers) != len(commands)
                 or any(not key or not callable(value) for key, value in handlers.items())):
             raise ProtocolError("Invalid commands")
+        if (sum(command.settings for command in commands) > 1
+                or any(command.interaction and not command.presentation
+                       or command.settings and not command.interaction
+                       or command.reader and not command.interaction for command in commands)):
+            raise ProtocolError("Invalid command capabilities")
         session, active, sequence = None, False, 0
         while not cancelled.is_set():
             frame = inputStream.readline(MAX_FRAME + 2)
@@ -172,14 +183,22 @@ def serve(commands, inputStream=None, outputStream=None):
                         or any(type(value) is not int for value in version.values())
                         or not isinstance(params["session"], str) or not params["session"]
                         or len(params["session"].encode("utf-8")) > 128
-                        or params["apis"] not in (["commands"], ["commands", "presentation"])
+                        or params["apis"] not in (["commands"], ["commands", "presentation"],
+                            ["commands", "presentation", "interaction"],
+                            ["commands", "presentation", "interaction", "reader-settings"])
                         or params["capabilities"] != params["apis"]
                         or (any(command.presentation for command in commands)
-                            and params["apis"] != ["commands", "presentation"])):
+                            and len(params["apis"]) < 2)
+                        or (any(command.interaction for command in commands) and len(params["apis"]) < 3)
+                        or ((extensions is not None or any(command.reader for command in commands))
+                            and len(params["apis"]) != 4)):
                     raise ProtocolError("Invalid initialization")
                 session = params["session"]
-                write_reply(requestId, {"protocol": version, "session": session,
-                                        "commands": [command.declaration() for command in commands]})
+                registration = {"protocol": version, "session": session,
+                                "commands": [command.declaration() for command in commands]}
+                if extensions is not None:
+                    registration["extensions"] = extensions
+                write_reply(requestId, registration)
             elif method == "initialized":
                 _fields(params, ("session",))
                 if session is None or active or requestId or params["session"] != session:
@@ -189,7 +208,8 @@ def serve(commands, inputStream=None, outputStream=None):
                 _fields(params, ("command", "arguments"))
                 if (not active or not requestId or not isinstance(params["command"], str)
                         or params["command"] not in handlers
-                        or len(_encode(params["arguments"])) > 16 * 1024):
+                        or len(_encode(params["arguments"])) > (48 if next(
+                            command.reader for command in commands if command.id == params["command"]) else 16) * 1024):
                     raise ProtocolError("Invalid invocation")
                 workers = [worker for worker in workers if worker.is_alive()]
                 if not slots.acquire(blocking=False):

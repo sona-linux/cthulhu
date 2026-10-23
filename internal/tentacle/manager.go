@@ -35,11 +35,12 @@ func DefaultLimits() Limits {
 // Spec is a validated launch description, independent of package metadata.
 // Program[0] must be absolute; arguments are never interpreted by a shell.
 type Spec struct {
-	ID           string
-	Program      []string
-	Directory    string
-	Presentation bool // Explicit local grant for command speech/braille results.
-	Interaction  bool // Internal forms and explicit focused-item/clipboard exchanges.
+	ID             string
+	Program        []string
+	Directory      string
+	Presentation   bool // Explicit local grant for command speech/braille results.
+	ReaderSettings bool // Declarative preferences, quick settings and speech overrides.
+	Interaction    bool // Internal forms and explicit focused-item/clipboard exchanges.
 }
 
 type Stats struct {
@@ -195,7 +196,7 @@ func (manager *Manager) Shutdown(ctx context.Context) error {
 }
 
 func validate_spec(spec Spec) error {
-	if spec.Interaction && !spec.Presentation || !valid_id(spec.ID) || len(spec.Program) == 0 || len(spec.Program) > 32 ||
+	if spec.ReaderSettings && !spec.Interaction || spec.Interaction && !spec.Presentation || !valid_id(spec.ID) || len(spec.Program) == 0 || len(spec.Program) > 32 ||
 		!filepath.IsAbs(spec.Program[0]) || (spec.Directory != "" && !filepath.IsAbs(spec.Directory)) {
 		return errors.New("invalid local tentacle launch")
 	}

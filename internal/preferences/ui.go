@@ -66,6 +66,9 @@ func Run(ctx context.Context, input io.Reader, output io.Writer) error {
 	}
 	session := &uiSession{catalog: initial.Catalog, soundThemes: []string{"default", "none"}}
 	session.setValues(initial.Values)
+	if err := session.set_extension_pages(initial.ExtensionPages); err != nil {
+		return err
+	}
 	tentacles := &tentaclePage{}
 	tentacles.populate(initial.Tentacles)
 	var tentaclePending *tentacle.ManagementRequest
@@ -88,6 +91,12 @@ func Run(ctx context.Context, input io.Reader, output io.Writer) error {
 		case err := <-errorsIn:
 			return err
 		case response := <-updates:
+			if response.ExtensionsOnly {
+				if err := session.set_extension_pages(response.ExtensionPages); err != nil {
+					return err
+				}
+				continue
+			}
 			if response.Present {
 				C.prefs_present()
 				continue
@@ -122,6 +131,9 @@ func Run(ctx context.Context, input io.Reader, output io.Writer) error {
 			busy, canSave = false, response.CanSave
 			if response.Accepted {
 				session.setValues(response.Values)
+				if err := session.set_extension_pages(response.ExtensionPages); err != nil {
+					return err
+				}
 				C.prefs_voice_changed()
 				C.prefs_echo_preview(nil)
 			}
@@ -176,7 +188,21 @@ func Run(ctx context.Context, input io.Reader, output io.Writer) error {
 					status(err.Error(), true)
 					continue
 				}
-				if err := encoder.Encode(Request{Values: values, Save: canSave, Close: action == 2}); err != nil {
+				drafts, err := session.extension_drafts()
+				if err != nil {
+					status(err.Error(), true)
+					continue
+				}
+				request := Request{Values: values, ExtensionPages: drafts, Save: canSave, Close: action == 2}
+				data, err := json.Marshal(request)
+				if err != nil {
+					return err
+				}
+				if len(data)+1 > initialMessageLimit {
+					status("Preferences changes exceed the message limit. Shorten the edited values.", true)
+					continue
+				}
+				if err := encoder.Encode(json.RawMessage(data)); err != nil {
 					return err
 				}
 				busy = true

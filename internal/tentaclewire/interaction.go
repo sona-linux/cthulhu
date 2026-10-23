@@ -24,6 +24,7 @@ type Interaction struct {
 	Source    string            `json:"source,omitempty"` // "focus" or "clipboard", supplied to Next.
 	Clipboard *string           `json:"clipboard,omitempty"`
 	Done      bool              `json:"done,omitempty"`
+	Reader    *ReaderRequest    `json:"reader,omitempty"`
 }
 
 type Submission struct {
@@ -32,6 +33,7 @@ type Submission struct {
 	Cancelled bool                         `json:"cancelled,omitempty"`
 	Item      *Item                        `json:"item,omitempty"`
 	Error     string                       `json:"error,omitempty"`
+	Reader    *ReaderState                 `json:"reader,omitempty"`
 }
 
 // Item is a single copied value, without accessible identities or native handles.
@@ -69,7 +71,11 @@ func DecodeInteraction(data []byte) (Interaction, error) {
 	if value.Source != "" && value.Source != "focus" && value.Source != "clipboard" {
 		return value, ErrProtocol
 	}
-	if value.Form != nil {
+	if value.Reader != nil {
+		if ValidateReaderRequest(*value.Reader) != nil || value.Form != nil || value.Source != "" || value.Poll != "" || value.Clipboard != nil || value.Done || value.Reader.Snapshot && value.Next == "" {
+			return value, ErrProtocol
+		}
+	} else if value.Form != nil {
 		for _, element := range value.Form.Elements {
 			if !validFormText(element.Label) || !validFormText(element.ID) {
 				return value, ErrProtocol

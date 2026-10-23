@@ -151,6 +151,9 @@ def inside():
     if os.environ.get("CTHULHU_PREFS_TENTACLE_SETTINGS_ONLY") == "1":
         initial["Tentacles"] = {"Entries": [{"Entry": {"ID": "probe", "Name": "Settings probe", "Enabled": True},
                                             "State": "active", "Shortcuts": ["Desktop: Cthulhu+Ctrl+Shift+W (Probe menu)"]}], "Suppressed": False}
+    if os.environ.get("CTHULHU_PREFS_EXTENSIONS_ONLY") == "1":
+        from native_tentacle_extensions import probe_pages
+        initial["ExtensionPages"] = probe_pages()
     if application:
         initial["Application"] = application
     def send(value):
@@ -437,6 +440,10 @@ def inside():
             focus(named("Cancel")); key("space")
             assert process.wait(timeout=5) == 0
             print("PASS: echo synthesizer initialization, keyboard navigation, synthesizer/person previews, routing choices, Apply/reload, disable/re-enable")
+            return
+        if os.environ.get("CTHULHU_PREFS_EXTENSIONS_ONLY") == "1":
+            from native_tentacle_extensions import check_page
+            check_page(pyatspi, process, window, nodes, walk, focus, key, request, send, initial)
             return
         if os.environ.get("CTHULHU_PREFS_TENTACLE_SETTINGS_ONLY") == "1":
             from native_tentacle_settings import check_page

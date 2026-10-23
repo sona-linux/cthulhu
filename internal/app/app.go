@@ -283,6 +283,9 @@ func Run(ctx context.Context, options Options) error {
 	}
 	preferences := newPreferencesWorker(logger, settings, settingsUpdater)
 	preferences.tentacles = tentacles
+	if tentacles != nil {
+		tentacles.readerSettings = preferences
+	}
 	preferences.live = live
 	live.onApplication = preferences.SetApplication
 	preferences.bindings, _ = commands.(interface {

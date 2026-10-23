@@ -16,10 +16,11 @@ import (
 )
 
 const (
-	MaxFrameBytes      = tentaclewire.MaxFrameBytes // Excludes the mandatory newline.
-	MaxArgumentBytes   = 16 * 1024
-	MaxCommands        = 32
-	MaxDiagnosticBytes = 64 * 1024 // Lifetime budget; diagnostics are discarded.
+	MaxFrameBytes          = tentaclewire.MaxFrameBytes // Excludes the mandatory newline.
+	MaxReaderArgumentBytes = 48 * 1024
+	MaxArgumentBytes       = 16 * 1024
+	MaxCommands            = 32
+	MaxDiagnosticBytes     = 64 * 1024 // Lifetime budget; diagnostics are discarded.
 )
 
 var (
@@ -43,6 +44,7 @@ type Command struct {
 	Bindings     []Binding `json:"bindings,omitempty"`
 	Presentation bool      `json:"presentation,omitempty"`
 	Interaction  bool      `json:"interaction,omitempty"`
+	Reader       bool      `json:"reader,omitempty"`
 	Settings     bool      `json:"settings,omitempty"` // Opens settings; never a continuation handler.
 }
 
@@ -54,9 +56,10 @@ type Initialization struct {
 }
 
 type Registration struct {
-	Protocol Version   `json:"protocol"`
-	Session  string    `json:"session"`
-	Commands []Command `json:"commands"`
+	Protocol   Version                  `json:"protocol"`
+	Session    string                   `json:"session"`
+	Commands   []Command                `json:"commands"`
+	Extensions *tentaclewire.Extensions `json:"extensions,omitempty"`
 }
 
 // RPCError retains the bounded remote message for a future accessible details
@@ -149,7 +152,7 @@ func validate_registration(registration Registration, session string) error {
 	seen := make(map[string]bool)
 	settings := false
 	for _, command := range registration.Commands {
-		if command.Settings && (!command.Interaction || settings) || command.Interaction && !command.Presentation || !valid_id(command.ID) || seen[command.ID] || strings.TrimSpace(command.Title) == "" ||
+		if command.Reader && !command.Interaction || command.Settings && (!command.Interaction || settings) || command.Interaction && !command.Presentation || !valid_id(command.ID) || seen[command.ID] || strings.TrimSpace(command.Title) == "" ||
 			len(command.Title) > 256 || len(command.Description) > 1024 {
 			return ErrProtocol
 		}
@@ -164,7 +167,31 @@ func validate_registration(registration Registration, session string) error {
 			}
 		}
 	}
+	if registration.Extensions != nil {
+		if err := tentaclewire.ValidateExtensions(*registration.Extensions); err != nil {
+			return err
+		}
+		for _, page := range registration.Extensions.Pages {
+			if !reader_command(registration.Commands, page.Command) {
+				return ErrProtocol
+			}
+		}
+		for _, setting := range registration.Extensions.QuickSettings {
+			if !reader_command(registration.Commands, setting.Command) {
+				return ErrProtocol
+			}
+		}
+	}
 	return nil
+}
+
+func reader_command(commands []Command, id string) bool {
+	for _, command := range commands {
+		if command.ID == id {
+			return command.Reader && !command.Settings
+		}
+	}
+	return false
 }
 
 func clone_commands(commands []Command) []Command {

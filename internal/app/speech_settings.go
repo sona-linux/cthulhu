@@ -15,6 +15,7 @@ import (
 	"git.stormux.org/storm/cthulhu/internal/config"
 	"git.stormux.org/storm/cthulhu/internal/input"
 	"git.stormux.org/storm/cthulhu/internal/speech"
+	"git.stormux.org/storm/cthulhu/internal/tentaclewire"
 )
 
 // Use the settings worker's bounded mailbox, keeping discovery, disk writes,
@@ -62,17 +63,46 @@ func (worker *preferencesWorker) handleSpeechCommand(ctx context.Context, comman
 		}
 		return
 	}
+	worker.sync_extensions(ctx)
+	quickSettings := worker.quick_settings()
+	settingIndex := worker.speechSetting
+	if worker.quickSettingKey != "" {
+		settingIndex = 4
+		found := false
+		for index, setting := range quickSettings {
+			if setting.key == worker.quickSettingKey {
+				settingIndex = 5 + index
+				found = true
+				break
+			}
+		}
+		if !found && (command == input.IncreaseSpeechSetting || command == input.DecreaseSpeechSetting) {
+			worker.quickSettingKey, worker.speechSetting = "", 4
+			worker.announceSpeechSetting("The selected speech setting is no longer available")
+			return
+		}
+	}
 	switch command {
 	case input.SelectPreviousSpeechSetting:
-		worker.speechSetting = max(0, worker.speechSetting-1)
+		settingIndex = max(0, settingIndex-1)
 	case input.SelectNextSpeechSetting:
-		worker.speechSetting = min(4, worker.speechSetting+1)
+		settingIndex = min(4+len(quickSettings), settingIndex+1)
 	}
-	next := worker.settings
+	worker.quickSettingKey = ""
+	if settingIndex >= 5 {
+		worker.quickSettingKey = quickSettings[settingIndex-5].key
+	} else {
+		worker.speechSetting = settingIndex
+	}
+	next := worker.effective_settings(worker.settings)
 	adjust := command == input.IncreaseSpeechSetting || command == input.DecreaseSpeechSetting
 	delta := 1
 	if command == input.DecreaseSpeechSetting {
 		delta = -1
+	}
+	if settingIndex >= 5 {
+		worker.handle_extension_quick(ctx, quickSettings[settingIndex-5], adjust, delta)
+		return
 	}
 	message := ""
 	switch worker.speechSetting {
@@ -193,7 +223,12 @@ func (worker *preferencesWorker) handleSpeechCommand(ctx context.Context, comman
 			worker.announceSpeechSetting("Speech settings were not applied")
 			return
 		}
-		worker.settings = next
+		if worker.speechOverride != nil {
+			value := tentaclewire.SpeechFromSettings(next)
+			worker.speechOverride = &value
+		} else {
+			worker.settings = next
+		}
 		if worker.live != nil {
 			worker.live.Store(next)
 		}

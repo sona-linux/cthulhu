@@ -393,3 +393,50 @@ func TestInstallInteractivePackageGrant(t *testing.T) {
 		t.Fatal(prepared.Entry)
 	}
 }
+
+func TestInstallReaderSettingsPackageGrantAndDependencies(t *testing.T) {
+	for _, interactive := range []bool{true, false} {
+		t.Run(fmt.Sprintf("interaction=%t", interactive), func(t *testing.T) {
+			capabilities := "'presentation','reader-settings'"
+			apis := "'commands','presentation','reader-settings'"
+			granted := []string{"presentation", "reader-settings"}
+			if interactive {
+				capabilities = "'presentation','interaction','reader-settings'"
+				apis = "'commands','presentation','interaction','reader-settings'"
+				granted = []string{"presentation", "interaction", "reader-settings"}
+			}
+			members := native_members(t)
+			manifest := strings.ReplaceAll(package_manifest(), "apis=['commands','presentation']", "apis=["+apis+"]")
+			manifest = strings.ReplaceAll(manifest, "capabilities=['presentation']", "capabilities=["+capabilities+"]")
+			members[0].data = []byte(manifest)
+			repository, client := package_fixture(t, package_archive(t, members))
+			repository.Tentacles[0].Capabilities = granted
+			prepared, err := prepare_package(t.Context(), t.TempDir(), repository, "echo", client)
+			if !interactive {
+				if err == nil {
+					prepared.Discard()
+					t.Fatal("reader settings installed without interaction permission")
+				}
+				return
+			}
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer prepared.Discard()
+			if !prepared.Entry.ReaderSettings || !prepared.Entry.Spec().ReaderSettings {
+				t.Fatal("reader grant not carried into runtime spec")
+			}
+			registry := &Registry{Path: filepath.Join(t.TempDir(), "tentacles.toml")}
+			if _, err := registry.Load(); err != nil {
+				t.Fatal(err)
+			}
+			if err := registry.Save([]Entry{prepared.Entry}); err != nil {
+				t.Fatal(err)
+			}
+			loaded, err := (&Registry{Path: registry.Path}).Load()
+			if err != nil || len(loaded) != 1 || !loaded[0].ReaderSettings {
+				t.Fatal("reader grant lost across restart", loaded, err)
+			}
+		})
+	}
+}

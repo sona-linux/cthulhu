@@ -23,6 +23,7 @@ type Entry struct {
 	Directory          string   `toml:"directory,omitempty"`
 	Enabled            bool     `toml:"enabled"`
 	Presentation       bool     `toml:"presentation"`
+	ReaderSettings     bool     `toml:"reader-settings,omitempty"`
 	Interaction        bool     `toml:"interaction,omitempty"`
 	Repository         string   `toml:"repository,omitempty"`
 	RepositoryID       string   `toml:"repository-id,omitempty"`
@@ -35,7 +36,7 @@ type Entry struct {
 }
 
 func (entry Entry) Spec() Spec {
-	return Spec{ID: entry.ID, Program: append([]string(nil), entry.Program...), Directory: entry.Directory, Presentation: entry.Presentation, Interaction: entry.Interaction}
+	return Spec{ID: entry.ID, Program: append([]string(nil), entry.Program...), Directory: entry.Directory, Presentation: entry.Presentation, Interaction: entry.Interaction, ReaderSettings: entry.ReaderSettings}
 }
 
 type registryDocument struct {

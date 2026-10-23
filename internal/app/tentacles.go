@@ -26,6 +26,7 @@ type tentacleCommand struct {
 	id, title, description string
 	presentation           bool
 	interactive            bool
+	reader                 bool
 	settings               bool
 }
 
@@ -33,6 +34,8 @@ type tentacleCommand struct {
 // native publication; mutex protects dispatch snapshots and immediate disable.
 // Only explicitly granted presentation commands reach the core output owner.
 type tentacleRuntime struct {
+	readerSettings   *preferencesWorker
+	extensionChanges chan struct{}
 	forms            tentacleForms
 	focusedItem      func(context.Context) (tentaclewire.Item, error)
 	interactionSlots chan struct{}
@@ -66,7 +69,7 @@ type tentacleRuntime struct {
 func newTentacleRuntime(logger *slog.Logger, commands commandListener, path, parent string) *tentacleRuntime {
 	owner, _ := commands.(tentacleInput)
 	return &tentacleRuntime{logger: logger, input: owner, path: path, parent: parent,
-		commands: make(map[input.Command]tentacleCommand), failures: make(chan error, 1), announcements: make(chan string, 1), interactionSlots: make(chan struct{}, 1), resultSlots: make(chan struct{}, 64)}
+		extensionChanges: make(chan struct{}, 1), commands: make(map[input.Command]tentacleCommand), failures: make(chan error, 1), announcements: make(chan string, 1), interactionSlots: make(chan struct{}, 1), resultSlots: make(chan struct{}, 64)}
 }
 
 func (runtime *tentacleRuntime) Start(ctx context.Context) error {
@@ -99,6 +102,7 @@ func (runtime *tentacleRuntime) Disable() {
 	runtime.disabled = true
 	runtime.output.Stop()
 	clear(runtime.commands)
+	runtime.signal_extensions()
 	for _, session := range runtime.sessions {
 		session.Disable()
 	}
@@ -187,6 +191,7 @@ func (runtime *tentacleRuntime) run(ctx context.Context) error {
 				case <-ctx.Done():
 				}
 				runtime.output.RetireRevoked()
+				runtime.signal_extensions()
 				select {
 				case wake <- struct{}{}:
 				default:
@@ -267,6 +272,7 @@ func (runtime *tentacleRuntime) bind(ctx context.Context, sessions []*tentacle.S
 func (runtime *tentacleRuntime) publishCommands(sessions []*tentacle.Session) {
 	runtime.mutex.Lock()
 	defer runtime.mutex.Unlock()
+	defer runtime.signal_extensions()
 	clear(runtime.commands)
 	if runtime.disabled {
 		return
@@ -276,7 +282,7 @@ func (runtime *tentacleRuntime) publishCommands(sessions []*tentacle.Session) {
 			runtime.commands[input.Command("tentacle/"+session.Identity()+"/"+command.ID)] = tentacleCommand{
 				session: session, entryID: session.TentacleID(), id: command.ID, title: command.Title,
 				description: command.Description, presentation: command.Presentation,
-				interactive: command.Interaction, settings: command.Settings,
+				interactive: command.Interaction, settings: command.Settings, reader: command.Reader,
 			}
 		}
 	}

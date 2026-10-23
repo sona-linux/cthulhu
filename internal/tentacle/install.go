@@ -202,6 +202,7 @@ func prepare_package(ctx context.Context, root string, repository Repository, lo
 	}
 	presentation := slices.Contains(packageManifest.Capabilities, "presentation")
 	interactive := slices.Contains(packageManifest.Capabilities, "interaction")
+	readerSettings := slices.Contains(packageManifest.Capabilities, "reader-settings")
 	expectedAPIs := []string{"commands"}
 	if presentation {
 		expectedAPIs = append(expectedAPIs, "presentation")
@@ -209,7 +210,10 @@ func prepare_package(ctx context.Context, root string, repository Repository, lo
 	if interactive {
 		expectedAPIs = append(expectedAPIs, "interaction")
 	}
-	if interactive && !presentation || len(packageManifest.Capabilities) != len(expectedAPIs)-1 || !slices.Equal(packageManifest.APIs, expectedAPIs) {
+	if readerSettings {
+		expectedAPIs = append(expectedAPIs, "reader-settings")
+	}
+	if readerSettings && !interactive || interactive && !presentation || len(packageManifest.Capabilities) != len(expectedAPIs)-1 || !slices.Equal(packageManifest.APIs, expectedAPIs) {
 		return nil, errors.New("Package requires unsupported APIs or permissions.")
 	}
 	if len(packageManifest.EntryPoint) == 0 || len(packageManifest.EntryPoint) > 32 || !package_path(packageManifest.EntryPoint[0]) {
@@ -243,7 +247,7 @@ func prepare_package(ctx context.Context, root string, repository Repository, lo
 	program := slices.Clone(packageManifest.EntryPoint)
 	program[0] = filepath.Join(final, filepath.FromSlash(program[0]))
 	prepared.Entry = Entry{ID: PackageID(repository, localID), LocalID: localID, Name: manifest.Name, Version: manifest.Version,
-		Program: program, Directory: final, Presentation: presentation, Interaction: interactive, Repository: repository.URL, RepositoryID: repository.ID,
+		Program: program, Directory: final, Presentation: presentation, Interaction: interactive, ReaderSettings: readerSettings, Repository: repository.URL, RepositoryID: repository.ID,
 		RepositoryRevision: repository.Revision, PackageDirectory: final, PackageSHA256: release.SHA256}
 	if err := ValidateEntries([]Entry{prepared.Entry}); err != nil {
 		return nil, err

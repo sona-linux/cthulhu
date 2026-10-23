@@ -58,10 +58,10 @@ func DecodePresentation(data []byte) (Presentation, error) {
 
 // The experimental optional API is additive to the command-only handshake.
 func ValidAPIs(apis, capabilities []string) bool {
-	if len(apis) != len(capabilities) || len(apis) < 1 || len(apis) > 3 || apis[0] != "commands" {
+	if len(apis) != len(capabilities) || len(apis) < 1 || len(apis) > 4 || apis[0] != "commands" {
 		return false
 	}
-	if len(apis) >= 2 && apis[1] != "presentation" || len(apis) == 3 && apis[2] != "interaction" {
+	if len(apis) >= 2 && apis[1] != "presentation" || len(apis) >= 3 && apis[2] != "interaction" || len(apis) == 4 && apis[3] != "reader-settings" {
 		return false
 	}
 	for index := range apis {
