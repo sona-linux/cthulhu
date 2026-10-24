@@ -115,7 +115,7 @@ func (worker *Worker) listDocument(ctx context.Context, cursor *DocumentCursor, 
 	if err != nil {
 		return list, err
 	}
-	doc, err := tree.Document(captureContext, ref)
+	doc, err := tree.DocumentView(captureContext, ref)
 	if err != nil {
 		return list, err
 	}
@@ -206,7 +206,7 @@ func (worker *Worker) selectDocumentList(ctx context.Context, cursor *DocumentCu
 		result.Err = err
 		return result, cursor
 	}
-	doc, err := list.tree.Document(ctx, position.Object)
+	doc, err := list.tree.DocumentView(ctx, position.Object)
 	if err != nil {
 		result.Err = err
 		return result, cursor

@@ -93,14 +93,48 @@ type DocumentNode struct {
 type DocumentSnapshot struct {
 	Context DocumentContext
 	Nodes   []DocumentNode
+	data    *documentData
 }
 
 // Document copies the top-level document, including embedded documents but
 // excluding browser chrome and other tabs. A stale/incomplete capture fails
 // atomically. It does not use flat review's viewport-limited text ranges.
 func (tree *AccessibleTree) Document(ctx context.Context, reference ObjectReference) (DocumentSnapshot, error) {
-	tree.mu.RLock()
-	defer tree.mu.RUnlock()
+	view, err := tree.DocumentView(ctx, reference)
+	if err != nil {
+		return DocumentSnapshot{}, err
+	}
+	view.Nodes = append([]DocumentNode(nil), view.Nodes...)
+	view.data = nil
+	return view, nil
+}
+
+// DocumentView validates the complete document atomically and shares its
+// immutable data. Like NavigationDocument, the returned Nodes are read-only.
+func (tree *AccessibleTree) DocumentView(ctx context.Context, reference ObjectReference) (DocumentSnapshot, error) {
+	tree.mu.Lock()
+	defer tree.mu.Unlock()
+	view, err := tree.navigation_document_locked(ctx, reference)
+	if err != nil {
+		return DocumentSnapshot{}, err
+	}
+	if err := tree.validate_document_range_locked(ctx, view, 0, len(view.Nodes)-1); err != nil {
+		return DocumentSnapshot{}, err
+	}
+	return view, nil
+}
+
+// NavigationDocument shares immutable document data until Replace or removal
+// changes the tree. Callers must not modify Nodes or their nested slices. Dirty
+// entries remain in the view: navigation validates the path it actually uses
+// with ValidateDocumentRange rather than recapturing unrelated page updates.
+func (tree *AccessibleTree) NavigationDocument(ctx context.Context, reference ObjectReference) (DocumentSnapshot, error) {
+	tree.mu.Lock()
+	defer tree.mu.Unlock()
+	return tree.navigation_document_locked(ctx, reference)
+}
+
+func (tree *AccessibleTree) navigation_document_locked(ctx context.Context, reference ObjectReference) (DocumentSnapshot, error) {
 	if err := ctx.Err(); err != nil {
 		return DocumentSnapshot{}, err
 	}
@@ -108,7 +142,14 @@ func (tree *AccessibleTree) Document(ctx context.Context, reference ObjectRefere
 	if err != nil {
 		return DocumentSnapshot{}, err
 	}
-	result := DocumentSnapshot{Context: owner}
+	if data := tree.documents[owner.TopLevel.ID()]; data != nil {
+		return DocumentSnapshot{Context: owner, Nodes: data.nodes, data: data}, nil
+	}
+	capacity := 128
+	if owner.TopLevel.ID() == tree.root {
+		capacity = len(tree.nodes)
+	}
+	result := DocumentSnapshot{Context: owner, Nodes: make([]DocumentNode, 0, capacity)}
 	type pendingNode struct {
 		id     ObjectID
 		hidden bool
@@ -121,18 +162,9 @@ func (tree *AccessibleTree) Document(ctx context.Context, reference ObjectRefere
 		last := len(pending) - 1
 		next := pending[last]
 		pending = pending[:last]
-		entry := tree.nodes[next.id]
-		if entry.snapshotInvalid {
-			return DocumentSnapshot{}, ErrStaleSnapshot
-		}
-		if entry.childrenInvalid {
+		entry, present := tree.nodes[next.id]
+		if !present {
 			return DocumentSnapshot{}, ErrIncompleteTree
-		}
-		if entry.textInvalid {
-			return DocumentSnapshot{}, ErrStaleText
-		}
-		if entry.geometryInvalid {
-			return DocumentSnapshot{}, ErrStaleGeometry
 		}
 		hidden := next.hidden || entry.geometry.VisibilityKnown && !entry.geometry.Visible
 		parentEditable := false
@@ -153,6 +185,11 @@ func (tree *AccessibleTree) Document(ctx context.Context, reference ObjectRefere
 			pending = append(pending, pendingNode{entry.children[i], hidden})
 		}
 	}
+	result.data = new_document_data(result.Nodes)
 	populate_document_rows(&result)
+	if tree.documents == nil {
+		tree.documents = make(map[ObjectID]*documentData)
+	}
+	tree.documents[owner.TopLevel.ID()] = result.data
 	return result, nil
 }

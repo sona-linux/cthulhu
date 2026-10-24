@@ -14,50 +14,43 @@ func remember_text_parent(doc atspi.DocumentSnapshot, place *documentPlace) {
 	place.textParent = atspi.ObjectReference{}
 	place.textPrevious, place.textNext = atspi.ObjectReference{}, atspi.ObjectReference{}
 	place.recoveryParents = nil
-	// Nodes are in provider preorder. Walking backwards follows the parent
-	// chain in one scan, without rescanning all nodes for each ancestor.
-	var parentID atspi.ObjectID
-	plainText := false
-	for index := len(doc.Nodes) - 1; index >= 0; index-- {
-		node := doc.Nodes[index]
-		if node.Reference == place.object {
-			parentID, plainText = node.Parent, replacement_text_leaf(node)
-			continue
+	node, ok := doc.Node(place.object.ID())
+	if !ok || node.Reference != place.object {
+		return
+	}
+	plainText := replacement_text_leaf(node)
+	for parentID := node.Parent; parentID.Valid(); {
+		parent, ok := doc.Node(parentID)
+		if !ok {
+			break
 		}
-		if !parentID.Valid() || node.Reference.ID() != parentID {
-			continue
-		}
-		if len(place.recoveryParents) == 0 && plainText && replacement_text_parent(node) {
-			place.textParent = node.Reference
-			for childIndex, id := range node.Children {
+		if len(place.recoveryParents) == 0 && plainText && replacement_text_parent(parent) {
+			place.textParent = parent.Reference
+			for childIndex, id := range parent.Children {
 				if id != place.object.ID() {
 					continue
 				}
-				if len(node.Children) == 1 {
-					break
-				}
-				for _, sibling := range doc.Nodes {
-					if childIndex > 0 && sibling.Reference.ID() == node.Children[childIndex-1] {
+				if childIndex > 0 {
+					if sibling, ok := doc.Node(parent.Children[childIndex-1]); ok {
 						place.textPrevious = sibling.Reference
 					}
-					if childIndex+1 < len(node.Children) && sibling.Reference.ID() == node.Children[childIndex+1] {
+				}
+				if childIndex+1 < len(parent.Children) {
+					if sibling, ok := doc.Node(parent.Children[childIndex+1]); ok {
 						place.textNext = sibling.Reference
 					}
-					if (childIndex == 0 || place.textPrevious.Valid()) && (childIndex+1 == len(node.Children) || place.textNext.Valid()) {
-						break
-					}
 				}
-				if childIndex > 0 && !place.textPrevious.Valid() || childIndex+1 < len(node.Children) && !place.textNext.Valid() {
+				if childIndex > 0 && !place.textPrevious.Valid() || childIndex+1 < len(parent.Children) && !place.textNext.Valid() {
 					place.textParent = atspi.ObjectReference{}
 				}
 				break
 			}
 		}
-		if node.Reference == place.document || len(place.recoveryParents) == 32 {
+		if parent.Reference == place.document || len(place.recoveryParents) == 32 {
 			break
 		}
-		place.recoveryParents = append(place.recoveryParents, node.Reference)
-		parentID = node.Parent
+		place.recoveryParents = append(place.recoveryParents, parent.Reference)
+		parentID = parent.Parent
 	}
 }
 

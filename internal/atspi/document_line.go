@@ -27,7 +27,7 @@ type DocumentLine struct {
 }
 
 func (tree *AccessibleTree) DocumentLineAtOffset(ctx context.Context, reference ObjectReference, offset int) (DocumentLine, error) {
-	document, err := tree.Document(ctx, reference)
+	document, err := tree.DocumentView(ctx, reference)
 	if err != nil {
 		return DocumentLine{}, err
 	}

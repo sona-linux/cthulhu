@@ -72,7 +72,7 @@ func (worker *Worker) route_document_braille(ctx context.Context, cursor *Docume
 		result.Err = atspi.ErrNoDocumentCaret
 		return
 	}
-	doc, err := cursor.tree.Document(ctx, target)
+	doc, err := cursor.tree.DocumentView(ctx, target)
 	if err != nil {
 		result.Err = err
 		return

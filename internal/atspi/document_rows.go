@@ -12,10 +12,7 @@ import (
 // Derive rows from the already captured document. This performs no native
 // queries and keeps large tables bounded to 32 cells and 4096 bytes per row.
 func populate_document_rows(document *DocumentSnapshot) {
-	nodes := make(map[ObjectID]int, len(document.Nodes))
-	for index, node := range document.Nodes {
-		nodes[node.Reference.ID()] = index
-	}
+	nodes := document.data.indices
 	type rowKey struct {
 		table ObjectID
 		row   int
@@ -55,10 +52,19 @@ func populate_document_rows(document *DocumentSnapshot) {
 		owners[index] = key
 	}
 	texts := make(map[rowKey]string, len(rows))
+	dependencies := make(map[rowKey][]ObjectReference, len(rows))
 	for key, indices := range rows {
 		sort.SliceStable(indices, func(a, b int) bool {
 			return document.Nodes[indices[a]].Snapshot.TableColumnIndex < document.Nodes[indices[b]].Snapshot.TableColumnIndex
 		})
+		// Validation follows the same bounded set used to derive row text.
+		// Include cells past the byte limit too: shorter updated labels could
+		// make those cells newly contribute to the next row summary.
+		references := make([]ObjectReference, len(indices))
+		for index, member := range indices {
+			references[index] = document.Nodes[member].Reference
+		}
+		dependencies[key] = references
 		var parts []string
 		length := 0
 		for _, index := range indices {
@@ -78,7 +84,11 @@ func populate_document_rows(document *DocumentSnapshot) {
 		}
 		texts[key] = strings.Join(parts, ", ")
 	}
+	if len(owners) > 0 {
+		document.data.rows = make(map[ObjectID][]ObjectReference, len(owners))
+	}
 	for index, key := range owners {
 		document.Nodes[index].Snapshot.TableRowText = texts[key]
+		document.data.rows[document.Nodes[index].Reference.ID()] = dependencies[key]
 	}
 }

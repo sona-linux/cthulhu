@@ -88,6 +88,7 @@ type AccessibleTree struct {
 	root           ObjectID
 	nodes          map[ObjectID]treeEntry
 	nextGeneration uint64
+	documents      map[ObjectID]*documentData
 }
 
 func NewAccessibleTree(root ObjectID, nodes []TreeNode) (*AccessibleTree, error) {
@@ -126,6 +127,7 @@ func (tree *AccessibleTree) Replace(root ObjectID, nodes []TreeNode) error {
 	}
 	tree.root = root
 	tree.nodes = next
+	tree.documents = nil
 	return nil
 }
 
@@ -352,6 +354,7 @@ func (tree *AccessibleTree) Invalidate(id ObjectID) int {
 	if !ok {
 		return 0
 	}
+	tree.documents = nil
 	if entry.hasParent {
 		parent := tree.nodes[entry.parent]
 		for index, childID := range parent.children {
@@ -392,6 +395,7 @@ func (tree *AccessibleTree) InvalidateChildren(parentID ObjectID) int {
 	if !ok {
 		return 0
 	}
+	tree.documents = nil
 	pending := append([]ObjectID(nil), parent.children...)
 	parent.children = nil
 	parent.childrenInvalid = true

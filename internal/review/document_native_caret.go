@@ -24,7 +24,7 @@ func (cursor *DocumentCursor) syncNativeCaret(ctx context.Context, reader Docume
 	cursor.mu.Lock()
 	defer cursor.mu.Unlock()
 	place := &cursor.places[len(cursor.places)-1]
-	doc, err := cursor.tree.Document(ctx, place.focus)
+	doc, err := cursor.tree.DocumentView(ctx, place.focus)
 	if err != nil {
 		return err
 	}
@@ -40,11 +40,7 @@ func (cursor *DocumentCursor) syncNativeCaret(ctx context.Context, reader Docume
 }
 
 func native_caret_node(ctx context.Context, reader DocumentCaretReader, doc atspi.DocumentSnapshot, focus atspi.ObjectID, offset int) (atspi.DocumentNode, int, error) {
-	nodes := make(map[atspi.ObjectID]atspi.DocumentNode, len(doc.Nodes))
-	for _, node := range doc.Nodes {
-		nodes[node.Reference.ID()] = node
-	}
-	node := nodes[focus]
+	node, _ := doc.Node(focus)
 	if !node.Reference.Valid() || offset < 0 || offset > node.Snapshot.CharacterCount || node.Snapshot.Editable || node.Snapshot.Role == "password text" {
 		return atspi.DocumentNode{}, 0, atspi.ErrNoDocumentCaret
 	}
@@ -60,7 +56,7 @@ func native_caret_node(ctx context.Context, reader DocumentCaretReader, doc atsp
 			if !embedded.Valid() {
 				return node, offset, nil
 			}
-			child, ok := nodes[embedded]
+			child, ok := doc.Node(embedded)
 			if !ok || child.Hidden || child.Snapshot.Editable || child.Snapshot.Role == "password text" {
 				return atspi.DocumentNode{}, 0, atspi.ErrNoDocumentCaret
 			}
@@ -70,7 +66,7 @@ func native_caret_node(ctx context.Context, reader DocumentCaretReader, doc atsp
 		if len(node.Children) != 1 {
 			return atspi.DocumentNode{}, 0, atspi.ErrNoDocumentCaret
 		}
-		child, ok := nodes[node.Children[0]]
+		child, ok := doc.Node(node.Children[0])
 		if !ok || child.Hidden || child.Snapshot.Editable || child.Snapshot.CharacterCount != node.Snapshot.CharacterCount {
 			return atspi.DocumentNode{}, 0, atspi.ErrNoDocumentCaret
 		}

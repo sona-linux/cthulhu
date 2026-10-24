@@ -79,10 +79,13 @@ type documentPlace struct {
 // capture/recapture lifecycle. Methods serialize cursor state and do no native
 // work, key handling, focus changes, or speech.
 type DocumentCursor struct {
-	mu     sync.Mutex
-	tree   *atspi.AccessibleTree
-	places []documentPlace
-	active atspi.ObjectReference
+	mu            sync.Mutex
+	tree          *atspi.AccessibleTree
+	places        []documentPlace
+	active        atspi.ObjectReference
+	caretDocument atspi.DocumentSnapshot
+	caretRanges   []caretRange
+	lineOwners    map[int]atspi.ObjectID
 }
 
 // rebindPlace keeps the selected target after a semantic refresh retires its
@@ -155,7 +158,7 @@ func (cursor *DocumentCursor) ActivationTarget() (atspi.ObjectReference, error) 
 		current = parent
 	}
 	if place.origin == StructuralNavigation && selectedHeading {
-		doc, err := cursor.tree.Document(context.Background(), place.object)
+		doc, err := cursor.tree.DocumentView(context.Background(), place.object)
 		if err != nil {
 			return atspi.ObjectReference{}, err
 		}
@@ -190,12 +193,13 @@ func (cursor *DocumentCursor) sync_focus(ctx context.Context, focus atspi.Object
 	if err != nil {
 		return DocumentPosition{}, "focus-unresolved", err
 	}
-	doc, err := cursor.tree.Document(ctx, ref)
+	doc, err := cursor.tree.NavigationDocument(ctx, ref)
 	if err != nil {
 		return DocumentPosition{}, "document-unresolved", err
 	}
 	place := documentPlace{document: doc.Context.TopLevel, object: ref, focus: ref}
 	recovery := "new-document"
+	removeIndex := -1
 	for index, saved := range cursor.places {
 		if saved.document != place.document {
 			if saved.document.ID() == place.document.ID() {
@@ -220,8 +224,18 @@ func (cursor *DocumentCursor) sync_focus(ctx context.Context, focus atspi.Object
 				place.object = parent.Reference
 			}
 		}
-		cursor.places = append(cursor.places[:index], cursor.places[index+1:]...)
+		removeIndex = index
 		break
+	}
+	placeIndex, ok := doc.Index(place.object.ID())
+	if !ok {
+		return DocumentPosition{}, "saved-object-missing", atspi.ErrStaleObject
+	}
+	if err := cursor.tree.ValidateDocumentRange(ctx, doc, placeIndex, placeIndex); err != nil {
+		return DocumentPosition{}, "document-unresolved", err
+	}
+	if removeIndex >= 0 {
+		cursor.places = append(cursor.places[:removeIndex], cursor.places[removeIndex+1:]...)
 	}
 	remember_text_parent(doc, &place)
 	if len(cursor.places) == 16 {
@@ -242,7 +256,7 @@ func (cursor *DocumentCursor) JumpToFragment(ctx context.Context, fragment strin
 		return DocumentPosition{}, false, ErrNoCurrent
 	}
 	place := &cursor.places[len(cursor.places)-1]
-	doc, err := cursor.tree.Document(ctx, place.object)
+	doc, err := cursor.tree.DocumentView(ctx, place.object)
 	if err != nil {
 		return DocumentPosition{}, false, err
 	}
@@ -334,7 +348,7 @@ func (cursor *DocumentCursor) Move(ctx context.Context, target DocumentTarget, l
 		return DocumentMoveResult{}, ErrNoCurrent
 	}
 	place := &cursor.places[len(cursor.places)-1]
-	doc, err := cursor.tree.Document(ctx, place.object)
+	doc, err := cursor.tree.NavigationDocument(ctx, place.object)
 	if err != nil {
 		return DocumentMoveResult{}, err
 	}
@@ -343,86 +357,64 @@ func (cursor *DocumentCursor) Move(ctx context.Context, target DocumentTarget, l
 	if doc.Context.TopLevel != place.document {
 		return DocumentMoveResult{}, atspi.ErrStaleObject
 	}
-	index := -1
-	for i, node := range doc.Nodes {
-		if node.Reference == place.object {
-			index = i
-			break
-		}
-	}
-	if index < 0 {
+	index, found := doc.Index(place.object.ID())
+	if !found || doc.Nodes[index].Reference != place.object {
 		return DocumentMoveResult{}, atspi.ErrStaleObject
 	}
-	// Python treats a focused descendant as being within its nearest matching
-	// ancestor. Anchor the search there so previous navigation does not select
-	// and reannounce the containing link, heading, or other target.
-	indexByID := make(map[atspi.ObjectID]int, len(doc.Nodes))
-	parentByID := make(map[atspi.ObjectID]atspi.ObjectID, len(doc.Nodes))
-	for candidateIndex, node := range doc.Nodes {
-		indexByID[node.Reference.ID()] = candidateIndex
-		for _, child := range node.Children {
-			parentByID[child] = node.Reference.ID()
-		}
+	if err := cursor.tree.ValidateDocumentOrder(ctx, doc, index); err != nil {
+		return DocumentMoveResult{}, err
 	}
-	for parent := place.object.ID(); parent.Valid(); parent = parentByID[parent] {
-		candidateIndex, ok := indexByID[parent]
+	// Anchor at the nearest matching ancestor without rebuilding parent maps.
+	for parent := place.object.ID(); parent.Valid(); {
+		candidate, ok := doc.Node(parent)
 		if !ok {
 			break
 		}
-		if documentTargetMatches(target, doc.Nodes[candidateIndex], level) {
-			index = candidateIndex
+		if documentTargetMatches(target, candidate, level) {
+			index, _ = doc.Index(parent)
 			break
 		}
+		parent = candidate.Parent
+	}
+	commit := func(targetIndex int, wrapped bool) (DocumentMoveResult, error) {
+		if err := cursor.tree.ValidateDocumentRange(ctx, doc, targetIndex, doc.SubtreeEnd(targetIndex)); err != nil {
+			return DocumentMoveResult{}, err
+		}
+		place.tableCell = atspi.ObjectID{}
+		place.object, place.origin, place.offset = doc.Nodes[targetIndex].Reference, StructuralNavigation, 0
+		remember_text_parent(doc, place)
+		return DocumentMoveResult{Position: documentPosition(doc, *place), Moved: true, Wrapped: wrapped}, nil
 	}
 	step := 1
 	if backwards {
 		step = -1
 	}
+	// Validate every traversed node, including nonmatches and hidden nodes: a
+	// dirty candidate must be refreshed before it can be skipped safely.
 	for i := index + step; i >= 0 && i < len(doc.Nodes); i += step {
-		node := doc.Nodes[i]
-		if node.Hidden {
-			continue
+		if err := cursor.tree.ValidateDocumentRange(ctx, doc, i-step, i); err != nil {
+			return DocumentMoveResult{}, err
 		}
-		match := documentTargetMatches(target, node, level)
-		if match {
-			place.tableCell = atspi.ObjectID{}
-			place.object = node.Reference
-			place.origin = StructuralNavigation
-			place.offset = 0
-			remember_text_parent(doc, place)
-			return DocumentMoveResult{Position: documentPosition(doc, *place), Moved: true}, nil
+		node := doc.Nodes[i]
+		if !node.Hidden && documentTargetMatches(target, node, level) {
+			return commit(i, false)
 		}
 	}
-	firstMatch, lastMatch := -1, -1
-	for i := 0; i < len(doc.Nodes); i++ {
-		node := doc.Nodes[i]
-		if node.Hidden {
-			continue
-		}
-		if !documentTargetMatches(target, node, level) {
-			continue
-		}
-		if firstMatch < 0 {
-			firstMatch = i
-		}
-		lastMatch = i
-	}
-	wrappedIndex := firstMatch
+	start, end := 0, index
 	if backwards {
-		wrappedIndex = lastMatch
+		start, end = len(doc.Nodes)-1, index
 	}
-	if wrappedIndex >= 0 {
-		node := doc.Nodes[wrappedIndex]
-		place.tableCell = atspi.ObjectID{}
-		place.object = node.Reference
-		place.origin = StructuralNavigation
-		place.offset = 0
-		remember_text_parent(doc, place)
-		return DocumentMoveResult{
-			Position: documentPosition(doc, *place),
-			Moved:    true,
-			Wrapped:  true,
-		}, nil
+	for i := start; ; i += step {
+		if err := cursor.tree.ValidateDocumentRange(ctx, doc, i, i); err != nil {
+			return DocumentMoveResult{}, err
+		}
+		node := doc.Nodes[i]
+		if !node.Hidden && documentTargetMatches(target, node, level) {
+			return commit(i, true)
+		}
+		if i == end {
+			break
+		}
 	}
 	return DocumentMoveResult{Position: documentPosition(doc, *place)}, nil
 }
@@ -536,12 +528,11 @@ func documentChunkRole(snapshot atspi.Snapshot) bool {
 }
 
 func documentObject(doc atspi.DocumentSnapshot, ref atspi.ObjectReference) (atspi.Snapshot, bool) {
-	for _, node := range doc.Nodes {
-		if node.Reference == ref {
-			return node.Snapshot, true
-		}
+	node, ok := doc.Node(ref.ID())
+	if !ok || node.Reference != ref {
+		return atspi.Snapshot{}, false
 	}
-	return atspi.Snapshot{}, false
+	return node.Snapshot, true
 }
 
 func documentPosition(doc atspi.DocumentSnapshot, place documentPlace) DocumentPosition {
@@ -560,26 +551,19 @@ func documentPosition(doc atspi.DocumentSnapshot, place documentPlace) DocumentP
 // readable caret position, matching Python's heading navigation. A heading
 // starting with plain text has no unambiguous link target.
 func linkedHeadingNode(doc atspi.DocumentSnapshot, heading atspi.ObjectReference) (atspi.DocumentNode, bool, bool) {
-	byID := make(map[atspi.ObjectID]atspi.DocumentNode, len(doc.Nodes))
-	parents := make(map[atspi.ObjectID]atspi.ObjectID, len(doc.Nodes))
-	for _, node := range doc.Nodes {
-		byID[node.Reference.ID()] = node
-		for _, child := range node.Children {
-			parents[child] = node.Reference.ID()
-		}
-	}
-	root, ok := byID[heading.ID()]
-	if !ok || root.Snapshot.Role != "heading" {
+	root, ok := doc.Node(heading.ID())
+	if !ok || root.Reference != heading || root.Snapshot.Role != "heading" {
 		return atspi.DocumentNode{}, false, false
 	}
-	for parent := parents[heading.ID()]; parent.Valid(); parent = parents[parent] {
-		node, found := byID[parent]
+	for parent := root.Parent; parent.Valid(); {
+		node, found := doc.Node(parent)
 		if !found || atspi.IsWebDocumentRole(node.Snapshot.Role) {
 			break
 		}
 		if node.Snapshot.Role == "link" {
 			return node, true, false
 		}
+		parent = node.Parent
 	}
 	var match atspi.DocumentNode
 	count := 0
@@ -587,7 +571,7 @@ func linkedHeadingNode(doc atspi.DocumentSnapshot, heading atspi.ObjectReference
 	for len(pending) != 0 && count < 2 {
 		id := pending[len(pending)-1]
 		pending = pending[:len(pending)-1]
-		node, found := byID[id]
+		node, found := doc.Node(id)
 		if !found || node.Hidden || node.Snapshot.Role == "heading" {
 			continue
 		}
@@ -607,7 +591,7 @@ func linkedHeadingNode(doc atspi.DocumentSnapshot, heading atspi.ObjectReference
 		for len(pending) != 0 {
 			id := pending[len(pending)-1]
 			pending = pending[:len(pending)-1]
-			node, found := byID[id]
+			node, found := doc.Node(id)
 			if !found || node.Hidden {
 				continue
 			}
@@ -622,7 +606,7 @@ func linkedHeadingNode(doc atspi.DocumentSnapshot, heading atspi.ObjectReference
 				continue
 			}
 			var firstLink atspi.DocumentNode
-			for ; id.Valid(); id = parents[id] {
+			for id.Valid() {
 				if id == heading.ID() {
 					if firstLink.Reference.Valid() {
 						// Gecko may omit plain text between child accessibles.
@@ -636,13 +620,17 @@ func linkedHeadingNode(doc atspi.DocumentSnapshot, heading atspi.ObjectReference
 					}
 					break
 				}
-				node := byID[id]
+				node, found := doc.Node(id)
+				if !found {
+					break
+				}
 				if node.Snapshot.Role == "heading" || atspi.IsWebDocumentRole(node.Snapshot.Role) {
 					break
 				}
 				if node.Snapshot.Role == "link" && !firstLink.Reference.Valid() {
 					firstLink = node
 				}
+				id = node.Parent
 			}
 			// Only the heading's starting caret position can select a link.
 			break

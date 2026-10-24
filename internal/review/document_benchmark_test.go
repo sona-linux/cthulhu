@@ -8,10 +8,86 @@ import (
 	"context"
 	"fmt"
 	"testing"
+	"time"
 	"unicode/utf8"
 
 	"git.stormux.org/storm/cthulhu/internal/atspi"
 )
+
+// Include focus synchronization and worker bookkeeping, which the primitive
+// heading benchmark intentionally excludes. Native provider work is separate.
+func BenchmarkDocumentWorkerHeadingNavigation(b *testing.B) {
+	for _, contentNodes := range []int{100, 1000, 10000} {
+		b.Run(fmt.Sprintf("nodes-%d", contentNodes), func(b *testing.B) {
+			tree, ids := benchmark_document_tree(b, contentNodes)
+			cursor, err := NewDocumentCursor(tree)
+			if err != nil {
+				b.Fatal(err)
+			}
+			worker, err := NewWorker(&fakeCapturer{}, time.Second)
+			if err != nil {
+				b.Fatal(err)
+			}
+			middle := contentNodes / 40 * 20
+			worker.SyncFocus(ids[middle])
+			ctx := context.Background()
+			if _, err := cursor.SyncFocus(ctx, ids[middle]); err != nil {
+				b.Fatal(err)
+			}
+			b.ReportAllocs()
+			for b.Loop() {
+				for _, backwards := range []bool{false, true} {
+					result, next := worker.moveDocument(ctx, cursor, DocumentHeading, 2, backwards, 0)
+					cursor = next
+					want := ids[middle+20]
+					if backwards {
+						want = ids[middle]
+					}
+					if result.Err != nil || !result.Moved || result.DocumentPosition.Object.ID() != want || result.DocumentDiagnostics.CaptureAttempts != 0 {
+						b.Fatalf("worker move: moved=%v error=%v", result.Moved, result.Err)
+					}
+				}
+			}
+		})
+	}
+}
+
+func BenchmarkDocumentCaretNavigation(b *testing.B) {
+	for _, contentNodes := range []int{100, 1000, 10000} {
+		b.Run(fmt.Sprintf("nodes-%d", contentNodes), func(b *testing.B) {
+			tree, ids := benchmark_document_tree(b, contentNodes)
+			cursor, err := NewDocumentCursor(tree)
+			if err != nil {
+				b.Fatal(err)
+			}
+			middle := contentNodes/2 + 2
+			ctx := context.Background()
+			if _, err := cursor.SyncFocus(ctx, ids[middle]); err != nil {
+				b.Fatal(err)
+			}
+			reader := caretTextReader{ids[middle]: fmt.Sprintf("Café sample %d", middle)}
+			// Build the view's reusable ranges before measuring repeated keys.
+			for _, command := range []DocumentCaretCommand{CaretNextCharacter, CaretPreviousCharacter} {
+				if _, err := cursor.MoveCaret(ctx, reader, command); err != nil {
+					b.Fatal(err)
+				}
+			}
+			b.ReportAllocs()
+			for b.Loop() {
+				for _, command := range []DocumentCaretCommand{CaretNextCharacter, CaretPreviousCharacter} {
+					move, err := cursor.MoveCaret(ctx, reader, command)
+					want := 1
+					if command == CaretPreviousCharacter {
+						want = 0
+					}
+					if err != nil || !move.Moved || move.Position.Object.ID() != ids[middle] || move.Position.Offset != want {
+						b.Fatalf("caret move: moved=%v error=%v", move.Moved, err)
+					}
+				}
+			}
+		})
+	}
+}
 
 // benchmark_document_tree models an already captured page, not native AT-SPI
 // capture. Each section has twenty content objects: a heading, a link, and

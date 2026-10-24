@@ -870,7 +870,10 @@ func TestWorkerDocumentRecapturePreservesPosition(t *testing.T) {
 	call := <-capturer.calls
 	call.result <- captureResult{tree: tree}
 	waitResult(t, worker)
-	tree.InvalidateText(webID("/link"))
+	// Only a traversed branch requires recapture now. The hidden heading is
+	// between the current and requested positions; it cannot be skipped until
+	// its invalidated data has been refreshed.
+	tree.InvalidateText(webID("/hidden"))
 	worker.MoveDocument(DocumentHeading, 0, true)
 	call = <-capturer.calls
 	nodes := webNodes()
@@ -889,7 +892,7 @@ func TestWorkerDocumentRecapturePreservesPosition(t *testing.T) {
 		t.Fatalf("recapture diagnostics = %+v", diagnostics)
 	}
 	failed, recovered := diagnostics.Attempts[0], diagnostics.Attempts[1]
-	if failed.Stage != "focus" || failed.Recovery != "document-unresolved" || failed.Error == "" ||
+	if failed.Stage != "move" || failed.Recovery != "preserved" || failed.Error == "" ||
 		recovered.Recovery != "preserved" || recovered.Error != "" || recovered.Before.Object != webID("/second") ||
 		recovered.Synced.Object != webID("/second") || recovered.After.Object != webID("/first") {
 		t.Fatalf("recapture lost diagnostic history: %+v", diagnostics)
@@ -1015,21 +1018,34 @@ func TestDocumentCaretKeepsOffsetAfterDocumentRefresh(t *testing.T) {
 			for _, node := range doc.Nodes {
 				nodes = append(nodes, atspi.TreeNode{Snapshot: node.Snapshot, Children: node.Children, Geometry: node.Geometry, Text: node.Text})
 			}
-			wantReason := atspi.ErrStaleSnapshot
+			var wantReason error = atspi.ErrStaleSnapshot
 			if kind == "children" {
 				cursor.tree.MarkChildrenChanged(webID("/doc"))
-				wantReason = atspi.ErrIncompleteTree
+				wantReason = nil
 			} else {
 				cursor.tree.InvalidateSnapshot(webID("/text"))
 			}
-			go func() {
+			refresh := func() {
 				call := <-navigator.calls
 				err := cursor.tree.Replace(webID("/doc"), nodes)
 				call.result <- captureResult{tree: cursor.tree, err: err}
-			}()
+			}
+			if kind != "children" {
+				go refresh()
+			}
 			result, _ := worker.moveDocumentCaret(ctx, cursor, CaretNextLine, worker.documentEpoch.Load())
 			if result.Err != nil || !errors.Is(result.CaptureReason, wantReason) || result.DocumentCaretText != "Third" {
 				t.Fatalf("semantic refresh restarted or skipped reading: %+v", result)
+			}
+			if kind == "children" {
+				if result.DocumentDiagnostics.CaptureAttempts != 0 {
+					t.Fatal("local text movement recaptured unrelated child order")
+				}
+				go refresh()
+				result, _ = worker.moveDocumentCaret(ctx, cursor, CaretNextLine, worker.documentEpoch.Load())
+				if result.Err != nil || !errors.Is(result.CaptureReason, atspi.ErrIncompleteTree) || result.DocumentCaretText != "End" {
+					t.Fatalf("crossing refreshed children lost position: %+v", result)
+				}
 			}
 		})
 	}
