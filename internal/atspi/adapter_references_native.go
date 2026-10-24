@@ -18,6 +18,8 @@ import (
 
 func (adapter *Adapter) captureDesktop(ctx context.Context, reviewFocus ObjectID, document, documentText bool) (*AccessibleTree, error) {
 	if document {
+		trace := capture_diagnostics(ctx)
+		trace.begin_stage("root-selection", reviewFocus, "")
 		root, err := adapter.nativeDocumentRoot(ctx, reviewFocus)
 		adapter.treeMutex.Lock()
 		previousTree := adapter.documentTree
@@ -63,6 +65,8 @@ func (adapter *Adapter) captureDesktop(ctx context.Context, reviewFocus ObjectID
 		if err != nil {
 			return nil, err
 		}
+		trace.set_root(nativeObjectID(root), "document")
+		trace.begin_stage("cache-preparation", nativeObjectID(root), "")
 		cache := nativeTreeCache{}
 		if !documentText && previousTree != nil {
 			cache.nodes = previousTree.nativeRefresh(nativeObjectID(root))
@@ -70,7 +74,7 @@ func (adapter *Adapter) captureDesktop(ctx context.Context, reviewFocus ObjectID
 		}
 		// Retain this bounded capture for narrow OCR geometry queries too.
 		retained := make(map[ObjectID]*C.AtspiAccessible)
-		rootID, nodes, err := captureNativeTree(ctx, root, "", true, documentText, adapter.captureSound.Load(), retained, cache)
+		rootID, nodes, err := captureNativeTree(ctx, root, "", true, documentText, retained, cache)
 		var tree *AccessibleTree
 		if err == nil {
 			tree, err = adapter.installCapturedTree(rootID, nodes, true, documentText)
@@ -122,7 +126,7 @@ func (adapter *Adapter) captureDesktop(ctx context.Context, reviewFocus ObjectID
 			}
 		}
 	}
-	root, nodes, err := captureNativeTree(ctx, rootSource, reviewFocus.BusName, document, documentText, adapter.captureSound.Load(), retained, cache)
+	root, nodes, err := captureNativeTree(ctx, rootSource, reviewFocus.BusName, document, documentText, retained, cache)
 	if err != nil {
 		for _, source := range retained {
 			C.g_object_unref(C.gpointer(source))

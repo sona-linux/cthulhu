@@ -39,6 +39,37 @@ func TestAdmitNativeChildKeepsFirstTreeEdge(t *testing.T) {
 	}
 }
 
+func TestActivationRefreshesAncestorOrderWithoutRetiringSiblings(t *testing.T) {
+	tree := testTree(t)
+	root, _ := tree.Root()
+	sibling, _, _ := tree.FirstChild(root)
+	parent, _ := tree.Reference(testID("/second"))
+	target, _, _ := tree.FirstChild(parent)
+	if got := tree.markAncestorChildrenChanged(target.ID()); got != 3 {
+		t.Fatalf("invalidated = %d, want target and two ancestors", got)
+	}
+	for _, ref := range []ObjectReference{target, parent, root} {
+		if _, err := tree.Resolve(ref); err != nil {
+			t.Fatalf("activation retired a live identity: %v", err)
+		}
+		if _, _, err := tree.FirstChild(ref); !errors.Is(err, ErrIncompleteTree) {
+			t.Fatalf("activated ancestry retained old child order: %v", err)
+		}
+	}
+	if _, err := tree.Resolve(sibling); err != nil {
+		t.Fatalf("activation retired unrelated sibling: %v", err)
+	}
+	if _, _, err := tree.FirstChild(sibling); err != nil {
+		t.Fatalf("activation invalidated unrelated child order: %v", err)
+	}
+	if got := tree.markAncestorChildrenChanged(target.ID()); got != 0 {
+		t.Fatalf("repeated activation invalidated %d fresh entries", got)
+	}
+	if got := tree.markAncestorChildrenChanged(testID("/missing")); got != 0 {
+		t.Fatalf("unknown activation invalidated %d entries", got)
+	}
+}
+
 func TestDocumentCompletionRetainsNativeFocusWithoutChromeFocus(t *testing.T) {
 	chrome := NewObjectID(":1.42", "/address")
 	for _, eventType := range []string{DocumentLoadCompleteEvent, DocumentLoadStoppedEvent, BusyStateEvent} {

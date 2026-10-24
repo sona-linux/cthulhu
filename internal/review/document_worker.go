@@ -71,7 +71,7 @@ func (worker *Worker) moveDocument(ctx context.Context, cursor *DocumentCursor, 
 	// allowing a constantly mutating page to loop indefinitely.
 	result.CaptureReason = result.Err
 	result.DocumentDiagnostics.CaptureAttempts++
-	captureContext, cancel := context.WithTimeout(ctx, worker.captureTimeout)
+	captureContext, cancel := context.WithTimeout(ctx, worker.documentCaptureTimeout)
 	captureStarted := time.Now()
 	tree, err := worker.capturer.CaptureDocument(captureContext, result.DocumentFocus)
 	result.CaptureDuration = time.Since(captureStarted)
@@ -98,7 +98,7 @@ func (worker *Worker) moveDocument(ctx context.Context, cursor *DocumentCursor, 
 		// A second replacement can race the first capture. Retry once while
 		// the navigation has not moved, so the heading is not skipped.
 		result.DocumentDiagnostics.CaptureAttempts++
-		retryContext, retryCancel := context.WithTimeout(ctx, worker.captureTimeout)
+		retryContext, retryCancel := context.WithTimeout(ctx, worker.documentCaptureTimeout)
 		retryStarted := time.Now()
 		tree, err = worker.capturer.CaptureDocument(retryContext, result.DocumentFocus)
 		result.CaptureDuration += time.Since(retryStarted)
@@ -120,7 +120,7 @@ func (worker *Worker) jumpDocumentFragment(ctx context.Context, cursor *Document
 		result.Err = ErrNoCurrent
 		return result, cursor
 	}
-	captureContext, cancel := context.WithTimeout(ctx, worker.captureTimeout)
+	captureContext, cancel := context.WithTimeout(ctx, worker.documentCaptureTimeout)
 	captureStarted := time.Now()
 	tree, err := worker.capturer.CaptureDocument(captureContext, result.DocumentFocus)
 	result.CaptureDuration = time.Since(captureStarted)
@@ -171,7 +171,7 @@ func (worker *Worker) placeDocumentWithRetry(ctx context.Context, cursor *Docume
 	// capture; repeating the navigation command could skip to another target.
 	oldPosition := result.DocumentPosition
 	result.DocumentDiagnostics.CaptureAttempts++
-	captureContext, cancel := context.WithTimeout(ctx, worker.captureTimeout)
+	captureContext, cancel := context.WithTimeout(ctx, worker.documentCaptureTimeout)
 	captureStarted := time.Now()
 	tree, err := worker.capturer.CaptureDocument(captureContext, result.DocumentFocus)
 	result.CaptureDuration += time.Since(captureStarted)
@@ -271,7 +271,7 @@ func (worker *Worker) moveDocumentCaret(ctx context.Context, cursor *DocumentCur
 	}
 	result.CaptureReason = result.Err
 	result.DocumentDiagnostics.CaptureAttempts++
-	captureContext, cancel := context.WithTimeout(ctx, worker.captureTimeout)
+	captureContext, cancel := context.WithTimeout(ctx, worker.documentCaptureTimeout)
 	captureStarted := time.Now()
 	tree, err := worker.capturer.CaptureDocument(captureContext, result.DocumentFocus)
 	result.CaptureDuration = time.Since(captureStarted)
@@ -300,7 +300,7 @@ func (worker *Worker) moveDocumentCaret(ctx context.Context, cursor *DocumentCur
 	// A dynamic page can replace the captured target between recapture and
 	// SyncFocus. Retry once only if the first attempt did not move the caret.
 	result.DocumentDiagnostics.CaptureAttempts++
-	retryContext, retryCancel := context.WithTimeout(ctx, worker.captureTimeout)
+	retryContext, retryCancel := context.WithTimeout(ctx, worker.documentCaptureTimeout)
 	retryStarted := time.Now()
 	tree, err = worker.capturer.CaptureDocument(retryContext, result.DocumentFocus)
 	result.CaptureDuration += time.Since(retryStarted)
@@ -436,7 +436,7 @@ func (worker *Worker) refresh_document_cursor(ctx context.Context, cursor *Docum
 	if cursor != nil && len(cursor.places) > 0 {
 		saved = cursor.places[len(cursor.places)-1]
 	}
-	captureContext, cancel := context.WithTimeout(ctx, worker.captureTimeout)
+	captureContext, cancel := context.WithTimeout(ctx, worker.documentCaptureTimeout)
 	defer cancel()
 	tree, err := worker.capturer.CaptureDocument(captureContext, focus)
 	if err != nil {

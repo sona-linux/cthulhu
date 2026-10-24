@@ -40,6 +40,9 @@ func newRuntimeReviewServices(logger *slog.Logger, commands commandListener, ada
 	if err := objectReview.SetFlatCaptureTimeout(flatReviewCaptureTimeout); err != nil {
 		return nil, nil, nil, err
 	}
+	if err := objectReview.SetDocumentCaptureTimeout(documentCaptureTimeout); err != nil {
+		return nil, nil, nil, err
+	}
 	services := []lifecycle.Service{{Name: "object review", Start: objectReview.Start, Stop: objectReview.Stop}}
 	var browser *browserModeController
 	if keys, ok := commands.(browseKeyOwner); ok {

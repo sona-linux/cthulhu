@@ -1034,3 +1034,37 @@ func TestDocumentCaretKeepsOffsetAfterDocumentRefresh(t *testing.T) {
 		})
 	}
 }
+
+func TestDocumentWorkerUsesSeparateCaptureDeadline(t *testing.T) {
+	capturer := &fakeCapturer{calls: make(chan captureCall, 1)}
+	worker, err := NewWorker(capturer, time.Second)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := worker.SetDocumentCaptureTimeout(15 * time.Second); err != nil {
+		t.Fatal(err)
+	}
+	if err := worker.Start(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	defer worker.Stop(context.Background())
+	if err := worker.SetDocumentCaptureTimeout(time.Second); err == nil {
+		t.Fatal("changed document capture deadline after start")
+	}
+	worker.SyncFocus(webID("/doc"))
+	if err := worker.MoveDocument(DocumentHeading, 0, false); err != nil {
+		t.Fatal(err)
+	}
+	call := <-capturer.calls
+	deadline, ok := call.ctx.Deadline()
+	if !ok || time.Until(deadline) < 13*time.Second {
+		t.Fatalf("document capture deadline = %v, present = %t", deadline, ok)
+	}
+	// A shutdown must still cancel a capture with the larger budget.
+	if err := worker.Stop(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	if !errors.Is(call.ctx.Err(), context.Canceled) {
+		t.Fatalf("capture was not canceled: %v", call.ctx.Err())
+	}
+}

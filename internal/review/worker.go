@@ -40,9 +40,10 @@ var ErrRequestQueueFull = errors.New("object review request queue is full")
 // requests remain ordered. After a document timeout, queued document commands
 // are retired so an unavailable provider cannot build a backlog of failures.
 type Worker struct {
-	capturer           TreeCapturer
-	captureTimeout     time.Duration
-	flatCaptureTimeout time.Duration
+	capturer               TreeCapturer
+	captureTimeout         time.Duration
+	flatCaptureTimeout     time.Duration
+	documentCaptureTimeout time.Duration
 
 	stateMutex    sync.Mutex
 	latestFocus   atspi.ObjectID
@@ -95,12 +96,13 @@ func NewWorker(capturer TreeCapturer, captureTimeout time.Duration) (*Worker, er
 		return nil, errors.New("create object review worker: capture timeout must be positive")
 	}
 	return &Worker{
-		capturer:           capturer,
-		captureTimeout:     captureTimeout,
-		flatCaptureTimeout: captureTimeout,
-		wakeFocus:          make(chan struct{}, 1),
-		requests:           make(chan request, requestCapacity),
-		results:            make(chan Result, resultCapacity),
+		capturer:               capturer,
+		captureTimeout:         captureTimeout,
+		flatCaptureTimeout:     captureTimeout,
+		documentCaptureTimeout: captureTimeout,
+		wakeFocus:              make(chan struct{}, 1),
+		requests:               make(chan request, requestCapacity),
+		results:                make(chan Result, resultCapacity),
 	}, nil
 }
 
@@ -116,6 +118,21 @@ func (worker *Worker) SetFlatCaptureTimeout(timeout time.Duration) error {
 		return errors.New("cannot change flat review capture timeout after start")
 	}
 	worker.flatCaptureTimeout = timeout
+	return nil
+}
+
+// SetDocumentCaptureTimeout gives whole-document capture its own budget.
+// Call before Start; native text, placement, and activation keep their short deadline.
+func (worker *Worker) SetDocumentCaptureTimeout(timeout time.Duration) error {
+	if timeout <= 0 {
+		return errors.New("document capture timeout must be positive")
+	}
+	worker.stateMutex.Lock()
+	defer worker.stateMutex.Unlock()
+	if worker.started {
+		return errors.New("cannot change document capture timeout after start")
+	}
+	worker.documentCaptureTimeout = timeout
 	return nil
 }
 

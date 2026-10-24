@@ -428,6 +428,31 @@ func (tree *AccessibleTree) MarkChildrenChanged(parentID ObjectID) int {
 	return 1
 }
 
+// markAncestorChildrenChanged refreshes child order up to the root. Web
+// providers can reveal or replace whole branches without children-changed
+// events. Keep surviving identities and unrelated snapshots so recapture
+// discovers the current branch from the nearest live ancestor.
+func (tree *AccessibleTree) markAncestorChildrenChanged(id ObjectID) int {
+	tree.mu.Lock()
+	defer tree.mu.Unlock()
+	invalidated := 0
+	for {
+		entry, ok := tree.nodes[id]
+		if !ok {
+			return invalidated
+		}
+		if !entry.childrenInvalid {
+			entry.childrenInvalid = true
+			tree.nodes[id] = entry
+			invalidated++
+		}
+		if !entry.hasParent {
+			return invalidated
+		}
+		id = entry.parent
+	}
+}
+
 func (tree *AccessibleTree) resolveLocked(reference ObjectReference) (treeEntry, error) {
 	entry, ok := tree.nodes[reference.id]
 	if !ok {

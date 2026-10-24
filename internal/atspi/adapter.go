@@ -355,8 +355,11 @@ func (adapter *Adapter) capture(ctx context.Context, reviewFocus ObjectID, captu
 	ctx, cancel := adapter.secureRequestContext(ctx)
 	defer cancel()
 	var trace *captureDiagnostics
-	if !document && reviewFocus.Valid() {
+	if reviewFocus.Valid() {
 		ctx, trace = new_capture_diagnostics(ctx, adapter.captureLogger.Load(), reviewFocus)
+		if trace != nil && document {
+			trace.kind = "document"
+		}
 		defer func() { trace.finish(err) }()
 	}
 	if err := ctx.Err(); err != nil {

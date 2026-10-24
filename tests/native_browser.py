@@ -12,6 +12,9 @@ from native_test_session import run_private_session
 
 
 BROWSER_PROOFS = {
+    "replaced-feed": ("./internal/atspi", "^TestNativeBrowserMissingFeedRefreshesWholeBranch$", 30, 35, "browser-replaced-feed.html"),
+    "nested-document": ("./internal/app", "^TestNativeBrowserNestedDocumentHeadings$", 40, 45),
+    "reveal": ("./internal/app", "^TestNativeBrowserRevealedHeadings$", 60, 65),
     "flat-chrome": ("./internal/review", "^TestNativeBrowserChromeFlatReview$", 35, 40),
     "generatedlinks": ("./internal/app", "^TestNativeBrowserGeneratedLinkNavigation$", 30, 35),
     "replacement": ("./internal/app", "^TestNativeBrowserInlineReplacementNavigation$", 30, 35),

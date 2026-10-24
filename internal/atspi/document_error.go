@@ -50,9 +50,10 @@ func (adapter *Adapter) document_object_error(object ObjectID, err error) error 
 		tree.mu.RUnlock()
 		adapter.treeInvalidations.Add(uint64(tree.Invalidate(object)))
 		if entry.hasParent {
-			// The parent's cached child list may also predate the removal.
-			// Refresh it to discover any replacement while retaining siblings.
-			tree.MarkChildrenChanged(entry.parent)
+			// Virtualized pages can replace the enclosing post or feed, not
+			// just this target. Refresh every ancestor's child list so capture
+			// reaches the live replacement rather than reusing stale branches.
+			adapter.treeInvalidations.Add(uint64(tree.markAncestorChildrenChanged(entry.parent)))
 		}
 	}
 	clear(adapter.documentLineCache)

@@ -62,9 +62,9 @@ func TestNativeBrowserCatalogCapture(t *testing.T) {
 	if err != nil || strings.TrimSpace(line.Text) != "Movie 599" {
 		t.Fatalf("last catalog heading text = %+v, %v", line, err)
 	}
-	focused, err := tree.Resolve(findNamedReference(t, tree, "Choose language"))
-	if err != nil || !focused.SoundGeometry.ObjectKnown || !focused.SoundGeometry.ReferenceKnown {
-		t.Fatalf("catalog control sound geometry = %+v, %v", focused.SoundGeometry, err)
+	geometry, err := adapter.CaptureDocumentSoundGeometry(ctx, findNamedReference(t, tree, "Choose language"), ObjectReference{})
+	if err != nil || !geometry[0].ObjectKnown || !geometry[0].ReferenceKnown {
+		t.Fatalf("catalog control sound geometry = %+v, %v", geometry[0], err)
 	}
 	if elapsed >= 2*time.Second {
 		t.Fatalf("cold catalog capture exceeded runtime budget: %v", elapsed)

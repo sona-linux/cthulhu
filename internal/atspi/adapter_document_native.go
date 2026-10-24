@@ -241,6 +241,7 @@ func (adapter *Adapter) activateNativeDocumentObject(ctx context.Context, positi
 				return err
 			}
 			if activated != 0 {
+				adapter.treeInvalidations.Add(uint64(tree.markAncestorChildrenChanged(position.ID())))
 				return nil
 			}
 		}

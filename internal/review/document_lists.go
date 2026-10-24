@@ -100,7 +100,7 @@ func (worker *Worker) listDocument(ctx context.Context, cursor *DocumentCursor, 
 	if !list.focus.Valid() {
 		return list, ErrNoCurrent
 	}
-	captureContext, cancel := context.WithTimeout(ctx, worker.captureTimeout)
+	captureContext, cancel := context.WithTimeout(ctx, worker.documentCaptureTimeout)
 	defer cancel()
 	stop := context.AfterFunc(query.ctx, cancel)
 	defer stop()

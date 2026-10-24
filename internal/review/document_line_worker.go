@@ -57,7 +57,7 @@ func (worker *Worker) readDocumentLine(ctx context.Context, tree *atspi.Accessib
 			}
 		}
 	}
-	captureContext, cancel := context.WithTimeout(ctx, worker.captureTimeout)
+	captureContext, cancel := context.WithTimeout(ctx, worker.documentCaptureTimeout)
 	captureStarted := time.Now()
 	tree, err := worker.capturer.CaptureDocumentText(captureContext, focus)
 	result.CaptureDuration = time.Since(captureStarted)

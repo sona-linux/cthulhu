@@ -137,6 +137,7 @@ const (
 	terminalMutationDebounce   = 50 * time.Millisecond
 	objectReviewCaptureTimeout = 2 * time.Second
 	flatReviewCaptureTimeout   = 10 * time.Second
+	documentCaptureTimeout     = 15 * time.Second
 )
 
 var startupMessages = []string{

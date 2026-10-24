@@ -28,6 +28,7 @@ type captureStageTiming struct {
 type captureDiagnostics struct {
 	mutex         sync.Mutex
 	logger        *slog.Logger
+	kind          string
 	started       time.Time
 	stageStarted  time.Time
 	stage         string
@@ -138,7 +139,11 @@ func (trace *captureDiagnostics) finish(err error) {
 	now := time.Now()
 	trace.record_stage(now)
 	trace.finished = true
-	trace.logger.Debug("flat review capture timing", "duration", now.Sub(trace.started), "error", err,
+	message := "flat review capture timing"
+	if trace.kind != "" {
+		message = trace.kind + " capture timing"
+	}
+	trace.logger.Debug(message, "duration", now.Sub(trace.started), "error", err,
 		"last_stage", trace.stage, "stage_duration", now.Sub(trace.stageStarted),
 		"bus", trace.object.BusName, "object_path", trace.object.Path, "role", trace.role,
 		"root_bus", trace.root.BusName, "root_path", trace.root.Path, "root_scope", trace.rootScope,

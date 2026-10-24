@@ -83,3 +83,38 @@ func TestDocumentEmptyTextRefreshesMetadataAndParentWithoutRetiringTargets(t *te
 		t.Fatalf("parent's children did not require refresh: %v", err)
 	}
 }
+
+func TestDocumentMissingDescendantRefreshesAncestorChildOrder(t *testing.T) {
+	adapter := New()
+	adapter.tree, adapter.documentTree, adapter.documentTextTree = testTree(t), testTree(t), testTree(t)
+	object := testID("/grandchild")
+	failure := fmt.Errorf("get document caret: could not be processed as object %s does not exist", object.Path)
+	if err := adapter.document_object_error(object, failure); !errors.Is(err, ErrDeadObject) {
+		t.Fatal(err)
+	}
+	for _, tree := range []*AccessibleTree{adapter.tree, adapter.documentTree, adapter.documentTextTree} {
+		for _, id := range []ObjectID{testID("/second"), testID("/root")} {
+			ref, err := tree.Reference(id)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if _, _, err := tree.FirstChild(ref); !errors.Is(err, ErrIncompleteTree) {
+				t.Fatalf("ancestor %s retained obsolete child order: %v", id.Path, err)
+			}
+		}
+		// Refresh ancestry without declaring unrelated siblings dead or dirty.
+		sibling, err := tree.Reference(testID("/first"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := tree.Resolve(sibling); err != nil {
+			t.Fatal(err)
+		}
+		if _, _, err := tree.FirstChild(sibling); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := tree.Reference(object); !errors.Is(err, ErrObjectNotFound) {
+			t.Fatalf("missing object survived: %v", err)
+		}
+	}
+}
