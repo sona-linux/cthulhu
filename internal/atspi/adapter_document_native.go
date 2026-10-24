@@ -259,6 +259,12 @@ func (adapter *Adapter) ReadDocumentCaret(ctx context.Context, position ObjectRe
 	return result.caret, err
 }
 
+// ReadDocumentCharacters shares the normal GLib request/lifetime checks. The
+// consumer can skip spaces in one block without one provider request per rune.
+func (adapter *Adapter) ReadDocumentCharacters(ctx context.Context, position ObjectReference, offset int) (DocumentCaretText, error) {
+	return adapter.ReadDocumentCaret(ctx, position, offset, DocumentCaretCharacters)
+}
+
 func (adapter *Adapter) readNativeDocumentCaret(ctx context.Context, position ObjectReference, offset int, unit DocumentCaretUnit) (DocumentCaretText, error) {
 	if err := ctx.Err(); err != nil {
 		return DocumentCaretText{}, err
@@ -273,7 +279,7 @@ func (adapter *Adapter) readNativeDocumentCaret(ctx context.Context, position Ob
 	if err != nil {
 		return DocumentCaretText{}, err
 	}
-	if unit == DocumentCaretBrailleLine && snapshot.Role == "password text" {
+	if (unit == DocumentCaretBrailleLine || unit == DocumentCaretCharacters) && snapshot.Role == "password text" {
 		return DocumentCaretText{}, ErrNoDocumentCaret
 	}
 	source := adapter.nativeDocument[position.ID()]
@@ -302,6 +308,19 @@ func (adapter *Adapter) readNativeDocumentCaret(ctx context.Context, position Ob
 		}
 		// A caret after the final character still belongs to the final line.
 		offset = count - 1
+	}
+	if unit == DocumentCaretCharacters {
+		start := max(0, offset/128*128)
+		end := min(count, start+128)
+		content := C.atspi_text_get_text(text, C.gint(start), C.gint(end), &nativeErr)
+		if nativeErr != nil {
+			err := adapter.document_object_error(position.ID(), nativeError("read document characters", nativeErr))
+			C.g_error_free(nativeErr)
+			C.g_free(C.gpointer(content))
+			return DocumentCaretText{}, err
+		}
+		defer C.g_free(C.gpointer(content))
+		return DocumentCaretText{Start: start, End: end, RawText: C.GoString(content), CharacterCount: count}, nil
 	}
 	if unit != DocumentCaretCharacter && unit != DocumentCaretWord {
 		line, err := adapter.readNativeDocumentLine(ctx, position.ID(), snapshot, text, offset, count)

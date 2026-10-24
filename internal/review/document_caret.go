@@ -53,6 +53,10 @@ type DocumentCaretReader interface {
 	ReadDocumentCaret(context.Context, atspi.ObjectReference, int, atspi.DocumentCaretUnit) (atspi.DocumentCaretText, error)
 }
 
+type DocumentCharacterReader interface {
+	ReadDocumentCharacters(context.Context, atspi.ObjectReference, int) (atspi.DocumentCaretText, error)
+}
+
 type DocumentCaretMove struct {
 	Position   DocumentPosition
 	Text       string
@@ -101,11 +105,6 @@ func (cursor *DocumentCursor) MoveCaret(ctx context.Context, reader DocumentCare
 		return DocumentCaretMove{}, err
 	}
 	if command >= TableLeft {
-		// Table coordinates and row/header presentation consume the complete
-		// table, unlike ordinary caret movement's local text path.
-		if err := cursor.tree.ValidateDocumentRange(ctx, doc, 0, len(doc.Nodes)-1); err != nil {
-			return DocumentCaretMove{}, err
-		}
 		movement, err := cursor.moveTable(ctx, doc, place, command)
 		if err == nil && movement.Moved {
 			*saved = next
@@ -116,6 +115,7 @@ func (cursor *DocumentCursor) MoveCaret(ctx context.Context, reader DocumentCare
 	if !doc.SameContent(cursor.caretDocument) {
 		cursor.caretDocument = doc
 		cursor.caretRanges = caretNodeRanges(doc.Nodes)
+		cursor.caretLookup = new_caret_range_lookup(cursor.caretRanges, len(doc.Nodes))
 		cursor.lineOwners = visual_line_owners(doc.Nodes)
 	}
 	indices := cursor.caretRanges
@@ -128,13 +128,16 @@ func (cursor *DocumentCursor) MoveCaret(ctx context.Context, reader DocumentCare
 	var movement DocumentCaretMove
 	navigationReader := &navigationTextReader{DocumentCaretReader: reader, tree: cursor.tree, document: doc, anchor: current}
 	reader = navigationReader
+	if characters, ok := navigationReader.DocumentCaretReader.(DocumentCharacterReader); ok {
+		reader = &navigationCharacterReader{navigationTextReader: navigationReader, source: characters}
+	}
 	switch command {
 	case CaretNextWord, CaretPreviousWord, CaretNextCharacter, CaretPreviousCharacter:
-		movement, err = moveCaretText(ctx, reader, doc, place, indices, current,
+		movement, err = moveCaretText(ctx, reader, doc, place, indices, cursor.caretLookup, current,
 			command == CaretPreviousWord || command == CaretPreviousCharacter,
 			command == CaretNextWord || command == CaretPreviousWord)
 	default:
-		movement, err = move_caret_line(ctx, reader, cursor.tree, doc, place, indices, current, command, cursor.lineOwners)
+		movement, err = move_caret_line(ctx, reader, cursor.tree, doc, place, indices, cursor.caretLookup, current, command, cursor.lineOwners)
 	}
 	if err == nil && movement.Moved {
 		target, found := doc.Index(place.object.ID())

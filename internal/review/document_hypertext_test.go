@@ -6,6 +6,7 @@ package review
 
 import (
 	"context"
+	"errors"
 	"testing"
 	"unicode/utf8"
 
@@ -202,5 +203,78 @@ func TestDocumentCaretHypertextCannotEscapePasswordSubtree(t *testing.T) {
 	doc.Nodes[0].Snapshot.Role = "password text"
 	if ranges := caretNodeRanges(doc.Nodes); len(ranges) != 0 {
 		t.Fatalf("password subtree exposed caret ranges: %+v", ranges)
+	}
+}
+
+// Plain-text changes need not change accessible children or their identities.
+func TestDocumentCaretRefreshesChangedHypertextAncestor(t *testing.T) {
+	for _, command := range []DocumentCaretCommand{CaretNextCharacter, CaretPreviousCharacter, CaretNextWord, CaretPreviousWord, CaretNextLine, CaretPreviousLine, CaretReadLine} {
+		t.Run(command.String(), func(t *testing.T) {
+			reader := caretTextReader{webID("/body"): "\ufffc\ufffc", webID("/one"): "A", webID("/two"): "B"}
+			makeNode := func(path, role string, children ...string) atspi.TreeNode {
+				s := atspi.NewSnapshot(path, "", role, "", "")
+				s.BusName = webID(path).BusName
+				s.CharacterCount = utf8.RuneCountInString(reader[webID(path)])
+				n := atspi.TreeNode{Snapshot: s}
+				for _, child := range children {
+					n.Children = append(n.Children, webID(child))
+				}
+				return n
+			}
+			body := makeNode("/body", "paragraph", "/one", "/two")
+			body.Snapshot.TextChildren = []atspi.TextChild{{Offset: 0, Child: webID("/one")}, {Offset: 1, Child: webID("/two")}}
+			nodes := []atspi.TreeNode{makeNode("/doc", "document web", "/body"), body, makeNode("/one", "link"), makeNode("/two", "link")}
+			tree, err := atspi.NewAccessibleTree(webID("/doc"), nodes)
+			if err != nil {
+				t.Fatal(err)
+			}
+			cursor, _ := NewDocumentCursor(tree)
+			path := "/one"
+			if command == CaretPreviousCharacter || command == CaretPreviousWord || command == CaretPreviousLine {
+				path = "/two"
+			}
+			if _, err = cursor.SyncFocus(context.Background(), webID(path)); err != nil {
+				t.Fatal(err)
+			}
+			reader[webID("/body")] = "\ufffc inserted \ufffc"
+			tree.InvalidateText(webID("/body"))
+			if command == CaretReadLine {
+				cursor.places[0].offset = 1
+			}
+			before := cursor.places[0]
+			move, err := cursor.MoveCaret(context.Background(), reader, command)
+			if !errors.Is(err, atspi.ErrStaleText) {
+				t.Fatalf("skipped parent insertion: move=%+v error=%v", move, err)
+			}
+			if after := cursor.places[0]; after.object != before.object || after.offset != before.offset {
+				t.Fatal("failed move changed position")
+			}
+			// A successful refresh must expose the insertion on the retry,
+			// retaining both embedded link identities and the original position.
+			nodes[1].Snapshot.CharacterCount = utf8.RuneCountInString(reader[webID("/body")])
+			nodes[1].Snapshot.TextChildren = []atspi.TextChild{{Offset: 0, Child: webID("/one")}, {Offset: nodes[1].Snapshot.CharacterCount - 1, Child: webID("/two")}}
+			if err := tree.Replace(webID("/doc"), nodes); err != nil {
+				t.Fatal(err)
+			}
+			move, err = cursor.MoveCaret(context.Background(), reader, command)
+			if err != nil || !move.Moved || move.Position.Object.ID() != webID("/body") {
+				t.Fatalf("refreshed move skipped insertion: %+v error=%v", move, err)
+			}
+		})
+	}
+}
+
+func TestDocumentCaretLocalMoveSurvivesHypertextInsertion(t *testing.T) {
+	cursor, reader := hypertextCursor(t)
+	if _, err := cursor.SyncFocus(context.Background(), webID("/link")); err != nil {
+		t.Fatal(err)
+	}
+	cursor.tree.InvalidateText(webID("/body"))
+	move, err := cursor.MoveCaret(context.Background(), reader, CaretNextCharacter)
+	if err != nil || move.Text != "e" {
+		t.Fatalf("local character: %+v %v", move, err)
+	}
+	if _, err = cursor.MoveCaret(context.Background(), reader, CaretNextLine); !errors.Is(err, atspi.ErrStaleText) {
+		t.Fatalf("crossing changed hypertext: %v", err)
 	}
 }

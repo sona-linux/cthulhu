@@ -143,6 +143,13 @@ func (tree *AccessibleTree) validate_document_path_locked(ctx context.Context, d
 			if requireOrder && entry.childrenInvalid {
 				return ErrIncompleteTree
 			}
+			// Hypertext ranges interleave parent-owned text with embedded
+			// children. An insertion can change those ranges without changing
+			// the accessible child list. Refresh before crossing objects, while
+			// allowing movement within an unchanged child to remain local.
+			if requireOrder && entry.textInvalid && len(entry.snapshot.TextChildren) != 0 {
+				return ErrStaleText
+			}
 			if err := tree.validate_document_row_locked(document, entry.snapshot.ID()); err != nil {
 				return err
 			}

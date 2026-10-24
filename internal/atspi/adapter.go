@@ -112,11 +112,12 @@ var eventTypes = []string{
 
 type Adapter struct {
 	captureLogger        atomic.Pointer[slog.Logger]
-	libreOfficeHeaders   libreOfficeHeaderStore // copied choices shared with the event loop
-	applicationProcesses map[string]string      // GLib owner; bounded provider identity cache
-	webNotificationRoots map[ObjectID]bool      // copied identities only; no native references
-	foregroundReader     *xorg.ForegroundReader // GLib thread only
-	foregroundProcesses  map[int]bool           // GLib thread; provider PID matches for current client
+	libreOfficeHeaders   libreOfficeHeaderStore  // copied choices shared with the event loop
+	applicationProcesses map[string]string       // GLib owner; bounded provider identity cache
+	webNotificationRoots map[ObjectID]bool       // copied identities only; no native references
+	deferredLiveRegions  deferredLiveRegionStore // GLib owner; copied identities only
+	foregroundReader     *xorg.ForegroundReader  // GLib thread only
+	foregroundProcesses  map[int]bool            // GLib thread; provider PID matches for current client
 	foreground           atomic.Pointer[ForegroundState]
 	echoFocus            atomic.Pointer[echoFocus]
 	eventListener        *C.AtspiEventListener // GLib owner; released with subscriptions.

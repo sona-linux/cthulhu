@@ -12,10 +12,13 @@ const (
 	DocumentCaretLineRemainder
 	// DocumentCaretBrailleLine preserves native spacing for display offsets.
 	DocumentCaretBrailleLine
+	// DocumentCaretCharacters returns a bounded block of raw characters for
+	// whitespace traversal. It does not normalize spaces or query line geometry.
+	DocumentCaretCharacters
 )
 
 func (unit DocumentCaretUnit) Valid() bool {
-	return unit >= DocumentCaretCharacter && unit <= DocumentCaretBrailleLine
+	return unit >= DocumentCaretCharacter && unit <= DocumentCaretCharacters
 }
 
 type DocumentCaretText struct {

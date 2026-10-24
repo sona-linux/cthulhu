@@ -58,6 +58,66 @@ gchar *cthulhu_live_attribute(AtspiAccessible *source, const gchar *key) {
     return value;
 }
 
+cthulhu_live_properties cthulhu_capture_live_properties(AtspiAccessible *source) {
+    cthulhu_live_properties properties = {0};
+    GError *error = NULL;
+    GHashTable *attributes = atspi_accessible_get_attributes(source, &error);
+    if (error != NULL) g_clear_error(&error);
+    if (attributes == NULL) return properties;
+    properties.politeness = g_strdup(g_hash_table_lookup(attributes, "container-live"));
+    properties.atomic = g_strcmp0(g_hash_table_lookup(attributes, "container-atomic"), "true") == 0;
+    properties.busy = g_strcmp0(g_hash_table_lookup(attributes, "container-busy"), "true") == 0;
+    g_hash_table_unref(attributes);
+    return properties;
+}
+
+// container-atomic is inherited. Chromium also publishes atomic=false on
+// ordinary descendants, so only atomic=true identifies an enclosing region.
+// The caller first checks the source's effective container-atomic attribute.
+gchar *cthulhu_atomic_live_content(AtspiAccessible *source) {
+    AtspiAccessible *current = g_object_ref(source);
+    for (guint depth = 0; current != NULL && depth < 64; depth++) {
+        gchar *atomic = cthulhu_live_attribute(current, "atomic");
+        gboolean boundary = g_strcmp0(atomic, "true") == 0;
+        g_free(atomic);
+        AtspiRole role = atspi_accessible_get_role(current, NULL);
+        if (boundary) {
+            gchar *content = cthulhu_live_content(current);
+            g_object_unref(current);
+            return content;
+        }
+        if (role == ATSPI_ROLE_DOCUMENT_WEB || role == ATSPI_ROLE_DOCUMENT_FRAME) {
+            g_object_unref(current);
+            return cthulhu_live_content(source);
+        }
+        AtspiAccessible *parent = atspi_accessible_get_parent(current, NULL);
+        g_object_unref(current);
+        current = parent;
+    }
+    if (current != NULL) g_object_unref(current);
+    return NULL;
+}
+
+AtspiAccessible *cthulhu_busy_live_container(AtspiAccessible *source) {
+    AtspiAccessible *current = g_object_ref(source);
+    for (guint depth = 0; current != NULL && depth < 64; depth++) {
+        AtspiStateSet *states = atspi_accessible_get_state_set(current);
+        gboolean busy = states != NULL && atspi_state_set_contains(states, ATSPI_STATE_BUSY);
+        if (states != NULL) g_object_unref(states);
+        if (busy) return current;
+        AtspiRole role = atspi_accessible_get_role(current, NULL);
+        if (role == ATSPI_ROLE_DOCUMENT_WEB || role == ATSPI_ROLE_DOCUMENT_FRAME) {
+            g_object_unref(current);
+            return NULL;
+        }
+        AtspiAccessible *parent = atspi_accessible_get_parent(current, NULL);
+        g_object_unref(current);
+        current = parent;
+    }
+    if (current != NULL) g_object_unref(current);
+    return NULL;
+}
+
 AtspiAccessible *cthulhu_event_active_descendant(AtspiEvent *event) {
     if (!G_IS_VALUE(&event->any_data) || !G_VALUE_HOLDS_OBJECT(&event->any_data)) {
         return NULL;

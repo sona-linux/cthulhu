@@ -85,6 +85,7 @@ type DocumentCursor struct {
 	active        atspi.ObjectReference
 	caretDocument atspi.DocumentSnapshot
 	caretRanges   []caretRange
+	caretLookup   *caretRangeLookup
 	lineOwners    map[int]atspi.ObjectID
 }
 

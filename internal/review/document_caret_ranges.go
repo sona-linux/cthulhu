@@ -90,24 +90,50 @@ func caretNodeRanges(nodes []atspi.DocumentNode) []caretRange {
 	return result
 }
 
-func caretRangePosition(ranges []caretRange, current, offset int) (int, bool) {
+// Object-local range positions also handle a hypertext parent occurring on
+// both sides of an embedded child. after preserves provider traversal order,
+// which is not monotonically increasing in document node index.
+type caretRangeLookup struct {
+	objects [][]int
+	after   []int
+}
+
+func new_caret_range_lookup(ranges []caretRange, nodeCount int) *caretRangeLookup {
+	lookup := &caretRangeLookup{objects: make([][]int, nodeCount), after: make([]int, nodeCount)}
 	for position, item := range ranges {
-		if item.index == current && offset >= item.start && offset <= max(item.start, item.end-1) {
+		lookup.objects[item.index] = append(lookup.objects[item.index], position)
+	}
+	following := len(ranges)
+	for index := nodeCount - 1; index >= 0; index-- {
+		lookup.after[index] = following
+		if positions := lookup.objects[index]; len(positions) > 0 {
+			following = min(following, positions[0])
+		}
+	}
+	return lookup
+}
+
+func (lookup *caretRangeLookup) containing(ranges []caretRange, current, offset int) int {
+	for _, position := range lookup.objects[current] {
+		item := ranges[position]
+		if offset >= item.start && offset < max(item.start+1, item.end) {
+			return position
+		}
+	}
+	return -1
+}
+
+func (lookup *caretRangeLookup) position(ranges []caretRange, current, offset int) (int, bool) {
+	if position := lookup.containing(ranges, current, offset); position >= 0 {
+		return position, true
+	}
+	// Word and Read All cursors may be just after the final character.
+	for _, position := range lookup.objects[current] {
+		if offset == ranges[position].end {
 			return position, true
 		}
 	}
-	// Word and read-all cursors may be just after the final character.
-	for position, item := range ranges {
-		if item.index == current && offset == item.end {
-			return position, true
-		}
-	}
-	for position, item := range ranges {
-		if item.index > current {
-			return position, false
-		}
-	}
-	return len(ranges), false
+	return lookup.after[current], false
 }
 
 func readCaretRange(ctx context.Context, reader DocumentCaretReader, doc atspi.DocumentSnapshot, item caretRange, offset int, unit atspi.DocumentCaretUnit) (atspi.DocumentCaretText, error) {

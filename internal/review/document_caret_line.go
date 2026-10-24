@@ -15,12 +15,12 @@ import (
 
 // move_caret_line handles line and document boundaries under the cursor lock
 // held by MoveCaret. Text-unit movement has its separate traversal helper.
-func move_caret_object_line(ctx context.Context, reader DocumentCaretReader, doc atspi.DocumentSnapshot, place *documentPlace, indices []caretRange, current int, command DocumentCaretCommand) (DocumentCaretMove, error) {
+func move_caret_object_line(ctx context.Context, reader DocumentCaretReader, doc atspi.DocumentSnapshot, place *documentPlace, indices []caretRange, lookup *caretRangeLookup, current int, command DocumentCaretCommand) (DocumentCaretMove, error) {
 	unit := atspi.DocumentCaretLine
 	if command == CaretReadLine {
 		unit = atspi.DocumentCaretLineRemainder
 	}
-	position, same := caretRangePosition(indices, current, place.offset)
+	position, same := lookup.position(indices, current, place.offset)
 	backwards := command == CaretPreviousLine || command == CaretDocumentEnd
 	if command == CaretDocumentStart {
 		position = 0

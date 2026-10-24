@@ -16,42 +16,35 @@ import (
 // The virtual coordinate survives a spanning cell so reversing direction keeps
 // the user's column/row. Nested tables have independent coordinate spaces.
 func (cursor *DocumentCursor) moveTable(ctx context.Context, doc atspi.DocumentSnapshot, place *documentPlace, command DocumentCaretCommand) (DocumentCaretMove, error) {
-	nodes := make(map[atspi.ObjectID]atspi.DocumentNode, len(doc.Nodes))
-	parents := make(map[atspi.ObjectID]atspi.ObjectID, len(doc.Nodes))
-	for _, node := range doc.Nodes {
-		nodes[node.Reference.ID()] = node
-		for _, child := range node.Children {
-			parents[child] = node.Reference.ID()
-		}
-	}
-	nearestTable := func(id atspi.ObjectID) atspi.ObjectID {
-		for depth := 0; id.Valid() && depth < 128; depth++ {
-			if nodes[id].Snapshot.Role == "table" || nodes[id].Snapshot.Role == "tree table" {
-				return id
-			}
-			id = parents[id]
-		}
-		return atspi.ObjectID{}
-	}
-	table := nearestTable(place.object.ID())
+	tableIndex, found := document_table_index(doc, place.object.ID())
 	message := func(text string) (DocumentCaretMove, error) {
 		return DocumentCaretMove{Position: documentPosition(doc, *place), Text: text}, nil
 	}
-	if !table.Valid() {
+	if !found {
 		return message("Not in a table.")
 	}
+	table := doc.Nodes[tableIndex]
+	tableEnd := doc.SubtreeEnd(tableIndex)
+	if err := cursor.tree.ValidateDocumentRange(ctx, doc, tableIndex, tableEnd); err != nil {
+		return DocumentCaretMove{}, err
+	}
 	var current atspi.DocumentNode
-	for id, depth := place.object.ID(), 0; id.Valid() && id != table && depth < 128; id, depth = parents[id], depth+1 {
-		role := nodes[id].Snapshot.Role
-		if (role == "table cell" || role == "row header" || role == "column header") && !nodes[id].Snapshot.TablePositionKnown {
-			return message("Table coordinates unavailable.")
-		}
-		if nodes[id].Snapshot.TablePositionKnown {
-			current = nodes[id]
+	for id, depth := place.object.ID(), 0; id.Valid() && id != table.Reference.ID() && depth < 128; depth++ {
+		node, ok := doc.Node(id)
+		if !ok {
 			break
 		}
+		role := node.Snapshot.Role
+		if (role == "table cell" || role == "row header" || role == "column header") && !node.Snapshot.TablePositionKnown {
+			return message("Table coordinates unavailable.")
+		}
+		if node.Snapshot.TablePositionKnown {
+			current = node
+			break
+		}
+		id = node.Parent
 	}
-	rows, columns := nodes[table].Snapshot.TableRowCount, nodes[table].Snapshot.TableColumnCount
+	rows, columns := table.Snapshot.TableRowCount, table.Snapshot.TableColumnCount
 	if rows <= 0 || columns <= 0 {
 		return message("Table coordinates unavailable.")
 	}
@@ -82,8 +75,13 @@ func (cursor *DocumentCursor) moveTable(ctx context.Context, doc atspi.DocumentS
 		row, col = 0, 0
 	}
 	cells := make([]atspi.DocumentNode, 0)
-	for _, node := range doc.Nodes {
-		if node.Snapshot.TablePositionKnown && !node.Hidden && nearestTable(node.Reference.ID()) == table {
+	for index := tableIndex + 1; index <= tableEnd; index++ {
+		node := doc.Nodes[index]
+		if node.Snapshot.Role == "table" || node.Snapshot.Role == "tree table" {
+			index = doc.SubtreeEnd(index)
+			continue
+		}
+		if node.Snapshot.TablePositionKnown && !node.Hidden {
 			cells = append(cells, node)
 		}
 	}
@@ -110,6 +108,9 @@ func (cursor *DocumentCursor) moveTable(ctx context.Context, doc atspi.DocumentS
 				target = node
 				break
 			}
+		}
+		if !target.Reference.Valid() && (dr != 0 || dc != 0) {
+			target, row, col = next_available_table_cell(cells, current, row, col, dr, dc)
 		}
 		if !target.Reference.Valid() {
 			return message("Table cell unavailable.")
@@ -164,4 +165,79 @@ func (cursor *DocumentCursor) moveTable(ctx context.Context, doc atspi.DocumentS
 			TableRowHeader: rowHeader, TableColumnHeader: columnHeader, Moved: true}, nil
 	}
 	return message("Table cell unavailable.")
+}
+
+// Use the immutable document index and avoid rebuilding whole-page parent maps.
+func document_table_index(doc atspi.DocumentSnapshot, id atspi.ObjectID) (int, bool) {
+	for depth := 0; id.Valid() && depth < 128; depth++ {
+		index, ok := doc.Index(id)
+		if !ok {
+			break
+		}
+		node := doc.Nodes[index]
+		if node.Snapshot.Role == "table" || node.Snapshot.Role == "tree table" {
+			return index, true
+		}
+		id = node.Parent
+	}
+	return 0, false
+}
+
+// Search captured cells rather than iterating potentially enormous sparse
+// dimensions. Horizontal neighbors can occupy a lower row of a spanning cell.
+func next_available_table_cell(cells []atspi.DocumentNode, current atspi.DocumentNode, row, col, dr, dc int) (atspi.DocumentNode, int, int) {
+	var target atspi.DocumentNode
+	bestRow, bestCol := row, col
+	for _, node := range cells {
+		if node.Reference == current.Reference {
+			continue
+		}
+		s := node.Snapshot
+		rowEnd, colEnd := s.TableRowIndex+max(1, s.TableRowSpan)-1, s.TableColumnIndex+max(1, s.TableColumnSpan)-1
+		candidateRow, candidateCol := row, col
+		if dr != 0 {
+			if col < s.TableColumnIndex || col > colEnd {
+				continue
+			}
+			if dr > 0 {
+				candidateRow = max(row, s.TableRowIndex)
+				if candidateRow > rowEnd {
+					continue
+				}
+			} else {
+				candidateRow = min(row, rowEnd)
+				if candidateRow < s.TableRowIndex {
+					continue
+				}
+			}
+			if target.Reference.Valid() && (dr > 0 && candidateRow >= bestRow || dr < 0 && candidateRow <= bestRow) {
+				continue
+			}
+		} else {
+			lastRow := row
+			if current.Reference.Valid() {
+				lastRow = max(row, current.Snapshot.TableRowIndex+max(1, current.Snapshot.TableRowSpan)-1)
+			}
+			candidateRow = max(row, s.TableRowIndex)
+			if candidateRow > rowEnd || candidateRow > lastRow {
+				continue
+			}
+			if dc > 0 {
+				candidateCol = max(col, s.TableColumnIndex)
+				if candidateCol > colEnd {
+					continue
+				}
+			} else {
+				candidateCol = min(col, colEnd)
+				if candidateCol < s.TableColumnIndex {
+					continue
+				}
+			}
+			if target.Reference.Valid() && (candidateRow > bestRow || candidateRow == bestRow && (dc > 0 && candidateCol >= bestCol || dc < 0 && candidateCol <= bestCol)) {
+				continue
+			}
+		}
+		target, bestRow, bestCol = node, candidateRow, candidateCol
+	}
+	return target, bestRow, bestCol
 }

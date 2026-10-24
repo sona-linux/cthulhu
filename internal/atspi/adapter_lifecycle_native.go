@@ -86,6 +86,7 @@ func (adapter *Adapter) Start(ctx context.Context) error {
 		adapter.documentWindows = nil
 		adapter.documentWindowIDs = nil
 		adapter.clearNativeDocument()
+		adapter.deferredLiveRegions = nil
 		adapter.clearNativeReview()
 		adapter.clearMouseApplication()
 	}()

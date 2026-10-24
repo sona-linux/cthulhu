@@ -43,6 +43,7 @@ func (adapter *Adapter) applySecureReset() {
 	if !adapter.secureReset.Swap(false) {
 		return
 	}
+	adapter.deferredLiveRegions = nil
 	adapter.invalidateTree()
 	adapter.treeMutex.Lock()
 	adapter.tree, adapter.documentTree, adapter.documentTextTree = nil, nil, nil

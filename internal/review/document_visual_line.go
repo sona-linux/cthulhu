@@ -48,19 +48,16 @@ func (reader *visualLineReader) ReadDocumentCaret(ctx context.Context, object at
 	return text, err
 }
 
-func move_caret_line(ctx context.Context, source DocumentCaretReader, tree *atspi.AccessibleTree, doc atspi.DocumentSnapshot, place *documentPlace, indices []caretRange, current int, command DocumentCaretCommand, owners map[int]atspi.ObjectID) (DocumentCaretMove, error) {
+func move_caret_line(ctx context.Context, source DocumentCaretReader, tree *atspi.AccessibleTree, doc atspi.DocumentSnapshot, place *documentPlace, indices []caretRange, lookup *caretRangeLookup, current int, command DocumentCaretCommand, owners map[int]atspi.ObjectID) (DocumentCaretMove, error) {
 	reader := &visualLineReader{DocumentCaretReader: source, cache: make(map[visualLineKey]atspi.DocumentCaretText)}
 	next := *place
 	// Move beyond the entire current line, even when character/word movement
 	// left the cursor in a middle fragment or structural navigation chose its
 	// heading container. The object-local mover still handles empty controls.
 	if command == CaretNextLine || command == CaretPreviousLine {
-		position := -1
-		for i, index := range indices {
-			if index.index == current && place.offset >= index.start && place.offset < max(index.start+1, index.end) || place.origin == StructuralNavigation && index.index > current {
-				position = i
-				break
-			}
+		position := lookup.containing(indices, current, place.offset)
+		if place.origin == StructuralNavigation && lookup.after[current] < len(indices) && (position < 0 || lookup.after[current] < position) {
+			position = lookup.after[current]
 		}
 		if position >= 0 {
 			parts, err := collect_visual_line(ctx, reader, doc, indices, owners, position, place.offset, true)
@@ -77,20 +74,15 @@ func move_caret_line(ctx context.Context, source DocumentCaretReader, tree *atsp
 			}
 		}
 	}
-	movement, err := move_caret_object_line(ctx, reader, doc, &next, indices, current, command)
+	movement, err := move_caret_object_line(ctx, reader, doc, &next, indices, lookup, current, command)
 	if err != nil || !movement.Moved {
 		if err == nil {
 			movement.Position = documentPosition(doc, *place)
 		}
 		return movement, err
 	}
-	position := -1
-	for i, index := range indices {
-		if doc.Nodes[index.index].Reference == next.object && next.offset >= index.start && next.offset < max(index.start+1, index.end) {
-			position = i
-			break
-		}
-	}
+	nextIndex, _ := doc.Index(next.object.ID())
+	position := lookup.containing(indices, nextIndex, next.offset)
 	if position >= 0 {
 		parts, err := collect_visual_line(ctx, reader, doc, indices, owners, position, next.offset, command != CaretReadLine)
 		if err != nil {

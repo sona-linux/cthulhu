@@ -102,6 +102,8 @@ gchar *cthulhu_radio_group_name(AtspiAccessible *source);
 void cthulhu_capture_set_position(AtspiAccessible *source, GHashTable *attributes, cthulhu_snapshot *snapshot);
 gboolean cthulhu_has_set_position(const gchar *role);
 gchar *cthulhu_live_content(AtspiAccessible *source);
+gchar *cthulhu_atomic_live_content(AtspiAccessible *source);
+AtspiAccessible *cthulhu_busy_live_container(AtspiAccessible *source);
 gchar *cthulhu_capture_caret_unit(AtspiAccessible *source, AtspiTextGranularity unit);
 AtspiTextRange *cthulhu_text_get_string_at_offset(AtspiText *text, gint offset,
                                                 AtspiTextGranularity unit, GError **error);
@@ -111,6 +113,12 @@ gint cthulhu_event_detail1(AtspiEvent *event);
 gchar *cthulhu_document_uri(AtspiAccessible *source);
 gchar *cthulhu_event_payload(AtspiEvent *event);
 gchar *cthulhu_live_attribute(AtspiAccessible *source, const gchar *key);
+typedef struct {
+    gchar *politeness;
+    gboolean atomic;
+    gboolean busy;
+} cthulhu_live_properties;
+cthulhu_live_properties cthulhu_capture_live_properties(AtspiAccessible *source);
 AtspiAccessible *cthulhu_event_active_descendant(AtspiEvent *event);
 AtspiAccessible *cthulhu_selected_child(AtspiAccessible *source);
 AtspiAccessible *cthulhu_table_selected_child(AtspiAccessible *source);

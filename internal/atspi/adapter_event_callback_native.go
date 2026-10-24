@@ -105,7 +105,7 @@ func selectNativeEventTarget(event *C.AtspiEvent, eventType string) (*C.AtspiAcc
 
 // captureNativeEventSnapshot enriches the target without changing event ownership.
 // It runs on the GLib owner and retains no native references.
-func (adapter *Adapter) captureNativeEventSnapshot(event *C.AtspiEvent, target *C.AtspiAccessible, eventType string, originID ObjectID) (Snapshot, ObjectID) {
+func (adapter *Adapter) captureNativeEventSnapshot(event *C.AtspiEvent, target *C.AtspiAccessible, eventType string, originID ObjectID, live nativeLiveProperties) (Snapshot, ObjectID) {
 	// Document focus/load presentation needs only the title. Real caret
 	// events still capture text, including carets hosted on document roots.
 	captureCaret := !isDocumentLifecycleEvent(eventType) && eventType != BusyStateEvent
@@ -131,20 +131,12 @@ func (adapter *Adapter) captureNativeEventSnapshot(event *C.AtspiEvent, target *
 			isFirefoxChromeAutocomplete(snapshot, C.cthulhu_in_active_document(target) != 0)
 	}
 	if eventType == TextInsertedEvent || eventType == ChildrenAddedEvent {
-		key := C.CString("container-live")
-		live := C.cthulhu_live_attribute(event.source, key)
-		C.free(unsafe.Pointer(key))
-		snapshot.LivePoliteness = sanitizeSnapshotField(C.GoString(live))
-		snapshot.LiveRegion = snapshot.LivePoliteness != "" && C.cthulhu_in_active_document(event.source) != 0
-		C.g_free(C.gpointer(live))
+		snapshot.LivePoliteness = live.politeness
+		snapshot.LiveRegion = live.politeness != "" && C.cthulhu_in_active_document(event.source) != 0
 		if snapshot.LiveRegion {
-			key = C.CString("container-atomic")
-			atomic := C.cthulhu_live_attribute(event.source, key)
-			C.free(unsafe.Pointer(key))
-			snapshot.LiveAtomic = C.GoString(atomic) == "true"
-			C.g_free(C.gpointer(atomic))
+			snapshot.LiveAtomic = live.atomic
 			if eventType == TextInsertedEvent && snapshot.LiveAtomic {
-				text := C.cthulhu_live_content(event.source)
+				text := C.cthulhu_atomic_live_content(event.source)
 				snapshot.Text = sanitizeSnapshotField(C.GoString(text))
 				C.g_free(C.gpointer(text))
 			}
@@ -153,7 +145,7 @@ func (adapter *Adapter) captureNativeEventSnapshot(event *C.AtspiEvent, target *
 					text := C.cthulhu_live_content(child)
 					if snapshot.LiveAtomic {
 						C.g_free(C.gpointer(text))
-						text = C.cthulhu_live_content(event.source)
+						text = C.cthulhu_atomic_live_content(event.source)
 					}
 					snapshot.Text = sanitizeSnapshotField(C.GoString(text))
 					C.g_free(C.gpointer(text))
@@ -336,6 +328,7 @@ func (adapter *Adapter) enrichNativeWindowEvent(event *C.AtspiEvent, target *C.A
 			eventType == SelectionChangedEvent && snapshot.Selected && strings.EqualFold(snapshot.ToolkitName, "Gecko")) {
 			adapter.selectedTabWindow = focusEvent.Window
 			adapter.activeDocument = ObjectID{}
+			adapter.deferredLiveRegions = nil
 		}
 		if IsWebDocumentRole(snapshot.Role) &&
 			(eventType == WindowActivatedEvent || eventType == FocusEvent || eventType == FocusedStateEvent && focusEvent.Detail1 != 0 || eventType == DocumentLoadCompleteEvent) {
@@ -430,6 +423,10 @@ func cthulhuAtspiEventCallback(event *C.AtspiEvent, userData unsafe.Pointer) {
 
 	adapter.applySecureReset()
 	adapter.refreshForeground()
+	if isDocumentLifecycleEvent(eventType) || eventType == DefunctStateEvent && C.cthulhu_event_detail1(event) != 0 {
+		adapter.deferredLiveRegions.take(originID)
+		adapter.deferredLiveRegions.forget_document(originID)
+	}
 	if eventType == DefunctStateEvent && C.cthulhu_event_detail1(event) != 0 {
 		adapter.forgetDocumentWindow(originID)
 	} else if eventType == WindowDestroyedEvent {
@@ -449,7 +446,7 @@ func cthulhuAtspiEventCallback(event *C.AtspiEvent, userData unsafe.Pointer) {
 	// notification script needs their semantics before that early return,
 	// including when the provider is outside foreground ownership.
 	webNotification := adapter.webNotification(event)
-	if invalidated && webNotification == nil && (eventType != DefunctStateEvent || !adapter.nativeFocusIs(originID)) {
+	if invalidated && webNotification == nil && eventType != ChildrenAddedEvent && (eventType != DefunctStateEvent || !adapter.nativeFocusIs(originID)) {
 		return
 	}
 	if !shouldSpeakEvent(eventType, int(C.cthulhu_event_detail1(event))) {
@@ -458,6 +455,20 @@ func cthulhuAtspiEventCallback(event *C.AtspiEvent, userData unsafe.Pointer) {
 	if adapter.filterNativeBackgroundEvent(event, eventType, originID, webNotification != nil) {
 		adapter.backgroundEventsFiltered.Add(1)
 		return
+	}
+	var live nativeLiveProperties
+	if eventType == TextInsertedEvent || eventType == ChildrenAddedEvent || eventType == BusyStateEvent {
+		live = capture_live_properties(event.source)
+	}
+	if invalidated && webNotification == nil && eventType == ChildrenAddedEvent && (live.politeness == "" || live.politeness == "off") {
+		return
+	}
+	deferLive, completeLive := adapter.prepare_live_region(event, eventType, originID, live)
+	if deferLive {
+		return
+	}
+	if completeLive {
+		eventType = TextInsertedEvent
 	}
 	if (isDocumentLifecycleEvent(eventType) || eventType == BusyStateEvent) && C.cthulhu_active_document(event.source) == 0 {
 		return
@@ -489,7 +500,14 @@ func cthulhuAtspiEventCallback(event *C.AtspiEvent, userData unsafe.Pointer) {
 		C.atspi_accessible_clear_cache_single(event.source)
 	}
 	payload := C.cthulhu_event_payload(event)
-	snapshot, popupFor := adapter.captureNativeEventSnapshot(event, target, eventType, originID)
+	snapshot, popupFor := adapter.captureNativeEventSnapshot(event, target, eventType, originID, live)
+	if completeLive {
+		text := C.cthulhu_live_content(event.source)
+		snapshot.Text = sanitizeSnapshotField(C.GoString(text))
+		snapshot.LiveAtomic = true
+		C.g_free(C.gpointer(payload))
+		payload = text
+	}
 	// Shared Qt actions can report focus through their original, hidden menu
 	// even while another menu emits focus-gained for that very accessible.
 	// The explicit event establishes focus; the queried state may disagree.

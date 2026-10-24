@@ -17,12 +17,12 @@ import (
 // Python caret_navigation starts a word move at the adjacent non-space
 // character, rather than the next/previous word boundary. In particular,
 // reversing at the end of a word must read that word, not skip over it.
-func moveCaretText(ctx context.Context, reader DocumentCaretReader, doc atspi.DocumentSnapshot, place *documentPlace, indices []caretRange, current int, backwards, byWord bool) (DocumentCaretMove, error) {
+func moveCaretText(ctx context.Context, reader DocumentCaretReader, doc atspi.DocumentSnapshot, place *documentPlace, indices []caretRange, lookup *caretRangeLookup, current int, backwards, byWord bool) (DocumentCaretMove, error) {
 	step := 1
 	if backwards {
 		step = -1
 	}
-	position, same := caretRangePosition(indices, current, place.offset)
+	position, same := lookup.position(indices, current, place.offset)
 	offset := 0
 	if same {
 		offset = place.offset + step
@@ -62,6 +62,16 @@ func moveCaretText(ctx context.Context, reader DocumentCaretReader, doc atspi.Do
 			if err == nil && character.End > character.Start {
 				value, _ := utf8.DecodeRuneInString(character.Text)
 				if character.Text == "" || byWord && unicode.IsSpace(value) || value == '\ufffc' || value == '\ufeff' {
+					if blocks, ok := reader.(DocumentCharacterReader); byWord && unicode.IsSpace(value) && ok && named_link_label(node.Snapshot) == "" {
+						nextOffset, err := skip_word_spaces(ctx, blocks, node.Reference, indices[position], offset, step)
+						if err != nil {
+							return DocumentCaretMove{}, err
+						}
+						if nextOffset != offset {
+							offset = nextOffset
+							continue
+						}
+					}
 					offset += step
 					continue
 				}
@@ -108,4 +118,22 @@ func moveCaretText(ctx context.Context, reader DocumentCaretReader, doc atspi.Do
 		}
 	}
 	return DocumentCaretMove{Position: documentPosition(doc, *place)}, nil
+}
+
+// Keep native Unicode offsets and stop at embedded-object range boundaries.
+// A broken optional block cannot advance the cursor; ordinary unit reads then
+// retain their existing provider-error handling.
+func skip_word_spaces(ctx context.Context, reader DocumentCharacterReader, object atspi.ObjectReference, item caretRange, offset, step int) (int, error) {
+	block, err := reader.ReadDocumentCharacters(ctx, object, offset)
+	if err != nil {
+		return offset, err
+	}
+	runes := []rune(block.RawText)
+	if block.Start < 0 || block.Start > offset || block.End <= offset || block.End > block.CharacterCount || len(runes) != block.End-block.Start {
+		return offset, nil
+	}
+	for offset >= item.start && offset < item.end && offset >= block.Start && offset < block.End && unicode.IsSpace(runes[offset-block.Start]) {
+		offset += step
+	}
+	return offset, nil
 }

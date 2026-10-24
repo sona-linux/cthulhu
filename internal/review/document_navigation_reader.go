@@ -44,3 +44,21 @@ func (reader *navigationTextReader) did_read(object atspi.ObjectReference) bool 
 	}
 	return false
 }
+
+// Character blocks belong to one word command and never survive an event or
+// recapture. Native spelling and actual word boundaries still use normal reads.
+type navigationCharacterReader struct {
+	*navigationTextReader
+	source DocumentCharacterReader
+}
+
+func (reader *navigationCharacterReader) ReadDocumentCharacters(ctx context.Context, object atspi.ObjectReference, offset int) (atspi.DocumentCaretText, error) {
+	index, found := reader.document.Index(object.ID())
+	if !found || reader.document.Nodes[index].Reference != object {
+		return atspi.DocumentCaretText{}, atspi.ErrStaleObject
+	}
+	if err := reader.tree.ValidateDocumentRange(ctx, reader.document, reader.anchor, index); err != nil {
+		return atspi.DocumentCaretText{}, err
+	}
+	return reader.source.ReadDocumentCharacters(ctx, object, offset)
+}

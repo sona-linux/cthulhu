@@ -6,6 +6,7 @@ package review
 
 import (
 	"context"
+	"errors"
 	"strings"
 	"testing"
 
@@ -124,5 +125,55 @@ func TestTableNavigationRowSpanAndNestedTable(t *testing.T) {
 	got, err := cursor.MoveCaret(context.Background(), caretTextReader{}, TableRight)
 	if err != nil || got.Moved || got.Text != "End of row." {
 		t.Fatalf("nested table escaped: %+v %v", got, err)
+	}
+}
+
+func TestTableNavigationSkipsHolesAndKeepsLocalDependencies(t *testing.T) {
+	makeNode := func(path, role string, children ...string) atspi.TreeNode {
+		s := atspi.NewSnapshot(path, path, role, "", "")
+		s.BusName = webID(path).BusName
+		n := atspi.TreeNode{Snapshot: s}
+		for _, child := range children {
+			n.Children = append(n.Children, webID(child))
+		}
+		return n
+	}
+	nodes := []atspi.TreeNode{makeNode("/doc", "document web", "/table", "/ticker"), makeNode("/table", "table", "/a", "/b", "/c"), makeNode("/ticker", "static")}
+	nodes[1].Snapshot.TableRowCount, nodes[1].Snapshot.TableColumnCount = 1000000, 3
+	for _, cell := range []struct {
+		path           string
+		row, col, span int
+	}{{"/a", 0, 0, 1000000}, {"/b", 1, 1, 1}, {"/c", 999999, 1, 1}} {
+		n := makeNode(cell.path, "table cell")
+		n.Snapshot.TablePositionKnown = true
+		n.Snapshot.TableRowIndex, n.Snapshot.TableColumnIndex, n.Snapshot.TableRowSpan = cell.row, cell.col, cell.span
+		nodes = append(nodes, n)
+	}
+	tree, err := atspi.NewAccessibleTree(webID("/doc"), nodes)
+	if err != nil {
+		t.Fatal(err)
+	}
+	cursor, _ := NewDocumentCursor(tree)
+	if _, err = cursor.SyncFocus(context.Background(), webID("/a")); err != nil {
+		t.Fatal(err)
+	}
+	tree.InvalidateText(webID("/ticker"))
+	for _, step := range []struct {
+		command DocumentCaretCommand
+		path    string
+	}{{TableRight, "/b"}, {TableDown, "/c"}, {TableUp, "/b"}, {TableLeft, "/a"}, {TableRight, "/b"}} {
+		move, err := cursor.MoveCaret(context.Background(), caretTextReader{}, step.command)
+		if err != nil || !move.Moved || move.Position.Object.ID() != webID(step.path) {
+			t.Fatalf("%s: %+v error=%v", step.command, move, err)
+		}
+	}
+	// Changed cells inside the table must still refresh the coordinate/header view.
+	tree.InvalidateSnapshot(webID("/c"))
+	before := cursor.places[0]
+	if _, err = cursor.MoveCaret(context.Background(), caretTextReader{}, TableDown); !errors.Is(err, atspi.ErrStaleSnapshot) {
+		t.Fatalf("stale cell ignored: %v", err)
+	}
+	if after := cursor.places[0]; after.object != before.object || after.tableRow != before.tableRow {
+		t.Fatal("failed move changed table position")
 	}
 }
