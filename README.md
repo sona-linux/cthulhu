@@ -280,6 +280,13 @@ Helpers built before identity reporting do not provide these identity/status
 records. The installed helper's `--version` option can be used for a manual
 check; it does not require a running reader.
 
+`cthulhu -v`, `cthulhu --version`, and **Cthulhu+Shift+V** append
+`wine-access YYYY.MM.DD` when the selected installed helper contains release
+metadata. This reads its `.exe.so` sidecar directly without starting Wine.
+Rebuild Wine Access to supply the metadata; older helpers are omitted.
+The reported release describes the installed files, which can differ from a
+helper still running after an upgrade.
+
 Helper-prefixed stderr diagnostics are captured with a 4096-byte line limit,
 a 64-record queue and up to 32 distinct records per ten-second window. Repeated,
 oversized and excess records are counted in a suppression notice. Unrelated

@@ -30,11 +30,14 @@ func String() string {
 	return Name + " screen reader version " + Build + "-" + Channel
 }
 
-func Details(atspiVersion, sessionType, sessionDesktop string) string {
+func Details(atspiVersion, sessionType, sessionDesktop, wineVersion string) string {
 	details := String() + ", AT-SPI2 version: " + atspiVersion
 	session := strings.TrimSpace(sessionType + " " + sessionDesktop)
 	if session != "" {
 		details += ", Session: " + session
+	}
+	if wineVersion != "" {
+		details += ", wine-access " + wineVersion
 	}
 	return details
 }

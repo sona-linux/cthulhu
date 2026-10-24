@@ -26,21 +26,22 @@ import (
 	"strings"
 	"testing"
 
+	"git.stormux.org/storm/cthulhu/internal/atspi"
 	"git.stormux.org/storm/cthulhu/internal/version"
+	"git.stormux.org/storm/cthulhu/internal/wine"
 )
 
 func TestVersion(t *testing.T) {
 	t.Setenv("XDG_SESSION_TYPE", "x11")
 	t.Setenv("XDG_SESSION_DESKTOP", "GNOME")
-	want := version.Details("2.58.0", "x11", "GNOME")
+	want := version.Details(atspi.Version(), "x11", "GNOME", wine.InstalledVersion())
 	for _, argument := range []string{"--version", "-v"} {
 		var stdout bytes.Buffer
 		if err := run(context.Background(), []string{argument}, &stdout, &stdout); err != nil {
 			t.Fatalf("run %s: %v", argument, err)
 		}
-		if got := strings.TrimSpace(stdout.String()); !strings.Contains(got, "Cthulhu screen reader version") ||
-			!strings.Contains(got, "AT-SPI2 version:") || !strings.Contains(got, "Session: x11 GNOME") {
-			t.Fatalf("version output = %q, want details including %q", got, want)
+		if got := strings.TrimSpace(stdout.String()); got != want {
+			t.Fatalf("version output = %q, want %q", got, want)
 		}
 	}
 }

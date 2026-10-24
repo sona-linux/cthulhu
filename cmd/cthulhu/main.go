@@ -43,6 +43,7 @@ import (
 	"git.stormux.org/storm/cthulhu/internal/speechhistoryui"
 	"git.stormux.org/storm/cthulhu/internal/tentacle"
 	"git.stormux.org/storm/cthulhu/internal/version"
+	"git.stormux.org/storm/cthulhu/internal/wine"
 )
 
 func main() {
@@ -95,6 +96,7 @@ func run(ctx context.Context, arguments []string, stdout, stderr io.Writer) (res
 			atspi.Version(),
 			os.Getenv("XDG_SESSION_TYPE"),
 			os.Getenv("XDG_SESSION_DESKTOP"),
+			wine.InstalledVersion(),
 		))
 		fmt.Fprintln(stdout)
 		fmt.Fprintln(stdout, "Usage: cthulhu [options]")
@@ -132,6 +134,7 @@ func run(ctx context.Context, arguments []string, stdout, stderr io.Writer) (res
 			atspi.Version(),
 			os.Getenv("XDG_SESSION_TYPE"),
 			os.Getenv("XDG_SESSION_DESKTOP"),
+			wine.InstalledVersion(),
 		))
 		return nil
 	}

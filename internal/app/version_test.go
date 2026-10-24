@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"git.stormux.org/storm/cthulhu/internal/version"
+	"git.stormux.org/storm/cthulhu/internal/wine"
 )
 
 func TestPresentVersion(t *testing.T) {
@@ -23,7 +24,7 @@ func TestPresentVersion(t *testing.T) {
 	default:
 	}
 	request := <-speech.requests
-	want := version.Details("2.58.0", "x11", "GNOME")
+	want := version.Details("2.58.0", "x11", "GNOME", wine.InstalledVersion())
 	if request.Text != want || request.Role != "system" || request.Cause != "version" {
 		t.Fatalf("request = %+v, want %q as system version", request, want)
 	}
