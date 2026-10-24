@@ -46,6 +46,10 @@ class ResponseReader:
 
 
 def inside():
+    if os.environ.get("CTHULHU_PREFS_NO_CONFIG_ONLY") == "1":
+        from native_echo_preview import check_runtime
+        check_runtime(noConfigOnly=True)
+        return
     if os.environ.get("CTHULHU_PREFS_INTERRUPTION_RUNTIME_ONLY") == "1":
         from native_echo_preview import check_runtime
         check_runtime(interruptionOnly=True)
@@ -574,7 +578,7 @@ def inside():
                 wait_for(lambda: not slider.getState().contains(pyatspi.STATE_FOCUSED), "Tab trapped on slider")
                 key("shift+Tab")
                 wait_for(lambda: slider.getState().contains(pyatspi.STATE_FOCUSED), "Shift+Tab did not return to slider")
-            focus(named("Use server default rate"))
+            focus(named("Raise pitch for capital letters"))
             for page in ("Braille", "Key Echo"):
                 key("ctrl+Page_Down")
                 wait_for(lambda: named(page).getState().contains(pyatspi.STATE_SELECTED), page + " page missing")
@@ -807,7 +811,6 @@ def inside():
                 key("ctrl+Page_Down")
                 wait_for(lambda page=page: named(page).getState().contains(pyatspi.STATE_SELECTED), page + " missing")
             voiceType = named("Voice type")
-            pitchDefault = named("Use server default pitch")
             pitchScale = next(n for n in nodes if n.getRole() == pyatspi.ROLE_SLIDER and "pitch" in n.name.lower())
             def accept_preview():
                 preview = request()
@@ -818,15 +821,14 @@ def inside():
                 assert voiceType.querySelection().selectChild(index)
                 values = accept_preview()
                 assert values["VoiceType"] == kind and values["Pitch"] == 5, values
-                assert pitchDefault.getState().contains(pyatspi.STATE_CHECKED)
-                focus(pitchDefault); key("space")
-                accept_preview()
+                assert values[kind.capitalize() + "Voice"]["AveragePitch"] is None, values
+                assert pitchScale.getState().contains(pyatspi.STATE_SENSITIVE)
                 pitchScale.queryValue().currentValue = pitch
                 values = accept_preview()
                 assert values[kind.capitalize() + "Voice"]["AveragePitch"] == pitch, values
             assert voiceType.querySelection().selectChild(0)
             values = accept_preview()
-            assert values["Pitch"] == 5 and not pitchDefault.getState().contains(pyatspi.STATE_CHECKED), values
+            assert values["Pitch"] == 5, values
             assert pitchScale.queryValue().currentValue == 5
             for label, mode in (("Beeps", "beeps"), ("Speech and beeps", "both"), ("Speech", "speech")):
                 radio = next(n for n in nodes if n.getRole() == pyatspi.ROLE_RADIO_BUTTON and n.name == label)
@@ -884,7 +886,7 @@ def inside():
                 preview = request()
                 send({"Preview": True, "Accepted": True})
                 wait_for(lambda: len(person_items()) == 102, "locale voice list did not recover")
-                focus(named("Use server default rate"))
+                focus(named("Raise pitch for capital letters"))
                 subprocess.run(["xdotool", "windowfocus", xid], check=True)
                 key("Escape")
                 assert process.wait(timeout=2) == 0, "large catalog blocked Escape"
@@ -1349,27 +1351,23 @@ def inside():
             assert named(name).getRole() == pyatspi.ROLE_PUSH_BUTTON
         # Prove the supported controls accept focus, and that the scale does
         # not trap forward or reverse keyboard traversal.
-        for name in ("Use server default rate", "Use server default pitch",
-                     "Use server default volume", "Apply", "Cancel", "OK"):
+        assert not any(name.startswith("Use server default") for name in controls)
+        for name in ("Apply", "Cancel", "OK"):
             focus(named(name))
         for slider in sliders:
+            assert slider.getState().contains(pyatspi.STATE_SENSITIVE)
             focus(slider)
-        focus(named("Use server default rate"))
+        pitch = next(n for n in sliders if "Pitch" in n.name)
+        focus(pitch)
         key("Tab")
         wait_for(lambda: rate.getState().contains(pyatspi.STATE_FOCUSED),
                  "Tab did not enter the rate slider")
         key("shift+Tab")
-        wait_for(lambda: named("Use server default rate").getState().contains(
-            pyatspi.STATE_FOCUSED), "Shift+Tab did not leave the rate slider")
+        wait_for(lambda: pitch.getState().contains(pyatspi.STATE_FOCUSED),
+                 "Shift+Tab did not return to the pitch slider")
         focus(named("Some")); key("space")
         wait_for(lambda: named("Some").getState().contains(pyatspi.STATE_CHECKED),
                  "radio activation did not select punctuation")
-        focus(named("Use server default pitch")); key("space")
-        wait_for(lambda: not next(n for n in sliders if "Pitch" in n.name).getState().contains(
-            pyatspi.STATE_SENSITIVE), "default pitch did not disable field")
-        preview = request()
-        assert preview["Preview"] and preview["Values"]["Pitch"] is None, preview
-        send({"Preview": True, "Accepted": True, "Message": "Speech settings previewed."})
         print("PASS: initial preferences accessibility and keyboard navigation", flush=True)
         focus(rate)
         rate.queryValue().currentValue = 72
@@ -1382,7 +1380,7 @@ def inside():
         assert draft["Values"]["SpeechHistoryLimit"] == 75, draft
         assert draft["Values"]["TimeFormat"] == "12-hour" and draft["Values"]["DateFormat"] == "numbers-md", draft
         assert draft["Values"]["Rate"] == 72 and draft["Save"] and not draft["Close"], draft
-        assert draft["Values"]["Punctuation"] == 2 and draft["Values"]["Pitch"] is None, draft
+        assert draft["Values"]["Punctuation"] == 2 and draft["Values"]["Pitch"] == 5, draft
         assert draft["Values"]["EnableSound"] and draft["Values"]["PlaySoundForRole"], draft
         assert draft["Values"]["PlaySoundForState"] and draft["Values"]["SpatializeObjectSounds"], draft
         assert draft["Values"]["ProgressBar"]["OutputMode"] == "speak", draft
@@ -1410,7 +1408,7 @@ def inside():
         wait_for(lambda: status.name == accepted["Message"], "success status missing")
         print("PASS: Apply, rejected draft, OK protocol", flush=True)
         # GtkScale consumes Ctrl+Page_Down as a value change. Verify that
-        # behavior, then navigate the notebook from the adjacent checkbox.
+        # behavior, then navigate the notebook from the capital pitch checkbox.
         focus(rate)
         previous_rate = rate.queryValue().currentValue
         key("ctrl+Page_Down")
@@ -1424,7 +1422,7 @@ def inside():
         preview = request()
         assert preview["Preview"] and preview["Values"]["Rate"] == previous_rate, preview
         send({"Preview": True, "Accepted": True, "Message": "Speech settings previewed."})
-        focus(named("Use server default rate"))
+        focus(named("Raise pitch for capital letters"))
         for page in ("Braille", "Key Echo"):
             key("ctrl+Page_Down")
             wait_for(lambda: named(page).getState().contains(pyatspi.STATE_SELECTED),
@@ -1516,7 +1514,7 @@ def inside():
         key("ctrl+Page_Up", "ctrl+Page_Up")
         wait_for(lambda: named("Speech").getState().contains(pyatspi.STATE_SELECTED),
                  "Speech page did not reopen")
-        focus(named("Use server default rate"))
+        focus(named("Raise pitch for capital letters"))
         subprocess.run(["xdotool", "windowfocus", xid], check=True)
         key("Escape")
         assert process.wait(timeout=2) == 0, "Escape did not close preferences promptly"

@@ -64,7 +64,7 @@ func Run(ctx context.Context, input io.Reader, output io.Writer) error {
 		C.prefs_set_application(name)
 		C.free(unsafe.Pointer(name))
 	}
-	session := &uiSession{catalog: initial.Catalog, soundThemes: []string{"default", "none"}}
+	session := &uiSession{catalog: initial.Catalog, speechDefaults: initial.SpeechDefaults, soundThemes: []string{"default", "none"}}
 	session.setValues(initial.Values)
 	if err := session.set_extension_pages(initial.ExtensionPages); err != nil {
 		return err

@@ -51,6 +51,16 @@ LightDM or audio, restart a reader, or create a restricted login mode.
 Native X11 grab-window regression:
 `python3 tests/native_test_session.py env CTHULHU_NATIVE_GRAB_FOREGROUND=1 go test ./internal/platform/xorg -run '^TestNativeInputOnlyGrabForeground$' -count=1`.
 
+## Speech preferences
+
+Speech preferences let you adjust rate, pitch and volume directly, without
+first disabling a default checkbox. Unconfigured values display Speech
+Dispatcher's defaults when available, or rate 50, pitch 5 and volume 5.
+Adjusting a slider creates an explicit setting; untouched values retain their
+inheritance, including automatic Uppercase pitch. Apply saves the changes;
+Cancel restores the last applied voice. See
+[speech preferences verification](docs/testing/speech-preferences.md).
+
 ## Speech interruption
 
 Incoming announcements queue in order. Focus, selection, state changes,
@@ -141,8 +151,8 @@ reading keep their normal presentation.
 
 The beep matches NVDA's generated 2000 Hz, 50 ms capital-letter tone. It uses
 the Sounds volume and audio backend, independently of role sounds and themes.
-The pitch checkbox enables the existing Uppercase voice pitch; that voice's
-pitch editor still allows an explicit pitch or automatic adjustment. Apply
+The pitch checkbox enables the existing Uppercase voice pitch. That voice
+uses automatic adjustment until an explicit pitch is set with its slider. Apply
 changes the running reader, and saved choices survive restart and can be set
 per application. Older capitalization styles are imported into the corresponding
 beep or “cap” checkbox.

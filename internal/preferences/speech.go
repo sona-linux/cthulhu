@@ -13,6 +13,7 @@ import "C"
 import (
 	"errors"
 	"fmt"
+	"math"
 	"path/filepath"
 	"sort"
 	"strings"
@@ -20,6 +21,7 @@ import (
 
 	"git.stormux.org/storm/cthulhu/internal/config"
 	"git.stormux.org/storm/cthulhu/internal/input"
+	"git.stormux.org/storm/cthulhu/internal/speech"
 )
 
 func (session *uiSession) setSpeechVoice(values Values) {
@@ -218,8 +220,8 @@ func (session *uiSession) refreshSpeechVoices() {
 		C.prefs_hardware_sensitivity(C.int(system))
 		if system == 0 {
 			session.reconcile_voice_families(session.selectedSpeechModule())
-			session.load_voice_editor()
 		}
+		session.load_voice_editor()
 	}
 	if system == 1 {
 		return
@@ -292,24 +294,32 @@ func set_speech_support(values Values) {
 	setCheck("indentationSpeechAndBeepsButton", mode == "both")
 }
 
-func set_speech_numbers(values Values, inherited config.Voice) {
+func set_speech_numbers(values Values, inherited config.Voice, defaults speech.Settings) {
 	for _, item := range []struct {
 		id        string
 		value     *float64
 		inherited *float64
+		server    *int
+		scale     float64
+		offset    float64
 		fallback  float64
 	}{
-		{"rate", values.Rate, inherited.Rate, 50}, {"pitch", values.Pitch, inherited.AveragePitch, 5}, {"volume", values.Volume, inherited.Gain, 5},
+		{"rate", values.Rate, inherited.Rate, defaults.Rate, 2, 98, 50},
+		{"pitch", values.Pitch, inherited.AveragePitch, defaults.Pitch, 20, 90, 5},
+		{"volume", values.Volume, inherited.Gain, defaults.Volume, 15, 35, 5},
 	} {
 		id := C.CString(item.id)
 		value := item.fallback
+		if item.server != nil {
+			value = math.Round((float64(*item.server)+item.offset)/item.scale*10) / 10
+		}
 		if item.inherited != nil {
 			value = *item.inherited
 		}
 		if item.value != nil {
 			value = *item.value
 		}
-		C.prefs_number_set(id, C.double(value), boolean(item.value == nil))
+		C.prefs_number_set(id, C.double(value))
 		C.free(unsafe.Pointer(id))
 	}
 }
@@ -388,15 +398,18 @@ func (session *uiSession) load_voice_editor() {
 	voice := session.voiceDrafts[session.activeVoiceType]
 	settings := config.Settings{RaisePitchForCapitals: true, DefaultVoice: session.voiceDrafts[0], UppercaseVoice: session.voiceDrafts[1], HyperlinkVoice: session.voiceDrafts[2], SystemVoice: session.voiceDrafts[3]}
 	kind := []string{"default", "uppercase", "hyperlink", "system"}[session.activeVoiceType]
-	set_speech_numbers(Values{Rate: voice.Rate, Pitch: voice.AveragePitch, Volume: voice.Gain}, config.EffectiveVoice(settings, kind))
-	C.prefs_voice_defaults(C.int(session.activeVoiceType))
+	defaults := session.speechDefaults
+	if session.activeSpeechSystem == 1 {
+		defaults = speech.Settings{}
+	}
+	set_speech_numbers(Values{Rate: voice.Rate, Pitch: voice.AveragePitch, Volume: voice.Gain}, config.EffectiveVoice(settings, kind), defaults)
 	if session.activeSpeechSystem != 1 {
 		session.populateSpeechLanguages(session.selectedSpeechModule(), "", voice.Family)
 	}
 }
 
 func (session *uiSession) read_voice_editor() (config.Voice, error) {
-	var voice config.Voice
+	voice := session.voiceDrafts[session.activeVoiceType]
 	for _, item := range []struct {
 		id     string
 		target **float64
@@ -405,10 +418,10 @@ func (session *uiSession) read_voice_editor() (config.Voice, error) {
 		{"rate", &voice.Rate, 99}, {"pitch", &voice.AveragePitch, 9}, {"volume", &voice.Gain, 9},
 	} {
 		id := C.CString(item.id)
-		useDefault := C.prefs_default(id) != 0
+		edited := C.prefs_number_edited(id) != 0
 		value := float64(C.prefs_number_value(id))
 		C.free(unsafe.Pointer(id))
-		if useDefault {
+		if !edited {
 			continue
 		}
 		if !(value >= 0 && value <= item.max) {

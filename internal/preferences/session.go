@@ -17,6 +17,7 @@ type uiSession struct {
 	extensionPages       []ExtensionPage
 	progressBar          config.ProgressBarSettings
 	catalog              speech.Catalog
+	speechDefaults       speech.Settings
 	contractionTables    []braille.TableOption
 	soundThemes          []string
 	echoModules          []string

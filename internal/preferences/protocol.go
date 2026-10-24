@@ -124,6 +124,7 @@ type Response struct {
 	Tentacles         *tentacle.Snapshot `json:",omitempty"`
 	ChooseApplication bool
 	Catalog           speech.Catalog
+	SpeechDefaults    speech.Settings
 	CatalogPending    bool // More catalog parts follow before the UI can initialize.
 	Application       string
 	Present           bool

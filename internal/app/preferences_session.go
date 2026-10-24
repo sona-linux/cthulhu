@@ -132,6 +132,14 @@ func (worker *preferencesWorker) initial_response(childCtx context.Context) (pre
 	if err != nil {
 		worker.logger.Debug("discover echo voices", "error", err)
 	}
+	if worker.editing.SpeechServerFactory != "hardwarefactory" {
+		defaultsCtx, cancelDefaults := context.WithTimeout(childCtx, 500*time.Millisecond)
+		initial.SpeechDefaults, err = worker.readSpeechDefaults(defaultsCtx, worker.socket)
+		cancelDefaults()
+		if err != nil {
+			worker.logger.Debug("read speech defaults", "error", err)
+		}
+	}
 	if worker.editApp == "" {
 		if err := worker.load_extension_pages(childCtx); err != nil {
 			worker.logger.Warn("load tentacle preference pages", "error", err)

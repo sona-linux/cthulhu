@@ -73,12 +73,13 @@ static gboolean key(GtkWidget *window, GdkEventKey *event, gpointer data) {
     if (event->keyval == GDK_KEY_Escape) { action = 3; return TRUE; }
     return FALSE;
 }
-static void defaults(GtkToggleButton *button, gpointer spin) {
-    gtk_widget_set_sensitive(GTK_WIDGET(spin), !gtk_toggle_button_get_active(button));
-}
 static void voice_value_changed(GtkWidget *control, gpointer data) {
     (void)control; (void)data;
     voice_changed = 1;
+}
+static void speech_number_changed(GtkWidget *control, gpointer data) {
+    g_object_set_data(G_OBJECT(control), "number-edited", GINT_TO_POINTER(1));
+    voice_value_changed(control, data);
 }
 static gboolean echo_control_focused(GtkWidget *control) {
     GtkWidget *focus = gtk_window_get_focus(GTK_WINDOW(prefs_widget("window")));
@@ -176,11 +177,7 @@ int prefs_init(const char *xml) {
     g_signal_connect(prefs_widget("window"), "key-press-event", G_CALLBACK(key), NULL);
     const char *ids[] = {"rate", "pitch", "volume"};
     for (int i = 0; i < 3; i++) {
-        gchar *id = g_strconcat(ids[i], "_default", NULL);
-        g_signal_connect(prefs_widget(id), "toggled", G_CALLBACK(defaults), prefs_widget(ids[i]));
-        g_signal_connect(prefs_widget(id), "toggled", G_CALLBACK(voice_value_changed), NULL);
-        g_signal_connect(prefs_widget(ids[i]), "value-changed", G_CALLBACK(voice_value_changed), NULL);
-        g_free(id);
+        g_signal_connect(prefs_widget(ids[i]), "value-changed", G_CALLBACK(speech_number_changed), NULL);
     }
     const char *voiceScales[] = {"rate", "pitch", "volume", "echoRateScale", "echoPitchScale", "echoVolumeScale"};
     for (unsigned i = 0; i < G_N_ELEMENTS(voiceScales); i++) {

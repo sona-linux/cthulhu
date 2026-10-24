@@ -3,30 +3,15 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "native_internal.h"
 
-void prefs_voice_defaults(int kind) {
-    const char *ids[] = {"rate_default", "pitch_default", "volume_default"};
-    const char *server[] = {"Use server default rate", "Use server default pitch", "Use server default volume"};
-    const char *inherited[] = {"Use Default voice rate", "Use Default voice pitch", "Use Default voice volume"};
-    for (unsigned i = 0; i < G_N_ELEMENTS(ids); i++) {
-        const char *label = kind == 0 ? server[i] : inherited[i];
-        if (kind == 1 && i == 1) label = "Use automatic uppercase pitch";
-        GtkButton *button = GTK_BUTTON(prefs_widget(ids[i]));
-        if (g_strcmp0(gtk_button_get_label(button), label) != 0) gtk_button_set_label(button, label);
-    }
-}
-
-void prefs_number_set(const char *id, double value, int use_default) {
-    gchar *check = g_strconcat(id, "_default", NULL);
-    gtk_range_set_value(GTK_RANGE(prefs_widget(id)), value);
-    gtk_toggle_button_set_active(GTK_TOGGLE_BUTTON(prefs_widget(check)), use_default);
-    gtk_widget_set_sensitive(prefs_widget(id), !use_default);
-    g_free(check);
+void prefs_number_set(const char *id, double value) {
+    GtkWidget *control = prefs_widget(id);
+    gtk_range_set_value(GTK_RANGE(control), value);
+    // Loading an effective value must not turn inheritance into an override.
+    g_object_set_data(G_OBJECT(control), "number-edited", NULL);
 }
 double prefs_number_value(const char *id) { return gtk_range_get_value(GTK_RANGE(prefs_widget(id))); }
-int prefs_default(const char *id) {
-    gchar *check = g_strconcat(id, "_default", NULL);
-    int result = gtk_toggle_button_get_active(GTK_TOGGLE_BUTTON(prefs_widget(check)));
-    g_free(check); return result;
+int prefs_number_edited(const char *id) {
+    return GPOINTER_TO_INT(g_object_get_data(G_OBJECT(prefs_widget(id)), "number-edited"));
 }
 void prefs_choice_set(const char *id, int value) {
     gchar *name = g_strdup_printf("%s_%d", id, value);

@@ -12,13 +12,14 @@ from native_x11 import wait_for
 
 
 class PreviewSpeechServer:
-    def __init__(self, path):
+    def __init__(self, path, defaultsSupported=True):
         self.listener = socket.socket(socket.AF_UNIX)
         self.listener.bind(str(path))
         self.listener.listen()
         self.lock = threading.RLock()
         self.clients = {}
         self.spoken = []
+        self.defaultsSupported = defaultsSupported
         threading.Thread(target=self.accept_clients, daemon=True).start()
 
     def accept_clients(self):
@@ -30,7 +31,8 @@ class PreviewSpeechServer:
             with self.lock:
                 clientId = len(self.clients) + 1
                 client = {"socket": connection, "lock": threading.RLock(), "notifications": False,
-                          "module": "main", "voice": "", "active": None}
+                          "module": "main", "voice": "", "active": None,
+                          "settings": {"RATE": 20, "PITCH": -10, "VOLUME": 100}}
                 self.clients[clientId] = client
             threading.Thread(target=self.serve_client, args=(clientId, client), daemon=True).start()
 
@@ -64,6 +66,13 @@ class PreviewSpeechServer:
                     elif command == "LIST SYNTHESIS_VOICES":
                         voice = {"echo-a": "Echo A", "echo-b": "Echo B", "main": "Main"}[client["module"]]
                         response = f"200-{voice}\ten\tnone\r\n200 OK\r\n"
+                    elif command.startswith("GET "):
+                        field = command.removeprefix("GET ")
+                        response = (f"200-{client['settings'][field]}\r\n200 OK\r\n"
+                                    if self.defaultsSupported and field in client["settings"] else "500 UNSUPPORTED\r\n")
+                    elif any(command.startswith("SET SELF " + field + " ") for field in client["settings"]):
+                        _, _, field, value = command.split()
+                        client["settings"][field] = int(value)
                     elif command.startswith("SET SELF OUTPUT_MODULE "):
                         client["module"] = command.removeprefix("SET SELF OUTPUT_MODULE ")
                     elif command.startswith("SET SELF SYNTHESIS_VOICE "):
@@ -86,7 +95,8 @@ class PreviewSpeechServer:
                         else:
                             parts.append(command.removeprefix("CHAR "))
                         record = {"text": "\n".join(parts), "module": client["module"],
-                                  "voice": client["voice"], "finished": False, "canceled": False}
+                                  "voice": client["voice"], "finished": False, "canceled": False,
+                                  "settings": dict(client["settings"])}
                         with self.lock:
                             self.spoken.append(record)
                             client["active"] = record
@@ -213,19 +223,20 @@ def check_interruption_summary(controls, tabs, server):
              "read-only summary trapped Shift+Tab")
 
 
-def check_runtime(radioOnly=False, flatReviewOnly=False, interruptionOnly=False):
+def check_runtime(radioOnly=False, flatReviewOnly=False, interruptionOnly=False, noConfigOnly=False):
     import pyatspi
     directory = Path(tempfile.mkdtemp(prefix="cthulhu-echo-runtime-"))
     binary = os.environ["CTHULHU_BINARY"]
     wmConfig = directory / "i3.config"
     wmConfig.write_text(f"font pango:monospace 10\nipc-socket {directory / 'i3.sock'}\n")
-    server = PreviewSpeechServer(directory / "speech.sock")
+    server = PreviewSpeechServer(directory / "speech.sock", defaultsSupported=os.environ.get("CTHULHU_PREFS_DEFAULTS_UNSUPPORTED") != "1")
     wm = subprocess.Popen(["i3", "-c", str(wmConfig)], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     reader = None
     try:
         wait_for(lambda: "0x" in subprocess.check_output(["xprop", "-root", "_NET_SUPPORTING_WM_CHECK"], text=True), "private WM missing")
         configPath = directory / "settings.toml"
-        configPath.write_text('''schema-version = 2
+        if not noConfigOnly:
+            configPath.write_text('''schema-version = 2
 active-profile = "default"
 [profiles.default.speech]
 output-module = "main"
@@ -254,7 +265,10 @@ lang = "en"
                 "[profiles.default.sound]\nenabled = false",
                 '[profiles.default.sound]\nenabled = true\nsink = "auto"\nplay-for-state = true\nrole-presentation-strategy = "sound_only"'))
         readerEnv = os.environ.copy()
-        if radioOnly:
+        if noConfigOnly:
+            # Preferences checks must not launch Wine Access in live prefixes.
+            readerEnv["CTHULHU_WINE_ACCESS_HELPER"] = "/usr/bin/true"
+        if radioOnly or noConfigOnly:
             import gi
             gi.require_version("Gst", "1.0")
             from gi.repository import Gst
@@ -288,6 +302,11 @@ lang = "en"
         xid = subprocess.check_output(["xdotool", "search", "--onlyvisible", "--name", "^Cthulhu Preferences$"], text=True).splitlines()[0]
         subprocess.run(["xdotool", "windowactivate", "--sync", xid], check=True)
         tabs = next(node for node in walk(window) if node.getRole() == pyatspi.ROLE_PAGE_TAB_LIST)
+        if noConfigOnly:
+            from native_speech_defaults import check_no_config
+            check_no_config(window, tabs, server, configPath)
+            print(f"PASS: missing config, editable speech sliders, server defaults/fallback, inheritance, Apply/save/reopen; evidence: {directory}")
+            return
         if interruptionOnly:
             check_interruption_summary(controls, tabs, server)
             print(f"PASS: real reader speaks read-only interruption summary on focus and character arrows; Tab traversal preserved; evidence: {directory}")

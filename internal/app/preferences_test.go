@@ -32,6 +32,7 @@ func TestPreferencesInitialRetainsLargeVoiceCatalog(t *testing.T) {
 	}
 	worker := newPreferencesWorker(slog.New(slog.DiscardHandler), config.DefaultSettings(), nil)
 	worker.discover = func(context.Context, string) (speech.Catalog, error) { return catalog, nil }
+	worker.readSpeechDefaults = func(context.Context, string) (speech.Settings, error) { return speech.Settings{}, nil }
 	response, err := worker.initial_response(t.Context())
 	if err != nil || !reflect.DeepEqual(response.Catalog, catalog) {
 		t.Fatalf("initial response lost discovered voices: err=%v", err)
@@ -41,6 +42,7 @@ func TestPreferencesInitialRetainsLargeVoiceCatalog(t *testing.T) {
 func TestPreferencesWindowReportsHelperExit(t *testing.T) {
 	worker := newPreferencesWorker(slog.New(slog.DiscardHandler), config.DefaultSettings(), nil)
 	worker.discover = func(context.Context, string) (speech.Catalog, error) { return nil, nil }
+	worker.readSpeechDefaults = func(context.Context, string) (speech.Settings, error) { return speech.Settings{}, nil }
 	// The test executable does not implement --preferences-ui. It exits before
 	// opening a dialog, as a broken helper would on the affected machine.
 	err := worker.window(t.Context())
