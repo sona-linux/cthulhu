@@ -13,7 +13,7 @@ import (
 
 func (worker *preferencesWorker) applicationSettings(application string) (config.Settings, error) {
 	if settings, ok := worker.appSettings[application]; ok {
-		return settings, nil
+		return worker.quickSpeech.apply(settings), nil
 	}
 	store, err := config.NewStore(worker.globalSettings.Path)
 	if err != nil {
@@ -32,7 +32,7 @@ func (worker *preferencesWorker) applicationSettings(application string) (config
 	}
 	settings = config.RebaseApplicationSettings(persistedGlobal, worker.globalSettings, settings)
 	worker.appSettings[application] = settings
-	return settings, nil
+	return worker.quickSpeech.apply(settings), nil
 }
 
 func (worker *preferencesWorker) switchApplication(ctx context.Context, application string) {

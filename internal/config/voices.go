@@ -4,6 +4,22 @@
 
 package config
 
+import "math"
+
+// RoundSpeechValues keeps speech controls and persisted voices at one decimal
+// place without changing the caller's values or turning inheritance into values.
+func RoundSpeechValues(settings Settings) Settings {
+	for _, voice := range []*Voice{&settings.DefaultVoice, &settings.UppercaseVoice, &settings.HyperlinkVoice, &settings.SystemVoice, &settings.EchoVoice} {
+		for _, field := range []**float64{&voice.Rate, &voice.AveragePitch, &voice.Gain} {
+			if *field != nil {
+				value := math.Round(**field*10) / 10
+				*field = &value
+			}
+		}
+	}
+	return settings
+}
+
 // EffectiveVoice resolves a sparse voice over Default. Uppercase retains the
 // established automatic pitch unless overridden or capital pitch is disabled.
 func EffectiveVoice(settings Settings, kind string) Voice {

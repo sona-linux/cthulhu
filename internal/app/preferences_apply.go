@@ -68,6 +68,10 @@ func (worker *preferencesWorker) applyNext(ctx context.Context, next config.Sett
 	if err := worker.applyRuntime(ctx, next); err != nil {
 		return worker.response(err.Error(), false)
 	}
+	// An explicit preferences Apply replaces the session's quick speech choices.
+	if worker.editingActive {
+		worker.quickSpeech = quickSpeechSettings{}
+	}
 	if worker.editingActive {
 		worker.editing = next
 	}

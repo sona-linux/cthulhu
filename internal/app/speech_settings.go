@@ -47,13 +47,9 @@ func (worker *preferencesWorker) handleSpeechCommand(ctx context.Context, comman
 	ctx, cancel := context.WithTimeout(ctx, 6*time.Second)
 	defer cancel()
 	if command == input.SaveSpeechSettings {
-		store, err := config.NewStore(worker.settings.Path)
+		store, err := config.NewStore(worker.globalSettings.Path)
 		if err == nil {
-			if worker.activeApp != "" {
-				err = store.SaveForApplication(worker.activeApp, worker.settings)
-			} else {
-				err = store.Save(worker.settings)
-			}
+			err = store.Save(worker.globalSettings)
 		}
 		if err != nil {
 			worker.logger.Warn("save speech settings", "error", err)
@@ -115,7 +111,7 @@ func (worker *preferencesWorker) handleSpeechCommand(ctx context.Context, comman
 		field := fields[worker.speechSetting]
 		value := defaults[worker.speechSetting]
 		if *field != nil {
-			value = **field
+			value = math.Round(**field*10) / 10
 		}
 		if adjust {
 			value = math.Round((value+float64(delta)*steps[worker.speechSetting])*10) / 10
@@ -227,6 +223,13 @@ func (worker *preferencesWorker) handleSpeechCommand(ctx context.Context, comman
 			value := tentaclewire.SpeechFromSettings(next)
 			worker.speechOverride = &value
 		} else {
+			worker.quickSpeech.settings = next
+			worker.quickSpeech.adjusted[worker.speechSetting] = true
+			global := copyQuickSpeechSetting(worker.globalSettings, next, worker.speechSetting)
+			for application, settings := range worker.appSettings {
+				worker.appSettings[application] = config.RebaseApplicationSettings(worker.globalSettings, global, settings)
+			}
+			worker.globalSettings = global
 			worker.settings = next
 		}
 		if worker.live != nil {
@@ -234,6 +237,43 @@ func (worker *preferencesWorker) handleSpeechCommand(ctx context.Context, comman
 		}
 	}
 	worker.announceSpeechSetting(message)
+}
+
+// The preferences worker owns these session-only choices. Apply them after
+// resolving an application profile so window switches cannot undo a shortcut.
+// Explicit preferences Apply or reader exit ends this override; saving does not.
+type quickSpeechSettings struct {
+	settings config.Settings
+	adjusted [5]bool
+}
+
+func (quick quickSpeechSettings) apply(settings config.Settings) config.Settings {
+	for index, adjusted := range quick.adjusted {
+		if adjusted {
+			settings = copyQuickSpeechSetting(settings, quick.settings, index)
+		}
+	}
+	return settings
+}
+
+func copyQuickSpeechSetting(target, source config.Settings, index int) config.Settings {
+	switch index {
+	case 0:
+		target.DefaultVoice.Rate = source.DefaultVoice.Rate
+	case 1:
+		target.DefaultVoice.AveragePitch = source.DefaultVoice.AveragePitch
+	case 2:
+		target.DefaultVoice.Gain = source.DefaultVoice.Gain
+	case 3, 4:
+		// A voice belongs to its synthesizer, and a hardware synthesizer also
+		// needs its transport. Keep this selection valid across app profiles.
+		target.SpeechServerFactory = source.SpeechServerFactory
+		target.SpeechOutputModule = source.SpeechOutputModule
+		target.HardwareSpeechDevice = source.HardwareSpeechDevice
+		target.HardwareSpeechBaudRate = source.HardwareSpeechBaudRate
+		target.DefaultVoice.Family = source.DefaultVoice.Family
+	}
+	return target
 }
 
 // Keep eSpeak NG's language/variant cross product manageable in quick settings.

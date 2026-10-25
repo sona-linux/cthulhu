@@ -5,11 +5,44 @@
 package preferences
 
 import (
+	"math"
 	"reflect"
 	"testing"
 
 	"git.stormux.org/storm/cthulhu/internal/config"
 )
+
+func TestSpeechValuesMergeRoundsNumbersAndPreservesInheritance(t *testing.T) {
+	settings := config.DefaultSettings()
+	values := FromSettings(settings)
+	rate, pitch, gain := 61.29999999999999, 4.499999999999998, 4.999999999999999
+	values.Rate, values.Pitch, values.Volume = &rate, &pitch, &gain
+	values.UppercaseVoice.AveragePitch = &pitch
+	values.HyperlinkVoice.Rate = &rate
+	values.SystemVoice.Gain = &gain
+	values.EchoVoice = config.Voice{Rate: &rate, AveragePitch: &pitch, Gain: &gain}
+	merged, err := values.Merge(settings)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if *merged.DefaultVoice.Rate != 61.3 || *merged.DefaultVoice.AveragePitch != 4.5 || *merged.DefaultVoice.Gain != 5 ||
+		*merged.UppercaseVoice.AveragePitch != 4.5 || *merged.HyperlinkVoice.Rate != 61.3 || *merged.SystemVoice.Gain != 5 ||
+		*merged.EchoVoice.Rate != 61.3 || *merged.EchoVoice.AveragePitch != 4.5 || *merged.EchoVoice.Gain != 5 {
+		t.Fatal("speech values retained floating-point noise")
+	}
+	if merged.UppercaseVoice.Rate != nil || merged.HyperlinkVoice.Gain != nil || merged.SystemVoice.AveragePitch != nil {
+		t.Fatal("rounding turned inheritance into explicit settings")
+	}
+	if pitch != 4.499999999999998 {
+		t.Fatal("merging mutated caller's values")
+	}
+	for _, invalid := range []float64{9.01, -0.01, math.NaN(), math.Inf(1)} {
+		values.Pitch = &invalid
+		if _, err := values.Merge(settings); err == nil {
+			t.Fatalf("rounding hid invalid pitch %g", invalid)
+		}
+	}
+}
 
 func TestSoundValuesDefaultAndMerge(t *testing.T) {
 	settings := config.DefaultSettings()

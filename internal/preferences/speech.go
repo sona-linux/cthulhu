@@ -419,7 +419,7 @@ func (session *uiSession) read_voice_editor() (config.Voice, error) {
 	} {
 		id := C.CString(item.id)
 		edited := C.prefs_number_edited(id) != 0
-		value := float64(C.prefs_number_value(id))
+		value := math.Round(float64(C.prefs_number_value(id))*10) / 10
 		C.free(unsafe.Pointer(id))
 		if !edited {
 			continue

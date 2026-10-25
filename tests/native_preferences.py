@@ -565,6 +565,7 @@ def inside():
                     values = accept_preview()
                     assert abs(slider.queryValue().currentValue - expected) < 1e-8, (name, arrow, expected)
                     assert abs(values[field] - expected) < 1e-8, (name, arrow, values)
+                    assert values[field] == round(values[field], 1), (name, "precision", values)
                     startValue = expected
                 for bound, arrows in ((0, ("Left", "Down")),
                                       (slider.queryValue().maximumValue, ("Right", "Up"))):
@@ -597,6 +598,7 @@ def inside():
                     wait_for(lambda: abs(slider.queryValue().currentValue - expected) < 1e-8,
                              f"{name}: {arrow} did not produce {expected}")
                     assert abs(values["EchoVoice"][field] - expected) < 1e-8, values
+                    assert values["EchoVoice"][field] == round(values["EchoVoice"][field], 1), (name, "precision", values)
                 finalValue = expected
                 for bound, arrows in ((0, ("Left", "Down")),
                                       (slider.queryValue().maximumValue, ("Right", "Up"))):
@@ -611,8 +613,10 @@ def inside():
             assert applied["Save"], applied
             for field, expected in (("Rate", 49.9), ("Pitch", 4.9), ("Volume", 4.9)):
                 assert abs(applied["Values"][field] - expected) < 1e-8, applied
+                assert applied["Values"][field] == round(applied["Values"][field], 1), applied
             for field, expected in (("Rate", 49.9), ("AveragePitch", 4.9), ("Gain", 4.9)):
                 assert abs(applied["Values"]["EchoVoice"][field] - expected) < 1e-8, applied
+                assert applied["Values"]["EchoVoice"][field] == round(applied["Values"]["EchoVoice"][field], 1), applied
             send(dict(initial, Values=applied["Values"], Message="Speech settings saved."))
             wait_for(lambda: named("Apply").getState().contains(pyatspi.STATE_SENSITIVE), "Apply busy")
             for name, expected in (("Key echo rate", 49.9), ("Key echo pitch", 4.9), ("Key echo volume", 4.9)):

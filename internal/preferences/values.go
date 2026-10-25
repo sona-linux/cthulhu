@@ -139,5 +139,8 @@ func (values Values) Merge(settings config.Settings) (config.Settings, error) {
 	settings.SayCapForCapitals = values.SayCapForCapitals
 	settings.Reading = values.Reading
 	settings.SpeakDescription = values.SpeakDescription
-	return settings, config.Validate(settings)
+	if err := config.Validate(settings); err != nil {
+		return settings, err
+	}
+	return config.RoundSpeechValues(settings), nil
 }

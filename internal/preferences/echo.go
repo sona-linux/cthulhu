@@ -11,6 +11,7 @@ package preferences
 import "C"
 
 import (
+	"math"
 	"sort"
 	"strings"
 	"unsafe"
@@ -142,7 +143,7 @@ func (session *uiSession) getEchoVoice() (config.Voice, string) {
 		{"echoRateScale", &voice.Rate}, {"echoPitchScale", &voice.AveragePitch}, {"echoVolumeScale", &voice.Gain},
 	} {
 		id := C.CString(item.id)
-		value := float64(C.prefs_number_value(id))
+		value := math.Round(float64(C.prefs_number_value(id))*10) / 10
 		C.free(unsafe.Pointer(id))
 		*item.target = &value
 	}
