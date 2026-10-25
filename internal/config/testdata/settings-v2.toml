@@ -1,0 +1,17 @@
+schema-version = 2
+active-profile = "default"
+
+[applications]
+"org.example.Editor" = "quiet"
+
+[profiles.default.presentation]
+speak-description = false
+
+[profiles.default.speech]
+punctuation-style = 2
+
+[profiles.default.speech.default-voice]
+rate = 65.0
+
+[profiles.quiet.speech]
+enabled = false

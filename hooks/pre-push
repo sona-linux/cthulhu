@@ -1,0 +1,5 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+repoRoot=$(git rev-parse --show-toplevel)
+exec python3 "$repoRoot/tests/check_speech.py" --pre-push "$@"

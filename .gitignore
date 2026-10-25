@@ -1,110 +1,16 @@
-# Meson build artifacts
-_build/
-builddir/
+.cache/
 build/
-
-# Legacy autotools artifacts (if any remain)
-ABOUT-NLS
-INSTALL
-aclocal.m4
-autom4te.cache
-compile
-config.h
-config.h.in
-config.guess
-config.log
-config.rpath
-config.status
-config.sub
-configure
-debug.out
-depcomp
-install-sh
-intltool-extract.in
-intltool-extract
-intltool-merge.in
-intltool-merge
-intltool-update.in
-intltool-update
-libtool
-ltmain.sh
-missing
-mkinstalldirs
-omf.make
-orca-autostart.desktop
-orca.desktop
-orca.spec
-py-compile
-stamp-h1
-xmldocs.make
-core
-bld
-*~
-patch.*
-[0-9][0-9][0-9][0-9][-]*
-
-# Generated Python files
-src/cthulhu/cthulhu_bin.py
-src/cthulhu/cthulhu_i18n.py
-src/cthulhu/cthulhu_platform.py
-
-# Python bytecode
-*.pyc
-*.pyo
+dist/
+coverage.out
+/cthulhu
+/cthulhu-braille
+/parityledger
 __pycache__/
-
-# Editor backup files
-*~
-*.bak
-*.swp
-*.tmp
-*.orig
-*.rej
-
-# AT-SPI test/debug files
-debug*.log
-debug*.out
-
-# Local build directory and artifacts
-local-build/
-debug-*.out
-debug.log
-*.gmo
-*.pot
-
-# Package artifacts
-*.pkg.tar.*
-distro-packages/**/.SRCINFO
-distro-packages/**/*.log
-distro-packages/*/*/cthulhu/
-distro-packages/*/*/cthulhu-git/
-distro-packages/*/*/pkg/
-distro-packages/*/*/src/
-
-# Generated makefiles (should not be committed)
-Makefile
-Makefile.in
-
-# Sound files (if binary)
-sounds/
-
-# Test files that might be temporary
-test-dbus.sh
-test-local-meson.sh
-test_displayversion.py
-PORTING-NOTES.md
-
-# Translation files
-po/stamp-po
-po/insert-header.sed
-
-# /help
-/help/*.omf
-/help/*/*.page
-!/help/C/*.page
-/help/*/*.xml
-!/help/C/*.xml
-/help/*/*.mo
-/help/*/*.stamp
-.aider*
-.worktrees/
+*.py[cod]
+.aider.tags.cache.*/
+.pytest_cache/
+/.codex
+/distro-packages/**/*.log
+/distro-packages/**/*.pkg.tar.zst
+/distro-packages/**/*.pkg.tar.xz
+/distro-packages/Arch-Linux/cthulhu-git/*/

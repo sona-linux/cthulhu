@@ -1,9 +1,0 @@
-option('plugin-system', type: 'boolean', value: true, description: 'Enable plugin system support')
-option('d-bus-service', type: 'boolean', value: true, description: 'Enable D-Bus remote controller service')
-option(
-  'wine-access',
-  type: 'combo',
-  choices: ['auto', 'enabled', 'disabled'],
-  value: 'auto',
-  description: 'Build the Wine accessibility and NVDA Controller helper'
-)

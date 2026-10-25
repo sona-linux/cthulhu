@@ -1,8 +1,0 @@
-name = Speech History
-version = 1.2.0
-description = Shows speech history and a live floating monitor of spoken text from Cthulhu
-authors = Stormux
-website = https://git.stormux.org/storm/cthulhu
-copyright = Copyright 2025 Stormux
-builtin = false
-hidden = false

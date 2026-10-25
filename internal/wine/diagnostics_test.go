@@ -1,0 +1,167 @@
+package wine
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"log/slog"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+)
+
+func TestHelperDiagnosticsHandlesSplitOversizedAndUnrelatedOutput(t *testing.T) {
+	var log bytes.Buffer
+	output := newHelperDiagnostics()
+	go output.logRecords(slog.New(slog.NewJSONHandler(&log, nil)))
+	for _, chunk := range []string{
+		"unrelated application text\nwine-acc", "ess: identity {\"version\":\"2026.10.15\",",
+		"\"revision\":\"abc123\",\"modified\":true}\r\n",
+		"wine-access: " + strings.Repeat("private", diagnosticLineLimit) + "\n",
+		"wine-access: ready {broken}\n",
+		"wine-access: ready {\"reader\":\"org.example.Reader\",\"controls_enabled\":true,\"control_poll\":true}\n",
+		"wine-access: native input hook unavailable",
+	} {
+		if count, err := output.Write([]byte(chunk)); err != nil || count != len(chunk) {
+			t.Fatalf("stderr write = (%d, %v)", count, err)
+		}
+	}
+	output.finish()
+	<-output.done
+	text := log.String()
+	for _, want := range []string{
+		`"version":"2026.10.15"`, `"revision":"abc123"`, `"modified":true`,
+		`"msg":"Wine accessibility helper initialized"`, `"control_poll":true`,
+		"Invalid Wine helper initialization record", "native input hook unavailable",
+		"Wine helper diagnostics suppressed",
+	} {
+		if !strings.Contains(text, want) {
+			t.Errorf("missing %q in %s", want, text)
+		}
+	}
+	for _, unwanted := range []string{"unrelated application text", "private", "{broken}"} {
+		if strings.Contains(text, unwanted) {
+			t.Errorf("unexpected output %q in log", unwanted)
+		}
+	}
+	for _, line := range strings.Split(strings.TrimSpace(text), "\n") {
+		if !json.Valid([]byte(line)) {
+			t.Errorf("invalid log record: %s", line)
+		}
+	}
+}
+
+func TestHelperDiagnosticsBoundsFloodAndRecoversNextWindow(t *testing.T) {
+	var log bytes.Buffer
+	output := newHelperDiagnostics()
+	// With no consumer, writes must still finish after filling the queue.
+	for i := 0; i < 1000; i++ {
+		output.Write([]byte("wine-access: repeated failure\n"))
+		output.Write([]byte("wine-access: failure " + strings.Repeat("x", i) + "\n"))
+	}
+	if len(output.lines) > 32 {
+		t.Fatalf("diagnostic burst queued %d records", len(output.lines))
+	}
+	output.window = time.Now().Add(-11 * time.Second)
+	output.Write([]byte("wine-access: reader event replies resumed after 2 failed calls\n"))
+	output.finish()
+	go output.logRecords(slog.New(slog.NewJSONHandler(&log, nil)))
+	<-output.done
+	if strings.Count(log.String(), `"diagnostic":"repeated failure"`) != 1 {
+		t.Fatalf("repeated failure was not coalesced: %s", log.String())
+	}
+	if !strings.Contains(log.String(), "reader event replies resumed") || !strings.Contains(log.String(), `"count":1968`) {
+		t.Fatalf("missing recovery or suppression count: %s", log.String())
+	}
+}
+
+func TestManagerCapturesActualHelperDiagnosticsAndBoundsInheritedStderr(t *testing.T) {
+	root := t.TempDir()
+	helper := filepath.Join(root, "helper")
+	// Leave a descendant holding stderr after the helper exits. WaitDelay must
+	// retire the copier without waiting for the descendant.
+	script := "#!/bin/sh\necho 'wine-access: identity {\"version\":\"2026.10.15\",\"revision\":\"abc123\",\"modified\":false}' >&2\n" +
+		"echo 'wine-access: native menu hook unavailable (error 126)' >&2\n" +
+		"sleep 2 &\nexit 0\n"
+	if err := os.WriteFile(helper, []byte(script), 0700); err != nil {
+		t.Fatal(err)
+	}
+	handler := &channelLogHandler{records: make(chan slog.Record, 32)}
+	manager := &Manager{helper: helper, logger: slog.New(handler)}
+	child := &process{}
+	started := time.Now()
+	if err := manager.launch(child, prefix{path: root}, started); err != nil {
+		t.Fatal(err)
+	}
+	select {
+	case <-child.done:
+	case <-time.After(time.Second):
+		t.Fatal("inherited stderr kept helper shutdown waiting")
+	}
+	identity, diagnostic := false, false
+	deadline := time.After(time.Second)
+	for !identity || !diagnostic {
+		select {
+		case record := <-handler.records:
+			record.Attrs(func(attr slog.Attr) bool {
+				identity = identity || attr.Key == "revision" && attr.Value.String() == "abc123"
+				diagnostic = diagnostic || attr.Key == "diagnostic" && strings.Contains(attr.Value.String(), "native menu hook unavailable")
+				return true
+			})
+		case <-deadline:
+			t.Fatal("helper diagnostics missing")
+		}
+	}
+}
+
+func TestManagerExpectedStopIsNotAHelperFailure(t *testing.T) {
+	helper := filepath.Join(t.TempDir(), "helper")
+	if err := os.WriteFile(helper, []byte("#!/bin/sh\nexec sleep 30\n"), 0700); err != nil {
+		t.Fatal(err)
+	}
+	handler := &channelLogHandler{records: make(chan slog.Record, 32)}
+	manager := &Manager{helper: helper, logger: slog.New(handler)}
+	child := &process{}
+	if err := manager.launch(child, prefix{path: t.TempDir()}, time.Now()); err != nil {
+		t.Fatal(err)
+	}
+	stop(child)
+	for {
+		select {
+		case record := <-handler.records:
+			if record.Message != "Wine accessibility helper exited" {
+				continue
+			}
+			if record.Level != slog.LevelInfo {
+				t.Fatalf("expected stop logged as failure: %v", record)
+			}
+			return
+		default:
+			t.Fatal("missing helper exit record")
+		}
+	}
+}
+
+type channelLogHandler struct {
+	records chan slog.Record
+	attrs   []slog.Attr
+}
+
+func (handler *channelLogHandler) Enabled(_ context.Context, level slog.Level) bool {
+	return level >= slog.LevelInfo
+}
+
+func (handler *channelLogHandler) Handle(_ context.Context, record slog.Record) error {
+	record = record.Clone()
+	record.AddAttrs(handler.attrs...)
+	handler.records <- record
+	return nil
+}
+
+func (handler *channelLogHandler) WithAttrs(attrs []slog.Attr) slog.Handler {
+	return &channelLogHandler{records: handler.records, attrs: append(append([]slog.Attr{}, handler.attrs...), attrs...)}
+}
+
+func (handler *channelLogHandler) WithGroup(string) slog.Handler { return handler }

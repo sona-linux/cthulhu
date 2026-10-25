@@ -1,8 +1,0 @@
-name = NVDA to Cthulhu
-version = 1.0.0
-description = WebSocket listener that accepts nvda2cthulhu messages and speaks them through Cthulhu
-authors = Storm Dragon storm_dragon@stormux.org
-website = https://stormux.org
-copyright = Copyright 2026
-builtin = false
-hidden = false

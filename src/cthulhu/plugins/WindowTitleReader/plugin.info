@@ -1,8 +1,0 @@
-name = Window Title Reader
-version = 1.0.0
-description = Toggle window title reader, including Wine Desktop titles
-authors = Stormux <storm_dragon@stormux.org>
-website = https://git.stormux.org/storm/cthulhu
-copyright = Copyright 2026
-builtin = false
-hidden = false

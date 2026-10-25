@@ -1,8 +1,0 @@
-name = Wine Accessibility
-version = 1.0.0
-description = Provides screen reader access to standard Wine and Proton applications
-authors = Stormux
-website = https://git.stormux.org/storm/cthulhu
-copyright = Copyright 2026
-builtin = false
-hidden = false
