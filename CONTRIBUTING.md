@@ -48,6 +48,25 @@ go run ./cmd/parityledger validate testdata/parity-ledger.csv
 
 Start verification with the affected packages; run broader checks when the change affects shared behavior or before submission where practical. Format edited Go files with `gofmt`; run `shellcheck` for edited shell scripts. Use deterministic tests and synchronization instead of timing sleeps. Keep fixtures generic, without real usernames or personal identifiers.
 
+### Version update pre-commit hook
+
+The optional `hooks/pre-commit` hook updates the Go `Version` constant to the
+local date and `Channel` to the current branch, then stages the version file.
+It skips merge commits and honors `SKIP_VERSION_UPDATE=1` for deliberate
+version overrides. If an update is needed and the version file has unstaged
+changes, the hook stops so those edits are not silently included in the commit.
+
+In a clone with no existing pre-commit hook, enable it with:
+
+```sh
+cp hooks/pre-commit .git/hooks/pre-commit
+```
+
+The local copy stays active when switching to branches without the tracked
+hook file; copy it again after updating the hook. Preserve and integrate an
+existing hook rather than overwriting it. The old Python version hook and
+`.git/versionpath` are not used by this Go hook.
+
 ### Speech regression push check
 
 Run `python3 tests/check_speech.py` for speech queue, title, Wine review metadata,
