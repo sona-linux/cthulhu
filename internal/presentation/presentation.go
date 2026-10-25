@@ -256,6 +256,9 @@ func EventSpeechWithOptions(event atspi.Event, options Options) Speech {
 			return Speech{Text: event.Source.Text}
 		}
 	case atspi.TextInsertedEvent:
+		// Hypertext editors report paragraph creation as inserted object
+		// placeholders. These describe structure rather than typed text.
+		event.Payload = strings.ReplaceAll(event.Payload, "\ufffc", "")
 		if !shouldEchoInsertion(event.Payload, insertionEchoOptions(event, options)) {
 			return Speech{}
 		}
@@ -264,6 +267,7 @@ func EventSpeechWithOptions(event atspi.Event, options Options) Speech {
 		}
 		return Speech{Text: event.Payload}
 	case atspi.TextDeletedEvent:
+		event.Payload = strings.ReplaceAll(event.Payload, "\ufffc", "")
 		if utf8.RuneCountInString(event.Payload) == 1 && unicode.IsSpace(firstRune(event.Payload)) {
 			return Speech{Text: caretCharacterText(event.Payload)}
 		}

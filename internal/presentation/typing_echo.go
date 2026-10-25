@@ -31,6 +31,12 @@ func TypingEchoText(event atspi.Event, previousText string, options Options) str
 }
 
 func TypingEcho(event atspi.Event, previousText string, options Options) (string, string) {
+	if event.Type == atspi.TextInsertedEvent || event.Type == atspi.TextDeletedEvent {
+		event.Payload = strings.ReplaceAll(event.Payload, "\ufffc", "")
+		if event.Payload == "" {
+			return "", ""
+		}
+	}
 	options = insertionEchoOptions(event, options)
 	kind := ""
 	if event.Type == atspi.TextInsertedEvent && utf8.RuneCountInString(event.Payload) == 1 {
