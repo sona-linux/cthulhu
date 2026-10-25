@@ -4,7 +4,7 @@
 pkgbase=cthulhu-git
 pkgname=cthulhu-git
 _pkgname=cthulhu
-pkgver=2026.10.24.r77.g133953e
+pkgver=2026.10.24.r478.g42afa2a
 pkgrel=1
 pkgdesc="Desktop-agnostic screen reader with speech, Braille, and Tentacle support"
 url="https://git.stormux.org/storm/cthulhu"
@@ -57,11 +57,6 @@ makedepends=(
 options=(!debug !lto)
 source=("${_pkgname}::git+https://git.stormux.org/storm/${_pkgname}.git#branch=master")
 sha512sums=('SKIP')
-
-prepare() {
-  cd "${_pkgname}"
-  git checkout -B testing origin/testing
-}
 
 pkgver() {
   cd "${_pkgname}"
