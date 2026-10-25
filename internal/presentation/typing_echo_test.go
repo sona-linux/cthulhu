@@ -164,3 +164,26 @@ func TestTypingEchoInEditFieldsOnly(t *testing.T) {
 		})
 	}
 }
+
+func TestEditorStructuralChangesDoNotSpeakObjectMarkers(t *testing.T) {
+	for _, eventType := range []string{atspi.TextInsertedEvent, atspi.TextDeletedEvent} {
+		for _, tc := range []struct{ payload, want string }{
+			{"\ufffc", ""},
+			{"\ufffc\ufffc", ""},
+			{"\ufffcDraft\ufffc", "Draft"},
+			{"ordinary text", "ordinary text"},
+		} {
+			t.Run(eventType+tc.payload, func(t *testing.T) {
+				event := atspi.NewEventWithPayload(eventType, atspi.Snapshot{
+					Role: "document web", Editable: true,
+				}, tc.payload)
+				if got := EventTextWithOptions(event, DefaultOptions()); got != tc.want {
+					t.Fatalf("structural change speech = %q, want %q", got, tc.want)
+				}
+				if got := TypingEchoText(event, "", DefaultOptions()); got != tc.want {
+					t.Fatalf("structural change echo = %q, want %q", got, tc.want)
+				}
+			})
+		}
+	}
+}
