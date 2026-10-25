@@ -219,13 +219,14 @@ func TestManagerLaunchesAndStopsHelperForActivePrefix(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(proc, "cmdline"), []byte("application.exe\x00"), 0600); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(proc, "environ"), []byte("WINEPREFIX="+prefixPath+"\x00WINELOADER="+loader+"\x00"), 0600); err != nil {
+	if err := os.WriteFile(filepath.Join(proc, "environ"), []byte("WINEPREFIX="+prefixPath+"\x00WINELOADER="+loader+"\x00DBUS_SESSION_BUS_ADDRESS=unix:path=/application-bus\x00DISPLAY=:7\x00"), 0600); err != nil {
 		t.Fatal(err)
 	}
 	output := filepath.Join(root, "helper-output")
 	t.Setenv("CTHULHU_TEST_WINE_OUTPUT", output)
+	t.Setenv("DBUS_SESSION_BUS_ADDRESS", "unix:path=/reader-bus")
 	helper := filepath.Join(root, "helper")
-	script := "#!/bin/sh\nprintf '%s\\n' \"$WINEPREFIX\" \"$CTHULHU_WINE_ACCESS_MANAGED\" > \"$CTHULHU_TEST_WINE_OUTPUT\"\nexec sleep 30\n"
+	script := "#!/bin/sh\nprintf '%s\\n' \"$WINEPREFIX\" \"$CTHULHU_WINE_ACCESS_MANAGED\" \"$DBUS_SESSION_BUS_ADDRESS\" \"$DISPLAY\" > \"$CTHULHU_TEST_WINE_OUTPUT\"\nexec sleep 30\n"
 	if err := os.WriteFile(helper, []byte(script), 0700); err != nil {
 		t.Fatal(err)
 	}
@@ -243,7 +244,7 @@ func TestManagerLaunchesAndStopsHelperForActivePrefix(t *testing.T) {
 		}
 		time.Sleep(10 * time.Millisecond)
 	}
-	if string(contents) != prefixPath+"\n1\n" {
+	if string(contents) != prefixPath+"\n1\nunix:path=/reader-bus\n:7\n" {
 		t.Fatalf("helper environment = %q", contents)
 	}
 	stopCtx, cancel := context.WithTimeout(context.Background(), time.Second)
