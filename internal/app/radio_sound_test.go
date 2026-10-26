@@ -22,6 +22,7 @@ func radio_sound_fixture(t *testing.T) (*eventPresenter, *fakeSpeechQueue, func(
 	state := &eventLoopState{}
 	state.presentationOptions = presentation.DefaultOptions()
 	state.presentationOptions.EnableSound = true
+	state.presentationOptions.PlaySoundForRole = true
 	state.presentationOptions.PlaySoundForState = true
 	state.presentationOptions.RoleSoundPresentation = "sound_only"
 	queue := &fakeSpeechQueue{spoken: make(chan string, 8), requests: make(chan speechRequest, 8)}
@@ -40,7 +41,7 @@ func TestRadioFocusSoundCoalescesSelectionWithoutDelayingLabel(t *testing.T) {
 	option := atspi.Snapshot{BusName: ":1.7", Path: "/radio", Role: "radio button", Name: "Laptop", Mnemonic: "<Alt>l"}
 	present(atspi.NewEvent(atspi.FocusEvent, option))
 	request := <-queue.requests
-	if !strings.Contains(request.Text, "Laptop") || len(request.Sound) != 0 || presenter.state.pending.radioSound.ready == nil {
+	if !strings.Contains(request.Text, "Laptop") || strings.Contains(request.Text, "radio button") || len(request.Sound) != 0 || presenter.state.pending.radioSound.ready == nil {
 		t.Fatalf("focus label/sound = %+v", request)
 	}
 	// The old member loses selection before GTK checks the focused member.

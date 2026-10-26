@@ -18,6 +18,7 @@
 package presentation
 
 import (
+	"fmt"
 	"math"
 	"reflect"
 	"testing"
@@ -209,7 +210,7 @@ func TestElementPresentationStrategiesKeepRoleAndStateIndependent(t *testing.T) 
 
 	checkbox := atspi.Snapshot{Name: "Accept", Role: "check box", Checked: true, Required: true, Invalid: true}
 	options := Options{EnableSound: true, PlaySoundForRole: true, PlaySoundForState: true, RoleSoundPresentation: "sound_only"}
-	if got := FocusTextWithOptions(checkbox, options); got != "Accept, check box, required, invalid entry" {
+	if got := FocusTextWithOptions(checkbox, options); got != "Accept, required, invalid entry" {
 		t.Fatalf("sound-only checkbox text = %q", got)
 	}
 	unsupported := atspi.Snapshot{Name: "Document", Role: "text frame", Expandable: true, Expanded: true}
@@ -219,6 +220,47 @@ func TestElementPresentationStrategiesKeepRoleAndStateIndependent(t *testing.T) 
 	options.SoundCueAvailable = func(string) bool { return false }
 	if got := FocusTextWithOptions(toggle, options); got != "Power, toggle button, pressed" {
 		t.Fatalf("unavailable cue fallback text = %q", got)
+	}
+}
+
+func TestStateCueReplacesControlRoleInSoundOnlyFocus(t *testing.T) {
+	for _, role := range []string{"check box", "check menu item", "radio button", "radio menu item", "switch", "menu item"} {
+		for _, checked := range []bool{false, true} {
+			for _, strategy := range []string{"sound_only", "sound_and_speech", "speech_only"} {
+				t.Run(fmt.Sprintf("%s/%t/%s", role, checked, strategy), func(t *testing.T) {
+					snapshot := atspi.Snapshot{Name: "Option", Role: role, Checked: checked, Checkable: role == "menu item"}
+					options := Options{EnableSound: true, PlaySoundForRole: true, PlaySoundForState: true, RoleSoundPresentation: strategy}
+					want := FocusText(snapshot)
+					if strategy == "sound_only" {
+						want = "Option"
+					}
+					if got := FocusTextWithOptions(snapshot, options); got != want {
+						t.Fatalf("focus speech = %q, want %q", got, want)
+					}
+					if strategy != "sound_only" {
+						return
+					}
+					for _, disabled := range []string{"sound", "state", "unavailable"} {
+						fallback := options
+						switch disabled {
+						case "sound":
+							fallback.EnableSound = false
+						case "state":
+							fallback.PlaySoundForState = false
+						case "unavailable":
+							fallback.SoundCueAvailable = func(string) bool { return false }
+						}
+						if got := FocusTextWithOptions(snapshot, fallback); got != FocusText(snapshot) {
+							t.Errorf("%s fallback = %q, want %q", disabled, got, FocusText(snapshot))
+						}
+					}
+					options.PlaySoundForRole = false
+					if got, want := FocusTextWithOptions(snapshot, options), "Option, "+snapshot.ControlRole(); got != want {
+						t.Errorf("disabled role sound speech = %q, want %q", got, want)
+					}
+				})
+			}
+		}
 	}
 }
 
