@@ -208,6 +208,46 @@ func test_echo_speaker(t *testing.T, wrapped bool) {
 			t.Fatalf("key echo custom=%v: %+v", custom, got)
 		}
 	}
+	// Drive the insertion presenter through the real SSIP clients for every
+	// echo kind. Per-kind voice selection must not affect other echo kinds.
+	for _, kind := range []string{"key", "character", "word", "sentence"} {
+		for _, selected := range []bool{false, true} {
+			current := settings
+			current.EnableEchoByCharacter = kind == "character"
+			current.EnableEchoByWord = kind == "word"
+			current.EnableEchoBySentence = kind == "sentence"
+			current.UseCustomEchoForKey = selected
+			current.UseCustomEchoForCharacter = selected
+			current.UseCustomEchoForWord = selected
+			current.UseCustomEchoForSentence = selected
+			live := &liveSettings{}
+			live.Store(current)
+			queue := &remoteSpeechQueue{}
+			presenter := eventPresenter{state: &eventLoopState{}, live: live, speech: queue, logger: slog.New(slog.DiscardHandler)}
+			payload, contextText, want := "é", "Café", "é"
+			if kind == "word" {
+				payload, contextText, want = " ", "Café ", "Café"
+			} else if kind == "sentence" {
+				payload, contextText, want = " ", "First. Second. ", "Second."
+			}
+			presenter.speak(atspi.Event{Type: atspi.TextInsertedEvent, Payload: payload,
+				Source: atspi.Snapshot{Role: "entry", Editable: true, TextBeforeCaret: contextText}})
+			if len(queue.requests) != 1 {
+				t.Fatalf("%s: requests=%+v", kind, queue.requests)
+			}
+			if err := keySpeech.deliver(ctx, queue.requests[0]); err != nil {
+				t.Fatal(err)
+			}
+			got := <-spoken
+			wantModule, wantRate := "", ""
+			if selected {
+				wantModule, wantRate = "echo-module", "62"
+			}
+			if got.text != want || got.module != wantModule || got.rate != wantRate {
+				t.Fatalf("%s custom=%v: %+v", kind, selected, got)
+			}
+		}
+	}
 	// Preview unsaved echo selections through the real SSIP clients. Only the
 	// numeric request uses that endpoint; subsequent dialog speech stays main.
 	previewWorker := newPreferencesWorker(slog.New(slog.DiscardHandler), settings, speaker)

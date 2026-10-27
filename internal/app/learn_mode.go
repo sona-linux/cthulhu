@@ -17,7 +17,7 @@ import (
 	"git.stormux.org/storm/cthulhu/internal/version"
 )
 
-const learnModeInstructions = "Entering learn mode. Press any key to hear its function. Press F1 for Cthulhu documentation, F2 for default shortcuts, or F3 for application shortcuts. Press Escape, Cthulhu H, or Cthulhu F1 to exit."
+const learnModeInstructions = "Entering learn mode. Press any key to hear its function. Press F1 for Cthulhu documentation, F2 for default shortcuts, or F3 for application shortcuts. Press Escape or Cthulhu H to exit."
 
 type learnModePresenter struct {
 	tentacles *tentacleRuntime
@@ -46,7 +46,7 @@ func (presenter *learnModePresenter) handle(event input.CommandEvent) {
 			presenter.lastTime = 0
 			presenter.speech.Enqueue(speechRequest{Text: version.String(), Role: "system", Cause: "learn-mode"})
 			presenter.speech.Enqueue(speechRequest{Text: learnModeInstructions, Role: "system", Cause: "learn-mode"})
-			presenter.braille.EnqueueMessage("Learn mode. Press Escape, Cthulhu H, or Cthulhu F1 to exit.")
+			presenter.braille.EnqueueMessage("Learn mode. Press Escape or Cthulhu H to exit.")
 			return
 		}
 		presenter.key(event)

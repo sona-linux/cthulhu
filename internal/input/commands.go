@@ -218,7 +218,6 @@ func DefaultCommandBindings(layout KeyboardLayout) CommandBindings {
 		{Symbol: 'v', Modifiers: 1, CthulhuModifier: true}:                          PresentVersion,
 		{Symbol: 'a', CthulhuModifier: true}:                                        ToggleDocumentMode,
 		{Symbol: 'h', CthulhuModifier: true}:                                        ToggleLearnMode,
-		{Symbol: 0xffbe, CthulhuModifier: true}:                                     ToggleLearnMode,
 		{Symbol: 'h', Modifiers: 1, CthulhuModifier: true}:                          DocumentPreviousHeading,
 		{Symbol: 'k', CthulhuModifier: true, Modifiers: controlModifier}:            DocumentNextLink,
 		{Symbol: 'k', Modifiers: controlModifier | 1, CthulhuModifier: true}:        DocumentPreviousLink,
@@ -235,6 +234,10 @@ func DefaultCommandBindings(layout KeyboardLayout) CommandBindings {
 		{Symbol: downKeySymbol, Modifiers: controlModifier, CthulhuModifier: true}:  ObjectFirstChild,
 		{Symbol: leftKeySymbol, Modifiers: controlModifier, CthulhuModifier: true}:  ObjectPreviousSibling,
 		{Symbol: rightKeySymbol, Modifiers: controlModifier, CthulhuModifier: true}: ObjectNextSibling,
+	}
+	for index := 0; index < 9; index++ {
+		bindings[CommandChord{Symbol: 0xffbe + uint32(index), CthulhuModifier: true}] = MessageCommand(index, false)
+		bindings[CommandChord{Symbol: 0xffbe + uint32(index), Modifiers: 1, CthulhuModifier: true}] = MessageCommand(index, true)
 	}
 	if layout == DesktopKeyboardLayout {
 		bindings[CommandChord{Symbol: 'o', CthulhuModifier: true}] = OCRWindow

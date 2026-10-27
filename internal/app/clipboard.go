@@ -11,6 +11,7 @@ import (
 	"git.stormux.org/storm/cthulhu/internal/platform/session"
 	"os"
 	"os/exec"
+	"strings"
 	"time"
 )
 
@@ -61,4 +62,10 @@ func readClipboardMessage(ctx context.Context) (string, error) {
 		return "", errors.New("invalid clipboard helper response")
 	}
 	return result.Message, nil
+}
+
+func writeClipboardText(ctx context.Context, value string) error {
+	command := exec.CommandContext(ctx, "xclip", "-selection", "clipboard", "-in")
+	command.Stdin = strings.NewReader(value)
+	return command.Run()
 }

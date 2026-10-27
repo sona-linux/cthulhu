@@ -130,8 +130,3 @@ func clipboardPNG(ctx context.Context) (tentaclewire.Item, error) {
 	keep = true
 	return tentaclewire.Item{Path: path, Temporary: true}, nil
 }
-func copyTentacleText(ctx context.Context, value string) error {
-	command := exec.CommandContext(ctx, "xclip", "-selection", "clipboard", "-in")
-	command.Stdin = strings.NewReader(value)
-	return command.Run()
-}

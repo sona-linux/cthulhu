@@ -55,7 +55,7 @@ func (runtime *tentacleRuntime) interact(ctx context.Context, command tentacleCo
 		}
 		if value.Clipboard != nil {
 			copyCtx, stopCopy := context.WithTimeout(ctx, time.Second)
-			err = copyTentacleText(copyCtx, *value.Clipboard)
+			err = writeClipboardText(copyCtx, *value.Clipboard)
 			stopCopy()
 			if err != nil {
 				value.Presentation = clipboardWriteFailure(value.Presentation)
@@ -207,7 +207,7 @@ func (runtime *tentacleRuntime) waitTentacleForm(ctx context.Context, command te
 					return internalUIResult{Cancelled: true}, nil
 				}
 				copyCtx, stopCopy := context.WithTimeout(ctx, time.Second)
-				copyErr := copyTentacleText(copyCtx, *status.Clipboard)
+				copyErr := writeClipboardText(copyCtx, *status.Clipboard)
 				stopCopy()
 				if copyErr != nil {
 					status.Presentation = clipboardWriteFailure(status.Presentation)

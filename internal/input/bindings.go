@@ -52,6 +52,13 @@ func bindingDefaults(layout KeyboardLayout, scope string) CommandBindings {
 }
 
 func CommandLabel(command Command) string {
+	if index, copyMessage, ok := MessageCommandIndex(command); ok {
+		action := "Review"
+		if copyMessage {
+			action = "Copy"
+		}
+		return fmt.Sprintf("%s chat message %d", action, index+1)
+	}
 	if binding, ok := LookupDocumentList(command); ok {
 		return "List " + strings.ToLower(binding.Title)
 	}
@@ -96,6 +103,19 @@ func ResolveCommandBindings(layout KeyboardLayout, browse bool, overrides []Bind
 	for _, override := range overrides {
 		if override.Layout != layout {
 			continue
+		}
+		// Chat defaults fill unassigned keys. An explicit assignment must
+		// keep working when the reader gains a new default shortcut. Do
+		// this before inserting any overrides so two explicit assignments
+		// still conflict, including overrides of the chat commands.
+		for _, key := range override.Keys {
+			chord, err := ParseCommandChord(key)
+			if err != nil {
+				return nil, err
+			}
+			if _, _, chatDefault := MessageCommandIndex(global[chord]); chatDefault {
+				delete(global, chord)
+			}
 		}
 		bindings := global
 		if override.Scope == "browse" {
@@ -175,6 +195,7 @@ func ValidateBindingOverrides(overrides []BindingOverride) error {
 
 func BindingRows(layout KeyboardLayout, overrides []BindingOverride) []BindingRow {
 	var rows []BindingRow
+	effective, _ := ResolveCommandBindings(layout, true, overrides)
 	for _, scope := range []string{"global", "browse"} {
 		groups := make(map[Command][]string)
 		for chord, command := range bindingDefaults(layout, scope) {
@@ -202,6 +223,15 @@ func BindingRows(layout KeyboardLayout, overrides []BindingOverride) []BindingRo
 					keys = override.Keys
 					break
 				}
+			}
+			if _, _, chat := MessageCommandIndex(command); chat {
+				keys = nil
+				for chord, bound := range effective {
+					if bound == command {
+						keys = append(keys, FormatCommandChord(chord))
+					}
+				}
+				sort.Strings(keys)
 			}
 			rows = append(rows, BindingRow{scope, command, CommandLabel(command), strings.Join(keys, "; "), defaults})
 		}

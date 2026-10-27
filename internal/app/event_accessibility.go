@@ -40,6 +40,7 @@ type accessibilityEventHandler struct {
 	syncForeground        func()
 	flushTerminalDeletion func()
 	speak                 func(atspi.Event, ...input.Intent)
+	messaging             *messagingController
 	webScripts            *webScriptController
 	wineReview            *wineReviewFocusController
 }
@@ -110,6 +111,9 @@ func (handler *accessibilityEventHandler) handle(event atspi.Event) {
 			"selection_end", event.Source.SelectionEnd)
 	}
 	syncForeground()
+	if handler.messaging.handle(event) {
+		return
+	}
 	notification := eventBypassesXTermHandoff(event)
 	if handler.wineReview != nil && handler.wineReview.owns(state.current.ID()) && !notification {
 		return

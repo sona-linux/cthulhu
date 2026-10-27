@@ -66,7 +66,7 @@ func TestNativeTentacleClipboardTargetsAndTemporaryImage(t *testing.T) {
 		t.Fatal("accepted multiple file-manager clipboard items")
 	}
 	text := "one\ntwo é猫"
-	if err = copyTentacleText(ctx, text); err != nil {
+	if err = writeClipboardText(ctx, text); err != nil {
 		t.Fatal(err)
 	}
 	item, err = readTentacleClipboard(ctx)
