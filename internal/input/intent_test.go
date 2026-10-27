@@ -70,6 +70,47 @@ func TestIntentTracksClipboardChords(t *testing.T) {
 	}
 }
 
+func TestPlainEnterActivityLifetime(t *testing.T) {
+	for _, key := range []string{"Return", "KP_Enter"} {
+		t.Run(key, func(t *testing.T) {
+			tracker := &IntentTracker{}
+			tracker.Observe(NewKeyEvent(0, true, key))
+			tracker.Observe(NewKeyEvent(0, false, key))
+			if activity := tracker.RecentInput(); !activity.PlainEnter || activity.Sequence == 0 || activity.Intent != OtherIntent {
+				t.Fatalf("Enter release lost activity: %+v", activity)
+			}
+			tracker.Observe(NewKeyEvent(0, true, "a"))
+			if tracker.RecentInput().PlainEnter {
+				t.Fatal("Enter survived the next key")
+			}
+			tracker.Observe(NewKeyEvent(0, true, key))
+			tracker.at = time.Now().Add(-2 * time.Second)
+			if tracker.RecentInput().PlainEnter {
+				t.Fatal("expired Enter remained active")
+			}
+			tracker.Observe(NewKeyEvent(0, true, key))
+			tracker.Reset()
+			if tracker.RecentInput().PlainEnter {
+				t.Fatal("reset retained Enter")
+			}
+		})
+	}
+	for _, modifier := range []string{"Shift_L", "Control_L", "Alt_L", "Super_L", "ISO_Level3_Shift"} {
+		t.Run(modifier, func(t *testing.T) {
+			tracker := &IntentTracker{}
+			tracker.Observe(NewKeyEvent(0, true, "Return"))
+			tracker.Observe(NewKeyEvent(0, true, modifier))
+			if tracker.RecentInput().PlainEnter {
+				t.Fatal("modifier press retained plain Enter")
+			}
+			tracker.Observe(NewKeyEvent(0, true, "Return"))
+			if tracker.RecentInput().PlainEnter {
+				t.Fatal("modified Enter classified as plain Enter")
+			}
+		})
+	}
+}
+
 func TestSelectionIntentEndsWithPlainNavigation(t *testing.T) {
 	tracker := &IntentTracker{}
 	tracker.Observe(NewKeyEvent(0, true, "Shift_L"))

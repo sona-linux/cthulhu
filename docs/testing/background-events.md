@@ -14,7 +14,10 @@ background provider no longer clears another provider's cached document lines.
 Window creation, activation, deactivation, destruction and defunct events keep
 their existing handling. Native alerts, notification daemons and supported
 Steam toasts retain their notification paths. Menu popups retain existing
-foreground checks. Same-provider autocomplete relations and tooltip candidates
+foreground checks. Verified active/showing `mate-panel` menu windows may pass
+across provider boundaries, including over an empty desktop; ordinary panel
+controls and hidden menus remain filtered. See [MATE desktop](mate-desktop.md).
+Same-provider autocomplete relations and tooltip candidates
 continue through the existing event-loop ownership checks; they do not acquire
 focus merely by passing the early filter.
 

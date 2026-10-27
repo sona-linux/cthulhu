@@ -27,7 +27,8 @@ func (adapter *Adapter) filterNativeBackgroundEvent(event *C.AtspiEvent, eventTy
 	if C.cthulhu_may_be_background_notification(event.source) != 0 {
 		return false
 	}
-	if foreground.Client.Window == 0 || adapter.foregroundWindow.Valid() && origin.BusName != adapter.foregroundWindow.BusName {
+	if (foreground.Client.Window == 0 || adapter.foregroundWindow.Valid() && origin.BusName != adapter.foregroundWindow.BusName) &&
+		adapter.applicationProcess(event.source) != "mate-panel" {
 		return true
 	}
 	window := C.cthulhu_window_ancestor(event.source)

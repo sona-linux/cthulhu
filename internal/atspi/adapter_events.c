@@ -504,8 +504,10 @@ gboolean cthulhu_active_menu_window(AtspiAccessible *window) {
     AtspiStateSet *states = atspi_accessible_get_state_set(window);
     gboolean active = states != NULL && atspi_state_set_contains(states, ATSPI_STATE_ACTIVE);
     gboolean showing = states != NULL && atspi_state_set_contains(states, ATSPI_STATE_SHOWING);
+    gboolean unavailable = states == NULL || atspi_state_set_contains(states, ATSPI_STATE_ICONIFIED) ||
+        atspi_state_set_contains(states, ATSPI_STATE_DEFUNCT);
     if (states != NULL) g_object_unref(states);
-    if (!active || !showing || atspi_accessible_get_child_count(window, NULL) != 1) return FALSE;
+    if (!active || !showing || unavailable || atspi_accessible_get_child_count(window, NULL) != 1) return FALSE;
     AtspiAccessible *child = atspi_accessible_get_child_at_index(window, 0, NULL);
     if (child == NULL) return FALSE;
     AtspiRole childRole = atspi_accessible_get_role(child, NULL);

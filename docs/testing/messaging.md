@@ -9,6 +9,16 @@ received while this reader is running; it does not import an existing transcript
 The legacy controls for separate conversation histories, room-name prefixes,
 typing announcements, and message verbosity are not yet ported.
 
+When plain Enter clears the focused message entry, the deleted draft is no
+longer spoken before the transcript announces the sent message. This shared
+presentation rule requires a freshly observed plain Enter and a known empty
+native text line at offset zero. It keeps deletion feedback when text was
+selected, including when selection removal arrives before the deletion.
+Backspace/Delete, cut/paste, undo/redo, modified Enter, unknown input/caret data,
+autocomplete, terminals and document editors retain their existing behavior.
+Caret and Braille updates still run before speech is suppressed. This does not
+change word echo or Thunderbird foreground handling.
+
 ## Shortcuts
 
 Both desktop and laptop layouts use:
@@ -69,6 +79,8 @@ GOCACHE=/tmp/cthulhu-cache go test -race ./internal/messaging ./internal/input .
 python3 tests/native_test_session.py env GOCACHE=/tmp/cthulhu-cache CTHULHU_NATIVE_MESSAGING=1 go test ./internal/atspi -run '^TestNativePidginTranscriptCapture$' -count=1 -v
 python3 tests/native_test_session.py env GOCACHE=/tmp/cthulhu-cache CTHULHU_NATIVE_MESSAGING=1 go test ./internal/app -run '^TestNativeMessagingCopyPreservesClipboardText$' -count=1 -v
 python3 tests/native_test_session.py env GOCACHE=/tmp/cthulhu-cache CTHULHU_NATIVE_X11=1 go test ./internal/platform/xorg -run '^TestNativeLearnModeCapturesKeysAndRestoresCommands$' -count=1 -v
+go test ./internal/input ./internal/app -run '^(TestPlainEnterActivityLifetime|TestSubmittedMessageIsAnnouncedOnce|TestSubmissionClearPreservesEditingFeedback)$' -count=1
+python3 tests/native_test_session.py env CTHULHU_NATIVE_SUBMISSION_ECHO=1 go test ./internal/app -run '^TestNativeSubmissionClearAndSelectedReplacement$' -count=1 -v
 ```
 
 Native checks use private X11 and D-Bus sessions. The transcript fixture sets its
@@ -76,6 +88,11 @@ own process name to exercise the Pidgin detector; it is not the actual Pidgin
 client. These checks verify copied metadata, recorded presentation, synthetic
 keys, and clipboard contents. They do not establish audible speech, physical
 keyboard behavior, or a connected Braille display.
+
+The submission replay test reproduces both announcements with the original
+presenter and only the chat announcement with the fix. The GTK submission
+fixture uses the real X11 input listener and native deletion snapshots, and
+checks Enter replacing a selection separately. It does not send real messages.
 
 ## Human review and live acceptance
 
@@ -93,7 +110,12 @@ The implementation work does not replace the running reader.
    multiline content. Confirm the copy response follows a successful write.
 4. Type in Pidgin's message entry and account/preferences fields. Check normal
    echo and editing feedback. Buddy-list updates and remote typing status must
-   not enter chat history.
+   not enter chat history. Send an unselected draft with plain Enter and confirm
+   it is spoken once through the transcript. In a native text editor, check
+   Backspace/Delete, Ctrl+Backspace, cut/paste, undo/redo, typing over a selection,
+   and Enter replacing a selection. Verify the empty input is reflected on
+   Braille after sending. Modified Enter and sending selected drafts retain
+   their earlier behavior and need separate evidence before changing them.
 5. Switch to another application and check chat commands do not replay Pidgin
    history. Close a conversation window and check its messages are retired.
    Lock/unlock and verify prior history is cleared and messages received while
