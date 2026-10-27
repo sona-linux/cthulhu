@@ -924,6 +924,7 @@ static void cthulhu_capture_document_metrics(AtspiAccessible *source, cthulhu_sn
         g_strcmp0(role, "row header") != 0 &&
         g_strcmp0(role, "table cell") != 0 &&
         g_strcmp0(role, "table row") != 0 &&
+        g_strcmp0(role, "entry") != 0 &&
         g_strcmp0(role, "text") != 0 &&
         g_strcmp0(role, "section") != 0 &&
         g_strcmp0(role, "article") != 0 &&
