@@ -433,6 +433,10 @@ func cthulhuAtspiEventCallback(event *C.AtspiEvent, userData unsafe.Pointer) {
 		adapter.forgetWindowDocuments(originID)
 	}
 	invalidated := adapter.applyTreeInvalidation(eventType, event)
+	if selection := adapter.window_switcher_event(event, eventType); selection != nil {
+		adapter.enqueueSecureEvent(*selection, secureEpoch)
+		return
+	}
 	if eventType == DefunctStateEvent && C.cthulhu_event_detail1(event) != 0 &&
 		adapter.applicationProcesses[originID.BusName] == "pidgin" {
 		// Read-only transcripts need not own native focus. Forward their

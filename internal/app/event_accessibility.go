@@ -111,6 +111,9 @@ func (handler *accessibilityEventHandler) handle(event atspi.Event) {
 			"selection_end", event.Source.SelectionEnd)
 	}
 	syncForeground()
+	if handler.handle_window_switcher(event) {
+		return
+	}
 	if handler.messaging.handle(event) {
 		return
 	}
