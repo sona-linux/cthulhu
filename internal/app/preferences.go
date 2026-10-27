@@ -47,6 +47,7 @@ type preferencesWorker struct {
 	globalSettings      config.Settings
 	appSettings         map[string]config.Settings
 	quickSpeech         quickSpeechSettings
+	laptopLayout        bool
 	activeApp           string
 	editApp             string
 	editing             config.Settings

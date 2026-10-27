@@ -22,13 +22,14 @@ func (worker *preferencesWorker) cycle_progress_output() {
 	default:
 		next.ProgressBar.OutputMode, message = "both", "Beep and speak progress bar updates"
 	}
+	profileNext := worker.retainProfileKeyboard(next, worker.activeApp)
 	if worker.activeApp != "" {
-		worker.appSettings[worker.activeApp] = next
+		worker.appSettings[worker.activeApp] = profileNext
 	} else {
 		for application, settings := range worker.appSettings {
-			worker.appSettings[application] = config.RebaseApplicationSettings(worker.globalSettings, next, settings)
+			worker.appSettings[application] = config.RebaseApplicationSettings(worker.globalSettings, profileNext, settings)
 		}
-		worker.globalSettings = next
+		worker.globalSettings = profileNext
 	}
 	worker.commit_settings(next)
 	worker.announceSpeechSetting(message)

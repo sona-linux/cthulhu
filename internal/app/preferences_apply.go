@@ -68,6 +68,10 @@ func (worker *preferencesWorker) applyNext(ctx context.Context, next config.Sett
 	if err := worker.applyRuntime(ctx, next); err != nil {
 		return worker.response(err.Error(), false)
 	}
+	if worker.editingActive {
+		worker.laptopLayout = false
+	}
+	next = worker.retainProfileKeyboard(next, scopeApp)
 	// An explicit preferences Apply replaces the session's quick speech choices.
 	if worker.editingActive {
 		worker.quickSpeech = quickSpeechSettings{}

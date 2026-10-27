@@ -9,7 +9,37 @@ import (
 	"strings"
 
 	"git.stormux.org/storm/cthulhu/internal/config"
+	"git.stormux.org/storm/cthulhu/internal/input"
 )
+
+func laptopSettings(settings config.Settings) config.Settings {
+	settings.KeyboardLayout = int(input.LaptopKeyboardLayout)
+	settings.CthulhuModifierKeys = []string{"Caps_Lock"}
+	return settings
+}
+
+// Keep the startup keyboard choice out of profile settings and speech saves.
+// Explicit preferences Apply replaces it; otherwise it lasts until exit.
+func (worker *preferencesWorker) sessionKeyboard(settings config.Settings) config.Settings {
+	if worker.laptopLayout {
+		return laptopSettings(settings)
+	}
+	return settings
+}
+
+// Shortcut and remote changes start from runtime settings. Keep the profile's
+// keyboard choice beneath the startup override when caching those changes.
+func (worker *preferencesWorker) retainProfileKeyboard(settings config.Settings, application string) config.Settings {
+	if worker.laptopLayout {
+		base := worker.globalSettings
+		if cached, ok := worker.appSettings[application]; ok {
+			base = cached
+		}
+		settings.KeyboardLayout = base.KeyboardLayout
+		settings.CthulhuModifierKeys = append([]string(nil), base.CthulhuModifierKeys...)
+	}
+	return settings
+}
 
 func (worker *preferencesWorker) applicationSettings(application string) (config.Settings, error) {
 	if settings, ok := worker.appSettings[application]; ok {
@@ -42,6 +72,7 @@ func (worker *preferencesWorker) switchApplication(ctx context.Context, applicat
 	}
 	settings, err := worker.applicationSettings(application)
 	if err == nil {
+		settings = worker.sessionKeyboard(settings)
 		err = worker.applyRuntime(ctx, settings)
 	}
 	if err != nil {
@@ -83,5 +114,6 @@ func (worker *preferencesWorker) beginEdit(ctx context.Context, application stri
 		}
 		worker.editing = settings
 	}
+	worker.editing = worker.sessionKeyboard(worker.editing)
 	return true
 }

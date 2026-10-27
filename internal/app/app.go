@@ -110,6 +110,7 @@ type Options struct {
 	TentacleCgroupParent string
 	EnableRemote         bool
 	OpenPreferences      bool
+	LaptopLayout         bool
 	newCommands          func() commandListener
 	onPreferences        func()
 	newSound             func() soundService
@@ -168,6 +169,12 @@ func Run(ctx context.Context, options Options) error {
 	settings := config.DefaultSettings()
 	if options.Settings != nil {
 		settings = *options.Settings
+	}
+	savedSettings := settings
+	if options.LaptopLayout {
+		settings = laptopSettings(settings)
+		logger.Info("using temporary laptop keyboard layout", "keyboard_layout", settings.KeyboardLayout,
+			"cthulhu_modifier_keys", settings.CthulhuModifierKeys)
 	}
 	if options.newAdapter == nil {
 		options.newAdapter = func() Adapter {
@@ -282,7 +289,9 @@ func Run(ctx context.Context, options Options) error {
 		focusGate.tentacleOutput = tentacles.output
 		services = append(services, lifecycle.Service{Name: "tentacles", Start: tentacles.Start, Stop: tentacles.Stop})
 	}
-	preferences := newPreferencesWorker(logger, settings, settingsUpdater)
+	preferences := newPreferencesWorker(logger, savedSettings, settingsUpdater)
+	preferences.laptopLayout = options.LaptopLayout
+	preferences.settings = settings
 	preferences.tentacles = tentacles
 	if tentacles != nil {
 		tentacles.readerSettings = preferences

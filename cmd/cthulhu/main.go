@@ -71,6 +71,7 @@ func run(ctx context.Context, arguments []string, stdout, stderr io.Writer) (res
 	greeter := options.String("greeter", "", "copy the saved active profile to a greeter account and exit (supported: lightdm)")
 	shortSettings := options.Bool("s", false, "open the preferences window at startup")
 	settingsFlag := options.Bool("settings", false, "open the preferences window at startup")
+	laptopLayout := options.Bool("l", false, "start with laptop layout and Caps Lock as the Cthulhu key for this session")
 	preferencesUI := options.Bool("preferences-ui", false, "run the internal preferences helper (private pipe protocol)")
 	notificationListUI := options.Bool("notification-list-ui", false, "run the internal notification list helper (private pipe protocol)")
 	speechHistoryUI := options.Bool("speech-history-ui", false, "run the internal speech history helper (private pipe protocol)")
@@ -248,6 +249,7 @@ func run(ctx context.Context, arguments []string, stdout, stderr io.Writer) (res
 		TentacleCgroupParent: *tentacleParent,
 		EnableRemote:         true,
 		OpenPreferences:      *shortSettings || *settingsFlag,
+		LaptopLayout:         *laptopLayout,
 		Logger:               logger,
 		SpeechSocket:         *speechSocket,
 		Settings:             &settings,
