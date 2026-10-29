@@ -142,7 +142,7 @@ func (worker commandRuntime) run(ctx context.Context) error {
 				continue
 			}
 			_, browserList := input.LookupDocumentList(command)
-			if worker.internalUI != nil && (browserList || command == input.ShowActions || command == input.InternalUIKey || command == input.InternalUIDismiss) {
+			if worker.internalUI != nil && (browserList || command == input.ShowActions || command == input.EmojiMenu || command == input.InternalUIKey || command == input.InternalUIDismiss) {
 				stopRun()
 				return errors.New("internal UI event queue overflow")
 			}

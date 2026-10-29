@@ -15,6 +15,7 @@ import (
 
 	"git.stormux.org/storm/cthulhu/internal/atspi"
 	"git.stormux.org/storm/cthulhu/internal/braille"
+	"git.stormux.org/storm/cthulhu/internal/emoji"
 	"git.stormux.org/storm/cthulhu/internal/input"
 	"git.stormux.org/storm/cthulhu/internal/interaction"
 	"git.stormux.org/storm/cthulhu/internal/review"
@@ -51,10 +52,12 @@ type internalUIRequest struct {
 // keeps AT-SPI/clipboard latency off the native input and command consumers.
 // Core clients can Open a form and receive its submitted values/cancellation.
 type internalUI struct {
-	documents documentListSource
-	keys      internalUIKeys
-	actions   accessibleActionSource
-	interest  interface {
+	emojiSource emojiTextSource
+	emojiCopier ocrTextCopier
+	documents   documentListSource
+	keys        internalUIKeys
+	actions     accessibleActionSource
+	interest    interface {
 		ObjectOfInterest(context.Context) (review.Interest, error)
 	}
 	speech   speechEnqueuer
@@ -107,7 +110,7 @@ func (ui *internalUI) Notice(ctx context.Context, value tentaclewire.Presentatio
 }
 func (ui *internalUI) Handle(event input.CommandEvent) bool {
 	_, browserList := input.LookupDocumentList(event.Command)
-	if ui == nil || !browserList && event.Command != input.ShowActions && event.Command != input.InternalUIKey && event.Command != input.InternalUIDismiss {
+	if ui == nil || !browserList && event.Command != input.ShowActions && event.Command != input.EmojiMenu && event.Command != input.InternalUIKey && event.Command != input.InternalUIDismiss {
 		return false
 	}
 	select {
@@ -136,9 +139,16 @@ func (ui *internalUI) run(ctx context.Context) {
 	var sessionID uint64
 	var target atspi.ActionTarget
 	var documentList review.DocumentListSnapshot
+	var emojiActive bool
+	// The UI worker owns this session preference; it resets on reader restart.
+	copyEmoji := false
 	var result chan internalUIResult
 	var requestDone <-chan struct{}
 	finish := func(reply internalUIResult) error {
+		if emojiActive && session != nil {
+			copyEmoji = session.Values()["copy"].Checked
+		}
+		emojiActive = false
 		var closeErr error
 		if sessionID != 0 {
 			closeCtx, cancel := context.WithTimeout(ctx, time.Second)
@@ -220,6 +230,28 @@ func (ui *internalUI) run(ctx context.Context) {
 					ui.browserListMessage(message)
 					continue
 				}
+				ui.present(session.Opening())
+				continue
+			}
+			if event.Command == input.EmojiMenu {
+				if sessionID != 0 {
+					continue
+				}
+				lookupCtx, cancel := context.WithTimeout(ctx, time.Second)
+				var err error
+				sessionID, err = ui.keys.BeginInternalUI(lookupCtx)
+				cancel()
+				if err != nil || sessionID == 0 || ui.keys.InternalUISession() != sessionID {
+					finish(internalUIResult{Cancelled: true})
+					ui.emoji_message("Emoji Menu unavailable")
+					continue
+				}
+				session, err = emoji.NewSession(copyEmoji)
+				if err != nil {
+					finish(internalUIResult{Err: err})
+					continue
+				}
+				emojiActive = true
 				ui.present(session.Opening())
 				continue
 			}
@@ -323,6 +355,16 @@ func (ui *internalUI) run(ctx context.Context) {
 			}
 			if effect.Activated != "" {
 				values := session.Values()
+				if emojiActive {
+					if effect.Activated != "select-grid-item" || values["grid"].Selected == "" {
+						continue
+					}
+					closeErr := finish(internalUIResult{})
+					if closeErr == nil && !ui.gate.Locked() && !ui.gate.Suspended() {
+						ui.select_emoji(ctx, values["grid"], values["copy"].Checked)
+					}
+					continue
+				}
 				actionTarget := target
 				selectedList := documentList
 				closeErr := finish(internalUIResult{Activated: effect.Activated, Values: values})

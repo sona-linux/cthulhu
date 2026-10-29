@@ -152,6 +152,8 @@ func learnCommandDescription(command input.Command) string {
 		return input.CommandLabel(command)
 	}
 	switch command {
+	case input.EmojiMenu:
+		return "Open the Emoji Menu"
 	case input.ShowActions:
 		return "Show the actions available for the current object"
 	case input.ToggleLearnMode:

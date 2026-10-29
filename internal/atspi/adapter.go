@@ -203,6 +203,8 @@ type treeCaptureResult struct {
 type treeCaptureRequest struct {
 	soundObjects      [2]ObjectReference
 	transferItem      bool
+	typeText          bool
+	insertionText     string
 	listActions       bool
 	actionTarget      *ActionTarget
 	actionName        string
