@@ -193,6 +193,7 @@ func (handler *eventReviewHandler) handle(result review.Result) {
 			if browser != nil {
 				objectReview.SetFlatOrigin(state.current.ID(), result.DocumentPosition.Offset)
 				browser.navigated(result.DocumentPosition, objectReview.Focus())
+				browser.navigationMode(result, speech)
 			}
 		}
 	} else if result.FlatUnit != 0 {

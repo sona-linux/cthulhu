@@ -32,6 +32,7 @@ import (
 	"git.stormux.org/storm/cthulhu/internal/platform/session"
 	"git.stormux.org/storm/cthulhu/internal/platform/wayland"
 	"git.stormux.org/storm/cthulhu/internal/platform/xorg"
+	"git.stormux.org/storm/cthulhu/internal/review"
 	"git.stormux.org/storm/cthulhu/internal/sound"
 	"git.stormux.org/storm/cthulhu/internal/tentacle"
 	"git.stormux.org/storm/cthulhu/internal/wine"
@@ -250,6 +251,13 @@ func Run(ctx context.Context, options Options) error {
 		live.editFieldFocused = source.EditFieldFocused
 	}
 	live.Store(settings)
+	if browser != nil {
+		browser.settings = func() review.ModeSettings {
+			settings := review.DefaultModeSettings()
+			settings.StructuralTriggersFocus = live.Load().StructuralNavigationTriggersFocusMode
+			return settings
+		}
+	}
 	if pointAdapter, ok := adapter.(pointReviewAdapter); ok {
 		services = append(services, mouseReviewService(logger, pointAdapter,
 			gatedSpeech{speech: speechOutput, gate: focusGate}, brailleOutput, live, focusGate))

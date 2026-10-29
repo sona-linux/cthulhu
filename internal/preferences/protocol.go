@@ -16,6 +16,8 @@ import (
 )
 
 type Values struct {
+	StructuralNavigationTriggersFocusMode bool
+
 	Pronunciations            []config.PronunciationEntry
 	TextAttributes            config.TextAttributeSettings
 	OCR                       config.OCRSettings

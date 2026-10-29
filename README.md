@@ -113,6 +113,20 @@ bounded against excessive output.
 See [speech queue verification](docs/testing/speech-queue.md) for automated
 checks and the listening procedure.
 
+## Automatic focus mode during structural navigation
+
+In Preferences → General, enable **Automatic focus mode during structural
+navigation** to enter focus mode when a structural command reaches a form
+field or another widget that needs keyboard interaction. For example, press
+E to move to a text entry, then type directly. Ordinary headings and links
+keep browse mode. Like Orca, this option is off by default.
+
+The option is available in global and application preferences. Apply saves it;
+application choices override the global value. Sticky browse mode still keeps
+browse mode, and sticky focus mode still keeps focus mode. Use Cthulhu+A to
+switch back to browse mode when finished interacting.
+See [automatic focus verification](docs/testing/structural-focus.md).
+
 ## Key echo
 
 The Key Echo preferences page offers three radio choices: Disable key echo,

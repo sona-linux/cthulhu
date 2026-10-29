@@ -64,6 +64,7 @@
                 </child></object></child>
                 <child><object class="GtkComboBoxText" id="timeFormatCombo"><property name="can-focus">False</property></object></child>
                 <child><object class="GtkComboBoxText" id="dateFormatCombo"><property name="can-focus">False</property></object></child>
+                <child><object class="GtkCheckButton" id="structuralNavigationFocusCheckButton"><property name="label">Automatic _focus mode during structural navigation</property><property name="use-underline">True</property><property name="can-focus">True</property><property name="tooltip-text">Switch to focus mode when structural navigation reaches a form field or other interactive widget.</property></object></child>
                 <child><object class="GtkLabel"><property name="label">Progress _bar output:</property><property name="use-underline">True</property><property name="mnemonic-widget">progressBarOutputCombo</property><property name="xalign">0</property></object></child>
                 <child><object class="GtkComboBoxText" id="progressBarOutputCombo"><property name="can-focus">False</property><items><item>Off</item><item>Beep</item><item>Speak</item><item>Beep and speak</item></items></object></child>
                 <child><object class="GtkCheckButton" id="reportBackgroundProgressBarsCheckButton"><property name="label">Report back_ground progress bars</property><property name="use-underline">True</property><property name="can-focus">True</property></object></child>

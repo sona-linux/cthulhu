@@ -113,6 +113,8 @@ func DefaultProgressBarSettings() ProgressBarSettings {
 }
 
 type Settings struct {
+	StructuralNavigationTriggersFocusMode bool
+
 	OCR                       OCRSettings
 	ProgressBar               ProgressBarSettings
 	TimeFormat                string

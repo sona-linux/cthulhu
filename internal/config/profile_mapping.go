@@ -69,9 +69,10 @@ func profileFromSettings(settings Settings) writableProfile {
 			Pronunciations: pronunciationSlicePointer(settings.Pronunciations),
 			TextAttributes: writableTextAttributes{Choices: textAttributeSlicePointer(settings.TextAttributes.Choices), Indicator: intPointer(settings.TextAttributes.Indicator)},
 			TimeFormat:     stringPointer(settings.TimeFormat), DateFormat: stringPointer(settings.DateFormat),
-			SpeakDescription:     boolPointer(settings.SpeakDescription),
-			SpeechVerbosityLevel: intPointer(settings.SpeechVerbosityLevel),
-			SayAllStyle:          stringPointer(settings.SayAllStyle),
+			StructuralNavigationTriggersFocusMode: boolPointer(settings.StructuralNavigationTriggersFocusMode),
+			SpeakDescription:                      boolPointer(settings.SpeakDescription),
+			SpeechVerbosityLevel:                  intPointer(settings.SpeechVerbosityLevel),
+			SayAllStyle:                           stringPointer(settings.SayAllStyle),
 			Reading: writableReading{
 				AutomaticallyReadClipboardChanges: boolPointer(settings.Reading.AutomaticallyReadClipboardChanges),
 				AutomaticallyReadTitleChanges:     boolPointer(settings.Reading.AutomaticallyReadTitleChanges),
@@ -276,6 +277,9 @@ func apply_profile_reading(settings *Settings, profile writableProfile) {
 	}
 	if value := profile.Presentation.TextAttributes.Indicator; value != nil {
 		settings.TextAttributes.Indicator = *value
+	}
+	if value := profile.Presentation.StructuralNavigationTriggersFocusMode; value != nil {
+		settings.StructuralNavigationTriggersFocusMode = *value
 	}
 	if value := profile.Presentation.SpeakDescription; value != nil {
 		settings.SpeakDescription = *value
