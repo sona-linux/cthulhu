@@ -66,6 +66,8 @@ func startRuntimeWorkers(ctx context.Context, command commandRuntime, inputListe
 	}
 	if keys, ok := command.commands.(internalUIKeys); ok {
 		ui := &internalUI{notices: make(chan internalUINotice, 4), keys: keys, documents: command.objectReview, actions: command.actionSource, interest: command.objectReview, speech: speech, braille: braille, gate: command.focusGate, events: make(chan input.CommandEvent, 32), requests: make(chan internalUIRequest, 1), done: make(chan struct{})}
+		ui.emojiSource, _ = command.actionSource.(emojiTextSource)
+		ui.emojiCopier = xclipOCRCopier{}
 		command.internalUI = ui
 		if command.tentacles != nil {
 			command.tentacles.forms = ui

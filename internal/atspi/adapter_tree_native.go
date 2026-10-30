@@ -415,6 +415,9 @@ func cthulhuAtspiTreeCaptureCallback(userData unsafe.Pointer) {
 	if request.transferItem {
 		item, err := adapter.nativeTransferItem(request.ctx, request.reviewFocus, request.positionOffset)
 		request.result <- treeCaptureResult{item: item, err: err}
+	} else if request.typeText {
+		err := adapter.native_type_text(request.ctx, request.insertionText)
+		request.result <- treeCaptureResult{err: err}
 	} else if request.listActions || request.actionTarget != nil {
 		object := request.reviewFocus
 		if request.actionTarget != nil {

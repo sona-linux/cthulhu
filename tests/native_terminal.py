@@ -115,6 +115,39 @@ enabled = false
             ["xdotool", "search", "--onlyvisible", "--name", "^" + TITLE + "$"], text=True).splitlines()[0]
         subprocess.run(["xdotool", "windowactivate", "--sync", windowId], check=True)
         settle()
+        # The unchecked default types into the real shell, without touching
+        # clipboard contents or submitting a command.
+        subprocess.run(["xclip", "-selection", "clipboard", "-in"],
+                       input="emoji clipboard fixture", text=True, check=True)
+        key("Insert+ctrl+e")
+        wait_for(lambda: any(row["text"].startswith("Emoji Menu. All tab")
+                             for row in server.snapshot()), "emoji menu did not open")
+        for chord in ("Tab", "a", "s", "t", "r", "o", "n", "a", "u", "t", "Return"):
+            key(chord)
+        wait_for(lambda: text.getText(0, -1).rstrip().endswith(PROMPT + "🧑‍🚀"),
+                 "complete emoji sequence did not reach the shell")
+        clipboard = subprocess.check_output(["xclip", "-selection", "clipboard", "-out"], text=True)
+        if clipboard != "emoji clipboard fixture":
+            raise AssertionError("emoji typing changed clipboard contents")
+        key("ctrl+u")
+        wait_for(lambda: text.getText(0, -1).rstrip().endswith(PROMPT.rstrip()),
+                 "emoji command line did not clear")
+        # Checked means copy only, including when the terminal has input focus.
+        offset = len(server.snapshot())
+        key("Insert+ctrl+e")
+        wait_for(lambda: any(row["text"].startswith("Emoji Menu. All tab")
+                             for row in server.snapshot()[offset:]), "second emoji menu did not open")
+        for chord in ("Tab", "g", "o", "a", "t", "Tab", "space", "shift+Tab", "Return"):
+            key(chord)
+        wait_for(lambda: any(row["text"] == "Copied Goat to clipboard"
+                             for row in server.snapshot()[offset:]), "emoji was not copied")
+        if subprocess.check_output(["xclip", "-selection", "clipboard", "-out"], text=True) != "🐐":
+            raise AssertionError("emoji clipboard sequence changed")
+        if not text.getText(0, -1).rstrip().endswith(PROMPT.rstrip()):
+            raise AssertionError("copy mode also typed into the terminal")
+        report["emoji"] = {"typed_sequence": "🧑‍🚀", "copy_only": "🐐", "clipboard_preserved": True}
+        print("PASS: emoji typing, full sequence, clipboard preservation and copy-only mode", flush=True)
+        settle()
         logOffset = len(logs())
         speechOffset = len(server.snapshot())
         for row in range(16):

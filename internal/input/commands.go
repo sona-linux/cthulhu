@@ -23,6 +23,7 @@ const (
 	CycleProgressBarOutput          Command = "cycle-progress-bar-output"
 	PresentVersion                  Command = "present-version"
 	ToggleLearnMode                 Command = "toggle-learn-mode"
+	EmojiMenu                       Command = "emoji-menu"
 	ShowActions                     Command = "show-actions"
 	InternalUIKey                   Command = "internal-ui-key"
 	InternalUIDismiss               Command = "internal-ui-dismiss"
@@ -202,6 +203,7 @@ func (state LockState) Text() string {
 
 func DefaultCommandBindings(layout KeyboardLayout) CommandBindings {
 	bindings := CommandBindings{
+		{Symbol: 'e', Modifiers: controlModifier, CthulhuModifier: true}:            EmojiMenu,
 		{Symbol: 'a', Modifiers: 1, CthulhuModifier: true}:                          ShowActions,
 		{Symbol: leftKeySymbol, CthulhuModifier: true}:                              SelectPreviousSpeechSetting,
 		{Symbol: rightKeySymbol, CthulhuModifier: true}:                             SelectNextSpeechSetting,

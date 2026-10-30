@@ -127,6 +127,20 @@ browse mode, and sticky focus mode still keeps focus mode. Use Cthulhu+A to
 switch back to browse mode when finished interacting.
 See [automatic focus verification](docs/testing/structural-focus.md).
 
+## Emoji menu
+
+On Xorg, press **Cthulhu+Control+E** in either keyboard layout to open the
+Emoji Menu. Choose a category with arrows, then Tab to the searchable grid.
+Type a name prefix, navigate with arrows, and press Enter to select.
+
+**Copy selected emoji to clipboard** is unchecked by default. Unchecked types
+the emoji at the current input focus, including terminals and browser fields,
+without using the clipboard. Browse mode blocks typing. Checked copies the
+emoji without typing it. The choice is remembered for the current reader
+session. Escape cancels.
+
+See [emoji menu verification](docs/testing/emoji-menu.md) for live checks.
+
 ## Key echo
 
 The Key Echo preferences page offers three radio choices: Disable key echo,
