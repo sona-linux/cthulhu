@@ -17,6 +17,11 @@ func (adapter *Adapter) filterNativeBackgroundEvent(event *C.AtspiEvent, eventTy
 	switch eventType {
 	case WindowCreateEvent, WindowActivatedEvent, WindowDeactivatedEvent, WindowDestroyedEvent, DefunctStateEvent:
 		return false
+	case AnnouncementEvent:
+		// An announcement is an explicit request to speak, commonly from a
+		// provider that never owns focus (for example a compositor's own
+		// accessible tree). Foreground ownership must not discard it.
+		return false
 	}
 	foreground := adapter.Foreground()
 	if !foreground.Client.Known || webNotification {

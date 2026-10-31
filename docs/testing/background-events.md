@@ -12,7 +12,8 @@ correlation before content capture. Lifecycle invalidation still runs, but a
 background provider no longer clears another provider's cached document lines.
 
 Window creation, activation, deactivation, destruction and defunct events keep
-their existing handling. Native alerts, notification daemons and supported
+their existing handling. Announcement events are explicit requests to speak
+and also bypass the filter; see [announcements](announcements.md). Native alerts, notification daemons and supported
 Steam toasts retain their notification paths. Menu popups retain existing
 foreground checks. Verified active/showing `mate-panel` menu windows may pass
 across provider boundaries, including over an empty desktop; ordinary panel
