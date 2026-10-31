@@ -58,7 +58,8 @@ func RebaseApplicationSettings(oldGlobal, newGlobal, application Settings) Setti
 func profileFromSettings(settings Settings) writableProfile {
 	settings = RoundSpeechValues(settings)
 	return writableProfile{
-		OCR: writableOCR{Language: stringPointer(settings.OCR.Language), Layout: intPointer(settings.OCR.Layout), Scale: intPointer(settings.OCR.Scale), Grayscale: boolPointer(settings.OCR.Grayscale), Invert: boolPointer(settings.OCR.Invert), BlackWhite: boolPointer(settings.OCR.BlackWhite), Threshold: intPointer(settings.OCR.Threshold), AutoRefresh: boolPointer(settings.OCR.AutoRefresh), RefreshInterval: intPointer(settings.OCR.RefreshInterval), ConfirmClick: boolPointer(settings.OCR.ConfirmClick), CopyFirstResult: boolPointer(settings.OCR.CopyFirstResult), AutoReadAll: boolPointer(settings.OCR.AutoReadAll)},
+		Wine: writableWine{ControllerOnly: boolPointer(settings.Wine.ControllerOnly), ExcludedPrograms: &settings.Wine.ExcludedPrograms},
+		OCR:  writableOCR{Language: stringPointer(settings.OCR.Language), Layout: intPointer(settings.OCR.Layout), Scale: intPointer(settings.OCR.Scale), Grayscale: boolPointer(settings.OCR.Grayscale), Invert: boolPointer(settings.OCR.Invert), BlackWhite: boolPointer(settings.OCR.BlackWhite), Threshold: intPointer(settings.OCR.Threshold), AutoRefresh: boolPointer(settings.OCR.AutoRefresh), RefreshInterval: intPointer(settings.OCR.RefreshInterval), ConfirmClick: boolPointer(settings.OCR.ConfirmClick), CopyFirstResult: boolPointer(settings.OCR.CopyFirstResult), AutoReadAll: boolPointer(settings.OCR.AutoReadAll)},
 		ProgressBar: writableProgressBar{
 			OutputMode:               stringPointer(settings.ProgressBar.OutputMode),
 			ReportBackground:         boolPointer(settings.ProgressBar.ReportBackground),
@@ -169,6 +170,12 @@ func profileFromSettings(settings Settings) writableProfile {
 }
 
 func applyProfile(settings *Settings, profile writableProfile) {
+	if profile.Wine.ControllerOnly != nil {
+		settings.Wine.ControllerOnly = *profile.Wine.ControllerOnly
+	}
+	if profile.Wine.ExcludedPrograms != nil {
+		settings.Wine.ExcludedPrograms = append([]string(nil), (*profile.Wine.ExcludedPrograms)...)
+	}
 	apply_profile_ocr(&settings.OCR, profile.OCR)
 	// Keep the established patch order; absent fields leave prior values intact.
 	apply_profile_formats(settings, profile)

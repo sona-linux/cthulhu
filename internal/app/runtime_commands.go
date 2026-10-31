@@ -118,7 +118,7 @@ func (worker commandRuntime) run(ctx context.Context) error {
 				}
 			}
 		case state := <-commands.LockStates():
-			if focusGate.Locked() {
+			if focusGate.Locked() || focusGate.Suspended() {
 				continue
 			}
 			if speechMessages != nil {

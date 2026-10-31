@@ -22,6 +22,7 @@ import (
 )
 
 func cloneSettings(settings Settings) Settings {
+	settings.Wine.ExcludedPrograms = append([]string(nil), settings.Wine.ExcludedPrograms...)
 	settings.SpeechInterruption.Keys = append([]string(nil), settings.SpeechInterruption.Keys...)
 	settings.KeyBindings = input.CloneBindingOverrides(settings.KeyBindings)
 	settings.CthulhuModifierKeys = append([]string(nil), settings.CthulhuModifierKeys...)

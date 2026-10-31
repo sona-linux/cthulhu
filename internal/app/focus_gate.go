@@ -127,7 +127,7 @@ func (speaker gatedSpeech) InterruptInternalUI() {
 }
 
 func (speaker gatedSpeech) InterruptForUser() {
-	if speaker.gate.Locked() {
+	if speaker.gate.Locked() || speaker.gate.Suspended() {
 		return
 	}
 	speaker.gate.dismiss_confirmation()
@@ -139,7 +139,7 @@ func (speaker gatedSpeech) InterruptForUser() {
 }
 
 func (speaker gatedSpeech) InterruptForInput(event input.Event) bool {
-	if speaker.gate.InternalUIActive() {
+	if speaker.gate.InternalUIActive() || speaker.gate.Suspended() {
 		return false
 	}
 	if speaker.gate.Locked() {

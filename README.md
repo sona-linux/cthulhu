@@ -8,6 +8,7 @@ Cthulhu is a Linux screen reader written in Go.
 - [LibreOffice support](LIBREOFFICE_SUPPORT.md): integration boundaries, initial Calc behavior, remaining work, and verification.
 - [Progress reporting](PROGRESS_BARS.md): web progress bars, Steam shader processing, and verification.
 - [Steam keyboard focus](STEAM_FOCUS.md): Xorg workspace focus recovery and verification.
+- [XTerm handoff](docs/testing/xterm-handoff.md): terminal reader keys, lock state, speech interruption, and verification.
 - [Messaging support](docs/testing/messaging.md): Pidgin message review/copy shortcuts, application boundaries, and verification.
 - [Flatpak foreground accessibility](docs/testing/flatpak-foreground.md): process identity and proxy matching, tests, and live acceptance.
 - [Background event filtering](docs/testing/background-events.md): early foreground checks, notification exceptions, and performance verification.
@@ -314,6 +315,8 @@ allows a successful virtual reading move.
 ## Wine Access
 
 Install the separate `wine-access` helper for Wine application accessibility.
+See [Steam/Proton and controller-only verification](docs/testing/wine-proton.md)
+for loader support, container staging, hook exclusions, and live regression checks.
 Cthulhu checks `CTHULHU_WINE_ACCESS_HELPER`, then
 `~/.local/libexec/wine-access/wine-access.exe`,
 `/usr/local/libexec/wine-access/wine-access.exe`,

@@ -131,6 +131,11 @@ func newRemoteRuntimeServices(deps remoteServiceDependencies) []lifecycle.Servic
 		Stop: bridgeServer.Stop,
 	})
 	wineManager := wine.New(deps.logger)
+	if deps.live != nil {
+		settings := deps.live.Load()
+		wineManager.ControllerOnly = settings.Wine.ControllerOnly
+		wineManager.ExcludedPrograms = append([]string(nil), settings.Wine.ExcludedPrograms...)
+	}
 	services = append(services, lifecycle.Service{
 		Name: "Wine accessibility", Start: wineManager.Start, Stop: wineManager.Stop,
 	})

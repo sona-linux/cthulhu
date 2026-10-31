@@ -24,6 +24,7 @@ import (
 	"path/filepath"
 	"strings"
 	"unicode"
+	"unicode/utf16"
 
 	"git.stormux.org/storm/cthulhu/internal/datetime"
 	"git.stormux.org/storm/cthulhu/internal/input"
@@ -33,6 +34,20 @@ import (
 func Validate(settings Settings) error { return validate(settings) }
 
 func validate(settings Settings) error {
+	if len(settings.Wine.ExcludedPrograms) > 256 {
+		return errors.New("too many Wine hook exclusions")
+	}
+	exclusionUnits := 0
+	for _, name := range settings.Wine.ExcludedPrograms {
+		exclusionUnits += len(utf16.Encode([]rune(name))) + 1
+		if name == "" || len(name) > 255 || strings.TrimSpace(name) != name || strings.ContainsAny(name, "\x00\r\n/\\") {
+			return errors.New("Wine hook exclusions must be executable basenames")
+		}
+	}
+
+	if exclusionUnits >= 32766 {
+		return errors.New("Wine hook exclusion list is too long")
+	}
 	if err := settings.SpeechInterruption.Validate(); err != nil {
 		return err
 	}

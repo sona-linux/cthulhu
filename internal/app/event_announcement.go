@@ -12,12 +12,9 @@ import (
 	"git.stormux.org/storm/cthulhu/internal/atspi"
 )
 
-// AtspiLive assertive value carried in an announcement event's Detail1.
-const announcementAssertive = 2
-
 // presentAnnouncement speaks an object:announcement payload, mirroring Orca:
-// the provider's text is presented verbatim, assertive announcements
-// interrupt, and polite ones append. Announcements commonly come from
+// the provider's text is presented verbatim. All provider announcements queue
+// under the reader's input-driven interruption policy. Announcements commonly come from
 // providers that never own focus (a compositor announcing a workspace
 // switch, for example), so no focus or foreground ownership is required and
 // none is taken. The caller's lock gate has already run; the speech output
@@ -40,7 +37,7 @@ func (handler *accessibilityEventHandler) presentAnnouncement(event atspi.Event)
 		Text:            text,
 		Role:            "system",
 		Cause:           atspi.AnnouncementEvent,
-		Append:          event.Detail1 != announcementAssertive,
+		Append:          true,
 		BypassFocusGate: true,
 	})
 }

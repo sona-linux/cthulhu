@@ -32,7 +32,13 @@ type writableDocument struct {
 
 // Profiles are patches over built-in defaults. The writer emits a complete
 // active profile so saved behavior remains stable if defaults later change.
+type writableWine struct {
+	ControllerOnly   *bool     `toml:"controller-only,omitempty"`
+	ExcludedPrograms *[]string `toml:"excluded-hook-programs,omitempty"`
+}
+
 type writableProfile struct {
+	Wine         writableWine         `toml:"wine"`
 	OCR          writableOCR          `toml:"ocr"`
 	ProgressBar  writableProgressBar  `toml:"progress-bar"`
 	Presentation writablePresentation `toml:"presentation"`

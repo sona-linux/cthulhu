@@ -7,6 +7,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"testing"
 	"time"
 
@@ -23,7 +24,7 @@ func TestNativeSuspendedQueuedKey(t *testing.T) {
 	if out, err := exec.CommandContext(ctx, "cc", "-I.", "../../../tests/xorg_suspension_probe.c", "commands_native.c", "-o", probe, "-lX11", "-lXtst", "-lxkbcommon", "-lpthread").CombinedOutput(); err != nil {
 		t.Fatalf("compile native probe: %v: %s", err, out)
 	}
-	for _, mode := range []string{"queued", "replay", "passive"} {
+	for _, mode := range []string{"queued", "replay", "passive", "caps-handoff"} {
 		t.Run(mode, func(t *testing.T) {
 			if out, err := exec.CommandContext(ctx, probe, mode).CombinedOutput(); err != nil {
 				t.Fatalf("native suspension: %v: %s", err, out)
@@ -39,12 +40,13 @@ func TestNativeXTermHandoffKeepsKeypadReleased(t *testing.T) {
 		t.Skip("requires isolated X11 display")
 	}
 	for _, scenario := range []struct {
-		name        string
-		learn, held bool
+		name              string
+		learn, held, caps bool
 	}{
 		{name: "delayed_focus"},
 		{name: "held_command", held: true},
 		{name: "learn_mode", learn: true},
+		{name: "caps_modifier", caps: true},
 	} {
 		t.Run(scenario.name, func(t *testing.T) {
 			ctx, cancel := context.WithTimeout(context.Background(), 8*time.Second)
@@ -86,7 +88,13 @@ func TestNativeXTermHandoffKeepsKeypadReleased(t *testing.T) {
 				}
 				return state.Keys
 			}
-			listener := NewCommands([]string{"Insert", "KP_Insert"}, input.DesktopKeyboardLayout)
+			modifiers, layout := []string{"Insert", "KP_Insert"}, input.DesktopKeyboardLayout
+			reviewChord, reviewCommand := "KP_Begin", input.ReviewCurrentWord
+			if scenario.caps {
+				modifiers, layout = []string{"Caps_Lock"}, input.LaptopKeyboardLayout
+				reviewChord, reviewCommand = "Caps_Lock+i", input.ReviewCurrentLine
+			}
+			listener := NewCommands(modifiers, layout)
 			if err := listener.Start(ctx); err != nil {
 				t.Fatal(err)
 			}
@@ -140,9 +148,9 @@ func TestNativeXTermHandoffKeepsKeypadReleased(t *testing.T) {
 					defer exec.Command("xdotool", "keyup", "KP_Begin").Run()
 					key("keydown", "KP_Begin")
 				} else {
-					key("key", "KP_Begin")
+					key("key", reviewChord)
 				}
-				command(input.ReviewCurrentWord)
+				command(reviewCommand)
 				if !scenario.held {
 					wait(func() bool { return !listener.CommandGrabActive() })
 				}
@@ -168,10 +176,14 @@ func TestNativeXTermHandoffKeepsKeypadReleased(t *testing.T) {
 					time.Sleep(2 * xtermFocusCheckInterval)
 				}
 				action(map[string]string{"action": "clear"})
-				key("key", "KP_Begin")
+				key("key", reviewChord)
 				keys := action(map[string]string{"action": "state"})
-				if len(keys) != 2 || keys[0].Symbol != 0xff9d || !keys[0].Pressed || keys[1].Symbol != 0xff9d || keys[1].Pressed {
-					t.Fatalf("xterm keypad press/release = %+v; unknown=%t, grabs=%t, active=%t", keys, unknown, listener.CommandGrabsEnabled(), listener.CommandGrabActive())
+				expected := []deliveredKey{{Pressed: true, Symbol: 0xff9d}, {Pressed: false, Symbol: 0xff9d}}
+				if scenario.caps {
+					expected = []deliveredKey{{Pressed: true, Symbol: 0xffe5}, {Pressed: true, Symbol: 0x69}, {Pressed: false, Symbol: 0xffe5}, {Pressed: false, Symbol: 0x69}}
+				}
+				if !slices.Equal(keys, expected) {
+					t.Fatalf("xterm key press/release = %+v, want %+v; unknown=%t, grabs=%t, active=%t", keys, expected, unknown, listener.CommandGrabsEnabled(), listener.CommandGrabActive())
 				}
 				select {
 				case got := <-listener.Commands():
@@ -183,8 +195,8 @@ func TestNativeXTermHandoffKeepsKeypadReleased(t *testing.T) {
 			action(map[string]string{"action": "activate"})
 			focus(false)
 			wait(listener.CommandGrabsEnabled)
-			key("key", "KP_Begin")
-			command(input.ReviewCurrentWord)
+			key("key", reviewChord)
+			command(reviewCommand)
 			wait(func() bool { return !listener.CommandGrabActive() })
 		})
 	}

@@ -44,7 +44,7 @@ func processInputEvents(
 			if !ok {
 				return
 			}
-			if guarded, ok := speech.(gatedSpeech); ok && guarded.gate.Locked() {
+			if guarded, ok := speech.(gatedSpeech); ok && (guarded.gate.Locked() || guarded.gate.Suspended()) {
 				echo.Reset()
 				continue
 			}

@@ -112,7 +112,13 @@ func DefaultProgressBarSettings() ProgressBarSettings {
 	return ProgressBarSettings{OutputMode: "beep", BeepPercentageInterval: 1, SpeechPercentageInterval: 10}
 }
 
+type WineSettings struct {
+	ControllerOnly   bool
+	ExcludedPrograms []string
+}
+
 type Settings struct {
+	Wine                                  WineSettings
 	StructuralNavigationTriggersFocusMode bool
 
 	OCR                       OCRSettings

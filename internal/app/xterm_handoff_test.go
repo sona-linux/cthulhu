@@ -260,3 +260,69 @@ func TestDelegatedInputSuppressesInterruptAndEcho(t *testing.T) {
 		})
 	}
 }
+
+// Match speechWorker's forwarding interfaces: a bare fake's Interrupt method
+// alone cannot catch a bypass through InterruptForInput or InterruptForUser.
+type forwardedInputSpeech struct{ *fakeSpeechQueue }
+
+func (speech *forwardedInputSpeech) InterruptForInput(input.Event) bool {
+	speech.Interrupt()
+	return true
+}
+func (speech *forwardedInputSpeech) InterruptForUser() { speech.Interrupt() }
+
+func TestDelegatedInputDoesNotForwardSpeechInterruption(t *testing.T) {
+	for _, suspended := range []bool{true, false} {
+		t.Run(map[bool]string{true: "delegated", false: "resumed"}[suspended], func(t *testing.T) {
+			speech := &forwardedInputSpeech{&fakeSpeechQueue{interrupt: make(chan struct{}, 8)}}
+			gate := newFocusGate(nil)
+			gate.SetSuspended(suspended)
+			guarded := gatedSpeech{speech: speech, gate: gate}
+			if got := guarded.InterruptForInput(input.Event{Pressed: true}); got == suspended {
+				t.Fatalf("interruption admitted = %t, suspended = %t", got, suspended)
+			}
+			guarded.InterruptForUser()
+			want := 2
+			if suspended {
+				want = 0
+			}
+			if len(speech.interrupt) != want {
+				t.Fatalf("interruptions = %d, want %d", len(speech.interrupt), want)
+			}
+		})
+	}
+}
+
+func TestXTermHandoffSuppressesLockStateFeedback(t *testing.T) {
+	for _, suspended := range []bool{true, false} {
+		t.Run(map[bool]string{true: "delegated", false: "resumed"}[suspended], func(t *testing.T) {
+			speech := &fakeSpeechQueue{spoken: make(chan string, 8), requests: make(chan speechRequest, 8)}
+			gate := newFocusGate(nil)
+			gate.SetSuspended(suspended)
+			commands := &fakeCommands{lockStates: make(chan input.LockState)}
+			ctx, cancel := context.WithCancel(context.Background())
+			done := make(chan error, 1)
+			worker := commandRuntime{logger: slog.New(slog.DiscardHandler), commands: commands, focusGate: gate, speechOutput: speech}
+			go func() { done <- worker.run(ctx); close(done) }()
+			defer func() { cancel(); <-done }()
+			for _, name := range []string{"Caps Lock", "Num Lock", "Scroll Lock"} {
+				select {
+				case commands.lockStates <- input.LockState{Name: name, Locked: true}:
+				case <-time.After(time.Second):
+					t.Fatal("lock state was not consumed")
+				}
+			}
+			cancel()
+			if err := <-done; err != nil {
+				t.Fatal(err)
+			}
+			want := 3
+			if suspended {
+				want = 0
+			}
+			if len(speech.requests) != want {
+				t.Fatalf("lock-state requests = %d, want %d", len(speech.requests), want)
+			}
+		})
+	}
+}
