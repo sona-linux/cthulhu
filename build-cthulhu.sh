@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 
-set -eu pipefail
+set -euo pipefail
 
 
 go build -o cthulhu ./cmd/cthulhu

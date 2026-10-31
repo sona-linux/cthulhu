@@ -444,6 +444,7 @@ def run_inside(directory):
             for controlName, expectedRole in (
                 ('Time format', 'combo box'),
                 ('Date format', 'combo box'),
+                ('Automatic focus mode during structural navigation', 'check box'),
                 ('Progress bar output', 'combo box'),
                 ('Report background progress bars', 'check box'),
             ):
