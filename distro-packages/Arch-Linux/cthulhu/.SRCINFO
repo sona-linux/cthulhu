@@ -1,7 +1,7 @@
 pkgbase = cthulhu
 	pkgdesc = Desktop-agnostic screen reader with speech, Braille, and Tentacle support
 	pkgver = 2026.10.31
-	pkgrel = 2
+	pkgrel = 3
 	url = https://git.stormux.org/storm/cthulhu
 	arch = x86_64
 	arch = aarch64
@@ -36,8 +36,10 @@ pkgbase = cthulhu
 	options = !lto
 	source = cthulhu::git+https://git.stormux.org/storm/cthulhu.git#tag=2026.10.31
 	source = helper-environment-test.patch
+	source = tentacle-marker-tests.patch
 	sha512sums = SKIP
 	sha512sums = 219debca6195ff9cc79f464beed67baa7847bb84075ee3796401f2be9cfb34fac437ac3065e16fdaa30d2456f6d04da93a84f24e4dd27338463e166e445ec4a1
+	sha512sums = 6391976a7cf27a61218f49cff3f7c02064a70287cb5d4f1b62457721caf146385a5e8b0555ac73729a03bf4fe9ee74989a5c05aecdbd8f07ee07bd2549720699
 	optdepends_x86_64 = wine-access: Wine, Proton, NVDA Controller, and Tolk integration
 
 pkgname = cthulhu

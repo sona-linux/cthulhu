@@ -32,7 +32,9 @@ func TestTentacleInteractionPeer(t *testing.T) {
 		return sdk.Interaction{Form: &sdk.Form{Title: "Wormhole menu", Elements: []sdk.Element{{ID: "code", Label: "Wormhole code", Kind: sdk.Entry, Required: true, MaxLength: 256}}}, Next: next}, nil
 	}
 	submit := func(_ context.Context, raw json.RawMessage) (any, error) {
-		os.WriteFile(marker, raw, 0600)
+		if err := write_tentacle_fixture_marker(marker, raw); err != nil {
+			return nil, err
+		}
 		return sdk.Interaction{Presentation: sdk.Presentation{Speech: "Submitted", Braille: "Submitted"}}, nil
 	}
 	commands := []sdk.Command{
