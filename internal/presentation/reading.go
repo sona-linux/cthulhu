@@ -69,6 +69,10 @@ func FullRowEnabled(snapshot atspi.Snapshot, options Options) bool {
 // ContextType matches Python's separate container and landmark preferences.
 func ContextType(snapshot atspi.Snapshot) string {
 	switch snapshot.Role {
+	case "article":
+		if snapshot.Name != "" {
+			return "article"
+		}
 	case "block quote", "blockquote":
 		return "blockquote"
 	case "list", "list box":
@@ -109,6 +113,8 @@ func ContextEnabled(kind string, reading config.ReadingSettings) bool {
 		return false
 	}
 	switch kind {
+	case "article":
+		return true
 	case "blockquote":
 		return reading.SpeakContextBlockquote
 	case "list":
@@ -131,6 +137,8 @@ func SayAllContextEnabled(kind string, reading config.ReadingSettings) bool {
 		return false
 	}
 	switch kind {
+	case "article":
+		return true
 	case "blockquote":
 		return reading.SayAllContextBlockquote
 	case "list":

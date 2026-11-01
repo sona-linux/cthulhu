@@ -1,0 +1,11 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Cthulhu Browser Probe</title>
+<ol>
+  <li><article aria-labelledby="author message timestamp">
+    <h3><button id="author">Sample author</button> <time id="timestamp">Today at noon</time></h3>
+    <div id="message">A message with readable contents.</div>
+    <button id="reply">Reply</button><button>Forward</button>
+  </article></li>
+</ol>
+<script>document.addEventListener('keydown', e => { if (e.key === 'F9') document.getElementById('reply').focus(); });</script>
