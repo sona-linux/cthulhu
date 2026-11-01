@@ -313,6 +313,7 @@ func Run(ctx context.Context, options Options) error {
 	preferences.speechWorker = speechMessages
 	preferences.braille = brailleOutput
 	preferences.documentReview = objectReview
+	preferences.preferencesProcess, _ = adapter.(interface{ SetPreferencesProcess(int) })
 	objectReview.SetDocumentBrailleEnabled(settings.EnableBraille)
 	if updater, ok := sounds.(soundSettingsUpdater); ok {
 		preferences.sound = updater

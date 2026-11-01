@@ -65,6 +65,7 @@ type preferencesWorker struct {
 	refreshHistory      func()
 	sound               soundSettingsUpdater
 	geometry            soundGeometryCaptureConfigurer
+	preferencesProcess  interface{ SetPreferencesProcess(int) }
 	textAttributes      textAttributeCaptureConfigurer
 	bindings            interface {
 		SetKeyBindings(context.Context, []input.BindingOverride) error

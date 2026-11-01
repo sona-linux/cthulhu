@@ -121,6 +121,7 @@ type Adapter struct {
 	foregroundReader     *xorg.ForegroundReader  // GLib thread only
 	foregroundProcesses  map[int]bool            // GLib thread; provider PID matches for current client
 	foreground           atomic.Pointer[ForegroundState]
+	preferencesPID       atomic.Int64 // Owned preferences helper; zero when closed.
 	echoFocus            atomic.Pointer[echoFocus]
 	eventListener        *C.AtspiEventListener // GLib owner; released with subscriptions.
 	foregroundChanges    chan struct{}

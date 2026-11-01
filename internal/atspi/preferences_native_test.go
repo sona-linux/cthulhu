@@ -77,6 +77,8 @@ func TestNativePreferencesDropdownEscape(t *testing.T) {
 	if err := command.Start(); err != nil {
 		t.Fatal(err)
 	}
+	adapter.SetPreferencesProcess(command.Process.Pid)
+	defer adapter.SetPreferencesProcess(0)
 	helperDone := make(chan error, 1)
 	go func() { helperDone <- command.Wait() }()
 	helperJoined := false
@@ -118,6 +120,9 @@ func TestNativePreferencesDropdownEscape(t *testing.T) {
 			select {
 			case event := <-adapter.Events():
 				t.Logf("%s %s %q capture=%s", event.Type, event.Source.Role, event.Source.Name, event.SnapshotDuration)
+				if (event.Type == WindowActivatedEvent || event.Type == FocusedStateEvent && event.Detail1 == 1) && event.ForegroundMismatch {
+					t.Fatalf("owned preferences focus rejected: %+v", event)
+				}
 				if event.Type == FocusedStateEvent && event.Detail1 == 1 {
 					// Match the running reader's browser-mode classification.
 					// Without these fresh ancestry queries, stale cached focus

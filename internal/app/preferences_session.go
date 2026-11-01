@@ -69,6 +69,10 @@ func (worker *preferencesWorker) window(ctx context.Context) (result error) {
 		worker.live.preferencesPID.Store(int64(command.Process.Pid))
 		defer worker.live.preferencesPID.Store(0)
 	}
+	if worker.preferencesProcess != nil {
+		worker.preferencesProcess.SetPreferencesProcess(command.Process.Pid)
+		defer worker.preferencesProcess.SetPreferencesProcess(0)
+	}
 	defer func() {
 		stop()
 		in.Close()

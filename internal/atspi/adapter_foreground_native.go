@@ -129,6 +129,14 @@ func (adapter *Adapter) matchForeground(window *C.AtspiAccessible, id ObjectID, 
 		}
 		return false
 	}
+	// Tiling window managers can report GTK's frame and X11's client at
+	// different origins and sizes. Our own active preferences child is known
+	// by its launched PID; require X11 to confirm that process is foreground.
+	if preferences_foreground_matches(state, pid, adapter.preferencesPID.Load()) {
+		adapter.foregroundWindow = id
+		adapter.foregroundRecovery = 0
+		return true
+	}
 	component := C.atspi_accessible_get_component_iface(window)
 	if component == nil {
 		if check != nil {
