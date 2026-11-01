@@ -62,6 +62,8 @@ func TestNativeReparentedFrameForeground(t *testing.T) {
 		{"resize", "client", [4]int{0, 0, 1000, 700}},
 		{"move", "client", [4]int{-30, 40, 1916, 994}},
 		{"border", "client", [4]int{0, 0, 1920, 998}},
+		{"i3-frame", "client", [4]int{0, 0, 1916, 994}},
+		{"i3-run-dialog", "client", [4]int{0, 24, 1916, 989}},
 		{"other", "other", [4]int{2000, 0, 500, 400}},
 		{"plain", "plain", [4]int{}},
 		{"shared", "shared", [4]int{}},

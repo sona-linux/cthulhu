@@ -97,11 +97,19 @@ This covers frame/client discrepancies across applications; arbitrary incorrect
 AT-SPI geometry still requires diagnosis. Rejected activation diagnostics now
 include `x_frame_bounds` alongside client and advertised outer bounds.
 
+i3 marks its decoration frames `override_redirect`; these frames must pass
+the same tree and containment checks. Rejecting that flag discarded the real
+frame even after frame lookup was added. A later Slint log showed the Run
+dialog and application menu at (0,24), 1916×989, against a client at (2,24),
+1912×987, with no recorded frame. This caused control events to be filtered,
+while explicit suggestion-count announcements still passed.
+
 ```sh
 python3 tests/native_test_session.py env CTHULHU_NATIVE_FRAME_FOREGROUND=1 CTHULHU_NATIVE_GRAB_FOREGROUND=1 go test ./internal/platform/xorg -run '^TestNative(ReparentedFrameForeground|InputOnlyGrabForeground)$' -count=1 -v
 ```
 
-The frame fixture covers missing, zero and stale extents, borders, moving,
+The frame fixture covers i3 override-redirect frames (including the reported
+Run dialog geometry), missing, zero and stale extents, borders, moving,
 resizing, switching to a sibling frame, shared containers and empty workspaces.
 On Slint, listen while switching between two windows from one application,
 another application's window, dialogs and menus. Move and resize them, switch
@@ -109,3 +117,8 @@ away to an empty workspace and return, and check preferences again. Confirm
 speech and Braille follow the foreground control and background activity does
 not take focus. Keep the first rejected activation from a fresh debug log if a
 window remains silent; private X11 results do not prove affected-host acceptance.
+
+On Slint/I38, open the Run dialog, type a command, and use Left/Right, Home/End
+and Control+Left/Right to review it. Check suggestion navigation as well as
+counts. Open Alt+F1 and move through categories and applications, then close
+it and verify speech returns to the previous window.

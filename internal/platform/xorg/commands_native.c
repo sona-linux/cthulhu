@@ -188,8 +188,11 @@ static void cthulhu_read_frame_bounds(Display *display, Window window, Foregroun
 
     XWindowAttributes attributes;
     if (!XGetWindowAttributes(display, parent, &attributes) ||
-        attributes.class != InputOutput || attributes.override_redirect ||
+        attributes.class != InputOutput ||
         attributes.map_state != IsViewable) return;
+    // i3's decoration windows are override-redirect: that flag bypasses WM
+    // management, not foreground ownership. Validate the enclosing frame by
+    // its tree, managed children and bounds below instead.
     Atom stateAtom = XInternAtom(display, "WM_STATE", False);
     Atom type = None; int format = 0; unsigned long items = 0;
     unsigned char *data = cthulhu_window_property(display, parent, stateAtom, &type, &format, &items);
