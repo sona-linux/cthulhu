@@ -5,8 +5,10 @@ selected descendants or capturing their text, values, attributes and geometry.
 The native adapter owns this decision on the GLib thread. It uses the existing
 foreground window and epoch; there is no additional window ownership cache.
 
-Events from another provider can be rejected using copied bus identities and
-libatspi's cached role and application name, without querying that provider.
+Events from another provider first resolve their containing window: GTK socket
+children can belong to the foreground host while using a different provider
+bus. Unrelated providers are then rejected using the resolved window and copied
+bus identities, before any content queries.
 Events from another window on the same provider undergo the existing window
 correlation before content capture. Lifecycle invalidation still runs, but a
 background provider no longer clears another provider's cached document lines.
@@ -16,8 +18,9 @@ their existing handling. Announcement events are explicit requests to speak
 and also bypass the filter; see [announcements](announcements.md). Native alerts, notification daemons and supported
 Steam toasts retain their notification paths. Menu popups retain existing
 foreground checks. Verified active/showing `mate-panel` menu windows may pass
-across provider boundaries, including over an empty desktop; ordinary panel
-controls and hidden menus remain filtered. See [MATE desktop](mate-desktop.md).
+across provider boundaries, including over an empty desktop. Embedded panel
+controls use their host's normal X11 correlation; unrelated panel windows and
+hidden menus remain filtered. See [MATE desktop](mate-desktop.md).
 Same-provider autocomplete relations and tooltip candidates
 continue through the existing event-loop ownership checks; they do not acquire
 focus merely by passing the early filter.

@@ -32,7 +32,7 @@ func (adapter *Adapter) filterNativeBackgroundEvent(event *C.AtspiEvent, eventTy
 	if C.cthulhu_may_be_background_notification(event.source) != 0 {
 		return false
 	}
-	if (foreground.Client.Window == 0 || adapter.foregroundWindow.Valid() && origin.BusName != adapter.foregroundWindow.BusName) &&
+	if foreground.Client.Window == 0 &&
 		adapter.applicationProcess(event.source) != "mate-panel" {
 		return true
 	}
@@ -43,6 +43,14 @@ func (adapter *Adapter) filterNativeBackgroundEvent(event *C.AtspiEvent, eventTy
 		return false
 	}
 	defer C.g_object_unref(C.gpointer(window))
+	// An embedded GTK applet has its own provider bus but belongs to the
+	// socket host's window. Resolve that ancestry before the cross-bus fast
+	// rejection; the host still has to pass normal X11 foreground checks.
+	windowID := nativeObjectID(window)
+	if adapter.foregroundWindow.Valid() && origin.BusName != adapter.foregroundWindow.BusName &&
+		windowID.BusName != adapter.foregroundWindow.BusName && adapter.applicationProcess(event.source) != "mate-panel" {
+		return true
+	}
 	focusedMenuItem := false
 	if eventType == FocusEvent || eventType == FocusedStateEvent && event.detail1 != 0 {
 		switch C.atspi_accessible_get_role(event.source, nil) {
@@ -50,7 +58,7 @@ func (adapter *Adapter) filterNativeBackgroundEvent(event *C.AtspiEvent, eventTy
 			focusedMenuItem = true
 		}
 	}
-	if adapter.matchForeground(window, nativeObjectID(window), nil, focusedMenuItem) {
+	if adapter.matchForeground(window, windowID, nil, focusedMenuItem) {
 		return false
 	}
 	if origin.BusName == adapter.foregroundWindow.BusName {
