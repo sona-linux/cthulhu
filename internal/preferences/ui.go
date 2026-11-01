@@ -145,7 +145,7 @@ func Run(ctx context.Context, input io.Reader, output io.Writer) error {
 			session.refreshSpeechVoices()
 			session.refreshKeyBindingLayout()
 			action := C.prefs_action()
-			if action >= 9 && action <= 20 && !busy {
+			if action >= 9 && action <= 21 && !busy {
 				request, err := tentacles.action(int(action))
 				if err != nil {
 					status(err.Error(), true)
@@ -163,6 +163,9 @@ func Run(ctx context.Context, input io.Reader, output io.Writer) error {
 					}
 					if request.Action == "install" || request.Action == "install-enable" {
 						status("Downloading and checking the tentacle package. Close preferences to cancel before it is saved.", true)
+					}
+					if request.Action == "upgrade" {
+						status("Downloading and checking the tentacle update. Close preferences to cancel.", true)
 					}
 				}
 				continue

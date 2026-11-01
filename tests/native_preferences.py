@@ -152,6 +152,9 @@ def inside():
                                  EchoVoice={"Family": {"Name": "Spanish test voice", "Lang": "es"}})
     if os.environ.get("CTHULHU_PREFS_TENTACLES_ONLY") == "1":
         initial["Tentacles"] = {"Entries": [], "Suppressed": False}
+    if os.environ.get("CTHULHU_PREFS_TENTACLE_UPDATES_ONLY") == "1":
+        from native_tentacle_updates import update_snapshot
+        initial["Tentacles"] = update_snapshot()
     if os.environ.get("CTHULHU_PREFS_TENTACLE_SETTINGS_ONLY") == "1":
         initial["Tentacles"] = {"Entries": [{"Entry": {"ID": "probe", "Name": "Settings probe", "Enabled": True},
                                             "State": "active", "Shortcuts": ["Desktop: Cthulhu+Ctrl+Shift+W (Probe menu)"]}], "Suppressed": False}
@@ -457,6 +460,11 @@ def inside():
             from native_tentacles import check_page
             check_page(pyatspi, process, window, nodes, named, walk, focus, key,
                        request, send, initial, application)
+            return
+        if os.environ.get("CTHULHU_PREFS_TENTACLE_UPDATES_ONLY") == "1":
+            from native_tentacle_updates import check_page
+            check_page(pyatspi, process, window, named, walk, focus, key,
+                       request, send, initial)
             return
         if os.environ.get("CTHULHU_PREFS_OCR_ONLY") == "1":
             tabs = next(n for n in nodes if n.getRole() == pyatspi.ROLE_PAGE_TAB_LIST)

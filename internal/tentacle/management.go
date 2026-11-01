@@ -24,4 +24,5 @@ type Snapshot struct {
 	Message      string
 	Suppressed   bool
 	Repositories []Repository
+	Updates      []AvailableUpdate
 }
