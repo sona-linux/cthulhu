@@ -145,7 +145,7 @@ func Run(ctx context.Context, input io.Reader, output io.Writer) error {
 			session.refreshSpeechVoices()
 			session.refreshKeyBindingLayout()
 			action := C.prefs_action()
-			if action >= 9 && action <= 21 && !busy {
+			if action >= C.PREFS_TENTACLE_REPOSITORY_ADD && action <= C.PREFS_TENTACLE_UPDATE && !busy {
 				request, err := tentacles.action(int(action))
 				if err != nil {
 					status(err.Error(), true)

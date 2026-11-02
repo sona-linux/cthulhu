@@ -44,6 +44,33 @@ func TestForegroundWindowCorrelationSteamBigPictureScale(t *testing.T) {
 	}
 }
 
+func TestForegroundReparentedFrameCorrelation(t *testing.T) {
+	client := xorg.Foreground{Known: true, Window: 45, PID: 123,
+		X: 2, Y: 18, Width: 1912, Height: 974, OuterX: 2, OuterY: 18, OuterWidth: 1912, OuterHeight: 974,
+		FrameX: 0, FrameY: 0, FrameWidth: 1916, FrameHeight: 994}
+	for _, test := range []struct {
+		name   string
+		pid    int
+		bounds Rectangle
+		want   bool
+	}{
+		{"actual WM frame", 123, Rectangle{0, 0, 1916, 994}, true},
+		{"client still accepted", 123, Rectangle{2, 18, 1912, 974}, true},
+		{"other process same frame size", 124, Rectangle{0, 0, 1916, 994}, false},
+		{"same process other frame", 123, Rectangle{1920, 0, 1916, 994}, false},
+		{"same process smaller dialog", 123, Rectangle{20, 30, 400, 300}, false},
+		{"scaled frame same origin", 123, Rectangle{0, 0, 958, 497}, true},
+		{"scaled frame wrong origin", 123, Rectangle{1, 0, 958, 497}, false},
+		{"scaled frame wrong aspect", 123, Rectangle{0, 0, 958, 400}, false},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			if got := foregroundWindowMatches(client, test.pid, test.bounds); got != test.want {
+				t.Fatalf("match = %v, want %v", got, test.want)
+			}
+		})
+	}
+}
+
 func TestPreferencesForegroundIdentity(t *testing.T) {
 	// Slint/i3 reports GTK's frame and the X11 client with different borders.
 	client := xorg.Foreground{Known: true, Window: 45, PID: 123,

@@ -46,8 +46,10 @@ func foregroundWindowMatches(client xorg.Foreground, pid int, bounds Rectangle) 
 	}
 	inner := Rectangle{X: int32(client.X), Y: int32(client.Y), Width: int32(client.Width), Height: int32(client.Height)}
 	outer := Rectangle{X: int32(client.OuterX), Y: int32(client.OuterY), Width: int32(client.OuterWidth), Height: int32(client.OuterHeight)}
+	frame := Rectangle{X: int32(client.FrameX), Y: int32(client.FrameY), Width: int32(client.FrameWidth), Height: int32(client.FrameHeight)}
 	return bounds == inner || bounds == outer ||
-		scaledWindowMatches(bounds, inner) || scaledWindowMatches(bounds, outer)
+		frame.Valid() && bounds == frame ||
+		scaledWindowMatches(bounds, inner) || scaledWindowMatches(bounds, outer) || scaledWindowMatches(bounds, frame)
 }
 
 // Some Chromium windows report AT-SPI extents in logical pixels while X11

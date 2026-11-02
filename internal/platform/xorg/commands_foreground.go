@@ -22,6 +22,9 @@ type Foreground struct {
 	PropertyPID                             int
 	X, Y, Width, Height                     int
 	OuterX, OuterY, OuterWidth, OuterHeight int
+	// Frame bounds come from the client's enclosing X11 window, independently
+	// of _NET_FRAME_EXTENTS. Zero dimensions mean no unambiguous frame exists.
+	FrameX, FrameY, FrameWidth, FrameHeight int
 }
 
 // ForegroundReader has no goroutine. Its native event-loop owner opens, reads,
@@ -60,7 +63,8 @@ func (reader *ForegroundReader) Read() Foreground {
 		pid = reader.clientPID
 	}
 	return Foreground{Known: value.known != 0, Window: window, PID: pid, PropertyPID: propertyPID,
-		X: int(value.x), Y: int(value.y), Width: int(value.width), Height: int(value.height), OuterX: int(value.outerX), OuterY: int(value.outerY), OuterWidth: int(value.outerWidth), OuterHeight: int(value.outerHeight)}
+		X: int(value.x), Y: int(value.y), Width: int(value.width), Height: int(value.height), OuterX: int(value.outerX), OuterY: int(value.outerY), OuterWidth: int(value.outerWidth), OuterHeight: int(value.outerHeight),
+		FrameX: int(value.frameX), FrameY: int(value.frameY), FrameWidth: int(value.frameWidth), FrameHeight: int(value.frameHeight)}
 }
 func (reader *ForegroundReader) Close() {
 	if reader != nil {

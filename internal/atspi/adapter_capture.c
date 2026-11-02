@@ -65,7 +65,7 @@ gchar *cthulhu_table_context(AtspiAccessible *source, gint *rows, gint *columns,
     AtspiAccessible *tableAccessible = NULL;
     gint row = -1;
     gint column = -1;
-    if (atspi_accessible_get_role(source, NULL) == ATSPI_ROLE_TABLE) {
+    if (cthulhu_is_table_container(source)) {
         tableAccessible = g_object_ref(source);
     } else if (atspi_accessible_get_role(source, NULL) == ATSPI_ROLE_TABLE_CELL) {
         AtspiTableCell *cell = atspi_accessible_get_table_cell(source);
@@ -76,8 +76,7 @@ gchar *cthulhu_table_context(AtspiAccessible *source, gint *rows, gint *columns,
         }
         if (tableAccessible == NULL) {
             AtspiAccessible *parent = atspi_accessible_get_parent(source, NULL);
-            if (parent != NULL && (atspi_accessible_get_role(parent, NULL) == ATSPI_ROLE_TABLE ||
-                                  cthulhu_is_gtk_list_table(parent))) {
+            if (parent != NULL && cthulhu_is_table_container(parent)) {
                 tableAccessible = parent;
                 gint index = atspi_accessible_get_index_in_parent(source, NULL);
                 AtspiTable *parentTable = atspi_accessible_get_table_iface(parent);
@@ -125,6 +124,21 @@ gchar *cthulhu_table_context(AtspiAccessible *source, gint *rows, gint *columns,
         for (gint column = 0; column < *columns; column++) {
             AtspiAccessible *item = atspi_table_get_accessible_at(table, row, column, NULL);
             if (item == NULL) continue;
+            // Qt keeps hidden columns in the Table interface. As in Orca's
+            // get_showing_cells_in_same_row, GUI full-row reading includes
+            // only showing cells. Document/spreadsheet capture keeps its
+            // existing policy. Query fresh state after column visibility changes.
+            if (*guiTable) {
+                atspi_accessible_clear_cache_single(item);
+                AtspiStateSet *states = atspi_accessible_get_state_set(item);
+                gboolean showing = states != NULL &&
+                    atspi_state_set_contains(states, ATSPI_STATE_SHOWING);
+                if (states != NULL) g_object_unref(states);
+                if (!showing) {
+                    g_object_unref(item);
+                    continue;
+                }
+            }
             gchar *name = atspi_accessible_get_name(item, NULL);
             if ((name == NULL || *name == '\0') && remaining != 0 &&
                 atspi_accessible_get_role(item, NULL) == ATSPI_ROLE_TABLE_CELL) {

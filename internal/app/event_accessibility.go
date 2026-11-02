@@ -152,7 +152,8 @@ func (handler *accessibilityEventHandler) handle(event atspi.Event) {
 				"active", check.Active, "showing", check.Showing, "iconified", check.Iconified,
 				"accessible_bounds", check.Bounds,
 				"x_bounds", [4]int{client.X, client.Y, client.Width, client.Height},
-				"x_outer_bounds", [4]int{client.OuterX, client.OuterY, client.OuterWidth, client.OuterHeight})
+				"x_outer_bounds", [4]int{client.OuterX, client.OuterY, client.OuterWidth, client.OuterHeight},
+				"x_frame_bounds", [4]int{client.FrameX, client.FrameY, client.FrameWidth, client.FrameHeight})
 		} else {
 			logger.Debug("ignored accessibility event outside X11 foreground", "type", event.Type,
 				"bus", event.Window.BusName, "window_path", event.Window.Path,
@@ -202,7 +203,7 @@ func (handler *accessibilityEventHandler) handle(event atspi.Event) {
 		activity = browser.RecentInput()
 	}
 	intent := activity.Intent
-	if event.Type == atspi.CaretEvent && event.Source.EditableRoot.Valid() && state.focusedID.Valid() &&
+	if event.Type == atspi.CaretEvent && (event.Source.EditableRoot.Valid() || event.Source.Role == "password text") && state.focusedID.Valid() &&
 		!belongsToFocusedEditor(event.Source, state.focusedID) {
 		logger.Debug("skipped caret outside focused editor", "role", event.Source.Role)
 		return

@@ -341,6 +341,7 @@ func (adapter *Adapter) recoverForeground() {
 				name := C.atspi_accessible_get_name(window, nil)
 				event.WindowTitle = sanitizeSnapshotField(C.GoString(name))
 				C.g_free(C.gpointer(name))
+				event.WindowDescription = nativeWindowDescription(window, event.Type, snapshot.Role)
 				if snapshot.Role == "tree table" || snapshot.Role == "table cell" {
 					if labels := C.cthulhu_collect_simple_prompt_text(window); labels != nil {
 						event.WindowMessage = sanitizeSnapshotField(C.GoString(labels))

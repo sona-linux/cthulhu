@@ -58,6 +58,8 @@ def fixture(version):
     option = menu.addAction('Optional feature')
     option.setCheckable(True)
     ordinary = menu.addAction('Ordinary action')
+    nestedMenu = menu.addMenu('Nested actions')
+    nestedMenu.addAction('Nested command')
     contextMenu = QtWidgets.QMenu(window)
     contextOption = contextMenu.addAction('Context option')
     contextOption.setCheckable(True)

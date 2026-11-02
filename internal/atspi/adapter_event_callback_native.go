@@ -52,13 +52,13 @@ func selectNativeEventTarget(event *C.AtspiEvent, eventType string) (*C.AtspiAcc
 		// A table's first selected child is its active child only when the
 		// selection is unique. Multi-selection changes use their own events.
 		targetRole := C.atspi_accessible_get_role(target, nil)
-		listTable := targetRole == C.ATSPI_ROLE_LIST && C.cthulhu_is_gtk_list_table(target) != 0
+		tableContainer := C.cthulhu_is_table_container(target) != 0
 		// GTK notebooks report container focus before the active tab when an
 		// X11 key grab ends. Resolve that container to its selected tab, as
 		// with menus, so ordinary duplicate-focus handling preserves review.
-		if targetRole == C.ATSPI_ROLE_MENU || targetRole == C.ATSPI_ROLE_PAGE_TAB_LIST || targetRole == C.ATSPI_ROLE_TABLE || listTable {
+		if targetRole == C.ATSPI_ROLE_MENU || targetRole == C.ATSPI_ROLE_PAGE_TAB_LIST || tableContainer {
 			var child *C.AtspiAccessible
-			if targetRole == C.ATSPI_ROLE_TABLE || listTable {
+			if tableContainer {
 				child = C.cthulhu_table_selected_child(target)
 			} else {
 				child = C.cthulhu_selected_child(target)
@@ -93,7 +93,7 @@ func selectNativeEventTarget(event *C.AtspiEvent, eventType string) (*C.AtspiAcc
 			// child list. Tab creation/removal makes that list stale.
 			C.atspi_accessible_clear_cache_single(event.source)
 		}
-		if C.atspi_accessible_get_role(event.source, nil) == C.ATSPI_ROLE_TABLE || C.cthulhu_is_gtk_list_table(event.source) != 0 {
+		if C.cthulhu_is_table_container(event.source) != 0 {
 			target = C.cthulhu_table_selected_child(event.source)
 		} else {
 			target = C.cthulhu_selected_child(event.source)
@@ -229,6 +229,22 @@ func (adapter *Adapter) captureNativeEventSnapshot(event *C.AtspiEvent, target *
 	return snapshot, popupFor
 }
 
+// nativeWindowDescription runs on the GLib owner for both toolkit events and
+// foreground recovery. A table can acquire focus before its frame cache is ready.
+func nativeWindowDescription(window *C.AtspiAccessible, eventType, role string) string {
+	description := C.atspi_accessible_get_description(window, nil)
+	if (description == nil || C.GoString(description) == "") &&
+		(role == "table" || role == "table cell") &&
+		(eventType == WindowActivatedEvent || eventType == FocusEvent || eventType == FocusedStateEvent) {
+		C.g_free(C.gpointer(description))
+		C.atspi_accessible_clear_cache_single(window)
+		description = C.atspi_accessible_get_description(window, nil)
+	}
+	result := sanitizeSnapshotField(C.GoString(description))
+	C.g_free(C.gpointer(description))
+	return result
+}
+
 // enrichNativeWindowEvent queries and releases the window on the GLib owner.
 // It applies foreground, tab/document, table, and prompt state in query order.
 func (adapter *Adapter) enrichNativeWindowEvent(event *C.AtspiEvent, target *C.AtspiAccessible, eventType string, snapshot Snapshot, focusEvent *Event) {
@@ -271,16 +287,7 @@ func (adapter *Adapter) enrichNativeWindowEvent(event *C.AtspiEvent, target *C.A
 	}
 	if !focusEvent.ForegroundMismatch && window != nil &&
 		(eventType == WindowActivatedEvent || snapshot.Role == "table" || snapshot.Role == "table cell") {
-		description := C.atspi_accessible_get_description(window, nil)
-		if (description == nil || C.GoString(description) == "") &&
-			(snapshot.Role == "table" || snapshot.Role == "table cell") &&
-			(eventType == WindowActivatedEvent || eventType == FocusEvent || eventType == FocusedStateEvent) {
-			C.g_free(C.gpointer(description))
-			C.atspi_accessible_clear_cache_single(window)
-			description = C.atspi_accessible_get_description(window, nil)
-		}
-		focusEvent.WindowDescription = sanitizeSnapshotField(C.GoString(description))
-		C.g_free(C.gpointer(description))
+		focusEvent.WindowDescription = nativeWindowDescription(window, eventType, snapshot.Role)
 	}
 	if !focusEvent.ForegroundMismatch &&
 		(eventType == WindowActivatedEvent || eventType == FocusEvent || eventType == FocusedStateEvent ||
@@ -433,6 +440,13 @@ func cthulhuAtspiEventCallback(event *C.AtspiEvent, userData unsafe.Pointer) {
 		adapter.forgetWindowDocuments(originID)
 	}
 	invalidated := adapter.applyTreeInvalidation(eventType, event)
+	returnedMenuItem := adapter.returned_menu_item(event, eventType, originID)
+	if returnedMenuItem != nil {
+		defer C.g_object_unref(C.gpointer(returnedMenuItem))
+		// Keep the original showing event and popup origin in diagnostics.
+		// Only fresh focus on its parent supplies this normalized focus event.
+		eventType, invalidated = FocusEvent, false
+	}
 	if selection := adapter.window_switcher_event(event, eventType); selection != nil {
 		adapter.enqueueSecureEvent(*selection, secureEpoch)
 		return
@@ -500,65 +514,13 @@ func cthulhuAtspiEventCallback(event *C.AtspiEvent, userData unsafe.Pointer) {
 		return
 	}
 	snapshotStarted := time.Now()
-	target := adapter.libreOfficeFocusTarget(event, eventType)
-	ownedTarget := target != nil
-	if target == nil {
-		target, ownedTarget = selectNativeEventTarget(event, eventType)
-	}
+	target, ownedTarget := adapter.resolveNativeEventTarget(event, eventType, returnedMenuItem)
 	if target == nil {
 		return
 	}
-	if (eventType == FocusEvent || eventType == FocusedStateEvent) &&
-		C.atspi_accessible_get_role(target, nil) == C.ATSPI_ROLE_MENU_ITEM {
-		// Qt menus can change their checked state without a state-change
-		// event. Reopening the menu must capture the current provider state.
-		C.atspi_accessible_clear_cache_single(target)
-	}
-	if (eventType == SelectedStateEvent || eventType == SelectionChangedEvent) &&
-		C.atspi_accessible_get_role(target, nil) == C.ATSPI_ROLE_PAGE_TAB {
-		// Firefox can emit selected-state events from the previous tab;
-		// query the current state/name before using either event path.
-		C.atspi_accessible_clear_cache_single(target)
-	}
-	if eventType == WindowDeactivatedEvent {
-		// Match Python's key-grab churn check against fresh window state rather
-		// than an AT-SPI cache entry from before the deactivation event.
-		C.atspi_accessible_clear_cache_single(event.source)
-	}
-	payload := C.cthulhu_event_payload(event)
-	snapshot, popupFor := adapter.captureNativeEventSnapshot(event, target, eventType, originID, live)
-	if completeLive {
-		text := C.cthulhu_live_content(event.source)
-		snapshot.Text = sanitizeSnapshotField(C.GoString(text))
-		snapshot.LiveAtomic = true
-		C.g_free(C.gpointer(payload))
-		payload = text
-	}
-	// Shared Qt actions can report focus through their original, hidden menu
-	// even while another menu emits focus-gained for that very accessible.
-	// The explicit event establishes focus; the queried state may disagree.
-	// Do not transfer this evidence to a redirected descendant or a dead item.
-	if snapshot.ID() == originID && !snapshot.Defunct &&
-		(eventType == FocusEvent || eventType == FocusedStateEvent && C.cthulhu_event_detail1(event) == 1) {
-		switch snapshot.Role {
-		case "menu item", "check menu item", "radio menu item":
-			snapshot.Focused = true
-		}
-	}
-	var inlineMenuID ObjectID
-	if eventType == SelectedStateEvent && C.cthulhu_event_detail1(event) == 1 && !snapshot.Defunct &&
-		(snapshot.Role == "button" || snapshot.Role == "push button" || snapshot.Role == "toggle button" ||
-			snapshot.Role == "menu item" || snapshot.Role == "check menu item" || snapshot.Role == "radio menu item") {
-		if menu := C.cthulhu_inline_menu_container(target); menu != nil {
-			inlineMenuID = nativeObjectID(menu)
-			C.g_object_unref(C.gpointer(menu))
-			if inlineMenuID.Valid() && inlineMenuID.BusName == snapshot.BusName {
-				// The event's detail is authoritative even when libatspi still
-				// caches the previous SELECTED state on the first visit.
-				eventType, snapshot.Selected = ActiveDescendantEvent, true
-			}
-		}
-	}
+	refreshNativeEventTarget(event, target, eventType)
+	snapshot, popupFor, payload := adapter.captureNativeEventContent(event, target, eventType, originID, live, completeLive)
+	eventType, inlineMenuID := normalizeNativeMenuFocus(event, target, eventType, originID, &snapshot)
 	// Chromium can drop ACTIVE from its visible main frame while a tiny
 	// same-process sibling claims it. On X11, the correlated foreground
 	// window is the stronger ownership check performed below. Keep the
@@ -568,7 +530,6 @@ func cthulhuAtspiEventCallback(event *C.AtspiEvent, userData unsafe.Pointer) {
 	if webNotification == nil && !progressUpdate && !adapter.Foreground().Client.Known && eventType != WindowCreateEvent && eventType != WindowActivatedEvent &&
 		eventType != WindowDeactivatedEvent && eventType != WindowDestroyedEvent && eventType != AnnouncementEvent && !snapshot.AutocompletePopup &&
 		C.cthulhu_in_inactive_window(event.source) != 0 {
-		C.g_free(C.gpointer(payload))
 		if ownedTarget {
 			C.g_object_unref(C.gpointer(target))
 		}
@@ -582,7 +543,7 @@ func cthulhuAtspiEventCallback(event *C.AtspiEvent, userData unsafe.Pointer) {
 	focusEvent := NewEventWithPayload(
 		eventType,
 		snapshot,
-		C.GoString(payload),
+		payload,
 	)
 	if eventType != nativeEventType {
 		focusEvent.NativeType = nativeEventType
@@ -625,7 +586,6 @@ func cthulhuAtspiEventCallback(event *C.AtspiEvent, userData unsafe.Pointer) {
 	if eventType == ActiveDescendantEvent && inlineMenuID.Valid() {
 		focusEvent.OriginPath = inlineMenuID.Path
 	}
-	C.g_free(C.gpointer(payload))
 	if ownedTarget {
 		C.g_object_unref(C.gpointer(target))
 	}

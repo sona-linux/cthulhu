@@ -59,7 +59,9 @@ func (worker *speechWorker) context_messages_for(ancestors []atspi.Snapshot, say
 		enabled = presentation.SayAllContextEnabled
 	}
 	for _, item := range previous {
-		if !contains(current, item) && enabled(presentation.ContextType(item), settings) {
+		// Article labels can contain an entire chat message. Python announces
+		// them on entry only; repeating the label on exit obscures the next one.
+		if item.Role != "article" && !contains(current, item) && enabled(presentation.ContextType(item), settings) {
 			appendMessage(item, "Leaving "+presentation.ContextLabel(item)+".")
 		}
 	}
