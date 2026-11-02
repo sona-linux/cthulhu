@@ -21,6 +21,13 @@ func (handler *accessibilityEventHandler) handleCaret(event atspi.Event, activit
 	objectReview := handler.objectReview
 	debounce := handler.debounce
 	if event.Type == atspi.CaretEvent {
+		if event.Source.ReadOnlyCombo.Valid() && event.Source.ReadOnlyCombo == state.focusedID &&
+			state.current.ID() == state.focusedID && state.current.Role == "combo box" {
+			// The combo's name/value event presents this selection, even when
+			// provider requests delay it past the normal caret coalescing time.
+			logger.Debug("skipped read-only combo editor caret", "combo_path", event.Source.ReadOnlyCombo.Path)
+			return true
+		}
 		if event.Source.ID() == state.selectionCaretID {
 			state.selectionCaretID = atspi.ObjectID{}
 			if activity.Sequence == state.selectionCaretSequence && time.Since(state.selectionCaretAt) < 150*time.Millisecond {
