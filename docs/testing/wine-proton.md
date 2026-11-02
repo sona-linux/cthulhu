@@ -356,3 +356,13 @@ this phase closes.
   because of its separate intricacies and scope. Under decisions
   11–12 it remains a completion blocker unless the maintainer
   later amends the done criteria; deferral is not a pass.
+- Notepad++ (Scintilla edits), 2026-11-02 — **passed so far.**
+  Evidence: installed binary, audible speech, physical input,
+  and physical Braille. The maintainer reports that it worked
+  fine in the operations tried, with basic navigation and
+  Braille tracking completed successfully. A document with
+  copious Unicode was not available, so extensive Unicode editing
+  was not live-exercised; neither read-only mode nor a very long
+  line was separately reported. This entry therefore closes the
+  basic live Scintilla navigation/Braille item without claiming
+  those unexercised extras.
