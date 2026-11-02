@@ -18,6 +18,7 @@ Reviewed the local `orca/` checkout at revision `a8a851800`:
 | Marco window cycling | `script_manager.py`, `scripts/switcher/script.py`, `scripts/switcher/script_utilities.py` | Already implemented; see [window switcher checks](window-switcher.md). |
 | MATE notification daemon | `script_manager.py`, `scripts/apps/notification-daemon/script.py` | Already routed through notification capture, speech, Braille and history; added an explicit MATE daemon regression. |
 | Unnamed panel icons | `generator.py:_generate_accessible_name` | Adapted the containing panel's name/description when the icon supplies neither. Own names and descriptions retain precedence. |
+| Embedded panel applets | `script_utilities.py:frame_and_dialog`, `script_utilities.py:top_level_object`, `scripts/default.py:_on_focused_changed` | Follow the accessible parent chain through a GTK plug/socket to its host window before normal foreground validation. |
 
 Orca has no dedicated `mate-panel` script in this checkout. Its current app
 script catalog also contains no Caja, Pluma, Atril, Engrampa or Eye of MATE
@@ -39,10 +40,32 @@ hidden menu items retain normal filtering. Native actions and review use the
 same window validation. The correlated X11 application is preserved; no popup
 cache, native references, timer or extra window owner is introduced.
 
+## Embedded applet ownership
+
+The newer `kendell/mate.log`, recorded with revision `702894ee`, shows a
+different failure: Bottom Panel controls are accepted, but focused icons from
+other provider buses are rejected as outside the X11 foreground. The reader
+announces the host's generic "panel" while discarding the embedded icon.
+
+A real GTK socket/plug reproduction exposes the same structure. The applet
+publishes its own frame, whose accessible parent chain crosses the socket's
+provider and reaches the panel frame. Window resolution now follows that chain
+to the host instead of stopping at the plug frame. The background filter also
+resolves this window before rejecting a different provider bus. The source
+object retains its own bus, path and process identity for focus and actions.
+
+This is shared window ancestry handling: it requires no MATE process-name
+exception. Normal X11 process, state and geometry checks still apply to the
+host. Same-provider nested frames retain their existing nearest-window
+behavior. An unembedded or detached applet cannot borrow the host's identity,
+and a background host cannot admit applet focus. Parent links beyond the plug
+frame are refreshed on the GLib owner; no embedding cache is retained.
+
 ## Automated checks
 
 ```sh
 python3 tests/native_test_session.py env CTHULHU_NATIVE_PANEL_MENU=1 CTHULHU_NATIVE_WINDOW_SWITCHER=1 CTHULHU_NATIVE_BACKGROUND_EVENTS=1 go test -race ./internal/atspi ./internal/app -run '^TestNative(MatePanelMenu|MateWindowSwitcherOutsideForeground|BackgroundEventFiltering)' -count=1 -p=1 -timeout=90s -v
+python3 tests/native_test_session.py env CTHULHU_NATIVE_PANEL_APPLET=1 go test -race ./internal/atspi ./internal/app -run '^TestNativeEmbeddedPanelApplet' -count=1 -p=1 -timeout=90s -v
 go test ./internal/app -run '^TestNotificationProvidersAndHistoryMatchReferenceBehavior$' -count=1
 ```
 
@@ -54,6 +77,14 @@ process claiming the panel's application name. Panel icon captures verify
 inherited labels, own-name/description precedence and unrelated-container
 rejection. The event-loop check verifies queued speech and Braille frames for
 navigation, dismissal, editor return and reopening. It emits no audible speech.
+
+The socket/plug fixture uses separate host, applet and editor processes. It
+checks the shared containing-window identity, preserved applet identity, icon
+label inheritance, Tab/Shift+Tab within the applet, host controls on either
+side, and editor restoration. It also checks a non-MATE host, background applet
+focus, an unrelated applet claiming the MATE application name, and stale focus
+after socket destruction. The event-loop check verifies speech requests and
+Braille frames through two panel/editor round trips.
 
 The existing background flood regression checks that ordinary same-provider
 and other-provider updates still cause zero content queries. The Marco
@@ -87,6 +118,9 @@ MATE session. After starting the candidate through the normal launcher:
    typing and ordinary Tab navigation. Check terminal-reader handoff if used.
 3. Use Control+Alt+Tab to reach the panel and navigate its applets. Confirm
    applet icons use supplied labels without repeating unrelated container text.
+   Traverse both directions through launchers, clock, notification area and
+   configured external applets. Open and dismiss applet controls, then return
+   to the previous application. Background applet updates must stay silent.
 4. Cycle windows with Alt+Tab and Shift+Alt+Tab, then cancel with Escape.
    Check a MATE notification and its notification-history entry.
 5. Return to browser heading navigation and address-bar suggestions, and open

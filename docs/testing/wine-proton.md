@@ -40,6 +40,32 @@ operational only; this contract remains normative if they differ.
   session singleton defeats any newly launched helper regardless of
   settings.
 
+## Loader selection and helper staging
+
+Merged in from the testing branch's parallel document during the
+2026-11-02 sync, corrected where Phases 1–3 superseded it.
+Cthulhu selects a loader from the application's Wine environment
+and executable. It bypasses a recognized Protontricks runtime
+proxy and searches the Proton installation for a usable loader.
+For processes advertising `PRESSURE_VESSEL_RUNTIME`, it stages the
+complete helper set under
+`$XDG_STATE_HOME/cthulhu/wine-access/helper` (default
+`~/.local/state`). Sets are content-addressed and verified before
+use; running sets are never overwritten. The helper keeps the
+reader's D-Bus address and receives the application's display,
+authentication, and Wine synchronization settings. Loader
+selection, staging, and environment forwarding are covered by
+`go test ./internal/wine ./internal/config -count=1`; fixtures do
+not establish compatibility with a real Proton runtime or audible
+Wine output.
+
+Two statements in that parallel document described pre-stage
+behaviour and are **not** carried forward: Wine settings no longer
+require a reader restart (a global preferences Apply republishes
+them live, Phase 2/3), and an excluded program appearing in a
+prefix no longer switches that prefix's helper wholesale to
+controller-only mode (gating is per-program native, Phase 1).
+
 ## Settled decisions
 
 1. Scope of the next stage (2026-11-01): the manager trio (diagnostics

@@ -845,6 +845,9 @@ locked:
 				if event.Source.Name != "Alpha" {
 					t.Fatalf("unlock focus = %q, want Alpha", event.Source.Name)
 				}
+				if event.WindowDescription != "Select an item and press Enter to open it." {
+					t.Fatalf("recovered window description = %q", event.WindowDescription)
+				}
 				return
 			}
 		case <-ctx.Done():

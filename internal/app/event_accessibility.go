@@ -203,7 +203,7 @@ func (handler *accessibilityEventHandler) handle(event atspi.Event) {
 		activity = browser.RecentInput()
 	}
 	intent := activity.Intent
-	if event.Type == atspi.CaretEvent && event.Source.EditableRoot.Valid() && state.focusedID.Valid() &&
+	if event.Type == atspi.CaretEvent && (event.Source.EditableRoot.Valid() || event.Source.Role == "password text") && state.focusedID.Valid() &&
 		!belongsToFocusedEditor(event.Source, state.focusedID) {
 		logger.Debug("skipped caret outside focused editor", "role", event.Source.Role)
 		return

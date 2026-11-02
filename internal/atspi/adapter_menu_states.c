@@ -10,6 +10,33 @@
 static const gchar *menu_checkability_key = "cthulhu-menu-checkability";
 enum { CHECKABILITY_INFERRED = 1, CHECKABILITY_EXPLICIT = 2 };
 
+// Qt can hide a submenu on Left/Escape without emitting focus-gained for
+// its parent action. Require fresh provider focus and visibility on that
+// exact parent; closing an entire menu or switching away grants no focus.
+AtspiAccessible *cthulhu_returned_menu_item(AtspiAccessible *menu) {
+    atspi_accessible_clear_cache_single(menu);
+    AtspiStateSet *states = atspi_accessible_get_state_set(menu);
+    gboolean hidden = states != NULL &&
+        !atspi_state_set_contains(states, ATSPI_STATE_SHOWING) &&
+        !atspi_state_set_contains(states, ATSPI_STATE_DEFUNCT);
+    if (states != NULL) g_object_unref(states);
+    if (!hidden) return NULL;
+    AtspiAccessible *parent = atspi_accessible_get_parent(menu, NULL);
+    if (parent == NULL) return NULL;
+    atspi_accessible_clear_cache_single(parent);
+    AtspiRole role = atspi_accessible_get_role(parent, NULL);
+    states = atspi_accessible_get_state_set(parent);
+    gboolean focused = states != NULL &&
+        atspi_state_set_contains(states, ATSPI_STATE_FOCUSED) &&
+        atspi_state_set_contains(states, ATSPI_STATE_SHOWING) &&
+        !atspi_state_set_contains(states, ATSPI_STATE_DEFUNCT);
+    if (states != NULL) g_object_unref(states);
+    if (focused && (role == ATSPI_ROLE_MENU_ITEM || role == ATSPI_ROLE_CHECK_MENU_ITEM ||
+                    role == ATSPI_ROLE_RADIO_MENU_ITEM)) return parent;
+    g_object_unref(parent);
+    return NULL;
+}
+
 void cthulhu_forget_menu_checkability(AtspiAccessible *source) {
     if (source != NULL)
         g_object_set_data(G_OBJECT(source), menu_checkability_key, NULL);

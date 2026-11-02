@@ -110,7 +110,7 @@ func native_speech_context(source *C.AtspiAccessible) ([]Snapshot, []Snapshot) {
 		}
 		if speechOpen {
 			switch role {
-			case "block quote", "blockquote", "list", "list box", "table", "tree table", "panel", "grouping", "landmark", "form", "section", "document spreadsheet", "link":
+			case "article", "block quote", "blockquote", "list", "list box", "table", "tree table", "panel", "grouping", "landmark", "form", "section", "document spreadsheet", "link":
 				if (role == "list" || role == "list box") && time.Now().Before(deadline) {
 					var childError *C.GError
 					count := C.atspi_accessible_get_child_count(current, &childError)

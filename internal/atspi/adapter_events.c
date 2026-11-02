@@ -157,20 +157,66 @@ gboolean cthulhu_is_gtk_list_table(AtspiAccessible *source) {
     return matches;
 }
 
+// Qt item views use TREE even for flat, multi-column playlists. Require the
+// Table interface before applying row-selection policy to a tree.
+gboolean cthulhu_is_table_container(AtspiAccessible *source) {
+    AtspiRole role = atspi_accessible_get_role(source, NULL);
+    if (role == ATSPI_ROLE_TABLE) return TRUE;
+    if (role == ATSPI_ROLE_LIST) return cthulhu_is_gtk_list_table(source);
+    if (role != ATSPI_ROLE_TREE && role != ATSPI_ROLE_TREE_TABLE) return FALSE;
+    AtspiTable *table = atspi_accessible_get_table_iface(source);
+    if (table == NULL) return FALSE;
+    g_object_unref(table);
+    return TRUE;
+}
+
 // Selection counts cells, so a single GTK row with two columns already has
 // two selected children. Query the table's selected rows before treating its
 // first selected cell as the focus target.
 AtspiAccessible *cthulhu_table_selected_child(AtspiAccessible *source) {
+    // A menu/dialog can return focus without refreshing the cached child list.
+    atspi_accessible_clear_cache_single(source);
     AtspiTable *table = atspi_accessible_get_table_iface(source);
     if (table == NULL) return cthulhu_selected_child(source);
     GError *error = NULL;
     gint count = atspi_table_get_n_selected_rows(table, &error);
-    g_object_unref(table);
     gboolean ambiguous = error == NULL && count > 1;
     if (error != NULL) {
-        g_error_free(error);
+        g_clear_error(&error);
     }
-    return ambiguous ? NULL : cthulhu_selected_child(source);
+    AtspiAccessible *child = ambiguous ? NULL : cthulhu_selected_child(source);
+    // Qt selects every cell in a row, including an unnamed status column.
+    // Prefer the provider's focused cell in that same uniquely selected row
+    // so returning from a menu restores a useful Braille/review target too.
+    // Keep the existing target when no such evidence is available; never
+    // search other rows or guess a focus target in a multiple selection.
+    gint columns = atspi_table_get_n_columns(table, NULL);
+    if (!ambiguous && count == 1 && columns > 0 && columns <= 32) {
+        GArray *rows = atspi_table_get_selected_rows(table, NULL);
+        if (rows != NULL && rows->len == 1) {
+            gint row = g_array_index(rows, gint, 0);
+            for (gint column = 0; column < columns; column++) {
+                AtspiAccessible *item = atspi_table_get_accessible_at(table, row, column, NULL);
+                if (item == NULL) continue;
+                atspi_accessible_clear_cache_single(item);
+                AtspiStateSet *states = atspi_accessible_get_state_set(item);
+                gboolean focused = states != NULL &&
+                    atspi_state_set_contains(states, ATSPI_STATE_FOCUSED) &&
+                    atspi_state_set_contains(states, ATSPI_STATE_SHOWING) &&
+                    !atspi_state_set_contains(states, ATSPI_STATE_DEFUNCT);
+                if (states != NULL) g_object_unref(states);
+                if (focused) {
+                    if (child != NULL) g_object_unref(child);
+                    child = item;
+                    break;
+                }
+                g_object_unref(item);
+            }
+        }
+        if (rows != NULL) g_array_unref(rows);
+    }
+    g_object_unref(table);
+    return child;
 }
 
 // Resolve the focused descendant at a window-activation boundary. Providers
@@ -609,37 +655,68 @@ gboolean cthulhu_may_be_background_notification(AtspiAccessible *source) {
 
 // Return the containing top-level window. An embedded web dialog is part of
 // its frame; a standalone dialog directly below the application owns itself.
+// GTK plugs also publish a frame, but its parent chain crosses the socket's
+// provider before reaching the host window. Keep that host as the owner while
+// retaining the source object's provider identity. Same-provider nested frames
+// retain their existing nearest-window behavior.
 AtspiAccessible *cthulhu_window_ancestor(AtspiAccessible *source) {
 	if (source == NULL) return NULL;
 	AtspiAccessible *current = g_object_ref(source);
+	AtspiAccessible *window = NULL;
 	for (gint depth = 0; current != NULL && depth < 256; depth++) {
 		GError *error = NULL;
 		AtspiRole role = atspi_accessible_get_role(current, &error);
 		if (error != NULL) {
 			g_clear_error(&error);
 			g_object_unref(current);
+			if (window != NULL) g_object_unref(window);
 			return NULL;
 		}
-		if (role == ATSPI_ROLE_FRAME || role == ATSPI_ROLE_WINDOW) {
-			return current;
+		if (role == ATSPI_ROLE_APPLICATION) {
+			g_object_unref(current);
+			return window;
+		}
+		if ((role == ATSPI_ROLE_FRAME || role == ATSPI_ROLE_WINDOW) &&
+			(window == NULL || g_strcmp0(cthulhu_accessible_bus_name(window),
+				cthulhu_accessible_bus_name(current)) != 0)) {
+			if (window != NULL) g_object_unref(window);
+			window = g_object_ref(current);
 		}
 		AtspiAccessible *parent = atspi_accessible_get_parent(current, &error);
+		// Only a frame with parents below the application can be a plug.
+		// Refresh that chain to reject detached sockets, without invalidating
+		// every ordinary top-level window for every accessibility event.
+		if (window != NULL && parent != NULL && error == NULL &&
+			atspi_accessible_get_role(parent, NULL) != ATSPI_ROLE_APPLICATION) {
+			g_object_unref(parent);
+			atspi_accessible_clear_cache_single(current);
+			parent = atspi_accessible_get_parent(current, &error);
+		}
         // Qt can expose a top-level QWidget as a filler rather than a frame.
         // Python's Qt utilities use the application-child boundary here.
         if (parent != NULL && error == NULL && role != ATSPI_ROLE_APPLICATION &&
             atspi_accessible_get_role(parent, NULL) == ATSPI_ROLE_APPLICATION) {
             g_object_unref(parent);
-            return current;
+            if (window == NULL || g_strcmp0(cthulhu_accessible_bus_name(window),
+                    cthulhu_accessible_bus_name(current)) != 0) {
+                if (window != NULL) g_object_unref(window);
+                return current;
+            }
+            g_object_unref(current);
+            return window;
         }
         g_object_unref(current);
 		if (error != NULL) {
 			g_clear_error(&error);
 			if (parent != NULL) g_object_unref(parent);
+			if (window != NULL) g_object_unref(window);
 			return NULL;
 		}
 		current = parent;
 	}
 	if (current != NULL) g_object_unref(current);
+	if (current == NULL) return window;
+	if (window != NULL) g_object_unref(window);
 	return NULL;
 }
 

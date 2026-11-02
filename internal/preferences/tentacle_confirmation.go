@@ -1,0 +1,54 @@
+// Copyright (c) 2026 Storm Dragon
+// Authors: Storm Dragon, Angus Kola
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+package preferences
+
+import (
+	"fmt"
+	"slices"
+	"strings"
+
+	"git.stormux.org/storm/cthulhu/internal/tentacle"
+)
+
+func tentacleUpdateCapabilities(entry tentacle.Entry, manifest tentacle.Manifest) string {
+	var previous []string
+	if entry.Presentation {
+		previous = append(previous, "presentation")
+	}
+	if entry.Interaction {
+		previous = append(previous, "interaction")
+	}
+	if entry.ReaderSettings {
+		previous = append(previous, "reader-settings")
+	}
+	if len(previous) == 0 {
+		previous = append(previous, "none")
+	}
+	declared := manifest.Capabilities
+	if len(declared) == 0 {
+		declared = []string{"none"}
+	}
+	return "Current capabilities: " + strings.Join(previous, ", ") +
+		". Repository declares: " + strings.Join(declared, ", ") + "."
+}
+
+func tentacleInstallConfirmation(entry tentacle.Entry, manifest tentacle.Manifest, label string) string {
+	permissions := "This tentacle can register reader commands."
+	if slices.Contains(manifest.Capabilities, "presentation") {
+		permissions = "This tentacle can register reader commands and send speech and braille messages."
+	}
+	if slices.Contains(manifest.Capabilities, "interaction") {
+		permissions = "This tentacle can register reader commands, send speech and braille messages, open internal forms, read the focused item and clipboard when invoked, and write clipboard text."
+	}
+	if slices.Contains(manifest.Capabilities, "reader-settings") {
+		permissions += " It can also add preferences pages and quick settings, inspect speech voices, and temporarily change the reader voice configuration."
+	}
+	return fmt.Sprintf("%s %s version %s from %s?\n\n%s\n\nOnly install packages from publishers you trust. Tentacles run with your account's access; resource limits do not protect your files or network.\n\nTentacle management changes take effect immediately.", label, entry.Name, entry.Version, entry.Repository, permissions)
+}
+
+func tentacleUpdateConfirmation(entry tentacle.Entry, update tentacle.AvailableUpdate, manifest tentacle.Manifest) string {
+	permissions := tentacleUpdateCapabilities(entry, manifest)
+	return fmt.Sprintf("Update %s from version %s to version %s?\n\n%s\n\nOnly update packages from publishers you trust. Tentacles run with your account's access.\n\nChanges take effect immediately.", update.Name, update.InstalledVersion, update.AvailableVersion, permissions)
+}

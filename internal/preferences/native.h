@@ -2,6 +2,22 @@
 // Authors: Storm Dragon, Angus Kola
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include <gtk/gtk.h>
+// Shared action IDs for the native callbacks and Go preferences dispatcher.
+// Value 10 is reserved; preserve the existing wire values.
+enum {
+    PREFS_TENTACLE_REPOSITORY_ADD = 9,
+    PREFS_TENTACLE_TOGGLE = 11,
+    PREFS_TENTACLE_REPOSITORY_REMOVE = 12,
+    PREFS_TENTACLE_RETRY = 13,
+    PREFS_TENTACLE_REMOVE = 14,
+    PREFS_TENTACLE_REFRESH = 15,
+    PREFS_TENTACLE_SELECT = 16,
+    PREFS_TENTACLE_REPOSITORY_SELECT = 17,
+    PREFS_TENTACLE_REPOSITORY_REFRESH = 18,
+    PREFS_TENTACLE_INSTALL = 19,
+    PREFS_TENTACLE_SETTINGS = 20,
+    PREFS_TENTACLE_UPDATE = 21,
+};
 int prefs_init(const char *xml);
 void prefs_set_application(const char *name);
 void prefs_iterate(void);
