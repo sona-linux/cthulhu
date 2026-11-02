@@ -157,20 +157,66 @@ gboolean cthulhu_is_gtk_list_table(AtspiAccessible *source) {
     return matches;
 }
 
+// Qt item views use TREE even for flat, multi-column playlists. Require the
+// Table interface before applying row-selection policy to a tree.
+gboolean cthulhu_is_table_container(AtspiAccessible *source) {
+    AtspiRole role = atspi_accessible_get_role(source, NULL);
+    if (role == ATSPI_ROLE_TABLE) return TRUE;
+    if (role == ATSPI_ROLE_LIST) return cthulhu_is_gtk_list_table(source);
+    if (role != ATSPI_ROLE_TREE && role != ATSPI_ROLE_TREE_TABLE) return FALSE;
+    AtspiTable *table = atspi_accessible_get_table_iface(source);
+    if (table == NULL) return FALSE;
+    g_object_unref(table);
+    return TRUE;
+}
+
 // Selection counts cells, so a single GTK row with two columns already has
 // two selected children. Query the table's selected rows before treating its
 // first selected cell as the focus target.
 AtspiAccessible *cthulhu_table_selected_child(AtspiAccessible *source) {
+    // A menu/dialog can return focus without refreshing the cached child list.
+    atspi_accessible_clear_cache_single(source);
     AtspiTable *table = atspi_accessible_get_table_iface(source);
     if (table == NULL) return cthulhu_selected_child(source);
     GError *error = NULL;
     gint count = atspi_table_get_n_selected_rows(table, &error);
-    g_object_unref(table);
     gboolean ambiguous = error == NULL && count > 1;
     if (error != NULL) {
-        g_error_free(error);
+        g_clear_error(&error);
     }
-    return ambiguous ? NULL : cthulhu_selected_child(source);
+    AtspiAccessible *child = ambiguous ? NULL : cthulhu_selected_child(source);
+    // Qt selects every cell in a row, including an unnamed status column.
+    // Prefer the provider's focused cell in that same uniquely selected row
+    // so returning from a menu restores a useful Braille/review target too.
+    // Keep the existing target when no such evidence is available; never
+    // search other rows or guess a focus target in a multiple selection.
+    gint columns = atspi_table_get_n_columns(table, NULL);
+    if (!ambiguous && count == 1 && columns > 0 && columns <= 32) {
+        GArray *rows = atspi_table_get_selected_rows(table, NULL);
+        if (rows != NULL && rows->len == 1) {
+            gint row = g_array_index(rows, gint, 0);
+            for (gint column = 0; column < columns; column++) {
+                AtspiAccessible *item = atspi_table_get_accessible_at(table, row, column, NULL);
+                if (item == NULL) continue;
+                atspi_accessible_clear_cache_single(item);
+                AtspiStateSet *states = atspi_accessible_get_state_set(item);
+                gboolean focused = states != NULL &&
+                    atspi_state_set_contains(states, ATSPI_STATE_FOCUSED) &&
+                    atspi_state_set_contains(states, ATSPI_STATE_SHOWING) &&
+                    !atspi_state_set_contains(states, ATSPI_STATE_DEFUNCT);
+                if (states != NULL) g_object_unref(states);
+                if (focused) {
+                    if (child != NULL) g_object_unref(child);
+                    child = item;
+                    break;
+                }
+                g_object_unref(item);
+            }
+        }
+        if (rows != NULL) g_array_unref(rows);
+    }
+    g_object_unref(table);
+    return child;
 }
 
 // Resolve the focused descendant at a window-activation boundary. Providers

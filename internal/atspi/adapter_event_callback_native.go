@@ -52,13 +52,13 @@ func selectNativeEventTarget(event *C.AtspiEvent, eventType string) (*C.AtspiAcc
 		// A table's first selected child is its active child only when the
 		// selection is unique. Multi-selection changes use their own events.
 		targetRole := C.atspi_accessible_get_role(target, nil)
-		listTable := targetRole == C.ATSPI_ROLE_LIST && C.cthulhu_is_gtk_list_table(target) != 0
+		tableContainer := C.cthulhu_is_table_container(target) != 0
 		// GTK notebooks report container focus before the active tab when an
 		// X11 key grab ends. Resolve that container to its selected tab, as
 		// with menus, so ordinary duplicate-focus handling preserves review.
-		if targetRole == C.ATSPI_ROLE_MENU || targetRole == C.ATSPI_ROLE_PAGE_TAB_LIST || targetRole == C.ATSPI_ROLE_TABLE || listTable {
+		if targetRole == C.ATSPI_ROLE_MENU || targetRole == C.ATSPI_ROLE_PAGE_TAB_LIST || tableContainer {
 			var child *C.AtspiAccessible
-			if targetRole == C.ATSPI_ROLE_TABLE || listTable {
+			if tableContainer {
 				child = C.cthulhu_table_selected_child(target)
 			} else {
 				child = C.cthulhu_selected_child(target)
@@ -93,7 +93,7 @@ func selectNativeEventTarget(event *C.AtspiEvent, eventType string) (*C.AtspiAcc
 			// child list. Tab creation/removal makes that list stale.
 			C.atspi_accessible_clear_cache_single(event.source)
 		}
-		if C.atspi_accessible_get_role(event.source, nil) == C.ATSPI_ROLE_TABLE || C.cthulhu_is_gtk_list_table(event.source) != 0 {
+		if C.cthulhu_is_table_container(event.source) != 0 {
 			target = C.cthulhu_table_selected_child(event.source)
 		} else {
 			target = C.cthulhu_selected_child(event.source)
@@ -433,6 +433,13 @@ func cthulhuAtspiEventCallback(event *C.AtspiEvent, userData unsafe.Pointer) {
 		adapter.forgetWindowDocuments(originID)
 	}
 	invalidated := adapter.applyTreeInvalidation(eventType, event)
+	returnedMenuItem := adapter.returned_menu_item(event, eventType, originID)
+	if returnedMenuItem != nil {
+		defer C.g_object_unref(C.gpointer(returnedMenuItem))
+		// Keep the original showing event and popup origin in diagnostics.
+		// Only fresh focus on its parent supplies this normalized focus event.
+		eventType, invalidated = FocusEvent, false
+	}
 	if selection := adapter.window_switcher_event(event, eventType); selection != nil {
 		adapter.enqueueSecureEvent(*selection, secureEpoch)
 		return
@@ -500,8 +507,12 @@ func cthulhuAtspiEventCallback(event *C.AtspiEvent, userData unsafe.Pointer) {
 		return
 	}
 	snapshotStarted := time.Now()
-	target := adapter.libreOfficeFocusTarget(event, eventType)
-	ownedTarget := target != nil
+	target := returnedMenuItem
+	ownedTarget := false
+	if target == nil {
+		target = adapter.libreOfficeFocusTarget(event, eventType)
+		ownedTarget = target != nil
+	}
 	if target == nil {
 		target, ownedTarget = selectNativeEventTarget(event, eventType)
 	}
