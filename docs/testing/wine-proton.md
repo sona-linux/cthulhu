@@ -247,3 +247,33 @@ Done means, all of:
 Nothing outside this checklist is a completion dependency. Accepting
 this contract does not authorize implementation; that takes a separate
 explicit request.
+
+## Live verification results (Phase 4, in progress)
+
+Recorded as results arrive; evidence kinds are kept separate, and
+nothing here is Final until every done-checklist item passes.
+
+Automated baseline, 2026-11-02, on the Phase 4 tree (`ec1a620`):
+Cthulhu `go test ./...` passes in full when run unsandboxed
+(the sandbox-only Unix-socket failures seen during Phases 1–3 do
+not occur), `go vet ./...` is clean, the parity ledger validates,
+and the brlapi-tagged wine/config/preferences suites pass.
+Wine-access builds clean; its CTest suite ran 5/7 with
+`review-capture64` and `review-capture32` failing at one
+stale-status check on source unchanged since they last passed —
+recorded as an unexplained baseline anomaly to re-run on a quiet
+desktop during this phase, not yet classified.
+
+- Diablo IV (Proton app 2344520), 2026-11-02 — **passed so far.**
+  Exclusion-list-only configuration, global controller-only switch
+  off. Evidence: installed binary (maintainer-rebuilt reader) and
+  audible speech. The game survived a normal-length session after
+  relaunch with no crash observed, following the extended Phase 3
+  test period. Controller speech is normal by ear, "the same as
+  it's ever been," apart from long-standing game-side formatting
+  quirks present for years and unrelated to this stage. The
+  mirrored start-record and exclusion-count parts of this done
+  item are covered by automated tests; a live log sighting was not
+  separately recorded. Physical-Braille evidence for this title
+  belongs to the dedicated Braille pass below and is still
+  outstanding.
