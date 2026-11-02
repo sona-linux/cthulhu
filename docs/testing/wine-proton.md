@@ -304,3 +304,21 @@ this phase closes.
   shutdown and observed since before this stage; recorded as a
   pre-existing wine-access annoyance, not a stage regression.
   Physical-Braille evidence outstanding, as above.
+- Wine Notepad in an excluded game's prefix — **passed.**
+  Evidence: installed binary, audible speech, physical input.
+  Established by two maintainer live runs already on record: the
+  Phase 1 smoke (Diablo IV excluded and running, Notepad launched
+  into app 2344520's prefix read normally, Diablo unaffected) and
+  the Phase 3 flesh test's baseline reading before Notepad itself
+  was listed. No re-run was needed for Phase 4.
+- Keyboard-only preferences round trip — **passed.** Evidence:
+  physical input and audible speech. The maintainer confirms the
+  Phase 3 flesh test was driven by Tab and Shift+Tab through the
+  Wine tab's controls: the list was edited, Apply submitted the
+  change, the restarted helper adopted it with no reader restart
+  (dialogs and fresh instances of the newly listed program were
+  gated), and reopening preferences to remove the entry completed
+  the round trip. The pre-attached edit-subclass caveat recorded
+  at Phase 3 acceptance applies to the already-running instance
+  in that test and is deferred as recorded in the phase ledger;
+  it does not affect this round trip's result.
