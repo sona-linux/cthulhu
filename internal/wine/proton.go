@@ -55,28 +55,49 @@ func wine_loader(exe, configured string) string {
 	return ""
 }
 
-func (manager *Manager) controller_only(source prefix) bool {
-	if manager.ControllerOnly || os.Getenv("WINE_ACCESS_NO_DIALOG_READER") != "" && os.Getenv("WINE_ACCESS_NO_DIALOG_READER") != "0" {
+// wholesale_controller_only reports whether the whole helper must run
+// without dialog reading. Only the global controller-only switch and the
+// environment override select it here; a helper binary remembered as
+// unconfirmed (see Manager.helper_unconfirmed) is the third trigger. A
+// listed program by itself never selects wholesale mode: the helper gates
+// it natively while other programs in the prefix keep dialog reading.
+func (manager *Manager) wholesale_controller_only() bool {
+	if manager.ControllerOnly {
 		return true
 	}
+	override := os.Getenv("WINE_ACCESS_NO_DIALOG_READER")
+	return override != "" && override != "0"
+}
+
+// exclusion_names returns the hook-exclusion program names exactly as the
+// helper will store them: validated at the process boundary, lowercased,
+// deduplicated case-insensitively, and sorted. The validation mirrors the
+// helper's own rules so the count sent here matches the count its ready
+// record reports.
+func (manager *Manager) exclusion_names() []string {
+	seen := make(map[string]bool, len(manager.ExcludedPrograms))
+	var names []string
 	for _, name := range manager.ExcludedPrograms {
-		if source.programs[strings.ToLower(name)] {
-			return true
+		if name == "" || len([]rune(name)) > 255 || strings.TrimSpace(name) != name ||
+			strings.ContainsAny(name, "/\\") ||
+			strings.ContainsFunc(name, func(char rune) bool { return char < ' ' }) {
+			continue
 		}
+		lower := strings.ToLower(name)
+		if seen[lower] {
+			continue
+		}
+		seen[lower] = true
+		names = append(names, lower)
 	}
-	return false
+	sort.Strings(names)
+	return names
 }
 
 func (manager *Manager) helper_arguments(controllerOnly bool) []string {
 	var arguments []string
-	names := append([]string(nil), manager.ExcludedPrograms...)
-	sort.Strings(names)
-	for _, name := range names {
-		// Validate again at the process boundary; never pass paths or separators
-		// into the native hook exclusion list.
-		if name != "" && !strings.ContainsAny(name, "\x00\r\n/\\") {
-			arguments = append(arguments, "--exclude-hook-program", strings.ToLower(name))
-		}
+	for _, name := range manager.exclusion_names() {
+		arguments = append(arguments, "--exclude-hook-program", name)
 	}
 	if controllerOnly {
 		arguments = append(arguments, "--no-dialog-reader")
