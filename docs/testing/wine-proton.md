@@ -336,7 +336,15 @@ this phase closes.
   the current window title. The intended behaviour—introduction
   on foreground return and an explicit title that bypasses
   automatic policy, with a Braille flash—is specified and
-  unit-tested, so this is an open failure to localize and fix
-  under decisions 11–12, not a known accepted limitation. Menus
-  on the physical display and the remaining applications' Braille
-  checks are still outstanding.
+  unit-tested, so this is an open failure to fix under decisions
+  11–12, not a known accepted limitation. A maintainer debug log
+  from 2026-11-02 localized it: the session is Wayland, native
+  foreground/title metadata stays unknown/empty (epoch 0), every
+  Wine review notice is rejected as a foreground mismatch, an
+  automatic helper title for the Notepad did reach the speech
+  queue and Braille at least once, but the explicit present-title
+  command immediately afterwards still failed—its lookup has no
+  Wine-helper/review fallback when native metadata is absent and
+  no AT-SPI owner stored a title. Menus on the physical display
+  and the remaining applications' Braille checks are still
+  outstanding.
