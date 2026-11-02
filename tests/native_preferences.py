@@ -161,6 +161,9 @@ def inside():
     if os.environ.get("CTHULHU_PREFS_EXTENSIONS_ONLY") == "1":
         from native_tentacle_extensions import probe_pages
         initial["ExtensionPages"] = probe_pages()
+    if os.environ.get("CTHULHU_PREFS_WINE_ONLY") == "1":
+        initial["Values"]["Wine"] = {"ControllerOnly": False,
+                                      "ExcludedPrograms": ["Game.exe"]}
     if application:
         initial["Application"] = application
     def send(value):
@@ -550,6 +553,60 @@ def inside():
             focus(named("Cancel")); key("space")
             assert process.wait(timeout=2) == 0
             print("PASS: pronunciation and text attribute tables, add/delete, selection, order, indicator, Apply/reload, reset")
+            return
+        if os.environ.get("CTHULHU_PREFS_WINE_ONLY") == "1":
+            tabs = next(n for n in nodes if n.getRole() == pyatspi.ROLE_PAGE_TAB_LIST)
+            assert not application or all(
+                tabs.getChildAtIndex(index).name != "Wine"
+                for index in range(tabs.childCount)), "Wine tab is not global-only"
+            if application:
+                print("PASS: Wine tab absent from application preferences")
+                return
+            assert tabs.querySelection().selectChild(tabs.childCount - 1), "cannot select Wine tab"
+            wait_for(lambda: named("Wine").getState().contains(pyatspi.STATE_SELECTED), "Wine page missing")
+            table = named("Controller-only programs").queryTable()
+            assert table.nRows == 1 and table.getAccessibleAt(0, 0).name == "Game.exe", table.nRows
+            controller_only = named("Controller-only mode for all Wine applications")
+            delete = [n for n in nodes if n.name == "Delete" and
+                      n.getRole() == pyatspi.ROLE_PUSH_BUTTON][-1]
+            def validation_text():
+                for node in walk(window):
+                    if node.name and node.name.startswith("Wine program"):
+                        return node.name
+                return ""
+            def add_program(text):
+                rows = table.nRows
+                focus(named("New")); key("space")
+                wait_for(lambda: table.nRows == rows + 1, "New did not add a Wine row")
+                subprocess.run(["xdotool", "type", "--clearmodifiers", text], check=True)
+                key("Return")
+                wait_for(lambda: table.getAccessibleAt(rows, 0).name == text,
+                         "inline Wine program editing failed")
+            focus(controller_only); key("space")
+            wait_for(lambda: controller_only.getState().contains(pyatspi.STATE_CHECKED),
+                     "controller-only checkbox did not toggle")
+            add_program(r"C:\Games\Bad.exe")
+            wait_for(lambda: r"C:\Games\Bad.exe" in validation_text(),
+                     "path entry was not flagged by name in the Wine tab")
+            wait_for(lambda: not named("Apply").getState().contains(pyatspi.STATE_SENSITIVE),
+                     "invalid Wine entry did not block Apply")
+            focus(table.getAccessibleAt(1, 0))
+            focus(delete); key("space")
+            wait_for(lambda: table.nRows == 1, "Delete did not remove the Wine row")
+            wait_for(lambda: named("Apply").getState().contains(pyatspi.STATE_SENSITIVE),
+                     "Apply stayed blocked after deleting the invalid entry")
+            add_program("New Game.exe")
+            focus(named("Apply")); key("space")
+            applied = request()
+            assert applied["Values"]["Wine"] == {"ControllerOnly": True,
+                                                  "ExcludedPrograms": ["Game.exe", "New Game.exe"]}, applied
+            send(dict(initial, Values=applied["Values"], Message="Wine preferences saved."))
+            wait_for(lambda: named("Apply").getState().contains(pyatspi.STATE_SENSITIVE), "Apply stayed busy")
+            wait_for(lambda: table.nRows == 2 and table.getAccessibleAt(1, 0).name == "New Game.exe",
+                     "applied Wine values were not reloaded")
+            focus(named("Cancel")); key("space")
+            assert process.wait(timeout=2) == 0
+            print("PASS: Wine tab checkbox, program table, add/delete, named validation blocking Apply, Apply/reload")
             return
         if os.environ.get("CTHULHU_PREFS_NUMBERS_ONLY") == "1":
             focus(named("Desktop"))
@@ -1270,6 +1327,7 @@ def inside():
                          "Key Bindings", "Pronunciation", "Text Attributes", "OCR"}
         if not application:
             expected_tabs.add("Tentacles")
+            expected_tabs.add("Wine")
         main_tabs = next(n for n in nodes if n.getRole() == pyatspi.ROLE_PAGE_TAB_LIST)
         tabs = {main_tabs.getChildAtIndex(index).name for index in range(main_tabs.childCount)
                 if main_tabs.getChildAtIndex(index).getRole() == pyatspi.ROLE_PAGE_TAB}

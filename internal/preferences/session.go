@@ -16,6 +16,8 @@ import (
 type uiSession struct {
 	extensionPages       []ExtensionPage
 	progressBar          config.ProgressBarSettings
+	wine                 config.WineSettings
+	wineEditable         bool
 	catalog              speech.Catalog
 	speechDefaults       speech.Settings
 	contractionTables    []braille.TableOption

@@ -15,6 +15,7 @@ void prefs_init_modifiers(void);
 void prefs_init_interruption(void);
 void prefs_init_reading_settings(void);
 void prefs_init_pronunciation(void);
+void prefs_init_wine(void);
 void prefs_init_text_attributes(void);
 void prefs_init_tentacles(void);
 #endif
