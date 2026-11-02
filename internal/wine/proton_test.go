@@ -88,24 +88,24 @@ func TestListedProgramDoesNotForceWholesaleMode(t *testing.T) {
 	// A listed program is gated natively by the helper. Its presence must
 	// never add the prefix-wide --no-dialog-reader, or ordinary programs in
 	// the same prefix lose dialog reading.
-	manager := &Manager{ExcludedPrograms: []string{"Game.EXE", "game.exe"}}
-	if manager.wholesale_controller_only() {
+	listed := Settings{ExcludedPrograms: []string{"Game.EXE", "game.exe"}}
+	if wholesale_controller_only(listed) {
 		t.Fatal("listed programs selected wholesale mode")
 	}
-	arguments := manager.helper_arguments(manager.wholesale_controller_only())
+	arguments := helper_arguments(wholesale_controller_only(listed), listed)
 	if len(arguments) != 2 || arguments[0] != "--exclude-hook-program" || arguments[1] != "game.exe" {
 		t.Fatalf("mixed-prefix arguments = %v", arguments)
 	}
-	global := &Manager{ControllerOnly: true, ExcludedPrograms: []string{"Game.exe"}}
-	if !global.wholesale_controller_only() {
+	global := Settings{ControllerOnly: true, ExcludedPrograms: []string{"Game.exe"}}
+	if !wholesale_controller_only(global) {
 		t.Fatal("global controller-only switch ignored")
 	}
-	arguments = global.helper_arguments(true)
+	arguments = helper_arguments(true, global)
 	if arguments[len(arguments)-1] != "--no-dialog-reader" {
 		t.Fatalf("global arguments = %v", arguments)
 	}
 	t.Setenv("WINE_ACCESS_NO_DIALOG_READER", "1")
-	if !(&Manager{}).wholesale_controller_only() {
+	if !wholesale_controller_only(Settings{}) {
 		t.Fatal("environment override ignored")
 	}
 }
@@ -134,7 +134,7 @@ func TestLaunchForwardsProtonSyncAndKeepsReaderBus(t *testing.T) {
 	manager.helper = helper
 	child := &process{}
 	source := prefix{path: root, environment: map[string]string{"WINEESYNC": "1", "WINEFSYNC": "1", "XAUTHORITY": "/fixture/auth", "DBUS_SESSION_BUS_ADDRESS": "unix:path=/run/pressure-vessel/bus"}}
-	if err := manager.launch(child, source, time.Now()); err != nil {
+	if err := manager.launch(child, source, time.Now(), Settings{}); err != nil {
 		t.Fatal(err)
 	}
 	select {
@@ -172,9 +172,10 @@ func TestDiscoverMixedPrefixKeepsOrdinaryProgramsReadable(t *testing.T) {
 	makeProcess("101", "launcher.exe")
 	helper := filepath.Join(root, "helper")
 	write_helper_file(t, helper, "#!/bin/sh\nexec sleep 30\n")
+	current := Settings{ExcludedPrograms: []string{"GAME.exe"}}
 	manager := New(nil)
 	manager.helper, manager.procRoot = helper, procRoot
-	manager.ExcludedPrograms = []string{"GAME.exe"}
+	manager.SettingsSource = func() Settings { return current }
 	active := map[string]*process{}
 	defer func() {
 		for _, child := range active {
@@ -215,14 +216,14 @@ func TestDiscoverMixedPrefixKeepsOrdinaryProgramsReadable(t *testing.T) {
 	}
 	// A listing for a program that is not running waits for the next
 	// natural spawn: no restart for prospective protection.
-	manager.ExcludedPrograms = []string{"GAME.exe", "Absent.exe"}
+	current.ExcludedPrograms = []string{"GAME.exe", "Absent.exe"}
 	manager.poll(active)
 	if child.cmd.Process.Pid != originalPID {
 		t.Fatal("helper restarted for a listed program that is not running")
 	}
 	// A newly listed program that is currently discovered but lacks its
 	// flag restarts the helper once, in the same mode, carrying the flag.
-	manager.ExcludedPrograms = []string{"GAME.exe", "Notepad.exe"}
+	current.ExcludedPrograms = []string{"GAME.exe", "Notepad.exe"}
 	manager.poll(active)
 	if child.controllerOnly || child.cmd == nil || child.cmd.Process.Pid == originalPID {
 		t.Fatal("newly listed running program did not restart the helper in place")
@@ -236,20 +237,20 @@ func TestDiscoverMixedPrefixKeepsOrdinaryProgramsReadable(t *testing.T) {
 		t.Fatal("helper restarted more than once for one listing")
 	}
 	// Removing a listing never downgrades or restarts a running helper.
-	manager.ExcludedPrograms = []string{"GAME.exe"}
+	current.ExcludedPrograms = []string{"GAME.exe"}
 	manager.poll(active)
 	if child.cmd.Process.Pid != pid {
 		t.Fatal("helper restarted when a listing was removed")
 	}
 	// The global switch still upgrades a running helper to wholesale, and
 	// clearing it never downgrades the running helper.
-	manager.ControllerOnly = true
+	current.ControllerOnly = true
 	manager.poll(active)
 	if !child.controllerOnly || child.cmd == nil || child.cmd.Process.Pid == pid {
 		t.Fatal("global switch did not upgrade the helper to wholesale")
 	}
 	pid = child.cmd.Process.Pid
-	manager.ControllerOnly = false
+	current.ControllerOnly = false
 	manager.poll(active)
 	if !child.controllerOnly || child.cmd.Process.Pid != pid {
 		t.Fatal("wholesale helper downgraded after the global switch cleared")
@@ -276,7 +277,9 @@ func TestUnconfirmedHelperRestartsWholesaleOnceAndIsRemembered(t *testing.T) {
 	write_helper_file(t, helper, script)
 	manager := New(nil)
 	manager.helper, manager.procRoot = helper, procRoot
-	manager.ExcludedPrograms = []string{"Game.exe"}
+	manager.SettingsSource = func() Settings {
+		return Settings{ExcludedPrograms: []string{"Game.exe"}}
+	}
 	active := map[string]*process{}
 	defer func() {
 		for _, child := range active {

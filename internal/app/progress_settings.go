@@ -29,7 +29,7 @@ func (worker *preferencesWorker) cycle_progress_output() {
 		for application, settings := range worker.appSettings {
 			worker.appSettings[application] = config.RebaseApplicationSettings(worker.globalSettings, profileNext, settings)
 		}
-		worker.globalSettings = profileNext
+		worker.setGlobalSettings(profileNext)
 	}
 	worker.commit_settings(next)
 	worker.announceSpeechSetting(message)

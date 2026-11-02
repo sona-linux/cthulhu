@@ -305,6 +305,9 @@ func Run(ctx context.Context, options Options) error {
 		tentacles.readerSettings = preferences
 	}
 	preferences.live = live
+	// Publish the startup active/global profile's Wine values; later global
+	// applies republish them through the preferences worker.
+	live.StoreGlobalWine(savedSettings.Wine)
 	live.onApplication = preferences.SetApplication
 	preferences.bindings, _ = commands.(interface {
 		SetKeyBindings(context.Context, []input.BindingOverride) error

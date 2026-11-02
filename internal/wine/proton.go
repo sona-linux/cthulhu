@@ -61,8 +61,8 @@ func wine_loader(exe, configured string) string {
 // unconfirmed (see Manager.helper_unconfirmed) is the third trigger. A
 // listed program by itself never selects wholesale mode: the helper gates
 // it natively while other programs in the prefix keep dialog reading.
-func (manager *Manager) wholesale_controller_only() bool {
-	if manager.ControllerOnly {
+func wholesale_controller_only(settings Settings) bool {
+	if settings.ControllerOnly {
 		return true
 	}
 	override := os.Getenv("WINE_ACCESS_NO_DIALOG_READER")
@@ -74,10 +74,10 @@ func (manager *Manager) wholesale_controller_only() bool {
 // deduplicated case-insensitively, and sorted. The validation mirrors the
 // helper's own rules so the count sent here matches the count its ready
 // record reports.
-func (manager *Manager) exclusion_names() []string {
-	seen := make(map[string]bool, len(manager.ExcludedPrograms))
+func exclusion_names(settings Settings) []string {
+	seen := make(map[string]bool, len(settings.ExcludedPrograms))
 	var names []string
-	for _, name := range manager.ExcludedPrograms {
+	for _, name := range settings.ExcludedPrograms {
 		if name == "" || len([]rune(name)) > 255 || strings.TrimSpace(name) != name ||
 			strings.ContainsAny(name, "/\\") ||
 			strings.ContainsFunc(name, func(char rune) bool { return char < ' ' }) {
@@ -94,9 +94,9 @@ func (manager *Manager) exclusion_names() []string {
 	return names
 }
 
-func (manager *Manager) helper_arguments(controllerOnly bool) []string {
+func helper_arguments(controllerOnly bool, settings Settings) []string {
 	var arguments []string
-	for _, name := range manager.exclusion_names() {
+	for _, name := range exclusion_names(settings) {
 		arguments = append(arguments, "--exclude-hook-program", name)
 	}
 	if controllerOnly {

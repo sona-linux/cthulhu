@@ -92,7 +92,7 @@ func TestManagerCapturesActualHelperDiagnosticsAndBoundsInheritedStderr(t *testi
 	manager := &Manager{helper: helper, logger: slog.New(handler)}
 	child := &process{}
 	started := time.Now()
-	if err := manager.launch(child, prefix{path: root}, started); err != nil {
+	if err := manager.launch(child, prefix{path: root}, started, Settings{}); err != nil {
 		t.Fatal(err)
 	}
 	select {
@@ -124,7 +124,7 @@ func TestManagerExpectedStopIsNotAHelperFailure(t *testing.T) {
 	handler := &channelLogHandler{records: make(chan slog.Record, 32)}
 	manager := &Manager{helper: helper, logger: slog.New(handler)}
 	child := &process{}
-	if err := manager.launch(child, prefix{path: t.TempDir()}, time.Now()); err != nil {
+	if err := manager.launch(child, prefix{path: t.TempDir()}, time.Now(), Settings{}); err != nil {
 		t.Fatal(err)
 	}
 	stop(child)
@@ -208,11 +208,11 @@ func TestHelperStartRecordMirrorsProgramsAndExtra(t *testing.T) {
 		t.Fatal(err)
 	}
 	handler := &channelLogHandler{records: make(chan slog.Record, 32)}
-	manager := &Manager{helper: helper, logger: slog.New(handler),
-		ExcludedPrograms: []string{"Game.EXE", "game.exe", "Another.exe"}}
+	manager := &Manager{helper: helper, logger: slog.New(handler)}
 	child := &process{}
 	source := prefix{path: root, programs: map[string]bool{"launcher.exe": true, "game.exe": true}}
-	if err := manager.launch(child, source, time.Now()); err != nil {
+	settings := Settings{ExcludedPrograms: []string{"Game.EXE", "game.exe", "Another.exe"}}
+	if err := manager.launch(child, source, time.Now(), settings); err != nil {
 		t.Fatal(err)
 	}
 	defer stop(child)

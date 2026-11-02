@@ -86,7 +86,7 @@ func (worker *preferencesWorker) applyNext(ctx context.Context, next config.Sett
 		for application, settings := range worker.appSettings {
 			worker.appSettings[application] = config.RebaseApplicationSettings(oldGlobal, next, settings)
 		}
-		worker.globalSettings = next
+		worker.setGlobalSettings(next)
 	}
 	message := "Settings applied for this session."
 	if save {
