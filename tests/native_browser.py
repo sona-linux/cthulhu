@@ -59,6 +59,34 @@ def selected_proofs():
     return selected
 
 
+def stop_atspi_bus(processes):
+    for process in reversed(processes):
+        process.terminate()
+        try:
+            process.wait(timeout=5)
+        except subprocess.TimeoutExpired:
+            process.kill()
+            process.wait(timeout=5)
+
+
+def wait_for_bus_name(process, busArgs, name):
+    deadline = time.monotonic() + 10
+    while time.monotonic() < deadline:
+        if process.poll() is not None:
+            raise RuntimeError(name + " daemon exited before the probe")
+        # Query the bus itself: contacting the service can activate another
+        # daemon (or a user-manager unit) before our child owns its name.
+        result = subprocess.run(
+            ["gdbus", "call", *busArgs, "--dest", "org.freedesktop.DBus",
+             "--object-path", "/org/freedesktop/DBus", "--method",
+             "org.freedesktop.DBus.NameHasOwner", name],
+            capture_output=True, text=True, timeout=2)
+        if result.returncode == 0 and result.stdout.strip() == "(true,)":
+            return
+        time.sleep(0.1)
+    raise RuntimeError(name + " did not become ready")
+
+
 def start_atspi_bus():
     # D-Bus activation of org.a11y.Bus and of the AT-SPI registry may
     # delegate to systemd user units, which cannot work in this private
@@ -77,44 +105,29 @@ def start_atspi_bus():
 
     launcher = locate("at-spi-bus-launcher",
                       ("/usr/lib/at-spi-bus-launcher", "/usr/libexec/at-spi-bus-launcher"))
-    process = subprocess.Popen([launcher, "--launch-immediately"],
-                               stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-    address = None
-    deadline = time.monotonic() + 10
-    while time.monotonic() < deadline:
-        if process.poll() is not None:
-            raise RuntimeError("at-spi-bus-launcher exited before the probe")
+    registry = locate("at-spi2-registryd",
+                      ("/usr/lib/at-spi2-registryd", "/usr/libexec/at-spi2-registryd"))
+    processes = []
+    try:
+        process = subprocess.Popen([launcher, "--launch-immediately"],
+                                   stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        processes.append(process)
+        wait_for_bus_name(process, ["--session"], "org.a11y.Bus")
         result = subprocess.run(
             ["gdbus", "call", "--session", "--dest", "org.a11y.Bus",
              "--object-path", "/org/a11y/bus", "--method", "org.a11y.Bus.GetAddress"],
-            capture_output=True, text=True)
-        if result.returncode == 0 and "unix:" in result.stdout:
-            address = result.stdout.split("'", 2)[1]
-            break
-        time.sleep(0.1)
-    if address is None:
-        process.terminate()
-        raise RuntimeError("AT-SPI bus did not become ready")
-    registry = locate("at-spi2-registryd",
-                      ("/usr/lib/at-spi2-registryd", "/usr/libexec/at-spi2-registryd"))
-    registryd = subprocess.Popen([registry],
-                                 stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-    deadline = time.monotonic() + 10
-    while time.monotonic() < deadline:
-        if registryd.poll() is not None:
-            process.terminate()
-            raise RuntimeError("at-spi2-registryd exited before the probe")
-        result = subprocess.run(
-            ["gdbus", "call", "--address", address, "--dest", "org.a11y.atspi.Registry",
-             "--object-path", "/org/a11y/atspi/registry",
-             "--method", "org.freedesktop.DBus.Peer.Ping"],
-            capture_output=True, text=True)
-        if result.returncode == 0:
-            return [process, registryd]
-        time.sleep(0.1)
-    registryd.terminate()
-    process.terminate()
-    raise RuntimeError("AT-SPI registry did not become ready")
+            capture_output=True, text=True, timeout=2, check=True)
+        address = result.stdout.split("'", 2)[1]
+        registryEnv = os.environ.copy()
+        registryEnv["AT_SPI_BUS_ADDRESS"] = address
+        registryd = subprocess.Popen([registry], env=registryEnv,
+                                     stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        processes.append(registryd)
+        wait_for_bus_name(registryd, ["--address", address], "org.a11y.atspi.Registry")
+        return processes
+    except BaseException:
+        stop_atspi_bus(processes)
+        raise
 
 
 def run_inside():
@@ -131,13 +144,7 @@ def run_inside():
                 # the same browser state whether run alone or after editing.
                 run_browser_proof(browser, proof)
     finally:
-        for process in reversed(atspi):
-            process.terminate()
-            try:
-                process.wait(timeout=5)
-            except subprocess.TimeoutExpired:
-                process.kill()
-                process.wait(timeout=5)
+        stop_atspi_bus(atspi)
 
 
 def run_browser_proof(browser, proof):

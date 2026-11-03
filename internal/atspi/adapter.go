@@ -468,6 +468,22 @@ type stashedDocument struct {
 	sources        map[ObjectID]*C.AtspiAccessible
 }
 
+// Source membership survives tree invalidation until the next capture, so it
+// can identify the owner of a removed focus without guessing from its bus.
+func (adapter *Adapter) retainedDocumentRoot(id ObjectID) ObjectID {
+	adapter.treeMutex.Lock()
+	defer adapter.treeMutex.Unlock()
+	if _, retained := adapter.nativeDocument[id]; retained {
+		return adapter.documentSlotRoot
+	}
+	for _, root := range adapter.stashedDocumentIDs {
+		if _, retained := adapter.stashedDocuments[root].sources[id]; retained {
+			return root
+		}
+	}
+	return ObjectID{}
+}
+
 // rotateDocumentSlots makes root's retained trees and native sources the
 // active document slots, stashing the previously active document. Capture
 // calls this on the GLib thread once the capture root is known, before
@@ -481,6 +497,16 @@ func (adapter *Adapter) rotateDocumentSlots(root ObjectID) {
 	if root == adapter.documentSlotRoot {
 		return
 	}
+	// Remove the requested slot before stashing the active one: at capacity,
+	// stashing first could evict the very document we are returning to.
+	stashed := adapter.stashedDocuments[root]
+	delete(adapter.stashedDocuments, root)
+	for index, id := range adapter.stashedDocumentIDs {
+		if id == root {
+			adapter.stashedDocumentIDs = append(adapter.stashedDocumentIDs[:index], adapter.stashedDocumentIDs[index+1:]...)
+			break
+		}
+	}
 	if adapter.documentSlotRoot.Valid() &&
 		(adapter.documentTree != nil || adapter.documentTextTree != nil) {
 		adapter.stashDocumentLocked(adapter.documentSlotRoot, stashedDocument{
@@ -492,22 +518,9 @@ func (adapter *Adapter) rotateDocumentSlots(root ObjectID) {
 			C.g_object_unref(C.gpointer(source))
 		}
 	}
-	if stashed, ok := adapter.stashedDocuments[root]; ok {
-		delete(adapter.stashedDocuments, root)
-		for index, id := range adapter.stashedDocumentIDs {
-			if id == root {
-				adapter.stashedDocumentIDs = append(adapter.stashedDocumentIDs[:index], adapter.stashedDocumentIDs[index+1:]...)
-				break
-			}
-		}
-		adapter.documentTree = stashed.tree
-		adapter.documentTextTree = stashed.textTree
-		adapter.nativeDocument = stashed.sources
-	} else {
-		adapter.documentTree = nil
-		adapter.documentTextTree = nil
-		adapter.nativeDocument = nil
-	}
+	adapter.documentTree = stashed.tree
+	adapter.documentTextTree = stashed.textTree
+	adapter.nativeDocument = stashed.sources
 	adapter.documentSlotRoot = root
 }
 

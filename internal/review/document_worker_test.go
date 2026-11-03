@@ -526,6 +526,38 @@ func TestDocumentCaretRecapturesThroughDocumentWhenFocusAnchorDies(t *testing.T)
 	}
 }
 
+func TestRetainedCursorTrialKeepsDeadFocusInOriginalDocument(t *testing.T) {
+	treeA := retainedDocumentTree(t, "/docA", "/a1", "/a2")
+	treeB := retainedDocumentTree(t, "/docB", "/b1", "/b2")
+	cursorA, _ := NewDocumentCursor(treeA)
+	cursorB, _ := NewDocumentCursor(treeB)
+	ctx := context.Background()
+	if _, err := cursorA.SyncFocus(ctx, webID("/a1")); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := cursorB.SyncFocus(ctx, webID("/b1")); err != nil {
+		t.Fatal(err)
+	}
+	treeA.Invalidate(webID("/a1"))
+	capturer := &retainedDocumentCapturer{trees: map[atspi.ObjectID]*atspi.AccessibleTree{
+		webID("/docA"): retainedDocumentTree(t, "/docA", "/a2"),
+		webID("/docB"): treeB,
+	}}
+	worker, err := NewWorker(capturer, time.Second)
+	if err != nil {
+		t.Fatal(err)
+	}
+	worker.SyncFocus(webID("/a1"))
+	worker.rememberDocumentCursor(cursorA, 0)
+	worker.rememberDocumentCursor(cursorB, 0)
+	result, _ := worker.moveDocument(ctx, cursorA, DocumentHeading, 0, false, 0, 0)
+	if result.Err != nil || !result.Moved || result.DocumentPosition.Document.ID() != webID("/docA") ||
+		result.DocumentPosition.Object.ID() != webID("/a2") {
+		t.Fatalf("dead focus recovery: document=%v object=%v moved=%v error=%v captures=%v",
+			result.DocumentPosition.Document.ID(), result.DocumentPosition.Object.ID(), result.Moved, result.Err, capturer.captures)
+	}
+}
+
 func (reader *waitingCaretReader) ReadDocumentCaret(ctx context.Context, _ atspi.ObjectReference, _ int, _ atspi.DocumentCaretUnit) (atspi.DocumentCaretText, error) {
 	reader.deadline, _ = ctx.Deadline()
 	<-ctx.Done()

@@ -22,7 +22,7 @@ import "strings"
 const Name = "Cthulhu"
 
 const Version = "2026.11.03"
-const Channel = "testing"
+const Channel = "hunter"
 
 var Build = Version
 

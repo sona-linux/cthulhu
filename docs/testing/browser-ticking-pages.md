@@ -69,8 +69,9 @@ before a caret move commits, and the tests now prove the live provider
 text is what the move reports. Structural navigation keeps strict
 validation everywhere. Capture root selection also learned to resolve a
 focus identity from retained document sources (a document root after a
-load may have no focus-event history) and to keep scanning focus history
-past chrome entries when recovering a dead browse focus. Provider-side
+load may have no focus-event history). A dead browse focus recovers only
+through the root of the capture that retained that source; other tabs on
+the same application bus cannot supply its recovery anchor. Provider-side
 stalls remain possible: one log ends with two 15 s capture deadlines from
 an unresponsive game tab, which no validation change can fix.
 
@@ -109,7 +110,11 @@ stashed), events keep invalidating stashed trees while inactive, and the
 worker retains a browse cursor per retained tree. A move first trials
 retained cursors (cheap in-memory syncs) before capturing, so an unchanged
 document resumes with no capture at all and a changed one recaptures warm
-(only dirty nodes re-read). Tab switches suspend instead of hard-resetting
+(only dirty nodes re-read). Failed trials preserve the original cursor for
+recapture, including when its focused child was removed. Restoring the
+oldest retained slot at capacity removes it before stashing the active
+document, so restoration cannot evict its own target.
+Tab switches suspend instead of hard-resetting
 documents; page loads still hard-reset, and requests carry a load epoch so
 a cursor captured before a same-path load is never reused afterwards
 (`TestWorkerDocumentLoadRetiresOutstandingResult` still guards this).
@@ -160,6 +165,14 @@ retention.
   Xvfb/D-Bus session. The host session (compositor, buses, AT-SPI) is never
   touched. Observed but not addressed: empty fragment stops between the
   fixture's `<br>`-separated spans, a pre-existing line-assembly quirk.
+
+Retention boundaries have focused regressions:
+`TestDocumentSlotsRestoreOldestAtCapacity`,
+`TestRetainedCursorTrialKeepsDeadFocusInOriginalDocument`, and
+`TestRetainedDocumentRootDoesNotCrossTabsOnSameBus`. The browser harness
+waits for daemon bus-name ownership without activating services, bounds
+each readiness query, and joins both daemons on startup failure.
+Run its startup checks with `python3 tests/test_native_browser.py -v`.
 
 ## Live acceptance (pending, maintainer)
 

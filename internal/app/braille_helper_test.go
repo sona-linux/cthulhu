@@ -55,8 +55,8 @@ func TestBrailleWorkerReportsHelperStartupFailure(t *testing.T) {
 	worker := &brailleWorker{path: path, logger: slog.New(slog.DiscardHandler)}
 	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
 	defer cancel()
-	if err := worker.session(ctx); err == nil || !strings.Contains(err.Error(), "braille test startup failure") {
-		t.Fatalf("helper startup error = %v", err)
+	if connectedFor, err := worker.session(ctx); connectedFor != 0 || err == nil || !strings.Contains(err.Error(), "braille test startup failure") {
+		t.Fatalf("helper startup duration = %v, error = %v", connectedFor, err)
 	}
 }
 
@@ -110,7 +110,13 @@ func TestBrailleWorkerSessionWaitsForLateDisplay(t *testing.T) {
 	worker := &brailleWorker{path: path, logger: slog.New(slog.DiscardHandler), wake: make(chan struct{}, 1)}
 	ctx, cancel := context.WithCancel(context.Background())
 	done := make(chan error, 1)
-	go func() { done <- worker.session(ctx) }()
+	go func() {
+		connectedFor, err := worker.session(ctx)
+		if connectedFor != 0 {
+			err = fmt.Errorf("unready helper counted as connected for %v", connectedFor)
+		}
+		done <- err
+	}()
 	select {
 	case err := <-done:
 		t.Fatalf("session gave up on a stalled connection attempt: %v", err)
@@ -141,8 +147,8 @@ func TestBrailleWorkerSessionRecyclesWedgedHelper(t *testing.T) {
 	worker := &brailleWorker{path: path, logger: slog.New(slog.DiscardHandler), wake: make(chan struct{}, 1), readyGiveUp: 300 * time.Millisecond}
 	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
 	defer cancel()
-	if err := worker.session(ctx); err == nil || !strings.Contains(err.Error(), "connection timed out") {
-		t.Fatalf("wedged helper error = %v", err)
+	if connectedFor, err := worker.session(ctx); connectedFor != 0 || err == nil || !strings.Contains(err.Error(), "connection timed out") {
+		t.Fatalf("wedged helper duration = %v, error = %v", connectedFor, err)
 	}
 }
 

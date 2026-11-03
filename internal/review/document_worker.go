@@ -121,6 +121,7 @@ func (worker *Worker) trialRetainedCursors(cursor **DocumentCursor, loadEpoch ui
 	if !documentNeedsCapture(result.Err) {
 		return
 	}
+	originalCursor, originalErr := *cursor, result.Err
 	for _, retained := range worker.retainedCursorsExcept(*cursor, loadEpoch) {
 		*cursor = retained
 		result.Err = move()
@@ -128,6 +129,9 @@ func (worker *Worker) trialRetainedCursors(cursor **DocumentCursor, loadEpoch ui
 			return
 		}
 	}
+	// Failed trials do not own the focus. Keep recapture anchored to the
+	// original document if its focused child disappeared in the meantime.
+	*cursor, result.Err = originalCursor, originalErr
 }
 
 // warmDocument captures and syncs the focused document so the first
