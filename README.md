@@ -19,6 +19,50 @@ Cthulhu is a Linux screen reader written in Go.
 
 AI-assisted contributions are welcome. Contributors remain responsible for human review and testing before submission; see the [full policy](CONTRIBUTING.md#ai-assisted-contributions).
 
+## Building
+
+Run `./build-cthulhu.sh` to build `cthulhu` and `cthulhu-braille` in the
+checkout root. The script works from any directory. It uses Go's automatic
+toolchain selection with Go 1.21 or newer. If Go is missing or older, it
+downloads the version required by `go.mod`, verifies the archive's SHA-256,
+and caches it under `${XDG_CACHE_HOME:-$HOME/.cache}/cthulhu/toolchains`.
+It does not replace system Go or require root.
+
+Install a C compiler, `pkg-config`, and the development libraries for GTK3,
+AT-SPI, GLib/GIO, GStreamer, X11, XTest, XFixes, XRes, xkbcommon, liblouis,
+and BRLTTY/BrlAPI first. The script checks the pkg-config dependencies;
+BrlAPI headers and its library are checked by the compiler during the build.
+Bootstrapping Go additionally needs `curl`, `tar`, and `sha256sum`.
+See [Contributing](CONTRIBUTING.md#development-and-architecture) and the
+Arch package recipes under `distro-packages/Arch-Linux/` for dependencies.
+
+For packaging, put both binaries in a separate directory and pass build flags
+after `--`:
+
+```sh
+./build-cthulhu.sh --output-dir build -- -trimpath -mod=readonly
+```
+
+Relative output paths start at the caller's directory. `GOFLAGS`, `GOCACHE`,
+`GOMODCACHE`, `GOTMPDIR`, and CGO compiler/linker settings are inherited.
+CGO defaults to enabled and cannot be disabled. The Braille helper always
+uses the `brlapi` build tag. Package recipes install both binaries beside
+one another and stage documentation and other resources separately.
+
+`GOTOOLCHAIN` defaults to `auto`; set it explicitly to `local` for builds
+that must use an installed toolchain:
+
+```sh
+GOTOOLCHAIN=local GOPROXY=off ./build-cthulhu.sh --output-dir build -- -mod=readonly
+install -Dm755 build/cthulhu "$pkgdir/usr/bin/cthulhu"
+install -Dm755 build/cthulhu-braille "$pkgdir/usr/bin/cthulhu-braille"
+```
+
+For offline builds, provision a suitable Go version and module cache in
+advance. Build inside the target distribution to link against its native
+libraries; downloading Go does not supply those libraries. `--help` lists
+the script's options without checking dependencies or accessing the network.
+
 ## Start with the laptop keyboard layout
 
 Run `cthulhu -l` to use the laptop layout with Caps Lock as the Cthulhu
