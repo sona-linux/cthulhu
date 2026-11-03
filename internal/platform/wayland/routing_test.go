@@ -136,6 +136,84 @@ func TestBrowseCaseLocksAndFocusedButton(t *testing.T) {
 	}
 }
 
+// Compositors emit the shifted keysym for Shift+digit (US layout: Shift+3 is
+// numbersign), while bindings name the unshifted digit plus the Shift bit.
+func TestShiftPairsFromKeymapLayouts(t *testing.T) {
+	us := build_shift_pairs("us")
+	for shifted, base := range map[uint32]uint32{'!': '1', '@': '2', '#': '3', '$': '4', '%': '5', '^': '6', ':': ';', '?': '/'} {
+		if us.unshifted[shifted] != base {
+			t.Fatalf("us shifted %q unshifts to %q, want %q", shifted, us.unshifted[shifted], base)
+		}
+	}
+	if partners := us.shifted['3']; len(partners) != 1 || partners[0] != '#' {
+		t.Fatalf("us partners for 3 = %v, want [#]", partners)
+	}
+	// The same physical chord differs by layout: GB Shift+3 is sterling.
+	gb := build_shift_pairs("gb")
+	if gb.unshifted[0xa3] != '3' {
+		t.Fatalf("gb sterling unshifts to %q, want 3", gb.unshifted[0xa3])
+	}
+	if empty := build_shift_pairs("no-such-layout"); len(empty.unshifted) != 0 || len(empty.shifted) != 0 {
+		t.Fatal("unknown layout produced shift pairs")
+	}
+}
+
+func TestBrowseShiftedDigitHeadingLevels(t *testing.T) {
+	if loadShiftPairs().unshifted['#'] != '3' {
+		t.Skip("default XKB keymap is not US-like; shifted symbols here assume US pairs")
+	}
+	configuration := keyboardConfiguration{layout: input.DesktopKeyboardLayout, modifiers: []string{"Insert"}}
+	previous := []input.Command{
+		input.DocumentPreviousHeadingAtLevel1, input.DocumentPreviousHeadingAtLevel2,
+		input.DocumentPreviousHeadingAtLevel3, input.DocumentPreviousHeadingAtLevel4,
+		input.DocumentPreviousHeadingAtLevel5, input.DocumentPreviousHeadingAtLevel6,
+	}
+	shifted := []uint32{'!', '@', '#', '$', '%', '^'}
+	for _, mask := range []uint32{0, 2, 16, 18} {
+		policy := keyboardPolicy{enabled: true, browse: true}
+		symbols, grabs, bindings := make_grabs(configuration, policy)
+		owner := test_owner(t, configuration.layout, "Insert")
+		owner.bindings, owner.policy, owner.router = bindings, policy, input.NewCommandRouter(symbols, bindings)
+		for level := 0; level < 6; level++ {
+			code := uint16(10 + level)
+			found := false
+			for _, grab := range grabs {
+				if grab == (keyGrab{shifted[level], mask | 1}) {
+					found = true
+				}
+			}
+			if !found {
+				t.Fatalf("shifted digit grab missing for level %d mask %d", level+1, mask)
+			}
+			send_key(t, owner, shifted[level], code, mask|1, false)
+			next_command(t, owner.keyboard, previous[level])
+			// Releasing Shift first changes the reported symbol to the digit.
+			send_key(t, owner, uint32('1'+level), code, mask, true)
+			if len(owner.held) != 0 {
+				t.Fatal("changed release symbol left a digit key held")
+			}
+			send_key(t, owner, uint32('1'+level), code, mask, false)
+			next_command(t, owner.keyboard, input.Command("document-next-heading-at-level-"+string(rune('1'+level))))
+			send_key(t, owner, uint32('1'+level), code, mask, true)
+		}
+	}
+	// Alt+Shift+digit heading lists share the translated symbol.
+	policy := keyboardPolicy{enabled: true, browse: true}
+	symbols, _, bindings := make_grabs(configuration, policy)
+	listOwner := test_owner(t, configuration.layout, "Insert")
+	listOwner.bindings, listOwner.policy, listOwner.router = bindings, policy, input.NewCommandRouter(symbols, bindings)
+	send_key(t, listOwner, '#', 12, 1|8, false)
+	next_command(t, listOwner.keyboard, input.DocumentListHeadingsAtLevel3)
+	send_key(t, listOwner, '3', 12, 8, true)
+	// Outside browse mode the shifted symbol must reach monitoring untouched.
+	owner := test_owner(t, input.DesktopKeyboardLayout, "Insert")
+	send_key(t, owner, '#', 12, 1, false)
+	event := <-owner.keyboard.events
+	if event.Name != "numbersign" || len(owner.keyboard.commands) != 0 {
+		t.Fatalf("plain typing changed to %q", event.Name)
+	}
+}
+
 func TestLearnModeAndSecureReset(t *testing.T) {
 	owner := test_owner(t, input.LaptopKeyboardLayout, "Insert")
 	send_key(t, owner, 0xff63, 118, 0, false)
@@ -149,6 +227,14 @@ func TestLearnModeAndSecureReset(t *testing.T) {
 	send_key(t, owner, 'q', 24, 0, false)
 	next_command(t, owner.keyboard, input.LearnKey)
 	send_key(t, owner, 'q', 24, 0, true)
+	if loadShiftPairs().unshifted['#'] == '3' {
+		send_key(t, owner, '#', 12, 1, false)
+		learned := next_command(t, owner.keyboard, input.LearnKey)
+		if learned.KeyName != "3" || learned.Chord.Symbol != '3' || learned.Chord.Modifiers != 1 {
+			t.Fatalf("learned shifted digit = %q %+v, want Shift+3", learned.KeyName, learned.Chord)
+		}
+		send_key(t, owner, '3', 12, 0, true)
+	}
 	send_key(t, owner, 0xff1b, 9, 0, false)
 	if next_command(t, owner.keyboard, input.ToggleLearnMode).LearnModeStarted {
 		t.Fatal("Escape restarted learn mode")
