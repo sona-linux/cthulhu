@@ -79,7 +79,8 @@ func native_caret_node(ctx context.Context, reader DocumentCaretReader, doc atsp
 		if err != nil {
 			return atspi.DocumentNode{}, 0, err
 		}
-		if parentText.Start != childText.Start || parentText.End != childText.End || parentText.Text == "" || parentText.Text != childText.Text {
+		parentNative, childNative := documentBrailleNativeText(parentText), documentBrailleNativeText(childText)
+		if parentText.Start != childText.Start || parentText.End != childText.End || parentNative == "" || parentNative != childNative {
 			return atspi.DocumentNode{}, 0, atspi.ErrNoDocumentCaret
 		}
 		node = child

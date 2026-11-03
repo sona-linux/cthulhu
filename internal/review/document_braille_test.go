@@ -7,6 +7,7 @@ package review
 import (
 	"context"
 	"errors"
+	"reflect"
 	"testing"
 	"time"
 
@@ -77,5 +78,47 @@ func TestDocumentBrailleReadsOnlyEnabledAcceptedNavigation(t *testing.T) {
 	got = worker.readDocumentBraille(context.Background(), result)
 	if got.DocumentBrailleLine != nil || got.Err != nil || !got.Moved || !errors.Is(got.DocumentBrailleErr, reader.err) {
 		t.Fatalf("braille read failure changed successful navigation: %+v", got)
+	}
+}
+
+func TestDocumentBrailleExpandedLineUsesNativeOffsets(t *testing.T) {
+	reader := &documentBrailleReader{fakeCapturer: &fakeCapturer{}, line: atspi.DocumentCaretText{
+		Start: 0, End: 5, RawText: "a\ufffc bc", Text: "a bc", Expanded: true,
+	}}
+	worker, err := NewWorker(reader, time.Second)
+	if err != nil {
+		t.Fatal(err)
+	}
+	cursor := newCaretTextCursor(t, caretTextReader{webID("/text"): reader.line.RawText})
+	object, _ := cursor.tree.Reference(webID("/text"))
+	worker.SyncFocus(object.ID())
+	worker.SetDocumentBrailleEnabled(true)
+	result := Result{Moved: true, DocumentFocus: object.ID(),
+		DocumentPosition: DocumentPosition{Object: object, Offset: 5}}
+	got := worker.readDocumentBraille(context.Background(), result)
+	if got.DocumentBrailleLine == nil || got.DocumentBrailleErr != nil {
+		t.Fatalf("valid native line end rejected after contraction: %+v", got)
+	}
+
+	reader.line.Text = "aLong link bc"
+	reader.line.SelectionStart, reader.line.SelectionEnd = 3, 5
+	reader.line.TextAttributeRuns = []atspi.TextAttributeRun{{Start: 3, End: 5, Values: map[string]string{"weight": "700"}}}
+	result.DocumentPosition.Offset = 3
+	result.DocumentCaretLine = &atspi.DocumentLine{Contents: []atspi.DocumentContent{{
+		Reference: object, Snapshot: atspi.Snapshot{BusName: object.ID().BusName, Path: object.ID().Path},
+		Start: 3, End: 5, RawText: "bc",
+	}}}
+	got = worker.readDocumentBraille(context.Background(), result)
+	snapshot := got.DocumentCaretLine.Contents[0].Snapshot
+	if snapshot.SelectionStart != 3 || snapshot.SelectionEnd != 5 || !reflect.DeepEqual(snapshot.TextAttributeRuns, reader.line.TextAttributeRuns) {
+		t.Fatalf("native suffix indicators lost after display expansion: %+v", snapshot)
+	}
+	if result.DocumentCaretLine.Contents[0].Snapshot.SelectionEnd != 0 {
+		t.Fatal("enrichment mutated the original line")
+	}
+	result.DocumentPosition.Offset = 6
+	got = worker.readDocumentBraille(context.Background(), result)
+	if got.DocumentBrailleLine != nil || !errors.Is(got.DocumentBrailleErr, atspi.ErrNoDocumentCaret) {
+		t.Fatalf("display length accepted an invalid native offset: %+v", got)
 	}
 }
