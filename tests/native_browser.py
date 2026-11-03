@@ -37,6 +37,7 @@ BROWSER_PROOFS = {
     "lines": ("./internal/atspi", "^TestNativeBrowserLogicalLines$", 25, 30, "browser-lines.html"),
     "tables": ("./internal/app", "^TestNativeBrowserTables$", 35, 40),
     "dynamic": ("./internal/app", "^TestNativeBrowserDynamicNavigation$", 40, 45),
+    "ticking": ("./internal/app", "^TestNativeBrowserTickingNavigation$", 40, 45),
     "browser": ("./internal/atspi", "^TestNativeBrowser$", 45, 50),
     "live": ("./internal/atspi", "^TestNativeBrowserLiveRegion$", 30, 35),
     "document": ("./internal/app", "^TestNativeBrowserDocumentCommands$", 45, 50),
@@ -58,17 +59,85 @@ def selected_proofs():
     return selected
 
 
+def start_atspi_bus():
+    # D-Bus activation of org.a11y.Bus and of the AT-SPI registry may
+    # delegate to systemd user units, which cannot work in this private
+    # session (disposable runtime dir, no user manager tied to the private
+    # bus) and must not be required by the test suite on non-systemd systems
+    # either. Launch both daemons directly; later activation requests then
+    # find the names already owned.
+    def locate(name, candidates):
+        found = shutil.which(name)
+        if found:
+            return found
+        for candidate in candidates:
+            if os.access(candidate, os.X_OK):
+                return candidate
+        raise RuntimeError(name + " not found")
+
+    launcher = locate("at-spi-bus-launcher",
+                      ("/usr/lib/at-spi-bus-launcher", "/usr/libexec/at-spi-bus-launcher"))
+    process = subprocess.Popen([launcher, "--launch-immediately"],
+                               stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    address = None
+    deadline = time.monotonic() + 10
+    while time.monotonic() < deadline:
+        if process.poll() is not None:
+            raise RuntimeError("at-spi-bus-launcher exited before the probe")
+        result = subprocess.run(
+            ["gdbus", "call", "--session", "--dest", "org.a11y.Bus",
+             "--object-path", "/org/a11y/bus", "--method", "org.a11y.Bus.GetAddress"],
+            capture_output=True, text=True)
+        if result.returncode == 0 and "unix:" in result.stdout:
+            address = result.stdout.split("'", 2)[1]
+            break
+        time.sleep(0.1)
+    if address is None:
+        process.terminate()
+        raise RuntimeError("AT-SPI bus did not become ready")
+    registry = locate("at-spi2-registryd",
+                      ("/usr/lib/at-spi2-registryd", "/usr/libexec/at-spi2-registryd"))
+    registryd = subprocess.Popen([registry],
+                                 stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    deadline = time.monotonic() + 10
+    while time.monotonic() < deadline:
+        if registryd.poll() is not None:
+            process.terminate()
+            raise RuntimeError("at-spi2-registryd exited before the probe")
+        result = subprocess.run(
+            ["gdbus", "call", "--address", address, "--dest", "org.a11y.atspi.Registry",
+             "--object-path", "/org/a11y/atspi/registry",
+             "--method", "org.freedesktop.DBus.Peer.Ping"],
+            capture_output=True, text=True)
+        if result.returncode == 0:
+            return [process, registryd]
+        time.sleep(0.1)
+    registryd.terminate()
+    process.terminate()
+    raise RuntimeError("AT-SPI registry did not become ready")
+
+
 def run_inside():
     browser = os.environ.get("CTHULHU_BROWSER") or shutil.which("brave")
     if not browser:
         raise RuntimeError("Set CTHULHU_BROWSER to a Chromium-family executable")
     selected = selected_proofs()
-    for name, proof in BROWSER_PROOFS.items():
-        if name in selected:
-            print(f"Running browser proof: {name}", flush=True)
-            # F7 toggles a profile-wide setting. Each proof must start from
-            # the same browser state whether run alone or after editing.
-            run_browser_proof(browser, proof)
+    atspi = start_atspi_bus()
+    try:
+        for name, proof in BROWSER_PROOFS.items():
+            if name in selected:
+                print(f"Running browser proof: {name}", flush=True)
+                # F7 toggles a profile-wide setting. Each proof must start from
+                # the same browser state whether run alone or after editing.
+                run_browser_proof(browser, proof)
+    finally:
+        for process in reversed(atspi):
+            process.terminate()
+            try:
+                process.wait(timeout=5)
+            except subprocess.TimeoutExpired:
+                process.kill()
+                process.wait(timeout=5)
 
 
 def run_browser_proof(browser, proof):
