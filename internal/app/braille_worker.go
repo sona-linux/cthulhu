@@ -31,6 +31,7 @@ type brailleWorker struct {
 	connected       bool
 	logger          *slog.Logger
 	path            string
+	readyGiveUp     time.Duration // Wedged-helper recycle bound; zero uses the default.
 	mu              sync.Mutex
 	frame           braille.Frame
 	baseFrame       braille.Frame
