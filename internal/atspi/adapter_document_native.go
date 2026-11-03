@@ -352,19 +352,12 @@ func (adapter *Adapter) readNativeDocumentCaret(ctx context.Context, position Ob
 		if err != nil {
 			return DocumentCaretText{}, err
 		}
-		line.RawText = line.Text
 		// Braille must show the same descendant text speech expands, not
 		// embedded-object placeholders. RawText and native offsets stay
 		// unexpanded; Expanded tells consumers the mapping is degraded.
-		if unit == DocumentCaretBrailleLine && !snapshot.Editable && strings.ContainsRune(line.Text, '\ufffc') {
-			deadline := time.Now().Add(100 * time.Millisecond)
-			if ctxDeadline, ok := ctx.Deadline(); ok && ctxDeadline.Before(deadline) {
-				deadline = ctxDeadline
-			}
-			budget := embeddedTextBudget{nodes: 32, characters: maxSnapshotFieldLength, deadline: deadline}
-			if expanded := expandNativeEmbeddedText(source, line.Text, line.Start, 0, &budget); expanded != line.Text {
-				line.Text, line.Expanded = expanded, true
-			}
+		line.RawText = line.Text
+		if unit == DocumentCaretBrailleLine {
+			line = expandNativeDocumentText(ctx, source, snapshot, line)
 		}
 		if unit == DocumentCaretBrailleLine && adapter.captureTextAttributes.Load() {
 			line.TextAttributeRuns = native_text_attribute_runs(text, line.Start, line.End, TextAttributeRun{})
