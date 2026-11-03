@@ -112,6 +112,7 @@ type Result struct {
 // activation, fragment, flat unit, then object direction. Flags are deliberately
 // retained; epoch and timeout retirement depend on their distinct combinations.
 type request struct {
+	warmDocument      bool
 	currentLine       bool
 	currentLineBrowse bool
 	documentList      *documentListRequest
@@ -126,6 +127,7 @@ type request struct {
 	readTree          *atspi.AccessibleTree
 	readFocus         atspi.ObjectID
 	documentEpoch     uint64
+	documentLoadEpoch uint64
 	queuedAt          time.Time
 	target            DocumentTarget
 	caretCommand      DocumentCaretCommand

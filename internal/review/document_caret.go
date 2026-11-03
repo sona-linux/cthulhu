@@ -101,7 +101,7 @@ func (cursor *DocumentCursor) MoveCaret(ctx context.Context, reader DocumentCare
 	if !found || doc.Nodes[current].Reference != place.object {
 		return DocumentCaretMove{}, atspi.ErrStaleObject
 	}
-	if err := cursor.tree.ValidateDocumentRange(ctx, doc, current, current); err != nil {
+	if err := cursor.tree.ValidateDocumentCaretRange(ctx, doc, current, current); err != nil {
 		return DocumentCaretMove{}, err
 	}
 	if command >= TableLeft {
@@ -120,7 +120,7 @@ func (cursor *DocumentCursor) MoveCaret(ctx context.Context, reader DocumentCare
 	}
 	indices := cursor.caretRanges
 	if len(indices) == 0 {
-		if err := cursor.tree.ValidateDocumentRange(ctx, doc, 0, len(doc.Nodes)-1); err != nil {
+		if err := cursor.tree.ValidateDocumentCaretRange(ctx, doc, 0, len(doc.Nodes)-1); err != nil {
 			return DocumentCaretMove{}, err
 		}
 		return DocumentCaretMove{Position: documentPosition(doc, *place)}, nil
@@ -149,7 +149,7 @@ func (cursor *DocumentCursor) MoveCaret(ctx context.Context, reader DocumentCare
 		// during recovery would skip the line. Synthetic whole-object stops
 		// still need validation because they bypass the native text reader.
 		if !navigationReader.did_read(place.object) {
-			if err := cursor.tree.ValidateDocumentRange(ctx, doc, current, target); err != nil {
+			if err := cursor.tree.ValidateDocumentCaretRange(ctx, doc, current, target); err != nil {
 				return DocumentCaretMove{}, err
 			}
 		}
@@ -162,7 +162,7 @@ func (cursor *DocumentCursor) MoveCaret(ctx context.Context, reader DocumentCare
 		if command == CaretPreviousCharacter || command == CaretPreviousWord || command == CaretPreviousLine || command == CaretDocumentStart {
 			boundary = 0
 		}
-		if err := cursor.tree.ValidateDocumentRange(ctx, doc, current, boundary); err != nil {
+		if err := cursor.tree.ValidateDocumentCaretRange(ctx, doc, current, boundary); err != nil {
 			return DocumentCaretMove{}, err
 		}
 	}

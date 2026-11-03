@@ -48,6 +48,7 @@ func (adapter *Adapter) applySecureReset() {
 	adapter.treeMutex.Lock()
 	adapter.tree, adapter.documentTree, adapter.documentTextTree = nil, nil, nil
 	adapter.treeMutex.Unlock()
+	adapter.clearStashedDocuments()
 	adapter.clearNativeDocument()
 	adapter.clearNativeReview()
 	adapter.clearMouseApplication()

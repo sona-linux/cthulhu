@@ -85,6 +85,7 @@ func (adapter *Adapter) Start(ctx context.Context) error {
 		}
 		adapter.documentWindows = nil
 		adapter.documentWindowIDs = nil
+		adapter.clearStashedDocuments()
 		adapter.clearNativeDocument()
 		adapter.deferredLiveRegions = nil
 		adapter.clearNativeReview()

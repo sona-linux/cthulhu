@@ -12,6 +12,7 @@ import "C"
 import (
 	"context"
 	"errors"
+	"fmt"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -42,11 +43,28 @@ func (adapter *Adapter) clearNativeReview() {
 	adapter.nativeReviewBus = ""
 }
 
+// busName identifies the application a document operation will talk to,
+// so a hung provider can be skipped before queueing more native work.
+func (request treeCaptureRequest) busName() string {
+	for _, id := range []ObjectID{
+		request.reviewFocus, request.position.ID(), request.caretObject.ID(), request.soundObjects[0].ID(),
+	} {
+		if id.Valid() {
+			return id.BusName
+		}
+	}
+	return ""
+}
+
 func (adapter *Adapter) documentOperation(ctx context.Context, request treeCaptureRequest) (treeCaptureResult, error) {
 	ctx, cancel := adapter.secureRequestContext(ctx)
 	defer cancel()
 	if err := ctx.Err(); err != nil {
 		return treeCaptureResult{}, err
+	}
+	busName := request.busName()
+	if busName != "" && adapter.providerHung(busName, time.Now()) {
+		return treeCaptureResult{}, fmt.Errorf("%w: bus %q", ErrProviderHung, busName)
 	}
 	adapter.stopMutex.Lock()
 	defer adapter.stopMutex.Unlock()
@@ -65,8 +83,14 @@ func (adapter *Adapter) documentOperation(ctx context.Context, request treeCaptu
 	}
 	select {
 	case result := <-request.result:
+		if errors.Is(result.err, context.DeadlineExceeded) {
+			adapter.markProviderHung(busName, time.Now())
+		}
 		return result, result.err
 	case <-ctx.Done():
+		if errors.Is(ctx.Err(), context.DeadlineExceeded) {
+			adapter.markProviderHung(busName, time.Now())
+		}
 		return treeCaptureResult{}, ctx.Err()
 	}
 }
@@ -430,6 +454,9 @@ func (adapter *Adapter) nativeDocumentContext(ctx context.Context, focus ObjectI
 			source = (*C.AtspiAccessible)(C.g_object_ref(C.gpointer(item.source)))
 			break
 		}
+	}
+	if source == nil {
+		source = adapter.retainedDocumentSource(focus)
 	}
 	if source == nil {
 		return DocumentContext{}, ErrObjectNotFound

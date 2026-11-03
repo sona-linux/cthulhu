@@ -69,6 +69,16 @@ type documentPlace struct {
 	// A text child can be replaced while its parent and adjacent siblings live.
 	// Generation-checked boundaries distinguish replacement from insertion.
 	textParent, textPrevious, textNext atspi.ObjectReference
+	// Ticking pages can recreate every child of the surviving text parent at
+	// once, retiring all sibling references. The child index and count then
+	// re-resolve the same navigation line under that generation-checked
+	// parent. Count zero means no index was retained.
+	textChildIndex, textChildCount int
+	// The same bounded evidence for non-text children (recreated button
+	// rows and containers): immediate parent, adjacent siblings, and the
+	// child's index and count under that generation-checked parent.
+	parent, parentPrevious, parentNext atspi.ObjectReference
+	parentChildIndex, parentChildCount int
 	// Bounded surviving ancestry is a navigation fallback, never an action target.
 	recoveryParents []atspi.ObjectReference
 }
@@ -107,6 +117,25 @@ func (cursor *DocumentCursor) rebindPlace(tree *atspi.AccessibleTree, oldPositio
 		place.focus = focus
 	}
 	cursor.active = newPosition.Document
+}
+
+// capture_anchor returns the saved document identity for a recapture when
+// the page destroyed the focused anchor itself. The anchor only locates the
+// document to capture; position recovery still runs against the fresh tree.
+func (cursor *DocumentCursor) capture_anchor(focus atspi.ObjectID) (atspi.ObjectID, bool) {
+	if cursor == nil {
+		return atspi.ObjectID{}, false
+	}
+	cursor.mu.Lock()
+	defer cursor.mu.Unlock()
+	if len(cursor.places) == 0 {
+		return atspi.ObjectID{}, false
+	}
+	document := cursor.places[len(cursor.places)-1].document.ID()
+	if !document.Valid() || document.BusName != focus.BusName || document == focus {
+		return atspi.ObjectID{}, false
+	}
+	return document, true
 }
 
 func NewDocumentCursor(tree *atspi.AccessibleTree) (*DocumentCursor, error) {
@@ -215,8 +244,13 @@ func (cursor *DocumentCursor) sync_focus(ctx context.Context, focus atspi.Object
 				recovery = "preserved"
 				place = saved
 				place.focus = ref
-			} else if replacement, ok := replacement_text_node(doc, saved); ok {
-				recovery = "replaced-text-child"
+			} else if replacement, kind, ok := replacement_text_node(doc, saved); ok {
+				recovery = kind
+				place = saved
+				place.focus, place.object = ref, replacement.Reference
+				place.offset = min(saved.offset, max(0, replacement.Snapshot.CharacterCount-1))
+			} else if replacement, kind, ok := replacement_child_node(doc, saved); ok {
+				recovery = kind
 				place = saved
 				place.focus, place.object = ref, replacement.Reference
 				place.offset = min(saved.offset, max(0, replacement.Snapshot.CharacterCount-1))
@@ -232,7 +266,13 @@ func (cursor *DocumentCursor) sync_focus(ctx context.Context, focus atspi.Object
 	if !ok {
 		return DocumentPosition{}, "saved-object-missing", atspi.ErrStaleObject
 	}
-	if err := cursor.tree.ValidateDocumentRange(ctx, doc, placeIndex, placeIndex); err != nil {
+	validatePlace := cursor.tree.ValidateDocumentRange
+	if place.origin != StructuralNavigation {
+		// Caret and focus-derived places are read live on the next move;
+		// ticking text on the anchored object must not discard the place.
+		validatePlace = cursor.tree.ValidateDocumentCaretRange
+	}
+	if err := validatePlace(ctx, doc, placeIndex, placeIndex); err != nil {
 		return DocumentPosition{}, "document-unresolved", err
 	}
 	if removeIndex >= 0 {

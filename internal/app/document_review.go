@@ -338,6 +338,8 @@ func presentDocumentResult(logger *slog.Logger, speech speechEnqueuer, result re
 	switch {
 	case errors.Is(result.Err, atspi.ErrNotInDocument):
 		text = "Not in web document content."
+	case errors.Is(result.Err, atspi.ErrProviderHung):
+		text = "Application is not responding."
 	case result.Err != nil:
 		logger.Warn("document navigation failed", "error", result.Err)
 		text = "Could not find current location."

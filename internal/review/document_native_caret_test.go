@@ -103,7 +103,7 @@ func TestWorkerNativeCaretHandoffPrecedesNextArrow(t *testing.T) {
 	if syncResult.Err != nil || syncResult.DocumentPosition.Offset != 11 {
 		t.Fatalf("handoff = %+v", syncResult)
 	}
-	result, _ := worker.moveDocumentCaret(context.Background(), cursor, CaretNextCharacter, 0)
+	result, _ := worker.moveDocumentCaret(context.Background(), cursor, CaretNextCharacter, 0, 0)
 	if result.Err != nil || result.DocumentPosition.Offset != 12 || result.DocumentCaretText != "p" || navigator.offset != 12 {
 		t.Fatalf("move after selection = %+v; native offset = %d", result, navigator.offset)
 	}
