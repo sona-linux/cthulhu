@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"git.stormux.org/storm/cthulhu/internal/atspi"
+	"git.stormux.org/storm/cthulhu/internal/config"
 	"git.stormux.org/storm/cthulhu/internal/presentation"
 	"git.stormux.org/storm/cthulhu/internal/review"
 )
@@ -170,6 +171,7 @@ func testLinkedHeadingSoundGeometry(t *testing.T, ctx context.Context, adapter *
 	if err != nil {
 		t.Fatal(err)
 	}
+	worker.SetDocumentBrailleEnabled(true)
 	worker.SyncFocus(focus)
 	if err := worker.Start(ctx); err != nil {
 		t.Fatal(err)
@@ -206,6 +208,17 @@ func testLinkedHeadingSoundGeometry(t *testing.T, ctx context.Context, adapter *
 			}
 			if !result.DocumentPosition.Snapshot.SoundGeometry.ObjectKnown {
 				t.Fatal("scrolled heading lacks fresh geometry")
+			}
+			// Braille must show the same heading text speech uses, never
+			// the native embedded-object placeholder for the child link.
+			frame := brailleDocumentFrame(result, config.DefaultSettings().Braille)
+			if strings.ContainsRune(frame.Text, '\ufffc') || !strings.Contains(frame.Text, step.name) {
+				t.Fatalf("scrolled heading braille = %q, want displayed name %q", frame.Text, step.name)
+			}
+			if step.target == review.DocumentHeading {
+				if result.DocumentBrailleLine == nil || strings.ContainsRune(result.DocumentBrailleLine.Text, '\ufffc') || !strings.Contains(result.DocumentBrailleLine.Text, step.name) {
+					t.Fatalf("heading braille line not expanded: %+v (err %v)", result.DocumentBrailleLine, result.DocumentBrailleErr)
+				}
 			}
 			cues := presentation.SoundCues(*link, presentation.Options{
 				EnableSound: true, PlaySoundForRole: true, SpatializeObjectSounds: true,

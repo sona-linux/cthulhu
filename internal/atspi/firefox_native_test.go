@@ -164,6 +164,11 @@ chromeFocus:
 				if err != nil || mixedLine.RawText != "Mixed before \ufffc after." {
 					t.Fatalf("mixed native line=%q err=%v", mixedLine.RawText, err)
 				}
+				// RawText keeps native offsets; Text carries the expanded
+				// descendant text braille displays, with no placeholder.
+				if !mixedLine.Expanded || strings.ContainsRune(mixedLine.Text, '\ufffc') || !strings.Contains(mixedLine.Text, "Inline message link") {
+					t.Fatalf("mixed braille line not expanded: %+v", mixedLine)
+				}
 				var paragraph ObjectReference
 				captured, err := page.Document(ctx, ref)
 				if err != nil {

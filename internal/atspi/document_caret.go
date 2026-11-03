@@ -22,12 +22,17 @@ func (unit DocumentCaretUnit) Valid() bool {
 }
 
 type DocumentCaretText struct {
-	TextAttributeRuns            []TextAttributeRun
-	Start                        int
-	End                          int
-	Text                         string
-	RawText                      string
-	Misspelled                   bool
+	TextAttributeRuns []TextAttributeRun
+	Start             int
+	End               int
+	Text              string
+	RawText           string
+	Misspelled        bool
+	// Expanded reports that embedded-object placeholders in Text were
+	// replaced by their descendant text. Start, End, selections, attribute
+	// runs, and RawText still describe the unexpanded native line, so
+	// native offsets no longer map one-to-one into Text.
+	Expanded                     bool
 	CharacterCount               int
 	SelectionStart, SelectionEnd int
 	// Bounds describe this native line, including offscreen document text.
