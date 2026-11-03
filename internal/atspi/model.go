@@ -349,18 +349,18 @@ func NewEvent(eventType string, source Snapshot) Event {
 	if eventType == "object:state-changed:checked" && source.Role == "menu item" {
 		source.Checkable = true
 	}
-	event := Event{Type: canonicalTextChangeEventType(eventType), Source: source, OriginPath: source.Path}
+	event := Event{Type: canonicalObjectChangeEventType(eventType), Source: source, OriginPath: source.Path}
 	if event.Type != eventType {
 		event.NativeType = eventType
 	}
 	return event
 }
 
-// AT-SPI appends an origin to some text mutations (for example, :system).
+// AT-SPI appends an origin to some object mutations (for example, :system).
 // The reader handles those mutations by kind; leaving the suffix on Type
 // makes them fall through as ordinary object presentation events.
-func canonicalTextChangeEventType(eventType string) string {
-	for _, kind := range []string{TextInsertedEvent, TextDeletedEvent} {
+func canonicalObjectChangeEventType(eventType string) string {
+	for _, kind := range []string{TextInsertedEvent, TextDeletedEvent, ChildrenAddedEvent} {
 		if eventType == kind || strings.HasPrefix(eventType, kind+":") {
 			return kind
 		}

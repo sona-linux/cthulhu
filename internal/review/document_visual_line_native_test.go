@@ -196,7 +196,7 @@ func TestNativeBrowserFragmentLines(t *testing.T) {
 		command DocumentCaretCommand
 		want    string
 	}{
-		{CaretNextLine, ""}, // Stop on the editor control before entering its text.
+		// Read rich-editor descendants directly, without an empty control stop.
 		{CaretNextLine, "Review the code."},
 		{CaretNextLine, "Report actionable issues."},
 		{CaretNextLine, "After the suggestion."},

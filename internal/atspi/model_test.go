@@ -45,17 +45,21 @@ func TestShouldSpeakEvent(t *testing.T) {
 	}
 }
 
-func TestTextChangeOriginIsCanonicalized(t *testing.T) {
+func TestObjectChangeOriginIsCanonicalized(t *testing.T) {
 	for _, test := range []struct{ incoming, want string }{
 		{TextInsertedEvent + ":system", TextInsertedEvent},
 		{TextDeletedEvent + ":system", TextDeletedEvent},
 		{TextInsertedEvent, TextInsertedEvent},
 		{TextDeletedEvent, TextDeletedEvent},
+		{ChildrenAddedEvent + ":system", ChildrenAddedEvent},
+		{ChildrenAddedEvent, ChildrenAddedEvent},
+		{ChildrenRemovedEvent + ":system", ChildrenRemovedEvent + ":system"},
+		{"object:children-changed:additional", "object:children-changed:additional"},
 		{"object:text-caret-moved", "object:text-caret-moved"},
 		{"object:text-changed:insertion", "object:text-changed:insertion"},
 	} {
-		if got := canonicalTextChangeEventType(test.incoming); got != test.want {
-			t.Errorf("canonicalTextChangeEventType(%q) = %q, want %q", test.incoming, got, test.want)
+		if got := canonicalObjectChangeEventType(test.incoming); got != test.want {
+			t.Errorf("canonicalObjectChangeEventType(%q) = %q, want %q", test.incoming, got, test.want)
 		}
 		if got := NewEvent(test.incoming, Snapshot{}).Type; got != test.want {
 			t.Errorf("NewEvent(%q).Type = %q, want %q", test.incoming, got, test.want)

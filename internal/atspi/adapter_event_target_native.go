@@ -9,11 +9,58 @@ package atspi
 */
 import "C"
 
-// resolveNativeEventTarget runs on the GLib owner. The returned menu item is
+// addedSelectedBrowserTab handles providers which emit selection before the new
+// tab enters their accessible child list. The later child-added event supplies
+// the actual target; only a freshly selected browser chrome tab qualifies.
+// The caller releases the retained target on the GLib owner.
+func addedSelectedBrowserTab(event *C.AtspiEvent, eventType string) *C.AtspiAccessible {
+	if eventType != ChildrenAddedEvent || C.atspi_accessible_get_role(event.source, nil) != C.ATSPI_ROLE_PAGE_TAB_LIST {
+		return nil
+	}
+	child := C.cthulhu_event_active_descendant(event)
+	if child == nil || C.atspi_accessible_get_role(child, nil) != C.ATSPI_ROLE_PAGE_TAB {
+		return nil
+	}
+	parent := C.atspi_accessible_get_parent(child, nil)
+	if parent == nil {
+		return nil
+	}
+	matchesParent := nativeObjectID(parent) == nativeObjectID(event.source)
+	C.g_object_unref(C.gpointer(parent))
+	if !matchesParent {
+		return nil
+	}
+	C.atspi_accessible_clear_cache_single(child)
+	states := C.atspi_accessible_get_state_set(child)
+	if states == nil {
+		return nil
+	}
+	selected := C.atspi_state_set_contains(states, C.ATSPI_STATE_SELECTED) != 0 &&
+		C.atspi_state_set_contains(states, C.ATSPI_STATE_DEFUNCT) == 0
+	C.g_object_unref(C.gpointer(states))
+	if !selected {
+		return nil
+	}
+	toolkit := C.atspi_accessible_get_toolkit_name(child, nil)
+	snapshot := Snapshot{Role: "page tab", ToolkitName: C.GoString(toolkit)}
+	C.g_free(C.gpointer(toolkit))
+	document := C.cthulhu_document_ancestor(child)
+	if document != nil {
+		C.g_object_unref(C.gpointer(document))
+		return nil
+	}
+	if !isBrowserChromeTab(snapshot, false) {
+		return nil
+	}
+	C.g_object_ref(C.gpointer(child))
+	return child
+}
+
+// resolveNativeEventTarget runs on the GLib owner. The override target is
 // borrowed from the callback; LibreOffice and selected descendants can return
 // owned references. The caller releases an owned target after event capture.
-func (adapter *Adapter) resolveNativeEventTarget(event *C.AtspiEvent, eventType string, returnedMenuItem *C.AtspiAccessible) (*C.AtspiAccessible, bool) {
-	target := returnedMenuItem
+func (adapter *Adapter) resolveNativeEventTarget(event *C.AtspiEvent, eventType string, overrideTarget *C.AtspiAccessible) (*C.AtspiAccessible, bool) {
+	target := overrideTarget
 	ownedTarget := false
 	if target == nil {
 		target = adapter.libreOfficeFocusTarget(event, eventType)
