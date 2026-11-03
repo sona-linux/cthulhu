@@ -93,7 +93,10 @@ type Snapshot struct {
 	Editable         bool
 	// EditableRoot identifies the nearest focusable writable editor or editable
 	// web document. Paragraph events can belong to its native focus.
-	EditableRoot     ObjectID
+	EditableRoot ObjectID
+	// ReadOnlyCombo identifies the direct combo parent of a read-only text
+	// child. Its caret changes mirror selection; the combo owns presentation.
+	ReadOnlyCombo    ObjectID
 	Expandable       bool
 	Expanded         bool
 	Indeterminate    bool

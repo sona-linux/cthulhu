@@ -67,6 +67,52 @@ func TestProcessEventsSuppressesDuplicateFocusObjects(t *testing.T) {
 	}
 }
 
+func TestProcessEventsSuppressesQtPopupSelectionRepeats(t *testing.T) {
+	speech := &fakeSpeechQueue{spoken: make(chan string, 8)}
+	adapter := &fakeAdapter{events: make(chan atspi.Event, 8)}
+	ctx, cancel := context.WithCancel(context.Background())
+	done := make(chan struct{})
+	go func() {
+		processEvents(ctx, slog.New(slog.DiscardHandler), speech, adapter, 0)
+		close(done)
+	}()
+	defer func() { cancel(); <-done }()
+
+	list := atspi.Snapshot{BusName: ":1.7", Path: "/combo/list", Role: "list"}
+	adapter.events <- atspi.NewEvent(atspi.FocusEvent, list)
+	if got := <-speech.spoken; got != "list" {
+		t.Fatalf("list focus speech = %q", got)
+	}
+	item := func(path, name string) atspi.Snapshot {
+		return atspi.Snapshot{BusName: list.BusName, Path: path, Role: "list item", Name: name, Focused: true, Selected: true}
+	}
+	first := item("/combo/list/1", "Classic Doom")
+	adapter.events <- atspi.NewManagedDescendantEvent(atspi.SelectionChangedEvent, list.Path, first)
+	if got := <-speech.spoken; got != "Classic Doom, list item, selected" {
+		t.Fatalf("first selection speech = %q", got)
+	}
+	firstFocus := atspi.NewEvent(atspi.FocusedStateEvent, first)
+	firstFocus.Detail1 = 1
+	adapter.events <- firstFocus
+
+	second := item("/combo/list/2", "Funny Pack - Toby Doom")
+	adapter.events <- atspi.NewManagedDescendantEvent(atspi.SelectionChangedEvent, list.Path, second)
+	if got := <-speech.spoken; got != "Funny Pack - Toby Doom, list item, selected" {
+		t.Fatalf("second selection speech = %q", got)
+	}
+	first.Focused, first.Selected = false, false
+	adapter.events <- atspi.NewEvent(atspi.SelectedStateEvent, first)
+	secondFocus := atspi.NewEvent(atspi.FocusedStateEvent, second)
+	secondFocus.Detail1 = 1
+	adapter.events <- secondFocus
+
+	select {
+	case got := <-speech.spoken:
+		t.Fatalf("Qt popup selection repeated as %q", got)
+	case <-time.After(50 * time.Millisecond):
+	}
+}
+
 func TestProcessEventsSuppressesUnfocusedNameChangesDuringFileNavigation(t *testing.T) {
 	speech := &fakeSpeechQueue{spoken: make(chan string, 8)}
 	adapter := &fakeAdapter{events: make(chan atspi.Event, 8)}

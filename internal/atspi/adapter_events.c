@@ -746,6 +746,28 @@ AtspiAccessible *cthulhu_editable_root(AtspiAccessible *source) {
     return NULL;
 }
 
+// Qt exposes an editable combo's read-only line edit as TEXT with EDITABLE
+// still set. Require READ_ONLY and a direct combo parent; an unrelated editor
+// in the same application must keep ordinary caret and word navigation.
+AtspiAccessible *cthulhu_read_only_combo(AtspiAccessible *source) {
+    if (source == NULL) return NULL;
+    AtspiRole role = atspi_accessible_get_role(source, NULL);
+    if (role != ATSPI_ROLE_TEXT && role != ATSPI_ROLE_ENTRY) return NULL;
+    AtspiStateSet *states = atspi_accessible_get_state_set(source);
+    gboolean readOnly = states != NULL &&
+        atspi_state_set_contains(states, ATSPI_STATE_READ_ONLY) &&
+        !atspi_state_set_contains(states, ATSPI_STATE_DEFUNCT);
+    if (states != NULL) g_object_unref(states);
+    if (!readOnly) return NULL;
+    GError *error = NULL;
+    AtspiAccessible *parent = atspi_accessible_get_parent(source, &error);
+    if (error == NULL && parent != NULL &&
+        atspi_accessible_get_role(parent, NULL) == ATSPI_ROLE_COMBO_BOX) return parent;
+    g_clear_error(&error);
+    if (parent != NULL) g_object_unref(parent);
+    return NULL;
+}
+
 // Chromium can detach an existing document from its frame's AT-SPI parent
 // chain while returning to a tab. Its document identity remains usable.
 AtspiAccessible *cthulhu_document_ancestor(AtspiAccessible *source) {
