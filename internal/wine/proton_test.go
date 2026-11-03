@@ -7,6 +7,7 @@ import (
 	"bytes"
 	"os"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"testing"
 	"time"
@@ -107,6 +108,22 @@ func TestListedProgramDoesNotForceWholesaleMode(t *testing.T) {
 	t.Setenv("WINE_ACCESS_NO_DIALOG_READER", "1")
 	if !wholesale_controller_only(Settings{}) {
 		t.Fatal("environment override ignored")
+	}
+}
+
+func TestHelperArgumentsValidateProgramNames(t *testing.T) {
+	settings := Settings{ExcludedPrograms: []string{
+		"Game.exe", "Another Game.exe", "Café.exe", "game.EXE",
+		"Game\t.exe", "Game\x01.exe", "Game\x1f.exe", `C:\Game.exe`,
+		strings.Repeat("é", 126) + ".exe",
+	}}
+	want := []string{
+		"--exclude-hook-program", "another game.exe",
+		"--exclude-hook-program", "café.exe",
+		"--exclude-hook-program", "game.exe",
+	}
+	if got := helper_arguments(false, settings); !reflect.DeepEqual(got, want) {
+		t.Fatalf("validated helper arguments = %q, want %q", got, want)
 	}
 }
 

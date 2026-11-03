@@ -578,23 +578,31 @@ def inside():
                 rows = table.nRows
                 focus(named("New")); key("space")
                 wait_for(lambda: table.nRows == rows + 1, "New did not add a Wine row")
-                subprocess.run(["xdotool", "type", "--clearmodifiers", text], check=True)
+                if "\t" in text:
+                    # Paste into the draft: sending a Tab key would
+                    # move keyboard focus instead of inserting the character.
+                    subprocess.run(["xclip", "-selection", "clipboard", "-in"],
+                                   input=text, text=True, check=True, timeout=5)
+                    key("ctrl+v")
+                else:
+                    subprocess.run(["xdotool", "type", "--clearmodifiers", text], check=True)
                 key("Return")
                 wait_for(lambda: table.getAccessibleAt(rows, 0).name == text,
                          "inline Wine program editing failed")
             focus(controller_only); key("space")
             wait_for(lambda: controller_only.getState().contains(pyatspi.STATE_CHECKED),
                      "controller-only checkbox did not toggle")
-            add_program(r"C:\Games\Bad.exe")
-            wait_for(lambda: r"C:\Games\Bad.exe" in validation_text(),
-                     "path entry was not flagged by name in the Wine tab")
-            wait_for(lambda: not named("Apply").getState().contains(pyatspi.STATE_SENSITIVE),
-                     "invalid Wine entry did not block Apply")
-            focus(table.getAccessibleAt(1, 0))
-            focus(delete); key("space")
-            wait_for(lambda: table.nRows == 1, "Delete did not remove the Wine row")
-            wait_for(lambda: named("Apply").getState().contains(pyatspi.STATE_SENSITIVE),
-                     "Apply stayed blocked after deleting the invalid entry")
+            for invalid in (r"C:\Games\Bad.exe", "Game\t.exe"):
+                add_program(invalid)
+                wait_for(lambda: invalid in validation_text(),
+                         "invalid entry was not flagged by name in the Wine tab")
+                wait_for(lambda: not named("Apply").getState().contains(pyatspi.STATE_SENSITIVE),
+                         "invalid Wine entry did not block Apply")
+                focus(table.getAccessibleAt(1, 0))
+                focus(delete); key("space")
+                wait_for(lambda: table.nRows == 1, "Delete did not remove the Wine row")
+                wait_for(lambda: named("Apply").getState().contains(pyatspi.STATE_SENSITIVE),
+                         "Apply stayed blocked after deleting the invalid entry")
             add_program("New Game.exe")
             focus(named("Apply")); key("space")
             applied = request()

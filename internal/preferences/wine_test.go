@@ -5,6 +5,7 @@
 package preferences
 
 import (
+	"fmt"
 	"reflect"
 	"strings"
 	"testing"
@@ -91,6 +92,25 @@ func TestWineValuesMergeRejectsInvalidEntriesByName(t *testing.T) {
 			}
 			if !reflect.DeepEqual(merged.Wine.ExcludedPrograms, []string{"Kept.exe"}) {
 				t.Fatalf("rejected Merge changed Wine programs to %q", merged.Wine.ExcludedPrograms)
+			}
+		})
+	}
+}
+
+func TestWineValuesRejectEmbeddedControlCharacters(t *testing.T) {
+	for character := rune(0); character < ' '; character++ {
+		t.Run(fmt.Sprintf("U+%04X", character), func(t *testing.T) {
+			settings := config.DefaultSettings()
+			settings.Wine.ExcludedPrograms = []string{"Kept.exe"}
+			values := FromSettings(settings)
+			entry := "Game" + string(character) + ".exe"
+			values.Wine.ExcludedPrograms = []string{entry}
+			merged, err := values.Merge(settings)
+			if err == nil || !strings.Contains(err.Error(), entry) {
+				t.Fatalf("invalid entry was not named and rejected: %v", err)
+			}
+			if !reflect.DeepEqual(merged.Wine, settings.Wine) {
+				t.Fatalf("rejected entry changed Wine settings: %+v", merged.Wine)
 			}
 		})
 	}

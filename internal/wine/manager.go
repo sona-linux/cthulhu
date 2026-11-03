@@ -37,7 +37,7 @@ type process struct {
 	controllerOnly bool
 	// launchedHelper and exclusions describe the most recent launch and
 	// are written only by the poll goroutine. The ready fields are written
-	// by the diagnostics worker for the launch generation that armed them
+	// by the stderr copier for the launch generation that armed them
 	// and read by the poll goroutine.
 	launchedHelper  string
 	exclusions      map[string]bool

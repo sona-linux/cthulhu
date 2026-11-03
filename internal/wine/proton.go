@@ -9,6 +9,8 @@ import (
 	"path/filepath"
 	"sort"
 	"strings"
+
+	"git.stormux.org/storm/cthulhu/internal/config"
 )
 
 func program_name(commandLine string) string {
@@ -76,9 +78,7 @@ func exclusion_names(settings Settings) []string {
 	seen := make(map[string]bool, len(settings.ExcludedPrograms))
 	var names []string
 	for _, name := range settings.ExcludedPrograms {
-		if name == "" || len([]rune(name)) > 255 || strings.TrimSpace(name) != name ||
-			strings.ContainsAny(name, "/\\") ||
-			strings.ContainsFunc(name, func(char rune) bool { return char < ' ' }) {
+		if !config.ValidWineProgramName(name) {
 			continue
 		}
 		lower := strings.ToLower(name)

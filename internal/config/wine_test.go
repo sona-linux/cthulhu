@@ -4,6 +4,7 @@
 package config
 
 import (
+	"fmt"
 	"path/filepath"
 	"reflect"
 	"testing"
@@ -37,5 +38,17 @@ func TestWineSettingsRoundTripAndValidation(t *testing.T) {
 		if err := Validate(settings); err == nil {
 			t.Fatalf("accepted exclusion %q", name)
 		}
+	}
+}
+
+func TestWineSettingsRejectEmbeddedControlCharacters(t *testing.T) {
+	for character := rune(0); character < ' '; character++ {
+		t.Run(fmt.Sprintf("U+%04X", character), func(t *testing.T) {
+			settings := DefaultSettings()
+			settings.Wine.ExcludedPrograms = []string{"Game" + string(character) + ".exe"}
+			if err := Validate(settings); err == nil {
+				t.Fatalf("accepted control character in exclusion %q", settings.Wine.ExcludedPrograms[0])
+			}
+		})
 	}
 }
