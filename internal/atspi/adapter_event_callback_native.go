@@ -420,7 +420,7 @@ func cthulhuAtspiEventCallback(event *C.AtspiEvent, userData unsafe.Pointer) {
 		}
 		return
 	}
-	eventType := canonicalTextChangeEventType(nativeEventType)
+	eventType := canonicalObjectChangeEventType(nativeEventType)
 	originID := nativeObjectID(event.source)
 	if eventType == AccessibleNameEvent || eventType == DefunctStateEvent && C.cthulhu_event_detail1(event) != 0 {
 		C.cthulhu_forget_menu_checkability(event.source)
@@ -449,9 +449,9 @@ func cthulhuAtspiEventCallback(event *C.AtspiEvent, userData unsafe.Pointer) {
 		adapter.forgetWindowDocuments(originID)
 	}
 	invalidated := adapter.applyTreeInvalidation(eventType, event)
-	returnedMenuItem := adapter.returned_menu_item(event, eventType, originID)
-	if returnedMenuItem != nil {
-		defer C.g_object_unref(C.gpointer(returnedMenuItem))
+	returnedTarget := adapter.returned_menu_item(event, eventType, originID)
+	if returnedTarget != nil {
+		defer C.g_object_unref(C.gpointer(returnedTarget))
 		// Keep the original showing event and popup origin in diagnostics.
 		// Only fresh focus on its parent supplies this normalized focus event.
 		eventType, invalidated = FocusEvent, false
@@ -505,6 +505,11 @@ func cthulhuAtspiEventCallback(event *C.AtspiEvent, userData unsafe.Pointer) {
 		adapter.backgroundEventsFiltered.Add(1)
 		return
 	}
+	if tab := addedSelectedBrowserTab(event, eventType); tab != nil {
+		defer C.g_object_unref(C.gpointer(tab))
+		returnedTarget = tab
+		eventType, invalidated = SelectionChangedEvent, false
+	}
 	var live nativeLiveProperties
 	if eventType == TextInsertedEvent || eventType == ChildrenAddedEvent || eventType == BusyStateEvent {
 		live = capture_live_properties(event.source)
@@ -523,7 +528,7 @@ func cthulhuAtspiEventCallback(event *C.AtspiEvent, userData unsafe.Pointer) {
 		return
 	}
 	snapshotStarted := time.Now()
-	target, ownedTarget := adapter.resolveNativeEventTarget(event, eventType, returnedMenuItem)
+	target, ownedTarget := adapter.resolveNativeEventTarget(event, eventType, returnedTarget)
 	if target == nil {
 		return
 	}

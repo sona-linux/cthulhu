@@ -79,6 +79,7 @@ func brailleDocumentFrame(result review.Result, options config.BrailleOptions, c
 		}
 	}
 	if assembled != nil {
+		strippedObjects := false
 		for index, content := range assembled.Contents {
 			raw := content.RawText
 			if index == len(assembled.Contents)-1 {
@@ -91,11 +92,12 @@ func brailleDocumentFrame(result review.Result, options config.BrailleOptions, c
 			// as their own contents; drop it instead of duplicating them.
 			native := !strings.ContainsRune(raw, '\ufffc')
 			if !native {
+				strippedObjects = true
 				raw = stripEmbeddedObjects(raw)
 			}
 			appendContent(content.Snapshot, raw, content.Separator, content.Start, native)
 		}
-		if strings.TrimSpace(frame.Text) == "" {
+		if strippedObjects && strings.TrimSpace(frame.Text) == "" {
 			// Nothing but placeholders survived assembly; fall back to
 			// the displayed text speech would use for this object.
 			if text := brailleDisplayedText(snapshot); text != "" {

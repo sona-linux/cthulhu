@@ -4,6 +4,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Runtime isolation and real AT-SPI socket collision regressions."""
 import ast
+import errno
 import json
 import os
 from pathlib import Path
@@ -54,6 +55,60 @@ print(json.dumps(dict(runtime=str(runtime), mode=stat.S_IMODE(runtime.stat().st_
                 capture_output=True, text=True, check=True, timeout=15)
         self.assertEqual(caught.exception.returncode, 7)
         self.assertFalse(Path(caught.exception.stdout.strip()).exists())
+
+    def test_portal_teardown_retry_preserves_child_failure(self):
+        originalCleanup = tempfile.TemporaryDirectory.cleanup
+        attempts = []
+
+        def cleanup(runtime):
+            attempts.append(runtime.name)
+            if len(attempts) <= 2:
+                errorCode = (errno.ENOTCONN, errno.EBUSY)[len(attempts) - 1]
+                raise OSError(errorCode, "Document portal is shutting down")
+            originalCleanup(runtime)
+
+        with patch("native_test_session.tempfile.TemporaryDirectory.cleanup", cleanup), \
+                patch("native_test_session.time.sleep") as pause:
+            with self.assertRaises(subprocess.CalledProcessError) as caught:
+                run_private_session(
+                    ["dbus-run-session", "--", sys.executable, "-c", "raise SystemExit(7)"],
+                    env=os.environ, capture_output=True, check=True, timeout=15)
+        self.assertEqual(caught.exception.returncode, 7)
+        self.assertEqual(len(attempts), 3)
+        self.assertEqual(pause.call_count, 2)
+        self.assertFalse(Path(attempts[0]).exists())
+
+    def test_cleanup_does_not_hide_unrelated_errors(self):
+        originalCleanup = tempfile.TemporaryDirectory.cleanup
+
+        def cleanup(runtime):
+            originalCleanup(runtime)
+            raise PermissionError(errno.EACCES, "Cleanup denied")
+
+        with patch("native_test_session.tempfile.TemporaryDirectory.cleanup", cleanup), \
+                patch("native_test_session.time.sleep") as pause:
+            with self.assertRaises(PermissionError):
+                run_private_session(
+                    ["dbus-run-session", "--", sys.executable, "-c", "pass"],
+                    env=os.environ, capture_output=True, check=True, timeout=15)
+        pause.assert_not_called()
+
+    def test_portal_teardown_wait_is_bounded(self):
+        originalCleanup = tempfile.TemporaryDirectory.cleanup
+
+        def cleanup(runtime):
+            originalCleanup(runtime)
+            raise OSError(errno.ENOTCONN, "Document portal did not unmount")
+
+        with patch("native_test_session.tempfile.TemporaryDirectory.cleanup", cleanup), \
+                patch("native_test_session.time.monotonic", side_effect=[0, 6]), \
+                patch("native_test_session.time.sleep") as pause:
+            with self.assertRaises(OSError) as caught:
+                run_private_session(
+                    ["dbus-run-session", "--", sys.executable, "-c", "pass"],
+                    env=os.environ, capture_output=True, check=True, timeout=15)
+        self.assertEqual(caught.exception.errno, errno.ENOTCONN)
+        pause.assert_not_called()
 
     def test_rejects_dbus_before_xvfb_without_launching(self):
         with patch("native_test_session.subprocess.run") as launch:

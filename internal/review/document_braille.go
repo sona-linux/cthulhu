@@ -40,7 +40,7 @@ func (worker *Worker) readDocumentBraille(ctx context.Context, result Result) Re
 		return result
 	}
 	if line.Start < 0 || result.DocumentPosition.Offset < line.Start ||
-		result.DocumentPosition.Offset-line.Start > utf8.RuneCountInString(line.Text) || line.Text == "" {
+		result.DocumentPosition.Offset-line.Start > utf8.RuneCountInString(documentBrailleNativeText(line)) || line.Text == "" {
 		result.DocumentBrailleErr = atspi.ErrNoDocumentCaret
 		return result
 	}
@@ -62,7 +62,7 @@ func (worker *Worker) readDocumentBraille(ctx context.Context, result Result) Re
 				}
 			}
 			start, end := content.Start-selected.Start, content.Start-selected.Start+utf8.RuneCountInString(content.RawText)
-			runes := []rune(selected.Text)
+			runes := []rune(documentBrailleNativeText(selected))
 			if start < 0 || end > len(runes) || string(runes[start:end]) != content.RawText {
 				continue
 			}
@@ -72,4 +72,12 @@ func (worker *Worker) readDocumentBraille(ctx context.Context, result Result) Re
 		result.DocumentCaretLine = &copyLine
 	}
 	return result
+}
+
+// Braille expansion changes display characters, never the native offset domain.
+func documentBrailleNativeText(line atspi.DocumentCaretText) string {
+	if line.Expanded {
+		return line.RawText
+	}
+	return line.Text
 }

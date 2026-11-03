@@ -481,6 +481,24 @@ func TestBrowseBrailleAssembledLineDropsEmbeddedObjectPlaceholders(t *testing.T)
 	}
 }
 
+func TestBrowseBrailleAssembledWhitespaceKeepsNativeMapping(t *testing.T) {
+	snapshot := atspi.Snapshot{BusName: ":1.999", Path: "/text", Role: "static", Name: "Accessible label", Text: "Other text"}
+	tree, err := atspi.NewAccessibleTree(snapshot.ID(), []atspi.TreeNode{{Snapshot: snapshot}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	object, _ := tree.Reference(snapshot.ID())
+	result := review.Result{DocumentEpoch: 1, DocumentFocus: snapshot.ID(),
+		DocumentPosition: review.DocumentPosition{Document: object, Snapshot: snapshot, Offset: 1},
+		DocumentCaretLine: &atspi.DocumentLine{Contents: []atspi.DocumentContent{{
+			Snapshot: snapshot, Start: 0, End: 2, RawText: "  ",
+		}}}}
+	frame := brailleDocumentFrame(result, config.DefaultSettings().Braille)
+	if frame.Text != "  " || frame.Cursor != 1 || len(frame.Routes) != 1 || frame.Routes[0].SourceText != "  " {
+		t.Fatalf("ordinary whitespace replaced by object fallback: %+v", frame)
+	}
+}
+
 func (*tableBrailleCapturer) ReadDocumentCaret(context.Context, atspi.ObjectReference, int, atspi.DocumentCaretUnit) (atspi.DocumentCaretText, error) {
 	return atspi.DocumentCaretText{}, nil
 }
