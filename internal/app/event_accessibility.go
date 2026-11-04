@@ -254,15 +254,29 @@ func (handler *accessibilityEventHandler) handle(event atspi.Event) {
 	if autocompleteConsumed {
 		return
 	}
+	replacedDeletion := false
 	if state.pending.terminalDeletion.event.Type != "" && event.Type != atspi.CaretEvent {
-		isReplacement := event.Type == atspi.TextInsertedEvent &&
+		pendingDeletion := state.pending.terminalDeletion.event
+		// A user edit at the caret is confirmation speech, not repaint
+		// churn: never coalesce it away or drop it behind a following
+		// deletion. It flushes like any other pending deletion.
+		userDeletion := state.pending.terminalDeletion.intent == input.DeleteIntent
+		sameTerminal := event.Source.Role == "terminal" &&
 			event.Source.Path != "" &&
-			event.Source.Path == state.pending.terminalDeletion.event.Source.Path &&
-			event.Detail1 == state.pending.terminalDeletion.event.Detail1
+			event.Source.Path == pendingDeletion.Source.Path &&
+			event.Source.BusName == pendingDeletion.Source.BusName
+		isReplacement := event.Type == atspi.TextInsertedEvent && sameTerminal && !userDeletion &&
+			terminalReplacementOverlap(pendingDeletion, event)
 		if isReplacement {
+			replacedDeletion = true
 			state.pending.terminalDeletion.clear()
 			logger.Debug("coalesced terminal deletion with following insertion", "role", event.Source.Role)
-		} else {
+		} else if !(event.Type == atspi.TextDeletedEvent && sameTerminal && !userDeletion) {
+			// Another deletion from the same terminal is part of the same
+			// repaint burst. It is handled below: scroll shifts return
+			// early, anything else replaces the pending deletion. Either
+			// way the pending deletion must not flush early, or the burst
+			// speaks the text it is about to rewrite.
 			flushTerminalDeletion()
 		}
 	}
@@ -298,8 +312,46 @@ func (handler *accessibilityEventHandler) handle(event atspi.Event) {
 			logger.Debug("skipped terminal scrollback deletion", "role", event.Source.Role)
 			return
 		}
-		state.pending.terminalDeletion.schedule(event, input.NoIntent, terminalMutationDebounce)
+		deletionIntent := input.NoIntent
+		if is_user_terminal_deletion(event, intent) {
+			deletionIntent = input.DeleteIntent
+		}
+		state.pending.terminalDeletion.schedule(event, deletionIntent, terminalMutationDebounce)
 		return
+	}
+	// Latest wins for in-place terminal repaints: hold the insertion
+	// briefly so a newer rewrite of the same region replaces it before
+	// either speaks. A rewrite of a different region, or appended output
+	// from the same terminal, first flushes the held repaint in order.
+	flushTerminalRepaint := func() {
+		if state.pending.terminalRepaint.event.Type == "" {
+			return
+		}
+		pending, _ := state.pending.terminalRepaint.take()
+		if is_trivial_terminal_repaint(pending) {
+			logger.Debug("dropped trivial terminal repaint fragment", "role", pending.Source.Role)
+			return
+		}
+		speak(pending)
+	}
+	if is_latest_wins_terminal_repaint(event, intent, replacedDeletion) {
+		if state.pending.terminalRepaint.event.Type != "" &&
+			!terminalReplacementOverlap(state.pending.terminalRepaint.event, event) {
+			flushTerminalRepaint()
+		}
+		state.pending.terminalRepaint.schedule(event, input.NoIntent, terminalRepaintDebounce)
+		logger.Debug("queued latest-wins terminal repaint", "role", event.Source.Role)
+		if autocompleteRequest.Text != "" {
+			speech.Enqueue(autocompleteRequest)
+		}
+		return
+	}
+	if event.Type == atspi.TextInsertedEvent && event.Source.Role == "terminal" &&
+		state.pending.terminalRepaint.event.Type != "" &&
+		event.Source.Path != "" &&
+		event.Source.Path == state.pending.terminalRepaint.event.Source.Path &&
+		event.Source.BusName == state.pending.terminalRepaint.event.Source.BusName {
+		flushTerminalRepaint()
 	}
 	speak(event)
 	if autocompleteRequest.Text != "" {

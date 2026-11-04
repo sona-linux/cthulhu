@@ -19,6 +19,7 @@ func (handler *eventReviewHandler) current_line(command input.Command) {
 	}
 	handler.state.pending.terminalFocus.clear()
 	handler.state.pending.terminalDeletion.clear()
+	handler.state.pending.terminalRepaint.clear()
 	style := review.FlatSpeak
 	if command == input.SpellCurrentLine {
 		style = review.FlatSpell

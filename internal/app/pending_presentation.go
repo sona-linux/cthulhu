@@ -48,6 +48,7 @@ type pendingPresentations struct {
 	caret             pendingPresentation
 	terminalFocus     pendingPresentation
 	terminalDeletion  pendingPresentation
+	terminalRepaint   pendingPresentation
 	browserButtonName pendingBrowserButtonName
 	radioSound        pendingRadioSound
 }
@@ -56,6 +57,7 @@ func (pending *pendingPresentations) clear() {
 	pending.caret.clear()
 	pending.terminalFocus.clear()
 	pending.terminalDeletion.clear()
+	pending.terminalRepaint.clear()
 	pending.browserButtonName.clear()
 	pending.radioSound.clear()
 }

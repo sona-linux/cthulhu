@@ -333,6 +333,17 @@ func processEventsWithAttributes(
 			}
 			event, _ := state.pending.terminalDeletion.take()
 			speak(event)
+		case <-state.pending.terminalRepaint.ready:
+			if focusGate.Locked() {
+				state.pending.clear()
+				continue
+			}
+			event, _ := state.pending.terminalRepaint.take()
+			if is_trivial_terminal_repaint(event) {
+				logger.Debug("dropped trivial terminal repaint fragment", "role", event.Source.Role)
+				continue
+			}
+			speak(event)
 		case command := <-reviewRequests:
 			switch command {
 			case input.PresentCurrentLine, input.SpellCurrentLine, input.PhoneticCurrentLine:

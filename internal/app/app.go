@@ -137,6 +137,7 @@ type InputListener interface {
 const (
 	caretDebounce              = 150 * time.Millisecond
 	terminalMutationDebounce   = 50 * time.Millisecond
+	terminalRepaintDebounce    = 500 * time.Millisecond
 	objectReviewCaptureTimeout = 2 * time.Second
 	flatReviewCaptureTimeout   = 10 * time.Second
 	documentCaptureTimeout     = 15 * time.Second

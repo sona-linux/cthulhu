@@ -41,6 +41,7 @@ func (handler *eventReviewHandler) whereAmI() {
 	state := handler.state
 	state.pending.terminalFocus.clear()
 	state.pending.terminalDeletion.clear()
+	state.pending.terminalRepaint.clear()
 	// Python's Where Am I is speech-only. Do not suppress the role merely
 	// because ordinary focus presentation replaces it with a sound cue.
 	reviewOptions := state.presentationOptions
@@ -209,6 +210,7 @@ func (handler *eventReviewHandler) handle(result review.Result) {
 		}
 		state.pending.terminalFocus.clear()
 		state.pending.terminalDeletion.clear()
+		state.pending.terminalRepaint.clear()
 		presentFlatReviewResult(logger, speech, result)
 		if reservedWineID(result.FlatFocus) && brailleOutput != nil && result.Err == nil &&
 			(result.Moved || result.FlatStep == 0 && result.FlatUnit != review.WordAbove && result.FlatUnit != review.WordBelow) {
