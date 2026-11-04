@@ -29,6 +29,10 @@ const MaxRemoteSpeechBytes = tentaclewire.MaxRemoteSpeechBytes
 
 func ValidRemoteSpeech(speech RemoteSpeech) bool { return tentaclewire.ValidRemoteSpeech(speech) }
 
+func ValidRemotePresentation(request RemotePresentation) bool {
+	return tentaclewire.ValidRemotePresentation(request)
+}
+
 type SessionError struct {
 	Code    int    `json:"code"`
 	Message string `json:"message"`

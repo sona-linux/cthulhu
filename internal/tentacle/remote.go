@@ -27,17 +27,20 @@ func (session *Session) RemoteGrants() []string { return slices.Clone(session.sp
 
 // Owned by Session.mutex. No network identity or secret belongs here.
 type remoteAccess struct {
-	action     string
-	lease      string
-	epoch      uint64
-	sequence   uint64
-	role       string
-	grants     []string
-	ctx        context.Context
-	cancel     context.CancelFunc
-	deadline   time.Time
-	timer      *time.Timer
-	stopPolicy func() bool
+	action      string
+	lease       string
+	epoch       uint64
+	sequence    uint64
+	role        string
+	grants      []string
+	ctx         context.Context
+	cancel      context.CancelFunc
+	deadline    time.Time
+	timer       *time.Timer
+	stopPolicy  func() bool
+	speechBatch *remoteSpeechBatch
+	speechItems int
+	speechBytes int
 }
 
 // AuthorizeRemote is the unrestricted protocol-fixture hook. Reader managers
@@ -160,6 +163,8 @@ func (session *Session) revoke_remote_locked(reason string, notify bool) {
 	}
 	session.remote = nil
 	access.cancel()
+	access.speechBatch = nil
+	access.speechItems, access.speechBytes = 0, 0
 	if session.remoteSpeech != nil {
 	drain:
 		for {
