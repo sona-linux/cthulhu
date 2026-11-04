@@ -118,6 +118,9 @@ func (runtime *tentacleRuntime) interact(ctx context.Context, command tentacleCo
 				continue
 			}
 			submission = tentaclewire.Submission{Activated: reply.Activated, Values: reply.Values, Cancelled: reply.Cancelled || reply.Err != nil}
+			if submission.Cancelled {
+				submission.Activated, submission.Values = "", nil
+			}
 		} else {
 			itemCtx, stopItem := context.WithTimeout(ctx, time.Second)
 			var item tentaclewire.Item

@@ -149,6 +149,9 @@ func (ui *internalUI) run(ctx context.Context) {
 			copyEmoji = session.Values()["copy"].Checked
 		}
 		emojiActive = false
+		if session != nil {
+			session.Close()
+		}
 		var closeErr error
 		if sessionID != 0 {
 			closeCtx, cancel := context.WithTimeout(ctx, time.Second)
@@ -161,6 +164,9 @@ func (ui *internalUI) run(ctx context.Context) {
 		if result != nil {
 			if reply.Err == nil {
 				reply.Err = closeErr
+			}
+			if reply.Cancelled || reply.Err != nil {
+				reply.Activated, reply.Values = "", nil
 			}
 			result <- reply
 			close(result)

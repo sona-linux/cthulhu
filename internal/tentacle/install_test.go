@@ -440,3 +440,63 @@ func TestInstallReaderSettingsPackageGrantAndDependencies(t *testing.T) {
 		})
 	}
 }
+
+func TestSessionPackageGrantsPersistAndRejectMismatch(t *testing.T) {
+	for _, variant := range []string{"valid", "missing API", "unknown grant", "duplicate grant", "old version"} {
+		t.Run(variant, func(t *testing.T) {
+			members := native_members(t)
+			manifest := strings.Replace(package_manifest(), "minor=0", "minor=1", 1)
+			manifest = strings.Replace(manifest, "apis=['commands','presentation']", "apis=['remote-access','session-events','presentation','commands']", 1)
+			capabilities := []string{"presentation", "output-observe"}
+			grantText := "capabilities=['presentation','output-observe']"
+			switch variant {
+			case "missing API":
+				manifest = strings.Replace(manifest, "'remote-access',", "", 1)
+			case "unknown grant":
+				capabilities = append(capabilities, "execute")
+				grantText = "capabilities=['presentation','output-observe','execute']"
+			case "duplicate grant":
+				capabilities = append(capabilities, "output-observe")
+				grantText = "capabilities=['presentation','output-observe','output-observe']"
+			case "old version":
+				manifest = strings.Replace(manifest, "minor=1", "minor=0", 1)
+			}
+			manifest = strings.Replace(manifest, "capabilities=['presentation']", grantText, 1)
+			members[0].data = []byte(manifest)
+			repository, client := package_fixture(t, package_archive(t, members))
+			repository.Tentacles[0].Capabilities = capabilities
+			prepared, err := prepare_package(t.Context(), filepath.Join(t.TempDir(), "packages"), repository, "echo", client)
+			if variant != "valid" {
+				if err == nil {
+					prepared.Discard()
+					t.Fatal("unsupported access installed")
+				}
+				return
+			}
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer prepared.Discard()
+			entry := prepared.Entry
+			if !entry.SessionEvents || len(entry.RemoteGrants) != 1 || entry.RemoteGrants[0] != "output-observe" {
+				t.Fatal("lost grants", entry)
+			}
+			registry := &Registry{Path: filepath.Join(t.TempDir(), "registry.toml")}
+			if _, err := registry.Load(); err != nil {
+				t.Fatal(err)
+			}
+			if err := registry.Save([]Entry{entry}); err != nil {
+				t.Fatal(err)
+			}
+			entries, err := registry.Load()
+			if err != nil || len(entries) != 1 || !entries[0].Spec().SessionEvents || len(entries[0].Spec().RemoteGrants) != 1 {
+				t.Fatal("restart lost grants", err)
+			}
+			clone := CloneEntries(entries)
+			clone[0].RemoteGrants[0] = "keyboard-inject"
+			if entries[0].RemoteGrants[0] != "output-observe" {
+				t.Fatal("shared grant slice")
+			}
+		})
+	}
+}

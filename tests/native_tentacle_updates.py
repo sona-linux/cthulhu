@@ -11,10 +11,11 @@ def update_snapshot():
             "ID": "probe", "LocalID": "echo", "Name": "Update probe",
             "Repository": repositoryUrl, "RepositoryID": "example.source",
             "Version": "1.0", "Enabled": True, "Presentation": True,
+            "SessionEvents": True, "RemoteGrants": ["remote-present"],
         }, "State": "active"}],
         "Repositories": [{"URL": repositoryUrl, "ID": "example.source", "Name": "Example",
                           "Tentacles": [{"ID": "echo", "Name": "Update probe", "Version": "1.1",
-                                         "Capabilities": ["presentation", "interaction"]}]}],
+                                         "Capabilities": ["presentation", "interaction", "output-observe", "keyboard-inject"]}]}],
         "Updates": [{"ID": "probe", "LocalID": "echo", "Name": "Update probe",
                      "InstalledVersion": "1.0", "AvailableVersion": "1.1",
                      "RepositoryURL": repositoryUrl, "RepositoryID": "example.source"}],
@@ -51,8 +52,10 @@ def check_page(pyatspi, process, window, named, walk, focus, key, request, send,
     dialog = wait_for(confirmation, "keyboard activation did not open confirmation")
     message = " ".join(node.name for node in walk(dialog))
     assert "version 1.0 to version 1.1" in message, message
-    assert "Current capabilities: presentation." in message, message
-    assert "Repository declares: presentation, interaction." in message, message
+    assert "Current capabilities: presentation, remote-present." in message, message
+    assert "Repository declares: presentation, interaction, output-observe, keyboard-inject." in message, message
+    assert "accept keyboard input from the remote controller" in message, message
+    assert "Each session requires local approval" in message, message
     cancel = next(node for node in walk(dialog) if node.name == "Cancel")
     focus(cancel)
     key("space")
