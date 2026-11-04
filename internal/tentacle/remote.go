@@ -134,8 +134,8 @@ func (session *Session) RevokeRemoteEpoch(epoch uint64) {
 func (session *Session) RemoteContext(lease tentaclewire.RemoteLease, grant string) (context.Context, error) {
 	session.mutex.Lock()
 	defer session.mutex.Unlock()
-	access := session.remote
-	if session.state != Active || access == nil || access.lease == "" || access.lease != lease.Lease || access.epoch != lease.Epoch || !time.Now().Before(access.deadline) || access.ctx.Err() != nil || !slices.Contains(access.grants, grant) {
+	access := session.remote_access_locked(lease, grant)
+	if access == nil {
 		return nil, ErrPermission
 	}
 	return access.ctx, nil
@@ -160,6 +160,16 @@ func (session *Session) revoke_remote_locked(reason string, notify bool) {
 	}
 	session.remote = nil
 	access.cancel()
+	if session.remoteSpeech != nil {
+	drain:
+		for {
+			select {
+			case <-session.remoteSpeech:
+			default:
+				break drain
+			}
+		}
+	}
 	if access.stopPolicy != nil {
 		access.stopPolicy()
 	}
@@ -235,6 +245,8 @@ func (session *Session) remote_call_locked(method string, params json.RawMessage
 	denied := &RPCError{Code: -32001, Message: "Session permission denied"}
 	invalid := &RPCError{Code: -32602, Message: "Invalid session parameters"}
 	switch method {
+	case "remote.present":
+		return session.remote_present_locked(params)
 	case "remote.open":
 		var request tentaclewire.RemoteOpen
 		if decode_strict(params, &request) != nil || len(request.Action) != 32 || request.Epoch == 0 || !tentaclewire.ValidRoleGrants(request.Role, request.Grants) {

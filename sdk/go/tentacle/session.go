@@ -21,6 +21,13 @@ type SessionEvent = tentaclewire.SessionEvent
 type RemoteOpen = tentaclewire.RemoteOpen
 type RemoteLease = tentaclewire.RemoteLease
 type RemoteOperation = tentaclewire.RemoteOperation
+type RemoteSpeechPart = tentaclewire.RemoteSpeechPart
+type RemoteSpeech = tentaclewire.RemoteSpeech
+type RemotePresentation = tentaclewire.RemotePresentation
+
+const MaxRemoteSpeechBytes = tentaclewire.MaxRemoteSpeechBytes
+
+func ValidRemoteSpeech(speech RemoteSpeech) bool { return tentaclewire.ValidRemoteSpeech(speech) }
 
 type SessionError struct {
 	Code    int    `json:"code"`
