@@ -1,9 +1,10 @@
 # Reader-owned Remote authorization
 
 Implementation increment: 2026-11-03. The reader now has a core consent path,
-device-aware sensitive forms, and lock/handoff cancellation. There is still no
-registered Remote connection command or reader desktop service. This is not a
-usable Remote release, and physical-keyboard approval remains unverified.
+device-aware sensitive forms, and lock/handoff cancellation. A subsequent
+2026-11-04 increment registers the external source-built Remote connection
+command and typed consent interactions. There is still no reader desktop service.
+This is not a usable Remote release, and physical-keyboard approval remains unverified.
 Base revisions: reader `testing` at `573d15d`, Tentacles `master` at `63e84e9`;
 both still matched their maintained remote tips when checked for this increment.
 
@@ -39,8 +40,13 @@ to issue a new action. The old unrestricted `AuthorizeRemote` hook is rejected
 by policy-bound managers; plain development hosts retain it for protocol tests.
 
 No child RPC, install grant, certificate review, saved key, relay event or
-injected shortcut is itself consent. Connection command registration and joining
-the external workflow to this core procedure remain the next integration work.
+injected shortcut is itself consent. A typed `Interaction.remote` can now request
+this core procedure for the exact requesting process session while retaining its
+already-held interaction slot. Next receives the matching `Submission.remote`
+only after explicit core approval; the external source command also matches the
+SDK event stream before opening its connection controls. Interaction completion
+revokes only its approved epoch, and bounded child cancellation cleans up pending
+inspection before a lease exists. See [the public interaction contract](tentacle-sessions.md#reader-owned-consent-interactions).
 
 ## Sensitive form input
 
@@ -118,14 +124,15 @@ repository's `make check` passed. The complete host race suite took about 124
 seconds. libXi is now an explicit build/package dependency; no package was
 installed, published or reloaded.
 
-Before exposing the connection command, verify actual local keyboard navigation,
+The source command is now exposed for disposable-session acceptance. Verify actual local keyboard navigation,
 approval, cancellation and modifier handling through this capture path on Xorg.
 Then exercise certificate review and Remember key with physical input. During
 lock and XTerm handoff, verify immediate disconnect, no revival on return, and
 no stale trust/approval after a failed update. Recheck ordinary entries, secret
 masking/paste, learn mode, remapped commands and application key delivery.
-Those manual checks need an exposed connection workflow first; there is still
-no Remote desktop session to launch from this increment.
+The [source-command procedure](../../cthulhu-tentacles/remote/command.md) supplies
+the development launch list and focused physical-input checks. There is still
+no Remote desktop session to launch.
 
 The current lock integration follows the reader's existing I38lock secure mode.
 Other lockers/session switches are not established by this work. Positive

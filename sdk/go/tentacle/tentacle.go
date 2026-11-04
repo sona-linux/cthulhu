@@ -34,6 +34,7 @@ type Extensions = tentaclewire.Extensions
 type PreferencePage = tentaclewire.PreferencePage
 type QuickSetting = tentaclewire.QuickSetting
 type ReaderRequest = tentaclewire.ReaderRequest
+type RemoteRequest = tentaclewire.RemoteRequest
 type ReaderState = tentaclewire.ReaderState
 type ExtensionEvent = tentaclewire.ExtensionEvent
 type SpeechConfiguration = tentaclewire.SpeechConfiguration
