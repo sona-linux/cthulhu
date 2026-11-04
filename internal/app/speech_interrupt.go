@@ -75,6 +75,7 @@ func (worker *speechWorker) interruptLocked() {
 	worker.pending = nil
 	worker.generation++
 	worker.interrupting = true
+	worker.observe_cancel_locked()
 
 	select {
 	case worker.interrupt <- struct{}{}:

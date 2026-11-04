@@ -30,6 +30,7 @@ import (
 	"git.stormux.org/storm/cthulhu/internal/config"
 	"git.stormux.org/storm/cthulhu/internal/input"
 	"git.stormux.org/storm/cthulhu/internal/sound"
+	"git.stormux.org/storm/cthulhu/internal/tentacle"
 )
 
 // speechQueueCapacity bounds work retained while the speech backend is slow.
@@ -38,6 +39,9 @@ import (
 const speechQueueCapacity = 64
 
 type speechRequest struct {
+	origin      speechOrigin
+	observation *tentacle.RemoteSpeechOutput // Captured at admission, never refreshed during delivery.
+
 	presentationGeneration *uint64 // Checked under the speech owner mutex.
 	presentationRevision   *uint64
 
@@ -86,6 +90,7 @@ type readAllPart struct {
 // have separate goroutines and joins; activeDone and generation form their
 // barrier so cancellation cannot overtake newly accepted output.
 type speechWorker struct {
+	remoteOutput   func() *tentacle.RemoteSpeechOutput // Owned under mutex; no runtime/output locks in callback.
 	logger         *slog.Logger
 	speaker        Speaker
 	history        *speechHistory
@@ -196,6 +201,10 @@ func (worker *speechWorker) Enqueue(request speechRequest) {
 		worker.mutex.Unlock()
 		completeSpeechRequest(request, errors.New("speech worker is not running"))
 		return
+	}
+	request.observation = nil
+	if worker.remoteOutput != nil && exportable_speech(request) && !worker.secure {
+		request.observation = worker.remoteOutput()
 	}
 	request.Append = true
 	// A Tentacle ticket gates admission, not the lifetime of accepted speech.

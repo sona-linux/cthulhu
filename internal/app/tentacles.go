@@ -426,6 +426,9 @@ func (runtime *tentacleRuntime) makeManager() (*tentacle.Manager, error) {
 	if err == nil && runtime.remotePolicy != nil {
 		err = manager.UseRemotePolicy(runtime.remotePolicy)
 	}
+	if err == nil && runtime.output != nil && runtime.output.speech != nil {
+		runtime.output.speech.observe_remote_output(manager)
+	}
 	return manager, err
 }
 

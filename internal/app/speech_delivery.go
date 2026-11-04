@@ -22,6 +22,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"strings"
 	"unicode/utf8"
 )
 
@@ -137,6 +138,7 @@ func (worker *speechWorker) deliver(ctx context.Context, request speechRequest) 
 		return reader.SpeakAndWait(ctx, text, nil)
 	}
 	speak := worker.speaker.Speak
+	characters := false
 	kind := request.VoiceType
 	if kind == "" {
 		switch request.Role {
@@ -156,6 +158,7 @@ func (worker *speechWorker) deliver(ctx context.Context, request speechRequest) 
 			SpeakCharacter(context.Context, string) error
 		}); ok {
 			speak = character.SpeakCharacter
+			characters = true
 		}
 	}
 	if request.CustomEcho && request.Character {
@@ -163,6 +166,7 @@ func (worker *speechWorker) deliver(ctx context.Context, request speechRequest) 
 			SpeakEchoCharacter(context.Context, string) error
 		}); ok {
 			speak = echo.SpeakEchoCharacter
+			characters = true
 		}
 	} else if request.CustomEcho {
 		if echo, ok := worker.speaker.(interface {
@@ -188,6 +192,7 @@ func (worker *speechWorker) deliver(ctx context.Context, request speechRequest) 
 			speak = func(ctx context.Context, text string) error {
 				return voiced.SpeakVoiceAndWait(ctx, text, kind, nil)
 			}
+			characters = false // This path submits resolved text, not a CHAR command.
 		}
 	}
 	chunks := request.Chunks
@@ -223,6 +228,7 @@ func (worker *speechWorker) deliver(ctx context.Context, request speechRequest) 
 		part := request
 		part.Append = request.Append || index > 0
 		worker.record_delivery(ctx, part, text)
+		worker.observe_speech(ctx, part, text, characters && utf8.RuneCountInString(text) == 1 && !strings.ContainsAny(text, "\r\n\x00"))
 		if err := speak(ctx, text); err != nil {
 			return fmt.Errorf("speak: %w", err)
 		}

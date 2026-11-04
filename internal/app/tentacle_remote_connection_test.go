@@ -240,6 +240,7 @@ func TestRemoteConnectionCommandPrivateRelay(t *testing.T) {
 			}
 			defer listener.Close()
 			probed, joined, closed := make(chan struct{}), make(chan struct{}), make(chan struct{})
+			relayOutput := make(chan []byte, 64)
 			go func() {
 				probe, err := listener.Accept()
 				if err != nil {
@@ -289,12 +290,33 @@ func TestRemoteConnectionCommandPrivateRelay(t *testing.T) {
 					}})
 				}
 				close(joined)
-				io.Copy(io.Discard, reader)
+				for {
+					frame, err := reader.ReadBytes('\n')
+					if err != nil {
+						break
+					}
+					relayOutput <- frame
+				}
 				close(closed)
 			}()
 			runtime, forms, _ := remote_command_fixture(t)
-			// Only this fixture supplies a reader owner. Production remains
-			// disabled until output arbitration/security policy is implemented.
+			if role == "controlled" {
+				worker := runtime.output.speech
+				worker.speaker = &fakeSpeaker{spoken: make(chan string, 16)}
+				worker.textTransform = func(text string) string { return strings.ReplaceAll(text, "colour", "color") }
+				if err := worker.Start(t.Context()); err != nil {
+					t.Fatal(err)
+				}
+				t.Cleanup(func() {
+					ctx, cancel := context.WithTimeout(context.Background(), time.Second)
+					defer cancel()
+					if err := worker.Stop(ctx); err != nil {
+						t.Error(err)
+					}
+				})
+			}
+			// Incoming speech still needs a test owner; production observation
+			// is attached through makeManager on the controlled side.
 			var deliveries <-chan tentacle.RemoteSpeechDelivery
 			if role == "controller" {
 				runtime.mutex.Lock()
@@ -367,6 +389,71 @@ func TestRemoteConnectionCommandPrivateRelay(t *testing.T) {
 				default:
 				}
 				delivery.Release()
+			} else {
+				// Joining at the relay is earlier than the Tentacle admitting the
+				// peer. Poll status before testing actual output rather than
+				// depending on a scheduling delay or replaying pre-peer output.
+				deadline := time.Now().Add(5 * time.Second)
+				for {
+					encoded, _ := json.Marshal(status.form)
+					if strings.Contains(string(encoded), "One opposite-role peer has joined") {
+						break
+					}
+					if time.Now().After(deadline) {
+						t.Fatal("peer did not become ready")
+					}
+					status.reply <- internalUIResult{Activated: "refresh"}
+					status = next_remote_form(t, forms)
+				}
+				worker := runtime.output.speech
+				for _, request := range []speechRequest{
+					{Text: "private form", Cause: "internal-ui"},
+					{Text: "password", Role: "password text", origin: speechOriginLocal},
+					{Text: "local status", origin: speechOriginStatus},
+					{Text: "colour " + remoteText, origin: speechOriginLocal},
+				} {
+					if err := worker.EnqueueAndWait(t.Context(), request); err != nil {
+						t.Fatal(err)
+					}
+				}
+				worker.InterruptForUser()
+				var received strings.Builder
+				ends, frames := 0, 0
+			readOutput:
+				for {
+					select {
+					case frame := <-relayOutput:
+						var message struct {
+							Type     string            `json:"type"`
+							Sequence []json.RawMessage `json:"sequence"`
+						}
+						if err := json.Unmarshal(frame, &message); err != nil {
+							t.Fatal(err)
+						}
+						if message.Type == "cancel" {
+							break readOutput
+						}
+						if message.Type != "speak" {
+							t.Fatal("unexpected observed relay message", message.Type)
+						}
+						frames++
+						for _, raw := range message.Sequence {
+							var text string
+							if json.Unmarshal(raw, &text) == nil {
+								received.WriteString(text)
+							} else if strings.Contains(string(raw), "EndUtteranceCommand") {
+								ends++
+							} else {
+								t.Fatal("unexpected observed speech command", string(raw))
+							}
+						}
+					case <-time.After(5 * time.Second):
+						t.Fatal("reader output did not reach the relay in order")
+					}
+				}
+				if received.String() != "color "+remoteText || frames < 2 || ends != 1 {
+					t.Fatal("observation leaked private text or lost resolved output/boundaries")
+				}
 			}
 			status.reply <- internalUIResult{Activated: "cancel"}
 			select {
