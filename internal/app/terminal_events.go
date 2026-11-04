@@ -7,7 +7,6 @@ package app
 
 import (
 	"strings"
-	"unicode/utf8"
 
 	"git.stormux.org/storm/cthulhu/internal/atspi"
 	"git.stormux.org/storm/cthulhu/internal/input"
@@ -56,13 +55,11 @@ func is_latest_wins_terminal_repaint(event atspi.Event, intent input.Intent, rep
 	return true
 }
 
-// is_trivial_terminal_repaint identifies a held repaint whose payload is
-// only the few cells that changed in a ticking status (timer digits such
-// as "40"). Uttered alone it has no context; a fuller repaint of the same
-// region replaces it before the flush if one follows.
+// Blank repaints carry no speech. Short nonblank updates can still be
+// meaningful ("OK", a count, or one Unicode character) and must survive.
 func is_trivial_terminal_repaint(event atspi.Event) bool {
 	return event.Type == atspi.TextInsertedEvent && event.Source.Role == "terminal" &&
-		utf8.RuneCountInString(strings.TrimSpace(event.Payload)) <= 2
+		strings.TrimSpace(event.Payload) == ""
 }
 
 // terminalReplacementOverlap reports whether an insertion rewrites any of
@@ -71,7 +68,21 @@ func is_trivial_terminal_repaint(event atspi.Event) bool {
 // replacement insertion moves the insertion's offset, and a repainted
 // region is routinely rewritten at a neighboring offset.
 func terminalReplacementOverlap(deletion, insertion atspi.Event) bool {
+	if deletion.Source.Role != "terminal" || insertion.Source.Role != "terminal" ||
+		deletion.Source.Path == "" || deletion.Source.ID() != insertion.Source.ID() {
+		return false
+	}
 	deletionEnd := deletion.Detail1 + max(deletion.TextChangeLength, 1)
 	insertionEnd := insertion.Detail1 + max(insertion.TextChangeLength, 1)
 	return insertion.Detail1 < deletionEnd && deletion.Detail1 < insertionEnd
+}
+
+// Preserve the first deadline so a continuously redrawn status still speaks
+// its latest value. The event loop owns both the event and the timer.
+func (pending *pendingPresentation) coalesce_terminal_repaint(event atspi.Event) {
+	if pending.event.Type == "" {
+		pending.schedule(event, input.NoIntent, terminalRepaintDebounce)
+		return
+	}
+	pending.event = event
 }

@@ -10,6 +10,7 @@ import (
 	"log/slog"
 	"path/filepath"
 	"testing"
+	"time"
 
 	"git.stormux.org/storm/cthulhu/internal/atspi"
 	"git.stormux.org/storm/cthulhu/internal/config"
@@ -744,5 +745,47 @@ func TestWineReviewTitlesUseNativeApplicationPreferences(t *testing.T) {
 	titles.flush()
 	if len(queue.requests) != 1 {
 		t.Fatal("Wine title ignored its application preference")
+	}
+}
+
+func TestTitleRepeatHistoryIsScopedToWindow(t *testing.T) {
+	titles, queue, changed := titleControllerFixture(t)
+	changed.Source.Name = "Build finished"
+	titles.accessible(changed)
+	titles.flush()
+	other := ownerEvent(atspi.WindowActivatedEvent, ":1.51", "/window", "/window")
+	other.Source.Name, other.Source.Role = "Original", "frame"
+	titles.state.owner.activate(other)
+	titles.activated(other)
+	other.Type, other.Source.Name = atspi.AccessibleNameEvent, "Build finished"
+	titles.accessible(other)
+	titles.flush()
+	if len(queue.requests) != 2 {
+		t.Fatalf("another window's title was suppressed: %+v", queue.requests)
+	}
+}
+
+func TestTitleRepeatHistoryRefreshesAndExpires(t *testing.T) {
+	titles, _, changed := titleControllerFixture(t)
+	pending := pendingWindowTitle{window: changed.Source.ID(), text: "⠋ Terminal"}
+	start := time.Now()
+	if titles.repeatedWithinWindow(pending, start) {
+		t.Fatal("first title suppressed")
+	}
+	pending.text = "⠙ Terminal"
+	if !titles.repeatedWithinWindow(pending, start.Add(2*time.Second)) ||
+		!titles.repeatedWithinWindow(pending, start.Add(4*time.Second)) {
+		t.Fatal("active animation history expired")
+	}
+	if titles.repeatedWithinWindow(pending, start.Add(8*time.Second)) {
+		t.Fatal("inactive animation history did not expire")
+	}
+	pending.native = xorg.WindowTitle{Window: 10, TitleWindow: 11}
+	if titles.repeatedWithinWindow(pending, start.Add(8*time.Second)) {
+		t.Fatal("native window inherited AT-SPI-only history")
+	}
+	pending.native.TitleWindow = 12
+	if titles.repeatedWithinWindow(pending, start.Add(8*time.Second)) {
+		t.Fatal("another native child inherited title history")
 	}
 }

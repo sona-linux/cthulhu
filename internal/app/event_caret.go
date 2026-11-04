@@ -29,6 +29,7 @@ func (handler *accessibilityEventHandler) handleCaret(event atspi.Event, activit
 		// delete input keeps a background terminal's own output churn
 		// from claiming review focus.
 		if objectReview != nil && event.Source.Role == "terminal" && event.Source.Focused &&
+			(!state.focusedID.Valid() || state.focusedID == event.Source.ID()) &&
 			(intent == input.TypingIntent || intent == input.DeleteIntent) {
 			objectReview.SyncFocus(event.Source.ID())
 			if !state.focusedID.Valid() {
