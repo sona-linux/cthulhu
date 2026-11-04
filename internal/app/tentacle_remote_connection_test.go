@@ -1,0 +1,317 @@
+// Copyright (c) 2026 Storm Dragon
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+package app
+
+import (
+	"bufio"
+	"context"
+	"crypto/ecdsa"
+	"crypto/elliptic"
+	"crypto/rand"
+	"crypto/tls"
+	"crypto/x509"
+	"encoding/json"
+	"io"
+	"log/slog"
+	"math/big"
+	"net"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+
+	"git.stormux.org/storm/cthulhu/internal/input"
+	"git.stormux.org/storm/cthulhu/internal/interaction"
+	"git.stormux.org/storm/cthulhu/internal/tentacle"
+)
+
+// This uses the source-built external executable and real host/SDK IPC. Only
+// OpenLocal submissions are synthetic; it cannot prove physical-source input.
+func remote_command_fixture(t *testing.T) (*tentacleRuntime, *consentTestForms, input.Command) {
+	t.Helper()
+	program := os.Getenv("CTHULHU_REMOTE_BINARY")
+	if program == "" {
+		t.Skip("requires the separately built Remote executable")
+	}
+	directory := t.TempDir()
+	spec := tentacle.Spec{ID: "remote", Program: []string{program, "--data-dir", filepath.Join(directory, "state")}, Presentation: true, Interaction: true, SessionEvents: true, RemoteGrants: []string{"output-observe", "remote-present"}}
+	data, _ := json.Marshal([]tentacle.Spec{spec})
+	launchPath := filepath.Join(directory, "launch.json")
+	if err := os.WriteFile(launchPath, data, 0600); err != nil {
+		t.Fatal(err)
+	}
+	bindings := &tentacleBindingRecorder{}
+	runtime := newTentacleRuntime(slog.New(slog.DiscardHandler), bindings, launchPath, "")
+	runtime.output = tentacleOutputFixture(t)
+	runtime.remotePolicy = tentacle.NewRemotePolicy()
+	runtime.output.gate.remotePolicy = runtime.remotePolicy
+	runtime.newManager = func() (*tentacle.Manager, error) { return tentacle.NewManager(tentacle.DefaultLimits(), nil) }
+	forms := &consentTestForms{requests: make(chan consentFormRequest, 1)}
+	runtime.forms = forms
+	ctx, cancel := context.WithCancel(t.Context())
+	t.Cleanup(func() {
+		cancel()
+		stopCtx, stopCancel := context.WithTimeout(context.Background(), 5*time.Second)
+		defer stopCancel()
+		if err := runtime.Stop(stopCtx); err != nil {
+			t.Error(err)
+		}
+	})
+	if err := runtime.Start(ctx); err != nil {
+		t.Fatal(err)
+	}
+	var command input.Command
+	waitTentacle(t, func() bool {
+		runtime.mutex.Lock()
+		defer runtime.mutex.Unlock()
+		for id, registered := range runtime.commands {
+			if registered.id == "remote" {
+				command = id
+				return true
+			}
+		}
+		return false
+	})
+	runtime.Invoke(ctx, command)
+	return runtime, forms, command
+}
+
+func next_remote_form(t *testing.T, forms *consentTestForms) consentFormRequest {
+	t.Helper()
+	select {
+	case request := <-forms.requests:
+		if request.ctx.Err() != nil {
+			t.Fatal("form already cancelled")
+		}
+		if _, err := interaction.NewSession(request.form); err != nil {
+			t.Fatal("invalid form", err)
+		}
+		return request
+	case <-time.After(5 * time.Second):
+		t.Fatal("Remote did not present its next local form")
+		return consentFormRequest{}
+	}
+}
+
+func select_remote_relay(t *testing.T, forms *consentTestForms, address, role string) consentFormRequest {
+	t.Helper()
+	selection := next_remote_form(t, forms)
+	if !strings.Contains(selection.form.Title, "Remote relay and role") || selection.form.Elements[0].ID != "cancel" {
+		t.Fatal("missing safe endpoint/role selection")
+	}
+	// Required entry validation applies to every button in native forms. An
+	// empty relay must not prevent the initially focused Cancel from working.
+	selectionSession, _ := interaction.NewSession(selection.form)
+	if effect := selectionSession.Handle(interaction.Event{Key: interaction.Enter}); effect.Activated != "cancel" {
+		t.Fatal("empty relay entries blocked the Cancel button")
+	}
+	host, port, err := net.SplitHostPort(address)
+	if err != nil {
+		t.Fatal(err)
+	}
+	selection.reply <- internalUIResult{Activated: "review-access", Values: map[string]interaction.Value{"host": {Text: host}, "port": {Text: port}, "role": {Selected: role}}}
+	consent := next_remote_form(t, forms)
+	if !strings.Contains(consent.form.Title, "Remote access for remote") || consent.form.Elements[0].ID != "cancel" {
+		t.Fatal("connection skipped reader-owned consent")
+	}
+	for _, element := range consent.form.Elements {
+		if element.Checked {
+			t.Fatal("permission preselected")
+		}
+	}
+	return consent
+}
+
+func approve_remote_form(t *testing.T, forms *consentTestForms, consent consentFormRequest, role string) consentFormRequest {
+	t.Helper()
+	grant := "remote-present"
+	if role == "controlled" {
+		grant = "output-observe"
+	}
+	consent.reply <- internalUIResult{Activated: "approve", Values: map[string]interaction.Value{grant: {Checked: true}}}
+	credentials := next_remote_form(t, forms)
+	if credentials.form.Title != "Connect Remote relay" {
+		t.Fatal("approval did not reach connection controls", credentials.form.Title)
+	}
+	for _, element := range credentials.form.Elements {
+		if element.ID == "channel-key" && (!element.Secret || element.Text != "") {
+			t.Fatal("unmasked or prefilled channel key")
+		}
+	}
+	return credentials
+}
+
+func TestRemoteConnectionCommandConsentDenialAndPolicyCancellation(t *testing.T) {
+	for _, mode := range []string{"deny", "empty", "lock", "handoff"} {
+		t.Run(mode, func(t *testing.T) {
+			runtime, forms, command := remote_command_fixture(t)
+			consent := select_remote_relay(t, forms, "127.0.0.1:6837", "controller")
+			switch mode {
+			case "deny":
+				consent.reply <- internalUIResult{Cancelled: true}
+			case "empty":
+				consent.reply <- internalUIResult{Activated: "approve"}
+			case "lock", "handoff":
+				runtime.remotePolicy.SetAvailable(false)
+				runtime.remotePolicy.SetAvailable(true)
+			}
+			waitTentacle(t, func() bool { return len(runtime.resultSlots) == 0 })
+			select {
+			case form := <-forms.requests:
+				t.Fatal("denied consent opened connection controls", form.form.Title)
+			default:
+			}
+			// The command must recover after a denied/cancelled review, without
+			// keeping an awaiting flag or reviving the previous approval.
+			runtime.Invoke(t.Context(), command)
+			form := next_remote_form(t, forms)
+			if !strings.Contains(form.form.Title, "Remote relay and role") {
+				t.Fatal("stale setup survived cancellation")
+			}
+			form.reply <- internalUIResult{Cancelled: true}
+			waitTentacle(t, func() bool { return len(runtime.resultSlots) == 0 })
+		})
+	}
+}
+
+func TestRemoteConnectionCommandCancelsInspectionOnHandoff(t *testing.T) {
+	listener, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer listener.Close()
+	accepted := make(chan struct{})
+	closed := make(chan struct{})
+	go func() {
+		connection, err := listener.Accept()
+		if err != nil {
+			return
+		}
+		defer connection.Close()
+		connection.SetDeadline(time.Now().Add(5 * time.Second))
+		close(accepted)
+		io.Copy(io.Discard, connection)
+		close(closed)
+	}()
+	runtime, forms, _ := remote_command_fixture(t)
+	consent := select_remote_relay(t, forms, listener.Addr().String(), "controller")
+	credentials := approve_remote_form(t, forms, consent, "controller")
+	credentials.reply <- internalUIResult{Activated: "inspect-certificate"}
+	inspection := next_remote_form(t, forms)
+	select {
+	case <-accepted:
+	case <-time.After(5 * time.Second):
+		t.Fatal("inspection did not open its socket")
+	}
+	runtime.remotePolicy.SetAvailable(false)
+	runtime.remotePolicy.SetAvailable(true)
+	select {
+	case <-inspection.ctx.Done():
+	case <-time.After(time.Second):
+		t.Fatal("handoff retained the inspection form")
+	}
+	select {
+	case <-closed:
+	case <-time.After(time.Second):
+		t.Fatal("handoff retained a pre-lease inspection socket")
+	}
+	waitTentacle(t, func() bool { return len(runtime.resultSlots) == 0 })
+}
+
+func TestRemoteConnectionCommandPrivateRelay(t *testing.T) {
+	for _, role := range []string{"controller", "controlled"} {
+		t.Run(role, func(t *testing.T) {
+			key, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+			if err != nil {
+				t.Fatal(err)
+			}
+			template := &x509.Certificate{SerialNumber: big.NewInt(1), NotBefore: time.Now().Add(-time.Hour), NotAfter: time.Now().Add(time.Hour), KeyUsage: x509.KeyUsageDigitalSignature, ExtKeyUsage: []x509.ExtKeyUsage{x509.ExtKeyUsageServerAuth}}
+			der, err := x509.CreateCertificate(rand.Reader, template, template, &key.PublicKey, key)
+			if err != nil {
+				t.Fatal(err)
+			}
+			listener, err := tls.Listen("tcp", "127.0.0.1:0", &tls.Config{Certificates: []tls.Certificate{{Certificate: [][]byte{der}, PrivateKey: key}}, MinVersion: tls.VersionTLS12})
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer listener.Close()
+			probed, joined, closed := make(chan struct{}), make(chan struct{}), make(chan struct{})
+			go func() {
+				probe, err := listener.Accept()
+				if err != nil {
+					return
+				}
+				probe.SetDeadline(time.Now().Add(5 * time.Second))
+				data, _ := io.ReadAll(probe)
+				probe.Close()
+				if len(data) != 0 {
+					t.Error("certificate inspection sent application data")
+				}
+				close(probed)
+				connection, err := listener.Accept()
+				if err != nil {
+					return
+				}
+				defer connection.Close()
+				connection.SetDeadline(time.Now().Add(10 * time.Second))
+				reader := bufio.NewReader(connection)
+				if _, err := reader.ReadBytes('\n'); err != nil {
+					return
+				}
+				line, err := reader.ReadBytes('\n')
+				var join struct {
+					Type           string `json:"type"`
+					Channel        string `json:"channel"`
+					ConnectionType string `json:"connection_type"`
+				}
+				wantRole := "master"
+				if role == "controlled" {
+					wantRole = "slave"
+				}
+				if err != nil || json.Unmarshal(line, &join) != nil || join.Type != "join" || join.Channel != "synthetic-fixture" || join.ConnectionType != wantRole {
+					t.Error("invalid relay join or wrong selected role")
+					return
+				}
+				io.WriteString(connection, `{"type":"channel_joined","channel":"synthetic-fixture","clients":[]}`+"\n")
+				close(joined)
+				io.Copy(io.Discard, reader)
+				close(closed)
+			}()
+			runtime, forms, _ := remote_command_fixture(t)
+			consent := select_remote_relay(t, forms, listener.Addr().String(), role)
+			credentials := approve_remote_form(t, forms, consent, role)
+			credentials.reply <- internalUIResult{Activated: "inspect-certificate"}
+			inspection := next_remote_form(t, forms)
+			select {
+			case <-probed:
+			case <-time.After(5 * time.Second):
+				t.Fatal("certificate probe did not finish")
+			}
+			for inspection.form.Title != "Review Remote relay certificate" {
+				inspection.reply <- internalUIResult{Activated: "refresh"}
+				inspection = next_remote_form(t, forms)
+			}
+			inspection.reply <- internalUIResult{Activated: "trust-once"}
+			credentials = next_remote_form(t, forms)
+			credentials.reply <- internalUIResult{Activated: "connect", Values: map[string]interaction.Value{"channel-key": {Text: "synthetic-fixture"}}}
+			status := next_remote_form(t, forms)
+			select {
+			case <-joined:
+			case <-time.After(5 * time.Second):
+				t.Fatal("Remote did not join the private relay")
+			}
+			if status.form.Title != "Remote relay status" {
+				t.Fatal("missing connection status")
+			}
+			status.reply <- internalUIResult{Activated: "cancel"}
+			select {
+			case <-closed:
+			case <-time.After(5 * time.Second):
+				t.Fatal("Disconnect and close retained the relay")
+			}
+			waitTentacle(t, func() bool { return len(runtime.resultSlots) == 0 })
+		})
+	}
+}

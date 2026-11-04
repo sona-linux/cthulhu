@@ -9,8 +9,9 @@ This increment supplies negotiation, bounded bidirectional IPC, lifecycle events
 install grants, and an inert remote lease service. It does **not** supply desktop
 remote control. A later [reader authorization increment](tentacle-remote-authorization.md)
 adds the core consent procedure, sensitive XI2 forms and lock/handoff policy.
-Its connection command remains unregistered and physical-keyboard approval is
-unverified. There is no output observer, keyboard service, clipboard service,
+The external source-built Remote command now requests that consent through a
+typed interaction; physical-keyboard approval remains unverified. There is no
+output observer, keyboard service, clipboard service,
 or Braille session service. The unrestricted `Session.AuthorizeRemote` hook is
 limited to development managers; reader managers require a core approval ticket.
 Packaging Remote itself remains premature.
@@ -78,6 +79,44 @@ Use one event consumer, dispatch short bounded work, and keep network work off
 the receive loop. Go event consumers must handle channel closure; Python returns
 `None` on shutdown. Workers must stop when the serving context/session is
 cancelled. Events already taken from a queue do not prove a lease remains valid.
+
+## Reader-owned consent interactions
+
+An interactive protocol 1.1 command may return this request, using Go's public
+`RemoteRequest` alias or an ordinary Python interaction dictionary:
+
+```json
+{"remote":{"role":"controller","grants":["remote-present"]},"next":"remote-approved"}
+```
+
+It asks for a core-owned local consent dialog; it does not authorize anything.
+There is no target-session parameter. The host binds the exact requesting
+process session, checks its installed grants and reserves the existing
+interaction lifetime. The request requires a registered interactive continuation
+and cannot be combined with a form, reader request, source, clipboard effect,
+polling or Done. Unknown roles, duplicate/unknown grants and role-direction
+mismatches are rejected. A child cannot supply the core approval ticket.
+
+The reader's local-only consent form starts on Cancel with all requested grants
+unchecked. A nonempty explicit approval produces the ordinary SDK
+`remote.action` event and invokes Next with a `Submission.remote` containing the
+same event. Denial invokes Next with `cancelled: true` and a generic error, then
+ends the interaction. The continuation must match its reply against the actual
+SDK event stream before consuming approval; command arguments alone are not
+authority. The 30-second pending-action expiry still applies.
+
+The host reuses its already-held interaction slot, avoiding nested admission.
+Lock/handoff cancels the original policy lifetime. Finishing the interaction
+revokes its original approved epoch, including an unused action; stale cleanup
+cannot revoke replacement consent. On an unfinished exit the host also invokes
+the outstanding child continuation with cancellation and a separate bounded
+cleanup context, so pre-lease inspection does not depend on a revocation event.
+No form values accompany that cleanup. Session failure/disable still uses
+normal process supervision. Existing non-remote interactions keep their path.
+
+This addition requires the matching updated reader; protocol 1.1 by itself does
+not imply that an older reader accepts the new interaction field. Remote still
+has no release manifest advertising a minimum supported reader version.
 
 ## Framing, ownership and limits
 
@@ -179,7 +218,9 @@ The individual `native_tentacle_*.py` files are imported helpers, not standalone
 harnesses. Tests use a separately built binary selected by `CTHULHU_BINARY`,
 private Xvfb and private D-Bus; they do not replace the running reader.
 
-There is no Remote connection UI to test live yet. Physical keyboard recovery,
+The external source command now exposes connection UI for disposable-session
+acceptance; see [its procedure](../../cthulhu-tentacles/remote/command.md).
+Physical-source approval, physical keyboard recovery,
 audible speech, physical Braille, real NVDA/Orca sessions and installed Remote
 package behavior remain unverified. Human diff review and relevant live acceptance
 are still required before submission.
