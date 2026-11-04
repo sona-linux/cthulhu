@@ -32,6 +32,12 @@ type pendingWindowTitle struct {
 	inputSequence uint64
 }
 
+type windowTitleRepeatKey struct {
+	window                    atspi.ObjectID
+	nativeWindow, titleWindow uint64
+	text                      string
+}
+
 // windowTitleController is owned by the accessibility event loop. Discovery
 // stays in the native adapter; this controller owns coalescing, preferences,
 // and duplicate suppression across AT-SPI and X11.
@@ -46,6 +52,7 @@ type windowTitleController struct {
 	inputSource any
 	lastNative  atspi.ForegroundTitle
 	lastTitle   string
+	recent      map[windowTitleRepeatKey]time.Time
 	application string
 	pending     *pendingWindowTitle
 	timer       *time.Timer
@@ -55,6 +62,10 @@ type windowTitleController struct {
 const (
 	windowTitleChangeDelay       = 25 * time.Millisecond
 	windowTitleIntroductionDelay = 250 * time.Millisecond
+	// Animated titles (terminal TUI spinners) cycle through the same set
+	// of frames about once a second. A title already announced within
+	// this window is another cycle, not a new title.
+	windowTitleRepeatWindow = 3 * time.Second
 )
 
 func (titles *windowTitleController) clearPending() {
@@ -64,6 +75,10 @@ func (titles *windowTitleController) clearPending() {
 	titles.timer, titles.due, titles.pending = nil, nil, nil
 }
 
+// The animated-title repeat history (titles.recent) deliberately
+// survives reset and activation: it expires by time on its own, and a
+// workspace round-trip away from a window with an animated title must
+// not restart its announcement cycle on return.
 func (titles *windowTitleController) reset() {
 	titles.clearPending()
 	titles.lastTitle, titles.application = "", ""
@@ -140,6 +155,11 @@ func (titles *windowTitleController) accessible(event atspi.Event) bool {
 		titles.state.owner.changeTitle(event)
 		titles.clearPending()
 		titles.lastTitle = ""
+		// Keep the repeat history: animated title cycles include a
+		// blank frame every cycle (observed from terminal TUIs), and
+		// clearing here would restart the cycle announcement each
+		// second. A title restored after a genuine removal announces
+		// again once the repeat window expires.
 		return true
 	}
 	previousTitle := titles.state.owner.title
@@ -171,6 +191,16 @@ func (titles *windowTitleController) nativeChanged() {
 	accessibleActivation := titles.state.owner.activated && !wine.IsReviewID(titles.state.owner.window)
 	if switched {
 		titles.clearPending()
+		// Keep the repeat history: a native sampler can re-report the
+		// same client as a switch (new epoch or title-window id) on
+		// every title sample, and clearing here would defeat animated
+		// title suppression. History is scoped to the window identity,
+		// so another window can still announce the same title.
+		if titles.logger != nil {
+			titles.logger.Debug("native window title switch",
+				"epoch", latest.Epoch, "window", latest.Title.Window,
+				"title_window", latest.Title.TitleWindow)
+		}
 		// An AT-SPI activation may already have introduced this client.
 		titles.lastTitle = titles.state.owner.title
 		if wine.IsReviewID(titles.state.owner.window) {
@@ -198,6 +228,63 @@ func (titles *windowTitleController) nativeChanged() {
 	}
 	titles.queue(pendingWindowTitle{text: latest.Title.Title, previousText: previousTitle, epoch: latest.Epoch,
 		native: latest.Title, changed: changed})
+}
+
+// animatedWindowTitleKey reduces a title to the part that carries meaning
+// across animation frames. Only recognized, single-character spinner frames
+// are removed; symbols such as a check or cross can carry meaningful status.
+// Announcement suppression uses this only to detect cycles; the spoken text
+// remains the original title.
+func animatedWindowTitleKey(title string) string {
+	fields := strings.Fields(strings.ToLower(title))
+	if len(fields) > 1 {
+		frame := []rune(fields[0])
+		if len(frame) == 1 && (frame[0] >= 0x2800 && frame[0] <= 0x28ff || strings.ContainsRune("|/-\\", frame[0])) {
+			fields = fields[1:]
+		}
+	}
+	return strings.Join(fields, " ")
+}
+
+// repeatedWithinWindow reports whether this title was already announced in
+// the repeat window. A suppressed sighting refreshes its entry, so a
+// running animation stays suppressed instead of breaking through once per
+// window; it expires shortly after the animation stops.
+func (titles *windowTitleController) repeatedWithinWindow(pending pendingWindowTitle, at time.Time) bool {
+	key := windowTitleRepeatKey{window: pending.window, text: animatedWindowTitleKey(pending.text)}
+	if key.text == "" {
+		return false
+	}
+	// Correlate AT-SPI and native samples through the same native client
+	// when available. Do not include its epoch: returning to that client
+	// should retain its animation history.
+	native := pending.native
+	if native.Window == 0 && titles.source != nil {
+		latest := titles.source.ForegroundTitle()
+		if latest.Epoch == pending.epoch {
+			native = latest.Title
+		}
+	}
+	if native.Window != 0 {
+		key.window = atspi.ObjectID{}
+		key.nativeWindow, key.titleWindow = native.Window, native.TitleWindow
+	} else if !key.window.Valid() {
+		return false
+	}
+	if at.IsZero() {
+		at = time.Now()
+	}
+	for seen, when := range titles.recent {
+		if at.Sub(when) > windowTitleRepeatWindow {
+			delete(titles.recent, seen)
+		}
+	}
+	if titles.recent == nil {
+		titles.recent = make(map[windowTitleRepeatKey]time.Time)
+	}
+	_, repeated := titles.recent[key]
+	titles.recent[key] = at
+	return repeated
 }
 
 func equivalentWindowTitles(first, second string) bool {
@@ -325,6 +412,13 @@ func (titles *windowTitleController) flush() {
 		return
 	}
 	if pending.inputSequence != recentInput(titles.inputSource).TitleInterruptionSequence {
+		return
+	}
+	if pending.changed && titles.repeatedWithinWindow(*pending, time.Now()) {
+		if titles.logger != nil {
+			titles.logger.Debug("suppressed repeated window title",
+				"key", animatedWindowTitleKey(pending.text), "recent", len(titles.recent))
+		}
 		return
 	}
 	if titles.logger != nil {

@@ -26,6 +26,7 @@ import (
 
 	"git.stormux.org/storm/cthulhu/internal/atspi"
 	"git.stormux.org/storm/cthulhu/internal/input"
+	"git.stormux.org/storm/cthulhu/internal/review"
 )
 
 func TestProcessEventsSpeaksChangedCaretLines(t *testing.T) {
@@ -153,6 +154,45 @@ func TestReadOnlyComboCaretRequiresExactOwnedCombo(t *testing.T) {
 				t.Fatalf("caret skipped = %v, want %v", skipped, test.skip)
 			}
 		})
+	}
+}
+
+func TestTerminalCaretSeedsReviewFocusWithoutFocusEvent(t *testing.T) {
+	// A reader started while the terminal already has focus may never see
+	// a focus-gain event. Caret movement from the focused terminal is the
+	// evidence flat review needs to anchor to it.
+	worker, err := review.NewWorker(&documentLineCapturer{calls: make(chan documentLineCaptureCall, 1)}, time.Second)
+	if err != nil {
+		t.Fatal(err)
+	}
+	state := &eventLoopState{}
+	defer state.pending.clear()
+	handler := accessibilityEventHandler{state: state, logger: slog.New(slog.DiscardHandler), objectReview: worker, debounce: time.Hour}
+	terminal := atspi.Snapshot{BusName: ":1.9", Path: "/terminal", Role: "terminal", Focused: true}
+	// Output churn without user typing must not claim review focus.
+	handler.handleCaret(atspi.NewEvent(atspi.CaretEvent, terminal), input.Activity{}, input.NoIntent)
+	if got := worker.Focus(); got.Valid() {
+		t.Fatalf("review focus seeded without typing = %+v", got)
+	}
+	handler.handleCaret(atspi.NewEvent(atspi.CaretEvent, terminal), input.Activity{}, input.TypingIntent)
+	if got := worker.Focus(); got != terminal.ID() {
+		t.Fatalf("review focus = %+v, want terminal %+v", got, terminal.ID())
+	}
+	if state.focusedID != terminal.ID() || state.current.ID() != terminal.ID() {
+		t.Fatalf("focused state = %+v/%+v, want terminal", state.focusedID, state.current.ID())
+	}
+	// An unfocused terminal caret must not steal review focus.
+	other := atspi.Snapshot{BusName: ":1.9", Path: "/other-terminal", Role: "terminal"}
+	handler.handleCaret(atspi.NewEvent(atspi.CaretEvent, other), input.Activity{}, input.TypingIntent)
+	if got := worker.Focus(); got != terminal.ID() {
+		t.Fatalf("review focus after unfocused caret = %+v, want %+v", got, terminal.ID())
+	}
+	// Another widget in the same application can retain a stale focused
+	// bit. Its caret must not move review away from the known focus.
+	other.Focused = true
+	handler.handleCaret(atspi.NewEvent(atspi.CaretEvent, other), input.Activity{}, input.TypingIntent)
+	if got := worker.Focus(); got != state.focusedID {
+		t.Fatalf("stale focused bit split review and input ownership: %+v != %+v", got, state.focusedID)
 	}
 }
 

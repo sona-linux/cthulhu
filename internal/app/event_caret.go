@@ -21,6 +21,23 @@ func (handler *accessibilityEventHandler) handleCaret(event atspi.Event, activit
 	objectReview := handler.objectReview
 	debounce := handler.debounce
 	if event.Type == atspi.CaretEvent {
+		// A reader started while a terminal already has focus may never
+		// receive a focus-gain event for it. Caret movement caused by the
+		// user's own typing on the focused terminal is enough to anchor
+		// flat review; without this, review stays focusless until a
+		// workspace switch replays focus. Restricting this to typing and
+		// delete input keeps a background terminal's own output churn
+		// from claiming review focus.
+		if objectReview != nil && event.Source.Role == "terminal" && event.Source.Focused &&
+			(!state.focusedID.Valid() || state.focusedID == event.Source.ID()) &&
+			(intent == input.TypingIntent || intent == input.DeleteIntent) {
+			objectReview.SyncFocus(event.Source.ID())
+			if !state.focusedID.Valid() {
+				state.owner.follow(event)
+				state.focusedID = event.Source.ID()
+				state.current = event.Source
+			}
+		}
 		if event.Source.ReadOnlyCombo.Valid() && event.Source.ReadOnlyCombo == state.focusedID &&
 			state.current.ID() == state.focusedID && state.current.Role == "combo box" {
 			// The combo's name/value event presents this selection, even when
