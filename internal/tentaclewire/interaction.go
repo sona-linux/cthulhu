@@ -26,6 +26,9 @@ type Interaction struct {
 	Done      bool              `json:"done,omitempty"`
 	Reader    *ReaderRequest    `json:"reader,omitempty"`
 	Remote    *RemoteRequest    `json:"remote,omitempty"`
+	// RemoteBackground ends this interaction while retaining an already-open
+	// lease owned by this process session. It grants no new access or lifetime.
+	RemoteBackground *RemoteLease `json:"remote_background,omitempty"`
 }
 
 // RemoteRequest asks the reader to show its own local consent form. It never
@@ -80,7 +83,11 @@ func DecodeInteraction(data []byte) (Interaction, error) {
 	if value.Source != "" && value.Source != "focus" && value.Source != "clipboard" {
 		return value, ErrProtocol
 	}
-	if value.Remote != nil {
+	if value.RemoteBackground != nil {
+		if len(value.RemoteBackground.Lease) != 32 || value.RemoteBackground.Epoch == 0 || !value.Done || value.Next != "" || value.Poll != "" || value.Form != nil || value.Source != "" || value.Clipboard != nil || value.Reader != nil || value.Remote != nil || value.Uninterruptible {
+			return value, ErrProtocol
+		}
+	} else if value.Remote != nil {
 		if !ValidRoleGrants(value.Remote.Role, value.Remote.Grants) || value.Next == "" || value.Reader != nil || value.Form != nil || value.Source != "" || value.Poll != "" || value.Clipboard != nil || value.Done {
 			return value, ErrProtocol
 		}

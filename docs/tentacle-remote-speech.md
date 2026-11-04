@@ -117,11 +117,13 @@ speech-owner mutex as observed utterances. An older delivery generation cannot
 publish behind that cancel. Remote publication never performs pipe, relay or
 backend I/O in the input loop. Incoming cancellation ownership remains pending.
 
-The source command still holds a modal status form for its connection lifetime.
-That form captures local keys and suppresses ordinary application presentation;
-this increment does not detach it or provide an ordinary desktop workflow.
-Keep relay-testing warnings until that UI lifetime and incoming speech ownership
-are implemented and live acceptance is recorded.
+The source command now offers an explicit Return to desktop action after its
+reader lease opens. It closes status and releases local input capture while the
+original lease and heartbeat worker remain active. The Remote shortcut reopens
+status/Disconnect. Lock/handoff, expiry and process loss still revoke the lease.
+See [the terminal interaction contract](tentacle-sessions.md#reader-owned-consent-interactions).
+Incoming speech ownership and live acceptance remain pending; relay-testing
+warnings remain in place.
 
 ## Verification and remaining work
 
@@ -160,7 +162,8 @@ speech/Remote/Tentacle race checks, affected-package vet, a separate reader
 build, the existing speech regression harness and Tentacles `make check`.
 
 Next: add incoming speech ownership, delivery-time policy, local priority and
-remote-only cancellation, and detach connection status from desktop capture.
+remote-only cancellation. Explicit status detachment is implemented; physical
+input capture/release and ordinary reading while connected still need acceptance.
 Review remaining output producers before assigning exportable origins.
 Atomic IPC assembly is implemented; it does not establish backend
 priority/cancel behavior or audible delivery.

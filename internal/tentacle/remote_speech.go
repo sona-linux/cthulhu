@@ -47,8 +47,16 @@ func (session *Session) EnableRemoteSpeech() <-chan RemoteSpeechDelivery {
 }
 
 func (session *Session) remote_access_locked(lease tentaclewire.RemoteLease, grant string) *remoteAccess {
+	access := session.remote_lease_locked(lease)
+	if access == nil || !slices.Contains(access.grants, grant) {
+		return nil
+	}
+	return access
+}
+
+func (session *Session) remote_lease_locked(lease tentaclewire.RemoteLease) *remoteAccess {
 	access := session.remote
-	if session.state != Active || access == nil || access.lease == "" || access.lease != lease.Lease || access.epoch != lease.Epoch || !time.Now().Before(access.deadline) || access.ctx.Err() != nil || !slices.Contains(access.grants, grant) {
+	if session.state != Active || access == nil || access.lease == "" || access.lease != lease.Lease || access.epoch != lease.Epoch || !time.Now().Before(access.deadline) || access.ctx.Err() != nil {
 		return nil
 	}
 	return access

@@ -144,6 +144,19 @@ func (session *Session) RemoteContext(lease tentaclewire.RemoteLease, grant stri
 	return access.ctx, nil
 }
 
+// RemoteLeaseContext checks process ownership and lifetime, without authorizing
+// any desktop effect. Core uses it when returning from a connection form to the
+// desktop; effect owners must still use RemoteContext with their specific grant.
+func (session *Session) RemoteLeaseContext(lease tentaclewire.RemoteLease) (context.Context, error) {
+	session.mutex.Lock()
+	defer session.mutex.Unlock()
+	access := session.remote_lease_locked(lease)
+	if access == nil {
+		return nil, ErrPermission
+	}
+	return access.ctx, nil
+}
+
 func (session *Session) release_remote_owner() {
 	session.manager.remoteMutex.Lock()
 	if session.manager.remoteOwner == session {

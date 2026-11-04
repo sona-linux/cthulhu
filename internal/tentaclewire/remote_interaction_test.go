@@ -4,6 +4,7 @@ package tentaclewire
 
 import (
 	"encoding/json"
+	"strings"
 	"testing"
 )
 
@@ -29,6 +30,32 @@ func TestRemoteConsentInteractionValidation(t *testing.T) {
 		raw := `{"remote":{"role":"controller","grants":["remote-present"]},"next":"approved",` + field + `}`
 		if _, err := DecodeInteraction([]byte(raw)); err == nil {
 			t.Fatal("remote consent mixed with another effect", field)
+		}
+	}
+}
+
+func TestRemoteBackgroundInteractionValidation(t *testing.T) {
+	lease := RemoteLease{Lease: strings.Repeat("a", 32), Epoch: 1}
+	valid := Interaction{RemoteBackground: &lease, Done: true, Presentation: Presentation{Speech: "Connection controls closed"}}
+	data, _ := json.Marshal(valid)
+	if _, err := DecodeInteraction(data); err != nil {
+		t.Fatal(err)
+	}
+	for _, raw := range []string{
+		`{"remote_background":null,"done":true}`,
+		`{"remote_background":{"lease":"short","epoch":1},"done":true}`,
+		`{"remote_background":{"lease":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","epoch":0},"done":true}`,
+		`{"remote_background":{"lease":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","epoch":1,"session":"other"},"done":true}`,
+		`{"remote_background":{"lease":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","epoch":1}}`,
+	} {
+		if _, err := DecodeInteraction([]byte(raw)); err == nil {
+			t.Fatal("invalid background interaction accepted", raw)
+		}
+	}
+	for _, field := range []string{`"form":{"title":"Menu","elements":[]}`, `"next":"submit"`, `"poll":"poll"`, `"source":"focus"`, `"clipboard":"text"`, `"reader":{"snapshot":true}`, `"remote":{"role":"controller","grants":["remote-present"]}`, `"uninterruptible":true`} {
+		raw := `{"remote_background":{"lease":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","epoch":1},"done":true,"speech":"Closed",` + field + `}`
+		if _, err := DecodeInteraction([]byte(raw)); err == nil {
+			t.Fatal("background interaction mixed with another effect", field)
 		}
 	}
 }
