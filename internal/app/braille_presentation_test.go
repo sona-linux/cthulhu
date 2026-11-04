@@ -454,6 +454,26 @@ func TestBrailleFocusEmbeddedObjectLineUsesDisplayedText(t *testing.T) {
 	}
 }
 
+func TestBrailleHeadingNameCannotLeakEmbeddedObjects(t *testing.T) {
+	options := config.DefaultSettings().Braille
+	heading := atspi.NewSnapshot("/heading", "Before \ufffc after", "heading", "", "")
+	heading.HeadingLevel = 2
+	result := review.Result{DocumentPosition: review.DocumentPosition{Snapshot: heading}}
+	frame := brailleDocumentFrame(result, options)
+	if strings.ContainsRune(frame.Text, '\ufffc') || frame.Text != "Before  after h2" {
+		t.Fatalf("heading name fallback = %+v", frame)
+	}
+	// A label before a routable line must be cleaned before calculating
+	// cursor, indicator and routing offsets.
+	entry := atspi.NewSnapshot("/entry", "Label\ufffc", "entry", "", "猫")
+	entry.BusName, entry.TextCaretKnown = ":1.999", true
+	entry.BrailleLine, entry.BrailleCaret = "猫", 0
+	frame = brailleFocusFrameWithOptions(entry, options)
+	if frame.Text != "Label 猫 $l" || frame.Cursor != 6 || len(frame.Routes) != 1 || frame.Routes[0].Start != 6 {
+		t.Fatalf("cleaned label offsets = %+v", frame)
+	}
+}
+
 func TestBrowseBrailleAssembledLineDropsEmbeddedObjectPlaceholders(t *testing.T) {
 	heading := atspi.NewSnapshot("/heading", "Cool video title", "heading", "", "")
 	heading.BusName = ":1.999"

@@ -588,6 +588,11 @@ int next_command_key(CommandDevice *device, CommandKey *key) {
         key->timestamp=((XkbEvent *)&event)->indicators.time;
         return 2;
     }
+    if (device->localKeyboard) {
+        int local = next_local_key(device, &event);
+        if (local < 0) return 3;
+        if (!local) return 0;
+    }
     if (event.type!=KeyPress && event.type!=KeyRelease) return 0;
     // Events captured before suspension can still be queued in Xlib after
     // the grabs are released. Discard that old reader input; it must neither
@@ -654,6 +659,7 @@ int next_command_key(CommandDevice *device, CommandKey *key) {
     return 1;
 }
 void release_command_keyboard(CommandDevice *device) {
+    release_local_keyboard(device);
     XUngrabKeyboard(device->display,CurrentTime); XFlush(device->display); device->active=0;
 }
 int replay_command_keys(CommandDevice *device, CommandKey *keys, int count) {

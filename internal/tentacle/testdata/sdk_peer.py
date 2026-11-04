@@ -38,4 +38,15 @@ if pathlib.Path(sys.argv[1]).name == "presentation":
     commands.append(Command("present", "Present", "",
         lambda cancelled, arguments: present(speech="Hello, é猫😀é", braille="Display é猫😀é", uninterruptible=True),
         presentation=True))
+if pathlib.Path(sys.argv[1]).name == "secret":
+    commands.extend([
+        Command("secret", "Secret", "", lambda cancelled, arguments: {
+            "form": {"title": "Connection", "elements": [
+                {"id": "key", "label": "Channel key", "kind": 2,
+                 "secret": True, "required": True}]}, "next": "submit"},
+            presentation=True, interaction=True),
+        Command("submit", "Submit", "", lambda cancelled, arguments:
+            arguments["values"]["key"]["text"] == "fixture猫",
+            presentation=True, interaction=True),
+    ])
 serve(commands)

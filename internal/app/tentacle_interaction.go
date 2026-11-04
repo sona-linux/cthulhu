@@ -32,8 +32,15 @@ func (runtime *tentacleRuntime) interact(ctx context.Context, command tentacleCo
 		return
 	}
 	defer func() { <-runtime.interactionSlots }()
-	ctx, cancel := context.WithCancel(ctx)
+	commandContext := ctx
+	parent := ctx
+	if len(command.session.RemoteGrants()) != 0 && runtime.remotePolicy != nil {
+		parent = runtime.remotePolicy.Context()
+	}
+	ctx, cancel := context.WithCancel(parent)
 	defer cancel()
+	stopCommand := context.AfterFunc(commandContext, cancel)
+	defer stopCommand()
 	stop := context.AfterFunc(command.session.OutputContext(), cancel)
 	defer stop()
 	var temporaryFiles []string
@@ -95,7 +102,7 @@ func (runtime *tentacleRuntime) interact(ctx context.Context, command tentacleCo
 				return
 			}
 			formCtx, closeForm := context.WithCancel(ctx)
-			replies, openErr := runtime.forms.Open(formCtx, *value.Form)
+			replies, openErr := runtime.open_tentacle_form(formCtx, command, *value.Form)
 			if openErr != nil {
 				closeForm()
 				runtime.callInteraction(ctx, command, value.Next, tentaclewire.Submission{Cancelled: true})
@@ -118,6 +125,9 @@ func (runtime *tentacleRuntime) interact(ctx context.Context, command tentacleCo
 				continue
 			}
 			submission = tentaclewire.Submission{Activated: reply.Activated, Values: reply.Values, Cancelled: reply.Cancelled || reply.Err != nil}
+			if submission.Cancelled {
+				submission.Activated, submission.Values = "", nil
+			}
 		} else {
 			itemCtx, stopItem := context.WithTimeout(ctx, time.Second)
 			var item tentaclewire.Item
@@ -151,6 +161,17 @@ func (runtime *tentacleRuntime) interact(ctx context.Context, command tentacleCo
 			return
 		}
 	}
+}
+
+func (runtime *tentacleRuntime) open_tentacle_form(ctx context.Context, command tentacleCommand, form interaction.Form) (<-chan internalUIResult, error) {
+	if len(command.session.RemoteGrants()) != 0 {
+		local, ok := runtime.forms.(localTentacleForms)
+		if !ok {
+			return nil, errors.New("local approval input unavailable")
+		}
+		return local.OpenLocal(ctx, form)
+	}
+	return runtime.forms.Open(ctx, form)
 }
 
 func (runtime *tentacleRuntime) validContinuation(command tentacleCommand, id string) bool {

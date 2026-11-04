@@ -78,6 +78,54 @@ func TestNativeLinkedHeadings(t *testing.T) {
 	t.Run("sound geometry after scrolling", func(t *testing.T) {
 		testLinkedHeadingSoundGeometry(t, ctx, adapter, focus)
 	})
+	t.Run("linked image heading", func(t *testing.T) {
+		worker, err := review.NewWorker(adapter, 2*time.Second)
+		if err != nil {
+			t.Fatal(err)
+		}
+		worker.SetDocumentBrailleEnabled(true)
+		worker.SyncFocus(focus)
+		if err := worker.Start(ctx); err != nil {
+			t.Fatal(err)
+		}
+		defer worker.Stop(context.Background())
+		for _, name := range []string{"Ordinary heading", "Before Linked image title after"} {
+			if err := worker.MoveDocument(review.DocumentHeading, 4, false); err != nil {
+				t.Fatal(err)
+			}
+			select {
+			case result := <-worker.Results():
+				frame := brailleDocumentFrame(result, config.DefaultSettings().Braille)
+				if result.Err != nil || !result.Moved || !strings.Contains(frame.Text, name) || strings.ContainsRune(frame.Text, '\ufffc') {
+					t.Fatalf("image heading braille=%q error=%v read error=%v", frame.Text, result.Err, result.DocumentBrailleErr)
+				}
+				if os.Getenv("CTHULHU_NATIVE_FIREFOX") == "1" && name == "Before Linked image title after" {
+					deadline := time.NewTimer(3 * time.Second)
+					defer deadline.Stop()
+				caret:
+					for {
+						select {
+						case event := <-adapter.Events():
+							if event.Type != atspi.CaretEvent || event.Source.ID() != result.DocumentPosition.Snapshot.ID() {
+								continue
+							}
+							caretFrame := brailleFocusFrameWithOptions(event.Source, config.DefaultSettings().Braille)
+							if !strings.Contains(caretFrame.Text, name) || strings.ContainsRune(caretFrame.Text, '\ufffc') {
+								t.Fatalf("image heading caret braille=%q native=%q", caretFrame.Text, event.Source.BrailleLine)
+							}
+							break caret
+						case <-deadline.C:
+							t.Fatal("image heading native caret event missing")
+						case <-ctx.Done():
+							t.Fatal(ctx.Err())
+						}
+					}
+				}
+			case <-ctx.Done():
+				t.Fatal(ctx.Err())
+			}
+		}
+	})
 	for _, tc := range []struct {
 		level       int
 		name, title string

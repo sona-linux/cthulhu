@@ -91,6 +91,21 @@ func (owner *commandOwner) run() {
 			owner.publishLocks(key)
 			continue
 		}
+		if result == 3 {
+			// A changed XI2 hierarchy invalidates the local source set. A
+			// removed device may never release its held keys; retire that chord.
+			session := owner.uiSession
+			clear(owner.held)
+			owner.buffered = nil
+			owner.router.Reset()
+			owner.bound, owner.passThrough = false, false
+			owner.dismiss_internal_ui()
+			if session != 0 && !owner.listener.enqueueSecureCommand(input.CommandEvent{Command: input.InternalUIDismiss, UISession: session}) {
+				owner.report_ui_failure(errors.New("internal UI queue overflow"))
+				return
+			}
+			continue
+		}
 		if !owner.handleKey(key) {
 			return
 		}

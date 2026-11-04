@@ -51,25 +51,31 @@ type Session struct {
 	outputContext context.Context
 	revokeOutput  context.CancelFunc
 
-	mutex      sync.Mutex
-	manager    *Manager
-	spec       Spec
-	identity   string
-	ctx        context.Context
-	cancel     context.CancelFunc
-	state      State
-	failure    error
-	extensions tentaclewire.Extensions
-	commands   []Command
-	bindings   []BindingStatus
-	sequence   uint64
-	pending    map[string]*pendingCall
-	outbound   chan outgoing
-	ready      chan struct{}
-	done       chan struct{}
-	stop       chan struct{}
-	revoked    chan struct{}
-	callbacks  sync.WaitGroup
+	mutex          sync.Mutex
+	manager        *Manager
+	spec           Spec
+	identity       string
+	ctx            context.Context
+	cancel         context.CancelFunc
+	state          State
+	failure        error
+	extensions     tentaclewire.Extensions
+	commands       []Command
+	bindings       []BindingStatus
+	sequence       uint64
+	pending        map[string]*pendingCall
+	outbound       chan outgoing
+	ready          chan struct{}
+	done           chan struct{}
+	stop           chan struct{}
+	revoked        chan struct{}
+	callbacks      sync.WaitGroup
+	queuedBytes    int
+	childSequence  uint64
+	eventSequence  uint64
+	remoteEpoch    uint64
+	remote         *remoteAccess
+	remoteApproval *RemoteApproval
 }
 
 func (session *Session) Ready() <-chan struct{} { return session.ready }
@@ -196,13 +202,14 @@ func (session *Session) request_locked(parent context.Context, method string, pa
 		defer session.callbacks.Done()
 		session.cancel_call(id)
 	})
-	select {
-	case session.outbound <- outgoing{id: id, frame: frame}:
+	if session.enqueue_locked(outgoing{id: id, frame: frame}) {
 		return call.result, nil
-	default:
-		session.finish_locked(id, nil, ErrBusy)
-		return nil, ErrBusy
 	}
+	session.finish_locked(id, nil, ErrBusy)
+	if session.spec.SessionEvents {
+		session.fail_locked(ErrLimit)
+	}
+	return nil, ErrBusy
 }
 
 func (session *Session) notify_locked(method string, params any) bool {
@@ -210,8 +217,17 @@ func (session *Session) notify_locked(method string, params any) bool {
 	if err != nil {
 		return false
 	}
+	return session.enqueue_locked(outgoing{frame: frame})
+}
+
+// Session.mutex owns byte accounting, including the in-flight write.
+func (session *Session) enqueue_locked(item outgoing) bool {
+	if session.spec.SessionEvents && session.queuedBytes+len(item.frame) > tentaclewire.SessionQueueBytes {
+		return false
+	}
 	select {
-	case session.outbound <- outgoing{frame: frame}:
+	case session.outbound <- item:
+		session.queuedBytes += len(item.frame)
 		return true
 	default:
 		return false
@@ -277,6 +293,7 @@ func (session *Session) fail_locked(err error) {
 	session.state, session.failure = Failed, err
 	close(session.revoked)
 	session.revokeOutput()
+	session.revoke_remote_locked("local", false)
 	session.commands = nil
 	session.extensions = tentaclewire.Extensions{}
 	session.bindings = nil
@@ -303,6 +320,7 @@ func (session *Session) Disable() {
 	session.state = Stopping
 	close(session.revoked)
 	session.revokeOutput()
+	session.revoke_remote_locked("local", false)
 	session.commands = nil
 	session.extensions = tentaclewire.Extensions{}
 	session.bindings = nil

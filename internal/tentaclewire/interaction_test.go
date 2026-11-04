@@ -55,3 +55,24 @@ func TestInteractionGrantsRemainExplicit(t *testing.T) {
 		t.Fatal("missing grant accepted")
 	}
 }
+
+func TestSecretInteractionContract(t *testing.T) {
+	base := `{"form":{"title":"Connection","elements":[{"id":"key","label":"Channel key","kind":2,%s}]},"next":"connect"}`
+	for _, flag := range []string{`"secret":true`, `"secret":false`} {
+		value, err := DecodeInteraction([]byte(strings.Replace(base, "%s", flag, 1)))
+		if err != nil || value.Form.Elements[0].Secret != (flag == `"secret":true`) {
+			t.Fatal("valid secret flag rejected or changed")
+		}
+	}
+	for _, flag := range []string{`"secret":null`, `"secret":1`, `"secret":"true"`, `"Secret":true`, `"secret":true,"secret":false`, `"secret":true,"Secret":false`, `"secret":true,"unknown":true`} {
+		if _, err := DecodeInteraction([]byte(strings.Replace(base, "%s", flag, 1))); err == nil {
+			t.Fatal("malformed secret flag accepted", flag)
+		}
+	}
+	page := PreferencePage{ID: "connection", Title: "Connection", Command: "connect",
+		Elements: []interaction.Element{{ID: "key", Label: "Channel key", Kind: interaction.Entry, Secret: true}},
+		Values:   map[string]interaction.Value{"key": {Text: "fixture"}}}
+	if ValidateExtensions(Extensions{Pages: []PreferencePage{page}}) == nil || ValidatePageValues(page, page.Values) == nil {
+		t.Fatal("secret permitted in persistent page values")
+	}
+}

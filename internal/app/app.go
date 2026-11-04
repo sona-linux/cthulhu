@@ -295,6 +295,9 @@ func Run(ctx context.Context, options Options) error {
 		}
 		tentacles.output = &tentacleOutput{speech: speechMessages, braille: brailleOutput, gate: focusGate, live: live}
 		focusGate.tentacleOutput = tentacles.output
+		focusGate.remotePolicy = tentacle.NewRemotePolicy()
+		focusGate.sync_remote_policy()
+		tentacles.remotePolicy = focusGate.remotePolicy
 		services = append(services, lifecycle.Service{Name: "tentacles", Start: tentacles.Start, Stop: tentacles.Stop})
 	}
 	preferences := newPreferencesWorker(logger, savedSettings, settingsUpdater)

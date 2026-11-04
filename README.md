@@ -29,8 +29,8 @@ and caches it under `${XDG_CACHE_HOME:-$HOME/.cache}/cthulhu/toolchains`.
 It does not replace system Go or require root.
 
 Install a C compiler, `pkg-config`, and the development libraries for GTK3,
-AT-SPI, GLib/GIO, GStreamer, X11, XTest, XFixes, XRes, xkbcommon, liblouis,
-and BRLTTY/BrlAPI first. The script checks the pkg-config dependencies;
+AT-SPI, GLib/GIO, GStreamer, X11, XTest, libXi, XFixes, XRes, xkbcommon,
+liblouis, and BRLTTY/BrlAPI first. The script checks the pkg-config dependencies;
 BrlAPI headers and its library are checked by the compiler during the build.
 Bootstrapping Go additionally needs `curl`, `tar`, and `sha256sum`.
 See [Contributing](CONTRIBUTING.md#development-and-architecture) and the
@@ -507,6 +507,17 @@ refuses native caret placement; synchronization failures remain in diagnostic lo
 Stale native placement gets one refresh and retry at the same target and offset.
 Braille routing also recognizes the temporary caret produced by clearing a
 selection, so it cannot reset the routed reading position.
+
+Browser Braille expands embedded links and preserves that text when native
+caret events repair line offsets. If a descendant read fails or reaches its
+expansion limit, a clean accessible name can recover a range covering the whole
+object. Wrapped line fragments retain their own content. Names are also stripped
+of embedded-object placeholders before calculating Braille label offsets.
+After rebuilding, check H/Shift+H in Firefox and Chromium on linked headings,
+headings containing linked images, and wrapped headings. Compare speech with
+Braille, then check arrow reading, selection, panning and ordinary text routing.
+Expanded text has no native cell routes because its offsets differ from the
+browser's raw text.
 
 Reading a final ellipsis avoids the provider's native line-boundary request:
 Chromium can calculate a boundary past truncated text and abort the browser.

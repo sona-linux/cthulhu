@@ -196,6 +196,9 @@ func ValidatePageValues(page PreferencePage, values map[string]interaction.Value
 		return errors.New("page values do not match its controls")
 	}
 	for _, element := range page.Elements {
+		if element.Secret {
+			return ErrProtocol
+		}
 		value, found := values[element.ID]
 		if !found {
 			return ErrProtocol

@@ -40,6 +40,7 @@ func (runtime *tentacleRuntime) Snapshot() tentacle.Snapshot {
 	}
 	for index := range result.Entries {
 		result.Entries[index].Entry.Program = append([]string(nil), result.Entries[index].Entry.Program...)
+		result.Entries[index].Entry.RemoteGrants = append([]string(nil), result.Entries[index].Entry.RemoteGrants...)
 		if runtime.disabled {
 			result.Entries[index].State = "suppressed"
 		}
@@ -105,6 +106,7 @@ func (runtime *tentacleRuntime) Manage(ctx context.Context, request tentacle.Man
 	if request.Entry != nil {
 		entry := *request.Entry
 		entry.Program = append([]string(nil), entry.Program...)
+		entry.RemoteGrants = append([]string(nil), entry.RemoteGrants...)
 		request.Entry = &entry
 	}
 	call := tentacleManagementCall{ctx: ctx, request: request, result: make(chan error, 1)}
@@ -114,10 +116,19 @@ func (runtime *tentacleRuntime) Manage(ctx context.Context, request tentacle.Man
 	if disabled {
 		return tentacle.ErrDisabled
 	}
+	switch request.Action {
+	case "update", "disable", "remove", "retry":
+		runtime.revokeManagedRemote(request.ID)
+	}
 	if request.Action == "install" || request.Action == "install-enable" || request.Action == "upgrade" {
 		repository, err := repositoryForInstallation(runtime.Snapshot(), request)
 		if err != nil {
 			return err
+		}
+		if request.Action == "upgrade" {
+			// Revoke before download/preparation, including a failed or cancelled
+			// update. Rolling back the package must never restore access consent.
+			runtime.revokeManagedRemote(tentacle.PackageID(repository, request.ID))
 		}
 		if !runtime.beginRepositoryWork() {
 			return tentacle.ErrBusy
@@ -213,4 +224,17 @@ func change_tentacle_entries(entries []tentacle.Entry, request tentacle.Manageme
 		return nil, errors.New("unknown tentacle operation")
 	}
 	return next, tentacle.ValidateEntries(next)
+}
+
+// Revoke outside the runtime lock; no session event/cancellation path may call
+// back into the reader while its registry/command mutex is held.
+func (runtime *tentacleRuntime) revokeManagedRemote(id string) {
+	runtime.mutex.Lock()
+	sessions := slices.Clone(runtime.sessions)
+	runtime.mutex.Unlock()
+	for _, session := range sessions {
+		if session.TentacleID() == id {
+			session.RevokeRemote()
+		}
+	}
 }

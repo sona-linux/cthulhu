@@ -12,6 +12,7 @@ import (
 	"errors"
 	"git.stormux.org/storm/cthulhu/internal/config"
 	"io"
+	"slices"
 	"strconv"
 	"sync"
 
@@ -46,6 +47,9 @@ type Interaction = tentaclewire.Interaction
 type Submission = tentaclewire.Submission
 type Item = tentaclewire.Item
 type Form = interaction.Form
+
+// Element.Secret masks transient Entry controls; it is not supported in
+// persistent PreferencePage controls. Submitted Value.Text remains sensitive.
 type Element = interaction.Element
 type ListItem = interaction.Item
 type Value = interaction.Value
@@ -90,7 +94,7 @@ type request struct {
 // handlers and waits for them; the host kills a child that ignores cancellation.
 // Never print to stdout. Command declarations must remain unchanged during Serve.
 func Serve(input io.ReadCloser, output io.WriteCloser, commands []Command) error {
-	return serve(input, output, commands, nil)
+	return serve(input, output, commands, nil, nil)
 }
 
 // ServeWithExtensions declares session-owned preferences pages and quick settings.
@@ -98,14 +102,40 @@ func ServeWithExtensions(input io.ReadCloser, output io.WriteCloser, commands []
 	if err := tentaclewire.ValidateExtensions(extensions); err != nil {
 		return err
 	}
-	return serve(input, output, commands, &extensions)
+	return serve(input, output, commands, &extensions, nil)
 }
 
-func serve(input io.ReadCloser, output io.WriteCloser, commands []Command, extensions *Extensions) error {
+func serve(input io.ReadCloser, output io.WriteCloser, commands []Command, extensions *Extensions, client *SessionClient) error {
 	ctx, cancel := context.WithCancel(context.Background())
 	var workers sync.WaitGroup
 	var writeMutex sync.Mutex
-	defer func() { cancel(); input.Close(); output.Close(); workers.Wait() }()
+	clientStarted := false
+	defer func() {
+		cancel()
+		input.Close()
+		output.Close()
+		if clientStarted {
+			client.mu.Lock()
+			client.active = false
+			client.pending = nil
+			close(client.events)
+			client.mu.Unlock()
+		}
+		workers.Wait()
+		if clientStarted {
+			for len(client.outbound) != 0 {
+				<-client.outbound
+			}
+		}
+	}()
+	if client != nil {
+		if !client.start(ctx, func() { cancel(); input.Close(); output.Close() }) {
+			return ErrProtocol
+		}
+		clientStarted = true
+		workers.Add(1)
+		go func() { defer workers.Done(); client.write(output) }()
+	}
 	handlers := make(map[string]Handler)
 	readerCommands := make(map[string]bool)
 	if len(commands) == 0 || len(commands) > 32 {
@@ -130,6 +160,12 @@ func serve(input io.ReadCloser, output io.WriteCloser, commands []Command, exten
 		if err != nil || len(frame) > tentaclewire.MaxFrameBytes || tentaclewire.ValidateJSON(frame) != nil {
 			frame, _ = json.Marshal(map[string]any{"jsonrpc": "2.0", "id": id,
 				"error": map[string]any{"code": -32603, "message": "Invalid or oversized result"}})
+		}
+		if client != nil {
+			if release != nil {
+				release()
+			}
+			return client.enqueue(append(frame, '\n'))
 		}
 		writeMutex.Lock()
 		defer writeMutex.Unlock()
@@ -156,6 +192,18 @@ func serve(input io.ReadCloser, output io.WriteCloser, commands []Command, exten
 		}
 		if err != nil {
 			return err
+		}
+		if client != nil {
+			var fields map[string]json.RawMessage
+			if tentaclewire.ValidateJSON(frame) != nil || json.Unmarshal(frame, &fields) != nil {
+				return ErrProtocol
+			}
+			if _, reply := fields["method"]; !reply {
+				if err := client.acceptReply(frame); err != nil {
+					return err
+				}
+				continue
+			}
 		}
 		var message request
 		if tentaclewire.DecodeStrict(frame, &message) != nil || message.JSONRPC != "2.0" {
@@ -190,16 +238,16 @@ func serve(input io.ReadCloser, output io.WriteCloser, commands []Command, exten
 				Capabilities []string `json:"capabilities"`
 			}
 			if session != "" || message.ID == "" || tentaclewire.DecodeStrict(message.Params, &params) != nil ||
-				params.Protocol.Major == nil || params.Protocol.Minor == nil || *params.Protocol.Major != 1 || *params.Protocol.Minor != 0 || params.Session == "" || len(params.Session) > 128 ||
-				!tentaclewire.ValidAPIs(params.APIs, params.Capabilities) {
+				params.Protocol.Major == nil || params.Protocol.Minor == nil || *params.Protocol.Major != 1 || (*params.Protocol.Minor != 0 && *params.Protocol.Minor != 1) || params.Session == "" || len(params.Session) > 128 ||
+				!tentaclewire.ValidNegotiation(*params.Protocol.Minor, params.APIs, params.Capabilities) || *params.Protocol.Minor == 1 && params.Capabilities == nil || (client != nil) != (*params.Protocol.Minor == 1) {
 				return ErrProtocol
 			}
 			for _, command := range commands {
-				if command.Presentation && len(params.APIs) < 2 || command.Interaction && (!command.Presentation || len(params.APIs) < 3) || command.Reader && len(params.APIs) != 4 {
+				if command.Presentation && !slices.Contains(params.APIs, "presentation") || command.Interaction && (!command.Presentation || !slices.Contains(params.APIs, "interaction")) || command.Reader && !slices.Contains(params.APIs, "reader-settings") {
 					return ErrProtocol
 				}
 			}
-			if extensions != nil && len(params.APIs) != 4 {
+			if extensions != nil && !slices.Contains(params.APIs, "reader-settings") {
 				return ErrProtocol
 			}
 			session = params.Session
@@ -218,6 +266,18 @@ func serve(input io.ReadCloser, output io.WriteCloser, commands []Command, exten
 				return ErrProtocol
 			}
 			active = true
+			if client != nil {
+				client.mu.Lock()
+				client.active = true
+				client.mu.Unlock()
+			}
+		case "session.event":
+			if !active || message.ID != "" || client == nil {
+				return ErrProtocol
+			}
+			if err := client.acceptEvent(message.Params); err != nil {
+				return err
+			}
 		case "command.invoke":
 			var params struct {
 				Command   string          `json:"command"`

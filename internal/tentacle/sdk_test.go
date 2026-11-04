@@ -50,6 +50,22 @@ func TestSDKChild(t *testing.T) {
 				return sdk.Presentation{Speech: "Hello, é猫😀é", Braille: "Display é猫😀é", Uninterruptible: true}, nil
 			}})
 	}
+	if filepath.Base(cancelFile) == "secret" {
+		commands = append(commands,
+			sdk.Command{ID: "secret", Title: "Secret", Presentation: true, Interaction: true,
+				Handle: func(ctx context.Context, args json.RawMessage) (any, error) {
+					return sdk.Interaction{Form: &sdk.Form{Title: "Connection", Elements: []sdk.Element{
+						{ID: "key", Label: "Channel key", Kind: sdk.Entry, Secret: true, Required: true},
+					}}, Next: "submit"}, nil
+				}},
+			sdk.Command{ID: "submit", Title: "Submit", Presentation: true, Interaction: true,
+				Handle: func(ctx context.Context, args json.RawMessage) (any, error) {
+					var submission sdk.Submission
+					err := json.Unmarshal(args, &submission)
+					return submission.Values["key"].Text == "fixture猫", err
+				}},
+		)
+	}
 	if sdk.Serve(os.Stdin, os.Stdout, commands) != nil {
 		os.Exit(1)
 	}
@@ -248,5 +264,38 @@ func TestSDKRejectsInvalidHostMessages(t *testing.T) {
 				}
 			})
 		}
+	}
+}
+
+func TestSDKSecretFormConformance(t *testing.T) {
+	for _, language := range []string{"go", "python"} {
+		t.Run(language, func(t *testing.T) {
+			manager := test_manager(t, DefaultLimits(), nil)
+			session, err := manager.Start(context.Background(), Spec{ID: "sdk", Program: sdk_program(t, language, filepath.Join(t.TempDir(), "secret")), Presentation: true, Interaction: true})
+			if err != nil {
+				t.Fatal(err)
+			}
+			wait_signal(t, session.Ready())
+			if err := session.Activate(); err != nil {
+				t.Fatal(err)
+			}
+			invoke := func(command string, args json.RawMessage) Result {
+				t.Helper()
+				pending, err := session.Invoke(context.Background(), command, args)
+				if err != nil {
+					t.Fatal(err)
+				}
+				return wait_result(t, pending)
+			}
+			result := invoke("secret", nil)
+			value, err := tentaclewire.DecodeInteraction(result.Value)
+			if result.Err != nil || err != nil || value.Form == nil || !value.Form.Elements[0].Secret {
+				t.Fatal("SDK did not preserve the secret declaration")
+			}
+			result = invoke(value.Next, json.RawMessage(`{"activated":"key","values":{"key":{"text":"fixture猫"}}}`))
+			if result.Err != nil || string(result.Value) != "true" {
+				t.Fatal("SDK did not deliver the secret to the continuation")
+			}
+		})
 	}
 }
