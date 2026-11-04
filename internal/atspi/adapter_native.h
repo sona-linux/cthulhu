@@ -85,6 +85,9 @@ typedef struct {
     uintptr_t callback;
     GMutex mutex;
     GList *captures;
+    AtspiEvent *pendingSelection;
+    guint selectionIdle;
+    uint64_t selectionEpoch;
 } cthulhu_callback_data;
 
 gchar *cthulhu_table_context(AtspiAccessible *source, gint *rows, gint *columns,
@@ -140,6 +143,12 @@ const gchar *cthulhu_accessible_path(AtspiAccessible *source);
 const gchar *cthulhu_accessible_bus_name(AtspiAccessible *source);
 AtspiAccessible *cthulhu_window_ancestor(AtspiAccessible *source);
 gboolean cthulhu_may_be_background_notification(AtspiAccessible *source);
+gboolean cthulhu_accessible_known_dead(AtspiAccessible *source);
+gboolean cthulhu_gtk_table(AtspiAccessible *source, gboolean queryToolkit);
+void cthulhu_defer_selection(cthulhu_callback_data *data, AtspiEvent *event, uint64_t epoch);
+void cthulhu_flush_selection(cthulhu_callback_data *data);
+void cthulhu_flush_other_selection(cthulhu_callback_data *data, AtspiAccessible *source);
+void cthulhu_clear_selection(cthulhu_callback_data *data);
 AtspiAccessible *cthulhu_document_ancestor(AtspiAccessible *source);
 AtspiAccessible *cthulhu_editable_root(AtspiAccessible *source);
 AtspiAccessible *cthulhu_read_only_combo(AtspiAccessible *source);

@@ -872,6 +872,7 @@ uintptr_t cthulhu_callback_value(const cthulhu_callback_data *data) {
 
 void cthulhu_callback_data_free(cthulhu_callback_data *data) {
     if (data == NULL) return;
+    cthulhu_clear_selection(data);
     // Dispatch has stopped and the Go request mutex excludes new sources.
     // Destroy notifications remove each source and release its retained ref.
     while (data->captures != NULL) {
