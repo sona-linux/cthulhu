@@ -75,10 +75,10 @@ func TestRemotePolicyRevokesPendingAndLiveSDKAccess(t *testing.T) {
 					if _, code := remoteCall(t, session, "remote.heartbeat", tentaclewire.RemoteOperation{Lease: lease.Lease, Epoch: lease.Epoch, Sequence: 1}); code != -32001 {
 						t.Fatal("heartbeat revived lease", code)
 					}
-					var event tentaclewire.SessionEvent
-					if json.Unmarshal(invokeSessionSDK(t, session, "event", nil), &event) != nil || event.Kind != "remote.revoked" || event.Lease != lease.Lease {
-						t.Fatal("revocation event", event)
-					}
+				}
+				var event tentaclewire.SessionEvent
+				if json.Unmarshal(invokeSessionSDK(t, session, "event", nil), &event) != nil || event.Kind != "remote.revoked" || event.Epoch != action.Epoch || event.Lease != lease.Lease || (!opened && event.Action != action.Action) {
+					t.Fatal("revocation event", event)
 				}
 			}
 			// A fresh approval can replace the cancelled epoch even if its

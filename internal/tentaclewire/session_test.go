@@ -33,3 +33,18 @@ func TestSessionNegotiationRequiresIndependentGrants(t *testing.T) {
 		})
 	}
 }
+
+func TestRemoteRevocationIdentifiesExactlyOneActionOrLease(t *testing.T) {
+	token := "0123456789abcdef0123456789abcdef"
+	for _, item := range []struct {
+		action, lease string
+		valid         bool
+	}{
+		{token, "", true}, {"", token, true}, {token, token, false}, {"", "", false}, {"short", "", false},
+	} {
+		event := SessionEvent{Sequence: 1, Epoch: 1, Kind: "remote.revoked", Reason: "expired", Action: item.action, Lease: item.lease}
+		if ValidSessionEvent(event) != item.valid {
+			t.Fatalf("unexpected validation for %+v", item)
+		}
+	}
+}

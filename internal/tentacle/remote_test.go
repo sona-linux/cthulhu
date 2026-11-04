@@ -470,3 +470,33 @@ func TestSessionAggregateQueueBound(t *testing.T) {
 		t.Fatal("aggregate byte ceiling exceeded")
 	}
 }
+
+func TestPendingRemoteRevocationReachesBothSDKs(t *testing.T) {
+	for _, language := range []string{"go", "python"} {
+		for _, reason := range []string{"local", "expired", "replaced"} {
+			t.Run(language+"/"+reason, func(t *testing.T) {
+				session := startSessionSDK(t, test_manager(t, DefaultLimits(), nil), language, "pending-revoke")
+				action, err := session.AuthorizeRemote("controller", []string{"remote-present"})
+				if err != nil {
+					t.Fatal(err)
+				}
+				invokeSessionSDK(t, session, "event", nil)
+				session.mutex.Lock()
+				if reason == "expired" {
+					session.refresh_remote_locked(time.Millisecond)
+				} else {
+					session.revoke_remote_locked(reason, true)
+				}
+				session.mutex.Unlock()
+				var event tentaclewire.SessionEvent
+				raw := invokeSessionSDK(t, session, "event", nil)
+				if json.Unmarshal(raw, &event) != nil || event.Kind != "remote.revoked" || event.Action != action.Action || event.Lease != "" || event.Epoch != action.Epoch || event.Reason != reason {
+					t.Fatal("pending action revocation was not delivered", string(raw))
+				}
+				if _, code := remoteCall(t, session, "remote.open", tentaclewire.RemoteOpen{Action: action.Action, Epoch: action.Epoch, Role: action.Role, Grants: action.Grants}); code != -32001 {
+					t.Fatal("retired action opened a lease", code)
+				}
+			})
+		}
+	}
+}

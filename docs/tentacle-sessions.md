@@ -154,9 +154,11 @@ Its sequence starts at one and increases exactly once per event. Supported kinds
 - `remote.action`: sequence, kind, action token, host-issued epoch, role and approved
   grant subset. Created only by the internal core authorizer. Approval expires
   after 30 seconds if not consumed. No network secret is included.
-- `remote.revoked`: sequence, kind, lease, epoch and reason (`closed`, `expired`,
+- `remote.revoked`: sequence, kind, epoch, exactly one of action or lease, and reason (`closed`, `expired`,
   `local`, `replaced`). Failure to enqueue revocation retires the session; it
-  cannot block immediate cancellation. An unconsumed approval expires silently.
+  cannot block immediate cancellation. Pending approval expiry/revocation carries
+  its action token; an opened lease carries its lease token. Both retire external
+  setup workers through the same epoch-bound notification.
 
 Child calls:
 

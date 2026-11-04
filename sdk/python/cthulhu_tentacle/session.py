@@ -305,7 +305,9 @@ class SessionClient:
                     or role == "controlled" and set(grants) & {"remote-present", "keyboard-capture"}):
                 raise ProtocolError("Invalid action event")
         elif event["kind"] == "remote.revoked":
-            if ("speech" in event or not _token(event.get("lease")) or event.get("action", "") != "" or event.get("role", "") != ""
+            identity = ((_token(event.get("lease")) and event.get("action", "") == "")
+                        or (_token(event.get("action")) and event.get("lease", "") == ""))
+            if ("speech" in event or not identity or event.get("role", "") != ""
                     or event.get("grants", []) != [] or event.get("reason") not in ("closed", "expired", "local", "replaced")):
                 raise ProtocolError("Invalid revoke event")
         elif event["kind"] == "remote.output":

@@ -182,8 +182,8 @@ func (session *Session) revoke_remote_locked(reason string, notify bool) {
 		access.timer.Stop()
 	}
 	session.release_remote_owner()
-	if notify && access.lease != "" {
-		event := tentaclewire.SessionEvent{Kind: "remote.revoked", Lease: access.lease, Epoch: access.epoch, Reason: reason}
+	if notify {
+		event := tentaclewire.SessionEvent{Kind: "remote.revoked", Action: access.action, Lease: access.lease, Epoch: access.epoch, Reason: reason}
 		if !session.remote_event_locked(&event) {
 			session.fail_locked(ErrLimit)
 		}
