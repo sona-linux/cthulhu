@@ -7,10 +7,13 @@ this increment. These are base revisions, not commits containing the new work.
 
 This increment supplies negotiation, bounded bidirectional IPC, lifecycle events,
 install grants, and an inert remote lease service. It does **not** supply desktop
-remote control. There is no production consent issuer, connection dialog,
-output observer, keyboard service, clipboard service, or Braille session service.
-Only private fixtures call the core `Session.AuthorizeRemote` hook. Packaging
-Remote itself remains premature.
+remote control. A later [reader authorization increment](tentacle-remote-authorization.md)
+adds the core consent procedure, sensitive XI2 forms and lock/handoff policy.
+Its connection command remains unregistered and physical-keyboard approval is
+unverified. There is no output observer, keyboard service, clipboard service,
+or Braille session service. The unrestricted `Session.AuthorizeRemote` hook is
+limited to development managers; reader managers require a core approval ticket.
+Packaging Remote itself remains premature.
 
 ## Negotiation and installation
 
@@ -139,8 +142,9 @@ is idempotent and cannot revoke a newer one.
 Core `RemoteContext(lease, grant)` returns a cancellation context only for a live
 matching lease with that grant. Close, expiry, process failure, disable and parent
 cancellation invalidate buffered work. Future effect owners must also enforce
-lock, handoff, origin, focus and ordinary output policy at delivery; a context
-alone does not implement those policies. No production effects currently use it.
+origin, focus and ordinary output policy at delivery; the reader's policy now
+cancels these contexts on its existing lock/handoff transitions. A context alone
+does not implement all effect-owner policies. No production effects currently use it.
 
 Errors are generic and contain no parameters: `-32001` permission denied,
 `-32602` invalid parameters, `-32601` unsupported operation, `-32603` unavailable.

@@ -24,6 +24,7 @@ pkgbase = cthulhu
 	depends = libx11
 	depends = libxres
 	depends = libxtst
+	depends = libxi
 	depends = libxfixes
 	depends = libxkbcommon
 	depends = xclip

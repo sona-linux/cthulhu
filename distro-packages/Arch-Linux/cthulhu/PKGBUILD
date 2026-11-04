@@ -30,6 +30,7 @@ depends=(
   libx11
   libxres
   libxtst
+  libxi
   libxfixes
   libxkbcommon
   xclip

@@ -20,6 +20,8 @@ typedef struct {
     int commands;
     int active;
     int internalUI;
+	int localKeyboard, xiOpcode;
+	unsigned char localHeld[256];
     int browse;
     int nativeButtonFocus;
     Window browseWindow;
@@ -55,6 +57,9 @@ int command_lock_state(CommandDevice *device);
 void toggle_command_caps_lock(CommandDevice *device);
 int next_command_key(CommandDevice *device, CommandKey *key);
 int acquire_internal_keyboard(CommandDevice *device);
+int acquire_local_keyboard(CommandDevice *device);
+int next_local_key(CommandDevice *device, XEvent *event);
+void release_local_keyboard(CommandDevice *device);
 void reset_internal_compose(CommandDevice *device);
 void release_command_keyboard(CommandDevice *device);
 int replay_command_keys(CommandDevice *device, CommandKey *keys, int count);

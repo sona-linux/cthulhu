@@ -51,30 +51,31 @@ type Session struct {
 	outputContext context.Context
 	revokeOutput  context.CancelFunc
 
-	mutex         sync.Mutex
-	manager       *Manager
-	spec          Spec
-	identity      string
-	ctx           context.Context
-	cancel        context.CancelFunc
-	state         State
-	failure       error
-	extensions    tentaclewire.Extensions
-	commands      []Command
-	bindings      []BindingStatus
-	sequence      uint64
-	pending       map[string]*pendingCall
-	outbound      chan outgoing
-	ready         chan struct{}
-	done          chan struct{}
-	stop          chan struct{}
-	revoked       chan struct{}
-	callbacks     sync.WaitGroup
-	queuedBytes   int
-	childSequence uint64
-	eventSequence uint64
-	remoteEpoch   uint64
-	remote        *remoteAccess
+	mutex          sync.Mutex
+	manager        *Manager
+	spec           Spec
+	identity       string
+	ctx            context.Context
+	cancel         context.CancelFunc
+	state          State
+	failure        error
+	extensions     tentaclewire.Extensions
+	commands       []Command
+	bindings       []BindingStatus
+	sequence       uint64
+	pending        map[string]*pendingCall
+	outbound       chan outgoing
+	ready          chan struct{}
+	done           chan struct{}
+	stop           chan struct{}
+	revoked        chan struct{}
+	callbacks      sync.WaitGroup
+	queuedBytes    int
+	childSequence  uint64
+	eventSequence  uint64
+	remoteEpoch    uint64
+	remote         *remoteAccess
+	remoteApproval *RemoteApproval
 }
 
 func (session *Session) Ready() <-chan struct{} { return session.ready }
