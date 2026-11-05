@@ -13,7 +13,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"strings"
 	"time"
 	"unicode/utf8"
 	"unsafe"
@@ -109,7 +108,7 @@ func (adapter *Adapter) SetDocumentPosition(ctx context.Context, position Object
 }
 
 // CaptureDocumentSoundGeometry refreshes only the presented object and its
-// optional linked heading target, after navigation has scrolled them into view.
+// optional semantic link target, after navigation has scrolled them into view.
 // It never changes the cached document semantics or retains new native handles.
 func (adapter *Adapter) CaptureDocumentSoundGeometry(ctx context.Context, object, link ObjectReference) ([2]SoundGeometry, error) {
 	if !object.Valid() {
@@ -231,7 +230,6 @@ func (adapter *Adapter) activateNativeDocumentObject(ctx context.Context, positi
 		return errors.New("current document object has no accessible action")
 	}
 	defer C.g_object_unref(C.gpointer(action))
-	names := []string{"click", "click-ancestor", "press", "jump", "open", "activate"}
 	var nativeErr *C.GError
 	count := int(C.atspi_action_get_n_actions(action, &nativeErr))
 	if nativeErr != nil {
@@ -241,18 +239,22 @@ func (adapter *Adapter) activateNativeDocumentObject(ctx context.Context, positi
 	}
 	// Read each action name once. Previously each preferred spelling caused
 	// another full round of synchronous accessibility calls.
-	actionNames := make([]string, min(max(count, 0), 64))
-	for index := range actionNames {
+	priorities := make([]int, min(max(count, 0), 64))
+	anchor := C.gboolean(0)
+	if snapshot.HTMLTag == "a" {
+		anchor = 1
+	}
+	for index := range priorities {
 		if err := ctx.Err(); err != nil {
 			return err
 		}
 		name := C.atspi_action_get_name(action, C.gint(index), nil)
-		actionNames[index] = C.GoString(name)
+		priorities[index] = int(C.cthulhu_document_action_priority(source, name, anchor))
 		C.g_free(C.gpointer(name))
 	}
-	for _, wanted := range names {
-		for index, name := range actionNames {
-			if !strings.EqualFold(name, wanted) {
+	for wanted := 1; wanted <= 8; wanted++ {
+		for index, priority := range priorities {
+			if priority != wanted {
 				continue
 			}
 			if err := ctx.Err(); err != nil {

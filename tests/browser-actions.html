@@ -1,0 +1,18 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><title>Cthulhu Browser Probe</title>
+<h1 tabindex="0">Action fixture start</h1>
+<iframe title="Mode header" srcdoc="<!doctype html><body onload='document.onclick=function(event){if(event.target.closest(&quot;a&quot;)) parent.chooseMode(event.target.closest(&quot;a&quot;).id)}'><a id='Basic'>BASIC</a> <a id='Advanced'>ADVANCED</a><p>Plain header text</p></body>"></iframe>
+<iframe id="content" title="Mode content" srcdoc="<!doctype html><p>Initial mode content</p>"></iframe>
+<p>Plain body text</p>
+<div id="custom" onclick="this.setAttribute('aria-label', 'Custom activated')"><span>Custom action</span><button>Nested button</button></div>
+<a id="inactive">Anchor without action</a>
+<a id="hidden" hidden onclick="chooseMode('Hidden')">Hidden action</a>
+<a id="ordinary" href="#destination"><span>Ordinary link</span></a>
+<p id="destination">Destination</p>
+<script>
+function chooseMode(mode) {
+  document.getElementById('content').srcdoc = '<!doctype html><p>' + mode + ' mode content</p>';
+  document.querySelector('h1').setAttribute('aria-label', mode + ' activated');
+}
+</script>
+</html>

@@ -93,6 +93,7 @@ typedef struct {
 gchar *cthulhu_table_context(AtspiAccessible *source, gint *rows, gint *columns,
                                     gchar **tableName, gchar **tablePath,
                                     gint *rowIndex, gint *columnIndex, gboolean *guiTable);
+gint cthulhu_document_action_priority(AtspiAccessible *source, const gchar *name, gboolean anchor);
 cthulhu_snapshot cthulhu_capture_snapshot(AtspiAccessible *source, gboolean captureText,
                                                   gboolean captureCaretCharacter,
                                                   gboolean captureDocumentMetadata,
