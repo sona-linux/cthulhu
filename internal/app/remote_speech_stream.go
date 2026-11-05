@@ -18,13 +18,32 @@ type remoteSpeechStreamItem struct {
 	delivery  tentacle.RemoteSpeechDelivery
 	utterance remoteSpeechUtterance
 	bytes     int
+	context   context.Context
+	cleanup   func()
+	current   func() bool
 }
 
+type remoteSpeechPermit struct {
+	context context.Context
+	current func() bool // Synchronous generation check, before cancellation callbacks run.
+	release func()
+}
+
+type remoteSpeechAdmission func(tentacle.RemoteSpeechDelivery) (remoteSpeechPermit, bool)
+
+type remoteSpeechStreamError struct {
+	lease tentaclewire.RemoteLease
+	cause error
+}
+
+func (err *remoteSpeechStreamError) Error() string { return err.cause.Error() }
+func (err *remoteSpeechStreamError) Unwrap() error { return err.cause }
+
 // run_remote_speech_playback supplies the isolated backend to the stream owner.
-// It is deliberately not registered with production sessions yet: the caller
-// still needs the reader's local-priority and delivery-time policy integration.
+// The caller supplies original-lease policy and optional local-output admission.
 func run_remote_speech_playback(ctx context.Context, speaker *configuredSpeaker,
-	incoming <-chan tentacle.RemoteSpeechDelivery, allow func(tentacle.RemoteSpeechDelivery) bool) error {
+	incoming <-chan tentacle.RemoteSpeechDelivery, allow func(tentacle.RemoteSpeechDelivery) bool,
+	admit remoteSpeechAdmission) error {
 	if speaker == nil || allow == nil {
 		return errors.New("Remote speech playback requires a backend and delivery policy")
 	}
@@ -42,7 +61,7 @@ func run_remote_speech_playback(ctx context.Context, speaker *configuredSpeaker,
 		}
 	}
 	defer closeVoice()
-	return run_remote_speech_stream(ctx, incoming, allow, func(request context.Context, delivery tentacle.RemoteSpeechDelivery, utterance remoteSpeechUtterance) error {
+	return run_remote_speech_stream(ctx, incoming, allow, admit, func(request context.Context, delivery tentacle.RemoteSpeechDelivery, utterance remoteSpeechUtterance) error {
 		if voice == nil || voice.ctx.Err() != nil || voiceLease != delivery.Lease {
 			closeVoice()
 			var err error
@@ -72,7 +91,7 @@ func run_remote_speech_playback(ctx context.Context, speaker *configuredSpeaker,
 	})
 }
 
-// run_remote_speech_stream is an unwired reader-owner prerequisite. allow must
+// run_remote_speech_stream retains complete deliveries until cleanup. allow must
 // recheck original lease, focus and output policy without backend I/O. render
 // must honor cancellation, recheck policy after acquisition, and complete scoped
 // backend cleanup before returning. Neither callback may observe this output.
@@ -80,6 +99,7 @@ func run_remote_speech_playback(ctx context.Context, speaker *configuredSpeaker,
 // until completion/discard, including while a cancelled renderer is closing.
 func run_remote_speech_stream(ctx context.Context, incoming <-chan tentacle.RemoteSpeechDelivery,
 	allow func(tentacle.RemoteSpeechDelivery) bool,
+	admit remoteSpeechAdmission,
 	render func(context.Context, tentacle.RemoteSpeechDelivery, remoteSpeechUtterance) error) error {
 	if allow == nil || render == nil {
 		return errors.New("Remote speech owner requires delivery policy and renderer")
@@ -97,6 +117,7 @@ func run_remote_speech_stream(ctx context.Context, incoming <-chan tentacle.Remo
 		return ctx.Err() == nil && delivery.Context != nil && delivery.Context.Err() == nil && allow(delivery)
 	}
 	release := func(item *remoteSpeechStreamItem) {
+		item.cleanup()
 		items -= len(item.delivery.Speeches)
 		bytes -= item.bytes
 		item.delivery.Release()
@@ -128,11 +149,11 @@ func run_remote_speech_stream(ctx context.Context, incoming <-chan tentacle.Remo
 			item := pending[0]
 			pending[0] = nil
 			pending = pending[1:]
-			if !valid(item.delivery) {
+			if !valid(item.delivery) || item.context.Err() != nil || !item.current() {
 				release(item)
 				continue
 			}
-			request, stop := context.WithCancel(item.delivery.Context)
+			request, stop := context.WithCancel(item.context)
 			cancel, active, activeContext, finished = stop, item, request, make(chan error, 1)
 			go func(result chan<- error) { result <- render(request, item.delivery, item.utterance) }(finished)
 		}
@@ -145,12 +166,13 @@ func run_remote_speech_stream(ctx context.Context, incoming <-chan tentacle.Remo
 		case err := <-finished:
 			// A deliberate stream interruption is not a backend failure. Never
 			// retry its suffix; the renderer may have spoken a prefix already.
-			interrupted := activeContext.Err() != nil
+			interrupted := activeContext.Err() != nil || !active.current()
+			failedLease := active.delivery.Lease
 			cancel()
 			release(active)
 			active, cancel, finished = nil, nil, nil
-			if err != nil && !interrupted {
-				return errors.New("Remote speech renderer failed")
+			if err != nil && !interrupted && !errors.Is(err, context.Canceled) {
+				return &remoteSpeechStreamError{lease: failedLease, cause: errors.New("Remote speech renderer failed")}
 			}
 		case delivery, ok := <-incoming:
 			if !ok {
@@ -183,20 +205,30 @@ func run_remote_speech_stream(ctx context.Context, incoming <-chan tentacle.Remo
 			utterance, err := prepare_remote_utterance(delivery.Speeches)
 			if err != nil {
 				delivery.Release()
-				return err
+				return &remoteSpeechStreamError{lease: delivery.Lease, cause: err}
 			}
 			if paused {
 				delivery.Release()
 				continue
 			}
-			item := &remoteSpeechStreamItem{delivery: delivery, utterance: utterance}
+			permit := remoteSpeechPermit{context: delivery.Context, release: func() {}, current: func() bool { return true }}
+			if admit != nil {
+				admitted, ok := admit(delivery)
+				if !ok {
+					delivery.Release()
+					continue
+				}
+				permit = admitted
+			}
+			item := &remoteSpeechStreamItem{delivery: delivery, utterance: utterance, context: permit.context, cleanup: permit.release, current: permit.current}
 			for _, frame := range delivery.Speeches {
 				encoded, _ := json.Marshal(frame)
 				item.bytes += len(encoded)
 			}
 			if items+len(delivery.Speeches) > tentaclewire.RemoteSpeechQueueSize || bytes+item.bytes > tentaclewire.RemoteSpeechQueueBytes {
+				permit.release()
 				delivery.Release()
-				return errors.New("Remote speech owner budget exceeded")
+				return &remoteSpeechStreamError{lease: delivery.Lease, cause: errors.New("Remote speech owner budget exceeded")}
 			}
 			items += len(delivery.Speeches)
 			bytes += item.bytes

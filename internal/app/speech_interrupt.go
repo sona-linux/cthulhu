@@ -49,6 +49,7 @@ func (worker *speechWorker) SetEnabled(enabled bool) {
 }
 
 func (worker *speechWorker) interruptLocked() {
+	worker.retire_remote_speech_locked()
 	if worker.hintCancel != nil {
 		worker.hintCancel()
 	}

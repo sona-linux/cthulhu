@@ -167,6 +167,13 @@ func TestReadAllFragmentLinesAndRemainder(t *testing.T) {
 			t.Fatalf("line %d: %q, want %q", index, got, want)
 		}
 	}
+	// Say All flattens the fragments into one text value, but must retain
+	// every original source and ancestry for Remote's privacy decision.
+	contexts := result.ReadAllLines[0].SourceContexts
+	if len(contexts) != 2 || len(contexts[0]) < 2 || len(contexts[1]) < 2 ||
+		contexts[0][0].ID() != webID("/one") || contexts[1][0].ID() != webID("/two") || contexts[1][1].ID() != webID("/span") {
+		t.Fatal("flattened Say All line lost fragment ancestry")
+	}
 	if cursor.places[0].offset != 1 {
 		t.Fatal("assembly moved the user's cursor")
 	}
@@ -179,6 +186,31 @@ func TestReadAllFragmentLinesAndRemainder(t *testing.T) {
 	move, err := followed.MoveCaret(ctx, reader, CaretNextLine)
 	if err != nil || move.Text != "Next paragraph" {
 		t.Fatalf("Down after progress: %+v, %v", move, err)
+	}
+}
+
+func TestDocumentFragmentSourceLookupFailureKeepsLocalText(t *testing.T) {
+	cursor, reader := fragment_cursor(t, "paragraph")
+	doc, err := cursor.tree.Document(t.Context(), cursor.places[0].object)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var parts []visualLinePart
+	for index, node := range doc.Nodes {
+		if node.Reference.ID() == webID("/one") || node.Reference.ID() == webID("/two") {
+			text, err := reader.ReadDocumentCaret(t.Context(), node.Reference, 0, atspi.DocumentCaretLineRemainder)
+			if err != nil {
+				t.Fatal(err)
+			}
+			parts = append(parts, visualLinePart{index: index, text: text})
+		}
+	}
+	// Metadata can become stale after the successful text read. The local
+	// text stays usable; missing source evidence must remain explicit.
+	cursor.tree.InvalidateSnapshot(webID("/span"))
+	line, raw, _ := assemble_visual_line(cursor.tree, doc, parts)
+	if raw != "One two." || len(line.SourceContexts) != 2 || len(line.SourceContexts[0]) == 0 || line.SourceContexts[1] != nil {
+		t.Fatal("stale source context changed local text or looked classified")
 	}
 }
 

@@ -184,9 +184,11 @@ func (runtime *tentacleRuntime) run(ctx context.Context) error {
 			}
 			runtime.mutex.Unlock()
 			current, ready = session, session.Ready()
+			speechDone := runtime.start_remote_speech(ctx, session)
 			watchers.Add(1)
 			go func() {
 				defer watchers.Done()
+				defer func() { <-speechDone }()
 				select {
 				case <-session.Revoked():
 				case <-ctx.Done():

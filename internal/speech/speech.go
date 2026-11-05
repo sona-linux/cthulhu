@@ -273,6 +273,19 @@ func (client *Client) Speak(ctx context.Context, text string) (result error) {
 	return client.speak(ctx, text)
 }
 
+// SetBackgroundPriority makes this isolated client yield to ordinary MESSAGE
+// output. Call before speaking; relay priorities must never select SSIP priority.
+// TEXT waits behind MESSAGE and is cancelled when new MESSAGE output arrives.
+// Protocol: https://github.com/brailcom/speechd/blob/master/doc/ssip.texi
+func (client *Client) SetBackgroundPriority(ctx context.Context) error {
+	client.mutex.Lock()
+	defer client.mutex.Unlock()
+	if client.conn == nil {
+		return errors.New("speech client is not connected")
+	}
+	return client.sendCommand(ctx, []string{"SET", "SELF", "PRIORITY", "TEXT"})
+}
+
 // SpeakCharacter gives the synthesizer a single character as a character,
 // preserving repeated adjacent letters during caret and flat review. Spoken
 // names such as "space" still use normal speech.

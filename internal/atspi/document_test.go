@@ -209,6 +209,19 @@ func TestDocumentLineAssemblesSameVisualRow(t *testing.T) {
 	if line.Document.ID() != testID("/doc") {
 		t.Fatalf("line document = %#v", line.Document)
 	}
+	if len(line.SourceContexts) != len(line.Contents) {
+		t.Fatal("assembled line lost contributing sources")
+	}
+	for index, sources := range line.SourceContexts {
+		if len(sources) == 0 || sources[0].ID() != line.Contents[index].Snapshot.ID() {
+			t.Fatal("line source context belongs to another fragment")
+		}
+	}
+	// The first fragment is outside the caret object's ancestry. Keep its
+	// original ancestry even though line.Context belongs to the caret.
+	if line.SourceContexts[0][1].ID() != testID("/doc") || line.SourceContexts[1][1].ID() != testID("/inner") {
+		t.Fatal("neighbor ancestry was replaced by caret ancestry")
+	}
 }
 
 func TestDocumentLineExcludesHiddenAndOtherRows(t *testing.T) {

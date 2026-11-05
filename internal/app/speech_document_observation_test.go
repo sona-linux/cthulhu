@@ -31,6 +31,9 @@ func document_observation_request(t *testing.T, kind string, result review.Resul
 		presentDocumentResult(logger, queue, result, options)
 	case "read-all":
 		presentReadAllResult(logger, queue, result, options)
+	case "current-line":
+		result.CurrentLineBrowse = true
+		return current_line_observation_request(t, result)
 	}
 	select {
 	case request := <-queue.requests:
@@ -81,6 +84,101 @@ func TestRemoteDocumentSpeechSourcePrivacy(t *testing.T) {
 		if exportable_speech(request) {
 			t.Fatal("local failure status was exported", kind)
 		}
+	}
+}
+
+func TestRemoteDocumentSpeechFragmentPrivacy(t *testing.T) {
+	worker, session, _, _ := observation_fixture(t)
+	for _, kind := range []string{"caret", "read-all"} {
+		for _, source := range []string{"ordinary", "password", "ancestor", "snapshot-ancestor", "unknown", "missing"} {
+			t.Run(kind+"/"+source, func(t *testing.T) {
+				caret := atspi.Snapshot{Path: "/caret", Role: "static"}
+				neighbor := atspi.Snapshot{Path: "/neighbor", Role: "static"}
+				context := []atspi.Snapshot{neighbor, {Role: "section"}, {Role: "document web"}}
+				switch source {
+				case "password":
+					context[0].Role = "password text"
+				case "ancestor":
+					context[1].Role = "password text"
+				case "snapshot-ancestor":
+					context[0].SpeechContext = []atspi.Snapshot{{Role: "password text"}}
+				case "unknown":
+					context[0].Role = ""
+				case "missing":
+					context = nil
+				}
+				// The presentation has already flattened two fragments to one
+				// string. The caret and its ancestors are ordinary in every case.
+				line := atspi.DocumentLine{Contents: []atspi.DocumentContent{{Snapshot: caret, Text: "Joined colour."}},
+					SourceContexts: [][]atspi.Snapshot{{caret, {Role: "document web"}}, context}}
+				result := review.Result{Moved: true, DocumentCaretCommand: review.CaretNextLine,
+					DocumentPosition: review.DocumentPosition{Snapshot: caret}, DocumentCaretText: "Joined colour.",
+					DocumentCaretContext: []atspi.Snapshot{caret, {Role: "document web"}}, DocumentCaretLine: &line,
+					ReadAllContext: t.Context(), ReadAllLines: []atspi.DocumentLine{line}}
+				request := document_observation_request(t, kind, result)
+				if exportable_speech(request) != (source == "ordinary") {
+					t.Fatalf("fragment %s produced exportable=%v", source, exportable_speech(request))
+				}
+				if err := worker.EnqueueAndWait(t.Context(), request); err != nil {
+					t.Fatal(err)
+				}
+				if source == "ordinary" {
+					if value := observed_speech(t, session); value.Kind != "speak" || value.Parts[0].Text != "Joined colour." {
+						t.Fatal("ordinary fragmented reading was not exported", value)
+					}
+				}
+				worker.InterruptForUser()
+				if value := observed_speech(t, session); value.Kind != "cancel" {
+					t.Fatal("fragment privacy failed before cancellation", value)
+				}
+				select {
+				case text := <-worker.speaker.(*observationSpeaker).spoken:
+					if text != "Joined colour." {
+						t.Fatal("source classification changed local reading", text)
+					}
+				default:
+					t.Fatal("private fragmented reading did not reach local speech")
+				}
+			})
+		}
+	}
+}
+
+func TestRemoteDocumentSpeechCapturedNeighborPrivacy(t *testing.T) {
+	id := func(path string) atspi.ObjectID { return atspi.NewObjectID(":1.42", path) }
+	node := func(path, role string, children ...atspi.ObjectID) atspi.TreeNode {
+		return atspi.TreeNode{Snapshot: atspi.Snapshot{BusName: ":1.42", Path: path, Role: role}, Children: children}
+	}
+	public := node("/public", "static")
+	private := node("/private", "static")
+	for index, leaf := range []*atspi.TreeNode{&public, &private} {
+		text := []string{"Public text.", "Private text."}[index]
+		bounds := atspi.Rectangle{X: int32(index * 100), Y: 10, Width: 100, Height: 20}
+		leaf.Geometry = atspi.Geometry{Bounds: bounds, BoundsKnown: true, VisibilityKnown: true, Visible: true, Showing: true}
+		leaf.Text = atspi.VisibleText{Known: true, Ranges: []atspi.TextRange{{Start: 0, End: len(text), Text: text, Bounds: bounds}}}
+	}
+	tree, err := atspi.NewAccessibleTree(id("/doc"), []atspi.TreeNode{
+		node("/doc", "document web", id("/public"), id("/password")), public,
+		node("/password", "password text", id("/private")), private,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	reference, _ := tree.Reference(id("/public"))
+	line, err := tree.DocumentLineAtOffset(t.Context(), reference, 0)
+	if err != nil || len(line.Contents) != 2 {
+		t.Fatal("fixture did not assemble both visible sources", err)
+	}
+	// Only the neighbor has a password ancestor; the caret's line context
+	// cannot classify it. Exercise the real tree-to-presentation handoff.
+	for _, ancestor := range line.Context {
+		if ancestor.Role == "password text" {
+			t.Fatal("fixture caret has a password ancestor")
+		}
+	}
+	request := document_observation_request(t, "read-all", review.Result{ReadAllContext: t.Context(), ReadAllLines: []atspi.DocumentLine{line}})
+	if len(request.ReadAll) == 0 || exportable_speech(request) {
+		t.Fatal("captured neighbor ancestry was lost before speech admission")
 	}
 }
 

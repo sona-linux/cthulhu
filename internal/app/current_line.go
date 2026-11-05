@@ -4,6 +4,7 @@
 package app
 
 import (
+	"git.stormux.org/storm/cthulhu/internal/atspi"
 	"git.stormux.org/storm/cthulhu/internal/input"
 	"git.stormux.org/storm/cthulhu/internal/presentation"
 	"git.stormux.org/storm/cthulhu/internal/review"
@@ -43,6 +44,18 @@ func (handler *eventReviewHandler) present_current_line(result review.Result) {
 	}
 	request := speechRequest{Text: "Could not read current line.", Role: "system", Cause: "current-line"}
 	if result.Err == nil {
+		// Native focused-line reads do not carry complete ancestry. Only
+		// browse reports with captured source metadata opt into observation.
+		if result.CurrentLineBrowse {
+			sources := atspi.DocumentLine{Contents: []atspi.DocumentContent{{Snapshot: result.DocumentPosition.Snapshot}},
+				SourceContexts: [][]atspi.Snapshot{result.DocumentCaretContext}}
+			request.origin = document_line_speech_origin(sources)
+			if result.DocumentCaretLine != nil {
+				if origin := document_line_speech_origin(*result.DocumentCaretLine); origin != speechOriginLocal {
+					request.origin = origin
+				}
+			}
+		}
 		text := result.DocumentCaretText
 		request.Text = presentation.FlatReviewText(text, false)
 		request.Role = result.DocumentPosition.Snapshot.Role

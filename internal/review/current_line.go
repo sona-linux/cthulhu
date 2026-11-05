@@ -69,10 +69,18 @@ func (worker *Worker) read_current_line(ctx context.Context, cursor *DocumentCur
 	if result.Err != nil {
 		return result
 	}
-	movement, _, err := worker.readAllMove(deadline, cursor, reader, CaretReadLine, result.DocumentFocus)
+	movement, cursor, err := worker.readAllMove(deadline, cursor, reader, CaretReadLine, result.DocumentFocus)
 	result.Err = err
 	result.DocumentPosition, result.DocumentCaretText = movement.Position, movement.Text
 	result.DocumentCaretRawText, result.DocumentCaretLine = movement.RawText, movement.Line
+	if err == nil {
+		// Retain the unfiltered ancestry from the tree that produced this
+		// movement, including after recapture. Missing metadata keeps export
+		// private without preventing the local current-line announcement.
+		if owner, contextErr := cursor.tree.DocumentContext(movement.Position.Object); contextErr == nil {
+			result.DocumentCaretContext = owner.Ancestors
+		}
+	}
 	if result.DocumentCaretText == "" && wholeCaretNode(movement.Position.Snapshot) {
 		result.DocumentCaretText = movement.Position.Snapshot.Name
 	}

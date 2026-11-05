@@ -272,9 +272,9 @@ func assemble_visual_line(tree *atspi.AccessibleTree, doc atspi.DocumentSnapshot
 		raw.WriteString(separator)
 		raw.WriteString(value)
 		snapshot := doc.Nodes[part.index].Snapshot
-		if context, err := tree.DocumentContext(doc.Nodes[part.index].Reference); err == nil {
-			snapshot.BrailleContext = context.Ancestors
-		}
+		owner, _ := tree.DocumentContext(doc.Nodes[part.index].Reference)
+		snapshot.BrailleContext = owner.Ancestors
+		line.SourceContexts = append(line.SourceContexts, owner.Ancestors)
 		snapshot.Misspelled = part.text.Misspelled
 		misspelled = misspelled || part.text.Misspelled
 		line.Contents = append(line.Contents, atspi.DocumentContent{Reference: doc.Nodes[part.index].Reference, Snapshot: snapshot,

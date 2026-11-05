@@ -114,6 +114,12 @@ func (worker *Worker) readAll(ctx context.Context, cursor *DocumentCursor) Resul
 		previous = movement.Position
 		movement.Position.Snapshot.Misspelled = movement.Misspelled
 		line := atspi.DocumentLine{Document: movement.Position.Document, Contents: []atspi.DocumentContent{{Snapshot: movement.Position.Snapshot, Text: movement.Text, RawText: movement.RawText}}}
+		if movement.Line != nil {
+			// Presentation deliberately flattens a visual line into one spoken
+			// string. Keep every contributing source for independent privacy
+			// checks, including sources outside the caret object's ancestry.
+			line.SourceContexts = movement.Line.SourceContexts
+		}
 		owner, err := cursor.tree.DocumentContext(movement.Position.Object)
 		if err != nil {
 			if !documentNeedsCapture(err) {

@@ -60,6 +60,10 @@ func (speaker *configuredSpeaker) open_remote_voice(ctx context.Context) (*remot
 	if err := client.Connect(ctx); err != nil {
 		return nil, err
 	}
+	if err := client.SetBackgroundPriority(ctx); err != nil {
+		_ = client.Close(context.Background())
+		return nil, err
+	}
 	if err := ctx.Err(); err != nil {
 		_ = client.Close(context.Background())
 		return nil, err

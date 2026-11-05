@@ -58,6 +58,16 @@ func document_line_speech_origin(line atspi.DocumentLine) speechOrigin {
 	if len(line.Contents) == 0 {
 		return speechOriginUnknown
 	}
+	for _, sources := range line.SourceContexts {
+		if len(sources) == 0 {
+			return speechOriginUnknown
+		}
+		for _, source := range sources {
+			if origin := document_speech_origin(source, nil); origin != speechOriginLocal {
+				return origin
+			}
+		}
+	}
 	for _, content := range line.Contents {
 		if origin := document_speech_origin(content.Snapshot, line.Context); origin != speechOriginLocal {
 			return origin

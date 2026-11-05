@@ -178,6 +178,7 @@ func TestRemoteSpeechSDKAtomicUtterance(t *testing.T) {
 			if _, code := remoteCall(t, session, "remote.present", request); code != 0 {
 				t.Fatal(code)
 			}
+			firstAdmitted := time.Now()
 			request.Sequence++
 			if _, code := remoteCall(t, session, "remote.heartbeat", request.RemoteOperation); code != 0 {
 				t.Fatal("heartbeat could not run during assembly", code)
@@ -210,6 +211,9 @@ func TestRemoteSpeechSDKAtomicUtterance(t *testing.T) {
 				t.Fatal(code)
 			}
 			delivery := <-deliveries
+			if delivery.Received.IsZero() || delivery.Received.After(firstAdmitted) {
+				t.Fatal("finalization refreshed the original assembly admission time")
+			}
 			if !reflect.DeepEqual(delivery.Speeches, frames) || delivery.Lease != lease || delivery.Context.Err() != nil {
 				t.Fatal("assembly changed semantics or ownership")
 			}
