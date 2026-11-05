@@ -5,7 +5,8 @@ import sys
 
 import gi
 gi.require_version("Gtk", "3.0")
-from gi.repository import GLib, Gtk
+gi.require_version("Atk", "1.0")
+from gi.repository import Atk, GLib, Gtk
 
 window = Gtk.Window(title="Current line fixture")
 box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
@@ -21,6 +22,16 @@ button = Gtk.Button(label="Example button")
 controls = {"entry": entry, "text": textView, "password": password, "button": button}
 for control in controls.values():
     box.pack_start(control, True, True, 0)
+# An ancestry walk that exhausts its bound must leave local text readable.
+deep = Gtk.Entry()
+deep.get_accessible().set_name("Deep entry")
+controls["deep"] = deep
+container = deep
+for _ in range(70):
+    parent = Gtk.Box(orientation=Gtk.Orientation.VERTICAL)
+    parent.pack_start(container, True, True, 0)
+    container = parent
+box.pack_start(container, True, True, 0)
 window.show_all()
 
 
@@ -30,6 +41,10 @@ def command_ready(source, condition):
         Gtk.main_quit()
         return False
     command = json.loads(line)
+    if command["action"] == "privacy":
+        box.get_accessible().set_role(getattr(Atk.Role, command["role"]))
+        print("ready", flush=True)
+        return True
     control = controls[command["control"]]
     if command["action"] == "focus":
         if isinstance(control, Gtk.Entry):

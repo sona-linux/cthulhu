@@ -13,6 +13,7 @@ import (
 	"context"
 	"errors"
 	"strings"
+	"time"
 )
 
 // ReadFocusedLine reads only the line containing the current native caret.
@@ -21,7 +22,7 @@ func (adapter *Adapter) ReadFocusedLine(ctx context.Context, focus ObjectID) (Do
 	return result.content, err
 }
 
-func (adapter *Adapter) read_native_focused_line(ctx context.Context, focus ObjectID) (DocumentContent, error) {
+func (adapter *Adapter) read_native_focused_line(ctx context.Context, focus ObjectID) (content DocumentContent, err error) {
 	if err := ctx.Err(); err != nil {
 		return DocumentContent{}, err
 	}
@@ -29,11 +30,17 @@ func (adapter *Adapter) read_native_focused_line(ctx context.Context, focus Obje
 		return DocumentContent{}, ErrStaleObject
 	}
 	source := adapter.nativeFocus[len(adapter.nativeFocus)-1].source
+	C.atspi_accessible_clear_cache_single(source)
 	snapshot := snapshotFromNativeWithCaret(source, false, false, false, false)
 	if snapshot.Role == "password text" {
 		return DocumentContent{}, ErrNoDocumentCaret
 	}
-	content := DocumentContent{Snapshot: snapshot, Text: snapshot.Name}
+	content = DocumentContent{Snapshot: snapshot, Text: snapshot.Name}
+	defer func() {
+		if err == nil {
+			content.SourceContext = native_focused_line_context(ctx, source)
+		}
+	}()
 	text := C.atspi_accessible_get_text_iface(source)
 	if text == nil {
 		return content, ctx.Err()
@@ -83,4 +90,58 @@ func (adapter *Adapter) read_native_focused_line(ctx context.Context, focus Obje
 	}
 	content.Start, content.End, content.Text, content.RawText = line.Start, line.End, line.Text, line.Text
 	return content, ctx.Err()
+}
+
+// Privacy capture is separate from presentation context: include every parent,
+// even unnamed containers and parents outside the window. Keep it on the GLib
+// owner and bound the walk without scanning children or retaining native refs.
+// Failed/truncated capture must not turn a successful local read into an error.
+func native_focused_line_context(ctx context.Context, source *C.AtspiAccessible) []Snapshot {
+	deadline, cancel := context.WithTimeout(ctx, 100*time.Millisecond)
+	defer cancel()
+	current := (*C.AtspiAccessible)(C.g_object_ref(C.gpointer(source)))
+	defer func() {
+		if current != nil {
+			C.g_object_unref(C.gpointer(current))
+		}
+	}()
+	var result []Snapshot
+	seen := make(map[ObjectID]bool)
+	for current != nil && len(result) < 64 && deadline.Err() == nil {
+		C.atspi_accessible_clear_cache_single(current)
+		id := nativeObjectID(current)
+		if !id.Valid() || seen[id] {
+			return nil
+		}
+		seen[id] = true
+		var nativeErr *C.GError
+		roleName := C.atspi_accessible_get_role_name(current, &nativeErr)
+		role := C.GoString(roleName)
+		C.g_free(C.gpointer(roleName))
+		if nativeErr != nil {
+			C.g_error_free(nativeErr)
+			return nil
+		}
+		states := C.atspi_accessible_get_state_set(current)
+		if states == nil {
+			return nil
+		}
+		defunct := C.atspi_state_set_contains(states, C.ATSPI_STATE_DEFUNCT) != 0
+		C.g_object_unref(C.gpointer(states))
+		result = append(result, Snapshot{BusName: id.BusName, Path: id.Path, Role: role, Defunct: defunct})
+		if role == "application" {
+			if deadline.Err() != nil {
+				return nil
+			}
+			return result
+		}
+		parent := C.atspi_accessible_get_parent(current, &nativeErr)
+		C.g_object_unref(C.gpointer(current))
+		current = parent
+		if nativeErr != nil {
+			C.g_error_free(nativeErr)
+			return nil
+		}
+	}
+	return nil
 }

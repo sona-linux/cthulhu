@@ -22,7 +22,9 @@ func (capturer *currentLineCapturer) ReadFocusedLine(context.Context, atspi.Obje
 }
 
 func TestCurrentLineUsesNativeFocusOutsideBrowse(t *testing.T) {
-	capturer := &currentLineCapturer{content: atspi.DocumentContent{Text: "Native caret line"}}
+	source := atspi.Snapshot{BusName: webID("/entry").BusName, Path: "/entry", Role: "text"}
+	capturer := &currentLineCapturer{content: atspi.DocumentContent{Text: "Native caret line", Snapshot: source,
+		SourceContext: []atspi.Snapshot{source, {Role: "frame"}, {Role: "application"}}}}
 	worker, cancel := startWorker(t, capturer, time.Second)
 	defer cancel()
 	worker.SyncFocus(webID("/entry"))
@@ -34,9 +36,22 @@ func TestCurrentLineUsesNativeFocusOutsideBrowse(t *testing.T) {
 		if !result.CurrentLine || result.CurrentLineBrowse || result.FlatSpeech != style || result.Err != nil || result.DocumentCaretText != "Native caret line" {
 			t.Fatalf("native current line: %+v", result)
 		}
+		if !reflect.DeepEqual(result.DocumentCaretContext, capturer.content.SourceContext) {
+			t.Fatal("native current line lost its owned privacy context")
+		}
 	}
 	if capturer.reads != 3 {
 		t.Fatal("native line was cached")
+	}
+}
+
+func TestCurrentLineNativeMissingContextPreservesLocalText(t *testing.T) {
+	capturer := &currentLineCapturer{content: atspi.DocumentContent{Text: "Local line"}}
+	worker, _ := NewWorker(capturer, time.Second)
+	worker.SyncFocus(webID("/entry"))
+	result := worker.read_current_line(t.Context(), nil, false)
+	if result.Err != nil || result.DocumentCaretText != "Local line" || len(result.DocumentCaretContext) != 0 {
+		t.Fatalf("missing privacy metadata changed local reading: %+v", result)
 	}
 }
 

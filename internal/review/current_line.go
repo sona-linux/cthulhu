@@ -44,6 +44,7 @@ func (worker *Worker) read_current_line(ctx context.Context, cursor *DocumentCur
 		result.Err = err
 		result.DocumentCaretText, result.DocumentCaretRawText = content.Text, content.RawText
 		result.DocumentPosition.Snapshot = content.Snapshot
+		result.DocumentCaretContext = content.SourceContext
 		return result
 	}
 	// Start a private cursor at the saved browse position. Going to line start
