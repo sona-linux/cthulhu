@@ -96,6 +96,7 @@ func presentFlatReviewResult(logger *slog.Logger, speech speechEnqueuer, result 
 		request.Line = &speechLine{Object: result.FlatPosition.Object, Raw: result.FlatPosition.Text}
 	}
 	if hasContent {
+		request.origin = review_speech_origin(result.FlatPosition.SourceContexts...)
 		set_review_spelling(&request, result.FlatPosition.Text, result.FlatSpeech)
 	}
 	if result.FlatWarning {

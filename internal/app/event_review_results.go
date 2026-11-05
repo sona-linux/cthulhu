@@ -250,6 +250,7 @@ func queueObjectReviewMove(logger *slog.Logger, worker *review.Worker, direction
 
 func presentObjectReviewResult(logger *slog.Logger, speech speechEnqueuer, result review.Result, options presentation.Options) {
 	text := ""
+	origin := speechOriginUnknown
 	var spoken presentation.Speech
 	role := "system"
 	if result.Err != nil {
@@ -259,15 +260,17 @@ func presentObjectReviewResult(logger *slog.Logger, speech speechEnqueuer, resul
 		text = objectReviewBoundaryMessage(result.Direction)
 	} else {
 		options.EnableSound = false
+		origin = review_speech_origin(result.Position.SourceContext)
 		spoken = presentation.FocusSpeechWithOptions(result.Position.Current, options)
 		text = spoken.Text
 		role = result.Position.Current.Role
 		if text == "" {
 			text = "Could not find current location."
 			role = "system"
+			origin = speechOriginStatus
 		}
 	}
-	speech.Enqueue(speechRequest{Text: text, Chunks: spoken.WithText(text).Chunks, Role: role, Cause: "object-review"})
+	speech.Enqueue(speechRequest{origin: origin, Text: text, Chunks: spoken.WithText(text).Chunks, Role: role, Cause: "object-review"})
 	logger.Debug("queued object review presentation", "direction", result.Direction.String(), "moved", result.Moved, "role", role)
 }
 

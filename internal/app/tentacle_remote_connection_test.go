@@ -351,7 +351,7 @@ func TestRemoteConnectionCommandPrivateRelay(t *testing.T) {
 			runtime, forms, shortcut := remote_command_fixture(t, configure...)
 			if role == "controlled" {
 				worker := runtime.output.speech
-				worker.speaker = &observationSpeaker{fakeSpeaker{spoken: make(chan string, 16)}}
+				worker.speaker = &observationSpeaker{fakeSpeaker{spoken: make(chan string, 64)}}
 				worker.textTransform = func(text string) string { return strings.ReplaceAll(text, "colour", "color") }
 				if err := worker.Start(t.Context()); err != nil {
 					t.Fatal(err)
@@ -572,6 +572,14 @@ func TestRemoteConnectionCommandPrivateRelay(t *testing.T) {
 						t.Fatal(err)
 					}
 				}
+				for _, kind := range []string{"object", "line"} {
+					for _, privacy := range []string{"ordinary", "snapshot-ancestor", "stale"} {
+						request := review_observation_request(t, kind, review_observation_result(t, kind, privacy))
+						if err := worker.EnqueueAndWait(t.Context(), request); err != nil {
+							t.Fatal(err)
+						}
+					}
+				}
 				worker.InterruptForUser()
 				var received strings.Builder
 				ends, frames := 0, 0
@@ -607,8 +615,8 @@ func TestRemoteConnectionCommandPrivateRelay(t *testing.T) {
 						t.Fatal("reader output did not reach the relay in order")
 					}
 				}
-				if received.String() != "color "+remoteText+"First color.Second color.Current color." || frames < 5 || ends != 4 {
-					t.Fatal("observation leaked private text or lost resolved output/boundaries")
+				if received.String() != "color "+remoteText+"First color.Second color.Current color.Review color.staticFlat color. Review color." || frames < 8 || ends != 7 {
+					t.Fatalf("observation leaked private text or lost resolved output/boundaries: frames=%d ends=%d suffix=%q", frames, ends, received.String()[max(0, received.Len()-160):])
 				}
 			}
 			// Reopening returns to this attempt, with no second consent or

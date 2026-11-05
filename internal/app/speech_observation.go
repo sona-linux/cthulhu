@@ -76,6 +76,33 @@ func document_line_speech_origin(line atspi.DocumentLine) speechOrigin {
 	return speechOriginLocal
 }
 
+// Review privacy metadata comes from the same owned capture as its text.
+// Missing ancestry and unknown roles deny export, including any joined zone.
+func review_speech_origin(contexts ...[]atspi.Snapshot) speechOrigin {
+	if len(contexts) == 0 {
+		return speechOriginUnknown
+	}
+	for _, sources := range contexts {
+		if len(sources) == 0 {
+			return speechOriginUnknown
+		}
+		for _, source := range sources {
+			if origin := document_speech_origin(source, source.SpeechContext); origin != speechOriginLocal {
+				return origin
+			}
+			if source.Defunct || source.Role == "unknown" || source.Role == "invalid" {
+				return speechOriginUnknown
+			}
+			for _, ancestor := range source.SpeechContext {
+				if ancestor.Role == "" || ancestor.Role == "unknown" || ancestor.Role == "invalid" || ancestor.Defunct {
+					return speechOriginUnknown
+				}
+			}
+		}
+	}
+	return speechOriginLocal
+}
+
 func exportable_speech(request speechRequest) bool {
 	if request.origin != speechOriginLocal || request.Role == "password text" ||
 		request.ExcludeFromHistory || request.Confirmation || request.Uninterruptible || request.ForceSpeech {
