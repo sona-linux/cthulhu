@@ -117,13 +117,13 @@ func (handler *accessibilityEventHandler) acceptFocusedEvent(event atspi.Event, 
 	// this relationship; no extra mutable ownership state is retained.
 	if belongsToFocusedEditor(event.Source, state.focusedID) &&
 		(isTextChangeEvent(event.Type) || event.Type == atspi.CaretEvent || event.Type == atspi.TextSelectionChangedEvent) {
-		state.current = event.Source
+		state.setCurrent(event.Source)
 	}
 	if isFocusEvent(event.Type) || isManagedDescendantEvent(event.Type) ||
 		event.Type == atspi.AccessibleNameEvent && presentsReusedRow(event.Source) &&
 			event.Source.ID() == state.managedDescendantID ||
 		(event.Source.Path != "" && event.Source.ID() == state.focusedID) {
-		state.current = event.Source
+		state.setCurrent(event.Source)
 	}
 	if isTextChangeEvent(event.Type) {
 		if !speaksTextChanges(event.Source) && !event.Source.LiveRegion {
@@ -135,7 +135,7 @@ func (handler *accessibilityEventHandler) acceptFocusedEvent(event atspi.Event, 
 		}
 	}
 	if event.Type == atspi.CaretEvent && browser != nil && browser.ready && !event.Source.Editable {
-		state.current = event.Source
+		state.setCurrent(event.Source)
 	}
 	if brailleOutput != nil && (isFocusGainEvent(event) ||
 		isManagedDescendantEvent(event.Type) || event.Type == atspi.CaretEvent ||

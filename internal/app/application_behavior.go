@@ -36,7 +36,7 @@ func (handler *accessibilityEventHandler) prepareApplicationEvent(event atspi.Ev
 		}
 		state.pending.caret.clear()
 		state.focusedID = result.event.Source.ID()
-		state.current = result.event.Source
+		state.setCurrent(result.event.Source)
 		state.managedContainerID, state.managedDescendantID = atspi.ObjectID{}, atspi.ObjectID{}
 		if result.event.Source.Role != "table" && result.event.Source.Role != "table cell" {
 			// A late-created editor has no ordinary focus event to reset

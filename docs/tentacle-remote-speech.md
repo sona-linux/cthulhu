@@ -121,7 +121,18 @@ without changing its local text. Layout text and privacy context remain from the
 same capture across tree replacement. Boundaries and errors remain private.
 Existing role chunks, pronunciation, spelling, phonetic expansion and character
 delivery retain their normal ordering and original lease/generation admission.
-Where Am I and other unreviewed producers remain private.
+Where Am I at a document position now exports only when that position retains
+complete captured source ancestry. The event loop stores classification with
+the current snapshot, document focus and epoch; it stores no lease authority.
+Every snapshot replacement clears classification, including same-object native
+updates and Say All position updates without ancestry. Focus/epoch replacement,
+missing or mismatched ancestry, password/unknown/invalid roles and defunct
+sources keep the report local. Foreground synchronization runs before this
+check. Lock and terminal handoff suppress the command. Missing-location status
+stays private. Native focus reports and other unreviewed producers remain private.
+Existing text, role chunks, formula reporting, pronunciation, focus, caret and
+Braille behavior are preserved; the speech worker captures the current lease
+and generation when the explicit command enters its queue.
 
 Browse-mode current-line reporting, spelling and phonetic spelling now export
 only with the command's captured source ancestry. The review worker retains
@@ -477,6 +488,20 @@ The actual source command/private relay verifies ordinary exports, private/stale
 exclusion and separate role utterance boundaries. An overlay restoring the
 previous unclassified producers reproduces missing ordinary export. No full
 reader suite, native desktop, hardware or audible checks were performed.
+
+The document Where Am I increment passed focused application reading/focus/
+speech/Remote race regressions, complete input/review/AT-SPI and external Remote
+race suites, ten repetitions of the new source/privacy cases, the speech
+regression harness, application vet, a separate reader build and Tentacles
+`make check`. The ordinary-source regression failed before implementation.
+Owned-tree cases check private/missing/stale ancestry, same-object native updates,
+Say All position replacement, focus/epoch retirement and lock/handoff, including
+handoff discovered by foreground synchronization. The source-command/private-relay
+fixture verifies ordinary exports, private exclusion and separate role boundaries.
+The full application race suite timed out after 180 seconds in package-upgrade
+tests; it is not a pass. The source-command race run needed approval for local
+fixture sockets; its approved rerun passed. No native desktop, hardware or audible
+checks were performed. See the [live Where Am I steps](../../cthulhu-tentacles/remote/command.md#physical-keyboard-acceptance-still-pending).
 
 Next: verify real Speech Dispatcher scheduling and audible local/remote
 arbitration. Physical input capture/release and ordinary reading while connected

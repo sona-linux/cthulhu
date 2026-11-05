@@ -33,10 +33,13 @@ type eventReviewHandler struct {
 }
 
 func (handler *eventReviewHandler) whereAmI() {
-	if handler.focusGate.Locked() {
+	if handler.focusGate.Locked() || handler.focusGate.Suspended() {
 		return
 	}
 	handler.syncForeground()
+	if handler.focusGate.Locked() || handler.focusGate.Suspended() {
+		return
+	}
 	handler.refreshPresentation()
 	state := handler.state
 	state.pending.terminalFocus.clear()
@@ -52,11 +55,13 @@ func (handler *eventReviewHandler) whereAmI() {
 	}
 	text := spoken.Text
 	role := state.current.Role
+	origin := handler.currentSpeechOrigin()
 	if text == "" {
 		text = "Could not find current location."
 		role = "system"
+		origin = speechOriginStatus
 	}
-	handler.speech.Enqueue(speechRequest{Text: text, Chunks: spoken.WithText(text).Chunks, Role: role, Cause: "where-am-i"})
+	handler.speech.Enqueue(speechRequest{origin: origin, Text: text, Chunks: spoken.WithText(text).Chunks, Role: role, Cause: "where-am-i"})
 	handler.logger.Debug("queued where am I presentation", "role", role)
 }
 
@@ -90,7 +95,7 @@ func (handler *eventReviewHandler) handle(result review.Result) {
 	}
 	if result.ReadAllPosition {
 		if objectReview.CurrentDocumentResult(result) && result.DocumentFocus == objectReview.Focus() {
-			state.current = result.DocumentPosition.Snapshot
+			state.setCurrentDocument(result)
 			state.focusedID = state.current.ID()
 		}
 		return
@@ -173,7 +178,7 @@ func (handler *eventReviewHandler) handle(result review.Result) {
 			if result.DocumentCaretCommand != review.CaretReadLine || result.DocumentBrailleRoute {
 				state.documentSelection = textSelection{}
 			}
-			state.current = result.DocumentPosition.Snapshot
+			state.setCurrentDocument(result)
 			if brailleOutput != nil {
 				state.brailleSnapshot = state.current
 				brailleOptions := config.DefaultSettings().Braille

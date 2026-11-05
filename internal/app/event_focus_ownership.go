@@ -72,7 +72,7 @@ func (handler *accessibilityEventHandler) acceptFocusOwnership(event atspi.Event
 			state.pending.clear()
 			focusGate.SetSuspended(true)
 			state.focusedID = event.Source.ID()
-			state.current = event.Source
+			state.setCurrent(event.Source)
 			if objectReview != nil {
 				objectReview.SyncFocus(event.Source.ID())
 			}

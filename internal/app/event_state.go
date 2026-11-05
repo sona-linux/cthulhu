@@ -47,6 +47,7 @@ type eventForegroundState struct {
 type eventFocusState struct {
 	libreOfficeSelection libreOfficeSelectionState
 	current              atspi.Snapshot
+	currentSpeech        currentSpeechSource
 	brailleSnapshot      atspi.Snapshot
 	focusedID            atspi.ObjectID
 	managedContainerID   atspi.ObjectID
@@ -165,7 +166,7 @@ func (state *eventLoopState) clearObjectFocus(brailleOutput brailleFrameEnqueuer
 	state.tabFocusWindow, state.tabFocusSequence = atspi.ObjectID{}, 0
 	state.managedContainerID = atspi.ObjectID{}
 	state.managedDescendantID = atspi.ObjectID{}
-	state.current = atspi.Snapshot{}
+	state.setCurrent(atspi.Snapshot{})
 	state.focusCaretID, state.focusCaretSequence = atspi.ObjectID{}, 0
 	state.lastSpokenPath, state.lastSpokenText, state.lastSound = "", "", ""
 	state.lastLiveText, state.lastLiveAt = "", time.Time{}
