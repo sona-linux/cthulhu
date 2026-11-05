@@ -33,23 +33,32 @@ func accessibility_speech_origin(source atspi.Snapshot) speechOrigin {
 			return speechOriginSecret
 		}
 	}
+	if !known_speech_source(source) {
+		return speechOriginUnknown
+	}
+	for _, ancestor := range source.SpeechContext {
+		if !known_speech_source(ancestor) {
+			return speechOriginUnknown
+		}
+	}
 	return speechOriginLocal
+}
+
+func known_speech_source(source atspi.Snapshot) bool {
+	return !source.Defunct && source.Role != "" && source.Role != "unknown" && source.Role != "invalid"
 }
 
 // Document producers may remove the current object from their presentation
 // context. Inspect the original sources before that filtering, including every
 // content object in an assembled line. A mixed sensitive line stays private.
 func document_speech_origin(source atspi.Snapshot, ancestors []atspi.Snapshot) speechOrigin {
-	if accessibility_speech_origin(source) == speechOriginSecret {
-		return speechOriginSecret
+	if origin := accessibility_speech_origin(source); origin != speechOriginLocal {
+		return origin
 	}
 	for _, ancestor := range ancestors {
-		if accessibility_speech_origin(ancestor) == speechOriginSecret {
-			return speechOriginSecret
+		if origin := accessibility_speech_origin(ancestor); origin != speechOriginLocal {
+			return origin
 		}
-	}
-	if source.Role == "" {
-		return speechOriginUnknown
 	}
 	return speechOriginLocal
 }
@@ -89,14 +98,6 @@ func review_speech_origin(contexts ...[]atspi.Snapshot) speechOrigin {
 		for _, source := range sources {
 			if origin := document_speech_origin(source, source.SpeechContext); origin != speechOriginLocal {
 				return origin
-			}
-			if source.Defunct || source.Role == "unknown" || source.Role == "invalid" {
-				return speechOriginUnknown
-			}
-			for _, ancestor := range source.SpeechContext {
-				if ancestor.Role == "" || ancestor.Role == "unknown" || ancestor.Role == "invalid" || ancestor.Defunct {
-					return speechOriginUnknown
-				}
 			}
 		}
 	}

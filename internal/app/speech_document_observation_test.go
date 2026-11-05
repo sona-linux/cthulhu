@@ -46,11 +46,21 @@ func document_observation_request(t *testing.T, kind string, result review.Resul
 
 func TestRemoteDocumentSpeechSourcePrivacy(t *testing.T) {
 	for _, kind := range []string{"caret", "navigation", "read-all"} {
-		for _, source := range []string{"ordinary", "password", "ancestor", "snapshot-ancestor"} {
+		for _, source := range []string{"ordinary", "password", "ancestor", "snapshot-ancestor", "unknown", "invalid", "defunct", "unknown-ancestor", "defunct-ancestor", "unknown-snapshot-ancestor"} {
 			t.Run(kind+"/"+source, func(t *testing.T) {
 				snapshot := atspi.Snapshot{Path: "/text", Role: "text", Name: "Reading. Next sentence."}
 				ancestors := []atspi.Snapshot{}
 				switch source {
+				case "unknown", "invalid":
+					snapshot.Role = source
+				case "defunct":
+					snapshot.Defunct = true
+				case "unknown-ancestor":
+					ancestors = []atspi.Snapshot{{Role: "unknown"}}
+				case "defunct-ancestor":
+					ancestors = []atspi.Snapshot{{Role: "section", Defunct: true}}
+				case "unknown-snapshot-ancestor":
+					snapshot.SpeechContext = []atspi.Snapshot{{Role: "unknown"}}
 				case "password":
 					snapshot.Role = "password text"
 				case "ancestor":
@@ -90,7 +100,7 @@ func TestRemoteDocumentSpeechSourcePrivacy(t *testing.T) {
 func TestRemoteDocumentSpeechFragmentPrivacy(t *testing.T) {
 	worker, session, _, _ := observation_fixture(t)
 	for _, kind := range []string{"caret", "read-all"} {
-		for _, source := range []string{"ordinary", "password", "ancestor", "snapshot-ancestor", "unknown", "missing"} {
+		for _, source := range []string{"ordinary", "password", "ancestor", "snapshot-ancestor", "unknown", "unknown-role", "invalid", "defunct", "missing"} {
 			t.Run(kind+"/"+source, func(t *testing.T) {
 				caret := atspi.Snapshot{Path: "/caret", Role: "static"}
 				neighbor := atspi.Snapshot{Path: "/neighbor", Role: "static"}
@@ -104,6 +114,10 @@ func TestRemoteDocumentSpeechFragmentPrivacy(t *testing.T) {
 					context[0].SpeechContext = []atspi.Snapshot{{Role: "password text"}}
 				case "unknown":
 					context[0].Role = ""
+				case "unknown-role", "invalid":
+					context[0].Role = strings.TrimSuffix(source, "-role")
+				case "defunct":
+					context[0].Defunct = true
 				case "missing":
 					context = nil
 				}

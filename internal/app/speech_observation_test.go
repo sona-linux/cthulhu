@@ -203,6 +203,14 @@ func TestRemoteSpeechObservationAccessibilityPresenter(t *testing.T) {
 		Path: "/nested-entry", Role: "entry", Name: "private descendant",
 		SpeechContext: []atspi.Snapshot{{Role: "password text"}},
 	}})
+	for _, source := range []atspi.Snapshot{
+		{Role: "unknown"}, {Role: "invalid"}, {Role: "entry", Defunct: true},
+		{Role: "entry", SpeechContext: []atspi.Snapshot{{Role: "unknown"}}},
+		{Role: "entry", SpeechContext: []atspi.Snapshot{{Role: "panel", Defunct: true}}},
+	} {
+		source.Path, source.Name = "/uncertain-entry", "unclassified source"
+		presenter.speak(atspi.Event{Type: "focus:", Source: source})
+	}
 	if err := worker.EnqueueAndWait(t.Context(), speechRequest{Text: "private completion barrier"}); err != nil {
 		t.Fatal(err)
 	}
