@@ -16,6 +16,11 @@ import (
 func (client *Client) SpeakAndWait(ctx context.Context, text string, began func()) (result error) {
 	client.mutex.Lock()
 	defer client.mutex.Unlock()
+	return client.speak_and_wait_locked(ctx, func() error { return client.speak(ctx, text) }, began)
+}
+
+// The caller owns the speaking connection until the terminal notification.
+func (client *Client) speak_and_wait_locked(ctx context.Context, speak func() error, began func()) (result error) {
 	if client.conn == nil {
 		return errors.New("speech client is not connected")
 	}
@@ -33,7 +38,7 @@ func (client *Client) SpeakAndWait(ctx context.Context, text string, began func(
 			}
 		}
 	}()
-	if err := client.speak(ctx, text); err != nil {
+	if err := speak(); err != nil {
 		return err
 	}
 	conn := client.conn

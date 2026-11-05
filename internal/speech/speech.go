@@ -293,6 +293,12 @@ func (client *Client) speak(ctx context.Context, text string) (result error) {
 	if err != nil {
 		return err
 	}
+	return client.speak_block(ctx, text)
+}
+
+// text is validated by the caller. Dot escaping applies to every data line,
+// including lines containing what would otherwise be the SSIP terminator.
+func (client *Client) speak_block(ctx context.Context, text string) (result error) {
 
 	if client.conn == nil {
 		return errors.New("speech client is not connected")
@@ -315,6 +321,7 @@ func (client *Client) speak(ctx context.Context, text string) (result error) {
 	if strings.HasPrefix(text, ".") {
 		text = "." + text
 	}
+	text = strings.ReplaceAll(text, "\r\n.", "\r\n..")
 	request := "SPEAK\r\n" + text + "\r\n.\r\n"
 	if _, err := client.conn.Write([]byte(request)); err != nil {
 		return fmt.Errorf("send speech block: %w", err)
