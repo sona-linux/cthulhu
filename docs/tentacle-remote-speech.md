@@ -225,11 +225,59 @@ contract](https://github.com/brailcom/speechd/blob/master/doc/ssip.texi) and che
 default-query/module-switch behavior against the upstream
 [parser](https://github.com/brailcom/speechd/blob/master/src/server/parse.c) and
 [settings implementation](https://github.com/brailcom/speechd/blob/master/src/server/set.c).
-It makes no NVDA priority or pause decision. A production owner still has to
-apply priority once, recheck original-lease/focus/mode policy, yield to local
-output, process cancel/pause while synthesis is outstanding, and retain mailbox
-budget until completion/discard. The source Remote command remains relay-only
-for incoming speech; no active or installed reader was replaced.
+The renderer itself makes no priority or pause decision. The stream prerequisite
+below now applies those decisions and retains mailbox budget, but a production
+owner still needs original-lease/focus/mode policy and arbitration with local
+output. The source Remote command remains relay-only for incoming speech;
+no active or installed reader was replaced.
+
+### Incoming stream prerequisite
+
+`run_remote_speech_playback` now joins the isolated renderer to an explicit
+delivery channel. It is not registered with production sessions and provides
+no default authorization callback. Its caller must supply the reader's
+original-lease/focus/output check, bind policy loss to the delivery lifetime,
+and retire the session on owner failure. Policy is checked at admission, before
+dispatch and after backend acquisition. These callbacks are not a substitute
+for production local-output arbitration, which remains pending.
+
+One owner receives complete assemblies and control effects while a separate
+renderer performs backend I/O. It retains the original delivery's `Release`
+until completion or discard, including through cancelled-renderer cleanup.
+Pending work is bounded independently to the existing 64 frames and 256 KiB,
+including the active assembly. Invalid assemblies, exceeded budgets and backend
+failure end the owner; errors omit speech and backend diagnostics. The future
+session caller must revoke/drain remaining ingress on failure or shutdown.
+
+Normal speech is FIFO. NEXT moves ahead of pending normal assemblies but waits
+for the active assembly, including its internal end boundaries. NOW interrupts
+an active lower-priority assembly and precedes pending lower-priority work;
+equal priorities remain FIFO. Interrupted speech is discarded, without replay
+or suffix retry. This is deliberately limited priority support: NVDA can resume
+interrupted speech and preempt at utterance boundaries; this renderer does not
+track a backend speech position. It does not change Speech Dispatcher priority
+or establish scheduling parity with NVDA.
+
+Cancel discards pending speech and cancels only the active remote renderer.
+Pause true does the same and discards incoming speech while paused. Pause false
+accepts future speech; it never resumes discarded text. Cancel does not unpause
+the stream. A replacement lease resets pause state, discards old pending work,
+and waits for old renderer cleanup before starting new output. Stale/cancelled
+deliveries are released without rendering. Lease cancellation and owner EOF or
+shutdown also cancel active work and release retained pending budget.
+
+The software handle is reused within its lease after successful rendering. A
+cancelled rendering retires it; the next accepted assembly acquires a fresh
+handle after cleanup. Even an idle handle closes asynchronously on cancellation
+of its original lease. Replacement waits for that closure and acquires its own
+client; repeated old cleanup cannot cancel the replacement or local status.
+Remote synthesis remains outside local history and observation paths.
+
+This prerequisite changes no Xorg capture, keyboard focus, installed reader or
+production session routing. Private SSIP fixtures establish scoped protocol
+ownership and cancellation, without audible speech or real server scheduling.
+Production mailbox attachment, local output priority, physical input and live
+NVDA/Orca acceptance remain pending.
 
 ### Automated evidence
 
@@ -251,6 +299,17 @@ and verifies that neither a prefix nor suffix reaches synthesis. The
 existing speech regression harness, affected-package vet, separate reader build
 and Tentacles `make check` passed. These are protocol fixtures, without real
 Speech Dispatcher, audio, physical input or Braille acceptance.
+
+The incoming-stream increment passed ten repetitions of its focused race cases
+and the existing application Remote speech and echo race
+checks. Deterministic fixtures cover NEXT/NOW ordering, equal-priority FIFO,
+cancel/pause while rendering, no replay, queued revocation, replacement leases,
+policy rejection, frame/byte overflow, backend failure and EOF cleanup. Private
+SSIP checks retain local status across stream cancellation, reject policy loss
+during acquisition, close idle voices on revoke and protect replacement voices
+from old cleanup. The existing speech regression harness, application vet,
+separate reader build and Tentacles `make check` passed. No live acceptance
+or full reader suite was performed for this unwired increment.
 
 Run from this checkout:
 
@@ -286,14 +345,14 @@ host/wire/both-SDK race suites (host: about 127 seconds), focused application
 speech/Remote/Tentacle race checks, affected-package vet, a separate reader
 build, the existing speech regression harness and Tentacles `make check`.
 
-Next: bind the isolated renderer to incoming speech ownership, delivery-time
-policy, local priority and stream cancellation. Explicit status detachment is implemented; physical
+Next: attach the stream owner to production sessions with delivery-time
+policy and local output priority. Explicit status detachment is implemented; physical
 input capture/release and ordinary reading while connected still need acceptance.
 Review the remaining output producers before assigning exportable origins.
 Atomic IPC assembly is implemented; it does not establish backend
 priority/cancel behavior or audible delivery.
-Pause support or cancel-on-pause behavior and NVDA priority fidelity must be
-resolved there. The codec transports metadata without claiming backend behavior.
+The stream prerequisite implements cancel-on-pause and limited priority as
+documented above; full NVDA priority/resumption fidelity is not established.
 Then verify normal reading, key echo, read-all, spelling, speech modes and local
 status while connected; lock/handoff and disconnect must discard remote work.
 Physical consent, audible speech and real NVDA/Orca acceptance remain pending.
