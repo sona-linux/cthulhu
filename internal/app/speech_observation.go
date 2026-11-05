@@ -36,6 +36,36 @@ func accessibility_speech_origin(source atspi.Snapshot) speechOrigin {
 	return speechOriginLocal
 }
 
+// Document producers may remove the current object from their presentation
+// context. Inspect the original sources before that filtering, including every
+// content object in an assembled line. A mixed sensitive line stays private.
+func document_speech_origin(source atspi.Snapshot, ancestors []atspi.Snapshot) speechOrigin {
+	if accessibility_speech_origin(source) == speechOriginSecret {
+		return speechOriginSecret
+	}
+	for _, ancestor := range ancestors {
+		if accessibility_speech_origin(ancestor) == speechOriginSecret {
+			return speechOriginSecret
+		}
+	}
+	if source.Role == "" {
+		return speechOriginUnknown
+	}
+	return speechOriginLocal
+}
+
+func document_line_speech_origin(line atspi.DocumentLine) speechOrigin {
+	if len(line.Contents) == 0 {
+		return speechOriginUnknown
+	}
+	for _, content := range line.Contents {
+		if origin := document_speech_origin(content.Snapshot, line.Context); origin != speechOriginLocal {
+			return origin
+		}
+	}
+	return speechOriginLocal
+}
+
 func exportable_speech(request speechRequest) bool {
 	if request.origin != speechOriginLocal || request.Role == "password text" ||
 		request.ExcludeFromHistory || request.Confirmation || request.Uninterruptible || request.ForceSpeech {

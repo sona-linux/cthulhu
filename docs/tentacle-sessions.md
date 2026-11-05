@@ -166,8 +166,9 @@ The process supervisor still enforces cleanup for a child ignoring cancellation.
 
 Typed speech IPC now extends this transport; see
 [the speech contract](tentacle-remote-speech.md). It uses the same ordered event
-queue for exported speech and a separate 64-item incoming mailbox. No production
-output owner is connected. Keyboard/Braille/clipboard effects remain unsupported.
+queue for exported speech and a separate 64-item incoming mailbox. Limited
+production speech observation is connected; incoming presentation ownership is
+still pending. Keyboard/Braille/clipboard effects remain unsupported.
 
 ## Implemented lifecycle operations
 
@@ -203,7 +204,10 @@ positive sequence numbers. Heartbeat should be sent each second and expires afte
 three seconds without refresh. Expiry revokes the lease independently of command
 workers and pipe writes. A late heartbeat cannot revive it. A new local action
 revokes old access and advances the core epoch. Closing an already retired epoch
-is idempotent and cannot revoke a newer one.
+is idempotent and cannot revoke a newer one. An authenticated close also succeeds
+when expiry or policy cancellation has invalidated the current lease but its
+retirement callback has not yet acquired the session lock. It still checks the
+lease token, epoch and operation sequence; it never renews authority.
 
 Core `RemoteContext(lease, grant)` returns a cancellation context only for a live
 matching lease with that grant. Close, expiry, process failure, disable and parent

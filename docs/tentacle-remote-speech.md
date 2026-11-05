@@ -1,7 +1,7 @@
 # Remote speech transport prerequisite
 
 Typed speech IPC now includes an explicit reader-owned incoming mailbox and
-limited production observation of ordinary accessibility-event speech. The
+limited production observation of accessibility-event and document-reading speech. The
 external coordinator connects this IPC to relay speech. Incoming speech still
 has no production presentation owner and does not make Remote speak. Atomic
 assembly of split incoming utterances precedes owner admission.
@@ -84,17 +84,28 @@ core availability policy lock, so lock/handoff cannot admit new output after
 policy cancellation, including across unlock/return. Already accepted IPC or
 relay writes cannot be recalled.
 
-The zero speech origin is private. Only the main accessibility event presenter
-currently marks requests local. Forms, preferences, connection/status messages,
+The zero speech origin is private. The main accessibility event presenter and
+reviewed document-reading producers mark requests local. Forms, preferences, connection/status messages,
 incoming remote text, command-result Tentacle messages and other unclassified
 sources stay private. The presenter classifies the original source and ancestors
 before context filtering/reset, so a discarded password ancestor still excludes
 its descendant's output. Password roles/ancestors, history exclusion, forced mode
 announcements, confirmations and protected messages are independently denied.
-This does not export every reading path: document/review commands, Say All,
+Document caret movement, document navigation and assembled caret lines inspect
+their original source snapshots and unfiltered ancestors. Every content object
+in an assembled line must have a known role and no password ancestry. Say All
+classifies all spoken lines before admission; a sensitive or unclassified line
+keeps the entire batch private, including sentence-mode continuations. Local
+navigation failures stay private. Derived phonetic hints retain their parent's
+origin and original observation ticket. Flat/object review, current-line commands,
 reading-context announcements, separate key-name echo and notification paths
-still need explicit source and sensitivity review. Derived phonetic hints retain
-their parent's origin and original observation ticket.
+still need explicit source and sensitivity review.
+
+Say All exports each resolved chunk immediately before its completion-paced
+backend call. Sentence boundaries, pronunciation and the original request's
+lease/generation are retained. A lease replacement during reading cannot export
+later chunks to the new helper; local reading continues. Context announcements
+remain private, including labels remembered from an earlier reading context.
 
 Observation runs after speech-mode suppression, line/indentation processing,
 pronunciation, spelling expansion and backend character-path selection. It
@@ -164,7 +175,7 @@ build, the existing speech regression harness and Tentacles `make check`.
 Next: add incoming speech ownership, delivery-time policy, local priority and
 remote-only cancellation. Explicit status detachment is implemented; physical
 input capture/release and ordinary reading while connected still need acceptance.
-Review remaining output producers before assigning exportable origins.
+Review the remaining output producers before assigning exportable origins.
 Atomic IPC assembly is implemented; it does not establish backend
 priority/cancel behavior or audible delivery.
 Pause support or cancel-on-pause behavior and NVDA priority fidelity must be

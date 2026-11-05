@@ -22,8 +22,10 @@ import (
 	"testing"
 	"time"
 
+	"git.stormux.org/storm/cthulhu/internal/atspi"
 	"git.stormux.org/storm/cthulhu/internal/input"
 	"git.stormux.org/storm/cthulhu/internal/interaction"
+	"git.stormux.org/storm/cthulhu/internal/review"
 	"git.stormux.org/storm/cthulhu/internal/tentacle"
 	"git.stormux.org/storm/cthulhu/internal/tentaclewire"
 )
@@ -308,7 +310,7 @@ func TestRemoteConnectionCommandPrivateRelay(t *testing.T) {
 			runtime, forms, shortcut := remote_command_fixture(t)
 			if role == "controlled" {
 				worker := runtime.output.speech
-				worker.speaker = &fakeSpeaker{spoken: make(chan string, 16)}
+				worker.speaker = &observationSpeaker{fakeSpeaker{spoken: make(chan string, 16)}}
 				worker.textTransform = func(text string) string { return strings.ReplaceAll(text, "colour", "color") }
 				if err := worker.Start(t.Context()); err != nil {
 					t.Fatal(err)
@@ -438,6 +440,14 @@ func TestRemoteConnectionCommandPrivateRelay(t *testing.T) {
 						t.Fatal(err)
 					}
 				}
+				request := document_observation_request(t, "read-all", review.Result{
+					ReadAllContext: t.Context(), ReadAllLines: []atspi.DocumentLine{{Contents: []atspi.DocumentContent{{
+						Snapshot: atspi.Snapshot{Role: "text"}, Text: "First colour. Second colour.",
+					}}}},
+				})
+				if err := worker.EnqueueAndWait(t.Context(), request); err != nil {
+					t.Fatal(err)
+				}
 				worker.InterruptForUser()
 				var received strings.Builder
 				ends, frames := 0, 0
@@ -473,7 +483,7 @@ func TestRemoteConnectionCommandPrivateRelay(t *testing.T) {
 						t.Fatal("reader output did not reach the relay in order")
 					}
 				}
-				if received.String() != "color "+remoteText || frames < 2 || ends != 1 {
+				if received.String() != "color "+remoteText+"First color.Second color." || frames < 4 || ends != 3 {
 					t.Fatal("observation leaked private text or lost resolved output/boundaries")
 				}
 			}
