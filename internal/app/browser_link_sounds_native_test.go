@@ -140,6 +140,16 @@ func TestNativeBrowserCaretLinkSounds(t *testing.T) {
 	if !heading {
 		t.Fatal("fixture heading focus missing")
 	}
+	// Focus speech can arrive before asynchronous mode resolution installs
+	// the browse grabs. Wait for X11 to acknowledge them before sending the
+	// first caret command; native Ctrl+Home at the heading can emit no event.
+	for !commands.BrowseNavigationEnabled() {
+		select {
+		case <-time.After(5 * time.Millisecond):
+		case <-ctx.Done():
+			t.Fatal("browse grabs were not installed", ctx.Err())
+		}
+	}
 	check := func(chord, want string, pan *float64) float64 {
 		t.Helper()
 		key(chord)
