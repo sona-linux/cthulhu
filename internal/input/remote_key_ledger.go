@@ -80,11 +80,10 @@ func (ledger *RemoteKeyLedger) Apply(name string, pressed bool) error {
 	if !pressed {
 		return nil // An unowned up must not release a physical/local key.
 	}
-	if name == "Caps_Lock" || name == "Num_Lock" || name == "Scroll_Lock" {
-		// Lock synchronization and reader-modifier handling need their own
-		// native policy. The quarantined backend must not toggle local locks.
-		return ledger.fail(ErrRemoteKeyUnavailable)
-	}
+	// Lock keys are owned like any other key: a remote press and release
+	// toggles the lock here, as the same physical key would. The ledger still
+	// releases a lock key held at retirement; it never re-toggles a lock. When
+	// Caps Lock is the Cthulhu modifier, the command owner keeps its lock state.
 	if len(ledger.held) == RemoteHeldKeyLimit {
 		return ledger.fail(ErrRemoteKeyLimit)
 	}

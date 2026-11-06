@@ -200,8 +200,30 @@ func TestNativeRemoteKeyTargetLayoutChangeKeepsRelease(t *testing.T) {
 	remoteNativeHeld(t, probe, after, false)
 }
 
-func TestNativeRemoteKeyTargetRejectsUnavailableAndLocks(t *testing.T) {
-	for _, name := range []string{"unknown private name", "Caps_Lock", "Num_Lock", "Scroll_Lock", "semicolon"} {
+func TestNativeRemoteKeyTargetLockKeysAreOwnedAndReleased(t *testing.T) {
+	for _, name := range []string{"Caps_Lock", "Num_Lock", "Scroll_Lock"} {
+		t.Run(name, func(t *testing.T) {
+			remoteNativeThread(t)
+			target, probe := remoteNativeTarget(t), remoteNativeTarget(t)
+			code, err := target.backend.Resolve(name)
+			if err != nil {
+				t.Skip("lock key absent from this keymap")
+			}
+			if err := target.apply(name, true); err != nil {
+				t.Fatal("lock key refused", err)
+			}
+			remoteNativeHeld(t, probe, code, true)
+			// Retirement releases the held lock key without another toggle.
+			if err := target.retire(); err != nil {
+				t.Fatal(err)
+			}
+			remoteNativeHeld(t, probe, code, false)
+		})
+	}
+}
+
+func TestNativeRemoteKeyTargetRejectsUnavailable(t *testing.T) {
+	for _, name := range []string{"unknown private name", "semicolon"} {
 		t.Run(name, func(t *testing.T) {
 			remoteNativeThread(t)
 			target, probe := remoteNativeTarget(t), remoteNativeTarget(t)
