@@ -32,7 +32,7 @@ func TestRunClientShowsLiveFrameAndReleasesDisplay(t *testing.T) {
 	if err := RunClient(ctx, backend, io.NopCloser(input), &ready); err != nil {
 		t.Fatal(err)
 	}
-	if ready.String() != "ready\n" || len(backend.writes) != 1 ||
+	if ready.String() != "ready 20\n" || len(backend.writes) != 1 ||
 		backend.writes[0] != "Save, push button   " || backend.opens != 1 || backend.closes != 1 {
 		t.Fatalf("client lifecycle: ready=%q backend=%+v", ready.String(), backend)
 	}
@@ -74,7 +74,7 @@ func TestRunClientRetriesOpenUntilDisplayReady(t *testing.T) {
 	if err := RunClient(ctx, backend, io.NopCloser(input), &ready); err != nil {
 		t.Fatal(err)
 	}
-	if ready.String() != "ready\n" || backend.opens != 3 || backend.closes != 1 || len(backend.writes) != 1 {
+	if ready.String() != "ready 20\n" || backend.opens != 3 || backend.closes != 1 || len(backend.writes) != 1 {
 		t.Fatalf("ready=%q backend=%+v", ready.String(), backend)
 	}
 }
@@ -178,7 +178,7 @@ func TestRunClientRoutesDisplayedFrameAfterPanningAndJoinsReader(t *testing.T) {
 	if err := <-done; err != nil {
 		t.Fatal(err)
 	}
-	if output.String() != "ready\n{\"id\":42,\"offset\":5}\n" {
+	if output.String() != "ready 4\n{\"id\":42,\"offset\":5}\n" {
 		t.Fatalf("helper output %q", output.String())
 	}
 	if backend.closes != 1 {

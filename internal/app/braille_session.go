@@ -125,10 +125,21 @@ func (worker *brailleWorker) session(ctx context.Context) (connectedFor time.Dur
 		defer ioWorkers.Done()
 		scanner := bufio.NewScanner(stdout)
 		scanner.Buffer(make([]byte, 1024), 1024)
-		if !scanner.Scan() || scanner.Text() != "ready" {
+		// "ready N" reports N display cells; a bare "ready" is an older helper.
+		cells, valid := 0, scanner.Scan()
+		if valid && scanner.Text() != "ready" {
+			var parsed int
+			_, err := fmt.Sscanf(scanner.Text(), "ready %d", &parsed)
+			valid = err == nil && parsed > 0 && parsed <= 4096 && scanner.Text() == fmt.Sprintf("ready %d", parsed)
+			cells = parsed
+		}
+		if !valid {
 			ready <- errors.New("braille helper sent an invalid ready message")
 			return
 		}
+		worker.mu.Lock()
+		worker.cells = cells
+		worker.mu.Unlock()
 		ready <- nil
 		for scanner.Scan() {
 			var event braille.RoutingEvent

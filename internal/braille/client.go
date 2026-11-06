@@ -67,7 +67,7 @@ func RunClient(ctx context.Context, backend Backend, input io.ReadCloser, ready 
 	if err != nil {
 		return err
 	}
-	if _, err := io.WriteString(ready, "ready\n"); err != nil {
+	if _, err := fmt.Fprintf(ready, "ready %d\n", cells); err != nil {
 		return err
 	}
 	frames := make(chan Frame, 1)
@@ -121,6 +121,15 @@ func RunClient(ctx context.Context, backend Backend, input io.ReadCloser, ready 
 			}
 			if v.pan(key) {
 				if err := writeViewport(backend, &v); err != nil {
+					return err
+				}
+			} else if key == PanLeft || key == PanRight {
+				// The parent may forward an edge pan to a Remote peer.
+				pan := "left"
+				if key == PanRight {
+					pan = "right"
+				}
+				if err := encoder.Encode(RoutingEvent{ID: v.id, Offset: -1, Pan: pan}); err != nil {
 					return err
 				}
 			}

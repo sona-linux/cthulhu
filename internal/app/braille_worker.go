@@ -45,6 +45,14 @@ type brailleWorker struct {
 	wake            chan struct{}
 	cancel          context.CancelFunc
 	done            chan struct{}
+	// Remote Braille. cells is the connected display width (0 unknown).
+	// remoteExport receives accepted application frames; remoteFrame shows a
+	// peer's cells in place of them; remoteGesture receives display keys
+	// pressed while remoteFrame is shown. All are guarded by mu.
+	cells         int
+	remoteExport  func(braille.Frame)
+	remoteFrame   *braille.Frame
+	remoteGesture func(gesture string, index int)
 }
 
 func newBrailleWorker(logger *slog.Logger) (*brailleWorker, error) {

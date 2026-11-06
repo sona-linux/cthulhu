@@ -39,6 +39,7 @@ type tentacleRuntime struct {
 	remoteInput        *remoteinput.Supervisor // Retained for the reader lifetime.
 	remoteInputHelper  string                  // Private fixture seam; production uses the reader's directory.
 	remoteInputChecked bool
+	virtualBraille     func() (virtualBraille, error) // Private fixture seam.
 	readerSettings     *preferencesWorker
 	extensionChanges   chan struct{}
 	forms              tentacleForms
@@ -191,10 +192,11 @@ func (runtime *tentacleRuntime) run(ctx context.Context) error {
 			speechDone := runtime.start_remote_speech(ctx, session)
 			keysDone := runtime.start_remote_keyboard(ctx, session)
 			captureDone := runtime.start_remote_capture(ctx, session)
+			brailleDone := runtime.start_remote_braille(ctx, session)
 			watchers.Add(1)
 			go func() {
 				defer watchers.Done()
-				defer func() { <-speechDone; <-keysDone; <-captureDone }()
+				defer func() { <-speechDone; <-keysDone; <-captureDone; <-brailleDone }()
 				select {
 				case <-session.Revoked():
 				case <-ctx.Done():
