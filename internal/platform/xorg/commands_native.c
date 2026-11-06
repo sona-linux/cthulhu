@@ -695,6 +695,17 @@ void close_commands(CommandDevice *device) {
     XSync(device->display,False); XCloseDisplay(device->display); free(device->bindings); free(device);
 }
 
+// Remote capture needs only the exclusive grab: no text translation or
+// compose state, because keys leave the reader as logical transitions.
+int acquire_remote_keyboard(CommandDevice *device) {
+    if (!device->active) {
+        int status=XGrabKeyboard(device->display,device->root,False,GrabModeAsync,GrabModeAsync,CurrentTime);
+        if (status!=GrabSuccess) return status;
+        device->active=1;
+    }
+    return 0;
+}
+
 int acquire_internal_keyboard(CommandDevice *device) {
     if (!device->active) {
         int status=XGrabKeyboard(device->display,device->root,False,GrabModeAsync,GrabModeAsync,CurrentTime);

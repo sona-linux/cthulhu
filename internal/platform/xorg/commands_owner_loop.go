@@ -35,6 +35,7 @@ type commandOwner struct {
 	ocrReview, dismissOCR         bool
 	ocrPending                    bool
 	uiSession                     uint64
+	remote                        *remoteCaptureOwner
 	uiWindow, uiFocus             C.Window
 	lastLocks, lastFocusMatch     C.int
 	lastFocusCheck, drainDeadline time.Time
@@ -68,6 +69,7 @@ func (owner *commandOwner) run() {
 		if !owner.sync_internal_ui() {
 			return
 		}
+		owner.sync_remote_capture()
 		if !owner.applyBindingUpdate() {
 			return
 		}
@@ -95,6 +97,7 @@ func (owner *commandOwner) run() {
 			// A changed XI2 hierarchy invalidates the local source set. A
 			// removed device may never release its held keys; retire that chord.
 			session := owner.uiSession
+			owner.end_remote_capture("local")
 			clear(owner.held)
 			owner.buffered = nil
 			owner.router.Reset()
@@ -198,7 +201,8 @@ func (owner *commandOwner) applyBindingUpdate() bool {
 }
 
 func (owner *commandOwner) resetForSecureInput() {
-	if owner.listener.secure.Load() && (owner.ocrReview || owner.device.commands != 0 || owner.device.active != 0 || len(owner.held) != 0) {
+	if owner.listener.secure.Load() && (owner.ocrReview || owner.device.commands != 0 || owner.device.active != 0 || len(owner.held) != 0 || owner.remote != nil) {
+		owner.end_remote_capture("local")
 		C.release_command_keyboard(owner.device)
 		C.set_command_keys(owner.device, 0)
 		owner.listener.commandsApplied.Store(false)

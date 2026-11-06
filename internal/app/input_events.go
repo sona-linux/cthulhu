@@ -56,6 +56,12 @@ func processInputEvents(
 				echo.Reset()
 				continue
 			}
+			// Keys under Remote capture belong to the remote reader: no local
+			// echo or interruption of locally presented remote speech.
+			if remote, ok := commands.(interface{ RemoteCaptureActive() bool }); ok && remote.RemoteCaptureActive() {
+				echo.Reset()
+				continue
+			}
 			if overflow := listener.Overflow(); overflow > lastOverflow {
 				logger.Warn("X11 event queue overflow", "dropped_events", overflow-lastOverflow)
 				lastOverflow = overflow

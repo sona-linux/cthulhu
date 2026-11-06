@@ -27,6 +27,9 @@ type CommandListener struct {
 	uiClose             atomic.Uint64
 	uiEcho              atomic.Bool
 	uiUpdates           chan uiUpdate
+	remoteUpdates       chan remoteCaptureUpdate
+	remoteSession       atomic.Uint64
+	remoteSequence      atomic.Uint64
 	focusChanges        chan FocusState
 	modifiers           []string
 	layout              input.KeyboardLayout
@@ -66,6 +69,7 @@ func NewCommands(modifiers []string, layout input.KeyboardLayout) *CommandListen
 		modifiers:      append([]string(nil), modifiers...),
 		bindingUpdates: make(chan bindingUpdate),
 		uiUpdates:      make(chan uiUpdate),
+		remoteUpdates:  make(chan remoteCaptureUpdate),
 		layout:         layout,
 		commands:       make(chan input.CommandEvent, 16),
 		lockStates:     make(chan input.LockState, 16),

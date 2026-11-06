@@ -86,7 +86,7 @@ func (listener *CommandListener) update_internal_ui(ctx context.Context, closeSe
 }
 
 func (owner *commandOwner) begin_internal_ui_mode(localOnly bool) (uint64, error) {
-	if !owner.commandGrabsAllowed() || owner.learnMode || owner.ocrReview || owner.uiSession != 0 {
+	if !owner.commandGrabsAllowed() || owner.learnMode || owner.ocrReview || owner.uiSession != 0 || owner.remote != nil {
 		return 0, errors.New("internal UI input unavailable")
 	}
 	var revert C.int

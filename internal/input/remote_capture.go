@@ -17,6 +17,49 @@ type RemoteCaptureKey struct {
 	Symbol  uint32
 	Pressed bool
 	Repeat  bool
+	// Unsupported marks a fresh press the Remote key vocabulary cannot name.
+	// It is consumed locally with its repeats and release, never forwarded.
+	Unsupported bool
+}
+
+// RemoteCaptureEvent is one item from a native capture owner to its reader
+// consumer. Exactly one of Key or Ended is set. Name is present only on a
+// fresh press. Ended reports why capture stopped: "escape", "requested" or
+// "local" (reader policy, overflow or an inconsistent native stream); no
+// further events follow it.
+type RemoteCaptureEvent struct {
+	Key   *RemoteCaptureTransition
+	Ended string
+}
+
+type RemoteCaptureTransition struct {
+	Code    uint8
+	Name    string
+	Pressed bool
+	Repeat  bool
+}
+
+// RemoteCaptureEscape is the core escape chord: F11 with no modifiers. It is
+// handled by the native owner without waiting for the network or a Tentacle.
+var RemoteCaptureEscape = CommandChord{Symbol: 0xffc8}
+
+// RemoteCaptureKeyName returns the canonical Remote key name for a
+// group-zero, level-zero keysym name, or "" when it has none.
+func RemoteCaptureKeyName(keysym string) string {
+	switch keysym {
+	case "Prior":
+		keysym = "Page_Up"
+	case "Next":
+		keysym = "Page_Down"
+	case "KP_Prior":
+		keysym = "KP_Page_Up"
+	case "KP_Next":
+		keysym = "KP_Page_Down"
+	}
+	if !ValidRemoteKeyName(keysym) {
+		return ""
+	}
+	return keysym
 }
 
 // RemoteCaptureResult is the routing decision for one captured transition.
@@ -163,6 +206,10 @@ func (router *RemoteCaptureRouter) Route(key RemoteCaptureKey) (RemoteCaptureRes
 	}
 	if len(router.order) >= RemoteHeldKeyLimit {
 		return router.fail(ErrRemoteKeyLimit)
+	}
+	if key.Unsupported {
+		router.hold(code, remoteCaptureLocal)
+		return RemoteCaptureResult{}, nil
 	}
 	if mask, modifier := remoteModifierMask(key.Symbol); modifier || router.cthulhu[key.Symbol] {
 		router.hold(code, remoteCaptureForwarded)

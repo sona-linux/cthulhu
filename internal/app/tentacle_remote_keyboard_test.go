@@ -45,6 +45,14 @@ func TestRemoteKeyboardPeer(t *testing.T) {
 				}
 			}
 		}},
+		{ID: "event", Title: "Event", Handle: func(ctx context.Context, _ json.RawMessage) (any, error) {
+			select {
+			case event := <-client.Events():
+				return event, nil
+			case <-ctx.Done():
+				return nil, ctx.Err()
+			}
+		}},
 		{ID: "rpc", Title: "RPC", Handle: func(ctx context.Context, params json.RawMessage) (any, error) {
 			var request struct {
 				Method string

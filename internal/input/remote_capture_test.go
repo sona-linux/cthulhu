@@ -305,3 +305,19 @@ func TestBehaviorRemoteCaptureComposesWithNormalizer(t *testing.T) {
 		t.Fatalf("commands = %v", commands)
 	}
 }
+
+func TestBehaviorRemoteCaptureConsumesUnsupportedKeys(t *testing.T) {
+	router := newTestCaptureRouter(t, nil)
+	runCaptureSteps(t, router, []captureStep{
+		{press(codeShift, leftShiftKeySymbol), remote(down(codeShift))},
+		{RemoteCaptureKey{Keycode: 121, Symbol: 0x1008ff12, Pressed: true, Unsupported: true}, RemoteCaptureResult{}},
+		{hold(121, 0x1008ff12), RemoteCaptureResult{}},
+		{release(121), RemoteCaptureResult{}},
+		{release(codeShift), remote(up(codeShift))},
+	})
+	for keysym, want := range map[string]string{"Prior": "Page_Up", "KP_Next": "KP_Page_Down", "a": "a", "A": "", "XF86AudioMute": "", "ISO_Level3_Shift": ""} {
+		if got := RemoteCaptureKeyName(keysym); got != want {
+			t.Fatalf("%s = %q, want %q", keysym, got, want)
+		}
+	}
+}

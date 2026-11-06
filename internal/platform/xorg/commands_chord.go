@@ -38,7 +38,7 @@ func (owner *commandOwner) handleKey(key C.CommandKey) bool {
 	// Focus policy can change while the native owner waits for an X
 	// event. Replay a stale browse-only press against the requested
 	// policy, including custom symbols outside the default key list.
-	if !owner.learnMode && owner.uiSession == 0 && len(owner.held) == 0 && key.pressed != 0 && !owner.listener.browse.Load() && !owner.ocrReview &&
+	if !owner.learnMode && owner.uiSession == 0 && owner.remote == nil && len(owner.held) == 0 && key.pressed != 0 && !owner.listener.browse.Load() && !owner.ocrReview &&
 		!owner.router.IsModifier(uint32(key.symbol)) && owner.globalBindings[input.CommandChord{Symbol: uint32(key.symbol), Modifiers: uint16(key.modifiers)}] == "" {
 		owner.passThrough = true
 	}
@@ -48,7 +48,9 @@ func (owner *commandOwner) handleKey(key C.CommandKey) bool {
 		delete(owner.held, int(key.code))
 	}
 	owner.buffered = append(owner.buffered, key)
-	if owner.uiSession != 0 {
+	if owner.remote != nil {
+		owner.handle_remote_key(key)
+	} else if owner.uiSession != 0 {
 		if !owner.handle_internal_key(key) {
 			return false
 		}
@@ -157,7 +159,7 @@ func (owner *commandOwner) finishChord() bool {
 			owner.listener.failures <- fmt.Errorf("replay unbound X11 chord: native error %d", int(result))
 			return false
 		}
-	} else if !owner.learnMode && owner.uiSession == 0 {
+	} else if !owner.learnMode && owner.uiSession == 0 && owner.remote == nil {
 		C.release_command_keyboard(owner.device)
 	}
 	owner.router.Reset()
@@ -170,7 +172,7 @@ func (owner *commandOwner) finishChord() bool {
 			return false
 		}
 	}
-	owner.listener.grabActive.Store(owner.learnMode || owner.uiSession != 0)
+	owner.listener.grabActive.Store(owner.learnMode || owner.uiSession != 0 || owner.remote != nil)
 	owner.listener.uiEcho.Store(owner.uiSession != 0)
 	owner.listener.learnMode.Store(owner.learnMode)
 	owner.listener.learnEcho.Store(owner.learnMode)
