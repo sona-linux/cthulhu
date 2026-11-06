@@ -113,9 +113,12 @@ no physical collision guarantee. A subsequent [source-built helper](testing/remo
 now supplies private process-lifetime/EOF/watchdog cleanup. A quarantined
 reader-side Supervisor now launches it with serialized heartbeats and an
 original-epoch cleanup/process-exit barrier; unconfirmed retirement blocks
-replacement. No production reader launch or mailbox owner is attached.
+replacement. The quarantined `app.run_remote_keyboard` worker now joins this
+supervisor to the authenticated mailbox with a required policy callback; see
+[its lifecycle and native evidence](testing/remote-input-helper.md#quarantined-leasemailbox-worker).
+No production reader launch or mailbox owner is attached.
 
-No capture event API, production Xorg input owner, supervised helper attachment,
+No capture event API, production Xorg input owner or supervised helper attachment,
 core escape/bypass integration or installed Remote keyboard command is
 provided. Physical-source approval, physical collision/recovery, audible speech,
 Braille and real NVDA/Orca interoperability remain unverified. Private IPC and

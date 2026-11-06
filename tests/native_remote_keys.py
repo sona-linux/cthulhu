@@ -28,7 +28,11 @@ def main():
         command = ["xvfb-run", "-a", "-s", "-screen 0 1024x768x24", "dbus-run-session", "--",
                    "go", "test", "-race", "./internal/platform/xorg", "-count=1", "-timeout=90s",
                    "-run", "^TestNativeRemoteKey(Target|Helper)", "-v"]
-        return run_private_session(command, env=environment, cwd=root, check=True).returncode
+        run_private_session(command, env=environment, cwd=root, check=True)
+        owner_command = ["xvfb-run", "-a", "-s", "-screen 0 1024x768x24", "dbus-run-session", "--",
+                         "go", "test", "-race", "./internal/app", "-count=1", "-timeout=90s",
+                         "-run", "^TestNativeRemoteKeyboardOwner$", "-v"]
+        return run_private_session(owner_command, env=environment, cwd=root, check=True).returncode
 
 
 if __name__ == "__main__":
