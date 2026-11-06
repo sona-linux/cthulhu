@@ -66,15 +66,17 @@ func ValidNegotiation(minor int, apis, capabilities []string) bool {
 // SessionEvent carries lifecycle metadata and explicitly typed output. Output
 // observation still requires a reader owner and a live role-bound lease.
 type SessionEvent struct {
-	Sequence uint64        `json:"sequence"`
-	Kind     string        `json:"kind"`
-	Action   string        `json:"action,omitempty"`
-	Lease    string        `json:"lease,omitempty"`
-	Epoch    uint64        `json:"epoch"`
-	Role     string        `json:"role,omitempty"`
-	Grants   []string      `json:"grants,omitempty"`
-	Reason   string        `json:"reason,omitempty"`
-	Speech   *RemoteSpeech `json:"speech,omitempty"`
+	Sequence uint64             `json:"sequence"`
+	Kind     string             `json:"kind"`
+	Action   string             `json:"action,omitempty"`
+	Lease    string             `json:"lease,omitempty"`
+	Epoch    uint64             `json:"epoch"`
+	Role     string             `json:"role,omitempty"`
+	Grants   []string           `json:"grants,omitempty"`
+	Reason   string             `json:"reason,omitempty"`
+	Speech   *RemoteSpeech      `json:"speech,omitempty"`
+	Input    *RemoteCapturedKey `json:"input,omitempty"`
+	Focus    string             `json:"focus,omitempty"`
 }
 
 func ValidRole(role string) bool { return role == "controller" || role == "controlled" }
@@ -95,11 +97,18 @@ func ValidSessionEvent(event SessionEvent) bool {
 	if event.Sequence == 0 || event.Epoch == 0 {
 		return false
 	}
+	if event.Kind != "remote.input" && event.Input != nil || event.Kind != "remote.focus" && event.Focus != "" {
+		return false
+	}
 	switch event.Kind {
 	case "remote.action":
 		return event.Speech == nil && len(event.Action) == 32 && event.Lease == "" && event.Reason == "" && ValidRoleGrants(event.Role, event.Grants)
 	case "remote.revoked":
 		return event.Speech == nil && ((event.Action == "" && len(event.Lease) == 32) || (len(event.Action) == 32 && event.Lease == "")) && event.Role == "" && len(event.Grants) == 0 && slices.Contains([]string{"closed", "expired", "local", "replaced"}, event.Reason)
+	case "remote.input":
+		return event.Action == "" && len(event.Lease) == 32 && event.Role == "" && len(event.Grants) == 0 && event.Reason == "" && event.Speech == nil && event.Input != nil && ValidRemoteCapturedKey(*event.Input)
+	case "remote.focus":
+		return event.Action == "" && len(event.Lease) == 32 && event.Role == "" && len(event.Grants) == 0 && event.Speech == nil && ValidRemoteFocusEvent(event.Focus, event.Reason)
 	case "remote.output":
 		return event.Action == "" && len(event.Lease) == 32 && event.Role == "" && len(event.Grants) == 0 && event.Reason == "" && event.Speech != nil && ValidRemoteSpeech(*event.Speech)
 	}

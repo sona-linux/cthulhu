@@ -191,6 +191,16 @@ func (session *Session) revoke_remote_locked(reason string, notify bool) {
 			}
 		}
 	}
+	if session.remoteCapture != nil {
+	drainCapture:
+		for {
+			select {
+			case <-session.remoteCapture:
+			default:
+				break drainCapture
+			}
+		}
+	}
 	if session.remoteKeys != nil {
 	drainKeys:
 		for {
@@ -280,6 +290,8 @@ func (session *Session) remote_call_locked(method string, params json.RawMessage
 		return session.remote_present_locked(params)
 	case "remote.key":
 		return session.remote_key_locked(params)
+	case "remote.focus":
+		return session.remote_focus_locked(params)
 	case "remote.open":
 		var request tentaclewire.RemoteOpen
 		if decode_strict(params, &request) != nil || len(request.Action) != 32 || request.Epoch == 0 || !tentaclewire.ValidRoleGrants(request.Role, request.Grants) {
