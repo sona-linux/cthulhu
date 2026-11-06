@@ -18,6 +18,7 @@ type currentSpeechSource struct {
 }
 
 func (state *eventLoopState) setCurrent(snapshot atspi.Snapshot) {
+	state.currentRevision++
 	state.current = snapshot
 	state.currentSpeech = currentSpeechSource{}
 }

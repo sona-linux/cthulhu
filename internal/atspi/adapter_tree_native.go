@@ -445,6 +445,9 @@ func cthulhuAtspiTreeCaptureCallback(userData unsafe.Pointer) {
 	} else if request.setFocusedCaret {
 		err := adapter.setNativeFocusedTextCaret(request.ctx, request.reviewFocus, request.positionOffset)
 		request.result <- treeCaptureResult{err: err}
+	} else if request.readFocusedSnapshot {
+		content, err := adapter.read_native_focused_snapshot(request.ctx, request.reviewFocus)
+		request.result <- treeCaptureResult{content: content, err: err}
 	} else if request.readFocusedLine {
 		content, err := adapter.read_native_focused_line(request.ctx, request.reviewFocus)
 		request.result <- treeCaptureResult{content: content, err: err}

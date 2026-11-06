@@ -47,6 +47,7 @@ type eventForegroundState struct {
 type eventFocusState struct {
 	libreOfficeSelection libreOfficeSelectionState
 	current              atspi.Snapshot
+	currentRevision      uint64
 	currentSpeech        currentSpeechSource
 	brailleSnapshot      atspi.Snapshot
 	focusedID            atspi.ObjectID

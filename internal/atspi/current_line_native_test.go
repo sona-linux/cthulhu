@@ -77,9 +77,16 @@ func TestNativeCurrentLine(t *testing.T) {
 	focused:
 		lastControl = probe.control
 		content, err := adapter.ReadFocusedLine(ctx, focus)
+		focusedSnapshot, snapshotErr := adapter.ReadFocusedSnapshot(ctx, focus)
+		if snapshotErr != nil || focusedSnapshot.Snapshot.ID() != focus {
+			t.Fatalf("focused snapshot: %+v %v", focusedSnapshot, snapshotErr)
+		}
 		if probe.password {
 			if err == nil || content.Text != "" || content.Snapshot.Name != "" {
 				t.Fatalf("password report: %+v %v", content, err)
+			}
+			if focusedSnapshot.Snapshot.Text != "" || focusedSnapshot.Snapshot.Role != "password text" {
+				t.Fatal("focused snapshot exposed password text")
 			}
 			continue
 		}
@@ -87,12 +94,16 @@ func TestNativeCurrentLine(t *testing.T) {
 			t.Fatalf("%s offset %d: %+v %v, want %q", probe.control, probe.offset, content, err, probe.want)
 		}
 		if probe.control == "deep" {
-			if len(content.SourceContext) != 0 {
+			if len(content.SourceContext) != 0 || len(focusedSnapshot.SourceContext) != 0 {
 				t.Fatal("truncated native ancestry authorized export")
 			}
 		} else if len(content.SourceContext) == 0 || content.SourceContext[0].ID() != focus ||
 			content.SourceContext[len(content.SourceContext)-1].Role != "application" {
 			t.Fatalf("native report lost complete source ancestry: %+v", content.SourceContext)
+		}
+		if probe.control != "deep" && (len(focusedSnapshot.SourceContext) == 0 || focusedSnapshot.SourceContext[0].ID() != focus ||
+			focusedSnapshot.SourceContext[len(focusedSnapshot.SourceContext)-1].Role != "application") {
+			t.Fatal("focused snapshot lost complete source ancestry")
 		}
 		if probe.control == "entry" && probe.want != "" {
 			for _, role := range []struct{ atk, want string }{{"PASSWORD_TEXT", "password text"}, {"UNKNOWN", "unknown"}, {"INVALID", "invalid"}} {
@@ -109,6 +120,17 @@ func TestNativeCurrentLine(t *testing.T) {
 				if len(private.SourceContext) != 0 && !found {
 					t.Fatal("native capture omitted a private ancestor", role.want)
 				}
+				privateSnapshot, err := adapter.ReadFocusedSnapshot(ctx, focus)
+				if err != nil || privateSnapshot.Snapshot.Text != focusedSnapshot.Snapshot.Text {
+					t.Fatal("ancestor privacy changed the focused snapshot", err)
+				}
+				found = false
+				for _, ancestor := range privateSnapshot.SourceContext {
+					found = found || ancestor.Role == role.want
+				}
+				if len(privateSnapshot.SourceContext) != 0 && !found {
+					t.Fatal("focused snapshot omitted a private ancestor", role.want)
+				}
 			}
 			fmt.Fprintln(stdin, "{\"action\":\"privacy\",\"role\":\"FILLER\"}")
 			ready()
@@ -123,5 +145,8 @@ func TestNativeCurrentLine(t *testing.T) {
 	}
 	if _, err := adapter.ReadFocusedLine(ctx, ObjectID{BusName: focus.BusName, Path: "/stale"}); err == nil {
 		t.Fatal("accepted stale native focus")
+	}
+	if _, err := adapter.ReadFocusedSnapshot(ctx, ObjectID{BusName: focus.BusName, Path: "/stale"}); err == nil {
+		t.Fatal("accepted stale focused snapshot")
 	}
 }

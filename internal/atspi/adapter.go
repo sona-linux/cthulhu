@@ -215,6 +215,8 @@ type treeCaptureResult struct {
 }
 
 type treeCaptureRequest struct {
+	readFocusedSnapshot bool
+
 	soundObjects      [2]ObjectReference
 	transferItem      bool
 	typeText          bool

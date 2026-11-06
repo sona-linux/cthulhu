@@ -123,6 +123,15 @@ func (worker *speechWorker) observe_remote_output(manager *tentacle.Manager) {
 	worker.remoteOutput = manager.CaptureRemoteSpeechOutput
 }
 
+// Optional source verification must not add native reads to ordinary commands
+// when no live observer could receive their output.
+func (worker *speechWorker) remote_observation_active() bool {
+	worker.mutex.Lock()
+	defer worker.mutex.Unlock()
+	return worker.running && worker.enabled && !worker.secure && worker.mode == speechModeSpeech &&
+		worker.remoteOutput != nil && worker.remoteOutput() != nil
+}
+
 // Serialize observation with user interruption. No event may be published after
 // that interruption's cancel using an older delivery generation. This performs
 // bounded IPC queue admission only, never pipe, relay or backend I/O.

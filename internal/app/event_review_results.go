@@ -7,6 +7,7 @@ package app
 
 import (
 	"log/slog"
+	"slices"
 
 	"git.stormux.org/storm/cthulhu/internal/atspi"
 	"git.stormux.org/storm/cthulhu/internal/braille"
@@ -45,17 +46,57 @@ func (handler *eventReviewHandler) whereAmI() {
 	state.pending.terminalFocus.clear()
 	state.pending.terminalDeletion.clear()
 	state.pending.terminalRepaint.clear()
+	origin := handler.currentSpeechOrigin()
+	observer, observing := handler.speech.(interface{ remote_observation_active() bool })
+	if observing && observer.remote_observation_active() && origin == speechOriginUnknown && handler.objectReview != nil && state.current.ID() == handler.objectReview.Focus() &&
+		!(handler.browser != nil && handler.browser.ready && handler.browser.mode == review.BrowseMode) {
+		if err := handler.objectReview.ReadWhereAmI(state.currentRevision); err == nil {
+			return
+		}
+	}
+	handler.present_where_am_i(origin)
+}
+
+func where_am_i_speech(snapshot atspi.Snapshot, options presentation.Options) presentation.Speech {
 	// Python's Where Am I is speech-only. Do not suppress the role merely
 	// because ordinary focus presentation replaces it with a sound cue.
-	reviewOptions := state.presentationOptions
-	reviewOptions.EnableSound = false
-	spoken := presentation.FocusSpeechWithOptions(state.current, reviewOptions)
-	if formula := presentation.LibreOfficeCellFormula(state.current); formula != "" {
+	options.EnableSound = false
+	spoken := presentation.FocusSpeechWithOptions(snapshot, options)
+	if formula := presentation.LibreOfficeCellFormula(snapshot); formula != "" {
 		spoken = spoken.Append(formula, ", ")
 	}
+	return spoken
+}
+
+func (handler *eventReviewHandler) present_native_where_am_i(result review.Result) {
+	state := handler.state
+	if handler.focusGate.Locked() || handler.focusGate.Suspended() || handler.objectReview == nil ||
+		!handler.objectReview.CurrentDocumentResult(result) || result.DocumentFocus != handler.objectReview.Focus() ||
+		result.DocumentFocus != state.current.ID() || result.WhereAmIRevision != state.currentRevision {
+		return
+	}
+	origin := speechOriginUnknown
+	source, ancestry := result.DocumentPosition.Snapshot, result.DocumentCaretContext
+	if result.Err == nil && source.ID() == state.current.ID() && len(ancestry) > 0 &&
+		ancestry[0].ID() == source.ID() && ancestry[len(ancestry)-1].Role == "application" &&
+		review_speech_origin(ancestry) == speechOriginLocal && accessibility_speech_origin(source) == speechOriginLocal &&
+		accessibility_speech_origin(state.current) == speechOriginLocal && source.Role == state.current.Role {
+		// Fresh ancestry alone cannot authorize older cached text. Require the
+		// complete fresh report, including formula and chunk boundaries, to match.
+		fresh := where_am_i_speech(source, state.presentationOptions)
+		cached := where_am_i_speech(state.current, state.presentationOptions)
+		if fresh.Text == cached.Text && slices.Equal(fresh.Chunks, cached.Chunks) {
+			origin = speechOriginLocal
+		}
+	}
+	handler.present_where_am_i(origin)
+}
+
+func (handler *eventReviewHandler) present_where_am_i(origin speechOrigin) {
+	state := handler.state
+	spoken := where_am_i_speech(state.current, state.presentationOptions)
 	text := spoken.Text
 	role := state.current.Role
-	origin := handler.currentSpeechOrigin()
 	if text == "" {
 		text = "Could not find current location."
 		role = "system"
@@ -87,6 +128,10 @@ func (handler *eventReviewHandler) handle(result review.Result) {
 	}
 	syncForeground()
 	if !state.current.ID().Valid() {
+		return
+	}
+	if result.WhereAmI {
+		handler.present_native_where_am_i(result)
 		return
 	}
 	if result.CurrentLine {
