@@ -191,6 +191,16 @@ func (session *Session) revoke_remote_locked(reason string, notify bool) {
 			}
 		}
 	}
+	if session.remoteBraille != nil {
+	drainBraille:
+		for {
+			select {
+			case <-session.remoteBraille:
+			default:
+				break drainBraille
+			}
+		}
+	}
 	if session.remoteCapture != nil {
 	drainCapture:
 		for {
@@ -292,6 +302,8 @@ func (session *Session) remote_call_locked(method string, params json.RawMessage
 		return session.remote_key_locked(params)
 	case "remote.focus":
 		return session.remote_focus_locked(params)
+	case "remote.braille":
+		return session.remote_braille_locked(params)
 	case "remote.open":
 		var request tentaclewire.RemoteOpen
 		if decode_strict(params, &request) != nil || len(request.Action) != 32 || request.Epoch == 0 || !tentaclewire.ValidRoleGrants(request.Role, request.Grants) {

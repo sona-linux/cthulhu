@@ -79,6 +79,7 @@ type Session struct {
 	remoteSpeech   chan RemoteSpeechDelivery
 	remoteKeys     chan RemoteKeyDelivery
 	remoteCapture  chan RemoteFocusDelivery
+	remoteBraille  chan RemoteBrailleDelivery
 }
 
 func (session *Session) Ready() <-chan struct{} { return session.ready }
