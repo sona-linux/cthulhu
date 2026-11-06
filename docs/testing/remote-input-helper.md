@@ -209,6 +209,34 @@ the private mailbox-to-helper path on a responsive synthetic X server, not
 physical collision safety, production lock/handoff routing or a hard recovery
 bound. No source Remote command or ordinary reader startup calls this worker.
 
+### Mailbox-owner process failure
+
+The native harness now also compiles the application race-test executable and
+runs the real SDK/host/mailbox worker and Supervisor inside a disposable process.
+The source-built helper is launched by that Supervisor in its own process group;
+the outer Python fixture never writes helper operations or heartbeats. A separate
+X connection verifies both Shift and Control are held before failure.
+
+Two additional scenarios send SIGKILL or SIGSTOP to the entire owner's process
+group. SIGKILL closes the actual Supervisor's lifetime/control writers; SIGSTOP
+leaves those writers open but stops its heartbeat owner. In both cases the
+independent helper releases both modifiers without orderly reader cleanup.
+The stopped process resumes only after release, then checks that the mailbox
+session is disabled and the retained Supervisor refuses replacement after the
+helper's unconfirmed exit. No automatic input resumption is attempted.
+
+The outer fixture uses Linux child-subreaper support to adopt and reap orphaned
+helper/SDK processes after SIGKILL, without depending on PID 1 or a service
+manager. All processes, runtime files and X connections belong to the private
+24-bit Xvfb/D-Bus session. Failure cleanup signals only its owned processes.
+
+The first successful run observed release in 0.01 seconds after SIGKILL and
+2.99 seconds after SIGSTOP. These are measurements on a responsive synthetic
+server, not recovery deadlines. This exercises the actual quarantined reader
+worker's process failure, rather than the earlier synthetic writer alone; it
+does not launch or kill an installed/active reader or establish production
+reader startup, physical collisions, blocked-server or helper-SIGKILL recovery.
+
 ### Earlier helper and target evidence
 
 Run `python3 -B tests/native_remote_keys.py` from the reader checkout. It builds
