@@ -26,10 +26,10 @@ var (
 const operationTimeout = time.Second
 const retirementTimeout = Watchdog + time.Second
 
-// Supervisor is a quarantined reader-side process owner. It grants no consent
-// and is not attached to the production key mailbox. A future owner must bind
-// ctx/epoch to an approved lease and recheck native policy before every Apply.
-// Unconfirmed cleanup permanently blocks replacement on this Supervisor.
+// Supervisor is the reader-side helper process owner. It grants no consent.
+// Its production owner binds ctx/epoch to an approved lease and rechecks
+// native policy before every Apply. Unconfirmed cleanup permanently blocks
+// replacement on this Supervisor.
 type Supervisor struct {
 	mu        sync.Mutex
 	active    bool

@@ -84,6 +84,7 @@ build() {
 
   go build -o build/cthulhu ./cmd/cthulhu
   go build -tags brlapi -o build/cthulhu-braille ./cmd/cthulhu-braille
+  go build -o build/cthulhu-input-helper ./cmd/cthulhu-input-helper
 }
 
 check() {
@@ -98,6 +99,7 @@ package() {
   cd "${_pkgname}"
   install -Dm755 build/cthulhu "${pkgdir}/usr/bin/cthulhu"
   install -Dm755 build/cthulhu-braille "${pkgdir}/usr/bin/cthulhu-braille"
+  install -Dm755 build/cthulhu-input-helper "${pkgdir}/usr/bin/cthulhu-input-helper"
   install -Dm644 LICENSE "${pkgdir}/usr/share/licenses/${pkgname}/LICENSE"
   install -Dm644 AUTHORS "${pkgdir}/usr/share/doc/${pkgname}/AUTHORS"
 }

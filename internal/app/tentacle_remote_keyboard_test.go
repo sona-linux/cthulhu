@@ -139,24 +139,29 @@ type keyboardOwnerFixture struct {
 	log        string
 }
 
-func keyboard_owner_fixture(t *testing.T, configure ...func(*keyboardOwnerFixture)) *keyboardOwnerFixture {
+// keyboard_owner_helper writes the wrapper the real Supervisor launches. The
+// wrapper only adapts test-binary arguments; the Supervisor still owns launch,
+// private pipes, heartbeats, ACK validation and process reaping.
+func keyboard_owner_helper(t *testing.T) (program, log string) {
 	t.Helper()
 	executable, err := os.Executable()
 	if err != nil {
 		t.Fatal(err)
 	}
 	directory := t.TempDir()
-	f := &keyboardOwnerFixture{log: filepath.Join(directory, "effects"), result: make(chan error, 1), policy: tentacle.NewRemotePolicy()}
-	f.allowed.Store(true)
-	t.Setenv("CTHULHU_KEY_OWNER_LOG", f.log)
-	program := filepath.Join(directory, "helper")
-	// The wrapper only adapts test-binary arguments. The real Supervisor still
-	// owns launch, private pipes, heartbeats, ACK validation and process reaping.
+	log = filepath.Join(directory, "effects")
+	t.Setenv("CTHULHU_KEY_OWNER_LOG", log)
+	program = filepath.Join(directory, "helper")
 	script := "#!/bin/sh\nexec '" + strings.ReplaceAll(executable, "'", "'\\''") + "' -test.run=^TestRemoteKeyboardHelper$ -- \"$@\"\n"
 	if err := os.WriteFile(program, []byte(script), 0700); err != nil {
 		t.Fatal(err)
 	}
-	f.supervisor, err = remoteinput.NewSupervisor(program)
+	return program, log
+}
+
+func keyboard_owner_session(t *testing.T, policy *tentacle.RemotePolicy, grants []string) *tentacle.Session {
+	t.Helper()
+	executable, err := os.Executable()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -171,21 +176,36 @@ func keyboard_owner_fixture(t *testing.T, configure ...func(*keyboardOwnerFixtur
 			t.Error(err)
 		}
 	})
-	if err := manager.UseRemotePolicy(f.policy); err != nil {
+	if err := manager.UseRemotePolicy(policy); err != nil {
 		t.Fatal(err)
 	}
-	f.session, err = manager.Start(t.Context(), tentacle.Spec{ID: "key-owner", Program: []string{executable, "-test.run=^TestRemoteKeyboardPeer$", "--", "remote-keyboard-peer"}, SessionEvents: true, RemoteGrants: []string{"keyboard-inject", "output-observe"}})
+	session, err := manager.Start(t.Context(), tentacle.Spec{ID: "key-owner", Program: []string{executable, "-test.run=^TestRemoteKeyboardPeer$", "--", "remote-keyboard-peer"}, SessionEvents: true, RemoteGrants: grants})
 	if err != nil {
 		t.Fatal(err)
 	}
 	select {
-	case <-f.session.Ready():
+	case <-session.Ready():
 	case <-time.After(5 * time.Second):
 		t.Fatal("keyboard peer did not start")
 	}
-	if err := f.session.Activate(); err != nil {
+	if err := session.Activate(); err != nil {
 		t.Fatal(err)
 	}
+	return session
+}
+
+func keyboard_owner_fixture(t *testing.T, configure ...func(*keyboardOwnerFixture)) *keyboardOwnerFixture {
+	t.Helper()
+	f := &keyboardOwnerFixture{result: make(chan error, 1), policy: tentacle.NewRemotePolicy()}
+	f.allowed.Store(true)
+	program, log := keyboard_owner_helper(t)
+	f.log = log
+	var err error
+	f.supervisor, err = remoteinput.NewSupervisor(program)
+	if err != nil {
+		t.Fatal(err)
+	}
+	f.session = keyboard_owner_session(t, f.policy, []string{"keyboard-inject", "output-observe"})
 	for _, setup := range configure {
 		setup(f)
 	}

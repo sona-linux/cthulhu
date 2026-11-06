@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"git.stormux.org/storm/cthulhu/internal/input"
+	"git.stormux.org/storm/cthulhu/internal/remoteinput"
 	"git.stormux.org/storm/cthulhu/internal/shortcutui"
 	"git.stormux.org/storm/cthulhu/internal/tentacle"
 	"git.stormux.org/storm/cthulhu/internal/tentaclewire"
@@ -34,37 +35,40 @@ type tentacleCommand struct {
 // native publication; mutex protects dispatch snapshots and immediate disable.
 // Only explicitly granted presentation commands reach the core output owner.
 type tentacleRuntime struct {
-	remotePolicy     *tentacle.RemotePolicy
-	readerSettings   *preferencesWorker
-	extensionChanges chan struct{}
-	forms            tentacleForms
-	focusedItem      func(context.Context) (tentaclewire.Item, error)
-	interactionSlots chan struct{}
-	registry         *tentacle.Registry
-	requests         chan tentacleManagementCall
-	snapshot         tentacle.Snapshot
-	guardianProgram  []string // Private fixture seam; production uses this executable.
-	output           *tentacleOutput
-	logger           *slog.Logger
-	input            tentacleInput
-	path, parent     string
-	newManager       func() (*tentacle.Manager, error)                                                             // private fixture seam
-	fetchRepository  func(context.Context, string) (tentacle.Repository, error)                                    // private fixture seam
-	preparePackage   func(context.Context, string, tentacle.Repository, string) (*tentacle.PreparedPackage, error) // private fixture seam
-	repositoryBusy   bool
-	mutex            sync.Mutex
-	commands         map[input.Command]tentacleCommand
-	sessions         []*tentacle.Session
-	disabled         bool
-	cancel           context.CancelFunc
-	readerContext    context.Context
-	lifecycleContext context.Context
-	done             chan struct{}
-	failures         chan error
-	announcements    chan string
-	stopError        error
-	results          sync.WaitGroup
-	resultSlots      chan struct{}
+	remotePolicy       *tentacle.RemotePolicy
+	remoteInput        *remoteinput.Supervisor // Retained for the reader lifetime.
+	remoteInputHelper  string                  // Private fixture seam; production uses the reader's directory.
+	remoteInputChecked bool
+	readerSettings     *preferencesWorker
+	extensionChanges   chan struct{}
+	forms              tentacleForms
+	focusedItem        func(context.Context) (tentaclewire.Item, error)
+	interactionSlots   chan struct{}
+	registry           *tentacle.Registry
+	requests           chan tentacleManagementCall
+	snapshot           tentacle.Snapshot
+	guardianProgram    []string // Private fixture seam; production uses this executable.
+	output             *tentacleOutput
+	logger             *slog.Logger
+	input              tentacleInput
+	path, parent       string
+	newManager         func() (*tentacle.Manager, error)                                                             // private fixture seam
+	fetchRepository    func(context.Context, string) (tentacle.Repository, error)                                    // private fixture seam
+	preparePackage     func(context.Context, string, tentacle.Repository, string) (*tentacle.PreparedPackage, error) // private fixture seam
+	repositoryBusy     bool
+	mutex              sync.Mutex
+	commands           map[input.Command]tentacleCommand
+	sessions           []*tentacle.Session
+	disabled           bool
+	cancel             context.CancelFunc
+	readerContext      context.Context
+	lifecycleContext   context.Context
+	done               chan struct{}
+	failures           chan error
+	announcements      chan string
+	stopError          error
+	results            sync.WaitGroup
+	resultSlots        chan struct{}
 }
 
 func newTentacleRuntime(logger *slog.Logger, commands commandListener, path, parent string) *tentacleRuntime {
@@ -185,10 +189,11 @@ func (runtime *tentacleRuntime) run(ctx context.Context) error {
 			runtime.mutex.Unlock()
 			current, ready = session, session.Ready()
 			speechDone := runtime.start_remote_speech(ctx, session)
+			keysDone := runtime.start_remote_keyboard(ctx, session)
 			watchers.Add(1)
 			go func() {
 				defer watchers.Done()
-				defer func() { <-speechDone }()
+				defer func() { <-speechDone; <-keysDone }()
 				select {
 				case <-session.Revoked():
 				case <-ctx.Done():

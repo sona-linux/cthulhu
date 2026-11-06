@@ -13,9 +13,10 @@ import (
 	"git.stormux.org/storm/cthulhu/internal/tentaclewire"
 )
 
-// run_remote_keyboard is a quarantined mailbox owner, with no production caller.
-// The caller must retain one supervisor across sessions, including its permanent
-// uncertainty latch, and provide native focus/security policy without native I/O.
+// run_remote_keyboard is the incoming-key mailbox owner. start_remote_keyboard
+// is its production caller; it retains one supervisor across sessions,
+// including its permanent uncertainty latch, and provides native focus/security
+// policy without native I/O.
 // Policy invalidation must cancel ctx or the lease, including while idle. This
 // does not establish physical collision safety or trusted command routing.
 // Ending the owner disables its session, leaving no accepting orphan mailbox.
