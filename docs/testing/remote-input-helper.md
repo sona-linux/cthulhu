@@ -117,6 +117,57 @@ This helper does not solve recovery from its own death or a broken X server.
 
 ## Evidence and remaining gates
 
+### Quarantined reader-side supervision
+
+`internal/remoteinput.Supervisor` now launches an explicit absolute executable
+with one fixed epoch and private anonymous control, acknowledgement and lifetime
+pipes. The helper gets its own process group. Parent copies of child pipe ends
+close immediately after launch; no control/lifetime write end is passed to the
+helper or a Tentacle. It uses neither an init system nor a service manager.
+
+One owner sequences operations and periodic heartbeats. There is no retained
+key queue and only one operation can await acknowledgement. Startup, ACK reads
+and control writes are bounded; a blocked ACK or control pipe stops admission.
+Cancellation of an admitted Apply cancels the entire client. Lease-context
+cancellation closes the independent lifetime pipe even while an operation is
+blocked. This context must eventually be supplied by the reader's authenticated
+lease owner; helper heartbeats grant no consent and renew no reader lease.
+
+Retirement closes the lifetime/control writers and waits for both a valid
+original-epoch Closed acknowledgement with successful cleanup and a successful
+process exit. Pending Accepted records and the terminal sequence are checked
+against the original sent/accepted sequence. Wrong epochs/sequences, malformed
+or duplicate ACKs, unexpected EOF, cleanup failure, abnormal exit or a missing
+terminal confirmation permanently block replacement on that Supervisor.
+Successful retirement permits a separately authorized fresh client; stale
+Client cancellation cannot affect it. A future production owner must retain
+one Supervisor across sessions, including its uncertainty latch, rather than
+constructing a new one to bypass failed cleanup.
+
+The retirement wait is bounded by four seconds, separately from an in-progress
+one-second control write. A timeout reports unconfirmed cleanup; it is not a
+desktop recovery guarantee. The launcher never kills the helper to satisfy a
+timeout. A native call may still be blocked, and its process remains eligible
+for eventual cleanup and asynchronous reaping. Process exit alone, including a
+zero exit status, cannot establish key release. A clean terminal ACK followed
+by an abnormal exit is also rejected conservatively.
+
+Private subprocess race tests cover healthy idle heartbeat renewal,
+explicit/context cancellation, cancelled admitted calls with a withheld ACK,
+clean replacement, overlapping launch refusal, stale client cancellation,
+invalid ACK identities/order, cleanup failure, abrupt exit, clean ACK followed
+by abnormal exit, blocked native work and private launch/validation errors.
+The native harness additionally launches the actual helper through this
+Supervisor: both explicit and lease-context cancellation release owned Shift
+and Control on a separate X connection before fresh-helper admission.
+
+This launcher is callable only as a quarantined prerequisite. Production reader
+startup does not construct it, the mailbox has no native owner, and the normal
+build/install script still does not install the input helper. No native
+delivery-time policy or physical collision safety is implied.
+
+### Earlier helper and target evidence
+
 Run `python3 -B tests/native_remote_keys.py` from the reader checkout. It builds
 the actual helper with the race detector in a disposable directory and starts
 24-bit Xvfb before private D-Bus. It never uses the active display or reader.
@@ -134,8 +185,9 @@ frame, replay, wrong epoch, successful heartbeat renewal beyond three seconds,
 and a full real ACK pipe. A separate X connection verifies owned Shift/Control
 are released. The six destination-target native tests remain regressions.
 
-Production reader launch/supervision, mailbox ownership and retirement barriers
-are still absent. Physical same-code collisions, the check/inject race, input
+Production reader attachment and mailbox ownership are still absent. The
+quarantined launcher/retirement barrier above is not a production input owner.
+Physical same-code collisions, the check/inject race, input
 provenance, lock/AltGr/group/repeat policy and local escape/bypass remain open.
 The watchdog and signals cannot interrupt an Xlib call that blocks inside the
 native target; the private results require a responsive server. No hard desktop
