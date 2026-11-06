@@ -118,7 +118,7 @@ func remote_consent_form(id, role string, grants []string) interaction.Form {
 	labels := map[string]string{
 		"output-observe":     "Share local reader output with the remote controller",
 		"remote-present":     "Present output from the controlled computer",
-		"keyboard-capture":   "Forward local keyboard input to the controlled computer",
+		"keyboard-capture":   "Forward local keyboard input to the controlled computer while remote focus is on. Press F11 to return to this computer",
 		"keyboard-inject":    "Allow the remote controller to type on this computer",
 		"clipboard-exchange": "Allow receiving clipboard text; send only on explicit local request",
 		"braille-stream":     "Exchange remote braille cells and supported display gestures",

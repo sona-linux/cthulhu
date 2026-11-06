@@ -113,23 +113,37 @@ func TestNativeRemoteCaptureForwardsBypassesAndEscapes(t *testing.T) {
 	expect("t", true, true)
 	expect("", false, false)
 	expect("", false, false)
-	// Remote's own shortcut stays local and withdraws the forwarded prefix.
+	// Unsupported keys are consumed locally, not forwarded.
+	run("key", "XF86AudioMute")
+	// Remote's own shortcut stays local: it withdraws the forwarded prefix and
+	// returns the keyboard here without running the command.
 	run("key", "Insert+ctrl+r")
 	insert := expect("Insert", true, true)
 	control := expect("Control_L", true, true)
 	if expect("", false, false) != control || expect("", false, false) != insert {
 		t.Fatal("prefix not withdrawn newest first")
 	}
+	if event := next(); event.Ended != "requested" {
+		t.Fatalf("shortcut end event = %+v", event)
+	}
 	select {
 	case event := <-listener.Commands():
-		if event.Command != toggle {
-			t.Fatalf("local command = %s", event.Command)
-		}
-	case <-ctx.Done():
-		t.Fatal("local Remote shortcut did not dispatch")
+		t.Fatalf("shortcut ran %s during remote focus", event.Command)
+	default:
 	}
-	// Unsupported keys are consumed locally, not forwarded.
-	run("key", "XF86AudioMute")
+	if _, ok := <-events; ok {
+		t.Fatal("capture stream stayed open after shortcut")
+	}
+	for listener.RemoteCaptureActive() {
+		if ctx.Err() != nil {
+			t.Fatal("shortcut did not end capture")
+		}
+		time.Sleep(time.Millisecond)
+	}
+	session, events, err = listener.BeginRemoteCapture(ctx, "tentacle/remote-1/")
+	if err != nil {
+		t.Fatal(err)
+	}
 	run("key", "F11")
 	if event := next(); event.Ended != "escape" {
 		t.Fatalf("escape event = %+v", event)

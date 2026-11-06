@@ -60,8 +60,8 @@ func (listener *CommandListener) RemoteCaptureActive() bool {
 
 // BeginRemoteCapture takes an exclusive keyboard grab and returns the session
 // and its event stream. Only the core escape (F11) and commands whose IDs start
-// with localPrefix stay local; everything else is forwarded, including Cthulhu
-// modifier chords. It waits until no key is held. It grants no consent: the
+// with localPrefix stay local: either returns the keyboard to this computer.
+// Everything else is forwarded, including Cthulhu modifier chords. It waits until no key is held. It grants no consent: the
 // caller must hold a live keyboard-capture lease and end capture on revocation.
 func (listener *CommandListener) BeginRemoteCapture(ctx context.Context, localPrefix string) (uint64, <-chan input.RemoteCaptureEvent, error) {
 	if !strings.HasPrefix(localPrefix, "tentacle/") || !strings.HasSuffix(localPrefix, "/") {
@@ -174,7 +174,7 @@ func (owner *commandOwner) end_remote_capture(reason string) {
 	}
 	capture.ending = true
 	for _, transition := range capture.normalizer.Retire() {
-		owner.route_remote(input.RemoteCaptureKey{Keycode: transition.Keycode}, 0)
+		owner.route_remote(input.RemoteCaptureKey{Keycode: transition.Keycode})
 	}
 	for _, transition := range capture.router.Retire().Remote {
 		owner.send_remote(input.RemoteCaptureEvent{Key: &input.RemoteCaptureTransition{Code: transition.Keycode}})
@@ -208,7 +208,7 @@ func (owner *commandOwner) send_remote(event input.RemoteCaptureEvent) bool {
 
 func (owner *commandOwner) flush_remote(now time.Time) {
 	for _, transition := range owner.remote.normalizer.Flush(now) {
-		owner.route_remote(input.RemoteCaptureKey{Keycode: transition.Keycode}, 0)
+		owner.route_remote(input.RemoteCaptureKey{Keycode: transition.Keycode})
 	}
 }
 
@@ -231,14 +231,14 @@ func (owner *commandOwner) handle_remote_key(key C.CommandKey) {
 			capture.names[transition.Keycode] = name
 			routed.Unsupported = name == ""
 		}
-		owner.route_remote(routed, uint32(key.timestamp))
+		owner.route_remote(routed)
 	}
 	if err != nil && owner.remote != nil {
 		owner.end_remote_capture("local")
 	}
 }
 
-func (owner *commandOwner) route_remote(key input.RemoteCaptureKey, timestamp uint32) {
+func (owner *commandOwner) route_remote(key input.RemoteCaptureKey) {
 	capture := owner.remote
 	if capture == nil {
 		return
@@ -264,10 +264,9 @@ func (owner *commandOwner) route_remote(key input.RemoteCaptureKey, timestamp ui
 		owner.end_remote_capture("escape")
 		return
 	}
-	if result.Local != "" && owner.workerContext.Err() == nil {
-		chord := input.CommandChord{Symbol: key.Symbol}
-		if !owner.listener.enqueueSecureCommand(input.CommandEvent{Command: result.Local, Timestamp: timestamp, Chord: chord}) {
-			owner.end_remote_capture("local")
-		}
+	// A Remote shortcut returns the keyboard here instead of running: running it
+	// would race with the focus change. Press it again under local focus.
+	if result.Local != "" {
+		owner.end_remote_capture("requested")
 	}
 }
