@@ -41,6 +41,8 @@ type remoteAccess struct {
 	speechBatch *remoteSpeechBatch
 	speechItems int
 	speechBytes int
+	keyItems    int
+	keyBytes    int
 }
 
 // AuthorizeRemote is the unrestricted protocol-fixture hook. Reader managers
@@ -178,6 +180,7 @@ func (session *Session) revoke_remote_locked(reason string, notify bool) {
 	access.cancel()
 	access.speechBatch = nil
 	access.speechItems, access.speechBytes = 0, 0
+	access.keyItems, access.keyBytes = 0, 0
 	if session.remoteSpeech != nil {
 	drain:
 		for {
@@ -185,6 +188,16 @@ func (session *Session) revoke_remote_locked(reason string, notify bool) {
 			case <-session.remoteSpeech:
 			default:
 				break drain
+			}
+		}
+	}
+	if session.remoteKeys != nil {
+	drainKeys:
+		for {
+			select {
+			case <-session.remoteKeys:
+			default:
+				break drainKeys
 			}
 		}
 	}
@@ -265,6 +278,8 @@ func (session *Session) remote_call_locked(method string, params json.RawMessage
 	switch method {
 	case "remote.present":
 		return session.remote_present_locked(params)
+	case "remote.key":
+		return session.remote_key_locked(params)
 	case "remote.open":
 		var request tentaclewire.RemoteOpen
 		if decode_strict(params, &request) != nil || len(request.Action) != 32 || request.Epoch == 0 || !tentaclewire.ValidRoleGrants(request.Role, request.Grants) {

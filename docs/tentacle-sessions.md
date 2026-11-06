@@ -11,8 +11,10 @@ remote control. A later [reader authorization increment](tentacle-remote-authori
 adds the core consent procedure, sensitive XI2 forms and lock/handoff policy.
 The external source-built Remote command now requests that consent through a
 typed interaction; physical-keyboard approval remains unverified. There is no
-output observer, keyboard service, clipboard service,
-or Braille session service. The unrestricted `Session.AuthorizeRemote` hook is
+production keyboard, clipboard or Braille session service. Subsequent speech
+integration supplies limited observation and isolated incoming software speech;
+the [keyboard IPC prerequisite](tentacle-remote-keyboard.md) adds a typed mailbox
+without a native input owner. The unrestricted `Session.AuthorizeRemote` hook is
 limited to development managers; reader managers require a core approval ticket.
 Packaging Remote itself remains premature.
 
@@ -167,8 +169,10 @@ The process supervisor still enforces cleanup for a child ignoring cancellation.
 Typed speech IPC now extends this transport; see
 [the speech contract](tentacle-remote-speech.md). It uses the same ordered event
 queue for exported speech and a separate 64-item incoming mailbox. Limited
-production speech observation is connected; incoming presentation ownership is
-still pending. Keyboard/Braille/clipboard effects remain unsupported.
+production speech observation and isolated incoming software speech are connected.
+The [keyboard IPC prerequisite](tentacle-remote-keyboard.md) adds `remote.key`
+and a separate bounded mailbox, unavailable without a reader input owner.
+Production keyboard/Braille/clipboard effects remain unsupported.
 
 ## Implemented lifecycle operations
 
@@ -192,6 +196,7 @@ Child calls:
 | `remote.heartbeat` | `lease`, `epoch`, `sequence` | `{}` |
 | `remote.close` | `lease`, `epoch`, `sequence` | `{}` |
 | `remote.present` | `lease`, `epoch`, `sequence`, typed `speech` | `{}` after mailbox admission; unavailable without reader owner |
+| `remote.key` | `lease`, `epoch`, `sequence`, typed `key` | `{}` after mailbox admission; controlled `keyboard-inject` only; unavailable without reader input owner |
 
 The action token must match the unconsumed core approval. Role must match exactly,
 and grants must be a nonempty subset of the approved install grants. Controller
