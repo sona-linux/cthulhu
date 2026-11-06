@@ -19,7 +19,7 @@ python3 -B tests/native_remote_input.py
 ```
 
 Requirements are Python 3, Xvfb/xvfb-run, D-Bus/dbus-run-session, Xlib, XTEST,
-xdotool, xev, Go and the reader's usual native build dependencies. Missing tools
+xdotool, xev, xset, Go and the reader's usual native build dependencies. Missing tools
 or failed checks fail the command; they do not count as skipped acceptance.
 The launcher starts a 24-bit Xvfb display before private D-Bus, with disposable
 runtime/config directories. It never connects the fixture to the desktop
@@ -103,6 +103,38 @@ global bitmap before a down only handles an already-visible collision, with
 a check/inject race; it does not resolve a physical press arriving while a
 remote key is held. Do not clear all modifiers or assume the synthetic
 two-client result establishes physical-device behavior.
+
+## Capture-side repeat normalization (2026-11-06)
+
+`internal/input/remote_repeat.go` adds a quarantined `RemoteRepeatNormalizer`
+for a future controller capture owner. Remote's outgoing encoder requires one
+fresh down, repeated downs and one final up; the ordinary `RepeatTracker` marks
+repeats but still exposes the release of a classic X11 release/press pair.
+
+The normalizer holds a nonzero-timestamp release until the next observation or
+an explicit deadline (initially 25 ms, at most 250 ms). A press of the same
+keycode with the same server timestamp becomes a repeat and the release is
+dropped. Any other observation, a zero timestamp or the deadline emits the
+release first, so ordering is preserved. Pairing is decided by event content,
+not timer accuracy; a late flush adds latency only. Detectable-autorepeat
+downs pass through as repeats. Releases for keys held before capture are
+suppressed and never treated as owned. An invalid keycode or more than 32 held
+keys stops admission; `Retire` returns one release per owned key, including a
+pending release, in reverse down order, exactly once. It performs no I/O and
+has no production caller; it grants no consent or provenance.
+
+`TestNativeRemoteRepeatNormalizesHeldKey` runs in the harness above. It holds an
+XTEST key with private Xvfb autorepeat set to 200 ms/40 Hz and feeds the real
+XRecord listener's events through the normalizer with timer-driven flushes.
+Five repeated runs on 2026-11-06 each observed 22 raw downs, one raw up and
+**no** classic release/press pairs: on this Xvfb, XRecord reported server
+autorepeat as repeated presses. The normalized stream was one down, 21 repeats
+and one up, with nothing left owned. The classic-pair path is therefore covered
+only by unit tests; physical keyboards, other X servers and XGrabKeyboard-based
+capture may differ and remain unverified. The complete harness, including the
+existing internal-UI, learn-mode and injected-approval tests, passed with this
+test added. The `xset` change must follow the
+listener's connection because Xvfb resets defaults when its last client exits.
 
 Still pending: Remote capture within the command owner; local escape and
 balanced bypass chords; remapping, learn/UI/lock/handoff arbitration; production
