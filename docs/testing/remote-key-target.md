@@ -3,13 +3,15 @@
 The reader has a destination-key ledger and an unconnected Xorg backend.
 `internal/input/remote_key_ledger.go` owns at most 32 native destination codes;
 `internal/platform/xorg/remote_keys.go` resolves and applies the supported
-logical keys on a dedicated X connection. No production code constructs this
-target, and no reader input owner is attached to `remote.key`. The Remote
+logical keys on a dedicated X connection. The [source-built helper](remote-input-helper.md)
+and private fixtures construct this target; no reader owner launches that helper
+or attaches `remote.key`. The Remote
 command still discards relay keyboard traffic and offers no keyboard grant.
 
 This is a native prerequisite, not a usable input service. It must remain
-quarantined until independent helper cleanup, input provenance and physical
-collision handling are established.
+quarantined until production helper supervision, input provenance and physical
+collision handling are established. The source helper now demonstrates
+responsive-server EOF/watchdog cleanup in private process tests.
 
 ## Ownership and cleanup
 
@@ -39,8 +41,9 @@ Opening replacement input must wait for confirmed old cleanup; a new consent
 epoch does not make an old native release harmless. Closing an XTEST connection
 or killing this process does not release held keys. The earlier
 [Python feasibility harness](remote-input-feasibility.md) demonstrates that
-limitation; its separate EOF/watchdog mechanism is not implemented by this Go
-target.
+limitation. The ledger alone has no EOF/watchdog mechanism; the separate Go
+helper now supplies that process-lifetime owner. Helper death and blocked-server
+recovery remain unresolved.
 
 ## Native resolution and limits
 
@@ -72,10 +75,11 @@ concurrent-map-change or same-code collision guarantee is claimed.
 
 All native wrapper methods require one serial caller on a locked OS thread.
 Xlib calls and the error guard can block or terminate a process after X-server
-failure. The future production target must run in an independent helper, with
-bounded inherited-descriptor IPC, watchdog/EOF cleanup, exclusive ownership,
-provenance, policy cancellation and explicit failure reporting. Do not attach
-this synchronous wrapper to the reader event loop or directly to its mailbox.
+failure. The source-built helper now provides independent execution, bounded
+inherited-descriptor IPC and watchdog/EOF cleanup. Production launch must preserve
+exclusive ownership, provenance, policy cancellation and explicit failure
+reporting. Do not attach this synchronous wrapper to the reader event loop or
+directly to its mailbox.
 
 ## Private verification
 
@@ -94,6 +98,8 @@ accessibility bus. Missing dependencies fail the harness rather than count as
 skipped acceptance. The native tests skip in ordinary unflagged Go suites;
 only an actual harness run establishes their private results.
 
+The harness now builds and runs the source helper and tests its private process
+lifetime in addition to the destination target; see the linked helper contract.
 Unit tests cover stored-code releases, idempotent downs, unowned ups, alias and
 preexisting collisions, constant errors, held-key limits, uncertain down/up
 outcomes, partial cleanup and retry order. Six new native Go race tests verify
