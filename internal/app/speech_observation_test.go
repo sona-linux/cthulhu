@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"git.stormux.org/storm/cthulhu/internal/atspi"
+	"git.stormux.org/storm/cthulhu/internal/config"
 	"git.stormux.org/storm/cthulhu/internal/presentation"
 	"git.stormux.org/storm/cthulhu/internal/tentacle"
 	"git.stormux.org/storm/cthulhu/internal/tentaclewire"
@@ -325,6 +326,7 @@ func TestRemoteSpeechObservationCancellationBarrier(t *testing.T) {
 
 func TestRemoteSpeechObservationQueuedAuthorityDoesNotFollowReconnect(t *testing.T) {
 	worker, session, _, _ := observation_fixture(t)
+	worker.reading = func() config.ReadingSettings { return config.DefaultSettings().Reading }
 	speaker := &observationBarrierSpeaker{fakeSpeaker: fakeSpeaker{spoken: make(chan string, 8)},
 		began: make(chan struct{}), release: make(chan struct{})}
 	worker.speaker = speaker
@@ -343,13 +345,15 @@ func TestRemoteSpeechObservationQueuedAuthorityDoesNotFollowReconnect(t *testing
 			close(speaker.release)
 		}
 	}()
-	worker.Enqueue(speechRequest{Text: "old consent", origin: speechOriginLocal})
+	list := atspi.Snapshot{BusName: ":1.42", Path: "/list", Role: "list", Name: "Old context"}
+	worker.Enqueue(speechRequest{Text: "old consent", origin: speechOriginLocal, Context: []atspi.Snapshot{list}})
 	session.RevokeRemote()
 	var event tentaclewire.SessionEvent
 	if err := json.Unmarshal(observation_call(t, session, "event"), &event); err != nil || event.Kind != "remote.revoked" {
 		t.Fatal("expected old lease revocation", err)
 	}
-	worker.Enqueue(speechRequest{Text: "before consent", origin: speechOriginLocal})
+	list.Name = "Before consent"
+	worker.Enqueue(speechRequest{Text: "before consent", origin: speechOriginLocal, Context: []atspi.Snapshot{list}})
 	approval, err := session.BeginRemoteApproval("controlled", []string{"output-observe"})
 	if err != nil {
 		t.Fatal(err)
@@ -358,7 +362,7 @@ func TestRemoteSpeechObservationQueuedAuthorityDoesNotFollowReconnect(t *testing
 		t.Fatal(err)
 	}
 	observation_call(t, session, "open")
-	worker.Enqueue(speechRequest{Text: "new consent", origin: speechOriginLocal})
+	worker.Enqueue(speechRequest{Text: "new consent", origin: speechOriginLocal, Context: []atspi.Snapshot{}})
 	close(speaker.release)
 	if speech := observed_speech(t, session); speech.Kind != "speak" || speech.Parts[0].Text != "new consent" {
 		t.Fatal("queued output acquired replacement consent", speech)

@@ -85,7 +85,7 @@ func (worker *speechWorker) deliver(ctx context.Context, request speechRequest) 
 				return err
 			}
 			if part.Context != nil && !request.ResetContext {
-				if err := worker.deliver_context_for(ctx, part.Context, true); err != nil {
+				if err := worker.deliver_context_for(ctx, request, part.Context, true); err != nil {
 					return err
 				}
 			}

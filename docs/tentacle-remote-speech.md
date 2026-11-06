@@ -98,8 +98,7 @@ in an assembled line must have a known role and no password ancestry. Say All
 classifies all spoken lines before admission; a sensitive or unclassified line
 keeps the entire batch private, including sentence-mode continuations. Local
 navigation failures stay private. Derived phonetic hints retain their parent's
-origin and original observation ticket. Reading-context announcements,
-separate key-name echo and notification paths
+origin and original observation ticket. Separate key-name echo and notification paths
 still need explicit source and sensitivity review.
 
 Visual-line assembly now retains each contributing object's complete captured
@@ -186,8 +185,26 @@ keyboard, audible speech and real NVDA/Orca acceptance remain pending.
 Say All exports each resolved chunk immediately before its completion-paced
 backend call. Sentence boundaries, pronunciation and the original request's
 lease/generation are retained. A lease replacement during reading cannot export
-later chunks to the new helper; local reading continues. Context announcements
-remain private, including labels remembered from an earlier reading context.
+later chunks to the new helper; local reading continues.
+
+Reading-context entry and exit announcements now export only for an admitted,
+exportable local request whose retained contexts and their ancestry have known,
+nonprivate roles and are not defunct. Classification of the original source
+still precedes presentation filtering. This includes navigation, named article
+context, spelling and Say All, under their existing context settings, counts,
+deduplication and utterance order. Context labels retain the exact text submitted
+to the local backend; that existing path does not apply pronunciation replacement.
+The change adds no new source classification or backend/voice metadata.
+
+The serialized speech delivery owner retains an observation ticket alongside
+its current context labels. Every known context replacement replaces this ticket;
+context reset clears both. Cached exit labels use the previous context's original
+ticket, while still requiring an eligible current request and current admission.
+Labels read before consent, under private/unclassified requests or under a retired
+lease cannot acquire later consent on exit. Nil/unknown context retains existing
+local state without granting new authority. Policy, expiry and speech generation
+are rechecked by the normal observation path. Local labels, system voice, focus,
+caret and Braille are unchanged; private labels remain readable locally.
 
 Observation runs after speech-mode suppression, line/indentation processing,
 pronunciation, spelling expansion and backend character-path selection. It
@@ -539,6 +556,17 @@ The full application race suite timed out after 180 seconds in package-upgrade
 tests; it is not a pass. The source-command race run needed approval for local
 fixture sockets; its approved rerun passed. No native desktop, hardware or audible
 checks were performed. See the [live Where Am I steps](../../cthulhu-tentacles/remote/command.md#physical-keyboard-acceptance-still-pending).
+
+The reading-context increment reproduced missing ordinary export before the
+implementation. Focused application Remote, speech, reading, context-settings,
+Say All, spelling and interruption race regressions passed, including ten
+repetitions of context privacy, reconnect and source-command/private-relay cases.
+The external Remote race suite, existing speech regression harness, application
+vet, a separate reader build and Tentacles `make check` passed. The relay fixture
+now supplies reading settings and verifies ordinary context entry/exit output
+while private labels and their cached exits stay local. No full reader suite,
+native desktop, hardware or audible acceptance was performed. See the
+[live context steps](../../cthulhu-tentacles/remote/command.md#physical-keyboard-acceptance-still-pending).
 
 Next: verify real Speech Dispatcher scheduling and audible local/remote
 arbitration. Physical input capture/release and ordinary reading while connected
