@@ -35,8 +35,9 @@ allowlist matches the external mapper's canonical subset:
 
 Aliases such as `Prior`, uppercase text, shifted character names, AltGr,
 dead/IME keys, arbitrary Unicode and unrecognized names remain unsupported.
-For exact case/spelling, see `ValidRemoteKey` in
-`internal/tentaclewire/remote_key.go`. No implicit modifier transitions, text
+For exact case/spelling, see `input.ValidRemoteKeyName` in
+`internal/input/remote_key_names.go`, used by `ValidRemoteKey` in the wire/SDK
+layer. No implicit modifier transitions, text
 insertion or fallback commands are synthesized.
 
 Go exposes `RemoteKey`, `RemoteKeyRequest`, `ValidRemoteKey` and
@@ -104,6 +105,11 @@ shared heartbeat ordering, replay, malformed requests, capacity retention,
 concurrent idempotent release, overflow and retirement/replacement. The external
 bridge verifies that every canonical mapper result satisfies the public SDK
 contract. None of these tests injects a desktop key.
+
+An unconnected [destination-key prerequisite](testing/remote-key-target.md) now
+retains native codes through layout changes and uncertain effects, with a
+quarantined Xorg resolver/backend. It is not attached to this mailbox and supplies
+no independent process/watchdog cleanup or physical collision guarantee.
 
 No capture event API, production Xorg input owner, independent native cleanup
 helper, core escape/bypass integration or installed Remote keyboard command is

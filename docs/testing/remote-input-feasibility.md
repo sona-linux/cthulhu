@@ -2,6 +2,10 @@
 
 This is an isolated prototype and a record of limitations, not a Remote input
 implementation. No reader input behavior or installed executable changes.
+A subsequent [Go destination-key prerequisite](remote-key-target.md) now supplies
+stored-code ownership, retryable cleanup and a quarantined native resolver. It
+does not inherit this Python prototype's independent EOF/watchdog behavior and
+is not attached to production input.
 The source baseline is `a47253d697c1aa44dea80646cad99a4fe163c7f1` on `testing`,
 with the existing secret-entry work preserved. The branch was checked against
 its upstream on 2026-11-03 before these tests were added.
