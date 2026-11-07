@@ -39,6 +39,12 @@ func DefaultSettings() Settings {
 		SayAllStyle:            "line",
 		TextAttributes:         DefaultTextAttributes(),
 		Reading: ReadingSettings{
+			I3Modes:                       true,
+			I3Workspaces:                  true,
+			I3WindowStates:                true,
+			I3Urgency:                     true,
+			I3Marks:                       true,
+			I3WorkspaceMoves:              true,
 			AutomaticallyReadTitleChanges: true,
 			EnablePauseBreaks:             true,
 			SpeakNumbersAsDigits:          false,

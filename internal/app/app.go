@@ -252,6 +252,9 @@ func Run(ctx context.Context, options Options) error {
 		live.editFieldFocused = source.EditFieldFocused
 	}
 	live.Store(settings)
+	services = append(services, i3Service(i3Announcements{live: live, output: gatedSpeech{
+		gate: focusGate, speech: outputQueue{speech: speechOutput, braille: brailleOutput, live: live},
+	}}))
 	if browser != nil {
 		browser.settings = func() review.ModeSettings {
 			settings := review.DefaultModeSettings()

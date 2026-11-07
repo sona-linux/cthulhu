@@ -95,7 +95,9 @@ def inside():
     responses = ResponseReader(process.stdout)
     initial = {"Values": {"Rate": 50, "Pitch": 5, "Volume": 5,
                           "SpeechHistoryLimit": 50,
-                          "Reading": {"AutomaticallyReadTitleChanges": True},
+                          "Reading": {"AutomaticallyReadTitleChanges": True,
+                                      "I3Modes": True, "I3Workspaces": True, "I3WindowStates": True,
+                                      "I3Urgency": True, "I3Marks": True, "I3WorkspaceMoves": True},
                           "KeyboardLayout": 1, "CthulhuModifierKeys": ["Insert", "KP_Insert"],
                           "Punctuation": 1, "RaisePitchForCapitals": True,
                           "BeepForCapitals": False, "SayCapForCapitals": False,
@@ -1067,6 +1069,23 @@ def inside():
                 assert descriptionCell.name and descriptionCell.name != settingCell.name, settingCell.name
                 checked = stateCell.getState().contains(pyatspi.STATE_CHECKED)
                 assert stateCell.name == ("checked" if checked else "unchecked"), stateCell.name
+            i3Choices = {
+                "I3Modes": "Announce i3 binding modes",
+                "I3Workspaces": "Announce i3 workspaces",
+                "I3WindowStates": "Announce i3 window states",
+                "I3Urgency": "Announce i3 urgent windows",
+                "I3Marks": "Announce i3 marks",
+                "I3WorkspaceMoves": "Announce i3 window workspace moves",
+            }
+            i3Rows = {}
+            for field, label in i3Choices.items():
+                row = next(row for row in range(readingTable.nRows)
+                           if readingTable.getAccessibleAt(row, 1).name == label)
+                i3Rows[field] = row
+                cell = readingTable.getAccessibleAt(row, 0)
+                assert cell.name == "checked", (label, cell.name)
+                focus(cell); key("space")
+                wait_for(lambda cell=cell: cell.name == "unchecked", label + " did not toggle")
             titleRow = next(row for row in range(readingTable.nRows)
                             if readingTable.getAccessibleAt(row, 1).name == "Automatically read title changes")
             titleCell = readingTable.getAccessibleAt(titleRow, 0)
@@ -1133,6 +1152,8 @@ def inside():
             focus(named("Apply")); key("space")
             applied = request()
             assert applied["Values"]["Reading"]["OnlySpeakDisplayedText"] != wasChecked, applied
+            for field in i3Choices:
+                assert not applied["Values"]["Reading"][field], applied
             assert not applied["Values"]["Reading"]["AutomaticallyReadTitleChanges"], applied
             assert applied["Values"]["Reading"]["AutomaticallyReadClipboardChanges"], applied
             assert applied["Values"]["Reading"]["PhoneticCharacterHints"], applied
@@ -1143,6 +1164,8 @@ def inside():
             wait_for(lambda: named("Apply").getState().contains(pyatspi.STATE_SENSITIVE), "Apply busy")
             assert readingTable.getAccessibleAt(0, 0).name == ("unchecked" if wasChecked else "checked")
             assert readingTable.getAccessibleAt(titleRow, 0).name == "unchecked"
+            for row in i3Rows.values():
+                assert readingTable.getAccessibleAt(row, 0).name == "unchecked"
             assert readingTable.getAccessibleAt(clipboardRow, 0).name == "checked"
             assert readingTable.getAccessibleAt(hintRow, 0).name == "checked"
             assert readingTable.getAccessibleAt(next(row for row in range(readingTable.nRows)
