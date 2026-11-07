@@ -108,7 +108,10 @@ func (handler *accessibilityEventHandler) acceptFocusedEvent(event atspi.Event, 
 		logger.Debug("skipped event outside focused object", "type", event.Type, "role", event.Source.Role)
 		return true
 	}
-	if event.Type == atspi.SelectedStateEvent && sameSelectionItem(event.Source, state.current) {
+	// Row focus announces selection only when selected. A focus snapshot can
+	// already contain the cleared state (for example Escape on a Mozilla
+	// attachment), but it has not announced that deselection to the user.
+	if event.Type == atspi.SelectedStateEvent && event.Source.Selected && sameSelectionItem(event.Source, state.current) {
 		logger.Debug("skipped selected state already presented by focus", "role", event.Source.Role)
 		return true
 	}

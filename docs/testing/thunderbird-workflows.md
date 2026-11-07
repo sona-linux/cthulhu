@@ -106,10 +106,42 @@ with 60 workflow checks in each format.
 The tests disable Braille; the event-loop tests separately check paragraph
 Braille cursor and routing metadata.
 
+### Regression review against 2026.10.31
+
+The November review reproduced missing attachment deselection speech twice on
+`testing` at `e7d02b1`. The same local-mail harness passed both composition
+formats against `2026.10.31`. After adding an attachment to an unsent message,
+Escape cleared its native selection but the current reader omitted "not
+selected". A focus event could capture the already-cleared selection before
+the selected-state event arrived. The shared duplicate filter discarded that
+state event even though row focus announces only positive selection.
+
+The filter now suppresses only positive selected-state announcements already
+covered by row focus. Deselection remains audible when focus arrives first;
+the existing rejection of deselection from the previous managed row remains.
+This fixes the observed current-build failure without application matching or
+new retained state. The underlying duplicate check predates the tag; this
+comparison establishes the workflow regression, not its introducing commit.
+
+`TestProcessEventsPresentsDeselectionAfterRowFocus` replays that event order for
+list and tree items, including duplicate focus and positive selection events.
+It fails before the fix. The rebuilt reader passes the complete HTML and
+plain-text local-mail workflows and the Firefox/Thunderbird reading baseline.
+These isolated Xorg checks record speech requests and native focus/selection;
+audible output and physical Braille still require the live checks below.
+GTK/Qt ownership checks, focused app race checks, vet and the pre-push speech
+checks also pass. The full app race suite passed in 233 seconds with a ten-minute
+allowance; its Tentacle package fixtures exceed the former two-minute suite
+limit. AT-SPI and presentation also passed. A separate flaky review test could
+wait forever for a capture after a pending focus update repaired its cursor.
+That test now establishes stale state before starting the move and bounds its
+capture/result waits; 100 race-detector repetitions and the full review package
+pass. This changes test synchronization, not runtime cursor behavior.
+
 Run the shared regression checks as well:
 
 ```sh
-go test -race ./internal/atspi ./internal/app ./internal/review ./internal/presentation -count=1 -timeout=120s
+go test -race ./internal/atspi ./internal/app ./internal/review ./internal/presentation -count=1 -timeout=10m
 go vet ./internal/atspi ./internal/app ./internal/review ./internal/presentation
 python3 tests/native_firefox.py
 python3 tests/check_speech.py
