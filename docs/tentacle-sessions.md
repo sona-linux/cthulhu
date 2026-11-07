@@ -99,6 +99,11 @@ and cannot be combined with a form, reader request, source, clipboard effect,
 polling or Done. Unknown roles, duplicate/unknown grants and role-direction
 mismatches are rejected. A child cannot supply the core approval ticket.
 
+`optional_grants` may list additional role-valid permissions. The reader offers
+only those also present in installation grants; it neither installs nor approves
+them. Required `grants` still fail if unavailable. Duplicate grants across both
+lists and role-direction mismatches are rejected.
+
 The reader's local-only consent form starts on Cancel with all requested grants
 unchecked. A nonempty explicit approval produces the ordinary SDK
 `remote.action` event and invokes Next with a `Submission.remote` containing the
@@ -116,7 +121,7 @@ cleanup context, so pre-lease inspection does not depend on a revocation event.
 No form values accompany that cleanup. Session failure/disable still uses
 normal process supervision. Existing non-remote interactions keep their path.
 
-An explicit return-to-desktop action may instead finish with:
+A return-to-desktop action or successful connection poll may instead finish with:
 
 ```json
 {"remote_background":{"lease":"0123456789abcdef0123456789abcdef","epoch":1},"done":true}
@@ -126,7 +131,8 @@ This terminal result requires an already-open, unexpired lease belonging to the
 requesting process session. If this interaction approved an epoch, it must match
 the requested lease. Forms, continuations, polling, clipboard, reader/consent
 requests and uninterruptible speech cannot accompany it; ordinary speech/Braille
-presentation is allowed. A polling response cannot detach a form. Go exposes
+presentation is allowed. A polling response may return this terminal result; core closes the progress form
+and validates its lease before releasing capture. Go exposes
 `Interaction.RemoteBackground`; Python uses the dictionary above.
 
 On success, core releases the interaction/result slots without invoking child
@@ -261,3 +267,9 @@ Physical-source approval, physical keyboard recovery,
 audible speech, physical Braille, real NVDA/Orca sessions and installed Remote
 package behavior remain unverified. Human diff review and relevant live acceptance
 are still required before submission.
+
+Progress polling may also return a replacement form or a reader-owned consent
+request. The host closes the previous form, revalidates continuations and uses
+the ordinary interaction path. It does not authorize polling replies directly.
+Polling still cannot read a source or apply reader settings. Empty unchanged
+replies produce no repeated notice. See [Remote UI checks](testing/remote-ui.md).

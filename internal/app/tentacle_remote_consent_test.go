@@ -30,7 +30,16 @@ func (forms *consentTestForms) Notice(context.Context, tentaclewire.Presentation
 func (forms *consentTestForms) OpenLocal(ctx context.Context, form interaction.Form) (<-chan internalUIResult, error) {
 	reply := make(chan internalUIResult, 1)
 	forms.requests <- consentFormRequest{ctx, form, reply}
-	return reply, nil
+	output := make(chan internalUIResult, 1)
+	go func() {
+		select {
+		case value := <-reply:
+			output <- value
+		case <-ctx.Done():
+			output <- internalUIResult{Cancelled: true}
+		}
+	}()
+	return output, nil
 }
 
 func consent_runtime_fixture(t *testing.T) (*tentacleRuntime, *tentacle.Session, *consentTestForms, *focusGate) {
@@ -197,5 +206,40 @@ func TestRemotePolicyAttachedToRuntimeManagers(t *testing.T) {
 	}
 	if err := manager.UseRemotePolicy(tentacle.NewRemotePolicy()); err == nil {
 		t.Fatal("reader manager omitted policy")
+	}
+}
+
+func TestRemoteOptionalGrantsRespectInstallationAndLocalSelection(t *testing.T) {
+	runtime, session, forms, _ := consent_runtime_fixture(t)
+	type result struct {
+		action tentaclewire.SessionEvent
+		err    error
+	}
+	completed := make(chan result, 1)
+	go func() {
+		action, err := runtime.authorize_remote_request(t.Context(), session, tentaclewire.RemoteRequest{Role: "controlled", Grants: []string{"output-observe"}, OptionalGrants: []string{"clipboard-exchange", "keyboard-inject", "braille-stream"}})
+		completed <- result{action, err}
+	}()
+	request := next_remote_form(t, forms)
+	offered := map[string]bool{}
+	for _, element := range request.form.Elements {
+		if element.Kind == interaction.CheckBox {
+			offered[element.ID] = true
+			if element.Checked {
+				t.Fatal("grant preselected")
+			}
+		}
+	}
+	if !offered["output-observe"] || !offered["clipboard-exchange"] || offered["keyboard-inject"] || offered["braille-stream"] {
+		t.Fatal("uninstalled access offered", offered)
+	}
+	request.reply <- internalUIResult{Activated: "approve", Values: map[string]interaction.Value{"output-observe": {Checked: true}, "keyboard-inject": {Checked: true}}}
+	select {
+	case value := <-completed:
+		if value.err != nil || len(value.action.Grants) != 1 || value.action.Grants[0] != "output-observe" {
+			t.Fatal("unselected or uninstalled grant authorized", value)
+		}
+	case <-time.After(time.Second):
+		t.Fatal("approval did not finish")
 	}
 }

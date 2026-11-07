@@ -112,20 +112,33 @@ func remote_consent_form(id, role string, grants []string) interaction.Form {
 	if role == "controlled" {
 		roleText = "allow a helper to access this computer"
 	}
-	form := interaction.Form{Title: "Remote access for " + id + ": " + roleText +
-		". The relay can read the channel key and session contents. A peer ID does not verify a person's identity. Select access for this session using a local keyboard.",
+	form := interaction.Form{Title: "Remote access for " + id + ": " + roleText + ". The relay can read session contents. Select access for this session.",
 		Elements: []interaction.Element{{ID: "cancel", Label: "Cancel", Kind: interaction.Button}}}
 	labels := map[string]string{
-		"output-observe":     "Share local reader output with the remote controller",
-		"remote-present":     "Present output from the controlled computer",
-		"keyboard-capture":   "Forward local keyboard input to the controlled computer while remote focus is on. Press F11 to return to this computer",
-		"keyboard-inject":    "Allow the remote controller to type on this computer",
-		"clipboard-exchange": "Allow receiving clipboard text; send only on explicit local request",
-		"braille-stream":     "Exchange remote braille cells and supported display gestures",
+		"output-observe":     "Share speech with the helper",
+		"remote-present":     "Hear the other computer",
+		"keyboard-capture":   "Keyboard control of the other computer. F11 returns here",
+		"keyboard-inject":    "Allow the helper to type here",
+		"clipboard-exchange": "Clipboard text, transferred on request",
+		"braille-stream":     "Braille display and routing",
 	}
 	for _, grant := range grants {
 		form.Elements = append(form.Elements, interaction.Element{ID: grant, Label: labels[grant], Kind: interaction.CheckBox})
 	}
-	form.Elements = append(form.Elements, interaction.Element{ID: "approve", Label: "Approve selected access for this session", Kind: interaction.Button})
+	form.Elements = append(form.Elements, interaction.Element{ID: "approve", Label: "Allow selected access and connect", Kind: interaction.Button})
 	return form
+}
+
+func (runtime *tentacleRuntime) authorize_remote_request(ctx context.Context, target *tentacle.Session, request tentaclewire.RemoteRequest) (tentaclewire.SessionEvent, error) {
+	if target == nil || !tentaclewire.ValidRemoteRequest(request) {
+		return tentaclewire.SessionEvent{}, tentacle.ErrPermission
+	}
+	grants := slices.Clone(request.Grants)
+	installed := target.RemoteGrants()
+	for _, grant := range request.OptionalGrants {
+		if slices.Contains(installed, grant) {
+			grants = append(grants, grant)
+		}
+	}
+	return runtime.authorize_remote_session(ctx, target, request.Role, grants)
 }

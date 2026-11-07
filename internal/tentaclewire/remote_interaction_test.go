@@ -59,3 +59,20 @@ func TestRemoteBackgroundInteractionValidation(t *testing.T) {
 		}
 	}
 }
+
+func TestRemoteOptionalGrantsValidation(t *testing.T) {
+	for _, test := range []struct {
+		optional []string
+		valid    bool
+	}{
+		{[]string{"keyboard-capture", "clipboard-exchange", "braille-stream"}, true},
+		{[]string{"keyboard-inject"}, false}, {[]string{"remote-present"}, false},
+		{[]string{"braille-stream", "braille-stream"}, false}, {[]string{"unknown"}, false},
+	} {
+		data, _ := json.Marshal(Interaction{Remote: &RemoteRequest{Role: "controller", Grants: []string{"remote-present"}, OptionalGrants: test.optional}, Next: "approve"})
+		_, err := DecodeInteraction(data)
+		if (err == nil) != test.valid {
+			t.Fatalf("optional grants %v: %v", test.optional, err)
+		}
+	}
+}
