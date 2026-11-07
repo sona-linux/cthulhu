@@ -111,7 +111,6 @@ func run_remote_speech_stream(ctx context.Context, incoming <-chan tentacle.Remo
 	var activeContext context.Context
 	var lease tentaclewire.RemoteLease
 	var leaseDone <-chan struct{}
-	paused := false
 	items, bytes := 0, 0
 	valid := func(delivery tentacle.RemoteSpeechDelivery) bool {
 		return ctx.Err() == nil && delivery.Context != nil && delivery.Context.Err() == nil && allow(delivery)
@@ -187,7 +186,7 @@ func run_remote_speech_stream(ctx context.Context, incoming <-chan tentacle.Remo
 			}
 			if lease != delivery.Lease {
 				interrupt()
-				lease, leaseDone, paused = delivery.Lease, delivery.Context.Done(), false
+				lease, leaseDone = delivery.Lease, delivery.Context.Done()
 			}
 			if len(delivery.Speeches) == 1 {
 				effect := delivery.Speeches[0]
@@ -195,9 +194,10 @@ func run_remote_speech_stream(ctx context.Context, incoming <-chan tentacle.Remo
 					if effect.Kind == "cancel" || *effect.Paused {
 						interrupt()
 					}
-					if effect.Kind == "pause" {
-						paused = *effect.Paused
-					}
+					// Pause cancels the current assembly because this backend
+					// cannot resume it. It must not mute future utterances: NVDA
+					// clears pause on cancel or fresh speech, without requiring
+					// a separate pause(false) message on the relay.
 					delivery.Release()
 					continue
 				}
@@ -206,10 +206,6 @@ func run_remote_speech_stream(ctx context.Context, incoming <-chan tentacle.Remo
 			if err != nil {
 				delivery.Release()
 				return &remoteSpeechStreamError{lease: delivery.Lease, cause: err}
-			}
-			if paused {
-				delivery.Release()
-				continue
 			}
 			permit := remoteSpeechPermit{context: delivery.Context, release: func() {}, current: func() bool { return true }}
 			if admit != nil {

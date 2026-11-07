@@ -47,6 +47,7 @@ type Client struct {
 	mutex         sync.Mutex
 	cancelMutex   sync.Mutex
 	settingsMutex sync.Mutex
+	notification  func(reply) // Speaking mutex owns the active completion handler.
 }
 
 type Settings struct {
@@ -425,6 +426,9 @@ func (client *Client) readReply() (reply, error) {
 		response, err := readReply(client.reader)
 		if err != nil || response.code < 700 || response.code >= 800 {
 			return response, err
+		}
+		if client.notification != nil {
+			client.notification(response)
 		}
 	}
 }
