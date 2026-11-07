@@ -139,6 +139,16 @@ func (adapter *Adapter) native_actions(ctx context.Context, object ObjectID, exp
 				C.g_error_free(nativeErr)
 				return ActionSet{}, errors.New("accessible action failed")
 			}
+			// Actions can reveal document branches without a children-changed
+			// event. Refresh the same ancestry as browse-caret activation so
+			// the next navigation discovers the newly opened options.
+			adapter.treeMutex.Lock()
+			tree := adapter.documentTree
+			adapter.treeMutex.Unlock()
+			if tree != nil {
+				adapter.treeInvalidations.Add(uint64(tree.markAncestorChildrenChanged(object)))
+				adapter.treeInvalidations.Add(uint64(tree.InvalidateSnapshot(object)))
+			}
 			return result, nil
 		}
 		labelRaw := C.atspi_action_get_localized_name(action, C.gint(index), nil)
