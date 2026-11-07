@@ -127,7 +127,7 @@ func (controller i3Announcements) present(event i3ipc.Event) {
 	if text == "" {
 		return
 	}
-	controller.output.Enqueue(speechRequest{Text: text, Role: "system", Cause: "i3-desktop", Append: true, BypassFocusGate: true})
+	controller.output.Enqueue(speechRequest{Text: text, Role: "system", Cause: "i3-desktop", Append: true, BypassFocusGate: true, InterruptDuringHandoff: true})
 }
 
 func i3Service(controller i3Announcements) lifecycle.Service {

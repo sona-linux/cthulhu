@@ -150,10 +150,13 @@ func (speaker gatedSpeech) InterruptForUser() {
 }
 
 func (speaker gatedSpeech) InterruptForInput(event input.Event) bool {
-	if speaker.gate.InternalUIActive() || speaker.gate.Suspended() {
+	if speaker.gate.InternalUIActive() || speaker.gate.Locked() {
 		return false
 	}
-	if speaker.gate.Locked() {
+	if speaker.gate.Suspended() {
+		if speech, ok := speaker.speech.(interface{ InterruptForHandoffInput(input.Event) bool }); ok {
+			return speech.InterruptForHandoffInput(event)
+		}
 		return false
 	}
 	if speech, ok := speaker.speech.(interface{ InterruptForInput(input.Event) bool }); ok {

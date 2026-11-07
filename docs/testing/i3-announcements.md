@@ -31,7 +31,9 @@ profiles use the existing settings path. Global preferences are usually the most
 convenient place to set desktop announcement choices.
 
 Announcements queue with other incoming speech; normal user-input interruption
-still applies. They can speak during Fenrir terminal handoff. Screen lock,
+still applies. They can speak during Fenrir terminal handoff, and the configured interruption
+keys stop that local speech there too. Terminal echo and grabs remain delegated;
+Cthulhu cancels only its own speech clients. Screen lock,
 internal reader UI, speech disable, speech mode, and braille flash preferences
 retain their existing policies. Suppressed events are discarded. Braille uses
 the existing flash duration and restores the current application frame without
@@ -113,7 +115,10 @@ Use an expendable window and named workspaces for move and mark checks.
    add no scratchpad announcement.
 7. Return to the Fenrir test terminal. Enter and leave an i3 mode and switch
    workspaces. Expect Cthulhu's desktop announcements while Fenrir continues
-   handling terminal content and keys. Leave the terminal for an accessible
+   handling terminal content and keys. Press Control during an announcement,
+   then repeat with Shift when using the all-keys interruption setting. Expect
+   Cthulhu's active speech and queued continuation to stop promptly, with no
+   Cthulhu key echo. Leave the terminal for an accessible
    application; expect normal Cthulhu application focus, reading keys, title
    changes, and braille to resume.
 8. Disable one i3 Reading choice, Apply, and exercise its action. Expect that
