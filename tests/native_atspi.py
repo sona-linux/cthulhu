@@ -26,6 +26,9 @@ def run_inside():
     if os.environ.get("CTHULHU_NATIVE_EDIT_LABELS") == "1":
         run_edit_label_probe()
         return
+    if os.environ.get("CTHULHU_NATIVE_GTK4_MENU_LABELS") == "1":
+        run_gtk4_menu_label_probe()
+        return
     if os.environ.get("CTHULHU_FOREGROUND_PID") == "1":
         if os.environ.get("CTHULHU_FOREGROUND_PROXY") == "1":
             run_proxy_probe()
@@ -58,16 +61,68 @@ def run_inside():
 def run_edit_label_probe():
     fixture = subprocess.Popen([sys.executable, str(Path(__file__).with_name("gtk_edit_labels.py"))])
     try:
-        import pyatspi
+        import gi
+
+        gi.require_version("Atspi", "2.0")
+        from gi.repository import Atspi
 
         def find_window():
-            return any(window.name == "Edit label probe"
-                       for app in pyatspi.Registry.getDesktop(0) for window in app)
+            desktop = Atspi.get_desktop(0)
+            for i in range(desktop.get_child_count()):
+                app = desktop.get_child_at_index(i)
+                for j in range(app.get_child_count() if app else 0):
+                    window = app.get_child_at_index(j)
+                    if window is not None and window.get_name() == "Edit label probe":
+                        return True
+            return False
 
         wait_for(find_window, "edit label probe missing")
         environment = dict(os.environ, GOCACHE="/tmp/cthulhu-go-cache", GOPROXY="off")
         subprocess.run(
             ["go", "test", "./internal/atspi", "-run", "^TestNativeEditFieldLabels$",
+             "-count=1", "-timeout=25s", "-v"],
+            cwd=Path(__file__).resolve().parents[1], env=environment, check=True,
+        )
+    finally:
+        fixture.terminate()
+        fixture.wait(timeout=3)
+
+
+def run_gtk4_menu_label_probe():
+    fixture = subprocess.Popen([sys.executable, str(Path(__file__).with_name("gtk4_menu_labels.py"))],
+                               env=dict(os.environ, GTK_A11Y="atspi"))
+    try:
+        import gi
+
+        gi.require_version("Atspi", "2.0")
+        from gi.repository import Atspi
+
+        def showing_menu_item(node, depth=0):
+            if node is None or depth > 40:
+                return False
+            if node.get_role_name() in ("menu item", "check menu item", "radio menu item") and \
+                    node.get_state_set().contains(Atspi.StateType.SHOWING):
+                return True
+            return any(showing_menu_item(node.get_child_at_index(i), depth + 1)
+                       for i in range(node.get_child_count()))
+
+        def menu_open():
+            desktop = Atspi.get_desktop(0)
+            for i in range(desktop.get_child_count()):
+                app = desktop.get_child_at_index(i)
+                for j in range(app.get_child_count() if app else 0):
+                    window = app.get_child_at_index(j)
+                    if window is not None and window.get_name() == "GTK 4 menu label probe":
+                        try:
+                            return showing_menu_item(window)
+                        except Exception:  # noqa: BLE001 - tree still settling
+                            return False
+            return False
+
+        wait_for(menu_open, "GTK 4 menu probe missing")
+        environment = dict(os.environ, GOCACHE="/tmp/cthulhu-go-cache", GOPROXY="off")
+        subprocess.run(
+            ["go", "test", "./internal/atspi", "-run", "^TestNativeGTK4MenuItemLabels$",
              "-count=1", "-timeout=25s", "-v"],
             cwd=Path(__file__).resolve().parents[1], env=environment, check=True,
         )
