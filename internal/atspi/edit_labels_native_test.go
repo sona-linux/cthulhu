@@ -70,6 +70,8 @@ func TestNativeEditFieldLabels(t *testing.T) {
 		{"named", "Explicit name"},
 		{"unlabelled", ""},
 		{"protected", "Password"},
+		{"invalid-label", "Fallback label"},
+		{"password-target", ""},
 	} {
 		t.Run(test.id, func(t *testing.T) {
 			snapshot, ok := fields[test.id]
