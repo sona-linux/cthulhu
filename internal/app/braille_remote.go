@@ -37,31 +37,31 @@ func (worker *brailleWorker) export_locked(frame braille.Frame, id uint64) {
 	worker.remoteExport(frame)
 }
 
-// SetRemoteExport installs or removes (nil) the exporter and returns the
-// current application frame so a new export starts from it.
-func (worker *brailleWorker) SetRemoteExport(export func(braille.Frame)) (braille.Frame, bool) {
+// SetRemoteExport installs or removes (nil) the exporter. The initial frame
+// and subsequent updates are offered under mu, preserving their order.
+func (worker *brailleWorker) SetRemoteExport(export func(braille.Frame)) {
 	worker.mu.Lock()
 	defer worker.mu.Unlock()
 	worker.remoteExport = export
 	if export == nil || worker.secure {
-		return braille.Frame{}, false
+		return
 	}
 	frame := worker.baseFrame
 	frame.Contract, frame.Table, frame.WordWrap = worker.contracted, worker.table, worker.wordWrap
-	if worker.internalUIFrame == nil && worker.remoteFrame == nil {
+	if worker.internalUIFrame == nil && worker.remoteFrame == nil && worker.frame.ID == frame.ID {
 		frame.ID = worker.frame.ID
 	} else {
 		frame.ID = 0
 	}
 	frame.Routes, frame.Virtual, frame.Document = nil, nil, nil
 	frame.Dots = append([]byte(nil), frame.Dots...)
-	return frame, true
+	export(frame)
 }
 
 // RouteExported routes a cell chosen on a peer's display. The event must name
 // the frame currently shown here; anything else is stale and ignored.
 func (worker *brailleWorker) RouteExported(ctx context.Context, event braille.RoutingEvent) {
-	if event.ID == 0 || event.Pan != "" {
+	if ctx.Err() != nil || event.ID == 0 || event.Pan != "" {
 		return
 	}
 	worker.route(ctx, event)

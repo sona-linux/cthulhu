@@ -142,8 +142,12 @@ func (worker *brailleWorker) enqueueSecureFrameLocked(frame braille.Frame, base 
 		// Final peer cells: never translate or wrap them again.
 		frame.Contract, frame.Table, frame.ExpandAtCursor, frame.WordWrap = false, "", false, false
 	}
+	restoresBase := frame.ID != 0 && frame.ID == worker.baseFrame.ID
 	worker.sequence++
 	frame.ID = worker.sequence
+	if base || restoresBase {
+		worker.baseFrame.ID = frame.ID
+	}
 	if base {
 		worker.export_locked(frame, frame.ID)
 	}

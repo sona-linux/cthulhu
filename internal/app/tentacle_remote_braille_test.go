@@ -7,14 +7,18 @@ package app
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"log/slog"
+	"os"
 	"reflect"
+	"strings"
 	"sync"
 	"testing"
 	"time"
 
 	"git.stormux.org/storm/cthulhu/internal/atspi"
 	"git.stormux.org/storm/cthulhu/internal/braille"
+	"git.stormux.org/storm/cthulhu/internal/config"
 	"git.stormux.org/storm/cthulhu/internal/tentacle"
 	"git.stormux.org/storm/cthulhu/internal/tentaclewire"
 )
@@ -199,4 +203,98 @@ func TestRemoteBrailleControllerShowsPeerCellsAndReportsKeys(t *testing.T) {
 		t.Fatal("restored frame", text)
 	}
 	policy.SetAvailable(true)
+}
+
+func TestRemoteBrailleInitialExportDuringFlashIsUnroutable(t *testing.T) {
+	worker := &brailleWorker{cancel: func() {}, connected: true, wake: make(chan struct{}, 1)}
+	worker.EnqueueFrame(braille.Frame{Text: "application", Cursor: -1})
+	baseID := worker.current().ID
+	var exported braille.Frame
+	worker.SetRemoteExport(func(frame braille.Frame) { exported = frame })
+	if exported.ID != baseID {
+		t.Fatal("initial application lost its routing identity")
+	}
+	worker.FlashConfirmation("message", config.BrailleOptions{FlashMessages: true, FlashPersistent: true})
+	worker.SetRemoteExport(func(frame braille.Frame) { exported = frame })
+	if exported.Text != "application" || exported.ID != 0 {
+		t.Fatalf("flash export = %+v", exported)
+	}
+	worker.DismissConfirmation()
+	worker.SetRemoteExport(func(frame braille.Frame) { exported = frame })
+	if exported.ID == 0 || exported.ID != worker.current().ID {
+		t.Fatal("restored application lost its routing identity")
+	}
+}
+
+func TestRemoteBrailleInitialExportSerializedWithUpdates(t *testing.T) {
+	worker := &brailleWorker{cancel: func() {}, wake: make(chan struct{}, 1)}
+	worker.EnqueueFrame(braille.Frame{Text: "initial", Cursor: -1})
+	entered, release, finished := make(chan struct{}), make(chan struct{}), make(chan struct{})
+	var frames []string
+	go func() {
+		worker.SetRemoteExport(func(frame braille.Frame) {
+			if frame.Text == "initial" {
+				close(entered)
+				<-release
+			}
+			frames = append(frames, frame.Text)
+		})
+		close(finished)
+	}()
+	select {
+	case <-entered:
+	case <-time.After(5 * time.Second):
+		close(release)
+		t.Fatal("initial export was not offered")
+	}
+	if worker.mu.TryLock() {
+		worker.mu.Unlock()
+		close(release)
+		<-finished
+		t.Fatal("initial export was offered outside the frame lock")
+	}
+	updated := make(chan struct{})
+	go func() { worker.EnqueueFrame(braille.Frame{Text: "newer", Cursor: -1}); close(updated) }()
+	close(release)
+	<-finished
+	<-updated
+	if !reflect.DeepEqual(frames, []string{"initial", "newer"}) {
+		t.Fatal(frames)
+	}
+}
+
+func TestRemoteBrailleCancelledRouteHasNoEffect(t *testing.T) {
+	router := peerRouteRecorder{routes: make(chan atspi.BrailleRoute, 1)}
+	worker := &brailleWorker{cancel: func() {}, wake: make(chan struct{}, 1), router: router}
+	worker.EnqueueFrame(braille.Frame{Text: "test", Cursor: -1, Routes: []braille.TextRoute{{Start: 0, End: 4, TextLength: 4}}})
+	ctx, cancel := context.WithCancel(t.Context())
+	cancel()
+	worker.RouteExported(ctx, braille.RoutingEvent{ID: worker.current().ID, Offset: 1})
+	select {
+	case <-router.routes:
+		t.Fatal("cancelled route reached application")
+	default:
+	}
+}
+
+func TestRemoteBrailleWedgedHelperWriteIsBounded(t *testing.T) {
+	reader, writer, err := os.Pipe()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer reader.Close()
+	defer writer.Close()
+	helper := &processVirtualBraille{stdin: writer, encoder: json.NewEncoder(writer)}
+	done := make(chan error, 1)
+	go func() {
+		done <- helper.Send(braille.VirtualRequest{Frame: &braille.Frame{Text: strings.Repeat("x", 1024*1024)}})
+	}()
+	select {
+	case err := <-done:
+		if !errors.Is(err, os.ErrDeadlineExceeded) {
+			t.Fatalf("blocked write = %v", err)
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("wedged helper blocked its owner")
+	}
 }
