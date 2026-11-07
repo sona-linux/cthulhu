@@ -113,8 +113,13 @@ func TestNativeRemoteCaptureForwardsBypassesAndEscapes(t *testing.T) {
 	expect("t", true, true)
 	expect("", false, false)
 	expect("", false, false)
-	// Unsupported keys are consumed locally, not forwarded.
+	// Media keys are forwarded.
 	run("key", "XF86AudioMute")
+	if mute := expect("XF86AudioMute", true, true); expect("", false, false) != mute {
+		t.Fatal("media key release paired with another keycode")
+	}
+	// Unsupported keys are consumed locally, not forwarded.
+	run("key", "XF86Eject")
 	// Remote's own shortcut stays local: it withdraws the forwarded prefix and
 	// returns the keyboard here without running the command.
 	run("key", "Insert+ctrl+r")

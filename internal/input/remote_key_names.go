@@ -28,7 +28,12 @@ func ValidRemoteKeyName(name string) bool {
 		"KP_Left", "KP_Up", "KP_Right", "KP_Down", "KP_Insert", "KP_Delete",
 		"KP_Multiply", "KP_Add", "KP_Separator", "KP_Subtract", "KP_Decimal", "KP_Divide",
 		"semicolon", "equal", "comma", "minus", "period", "slash", "grave", "bracketleft",
-		"backslash", "bracketright", "apostrophe":
+		"backslash", "bracketright", "apostrophe",
+		// Browser, volume, media and launch keys (Windows VK 0xa6-0xb7).
+		"XF86Back", "XF86Forward", "XF86Reload", "XF86Stop", "XF86Search", "XF86Favorites",
+		"XF86HomePage", "XF86AudioMute", "XF86AudioLowerVolume", "XF86AudioRaiseVolume",
+		"XF86AudioNext", "XF86AudioPrev", "XF86AudioStop", "XF86AudioPlay", "XF86Mail",
+		"XF86AudioMedia", "XF86MyComputer", "XF86Calculator":
 		return true
 	}
 	return false

@@ -315,7 +315,7 @@ func TestBehaviorRemoteCaptureConsumesUnsupportedKeys(t *testing.T) {
 		{release(121), RemoteCaptureResult{}},
 		{release(codeShift), remote(up(codeShift))},
 	})
-	for keysym, want := range map[string]string{"Prior": "Page_Up", "KP_Next": "KP_Page_Down", "a": "a", "A": "", "XF86AudioMute": "", "ISO_Level3_Shift": ""} {
+	for keysym, want := range map[string]string{"Prior": "Page_Up", "KP_Next": "KP_Page_Down", "a": "a", "A": "", "XF86AudioMute": "XF86AudioMute", "XF86Eject": "", "ISO_Level3_Shift": ""} {
 		if got := RemoteCaptureKeyName(keysym); got != want {
 			t.Fatalf("%s = %q, want %q", keysym, got, want)
 		}

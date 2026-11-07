@@ -116,7 +116,9 @@ func select_remote_relay(t *testing.T, forms *consentTestForms, address, role st
 		if element.ID == "channel-key" && (!element.Secret || element.Text != "") {
 			t.Fatal("key unmasked or prefilled")
 		}
-		if element.Kind == interaction.CheckBox {
+		// The only Tentacle checkbox is remembering the host and key;
+		// access is chosen solely in the reader-owned approval form.
+		if element.Kind == interaction.CheckBox && element.ID != "remember" {
 			t.Fatal("permissions duplicated")
 		}
 	}
