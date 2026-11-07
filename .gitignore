@@ -4,6 +4,7 @@ dist/
 coverage.out
 /cthulhu
 /cthulhu-braille
+/cthulhu-input-helper
 /parityledger
 __pycache__/
 *.py[cod]

@@ -22,6 +22,7 @@ Use Go 1.24+ with CGO and development libraries listed by the Arch `PKGBUILD`.
 
 - `go build -o build/cthulhu ./cmd/cthulhu`: build the reader.
 - `go build -tags brlapi -o build/cthulhu-braille ./cmd/cthulhu-braille`: build the Braille helper.
+- `go build -o build/cthulhu-input-helper ./cmd/cthulhu-input-helper`: build the remote input helper; install it beside the reader for incoming keyboard control.
 - `go test ./... -count=1`: run default tests; native cases may skip.
 - `go test -tags brlapi ./... -count=1`: run packaging checks.
 - `go vet ./...`: check common Go errors.

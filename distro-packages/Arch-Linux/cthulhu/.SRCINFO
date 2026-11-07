@@ -1,7 +1,7 @@
 pkgbase = cthulhu
 	pkgdesc = Desktop-agnostic screen reader with speech, Braille, and Tentacle support
 	pkgver = 2026.10.31
-	pkgrel = 3
+	pkgrel = 4
 	url = https://git.stormux.org/storm/cthulhu
 	arch = x86_64
 	arch = aarch64

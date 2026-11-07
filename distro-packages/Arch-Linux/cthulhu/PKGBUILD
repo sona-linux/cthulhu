@@ -3,7 +3,7 @@
 
 pkgname=cthulhu
 pkgver=2026.10.31
-pkgrel=3
+pkgrel=4
 pkgdesc="Desktop-agnostic screen reader with speech, Braille, and Tentacle support"
 url="https://git.stormux.org/storm/cthulhu"
 arch=(x86_64 aarch64 armv7h)
@@ -80,7 +80,10 @@ build() {
 
   go build -o build/cthulhu ./cmd/cthulhu
   go build -tags brlapi -o build/cthulhu-braille ./cmd/cthulhu-braille
-  go build -o build/cthulhu-input-helper ./cmd/cthulhu-input-helper
+  # Older release tags predate incoming Remote keyboard support.
+  if [[ -d cmd/cthulhu-input-helper ]]; then
+    go build -o build/cthulhu-input-helper ./cmd/cthulhu-input-helper
+  fi
 }
 
 check() {
@@ -95,7 +98,9 @@ package() {
   cd "${pkgname}"
   install -Dm755 build/cthulhu "${pkgdir}/usr/bin/cthulhu"
   install -Dm755 build/cthulhu-braille "${pkgdir}/usr/bin/cthulhu-braille"
-  install -Dm755 build/cthulhu-input-helper "${pkgdir}/usr/bin/cthulhu-input-helper"
+  if [[ -d cmd/cthulhu-input-helper ]]; then
+    install -Dm755 build/cthulhu-input-helper "${pkgdir}/usr/bin/cthulhu-input-helper"
+  fi
   install -Dm644 LICENSE "${pkgdir}/usr/share/licenses/${pkgname}/LICENSE"
   install -Dm644 AUTHORS "${pkgdir}/usr/share/doc/${pkgname}/AUTHORS"
 }

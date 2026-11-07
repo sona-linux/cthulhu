@@ -105,12 +105,13 @@ Tentacles already use an external process protocol: preserve existing host safeg
 
 ### Local installation and reload
 
-After building, install both Go binaries beside one another so the reader can
-find its Braille helper:
+After building, install all three Go binaries beside one another so the reader
+can find its Braille and remote input helpers:
 
 ```sh
 install -Dm755 build/cthulhu "$HOME/.local/bin/cthulhu"
 install -Dm755 build/cthulhu-braille "$HOME/.local/bin/cthulhu-braille"
+install -Dm755 build/cthulhu-input-helper "$HOME/.local/bin/cthulhu-input-helper"
 "$HOME/.local/bin/cthulhu" --check-config
 ```
 

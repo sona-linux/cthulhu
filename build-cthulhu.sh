@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Build both Cthulhu binaries without replacing the system Go installation.
+# Build Cthulhu and its two helpers without replacing the system Go installation.
 set -euo pipefail
 
 projectDir=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
@@ -15,11 +15,11 @@ Usage: build-cthulhu.sh [-o DIR | --output-dir DIR] [-- GO_BUILD_FLAGS...]
 
 Build cthulhu, cthulhu-braille and cthulhu-input-helper, obtaining a suitable Go toolchain if needed.
 
-  -o, --output-dir DIR  Write both binaries to DIR (default: checkout root).
+  -o, --output-dir DIR  Write all three binaries to DIR (default: checkout root).
                         Relative paths start at the caller's directory.
                         Missing directories are created.
   -h, --help            Show help without checking build dependencies.
-  --                    Pass remaining flags to both go build commands.
+  --                    Pass remaining flags to all three go build commands.
 
 GOTOOLCHAIN defaults to auto. Set GOTOOLCHAIN=local to require installed Go
 and prevent toolchain downloads. Other Go settings, compiler/linker flags,
