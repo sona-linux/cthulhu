@@ -37,6 +37,9 @@ typedef struct { int known, pid, steam, innerFocus; Window window, focus; } Stea
 typedef struct { int xterm; SteamFocusSample steam; } CommandFocusSample;
 
 int cthulhu_active_window_is_xterm(void);
+char *cthulhu_i3_socket(void);
+// Caller holds the X11 read guard and has confirmed no EWMH active client.
+int cthulhu_i3_no_client_focus(Display *display);
 int cthulhu_display_active_window_xterm_match(Display *display);
 Foreground read_foreground(Display *display);
 int cthulhu_xres_client_pids_supported(Display *display);

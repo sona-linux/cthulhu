@@ -312,7 +312,7 @@ int cthulhu_focus_metadata_unchecked(Display *display, SteamFocusSample *steam) 
         steam->window = window;
     }
     if (window == None || window == root) {
-        return 0;
+        return cthulhu_i3_no_client_focus(display) ? 2 : 0;
     }
 
     Atom classAtom = XInternAtom(display, "WM_CLASS", False);
