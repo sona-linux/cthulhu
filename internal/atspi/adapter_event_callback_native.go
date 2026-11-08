@@ -318,6 +318,7 @@ func (adapter *Adapter) enrichNativeWindowEvent(event *C.AtspiEvent, target *C.A
 		snapshot.TablePositionKnown = rowIndex >= 0 && columnIndex >= 0
 		snapshot.TableRowText = sanitizeSnapshotField(C.GoString(rowText))
 		snapshot.GUITable = guiTable != 0
+		snapshot.TableRowText = mumbleTableRowText(snapshot)
 		C.g_free(C.gpointer(tableName))
 		C.g_free(C.gpointer(tablePath))
 		C.g_free(C.gpointer(rowText))
