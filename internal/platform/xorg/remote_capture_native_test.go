@@ -50,7 +50,7 @@ func TestNativeRemoteCaptureForwardsBypassesAndEscapes(t *testing.T) {
 	if err := exec.CommandContext(ctx, "xdotool", "windowfocus", window).Run(); err != nil {
 		t.Fatal(err)
 	}
-	listener := NewCommands([]string{"Insert"}, input.DesktopKeyboardLayout)
+	listener := NewCommands([]string{"Insert", "KP_Insert"}, input.DesktopKeyboardLayout)
 	if err := listener.Start(ctx); err != nil {
 		t.Fatal(err)
 	}
@@ -99,6 +99,60 @@ func TestNativeRemoteCaptureForwardsBypassesAndEscapes(t *testing.T) {
 	a := expect("a", true, true)
 	if expect("", false, false) != a {
 		t.Fatal("release paired with another keycode")
+	}
+	// The same physical keypad key changes identity with Num Lock. Lock changes
+	// during a held key must not lose its release or make KP_0 a
+	// reader modifier. No local lock speech may interrupt the peer's output.
+	remoteNativeState(t, "num-off")
+	run("key", "KP_End")
+	keypad := expect("KP_End", true, true)
+	if expect("", false, false) != keypad {
+		t.Fatal("keypad navigation release changed code")
+	}
+	remoteNativeState(t, "num-on")
+	run("keydown", "KP_End")
+	if expect("KP_1", true, true) != keypad {
+		t.Fatal("Num Lock changed physical keypad code")
+	}
+	remoteNativeState(t, "num-off")
+	run("keyup", "KP_End")
+	if expect("", false, false) != keypad {
+		t.Fatal("Num Lock change lost held keypad release")
+	}
+	remoteNativeState(t, "num-on")
+	for _, key := range []struct{ physical, name string }{
+		{"KP_Insert", "KP_0"}, {"KP_End", "KP_1"}, {"KP_Down", "KP_2"},
+		{"KP_Next", "KP_3"}, {"KP_Left", "KP_4"}, {"KP_Begin", "KP_5"},
+		{"KP_Right", "KP_6"}, {"KP_Home", "KP_7"}, {"KP_Up", "KP_8"},
+		{"KP_Prior", "KP_9"}, {"KP_Delete", "KP_Decimal"},
+	} {
+		run("key", key.physical)
+		code := expect(key.name, true, true)
+		if expect("", false, false) != code {
+			t.Fatalf("numeric %s release changed code", key.name)
+		}
+	}
+	run("key", "KP_Insert")
+	zero := expect("KP_0", true, true)
+	if expect("", false, false) != zero {
+		t.Fatal("numeric keypad zero was treated as a modifier")
+	}
+	run("key", "KP_Insert+ctrl+r")
+	expect("KP_0", true, true)
+	expect("Control_L", true, true)
+	expect("r", true, true)
+	expect("", false, false)
+	expect("", false, false)
+	expect("", false, false)
+	remoteNativeState(t, "num-off")
+	// A key event is a barrier behind the XKB notifications above.
+	run("key", "c")
+	expect("c", true, true)
+	expect("", false, false)
+	select {
+	case state := <-listener.LockStates():
+		t.Fatalf("local lock feedback during Remote capture: %+v", state)
+	default:
 	}
 	run("key", "shift+Tab")
 	shift := expect("Shift_L", true, true)
@@ -166,6 +220,17 @@ func TestNativeRemoteCaptureForwardsBypassesAndEscapes(t *testing.T) {
 		t.Fatal("ending a finished session failed")
 	}
 	run("key", "b")
+	// Lock feedback resumes after capture, without replaying remote changes.
+	run("key", "Num_Lock")
+	select {
+	case state := <-listener.LockStates():
+		if state.Name != "Num Lock" || !state.Locked {
+			t.Fatalf("local lock feedback after capture: %+v", state)
+		}
+	case <-ctx.Done():
+		t.Fatal("lock feedback did not resume after capture")
+	}
+	remoteNativeState(t, "num-off")
 
 	// Reader policy ends capture with keys held, releasing them remotely and
 	// keeping the grab until the physical release.

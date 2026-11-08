@@ -38,6 +38,12 @@ releases. `name` is a canonical unshifted key name from
 repeats omit it so a layout change cannot strand a key. A full event queue
 fails the session rather than losing a release.
 
+Local Num Lock selects numeric keypad names (`KP_0`–`KP_9`, `KP_Decimal`)
+instead of navigation names. Shift remains a separate key transition. A keypad
+press retains its original identity through repeats and release even if Num Lock
+changes while it is held. Numeric `KP_0` does not act as the reader's Insert
+modifier; keypad Insert with Num Lock off still does.
+
 Reader code attaches the mailbox with `Session.EnableRemoteCapture` and
 publishes with `PublishRemoteInput` and `PublishRemoteFocus`; both require the
 live controller `keyboard-capture` lease. Go exposes `RemoteCapturedKey`,
@@ -73,7 +79,13 @@ Ending releases every forwarded key through the stream, newest first, then
 sends the end marker and closes the stream. Keys still physically held keep the
 grab until their releases arrive, so no release reaches an application that
 never saw the press. While capture is active the XRecord listener's local key
-echo and speech interruption are suppressed.
+echo, speech interruption and local lock-key announcements are suppressed.
+The peer supplies its own lock feedback. Local lock tracking continues, and
+announcements resume for subsequent changes after returning to local control.
+
+Debug logs record capture-ending reasons and remote speech text handed to the
+software speech backend, with spelling/language state and priority. Remote speech
+text is omitted at ordinary log levels, as for other private reader output.
 
 `start_remote_capture` attaches this owner for sessions installed with
 `keyboard-capture`, from both local launch and managed startup. It enters

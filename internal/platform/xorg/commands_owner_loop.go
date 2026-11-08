@@ -309,7 +309,9 @@ func (owner *commandOwner) syncGrabs() bool {
 func (owner *commandOwner) publishLocks(key C.CommandKey) {
 	for index, name := range []string{"Caps Lock", "Num Lock", "Scroll Lock"} {
 		mask := C.int(1 << index)
-		if (key.locks^owner.lastLocks)&mask != 0 {
+		// Remote's lock keys belong to the peer, including its feedback. Local
+		// announcements would cancel incoming speech and repeat the peer's echo.
+		if owner.remote == nil && (key.locks^owner.lastLocks)&mask != 0 {
 			owner.listener.publish_lock_state(input.LockState{Name: name, Locked: key.locks&mask != 0, Timestamp: uint32(key.timestamp)})
 		}
 	}

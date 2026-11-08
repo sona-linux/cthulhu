@@ -320,7 +320,7 @@ func TestRemoteSpeechStreamIsolatedBackendCancellation(t *testing.T) {
 	incoming := make(chan tentacle.RemoteSpeechDelivery, 8)
 	done := make(chan error, 1)
 	go func() {
-		done <- run_remote_speech_playback(ctx, speaker, incoming, func(tentacle.RemoteSpeechDelivery) bool { return true }, nil)
+		done <- run_remote_speech_playback(ctx, speaker, incoming, func(tentacle.RemoteSpeechDelivery) bool { return true }, nil, nil)
 	}()
 	lease := tentaclewire.RemoteLease{Lease: strings.Repeat("b", 32), Epoch: 1}
 	send := func(effect tentaclewire.RemoteSpeech) <-chan struct{} {
@@ -377,7 +377,7 @@ func TestRemoteSpeechStreamEarlyBackendCompletionKeepsReading(t *testing.T) {
 			incoming := make(chan tentacle.RemoteSpeechDelivery, 8)
 			done := make(chan error, 1)
 			go func() {
-				done <- run_remote_speech_playback(ctx, speaker, incoming, func(tentacle.RemoteSpeechDelivery) bool { return true }, nil)
+				done <- run_remote_speech_playback(ctx, speaker, incoming, func(tentacle.RemoteSpeechDelivery) bool { return true }, nil, nil)
 			}()
 			lease := tentaclewire.RemoteLease{Lease: strings.Repeat("b", 32), Epoch: 1}
 			for _, text := range []string{"first", "second", "third"} {
@@ -422,7 +422,7 @@ func TestRemoteSpeechStreamPolicyLossDuringAcquisition(t *testing.T) {
 		Release:  func() { close(released) }}
 	done := make(chan error, 1)
 	go func() {
-		done <- run_remote_speech_playback(t.Context(), speaker, incoming, func(tentacle.RemoteSpeechDelivery) bool { return allowed.Load() }, nil)
+		done <- run_remote_speech_playback(t.Context(), speaker, incoming, func(tentacle.RemoteSpeechDelivery) bool { return allowed.Load() }, nil, nil)
 	}()
 	remote_stream_wait(t, held)
 	allowed.Store(false)
@@ -457,7 +457,7 @@ func test_remote_stream_lease_voice(t *testing.T, active bool) {
 	incoming := make(chan tentacle.RemoteSpeechDelivery, 4)
 	done := make(chan error, 1)
 	go func() {
-		done <- run_remote_speech_playback(ctx, speaker, incoming, func(delivery tentacle.RemoteSpeechDelivery) bool { return delivery.Context.Err() == nil }, nil)
+		done <- run_remote_speech_playback(ctx, speaker, incoming, func(delivery tentacle.RemoteSpeechDelivery) bool { return delivery.Context.Err() == nil }, nil, nil)
 	}()
 	send := func(lifetime context.Context, epoch uint64, text string) <-chan struct{} {
 		released := make(chan struct{})

@@ -86,7 +86,7 @@ func (runtime *tentacleRuntime) start_remote_speech(ctx context.Context, session
 		defer cancel()
 		defer stop()
 		for ctx.Err() == nil {
-			err := run_remote_speech_playback(ctx, speaker, incoming, allow, owner.speech.admit_remote_speech)
+			err := run_remote_speech_playback(ctx, speaker, incoming, allow, owner.speech.admit_remote_speech, runtime.logger)
 			if ctx.Err() != nil || err == nil {
 				return
 			}

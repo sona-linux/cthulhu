@@ -27,7 +27,7 @@ typedef struct {
     int nativeButtonFocus;
     Window browseWindow;
 } CommandDevice;
-typedef struct { int pressed, code, symbol, textSymbol, modifiers, locks; unsigned long timestamp; char text[64]; } CommandKey;
+typedef struct { int pressed, code, symbol, remoteSymbol, textSymbol, modifiers, locks; unsigned long timestamp; char text[64]; } CommandKey;
 typedef struct {
     int known, pid, x, y, width, height, outerX, outerY, outerWidth, outerHeight;
     int frameX, frameY, frameWidth, frameHeight;

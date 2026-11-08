@@ -634,6 +634,17 @@ int next_command_key(CommandDevice *device, CommandKey *key) {
     }
     key->pressed=(event.type==KeyPress); key->code=event.xkey.keycode;
     key->symbol=XLookupKeysym(&event.xkey,0);
+    key->remoteSymbol=key->symbol;
+    // Remote keypad identities must follow Num Lock. Keep ordinary command
+    // matching at level zero, and forward Shift separately like other keys.
+    // Retain this identity in the capture owner until the physical release.
+    if (IsKeypadKey(key->symbol)) {
+        unsigned int consumed;
+        KeySym translated;
+        if (XkbLookupKeySym(device->display,event.xkey.keycode,
+                event.xkey.state & device->numlockMask,&consumed,&translated))
+            key->remoteSymbol=translated;
+    }
     key->modifiers=event.xkey.state & ~device->ignoredModifierMask;
     key->text[0]=0; key->textSymbol=0;
     if (device->internalUI && event.type==KeyPress) {

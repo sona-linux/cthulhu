@@ -223,9 +223,9 @@ func (owner *commandOwner) handle_remote_key(key C.CommandKey) {
 		}
 		routed := input.RemoteCaptureKey{Keycode: transition.Keycode, Pressed: transition.Pressed, Repeat: transition.Repeat}
 		if transition.Pressed && !transition.Repeat {
-			routed.Symbol = uint32(key.symbol)
+			routed.Symbol = uint32(key.remoteSymbol)
 			name := ""
-			if native := C.XKeysymToString(C.KeySym(key.symbol)); native != nil {
+			if native := C.XKeysymToString(C.KeySym(key.remoteSymbol)); native != nil {
 				name = input.RemoteCaptureKeyName(C.GoString(native))
 			}
 			capture.names[transition.Keycode] = name
