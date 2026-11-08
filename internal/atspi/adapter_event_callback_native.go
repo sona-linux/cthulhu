@@ -495,12 +495,12 @@ func dispatch_native_event(event *C.AtspiEvent, userData unsafe.Pointer, deferre
 		return
 	}
 	if eventType == DefunctStateEvent && C.cthulhu_event_detail1(event) != 0 &&
-		adapter.applicationProcesses[originID.BusName] == "pidgin" {
+		(adapter.applicationProcesses[originID.BusName] == "pidgin" || adapter.applicationProcesses[originID.BusName] == "mumble") {
 		// Read-only transcripts need not own native focus. Forward their
 		// retirement before the ordinary dead-object early return, without
 		// querying a destroyed accessible or broadening focus ownership.
 		retired := NewEvent(eventType, Snapshot{BusName: originID.BusName, Path: originID.Path,
-			ApplicationProcess: "pidgin", Defunct: true})
+			ApplicationProcess: adapter.applicationProcesses[originID.BusName], Defunct: true})
 		retired.Detail1 = 1
 		adapter.enqueueSecureEvent(retired, secureEpoch)
 		return
@@ -518,11 +518,17 @@ func dispatch_native_event(event *C.AtspiEvent, userData unsafe.Pointer, deferre
 	// notification script needs their semantics before that early return,
 	// including when the provider is outside foreground ownership.
 	webNotification := adapter.webNotification(event)
-	if message := adapter.pidginMessage(event); message != nil {
+	message := adapter.pidginMessage(event)
+	if message == nil {
+		message = adapter.mumbleMessage(event)
+	}
+	if message != nil {
 		// A transcript insertion is a passive announcement. Keep it out of
 		// native focus capture, selected-descendant resolution and review.
+		roleName := C.atspi_accessible_get_role_name(event.source, nil)
 		chatEvent := NewEvent(TextInsertedEvent, Snapshot{BusName: message.Provider,
-			Path: message.Conversation, Role: "text", ApplicationProcess: "pidgin"})
+			Path: message.Conversation, Role: C.GoString(roleName), ApplicationProcess: adapter.applicationProcesses[originID.BusName]})
+		C.g_free(C.gpointer(roleName))
 		chatEvent.ChatMessage = message
 		chatEvent.Window = NewObjectID(message.Provider, message.Window)
 		chatEvent.Foreground = adapter.Foreground()

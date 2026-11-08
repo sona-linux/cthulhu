@@ -12,17 +12,17 @@ import (
 
 func TestHistoryOrdersConversationsAndIsolatesApplicationInstances(t *testing.T) {
 	var history History
-	for i := 0; i < 12; i++ {
+	for i := 0; i < 15; i++ {
 		history.Add(Message{Provider: ":1.42", Conversation: fmt.Sprintf("/room%d", i%2), Window: "/window", Text: fmt.Sprintf("Message %d", i)})
 	}
 	history.Add(Message{Provider: ":1.43", Conversation: "/room0", Window: "/window", Text: "Other instance"})
 	for i := 0; i < HistorySize; i++ {
 		message, ok := history.Previous(":1.42", i)
-		if !ok || message.Text != fmt.Sprintf("Message %d", 11-i) {
+		if !ok || message.Text != fmt.Sprintf("Message %d", 14-i) {
 			t.Fatalf("slot %d = %+v, %t", i, message, ok)
 		}
 	}
-	for _, index := range []int{-1, 9} {
+	for _, index := range []int{-1, HistorySize} {
 		if _, ok := history.Previous(":1.42", index); ok {
 			t.Fatal("out-of-range slot exists")
 		}
