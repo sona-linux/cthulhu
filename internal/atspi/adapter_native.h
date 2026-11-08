@@ -53,6 +53,7 @@ typedef struct {
     gchar *valueText;
     gchar *xmlRoles;
     gchar *htmlTag;
+    gchar *display;
     gchar *elementID;
     gboolean supportsClick;
     gboolean liveRegion;

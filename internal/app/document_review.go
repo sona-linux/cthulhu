@@ -284,6 +284,9 @@ func presentDocumentCaretResult(logger *slog.Logger, speech speechEnqueuer, resu
 			ancestor.Name = ""
 			line.Contents = append(line.Contents, atspi.DocumentContent{Snapshot: ancestor})
 		}
+		if result.DocumentCaretLine != nil && result.DocumentCaretCommand != review.CaretNextWord && result.DocumentCaretCommand != review.CaretPreviousWord {
+			line = presentation.DocumentVisualLineForSpeech(*result.DocumentCaretLine)
+		}
 		spoken := presentation.DocumentLineSpeechWithOptions(line, options)
 		request.Text, request.Chunks = spoken.Text, spoken.Chunks
 		request.Sound = presentation.DocumentLineSoundCues(line, options)

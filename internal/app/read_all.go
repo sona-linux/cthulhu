@@ -39,6 +39,9 @@ func presentReadAllResult(logger *slog.Logger, speech speechEnqueuer, result rev
 		options.Reading = &reading
 		options.ReadFullRowInGUITable = false
 		for index, line := range result.ReadAllLines {
+			if len(line.Contents) > 1 && len(line.SourceContexts) == len(line.Contents) {
+				line = presentation.DocumentVisualLineForSpeech(line)
+			}
 			if spoken := presentation.DocumentLineSpeechWithOptions(line, options); spoken.Text != "" {
 				// One request owns the original observation ticket. Conservatively
 				// keep the entire reading private if any spoken line is sensitive

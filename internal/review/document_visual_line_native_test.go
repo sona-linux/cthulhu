@@ -80,9 +80,7 @@ func TestNativeBrowserFragmentLines(t *testing.T) {
 		{CaretLineEnd, "."},
 		{CaretNextLine, "Four five six."},
 		{CaretNextLine, "Next paragraph."},
-		{CaretNextLine, "Before"},
-		{CaretNextLine, "ordinary link"},
-		{CaretNextLine, "after."},
+		{CaretNextLine, "Before ordinary link after."},
 		{CaretNextLine, "Split heading"},
 		{CaretNextLine, "Code first"},
 		{CaretNextLine, ""}, // Preserve the provider's separate preformatted newline.
@@ -150,7 +148,7 @@ func TestNativeBrowserFragmentLines(t *testing.T) {
 		t.Fatalf("Read All: %+v", result)
 	}
 	for index, want := range []string{"One two three.", "Four five six.", "Next paragraph."} {
-		if got := result.ReadAllLines[index].Contents[0].Text; got != want {
+		if got := visual_line_test_text(result.ReadAllLines[index]); got != want {
 			t.Fatalf("Read All line %d: %q, want %q", index, got, want)
 		}
 	}
@@ -211,4 +209,27 @@ func TestNativeBrowserFragmentLines(t *testing.T) {
 				movement.Position.Snapshot.Role, movement.Position.Snapshot.Path, movement.Position.Snapshot.CharacterCount, movement.Moved, err, step.want)
 		}
 	}
+	if _, err := cursor.MoveCaret(ctx, adapter, CaretDocumentStart); err != nil {
+		t.Fatal(err)
+	}
+	if move, err := cursor.Move(ctx, DocumentHeading, 3, false); err != nil || !move.Moved {
+		t.Fatalf("line grouping heading: %+v, %v", move, err)
+	}
+	for _, step := range []struct {
+		command DocumentCaretCommand
+		want    string
+	}{
+		{CaretNextLine, "First link Second link trailing text."},
+		{CaretNextLine, "East West"},
+		{CaretPreviousLine, "First link Second link trailing text."},
+		{CaretNextLine, "East West"},
+		{CaretNextLine, "• North"}, {CaretNextLine, "• South"},
+		{CaretNextLine, "Separate heading"}, {CaretNextLine, "Final paragraph."},
+	} {
+		movement, err := cursor.MoveCaret(ctx, adapter, step.command)
+		if err != nil || strings.TrimSpace(movement.Text) != step.want {
+			t.Fatalf("grouping %s: %q, %v; want %q", step.command, movement.Text, err, step.want)
+		}
+	}
+
 }

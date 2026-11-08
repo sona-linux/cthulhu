@@ -162,6 +162,7 @@ func snapshotFromNativeWithOptions(source *C.AtspiAccessible, text, caretCharact
 	snapshot.CharacterCount = characterCount
 	snapshot.EmbeddedObjectCount = int(captured.embeddedObjectCount)
 	snapshot.XMLRoles = sanitizeSnapshotField(C.GoString(captured.xmlRoles))
+	snapshot.Display = sanitizeSnapshotField(C.GoString(captured.display))
 	snapshot.HTMLTag = sanitizeSnapshotField(C.GoString(captured.htmlTag))
 	snapshot.ElementID = sanitizeSnapshotField(C.GoString(captured.elementID))
 	snapshot.CurrentValue = float64(captured.currentValue)
@@ -181,6 +182,7 @@ func snapshotFromNativeWithOptions(source *C.AtspiAccessible, text, caretCharact
 	C.g_free(C.gpointer(captured.valueText))
 	C.g_free(C.gpointer(captured.xmlRoles))
 	C.g_free(C.gpointer(captured.htmlTag))
+	C.g_free(C.gpointer(captured.display))
 	C.g_free(C.gpointer(captured.elementID))
 	return snapshot
 }

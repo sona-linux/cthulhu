@@ -575,6 +575,7 @@ cthulhu_snapshot cthulhu_capture_snapshot(AtspiAccessible *source, gboolean capt
             if (xmlRoles != NULL) {
                 snapshot.xmlRoles = g_strdup(xmlRoles);
             }
+            snapshot.display = g_strdup(g_hash_table_lookup(attributes, "display"));
             const gchar *htmlTag = g_hash_table_lookup(attributes, "tag");
             if (htmlTag != NULL) snapshot.htmlTag = g_strdup(htmlTag);
             const gchar *elementID = g_hash_table_lookup(attributes, "id");

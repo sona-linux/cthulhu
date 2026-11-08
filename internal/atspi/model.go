@@ -140,6 +140,7 @@ type Snapshot struct {
 	ToolkitName string
 	XMLRoles    string
 	HTMLTag     string
+	Display     string // CSS display attribute used for document line boundaries.
 	ElementID   string
 
 	// PositionInSet is one-based; zero means unavailable. SetSize must be
