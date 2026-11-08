@@ -67,6 +67,95 @@ func TestProcessEventsSuppressesDuplicateFocusObjects(t *testing.T) {
 	}
 }
 
+func TestProcessEventsSuppressesQtPopupSelectionRepeats(t *testing.T) {
+	speech := &fakeSpeechQueue{spoken: make(chan string, 8)}
+	adapter := &fakeAdapter{events: make(chan atspi.Event, 8)}
+	ctx, cancel := context.WithCancel(context.Background())
+	done := make(chan struct{})
+	go func() {
+		processEvents(ctx, slog.New(slog.DiscardHandler), speech, adapter, 0)
+		close(done)
+	}()
+	defer func() { cancel(); <-done }()
+
+	list := atspi.Snapshot{BusName: ":1.7", Path: "/combo/list", Role: "list"}
+	adapter.events <- atspi.NewEvent(atspi.FocusEvent, list)
+	if got := <-speech.spoken; got != "list" {
+		t.Fatalf("list focus speech = %q", got)
+	}
+	item := func(path, name string) atspi.Snapshot {
+		return atspi.Snapshot{BusName: list.BusName, Path: path, Role: "list item", Name: name, Focused: true, Selected: true}
+	}
+	first := item("/combo/list/1", "Classic Doom")
+	adapter.events <- atspi.NewManagedDescendantEvent(atspi.SelectionChangedEvent, list.Path, first)
+	if got := <-speech.spoken; got != "Classic Doom, list item, selected" {
+		t.Fatalf("first selection speech = %q", got)
+	}
+	firstFocus := atspi.NewEvent(atspi.FocusedStateEvent, first)
+	firstFocus.Detail1 = 1
+	adapter.events <- firstFocus
+
+	second := item("/combo/list/2", "Funny Pack - Toby Doom")
+	adapter.events <- atspi.NewManagedDescendantEvent(atspi.SelectionChangedEvent, list.Path, second)
+	if got := <-speech.spoken; got != "Funny Pack - Toby Doom, list item, selected" {
+		t.Fatalf("second selection speech = %q", got)
+	}
+	first.Focused, first.Selected = false, false
+	adapter.events <- atspi.NewEvent(atspi.SelectedStateEvent, first)
+	secondFocus := atspi.NewEvent(atspi.FocusedStateEvent, second)
+	secondFocus.Detail1 = 1
+	adapter.events <- secondFocus
+
+	select {
+	case got := <-speech.spoken:
+		t.Fatalf("Qt popup selection repeated as %q", got)
+	case <-time.After(50 * time.Millisecond):
+	}
+}
+
+func TestProcessEventsPresentsDeselectionAfterRowFocus(t *testing.T) {
+	for _, role := range []string{"list item", "tree item"} {
+		t.Run(role, func(t *testing.T) {
+			speech := &fakeSpeechQueue{spoken: make(chan string, 8)}
+			adapter := &fakeAdapter{events: make(chan atspi.Event, 8)}
+			ctx, cancel := context.WithCancel(context.Background())
+			done := make(chan struct{})
+			go func() {
+				processEvents(ctx, slog.New(slog.DiscardHandler), speech, adapter, 0)
+				close(done)
+			}()
+			defer func() { cancel(); <-done }()
+
+			row := atspi.Snapshot{BusName: ":1.7", Path: "/attachments/1", Name: "Attachment",
+				Role: role, Focused: true, Selected: true}
+			adapter.events <- atspi.NewEvent(atspi.FocusEvent, row)
+			adapter.events <- atspi.NewEvent(atspi.SelectedStateEvent, row)
+			// Mozilla can reassert focus with the new selection state before
+			// emitting selected:false. Focus omits the negative state, so the
+			// subsequent deselection still needs its own announcement.
+			row.Selected = false
+			adapter.events <- atspi.NewEvent(atspi.FocusEvent, row)
+			focused := atspi.NewEvent(atspi.FocusedStateEvent, row)
+			focused.Detail1 = 1
+			adapter.events <- focused
+			adapter.events <- atspi.NewEvent(atspi.SelectedStateEvent, row)
+			adapter.events <- atspi.NewEvent(atspi.FocusEvent,
+				atspi.Snapshot{BusName: row.BusName, Path: "/done", Name: "Done", Role: "button"})
+			for _, want := range []string{"Attachment, " + role + ", selected", "Attachment, " + role,
+				"not selected", "Done, button"} {
+				select {
+				case got := <-speech.spoken:
+					if got != want {
+						t.Fatalf("speech = %q, want %q", got, want)
+					}
+				case <-time.After(time.Second):
+					t.Fatalf("timed out waiting for %q", want)
+				}
+			}
+		})
+	}
+}
+
 func TestProcessEventsSuppressesUnfocusedNameChangesDuringFileNavigation(t *testing.T) {
 	speech := &fakeSpeechQueue{spoken: make(chan string, 8)}
 	adapter := &fakeAdapter{events: make(chan atspi.Event, 8)}

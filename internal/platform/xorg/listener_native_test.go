@@ -169,6 +169,12 @@ func TestNativeLearnModeCapturesKeysAndRestoresCommands(t *testing.T) {
 	}
 	key("Insert+Shift_L+F9")
 	want(input.MessageCommand(8, true))
+	for index := 9; index < 12; index++ {
+		key(fmt.Sprintf("Insert+F%d", index+1))
+		want(input.MessageCommand(index, false))
+		key(fmt.Sprintf("Insert+Shift_L+F%d", index+1))
+		want(input.MessageCommand(index, true))
+	}
 	for _, opener := range []string{"Insert+h"} {
 		key(opener)
 		want(input.ToggleLearnMode)
@@ -1094,7 +1100,7 @@ func TestNativeModifierConfigurationUpdate(t *testing.T) {
 	if after := lockState(); after != before {
 		t.Fatalf("configured Caps Lock alone toggled capitalization: %s -> %s", before, after)
 	}
-	key("keydown", "Caps_Lock", "key", "z", "keyup", "Caps_Lock")
+	key("keydown", "Caps_Lock", "key", "y", "keyup", "Caps_Lock")
 	if after := lockState(); after != before {
 		t.Fatalf("unbound Caps Lock chord toggled capitalization: %s -> %s", before, after)
 	}

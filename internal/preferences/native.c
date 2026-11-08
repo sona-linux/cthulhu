@@ -12,6 +12,16 @@ static const char *echoControls[] = {"echoRateScale", "echoPitchScale", "echoVol
                                      "echoSpeechServers", "echoSpeechFamilies"};
 // Borrowed from the builder for the duration of one Apply/OK request.
 static GtkWidget *busy_focus;
+// Apply and OK stay insensitive while the Wine tab names an invalid entry;
+// prefs_busy reapplies this alongside the busy/can-save state it owns.
+static int wine_valid = 1;
+static int busy_state;
+static int can_save_state;
+static void apply_sensitivity(void) {
+    gtk_widget_set_sensitive(prefs_widget("notebook"), !busy_state);
+    gtk_widget_set_sensitive(prefs_widget("apply"), !busy_state && wine_valid);
+    gtk_widget_set_sensitive(prefs_widget("save"), !busy_state && can_save_state && wine_valid);
+}
 void prefs_set_action(int value) { action = value; }
 GtkWidget *prefs_widget(const char *id) { return GTK_WIDGET(gtk_builder_get_object(builder, id)); }
 static void name_accessible_tree(AtkObject *object, const char *name) {
@@ -165,6 +175,7 @@ int prefs_init(const char *xml) {
     prefs_init_modifiers();
     prefs_init_interruption();
     prefs_init_pronunciation();
+    prefs_init_wine();
     prefs_init_text_attributes();
     prefs_init_tentacles();
     AtkObject *reading_accessible = gtk_widget_get_accessible(prefs_widget("readingSettingsTreeview"));
@@ -284,6 +295,9 @@ void prefs_set_application(const char *name) {
     // page entirely so application preferences expose no global controls.
     GtkNotebook *notebook = GTK_NOTEBOOK(prefs_widget("notebook"));
     gtk_notebook_remove_page(notebook, gtk_notebook_page_num(notebook, prefs_widget("tentacles_page")));
+    // Wine settings are global-only, so application preferences expose no
+    // Wine page at all.
+    gtk_notebook_remove_page(notebook, gtk_notebook_page_num(notebook, prefs_widget("wine_page")));
     gchar *title = g_strdup_printf("Cthulhu Preferences for %s", name);
     gtk_window_set_title(GTK_WINDOW(prefs_widget("window")), title);
     g_free(title);
@@ -300,13 +314,20 @@ int prefs_echo_preview(int *focused) {
     return result;
 }
 void prefs_busy(int busy, int can_save) {
-    gtk_widget_set_sensitive(prefs_widget("notebook"), !busy);
-    gtk_widget_set_sensitive(prefs_widget("apply"), !busy);
-    gtk_widget_set_sensitive(prefs_widget("save"), !busy && can_save);
+    busy_state = busy;
+    can_save_state = can_save;
+    apply_sensitivity();
     if (!busy && busy_focus) {
         if (gtk_widget_get_sensitive(busy_focus)) gtk_widget_grab_focus(busy_focus);
         busy_focus = NULL;
     }
+}
+void prefs_wine_validation(const char *message) {
+    gtk_label_set_text(GTK_LABEL(prefs_widget("wineValidationLabel")), message ? message : "");
+    atk_object_set_name(gtk_widget_get_accessible(prefs_widget("wineValidationLabel")),
+                        message && message[0] ? message : "Wine program validation");
+    wine_valid = !message || !message[0];
+    apply_sensitivity();
 }
 void prefs_present(void) { gtk_window_present(GTK_WINDOW(prefs_widget("window"))); }
 void prefs_close(void) { prefs_extensions_close(); busy_focus = NULL; gtk_widget_destroy(prefs_widget("window")); g_object_unref(builder); builder = NULL; }

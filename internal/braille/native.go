@@ -168,23 +168,12 @@ func (n *native) WriteWithDots(text string, cursor int, dots []byte) error {
 	if !utf8.ValidString(text) || utf8.RuneCountInString(text) != n.cells || cursor < 0 || cursor > n.cells {
 		return errors.New("invalid braille frame")
 	}
-	if len(dots) != 0 && len(dots) != n.cells {
-		return errors.New("invalid braille indicator length")
+	andMask, orMask, err := displayMasks(text, dots)
+	if err != nil {
+		return err
 	}
 	value := C.CString(text)
 	defer C.free(unsafe.Pointer(value))
-	andMask := make([]byte, n.cells)
-	orMask := make([]byte, n.cells)
-	for index, cell := range []rune(text) {
-		andMask[index] = 0xff
-		if len(dots) != 0 {
-			orMask[index] = dots[index]
-		}
-		if cell >= 0x2800 && cell <= 0x28ff {
-			andMask[index] = 0
-			orMask[index] |= byte(cell - 0x2800)
-		}
-	}
 	if C.cth_write(n.session, value, C.int(len(text)), C.int(cursor),
 		(*C.uchar)(unsafe.Pointer(&andMask[0])), (*C.uchar)(unsafe.Pointer(&orMask[0]))) < 0 {
 		return errors.New("BrlAPI display write failed")

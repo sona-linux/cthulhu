@@ -6,6 +6,7 @@ package tentaclewire
 import (
 	"bytes"
 	"encoding/json"
+	"slices"
 	"unicode"
 	"unicode/utf8"
 
@@ -15,7 +16,8 @@ import (
 // Interaction is an opt-in command result. The host runs forms outside the
 // bounded RPC deadline and invokes Next with the submitted values. Poll is a
 // registered command sampled once per second while the form remains open.
-// A polling reply may announce a changed status or finish the form with Done.
+// A polling reply may announce a changed status, replace the form, request
+// reader-owned consent, or finish with a verified background lease.
 type Interaction struct {
 	Presentation
 	Form      *interaction.Form `json:"form,omitempty"`
@@ -25,6 +27,18 @@ type Interaction struct {
 	Clipboard *string           `json:"clipboard,omitempty"`
 	Done      bool              `json:"done,omitempty"`
 	Reader    *ReaderRequest    `json:"reader,omitempty"`
+	Remote    *RemoteRequest    `json:"remote,omitempty"`
+	// RemoteBackground ends this interaction while retaining an already-open
+	// lease owned by this process session. It grants no new access or lifetime.
+	RemoteBackground *RemoteLease `json:"remote_background,omitempty"`
+}
+
+// RemoteRequest asks the reader to show its own local consent form. It never
+// grants access by itself and can target only the requesting process session.
+type RemoteRequest struct {
+	Role           string   `json:"role"`
+	Grants         []string `json:"grants"`
+	OptionalGrants []string `json:"optional_grants,omitempty"`
 }
 
 type Submission struct {
@@ -34,6 +48,7 @@ type Submission struct {
 	Item      *Item                        `json:"item,omitempty"`
 	Error     string                       `json:"error,omitempty"`
 	Reader    *ReaderState                 `json:"reader,omitempty"`
+	Remote    *SessionEvent                `json:"remote,omitempty"`
 }
 
 // Item is a single copied value, without accessible identities or native handles.
@@ -71,7 +86,15 @@ func DecodeInteraction(data []byte) (Interaction, error) {
 	if value.Source != "" && value.Source != "focus" && value.Source != "clipboard" {
 		return value, ErrProtocol
 	}
-	if value.Reader != nil {
+	if value.RemoteBackground != nil {
+		if len(value.RemoteBackground.Lease) != 32 || value.RemoteBackground.Epoch == 0 || !value.Done || value.Next != "" || value.Poll != "" || value.Form != nil || value.Source != "" || value.Clipboard != nil || value.Reader != nil || value.Remote != nil || value.Uninterruptible {
+			return value, ErrProtocol
+		}
+	} else if value.Remote != nil {
+		if !ValidRemoteRequest(*value.Remote) || value.Next == "" || value.Reader != nil || value.Form != nil || value.Source != "" || value.Poll != "" || value.Clipboard != nil || value.Done {
+			return value, ErrProtocol
+		}
+	} else if value.Reader != nil {
 		if ValidateReaderRequest(*value.Reader) != nil || value.Form != nil || value.Source != "" || value.Poll != "" || value.Clipboard != nil || value.Done || value.Reader.Snapshot && value.Next == "" {
 			return value, ErrProtocol
 		}
@@ -111,4 +134,10 @@ func validFormText(text string) bool {
 		}
 	}
 	return true
+}
+
+// Optional grants are offered only when installed; none is approved implicitly.
+func ValidRemoteRequest(request RemoteRequest) bool {
+	combined := slices.Concat(request.Grants, request.OptionalGrants)
+	return ValidRoleGrants(request.Role, request.Grants) && ValidRoleGrants(request.Role, combined)
 }

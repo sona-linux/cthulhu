@@ -8,9 +8,12 @@ Cthulhu is a Linux screen reader written in Go.
 - [Progress reporting](PROGRESS_BARS.md): web progress bars, Steam shader processing, and verification.
 - [Steam keyboard focus](STEAM_FOCUS.md): Xorg workspace focus recovery and verification.
 - [XTerm handoff](docs/testing/xterm-handoff.md): terminal reader keys, lock state, speech interruption, and verification.
-- [Messaging support](docs/testing/messaging.md): Pidgin message review/copy shortcuts, application boundaries, and verification.
+- [Graphical terminals](docs/testing/graphical-terminals.md): repaint coalescing, editing feedback, title animation, and verification.
+- [Messaging support](docs/testing/messaging.md): Pidgin and Mumble message review/copy shortcuts, application boundaries, and verification.
 - [Flatpak foreground accessibility](docs/testing/flatpak-foreground.md): process identity and proxy matching, tests, and live acceptance.
 - [Background event filtering](docs/testing/background-events.md): early foreground checks, notification exceptions, and performance verification.
+- [Browser Find](docs/testing/browser-find.md): native Ctrl+F focus, typing, window ownership and verification.
+- [Native i3 announcements](docs/testing/i3-announcements.md): modes, workspaces, window states, urgency, marks, workspace moves, and live verification.
 - [MATE window switcher](docs/testing/window-switcher.md): Marco selection announcements, isolated checks, and live verification.
 - [MATE desktop](docs/testing/mate-desktop.md): Orca comparison, panel menus and icon labels, regression checks, and live verification.
 - [Qt control states](docs/testing/qt-control-states.md): menu checkability, native regressions, and the Qt 5 provider limitation.
@@ -18,6 +21,58 @@ Cthulhu is a Linux screen reader written in Go.
 - [Tentacle updates](docs/testing/tentacle-updates.md): package recovery, version comparison, and update verification.
 
 AI-assisted contributions are welcome. Contributors remain responsible for human review and testing before submission; see the [full policy](CONTRIBUTING.md#ai-assisted-contributions).
+
+## Building
+
+Run `./build-cthulhu.sh` to build `cthulhu`, `cthulhu-braille`, and
+`cthulhu-input-helper` in the checkout root. The script works from any
+directory. It uses Go's automatic toolchain selection with Go 1.21 or newer.
+If Go is missing or older, it
+downloads the version required by `go.mod`, verifies the archive's SHA-256,
+and caches it under `${XDG_CACHE_HOME:-$HOME/.cache}/cthulhu/toolchains`.
+It does not replace system Go or require root.
+
+Install a C compiler, `pkg-config`, and the development libraries for GTK3,
+AT-SPI, GLib/GIO, GStreamer, X11, XTest, libXi, XFixes, XRes, xkbcommon,
+liblouis, and BRLTTY/BrlAPI first. The script checks the pkg-config dependencies;
+BrlAPI headers and its library are checked by the compiler during the build.
+Bootstrapping Go additionally needs `curl`, `tar`, and `sha256sum`.
+See [Contributing](CONTRIBUTING.md#development-and-architecture) and the
+Arch package recipes under `distro-packages/Arch-Linux/` for dependencies.
+
+For packaging, put all three binaries in a separate directory and pass build flags
+after `--`:
+
+```sh
+./build-cthulhu.sh --output-dir build -- -trimpath -mod=readonly
+```
+
+Relative output paths start at the caller's directory. `GOFLAGS`, `GOCACHE`,
+`GOMODCACHE`, `GOTMPDIR`, and CGO compiler/linker settings are inherited.
+CGO defaults to enabled and cannot be disabled. The Braille helper always
+uses the `brlapi` build tag. Package recipes install both binaries beside
+one another and stage documentation and other resources separately.
+
+`GOTOOLCHAIN` defaults to `auto`; set it explicitly to `local` for builds
+that must use an installed toolchain:
+
+```sh
+GOTOOLCHAIN=local GOPROXY=off ./build-cthulhu.sh --output-dir build -- -mod=readonly
+install -Dm755 build/cthulhu "$pkgdir/usr/bin/cthulhu"
+install -Dm755 build/cthulhu-braille "$pkgdir/usr/bin/cthulhu-braille"
+install -Dm755 build/cthulhu-input-helper "$pkgdir/usr/bin/cthulhu-input-helper"
+```
+
+For offline builds, provision a suitable Go version and module cache in
+advance. Build inside the target distribution to link against its native
+libraries; downloading Go does not supply those libraries. `--help` lists
+the script's options without checking dependencies or accessing the network.
+
+Keep all three executables together when installing or using a custom launch
+script. `cthulhu-input-helper` receives remote keyboard input on Xorg. Without
+it, Cthulhu can control another computer, but cannot accept its keyboard input.
+The October 2026 release predates this helper and incoming Remote keyboard
+support; packaging that release cannot enable the newer feature.
 
 ## Start with the laptop keyboard layout
 
@@ -127,6 +182,22 @@ The option is available in global and application preferences. Apply saves it;
 application choices override the global value. Sticky browse mode still keeps
 browse mode, and sticky focus mode still keeps focus mode. Use Cthulhu+A to
 switch back to browse mode when finished interacting.
+
+## Pass command keys to an application
+
+On Xorg, **Cthulhu+Z** toggles command bypass in either keyboard layout.
+Cthulhu announces and displays **Cthulhu command keys off.** While bypass is
+active, application shortcuts receive keys normally used for Cthulhu commands,
+including the configured Cthulhu modifier keys. Automatic speech, key echo,
+and Braille continue under their existing settings. Cthulhu+Z remains available
+to restore commands and announces **Cthulhu command keys on.**
+
+Switching applications or locking the screen also restores commands. Moving
+between windows in the same application keeps bypass active. Bypass is temporary
+and does not change your saved preferences or browse/focus mode. Existing XTerm
+handoff still takes precedence. Wayland command bypass is not yet supported.
+
+See [command bypass verification](docs/testing/command-bypass.md).
 
 ## Emoji menu
 
@@ -463,6 +534,17 @@ refuses native caret placement; synchronization failures remain in diagnostic lo
 Stale native placement gets one refresh and retry at the same target and offset.
 Braille routing also recognizes the temporary caret produced by clearing a
 selection, so it cannot reset the routed reading position.
+
+Browser Braille expands embedded links and preserves that text when native
+caret events repair line offsets. If a descendant read fails or reaches its
+expansion limit, a clean accessible name can recover a range covering the whole
+object. Wrapped line fragments retain their own content. Names are also stripped
+of embedded-object placeholders before calculating Braille label offsets.
+After rebuilding, check H/Shift+H in Firefox and Chromium on linked headings,
+headings containing linked images, and wrapped headings. Compare speech with
+Braille, then check arrow reading, selection, panning and ordinary text routing.
+Expanded text has no native cell routes because its offsets differ from the
+browser's raw text.
 
 Reading a final ellipsis avoids the provider's native line-boundary request:
 Chromium can calculate a boundary past truncated text and abort the browser.

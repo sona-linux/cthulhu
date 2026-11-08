@@ -64,7 +64,8 @@ func Run(ctx context.Context, input io.Reader, output io.Writer) error {
 		C.prefs_set_application(name)
 		C.free(unsafe.Pointer(name))
 	}
-	session := &uiSession{catalog: initial.Catalog, speechDefaults: initial.SpeechDefaults, soundThemes: []string{"default", "none"}}
+	session := &uiSession{catalog: initial.Catalog, speechDefaults: initial.SpeechDefaults, soundThemes: []string{"default", "none"},
+		wineEditable: initial.Application == ""}
 	session.setValues(initial.Values)
 	if err := session.set_extension_pages(initial.ExtensionPages); err != nil {
 		return err
@@ -181,6 +182,9 @@ func Run(ctx context.Context, input io.Reader, output io.Writer) error {
 			if action == 3 {
 				// The parent restores any active preview when this helper exits.
 				return nil
+			}
+			if session.wineEditable && C.prefs_wine_changed() != 0 {
+				session.refreshWineValidation()
 			}
 			if C.prefs_voice_changed() != 0 {
 				previewDirty = true

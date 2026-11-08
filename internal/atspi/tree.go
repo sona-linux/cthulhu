@@ -161,6 +161,33 @@ func (tree *AccessibleTree) Resolve(reference ObjectReference) (Snapshot, error)
 	return entry.snapshot, nil
 }
 
+// Ancestry returns the source followed by its ancestors through the capture
+// root under one lock. Missing or dirty snapshots yield no partial context.
+func (tree *AccessibleTree) Ancestry(reference ObjectReference) ([]Snapshot, error) {
+	tree.mu.RLock()
+	defer tree.mu.RUnlock()
+	return tree.ancestryLocked(reference)
+}
+
+func (tree *AccessibleTree) ancestryLocked(reference ObjectReference) ([]Snapshot, error) {
+	var sources []Snapshot
+	for {
+		entry, err := tree.resolveLocked(reference)
+		if err != nil {
+			return nil, err
+		}
+		sources = append(sources, entry.snapshot)
+		if !entry.hasParent {
+			return sources, nil
+		}
+		parent, ok := tree.nodes[entry.parent]
+		if !ok {
+			return nil, ErrStaleObject
+		}
+		reference = newObjectReference(entry.parent, parent)
+	}
+}
+
 // InvalidateSnapshot refreshes presentation and matching data without retiring
 // a live identity. A renamed button is still the same browse-caret position.
 func (tree *AccessibleTree) InvalidateSnapshot(id ObjectID) int {

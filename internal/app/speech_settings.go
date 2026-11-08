@@ -229,7 +229,7 @@ func (worker *preferencesWorker) handleSpeechCommand(ctx context.Context, comman
 			for application, settings := range worker.appSettings {
 				worker.appSettings[application] = config.RebaseApplicationSettings(worker.globalSettings, global, settings)
 			}
-			worker.globalSettings = global
+			worker.setGlobalSettings(global)
 			worker.settings = next
 		}
 		if worker.live != nil {

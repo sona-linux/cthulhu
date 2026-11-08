@@ -15,6 +15,9 @@ type DocumentContent struct {
 	End       int
 	Text      string
 	RawText   string
+	// SourceContext is the focused-line source followed by its ancestors through
+	// the application. Nil means privacy capture failed; local text stays usable.
+	SourceContext []Snapshot
 	// Separator is display spacing before this object, outside its native range.
 	Separator string
 	Bounds    Rectangle
@@ -24,6 +27,10 @@ type DocumentLine struct {
 	Context  []Snapshot
 	Document ObjectReference
 	Contents []DocumentContent
+	// SourceContexts retains each contributing object's unfiltered ancestry,
+	// including that object. It survives presentation flattening for speech
+	// privacy checks. A nil entry means that source could not be classified.
+	SourceContexts [][]Snapshot
 }
 
 func (tree *AccessibleTree) DocumentLineAtOffset(ctx context.Context, reference ObjectReference, offset int) (DocumentLine, error) {
@@ -75,12 +82,18 @@ func (tree *AccessibleTree) DocumentLineAtOffset(ctx context.Context, reference 
 		if node.Hidden {
 			continue
 		}
+		contributed := false
 		for _, textRange := range node.Text.Ranges {
 			if !boundsAreOnSameLine(caretRange.Bounds, textRange.Bounds) {
 				continue
 			}
 			if textRange.Text == "" {
 				continue
+			}
+			if !contributed {
+				owner, _ := tree.DocumentContext(node.Reference)
+				line.SourceContexts = append(line.SourceContexts, owner.Ancestors)
+				contributed = true
 			}
 			line.Contents = append(line.Contents, DocumentContent{
 				Reference: node.Reference,

@@ -39,6 +39,12 @@ func readingChecks(values *Values) []struct {
 		value *bool
 	}{
 		{"only_speak_displayed_text", &values.Reading.OnlySpeakDisplayedText},
+		{"i3_modes", &values.Reading.I3Modes},
+		{"i3_workspaces", &values.Reading.I3Workspaces},
+		{"i3_window_states", &values.Reading.I3WindowStates},
+		{"i3_urgency", &values.Reading.I3Urgency},
+		{"i3_marks", &values.Reading.I3Marks},
+		{"i3_workspace_moves", &values.Reading.I3WorkspaceMoves},
 		{"automatically_read_title_changes", &values.Reading.AutomaticallyReadTitleChanges},
 		{"automatically_read_clipboard_changes", &values.Reading.AutomaticallyReadClipboardChanges},
 		{"phonetic_character_hints", &values.Reading.PhoneticCharacterHints},

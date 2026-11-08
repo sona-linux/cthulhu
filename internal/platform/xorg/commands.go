@@ -15,6 +15,8 @@ type CommandListener struct {
 	ocrPending          atomic.Bool
 	browse              atomic.Bool
 	browseApplied       atomic.Bool
+	bypass              atomic.Bool
+	bypassApplied       atomic.Bool
 	nativeButtonFocus   atomic.Bool
 	nativeButtonApplied atomic.Bool
 	grabActive          atomic.Bool
@@ -27,6 +29,9 @@ type CommandListener struct {
 	uiClose             atomic.Uint64
 	uiEcho              atomic.Bool
 	uiUpdates           chan uiUpdate
+	remoteUpdates       chan remoteCaptureUpdate
+	remoteSession       atomic.Uint64
+	remoteSequence      atomic.Uint64
 	focusChanges        chan FocusState
 	modifiers           []string
 	layout              input.KeyboardLayout
@@ -66,6 +71,7 @@ func NewCommands(modifiers []string, layout input.KeyboardLayout) *CommandListen
 		modifiers:      append([]string(nil), modifiers...),
 		bindingUpdates: make(chan bindingUpdate),
 		uiUpdates:      make(chan uiUpdate),
+		remoteUpdates:  make(chan remoteCaptureUpdate),
 		layout:         layout,
 		commands:       make(chan input.CommandEvent, 16),
 		lockStates:     make(chan input.LockState, 16),
@@ -77,6 +83,11 @@ func NewCommands(modifiers []string, layout input.KeyboardLayout) *CommandListen
 // SetBrowseNavigation publishes policy; the X11 owner changes grabs between
 // complete chords, preserving every key release during a mode transition.
 func (listener *CommandListener) SetBrowseNavigation(enabled bool) { listener.browse.Store(enabled) }
+
+// SetCommandBypass retains only the bypass shortcut after held keys release.
+func (listener *CommandListener) SetCommandBypass(enabled bool) { listener.bypass.Store(enabled) }
+
+func (listener *CommandListener) CommandBypassEnabled() bool { return listener.bypassApplied.Load() }
 
 // SetNativeButtonFocus leaves Return to a standard button with real DOM focus.
 // Virtual browse targets elsewhere still use Cthulhu's document activation.
@@ -90,7 +101,7 @@ func (listener *CommandListener) SetCommandGrabs(enabled bool) {
 
 // BrowseNavigationEnabled reports whether requested browse grabs have reached X11.
 func (listener *CommandListener) BrowseNavigationEnabled() bool {
-	return !listener.ocrApplied.Load() && !listener.secure.Load() && listener.browse.Load() && listener.browseApplied.Load() && listener.commandsApplied.Load()
+	return !listener.bypass.Load() && !listener.ocrApplied.Load() && !listener.secure.Load() && listener.browse.Load() && listener.browseApplied.Load() && listener.commandsApplied.Load()
 }
 
 func (listener *CommandListener) CommandGrabsEnabled() bool {

@@ -46,6 +46,18 @@ func processInputEvents(
 			}
 			if guarded, ok := speech.(gatedSpeech); ok && (guarded.gate.Locked() || guarded.gate.Suspended()) {
 				echo.Reset()
+				// Keep terminal echo and grabs delegated, but allow a selected key
+				// to stop local desktop speech explicitly admitted during handoff.
+				if !guarded.gate.Locked() {
+					interruption := input.InterruptionSettings{Mode: input.InterruptAllKeys}
+					if live != nil {
+						interruption = live.Load().SpeechInterruption
+					}
+					if interruption.ShouldInterrupt(event) && guarded.InterruptForInput(event) {
+						logger.Debug("queued desktop speech interrupted during terminal handoff",
+							"input_timestamp", event.Timestamp, "input_keycode", event.Keycode)
+					}
+				}
 				continue
 			}
 			if modal, ok := commands.(interface{ InternalUIEchoActive() bool }); ok && modal.InternalUIEchoActive() {
@@ -53,6 +65,12 @@ func processInputEvents(
 				continue
 			}
 			if learner, ok := commands.(interface{ LearnModeEchoActive() bool }); ok && learner.LearnModeEchoActive() {
+				echo.Reset()
+				continue
+			}
+			// Keys under Remote capture belong to the remote reader: no local
+			// echo or interruption of locally presented remote speech.
+			if remote, ok := commands.(interface{ RemoteCaptureActive() bool }); ok && remote.RemoteCaptureActive() {
 				echo.Reset()
 				continue
 			}

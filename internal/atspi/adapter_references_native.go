@@ -21,45 +21,12 @@ func (adapter *Adapter) captureDesktop(ctx context.Context, reviewFocus ObjectID
 		trace := capture_diagnostics(ctx)
 		trace.begin_stage("root-selection", reviewFocus, "")
 		root, err := adapter.nativeDocumentRoot(ctx, reviewFocus)
-		adapter.treeMutex.Lock()
-		previousTree := adapter.documentTree
-		adapter.treeMutex.Unlock()
-		if (errors.Is(err, ErrObjectNotFound) || errors.Is(err, ErrStaleObject)) && previousTree != nil && len(adapter.nativeFocus) != 0 {
-			// Dynamic pages can remove the browse cursor without sending a new
-			// focus event. Recover only from the newest retained native focus in
-			// the same document. A chrome or other-tab focus is not a fallback.
-			currentRoot, rootErr := previousTree.Root()
-			for i := len(adapter.nativeFocus) - 1; rootErr == nil && i >= 0; i-- {
-				latest := adapter.nativeFocus[i]
-				if latest.id.BusName != reviewFocus.BusName {
-					break
-				}
-				C.atspi_accessible_clear_cache_single(latest.source)
-				states := C.atspi_accessible_get_state_set(latest.source)
-				if states == nil {
-					continue
-				}
-				dead := C.atspi_state_set_contains(states, C.ATSPI_STATE_DEFUNCT) != 0
-				C.g_object_unref(C.gpointer(states))
-				if dead {
-					continue
-				}
-				// A removed browse target can retain a non-defunct proxy after
-				// Chromium has dropped its accessible object. Its role is then
-				// invalid; try the preceding real focus instead.
-				if C.atspi_accessible_get_role(latest.source, nil) == C.ATSPI_ROLE_INVALID {
-					continue
-				}
-				candidate, candidateErr := adapter.nativeDocumentRoot(ctx, latest.id)
-				if candidateErr != nil {
-					break
-				}
-				if nativeObjectID(candidate) == currentRoot.ID() {
-					root, err = candidate, nil
-				} else {
-					C.g_object_unref(C.gpointer(candidate))
-				}
-				break
+		if errors.Is(err, ErrObjectNotFound) || errors.Is(err, ErrStaleObject) {
+			// A removed focus may still belong to a retained capture. Recover
+			// through that document's root, never through another tab's focus
+			// history merely because it shares the application's bus.
+			if owner := adapter.retainedDocumentRoot(reviewFocus); owner.Valid() && owner != reviewFocus {
+				root, err = adapter.nativeDocumentRoot(ctx, owner)
 			}
 		}
 		if err != nil {
@@ -67,6 +34,10 @@ func (adapter *Adapter) captureDesktop(ctx context.Context, reviewFocus ObjectID
 		}
 		trace.set_root(nativeObjectID(root), "document")
 		trace.begin_stage("cache-preparation", nativeObjectID(root), "")
+		adapter.rotateDocumentSlots(nativeObjectID(root))
+		adapter.treeMutex.Lock()
+		previousTree := adapter.documentTree
+		adapter.treeMutex.Unlock()
 		cache := nativeTreeCache{}
 		if !documentText && previousTree != nil {
 			cache.nodes = previousTree.nativeRefresh(nativeObjectID(root))
@@ -333,6 +304,25 @@ func (adapter *Adapter) focusedChrome(document ObjectID) ObjectID {
 
 // Return an owned reference to the outermost document containing focus.
 // Parent traversal is bounded and never scans other windows or tabs.
+// retainedDocumentSource returns a new reference to a retained native
+// source from the active or a stashed document capture. Capture root
+// selection needs this when the focus identity (often the document root
+// itself after a load, or a saved document used as capture anchor) never
+// received a focus event and so is absent from the focus history.
+func (adapter *Adapter) retainedDocumentSource(id ObjectID) *C.AtspiAccessible {
+	adapter.treeMutex.Lock()
+	defer adapter.treeMutex.Unlock()
+	if source := adapter.nativeDocument[id]; source != nil {
+		return (*C.AtspiAccessible)(C.g_object_ref(C.gpointer(source)))
+	}
+	for _, root := range adapter.stashedDocumentIDs {
+		if source := adapter.stashedDocuments[root].sources[id]; source != nil {
+			return (*C.AtspiAccessible)(C.g_object_ref(C.gpointer(source)))
+		}
+	}
+	return nil
+}
+
 func (adapter *Adapter) nativeDocumentRoot(ctx context.Context, focus ObjectID) (*C.AtspiAccessible, error) {
 	var source *C.AtspiAccessible
 	for _, item := range adapter.nativeFocus {
@@ -340,6 +330,9 @@ func (adapter *Adapter) nativeDocumentRoot(ctx context.Context, focus ObjectID) 
 			source = (*C.AtspiAccessible)(C.g_object_ref(C.gpointer(item.source)))
 			break
 		}
+	}
+	if source == nil {
+		source = adapter.retainedDocumentSource(focus)
 	}
 	if source == nil {
 		return nil, fmt.Errorf("%w: document focus bus %q path %q", ErrObjectNotFound, focus.BusName, focus.Path)

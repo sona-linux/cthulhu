@@ -20,10 +20,13 @@ package app
 import (
 	"context"
 	"log/slog"
+	"reflect"
 	"testing"
 	"time"
 
 	"git.stormux.org/storm/cthulhu/internal/atspi"
+	"git.stormux.org/storm/cthulhu/internal/input"
+	"git.stormux.org/storm/cthulhu/internal/review"
 )
 
 func TestProcessEventsSpeaksChangedCaretLines(t *testing.T) {
@@ -99,6 +102,98 @@ func TestProcessEventsSuppressesCaretAfterEditableTextChange(t *testing.T) {
 
 	cancel()
 	<-completed
+}
+
+func TestProcessEventsReadOnlyComboUsesNameInsteadOfEditorCaret(t *testing.T) {
+	speech := &fakeSpeechQueue{spoken: make(chan string, 16)}
+	adapter := &fakeAdapter{events: make(chan atspi.Event, 16)}
+	combo := atspi.Snapshot{BusName: ":1.7", Path: "/combo", Role: "combo box", Name: "Classic Doom", Focused: true}
+	adapter.events <- atspi.NewEvent(atspi.FocusEvent, combo)
+	editor := atspi.Snapshot{BusName: combo.BusName, Path: "/combo/editor", Role: "text", Text: "Funny Pack - Classic Doom",
+		BrailleLine: "Funny Pack - Classic Doom", TextCaretKnown: true, Editable: true, ReadOnly: true,
+		Focused: true, ReadOnlyCombo: combo.ID()}
+	for _, value := range []string{"Funny Pack - Classic Doom", "Toby Doom", "Classic Doom"} {
+		editor.Text, editor.BrailleLine = value, value
+		adapter.events <- atspi.NewEvent(atspi.CaretEvent, editor)
+		combo.Name = value
+		adapter.events <- atspi.NewEvent(atspi.AccessibleNameEvent, combo)
+	}
+	close(adapter.events)
+	processEvents(context.Background(), slog.New(slog.DiscardHandler), speech, adapter, 0)
+	close(speech.spoken)
+	var got []string
+	for text := range speech.spoken {
+		got = append(got, text)
+	}
+	want := []string{"Classic Doom, combo box", "Funny Pack - Classic Doom", "Toby Doom", "Classic Doom"}
+	if !reflect.DeepEqual(got, want) {
+		t.Fatalf("combo speech = %q, want %q", got, want)
+	}
+}
+
+func TestReadOnlyComboCaretRequiresExactOwnedCombo(t *testing.T) {
+	combo := atspi.Snapshot{BusName: ":1.7", Path: "/combo", Role: "combo box"}
+	for _, test := range []struct {
+		name  string
+		owner atspi.ObjectID
+		skip  bool
+	}{
+		{"owned", combo.ID(), true},
+		{"different combo", atspi.NewObjectID(combo.BusName, "/other-combo"), false},
+		{"different provider", atspi.NewObjectID(":1.8", combo.Path), false},
+		{"ordinary editor", atspi.ObjectID{}, false},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			state := &eventLoopState{}
+			state.current, state.focusedID = combo, combo.ID()
+			handler := accessibilityEventHandler{state: state, logger: slog.New(slog.DiscardHandler), debounce: time.Hour}
+			event := atspi.NewEvent(atspi.CaretEvent, atspi.Snapshot{BusName: combo.BusName, Path: "/editor", Role: "text", ReadOnlyCombo: test.owner})
+			handler.handleCaret(event, input.Activity{}, input.NoIntent)
+			defer state.pending.clear()
+			if skipped := state.pending.caret.event.Type == ""; skipped != test.skip {
+				t.Fatalf("caret skipped = %v, want %v", skipped, test.skip)
+			}
+		})
+	}
+}
+
+func TestTerminalCaretSeedsReviewFocusWithoutFocusEvent(t *testing.T) {
+	// A reader started while the terminal already has focus may never see
+	// a focus-gain event. Caret movement from the focused terminal is the
+	// evidence flat review needs to anchor to it.
+	worker, err := review.NewWorker(&documentLineCapturer{calls: make(chan documentLineCaptureCall, 1)}, time.Second)
+	if err != nil {
+		t.Fatal(err)
+	}
+	state := &eventLoopState{}
+	defer state.pending.clear()
+	handler := accessibilityEventHandler{state: state, logger: slog.New(slog.DiscardHandler), objectReview: worker, debounce: time.Hour}
+	terminal := atspi.Snapshot{BusName: ":1.9", Path: "/terminal", Role: "terminal", Focused: true}
+	// Output churn without user typing must not claim review focus.
+	handler.handleCaret(atspi.NewEvent(atspi.CaretEvent, terminal), input.Activity{}, input.NoIntent)
+	if got := worker.Focus(); got.Valid() {
+		t.Fatalf("review focus seeded without typing = %+v", got)
+	}
+	handler.handleCaret(atspi.NewEvent(atspi.CaretEvent, terminal), input.Activity{}, input.TypingIntent)
+	if got := worker.Focus(); got != terminal.ID() {
+		t.Fatalf("review focus = %+v, want terminal %+v", got, terminal.ID())
+	}
+	if state.focusedID != terminal.ID() || state.current.ID() != terminal.ID() {
+		t.Fatalf("focused state = %+v/%+v, want terminal", state.focusedID, state.current.ID())
+	}
+	// An unfocused terminal caret must not steal review focus.
+	other := atspi.Snapshot{BusName: ":1.9", Path: "/other-terminal", Role: "terminal"}
+	handler.handleCaret(atspi.NewEvent(atspi.CaretEvent, other), input.Activity{}, input.TypingIntent)
+	if got := worker.Focus(); got != terminal.ID() {
+		t.Fatalf("review focus after unfocused caret = %+v, want %+v", got, terminal.ID())
+	}
+	// Another widget in the same application can retain a stale focused
+	// bit. Its caret must not move review away from the known focus.
+	other.Focused = true
+	handler.handleCaret(atspi.NewEvent(atspi.CaretEvent, other), input.Activity{}, input.TypingIntent)
+	if got := worker.Focus(); got != state.focusedID {
+		t.Fatalf("stale focused bit split review and input ownership: %+v != %+v", got, state.focusedID)
+	}
 }
 
 func TestProcessEventsSpeaksCaretCharacters(t *testing.T) {

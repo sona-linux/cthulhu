@@ -98,3 +98,38 @@ func TestCurrentLinePresentationAndStaleResults(t *testing.T) {
 		t.Fatal("report from previous focus was spoken")
 	}
 }
+
+func TestCurrentLineSecureFocus(t *testing.T) {
+	for _, mode := range []string{"lock", "handoff", "foreground-lock", "foreground-handoff"} {
+		t.Run(mode, func(t *testing.T) {
+			focus := atspi.NewObjectID(":1.42", "/focus")
+			worker, _ := review.NewWorker(&fakeAdapter{}, time.Second)
+			worker.SyncFocus(focus)
+			queue := &fakeSpeechQueue{requests: make(chan speechRequest, 1), spoken: make(chan string, 1)}
+			handler := eventReviewHandler{state: &eventLoopState{}, objectReview: worker, speech: queue,
+				logger: slog.New(slog.DiscardHandler), focusGate: &focusGate{}}
+			handler.state.current = atspi.Snapshot{BusName: focus.BusName, Path: focus.Path, Role: "text"}
+			secure := func() {
+				if mode == "lock" || mode == "foreground-lock" {
+					handler.focusGate.SetLocked(true, nil, nil, nil, nil, &brailleWorker{})
+				} else {
+					handler.focusGate.SetSuspended(true)
+				}
+			}
+			if mode == "lock" || mode == "handoff" {
+				secure()
+				handler.syncForeground = func() { t.Fatal("secure command synchronized foreground") }
+			} else {
+				handler.syncForeground = secure
+			}
+			handler.current_line(input.PresentCurrentLine)
+			// An already completed read must also be rejected on secure input.
+			result := native_current_line_result()
+			result.DocumentFocus = focus
+			handler.present_current_line(result)
+			if len(queue.requests) != 0 {
+				t.Fatal("current line spoke during lock or handoff")
+			}
+		})
+	}
+}

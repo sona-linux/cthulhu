@@ -30,6 +30,7 @@ import (
 	"git.stormux.org/storm/cthulhu/internal/config"
 	"git.stormux.org/storm/cthulhu/internal/input"
 	"git.stormux.org/storm/cthulhu/internal/sound"
+	"git.stormux.org/storm/cthulhu/internal/tentacle"
 )
 
 // speechQueueCapacity bounds work retained while the speech backend is slow.
@@ -38,8 +39,13 @@ import (
 const speechQueueCapacity = 64
 
 type speechRequest struct {
+	origin      speechOrigin
+	observation *tentacle.RemoteSpeechOutput // Captured at admission, never refreshed during delivery.
+
 	presentationGeneration *uint64 // Checked under the speech owner mutex.
 	presentationRevision   *uint64
+
+	InterruptDuringHandoff bool // Desktop speech remains keyboard-interruptible in the delegated terminal.
 
 	Window             atspi.ObjectID
 	IntroducesWindow   bool
@@ -86,6 +92,10 @@ type readAllPart struct {
 // have separate goroutines and joins; activeDone and generation form their
 // barrier so cancellation cannot overtake newly accepted output.
 type speechWorker struct {
+	remoteOutput   func() *tentacle.RemoteSpeechOutput // Owned under mutex; no runtime/output locks in callback.
+	remoteLifetime context.Context                     // Local output/interruptions retire admitted incoming work.
+	remoteCancel   context.CancelFunc
+	remoteAfter    time.Time // Discard mailbox/assembly work admitted before local output.
 	logger         *slog.Logger
 	speaker        Speaker
 	history        *speechHistory
@@ -99,6 +109,9 @@ type speechWorker struct {
 	indentation    indentationHistory // Owned by the serialized delivery goroutine.
 	speechContext  []atspi.Snapshot   // Same owner; replaced on each known navigation context.
 	indentationCue func(sound.Cue)
+
+	// Owned with speechContext by the serialized delivery goroutine.
+	speechContextObservation *tentacle.RemoteSpeechOutput
 
 	mutex              sync.Mutex
 	enabled            bool
@@ -127,6 +140,7 @@ type speechWorker struct {
 	lastInputTimestamp uint32
 	titleWindow        atspi.ObjectID
 	titleInput         titleInputPolicy
+	handoffSpeech      bool   // Armed by accepted desktop speech; cleared by cancellation, including after SPEAK returns.
 	confirmationID     uint64 // Owned under mutex; reset on completion or user interruption.
 	confirmationSerial uint64
 
@@ -197,6 +211,11 @@ func (worker *speechWorker) Enqueue(request speechRequest) {
 		completeSpeechRequest(request, errors.New("speech worker is not running"))
 		return
 	}
+	request.observation = nil
+	worker.retire_remote_speech_locked()
+	if worker.remoteOutput != nil && exportable_speech(request) && !worker.secure {
+		request.observation = worker.remoteOutput()
+	}
 	request.Append = true
 	// A Tentacle ticket gates admission, not the lifetime of accepted speech.
 	// Passive focus changes can retire the ticket while this output finishes.
@@ -236,6 +255,9 @@ func (worker *speechWorker) Enqueue(request speechRequest) {
 		copy(worker.pending, worker.pending[1:])
 		worker.pending = worker.pending[:speechQueueCapacity-1]
 		worker.overflow++
+	}
+	if request.InterruptDuringHandoff {
+		worker.handoffSpeech = true
 	}
 	worker.titleInput.observe(request)
 	worker.presentationRevision++
@@ -287,6 +309,7 @@ func (worker *speechWorker) Stop(ctx context.Context) error {
 		return nil
 	}
 	worker.running = false
+	worker.retire_remote_speech_locked()
 	worker.confirmationID = 0
 	if worker.uninterruptibleCancel != nil {
 		worker.uninterruptibleCancel()

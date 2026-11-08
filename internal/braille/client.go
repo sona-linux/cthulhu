@@ -11,6 +11,43 @@ import (
 	"time"
 )
 
+// openRetryDelay and openRetryGiveUp bound the in-helper wait for a
+// display to become ready. Variables so tests can shrink them.
+var (
+	openRetryDelay  = time.Second
+	openRetryGiveUp = 4 * time.Minute
+)
+
+// openWithRetry waits for a usable display inside the helper. While a
+// display is switched off or still negotiating, BRLTTY stalls, refuses, or
+// half-answers connection attempts (query failures, zero geometry); each
+// is transient, so retrying here claims the display as soon as BRLTTY is
+// ready instead of bouncing through supervisor respawn backoff. The last
+// error is returned at the give-up bound so permanent misconfiguration
+// (e.g. authorization) still surfaces to the parent's log.
+func openWithRetry(ctx context.Context, backend Backend) (Geometry, error) {
+	deadline := time.NewTimer(openRetryGiveUp)
+	defer deadline.Stop()
+	for {
+		geometry, err := backend.Open()
+		if err == nil {
+			if _, cellErr := geometry.Cells(); cellErr == nil {
+				return geometry, nil
+			} else {
+				err = cellErr
+			}
+			_ = backend.Close()
+		}
+		select {
+		case <-ctx.Done():
+			return Geometry{}, ctx.Err()
+		case <-deadline.C:
+			return Geometry{}, err
+		case <-time.After(openRetryDelay):
+		}
+	}
+}
+
 // RunClient owns BrlAPI inside the disposable helper process. The parent can
 // terminate this process if a native call blocks or BRLTTY disconnects.
 func RunClient(ctx context.Context, backend Backend, input io.ReadCloser, ready io.Writer) (result error) {
@@ -18,16 +55,19 @@ func RunClient(ctx context.Context, backend Backend, input io.ReadCloser, ready 
 	// produced an unexpected EOF with the live BRLTTY connection.
 	runtime.LockOSThread()
 	defer runtime.UnlockOSThread()
-	geometry, err := backend.Open()
-	defer func() { result = errors.Join(result, backend.Close()) }()
+	geometry, err := openWithRetry(ctx, backend)
 	if err != nil {
+		if ctx.Err() != nil {
+			return nil
+		}
 		return err
 	}
+	defer func() { result = errors.Join(result, backend.Close()) }()
 	cells, err := geometry.Cells()
 	if err != nil {
 		return err
 	}
-	if _, err := io.WriteString(ready, "ready\n"); err != nil {
+	if _, err := fmt.Fprintf(ready, "ready %d\n", cells); err != nil {
 		return err
 	}
 	frames := make(chan Frame, 1)
@@ -81,6 +121,15 @@ func RunClient(ctx context.Context, backend Backend, input io.ReadCloser, ready 
 			}
 			if v.pan(key) {
 				if err := writeViewport(backend, &v); err != nil {
+					return err
+				}
+			} else if key == PanLeft || key == PanRight {
+				// The parent may forward an edge pan to a Remote peer.
+				pan := "left"
+				if key == PanRight {
+					pan = "right"
+				}
+				if err := encoder.Encode(RoutingEvent{ID: v.id, Offset: -1, Pan: pan}); err != nil {
 					return err
 				}
 			}

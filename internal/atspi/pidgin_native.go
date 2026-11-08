@@ -35,7 +35,7 @@ import (
 // title or application-supplied name. Only verified Pidgin transcript insertions
 // bypass background filtering. Entry typing and buddy-list changes do not.
 func (adapter *Adapter) pidginMessage(event *C.AtspiEvent) *messaging.Message {
-	if canonicalTextChangeEventType(C.GoString(event._type)) != TextInsertedEvent || adapter.applicationProcess(event.source) != "pidgin" ||
+	if canonicalObjectChangeEventType(C.GoString(event._type)) != TextInsertedEvent || adapter.applicationProcess(event.source) != "pidgin" ||
 		C.atspi_accessible_get_role(event.source, nil) != C.ATSPI_ROLE_TEXT {
 		return nil
 	}

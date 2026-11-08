@@ -93,7 +93,10 @@ type Snapshot struct {
 	Editable         bool
 	// EditableRoot identifies the nearest focusable writable editor or editable
 	// web document. Paragraph events can belong to its native focus.
-	EditableRoot     ObjectID
+	EditableRoot ObjectID
+	// ReadOnlyCombo identifies the direct combo parent of a read-only text
+	// child. Its caret changes mirror selection; the combo owns presentation.
+	ReadOnlyCombo    ObjectID
 	Expandable       bool
 	Expanded         bool
 	Indeterminate    bool
@@ -137,6 +140,7 @@ type Snapshot struct {
 	ToolkitName string
 	XMLRoles    string
 	HTMLTag     string
+	Display     string // CSS display attribute used for document line boundaries.
 	ElementID   string
 
 	// PositionInSet is one-based; zero means unavailable. SetSize must be
@@ -346,18 +350,18 @@ func NewEvent(eventType string, source Snapshot) Event {
 	if eventType == "object:state-changed:checked" && source.Role == "menu item" {
 		source.Checkable = true
 	}
-	event := Event{Type: canonicalTextChangeEventType(eventType), Source: source, OriginPath: source.Path}
+	event := Event{Type: canonicalObjectChangeEventType(eventType), Source: source, OriginPath: source.Path}
 	if event.Type != eventType {
 		event.NativeType = eventType
 	}
 	return event
 }
 
-// AT-SPI appends an origin to some text mutations (for example, :system).
+// AT-SPI appends an origin to some object mutations (for example, :system).
 // The reader handles those mutations by kind; leaving the suffix on Type
 // makes them fall through as ordinary object presentation events.
-func canonicalTextChangeEventType(eventType string) string {
-	for _, kind := range []string{TextInsertedEvent, TextDeletedEvent} {
+func canonicalObjectChangeEventType(eventType string) string {
+	for _, kind := range []string{TextInsertedEvent, TextDeletedEvent, ChildrenAddedEvent} {
 		if eventType == kind || strings.HasPrefix(eventType, kind+":") {
 			return kind
 		}

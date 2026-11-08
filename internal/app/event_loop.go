@@ -155,6 +155,9 @@ func processEventsWithAttributes(
 	if foreground != nil {
 		foregroundChanges = foreground.ForegroundChanges()
 		state.foregroundState = foreground.Foreground()
+		if focusGate != nil {
+			focusGate.bypass.observeForeground(state.foregroundState.Client)
+		}
 	}
 	titles := &windowTitleController{state: &state, live: live, gate: focusGate, speech: speech, logger: logger, foreground: foreground, inputSource: inputSource}
 	titles.source, _ = adapter.(windowTitleSource)
@@ -213,6 +216,9 @@ func processEventsWithAttributes(
 	}
 	syncForeground := func() {
 		state.syncForeground(foreground, logger, clearOwnedFocus)
+		if focusGate != nil && foreground != nil {
+			focusGate.bypass.observeForeground(state.foregroundState.Client)
+		}
 		if wineReview != nil {
 			wineReview.foregroundChanged()
 		}
@@ -332,6 +338,17 @@ func processEventsWithAttributes(
 				continue
 			}
 			event, _ := state.pending.terminalDeletion.take()
+			speak(event)
+		case <-state.pending.terminalRepaint.ready:
+			if focusGate.Locked() {
+				state.pending.clear()
+				continue
+			}
+			event, _ := state.pending.terminalRepaint.take()
+			if is_trivial_terminal_repaint(event) {
+				logger.Debug("dropped trivial terminal repaint fragment", "role", event.Source.Role)
+				continue
+			}
 			speak(event)
 		case command := <-reviewRequests:
 			switch command {

@@ -18,6 +18,9 @@ import (
 type Values struct {
 	StructuralNavigationTriggersFocusMode bool
 
+	// Wine is global-only: it is edited only in global preferences, and
+	// application preferences carry the base values through unchanged.
+	Wine                      config.WineSettings
 	Pronunciations            []config.PronunciationEntry
 	TextAttributes            config.TextAttributeSettings
 	OCR                       config.OCRSettings

@@ -657,8 +657,9 @@ gboolean cthulhu_may_be_background_notification(AtspiAccessible *source) {
 // its frame; a standalone dialog directly below the application owns itself.
 // GTK plugs also publish a frame, but its parent chain crosses the socket's
 // provider before reaching the host window. Keep that host as the owner while
-// retaining the source object's provider identity. Same-provider nested frames
-// retain their existing nearest-window behavior.
+// retaining the source object's provider identity. Nested frames (such as
+// Chromium's Find bar) belong to their outer frame too: they have no independent
+// X11 foreground window or ACTIVE state.
 AtspiAccessible *cthulhu_window_ancestor(AtspiAccessible *source) {
 	if (source == NULL) return NULL;
 	AtspiAccessible *current = g_object_ref(source);
@@ -676,9 +677,7 @@ AtspiAccessible *cthulhu_window_ancestor(AtspiAccessible *source) {
 			g_object_unref(current);
 			return window;
 		}
-		if ((role == ATSPI_ROLE_FRAME || role == ATSPI_ROLE_WINDOW) &&
-			(window == NULL || g_strcmp0(cthulhu_accessible_bus_name(window),
-				cthulhu_accessible_bus_name(current)) != 0)) {
+		if (role == ATSPI_ROLE_FRAME || role == ATSPI_ROLE_WINDOW) {
 			if (window != NULL) g_object_unref(window);
 			window = g_object_ref(current);
 		}
@@ -743,6 +742,28 @@ AtspiAccessible *cthulhu_editable_root(AtspiAccessible *source) {
         current = parent;
     }
     if (current != NULL) g_object_unref(current);
+    return NULL;
+}
+
+// Qt exposes an editable combo's read-only line edit as TEXT with EDITABLE
+// still set. Require READ_ONLY and a direct combo parent; an unrelated editor
+// in the same application must keep ordinary caret and word navigation.
+AtspiAccessible *cthulhu_read_only_combo(AtspiAccessible *source) {
+    if (source == NULL) return NULL;
+    AtspiRole role = atspi_accessible_get_role(source, NULL);
+    if (role != ATSPI_ROLE_TEXT && role != ATSPI_ROLE_ENTRY) return NULL;
+    AtspiStateSet *states = atspi_accessible_get_state_set(source);
+    gboolean readOnly = states != NULL &&
+        atspi_state_set_contains(states, ATSPI_STATE_READ_ONLY) &&
+        !atspi_state_set_contains(states, ATSPI_STATE_DEFUNCT);
+    if (states != NULL) g_object_unref(states);
+    if (!readOnly) return NULL;
+    GError *error = NULL;
+    AtspiAccessible *parent = atspi_accessible_get_parent(source, &error);
+    if (error == NULL && parent != NULL &&
+        atspi_accessible_get_role(parent, NULL) == ATSPI_ROLE_COMBO_BOX) return parent;
+    g_clear_error(&error);
+    if (parent != NULL) g_object_unref(parent);
     return NULL;
 }
 
@@ -850,6 +871,7 @@ uintptr_t cthulhu_callback_value(const cthulhu_callback_data *data) {
 
 void cthulhu_callback_data_free(cthulhu_callback_data *data) {
     if (data == NULL) return;
+    cthulhu_clear_selection(data);
     // Dispatch has stopped and the Go request mutex excludes new sources.
     // Destroy notifications remove each source and release its retained ref.
     while (data->captures != NULL) {

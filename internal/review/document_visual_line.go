@@ -116,17 +116,23 @@ func move_caret_line(ctx context.Context, source DocumentCaretReader, tree *atsp
 }
 
 // Retain semantic boundaries even if unrelated blocks have matching y values.
-// Inline spans/emphasis do not introduce boundaries. Links remain independent
-// stops with their existing activation, voice, state and sound presentation.
+// Links and same-row list items inherit their surrounding block. Headings,
+// paragraphs and table cells remain separate; grid items retain their boundaries.
 func visual_line_owners(nodes []atspi.DocumentNode) map[int]atspi.ObjectID {
 	owners := make(map[int]atspi.ObjectID, len(nodes))
 	byID := make(map[atspi.ObjectID]atspi.ObjectID, len(nodes))
+	displays := make(map[atspi.ObjectID]string, len(nodes))
 	for index, node := range nodes {
 		owner := byID[node.Parent]
 		snapshot := node.Snapshot
+		displays[node.Reference.ID()] = snapshot.Display
 		switch snapshot.Role {
-		case "paragraph", "heading", "list item", "table cell", "row header", "column header", "link", "document web", "document frame", "embedded":
+		case "paragraph", "heading", "list", "table cell", "row header", "column header", "document web", "document frame", "embedded":
 			owner = node.Reference.ID()
+		case "list item":
+			if strings.Contains(displays[node.Parent], "grid") {
+				owner = node.Reference.ID()
+			}
 		case "section":
 			if snapshot.HTMLTag != "span" {
 				owner = node.Reference.ID()
@@ -272,9 +278,9 @@ func assemble_visual_line(tree *atspi.AccessibleTree, doc atspi.DocumentSnapshot
 		raw.WriteString(separator)
 		raw.WriteString(value)
 		snapshot := doc.Nodes[part.index].Snapshot
-		if context, err := tree.DocumentContext(doc.Nodes[part.index].Reference); err == nil {
-			snapshot.BrailleContext = context.Ancestors
-		}
+		owner, _ := tree.DocumentContext(doc.Nodes[part.index].Reference)
+		snapshot.BrailleContext = owner.Ancestors
+		line.SourceContexts = append(line.SourceContexts, owner.Ancestors)
 		snapshot.Misspelled = part.text.Misspelled
 		misspelled = misspelled || part.text.Misspelled
 		line.Contents = append(line.Contents, atspi.DocumentContent{Reference: doc.Nodes[part.index].Reference, Snapshot: snapshot,

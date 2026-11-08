@@ -9,8 +9,10 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"sort"
 	"strconv"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"syscall"
 	"time"
@@ -33,16 +35,57 @@ type process struct {
 	next           time.Time
 	stopping       atomic.Bool
 	controllerOnly bool
+	// launchedHelper and exclusions describe the most recent launch and
+	// are written only by the poll goroutine. The ready fields are written
+	// by the stderr copier for the launch generation that armed them
+	// and read by the poll goroutine.
+	launchedHelper  string
+	exclusions      map[string]bool
+	generation      atomic.Uint64
+	readySeen       atomic.Bool
+	readyExclusions atomic.Int64
+}
+
+// Settings is one snapshot of the reader's Wine values. The manager never
+// keeps its own copy across polls: each poll and helper spawn works from a
+// fresh snapshot, so settings applied after startup take effect with no
+// reader restart.
+type Settings struct {
+	ControllerOnly   bool
+	ExcludedPrograms []string
 }
 
 type Manager struct {
-	logger           *slog.Logger
-	helper           string
-	procRoot         string
-	cancel           context.CancelFunc
-	done             chan struct{}
-	ControllerOnly   bool
-	ExcludedPrograms []string
+	logger   *slog.Logger
+	helper   string
+	procRoot string
+	cancel   context.CancelFunc
+	done     chan struct{}
+	// SettingsSource supplies the live Wine settings. It is installed
+	// before Start and read only by the poll goroutine, once per poll;
+	// spawns made by that poll use that same snapshot. A nil source
+	// yields empty settings.
+	SettingsSource func() Settings
+	// unconfirmed remembers helper binaries whose ready record did not
+	// confirm the exclusions sent, keyed by launched executable path.
+	// Later spawns of such a binary go wholesale directly.
+	unconfirmedMu sync.Mutex
+	unconfirmed   map[string]bool
+}
+
+func (manager *Manager) helper_unconfirmed(helper string) bool {
+	manager.unconfirmedMu.Lock()
+	defer manager.unconfirmedMu.Unlock()
+	return manager.unconfirmed[helper]
+}
+
+func (manager *Manager) mark_unconfirmed(helper string) {
+	manager.unconfirmedMu.Lock()
+	defer manager.unconfirmedMu.Unlock()
+	if manager.unconfirmed == nil {
+		manager.unconfirmed = make(map[string]bool)
+	}
+	manager.unconfirmed[helper] = true
 }
 
 func New(logger *slog.Logger) *Manager {
@@ -134,8 +177,19 @@ func (manager *Manager) run(ctx context.Context) {
 	}
 }
 
+func (manager *Manager) current_settings() Settings {
+	if manager.SettingsSource == nil {
+		return Settings{}
+	}
+	return manager.SettingsSource()
+}
+
 func (manager *Manager) poll(active map[string]*process) {
 	now := time.Now()
+	// Read the live settings once per poll. Restart decisions and every
+	// spawn in this poll use this snapshot, so a value applied between
+	// polls governs the next poll and spawn without a reader restart.
+	settings := manager.current_settings()
 	discovered := discover(manager.procRoot, uint32(os.Getuid()))
 	for path, source := range discovered {
 		child := active[path]
@@ -155,7 +209,7 @@ func (manager *Manager) poll(active map[string]*process) {
 				child.next = now.Add(backoff(child.failures))
 				child.cmd = nil
 			default:
-				if manager.controller_only(source) && !child.controllerOnly {
+				if manager.restart_running_helper(child, source, settings) {
 					stop(child)
 				} else {
 					continue
@@ -165,7 +219,7 @@ func (manager *Manager) poll(active map[string]*process) {
 		if now.Before(child.next) {
 			continue
 		}
-		if err := manager.launch(child, source, now); err != nil {
+		if err := manager.launch(child, source, now, settings); err != nil {
 			child.failures++
 			child.next = now.Add(backoff(child.failures))
 			manager.logger.Warn("start Wine accessibility helper", "error", err)
@@ -179,6 +233,34 @@ func (manager *Manager) poll(active map[string]*process) {
 	}
 }
 
+// restart_running_helper decides whether a running helper must restart to
+// gain protection it lacks. Restarts only ever add protection: a wholesale
+// helper never restarts here, and removing a listing or clearing the
+// global switch never downgrades a running helper.
+func (manager *Manager) restart_running_helper(child *process, source prefix, settings Settings) bool {
+	if child.controllerOnly {
+		return false
+	}
+	if wholesale_controller_only(settings) || manager.helper_unconfirmed(child.launchedHelper) {
+		return true
+	}
+	if child.readySeen.Load() && int(child.readyExclusions.Load()) != len(child.exclusions) {
+		manager.mark_unconfirmed(child.launchedHelper)
+		manager.logger.Warn("Wine accessibility helper did not confirm hook exclusions; restarting without dialog reading",
+			"sent", len(child.exclusions), "reported", child.readyExclusions.Load())
+		return true
+	}
+	// A newly listed program that is currently discovered but lacks its
+	// flag restarts the helper once, in the same mode, now carrying it.
+	// Listings for programs that are not running wait for the next spawn.
+	for _, name := range exclusion_names(settings) {
+		if source.programs[name] && !child.exclusions[name] {
+			return true
+		}
+	}
+	return false
+}
+
 func backoff(failures int) time.Duration {
 	if failures > 6 {
 		failures = 6
@@ -186,15 +268,26 @@ func backoff(failures int) time.Duration {
 	return time.Duration(1<<failures) * time.Second
 }
 
-func (manager *Manager) launch(child *process, source prefix, now time.Time) error {
+func (manager *Manager) launch(child *process, source prefix, now time.Time, settings Settings) error {
 	helper, err := stage_helper(manager.helper, source.environment)
 	if err != nil {
 		return err
 	}
-	controllerOnly := child.controllerOnly || manager.controller_only(source)
-	arguments := manager.helper_arguments(controllerOnly)
+	controllerOnly := child.controllerOnly || wholesale_controller_only(settings) ||
+		manager.helper_unconfirmed(helper)
+	arguments := helper_arguments(controllerOnly, settings)
 	cmd := exec.Command(helper, arguments...)
 	diagnostics := newHelperDiagnostics()
+	generation := child.generation.Add(1)
+	child.readySeen.Store(false)
+	child.readyExclusions.Store(0)
+	diagnostics.onReady = func(ready helperReady) {
+		if child.generation.Load() != generation {
+			return
+		}
+		child.readyExclusions.Store(int64(ready.HookExclusions))
+		child.readySeen.Store(true)
+	}
 	cmd.Stdin = nil
 	cmd.Stdout = nil
 	cmd.Stderr = diagnostics
@@ -227,13 +320,54 @@ func (manager *Manager) launch(child *process, source prefix, now time.Time) err
 	child.cmd, child.done, child.started = cmd, make(chan struct{}), now
 	child.stopping.Store(false)
 	child.controllerOnly = controllerOnly
+	child.launchedHelper = helper
+	child.exclusions = make(map[string]bool)
+	for _, name := range exclusion_names(settings) {
+		child.exclusions[name] = true
+	}
 	logger := manager.logger.With("helper_pid", cmd.Process.Pid)
-	logger.Info("Wine accessibility helper started")
+	// Mirror the other reader's helper-start evidence: sorted discovered
+	// program names and the exact extra helper arguments.
+	programs := make([]string, 0, len(source.programs))
+	for name := range source.programs {
+		programs = append(programs, name)
+	}
+	sort.Strings(programs)
+	logger.Info("Wine accessibility helper started",
+		"programs", mirroredStringList(programs), "extra", mirroredStringList(arguments))
 	logger.Debug("Wine accessibility helper launch configuration", "executable", cmd.Path,
 		"wine_loader", source.loader, "wine_prefix", source.path)
 	go diagnostics.logRecords(logger)
 	go manager.wait(cmd, child, diagnostics, logger)
 	return nil
+}
+
+// mirroredStringList formats values as the other reader's spawn log does
+// (a Python list of repr strings), so both readers' helper-start records
+// can be compared directly.
+func mirroredStringList(values []string) string {
+	parts := make([]string, len(values))
+	for index, value := range values {
+		parts[index] = mirroredString(value)
+	}
+	return "[" + strings.Join(parts, ", ") + "]"
+}
+
+func mirroredString(value string) string {
+	quote := "'"
+	if strings.Contains(value, "'") && !strings.Contains(value, `"`) {
+		quote = `"`
+	}
+	var builder strings.Builder
+	builder.WriteString(quote)
+	for _, char := range value {
+		if char == '\\' || string(char) == quote {
+			builder.WriteByte('\\')
+		}
+		builder.WriteRune(char)
+	}
+	builder.WriteString(quote)
+	return builder.String()
 }
 
 func (manager *Manager) wait(cmd *exec.Cmd, child *process, diagnostics *helperDiagnostics, logger *slog.Logger) {

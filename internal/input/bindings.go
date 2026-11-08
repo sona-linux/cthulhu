@@ -63,6 +63,8 @@ func CommandLabel(command Command) string {
 		return "List " + strings.ToLower(binding.Title)
 	}
 	switch command {
+	case ToggleCommandBypass:
+		return "Toggle passing command keys to the application"
 	case PresentCurrentLine:
 		return "Read the current line"
 	case PresentWindowTitle:

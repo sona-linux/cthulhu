@@ -513,3 +513,237 @@ func TestSecureInputCancelsCapturesAcrossLockTransitions(t *testing.T) {
 		t.Fatal("unlock revived old capture")
 	}
 }
+
+// Switching browser tabs must not discard the previous document's captured
+// tree: returning to a tab reuses its tree so capture only re-reads nodes
+// dirtied while away, instead of snapshotting the whole document cold.
+func TestDocumentSlotsRetainTreesAcrossRoots(t *testing.T) {
+	adapter := New()
+	install := func(rootPath, childPath string) *AccessibleTree {
+		t.Helper()
+		root := NewObjectID(":1.42", rootPath)
+		adapter.rotateDocumentSlots(root)
+		rootSnapshot := NewSnapshot(rootPath, "Document", "document web", "", "")
+		rootSnapshot.BusName = root.BusName
+		childSnapshot := NewSnapshot(childPath, "Heading", "heading", "", "")
+		childSnapshot.BusName = root.BusName
+		tree, err := adapter.installCapturedTree(root, []TreeNode{
+			{Snapshot: rootSnapshot, Children: []ObjectID{NewObjectID(":1.42", childPath)}},
+			{Snapshot: childSnapshot},
+		}, true, false)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return tree
+	}
+	treeA := install("/docA", "/a_heading")
+	childA, err := treeA.Reference(NewObjectID(":1.42", "/a_heading"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	treeB := install("/docB", "/b_heading")
+	if treeB == treeA {
+		t.Fatal("second document replaced first document tree object")
+	}
+	adapter.rotateDocumentSlots(NewObjectID(":1.42", "/docA"))
+	if adapter.documentTree != treeA {
+		t.Fatal("returning to first document did not restore its retained tree")
+	}
+	if _, err := adapter.documentTree.Resolve(childA); err != nil {
+		t.Fatalf("retained document lost its captured nodes: %v", err)
+	}
+	// Retention is bounded: cycling through more documents than the limit
+	// evicts the least recently used one.
+	for _, rootPath := range []string{"/docC", "/docD", "/docE"} {
+		install(rootPath, rootPath+"_heading")
+	}
+	adapter.rotateDocumentSlots(NewObjectID(":1.42", "/docB"))
+	if adapter.documentTree == treeB {
+		t.Fatal("least recently used document tree was not evicted")
+	}
+	if adapter.documentTree != nil {
+		if root, err := adapter.documentTree.Root(); err == nil && root.ID().Path == "/docB" {
+			t.Fatal("evicted document tree retained its nodes")
+		}
+	}
+	// Events for a stashed document must still invalidate it while inactive.
+	adapter.rotateDocumentSlots(NewObjectID(":1.42", "/docE"))
+	stashedE := adapter.documentTree
+	if stashedE == nil {
+		t.Fatal("most recent document tree missing")
+	}
+	childE, err := stashedE.Reference(NewObjectID(":1.42", "/docE_heading"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	adapter.rotateDocumentSlots(NewObjectID(":1.42", "/docD"))
+	adapter.invalidateTreeEvent(DefunctStateEvent, 1, NewObjectID(":1.42", "/docE_heading"), ObjectID{})
+	if _, err := stashedE.Resolve(childE); !errors.Is(err, ErrStaleObject) {
+		t.Fatalf("inactive document ignored defunct invalidation: %v", err)
+	}
+}
+
+func TestDocumentSlotsRestoreOldestAtCapacity(t *testing.T) {
+	adapter := New()
+	var first *AccessibleTree
+	for index := range maxStashedDocuments + 1 {
+		root := NewObjectID(":1.42", fmt.Sprintf("/doc%d", index))
+		adapter.rotateDocumentSlots(root)
+		snapshot := NewSnapshot(root.Path, "Document", "document web", "", "")
+		snapshot.BusName = root.BusName
+		tree, err := adapter.installCapturedTree(root, []TreeNode{{Snapshot: snapshot}}, true, false)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if index == 0 {
+			first = tree
+		}
+	}
+	adapter.rotateDocumentSlots(NewObjectID(":1.42", "/doc0"))
+	if adapter.documentTree != first {
+		t.Fatal("returning to oldest retained document evicted it before restoration")
+	}
+	if len(adapter.stashedDocuments) != maxStashedDocuments {
+		t.Fatalf("stashed documents = %d, want %d", len(adapter.stashedDocuments), maxStashedDocuments)
+	}
+}
+
+// These fixtures describe source membership without owning native handles.
+func documentSourceKeys[T any](_ map[ObjectID]T, ids ...ObjectID) map[ObjectID]T {
+	sources := make(map[ObjectID]T, len(ids))
+	var value T
+	for _, id := range ids {
+		sources[id] = value
+	}
+	return sources
+}
+
+func TestRetainedDocumentRootDoesNotCrossTabsOnSameBus(t *testing.T) {
+	adapter := New()
+	active, inactive := testID("/active"), testID("/inactive")
+	adapter.documentSlotRoot = active
+	adapter.nativeDocument = documentSourceKeys(adapter.nativeDocument, testID("/active_child"))
+	adapter.stashedDocumentIDs = []ObjectID{inactive}
+	adapter.stashedDocuments = map[ObjectID]stashedDocument{
+		inactive: {sources: documentSourceKeys(adapter.nativeDocument, testID("/removed_child"))},
+	}
+	for _, item := range []struct{ focus, want ObjectID }{
+		{testID("/active_child"), active},
+		{testID("/removed_child"), inactive},
+		{testID("/chrome"), ObjectID{}},
+		{NewObjectID(":1.99", "/removed_child"), ObjectID{}},
+	} {
+		if got := adapter.retainedDocumentRoot(item.focus); got != item.want {
+			t.Fatalf("owner of %v = %v, want %v", item.focus, got, item.want)
+		}
+	}
+}
+
+// A provider whose capture just timed out is probably still stuck. The
+// next document capture for that bus must fail fast with ErrProviderHung
+// instead of queueing another multi-second native stall, and the mark
+// must expire so a recovered provider is used again.
+func TestCaptureFailsFastWhileProviderHung(t *testing.T) {
+	adapter := New()
+	now := time.Now()
+	adapter.markProviderHung(":1.99", now)
+	if !adapter.providerHung(":1.99", now.Add(time.Second)) {
+		t.Fatal("fresh hung mark not reported")
+	}
+	if adapter.providerHung(":1.99", now.Add(time.Hour)) {
+		t.Fatal("hung mark never expires")
+	}
+	if adapter.providerHung(":1.98", now) {
+		t.Fatal("hung mark leaked to another bus")
+	}
+	// The expiry probe above purged the mark, as a real post-cooldown
+	// capture attempt would. Mark again for the capture assertion.
+	adapter.markProviderHung(":1.99", time.Now())
+	if _, err := adapter.CaptureDocument(context.Background(), NewObjectID(":1.99", "/doc")); !errors.Is(err, ErrProviderHung) {
+		t.Fatalf("hung capture error = %v, want ErrProviderHung", err)
+	}
+	tree, err := NewAccessibleTree(NewObjectID(":1.99", "/doc"), []TreeNode{
+		{Snapshot: func() Snapshot {
+			snapshot := NewSnapshot("/doc", "Document", "document web", "", "")
+			snapshot.BusName = ":1.99"
+			return snapshot
+		}()},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	position, err := tree.Reference(NewObjectID(":1.99", "/doc"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := adapter.ReadDocumentCaret(context.Background(), position, 0, DocumentCaretLine); !errors.Is(err, ErrProviderHung) {
+		t.Fatalf("hung read error = %v, want ErrProviderHung", err)
+	}
+	if err := adapter.SetDocumentPosition(context.Background(), position, position.ID()); !errors.Is(err, ErrProviderHung) {
+		t.Fatalf("hung placement error = %v, want ErrProviderHung", err)
+	}
+}
+
+func TestDocumentSlotReleaseAllowsReentrantInvalidation(t *testing.T) {
+	for _, orphaned := range []bool{false, true} {
+		t.Run(fmt.Sprintf("orphaned=%v", orphaned), func(t *testing.T) {
+			adapter := New()
+			oldRoot := testID("/old")
+			newRoot := testID("/new")
+			oldTree, err := NewAccessibleTree(oldRoot, []TreeNode{{Snapshot: Snapshot{BusName: oldRoot.BusName, Path: oldRoot.Path}}})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if orphaned {
+				adapter.nativeDocument = documentSourceKeys(adapter.nativeDocument, oldRoot)
+			} else {
+				adapter.documentSlotRoot = testID("/active")
+				adapter.documentTree = oldTree
+				adapter.stashedDocumentIDs = []ObjectID{oldRoot, testID("/second"), testID("/third")}
+				adapter.stashedDocuments = map[ObjectID]stashedDocument{oldRoot: {tree: oldTree}}
+			}
+			releases := 0
+			adapter.rotateDocumentSlotsAndRelease(newRoot, func(retired stashedDocument) {
+				releases++
+				if !adapter.treeMutex.TryLock() {
+					t.Fatal("native disposal would deadlock reentrant defunct invalidation")
+				}
+				adapter.treeMutex.Unlock()
+				if adapter.documentSlotRoot != newRoot || adapter.documentTree != nil {
+					t.Fatal("disposal observed partially rotated slots")
+				}
+				if _, retained := adapter.stashedDocuments[oldRoot]; retained {
+					t.Fatal("disposed document still retained")
+				}
+				adapter.invalidateTreeEvent(DefunctStateEvent, 1, oldRoot, ObjectID{})
+			})
+			if releases != 1 {
+				t.Fatalf("released %d documents, want 1", releases)
+			}
+		})
+	}
+}
+
+func BenchmarkDocumentSlotEviction(b *testing.B) {
+	adapter := New()
+	roots := make([]ObjectID, maxStashedDocuments+2)
+	trees := make([]*AccessibleTree, len(roots))
+	for i := range roots {
+		roots[i] = testID(fmt.Sprintf("/doc%d", i))
+		var err error
+		trees[i], err = NewAccessibleTree(roots[i], []TreeNode{{Snapshot: Snapshot{BusName: roots[i].BusName, Path: roots[i].Path}}})
+		if err != nil {
+			b.Fatal(err)
+		}
+	}
+	b.ReportAllocs()
+	b.ResetTimer()
+	for i := 0; i < b.N; i++ {
+		index := i % len(roots)
+		adapter.rotateDocumentSlots(roots[index])
+		if adapter.documentTree != nil {
+			b.Fatal("expected evicted document to need recapture")
+		}
+		adapter.documentTree = trees[index]
+	}
+}

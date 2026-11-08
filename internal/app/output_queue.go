@@ -64,6 +64,13 @@ func (queue outputQueue) InterruptForInput(event input.Event) bool {
 	return true
 }
 
+func (queue outputQueue) InterruptForHandoffInput(event input.Event) bool {
+	if speech, ok := queue.speech.(interface{ InterruptForHandoffInput(input.Event) bool }); ok {
+		return speech.InterruptForHandoffInput(event)
+	}
+	return false
+}
+
 type discardSpeech struct{}
 
 func (discardSpeech) Enqueue(speechRequest) {}

@@ -37,6 +37,12 @@ type Voice struct {
 
 type ReadingSettings struct {
 	AutomaticallyReadClipboardChanges bool
+	I3Modes                           bool
+	I3Workspaces                      bool
+	I3WindowStates                    bool
+	I3Urgency                         bool
+	I3Marks                           bool
+	I3WorkspaceMoves                  bool
 	AutomaticallyReadTitleChanges     bool
 	PhoneticCharacterHints            bool
 	EnablePauseBreaks                 bool

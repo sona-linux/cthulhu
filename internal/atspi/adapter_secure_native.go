@@ -43,11 +43,13 @@ func (adapter *Adapter) applySecureReset() {
 	if !adapter.secureReset.Swap(false) {
 		return
 	}
+	C.cthulhu_clear_selection(adapter.callbackData)
 	adapter.deferredLiveRegions = nil
 	adapter.invalidateTree()
 	adapter.treeMutex.Lock()
 	adapter.tree, adapter.documentTree, adapter.documentTextTree = nil, nil, nil
 	adapter.treeMutex.Unlock()
+	adapter.clearStashedDocuments()
 	adapter.clearNativeDocument()
 	adapter.clearNativeReview()
 	adapter.clearMouseApplication()

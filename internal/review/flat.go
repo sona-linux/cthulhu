@@ -48,6 +48,9 @@ type FlatPosition struct {
 	Offset    int
 	HasOffset bool
 	Bounds    atspi.Rectangle
+	// SourceContexts includes every zone contributing text, in spoken order.
+	// An empty context marks unavailable privacy metadata.
+	SourceContexts [][]atspi.Snapshot
 }
 
 type flatLocation struct{ line, zone, character int }
@@ -64,6 +67,8 @@ type FlatCursor struct {
 	tree              *atspi.AccessibleTree
 	references        map[atspi.ObjectID]atspi.ObjectReference
 	parents           map[atspi.ObjectID]atspi.ObjectID
+	snapshots         map[atspi.ObjectID]atspi.Snapshot
+	rootContext       []atspi.Snapshot
 	verticalTargetX   int64
 	hasVerticalTarget bool
 	started           bool
@@ -85,8 +90,10 @@ func (cursor *FlatCursor) Refresh(ctx context.Context, tree *atspi.AccessibleTre
 		return err
 	}
 	next := FlatCursor{lines: lines, focus: focus, tree: tree, references: snapshot.References, completeness: completeness,
-		parents: make(map[atspi.ObjectID]atspi.ObjectID, len(nodes))}
+		parents:   make(map[atspi.ObjectID]atspi.ObjectID, len(nodes)),
+		snapshots: make(map[atspi.ObjectID]atspi.Snapshot, len(nodes)), rootContext: snapshot.Context}
 	for _, n := range nodes {
+		next.snapshots[n.Snapshot.ID()] = n.Snapshot
 		for _, child := range n.Children {
 			next.parents[child] = n.Snapshot.ID()
 		}
@@ -390,11 +397,13 @@ func (cursor *FlatCursor) position(unit FlatUnit) FlatPosition {
 	zone := cursor.zone()
 	start, end := cursor.location.character, min(cursor.location.character+1, len(zone.runes))
 	text := ""
+	var contexts [][]atspi.Snapshot
 	switch unit {
 	case Line:
 		var parts []string
 		for _, z := range cursor.lines[cursor.location.line].zones {
 			parts = append(parts, z.text)
+			contexts = append(contexts, cursor.sourceContext(z.object))
 		}
 		text = strings.Join(parts, " ")
 	case Word:
@@ -404,7 +413,27 @@ func (cursor *FlatCursor) position(unit FlatUnit) FlatPosition {
 	}
 	if unit != Line {
 		text = string(zone.runes[start:end])
+		contexts = [][]atspi.Snapshot{cursor.sourceContext(zone.object)}
 	}
 	return FlatPosition{Text: text, Object: zone.object, Offset: zone.start + start,
-		HasOffset: zone.hasOffset, Bounds: zone.bounds}
+		HasOffset: zone.hasOffset, Bounds: zone.bounds, SourceContexts: contexts}
+}
+
+func (cursor *FlatCursor) sourceContext(id atspi.ObjectID) []atspi.Snapshot {
+	if len(cursor.rootContext) == 0 {
+		return nil
+	}
+	var sources []atspi.Snapshot
+	for id.Valid() {
+		if id == cursor.rootContext[0].ID() {
+			return append(sources, cursor.rootContext...)
+		}
+		snapshot, ok := cursor.snapshots[id]
+		if !ok {
+			return nil
+		}
+		sources = append(sources, snapshot)
+		id = cursor.parents[id]
+	}
+	return nil
 }

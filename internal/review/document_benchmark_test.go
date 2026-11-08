@@ -37,7 +37,7 @@ func BenchmarkDocumentWorkerHeadingNavigation(b *testing.B) {
 			b.ReportAllocs()
 			for b.Loop() {
 				for _, backwards := range []bool{false, true} {
-					result, next := worker.moveDocument(ctx, cursor, DocumentHeading, 2, backwards, 0)
+					result, next := worker.moveDocument(ctx, cursor, DocumentHeading, 2, backwards, 0, 0)
 					cursor = next
 					want := ids[middle+20]
 					if backwards {

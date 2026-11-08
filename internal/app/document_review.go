@@ -220,7 +220,12 @@ func presentDocumentCaretResult(logger *slog.Logger, speech speechEnqueuer, resu
 		}
 		text = "blank"
 	}
-	request := speechRequest{Text: text, Role: result.DocumentPosition.Snapshot.Role, Cause: "document-caret"}
+	request := speechRequest{origin: document_speech_origin(result.DocumentPosition.Snapshot, result.DocumentCaretContext), Text: text, Role: result.DocumentPosition.Snapshot.Role, Cause: "document-caret"}
+	if result.DocumentCaretLine != nil {
+		if origin := document_line_speech_origin(*result.DocumentCaretLine); origin != speechOriginLocal {
+			request.origin = origin
+		}
+	}
 	request.PhoneticHint = result.DocumentCaretCommand == review.CaretNextCharacter || result.DocumentCaretCommand == review.CaretPreviousCharacter
 	request.Context = result.DocumentCaretContext
 	if len(request.Context) > 0 && request.Context[0].ID() == result.DocumentPosition.Snapshot.ID() {
@@ -279,6 +284,9 @@ func presentDocumentCaretResult(logger *slog.Logger, speech speechEnqueuer, resu
 			ancestor.Name = ""
 			line.Contents = append(line.Contents, atspi.DocumentContent{Snapshot: ancestor})
 		}
+		if result.DocumentCaretLine != nil && result.DocumentCaretCommand != review.CaretNextWord && result.DocumentCaretCommand != review.CaretPreviousWord {
+			line = presentation.DocumentVisualLineForSpeech(*result.DocumentCaretLine)
+		}
 		spoken := presentation.DocumentLineSpeechWithOptions(line, options)
 		request.Text, request.Chunks = spoken.Text, spoken.Chunks
 		request.Sound = presentation.DocumentLineSoundCues(line, options)
@@ -333,11 +341,14 @@ func presentDocumentResult(logger *slog.Logger, speech speechEnqueuer, result re
 			"braille_read_error", result.DocumentBrailleErr)
 	}
 	text, fallbackText, role := "", "", "system"
+	origin := speechOriginUnknown
 	var spoken, fallbackSpeech presentation.Speech
 	var cues []sound.Cue
 	switch {
 	case errors.Is(result.Err, atspi.ErrNotInDocument):
 		text = "Not in web document content."
+	case errors.Is(result.Err, atspi.ErrProviderHung):
+		text = "Application is not responding."
 	case result.Err != nil:
 		logger.Warn("document navigation failed", "error", result.Err)
 		text = "Could not find current location."
@@ -391,6 +402,10 @@ func presentDocumentResult(logger *slog.Logger, speech speechEnqueuer, result re
 			text = "No more large objects."
 		}
 	default:
+		origin = document_speech_origin(result.DocumentPosition.Snapshot, result.DocumentCaretContext)
+		if link := result.DocumentPosition.LinkedHeading; link != nil && accessibility_speech_origin(*link) == speechOriginSecret {
+			origin = speechOriginSecret
+		}
 		if link := result.DocumentPosition.LinkedHeading; link != nil {
 			roleOnly := *link
 			roleOnly.Name, roleOnly.Text = "", ""
@@ -460,5 +475,5 @@ func presentDocumentResult(logger *slog.Logger, speech speechEnqueuer, result re
 	if len(ancestors) > 0 && ancestors[0].ID() == result.DocumentPosition.Snapshot.ID() {
 		ancestors = ancestors[1:]
 	}
-	speech.Enqueue(speechRequest{Text: text, Chunks: spoken.WithText(text).Chunks, FallbackText: fallbackText, FallbackChunks: fallbackSpeech.WithText(fallbackText).Chunks, Role: role, Sound: cues, Cause: "document-navigation", Context: ancestors, VoiceType: voiceType})
+	speech.Enqueue(speechRequest{origin: origin, Text: text, Chunks: spoken.WithText(text).Chunks, FallbackText: fallbackText, FallbackChunks: fallbackSpeech.WithText(fallbackText).Chunks, Role: role, Sound: cues, Cause: "document-navigation", Context: ancestors, VoiceType: voiceType})
 }

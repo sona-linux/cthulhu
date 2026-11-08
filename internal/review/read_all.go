@@ -114,6 +114,9 @@ func (worker *Worker) readAll(ctx context.Context, cursor *DocumentCursor) Resul
 		previous = movement.Position
 		movement.Position.Snapshot.Misspelled = movement.Misspelled
 		line := atspi.DocumentLine{Document: movement.Position.Document, Contents: []atspi.DocumentContent{{Snapshot: movement.Position.Snapshot, Text: movement.Text, RawText: movement.RawText}}}
+		if movement.Line != nil {
+			line = *movement.Line
+		}
 		owner, err := cursor.tree.DocumentContext(movement.Position.Object)
 		if err != nil {
 			if !documentNeedsCapture(err) {
@@ -130,7 +133,12 @@ func (worker *Worker) readAll(ctx context.Context, cursor *DocumentCursor) Resul
 		} else {
 			line.Context = owner.Ancestors
 			roles := map[string]bool{movement.Position.Snapshot.Role: true}
-			for _, ancestor := range owner.Ancestors {
+			ancestors := owner.Ancestors
+			if movement.Line != nil {
+				// Assembled lines carry each fragment's semantic ancestry.
+				ancestors = nil
+			}
+			for _, ancestor := range ancestors {
 				if (ancestor.Role == "link" || ancestor.Role == "heading") && !roles[ancestor.Role] {
 					roles[ancestor.Role] = true
 					ancestor.Name = ""

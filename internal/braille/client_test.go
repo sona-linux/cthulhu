@@ -3,6 +3,7 @@ package braille
 import (
 	"bytes"
 	"context"
+	"errors"
 	"io"
 	"strings"
 	"testing"
@@ -31,9 +32,89 @@ func TestRunClientShowsLiveFrameAndReleasesDisplay(t *testing.T) {
 	if err := RunClient(ctx, backend, io.NopCloser(input), &ready); err != nil {
 		t.Fatal(err)
 	}
-	if ready.String() != "ready\n" || len(backend.writes) != 1 ||
+	if ready.String() != "ready 20\n" || len(backend.writes) != 1 ||
 		backend.writes[0] != "Save, push button   " || backend.opens != 1 || backend.closes != 1 {
 		t.Fatalf("client lifecycle: ready=%q backend=%+v", ready.String(), backend)
+	}
+}
+
+type flakyOpenBackend struct {
+	fakeBackend
+	failures int
+	cancel   context.CancelFunc
+}
+
+func (backend *flakyOpenBackend) Open() (Geometry, error) {
+	if backend.failures > 0 {
+		backend.failures--
+		backend.opens++
+		return Geometry{}, errors.New("display not ready")
+	}
+	return backend.fakeBackend.Open()
+}
+
+func (backend *flakyOpenBackend) Write(text string, cursor int) error {
+	if err := backend.fakeBackend.Write(text, cursor); err != nil {
+		return err
+	}
+	backend.cancel()
+	return nil
+}
+
+// BRLTTY refuses or half-answers connection attempts while a display is
+// still negotiating (observed live: query failures, then zero geometry,
+// then success). The helper must keep trying in-process so the display is
+// claimed as soon as BRLTTY is ready, without a supervisor respawn cycle.
+func TestRunClientRetriesOpenUntilDisplayReady(t *testing.T) {
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	backend := &flakyOpenBackend{fakeBackend: fakeBackend{geometry: Geometry{20, 1}}, failures: 2, cancel: cancel}
+	input := strings.NewReader("{\"text\":\"Hello\",\"cursor\":-1}\n")
+	var ready bytes.Buffer
+	if err := RunClient(ctx, backend, io.NopCloser(input), &ready); err != nil {
+		t.Fatal(err)
+	}
+	if ready.String() != "ready 20\n" || backend.opens != 3 || backend.closes != 1 || len(backend.writes) != 1 {
+		t.Fatalf("ready=%q backend=%+v", ready.String(), backend)
+	}
+}
+
+// Cancellation while the display has not appeared yet ends the wait
+// cleanly and promptly.
+func TestRunClientOpenWaitHonorsCancellation(t *testing.T) {
+	ctx, cancel := context.WithCancel(context.Background())
+	backend := &flakyOpenBackend{fakeBackend: fakeBackend{geometry: Geometry{20, 1}}, failures: 1 << 30, cancel: cancel}
+	var ready bytes.Buffer
+	done := make(chan error, 1)
+	go func() { done <- RunClient(ctx, backend, io.NopCloser(strings.NewReader("")), &ready) }()
+	time.Sleep(100 * time.Millisecond)
+	cancel()
+	select {
+	case err := <-done:
+		if err != nil {
+			t.Fatalf("cancelled open wait error = %v", err)
+		}
+	case <-time.After(2 * time.Second):
+		t.Fatal("open wait ignored cancellation")
+	}
+	if ready.Len() != 0 {
+		t.Fatalf("ready written without a display: %q", ready.String())
+	}
+}
+
+// A display that never becomes ready surfaces the last open error at the
+// give-up bound instead of waiting silently forever.
+func TestRunClientOpenWaitGivesUpWithLastError(t *testing.T) {
+	delay, giveUp := openRetryDelay, openRetryGiveUp
+	openRetryDelay, openRetryGiveUp = 10*time.Millisecond, 55*time.Millisecond
+	defer func() { openRetryDelay, openRetryGiveUp = delay, giveUp }()
+	backend := &flakyOpenBackend{fakeBackend: fakeBackend{geometry: Geometry{20, 1}}, failures: 1 << 30}
+	err := RunClient(context.Background(), backend, io.NopCloser(strings.NewReader("")), &bytes.Buffer{})
+	if err == nil || !strings.Contains(err.Error(), "display not ready") {
+		t.Fatalf("give-up error = %v", err)
+	}
+	if backend.opens < 2 {
+		t.Fatalf("open attempts = %d, want retries", backend.opens)
 	}
 }
 
@@ -97,7 +178,7 @@ func TestRunClientRoutesDisplayedFrameAfterPanningAndJoinsReader(t *testing.T) {
 	if err := <-done; err != nil {
 		t.Fatal(err)
 	}
-	if output.String() != "ready\n{\"id\":42,\"offset\":5}\n" {
+	if output.String() != "ready 4\n{\"id\":42,\"offset\":5}\n" {
 		t.Fatalf("helper output %q", output.String())
 	}
 	if backend.closes != 1 {

@@ -26,7 +26,7 @@ func (reader *navigationTextReader) ReadDocumentCaret(ctx context.Context, objec
 	if !found || reader.document.Nodes[index].Reference != object {
 		return atspi.DocumentCaretText{}, atspi.ErrStaleObject
 	}
-	if err := reader.tree.ValidateDocumentRange(ctx, reader.document, reader.anchor, index); err != nil {
+	if err := reader.tree.ValidateDocumentCaretRange(ctx, reader.document, reader.anchor, index); err != nil {
 		return atspi.DocumentCaretText{}, err
 	}
 	text, err := reader.DocumentCaretReader.ReadDocumentCaret(ctx, object, offset, unit)
@@ -57,7 +57,7 @@ func (reader *navigationCharacterReader) ReadDocumentCharacters(ctx context.Cont
 	if !found || reader.document.Nodes[index].Reference != object {
 		return atspi.DocumentCaretText{}, atspi.ErrStaleObject
 	}
-	if err := reader.tree.ValidateDocumentRange(ctx, reader.document, reader.anchor, index); err != nil {
+	if err := reader.tree.ValidateDocumentCaretRange(ctx, reader.document, reader.anchor, index); err != nil {
 		return atspi.DocumentCaretText{}, err
 	}
 	return reader.source.ReadDocumentCharacters(ctx, object, offset)

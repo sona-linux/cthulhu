@@ -21,6 +21,30 @@ func (handler *accessibilityEventHandler) handleCaret(event atspi.Event, activit
 	objectReview := handler.objectReview
 	debounce := handler.debounce
 	if event.Type == atspi.CaretEvent {
+		// A reader started while a terminal already has focus may never
+		// receive a focus-gain event for it. Caret movement caused by the
+		// user's own typing on the focused terminal is enough to anchor
+		// flat review; without this, review stays focusless until a
+		// workspace switch replays focus. Restricting this to typing and
+		// delete input keeps a background terminal's own output churn
+		// from claiming review focus.
+		if objectReview != nil && event.Source.Role == "terminal" && event.Source.Focused &&
+			(!state.focusedID.Valid() || state.focusedID == event.Source.ID()) &&
+			(intent == input.TypingIntent || intent == input.DeleteIntent) {
+			objectReview.SyncFocus(event.Source.ID())
+			if !state.focusedID.Valid() {
+				state.owner.follow(event)
+				state.focusedID = event.Source.ID()
+				state.setCurrent(event.Source)
+			}
+		}
+		if event.Source.ReadOnlyCombo.Valid() && event.Source.ReadOnlyCombo == state.focusedID &&
+			state.current.ID() == state.focusedID && state.current.Role == "combo box" {
+			// The combo's name/value event presents this selection, even when
+			// provider requests delay it past the normal caret coalescing time.
+			logger.Debug("skipped read-only combo editor caret", "combo_path", event.Source.ReadOnlyCombo.Path)
+			return true
+		}
 		if event.Source.ID() == state.selectionCaretID {
 			state.selectionCaretID = atspi.ObjectID{}
 			if activity.Sequence == state.selectionCaretSequence && time.Since(state.selectionCaretAt) < 150*time.Millisecond {
@@ -40,7 +64,7 @@ func (handler *accessibilityEventHandler) handleCaret(event atspi.Event, activit
 			return true
 		}
 		if browser != nil && browser.ready && !event.Source.Editable {
-			state.current = event.Source
+			state.setCurrent(event.Source)
 			if objectReview != nil {
 				objectReview.SyncFocus(event.Source.ID())
 				if err := objectReview.SyncDocumentCaret(event.Source.ID(), event.Detail1); err != nil {
@@ -74,7 +98,7 @@ func (handler *accessibilityEventHandler) handleCaret(event atspi.Event, activit
 		// document; focus mode still assembles visual lines across objects.
 		if browser != nil && browser.ready && browser.mode == review.FocusMode &&
 			intent == input.LineIntent && !event.Source.Editable && objectReview != nil {
-			state.current = event.Source
+			state.setCurrent(event.Source)
 			objectReview.SyncFocus(event.Source.ID())
 			if request, err := objectReview.ReadDocumentLine(event.Source.ID(), event.Detail1); err == nil {
 				state.documentLineFocus = event.Source.ID()

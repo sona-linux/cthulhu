@@ -124,6 +124,12 @@ func controlStates(snapshot atspi.Snapshot) []string {
 			states = append(states, "collapsed")
 		}
 	}
+	if snapshot.HasPopup {
+		switch snapshot.Role {
+		case "button", "push button", "toggle button", "link":
+			states = append(states, "has popup")
+		}
+	}
 	if snapshot.Selected && presentsSelectedState(snapshot.Role) {
 		states = append(states, "selected")
 	}

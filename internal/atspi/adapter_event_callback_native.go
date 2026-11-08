@@ -114,6 +114,12 @@ func (adapter *Adapter) captureNativeEventSnapshot(event *C.AtspiEvent, target *
 		captureCaret = role != C.ATSPI_ROLE_DOCUMENT_WEB && role != C.ATSPI_ROLE_DOCUMENT_FRAME && role != C.ATSPI_ROLE_EMBEDDED
 	}
 	snapshot := snapshotFromNativeWithCaret(target, captureCaret, eventType == CaretEvent, false, adapter.captureSound.Load(), adapter.captureTextAttributes.Load())
+	if eventType == CaretEvent {
+		if combo := C.cthulhu_read_only_combo(target); combo != nil {
+			snapshot.ReadOnlyCombo = nativeObjectID(combo)
+			C.g_object_unref(C.gpointer(combo))
+		}
+	}
 	if snapshot.Editable && (eventType == CaretEvent || eventType == TextInsertedEvent ||
 		eventType == TextDeletedEvent || eventType == TextSelectionChangedEvent) {
 		if editor := C.cthulhu_editable_root(target); editor != nil {
@@ -212,7 +218,10 @@ func (adapter *Adapter) captureNativeEventSnapshot(event *C.AtspiEvent, target *
 		}
 	}
 
-	if eventType == CaretEvent && snapshot.Role != "password text" {
+	// A read-only combo child only mirrors the chosen value. Qt 6.9 can stop
+	// answering accessibility requests after its word-at-caret query; no word
+	// feedback is needed for this non-writable selection proxy.
+	if eventType == CaretEvent && snapshot.Role != "password text" && !snapshot.ReadOnlyCombo.Valid() {
 		word := C.cthulhu_capture_caret_unit(target, C.ATSPI_TEXT_GRANULARITY_WORD)
 		snapshot.CaretWord = sanitizeSnapshotField(C.GoString(word))
 		C.g_free(C.gpointer(word))
@@ -309,6 +318,7 @@ func (adapter *Adapter) enrichNativeWindowEvent(event *C.AtspiEvent, target *C.A
 		snapshot.TablePositionKnown = rowIndex >= 0 && columnIndex >= 0
 		snapshot.TableRowText = sanitizeSnapshotField(C.GoString(rowText))
 		snapshot.GUITable = guiTable != 0
+		snapshot.TableRowText = mumbleTableRowText(snapshot)
 		C.g_free(C.gpointer(tableName))
 		C.g_free(C.gpointer(tablePath))
 		C.g_free(C.gpointer(rowText))
@@ -389,6 +399,15 @@ func (adapter *Adapter) enrichNativeWindowEvent(event *C.AtspiEvent, target *C.A
 
 //export cthulhuAtspiEventCallback
 func cthulhuAtspiEventCallback(event *C.AtspiEvent, userData unsafe.Pointer) {
+	dispatch_native_event(event, userData, false, 0)
+}
+
+//export cthulhuAtspiSelectionCallback
+func cthulhuAtspiSelectionCallback(event *C.AtspiEvent, userData unsafe.Pointer, epoch C.uint64_t) {
+	dispatch_native_event(event, userData, true, uint64(epoch))
+}
+
+func dispatch_native_event(event *C.AtspiEvent, userData unsafe.Pointer, deferredSelection bool, selectionEpoch uint64) {
 	if event == nil || userData == nil {
 		return
 	}
@@ -399,6 +418,9 @@ func cthulhuAtspiEventCallback(event *C.AtspiEvent, userData unsafe.Pointer) {
 		return
 	}
 	secureEpoch := adapter.secureEpoch.Load()
+	if deferredSelection && (selectionEpoch != secureEpoch || adapter.secure.Load()) {
+		return
+	}
 	// Retire copied header identities even while locked. Tab lifecycle only
 	// checks roles; it never captures text or presents output.
 	nativeEventType := C.GoString(C.cthulhu_event_type(event))
@@ -411,12 +433,22 @@ func cthulhuAtspiEventCallback(event *C.AtspiEvent, userData unsafe.Pointer) {
 		}
 		return
 	}
-	eventType := canonicalTextChangeEventType(nativeEventType)
+	eventType := canonicalObjectChangeEventType(nativeEventType)
 	originID := nativeObjectID(event.source)
+	adapter.retireEchoFocus(eventType, int(C.cthulhu_event_detail1(event)), originID)
+	// Retired GTK cells can emit hundreds of obsolete focus/selection claims
+	// during a rebuild. Leave lifecycle retirement on its established path,
+	// but avoid all snapshot and foreground queries for known-dead targets.
+	switch eventType {
+	case FocusEvent, FocusedStateEvent, SelectedStateEvent, SelectionChangedEvent, ActiveDescendantEvent:
+		if C.cthulhu_accessible_known_dead(event.source) != 0 ||
+			eventType == ActiveDescendantEvent && C.cthulhu_accessible_known_dead(C.cthulhu_event_active_descendant(event)) != 0 {
+			return
+		}
+	}
 	if eventType == AccessibleNameEvent || eventType == DefunctStateEvent && C.cthulhu_event_detail1(event) != 0 {
 		C.cthulhu_forget_menu_checkability(event.source)
 	}
-	adapter.retireEchoFocus(eventType, int(C.cthulhu_event_detail1(event)), originID)
 	if eventType != DefunctStateEvent || C.cthulhu_event_detail1(event) != 0 {
 		adapter.retireLibreOfficeHeaders(event.source, eventType, originID)
 	}
@@ -429,6 +461,18 @@ func cthulhuAtspiEventCallback(event *C.AtspiEvent, userData unsafe.Pointer) {
 	}
 
 	adapter.applySecureReset()
+	gtkSelection := eventType == SelectionChangedEvent && C.cthulhu_gtk_table(event.source, 0) != 0
+	// Structural events which only invalidate caches do not need a captured
+	// selection between every removed row. A structural event that survives
+	// invalidation below still flushes before its ordinary presentation path.
+	selectionBoundary := eventType != DefunctStateEvent && !strings.HasPrefix(eventType, ChildrenChangedEvent)
+	if !deferredSelection && selectionBoundary {
+		if gtkSelection {
+			C.cthulhu_flush_other_selection(adapter.callbackData, event.source)
+		} else {
+			C.cthulhu_flush_selection(adapter.callbackData)
+		}
+	}
 	adapter.refreshForeground()
 	if isDocumentLifecycleEvent(eventType) || eventType == DefunctStateEvent && C.cthulhu_event_detail1(event) != 0 {
 		adapter.deferredLiveRegions.take(originID)
@@ -440,9 +484,9 @@ func cthulhuAtspiEventCallback(event *C.AtspiEvent, userData unsafe.Pointer) {
 		adapter.forgetWindowDocuments(originID)
 	}
 	invalidated := adapter.applyTreeInvalidation(eventType, event)
-	returnedMenuItem := adapter.returned_menu_item(event, eventType, originID)
-	if returnedMenuItem != nil {
-		defer C.g_object_unref(C.gpointer(returnedMenuItem))
+	returnedTarget := adapter.returned_menu_item(event, eventType, originID)
+	if returnedTarget != nil {
+		defer C.g_object_unref(C.gpointer(returnedTarget))
 		// Keep the original showing event and popup origin in diagnostics.
 		// Only fresh focus on its parent supplies this normalized focus event.
 		eventType, invalidated = FocusEvent, false
@@ -452,12 +496,12 @@ func cthulhuAtspiEventCallback(event *C.AtspiEvent, userData unsafe.Pointer) {
 		return
 	}
 	if eventType == DefunctStateEvent && C.cthulhu_event_detail1(event) != 0 &&
-		adapter.applicationProcesses[originID.BusName] == "pidgin" {
+		(adapter.applicationProcesses[originID.BusName] == "pidgin" || adapter.applicationProcesses[originID.BusName] == "mumble") {
 		// Read-only transcripts need not own native focus. Forward their
 		// retirement before the ordinary dead-object early return, without
 		// querying a destroyed accessible or broadening focus ownership.
 		retired := NewEvent(eventType, Snapshot{BusName: originID.BusName, Path: originID.Path,
-			ApplicationProcess: "pidgin", Defunct: true})
+			ApplicationProcess: adapter.applicationProcesses[originID.BusName], Defunct: true})
 		retired.Detail1 = 1
 		adapter.enqueueSecureEvent(retired, secureEpoch)
 		return
@@ -475,11 +519,17 @@ func cthulhuAtspiEventCallback(event *C.AtspiEvent, userData unsafe.Pointer) {
 	// notification script needs their semantics before that early return,
 	// including when the provider is outside foreground ownership.
 	webNotification := adapter.webNotification(event)
-	if message := adapter.pidginMessage(event); message != nil {
+	message := adapter.pidginMessage(event)
+	if message == nil {
+		message = adapter.mumbleMessage(event)
+	}
+	if message != nil {
 		// A transcript insertion is a passive announcement. Keep it out of
 		// native focus capture, selected-descendant resolution and review.
+		roleName := C.atspi_accessible_get_role_name(event.source, nil)
 		chatEvent := NewEvent(TextInsertedEvent, Snapshot{BusName: message.Provider,
-			Path: message.Conversation, Role: "text", ApplicationProcess: "pidgin"})
+			Path: message.Conversation, Role: C.GoString(roleName), ApplicationProcess: adapter.applicationProcesses[originID.BusName]})
+		C.g_free(C.gpointer(roleName))
 		chatEvent.ChatMessage = message
 		chatEvent.Window = NewObjectID(message.Provider, message.Window)
 		chatEvent.Foreground = adapter.Foreground()
@@ -496,12 +546,27 @@ func cthulhuAtspiEventCallback(event *C.AtspiEvent, userData unsafe.Pointer) {
 		adapter.backgroundEventsFiltered.Add(1)
 		return
 	}
+	// Seed an unknown toolkit identity only after foreground filtering, so a
+	// background provider never delays this path with a toolkit lookup.
+	if !deferredSelection && eventType == SelectionChangedEvent &&
+		(gtkSelection || C.cthulhu_gtk_table(event.source, 1) != 0) {
+		C.cthulhu_defer_selection(adapter.callbackData, event, C.uint64_t(secureEpoch))
+		return
+	}
+	if tab := addedSelectedBrowserTab(event, eventType); tab != nil {
+		defer C.g_object_unref(C.gpointer(tab))
+		returnedTarget = tab
+		eventType, invalidated = SelectionChangedEvent, false
+	}
 	var live nativeLiveProperties
 	if eventType == TextInsertedEvent || eventType == ChildrenAddedEvent || eventType == BusyStateEvent {
 		live = capture_live_properties(event.source)
 	}
 	if invalidated && webNotification == nil && eventType == ChildrenAddedEvent && (live.politeness == "" || live.politeness == "off") {
 		return
+	}
+	if !deferredSelection && !selectionBoundary {
+		C.cthulhu_flush_selection(adapter.callbackData)
 	}
 	deferLive, completeLive := adapter.prepare_live_region(event, eventType, originID, live)
 	if deferLive {
@@ -514,8 +579,15 @@ func cthulhuAtspiEventCallback(event *C.AtspiEvent, userData unsafe.Pointer) {
 		return
 	}
 	snapshotStarted := time.Now()
-	target, ownedTarget := adapter.resolveNativeEventTarget(event, eventType, returnedMenuItem)
+	target, ownedTarget := adapter.resolveNativeEventTarget(event, eventType, returnedTarget)
 	if target == nil {
+		return
+	}
+	if (eventType == FocusEvent || eventType == FocusedStateEvent || eventType == SelectedStateEvent ||
+		eventType == ActiveDescendantEvent || eventType == SelectionChangedEvent) && C.cthulhu_accessible_known_dead(target) != 0 {
+		if ownedTarget {
+			C.g_object_unref(C.gpointer(target))
+		}
 		return
 	}
 	refreshNativeEventTarget(event, target, eventType)
@@ -559,7 +631,7 @@ func cthulhuAtspiEventCallback(event *C.AtspiEvent, userData unsafe.Pointer) {
 		focusEvent.Window = originID
 	}
 	if !focusEvent.ForegroundMismatch && !snapshot.Defunct && snapshot.Role != "invalid" {
-		if shouldRetainNativeFocus(eventType, focusEvent.Detail1, chromeFocus) &&
+		if shouldRetainNativeFocus(eventType, focusEvent.Detail1, chromeFocus) && !snapshot.ReadOnlyCombo.Valid() &&
 			!(eventType == SelectionChangedEvent && focusEvent.Source.LibreOffice != nil && focusEvent.Source.LibreOffice.InSpreadsheet) {
 			adapter.rememberNativeFocus(target, snapshot.ID())
 		}

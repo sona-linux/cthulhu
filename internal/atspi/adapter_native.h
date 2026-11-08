@@ -53,6 +53,7 @@ typedef struct {
     gchar *valueText;
     gchar *xmlRoles;
     gchar *htmlTag;
+    gchar *display;
     gchar *elementID;
     gboolean supportsClick;
     gboolean liveRegion;
@@ -85,11 +86,15 @@ typedef struct {
     uintptr_t callback;
     GMutex mutex;
     GList *captures;
+    AtspiEvent *pendingSelection;
+    guint selectionIdle;
+    uint64_t selectionEpoch;
 } cthulhu_callback_data;
 
 gchar *cthulhu_table_context(AtspiAccessible *source, gint *rows, gint *columns,
                                     gchar **tableName, gchar **tablePath,
                                     gint *rowIndex, gint *columnIndex, gboolean *guiTable);
+gint cthulhu_document_action_priority(AtspiAccessible *source, const gchar *name, gboolean anchor);
 cthulhu_snapshot cthulhu_capture_snapshot(AtspiAccessible *source, gboolean captureText,
                                                   gboolean captureCaretCharacter,
                                                   gboolean captureDocumentMetadata,
@@ -140,8 +145,15 @@ const gchar *cthulhu_accessible_path(AtspiAccessible *source);
 const gchar *cthulhu_accessible_bus_name(AtspiAccessible *source);
 AtspiAccessible *cthulhu_window_ancestor(AtspiAccessible *source);
 gboolean cthulhu_may_be_background_notification(AtspiAccessible *source);
+gboolean cthulhu_accessible_known_dead(AtspiAccessible *source);
+gboolean cthulhu_gtk_table(AtspiAccessible *source, gboolean queryToolkit);
+void cthulhu_defer_selection(cthulhu_callback_data *data, AtspiEvent *event, uint64_t epoch);
+void cthulhu_flush_selection(cthulhu_callback_data *data);
+void cthulhu_flush_other_selection(cthulhu_callback_data *data, AtspiAccessible *source);
+void cthulhu_clear_selection(cthulhu_callback_data *data);
 AtspiAccessible *cthulhu_document_ancestor(AtspiAccessible *source);
 AtspiAccessible *cthulhu_editable_root(AtspiAccessible *source);
+AtspiAccessible *cthulhu_read_only_combo(AtspiAccessible *source);
 AtspiEventListenerCB cthulhu_event_callback_pointer(void);
 gboolean cthulhu_request_event_loop_quit(void);
 gboolean cthulhu_request_tree_capture(gpointer userData);

@@ -47,6 +47,7 @@ type Client struct {
 	mutex         sync.Mutex
 	cancelMutex   sync.Mutex
 	settingsMutex sync.Mutex
+	notification  func(reply) // Speaking mutex owns the active completion handler.
 }
 
 type Settings struct {
@@ -273,6 +274,19 @@ func (client *Client) Speak(ctx context.Context, text string) (result error) {
 	return client.speak(ctx, text)
 }
 
+// SetBackgroundPriority makes this isolated client yield to ordinary MESSAGE
+// output. Call before speaking; relay priorities must never select SSIP priority.
+// TEXT waits behind MESSAGE and is cancelled when new MESSAGE output arrives.
+// Protocol: https://github.com/brailcom/speechd/blob/master/doc/ssip.texi
+func (client *Client) SetBackgroundPriority(ctx context.Context) error {
+	client.mutex.Lock()
+	defer client.mutex.Unlock()
+	if client.conn == nil {
+		return errors.New("speech client is not connected")
+	}
+	return client.sendCommand(ctx, []string{"SET", "SELF", "PRIORITY", "TEXT"})
+}
+
 // SpeakCharacter gives the synthesizer a single character as a character,
 // preserving repeated adjacent letters during caret and flat review. Spoken
 // names such as "space" still use normal speech.
@@ -293,6 +307,12 @@ func (client *Client) speak(ctx context.Context, text string) (result error) {
 	if err != nil {
 		return err
 	}
+	return client.speak_block(ctx, text)
+}
+
+// text is validated by the caller. Dot escaping applies to every data line,
+// including lines containing what would otherwise be the SSIP terminator.
+func (client *Client) speak_block(ctx context.Context, text string) (result error) {
 
 	if client.conn == nil {
 		return errors.New("speech client is not connected")
@@ -315,6 +335,7 @@ func (client *Client) speak(ctx context.Context, text string) (result error) {
 	if strings.HasPrefix(text, ".") {
 		text = "." + text
 	}
+	text = strings.ReplaceAll(text, "\r\n.", "\r\n..")
 	request := "SPEAK\r\n" + text + "\r\n.\r\n"
 	if _, err := client.conn.Write([]byte(request)); err != nil {
 		return fmt.Errorf("send speech block: %w", err)
@@ -405,6 +426,9 @@ func (client *Client) readReply() (reply, error) {
 		response, err := readReply(client.reader)
 		if err != nil || response.code < 700 || response.code >= 800 {
 			return response, err
+		}
+		if client.notification != nil {
+			client.notification(response)
 		}
 	}
 }

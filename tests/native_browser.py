@@ -12,6 +12,10 @@ from native_test_session import run_private_session
 
 
 BROWSER_PROOFS = {
+    "find": ("./internal/app", "^TestNativeBrowserFind$", 35, 40, "browser-find.html"),
+    "disclosure": ("./internal/app", "^TestNativeBrowserDisclosureFocus$", 35, 40, "browser-actions.html"),
+    "actions": ("./internal/app", "^TestNativeBrowserActionOwnership$", 35, 40, "browser-actions.html"),
+    "link-sounds": ("./internal/app", "^TestNativeBrowserCaretLinkSounds$", 40, 45, "browser-link-sounds.html"),
     "article": ("./internal/atspi", "^TestNativeBrowserArticleContext$", 30, 35, "browser-article.html"),
     "emoji": ("./internal/app", "^TestNativeBrowserEmoji$", 35, 40, "browser-emoji.html"),
     "structural-focus": ("./internal/app", "^TestNativeBrowserStructuralFocus$", 45, 50),
@@ -37,6 +41,7 @@ BROWSER_PROOFS = {
     "lines": ("./internal/atspi", "^TestNativeBrowserLogicalLines$", 25, 30, "browser-lines.html"),
     "tables": ("./internal/app", "^TestNativeBrowserTables$", 35, 40),
     "dynamic": ("./internal/app", "^TestNativeBrowserDynamicNavigation$", 40, 45),
+    "ticking": ("./internal/app", "^TestNativeBrowserTickingNavigation$", 40, 45),
     "browser": ("./internal/atspi", "^TestNativeBrowser$", 45, 50),
     "live": ("./internal/atspi", "^TestNativeBrowserLiveRegion$", 30, 35),
     "document": ("./internal/app", "^TestNativeBrowserDocumentCommands$", 45, 50),
@@ -58,17 +63,92 @@ def selected_proofs():
     return selected
 
 
+def stop_atspi_bus(processes):
+    for process in reversed(processes):
+        process.terminate()
+        try:
+            process.wait(timeout=5)
+        except subprocess.TimeoutExpired:
+            process.kill()
+            process.wait(timeout=5)
+
+
+def wait_for_bus_name(process, busArgs, name):
+    deadline = time.monotonic() + 10
+    while time.monotonic() < deadline:
+        if process.poll() is not None:
+            raise RuntimeError(name + " daemon exited before the probe")
+        # Query the bus itself: contacting the service can activate another
+        # daemon (or a user-manager unit) before our child owns its name.
+        result = subprocess.run(
+            ["gdbus", "call", *busArgs, "--dest", "org.freedesktop.DBus",
+             "--object-path", "/org/freedesktop/DBus", "--method",
+             "org.freedesktop.DBus.NameHasOwner", name],
+            capture_output=True, text=True, timeout=2)
+        if result.returncode == 0 and result.stdout.strip() == "(true,)":
+            return
+        time.sleep(0.1)
+    raise RuntimeError(name + " did not become ready")
+
+
+def start_atspi_bus():
+    # D-Bus activation of org.a11y.Bus and of the AT-SPI registry may
+    # delegate to systemd user units, which cannot work in this private
+    # session (disposable runtime dir, no user manager tied to the private
+    # bus) and must not be required by the test suite on non-systemd systems
+    # either. Launch both daemons directly; later activation requests then
+    # find the names already owned.
+    def locate(name, candidates):
+        found = shutil.which(name)
+        if found:
+            return found
+        for candidate in candidates:
+            if os.access(candidate, os.X_OK):
+                return candidate
+        raise RuntimeError(name + " not found")
+
+    launcher = locate("at-spi-bus-launcher",
+                      ("/usr/lib/at-spi-bus-launcher", "/usr/libexec/at-spi-bus-launcher"))
+    registry = locate("at-spi2-registryd",
+                      ("/usr/lib/at-spi2-registryd", "/usr/libexec/at-spi2-registryd"))
+    processes = []
+    try:
+        process = subprocess.Popen([launcher, "--launch-immediately"],
+                                   stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        processes.append(process)
+        wait_for_bus_name(process, ["--session"], "org.a11y.Bus")
+        result = subprocess.run(
+            ["gdbus", "call", "--session", "--dest", "org.a11y.Bus",
+             "--object-path", "/org/a11y/bus", "--method", "org.a11y.Bus.GetAddress"],
+            capture_output=True, text=True, timeout=2, check=True)
+        address = result.stdout.split("'", 2)[1]
+        registryEnv = os.environ.copy()
+        registryEnv["AT_SPI_BUS_ADDRESS"] = address
+        registryd = subprocess.Popen([registry], env=registryEnv,
+                                     stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        processes.append(registryd)
+        wait_for_bus_name(registryd, ["--address", address], "org.a11y.atspi.Registry")
+        return processes
+    except BaseException:
+        stop_atspi_bus(processes)
+        raise
+
+
 def run_inside():
     browser = os.environ.get("CTHULHU_BROWSER") or shutil.which("brave")
     if not browser:
         raise RuntimeError("Set CTHULHU_BROWSER to a Chromium-family executable")
     selected = selected_proofs()
-    for name, proof in BROWSER_PROOFS.items():
-        if name in selected:
-            print(f"Running browser proof: {name}", flush=True)
-            # F7 toggles a profile-wide setting. Each proof must start from
-            # the same browser state whether run alone or after editing.
-            run_browser_proof(browser, proof)
+    atspi = start_atspi_bus()
+    try:
+        for name, proof in BROWSER_PROOFS.items():
+            if name in selected:
+                print(f"Running browser proof: {name}", flush=True)
+                # F7 toggles a profile-wide setting. Each proof must start from
+                # the same browser state whether run alone or after editing.
+                run_browser_proof(browser, proof)
+    finally:
+        stop_atspi_bus(atspi)
 
 
 def run_browser_proof(browser, proof):

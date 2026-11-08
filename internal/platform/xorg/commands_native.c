@@ -312,7 +312,7 @@ int cthulhu_focus_metadata_unchecked(Display *display, SteamFocusSample *steam) 
         steam->window = window;
     }
     if (window == None || window == root) {
-        return 0;
+        return cthulhu_i3_no_client_focus(display) ? 2 : 0;
     }
 
     Atom classAtom = XInternAtom(display, "WM_CLASS", False);
@@ -588,6 +588,11 @@ int next_command_key(CommandDevice *device, CommandKey *key) {
         key->timestamp=((XkbEvent *)&event)->indicators.time;
         return 2;
     }
+    if (device->localKeyboard) {
+        int local = next_local_key(device, &event);
+        if (local < 0) return 3;
+        if (!local) return 0;
+    }
     if (event.type!=KeyPress && event.type!=KeyRelease) return 0;
     // Events captured before suspension can still be queued in Xlib after
     // the grabs are released. Discard that old reader input; it must neither
@@ -629,6 +634,17 @@ int next_command_key(CommandDevice *device, CommandKey *key) {
     }
     key->pressed=(event.type==KeyPress); key->code=event.xkey.keycode;
     key->symbol=XLookupKeysym(&event.xkey,0);
+    key->remoteSymbol=key->symbol;
+    // Remote keypad identities must follow Num Lock. Keep ordinary command
+    // matching at level zero, and forward Shift separately like other keys.
+    // Retain this identity in the capture owner until the physical release.
+    if (IsKeypadKey(key->symbol)) {
+        unsigned int consumed;
+        KeySym translated;
+        if (XkbLookupKeySym(device->display,event.xkey.keycode,
+                event.xkey.state & device->numlockMask,&consumed,&translated))
+            key->remoteSymbol=translated;
+    }
     key->modifiers=event.xkey.state & ~device->ignoredModifierMask;
     key->text[0]=0; key->textSymbol=0;
     if (device->internalUI && event.type==KeyPress) {
@@ -654,6 +670,7 @@ int next_command_key(CommandDevice *device, CommandKey *key) {
     return 1;
 }
 void release_command_keyboard(CommandDevice *device) {
+    release_local_keyboard(device);
     XUngrabKeyboard(device->display,CurrentTime); XFlush(device->display); device->active=0;
 }
 int replay_command_keys(CommandDevice *device, CommandKey *keys, int count) {
@@ -668,7 +685,7 @@ int replay_command_keys(CommandDevice *device, CommandKey *keys, int count) {
     for (int i=0;i<count;i++) {
         // Replaying an unbound chord must not restore Caps Lock's lock action
         // while that key is configured as the reader modifier.
-        if (device->capsCode && keys[i].code==device->capsCode) continue;
+        if (!device->bypass && device->capsCode && keys[i].code==device->capsCode) continue;
         if (!XTestFakeKeyEvent(device->display,keys[i].code,keys[i].pressed,CurrentTime)) injected=0;
     }
     if (device->commands) grab_command_keys(device);
@@ -677,6 +694,11 @@ int replay_command_keys(CommandDevice *device, CommandKey *keys, int count) {
     int error=grab_error;
     error_display=NULL;
     pthread_mutex_unlock(&error_mutex);
+    if (device->bypass && device->capsCode) {
+        XkbStateRec state;
+        if (XkbGetState(device->display,XkbUseCoreKbd,&state)!=Success) return -7;
+        device->capsLocked=(state.locked_mods & LockMask)!=0;
+    }
     if (!injected) return -1;
     return error;
 }
@@ -687,6 +709,17 @@ void close_commands(CommandDevice *device) {
     if (device->active) release_command_keyboard(device);
     XUngrabKey(device->display,AnyKey,AnyModifier,device->root);
     XSync(device->display,False); XCloseDisplay(device->display); free(device->bindings); free(device);
+}
+
+// Remote capture needs only the exclusive grab: no text translation or
+// compose state, because keys leave the reader as logical transitions.
+int acquire_remote_keyboard(CommandDevice *device) {
+    if (!device->active) {
+        int status=XGrabKeyboard(device->display,device->root,False,GrabModeAsync,GrabModeAsync,CurrentTime);
+        if (status!=GrabSuccess) return status;
+        device->active=1;
+    }
+    return 0;
 }
 
 int acquire_internal_keyboard(CommandDevice *device) {

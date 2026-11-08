@@ -219,8 +219,8 @@ func (session *Session) run() {
 			apis = append(apis, "reader-settings")
 		}
 		initialized, err = session.request_locked(session.ctx, "initialize", Initialization{
-			Protocol: Version{Major: 1, Minor: 0}, Session: session.identity,
-			APIs: apis, Capabilities: apis,
+			Protocol: session.spec.protocol(), Session: session.identity,
+			APIs: session.spec.apis(apis), Capabilities: session.spec.capabilities(apis),
 		}, session.manager.limits.StartupTimeout)
 	} else {
 		err = ErrUnavailable
@@ -237,7 +237,7 @@ func (session *Session) run() {
 			return
 		}
 		var registration Registration
-		if decode_strict(result.Value, &registration) != nil || validate_registration(registration, session.identity) != nil {
+		if decode_strict(result.Value, &registration) != nil || validate_registration_version(registration, session.identity, session.spec.protocol()) != nil {
 			session.fail(ErrProtocol)
 			return
 		}
@@ -303,10 +303,20 @@ func (session *Session) write_requests(writer io.Writer) {
 				eligible := call != nil && call.ctx.Err() == nil
 				session.mutex.Unlock()
 				if !eligible {
+					session.mutex.Lock()
+					session.queuedBytes -= len(item.frame)
+					session.mutex.Unlock()
 					continue
 				}
 			}
-			if _, err := writer.Write(item.frame); err != nil {
+			n, err := writer.Write(item.frame)
+			if err == nil && n != len(item.frame) {
+				err = io.ErrShortWrite
+			}
+			session.mutex.Lock()
+			session.queuedBytes -= len(item.frame)
+			session.mutex.Unlock()
+			if err != nil {
 				session.fail(ErrExited)
 				return
 			}
@@ -324,6 +334,18 @@ func (session *Session) read_replies(reader io.Reader) {
 			}
 			session.fail(err)
 			return
+		}
+		var fields map[string]json.RawMessage
+		if validate_json(frame) != nil || json.Unmarshal(frame, &fields) != nil {
+			session.fail(ErrProtocol)
+			return
+		}
+		if _, request := fields["method"]; request {
+			if err := session.accept_child_request(frame); err != nil {
+				session.fail(err)
+				return
+			}
+			continue
 		}
 		reply, err := decode_response(frame)
 		if err != nil {

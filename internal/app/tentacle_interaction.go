@@ -32,10 +32,33 @@ func (runtime *tentacleRuntime) interact(ctx context.Context, command tentacleCo
 		return
 	}
 	defer func() { <-runtime.interactionSlots }()
-	ctx, cancel := context.WithCancel(ctx)
+	commandContext := ctx
+	parent := ctx
+	if len(command.session.RemoteGrants()) != 0 && runtime.remotePolicy != nil {
+		parent = runtime.remotePolicy.Context()
+	}
+	ctx, cancel := context.WithCancel(parent)
 	defer cancel()
+	stopCommand := context.AfterFunc(commandContext, cancel)
+	defer stopCommand()
 	stop := context.AfterFunc(command.session.OutputContext(), cancel)
 	defer stop()
+	// Policy cancellation can interrupt setup before approval exists.
+	// Tell the original continuation to stop its
+	// inspection/setup workers before releasing the interaction slot. Never pass
+	// cancelled form values or reuse the cancelled interaction context.
+	cleanupNext := ""
+	var approvedEpoch uint64
+	defer func() {
+		if approvedEpoch != 0 {
+			command.session.RevokeRemoteEpoch(approvedEpoch)
+		}
+		if len(command.session.RemoteGrants()) != 0 && cleanupNext != "" && command.session.OutputContext().Err() == nil {
+			cleanupCtx, stopCleanup := context.WithTimeout(context.Background(), 2*time.Second)
+			defer stopCleanup()
+			runtime.callInteraction(cleanupCtx, command, cleanupNext, tentaclewire.Submission{Cancelled: true})
+		}
+	}()
 	var temporaryFiles []string
 	defer func() {
 		for _, path := range temporaryFiles {
@@ -52,6 +75,40 @@ func (runtime *tentacleRuntime) interact(ctx context.Context, command tentacleCo
 		}
 		if runtime.output.gate.Locked() || runtime.output.gate.Suspended() {
 			return
+		}
+		if value.RemoteBackground != nil {
+			lease := *value.RemoteBackground
+			lifetime, leaseErr := command.session.RemoteLeaseContext(lease)
+			if leaseErr != nil || ctx.Err() != nil || lifetime.Err() != nil || approvedEpoch != 0 && approvedEpoch != lease.Epoch {
+				runtime.report("Remote connection ended. Start a fresh access review.")
+				return
+			}
+			// The reader lease already belongs to the policy/session owner.
+			// Returning to the desktop releases form and interaction capture,
+			// without extending consent or running the cancellation continuation.
+			approvedEpoch, cleanupNext = 0, ""
+			runtime.output.Present(runtime.output.Capture(command.session.OutputContext()), value.Presentation, "tentacle/"+command.id)
+			return
+		}
+		cleanupNext = value.Next
+		if value.Remote != nil {
+			action, approvalErr := runtime.authorize_remote_request(ctx, command.session, *value.Remote)
+			submission := tentaclewire.Submission{}
+			if approvalErr != nil {
+				submission.Cancelled = true
+				submission.Error = "Remote access was not approved."
+			} else {
+				approvedEpoch = action.Epoch
+				submission.Remote = &action
+			}
+			raw, err = runtime.callInteraction(ctx, command, value.Next, submission)
+			if err == nil && submission.Cancelled {
+				cleanupNext = ""
+			}
+			if err != nil || approvalErr != nil {
+				return
+			}
+			continue
 		}
 		if value.Clipboard != nil {
 			copyCtx, stopCopy := context.WithTimeout(ctx, time.Second)
@@ -91,14 +148,16 @@ func (runtime *tentacleRuntime) interact(ctx context.Context, command tentacleCo
 		if value.Form != nil {
 			if runtime.forms == nil {
 				runtime.callInteraction(ctx, command, value.Next, tentaclewire.Submission{Cancelled: true})
+				cleanupNext = ""
 				runtime.report("Internal UI unavailable.")
 				return
 			}
 			formCtx, closeForm := context.WithCancel(ctx)
-			replies, openErr := runtime.forms.Open(formCtx, *value.Form)
+			replies, openErr := runtime.open_tentacle_form(formCtx, command, *value.Form)
 			if openErr != nil {
 				closeForm()
 				runtime.callInteraction(ctx, command, value.Next, tentaclewire.Submission{Cancelled: true})
+				cleanupNext = ""
 				runtime.report("Internal UI unavailable.")
 				return
 			}
@@ -118,6 +177,9 @@ func (runtime *tentacleRuntime) interact(ctx context.Context, command tentacleCo
 				continue
 			}
 			submission = tentaclewire.Submission{Activated: reply.Activated, Values: reply.Values, Cancelled: reply.Cancelled || reply.Err != nil}
+			if submission.Cancelled {
+				submission.Activated, submission.Values = "", nil
+			}
 		} else {
 			itemCtx, stopItem := context.WithTimeout(ctx, time.Second)
 			var item tentaclewire.Item
@@ -148,9 +210,27 @@ func (runtime *tentacleRuntime) interact(ctx context.Context, command tentacleCo
 			return
 		}
 		if submission.Cancelled {
+			cleanupNext = ""
+			// A status form may close while retaining its already-open lease.
+			// Validate that terminal result in the ordinary ownership path above.
+			terminal, decodeErr := tentaclewire.DecodeInteraction(raw)
+			if decodeErr == nil && terminal.RemoteBackground != nil {
+				continue
+			}
 			return
 		}
 	}
+}
+
+func (runtime *tentacleRuntime) open_tentacle_form(ctx context.Context, command tentacleCommand, form interaction.Form) (<-chan internalUIResult, error) {
+	if len(command.session.RemoteGrants()) != 0 {
+		local, ok := runtime.forms.(localTentacleForms)
+		if !ok {
+			return nil, errors.New("local approval input unavailable")
+		}
+		return local.OpenLocal(ctx, form)
+	}
+	return runtime.forms.Open(ctx, form)
 }
 
 func (runtime *tentacleRuntime) validContinuation(command tentacleCommand, id string) bool {
@@ -195,11 +275,11 @@ func (runtime *tentacleRuntime) waitTentacleForm(ctx context.Context, command te
 				return internalUIResult{Cancelled: true}, nil
 			}
 			status, err := tentaclewire.DecodeInteraction(raw)
-			if err != nil || status.Form != nil || status.Source != "" || status.Next != "" || status.Reader != nil {
+			if err != nil || status.Source != "" || status.Reader != nil || status.Form == nil && status.Remote == nil && !status.Done && status.Next != "" {
 				command.session.Disable()
 				return internalUIResult{Cancelled: true}, nil
 			}
-			if status.Done {
+			if status.Done || status.Form != nil || status.Remote != nil {
 				return internalUIResult{}, raw
 			}
 			if status.Clipboard != nil {

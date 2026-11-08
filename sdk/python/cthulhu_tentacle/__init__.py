@@ -1,6 +1,30 @@
 # Copyright (c) 2026 Storm Dragon
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Experimental command/presentation SDK. stdout is reserved for the protocol."""
+"""Experimental command/presentation SDK. stdout is reserved for the protocol.
+
+Interaction form dictionaries may set secret=True on entries (kind=2). The host
+masks editing output and disallows copy/cut; successful submissions still carry
+plaintext values to the continuation. Never log or present those values. Secret
+entries cannot be used in persistent preference pages; older hosts reject them.
+
+Protocol 1.1 interactive commands can request a reader-owned consent dialog with
+{"remote": {"role": "controller", "grants": ["remote-present"]}, "next": "approved"}.
+The request may include "optional_grants" for installed, role-valid services
+to offer in the same unchecked reader approval form. Missing optional grants
+are omitted; missing required grants fail. No access is approved implicitly.
+The continuation receives "remote" metadata after explicit local approval, or
+"cancelled": True on denial. Match approval to the actual SessionClient event;
+neither a request dictionary nor submitted metadata is itself consent. This
+interaction addition requires the matching updated reader.
+
+After remote.open, an explicit return-to-desktop action can finish with
+{"remote_background": {"lease": lease["lease"], "epoch": lease["epoch"]},
+ "done": True}. The host checks an already-open lease belonging to this process;
+this neither grants consent nor renews it. Keep heartbeating and provide an
+explicit status/disconnect command. Other interaction effects cannot accompany
+this terminal result, except ordinary speech/Braille presentation. Cancellation
+and normal form closure still end setup. Older hosts reject this addition.
+"""
 
 import json
 import sys
@@ -80,7 +104,7 @@ def _fields(value, required, optional=()):
         raise ProtocolError("Invalid fields")
 
 
-def serve(commands, inputStream=None, outputStream=None, extensions=None):
+def serve(commands, inputStream=None, outputStream=None, extensions=None, session_client=None):
     """Run in a dedicated child, then exit. Handlers receive (cancelled, arguments).
 
     cancelled is a threading.Event shared by the session. Up to eight handlers
@@ -94,6 +118,9 @@ def serve(commands, inputStream=None, outputStream=None, extensions=None):
     writeLock = threading.Lock()
     workers = []
     slots = threading.BoundedSemaphore(8)
+    client_started = False
+    if session_client is not None:
+        from .session import valid_negotiation
 
     def write_reply(requestId, value=None, failed=False, release=None):
         reply = {"jsonrpc": "2.0", "id": requestId}
@@ -108,6 +135,11 @@ def serve(commands, inputStream=None, outputStream=None, extensions=None):
         except (ValueError, TypeError, UnicodeError, RecursionError, ProtocolError):
             frame = _encode({"jsonrpc": "2.0", "id": requestId, "error": {
                 "code": -32603, "message": "Invalid or oversized result"}})
+        if session_client is not None:
+            if release is not None:
+                release()
+            session_client._enqueue(frame + b"\n")
+            return
         with writeLock:
             # Bound eight handlers/waiting replies plus one serialized writer.
             if release is not None:
@@ -133,12 +165,17 @@ def serve(commands, inputStream=None, outputStream=None, extensions=None):
             failed = False
         try:
             write_reply(requestId, value, failed, release_slot)
-        except (OSError, ValueError):
+        except (OSError, ValueError, ProtocolError, SessionError):
             cancelled.set()
+            if session_client is not None:
+                session_client._abort()
         finally:
             release_slot()
 
     try:
+        if session_client is not None:
+            session_client._start(cancelled, inputStream, outputStream)
+            client_started = True
         commands = list(commands)
         handlers = {command.id: command.handle for command in commands}
         if (not 1 <= len(commands) <= 32 or len(handlers) != len(commands)
@@ -151,7 +188,7 @@ def serve(commands, inputStream=None, outputStream=None, extensions=None):
             raise ProtocolError("Invalid command capabilities")
         session, active, sequence = None, False, 0
         while not cancelled.is_set():
-            frame = inputStream.readline(MAX_FRAME + 2)
+            frame = session_client._readline() if session_client is not None else inputStream.readline(MAX_FRAME + 2)
             if not frame:
                 return
             if not frame.endswith(b"\n") or len(frame) > MAX_FRAME + 1:
@@ -162,6 +199,9 @@ def serve(commands, inputStream=None, outputStream=None, extensions=None):
                 _depth(message)
             except (ValueError, UnicodeError, RecursionError) as error:
                 raise ProtocolError("Invalid JSON") from error
+            if session_client is not None and isinstance(message, dict) and "method" not in message:
+                session_client._reply(message)
+                continue
             _fields(message, ("jsonrpc", "method"), ("id", "params"))
             if message["jsonrpc"] != "2.0":
                 raise ProtocolError("Invalid JSON-RPC version")
@@ -179,19 +219,23 @@ def serve(commands, inputStream=None, outputStream=None, extensions=None):
             if method == "initialize":
                 _fields(params, ("protocol", "session", "apis", "capabilities"))
                 version = params["protocol"]
-                if (session is not None or not requestId or version != {"major": 1, "minor": 0}
+                expected_minor = 1 if session_client is not None else 0
+                apis, capabilities = params["apis"], params["capabilities"]
+                valid_apis = (valid_negotiation(apis, capabilities) if session_client is not None else
+                              apis in (["commands"], ["commands", "presentation"],
+                                       ["commands", "presentation", "interaction"],
+                                       ["commands", "presentation", "interaction", "reader-settings"])
+                              and capabilities == apis)
+                if (session is not None or not requestId or version != {"major": 1, "minor": expected_minor}
                         or any(type(value) is not int for value in version.values())
                         or not isinstance(params["session"], str) or not params["session"]
                         or len(params["session"].encode("utf-8")) > 128
-                        or params["apis"] not in (["commands"], ["commands", "presentation"],
-                            ["commands", "presentation", "interaction"],
-                            ["commands", "presentation", "interaction", "reader-settings"])
-                        or params["capabilities"] != params["apis"]
+                        or not valid_apis
                         or (any(command.presentation for command in commands)
-                            and len(params["apis"]) < 2)
-                        or (any(command.interaction for command in commands) and len(params["apis"]) < 3)
+                            and "presentation" not in apis)
+                        or (any(command.interaction for command in commands) and "interaction" not in apis)
                         or ((extensions is not None or any(command.reader for command in commands))
-                            and len(params["apis"]) != 4)):
+                            and "reader-settings" not in apis)):
                     raise ProtocolError("Invalid initialization")
                 session = params["session"]
                 registration = {"protocol": version, "session": session,
@@ -204,6 +248,13 @@ def serve(commands, inputStream=None, outputStream=None, extensions=None):
                 if session is None or active or requestId or params["session"] != session:
                     raise ProtocolError("Invalid activation")
                 active = True
+                if session_client is not None:
+                    with session_client._lock:
+                        session_client._active = True
+            elif method == "session.event":
+                if not active or requestId or session_client is None:
+                    raise ProtocolError("Unnegotiated event")
+                session_client._event(params)
             elif method == "command.invoke":
                 _fields(params, ("command", "arguments"))
                 if (not active or not requestId or not isinstance(params["command"], str)
@@ -226,9 +277,16 @@ def serve(commands, inputStream=None, outputStream=None, extensions=None):
                 raise ProtocolError("Unknown method")
     finally:
         cancelled.set()
+        if client_started:
+            session_client._finish()
         # Join before closing buffered stdout: a blocked writer must remain
         # subject to the host deadline rather than race a Python buffer close.
         for worker in workers:
             worker.join()
+        if client_started:
+            session_client._close()
         inputStream.close()
         outputStream.close()
+
+# Imported after helpers to keep the protocol 1.0 API compatible.
+from .session import SessionClient, SessionError

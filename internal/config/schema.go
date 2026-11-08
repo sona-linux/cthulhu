@@ -91,6 +91,12 @@ type writableTextAttributes struct {
 
 type writableReading struct {
 	AutomaticallyReadClipboardChanges *bool   `toml:"automatically-read-clipboard-changes,omitempty"`
+	I3Modes                           *bool   `toml:"i3-modes,omitempty"`
+	I3Workspaces                      *bool   `toml:"i3-workspaces,omitempty"`
+	I3WindowStates                    *bool   `toml:"i3-window-states,omitempty"`
+	I3Urgency                         *bool   `toml:"i3-urgency,omitempty"`
+	I3Marks                           *bool   `toml:"i3-marks,omitempty"`
+	I3WorkspaceMoves                  *bool   `toml:"i3-workspace-moves,omitempty"`
 	AutomaticallyReadTitleChanges     *bool   `toml:"automatically-read-title-changes,omitempty"`
 	PhoneticCharacterHints            *bool   `toml:"phonetic-character-hints,omitempty"`
 	EnablePauseBreaks                 *bool   `toml:"enable-pause-breaks,omitempty"`

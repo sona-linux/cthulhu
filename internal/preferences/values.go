@@ -12,7 +12,7 @@ import (
 )
 
 func FromSettings(settings config.Settings) Values {
-	return Values{StructuralNavigationTriggersFocusMode: settings.StructuralNavigationTriggersFocusMode, OCR: settings.OCR, Pronunciations: append([]config.PronunciationEntry(nil), settings.Pronunciations...),
+	return Values{StructuralNavigationTriggersFocusMode: settings.StructuralNavigationTriggersFocusMode, Wine: cloneWineSettings(settings.Wine), OCR: settings.OCR, Pronunciations: append([]config.PronunciationEntry(nil), settings.Pronunciations...),
 		TextAttributes: config.TextAttributeSettings{Choices: append([]config.TextAttributeChoice(nil), settings.TextAttributes.Choices...), Indicator: settings.TextAttributes.Indicator},
 		KeyboardLayout: settings.KeyboardLayout, CthulhuModifierKeys: append([]string(nil), settings.CthulhuModifierKeys...),
 		KeyBindings: input.CloneBindingOverrides(settings.KeyBindings), TimeFormat: settings.TimeFormat, DateFormat: settings.DateFormat,
@@ -71,6 +71,14 @@ func FromSettings(settings config.Settings) Values {
 }
 
 func (values Values) Merge(settings config.Settings) (config.Settings, error) {
+	// Validate Wine before changing anything: an invalid entry is named and
+	// rejected here rather than silently dropped, so a rejected Apply leaves
+	// the governing settings untouched.
+	wine, err := normalizedWineSettings(values.Wine)
+	if err != nil {
+		return settings, err
+	}
+	settings.Wine = wine
 	settings.Pronunciations = append([]config.PronunciationEntry(nil), values.Pronunciations...)
 	settings.TextAttributes = config.TextAttributeSettings{Choices: append([]config.TextAttributeChoice(nil), values.TextAttributes.Choices...), Indicator: values.TextAttributes.Indicator}
 	settings.OCR = values.OCR

@@ -25,7 +25,7 @@ func (cursor *DocumentCursor) moveTable(ctx context.Context, doc atspi.DocumentS
 	}
 	table := doc.Nodes[tableIndex]
 	tableEnd := doc.SubtreeEnd(tableIndex)
-	if err := cursor.tree.ValidateDocumentRange(ctx, doc, tableIndex, tableEnd); err != nil {
+	if err := cursor.tree.ValidateDocumentCaretRange(ctx, doc, tableIndex, tableEnd); err != nil {
 		return DocumentCaretMove{}, err
 	}
 	var current atspi.DocumentNode

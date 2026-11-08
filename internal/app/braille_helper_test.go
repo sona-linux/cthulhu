@@ -23,6 +23,11 @@ func TestMain(m *testing.M) {
 		fmt.Fprintln(os.Stderr, "braille test startup failure")
 		os.Exit(1)
 	}
+	if os.Getenv("CTHULHU_BRAILLE_TEST_HANG") == "1" && len(os.Args) == 2 && os.Args[1] == "--client" {
+		// Simulate BRLTTY stalling the connection attempt (e.g. Bluetooth
+		// reconnect with the display switched off): never become ready.
+		select {}
+	}
 	if os.Getenv("CTHULHU_BRAILLE_TEST_CLIENT") == "1" && len(os.Args) == 2 && os.Args[1] == "--client" {
 		fmt.Println("ready")
 		decoder, encoder := json.NewDecoder(os.Stdin), json.NewEncoder(os.Stdout)
@@ -50,8 +55,100 @@ func TestBrailleWorkerReportsHelperStartupFailure(t *testing.T) {
 	worker := &brailleWorker{path: path, logger: slog.New(slog.DiscardHandler)}
 	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
 	defer cancel()
-	if err := worker.session(ctx); err == nil || !strings.Contains(err.Error(), "braille test startup failure") {
-		t.Fatalf("helper startup error = %v", err)
+	if connectedFor, err := worker.session(ctx); connectedFor != 0 || err == nil || !strings.Contains(err.Error(), "braille test startup failure") {
+		t.Fatalf("helper startup duration = %v, error = %v", connectedFor, err)
+	}
+}
+
+// A display that is switched off (or BRLTTY that never answers) makes the
+// helper fail every connection attempt. Retries must back off and the
+// failure is announced once, not re-warned on every cycle forever.
+func TestBrailleWorkerAbsentDisplayBacksOffAndWarnsOnce(t *testing.T) {
+	if got := nextBrailleBackoff(0); got != time.Second {
+		t.Fatalf("initial backoff = %v, want 1s", got)
+	}
+	if got := nextBrailleBackoff(time.Second); got != 2*time.Second {
+		t.Fatalf("second backoff = %v, want 2s", got)
+	}
+	if got := nextBrailleBackoff(20 * time.Second); got != 30*time.Second {
+		t.Fatalf("capped backoff = %v, want 30s", got)
+	}
+	t.Setenv("CTHULHU_BRAILLE_TEST_FAIL", "1")
+	path, err := os.Executable()
+	if err != nil {
+		t.Fatal(err)
+	}
+	var output bytes.Buffer
+	worker := &brailleWorker{path: path, logger: logging.New(&output, logging.Options{Level: slog.LevelDebug}), wake: make(chan struct{}, 1)}
+	if err := worker.Start(); err != nil {
+		t.Fatal(err)
+	}
+	time.Sleep(3500 * time.Millisecond)
+	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
+	defer cancel()
+	if err := worker.Stop(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if warnings := strings.Count(output.String(), `"message":"braille helper disconnected"`); warnings != 1 {
+		t.Fatalf("disconnect warnings = %d, want exactly 1\n%s", warnings, output.String())
+	}
+	if worker.Running() {
+		t.Fatal("worker reports running without a display")
+	}
+}
+
+// When BRLTTY stalls the connection attempt (display off, Bluetooth
+// reconnect in progress), the helper blocks inside Open until BRLTTY
+// answers. The session must wait with it instead of killing and respawning;
+// cancellation still ends it promptly.
+func TestBrailleWorkerSessionWaitsForLateDisplay(t *testing.T) {
+	t.Setenv("CTHULHU_BRAILLE_TEST_HANG", "1")
+	path, err := os.Executable()
+	if err != nil {
+		t.Fatal(err)
+	}
+	worker := &brailleWorker{path: path, logger: slog.New(slog.DiscardHandler), wake: make(chan struct{}, 1)}
+	ctx, cancel := context.WithCancel(context.Background())
+	done := make(chan error, 1)
+	go func() {
+		connectedFor, err := worker.session(ctx)
+		if connectedFor != 0 {
+			err = fmt.Errorf("unready helper counted as connected for %v", connectedFor)
+		}
+		done <- err
+	}()
+	select {
+	case err := <-done:
+		t.Fatalf("session gave up on a stalled connection attempt: %v", err)
+	case <-time.After(6 * time.Second):
+	}
+	cancel()
+	select {
+	case err := <-done:
+		if err != nil {
+			t.Fatalf("cancelled session error = %v", err)
+		}
+	case <-time.After(3 * time.Second):
+		t.Fatal("cancelled session did not end")
+	}
+	if worker.Running() {
+		t.Fatal("worker reports running while waiting for a display")
+	}
+}
+
+// A permanently wedged helper (never ready, never exits) is recycled at
+// the give-up bound so braille can recover if BRLTTY restarts.
+func TestBrailleWorkerSessionRecyclesWedgedHelper(t *testing.T) {
+	t.Setenv("CTHULHU_BRAILLE_TEST_HANG", "1")
+	path, err := os.Executable()
+	if err != nil {
+		t.Fatal(err)
+	}
+	worker := &brailleWorker{path: path, logger: slog.New(slog.DiscardHandler), wake: make(chan struct{}, 1), readyGiveUp: 300 * time.Millisecond}
+	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
+	defer cancel()
+	if connectedFor, err := worker.session(ctx); connectedFor != 0 || err == nil || !strings.Contains(err.Error(), "connection timed out") {
+		t.Fatalf("wedged helper duration = %v, error = %v", connectedFor, err)
 	}
 }
 

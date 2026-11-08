@@ -15,7 +15,7 @@ def check_page(pyatspi, process, window, nodes, named, walk, focus, key,
     origin = "https://example.org/tentacles"
     repository = {"URL": origin, "ID": "example.source", "Name": "Example",
                   "Tentacles": [{"ID": "echo", "Name": "Example package", "Version": "1.0",
-                                 "Capabilities": ["presentation"], "Releases": [{}]}]}
+                                 "Capabilities": ["presentation", "output-observe", "keyboard-inject"], "Releases": [{}]}]}
     snapshot = {"Entries": [], "Repositories": [repository]}
     table = next(node for node in walk(window)
                  if node.name == "Tentacles" and node.getRole() == pyatspi.ROLE_TABLE)
@@ -68,6 +68,9 @@ def check_page(pyatspi, process, window, nodes, named, walk, focus, key,
         message = " ".join(node.name for node in walk(dialog))
         assert "Example package version 1.0" in message, message
         assert "send speech and braille messages" in message, message
+        assert "share local reader output with the remote controller" in message, message
+        assert "accept keyboard input from the remote controller" in message, message
+        assert "Each session requires local approval" in message, message
         button = next(node for node in walk(dialog)
                       if node.name == label and node.getRole() == pyatspi.ROLE_PUSH_BUTTON)
         focus(button)

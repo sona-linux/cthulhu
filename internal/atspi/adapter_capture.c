@@ -8,9 +8,61 @@ static gchar *cthulhu_capture_text(AtspiAccessible *source, gchar **beforeCaret,
 static void cthulhu_capture_document_metrics(AtspiAccessible *source, cthulhu_snapshot *snapshot);
 static gchar *cthulhu_table_cell_label(AtspiAccessible *source, guint depth, guint *remaining);
 
-// Some toolkits expose an edit field's label only as a relation, leaving its
-// accessible name empty. Follow direct targets only, with a shared query and
-// output budget; never infer a label from neighbouring controls or field text.
+// Chromium exposes doDefault even on inert text. Only an anchor with a label
+// explicitly offering ancestor activation supplies evidence of a custom action.
+// Never turn every descendant of a delegated click handler into a clickable.
+static gboolean cthulhu_anchor_has_click_label(AtspiAccessible *source) {
+    gint count = atspi_accessible_get_child_count(source, NULL);
+    for (gint index = 0; index < MIN(count, 16); index++) {
+        AtspiAccessible *child = atspi_accessible_get_child_at_index(source, index, NULL);
+        if (child == NULL) continue;
+        AtspiRole role = atspi_accessible_get_role(child, NULL);
+        gboolean label = role == ATSPI_ROLE_STATIC || role == ATSPI_ROLE_TEXT;
+        gboolean found = FALSE;
+        AtspiStateSet *states = atspi_accessible_get_state_set(child);
+        gboolean passive = states != NULL &&
+            !atspi_state_set_contains(states, ATSPI_STATE_FOCUSABLE) &&
+            !atspi_state_set_contains(states, ATSPI_STATE_EDITABLE);
+        if (states != NULL) g_object_unref(states);
+        if (passive && label) {
+            AtspiAction *action = atspi_accessible_get_action_iface(child);
+            if (action != NULL) {
+                gint actions = MIN(atspi_action_get_n_actions(action, NULL), 16);
+                for (gint i = 0; i < actions && !found; i++) {
+                    gchar *name = atspi_action_get_name(action, i, NULL);
+                    found = name != NULL && g_ascii_strcasecmp(name, "clickAncestor") == 0;
+                    g_free(name);
+                }
+                g_object_unref(action);
+            }
+        }
+        g_object_unref(child);
+        if (found) return TRUE;
+    }
+    return FALSE;
+}
+
+// Shared by capture and activation so a discovered target can actually be
+// invoked. Lower numbers retain the existing preference for direct actions.
+gint cthulhu_document_action_priority(AtspiAccessible *source, const gchar *name, gboolean anchor) {
+    if (name == NULL) return 0;
+    const gchar *direct[] = {"click", "click-ancestor", "press", "jump", "open", "activate"};
+    for (guint index = 0; index < G_N_ELEMENTS(direct); index++) {
+        if (g_ascii_strcasecmp(name, direct[index]) == 0) return index + 1;
+    }
+    if (!anchor) return 0;
+    if (g_ascii_strcasecmp(name, "clickAncestor") == 0) return 7;
+    if (g_ascii_strcasecmp(name, "doDefault") == 0) {
+        if (cthulhu_anchor_has_click_label(source)) return 8;
+    }
+    return 0;
+}
+
+// Some toolkits expose an edit field's or menu item's label only as a
+// relation, leaving its accessible name empty. GTK 4 popover menu items point
+// at an internal label whose role is invalid, so read that target's text too.
+// Follow direct targets only, with a shared query and output budget; never
+// infer a label from neighbouring controls or field text.
 static gchar *cthulhu_text_control_label(AtspiAccessible *source) {
     GArray *relations = atspi_accessible_get_relation_set(source, NULL);
     if (relations == NULL) return NULL;
@@ -29,7 +81,8 @@ static gchar *cthulhu_text_control_label(AtspiAccessible *source) {
             if (role != ATSPI_ROLE_PASSWORD_TEXT) {
                 text = atspi_accessible_get_name(target, NULL);
                 if ((text == NULL || *text == '\0') &&
-                    (role == ATSPI_ROLE_LABEL || role == ATSPI_ROLE_STATIC)) {
+                    (role == ATSPI_ROLE_LABEL || role == ATSPI_ROLE_STATIC ||
+                     role == ATSPI_ROLE_INVALID)) {
                     g_free(text);
                     AtspiText *labelText = atspi_accessible_get_text(target);
                     if (labelText != NULL) {
@@ -454,7 +507,9 @@ cthulhu_snapshot cthulhu_capture_snapshot(AtspiAccessible *source, gboolean capt
     }
     if (!snapshot.defunct && (snapshot.name == NULL || *snapshot.name == '\0') &&
         (g_strcmp0(snapshot.role, "text") == 0 || g_strcmp0(snapshot.role, "entry") == 0 ||
-         g_strcmp0(snapshot.role, "password text") == 0)) {
+         g_strcmp0(snapshot.role, "password text") == 0 || g_strcmp0(snapshot.role, "menu item") == 0 ||
+         g_strcmp0(snapshot.role, "check menu item") == 0 ||
+         g_strcmp0(snapshot.role, "radio menu item") == 0)) {
         g_free(snapshot.name);
         snapshot.name = cthulhu_text_control_label(source);
     }
@@ -520,6 +575,7 @@ cthulhu_snapshot cthulhu_capture_snapshot(AtspiAccessible *source, gboolean capt
             if (xmlRoles != NULL) {
                 snapshot.xmlRoles = g_strdup(xmlRoles);
             }
+            snapshot.display = g_strdup(g_hash_table_lookup(attributes, "display"));
             const gchar *htmlTag = g_hash_table_lookup(attributes, "tag");
             if (htmlTag != NULL) snapshot.htmlTag = g_strdup(htmlTag);
             const gchar *elementID = g_hash_table_lookup(attributes, "id");
@@ -590,22 +646,14 @@ cthulhu_snapshot cthulhu_capture_snapshot(AtspiAccessible *source, gboolean capt
         if (error != NULL) {
             g_clear_error(&error);
         }
-        for (gint index = 0; index < actionCount; index++) {
+        for (gint index = 0; index < MIN(actionCount, 64); index++) {
             error = NULL;
             gchar *actionName = atspi_action_get_name(action, index, &error);
             if (error != NULL) {
                 g_clear_error(&error);
             }
-            // Web providers use different action names for activation. Keep
-            // this list aligned with activateNativeDocumentObject so browse
-            // Enter can reach objects exposing click-ancestor or press.
-            if (actionName != NULL &&
-                (g_ascii_strcasecmp(actionName, "click") == 0 ||
-                 g_ascii_strcasecmp(actionName, "click-ancestor") == 0 ||
-                 g_ascii_strcasecmp(actionName, "press") == 0 ||
-                 g_ascii_strcasecmp(actionName, "jump") == 0 ||
-                 g_ascii_strcasecmp(actionName, "open") == 0 ||
-                 g_ascii_strcasecmp(actionName, "activate") == 0)) {
+            if (cthulhu_document_action_priority(source, actionName,
+                    g_strcmp0(snapshot.htmlTag, "a") == 0) != 0) {
                 snapshot.supportsClick = TRUE;
                 g_free(actionName);
                 break;

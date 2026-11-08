@@ -12,7 +12,8 @@ import "C"
 import (
 	"context"
 	"errors"
-	"strings"
+	"fmt"
+	"time"
 	"unicode/utf8"
 	"unsafe"
 )
@@ -41,11 +42,28 @@ func (adapter *Adapter) clearNativeReview() {
 	adapter.nativeReviewBus = ""
 }
 
+// busName identifies the application a document operation will talk to,
+// so a hung provider can be skipped before queueing more native work.
+func (request treeCaptureRequest) busName() string {
+	for _, id := range []ObjectID{
+		request.reviewFocus, request.position.ID(), request.caretObject.ID(), request.soundObjects[0].ID(),
+	} {
+		if id.Valid() {
+			return id.BusName
+		}
+	}
+	return ""
+}
+
 func (adapter *Adapter) documentOperation(ctx context.Context, request treeCaptureRequest) (treeCaptureResult, error) {
 	ctx, cancel := adapter.secureRequestContext(ctx)
 	defer cancel()
 	if err := ctx.Err(); err != nil {
 		return treeCaptureResult{}, err
+	}
+	busName := request.busName()
+	if busName != "" && adapter.providerHung(busName, time.Now()) {
+		return treeCaptureResult{}, fmt.Errorf("%w: bus %q", ErrProviderHung, busName)
 	}
 	adapter.stopMutex.Lock()
 	defer adapter.stopMutex.Unlock()
@@ -64,8 +82,14 @@ func (adapter *Adapter) documentOperation(ctx context.Context, request treeCaptu
 	}
 	select {
 	case result := <-request.result:
+		if errors.Is(result.err, context.DeadlineExceeded) {
+			adapter.markProviderHung(busName, time.Now())
+		}
 		return result, result.err
 	case <-ctx.Done():
+		if errors.Is(ctx.Err(), context.DeadlineExceeded) {
+			adapter.markProviderHung(busName, time.Now())
+		}
 		return treeCaptureResult{}, ctx.Err()
 	}
 }
@@ -84,7 +108,7 @@ func (adapter *Adapter) SetDocumentPosition(ctx context.Context, position Object
 }
 
 // CaptureDocumentSoundGeometry refreshes only the presented object and its
-// optional linked heading target, after navigation has scrolled them into view.
+// optional semantic link target, after navigation has scrolled them into view.
 // It never changes the cached document semantics or retains new native handles.
 func (adapter *Adapter) CaptureDocumentSoundGeometry(ctx context.Context, object, link ObjectReference) ([2]SoundGeometry, error) {
 	if !object.Valid() {
@@ -206,7 +230,6 @@ func (adapter *Adapter) activateNativeDocumentObject(ctx context.Context, positi
 		return errors.New("current document object has no accessible action")
 	}
 	defer C.g_object_unref(C.gpointer(action))
-	names := []string{"click", "click-ancestor", "press", "jump", "open", "activate"}
 	var nativeErr *C.GError
 	count := int(C.atspi_action_get_n_actions(action, &nativeErr))
 	if nativeErr != nil {
@@ -216,18 +239,22 @@ func (adapter *Adapter) activateNativeDocumentObject(ctx context.Context, positi
 	}
 	// Read each action name once. Previously each preferred spelling caused
 	// another full round of synchronous accessibility calls.
-	actionNames := make([]string, min(max(count, 0), 64))
-	for index := range actionNames {
+	priorities := make([]int, min(max(count, 0), 64))
+	anchor := C.gboolean(0)
+	if snapshot.HTMLTag == "a" {
+		anchor = 1
+	}
+	for index := range priorities {
 		if err := ctx.Err(); err != nil {
 			return err
 		}
 		name := C.atspi_action_get_name(action, C.gint(index), nil)
-		actionNames[index] = C.GoString(name)
+		priorities[index] = int(C.cthulhu_document_action_priority(source, name, anchor))
 		C.g_free(C.gpointer(name))
 	}
-	for _, wanted := range names {
-		for index, name := range actionNames {
-			if !strings.EqualFold(name, wanted) {
+	for wanted := 1; wanted <= 8; wanted++ {
+		for index, priority := range priorities {
+			if priority != wanted {
 				continue
 			}
 			if err := ctx.Err(); err != nil {
@@ -242,6 +269,10 @@ func (adapter *Adapter) activateNativeDocumentObject(ctx context.Context, positi
 			}
 			if activated != 0 {
 				adapter.treeInvalidations.Add(uint64(tree.markAncestorChildrenChanged(position.ID())))
+				// Caret navigation tolerates stale child order on ticking pages.
+				// A completed action must instead refresh before leaving its
+				// target, or it can skip a newly revealed popup entirely.
+				adapter.treeInvalidations.Add(uint64(tree.InvalidateSnapshot(position.ID())))
 				return nil
 			}
 		}
@@ -327,7 +358,13 @@ func (adapter *Adapter) readNativeDocumentCaret(ctx context.Context, position Ob
 		if err != nil {
 			return DocumentCaretText{}, err
 		}
+		// Braille must show the same descendant text speech expands, not
+		// embedded-object placeholders. RawText and native offsets stay
+		// unexpanded; Expanded tells consumers the mapping is degraded.
 		line.RawText = line.Text
+		if unit == DocumentCaretBrailleLine {
+			line = expandNativeDocumentText(ctx, source, snapshot, line)
+		}
 		if unit == DocumentCaretBrailleLine && adapter.captureTextAttributes.Load() {
 			line.TextAttributeRuns = native_text_attribute_runs(text, line.Start, line.End, TextAttributeRun{})
 		}
@@ -416,6 +453,9 @@ func (adapter *Adapter) nativeDocumentContext(ctx context.Context, focus ObjectI
 			source = (*C.AtspiAccessible)(C.g_object_ref(C.gpointer(item.source)))
 			break
 		}
+	}
+	if source == nil {
+		source = adapter.retainedDocumentSource(focus)
 	}
 	if source == nil {
 		return DocumentContext{}, ErrObjectNotFound
@@ -515,15 +555,21 @@ func (adapter *Adapter) setNativeDocumentPosition(ctx context.Context, position 
 	for _, id := range echoIDs {
 		adapter.navigationEcho[id] = 15
 	}
+	text := C.atspi_accessible_get_text_iface(source)
 	component := C.atspi_accessible_get_component_iface(source)
 	if component != nil {
 		if documentTargetGrabsFocus(tree, position, snapshot) {
 			C.atspi_component_grab_focus(component, nil)
 		}
-		C.atspi_component_scroll_to(component, C.ATSPI_SCROLL_ANYWHERE, nil)
+		// Setting a text caret reveals its range. An additional whole-object
+		// scroll can move the outer document while reading a popup's inner
+		// scroller, causing the page to dismiss the popup. Python likewise
+		// relies on caret placement for text; non-text stops still need scroll.
+		if text == nil {
+			C.atspi_component_scroll_to(component, C.ATSPI_SCROLL_ANYWHERE, nil)
+		}
 		C.g_object_unref(C.gpointer(component))
 	}
-	text := C.atspi_accessible_get_text_iface(source)
 	if text == nil {
 		clear(adapter.navigationEcho)
 		// Images and other whole-object stops have a valid virtual position

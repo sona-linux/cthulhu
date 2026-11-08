@@ -8,7 +8,7 @@ package messaging
 
 import "strings"
 
-const HistorySize = 9
+const HistorySize = 12
 const maxProviders = 32
 
 // Message contains no native objects. Provider is the unique accessibility bus

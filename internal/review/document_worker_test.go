@@ -20,6 +20,7 @@ package review
 import (
 	"context"
 	"errors"
+	"fmt"
 	"testing"
 	"time"
 
@@ -59,12 +60,12 @@ func TestWorkerRetriesNativeCaretPlacementWithoutRepeatingMovement(t *testing.T)
 	navigator := &refreshingCaretNavigator{readAllCapturer: &readAllCapturer{tree: cursor.tree}, caretTextReader: text}
 	worker, _ := NewWorker(navigator, time.Second)
 	worker.SyncFocus(webID("/text"))
-	result, _ := worker.moveDocumentCaret(context.Background(), cursor, CaretNextCharacter, 0)
+	result, _ := worker.moveDocumentCaret(context.Background(), cursor, CaretNextCharacter, 0, 0)
 	if result.Err != nil || result.CaretErr != nil || result.DocumentCaretText != "i" || result.DocumentPosition.Offset != 1 ||
 		len(navigator.placements) != 2 || navigator.placements[0] != 1 || navigator.placements[1] != 1 {
 		t.Fatalf("retry skipped or lost requested character: %+v, placements %v", result, navigator.placements)
 	}
-	next, _ := worker.moveDocumentCaret(context.Background(), cursor, CaretNextCharacter, 0)
+	next, _ := worker.moveDocumentCaret(context.Background(), cursor, CaretNextCharacter, 0, 0)
 	if next.Err != nil || next.DocumentCaretText != "r" || next.DocumentPosition.Offset != 2 {
 		t.Fatalf("retry lost the saved position: %+v", next)
 	}
@@ -179,7 +180,7 @@ func TestDocumentCaretMovePlacesNativeCaretForTabTraversal(t *testing.T) {
 				t.Fatal(err)
 			}
 		}
-		result, _ := worker.moveDocumentCaret(context.Background(), cursor, command, worker.documentEpoch.Load())
+		result, _ := worker.moveDocumentCaret(context.Background(), cursor, command, worker.documentEpoch.Load(), worker.documentLoadEpoch.Load())
 		if result.Err != nil || result.CaretErr != nil || !result.Moved ||
 			navigator.position != result.DocumentPosition.Object || navigator.focus != webID("/text") || navigator.offset != result.DocumentPosition.Offset {
 			t.Fatalf("command %v: result=%+v, placement=%+v", command, result, navigator)
@@ -277,7 +278,7 @@ func TestDocumentCaretSpeaksReadTextWhenAncestorDisappears(t *testing.T) {
 		t.Fatal(err)
 	}
 	worker.SyncFocus(webID("/text"))
-	result, _ := worker.moveDocumentCaret(context.Background(), cursor, CaretNextCharacter, 0)
+	result, _ := worker.moveDocumentCaret(context.Background(), cursor, CaretNextCharacter, 0, 0)
 	if result.Err != nil || !result.Moved || result.DocumentCaretText != "l" || result.DocumentPosition.Offset != 1 {
 		t.Fatalf("stale ancestor after caret read: %+v", result)
 	}
@@ -305,7 +306,7 @@ func TestDocumentCaretRetriesStaleRecaptureWithoutSkipping(t *testing.T) {
 	worker.SyncFocus(webID("/text"))
 	done := make(chan Result, 1)
 	go func() {
-		result, _ := worker.moveDocumentCaret(context.Background(), oldCursor, CaretNextCharacter, 0)
+		result, _ := worker.moveDocumentCaret(context.Background(), oldCursor, CaretNextCharacter, 0, 0)
 		done <- result
 	}()
 	initial := <-reader.calls
@@ -318,6 +319,242 @@ func TestDocumentCaretRetriesStaleRecaptureWithoutSkipping(t *testing.T) {
 	result := <-done
 	if result.Err != nil || !result.Moved || result.DocumentCaretText != "l" || result.DocumentPosition.Offset != 1 {
 		t.Fatalf("stale recapture retry: %+v", result)
+	}
+}
+
+// Keys pressed while a capture is in flight queue up. Identical queued
+// document moves must execute as one batch: one placement and one result,
+// landing the full count of steps from the original position.
+func TestWorkerCoalescesQueuedIdenticalDocumentMoves(t *testing.T) {
+	tree, _ := webCursor(t)
+	navigator := newFakeDocumentNavigator()
+	worker, cancel := startWorker(t, navigator, time.Second)
+	defer worker.Stop(context.Background())
+	defer cancel()
+	worker.SyncFocus(webID("/first"))
+	if err := worker.MoveDocument(DocumentHeading, 0, false); err != nil {
+		t.Fatal(err)
+	}
+	initial := <-navigator.fakeCapturer.calls
+	// Two more identical keys arrive while the first capture is in flight.
+	for range 2 {
+		if err := worker.MoveDocument(DocumentHeading, 0, false); err != nil {
+			t.Fatal(err)
+		}
+	}
+	initial.result <- captureResult{tree: tree}
+	first := <-navigator.calls
+	if first.position.ID() != webID("/second") {
+		t.Fatalf("first placement = %+v", first)
+	}
+	if result := waitResult(t, worker); result.Err != nil || result.DocumentPosition.Object.ID() != webID("/second") {
+		t.Fatalf("first result = %+v", result)
+	}
+	second := <-navigator.calls
+	if second.position.ID() != webID("/second") {
+		t.Fatalf("batched placement = %+v, want final /second after wrap", second)
+	}
+	result := waitResult(t, worker)
+	if result.Err != nil || !result.Moved || !result.DocumentWrapped || result.DocumentPosition.Object.ID() != webID("/second") {
+		t.Fatalf("batched result = %+v", result)
+	}
+	select {
+	case placement := <-navigator.calls:
+		t.Fatalf("unexpected extra placement %+v; queued repeats were not coalesced", placement)
+	case extra := <-worker.Results():
+		t.Fatalf("unexpected extra result %+v; queued repeats were not coalesced", extra)
+	default:
+	}
+}
+
+type retainedDocumentCapturer struct {
+	trees      map[atspi.ObjectID]*atspi.AccessibleTree
+	captures   []atspi.ObjectID
+	placements []atspi.ObjectID
+}
+
+func (capturer *retainedDocumentCapturer) CaptureDocument(_ context.Context, focus atspi.ObjectID) (*atspi.AccessibleTree, error) {
+	capturer.captures = append(capturer.captures, focus)
+	if tree := capturer.trees[focus]; tree != nil {
+		return tree, nil
+	}
+	return nil, atspi.ErrObjectNotFound
+}
+
+func (capturer *retainedDocumentCapturer) CaptureDocumentText(ctx context.Context, focus atspi.ObjectID) (*atspi.AccessibleTree, error) {
+	return capturer.CaptureDocument(ctx, focus)
+}
+
+func (capturer *retainedDocumentCapturer) CaptureReviewWindow(ctx context.Context, focus atspi.ObjectID) (*atspi.AccessibleTree, error) {
+	return capturer.CaptureDocument(ctx, focus)
+}
+
+func (capturer *retainedDocumentCapturer) CaptureDesktop(context.Context) (*atspi.AccessibleTree, error) {
+	return nil, atspi.ErrObjectNotFound
+}
+
+func (capturer *retainedDocumentCapturer) SetDocumentPosition(_ context.Context, position atspi.ObjectReference, _ atspi.ObjectID) error {
+	capturer.placements = append(capturer.placements, position.ID())
+	return nil
+}
+
+func retainedDocumentTree(t *testing.T, root string, headings ...string) *atspi.AccessibleTree {
+	t.Helper()
+	node := func(path, role string, children ...string) atspi.TreeNode {
+		snapshot := atspi.NewSnapshot(path, path, role, "", "")
+		snapshot.BusName = webID(path).BusName
+		if role == "heading" {
+			snapshot.HeadingLevel = 2
+		}
+		result := atspi.TreeNode{Snapshot: snapshot}
+		for _, child := range children {
+			result.Children = append(result.Children, webID(child))
+		}
+		return result
+	}
+	nodes := []atspi.TreeNode{node(root, "document web", headings...)}
+	for _, heading := range headings {
+		nodes = append(nodes, node(heading, "heading"))
+	}
+	tree, err := atspi.NewAccessibleTree(webID(root), nodes)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return tree
+}
+
+// Returning to a tab (or browser workspace) must resume that document's
+// browse place from its retained cursor instead of recapturing cold and
+// restarting at the top, even across document epoch resets.
+func TestWorkerRetainsDocumentCursorsAcrossSwitches(t *testing.T) {
+	capturer := &retainedDocumentCapturer{trees: map[atspi.ObjectID]*atspi.AccessibleTree{
+		webID("/docA"): retainedDocumentTree(t, "/docA", "/a1", "/a2", "/a3"),
+		webID("/docB"): retainedDocumentTree(t, "/docB", "/b1", "/b2"),
+	}}
+	worker, cancel := startWorker(t, capturer, time.Second)
+	defer worker.Stop(context.Background())
+	defer cancel()
+	move := func(want string) {
+		t.Helper()
+		if err := worker.MoveDocument(DocumentHeading, 0, false); err != nil {
+			t.Fatal(err)
+		}
+		result := waitResult(t, worker)
+		if result.Err != nil || !result.Moved || result.DocumentPosition.Object.ID() != webID(want) {
+			t.Fatalf("heading move = %+v, want %s", result, want)
+		}
+	}
+	worker.SyncFocus(webID("/docA"))
+	move("/a1")
+	move("/a2")
+	worker.SuspendDocument(webID("/docB"))
+	move("/b1")
+	capturesA := 0
+	for _, focus := range capturer.captures {
+		if focus == webID("/docA") {
+			capturesA++
+		}
+	}
+	worker.SuspendDocument(webID("/docA"))
+	move("/a3")
+	for _, focus := range capturer.captures {
+		if focus == webID("/docA") {
+			capturesA--
+		}
+	}
+	if capturesA != 0 {
+		t.Fatalf("returning to first document recaptured it; captures=%v", capturer.captures)
+	}
+}
+
+// Warming runs the first capture and focus sync in the background, so the
+// first navigation key afterwards needs no capture of its own.
+func TestWorkerWarmDocumentPreparesFirstMove(t *testing.T) {
+	capturer := &retainedDocumentCapturer{trees: map[atspi.ObjectID]*atspi.AccessibleTree{
+		webID("/docA"): retainedDocumentTree(t, "/docA", "/a1", "/a2"),
+	}}
+	worker, cancel := startWorker(t, capturer, time.Second)
+	defer worker.Stop(context.Background())
+	defer cancel()
+	worker.SyncFocus(webID("/docA"))
+	worker.WarmDocument()
+	if err := worker.MoveDocument(DocumentHeading, 0, false); err != nil {
+		t.Fatal(err)
+	}
+	result := waitResult(t, worker)
+	if result.Err != nil || !result.Moved || result.DocumentPosition.Object.ID() != webID("/a1") {
+		t.Fatalf("warmed first move = %+v", result)
+	}
+	if len(capturer.captures) != 1 {
+		t.Fatalf("captures = %v, want only the warm capture", capturer.captures)
+	}
+}
+
+// A ticking page can destroy the focused anchor itself. Capture keyed on
+// that dead focus fails with ErrObjectNotFound forever; the move must
+// recapture through the saved document instead of losing the location on
+// every following keypress.
+func TestDocumentCaretRecapturesThroughDocumentWhenFocusAnchorDies(t *testing.T) {
+	text := caretTextReader{webID("/text"): "Alpha", webID("/next"): "Next"}
+	oldCursor := newCaretTextCursor(t, text)
+	oldCursor.tree.Invalidate(webID("/text"))
+	fresh := newCaretTextCursor(t, text).tree
+	reader := &refreshingCaretReader{fakeCapturer: &fakeCapturer{calls: make(chan captureCall, 1)}, text: text}
+	worker, err := NewWorker(reader, time.Second)
+	if err != nil {
+		t.Fatal(err)
+	}
+	worker.SyncFocus(webID("/text"))
+	done := make(chan Result, 1)
+	go func() {
+		result, _ := worker.moveDocumentCaret(context.Background(), oldCursor, CaretNextCharacter, 0, 0)
+		done <- result
+	}()
+	initial := <-reader.calls
+	if initial.reviewFocus != webID("/text") {
+		t.Fatalf("initial capture focus = %v", initial.reviewFocus)
+	}
+	initial.result <- captureResult{err: fmt.Errorf("%w: document focus", atspi.ErrObjectNotFound)}
+	fallback := <-reader.calls
+	if fallback.reviewFocus != webID("/doc") {
+		t.Fatalf("fallback capture focus = %v, want saved document /doc", fallback.reviewFocus)
+	}
+	fallback.result <- captureResult{tree: fresh}
+	result := <-done
+	if result.Err != nil || !result.Moved || result.DocumentCaretText != "l" || result.DocumentPosition.Offset != 1 {
+		t.Fatalf("dead anchor recapture: %+v", result)
+	}
+}
+
+func TestRetainedCursorTrialKeepsDeadFocusInOriginalDocument(t *testing.T) {
+	treeA := retainedDocumentTree(t, "/docA", "/a1", "/a2")
+	treeB := retainedDocumentTree(t, "/docB", "/b1", "/b2")
+	cursorA, _ := NewDocumentCursor(treeA)
+	cursorB, _ := NewDocumentCursor(treeB)
+	ctx := context.Background()
+	if _, err := cursorA.SyncFocus(ctx, webID("/a1")); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := cursorB.SyncFocus(ctx, webID("/b1")); err != nil {
+		t.Fatal(err)
+	}
+	treeA.Invalidate(webID("/a1"))
+	capturer := &retainedDocumentCapturer{trees: map[atspi.ObjectID]*atspi.AccessibleTree{
+		webID("/docA"): retainedDocumentTree(t, "/docA", "/a2"),
+		webID("/docB"): treeB,
+	}}
+	worker, err := NewWorker(capturer, time.Second)
+	if err != nil {
+		t.Fatal(err)
+	}
+	worker.SyncFocus(webID("/a1"))
+	worker.rememberDocumentCursor(cursorA, 0)
+	worker.rememberDocumentCursor(cursorB, 0)
+	result, _ := worker.moveDocument(ctx, cursorA, DocumentHeading, 0, false, 0, 0)
+	if result.Err != nil || !result.Moved || result.DocumentPosition.Document.ID() != webID("/docA") ||
+		result.DocumentPosition.Object.ID() != webID("/a2") {
+		t.Fatalf("dead focus recovery: document=%v object=%v moved=%v error=%v captures=%v",
+			result.DocumentPosition.Document.ID(), result.DocumentPosition.Object.ID(), result.Moved, result.Err, capturer.captures)
 	}
 }
 
@@ -338,7 +575,7 @@ func TestDocumentCaretNavigationDeadlinePreservesPosition(t *testing.T) {
 	worker.SyncFocus(webID("/text"))
 	ctx, cancel := context.WithTimeout(context.Background(), time.Second)
 	defer cancel()
-	result, _ := worker.moveDocumentCaret(ctx, cursor, CaretNextWord, 0)
+	result, _ := worker.moveDocumentCaret(ctx, cursor, CaretNextWord, 0, 0)
 	parentDeadline, _ := ctx.Deadline()
 	if !errors.Is(result.Err, context.DeadlineExceeded) || result.Moved || !reader.deadline.Before(parentDeadline) {
 		t.Fatalf("navigation deadline: result %+v, deadline %v", result, reader.deadline)
@@ -415,7 +652,7 @@ func TestDocumentMoveRecoversAfterDynamicObjectRemoval(t *testing.T) {
 	}
 	done := make(chan moveResult, 1)
 	go func() {
-		result, _ := worker.moveDocument(context.Background(), cursor, DocumentHeading, 0, false, 0)
+		result, _ := worker.moveDocument(context.Background(), cursor, DocumentHeading, 0, false, 0, 0)
 		done <- moveResult{result: result}
 	}()
 	call := <-capturer.calls
@@ -451,7 +688,7 @@ func TestDocumentMoveRecoversFocusRemovedDuringTextRecapture(t *testing.T) {
 	worker.SyncFocus(webID("/first"))
 	done := make(chan Result, 1)
 	go func() {
-		result, _ := worker.moveDocument(context.Background(), cursor, DocumentHeading, 0, false, 0)
+		result, _ := worker.moveDocument(context.Background(), cursor, DocumentHeading, 0, false, 0, 0)
 		done <- result
 	}()
 	deadline := time.After(3 * time.Second)
@@ -487,7 +724,7 @@ func TestDocumentMoveRetriesStaleRecaptureWithoutSkipping(t *testing.T) {
 	worker.SyncFocus(webID("/first"))
 	done := make(chan Result, 1)
 	go func() {
-		result, _ := worker.moveDocument(context.Background(), cursor, DocumentHeading, 0, false, 0)
+		result, _ := worker.moveDocument(context.Background(), cursor, DocumentHeading, 0, false, 0, 0)
 		done <- result
 	}()
 	initial := <-capturer.calls
@@ -520,7 +757,7 @@ func TestDocumentMoveRetriesStaleSnapshotWithoutSkipping(t *testing.T) {
 	worker.SyncFocus(webID("/first"))
 	done := make(chan Result, 1)
 	go func() {
-		result, _ := worker.moveDocument(context.Background(), cursor, DocumentHeading, 0, false, 0)
+		result, _ := worker.moveDocument(context.Background(), cursor, DocumentHeading, 0, false, 0, 0)
 		done <- result
 	}()
 	initial := <-capturer.calls
@@ -551,7 +788,7 @@ func TestDocumentCaretRetriesStaleSnapshotWithoutSkipping(t *testing.T) {
 	worker.SyncFocus(webID("/text"))
 	done := make(chan Result, 1)
 	go func() {
-		result, _ := worker.moveDocumentCaret(context.Background(), oldCursor, CaretNextCharacter, 0)
+		result, _ := worker.moveDocumentCaret(context.Background(), oldCursor, CaretNextCharacter, 0, 0)
 		done <- result
 	}()
 	initial := <-reader.calls
@@ -609,7 +846,7 @@ func TestWorkerJumpsToLoadedDocumentFragment(t *testing.T) {
 	worker.SyncFocus(webID("/doc"))
 	results := make(chan Result, 1)
 	go func() {
-		result, _ := worker.jumpDocumentFragment(context.Background(), nil, "p71", worker.documentEpoch.Load())
+		result, _ := worker.jumpDocumentFragment(context.Background(), nil, "p71", worker.documentEpoch.Load(), worker.documentLoadEpoch.Load())
 		results <- result
 	}()
 	capture := <-navigator.fakeCapturer.calls
@@ -753,7 +990,7 @@ func TestWorkerCaretRefusalKeepsVirtualMove(t *testing.T) {
 	worker.SyncFocus(webID("/first"))
 	failure := errors.New("browser refused document caret")
 	navigator.placementErr <- failure
-	result, _ := worker.moveDocument(context.Background(), cursor, DocumentHeading, 0, false, worker.DocumentEpoch())
+	result, _ := worker.moveDocument(context.Background(), cursor, DocumentHeading, 0, false, worker.DocumentEpoch(), worker.documentLoadEpoch.Load())
 	if result.Err != nil || result.CaretErr != failure || !result.Moved || result.DocumentPosition.Object.ID() != webID("/second") {
 		t.Fatalf("ordinary caret refusal lost virtual reading position: %+v", result)
 	}
@@ -1003,7 +1240,7 @@ func TestDocumentCaretKeepsOffsetAfterDocumentRefresh(t *testing.T) {
 			worker.SyncFocus(webID("/doc"))
 			ctx := context.Background()
 			for _, want := range []string{"First\n", "Second\n"} {
-				result, next := worker.moveDocumentCaret(ctx, cursor, CaretNextLine, worker.documentEpoch.Load())
+				result, next := worker.moveDocumentCaret(ctx, cursor, CaretNextLine, worker.documentEpoch.Load(), worker.documentLoadEpoch.Load())
 				cursor = next
 				if result.Err != nil || result.DocumentCaretText != want {
 					t.Fatalf("initial navigation = %+v, want %q", result, want)
@@ -1033,7 +1270,7 @@ func TestDocumentCaretKeepsOffsetAfterDocumentRefresh(t *testing.T) {
 			if kind != "children" {
 				go refresh()
 			}
-			result, _ := worker.moveDocumentCaret(ctx, cursor, CaretNextLine, worker.documentEpoch.Load())
+			result, _ := worker.moveDocumentCaret(ctx, cursor, CaretNextLine, worker.documentEpoch.Load(), worker.documentLoadEpoch.Load())
 			if result.Err != nil || !errors.Is(result.CaptureReason, wantReason) || result.DocumentCaretText != "Third" {
 				t.Fatalf("semantic refresh restarted or skipped reading: %+v", result)
 			}
@@ -1041,10 +1278,11 @@ func TestDocumentCaretKeepsOffsetAfterDocumentRefresh(t *testing.T) {
 				if result.DocumentDiagnostics.CaptureAttempts != 0 {
 					t.Fatal("local text movement recaptured unrelated child order")
 				}
-				go refresh()
-				result, _ = worker.moveDocumentCaret(ctx, cursor, CaretNextLine, worker.documentEpoch.Load())
-				if result.Err != nil || !errors.Is(result.CaptureReason, atspi.ErrIncompleteTree) || result.DocumentCaretText != "End" {
-					t.Fatalf("crossing refreshed children lost position: %+v", result)
+				// Crossing follows captured child order with live reads and
+				// generation-checked endpoints; it no longer recaptures.
+				result, _ = worker.moveDocumentCaret(ctx, cursor, CaretNextLine, worker.documentEpoch.Load(), worker.documentLoadEpoch.Load())
+				if result.Err != nil || result.CaptureReason != nil || result.DocumentDiagnostics.CaptureAttempts != 0 || result.DocumentCaretText != "End" {
+					t.Fatalf("crossing changed children lost position: %+v", result)
 				}
 			}
 		})

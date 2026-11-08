@@ -137,6 +137,7 @@ type InputListener interface {
 const (
 	caretDebounce              = 150 * time.Millisecond
 	terminalMutationDebounce   = 50 * time.Millisecond
+	terminalRepaintDebounce    = 500 * time.Millisecond
 	objectReviewCaptureTimeout = 2 * time.Second
 	flatReviewCaptureTimeout   = 10 * time.Second
 	documentCaptureTimeout     = 15 * time.Second
@@ -251,6 +252,9 @@ func Run(ctx context.Context, options Options) error {
 		live.editFieldFocused = source.EditFieldFocused
 	}
 	live.Store(settings)
+	services = append(services, i3Service(i3Announcements{live: live, output: gatedSpeech{
+		gate: focusGate, speech: outputQueue{speech: speechOutput, braille: brailleOutput, live: live},
+	}}))
 	if browser != nil {
 		browser.settings = func() review.ModeSettings {
 			settings := review.DefaultModeSettings()
@@ -295,6 +299,9 @@ func Run(ctx context.Context, options Options) error {
 		}
 		tentacles.output = &tentacleOutput{speech: speechMessages, braille: brailleOutput, gate: focusGate, live: live}
 		focusGate.tentacleOutput = tentacles.output
+		focusGate.remotePolicy = tentacle.NewRemotePolicy()
+		focusGate.sync_remote_policy()
+		tentacles.remotePolicy = focusGate.remotePolicy
 		services = append(services, lifecycle.Service{Name: "tentacles", Start: tentacles.Start, Stop: tentacles.Stop})
 	}
 	preferences := newPreferencesWorker(logger, savedSettings, settingsUpdater)
@@ -305,6 +312,9 @@ func Run(ctx context.Context, options Options) error {
 		tentacles.readerSettings = preferences
 	}
 	preferences.live = live
+	// Publish the startup active/global profile's Wine values; later global
+	// applies republish them through the preferences worker.
+	live.StoreGlobalWine(savedSettings.Wine)
 	live.onApplication = preferences.SetApplication
 	preferences.bindings, _ = commands.(interface {
 		SetKeyBindings(context.Context, []input.BindingOverride) error

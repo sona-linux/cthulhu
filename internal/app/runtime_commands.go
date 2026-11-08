@@ -133,11 +133,36 @@ func (worker commandRuntime) run(ctx context.Context) error {
 				continue
 			}
 			command := event.Command
+			var bypass *commandBypass
+			if focusGate != nil {
+				bypass = focusGate.bypass
+			}
+			if command != input.ToggleCommandBypass && command != input.OCRDismiss && bypass.enabled() {
+				continue
+			}
 			if speechMessages != nil {
 				speechMessages.ProtectCommand(event.Timestamp)
 			}
 			focusGate.dismiss_confirmation()
 			logger.Debug("keyboard command received", "command", command, "input_timestamp", event.Timestamp)
+			if command == input.ToggleCommandBypass {
+				if focusGate != nil {
+					focusGate.mutex.Lock()
+					if focusGate.Locked() || focusGate.Suspended() {
+						focusGate.mutex.Unlock()
+						continue
+					}
+				}
+				message := bypass.toggle()
+				if focusGate != nil {
+					focusGate.mutex.Unlock()
+				}
+				if bypass.enabled() {
+					worker.ocr.Retire()
+				}
+				speechOutput.Enqueue(speechRequest{Text: message, Role: "system", Cause: "command-bypass"})
+				continue
+			}
 			if worker.internalUI.Handle(event) {
 				continue
 			}

@@ -33,11 +33,13 @@ func (handler *accessibilityEventHandler) acceptFocusedEvent(event atspi.Event, 
 	// Compare with the owned focus snapshot, not the last speech request:
 	// a state/value update can intervene between two toolkit focus events.
 	// Still refresh review and braille below before suppressing presentation.
+	managedSelectionFocus := isFocusGainEvent(event) && state.managedDescendantID.Valid() &&
+		event.Source.ID() == state.managedDescendantID && sameSelectionItem(event.Source, state.current)
 	duplicateFocus := (event.Type == atspi.FocusEvent || event.Type == atspi.FocusedStateEvent && event.Detail1 != 0) &&
 		event.Source.Role != "terminal" && !presentsReusedRow(event.Source) &&
 		!(state.pendingPromptWindow.Valid() && event.Window == state.pendingPromptWindow) &&
-		state.focusedID.Valid() && event.Source.ID() == state.focusedID &&
-		event.Source.ID() == state.current.ID() &&
+		((state.focusedID.Valid() && event.Source.ID() == state.focusedID &&
+			event.Source.ID() == state.current.ID()) || managedSelectionFocus) &&
 		presentation.FocusTextWithOptions(event.Source, state.presentationOptions) == presentation.FocusTextWithOptions(state.current, state.presentationOptions) &&
 		slices.Equal(presentation.SoundCues(event.Source, state.presentationOptions), presentation.SoundCues(state.current, state.presentationOptions))
 	if isFocusEvent(event.Type) {
@@ -45,6 +47,9 @@ func (handler *accessibilityEventHandler) acceptFocusedEvent(event atspi.Event, 
 			state.pending.browserButtonName.clear()
 		}
 		focusID := event.Source.ID()
+		if isFocusGainEvent(event) && state.pending.terminalRepaint.event.Source.ID() != focusID {
+			state.pending.terminalRepaint.clear()
+		}
 		if isFocusGainEvent(event) {
 			state.focusCaretID = focusID
 			state.focusCaretSequence = activity.Sequence
@@ -93,12 +98,20 @@ func (handler *accessibilityEventHandler) acceptFocusedEvent(event atspi.Event, 
 			logger.Debug("skipped selection already presented by focus", "role", event.Source.Role)
 			return true
 		}
+	} else if event.Type == atspi.SelectedStateEvent && !event.Source.Selected &&
+		(event.Source.Role == "tree item" || event.Source.Role == "list item") &&
+		state.managedDescendantID.Valid() && event.Source.ID() != state.managedDescendantID {
+		logger.Debug("skipped deselected previous managed descendant", "role", event.Source.Role)
+		return true
 	} else if (isStateChangeEvent(event.Type) || isValueChangeEvent(event.Type)) &&
 		(state.focusedID.Path == "" || event.Source.ID() != state.focusedID) {
 		logger.Debug("skipped event outside focused object", "type", event.Type, "role", event.Source.Role)
 		return true
 	}
-	if event.Type == atspi.SelectedStateEvent && sameSelectionItem(event.Source, state.current) {
+	// Row focus announces selection only when selected. A focus snapshot can
+	// already contain the cleared state (for example Escape on a Mozilla
+	// attachment), but it has not announced that deselection to the user.
+	if event.Type == atspi.SelectedStateEvent && event.Source.Selected && sameSelectionItem(event.Source, state.current) {
 		logger.Debug("skipped selected state already presented by focus", "role", event.Source.Role)
 		return true
 	}
@@ -107,13 +120,13 @@ func (handler *accessibilityEventHandler) acceptFocusedEvent(event atspi.Event, 
 	// this relationship; no extra mutable ownership state is retained.
 	if belongsToFocusedEditor(event.Source, state.focusedID) &&
 		(isTextChangeEvent(event.Type) || event.Type == atspi.CaretEvent || event.Type == atspi.TextSelectionChangedEvent) {
-		state.current = event.Source
+		state.setCurrent(event.Source)
 	}
 	if isFocusEvent(event.Type) || isManagedDescendantEvent(event.Type) ||
 		event.Type == atspi.AccessibleNameEvent && presentsReusedRow(event.Source) &&
 			event.Source.ID() == state.managedDescendantID ||
 		(event.Source.Path != "" && event.Source.ID() == state.focusedID) {
-		state.current = event.Source
+		state.setCurrent(event.Source)
 	}
 	if isTextChangeEvent(event.Type) {
 		if !speaksTextChanges(event.Source) && !event.Source.LiveRegion {
@@ -125,7 +138,7 @@ func (handler *accessibilityEventHandler) acceptFocusedEvent(event atspi.Event, 
 		}
 	}
 	if event.Type == atspi.CaretEvent && browser != nil && browser.ready && !event.Source.Editable {
-		state.current = event.Source
+		state.setCurrent(event.Source)
 	}
 	if brailleOutput != nil && (isFocusGainEvent(event) ||
 		isManagedDescendantEvent(event.Type) || event.Type == atspi.CaretEvent ||

@@ -34,6 +34,14 @@ func (worker *preferencesWorker) apply(ctx context.Context, request preferences.
 	if worker.editingActive {
 		base = worker.editing
 	}
+	if worker.editingActive && worker.editApp != "" {
+		// Wine settings are global-only and the Wine tab is absent from
+		// application preferences, so an application-scoped Apply never
+		// edits them: the base values pass through unchanged and only a
+		// global Apply can republish the governing Wine list.
+		request.Values.Wine = config.WineSettings{ControllerOnly: base.Wine.ControllerOnly,
+			ExcludedPrograms: append([]string(nil), base.Wine.ExcludedPrograms...)}
+	}
 	next, err := request.Values.Merge(base)
 	if err != nil {
 		return worker.response("Settings were not applied: "+err.Error(), false)
@@ -86,7 +94,7 @@ func (worker *preferencesWorker) applyNext(ctx context.Context, next config.Sett
 		for application, settings := range worker.appSettings {
 			worker.appSettings[application] = config.RebaseApplicationSettings(oldGlobal, next, settings)
 		}
-		worker.globalSettings = next
+		worker.setGlobalSettings(next)
 	}
 	message := "Settings applied for this session."
 	if save {

@@ -82,3 +82,42 @@ func TestContinuousSpeechWaitsForEndAndSurvivesCancellation(t *testing.T) {
 		})
 	}
 }
+
+func TestContinuousSpeechCompletionBeforeQueueReply(t *testing.T) {
+	for _, terminal := range []int{702, 703} {
+		t.Run(fmt.Sprint(terminal), func(t *testing.T) {
+			conn, server := net.Pipe()
+			client := connectedClient(conn)
+			t.Cleanup(func() { server.Close(); client.Close(context.Background()) })
+			began := make(chan struct{}, 1)
+			finished := make(chan error, 1)
+			go func() {
+				finished <- client.SpeakAndWait(t.Context(), "Short remote response", func() { began <- struct{}{} })
+			}()
+			server.SetDeadline(time.Now().Add(2 * time.Second))
+			reader := bufio.NewReader(server)
+			if err := exchangeSSIP(reader, server, "SET SELF NOTIFICATION ALL on\r\n", "200 OK\r\n"); err != nil {
+				t.Fatal(err)
+			}
+			for range 3 {
+				if _, err := reader.ReadString('\n'); err != nil {
+					t.Fatal(err)
+				}
+			}
+			// Speech Dispatcher queues work before returning the SPEAK reply.
+			// A short or preempted utterance can finish before that reply arrives.
+			fmt.Fprintf(server, "230 OK\r\n701-1\r\n701-42\r\n701 BEGIN\r\n%d-1\r\n%d-42\r\n%d DONE\r\n225-1\r\n225 QUEUED\r\n", terminal, terminal, terminal)
+			if err := exchangeSSIP(reader, server, "SET SELF NOTIFICATION ALL off\r\n", "200 OK\r\n"); err != nil {
+				t.Fatal("completion before queue reply was lost:", err)
+			}
+			if err := <-finished; terminal == 703 && !errors.Is(err, context.Canceled) || terminal == 702 && err != nil {
+				t.Fatalf("completion = %v", err)
+			}
+			select {
+			case <-began:
+			default:
+				t.Fatal("early BEGIN was lost")
+			}
+		})
+	}
+}

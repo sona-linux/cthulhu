@@ -22,6 +22,7 @@ import (
 	"sync/atomic"
 
 	"git.stormux.org/storm/cthulhu/internal/input"
+	"git.stormux.org/storm/cthulhu/internal/tentacle"
 )
 
 type commandGrabController interface {
@@ -29,7 +30,9 @@ type commandGrabController interface {
 }
 
 type focusGate struct {
+	bypass         *commandBypass
 	tentacleOutput *tentacleOutput
+	remotePolicy   *tentacle.RemotePolicy
 
 	ocr         *ocrSession
 	mutex       sync.Mutex
@@ -44,6 +47,9 @@ type focusGate struct {
 
 func newFocusGate(commands commandListener) *focusGate {
 	gate := &focusGate{lockChanges: make(chan struct{}, 1)}
+	if keys, ok := commands.(interface{ SetCommandBypass(bool) }); ok {
+		gate.bypass = &commandBypass{keys: keys}
+	}
 	if controller, ok := commands.(commandGrabController); ok {
 		gate.commands = controller
 	}
@@ -64,10 +70,19 @@ func (gate *focusGate) SetSuspended(suspended bool) bool {
 		return false
 	}
 	gate.retireTentacleOutput()
+	gate.sync_remote_policy()
 	if gate.commands != nil {
 		gate.commands.SetCommandGrabs(!suspended && !gate.secure.Load())
 	}
 	return true
+}
+
+// Called during startup or with gate.mutex held. Cancellation never calls back
+// into the gate or runtime locks. Lock/unlock and handoff cannot restore consent.
+func (gate *focusGate) sync_remote_policy() {
+	if gate.remotePolicy != nil {
+		gate.remotePolicy.SetAvailable(!gate.secure.Load() && !gate.suspended.Load())
+	}
 }
 
 func (gate *focusGate) InternalUIActive() bool {
@@ -139,10 +154,13 @@ func (speaker gatedSpeech) InterruptForUser() {
 }
 
 func (speaker gatedSpeech) InterruptForInput(event input.Event) bool {
-	if speaker.gate.InternalUIActive() || speaker.gate.Suspended() {
+	if speaker.gate.InternalUIActive() || speaker.gate.Locked() {
 		return false
 	}
-	if speaker.gate.Locked() {
+	if speaker.gate.Suspended() {
+		if speech, ok := speaker.speech.(interface{ InterruptForHandoffInput(input.Event) bool }); ok {
+			return speech.InterruptForHandoffInput(event)
+		}
 		return false
 	}
 	if speech, ok := speaker.speech.(interface{ InterruptForInput(input.Event) bool }); ok {

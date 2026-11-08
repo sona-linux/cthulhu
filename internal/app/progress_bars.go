@@ -96,7 +96,7 @@ func (handler *accessibilityEventHandler) handle_progress_bar(event atspi.Event)
 	}
 	// Like NVDA, refresh braille only if this is already the displayed object.
 	if event.Source.ID() == state.current.ID() {
-		state.current = event.Source
+		state.setCurrent(event.Source)
 		state.brailleSnapshot = event.Source
 		if handler.brailleOutput != nil {
 			handler.brailleOutput.EnqueueFrame(brailleFocusFrameWithOptions(event.Source, settings.Braille, settings.TextAttributes))

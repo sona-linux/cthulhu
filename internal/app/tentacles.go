@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"git.stormux.org/storm/cthulhu/internal/input"
+	"git.stormux.org/storm/cthulhu/internal/remoteinput"
 	"git.stormux.org/storm/cthulhu/internal/shortcutui"
 	"git.stormux.org/storm/cthulhu/internal/tentacle"
 	"git.stormux.org/storm/cthulhu/internal/tentaclewire"
@@ -34,36 +35,41 @@ type tentacleCommand struct {
 // native publication; mutex protects dispatch snapshots and immediate disable.
 // Only explicitly granted presentation commands reach the core output owner.
 type tentacleRuntime struct {
-	readerSettings   *preferencesWorker
-	extensionChanges chan struct{}
-	forms            tentacleForms
-	focusedItem      func(context.Context) (tentaclewire.Item, error)
-	interactionSlots chan struct{}
-	registry         *tentacle.Registry
-	requests         chan tentacleManagementCall
-	snapshot         tentacle.Snapshot
-	guardianProgram  []string // Private fixture seam; production uses this executable.
-	output           *tentacleOutput
-	logger           *slog.Logger
-	input            tentacleInput
-	path, parent     string
-	newManager       func() (*tentacle.Manager, error)                                                             // private fixture seam
-	fetchRepository  func(context.Context, string) (tentacle.Repository, error)                                    // private fixture seam
-	preparePackage   func(context.Context, string, tentacle.Repository, string) (*tentacle.PreparedPackage, error) // private fixture seam
-	repositoryBusy   bool
-	mutex            sync.Mutex
-	commands         map[input.Command]tentacleCommand
-	sessions         []*tentacle.Session
-	disabled         bool
-	cancel           context.CancelFunc
-	readerContext    context.Context
-	lifecycleContext context.Context
-	done             chan struct{}
-	failures         chan error
-	announcements    chan string
-	stopError        error
-	results          sync.WaitGroup
-	resultSlots      chan struct{}
+	remotePolicy       *tentacle.RemotePolicy
+	remoteInput        *remoteinput.Supervisor // Retained for the reader lifetime.
+	remoteInputHelper  string                  // Private fixture seam; production uses the reader's directory.
+	remoteInputChecked bool
+	virtualBraille     func() (virtualBraille, error) // Private fixture seam.
+	readerSettings     *preferencesWorker
+	extensionChanges   chan struct{}
+	forms              tentacleForms
+	focusedItem        func(context.Context) (tentaclewire.Item, error)
+	interactionSlots   chan struct{}
+	registry           *tentacle.Registry
+	requests           chan tentacleManagementCall
+	snapshot           tentacle.Snapshot
+	guardianProgram    []string // Private fixture seam; production uses this executable.
+	output             *tentacleOutput
+	logger             *slog.Logger
+	input              tentacleInput
+	path, parent       string
+	newManager         func() (*tentacle.Manager, error)                                                             // private fixture seam
+	fetchRepository    func(context.Context, string) (tentacle.Repository, error)                                    // private fixture seam
+	preparePackage     func(context.Context, string, tentacle.Repository, string) (*tentacle.PreparedPackage, error) // private fixture seam
+	repositoryBusy     bool
+	mutex              sync.Mutex
+	commands           map[input.Command]tentacleCommand
+	sessions           []*tentacle.Session
+	disabled           bool
+	cancel             context.CancelFunc
+	readerContext      context.Context
+	lifecycleContext   context.Context
+	done               chan struct{}
+	failures           chan error
+	announcements      chan string
+	stopError          error
+	results            sync.WaitGroup
+	resultSlots        chan struct{}
 }
 
 func newTentacleRuntime(logger *slog.Logger, commands commandListener, path, parent string) *tentacleRuntime {
@@ -183,9 +189,14 @@ func (runtime *tentacleRuntime) run(ctx context.Context) error {
 			}
 			runtime.mutex.Unlock()
 			current, ready = session, session.Ready()
+			speechDone := runtime.start_remote_speech(ctx, session)
+			keysDone := runtime.start_remote_keyboard(ctx, session)
+			captureDone := runtime.start_remote_capture(ctx, session)
+			brailleDone := runtime.start_remote_braille(ctx, session)
 			watchers.Add(1)
 			go func() {
 				defer watchers.Done()
+				defer func() { <-speechDone; <-keysDone; <-captureDone; <-brailleDone }()
 				select {
 				case <-session.Revoked():
 				case <-ctx.Done():
@@ -421,6 +432,17 @@ func (runtime *tentacleRuntime) report(message string) {
 
 // makeManager runs on the lifecycle worker, never on input or GTK callbacks.
 func (runtime *tentacleRuntime) makeManager() (*tentacle.Manager, error) {
+	manager, err := runtime.make_manager()
+	if err == nil && runtime.remotePolicy != nil {
+		err = manager.UseRemotePolicy(runtime.remotePolicy)
+	}
+	if err == nil && runtime.output != nil && runtime.output.speech != nil {
+		runtime.output.speech.observe_remote_output(manager)
+	}
+	return manager, err
+}
+
+func (runtime *tentacleRuntime) make_manager() (*tentacle.Manager, error) {
 	if runtime.newManager != nil {
 		return runtime.newManager()
 	}

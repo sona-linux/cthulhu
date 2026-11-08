@@ -145,7 +145,11 @@ func valid_id(value string) bool {
 }
 
 func validate_registration(registration Registration, session string) error {
-	if registration.Protocol != (Version{Major: 1, Minor: 0}) || registration.Session != session ||
+	return validate_registration_version(registration, session, Version{Major: 1, Minor: 0})
+}
+
+func validate_registration_version(registration Registration, session string, version Version) error {
+	if registration.Protocol != version || registration.Session != session ||
 		len(registration.Commands) == 0 || len(registration.Commands) > MaxCommands {
 		return ErrProtocol
 	}

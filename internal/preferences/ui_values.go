@@ -5,6 +5,13 @@
 package preferences
 
 func (session *uiSession) setValues(values Values) {
+	// The Wine page exists only in global preferences. Application
+	// preferences retain the values their base carries and submit them
+	// unchanged, so they are never a Wine editing surface.
+	session.wine = cloneWineSettings(values.Wine)
+	if session.wineEditable {
+		setWineValues(values.Wine)
+	}
 	setPronunciations(values.Pronunciations)
 	setTextAttributes(values.TextAttributes)
 	setOCRValues(values.OCR)
@@ -22,6 +29,13 @@ func (session *uiSession) setValues(values Values) {
 func (session *uiSession) getValues() (Values, error) {
 	var values Values
 	var err error
+	if session.wineEditable {
+		if values.Wine, err = getWineValues(); err != nil {
+			return values, err
+		}
+	} else {
+		values.Wine = cloneWineSettings(session.wine)
+	}
 	if values.Pronunciations, err = getPronunciations(); err != nil {
 		return values, err
 	}

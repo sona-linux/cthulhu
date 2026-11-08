@@ -250,6 +250,14 @@ func captureNativeTree(ctx context.Context, root *C.AtspiAccessible, reviewBusNa
 		// A visibility change can reveal children omitted by an earlier review
 		// capture, even when the provider emits no children-changed event.
 		cachedChildren := known && !cached.childrenInvalid && !cached.childrenUnavailable && (!reviewOnly || !cached.geometryInvalid)
+		if document && snapshot.Role == "internal frame" {
+			// Chromium can replace a sibling iframe document without an
+			// invalidation for its retained frame object. Refresh this boundary
+			// on recapture so a successful header action cannot leave the old
+			// content document pinned in either our cache or libatspi's cache.
+			cachedChildren = false
+			C.atspi_accessible_clear_cache_single(source)
+		}
 		childrenUnavailable := false
 		for _, id := range cached.children {
 			if cache.sources[id] == nil {
@@ -437,6 +445,9 @@ func cthulhuAtspiTreeCaptureCallback(userData unsafe.Pointer) {
 	} else if request.setFocusedCaret {
 		err := adapter.setNativeFocusedTextCaret(request.ctx, request.reviewFocus, request.positionOffset)
 		request.result <- treeCaptureResult{err: err}
+	} else if request.readFocusedSnapshot {
+		content, err := adapter.read_native_focused_snapshot(request.ctx, request.reviewFocus)
+		request.result <- treeCaptureResult{content: content, err: err}
 	} else if request.readFocusedLine {
 		content, err := adapter.read_native_focused_line(request.ctx, request.reviewFocus)
 		request.result <- treeCaptureResult{content: content, err: err}
@@ -540,13 +551,8 @@ func (adapter *Adapter) invalidateReplacedDocument(sourceID, activeID ObjectID) 
 	if !sourceID.Valid() || sourceID != activeID {
 		return
 	}
-	adapter.treeMutex.Lock()
-	trees := []*AccessibleTree{adapter.tree, adapter.documentTree, adapter.documentTextTree}
-	adapter.treeMutex.Unlock()
+	trees := adapter.ownedTrees()
 	for _, tree := range trees {
-		if tree == nil {
-			continue
-		}
 		root, err := tree.Root()
 		if err != nil || root.ID().BusName != sourceID.BusName {
 			continue
@@ -574,10 +580,23 @@ func (adapter *Adapter) invalidateTreeEventWithPolicy(eventType string, detail1 
 			}
 		}
 	}
+	// Kinds parallel the historical slot indices: 0 review, 1 semantic
+	// document, 2 document text. Stashed documents repeat kinds 1 and 2.
 	adapter.treeMutex.Lock()
 	trees := []*AccessibleTree{adapter.tree, adapter.documentTree, adapter.documentTextTree}
+	kinds := []int{0, 1, 2}
+	for _, id := range adapter.stashedDocumentIDs {
+		stashed := adapter.stashedDocuments[id]
+		if stashed.tree != nil {
+			trees, kinds = append(trees, stashed.tree), append(kinds, 1)
+		}
+		if stashed.textTree != nil {
+			trees, kinds = append(trees, stashed.textTree), append(kinds, 2)
+		}
+	}
 	adapter.treeMutex.Unlock()
-	for index, tree := range trees {
+	for position, tree := range trees {
+		index := kinds[position]
 		if navigationDefunct && index == 1 && tree != nil {
 			tree.mu.RLock()
 			entry := tree.nodes[sourceID]

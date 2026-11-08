@@ -24,6 +24,12 @@ import (
 
 var ErrNotInDocument = errors.New("accessible is outside web document content")
 
+// ErrProviderHung reports that an application's accessible provider just
+// stalled a document capture past its deadline. Captures for that bus fail
+// fast with this error for a short cooldown instead of queueing behind
+// the stuck provider on every keypress.
+var ErrProviderHung = errors.New("accessible provider is not responding")
+
 // DocumentContext identifies both the innermost document and the outermost
 // document containing an object. Ancestors run from the object to the tree
 // root. All data is copied under one tree lock; no native references escape.

@@ -21,7 +21,7 @@ func TestCatalogUniquenessAndSequences(t *testing.T) {
 			seen[id] = true
 		}
 	}
-	if len(seen) != 500 || !seen["🧑‍🚀"] || !seen["🐐"] {
+	if len(seen) != 501 || !seen["🧑‍🚀"] || !seen["🐐"] || !seen["🎉"] {
 		t.Fatalf("catalog missing entries: %d", len(seen))
 	}
 }

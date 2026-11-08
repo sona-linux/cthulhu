@@ -91,7 +91,7 @@ func (c *wineReviewFocusController) changed() {
 		c.worker.SyncFocus(selected.ID())
 	}
 	c.active, c.epoch = selected, fg.Epoch
-	c.state.current = atspi.Snapshot{BusName: selected.Sender, Path: selected.ID().Path, Role: "text"}
+	c.state.setCurrent(atspi.Snapshot{BusName: selected.Sender, Path: selected.ID().Path, Role: "text"})
 	if selected.Protected {
 		c.state.current.Role = "password text"
 	}

@@ -16,7 +16,7 @@ func TestMessagingBindingsAndExplicitAssignments(t *testing.T) {
 			if bindings[CommandChord{Symbol: 'h', CthulhuModifier: true}] != ToggleLearnMode {
 				t.Fatal("learn mode shortcut changed")
 			}
-			for index := 0; index < 9; index++ {
+			for index := 0; index < 12; index++ {
 				for _, copyMessage := range []bool{false, true} {
 					modifiers := uint16(0)
 					if copyMessage {
@@ -45,7 +45,7 @@ func TestMessagingBindingsAndExplicitAssignments(t *testing.T) {
 			}
 		}
 	}
-	for _, command := range []Command{"review-chat-message-0", "review-chat-message-10", "copy-chat-message-01", ToggleLearnMode} {
+	for _, command := range []Command{"review-chat-message-0", "review-chat-message-13", "copy-chat-message-01", "review-chat-message-+1", "review-chat-message- 1", ToggleLearnMode} {
 		if _, _, ok := MessageCommandIndex(command); ok {
 			t.Fatalf("accepted %q", command)
 		}

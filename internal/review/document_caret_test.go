@@ -335,7 +335,7 @@ func TestDocumentCaretNamedLinkCharacterBoundaries(t *testing.T) {
 			}
 			worker.SyncFocus(webID("/text"))
 			for index, want := range []string{"猫", " "} {
-				result, _ := worker.moveDocumentCaret(ctx, cursor, CaretNextCharacter, 0)
+				result, _ := worker.moveDocumentCaret(ctx, cursor, CaretNextCharacter, 0, 0)
 				if result.Err != nil || result.CaretErr != nil || result.DocumentCaretText != want ||
 					result.DocumentPosition.Offset != index+1 || navigator.offset != 0 || navigator.position != result.DocumentPosition.Object {
 					t.Fatalf("label offset changed native anchor or lost review progress: %+v; native offset=%d", result, navigator.offset)
@@ -558,5 +558,78 @@ func TestDocumentCaretContinuesFromStructuralHeading(t *testing.T) {
 	start, err := cursor.MoveCaret(ctx, reader, CaretDocumentStart)
 	if err != nil || start.Text != "First heading" || start.Position.Object.ID() != webID("/first_text") {
 		t.Fatalf("Ctrl+Home = %+v, %v", start, err)
+	}
+}
+
+// A heading whose text lives in an embedded link child (YouTube cards):
+// structural navigation already announced the whole heading, so Down must
+// leave the heading instead of landing on its link and repeating the title.
+func TestDocumentCaretContinuesFromStructuralLinkedHeading(t *testing.T) {
+	reader := caretTextReader{
+		webID("/first_text"):  "First heading",
+		webID("/old_text"):    "Old position",
+		webID("/second"):      "\ufffc",
+		webID("/second_link"): "Second heading",
+		webID("/next_text"):   "Text after second heading",
+	}
+	node := func(path, role string, children ...string) atspi.TreeNode {
+		snapshot := atspi.NewSnapshot(path, path, role, "", "")
+		snapshot.BusName = webID(path).BusName
+		snapshot.CharacterCount = utf8.RuneCountInString(reader[webID(path)])
+		if role == "heading" {
+			snapshot.HeadingLevel = 2
+		}
+		result := atspi.TreeNode{Snapshot: snapshot}
+		for _, child := range children {
+			result.Children = append(result.Children, webID(child))
+		}
+		return result
+	}
+	second := node("/second", "heading", "/second_link")
+	second.Snapshot.TextChildren = []atspi.TextChild{{Offset: 0, Child: webID("/second_link")}}
+	// Chromium exposes the card link as an explicitly named whole stop with
+	// no native text of its own (native_text_end=0 in the live log).
+	link := node("/second_link", "link")
+	link.Snapshot.Name = "Second heading"
+	link.Snapshot.ExplicitName = true
+	link.Snapshot.CharacterCount = 0
+	link.Snapshot.Focusable = true
+	tree, err := atspi.NewAccessibleTree(webID("/root"), []atspi.TreeNode{
+		node("/root", "frame", "/doc"),
+		node("/doc", "document web", "/first", "/old", "/second", "/next"),
+		node("/first", "heading", "/first_text"),
+		node("/first_text", "static"),
+		node("/old", "paragraph", "/old_text"),
+		node("/old_text", "static"),
+		second, link,
+		node("/next", "paragraph", "/next_text"),
+		node("/next_text", "static"),
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	cursor, err := NewDocumentCursor(tree)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx := context.Background()
+	if _, err := cursor.SyncFocus(ctx, webID("/old_text")); err != nil {
+		t.Fatal(err)
+	}
+	jump, err := cursor.Move(ctx, DocumentHeading, 0, false)
+	if err != nil || jump.Position.Object.ID() != webID("/second") {
+		t.Fatalf("heading jump = %+v, %v", jump, err)
+	}
+	line, err := cursor.MoveCaret(ctx, reader, CaretNextLine)
+	if err != nil || !line.Moved || line.Text != "Text after second heading" || line.Position.Object.ID() != webID("/next_text") {
+		t.Fatalf("Down after linked heading = %+v, %v; want the following line, not the heading link again", line, err)
+	}
+	jump, err = cursor.Move(ctx, DocumentHeading, 0, true)
+	if err != nil || jump.Position.Object.ID() != webID("/second") {
+		t.Fatalf("heading jump back = %+v, %v", jump, err)
+	}
+	line, err = cursor.MoveCaret(ctx, reader, CaretPreviousLine)
+	if err != nil || !line.Moved || line.Text != "Old position" || line.Position.Object.ID() != webID("/old_text") {
+		t.Fatalf("Up after linked heading = %+v, %v", line, err)
 	}
 }

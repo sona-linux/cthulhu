@@ -15,6 +15,15 @@ type brailleRouter interface {
 
 func (worker *brailleWorker) route(ctx context.Context, event braille.RoutingEvent) {
 	worker.mu.Lock()
+	if callback, gesture, index, ok := worker.remote_gesture_locked(event); ok {
+		worker.mu.Unlock()
+		callback(gesture, index) // Must not block.
+		return
+	}
+	if event.Pan != "" {
+		worker.mu.Unlock()
+		return
+	}
 	frame := worker.frame
 	length := utf8.RuneCountInString(frame.Text)
 	if worker.secure || worker.stopping || frame.ID == 0 || event.ID != frame.ID || event.Offset < 0 ||
