@@ -3,7 +3,7 @@
 
 pkgname=cthulhu
 pkgver=2026.10.31
-pkgrel=5
+pkgrel=6
 pkgdesc="Desktop-agnostic screen reader with speech, Braille, and Tentacle support"
 url="https://git.stormux.org/storm/cthulhu"
 arch=(x86_64 aarch64 armv7h)
@@ -54,8 +54,15 @@ makedepends=(
 )
 options=(!debug !lto)
 # The release tag must exist upstream before makepkg can fetch this source.
-source=("${pkgname}::git+https://git.stormux.org/storm/${pkgname}.git#tag=${pkgver}")
-sha512sums=('SKIP')
+source=("${pkgname}::git+https://git.stormux.org/storm/${pkgname}.git#tag=${pkgver}"
+        "ocr-descendant-test.patch")
+sha512sums=('SKIP'
+            'd733908430bb0de8ce199b44680b9fb38165bd55d0f178f1b9f81cf5b8f9d36dd1c4ab360f6e1fad048a81ba3a52ee3f5f041e0e60aa5aeb0065429623a77a7e')
+
+prepare() {
+  cd "${pkgname}"
+  patch -Np1 -i "${srcdir}/ocr-descendant-test.patch"
+}
 
 build() {
   cd "${pkgname}"
