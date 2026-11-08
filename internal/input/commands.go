@@ -23,6 +23,7 @@ const (
 	CycleProgressBarOutput          Command = "cycle-progress-bar-output"
 	PresentVersion                  Command = "present-version"
 	ToggleLearnMode                 Command = "toggle-learn-mode"
+	ToggleCommandBypass             Command = "toggle-command-bypass"
 	EmojiMenu                       Command = "emoji-menu"
 	ShowActions                     Command = "show-actions"
 	InternalUIKey                   Command = "internal-ui-key"
@@ -220,6 +221,7 @@ func DefaultCommandBindings(layout KeyboardLayout) CommandBindings {
 		{Symbol: 'v', Modifiers: 1, CthulhuModifier: true}:                          PresentVersion,
 		{Symbol: 'a', CthulhuModifier: true}:                                        ToggleDocumentMode,
 		{Symbol: 'h', CthulhuModifier: true}:                                        ToggleLearnMode,
+		{Symbol: 'z', CthulhuModifier: true}:                                        ToggleCommandBypass,
 		{Symbol: 'h', Modifiers: 1, CthulhuModifier: true}:                          DocumentPreviousHeading,
 		{Symbol: 'k', CthulhuModifier: true, Modifiers: controlModifier}:            DocumentNextLink,
 		{Symbol: 'k', Modifiers: controlModifier | 1, CthulhuModifier: true}:        DocumentPreviousLink,

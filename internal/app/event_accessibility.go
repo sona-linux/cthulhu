@@ -171,6 +171,9 @@ func (handler *accessibilityEventHandler) handle(event atspi.Event) {
 		return
 	}
 	consumed := handler.acceptFocusOwnership(event, notification)
+	if focusGate != nil && isFocusGainEvent(event) && !notification && state.owner.applicationBus == event.Source.BusName {
+		focusGate.bypass.observeApplication(event.Source.BusName)
+	}
 	if isFocusGainEvent(event) && !notification && live != nil && live.onApplication != nil &&
 		state.owner.applicationBus == event.Source.BusName && state.owner.window == eventWindow(event) {
 		application := handler.titles.applicationForEvent(event)

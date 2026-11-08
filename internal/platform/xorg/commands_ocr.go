@@ -67,10 +67,13 @@ func (listener *CommandListener) set_ocr_context(ctx context.Context, enabled, p
 }
 
 func (listener *CommandListener) OCRReviewEnabled() bool {
-	return !listener.ocrPending.Load() && !listener.secure.Load() && listener.commandsEnabled.Load() && listener.commandsApplied.Load() && listener.ocrApplied.Load()
+	return !listener.bypass.Load() && !listener.ocrPending.Load() && !listener.secure.Load() && listener.commandsEnabled.Load() && listener.commandsApplied.Load() && listener.ocrApplied.Load()
 }
 
 func (owner *commandOwner) context_bindings() input.CommandBindings {
+	if owner.device.bypass != 0 {
+		return input.BypassCommandBindings(owner.globalBindings)
+	}
 	if owner.ocrReview {
 		if owner.ocrPending {
 			return input.OCRPendingBindings(owner.globalBindings)
@@ -85,7 +88,7 @@ func (owner *commandOwner) context_bindings() input.CommandBindings {
 func configure_context_bindings(device *C.CommandDevice, layout input.KeyboardLayout, modifiers []string, overrides []input.BindingOverride, browse, ocrReview bool, pending ...bool) error {
 	previous, enabled := device.browse, device.commands
 	device.browse = 0
-	if browse || ocrReview {
+	if device.bypass == 0 && (browse || ocrReview) {
 		device.browse = 1
 	}
 	err := configure_native_bindings(device, layout, modifiers, overrides, ocrReview, pending...)

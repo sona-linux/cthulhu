@@ -30,6 +30,7 @@ type commandGrabController interface {
 }
 
 type focusGate struct {
+	bypass         *commandBypass
 	tentacleOutput *tentacleOutput
 	remotePolicy   *tentacle.RemotePolicy
 
@@ -46,6 +47,9 @@ type focusGate struct {
 
 func newFocusGate(commands commandListener) *focusGate {
 	gate := &focusGate{lockChanges: make(chan struct{}, 1)}
+	if keys, ok := commands.(interface{ SetCommandBypass(bool) }); ok {
+		gate.bypass = &commandBypass{keys: keys}
+	}
 	if controller, ok := commands.(commandGrabController); ok {
 		gate.commands = controller
 	}

@@ -18,6 +18,7 @@ typedef struct {
     struct xkb_compose_state *composeState;
     unsigned int lockIndicators[3];
     int commands;
+    int bypass;
     int active;
     int internalUI;
 	int localKeyboard, xiOpcode;

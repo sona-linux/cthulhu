@@ -164,7 +164,7 @@ func (owner *commandOwner) applyBindingUpdate() bool {
 				nextOverrides, nextOCR = owner.overrides, *update.ocrReview
 			}
 			err := update.ctx.Err()
-			if err == nil && nextOCR && (!owner.commandGrabsAllowed() || owner.learnMode) {
+			if err == nil && nextOCR && (!owner.commandGrabsAllowed() || owner.learnMode || owner.listener.bypass.Load()) {
 				err = errors.New("OCR review input unavailable")
 			}
 			if err == nil && nextOCR {
@@ -226,6 +226,26 @@ func (owner *commandOwner) resetForSecureInput() {
 }
 
 func (owner *commandOwner) syncGrabs() bool {
+	if len(owner.held) == 0 && (owner.device.bypass != 0) != owner.listener.bypass.Load() {
+		if owner.ocrReview {
+			if !owner.leave_ocr_review() || !owner.listener.enqueueSecureCommand(input.CommandEvent{Command: input.OCRDismiss}) {
+				return false
+			}
+		}
+		previous := owner.device.bypass
+		owner.device.bypass = 0
+		if owner.listener.bypass.Load() {
+			owner.device.bypass = 1
+		}
+		if err := configure_context_bindings(owner.device, owner.layout, owner.modifiers, owner.overrides, owner.listener.browse.Load(), false); err != nil {
+			owner.device.bypass = previous
+			owner.listener.failures <- err
+			return false
+		}
+		owner.router.ReplaceBindings(owner.context_bindings())
+		owner.listener.bypassApplied.Store(owner.device.bypass != 0)
+		owner.listener.browseApplied.Store(owner.device.browse != 0)
+	}
 	if owner.ocrReview && len(owner.held) == 0 {
 		foreground := C.read_foreground(owner.device.display)
 		if foreground.known == 0 || foreground.window == 0 || foreground.window != owner.device.browseWindow {
@@ -265,8 +285,8 @@ func (owner *commandOwner) syncGrabs() bool {
 		owner.listener.commandsApplied.Store(enabled)
 	}
 	if !owner.ocrReview && len(owner.held) == 0 && (owner.device.commands != 0) &&
-		(owner.device.browse != 0) != owner.listener.browse.Load() {
-		enabled := owner.listener.browse.Load()
+		(owner.device.browse != 0) != (owner.listener.browse.Load() && owner.device.bypass == 0) {
+		enabled := owner.listener.browse.Load() && owner.device.bypass == 0
 		value := C.int(0)
 		if enabled {
 			value = 1
@@ -275,11 +295,7 @@ func (owner *commandOwner) syncGrabs() bool {
 			owner.listener.failures <- fmt.Errorf("change X11 browse grabs: native error %d", int(err))
 			return false
 		}
-		bindings := resolvedBindings(owner.layout, false, owner.overrides)
-		if enabled {
-			bindings = resolvedBindings(owner.layout, true, owner.overrides)
-		}
-		owner.router.ReplaceBindings(bindings)
+		owner.router.ReplaceBindings(owner.context_bindings())
 		owner.listener.browseApplied.Store(enabled)
 	}
 	owner.device.nativeButtonFocus = 0

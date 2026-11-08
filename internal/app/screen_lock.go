@@ -139,6 +139,9 @@ func (gate *focusGate) SetLocked(active bool, adapter Adapter, listener InputLis
 	if !gate.secure.CompareAndSwap(!active, active) {
 		return
 	}
+	if active {
+		gate.bypass.restore()
+	}
 	gate.retireTentacleOutput()
 	gate.sync_remote_policy()
 	for _, target := range []any{adapter, listener, commands} {

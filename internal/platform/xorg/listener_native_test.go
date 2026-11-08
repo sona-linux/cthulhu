@@ -1100,7 +1100,7 @@ func TestNativeModifierConfigurationUpdate(t *testing.T) {
 	if after := lockState(); after != before {
 		t.Fatalf("configured Caps Lock alone toggled capitalization: %s -> %s", before, after)
 	}
-	key("keydown", "Caps_Lock", "key", "z", "keyup", "Caps_Lock")
+	key("keydown", "Caps_Lock", "key", "y", "keyup", "Caps_Lock")
 	if after := lockState(); after != before {
 		t.Fatalf("unbound Caps Lock chord toggled capitalization: %s -> %s", before, after)
 	}

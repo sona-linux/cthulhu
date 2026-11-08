@@ -158,6 +158,8 @@ func learnCommandDescription(command input.Command) string {
 		return "Show the actions available for the current object"
 	case input.ToggleLearnMode:
 		return "Enter or exit learn mode."
+	case input.ToggleCommandBypass:
+		return "Pass command keys to the application until pressed again or you switch applications."
 	case input.DisableTentacles:
 		return "Disable all tentacles until Cthulhu restarts."
 	case input.Quit:

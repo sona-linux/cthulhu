@@ -147,7 +147,7 @@ func (owner *commandOwner) handleRoutedKey(key C.CommandKey) bool {
 }
 
 func (owner *commandOwner) finishChord() bool {
-	if !owner.bound && owner.device.capsCode != 0 && is_caps_lock_toggle(owner.buffered) {
+	if owner.device.bypass == 0 && !owner.bound && owner.device.capsCode != 0 && is_caps_lock_toggle(owner.buffered) {
 		C.toggle_command_caps_lock(owner.device)
 		if result := C.replay_command_keys(owner.device, &owner.buffered[0], C.int(len(owner.buffered))); result != 0 {
 			owner.listener.failures <- fmt.Errorf("release Caps Lock toggle chord: native error %d", int(result))

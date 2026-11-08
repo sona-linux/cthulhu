@@ -183,6 +183,22 @@ application choices override the global value. Sticky browse mode still keeps
 browse mode, and sticky focus mode still keeps focus mode. Use Cthulhu+A to
 switch back to browse mode when finished interacting.
 
+## Pass command keys to an application
+
+On Xorg, **Cthulhu+Z** toggles command bypass in either keyboard layout.
+Cthulhu announces and displays **Cthulhu command keys off.** While bypass is
+active, application shortcuts receive keys normally used for Cthulhu commands,
+including the configured Cthulhu modifier keys. Automatic speech, key echo,
+and Braille continue under their existing settings. Cthulhu+Z remains available
+to restore commands and announces **Cthulhu command keys on.**
+
+Switching applications or locking the screen also restores commands. Moving
+between windows in the same application keeps bypass active. Bypass is temporary
+and does not change your saved preferences or browse/focus mode. Existing XTerm
+handoff still takes precedence. Wayland command bypass is not yet supported.
+
+See [command bypass verification](docs/testing/command-bypass.md).
+
 ## Emoji menu
 
 On Xorg, press **Cthulhu+Control+E** in either keyboard layout to open the

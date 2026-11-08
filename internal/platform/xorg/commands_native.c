@@ -674,7 +674,7 @@ int replay_command_keys(CommandDevice *device, CommandKey *keys, int count) {
     for (int i=0;i<count;i++) {
         // Replaying an unbound chord must not restore Caps Lock's lock action
         // while that key is configured as the reader modifier.
-        if (device->capsCode && keys[i].code==device->capsCode) continue;
+        if (!device->bypass && device->capsCode && keys[i].code==device->capsCode) continue;
         if (!XTestFakeKeyEvent(device->display,keys[i].code,keys[i].pressed,CurrentTime)) injected=0;
     }
     if (device->commands) grab_command_keys(device);
@@ -683,6 +683,11 @@ int replay_command_keys(CommandDevice *device, CommandKey *keys, int count) {
     int error=grab_error;
     error_display=NULL;
     pthread_mutex_unlock(&error_mutex);
+    if (device->bypass && device->capsCode) {
+        XkbStateRec state;
+        if (XkbGetState(device->display,XkbUseCoreKbd,&state)!=Success) return -7;
+        device->capsLocked=(state.locked_mods & LockMask)!=0;
+    }
     if (!injected) return -1;
     return error;
 }
