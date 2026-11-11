@@ -98,12 +98,14 @@ func (session *Session) authorize_remote_locked(role string, grants []string, pa
 	access := &remoteAccess{action: hex.EncodeToString(token[:]), epoch: session.remoteEpoch,
 		role: role, grants: slices.Clone(grants), ctx: ctx, cancel: cancel}
 	session.remote = access
+	session.log("tentacle remote authorized", "epoch", access.epoch, "role", access.role, "grants", access.grants)
 	// Parent cancellation invalidates delivery immediately. Retirement/event
 	// cleanup acquires the session lock afterwards and cannot retire a newer epoch.
 	access.stopPolicy = context.AfterFunc(parent, func() {
 		session.mutex.Lock()
 		defer session.mutex.Unlock()
 		if session.remote == access {
+			session.log("tentacle remote policy cancelled", "epoch", access.epoch)
 			session.revoke_remote_locked("local", true)
 		}
 	})
@@ -176,6 +178,7 @@ func (session *Session) revoke_remote_locked(reason string, notify bool) {
 	if access == nil {
 		return
 	}
+	session.log("tentacle remote revoked", "epoch", access.epoch, "reason", reason, "lease_open", access.lease != "", "sequence", access.sequence, "deadline_remaining_ms", time.Until(access.deadline).Milliseconds(), "context_cancelled", access.ctx.Err() != nil, "speech_items", access.speechItems, "key_items", access.keyItems)
 	session.remote = nil
 	access.cancel()
 	access.speechBatch = nil
@@ -281,6 +284,7 @@ func (session *Session) accept_child_request(frame []byte) error {
 	value, failure := session.remote_call_locked(message.Method, message.Params)
 	reply := map[string]any{"jsonrpc": "2.0", "id": message.ID}
 	if failure != nil {
+		session.log("tentacle session operation rejected", "operation", diagnosticOperation(message.Method), "code", failure.Code, "epoch", session.remoteEpoch)
 		reply["error"] = failure
 	} else {
 		reply["result"] = value
@@ -324,6 +328,7 @@ func (session *Session) remote_call_locked(method string, params json.RawMessage
 		}
 		access.lease, access.action, access.grants = hex.EncodeToString(token[:]), "", slices.Clone(request.Grants)
 		session.refresh_remote_locked(RemoteHeartbeatTimeout)
+		session.log("tentacle remote lease opened", "epoch", access.epoch, "role", access.role, "heartbeat_timeout_ms", RemoteHeartbeatTimeout.Milliseconds())
 		return tentaclewire.RemoteLease{Lease: access.lease, Epoch: access.epoch}, nil
 	case "remote.close", "remote.heartbeat":
 		var request tentaclewire.RemoteOperation

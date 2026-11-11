@@ -18,6 +18,7 @@ import (
 )
 
 func (session *Session) run() {
+	session.log("tentacle starting", "supervised", len(session.manager.supervisorProgram) != 0, "contained", session.manager.containment != nil)
 	var cleanupError error
 	starting := true
 	ready := func() {
@@ -39,6 +40,7 @@ func (session *Session) run() {
 		} else if session.state != Failed {
 			session.fail_locked(ErrExited)
 		}
+		session.log("tentacle stopped", "state", session.state, "cleanup_reason", diagnosticError(cleanupError))
 		session.mutex.Unlock()
 		session.callbacks.Wait()
 		// A retained status/session handle must not retain unsent argument text.
@@ -202,6 +204,7 @@ func (session *Session) run() {
 		} else {
 			<-exited
 		}
+		session.log("tentacle process reaped", "exit_code", command.ProcessState.ExitCode(), "success", command.ProcessState.Success())
 		workers.Wait()
 	}()
 
@@ -357,8 +360,9 @@ func (session *Session) read_replies(reader io.Reader) {
 }
 
 func (session *Session) drain_diagnostics(reader io.Reader) {
-	count, err := io.Copy(io.Discard, io.LimitReader(reader, MaxDiagnosticBytes+1))
+	count, err := io.Copy(&diagnosticWriter{session: session}, io.LimitReader(reader, MaxDiagnosticBytes+1))
 	if count > MaxDiagnosticBytes {
+		session.log("tentacle diagnostic budget exceeded", "bytes", count)
 		session.fail(ErrLimit)
 	} else if err != nil && session.ctx.Err() == nil {
 		session.fail(ErrExited)

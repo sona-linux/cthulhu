@@ -170,6 +170,10 @@ func (handler *accessibilityEventHandler) handle(event atspi.Event) {
 	if handler.handleLifecycle(event) {
 		return
 	}
+	if state.staleTableRowFocus(event) {
+		logger.Debug("skipped stale table row focus", "type", event.Type, "role", event.Source.Role)
+		return
+	}
 	consumed := handler.acceptFocusOwnership(event, notification)
 	if focusGate != nil && isFocusGainEvent(event) && !notification && state.owner.applicationBus == event.Source.BusName {
 		focusGate.bypass.observeApplication(event.Source.BusName)

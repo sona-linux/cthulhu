@@ -7,6 +7,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"log/slog"
 	"strconv"
 	"sync"
 	"time"
@@ -48,6 +49,7 @@ type outgoing struct {
 }
 
 type Session struct {
+	logger        *slog.Logger
 	outputContext context.Context
 	revokeOutput  context.CancelFunc
 
@@ -136,6 +138,7 @@ func (session *Session) Activate() error {
 	}
 	session.bindings = resolve_bindings(session.spec.ID, session.commands, occupied)
 	session.state = Active
+	session.log("tentacle activated")
 	return nil
 }
 
@@ -251,6 +254,9 @@ func (session *Session) finish_locked(id string, value json.RawMessage, err erro
 		err = contextError
 		value = nil
 	}
+	if err != nil {
+		session.log("tentacle request failed", "request", id, "reason", diagnosticError(err))
+	}
 	call.cancel()
 	<-session.manager.pending
 	call.result <- Result{Session: session.identity, ID: id, Value: value, Err: err}
@@ -294,6 +300,7 @@ func (session *Session) fail_locked(err error) {
 	if session.state == Stopping || session.state == Stopped || session.state == Failed {
 		return
 	}
+	session.log("tentacle failed", "state", session.state, "reason", diagnosticError(err), "pending", len(session.pending), "queued_bytes", session.queuedBytes)
 	session.state, session.failure = Failed, err
 	close(session.revoked)
 	session.revokeOutput()
@@ -321,6 +328,7 @@ func (session *Session) Disable() {
 	if session.state == Stopping || session.state == Stopped || session.state == Failed {
 		return
 	}
+	session.log("tentacle disabling", "state", session.state, "pending", len(session.pending))
 	session.state = Stopping
 	close(session.revoked)
 	session.revokeOutput()

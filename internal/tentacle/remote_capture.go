@@ -53,6 +53,7 @@ func (session *Session) remote_focus_locked(params json.RawMessage) (any, *RPCEr
 		return struct{}{}, nil
 	default:
 		// A lost "local" request must never leave capture active.
+		session.log("tentacle remote queue full", "queue", "focus", "epoch", access.epoch)
 		session.revoke_remote_locked("local", true)
 		return nil, &RPCError{Code: -32002, Message: "Remote focus queue full"}
 	}

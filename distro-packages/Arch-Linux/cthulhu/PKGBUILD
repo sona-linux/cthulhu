@@ -3,7 +3,7 @@
 
 pkgname=cthulhu
 pkgver=2026.10.31
-pkgrel=4
+pkgrel=6
 pkgdesc="Desktop-agnostic screen reader with speech, Braille, and Tentacle support"
 url="https://git.stormux.org/storm/cthulhu"
 arch=(x86_64 aarch64 armv7h)
@@ -55,16 +55,13 @@ makedepends=(
 options=(!debug !lto)
 # The release tag must exist upstream before makepkg can fetch this source.
 source=("${pkgname}::git+https://git.stormux.org/storm/${pkgname}.git#tag=${pkgver}"
-        "helper-environment-test.patch"
-        "tentacle-marker-tests.patch")
+        "ocr-descendant-test.patch")
 sha512sums=('SKIP'
-            '219debca6195ff9cc79f464beed67baa7847bb84075ee3796401f2be9cfb34fac437ac3065e16fdaa30d2456f6d04da93a84f24e4dd27338463e166e445ec4a1'
-            '6391976a7cf27a61218f49cff3f7c02064a70287cb5d4f1b62457721caf146385a5e8b0555ac73729a03bf4fe9ee74989a5c05aecdbd8f07ee07bd2549720699')
+            'd733908430bb0de8ce199b44680b9fb38165bd55d0f178f1b9f81cf5b8f9d36dd1c4ab360f6e1fad048a81ba3a52ee3f5f041e0e60aa5aeb0065429623a77a7e')
 
 prepare() {
   cd "${pkgname}"
-  patch -Np1 -i "${srcdir}/helper-environment-test.patch"
-  patch -Np1 -i "${srcdir}/tentacle-marker-tests.patch"
+  patch -Np1 -i "${srcdir}/ocr-descendant-test.patch"
 }
 
 build() {
