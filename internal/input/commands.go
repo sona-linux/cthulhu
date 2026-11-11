@@ -484,3 +484,14 @@ func (router *CommandRouter) ReplaceBindings(bindings CommandBindings) {
 		router.bindings[chord] = command
 	}
 }
+
+// ReplaceConfiguration updates the modifier set and bindings without losing
+// held-key or multi-press state. Grab-only transitions need that continuity
+// when capture changes while the initiating chord is still held.
+func (router *CommandRouter) ReplaceConfiguration(modifiers []uint32, bindings CommandBindings) {
+	router.modifiers = make(map[uint32]bool, len(modifiers))
+	for _, symbol := range modifiers {
+		router.modifiers[symbol] = true
+	}
+	router.ReplaceBindings(bindings)
+}

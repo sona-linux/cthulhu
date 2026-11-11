@@ -65,6 +65,8 @@ type keyboardOwner struct {
 	captured      map[uint16]bool
 	learning      bool
 	uiSession     uint64
+	grabbed       bool
+	grabKnown     bool
 	started       time.Time
 	sequence      uint32
 	generation    uint64
@@ -114,22 +116,34 @@ func (owner *keyboardOwner) configure(ctx context.Context, configuration keyboar
 	if err := owner.call(ctx, "SetKeyGrabs", symbols, grabs); err != nil {
 		return err
 	}
-	grabKeyboard := policy.learn || policy.ui
-	if grabKeyboard != (owner.policy.learn || owner.policy.ui) {
+	grabKeyboard := policy.enabled && !policy.secure && (policy.learn || policy.ui)
+	if !owner.grabKnown || grabKeyboard != owner.grabbed {
 		method := "UngrabKeyboard"
 		if grabKeyboard {
 			method = "GrabKeyboard"
 		}
 		if err := owner.call(ctx, method); err != nil {
+			// A timeout can mean the compositor applied the transition
+			// anyway. Keep the applied grab state unknown so the next
+			// policy sync forces the compositor back to the desired state
+			// instead of trusting a diff against stale policy.
+			owner.grabKnown = false
 			return err
 		}
+		owner.grabbed = grabKeyboard
+		owner.grabKnown = true
 	}
 	owner.configuration, owner.policy, owner.bindings = configuration, policy, bindings
-	owner.router = input.NewCommandRouter(symbols, bindings)
+	if owner.router == nil {
+		owner.router = input.NewCommandRouter(symbols, bindings)
+	} else {
+		owner.router.ReplaceConfiguration(symbols, bindings)
+	}
 	owner.keyboard.applied.Store(policy.enabled && !policy.secure)
 	owner.keyboard.browseApplied.Store(policy.browse && !policy.bypass && policy.enabled && !policy.secure)
 	owner.keyboard.bypassApplied.Store(policy.bypass && policy.enabled && !policy.secure)
 	owner.keyboard.learnEcho.Store(policy.learn)
+	owner.keyboard.uiEcho.Store(policy.ui && owner.grabbed)
 	return nil
 }
 
@@ -139,6 +153,7 @@ func (keyboard *Keyboard) run(ctx context.Context, configuration keyboardConfigu
 	defer keyboard.browseApplied.Store(false)
 	defer keyboard.bypassApplied.Store(false)
 	defer keyboard.uiSession.Store(0)
+	defer keyboard.uiEcho.Store(false)
 	defer keyboard.active.Store(false)
 	defer keyboard.learn.Store(false)
 	defer keyboard.learnEcho.Store(false)
@@ -149,7 +164,7 @@ func (keyboard *Keyboard) run(ctx context.Context, configuration keyboardConfigu
 		return
 	}
 	defer connection.Close() // Also releases grabs if setup only partly succeeded.
-	owner := &keyboardOwner{keyboard: keyboard, connection: connection, configuration: configuration,
+	owner := &keyboardOwner{keyboard: keyboard, connection: connection, configuration: configuration, grabKnown: true,
 		held: make(map[uint16]uint32), captured: make(map[uint16]bool), started: time.Now()}
 	deadline, cancel := context.WithTimeout(ctx, callTimeout)
 	err = connection.BusObject().CallWithContext(deadline, "org.freedesktop.DBus.GetNameOwner", 0, managerName).Store(&owner.owner)
@@ -237,15 +252,16 @@ func (owner *keyboardOwner) loop(ctx context.Context, queue *signalQueue) error 
 			if err := owner.call(ctx, method); err != nil {
 				return err
 			}
-		}
-		// A close request revokes the session even if its acknowledgement
-		// times out waiting for held keys, mirroring the Xorg owner. The
-		// pending update (if any) then just confirms the ungrab.
-		if owner.uiSession != 0 && keyboard.uiClose.Load() >= owner.uiSession {
-			owner.dismiss_internal_ui()
-			if err := owner.configure(ctx, owner.configuration, owner.requested_policy()); err != nil {
+			if err := owner.configure(ctx, owner.configuration, policy); err != nil {
 				return err
 			}
+		}
+		// A close request revokes the session identity promptly, even if
+		// its acknowledgement must wait for held keys. The held==0 policy
+		// sync below retains the compositor grab until those releases
+		// arrive, mirroring the Escape path and the Xorg owner.
+		if owner.uiSession != 0 && keyboard.uiClose.Load() >= owner.uiSession {
+			owner.dismiss_internal_ui()
 			policy = owner.requested_policy()
 		}
 		if !stopping && len(owner.held) == 0 {
@@ -266,9 +282,6 @@ func (owner *keyboardOwner) loop(ctx context.Context, queue *signalQueue) error 
 					}
 				}
 				update.result <- reply
-				if reply.err != nil && update.closeSession != 0 {
-					return reply.err
-				}
 			} else if pending != nil {
 				update := pending
 				pending = nil
@@ -289,7 +302,7 @@ func (owner *keyboardOwner) loop(ctx context.Context, queue *signalQueue) error 
 					keyboard.mutex.Unlock()
 				}
 				update.result <- err
-			} else if policy != owner.policy && (policy.bypass == owner.policy.bypass || len(owner.held) == 0) {
+			} else if policy != owner.policy || !owner.grabKnown {
 				if err := owner.configure(ctx, owner.configuration, policy); err != nil {
 					return err
 				}

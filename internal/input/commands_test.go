@@ -68,6 +68,17 @@ func TestBindingTableRoutesPreferencesOnPress(t *testing.T) {
 	}
 }
 
+func TestReplaceConfigurationPreservesHeldModifier(t *testing.T) {
+	router := NewCommandRouter([]uint32{0xff63}, DefaultCommandBindings(DesktopKeyboardLayout))
+	if consumed, command := router.Handle(0xff63, 118, 0, true); !consumed || command != "" {
+		t.Fatalf("modifier press = %v %q", consumed, command)
+	}
+	router.ReplaceConfiguration([]uint32{0xff63}, DefaultCommandBindings(DesktopKeyboardLayout))
+	if consumed, command := router.Handle('t', 20, 0, true); !consumed || command != PresentTime {
+		t.Fatalf("held modifier was lost across reconfiguration: %v %q", consumed, command)
+	}
+}
+
 func TestApplicationPreferencesShortcut(t *testing.T) {
 	router := NewCommandRouter([]uint32{0xff63}, DefaultCommandBindings(DesktopKeyboardLayout))
 	if consumed, command := router.Handle(0xff63, 90, 0, true); !consumed || command != "" {

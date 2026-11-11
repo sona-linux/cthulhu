@@ -25,11 +25,10 @@ type uiUpdate struct {
 func (keyboard *Keyboard) InternalUISession() uint64 { return keyboard.uiSession.Load() }
 func (keyboard *Keyboard) InternalUIActive() bool    { return keyboard.uiSession.Load() != 0 }
 
-// InternalUIEchoActive follows the session itself; the owner retains the
-// compositor grab until the session's last held key is released and the
-// ungrab is applied, so echo suppression never outlives key capture by
-// more than one policy cycle.
-func (keyboard *Keyboard) InternalUIEchoActive() bool { return keyboard.uiSession.Load() != 0 }
+// InternalUIEchoActive follows the applied compositor grab for a UI
+// session. It remains active after the session identity is revoked until
+// the session's last held key is released and the ungrab is applied.
+func (keyboard *Keyboard) InternalUIEchoActive() bool { return keyboard.uiEcho.Load() }
 
 // BeginInternalUI acknowledges exclusive capture through the shared
 // interface's GrabKeyboard. EndInternalUI waits for physical releases,
@@ -75,8 +74,6 @@ func (keyboard *Keyboard) update_internal_ui(ctx context.Context, closeSession u
 	select {
 	case result := <-update.result:
 		return result.session, result.err
-	case <-ctx.Done():
-		return 0, ctx.Err()
 	case <-done:
 		return 0, errors.New("Wayland keyboard stopped")
 	}
@@ -85,7 +82,7 @@ func (keyboard *Keyboard) update_internal_ui(ctx context.Context, closeSession u
 // begin_internal_ui runs on the owner goroutine. The compositor grab is
 // applied before the session is acknowledged, mirroring the Xorg owner.
 func (owner *keyboardOwner) begin_internal_ui(ctx context.Context) (uint64, error) {
-	if !owner.policy.enabled || owner.policy.secure || owner.learning || owner.uiSession != 0 {
+	if !owner.policy.enabled || owner.policy.secure || !owner.keyboard.enabled.Load() || owner.keyboard.secure.Load() || owner.learning || owner.uiSession != 0 {
 		return 0, errors.New("internal UI input unavailable")
 	}
 	policy := owner.policy
@@ -141,7 +138,7 @@ func (owner *keyboardOwner) handle_ui_key(key keyEvent, symbol uint32, chord inp
 // falls back to the keysym's Unicode mapping. Control characters never
 // become field text.
 func key_text(key keyEvent, symbol uint32) string {
-	for _, candidate := range []uint32{key.character, symbol_utf32(symbol), symbol_utf32(key.symbol)} {
+	for _, candidate := range []uint32{key.character, symbol_utf32(key.symbol), symbol_utf32(symbol)} {
 		if candidate >= 0x20 && candidate != 0x7f && candidate <= 0x10ffff {
 			return string(rune(candidate))
 		}

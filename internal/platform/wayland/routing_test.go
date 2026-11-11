@@ -367,6 +367,18 @@ func TestInternalUIKeyRoutingAndEscapeDismiss(t *testing.T) {
 		t.Fatalf("UI tab event = %+v", event)
 	}
 	send_key(t, owner, 0xff09, 23, 0, true)
+	send_key(t, owner, 'A', 38, 1, false)
+	event = next_command(t, owner.keyboard, input.InternalUIKey)
+	if event.UISession != 7 || event.Text != "A" {
+		t.Fatalf("UI shifted letter event = %+v", event)
+	}
+	send_key(t, owner, 'A', 38, 1, true)
+	send_key(t, owner, '#', 12, 1, false)
+	event = next_command(t, owner.keyboard, input.InternalUIKey)
+	if event.UISession != 7 || event.Text != "#" {
+		t.Fatalf("UI shifted digit event = %+v", event)
+	}
+	send_key(t, owner, '3', 12, 0, true)
 	// Reader chords never become field contents.
 	send_key(t, owner, 0xff63, 118, 0, false)
 	send_key(t, owner, 'x', 53, 0, false)

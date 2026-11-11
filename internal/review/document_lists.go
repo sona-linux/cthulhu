@@ -172,15 +172,16 @@ func (worker *Worker) listDocument(ctx context.Context, cursor *DocumentCursor, 
 // its own name, else its text, else its children's labels in provider
 // order. Password text never contributes its text or descendants.
 func documentNodeLabel(snapshot atspi.Snapshot, childLabels []string) string {
-	label := snapshot.Name
+	label := strings.TrimSpace(snapshot.Name)
 	if snapshot.Role != "password text" {
 		if label == "" {
-			label = snapshot.Text
+			label = strings.TrimSpace(snapshot.Text)
 		}
 		if label == "" {
 			var parts []string
 			size := 0
 			for _, part := range childLabels {
+				part = strings.TrimSpace(part)
 				if part != "" {
 					parts = append(parts, part)
 					size += len(part)
@@ -192,6 +193,7 @@ func documentNodeLabel(snapshot atspi.Snapshot, childLabels []string) string {
 			label = strings.Join(parts, " ")
 		}
 	}
+	label = strings.TrimSpace(label)
 	runes := []rune(label)
 	if len(runes) > 225 {
 		label = string(runes[:225])

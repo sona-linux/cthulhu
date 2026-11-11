@@ -22,11 +22,15 @@ review ends on entry. Secure input and XTerm handoff retain their existing
 precedence. Reader shutdown discards state.
 
 The Wayland backend also implements internal UI sessions through the
-interface's GrabKeyboard, so the Actions list, browser lists, and the emoji
-menu work there. ShowActions captures its session at the chord, Escape
-reports and dismisses, and secure-input transitions revoke the session.
-Local-only approval input remains unavailable on Wayland because the
-protocol cannot distinguish device-backed from synthesized keys.
+interface's GrabKeyboard, so the Actions list and browser lists work
+there, and the emoji menu can open and navigate. Emoji delivery is
+unchanged and has not been verified on Wayland: unchecked insertion still
+uses AT-SPI keyboard-event generation and checked copy still uses xclip,
+so the README's Xorg scope for emoji insertion remains. ShowActions
+captures its session at the chord, Escape reports and dismisses, and
+secure-input transitions revoke the session. Local-only approval input
+remains unavailable on Wayland because the protocol cannot distinguish
+device-backed from synthesized keys.
 
 ## Automated checks
 
@@ -75,11 +79,13 @@ physical keyboard input, or physical Braille output.
    bypass to remain active. If Caps Lock is a configured modifier, press and
    release it alone during bypass: expect normal lock behavior. Turn it off
    again before restoring reader commands.
-7. On Wayland, repeat steps 2-6 with these differences: in step 2,
-   Cthulhu+T during bypass must not read the time and is swallowed rather
-   than reaching the terminal. Also verify Cthulhu+Shift+A opens the
-   Actions list, arrows and Enter work inside it, and Escape returns keys
-   to the application.
+7. On Wayland, repeat steps 2-5 and the same-application window switch
+   from step 6, with these differences: in step 2, Cthulhu+T during bypass
+   must not read the time and is swallowed rather than reaching the
+   terminal. Also verify Cthulhu+Shift+A opens the Actions list, arrows
+   and Enter work inside it, and Escape returns keys to the application.
+   The Caps Lock standalone-lock expectation in step 6 remains an Xorg
+   check until a compositor establishes it for a watched Caps Lock modifier.
 
 Report the exact speech, Braille text, focused control, and application key
 behavior for any mismatch. Inspect ~/devel/cthulhu-go.log after an unexpected
