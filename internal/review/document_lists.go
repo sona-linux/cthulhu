@@ -140,31 +140,11 @@ func (worker *Worker) listDocument(ctx context.Context, cursor *DocumentCursor, 
 		if node.Hidden {
 			continue
 		}
-		label := node.Snapshot.Name
-		if node.Snapshot.Role != "password text" {
-			if label == "" {
-				label = node.Snapshot.Text
-			}
-			if label == "" {
-				var parts []string
-				size := 0
-				for _, child := range node.Children {
-					if part := labels[child]; part != "" {
-						parts = append(parts, part)
-						size += len(part)
-					}
-					if size >= 900 {
-						break
-					}
-				}
-				label = strings.Join(parts, " ")
-			}
+		var childLabels []string
+		for _, child := range node.Children {
+			childLabels = append(childLabels, labels[child])
 		}
-		runes := []rune(label)
-		if len(runes) > 225 {
-			label = string(runes[:225])
-		}
-		labels[node.Reference.ID()] = label
+		labels[node.Reference.ID()] = documentNodeLabel(node.Snapshot, childLabels)
 	}
 	parents := make(map[atspi.ObjectID]atspi.ObjectID, len(doc.Nodes))
 	indices := make(map[atspi.ObjectID]int)
@@ -186,6 +166,57 @@ func (worker *Worker) listDocument(ctx context.Context, cursor *DocumentCursor, 
 		return DocumentListSnapshot{}, atspi.ErrStaleObject
 	}
 	return list, captureContext.Err()
+}
+
+// documentNodeLabel is the bounded readable label for one captured node:
+// its own name, else its text, else its children's labels in provider
+// order. Password text never contributes its text or descendants.
+func documentNodeLabel(snapshot atspi.Snapshot, childLabels []string) string {
+	label := snapshot.Name
+	if snapshot.Role != "password text" {
+		if label == "" {
+			label = snapshot.Text
+		}
+		if label == "" {
+			var parts []string
+			size := 0
+			for _, part := range childLabels {
+				if part != "" {
+					parts = append(parts, part)
+					size += len(part)
+				}
+				if size >= 900 {
+					break
+				}
+			}
+			label = strings.Join(parts, " ")
+		}
+	}
+	runes := []rune(label)
+	if len(runes) > 225 {
+		label = string(runes[:225])
+	}
+	return label
+}
+
+// documentDescendantLabel assembles the label for one node's subtree using
+// the same policy as document lists, without labeling the whole document.
+// Hidden subtrees contribute nothing.
+func documentDescendantLabel(doc atspi.DocumentSnapshot, index int) string {
+	end := doc.SubtreeEnd(index)
+	labels := make(map[atspi.ObjectID]string, end-index+1)
+	for i := end; i >= index; i-- {
+		node := doc.Nodes[i]
+		if node.Hidden {
+			continue
+		}
+		var childLabels []string
+		for _, child := range node.Children {
+			childLabels = append(childLabels, labels[child])
+		}
+		labels[node.Reference.ID()] = documentNodeLabel(node.Snapshot, childLabels)
+	}
+	return labels[doc.Nodes[index].Reference.ID()]
 }
 
 func (worker *Worker) currentDocumentList(list DocumentListSnapshot) bool {
