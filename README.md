@@ -355,7 +355,58 @@ existing announcement behavior.
 Debug logging with `--debug-file PATH` replaces any existing log at that path.
 Add `--append` to preserve earlier sessions, for example
 `cthulhu --debug-file /tmp/cthulhu.log --append`.
-`--append` requires `--debug-file`. A log can still grow during a long session.
+`--append` requires `--debug-file` or `--debug-db`. A log can still grow during a long session.
+
+Builds compiled with `-tags duckdb` (needs the DuckDB headers at build time;
+the packaged Arch build is one) also accept `--debug-db PATH`, which writes
+the same redacted debug records to a DuckDB database instead of, or in
+addition to, the NDJSON file. `libduckdb` is loaded only when the flag is
+used, so it is an optional runtime dependency (an Arch `optdepends`); the
+reader runs normally without it, and `--debug-db` reports that the `duckdb`
+package must be installed:
+`cthulhu --debug-db /tmp/cthulhu.duckdb`. Passing both flags writes both
+sinks. Without `--append` an existing database at the path is replaced; with
+`--append` each run adds a row to the `sessions` table (`session_id`,
+`started_at`, `pid`) and its records to the `logs` table. `logs` has typed
+columns `seq` (per-session record order), `session_id`, `ts` (timestamptz),
+`level`, `message`, `source`, and `function`, plus typed columns for the
+record attributes real logs show are frequent and type-stable (such as
+`role`, `application`, `focused`, `snapshot_duration`, and `error`; run
+`DESCRIBE logs` for the full list). Every field, promoted or not, is also
+preserved in the `attrs` JSON column, so nested and rare attributes remain
+available. Databases written by the first schema version gain the promoted
+columns automatically on the next `--append` open. This makes agent and
+script queries cheap SQL instead of a full scan of a large JSON file, for
+example:
+
+```sh
+duckdb -readonly /tmp/cthulhu.duckdb
+```
+
+```sql
+SELECT seq, ts, message, error
+FROM logs
+WHERE level IN ('WARN', 'ERROR')
+  AND session_id = (SELECT session_id FROM sessions ORDER BY started_at DESC LIMIT 1)
+ORDER BY seq;
+
+SELECT role, count(*), round(avg(snapshot_duration) / 1e6, 2) AS avg_snapshot_ms
+FROM logs WHERE snapshot_duration IS NOT NULL GROUP BY role ORDER BY 2 DESC;
+
+SELECT message, count(*) FROM logs GROUP BY message ORDER BY 2 DESC LIMIT 20;
+```
+
+The database file and its write-ahead log are restricted to the owner
+(`0600`), like the debug file, and need the same review before sharing:
+records can contain spoken page text. Routine records are buffered briefly
+(flushed at least once a second while records flow, and immediately for
+warnings and errors), so a hard crash can lose the last few hundred routine
+records from the database; the NDJSON file writes every record immediately.
+While the reader is running it holds DuckDB's write lock, so inspect a copy
+of the database and its `.wal` file, or query after the reader stops.
+In builds without the `duckdb` tag,
+`--debug-db` fails at startup with an explanation instead of silently
+writing nothing.
 
 For browser bug reports, start Cthulhu with `--debug-file /tmp/cthulhu-browser.log`
 and reproduce the affected navigation. The startup record includes the release

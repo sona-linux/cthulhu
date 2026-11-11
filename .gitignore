@@ -17,3 +17,10 @@ __pycache__/
 /distro-packages/Arch-Linux/cthulhu-git/*/
 
 /cmd/cthulhu/cthulhu
+
+# Local tooling output and debug artifacts (never fixtures)
+/graphify-out/
+/*.log
+*.duckdb
+*.duckdb.wal
+/test.db*

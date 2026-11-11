@@ -27,6 +27,7 @@ import (
 	"os"
 	"os/signal"
 	"os/user"
+	"path/filepath"
 	"syscall"
 	"time"
 
@@ -80,8 +81,9 @@ func run(ctx context.Context, arguments []string, stdout, stderr io.Writer) (res
 	clipboardWatch := options.Bool("clipboard-watch", false, "run the internal clipboard change helper (private pipe protocol)")
 	ocrCapture := options.Bool("ocr-capture", false, "run the internal OCR capture helper (private pipe protocol)")
 	ocrConfirm := options.Bool("ocr-confirm", false, "run the internal OCR click confirmation helper")
-	appendLog := options.Bool("append", false, "preserve existing debug log contents (requires --debug-file)")
+	appendLog := options.Bool("append", false, "preserve existing debug log contents (requires --debug-file or --debug-db)")
 	debugFile := options.String("debug-file", "", "enable debug logging only to this file, replacing existing contents")
+	debugDB := options.String("debug-db", "", "enable debug logging only to this DuckDB database, replacing existing contents")
 	speechSocket := options.String(
 		"speech-socket",
 		"",
@@ -127,8 +129,11 @@ func run(ctx context.Context, arguments []string, stdout, stderr io.Writer) (res
 	if options.NArg() != 0 {
 		return fmt.Errorf("unexpected argument %q", options.Arg(0))
 	}
-	if *appendLog && *debugFile == "" {
-		return errors.New("--append requires --debug-file")
+	if *appendLog && *debugFile == "" && *debugDB == "" {
+		return errors.New("--append requires --debug-file or --debug-db")
+	}
+	if *debugFile != "" && *debugDB != "" && sameDestination(*debugFile, *debugDB) {
+		return errors.New("--debug-file and --debug-db must be different files")
 	}
 	if *showVersion || *shortVersion {
 		fmt.Fprintln(stdout, version.Details(
@@ -181,12 +186,36 @@ func run(ctx context.Context, arguments []string, stdout, stderr io.Writer) (res
 		}
 	}
 	logger := slog.New(slog.DiscardHandler)
-	if *debugFile != "" {
-		fileWriter, err := logging.OpenFile(*debugFile, nil, *appendLog)
-		if err != nil {
-			return fmt.Errorf("open debug log: %w", err)
+	if *debugFile != "" || *debugDB != "" {
+		// Open the database first: its routine failure modes (libduckdb not
+		// installed, foreign file) must not destroy an existing debug log
+		// by truncating it before the run even starts.
+		var databaseWriter, fileWriter logging.DiagnosticsWriter
+		if *debugDB != "" {
+			var err error
+			databaseWriter, err = logging.OpenDuckDB(*debugDB, *appendLog, os.Getpid())
+			if err != nil {
+				return fmt.Errorf("open debug database: %w", err)
+			}
 		}
-		diagnostics := logging.NewAsync(fileWriter, logging.AsyncOptions{
+		if *debugFile != "" {
+			var err error
+			fileWriter, err = logging.OpenFile(*debugFile, nil, *appendLog)
+			if err != nil {
+				if databaseWriter != nil {
+					_ = databaseWriter.Close()
+				}
+				return fmt.Errorf("open debug log: %w", err)
+			}
+		}
+		sinks := make([]logging.DiagnosticsWriter, 0, 2)
+		if fileWriter != nil {
+			sinks = append(sinks, fileWriter)
+		}
+		if databaseWriter != nil {
+			sinks = append(sinks, databaseWriter)
+		}
+		diagnostics := logging.NewAsync(logging.NewMultiWriter(sinks...), logging.AsyncOptions{
 			Options: logging.Options{Level: slog.LevelDebug, AddSource: true},
 		})
 		defer func() {
@@ -260,4 +289,19 @@ func run(ctx context.Context, arguments []string, stdout, stderr io.Writer) (res
 		logger.Info("Cthulhu stopped")
 	}
 	return err
+}
+
+// sameDestination reports whether two sink paths name the same file, via
+// cleaned absolute paths or, when both exist, file identity (symlink and
+// ./ aliases). Sharing one file between the NDJSON and DuckDB sinks would
+// corrupt both.
+func sameDestination(a, b string) bool {
+	absA, errA := filepath.Abs(a)
+	absB, errB := filepath.Abs(b)
+	if errA == nil && errB == nil && absA == absB {
+		return true
+	}
+	infoA, errA := os.Stat(a)
+	infoB, errB := os.Stat(b)
+	return errA == nil && errB == nil && os.SameFile(infoA, infoB)
 }

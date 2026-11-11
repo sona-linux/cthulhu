@@ -301,11 +301,26 @@ func TestStandaloneDebugFlagRejected(t *testing.T) {
 	}
 }
 
-func TestAppendRequiresDebugFile(t *testing.T) {
+func TestAppendRequiresDebugSink(t *testing.T) {
 	var output bytes.Buffer
 	err := run(context.Background(), []string{"--append"}, &output, &output)
-	if err == nil || err.Error() != "--append requires --debug-file" {
+	if err == nil || err.Error() != "--append requires --debug-file or --debug-db" {
 		t.Fatalf("error = %v", err)
+	}
+}
+
+func TestDebugFileAndDBSameFileRejected(t *testing.T) {
+	shared := filepath.Join(t.TempDir(), "debug.out")
+	alias := filepath.Dir(shared) + string(filepath.Separator) + "." + string(filepath.Separator) + "debug.out"
+	for _, arguments := range [][]string{
+		{"--debug-file", shared, "--debug-db", shared},
+		{"--debug-file", shared, "--debug-db", alias},
+	} {
+		var output bytes.Buffer
+		err := run(context.Background(), arguments, &output, &output)
+		if err == nil || !strings.Contains(err.Error(), "must be different files") {
+			t.Fatalf("arguments %v: error = %v", arguments, err)
+		}
 	}
 }
 
