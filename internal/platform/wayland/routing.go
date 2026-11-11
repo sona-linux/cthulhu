@@ -255,14 +255,23 @@ func (owner *keyboardOwner) handle_key(key keyEvent) error {
 	if owner.policy.enabled && (key.released || key.state <= 0xffff) {
 		consumed, command = owner.router.Handle(symbol, key.code, uint16(key.state), !key.released)
 	}
+	if !keyboard.enabled.Load() {
+		consumed, command = false, ""
+	}
 	if key.released {
 		delete(owner.captured, key.code)
 	} else if consumed || owner.learning || owner.uiSession != 0 {
 		owner.captured[key.code] = true
 	}
 	keyboard.active.Store(len(owner.captured) != 0 || owner.learning || owner.uiSession != 0)
+	// The compositor can still hold an exclusive grab while the opening
+	// chord drains. Keys in that interval belong to the closing UI, not
+	// ordinary command routing or monitoring.
+	if owner.policy.ui && owner.uiSession == 0 || !keyboard.enabled.Load() && owner.uiSession != 0 {
+		return nil
+	}
 	if owner.uiSession != 0 {
-		return owner.handle_ui_key(key, symbol, chord, repeated, timestamp)
+		return owner.handle_ui_key(key, symbol, chord, timestamp)
 	}
 	if !key.released && !repeated && owner.learning {
 		command = input.LearnKey

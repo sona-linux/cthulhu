@@ -83,6 +83,14 @@ func (owner *keyboardOwner) requested_policy() keyboardPolicy {
 	if !keyboard.enabled.Load() || keyboard.secure.Load() {
 		owner.learning = false
 		keyboard.learn.Store(false)
+		if owner.uiSession != 0 {
+			session := owner.uiSession
+			owner.dismiss_internal_ui()
+			select {
+			case keyboard.commands <- input.CommandEvent{Command: input.InternalUIDismiss, UISession: session}:
+			default:
+			}
+		}
 	}
 	return keyboardPolicy{enabled: keyboard.enabled.Load(), browse: keyboard.browse.Load(), button: keyboard.nativeButton.Load(), secure: keyboard.secure.Load(), learn: owner.learning, bypass: keyboard.bypass.Load(), ui: owner.uiSession != 0}
 }

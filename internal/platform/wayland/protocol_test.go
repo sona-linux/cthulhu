@@ -615,6 +615,61 @@ func TestNativeInternalUIEndWaitsForHeldKeyRelease(t *testing.T) {
 	}
 }
 
+func TestNativeInternalUIRepeatsKeys(t *testing.T) {
+	monitor := start_monitor(t)
+	keyboard := start_keyboard(t, monitor)
+	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
+	defer cancel()
+	session, err := keyboard.BeginInternalUI(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	monitor.key(t, 0xff08, 22, 0, false)
+	monitor.key(t, 0xff08, 22, 0, false)
+	for i := 0; i < 2; i++ {
+		if event := await_command(t, keyboard, input.InternalUIKey); event.UISession != session || event.Chord.Symbol != 0xff08 {
+			t.Fatalf("Backspace repeat %d = %+v", i, event)
+		}
+	}
+	monitor.key(t, 0xff08, 22, 0, true)
+	if err := keyboard.EndInternalUI(ctx, session); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestNativeInternalUISuspensionDismissesBeforeHeldRelease(t *testing.T) {
+	monitor := start_monitor(t)
+	keyboard := start_keyboard(t, monitor)
+	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
+	defer cancel()
+	session, err := keyboard.BeginInternalUI(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	monitor.key(t, 0xff0d, 36, 0, false)
+	await_command(t, keyboard, input.InternalUIKey)
+	keyboard.SetCommandGrabs(false)
+	if event := await_command(t, keyboard, input.InternalUIDismiss); event.UISession != session {
+		t.Fatalf("suspension dismiss = %+v", event)
+	}
+	if keyboard.InternalUIActive() {
+		t.Fatal("internal UI stayed active after command grabs were suspended")
+	}
+	if grabbed, _, _, _ := monitor.grab_state(); !grabbed {
+		t.Fatal("keyboard ungrabbed while Enter was held")
+	}
+	monitor.key(t, 'a', 38, 0, false)
+	monitor.key(t, 'a', 38, 0, true)
+	monitor.key(t, 0xff0d, 36, 0, true)
+	wait_snapshot(t, monitor, func(state MonitorSnapshot) bool { return !state.grabbed && len(state.grabs) == 0 })
+	if len(keyboard.commands) != 0 || len(keyboard.events) != 0 {
+		t.Fatal("keys from the closing UI reached command routing or monitoring")
+	}
+	if err := keyboard.EndInternalUI(ctx, session); err != nil {
+		t.Fatal(err)
+	}
+}
+
 func TestNativeShowActionsCapturePreservesHeldReaderModifier(t *testing.T) {
 	monitor := start_monitor(t)
 	keyboard := start_keyboard(t, monitor)

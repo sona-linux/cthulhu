@@ -106,8 +106,8 @@ func (owner *keyboardOwner) dismiss_internal_ui() {
 // handle_ui_key consumes one key for the active session. Reader modifiers
 // and their chords never become field contents; Escape reports the key
 // and dismisses the session, matching the Xorg owner.
-func (owner *keyboardOwner) handle_ui_key(key keyEvent, symbol uint32, chord input.CommandChord, repeated bool, timestamp uint32) error {
-	if key.released || repeated {
+func (owner *keyboardOwner) handle_ui_key(key keyEvent, symbol uint32, chord input.CommandChord, timestamp uint32) error {
+	if key.released {
 		return nil
 	}
 	if owner.router.IsModifier(key.symbol) {
