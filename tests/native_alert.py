@@ -34,7 +34,7 @@ def inside():
             cwd=Path(__file__).resolve().parents[1], env=environment, check=True, timeout=25,
         )
         environment["CTHULHU_NATIVE_YAD"] = "1"
-        for name in ("TestNativeYADQuestionMessage", "TestNativeYADListMessage", "TestNativeYADPowerListMessage"):
+        for name in ("TestNativeYADQuestionMessage", "TestNativeYADListMessage", "TestNativeYADPowerListMessage", "TestNativeYADListInitialRow"):
             subprocess.run(
                 ["go", "test", "./internal/atspi", "-run", f"^{name}$", "-count=1", "-timeout=20s"],
                 cwd=Path(__file__).resolve().parents[1], env=environment, check=True, timeout=25,

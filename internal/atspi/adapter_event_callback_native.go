@@ -50,7 +50,8 @@ func selectNativeEventTarget(event *C.AtspiEvent, eventType string) (*C.AtspiAcc
 			ownedTarget = true
 		}
 		// A table's first selected child is its active child only when the
-		// selection is unique. Multi-selection changes use their own events.
+		// selection is unique. An unselected single-column GTK list can
+		// present its initial row without changing selection.
 		targetRole := C.atspi_accessible_get_role(target, nil)
 		tableContainer := C.cthulhu_is_table_container(target) != 0
 		// GTK notebooks report container focus before the active tab when an
@@ -59,7 +60,7 @@ func selectNativeEventTarget(event *C.AtspiEvent, eventType string) (*C.AtspiAcc
 		if targetRole == C.ATSPI_ROLE_MENU || targetRole == C.ATSPI_ROLE_PAGE_TAB_LIST || tableContainer {
 			var child *C.AtspiAccessible
 			if tableContainer {
-				child = C.cthulhu_table_selected_child(target)
+				child = C.cthulhu_table_focus_child(target)
 			} else {
 				child = C.cthulhu_selected_child(target)
 			}
