@@ -501,3 +501,63 @@ func TestProcessEventsSpeaksFileManagerSelectionStatusAfterPanelFocus(t *testing
 		})
 	}
 }
+
+func TestStaleTableRowFocusPreservesCurrentSelection(t *testing.T) {
+	current := atspi.NewSnapshot("/table/install", "Install", "table cell", "", "")
+	current.BusName, current.TablePath = ":1.9", "/table"
+	current.GUITable, current.TablePositionKnown = true, true
+	current.TableRowIndex, current.Selected, current.Focused = 1, true, true
+	previous := current
+	previous.Path, previous.Name = "/table/play", "Play"
+	previous.TableRowIndex, previous.Selected, previous.Focused = 0, false, false
+	state := eventLoopState{}
+	state.current = current
+	state.managedContainerID = atspi.NewObjectID(current.BusName, current.TablePath)
+	state.managedDescendantID = current.ID()
+	for _, kind := range []string{atspi.FocusEvent, atspi.FocusedStateEvent, atspi.ActiveDescendantEvent} {
+		t.Run(kind, func(t *testing.T) {
+			event := atspi.NewEvent(kind, previous)
+			event.Detail1, event.OriginPath = 1, previous.Path
+			if kind == atspi.ActiveDescendantEvent {
+				event.OriginPath = previous.TablePath
+			}
+			if !state.staleTableRowFocus(event) {
+				t.Fatal("stale previous row accepted")
+			}
+			for _, change := range []struct {
+				name  string
+				apply func(*atspi.Event)
+			}{
+				{"real focus", func(e *atspi.Event) { e.Source.Focused = true }},
+				{"real selection", func(e *atspi.Event) { e.Source.Selected = true }},
+				{"same row column", func(e *atspi.Event) { e.Source.TableRowIndex = current.TableRowIndex }},
+				{"other table", func(e *atspi.Event) { e.Source.TablePath = "/other" }},
+				{"other application", func(e *atspi.Event) { e.Source.BusName = ":1.10" }},
+				{"unknown position", func(e *atspi.Event) { e.Source.TablePositionKnown = false }},
+				{"web table", func(e *atspi.Event) { e.Source.GUITable = false }},
+			} {
+				t.Run(change.name, func(t *testing.T) {
+					valid := event
+					change.apply(&valid)
+					if state.staleTableRowFocus(valid) {
+						t.Fatal("valid focus suppressed")
+					}
+				})
+			}
+			if kind != atspi.ActiveDescendantEvent {
+				event.OriginPath = previous.TablePath
+				if state.staleTableRowFocus(event) {
+					t.Fatal("normalized container focus suppressed")
+				}
+			}
+		})
+	}
+	// Leaving the table clears managed ownership; old state cannot suppress
+	// a later return to a table with no selected row.
+	state.managedContainerID = atspi.ObjectID{}
+	event := atspi.NewEvent(atspi.FocusEvent, previous)
+	event.OriginPath = previous.Path
+	if state.staleTableRowFocus(event) {
+		t.Fatal("return to table suppressed")
+	}
+}

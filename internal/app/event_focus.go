@@ -16,6 +16,27 @@ import (
 	"git.stormux.org/storm/cthulhu/internal/review"
 )
 
+// A provider can deliver an old cell's focus/active-descendant claim after a
+// selection query has already established the new row. Do not let that claim
+// roll back speech, review, or braille ownership. Container-normalized focus
+// remains authoritative, including the unselected initial GTK row.
+func (state *eventLoopState) staleTableRowFocus(event atspi.Event) bool {
+	source, current := event.Source, state.current
+	if source.Role != "table cell" || !source.GUITable || source.Focused || source.Selected ||
+		current.Role != "table cell" || !current.GUITable || !(current.Focused || current.Selected) ||
+		!source.TablePositionKnown || !current.TablePositionKnown || source.TableRowIndex == current.TableRowIndex {
+		return false
+	}
+	table := atspi.NewObjectID(source.BusName, source.TablePath)
+	if !table.Valid() || table != state.managedContainerID ||
+		current.ID() != state.managedDescendantID || current.BusName != source.BusName || current.TablePath != source.TablePath {
+		return false
+	}
+	return event.Type == atspi.ActiveDescendantEvent && event.OriginPath == table.Path ||
+		(event.Type == atspi.FocusEvent || event.Type == atspi.FocusedStateEvent && event.Detail1 != 0) &&
+			event.OriginPath == source.Path
+}
+
 func (handler *accessibilityEventHandler) acceptFocusedEvent(event atspi.Event, activity input.Activity) bool {
 	state := handler.state
 	logger := handler.logger
