@@ -113,27 +113,18 @@ func TestNativeWebScriptNotificationCapture(t *testing.T) {
 						t.Fatalf("fragment did not recover complete alert ancestor: %+v", message)
 					}
 					fmt.Fprintln(input, "destroy")
+					fmt.Fprintln(input, "add")
 					for {
 						select {
-						case ending := <-adapter.Events():
-							if ending.Type == DefunctStateEvent && ending.Source.ID() == root && ending.Detail1 != 0 {
-								fmt.Fprintln(input, "add")
-								for {
-									select {
-									case added := <-adapter.Events():
-										if added.Type == ChildrenAddedEvent && added.Source.ApplicationProcess == processName && added.WebNotification != nil && added.WebNotification.RootPath != added.Source.Path {
-											if added.WebNotification.Text != "A new toast" {
-												t.Fatalf("child-added did not use the added toast root: %+v", added.WebNotification)
-											}
-											return
-										}
-									case <-ctx.Done():
-										t.Fatal("added toast did not reach notification handling")
-									}
+						case added := <-adapter.Events():
+							if added.Type == ChildrenAddedEvent && added.Source.ApplicationProcess == processName && added.WebNotification != nil && added.WebNotification.RootPath != added.Source.Path {
+								if added.WebNotification.Text != "A new toast" {
+									t.Fatalf("child-added did not use the added toast root: %+v", added.WebNotification)
 								}
+								return
 							}
 						case <-ctx.Done():
-							t.Fatal("destroyed toast root did not reach lifecycle handling")
+							t.Fatal("added toast did not reach notification handling")
 						}
 					}
 				case <-ctx.Done():

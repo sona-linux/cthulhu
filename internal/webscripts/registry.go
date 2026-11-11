@@ -62,10 +62,10 @@ func (registry *Registry) Flush(now time.Time) []string { return registry.steam.
 func (registry *Registry) Deadline() time.Time          { return registry.steam.deadline() }
 func (registry *Registry) Reset()                       { registry.steam = steamNotifications{} }
 
-// Retire removes delayed content whose accessible root has been destroyed.
-func (registry *Registry) Retire(busName, rootPath string) {
+// Retire removes delayed content whose window has been destroyed.
+func (registry *Registry) Retire(busName, windowPath string) {
 	for key, pending := range registry.steam.pending {
-		if key.busName == busName && (key.rootPath == rootPath || pending.windowPath == rootPath) {
+		if key.busName == busName && (key.rootPath == windowPath || pending.windowPath == windowPath) {
 			delete(registry.steam.pending, key)
 		}
 	}

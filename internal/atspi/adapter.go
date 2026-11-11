@@ -117,7 +117,6 @@ type Adapter struct {
 	captureLogger        atomic.Pointer[slog.Logger]
 	libreOfficeHeaders   libreOfficeHeaderStore  // copied choices shared with the event loop
 	applicationProcesses map[string]string       // GLib owner; bounded provider identity cache
-	webNotificationRoots map[ObjectID]bool       // copied identities only; no native references
 	deferredLiveRegions  deferredLiveRegionStore // GLib owner; copied identities only
 	foregroundReader     *xorg.ForegroundReader  // GLib thread only
 	foregroundProcesses  map[int]bool            // GLib thread; provider PID matches for current client
