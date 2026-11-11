@@ -58,8 +58,9 @@ Start verification with the affected packages; run broader checks when the chang
 Lint with `golangci-lint run ./...` before submission. The configuration in
 `.golangci.yml` is v2-schema and already sets the `brlapi` and `duckdb`
 build tags, so tagged native files are analyzed; that needs the same
-development libraries as the Arch `PKGBUILD`, including BrlAPI/liblouis and
-the DuckDB headers. Keep `golangci-lint` built with a Go version at least
+development libraries as the Arch `PKGBUILD` plus DuckDB headers while the
+master-tracking `cthulhu-git` recipe does not build the unreleased DuckDB
+feature. Keep `golangci-lint` built with a Go version at least
 as new as the project toolchain: an older linter cannot decode current
 export data and reports spurious typecheck errors. Deliberate exclusions
 (cleanup `Close` calls, test-fixture error handling, style checks that

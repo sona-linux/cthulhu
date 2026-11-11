@@ -19,6 +19,8 @@ Cthulhu is a Go Linux screen reader. `cmd/` contains executables; `internal/` ow
 ## Build, Test, and Development Commands
 
 Use Go 1.24+ with CGO and development libraries listed by the Arch `PKGBUILD`.
+Tagged DuckDB builds also need the DuckDB headers while the master-tracking
+`cthulhu-git` recipe does not build this unreleased feature.
 
 - `go build -o build/cthulhu ./cmd/cthulhu`: build the reader.
 - `go build -tags brlapi -o build/cthulhu-braille ./cmd/cthulhu-braille`: build the Braille helper.

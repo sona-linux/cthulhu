@@ -4,7 +4,8 @@ run:
   # The Braille helper and the DuckDB debug-log sink live behind build tags;
   # without listing them here those files are silently never analyzed.
   # Analyzing with these tags needs the same development libraries as the
-  # Arch PKGBUILD (at-spi2, gtk3, brltty, liblouis, duckdb headers).
+  # Arch PKGBUILD (at-spi2, gtk3, brltty, liblouis), plus duckdb headers
+  # until the master-tracking package recipe builds the DuckDB feature.
   build-tags:
     - brlapi
     - duckdb
