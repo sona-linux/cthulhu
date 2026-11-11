@@ -325,7 +325,7 @@ func ApplyReviewSnapshot(tree *atspi.AccessibleTree, snapshot ReviewSnapshot, se
 		err = tree.Replace(root, nodes)
 	}
 	if err != nil {
-		return nil, atspi.ObjectID{}, fmt.Errorf("%w: %v", ErrReviewInvalid, err)
+		return nil, atspi.ObjectID{}, fmt.Errorf("%w: %w", ErrReviewInvalid, err)
 	}
 	return tree, ReviewID(sender, snapshot.Instance, snapshot.Window, snapshot.Focus), nil
 }

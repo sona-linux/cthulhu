@@ -194,7 +194,8 @@ func next_available_table_cell(cells []atspi.DocumentNode, current atspi.Documen
 		}
 		s := node.Snapshot
 		rowEnd, colEnd := s.TableRowIndex+max(1, s.TableRowSpan)-1, s.TableColumnIndex+max(1, s.TableColumnSpan)-1
-		candidateRow, candidateCol := row, col
+		candidateCol := col
+		var candidateRow int
 		if dr != 0 {
 			if col < s.TableColumnIndex || col > colEnd {
 				continue

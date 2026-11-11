@@ -7,6 +7,7 @@ package app
 import (
 	"context"
 	"encoding/xml"
+	"errors"
 	"io"
 	"strings"
 
@@ -31,7 +32,7 @@ func i3ModeName(name string, markup bool) string {
 	var text strings.Builder
 	for {
 		token, err := decoder.Token()
-		if err == io.EOF {
+		if errors.Is(err, io.EOF) {
 			break
 		}
 		if err != nil {

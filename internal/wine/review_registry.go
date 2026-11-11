@@ -132,7 +132,7 @@ func (r *ReviewRegistry) Stop(ctx context.Context) error {
 	r.mutex.Unlock()
 	if conn != nil {
 		conn.RemoveSignal(signals)
-		conn.RemoveMatchSignal(dbus.WithMatchSender("org.freedesktop.DBus"), dbus.WithMatchInterface("org.freedesktop.DBus"), dbus.WithMatchMember("NameOwnerChanged"))
+		_ = conn.RemoveMatchSignal(dbus.WithMatchSender("org.freedesktop.DBus"), dbus.WithMatchInterface("org.freedesktop.DBus"), dbus.WithMatchMember("NameOwnerChanged"))
 		conn.Close()
 	}
 	if done != nil {

@@ -241,7 +241,7 @@ func (supervisor *Supervisor) serve(ctx context.Context, epoch uint64, client *C
 			case result := <-acks:
 				if result.err != nil {
 					streamEnded = true
-					if result.err != io.EOF {
+					if !errors.Is(result.err, io.EOF) {
 						protocolFailed = true
 					}
 					continue
@@ -276,7 +276,7 @@ func (supervisor *Supervisor) serve(ctx context.Context, epoch uint64, client *C
 		case result := <-acks:
 			if result.err != nil {
 				streamEnded = true
-				if result.err != io.EOF {
+				if !errors.Is(result.err, io.EOF) {
 					protocolFailed = true
 				}
 			}

@@ -26,12 +26,18 @@ type MonitorSnapshot struct {
 // FakeKeyboardMonitor verifies the real D-Bus wire contract without pretending
 // to prove physical key suppression by a compositor.
 type FakeKeyboardMonitor struct {
-	connection  *dbus.Conn
-	mutex       sync.Mutex
-	state       MonitorSnapshot
-	changes     chan MonitorSnapshot
-	rejectNext  bool
-	rejectWatch bool
+	connection      *dbus.Conn
+	mutex           sync.Mutex
+	state           MonitorSnapshot
+	changes         chan MonitorSnapshot
+	rejectNext      bool
+	rejectWatch     bool
+	failGrabNext    bool
+	grabDelay       time.Duration
+	grabStarted     chan struct{}
+	grabCalls       int
+	ungrabCalls     int
+	setKeyGrabCalls int
 }
 
 func (monitor *FakeKeyboardMonitor) publish() {
@@ -60,14 +66,32 @@ func (monitor *FakeKeyboardMonitor) UnwatchKeyboard() *dbus.Error {
 }
 func (monitor *FakeKeyboardMonitor) GrabKeyboard() *dbus.Error {
 	monitor.mutex.Lock()
+	monitor.grabCalls++
+	failApplied, delay, started := monitor.failGrabNext, monitor.grabDelay, monitor.grabStarted
+	monitor.failGrabNext = false
+	monitor.mutex.Unlock()
+	if started != nil {
+		select {
+		case started <- struct{}{}:
+		default:
+		}
+	}
+	if delay != 0 {
+		time.Sleep(delay)
+	}
+	monitor.mutex.Lock()
 	defer monitor.mutex.Unlock()
 	monitor.state.grabbed = true
 	monitor.publish()
+	if failApplied {
+		return dbus.NewError("org.freedesktop.DBus.Error.Timeout", []any{"grab applied but timed out"})
+	}
 	return nil
 }
 func (monitor *FakeKeyboardMonitor) UngrabKeyboard() *dbus.Error {
 	monitor.mutex.Lock()
 	defer monitor.mutex.Unlock()
+	monitor.ungrabCalls++
 	monitor.state.grabbed = false
 	monitor.publish()
 	return nil
@@ -75,6 +99,7 @@ func (monitor *FakeKeyboardMonitor) UngrabKeyboard() *dbus.Error {
 func (monitor *FakeKeyboardMonitor) SetKeyGrabs(modifiers []uint32, grabs []keyGrab) *dbus.Error {
 	monitor.mutex.Lock()
 	defer monitor.mutex.Unlock()
+	monitor.setKeyGrabCalls++
 	if monitor.rejectNext {
 		monitor.rejectNext = false
 		return dbus.NewError("org.freedesktop.DBus.Error.Failed", []any{"grab update denied"})
@@ -82,6 +107,37 @@ func (monitor *FakeKeyboardMonitor) SetKeyGrabs(modifiers []uint32, grabs []keyG
 	monitor.state.modifiers, monitor.state.grabs = modifiers, grabs
 	monitor.publish()
 	return nil
+}
+
+func (monitor *FakeKeyboardMonitor) grab_state() (grabbed bool, grabCalls, ungrabCalls, keyGrabs int) {
+	monitor.mutex.Lock()
+	defer monitor.mutex.Unlock()
+	return monitor.state.grabbed, monitor.grabCalls, monitor.ungrabCalls, len(monitor.state.grabs)
+}
+
+func (monitor *FakeKeyboardMonitor) fail_next_grab() {
+	monitor.mutex.Lock()
+	defer monitor.mutex.Unlock()
+	monitor.failGrabNext = true
+}
+
+func (monitor *FakeKeyboardMonitor) delay_next_grab(delay time.Duration) <-chan struct{} {
+	started := make(chan struct{}, 1)
+	monitor.mutex.Lock()
+	defer monitor.mutex.Unlock()
+	monitor.grabDelay, monitor.grabStarted = delay, started
+	return started
+}
+
+func wait_for(t *testing.T, check func() bool, message string) {
+	t.Helper()
+	deadline := time.Now().Add(3 * time.Second)
+	for !check() {
+		if time.Now().After(deadline) {
+			t.Fatal(message)
+		}
+		time.Sleep(time.Millisecond)
+	}
 }
 
 func start_monitor(t *testing.T) *FakeKeyboardMonitor {
@@ -410,4 +466,307 @@ func TestNativeKeyboardStartsSecureWithoutMonitoringOrGrabs(t *testing.T) {
 	}
 	keyboard.SetSecureInputActive(false)
 	wait_snapshot(t, monitor, func(state MonitorSnapshot) bool { return state.watching && len(state.modifiers) == 1 })
+}
+
+func TestNativeBypassAndInternalUIGrabLifecycle(t *testing.T) {
+	monitor := start_monitor(t)
+	keyboard := start_keyboard(t, monitor)
+	keyboard.SetBrowseNavigation(true)
+	wait_snapshot(t, monitor, func(state MonitorSnapshot) bool { return len(state.grabs) != 0 })
+	monitor.key(t, 'h', 43, 0, false)
+	await_command(t, keyboard, input.DocumentNextHeading)
+	keyboard.SetCommandBypass(true)
+	heldDeadline := time.Now().Add(75 * time.Millisecond)
+	for time.Now().Before(heldDeadline) {
+		if _, _, _, keyGrabs := monitor.grab_state(); keyGrabs == 0 {
+			t.Fatal("bypass was applied while a key was held")
+		}
+		time.Sleep(time.Millisecond)
+	}
+	monitor.key(t, 'h', 43, 0, true)
+	keyboard.SetCommandBypass(true)
+	wait_snapshot(t, monitor, func(state MonitorSnapshot) bool { return len(state.grabs) == 0 })
+	deadline := time.Now().Add(3 * time.Second)
+	for !keyboard.CommandBypassEnabled() {
+		if time.Now().After(deadline) {
+			t.Fatal("bypass was not applied")
+		}
+		time.Sleep(time.Millisecond)
+	}
+	// The retained toggle chord still dispatches through the modifier watch.
+	monitor.key(t, 0xff63, 118, 0, false)
+	monitor.key(t, 'z', 52, 0, false)
+	await_command(t, keyboard, input.ToggleCommandBypass)
+	monitor.key(t, 'z', 52, 0, true)
+	monitor.key(t, 0xff63, 118, 0, true)
+	keyboard.SetCommandBypass(false)
+	wait_snapshot(t, monitor, func(state MonitorSnapshot) bool { return len(state.grabs) != 0 })
+
+	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
+	defer cancel()
+	session, err := keyboard.BeginInternalUI(ctx)
+	if err != nil || session == 0 {
+		t.Fatalf("begin internal UI: session %d, %v", session, err)
+	}
+	if !keyboard.InternalUIActive() || keyboard.InternalUISession() != session {
+		t.Fatal("internal UI session not published")
+	}
+	wait_snapshot(t, monitor, func(state MonitorSnapshot) bool { return state.grabbed })
+	monitor.key(t, 'a', 38, 0, false)
+	event := await_command(t, keyboard, input.InternalUIKey)
+	if event.UISession != session || event.Text != "a" {
+		t.Fatalf("internal UI key = %+v", event)
+	}
+	monitor.key(t, 'a', 38, 0, true)
+	if err := keyboard.EndInternalUI(ctx, session); err != nil {
+		t.Fatal(err)
+	}
+	wait_snapshot(t, monitor, func(state MonitorSnapshot) bool { return !state.grabbed })
+	if keyboard.InternalUIActive() || keyboard.InternalUISession() != 0 {
+		t.Fatal("internal UI session survived end")
+	}
+}
+
+func TestNativeInternalUISecureTransitionRevokesSession(t *testing.T) {
+	monitor := start_monitor(t)
+	keyboard := start_keyboard(t, monitor)
+	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
+	defer cancel()
+	session, err := keyboard.BeginInternalUI(ctx)
+	if err != nil || session == 0 {
+		t.Fatalf("begin internal UI: session %d, %v", session, err)
+	}
+	wait_snapshot(t, monitor, func(state MonitorSnapshot) bool { return state.grabbed })
+
+	keyboard.SetSecureInputActive(true)
+	if event := await_command(t, keyboard, input.InternalUIDismiss); event.UISession != session {
+		t.Fatalf("secure dismiss session = %d, want %d", event.UISession, session)
+	}
+	wait_snapshot(t, monitor, func(state MonitorSnapshot) bool { return !state.watching && !state.grabbed })
+	if keyboard.InternalUIActive() || keyboard.InternalUISession() != 0 {
+		t.Fatal("internal UI session survived secure transition")
+	}
+	_, grabCalls, _, _ := monitor.grab_state()
+	if _, err := keyboard.BeginInternalUI(ctx); err == nil {
+		t.Fatal("internal UI began while secure")
+	}
+	if _, afterCalls, _, _ := monitor.grab_state(); afterCalls != grabCalls {
+		t.Fatal("rejected secure begin still grabbed the keyboard")
+	}
+
+	keyboard.SetSecureInputActive(false)
+	wait_snapshot(t, monitor, func(state MonitorSnapshot) bool { return state.watching && !state.grabbed })
+	session, err = keyboard.BeginInternalUI(ctx)
+	if err != nil || session == 0 {
+		t.Fatalf("begin internal UI after unlock: session %d, %v", session, err)
+	}
+	wait_snapshot(t, monitor, func(state MonitorSnapshot) bool { return state.grabbed })
+	monitor.key(t, 0xff1b, 9, 0, false)
+	event := await_command(t, keyboard, input.InternalUIKey)
+	if event.UISession != session || event.Chord.Symbol != 0xff1b {
+		t.Fatalf("internal UI Escape = %+v", event)
+	}
+	monitor.key(t, 0xff1b, 9, 0, true)
+	wait_snapshot(t, monitor, func(state MonitorSnapshot) bool { return !state.grabbed })
+	if err := keyboard.EndInternalUI(ctx, session); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestNativeInternalUIEndWaitsForHeldKeyRelease(t *testing.T) {
+	monitor := start_monitor(t)
+	keyboard := start_keyboard(t, monitor)
+	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
+	defer cancel()
+	session, err := keyboard.BeginInternalUI(ctx)
+	if err != nil || session == 0 {
+		t.Fatalf("begin internal UI: session %d, %v", session, err)
+	}
+	wait_snapshot(t, monitor, func(state MonitorSnapshot) bool { return state.grabbed })
+	monitor.key(t, 0xff0d, 36, 0, false)
+	await_command(t, keyboard, input.InternalUIKey)
+
+	closed := make(chan error, 1)
+	go func() { closed <- keyboard.EndInternalUI(ctx, session) }()
+	wait_for(t, func() bool { return !keyboard.InternalUIActive() }, "session identity was not revoked promptly")
+	if grabbed, _, _, _ := monitor.grab_state(); !grabbed {
+		t.Fatal("keyboard was ungrabbed while Enter was held")
+	}
+	if !keyboard.InternalUIEchoActive() {
+		t.Fatal("UI echo suppression ended before held key release")
+	}
+	select {
+	case err := <-closed:
+		t.Fatalf("EndInternalUI returned before held key release: %v", err)
+	default:
+	}
+	monitor.key(t, 0xff0d, 36, 0, true)
+	select {
+	case err := <-closed:
+		if err != nil {
+			t.Fatal(err)
+		}
+	case <-time.After(3 * time.Second):
+		t.Fatal("EndInternalUI did not return after key release")
+	}
+	wait_snapshot(t, monitor, func(state MonitorSnapshot) bool { return !state.grabbed })
+	if keyboard.InternalUIEchoActive() {
+		t.Fatal("UI echo suppression survived ungrab")
+	}
+}
+
+func TestNativeInternalUIRepeatsKeys(t *testing.T) {
+	monitor := start_monitor(t)
+	keyboard := start_keyboard(t, monitor)
+	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
+	defer cancel()
+	session, err := keyboard.BeginInternalUI(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	monitor.key(t, 0xff08, 22, 0, false)
+	monitor.key(t, 0xff08, 22, 0, false)
+	for i := 0; i < 2; i++ {
+		if event := await_command(t, keyboard, input.InternalUIKey); event.UISession != session || event.Chord.Symbol != 0xff08 {
+			t.Fatalf("Backspace repeat %d = %+v", i, event)
+		}
+	}
+	monitor.key(t, 0xff08, 22, 0, true)
+	if err := keyboard.EndInternalUI(ctx, session); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestNativeInternalUISuspensionDismissesBeforeHeldRelease(t *testing.T) {
+	monitor := start_monitor(t)
+	keyboard := start_keyboard(t, monitor)
+	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
+	defer cancel()
+	session, err := keyboard.BeginInternalUI(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	monitor.key(t, 0xff0d, 36, 0, false)
+	await_command(t, keyboard, input.InternalUIKey)
+	keyboard.SetCommandGrabs(false)
+	if event := await_command(t, keyboard, input.InternalUIDismiss); event.UISession != session {
+		t.Fatalf("suspension dismiss = %+v", event)
+	}
+	if keyboard.InternalUIActive() {
+		t.Fatal("internal UI stayed active after command grabs were suspended")
+	}
+	if grabbed, _, _, _ := monitor.grab_state(); !grabbed {
+		t.Fatal("keyboard ungrabbed while Enter was held")
+	}
+	monitor.key(t, 'a', 38, 0, false)
+	monitor.key(t, 'a', 38, 0, true)
+	monitor.key(t, 0xff0d, 36, 0, true)
+	wait_snapshot(t, monitor, func(state MonitorSnapshot) bool { return !state.grabbed && len(state.grabs) == 0 })
+	if len(keyboard.commands) != 0 || len(keyboard.events) != 0 {
+		t.Fatal("keys from the closing UI reached command routing or monitoring")
+	}
+	if err := keyboard.EndInternalUI(ctx, session); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestNativeShowActionsCapturePreservesHeldReaderModifier(t *testing.T) {
+	monitor := start_monitor(t)
+	keyboard := start_keyboard(t, monitor)
+	monitor.key(t, 0xff63, 118, 0, false)
+	monitor.key(t, 0xffe1, 50, 1, false)
+	monitor.key(t, 'A', 38, 1, false)
+	opened := await_command(t, keyboard, input.ShowActions)
+	if opened.UISession == 0 || opened.UISession != keyboard.InternalUISession() {
+		t.Fatalf("ShowActions did not capture atomically: %+v", opened)
+	}
+	wait_snapshot(t, monitor, func(state MonitorSnapshot) bool { return state.grabbed })
+	// Insert is still held from the opening chord. Its router state must
+	// survive the synchronous capture so this cannot become field text.
+	monitor.key(t, 'x', 53, 1, false)
+	monitor.key(t, 'x', 53, 1, true)
+	monitor.key(t, 'A', 38, 1, true)
+	monitor.key(t, 0xffe1, 50, 0, true)
+	monitor.key(t, 0xff63, 118, 0, true)
+	monitor.key(t, 'a', 38, 0, false)
+	event := await_command(t, keyboard, input.InternalUIKey)
+	if event.UISession != opened.UISession || event.Text != "a" {
+		t.Fatalf("first internal UI key = %+v", event)
+	}
+	monitor.key(t, 'a', 38, 0, true)
+	monitor.key(t, 0xff1b, 9, 0, false)
+	await_command(t, keyboard, input.InternalUIKey)
+	monitor.key(t, 0xff1b, 9, 0, true)
+	wait_snapshot(t, monitor, func(state MonitorSnapshot) bool { return !state.grabbed })
+}
+
+func TestNativeShowActionsSecureTransitionDoesNotBlockLock(t *testing.T) {
+	monitor := start_monitor(t)
+	keyboard := start_keyboard(t, monitor)
+	started := monitor.delay_next_grab(300 * time.Millisecond)
+	monitor.key(t, 0xff63, 118, 0, false)
+	monitor.key(t, 0xffe1, 50, 1, false)
+	monitor.key(t, 'A', 38, 1, false)
+	select {
+	case <-started:
+	case <-time.After(3 * time.Second):
+		t.Fatal("GrabKeyboard was not started")
+	}
+	secureDone := make(chan struct{})
+	go func() {
+		keyboard.SetSecureInputActive(true)
+		close(secureDone)
+	}()
+	select {
+	case <-secureDone:
+	case <-time.After(100 * time.Millisecond):
+		t.Fatal("secure transition blocked behind ShowActions capture")
+	}
+	if event := await_command(t, keyboard, input.InternalUIDismiss); event.UISession == 0 {
+		t.Fatalf("secure dismiss event = %+v", event)
+	}
+	wait_snapshot(t, monitor, func(state MonitorSnapshot) bool { return !state.watching && !state.grabbed })
+	keyboard.SetSecureInputActive(false)
+	deadline := time.Now().Add(3 * time.Second)
+	for {
+		monitor.mutex.Lock()
+		state := monitor.state
+		setKeyGrabCalls, snapshotQueue := monitor.setKeyGrabCalls, len(monitor.changes)
+		monitor.mutex.Unlock()
+		if state.watching && !state.grabbed {
+			break
+		}
+		if time.Now().After(deadline) {
+			select {
+			case err := <-keyboard.Failures():
+				t.Fatalf("keyboard did not resume watching after unlock: watching=%v grabbed=%v secure=%v enabled=%v uiSession=%d setKeyGrabCalls=%d snapshotQueue=%d failure=%v", state.watching, state.grabbed, keyboard.secure.Load(), keyboard.enabled.Load(), keyboard.InternalUISession(), setKeyGrabCalls, snapshotQueue, err)
+			default:
+				t.Fatalf("keyboard did not resume watching after unlock: watching=%v grabbed=%v secure=%v enabled=%v uiSession=%d setKeyGrabCalls=%d snapshotQueue=%d", state.watching, state.grabbed, keyboard.secure.Load(), keyboard.enabled.Load(), keyboard.InternalUISession(), setKeyGrabCalls, snapshotQueue)
+			}
+		}
+		time.Sleep(time.Millisecond)
+	}
+}
+
+func TestNativeInternalUIRecoversAmbiguousGrabFailure(t *testing.T) {
+	monitor := start_monitor(t)
+	keyboard := start_keyboard(t, monitor)
+	monitor.fail_next_grab()
+	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
+	defer cancel()
+	if session, err := keyboard.BeginInternalUI(ctx); err == nil || session != 0 {
+		t.Fatalf("ambiguous grab begin = session %d, %v", session, err)
+	}
+	wait_for(t, func() bool {
+		grabbed, _, ungrabCalls, _ := monitor.grab_state()
+		return !grabbed && ungrabCalls != 0
+	}, "ambiguous grab was not reconciled with UngrabKeyboard")
+	session, err := keyboard.BeginInternalUI(ctx)
+	if err != nil || session == 0 {
+		t.Fatalf("begin after grab recovery: session %d, %v", session, err)
+	}
+	wait_snapshot(t, monitor, func(state MonitorSnapshot) bool { return state.grabbed })
+	if err := keyboard.EndInternalUI(ctx, session); err != nil {
+		t.Fatal(err)
+	}
 }

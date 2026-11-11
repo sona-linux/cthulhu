@@ -69,7 +69,7 @@ func (store *PageStore) Save(values PageValues) error {
 	if err := syscall.Flock(int(lock.Fd()), syscall.LOCK_EX|syscall.LOCK_NB); err != nil {
 		return errors.New("tentacle preferences are being edited")
 	}
-	defer syscall.Flock(int(lock.Fd()), syscall.LOCK_UN)
+	defer func() { _ = syscall.Flock(int(lock.Fd()), syscall.LOCK_UN) }()
 	current, err := read_registry(store.Path)
 	if err != nil {
 		return err
@@ -81,7 +81,7 @@ func (store *PageStore) Save(values PageValues) error {
 	if err != nil {
 		return err
 	}
-	defer os.Remove(file.Name())
+	defer func() { _ = os.Remove(file.Name()) }()
 	defer file.Close()
 	if _, err := file.Write(data); err != nil {
 		return err

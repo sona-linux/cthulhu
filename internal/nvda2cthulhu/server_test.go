@@ -74,10 +74,11 @@ func liveSocketTest(t *testing.T) {
 	httpTest := httptest.NewServer(http.HandlerFunc(server.handleHTTP))
 	defer httpTest.Close()
 	url := "ws" + strings.TrimPrefix(httpTest.URL, "http")
-	connection, _, err := websocket.DefaultDialer.Dial(url, nil)
+	connection, response, err := websocket.DefaultDialer.Dial(url, nil)
 	if err != nil {
 		t.Fatalf("dial WebSocket: %v", err)
 	}
+	defer response.Body.Close()
 	defer connection.Close()
 
 	if err := connection.WriteMessage(websocket.TextMessage, []byte("Accessibility mod loaded.")); err != nil {
@@ -129,10 +130,11 @@ func TestStartStopClosesActiveConnection(t *testing.T) {
 	if err := server.Start(context.Background()); err != nil {
 		t.Fatalf("start server: %v", err)
 	}
-	connection, _, err := websocket.DefaultDialer.Dial(fmt.Sprintf("ws://127.0.0.1:%d", port), nil)
+	connection, response, err := websocket.DefaultDialer.Dial(fmt.Sprintf("ws://127.0.0.1:%d", port), nil)
 	if err != nil {
 		t.Fatalf("dial server: %v", err)
 	}
+	defer response.Body.Close()
 	defer connection.Close()
 	if err := server.Stop(context.Background()); err != nil {
 		t.Fatalf("stop server: %v", err)

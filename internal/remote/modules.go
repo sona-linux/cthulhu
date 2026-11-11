@@ -75,15 +75,6 @@ func modulePath(base dbus.ObjectPath, name string) dbus.ObjectPath {
 	return dbus.ObjectPath(string(base) + "/" + name)
 }
 
-func moduleFor(name string) *moduleSpec {
-	for i := range modules {
-		if modules[i].name == name {
-			return &modules[i]
-		}
-	}
-	return nil
-}
-
 func (spec moduleSpec) property(name string) (propertySpec, bool) {
 	for _, item := range spec.properties {
 		if item.name == name {

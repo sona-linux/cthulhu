@@ -187,7 +187,7 @@ func (service *Service) Start(ctx context.Context) error {
 		if !started {
 			for index := exported - 1; index >= 0; index-- {
 				binding := registrations[index]
-				connection.Export(nil, binding.path, binding.iface)
+				_ = connection.Export(nil, binding.path, binding.iface)
 			}
 			connection.Close()
 		}

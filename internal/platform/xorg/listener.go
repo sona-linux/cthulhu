@@ -315,11 +315,8 @@ func (listener *Listener) stop(
 	}
 	C.XSync(controlDisplay, 0)
 
-	select {
-	case status := <-enableDone:
-		if status == 0 {
-			stopError = errors.Join(stopError, errors.New("X11 listener stop: record loop exited with failure"))
-		}
+	if status := <-enableDone; status == 0 {
+		stopError = errors.Join(stopError, errors.New("X11 listener stop: record loop exited with failure"))
 	}
 
 	if C.XRecordFreeContext(controlDisplay, recordContext) == 0 {

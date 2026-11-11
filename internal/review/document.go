@@ -584,6 +584,19 @@ func documentPosition(doc atspi.DocumentSnapshot, place documentPlace) DocumentP
 			position.LinkedHeading = &link.Snapshot
 		}
 	}
+	// Unnamed clickables often expose their readable label only in static
+	// descendants. Name the returned snapshot copy from those descendants
+	// so a structural landing speaks more than the bare role; the captured
+	// tree and caret navigation into the descendants are unchanged.
+	if place.origin == StructuralNavigation && snapshot.SupportsClick && !snapshot.Editable &&
+		snapshot.Role != "password text" && !atspi.IsWebDocumentRole(snapshot.Role) &&
+		strings.TrimSpace(snapshot.Name) == "" && strings.TrimSpace(snapshot.Text) == "" {
+		if index, ok := doc.Index(place.object.ID()); ok {
+			if label := documentDescendantLabel(doc, index); label != "" {
+				position.Snapshot.Name = label
+			}
+		}
+	}
 	return position
 }
 

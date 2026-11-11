@@ -31,7 +31,7 @@ func connectWithAutospawn(ctx context.Context, endpoint serverAddress, dial serv
 		return conn, err
 	}
 	if spawnErr := spawn(ctx, endpoint); spawnErr != nil {
-		return nil, fmt.Errorf("%w; autostart Speech Dispatcher: %v", err, spawnErr)
+		return nil, fmt.Errorf("%w; autostart Speech Dispatcher: %w", err, spawnErr)
 	}
 	retryContext, cancel := context.WithTimeout(ctx, connectTimeout)
 	defer cancel()

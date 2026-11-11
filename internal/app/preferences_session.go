@@ -85,10 +85,14 @@ func (worker *preferencesWorker) window(ctx context.Context) (result error) {
 			result = fmt.Errorf("preferences helper exited: %w", waitErr)
 		}
 		if result != nil {
+			helperExit := "<nil>"
+			if waitErr != nil {
+				helperExit = waitErr.Error()
+			}
 			if detail := diagnostic.String(); detail != "" {
-				result = fmt.Errorf("%w (helper exit: %v; stderr: %s)", result, waitErr, detail)
+				result = fmt.Errorf("%w (helper exit: %s; stderr: %s)", result, helperExit, detail)
 			} else {
-				result = fmt.Errorf("%w (helper exit: %v)", result, waitErr)
+				result = fmt.Errorf("%w (helper exit: %s)", result, helperExit)
 			}
 		}
 	}()

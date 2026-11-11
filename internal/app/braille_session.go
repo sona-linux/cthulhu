@@ -111,7 +111,7 @@ func (worker *brailleWorker) session(ctx context.Context) (connectedFor time.Dur
 			if detail := strings.TrimSpace(stderr.String()); detail != "" {
 				result = fmt.Errorf("%w: %s", result, detail)
 			} else if waitErr != nil {
-				result = fmt.Errorf("%w: %v", result, waitErr)
+				result = fmt.Errorf("%w: %w", result, waitErr)
 			}
 		}
 	}()

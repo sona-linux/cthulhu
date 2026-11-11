@@ -14,7 +14,8 @@ import (
 )
 
 // DocumentListSnapshot retains exact generation-checked references. Opening a list
-// never moves the cursor. Selection cannot recapture or substitute an item.
+// never moves the cursor. Selection may refresh that same retained tree when
+// ticking semantics go stale, but it cannot substitute another item.
 type DocumentListSnapshot struct {
 	Entries  []DocumentListEntry
 	Selected int
@@ -140,31 +141,11 @@ func (worker *Worker) listDocument(ctx context.Context, cursor *DocumentCursor, 
 		if node.Hidden {
 			continue
 		}
-		label := node.Snapshot.Name
-		if node.Snapshot.Role != "password text" {
-			if label == "" {
-				label = node.Snapshot.Text
-			}
-			if label == "" {
-				var parts []string
-				size := 0
-				for _, child := range node.Children {
-					if part := labels[child]; part != "" {
-						parts = append(parts, part)
-						size += len(part)
-					}
-					if size >= 900 {
-						break
-					}
-				}
-				label = strings.Join(parts, " ")
-			}
+		var childLabels []string
+		for _, child := range node.Children {
+			childLabels = append(childLabels, labels[child])
 		}
-		runes := []rune(label)
-		if len(runes) > 225 {
-			label = string(runes[:225])
-		}
-		labels[node.Reference.ID()] = label
+		labels[node.Reference.ID()] = documentNodeLabel(node.Snapshot, childLabels)
 	}
 	parents := make(map[atspi.ObjectID]atspi.ObjectID, len(doc.Nodes))
 	indices := make(map[atspi.ObjectID]int)
@@ -188,6 +169,59 @@ func (worker *Worker) listDocument(ctx context.Context, cursor *DocumentCursor, 
 	return list, captureContext.Err()
 }
 
+// documentNodeLabel is the bounded readable label for one captured node:
+// its own name, else its text, else its children's labels in provider
+// order. Password text never contributes its text or descendants.
+func documentNodeLabel(snapshot atspi.Snapshot, childLabels []string) string {
+	label := strings.TrimSpace(snapshot.Name)
+	if snapshot.Role != "password text" {
+		if label == "" {
+			label = strings.TrimSpace(snapshot.Text)
+		}
+		if label == "" {
+			var parts []string
+			size := 0
+			for _, part := range childLabels {
+				part = strings.TrimSpace(part)
+				if part != "" {
+					parts = append(parts, part)
+					size += len(part)
+				}
+				if size >= 900 {
+					break
+				}
+			}
+			label = strings.Join(parts, " ")
+		}
+	}
+	label = strings.TrimSpace(label)
+	runes := []rune(label)
+	if len(runes) > 225 {
+		label = string(runes[:225])
+	}
+	return label
+}
+
+// documentDescendantLabel assembles the label for one node's subtree using
+// the same policy as document lists, without labeling the whole document.
+// Hidden subtrees contribute nothing.
+func documentDescendantLabel(doc atspi.DocumentSnapshot, index int) string {
+	end := doc.SubtreeEnd(index)
+	labels := make(map[atspi.ObjectID]string, end-index+1)
+	for i := end; i >= index; i-- {
+		node := doc.Nodes[i]
+		if node.Hidden {
+			continue
+		}
+		var childLabels []string
+		for _, child := range node.Children {
+			childLabels = append(childLabels, labels[child])
+		}
+		labels[node.Reference.ID()] = documentNodeLabel(node.Snapshot, childLabels)
+	}
+	return labels[doc.Nodes[index].Reference.ID()]
+}
+
 func (worker *Worker) currentDocumentList(list DocumentListSnapshot) bool {
 	worker.stateMutex.Lock()
 	defer worker.stateMutex.Unlock()
@@ -197,23 +231,56 @@ func (worker *Worker) currentDocumentList(list DocumentListSnapshot) bool {
 func (worker *Worker) selectDocumentList(ctx context.Context, cursor *DocumentCursor, selection *documentListSelection) (Result, *DocumentCursor) {
 	list := selection.list
 	result := Result{DocumentEpoch: list.epoch, DocumentTarget: list.Target, DocumentLevel: list.Level, DocumentFocus: list.focus}
-	if !worker.currentDocumentList(list) {
-		result.Err = atspi.ErrStaleObject
-		return result, cursor
-	}
 	position := list.Entries[selection.index]
+	candidate := cursor
+	var doc atspi.DocumentSnapshot
+	for recaptures := 0; ; recaptures++ {
+		var retryable bool
+		var err error
+		doc, candidate, retryable, err = worker.validateDocumentListSelection(ctx, list, position, candidate)
+		if err == nil {
+			break
+		}
+		if !retryable || recaptures == 2 {
+			result.Err = err
+			return result, cursor
+		}
+		if result.CaptureReason == nil {
+			result.CaptureReason = err
+		}
+		result.DocumentDiagnostics.CaptureAttempts++
+		if captureErr := worker.recaptureDocumentList(ctx, list, &result); captureErr != nil {
+			result.Err = captureErr
+			return result, cursor
+		}
+	}
+	cursor = candidate
+	cursor.mu.Lock()
+	place := &cursor.places[len(cursor.places)-1]
+	place.object, place.offset, place.origin = position.Object, 0, StructuralNavigation
+	place.tableCell = atspi.ObjectID{}
+	remember_text_parent(doc, place)
+	result.DocumentPosition = documentPosition(doc, *place)
+	cursor.mu.Unlock()
+	result.Moved = true
+	// Use the exact validated target. A same-tree refresh may update its
+	// semantics, but selection must never choose a replacement item.
+	return worker.placeDocument(ctx, cursor, result), cursor
+}
+
+func (worker *Worker) validateDocumentListSelection(ctx context.Context, list DocumentListSnapshot, position DocumentListEntry, cursor *DocumentCursor) (atspi.DocumentSnapshot, *DocumentCursor, bool, error) {
+	if !worker.currentDocumentList(list) {
+		return atspi.DocumentSnapshot{}, cursor, false, atspi.ErrStaleObject
+	}
 	if _, err := list.tree.Resolve(position.Object); err != nil {
-		result.Err = err
-		return result, cursor
+		return atspi.DocumentSnapshot{}, cursor, documentNeedsCapture(err), err
 	}
 	doc, err := list.tree.DocumentView(ctx, position.Object)
 	if err != nil {
-		result.Err = err
-		return result, cursor
+		return atspi.DocumentSnapshot{}, cursor, documentNeedsCapture(err), err
 	}
 	if doc.Context.TopLevel != position.Document {
-		result.Err = atspi.ErrStaleObject
-		return result, cursor
+		return atspi.DocumentSnapshot{}, cursor, false, atspi.ErrStaleObject
 	}
 	found := false
 	for _, node := range doc.Nodes {
@@ -223,29 +290,37 @@ func (worker *Worker) selectDocumentList(ctx context.Context, cursor *DocumentCu
 		}
 	}
 	if !found {
-		result.Err = atspi.ErrStaleObject
-		return result, cursor
+		return atspi.DocumentSnapshot{}, cursor, false, atspi.ErrStaleObject
 	}
 	if cursor == nil || cursor.tree != list.tree {
 		cursor, _ = NewDocumentCursor(list.tree)
 	}
 	if _, err := cursor.SyncFocus(ctx, list.focus); err != nil {
-		result.Err = err
-		return result, cursor
+		return atspi.DocumentSnapshot{}, cursor, documentNeedsCapture(err), err
 	}
 	if !worker.currentDocumentList(list) {
-		result.Err = atspi.ErrStaleObject
-		return result, cursor
+		return atspi.DocumentSnapshot{}, cursor, false, atspi.ErrStaleObject
 	}
-	cursor.mu.Lock()
-	place := &cursor.places[len(cursor.places)-1]
-	place.object, place.offset, place.origin = position.Object, 0, StructuralNavigation
-	place.tableCell = atspi.ObjectID{}
-	remember_text_parent(doc, place)
-	result.DocumentPosition = documentPosition(doc, *place)
-	cursor.mu.Unlock()
-	result.Moved = true
-	// Use the exact validated target; retry/recapture belongs to ordinary
-	// navigation and must not choose a replacement for a menu selection.
-	return worker.placeDocument(ctx, cursor, result), cursor
+	return doc, cursor, false, nil
+}
+
+// recaptureDocumentList refreshes dirty semantics in the list's retained
+// tree. A different tree cannot prove that the list's generation-checked
+// references still name the same objects, so it is not a substitute.
+func (worker *Worker) recaptureDocumentList(ctx context.Context, list DocumentListSnapshot, result *Result) error {
+	captureContext, cancel := context.WithTimeout(ctx, worker.documentCaptureTimeout)
+	defer cancel()
+	started := time.Now()
+	tree, err := worker.capturer.CaptureDocument(captureContext, list.focus)
+	result.CaptureDuration += time.Since(started)
+	if err != nil {
+		return err
+	}
+	if tree == nil {
+		return errors.New("capture document list: nil tree")
+	}
+	if tree != list.tree {
+		return atspi.ErrStaleObject
+	}
+	return nil
 }

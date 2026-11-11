@@ -317,3 +317,82 @@ func TestUnknownModifierBitsDoNotDispatchTruncatedChord(t *testing.T) {
 		t.Fatal("wide modifier mask became Cthulhu+Q")
 	}
 }
+
+func TestCommandBypassDropsGrabsButKeepsToggle(t *testing.T) {
+	keyboard := New([]string{"Insert"}, input.DesktopKeyboardLayout, nil)
+	policy := keyboardPolicy{enabled: true, browse: true, bypass: true}
+	symbols, grabs, bindings := make_grabs(keyboard.configuration, policy)
+	if len(grabs) != 0 {
+		t.Fatalf("bypass retained key grabs: %v", grabs)
+	}
+	owner := &keyboardOwner{keyboard: keyboard, configuration: keyboard.configuration, policy: policy,
+		bindings: bindings, router: input.NewCommandRouter(symbols, bindings),
+		held: make(map[uint16]uint32), captured: make(map[uint16]bool), started: time.Now()}
+	// Browse keys are no longer grabbed, so the compositor would deliver
+	// them to the application; the watched event still reports monitoring.
+	send_key(t, owner, 'h', 43, 0, false)
+	send_key(t, owner, 'h', 43, 0, true)
+	if len(keyboard.commands) != 0 {
+		t.Fatal("browse key dispatched a command during bypass")
+	}
+	if len(keyboard.events) == 0 {
+		t.Fatal("bypass lost watched typing for echo")
+	}
+	// Reader chords other than the retained toggle dispatch nothing.
+	send_key(t, owner, 0xff63, 118, 0, false)
+	send_key(t, owner, 't', 20, 0, false)
+	send_key(t, owner, 't', 20, 0, true)
+	send_key(t, owner, 0xff63, 118, 0, true)
+	if len(keyboard.commands) != 0 {
+		t.Fatal("reader chord dispatched during bypass")
+	}
+	send_key(t, owner, 0xff63, 118, 0, false)
+	send_key(t, owner, 'z', 52, 0, false)
+	next_command(t, keyboard, input.ToggleCommandBypass)
+}
+
+func TestInternalUIKeyRoutingAndEscapeDismiss(t *testing.T) {
+	owner := test_owner(t, input.DesktopKeyboardLayout, "Insert")
+	owner.uiSession = 7
+	owner.keyboard.uiSession.Store(7)
+	send_key(t, owner, 'a', 38, 0, false)
+	event := next_command(t, owner.keyboard, input.InternalUIKey)
+	if event.UISession != 7 || event.Text != "a" {
+		t.Fatalf("UI text event = %+v", event)
+	}
+	send_key(t, owner, 'a', 38, 0, true)
+	send_key(t, owner, 0xff09, 23, 0, false)
+	event = next_command(t, owner.keyboard, input.InternalUIKey)
+	if event.Chord.Symbol != 0xff09 || event.Text != "" {
+		t.Fatalf("UI tab event = %+v", event)
+	}
+	send_key(t, owner, 0xff09, 23, 0, true)
+	send_key(t, owner, 'A', 38, 1, false)
+	event = next_command(t, owner.keyboard, input.InternalUIKey)
+	if event.UISession != 7 || event.Text != "A" {
+		t.Fatalf("UI shifted letter event = %+v", event)
+	}
+	send_key(t, owner, 'A', 38, 1, true)
+	send_key(t, owner, '#', 12, 1, false)
+	event = next_command(t, owner.keyboard, input.InternalUIKey)
+	if event.UISession != 7 || event.Text != "#" {
+		t.Fatalf("UI shifted digit event = %+v", event)
+	}
+	send_key(t, owner, '3', 12, 0, true)
+	// Reader chords never become field contents.
+	send_key(t, owner, 0xff63, 118, 0, false)
+	send_key(t, owner, 'x', 53, 0, false)
+	send_key(t, owner, 'x', 53, 0, true)
+	send_key(t, owner, 0xff63, 118, 0, true)
+	if len(owner.keyboard.commands) != 0 {
+		t.Fatal("reader chord reached internal UI")
+	}
+	send_key(t, owner, 0xff1b, 9, 0, false)
+	event = next_command(t, owner.keyboard, input.InternalUIKey)
+	if event.UISession != 7 || event.Chord.Symbol != 0xff1b {
+		t.Fatalf("UI escape event = %+v", event)
+	}
+	if owner.uiSession != 0 || owner.keyboard.InternalUIActive() {
+		t.Fatal("Escape did not dismiss the UI session")
+	}
+}

@@ -56,13 +56,13 @@ func (runtime *tentacleRuntime) interact(ctx context.Context, command tentacleCo
 		if len(command.session.RemoteGrants()) != 0 && cleanupNext != "" && command.session.OutputContext().Err() == nil {
 			cleanupCtx, stopCleanup := context.WithTimeout(context.Background(), 2*time.Second)
 			defer stopCleanup()
-			runtime.callInteraction(cleanupCtx, command, cleanupNext, tentaclewire.Submission{Cancelled: true})
+			_, _ = runtime.callInteraction(cleanupCtx, command, cleanupNext, tentaclewire.Submission{Cancelled: true})
 		}
 	}()
 	var temporaryFiles []string
 	defer func() {
 		for _, path := range temporaryFiles {
-			os.RemoveAll(filepath.Dir(path))
+			_ = os.RemoveAll(filepath.Dir(path))
 		}
 	}()
 	for transitions := 0; transitions < 1024 && ctx.Err() == nil; transitions++ {
@@ -147,7 +147,7 @@ func (runtime *tentacleRuntime) interact(ctx context.Context, command tentacleCo
 		var submission tentaclewire.Submission
 		if value.Form != nil {
 			if runtime.forms == nil {
-				runtime.callInteraction(ctx, command, value.Next, tentaclewire.Submission{Cancelled: true})
+				_, _ = runtime.callInteraction(ctx, command, value.Next, tentaclewire.Submission{Cancelled: true})
 				cleanupNext = ""
 				runtime.report("Internal UI unavailable.")
 				return
@@ -156,7 +156,7 @@ func (runtime *tentacleRuntime) interact(ctx context.Context, command tentacleCo
 			replies, openErr := runtime.open_tentacle_form(formCtx, command, *value.Form)
 			if openErr != nil {
 				closeForm()
-				runtime.callInteraction(ctx, command, value.Next, tentaclewire.Submission{Cancelled: true})
+				_, _ = runtime.callInteraction(ctx, command, value.Next, tentaclewire.Submission{Cancelled: true})
 				cleanupNext = ""
 				runtime.report("Internal UI unavailable.")
 				return

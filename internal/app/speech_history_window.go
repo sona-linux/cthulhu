@@ -8,6 +8,7 @@ import (
 	"bufio"
 	"context"
 	"encoding/json"
+	"errors"
 	"io"
 	"log/slog"
 	"os"
@@ -222,7 +223,7 @@ func (w *speechHistoryWindows) window(ctx context.Context, mode string, updates 
 		case <-ctx.Done():
 			return ctx.Err()
 		case err := <-readDone:
-			if err == nil || err == io.EOF {
+			if err == nil || errors.Is(err, io.EOF) {
 				return nil
 			}
 			return err

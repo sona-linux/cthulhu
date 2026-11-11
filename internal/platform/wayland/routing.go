@@ -23,7 +23,7 @@ import (
 )
 
 type keyGrab struct{ Symbol, Modifiers uint32 }
-type keyboardPolicy struct{ enabled, browse, button, secure, learn bool }
+type keyboardPolicy struct{ enabled, browse, button, secure, learn, bypass, ui bool }
 
 func modifier_symbols(names []string) ([]uint32, error) {
 	var symbols []uint32
@@ -52,6 +52,10 @@ func key_name(symbol uint32) string {
 }
 
 func lower_symbol(symbol uint32) uint32 { return uint32(C.xkb_keysym_to_lower(C.xkb_keysym_t(symbol))) }
+
+func symbol_utf32(symbol uint32) uint32 {
+	return uint32(C.xkb_keysym_to_utf32(C.xkb_keysym_t(symbol)))
+}
 
 // KeyboardMonitor sends keysyms rather than a keymap, and the symbol for a
 // shifted key is the shifted keysym: Shift+3 arrives as numbersign on a US
@@ -165,6 +169,9 @@ func make_grabs(configuration keyboardConfiguration, policy keyboardPolicy) ([]u
 			}
 		}
 	}
+	if policy.bypass {
+		bindings = input.BypassCommandBindings(bindings)
+	}
 	if !policy.enabled || policy.secure {
 		return []uint32{}, []keyGrab{}, bindings
 	}
@@ -248,12 +255,24 @@ func (owner *keyboardOwner) handle_key(key keyEvent) error {
 	if owner.policy.enabled && (key.released || key.state <= 0xffff) {
 		consumed, command = owner.router.Handle(symbol, key.code, uint16(key.state), !key.released)
 	}
+	if !keyboard.enabled.Load() {
+		consumed, command = false, ""
+	}
 	if key.released {
 		delete(owner.captured, key.code)
-	} else if consumed || owner.learning {
+	} else if consumed || owner.learning || owner.uiSession != 0 {
 		owner.captured[key.code] = true
 	}
-	keyboard.active.Store(len(owner.captured) != 0 || owner.learning)
+	keyboard.active.Store(len(owner.captured) != 0 || owner.learning || owner.uiSession != 0)
+	// The compositor can still hold an exclusive grab while the opening
+	// chord drains. Keys in that interval belong to the closing UI, not
+	// ordinary command routing or monitoring.
+	if owner.policy.ui && owner.uiSession == 0 || !keyboard.enabled.Load() && owner.uiSession != 0 {
+		return nil
+	}
+	if owner.uiSession != 0 {
+		return owner.handle_ui_key(key, symbol, chord, timestamp)
+	}
 	if !key.released && !repeated && owner.learning {
 		command = input.LearnKey
 		switch {
@@ -276,7 +295,31 @@ func (owner *keyboardOwner) handle_key(key keyEvent) error {
 		keyboard.learnEcho.Store(true)
 	}
 	if command != "" && !repeated {
-		event := input.CommandEvent{Command: command, Timestamp: timestamp, Chord: chord, KeyName: key_name(symbol), LearnModeStarted: command == input.ToggleLearnMode && owner.learning}
+		uiSession := uint64(0)
+		if command == input.ShowActions && !key.released {
+			// Capture exclusively before reporting the command, as on Xorg.
+			// An unavailable modal grab is a failed command, not a failed
+			// reader: session zero makes dispatch announce unavailability.
+			// Do not hold the secure mutex across compositor IPC; a secure
+			// transition during the calls retires the just-created session
+			// instead of reporting a command from before the lock.
+			generation := owner.generation
+			keyboard.secureMutex.Unlock()
+			session, err := owner.begin_internal_ui(owner.ctx)
+			keyboard.secureMutex.Lock()
+			if err == nil {
+				if generation != keyboard.secureGeneration.Load() {
+					owner.retire_secure_generation()
+					return nil
+				}
+				if !keyboard.enabled.Load() {
+					owner.dismiss_internal_ui()
+					return nil
+				}
+				uiSession = session
+			}
+		}
+		event := input.CommandEvent{Command: command, UISession: uiSession, Timestamp: timestamp, Chord: chord, KeyName: key_name(symbol), LearnModeStarted: command == input.ToggleLearnMode && owner.learning}
 		select {
 		case keyboard.commands <- event:
 		default:

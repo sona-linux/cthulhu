@@ -270,10 +270,6 @@ func (presenter *eventPresenter) speak(event atspi.Event, capturedIntent ...inpu
 	}
 }
 
-func presentationFallbackText(event atspi.Event, options presentation.Options) string {
-	return presentationFallbackSpeech(event, options).Text
-}
-
 func presentationFallbackSpeech(event atspi.Event, options presentation.Options) presentation.Speech {
 	if options.RoleSoundPresentation != "sound_only" {
 		return presentation.Speech{}

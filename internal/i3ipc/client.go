@@ -28,7 +28,7 @@ func (c *connection) request(kind uint32, body []byte, result any) error {
 	if err := c.SetDeadline(time.Now().Add(queryTimeout)); err != nil {
 		return err
 	}
-	defer c.SetDeadline(time.Time{})
+	defer func() { _ = c.SetDeadline(time.Time{}) }()
 	if err := writeMessage(c, kind, body); err != nil {
 		return err
 	}
@@ -111,7 +111,7 @@ func session(ctx context.Context, path string, emit func(Event)) error {
 				return err
 			}
 			m, err = readMessage(io.MultiReader(bytes.NewReader(first[:]), c))
-			c.SetReadDeadline(time.Time{})
+			_ = c.SetReadDeadline(time.Time{})
 			if err != nil {
 				return err
 			}

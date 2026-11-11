@@ -71,10 +71,6 @@ func (document DocumentSnapshot) SubtreeEnd(index int) int {
 	return end
 }
 
-func document_entry_error(entry treeEntry) error {
-	return document_entry_error_tolerating(entry, false)
-}
-
 // document_entry_error_tolerating optionally ignores text, geometry, and
 // child-order staleness. Caret movement reads text and line bounds live
 // from the provider and generation-checks every endpoint, so captured

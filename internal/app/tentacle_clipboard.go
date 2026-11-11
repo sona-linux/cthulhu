@@ -28,8 +28,8 @@ func readClipboardTarget(ctx context.Context, target string) (string, error) {
 	}
 	data, readErr := io.ReadAll(io.LimitReader(pipe, 8193))
 	if readErr != nil || len(data) > 8192 {
-		command.Process.Kill()
-		command.Wait()
+		_ = command.Process.Kill()
+		_ = command.Wait()
 		return "", errors.New("clipboard too large")
 	}
 	err = command.Wait()
@@ -94,7 +94,7 @@ func clipboardPNG(ctx context.Context) (tentaclewire.Item, error) {
 	keep := false
 	defer func() {
 		if !keep {
-			os.RemoveAll(directory)
+			_ = os.RemoveAll(directory)
 		}
 	}()
 	path := filepath.Join(directory, "clipboard.png")
@@ -114,8 +114,8 @@ func clipboardPNG(ctx context.Context) (tentaclewire.Item, error) {
 	}
 	count, copyErr := io.Copy(file, io.LimitReader(pipe, 32*1024*1024+1))
 	if copyErr != nil || count > 32*1024*1024 {
-		command.Process.Kill()
-		command.Wait()
+		_ = command.Process.Kill()
+		_ = command.Wait()
 		return tentaclewire.Item{}, errors.New("clipboard image too large")
 	}
 	if err = command.Wait(); err != nil {

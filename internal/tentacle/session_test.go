@@ -338,7 +338,7 @@ func TestBlockedPipeCannotBlockSubmissionOrDisable(t *testing.T) {
 
 func TestLaunchValidationAndMissingExecutable(t *testing.T) {
 	manager := test_manager(t, DefaultLimits(), nil)
-	if _, err := manager.Start(nil, child_spec(t, "sample", "echo")); err == nil {
+	if _, err := manager.Start(nil, child_spec(t, "sample", "echo")); err == nil { //nolint:staticcheck // SA1012: verifies nil contexts are rejected
 		t.Fatal("nil context accepted")
 	}
 	ctx, cancel := context.WithCancel(context.Background())

@@ -129,13 +129,13 @@ func TestNativeBrowserNamedLinks(t *testing.T) {
 	if _, err := cursor.SyncFocus(ctx, labelOnly.ID()); err != nil {
 		t.Fatal(err)
 	}
-	for _, want := range []rune("xample Info Page.") {
+	for _, want := range "xample Info Page." {
 		move, err := cursor.MoveCaret(ctx, adapter, review.CaretNextCharacter)
 		if err != nil || !move.Moved || move.Text != string(want) {
 			t.Fatalf("label-only character: %+v, %v; want %q", move, err, want)
 		}
 	}
-	for _, want := range []rune("egaP ofnI elpmaxE") {
+	for _, want := range "egaP ofnI elpmaxE" {
 		move, err := cursor.MoveCaret(ctx, adapter, review.CaretPreviousCharacter)
 		if err != nil || !move.Moved || move.Text != string(want) {
 			t.Fatalf("reverse label-only character: %+v, %v; want %q", move, err, want)

@@ -267,10 +267,6 @@ func (adapter *Adapter) enrichNativeWindowEvent(event *C.AtspiEvent, target *C.A
 	focusEvent.Window = nativeObjectID(window)
 	if webNotification != nil {
 		webNotification.WindowPath = focusEvent.Window.Path
-		if adapter.webNotificationRoots == nil || len(adapter.webNotificationRoots) >= 64 {
-			adapter.webNotificationRoots = make(map[ObjectID]bool)
-		}
-		adapter.webNotificationRoots[NewObjectID(webNotification.BusName, webNotification.RootPath)] = true
 	}
 	focusEvent.WindowRecovered = restoredDocument.Valid()
 	if eventType == WindowActivatedEvent && (snapshot.Role == "tree table" || snapshot.Role == "table cell") && window != nil {
@@ -503,15 +499,6 @@ func dispatch_native_event(event *C.AtspiEvent, userData unsafe.Pointer, deferre
 		// querying a destroyed accessible or broadening focus ownership.
 		retired := NewEvent(eventType, Snapshot{BusName: originID.BusName, Path: originID.Path,
 			ApplicationProcess: adapter.applicationProcesses[originID.BusName], Defunct: true})
-		retired.Detail1 = 1
-		adapter.enqueueSecureEvent(retired, secureEpoch)
-		return
-	}
-	if eventType == DefunctStateEvent && C.cthulhu_event_detail1(event) != 0 && adapter.webNotificationRoots[originID] {
-		delete(adapter.webNotificationRoots, originID)
-		// Retire a known toast before the normal dead-object early return.
-		// Do not query or retain the accessible which has just been destroyed.
-		retired := NewEvent(eventType, Snapshot{BusName: originID.BusName, Path: originID.Path, Defunct: true})
 		retired.Detail1 = 1
 		adapter.enqueueSecureEvent(retired, secureEpoch)
 		return

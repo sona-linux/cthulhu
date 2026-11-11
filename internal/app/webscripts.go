@@ -29,10 +29,14 @@ type webScriptController struct {
 }
 
 func (controller *webScriptController) handle(event atspi.Event) bool {
-	retiring := event.Type == atspi.WindowDestroyedEvent || event.Type == atspi.DefunctStateEvent && event.Detail1 != 0
+	// Only a destroyed window retires delayed content. Steam/CEF reports
+	// the toast root defunct after every fragment insertion, and the
+	// captured text is already copied, so root defunct must not discard a
+	// pending notification before its coalescing deadline.
+	retiring := event.Type == atspi.WindowDestroyedEvent
 	if retiring {
 		id := event.Source.ID()
-		if event.Type == atspi.WindowDestroyedEvent && event.Window.Valid() {
+		if event.Window.Valid() {
 			id = event.Window
 		}
 		controller.registry.Retire(id.BusName, id.Path)

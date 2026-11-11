@@ -209,7 +209,7 @@ func (registry *Registry) SaveState(entries []Entry, repositories []Repository) 
 	if err := syscall.Flock(int(lock.Fd()), syscall.LOCK_EX|syscall.LOCK_NB); err != nil {
 		return errors.New("tentacle registry is being edited")
 	}
-	defer syscall.Flock(int(lock.Fd()), syscall.LOCK_UN)
+	defer func() { _ = syscall.Flock(int(lock.Fd()), syscall.LOCK_UN) }()
 	current, err := read_registry(registry.Path)
 	if err != nil {
 		return err
@@ -221,7 +221,7 @@ func (registry *Registry) SaveState(entries []Entry, repositories []Repository) 
 	if err != nil {
 		return err
 	}
-	defer os.Remove(temporary.Name())
+	defer func() { _ = os.Remove(temporary.Name()) }()
 	defer temporary.Close()
 	if _, err := temporary.Write(data); err != nil {
 		return err
