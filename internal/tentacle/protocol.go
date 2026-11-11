@@ -20,7 +20,7 @@ const (
 	MaxReaderArgumentBytes = 48 * 1024
 	MaxArgumentBytes       = 16 * 1024
 	MaxCommands            = 32
-	MaxDiagnosticBytes     = 64 * 1024 // Lifetime budget; diagnostics are discarded.
+	MaxDiagnosticBytes     = 64 * 1024 // Lifetime stderr budget; only structured diagnostics are logged.
 )
 
 var (

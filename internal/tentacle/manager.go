@@ -8,6 +8,7 @@ import (
 	"crypto/rand"
 	"encoding/hex"
 	"errors"
+	"log/slog"
 	"os"
 	"path/filepath"
 	"strings"
@@ -53,6 +54,7 @@ type Stats struct {
 }
 
 type Manager struct {
+	logger            *slog.Logger // Copied into sessions under mutex.
 	mutex             sync.Mutex
 	limits            Limits
 	sessions          map[string]*Session
@@ -157,7 +159,7 @@ func (manager *Manager) Start(ctx context.Context, spec Spec) (*Session, error) 
 	}
 	sessionContext, cancel := context.WithCancel(ctx)
 	outputContext, revokeOutput := context.WithCancel(sessionContext)
-	session := &Session{manager: manager, spec: spec, identity: hex.EncodeToString(identity[:]),
+	session := &Session{logger: manager.logger, manager: manager, spec: spec, identity: hex.EncodeToString(identity[:]),
 		outputContext: outputContext, revokeOutput: revokeOutput,
 		ctx: sessionContext, cancel: cancel, state: Starting, ready: make(chan struct{}), done: make(chan struct{}),
 		stop: make(chan struct{}), revoked: make(chan struct{}), outbound: make(chan outgoing, queueSize),

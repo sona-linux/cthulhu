@@ -433,6 +433,9 @@ func (runtime *tentacleRuntime) report(message string) {
 // makeManager runs on the lifecycle worker, never on input or GTK callbacks.
 func (runtime *tentacleRuntime) makeManager() (*tentacle.Manager, error) {
 	manager, err := runtime.make_manager()
+	if err == nil {
+		manager.SetLogger(runtime.logger)
+	}
 	if err == nil && runtime.remotePolicy != nil {
 		err = manager.UseRemotePolicy(runtime.remotePolicy)
 	}
