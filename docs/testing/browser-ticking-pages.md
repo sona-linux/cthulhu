@@ -44,6 +44,11 @@ focus anchor so recapture itself failed with `ErrObjectNotFound` forever.
   one batch (one sync, capture cycle, placement and result, full step
   count). Caret steps are excluded: queued character/word/line steps keep
   their own ordered results.
+- Browser-list selection keeps its exact generation-checked reference, but
+  bounded same-tree recapture (at most two refreshes) now retries when a
+  tick invalidates semantics while the list is open. A different captured
+  tree, a removed or reused target, focus changes, and page reloads still
+  reject the selection instead of substituting another item.
 
 ## Caret validation on ticking text
 

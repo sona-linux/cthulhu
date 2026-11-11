@@ -14,7 +14,8 @@ import (
 )
 
 // DocumentListSnapshot retains exact generation-checked references. Opening a list
-// never moves the cursor. Selection cannot recapture or substitute an item.
+// never moves the cursor. Selection may refresh that same retained tree when
+// ticking semantics go stale, but it cannot substitute another item.
 type DocumentListSnapshot struct {
 	Entries  []DocumentListEntry
 	Selected int
@@ -230,23 +231,56 @@ func (worker *Worker) currentDocumentList(list DocumentListSnapshot) bool {
 func (worker *Worker) selectDocumentList(ctx context.Context, cursor *DocumentCursor, selection *documentListSelection) (Result, *DocumentCursor) {
 	list := selection.list
 	result := Result{DocumentEpoch: list.epoch, DocumentTarget: list.Target, DocumentLevel: list.Level, DocumentFocus: list.focus}
-	if !worker.currentDocumentList(list) {
-		result.Err = atspi.ErrStaleObject
-		return result, cursor
-	}
 	position := list.Entries[selection.index]
+	candidate := cursor
+	var doc atspi.DocumentSnapshot
+	for recaptures := 0; ; recaptures++ {
+		var retryable bool
+		var err error
+		doc, candidate, retryable, err = worker.validateDocumentListSelection(ctx, list, position, candidate)
+		if err == nil {
+			break
+		}
+		if !retryable || recaptures == 2 {
+			result.Err = err
+			return result, cursor
+		}
+		if result.CaptureReason == nil {
+			result.CaptureReason = err
+		}
+		result.DocumentDiagnostics.CaptureAttempts++
+		if captureErr := worker.recaptureDocumentList(ctx, list, &result); captureErr != nil {
+			result.Err = captureErr
+			return result, cursor
+		}
+	}
+	cursor = candidate
+	cursor.mu.Lock()
+	place := &cursor.places[len(cursor.places)-1]
+	place.object, place.offset, place.origin = position.Object, 0, StructuralNavigation
+	place.tableCell = atspi.ObjectID{}
+	remember_text_parent(doc, place)
+	result.DocumentPosition = documentPosition(doc, *place)
+	cursor.mu.Unlock()
+	result.Moved = true
+	// Use the exact validated target. A same-tree refresh may update its
+	// semantics, but selection must never choose a replacement item.
+	return worker.placeDocument(ctx, cursor, result), cursor
+}
+
+func (worker *Worker) validateDocumentListSelection(ctx context.Context, list DocumentListSnapshot, position DocumentListEntry, cursor *DocumentCursor) (atspi.DocumentSnapshot, *DocumentCursor, bool, error) {
+	if !worker.currentDocumentList(list) {
+		return atspi.DocumentSnapshot{}, cursor, false, atspi.ErrStaleObject
+	}
 	if _, err := list.tree.Resolve(position.Object); err != nil {
-		result.Err = err
-		return result, cursor
+		return atspi.DocumentSnapshot{}, cursor, documentNeedsCapture(err), err
 	}
 	doc, err := list.tree.DocumentView(ctx, position.Object)
 	if err != nil {
-		result.Err = err
-		return result, cursor
+		return atspi.DocumentSnapshot{}, cursor, documentNeedsCapture(err), err
 	}
 	if doc.Context.TopLevel != position.Document {
-		result.Err = atspi.ErrStaleObject
-		return result, cursor
+		return atspi.DocumentSnapshot{}, cursor, false, atspi.ErrStaleObject
 	}
 	found := false
 	for _, node := range doc.Nodes {
@@ -256,29 +290,37 @@ func (worker *Worker) selectDocumentList(ctx context.Context, cursor *DocumentCu
 		}
 	}
 	if !found {
-		result.Err = atspi.ErrStaleObject
-		return result, cursor
+		return atspi.DocumentSnapshot{}, cursor, false, atspi.ErrStaleObject
 	}
 	if cursor == nil || cursor.tree != list.tree {
 		cursor, _ = NewDocumentCursor(list.tree)
 	}
 	if _, err := cursor.SyncFocus(ctx, list.focus); err != nil {
-		result.Err = err
-		return result, cursor
+		return atspi.DocumentSnapshot{}, cursor, documentNeedsCapture(err), err
 	}
 	if !worker.currentDocumentList(list) {
-		result.Err = atspi.ErrStaleObject
-		return result, cursor
+		return atspi.DocumentSnapshot{}, cursor, false, atspi.ErrStaleObject
 	}
-	cursor.mu.Lock()
-	place := &cursor.places[len(cursor.places)-1]
-	place.object, place.offset, place.origin = position.Object, 0, StructuralNavigation
-	place.tableCell = atspi.ObjectID{}
-	remember_text_parent(doc, place)
-	result.DocumentPosition = documentPosition(doc, *place)
-	cursor.mu.Unlock()
-	result.Moved = true
-	// Use the exact validated target; retry/recapture belongs to ordinary
-	// navigation and must not choose a replacement for a menu selection.
-	return worker.placeDocument(ctx, cursor, result), cursor
+	return doc, cursor, false, nil
+}
+
+// recaptureDocumentList refreshes dirty semantics in the list's retained
+// tree. A different tree cannot prove that the list's generation-checked
+// references still name the same objects, so it is not a substitute.
+func (worker *Worker) recaptureDocumentList(ctx context.Context, list DocumentListSnapshot, result *Result) error {
+	captureContext, cancel := context.WithTimeout(ctx, worker.documentCaptureTimeout)
+	defer cancel()
+	started := time.Now()
+	tree, err := worker.capturer.CaptureDocument(captureContext, list.focus)
+	result.CaptureDuration += time.Since(started)
+	if err != nil {
+		return err
+	}
+	if tree == nil {
+		return errors.New("capture document list: nil tree")
+	}
+	if tree != list.tree {
+		return atspi.ErrStaleObject
+	}
+	return nil
 }

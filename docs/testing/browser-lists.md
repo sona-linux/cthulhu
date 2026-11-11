@@ -46,7 +46,11 @@ The native document capture limit also bounds lists. Core navigation lists can
 contain more than 256 items; external Tentacle forms retain their existing
 256-item limit. List selections retain exact accessible references and page
 ownership, so removed targets, replaced documents and changed focus cannot
-select a different item. A changed page can require reopening the list.
+select a different item. If a ticking page invalidates accessible semantics
+while the list is open, selection may refresh the same retained tree up to
+twice and retry only that exact generation-checked reference; it never
+re-finds an item by label, path or position. A changed page can require
+reopening the list.
 
 Automated checks:
 
@@ -61,6 +65,10 @@ current-row restoration, selection, Escape, clickables, a heading level and an
 empty image list with actual X11 grabs and AT-SPI data. These checks inspect
 speech requests and synthetic input. They do not establish audible speech or
 physical keyboard/Braille behavior.
+
+Go regressions also cover exact-target selection after a ticking semantic
+refresh, the two-recapture bound, and rejection when recapture returns a
+different tree.
 
 Before submission, review the diff and test the rebuilt reader on a real page:
 
