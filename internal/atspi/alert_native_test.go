@@ -311,3 +311,90 @@ func TestNativeGTKRadioGroupName(t *testing.T) {
 		}
 	}
 }
+
+func TestNativeYADListInitialRow(t *testing.T) {
+	if os.Getenv("CTHULHU_NATIVE_YAD") != "1" {
+		t.Skip("requires private Xvfb/AT-SPI session")
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	adapter := New()
+	if err := adapter.Start(ctx); err != nil {
+		t.Fatal(err)
+	}
+	defer func() {
+		stopCtx, stopCancel := context.WithTimeout(context.Background(), 3*time.Second)
+		defer stopCancel()
+		if err := adapter.Stop(stopCtx); err != nil {
+			t.Errorf("stop adapter: %v", err)
+		}
+	}()
+	command := exec.CommandContext(ctx, "yad", "--list", "--title=Initial menu probe",
+		"--text=Please select an action", "--column=Option", "--no-headers",
+		"--selectable-labels", "--search-column=1", "--height=400", "--width=600")
+	command.Stdin = strings.NewReader("Play\nInstall\n")
+	if err := command.Start(); err != nil {
+		t.Fatal(err)
+	}
+	defer func() {
+		_ = command.Process.Kill()
+		_ = command.Wait()
+	}()
+	var yadWindow string
+	for yadWindow == "" && ctx.Err() == nil {
+		output, err := exec.CommandContext(ctx, "xdotool", "search", "--onlyvisible", "--name", "^Initial menu probe$").Output()
+		if err == nil {
+			yadWindow = strings.TrimSpace(string(output))
+		}
+		if yadWindow == "" {
+			time.Sleep(20 * time.Millisecond)
+		}
+	}
+	if yadWindow == "" {
+		t.Fatal("YAD list window did not appear")
+	}
+	if output, err := exec.CommandContext(ctx, "xdotool", "windowfocus", strings.Split(yadWindow, "\n")[0]).CombinedOutput(); err != nil {
+		t.Fatalf("focus YAD list window: %v: %s", err, output)
+	}
+	stage := 0
+	for {
+		select {
+		case <-ctx.Done():
+			t.Fatalf("menu event missing at navigation stage %d", stage)
+		case event := <-adapter.Events():
+			if event.Source.ApplicationName != "yad" {
+				continue
+			}
+			if stage == 0 {
+				if (event.Type != FocusEvent && event.Type != FocusedStateEvent) || event.Source.Role != "table cell" || event.Source.Name != "Play" {
+					continue
+				}
+				if event.Source.Selected || !event.Source.GUITable || event.Source.TablePath == "" {
+					t.Fatalf("initial row must retain table ownership without selecting it: %#v", event.Source)
+				}
+			} else {
+				want := "Install"
+				if stage == 2 {
+					want = "Play"
+				}
+				if event.Type != SelectionChangedEvent || event.Source.Name != want {
+					continue
+				}
+				if !event.Source.Selected {
+					t.Fatalf("navigation did not select %s", want)
+				}
+				if stage == 2 {
+					return
+				}
+			}
+			key := "Down"
+			if stage == 1 {
+				key = "Up"
+			}
+			if output, err := exec.CommandContext(ctx, "xdotool", "key", key).CombinedOutput(); err != nil {
+				t.Fatalf("navigate: %v: %s", err, output)
+			}
+			stage++
+		}
+	}
+}
