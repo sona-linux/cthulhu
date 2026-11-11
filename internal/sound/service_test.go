@@ -555,11 +555,6 @@ func TestStopTimeoutPreservesShutdownCueForRetry(t *testing.T) {
 	}
 }
 
-type stopCountingPlayer struct {
-	stopData  []byte
-	stopCalls int
-}
-
 type queueBlockingPlayer struct {
 	stopData  []byte
 	entered   chan struct{}
@@ -575,13 +570,6 @@ func (player *queueBlockingPlayer) Play(ctx context.Context, data []byte, _, _ f
 	player.enterOnce.Do(func() { close(player.entered) })
 	<-ctx.Done()
 	return ctx.Err()
-}
-
-func (player *stopCountingPlayer) Play(_ context.Context, data []byte, _, _ float64) error {
-	if bytes.Equal(data, player.stopData) {
-		player.stopCalls++
-	}
-	return nil
 }
 
 type stagedStopPlayer struct {

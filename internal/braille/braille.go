@@ -105,7 +105,7 @@ type viewport struct {
 }
 
 func (v *viewport) replace(text string) {
-	v.setFrame(Frame{Text: text, Cursor: -1})
+	_ = v.setFrame(Frame{Text: text, Cursor: -1})
 }
 
 func (v *viewport) setFrame(frame Frame) error {

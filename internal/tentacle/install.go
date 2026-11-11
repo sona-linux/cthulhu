@@ -159,7 +159,7 @@ func prepare_package(ctx context.Context, root string, repository Repository, lo
 	if err != nil {
 		return nil, err
 	}
-	defer os.Remove(archive.Name())
+	defer func() { _ = os.Remove(archive.Name()) }()
 	defer archive.Close()
 	digest := sha256.New()
 	count, err := io.Copy(io.MultiWriter(archive, digest), io.LimitReader(response.Body, maxPackageBytes+1))
@@ -316,7 +316,7 @@ func extract_package(ctx context.Context, archive io.Reader, directory string) e
 			if err := os.MkdirAll(target, 0700); err != nil {
 				return err
 			}
-		case tar.TypeReg, tar.TypeRegA:
+		case tar.TypeReg, 0: // 0 is tar.TypeRegA, the pre-POSIX regular-file marker
 			if err := os.MkdirAll(filepath.Dir(target), 0700); err != nil {
 				return err
 			}

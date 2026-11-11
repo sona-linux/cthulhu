@@ -329,7 +329,7 @@ func (session *Session) read_replies(reader io.Reader) {
 	for session.ctx.Err() == nil {
 		frame, err := read_frame(buffer)
 		if err != nil {
-			if err == io.EOF {
+			if errors.Is(err, io.EOF) {
 				err = ErrExited
 			}
 			session.fail(err)

@@ -78,7 +78,7 @@ func run(ctx context.Context, epoch uint64, control, lifetime io.ReadCloser, out
 				operation, err = DecodeOperation(frame)
 			}
 			if err != nil {
-				if err == io.EOF {
+				if errors.Is(err, io.EOF) {
 					cancelOwner(errEOF)
 				} else {
 					cancelOwner(ErrProtocol)
@@ -140,12 +140,12 @@ func run(ctx context.Context, epoch uint64, control, lifetime io.ReadCloser, out
 	reason := ReasonEOF
 	ownerStopped := func() {
 		cause = context.Cause(ownerContext)
-		switch cause {
-		case errEOF:
+		switch {
+		case errors.Is(cause, errEOF):
 			cause, reason = nil, ReasonEOF
-		case ErrProtocol:
+		case errors.Is(cause, ErrProtocol):
 			reason = ReasonProtocol
-		case ErrOutput:
+		case errors.Is(cause, ErrOutput):
 			reason = ReasonOutput
 		default:
 			cause = ctx.Err()

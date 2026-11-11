@@ -70,7 +70,10 @@ func run() (runError error) {
 		return ctx.Err()
 	}
 	if state, err := session.Status(); state != tentacle.Ready {
-		return fmt.Errorf("startup %s: %v", state, err)
+		if err == nil {
+			return fmt.Errorf("startup %s: <nil>", state)
+		}
+		return fmt.Errorf("startup %s: %w", state, err)
 	}
 	if err := session.Activate(); err != nil {
 		return err

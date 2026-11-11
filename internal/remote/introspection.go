@@ -22,10 +22,6 @@ import (
 	"github.com/godbus/dbus/v5/introspect"
 )
 
-func introspectionMethods() []introspect.Method {
-	return serviceMethods(false)
-}
-
 func serviceMethods(orca bool) []introspect.Method {
 	methods := []introspect.Method{
 		{Name: "ShowPreferences", Args: []introspect.Arg{{Name: "accepted", Type: "b", Direction: "out"}}},

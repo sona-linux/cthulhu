@@ -147,7 +147,7 @@ func run_remote_speech_stream(ctx context.Context, incoming <-chan tentacle.Remo
 	defer func() {
 		interrupt()
 		if active != nil {
-			<-finished // Renderer owns cleanup; no replacement can overtake it.
+			_ = <-finished // Renderer owns cleanup; no replacement can overtake it.
 			release(active)
 		}
 	}()

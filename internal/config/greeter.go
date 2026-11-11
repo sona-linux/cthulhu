@@ -41,7 +41,7 @@ func WriteGreeterSettings(path string, settings Settings) error {
 	if err != nil {
 		return fmt.Errorf("create greeter settings copy: %w", err)
 	}
-	defer os.Remove(temporary.Name())
+	defer func() { _ = os.Remove(temporary.Name()) }()
 	if _, err := temporary.Write(contents); err != nil {
 		temporary.Close()
 		return err

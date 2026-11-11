@@ -258,7 +258,7 @@ func FetchRepository(ctx context.Context, origin string) (Repository, error) {
 	if err != nil {
 		return Repository{}, err
 	}
-	defer os.RemoveAll(directory)
+	defer func() { _ = os.RemoveAll(directory) }()
 	if _, err := repository_git(ctx, directory, "init", "--bare", "--template="); err != nil {
 		return Repository{}, err
 	}

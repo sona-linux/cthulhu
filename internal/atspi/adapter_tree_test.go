@@ -125,7 +125,7 @@ func TestCaptureDesktopRejectsUnavailableAdapterAndCanceledContext(t *testing.T)
 	if _, err := adapter.CaptureDesktop(canceled); !errors.Is(err, context.Canceled) {
 		t.Fatalf("canceled capture error = %v", err)
 	}
-	if _, err := adapter.CaptureDesktop(nil); err == nil {
+	if _, err := adapter.CaptureDesktop(nil); err == nil { //nolint:staticcheck // SA1012: verifies nil contexts are rejected
 		t.Fatal("capture accepted a nil context")
 	}
 }

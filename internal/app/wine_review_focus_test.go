@@ -205,7 +205,7 @@ func TestWineReviewEmptyFocusCanReachOutput(t *testing.T) {
 	if err = cursor.Refresh(context.Background(), tree, w.Focus()); err != nil {
 		t.Fatal(err)
 	}
-	_, _, err = cursor.Read(review.Line, 0)
+	_, _, _ = cursor.Read(review.Line, 0)
 	position, _, err := cursor.Read(review.Line, 1)
 	if err != nil || position.Text != "alpha beta!" {
 		t.Fatalf("empty anchor: %+v %v", position, err)

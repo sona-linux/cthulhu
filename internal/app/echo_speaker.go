@@ -76,23 +76,23 @@ func (speaker *echoSpeaker) UpdateConfiguration(ctx context.Context, settings co
 		client := speech.NewWithSettings(speaker.socket, values)
 		candidates[kind] = client
 		if err := client.Connect(ctx); err != nil {
-			closeClients(candidates)
+			_ = closeClients(candidates)
 			return err
 		}
 	}
 	speaker.mu.Lock()
 	defer speaker.mu.Unlock()
 	if speaker.closed {
-		closeClients(candidates)
+		_ = closeClients(candidates)
 		return errors.New("speech is closed")
 	}
 	if err := ctx.Err(); err != nil {
-		closeClients(candidates)
+		_ = closeClients(candidates)
 		return err
 	}
 	for _, client := range speaker.voices {
 		if err := client.Cancel(ctx); err != nil {
-			closeClients(candidates)
+			_ = closeClients(candidates)
 			return err
 		}
 	}

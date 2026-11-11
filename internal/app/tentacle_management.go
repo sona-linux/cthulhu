@@ -138,7 +138,7 @@ func (runtime *tentacleRuntime) Manage(ctx context.Context, request tentacle.Man
 		if err != nil {
 			return err
 		}
-		defer prepared.Discard()
+		defer func() { _ = prepared.Discard() }()
 		operation := "add"
 		if request.Action == "upgrade" {
 			operation = "update"

@@ -91,7 +91,7 @@ func watch_clipboard(ctx context.Context, live *liveSettings, gate *focusGate, s
 	if err := command.Start(); err != nil {
 		return err
 	}
-	defer func() { cancel(); in.Close(); out.Close(); command.Wait() }()
+	defer func() { cancel(); in.Close(); out.Close(); _ = command.Wait() }()
 	changes := make(chan clipboard.TextChange, 128)
 	failures := make(chan error, 1)
 	readerDone := make(chan struct{})

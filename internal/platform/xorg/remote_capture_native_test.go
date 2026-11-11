@@ -65,7 +65,7 @@ func TestNativeRemoteCaptureForwardsBypassesAndEscapes(t *testing.T) {
 			t.Fatalf("xdotool %v: %v %s", args, err, data)
 		}
 	}
-	session, events, err := listener.BeginRemoteCapture(ctx, "tentacle/remote-1/")
+	_, events, err := listener.BeginRemoteCapture(ctx, "tentacle/remote-1/")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -199,7 +199,7 @@ func TestNativeRemoteCaptureForwardsBypassesAndEscapes(t *testing.T) {
 		}
 		time.Sleep(time.Millisecond)
 	}
-	session, events, err = listener.BeginRemoteCapture(ctx, "tentacle/remote-1/")
+	session, events, err := listener.BeginRemoteCapture(ctx, "tentacle/remote-1/")
 	if err != nil {
 		t.Fatal(err)
 	}

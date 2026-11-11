@@ -187,7 +187,7 @@ func (ui *internalUI) run(ctx context.Context) {
 		documentList = review.DocumentListSnapshot{}
 		return closeErr
 	}
-	defer func() { finish(internalUIResult{Cancelled: true}) }()
+	defer func() { _ = finish(internalUIResult{Cancelled: true}) }()
 	// Native capture can be revoked by lock, focus change or handoff without a
 	// command being delivered (secure input deliberately drains command queues).
 	ticker := time.NewTicker(50 * time.Millisecond)
@@ -197,10 +197,10 @@ func (ui *internalUI) run(ctx context.Context) {
 		case <-ctx.Done():
 			return
 		case <-requestDone:
-			finish(internalUIResult{Cancelled: true})
+			_ = finish(internalUIResult{Cancelled: true})
 		case <-ticker.C:
 			if sessionID != 0 && ui.keys.InternalUISession() != sessionID {
-				finish(internalUIResult{Cancelled: true})
+				_ = finish(internalUIResult{Cancelled: true})
 			}
 		case notice := <-ui.notices:
 			if sessionID != 0 && requestDone == notice.ctx.Done() && ui.keys.InternalUISession() == sessionID {
@@ -245,7 +245,7 @@ func (ui *internalUI) run(ctx context.Context) {
 				}
 				cancel()
 				if sessionID == 0 || ui.keys.InternalUISession() != sessionID {
-					finish(internalUIResult{Cancelled: true})
+					_ = finish(internalUIResult{Cancelled: true})
 					continue
 				}
 				if err != nil || session == nil {
@@ -253,7 +253,7 @@ func (ui *internalUI) run(ctx context.Context) {
 					if err != nil {
 						message = "Browser list unavailable"
 					}
-					finish(internalUIResult{Err: err})
+					_ = finish(internalUIResult{Err: err})
 					ui.browserListMessage(message)
 					continue
 				}
@@ -269,13 +269,13 @@ func (ui *internalUI) run(ctx context.Context) {
 				sessionID, err = ui.keys.BeginInternalUI(lookupCtx)
 				cancel()
 				if err != nil || sessionID == 0 || ui.keys.InternalUISession() != sessionID {
-					finish(internalUIResult{Cancelled: true})
+					_ = finish(internalUIResult{Cancelled: true})
 					ui.emoji_message("Emoji Menu unavailable")
 					continue
 				}
 				session, err = emoji.NewSession(copyEmoji)
 				if err != nil {
-					finish(internalUIResult{Err: err})
+					_ = finish(internalUIResult{Err: err})
 					continue
 				}
 				emojiActive = true
@@ -284,11 +284,11 @@ func (ui *internalUI) run(ctx context.Context) {
 			}
 			if event.Command == input.ShowActions {
 				if sessionID != 0 {
-					finish(internalUIResult{Cancelled: true})
+					_ = finish(internalUIResult{Cancelled: true})
 				}
 				sessionID = event.UISession
 				if sessionID == 0 || ui.actions == nil || ui.interest == nil {
-					finish(internalUIResult{Err: errors.New("actions unavailable")})
+					_ = finish(internalUIResult{Err: errors.New("actions unavailable")})
 					ui.speech.Enqueue(speechRequest{Text: "Actions unavailable", Role: "system", Cause: "internal-ui"})
 					if ui.braille != nil {
 						ui.braille.EnqueueMessage("Actions unavailable")
@@ -303,11 +303,11 @@ func (ui *internalUI) run(ctx context.Context) {
 				}
 				cancel()
 				if ui.keys.InternalUISession() != sessionID {
-					finish(internalUIResult{Cancelled: true})
+					_ = finish(internalUIResult{Cancelled: true})
 					continue
 				}
 				if err != nil || len(actions.Actions) == 0 {
-					finish(internalUIResult{Err: err})
+					_ = finish(internalUIResult{Err: err})
 					message := "No actions found"
 					if err != nil {
 						message = "Actions unavailable"
@@ -324,7 +324,7 @@ func (ui *internalUI) run(ctx context.Context) {
 				}
 				session, err = interaction.NewSession(interaction.Form{Title: "Actions", Elements: []interaction.Element{{ID: "actions", Label: "Actions", Kind: interaction.List, Items: items}}})
 				if err != nil {
-					finish(internalUIResult{Err: err})
+					_ = finish(internalUIResult{Err: err})
 					continue
 				}
 				target = actions.Target
@@ -335,17 +335,17 @@ func (ui *internalUI) run(ctx context.Context) {
 				continue
 			}
 			if event.Command == input.InternalUIDismiss {
-				finish(internalUIResult{Cancelled: true})
+				_ = finish(internalUIResult{Cancelled: true})
 				continue
 			}
 			key := internal_ui_event(event)
 			effect := session.Handle(key)
 			if effect.Cancelled {
-				finish(internalUIResult{Cancelled: true})
+				_ = finish(internalUIResult{Cancelled: true})
 				continue
 			}
 			if ui.keys.InternalUISession() != sessionID {
-				finish(internalUIResult{Cancelled: true})
+				_ = finish(internalUIResult{Cancelled: true})
 				continue
 			}
 			if effect.Paste {
@@ -353,7 +353,7 @@ func (ui *internalUI) run(ctx context.Context) {
 				text, err := read_internal_clipboard(clipboardCtx)
 				cancel()
 				if ui.keys.InternalUISession() != sessionID {
-					finish(internalUIResult{Cancelled: true})
+					_ = finish(internalUIResult{Cancelled: true})
 					continue
 				}
 				if err == nil {
@@ -367,7 +367,7 @@ func (ui *internalUI) run(ctx context.Context) {
 				err := (xclipOCRCopier{}).Copy(copyCtx, *effect.Copy)
 				cancel()
 				if ui.keys.InternalUISession() != sessionID {
-					finish(internalUIResult{Cancelled: true})
+					_ = finish(internalUIResult{Cancelled: true})
 					continue
 				}
 				message := "Copied"

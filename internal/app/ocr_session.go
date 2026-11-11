@@ -270,7 +270,7 @@ func (session *ocrSession) refresh_locked(automatic bool) {
 	// interruption are observed without waiting on the speech worker.
 	if automatic && session.readAllContext != nil && session.readAllContext.Err() == nil {
 		select {
-		case <-session.readAllDone:
+		case _ = <-session.readAllDone:
 		default:
 			session.schedule_refresh_locked()
 			return

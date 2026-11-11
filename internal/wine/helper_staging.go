@@ -90,7 +90,7 @@ func (set *helperSet) publish(root string) (string, error) {
 		if err != nil {
 			return "", err
 		}
-		defer os.RemoveAll(temporary)
+		defer func() { _ = os.RemoveAll(temporary) }()
 		for _, file := range set.files {
 			if err := os.WriteFile(filepath.Join(temporary, file.name), file.data, file.mode); err != nil {
 				return "", err
