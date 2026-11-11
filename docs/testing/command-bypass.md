@@ -1,7 +1,8 @@
 # Command bypass
 
-Cthulhu+Z temporarily passes reader command keys to the current application on
-Xorg. It retains the bypass shortcut and keeps speech and Braille running.
+Cthulhu+Z temporarily passes reader command keys to the current application
+on Xorg and on the Wayland shared accessibility keyboard interface. It
+retains the bypass shortcut and keeps speech and Braille running.
 Switching applications, leaving the foreground client, or locking restores
 commands. Same-process window changes and browser content changes preserve
 bypass. Accessible application identity is the fallback when native process
@@ -11,18 +12,30 @@ The shared focus gate owns bypass state; command dispatch changes it and the
 accessibility event loop observes foreground/application departure. The X11
 command owner applies requested routing and grabs after held keys release.
 Unbound modifier chords use existing replay, with Caps Lock's native action
-included while bypass is active. OCR review ends on entry. Secure input and
-XTerm handoff retain their existing precedence. Reader shutdown discards state.
-Wayland reports bypass unavailable; its current backend has no replay path.
+included while bypass is active. The Wayland owner instead re-registers an
+empty grab set (retaining only the reader-modifier watch that carries the
+toggle) after held keys release, so unmodified and browse keys reach the
+application while watched keys still report monitoring and echo. The shared
+interface cannot synthesize keys, so on Wayland reader-modifier chords
+other than the retained shortcut are swallowed rather than replayed. OCR
+review ends on entry. Secure input and XTerm handoff retain their existing
+precedence. Reader shutdown discards state.
+
+The Wayland backend also implements internal UI sessions through the
+interface's GrabKeyboard, so the Actions list, browser lists, and the emoji
+menu work there. ShowActions captures its session at the chord, Escape
+reports and dismisses, and secure-input transitions revoke the session.
+Local-only approval input remains unavailable on Wayland because the
+protocol cannot distinguish device-backed from synthesized keys.
 
 ## Automated checks
 
 Run affected Go packages and build the native listener test executable:
 
 ```sh
-go test ./internal/input ./internal/app ./internal/platform/xorg -count=1
+go test ./internal/input ./internal/app ./internal/platform/xorg ./internal/platform/wayland -count=1
+dbus-run-session -- env CTHULHU_NATIVE_DBUS_TEST=1 go test ./internal/platform/wayland -count=1
 go test -c -o /tmp/cthulhu-bypass-xorg.test ./internal/platform/xorg
-CTHULHU_XRECORD_TEST=/tmp/cthulhu-bypass-xorg.test CTHULHU_NATIVE_LISTENER_ONLY=1 CTHULHU_NATIVE_X11_TESTS='^TestNativeCommandBypass$' python3 tests/native_x11.py
 ```
 
 The native harness owns a private Xvfb display and D-Bus session. It checks both
@@ -32,6 +45,9 @@ Caps Lock's actual lock state; and restoration of browse and global commands.
 Go tests check stale-command suppression, continued speech/Braille output,
 application departure without accessibility events, unknown foreground samples,
 same-application windows, and recovery when bindings are changed during bypass.
+The Wayland fake-monitor tests check that bypass empties the grab set while
+the retained toggle still dispatches, and that an internal UI session grabs
+and releases the keyboard while routing keys only to the session.
 
 These checks do not establish installed-binary behavior, audible speech,
 physical keyboard input, or physical Braille output.
@@ -59,6 +75,11 @@ physical keyboard input, or physical Braille output.
    bypass to remain active. If Caps Lock is a configured modifier, press and
    release it alone during bypass: expect normal lock behavior. Turn it off
    again before restoring reader commands.
+7. On Wayland, repeat steps 2-6 with these differences: in step 2,
+   Cthulhu+T during bypass must not read the time and is swallowed rather
+   than reaching the terminal. Also verify Cthulhu+Shift+A opens the
+   Actions list, arrows and Enter work inside it, and Escape returns keys
+   to the application.
 
 Report the exact speech, Braille text, focused control, and application key
 behavior for any mismatch. Inspect ~/devel/cthulhu-go.log after an unexpected

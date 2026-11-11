@@ -53,3 +53,16 @@ buttons, Tab/Shift+Tab, and reading through a continuously updating page.
 The user's installed Brave session, physical input, audible speech, and physical
 Braille remain live acceptance checks. Human diff review and live testing
 precede submission.
+
+## Known follow-up: browse anchoring across Electron panels
+
+Observed 2026-11-11 in an Electron game with separate code and upgrades
+panels: browse-mode button and form-field navigation starting from the
+code panel reported no targets although the upgrades panel contains real
+buttons, while native Tab reached those buttons immediately. After Tab
+moved native focus into the upgrades panel, browse navigation found the
+buttons as well. The browse cursor appears anchored to the document that
+owned focus when browsing began and does not cross into the sibling panel
+document on its own. Reproduce with a multi-panel Electron document whose
+panels capture as separate documents, then check whether structural and
+caret navigation should cross that boundary or re-anchor explicitly.

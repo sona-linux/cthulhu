@@ -56,6 +56,7 @@ type keyboardOwner struct {
 	keyboard      *Keyboard
 	connection    *dbus.Conn
 	owner         string
+	ctx           context.Context
 	configuration keyboardConfiguration
 	policy        keyboardPolicy
 	bindings      input.CommandBindings
@@ -63,6 +64,7 @@ type keyboardOwner struct {
 	held          map[uint16]uint32
 	captured      map[uint16]bool
 	learning      bool
+	uiSession     uint64
 	started       time.Time
 	sequence      uint32
 	generation    uint64
@@ -80,7 +82,7 @@ func (owner *keyboardOwner) requested_policy() keyboardPolicy {
 		owner.learning = false
 		keyboard.learn.Store(false)
 	}
-	return keyboardPolicy{enabled: keyboard.enabled.Load(), browse: keyboard.browse.Load(), button: keyboard.nativeButton.Load(), secure: keyboard.secure.Load(), learn: owner.learning}
+	return keyboardPolicy{enabled: keyboard.enabled.Load(), browse: keyboard.browse.Load(), button: keyboard.nativeButton.Load(), secure: keyboard.secure.Load(), learn: owner.learning, bypass: keyboard.bypass.Load(), ui: owner.uiSession != 0}
 }
 
 func (owner *keyboardOwner) retire_secure_generation() {
@@ -96,6 +98,14 @@ func (owner *keyboardOwner) retire_secure_generation() {
 	clear(owner.captured)
 	owner.learning = false
 	owner.keyboard.learn.Store(false)
+	if owner.uiSession != 0 {
+		session := owner.uiSession
+		owner.dismiss_internal_ui()
+		select {
+		case owner.keyboard.commands <- input.CommandEvent{Command: input.InternalUIDismiss, UISession: session}:
+		default:
+		}
+	}
 	owner.keyboard.active.Store(false)
 }
 
@@ -104,9 +114,10 @@ func (owner *keyboardOwner) configure(ctx context.Context, configuration keyboar
 	if err := owner.call(ctx, "SetKeyGrabs", symbols, grabs); err != nil {
 		return err
 	}
-	if policy.learn != owner.policy.learn {
+	grabKeyboard := policy.learn || policy.ui
+	if grabKeyboard != (owner.policy.learn || owner.policy.ui) {
 		method := "UngrabKeyboard"
-		if policy.learn {
+		if grabKeyboard {
 			method = "GrabKeyboard"
 		}
 		if err := owner.call(ctx, method); err != nil {
@@ -116,7 +127,8 @@ func (owner *keyboardOwner) configure(ctx context.Context, configuration keyboar
 	owner.configuration, owner.policy, owner.bindings = configuration, policy, bindings
 	owner.router = input.NewCommandRouter(symbols, bindings)
 	owner.keyboard.applied.Store(policy.enabled && !policy.secure)
-	owner.keyboard.browseApplied.Store(policy.browse && policy.enabled && !policy.secure)
+	owner.keyboard.browseApplied.Store(policy.browse && !policy.bypass && policy.enabled && !policy.secure)
+	owner.keyboard.bypassApplied.Store(policy.bypass && policy.enabled && !policy.secure)
 	owner.keyboard.learnEcho.Store(policy.learn)
 	return nil
 }
@@ -125,6 +137,8 @@ func (keyboard *Keyboard) run(ctx context.Context, configuration keyboardConfigu
 	defer close(keyboard.done)
 	defer keyboard.applied.Store(false)
 	defer keyboard.browseApplied.Store(false)
+	defer keyboard.bypassApplied.Store(false)
+	defer keyboard.uiSession.Store(0)
 	defer keyboard.active.Store(false)
 	defer keyboard.learn.Store(false)
 	defer keyboard.learnEcho.Store(false)
@@ -180,11 +194,16 @@ func (keyboard *Keyboard) run(ctx context.Context, configuration keyboardConfigu
 }
 
 func (owner *keyboardOwner) loop(ctx context.Context, queue *signalQueue) error {
+	owner.ctx = ctx
 	keyboard := owner.keyboard
 	var pending *keyboardUpdate
+	var pendingUI *uiUpdate
 	defer func() {
 		if pending != nil {
 			pending.result <- errors.New("Wayland keyboard stopped")
+		}
+		if pendingUI != nil {
+			pendingUI.result <- uiReply{err: errors.New("Wayland keyboard stopped")}
 		}
 	}()
 	timer := time.NewTicker(20 * time.Millisecond)
@@ -219,8 +238,38 @@ func (owner *keyboardOwner) loop(ctx context.Context, queue *signalQueue) error 
 				return err
 			}
 		}
+		// A close request revokes the session even if its acknowledgement
+		// times out waiting for held keys, mirroring the Xorg owner. The
+		// pending update (if any) then just confirms the ungrab.
+		if owner.uiSession != 0 && keyboard.uiClose.Load() >= owner.uiSession {
+			owner.dismiss_internal_ui()
+			if err := owner.configure(ctx, owner.configuration, owner.requested_policy()); err != nil {
+				return err
+			}
+			policy = owner.requested_policy()
+		}
 		if !stopping && len(owner.held) == 0 {
-			if pending != nil {
+			if pendingUI != nil {
+				update := pendingUI
+				pendingUI = nil
+				reply := uiReply{err: update.ctx.Err()}
+				if reply.err == nil {
+					if update.closeSession != 0 {
+						if update.closeSession == owner.uiSession {
+							owner.dismiss_internal_ui()
+						}
+						if owner.policy.ui {
+							reply.err = owner.configure(update.ctx, owner.configuration, owner.requested_policy())
+						}
+					} else {
+						reply.session, reply.err = owner.begin_internal_ui(update.ctx)
+					}
+				}
+				update.result <- reply
+				if reply.err != nil && update.closeSession != 0 {
+					return reply.err
+				}
+			} else if pending != nil {
 				update := pending
 				pending = nil
 				err := update.ctx.Err()
@@ -240,7 +289,7 @@ func (owner *keyboardOwner) loop(ctx context.Context, queue *signalQueue) error 
 					keyboard.mutex.Unlock()
 				}
 				update.result <- err
-			} else if policy != owner.policy {
+			} else if policy != owner.policy && (policy.bypass == owner.policy.bypass || len(owner.held) == 0) {
 				if err := owner.configure(ctx, owner.configuration, policy); err != nil {
 					return err
 				}
@@ -250,9 +299,17 @@ func (owner *keyboardOwner) loop(ctx context.Context, queue *signalQueue) error 
 		if pending != nil || stopping {
 			updates = nil
 		}
+		uiUpdates := keyboard.uiUpdates
+		if pendingUI != nil || stopping {
+			uiUpdates = nil
+		}
 		var canceled <-chan struct{}
 		if pending != nil {
 			canceled = pending.ctx.Done()
+		}
+		var canceledUI <-chan struct{}
+		if pendingUI != nil {
+			canceledUI = pendingUI.ctx.Done()
 		}
 		select {
 		case <-timer.C:
@@ -260,8 +317,13 @@ func (owner *keyboardOwner) loop(ctx context.Context, queue *signalQueue) error 
 		case <-canceled:
 			pending.result <- pending.ctx.Err()
 			pending = nil
+		case <-canceledUI:
+			pendingUI.result <- uiReply{err: pendingUI.ctx.Err()}
+			pendingUI = nil
 		case update := <-updates:
 			pending = &update
+		case update := <-uiUpdates:
+			pendingUI = &update
 		case <-queue.overflow:
 			return errors.New("Wayland keyboard signal queue overflow")
 		case <-owner.connection.Context().Done():

@@ -411,3 +411,51 @@ func TestNativeKeyboardStartsSecureWithoutMonitoringOrGrabs(t *testing.T) {
 	keyboard.SetSecureInputActive(false)
 	wait_snapshot(t, monitor, func(state MonitorSnapshot) bool { return state.watching && len(state.modifiers) == 1 })
 }
+
+func TestNativeBypassAndInternalUIGrabLifecycle(t *testing.T) {
+	monitor := start_monitor(t)
+	keyboard := start_keyboard(t, monitor)
+	keyboard.SetBrowseNavigation(true)
+	wait_snapshot(t, monitor, func(state MonitorSnapshot) bool { return len(state.grabs) != 0 })
+	keyboard.SetCommandBypass(true)
+	wait_snapshot(t, monitor, func(state MonitorSnapshot) bool { return len(state.grabs) == 0 })
+	deadline := time.Now().Add(3 * time.Second)
+	for !keyboard.CommandBypassEnabled() {
+		if time.Now().After(deadline) {
+			t.Fatal("bypass was not applied")
+		}
+		time.Sleep(time.Millisecond)
+	}
+	// The retained toggle chord still dispatches through the modifier watch.
+	monitor.key(t, 0xff63, 118, 0, false)
+	monitor.key(t, 'z', 52, 0, false)
+	await_command(t, keyboard, input.ToggleCommandBypass)
+	monitor.key(t, 'z', 52, 0, true)
+	monitor.key(t, 0xff63, 118, 0, true)
+	keyboard.SetCommandBypass(false)
+	wait_snapshot(t, monitor, func(state MonitorSnapshot) bool { return len(state.grabs) != 0 })
+
+	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
+	defer cancel()
+	session, err := keyboard.BeginInternalUI(ctx)
+	if err != nil || session == 0 {
+		t.Fatalf("begin internal UI: session %d, %v", session, err)
+	}
+	if !keyboard.InternalUIActive() || keyboard.InternalUISession() != session {
+		t.Fatal("internal UI session not published")
+	}
+	wait_snapshot(t, monitor, func(state MonitorSnapshot) bool { return state.grabbed })
+	monitor.key(t, 'a', 38, 0, false)
+	event := await_command(t, keyboard, input.InternalUIKey)
+	if event.UISession != session || event.Text != "a" {
+		t.Fatalf("internal UI key = %+v", event)
+	}
+	monitor.key(t, 'a', 38, 0, true)
+	if err := keyboard.EndInternalUI(ctx, session); err != nil {
+		t.Fatal(err)
+	}
+	wait_snapshot(t, monitor, func(state MonitorSnapshot) bool { return !state.grabbed })
+	if keyboard.InternalUIActive() || keyboard.InternalUISession() != 0 {
+		t.Fatal("internal UI session survived end")
+	}
+}
