@@ -79,7 +79,7 @@ func TestInternalUISecretOutputAndLifetime(t *testing.T) {
 					if got.Err != nil || got.Cancelled || got.Activated != "key" || got.Values["key"].Text != "fixture猫" {
 						t.Fatal("secret not delivered on successful submission")
 					}
-				} else if got.Values != nil || got.Activated != "" || !got.Cancelled && got.Err == nil {
+				} else if got.Values != nil || got.Controls != nil || got.Activated != "" || !got.Cancelled && got.Err == nil {
 					t.Fatal("failed or cancelled form delivered secret values")
 				}
 			case <-ctx.Done():

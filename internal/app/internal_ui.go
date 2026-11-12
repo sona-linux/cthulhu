@@ -7,6 +7,7 @@ package app
 import (
 	"context"
 	"errors"
+	commonui "git.stormux.org/storm/screenreader-common/internalui"
 	"io"
 	"os/exec"
 	"strconv"
@@ -32,6 +33,7 @@ type accessibleActionSource interface {
 	PerformAccessibleAction(context.Context, atspi.ActionTarget, string) error
 }
 type internalUIResult struct {
+	Controls  map[string]commonui.Control // Submission only; may contain secrets.
 	Activated string
 	Values    map[string]interaction.Value
 	Cancelled bool
@@ -85,6 +87,19 @@ func (ui *internalUI) open_form(ctx context.Context, form interaction.Form, loca
 	if err != nil {
 		return nil, err
 	}
+	return ui.open_session(ctx, session, localOnly)
+}
+
+// OpenUI is the core-only rich form API. localOnly preserves the same input
+// authorization boundary as OpenLocal; rich controls do not extend the wire API.
+func (ui *internalUI) OpenUI(ctx context.Context, form commonui.Form, localOnly bool) (<-chan internalUIResult, error) {
+	session, err := interaction.NewUnifiedSession(form, commonui.Messages{})
+	if err != nil {
+		return nil, err
+	}
+	return ui.open_session(ctx, session, localOnly)
+}
+func (ui *internalUI) open_session(ctx context.Context, session *interaction.Session, localOnly bool) (<-chan internalUIResult, error) {
 	request := internalUIRequest{ctx: ctx, session: session, result: make(chan internalUIResult, 1), ready: make(chan error, 1), localOnly: localOnly}
 	select {
 	case <-ctx.Done():
@@ -157,7 +172,9 @@ func (ui *internalUI) run(ctx context.Context) {
 	var requestDone <-chan struct{}
 	finish := func(reply internalUIResult) error {
 		if emojiActive && session != nil {
-			copyEmoji = session.Values()["copy"].Checked
+			if values := session.Values(); values != nil {
+				copyEmoji = values["copy"].Checked
+			}
 		}
 		emojiActive = false
 		if session != nil {
@@ -177,7 +194,7 @@ func (ui *internalUI) run(ctx context.Context) {
 				reply.Err = closeErr
 			}
 			if reply.Cancelled || reply.Err != nil {
-				reply.Activated, reply.Values = "", nil
+				reply.Activated, reply.Values, reply.Controls = "", nil, nil
 			}
 			result <- reply
 			close(result)
@@ -339,6 +356,9 @@ func (ui *internalUI) run(ctx context.Context) {
 				continue
 			}
 			key := internal_ui_event(event)
+			if emojiActive {
+				copyEmoji = session.Values()["copy"].Checked
+			}
 			effect := session.Handle(key)
 			if effect.Cancelled {
 				_ = finish(internalUIResult{Cancelled: true})
@@ -394,7 +414,8 @@ func (ui *internalUI) run(ctx context.Context) {
 				}
 				actionTarget := target
 				selectedList := documentList
-				closeErr := finish(internalUIResult{Activated: effect.Activated, Values: values})
+				controls := session.ControlValues()
+				closeErr := finish(internalUIResult{Activated: effect.Activated, Values: values, Controls: controls})
 				if len(selectedList.Entries) > 0 && closeErr == nil && !ui.gate.Locked() && !ui.gate.Suspended() {
 					index, err := strconv.Atoi(effect.Activated)
 					if err == nil {

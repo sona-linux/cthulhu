@@ -18,7 +18,10 @@ Cthulhu is a Go Linux screen reader. `cmd/` contains executables; `internal/` ow
 
 Reader-independent Go code shared with Fenrir lives in
 `git.stormux.org/storm/screenreader-common`; check it before duplicating pure
-data or behavior. The emoji catalog is shared there. Keep Cthulhu's picker form,
+data or behavior. The emoji catalog and internal interaction toolkit are shared there.
+`internal/interaction` is a compatibility adapter to the common `internalui`
+toolkit; core rich forms use `internalUI.OpenUI`. Change control behavior and
+its model tests in the common module. Keep Cthulhu's picker form,
 AT-SPI insertion, clipboard choice, speech, and Braille integration here. For
 shared changes, test the common package, tag a version, and update the pinned
 module in `go.mod`; keep local `go.work` or `replace` paths out of commits.

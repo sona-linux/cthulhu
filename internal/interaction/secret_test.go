@@ -76,7 +76,7 @@ func TestSecretEntryCloseAndValidation(t *testing.T) {
 			session.Close()
 		}
 		session.Close()
-		if session.Values() != nil || session.elements[0].element.Text != "" || session.Presentation() != (Presentation{}) || session.Insert("more") != (Effect{}) {
+		if session.Values() != nil || session.Presentation() != (Presentation{}) || session.Insert("more") != (Effect{}) {
 			t.Fatal("closed editor retained or accepted a secret")
 		}
 	}
