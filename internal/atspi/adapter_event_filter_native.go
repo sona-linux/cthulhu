@@ -58,7 +58,7 @@ func (adapter *Adapter) filterNativeBackgroundEvent(event *C.AtspiEvent, eventTy
 			focusedMenuItem = true
 		}
 	}
-	if adapter.matchForeground(window, windowID, nil, focusedMenuItem) {
+	if adapter.matchForeground(event.source, window, windowID, nil, focusedMenuItem) {
 		return false
 	}
 	if origin.BusName == adapter.foregroundWindow.BusName {

@@ -108,7 +108,7 @@ func (adapter *Adapter) route_document_braille(ctx context.Context, route Braill
 	if window == nil {
 		return ErrStaleObject
 	}
-	foreground := adapter.matchesForeground(window, nativeObjectID(window))
+	foreground := adapter.matchesForeground(source, window, nativeObjectID(window))
 	C.g_object_unref(C.gpointer(window))
 	if !foreground {
 		return ErrStaleObject

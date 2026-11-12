@@ -605,6 +605,45 @@ gboolean cthulhu_active_menu_window(AtspiAccessible *window) {
     return menu;
 }
 
+// GTK attaches panel menus to their menu-bar item, so their accessible parent
+// chain reaches the inactive panel rather than a separate popup window. Require
+// a showing menu source and selected menu ancestors up to the menu bar. A panel
+// window, ordinary control, closed menu, or hidden submenu grants no exception.
+gboolean cthulhu_showing_attached_menu(AtspiAccessible *source, AtspiAccessible *window) {
+    if (source == NULL || window == NULL) return FALSE;
+    atspi_accessible_clear_cache_single(window);
+    AtspiStateSet *states = atspi_accessible_get_state_set(window);
+    gboolean available = states != NULL && atspi_state_set_contains(states, ATSPI_STATE_SHOWING) &&
+        !atspi_state_set_contains(states, ATSPI_STATE_ICONIFIED) &&
+        !atspi_state_set_contains(states, ATSPI_STATE_DEFUNCT);
+    if (states != NULL) g_object_unref(states);
+    if (!available) return FALSE;
+    AtspiAccessible *current = g_object_ref(source);
+    for (int depth = 0; current != NULL && depth < 32; depth++) {
+        atspi_accessible_clear_cache_single(current);
+        AtspiRole role = atspi_accessible_get_role(current, NULL);
+        if (role != ATSPI_ROLE_MENU && role != ATSPI_ROLE_MENU_ITEM &&
+            role != ATSPI_ROLE_CHECK_MENU_ITEM && role != ATSPI_ROLE_RADIO_MENU_ITEM) break;
+        states = atspi_accessible_get_state_set(current);
+        gboolean showing = states != NULL && atspi_state_set_contains(states, ATSPI_STATE_SHOWING) &&
+            !atspi_state_set_contains(states, ATSPI_STATE_DEFUNCT);
+        gboolean selected = states != NULL && atspi_state_set_contains(states, ATSPI_STATE_SELECTED);
+        if (states != NULL) g_object_unref(states);
+        if (!showing || (depth > 0 && !selected)) break;
+        AtspiAccessible *parent = atspi_accessible_get_parent(current, NULL);
+        if (parent == NULL) break;
+        if (atspi_accessible_get_role(parent, NULL) == ATSPI_ROLE_MENU_BAR) {
+            g_object_unref(parent);
+            g_object_unref(current);
+            return selected;
+        }
+        g_object_unref(current);
+        current = parent;
+    }
+    if (current != NULL) g_object_unref(current);
+    return FALSE;
+}
+
 static gboolean cthulhu_is_menu(AtspiAccessible *source) {
     return atspi_accessible_get_role(source, NULL) == ATSPI_ROLE_MENU;
 }

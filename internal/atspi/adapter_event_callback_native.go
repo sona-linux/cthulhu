@@ -287,9 +287,9 @@ func (adapter *Adapter) enrichNativeWindowEvent(event *C.AtspiEvent, target *C.A
 	focusedMenuItem := (eventType == FocusEvent || eventType == FocusedStateEvent) &&
 		(snapshot.Role == "menu item" || snapshot.Role == "check menu item" || snapshot.Role == "radio menu item") && snapshot.Focused
 	if eventType == WindowActivatedEvent {
-		focusEvent.ForegroundMismatch = !adapter.matchForeground(window, focusEvent.Window, &focusEvent.ForegroundCheck, false)
+		focusEvent.ForegroundMismatch = !adapter.matchForeground(target, window, focusEvent.Window, &focusEvent.ForegroundCheck, false)
 	} else {
-		focusEvent.ForegroundMismatch = !adapter.matchForeground(window, focusEvent.Window, nil, focusedMenuItem)
+		focusEvent.ForegroundMismatch = !adapter.matchForeground(target, window, focusEvent.Window, nil, focusedMenuItem)
 	}
 	if !focusEvent.ForegroundMismatch && window != nil &&
 		(eventType == WindowActivatedEvent || snapshot.Role == "table" || snapshot.Role == "table cell") {

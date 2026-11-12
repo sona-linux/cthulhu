@@ -41,7 +41,7 @@ func TestNativeWaylandForegroundPolicy(t *testing.T) {
 	if adapter.Foreground().Client.Known {
 		t.Fatal("X11 foreground used as Wayland desktop authority")
 	}
-	if !adapter.matchesForeground(nil, ObjectID{}) {
+	if !adapter.matchesForeground(nil, nil, ObjectID{}) {
 		t.Fatal("missing X11 foreground rejected Wayland accessibility")
 	}
 }

@@ -70,7 +70,7 @@ func (adapter *Adapter) native_action_source(object ObjectID) (*C.AtspiAccessibl
 	defer C.g_object_unref(C.gpointer(window))
 	adapter.refreshForeground()
 	windowID := nativeObjectID(window)
-	if !adapter.matchesForeground(window, windowID) {
+	if !adapter.matchesForeground(source, window, windowID) {
 		return nil, ActionTarget{}, ErrStaleObject
 	}
 	role := C.atspi_accessible_get_role_name(source, nil)

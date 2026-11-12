@@ -62,11 +62,11 @@ func cthulhuAtspiForegroundCallback(data unsafe.Pointer) {
 	adapter.recoverForeground()
 }
 
-func (adapter *Adapter) matchesForeground(window *C.AtspiAccessible, id ObjectID) bool {
-	return adapter.matchForeground(window, id, nil, false)
+func (adapter *Adapter) matchesForeground(source, window *C.AtspiAccessible, id ObjectID) bool {
+	return adapter.matchForeground(source, window, id, nil, false)
 }
 
-func (adapter *Adapter) matchForeground(window *C.AtspiAccessible, id ObjectID, check *ForegroundCheck, focusedMenuItem bool) bool {
+func (adapter *Adapter) matchForeground(source, window *C.AtspiAccessible, id ObjectID, check *ForegroundCheck, focusedMenuItem bool) bool {
 	state := adapter.Foreground().Client
 	if !state.Known {
 		return true
@@ -85,7 +85,7 @@ func (adapter *Adapter) matchForeground(window *C.AtspiAccessible, id ObjectID, 
 	// Desktop panel menus can grab the keyboard while X11 still names the
 	// previous application. Orca accepts their active, showing menu window.
 	// Keep the correlated X11 owner so dismissal can return to that client.
-	if adapter.is_panel_menu(window) {
+	if adapter.is_panel_menu(source, window) {
 		return true
 	}
 	if state.Window == 0 {
@@ -97,6 +97,12 @@ func (adapter *Adapter) matchForeground(window *C.AtspiAccessible, id ObjectID, 
 	if adapter.foregroundWindow.Valid() {
 		if adapter.foregroundWindow == id {
 			return true
+		}
+		// Panel menus must pass the fresh popup/attached-menu checks above.
+		// A delayed focused-item signal from a closed menu must not borrow
+		// another panel's same-process foreground ownership.
+		if adapter.applicationProcess(window) == "mate-panel" {
+			focusedMenuItem = false
 		}
 		matched := foregroundMenuPopupMatches(state, adapter.foregroundWindow, id, pid,
 			focusedMenuItem || C.cthulhu_active_menu_window(window) != 0)
@@ -188,12 +194,15 @@ func (adapter *Adapter) matchForeground(window *C.AtspiAccessible, id ObjectID, 
 // The exception is for a native menu from the panel process, never an
 // arbitrary panel control or a provider claiming the panel's accessible name.
 // Query fresh window state on the GLib owner; no popup state is retained.
-func (adapter *Adapter) is_panel_menu(window *C.AtspiAccessible) bool {
+func (adapter *Adapter) is_panel_menu(source, window *C.AtspiAccessible) bool {
 	if adapter.applicationProcess(window) != "mate-panel" {
 		return false
 	}
 	C.atspi_accessible_clear_cache_single(window)
-	return C.cthulhu_active_menu_window(window) != 0
+	if C.cthulhu_active_menu_window(window) != 0 {
+		return true
+	}
+	return adapter.applicationProcess(source) == "mate-panel" && C.cthulhu_showing_attached_menu(source, window) != 0
 }
 
 func (adapter *Adapter) replacesForegroundWindow(window *C.AtspiAccessible, id ObjectID, foregroundPID, pid int) bool {
@@ -310,7 +319,7 @@ func (adapter *Adapter) recoverForeground() {
 			if window == nil {
 				continue
 			}
-			if state.Epoch == adapter.Foreground().Epoch && adapter.matchesForeground(window, nativeObjectID(window)) {
+			if state.Epoch == adapter.Foreground().Epoch && adapter.matchesForeground(window, window, nativeObjectID(window)) {
 				target := adapter.libreOfficeFrameTarget(window)
 				officeFrame := target != nil
 				if target == nil {

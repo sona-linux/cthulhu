@@ -140,6 +140,7 @@ gboolean cthulhu_active_document(AtspiAccessible *source);
 gboolean cthulhu_in_active_document(AtspiAccessible *source);
 gboolean cthulhu_in_inactive_window(AtspiAccessible *source);
 gboolean cthulhu_active_menu_window(AtspiAccessible *window);
+gboolean cthulhu_showing_attached_menu(AtspiAccessible *source, AtspiAccessible *window);
 AtspiAccessible *cthulhu_popup_menu_target(AtspiAccessible *window);
 AtspiAccessible *cthulhu_inline_menu_container(AtspiAccessible *source);
 const gchar *cthulhu_accessible_path(AtspiAccessible *source);

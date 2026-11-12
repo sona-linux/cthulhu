@@ -24,6 +24,24 @@ func TestNativeMatePanelMenuPresentation(t *testing.T) {
 	if os.Getenv("CTHULHU_NATIVE_PANEL_MENU") != "1" {
 		t.Skip("requires private Xorg/AT-SPI session")
 	}
+	for _, test := range []struct {
+		name, priorFocus string
+		attached         bool
+	}{
+		{"detached", "editor", false},
+		{"attached over editor", "editor", true},
+		{"attached over desktop", "desktop", true},
+		{"attached over bottom panel", "bottom", true},
+		{"attached over top panel", "top", true},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			checkNativePanelMenuPresentation(t, test.attached, test.priorFocus)
+		})
+	}
+}
+
+func checkNativePanelMenuPresentation(t *testing.T, attached bool, priorFocus string) {
+	t.Helper()
 	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
 	defer cancel()
 	adapter := atspi.New()
@@ -33,7 +51,11 @@ func TestNativeMatePanelMenuPresentation(t *testing.T) {
 	defer adapter.Stop(context.Background())
 	start := func(name string) (io.WriteCloser, string) {
 		t.Helper()
-		command := exec.CommandContext(ctx, "/usr/bin/python3", "../../tests/gtk_panel_menu.py", name)
+		args := []string{"../../tests/gtk_panel_menu.py", name}
+		if attached && name != "editor" {
+			args = append(args, "--attached")
+		}
+		command := exec.CommandContext(ctx, "/usr/bin/python3", args...)
 		input, err := command.StdinPipe()
 		if err != nil {
 			t.Fatal(err)
@@ -54,7 +76,7 @@ func TestNativeMatePanelMenuPresentation(t *testing.T) {
 		}
 		return input, fields[1]
 	}
-	panel, _ := start("mate-panel")
+	panel, panelXID := start("mate-panel")
 	editor, xid := start("editor")
 	key := func(args ...string) {
 		t.Helper()
@@ -92,6 +114,29 @@ func TestNativeMatePanelMenuPresentation(t *testing.T) {
 	fmt.Fprintln(editor, "edit Foreground ready")
 	wait("Foreground ready")
 	for iteration := 0; iteration < 2; iteration++ {
+		switch priorFocus {
+		case "desktop":
+			key("windowfocus", "0")
+			for adapter.Foreground().Client.Window != 0 {
+				select {
+				case <-adapter.ForegroundChanges():
+				case <-ctx.Done():
+					t.Fatal("empty desktop foreground missing")
+				}
+			}
+		case "bottom":
+			output, err := exec.CommandContext(ctx, "xdotool", "search", "--name", "^Bottom panel fixture mate-panel$").Output()
+			if err != nil {
+				t.Fatal(err)
+			}
+			key("windowfocus", "--sync", strings.TrimSpace(string(output)))
+			fmt.Fprintln(panel, "bottom")
+			wait("Bottom panel ready")
+		case "top":
+			key("windowfocus", "--sync", panelXID)
+			fmt.Fprintf(panel, "edit Top panel ready %d\n", iteration)
+			wait("Top panel ready")
+		}
 		fmt.Fprintln(panel, "popup")
 		wait("menu")
 		// The initial bare menu may have no label. Navigation must acquire
@@ -104,6 +149,9 @@ func TestNativeMatePanelMenuPresentation(t *testing.T) {
 			wait(step.name)
 		}
 		key("key", "Escape")
+		if priorFocus != "editor" {
+			key("windowfocus", "--sync", xid)
+		}
 		text := fmt.Sprintf("Returned to editor %d", iteration)
 		fmt.Fprintln(editor, "edit "+text)
 		wait(text)

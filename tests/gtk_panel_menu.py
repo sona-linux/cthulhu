@@ -62,6 +62,18 @@ submenuItem.set_submenu(submenu)
 menu.append(submenuItem)
 menu.append(Gtk.MenuItem(label="Last application"))
 menu.show_all()
+if "--attached" in sys.argv:
+    menuBar = Gtk.MenuBar()
+    applications = Gtk.MenuItem(label="Applications")
+    applications.set_submenu(menu)
+    menuBar.append(applications)
+    box.pack_start(menuBar, False, False, 0)
+    menuBar.show_all()
+    bottomWindow = Gtk.Window(title="Bottom panel fixture " + processName)
+    bottomEntry = Gtk.Entry()
+    bottomEntry.get_accessible().set_name("Bottom panel entry")
+    bottomWindow.add(bottomEntry)
+    bottomWindow.show_all()
 pendingInput = ""
 
 
@@ -75,11 +87,16 @@ def receive_command(_source, _condition):
     while "\n" in pendingInput:
         command, pendingInput = pendingInput.split("\n", 1)
         if command == "popup":
+            if "--attached" in sys.argv:
+                menuBar.select_item(applications)
             menu.popup_at_widget(button, Gdk.Gravity.SOUTH_WEST, Gdk.Gravity.NORTH_WEST, None)
         elif command == "close":
             menu.popdown()
         elif command == "ordinary":
             window.get_accessible().emit("activate")
+        elif command == "bottom":
+            bottomEntry.set_text("Bottom panel ready")
+            bottomEntry.grab_focus()
         elif command == "stale":
             firstItem.get_accessible().notify_state_change(Atk.StateType.FOCUSED, True)
             barrier.set_text("Stale barrier")

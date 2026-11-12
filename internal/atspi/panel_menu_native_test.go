@@ -23,16 +23,24 @@ func TestNativeMatePanelMenuOutsideForeground(t *testing.T) {
 	for _, test := range []struct {
 		name, processName string
 		empty             bool
+		attached          bool
+		bottom            bool
 	}{
-		{"over editor", "mate-panel", false},
-		{"empty desktop", "mate-panel", true},
-		{"impostor", "impostor", false},
+		{"over editor", "mate-panel", false, false, false},
+		{"empty desktop", "mate-panel", true, false, false},
+		{"impostor", "impostor", false, false, false},
+		{"attached over editor", "mate-panel", false, true, false},
+		{"attached empty desktop", "mate-panel", true, true, false},
+		{"attached over bottom panel", "mate-panel", false, true, true},
+		{"attached impostor", "impostor", false, true, false},
 	} {
-		t.Run(test.name, func(t *testing.T) { check_native_panel_menu(t, test.processName, test.empty) })
+		t.Run(test.name, func(t *testing.T) {
+			check_native_panel_menu(t, test.processName, test.empty, test.attached, test.bottom)
+		})
 	}
 }
 
-func check_native_panel_menu(t *testing.T, processName string, empty bool) {
+func check_native_panel_menu(t *testing.T, processName string, empty, attached, bottom bool) {
 	t.Helper()
 	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
 	defer cancel()
@@ -43,7 +51,11 @@ func check_native_panel_menu(t *testing.T, processName string, empty bool) {
 	defer adapter.Stop(context.Background())
 	start := func(name string) (io.WriteCloser, string) {
 		t.Helper()
-		command := exec.CommandContext(ctx, "/usr/bin/python3", "../../tests/gtk_panel_menu.py", name)
+		args := []string{"../../tests/gtk_panel_menu.py", name}
+		if attached && name != "editor" {
+			args = append(args, "--attached")
+		}
+		command := exec.CommandContext(ctx, "/usr/bin/python3", args...)
 		input, err := command.StdinPipe()
 		if err != nil {
 			t.Fatal(err)
@@ -95,6 +107,16 @@ func check_native_panel_menu(t *testing.T, processName string, empty bool) {
 	}
 	fmt.Fprintln(editor, "edit Foreground ready")
 	owned := wait(func(event Event) bool { return event.Payload == "Foreground ready" && !event.ForegroundMismatch })
+	editorOwned := owned
+	if bottom {
+		output, err := exec.CommandContext(ctx, "xdotool", "search", "--name", "^Bottom panel fixture mate-panel$").Output()
+		if err != nil {
+			t.Fatal(err)
+		}
+		key("windowfocus", "--sync", strings.TrimSpace(string(output)))
+		fmt.Fprintln(panel, "bottom")
+		owned = wait(func(event Event) bool { return event.Payload == "Bottom panel ready" && !event.ForegroundMismatch })
+	}
 	if empty {
 		key("windowfocus", "0")
 		for adapter.Foreground().Client.Window != 0 {
@@ -108,6 +130,10 @@ func check_native_panel_menu(t *testing.T, processName string, empty bool) {
 	}
 	fmt.Fprintln(panel, "popup")
 	activation := wait(func(event Event) bool {
+		if attached && processName == "mate-panel" {
+			return event.Source.Role == "menu" && event.Source.ApplicationProcess == "mate-panel" &&
+				(event.Type == FocusEvent || event.Type == FocusedStateEvent && event.Detail1 == 1)
+		}
 		return event.Type == WindowActivatedEvent && event.Source.ApplicationName == "mate-panel"
 	})
 	if processName != "mate-panel" {
@@ -120,6 +146,7 @@ func check_native_panel_menu(t *testing.T, processName string, empty bool) {
 	if activation.ForegroundMismatch || activation.Foreground != owned.Foreground {
 		t.Fatalf("panel popup rejected with unchanged X11 foreground: %+v", activation)
 	}
+	var firstItem ObjectID
 	for _, step := range []struct{ key, name string }{
 		{"Down", "First application"}, {"Down", "Utilities"}, {"Right", "Example utility"},
 		{"Left", "Utilities"}, {"Down", "Last application"}, {"Up", "Utilities"},
@@ -131,14 +158,24 @@ func check_native_panel_menu(t *testing.T, processName string, empty bool) {
 		if event.ForegroundMismatch || event.Foreground != owned.Foreground || event.Source.ApplicationProcess != "mate-panel" {
 			t.Fatalf("panel navigation lost ownership: %+v", event)
 		}
+		if step.name == "First application" {
+			firstItem = event.Source.ID()
+			actions, err := adapter.AccessibleActions(ctx, firstItem)
+			if err != nil || actions.Target.Window != event.Window || len(actions.Actions) == 0 {
+				t.Fatalf("open menu actions lost ownership: %+v, %v", actions, err)
+			}
+		}
 	}
 	key("key", "Escape")
 	fmt.Fprintln(panel, "ordinary")
 	ordinary := wait(func(event Event) bool {
-		return event.Type == WindowActivatedEvent && event.Source.ApplicationName == "mate-panel"
+		return event.Type == WindowActivatedEvent && event.WindowTitle == "Panel menu fixture "+processName
 	})
 	if !ordinary.ForegroundMismatch {
 		t.Fatalf("ordinary panel window borrowed menu exception: %+v", ordinary)
+	}
+	if _, err := adapter.AccessibleActions(ctx, firstItem); err == nil {
+		t.Fatal("closed menu retained accessible action ownership")
 	}
 	fmt.Fprintln(panel, "stale")
 	wait(func(event Event) bool {
@@ -147,12 +184,12 @@ func check_native_panel_menu(t *testing.T, processName string, empty bool) {
 		}
 		return event.Payload == "Stale barrier"
 	})
-	if empty {
+	if empty || bottom {
 		key("windowfocus", "--sync", xid)
 	}
 	fmt.Fprintln(editor, "edit Foreground restored")
 	restored := wait(func(event Event) bool { return event.Payload == "Foreground restored" && !event.ForegroundMismatch })
-	if restored.Window != owned.Window || !empty && restored.Foreground != owned.Foreground {
+	if restored.Window != editorOwned.Window || !empty && !bottom && restored.Foreground != editorOwned.Foreground {
 		t.Fatalf("panel dismissal changed editor ownership: %+v", restored)
 	}
 }

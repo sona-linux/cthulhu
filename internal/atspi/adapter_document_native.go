@@ -220,7 +220,7 @@ func (adapter *Adapter) activateNativeDocumentObject(ctx context.Context, positi
 	if window == nil {
 		return ErrStaleObject
 	}
-	foreground := adapter.matchesForeground(window, nativeObjectID(window))
+	foreground := adapter.matchesForeground(source, window, nativeObjectID(window))
 	C.g_object_unref(C.gpointer(window))
 	if !foreground {
 		return ErrStaleObject

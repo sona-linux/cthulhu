@@ -117,11 +117,12 @@ func normalizeNativeMenuFocus(event *C.AtspiEvent, target *C.AtspiAccessible, ev
 	// Shared Qt actions can report focus through their original, hidden menu
 	// even while another menu emits focus-gained for that very accessible.
 	// The explicit event establishes focus; the queried state may disagree.
+	// GTK menu containers also emit focus-gained without a FOCUSED state.
 	// Do not transfer this evidence to a redirected descendant or a dead item.
 	if snapshot.ID() == originID && !snapshot.Defunct &&
 		(eventType == FocusEvent || eventType == FocusedStateEvent && C.cthulhu_event_detail1(event) == 1) {
 		switch snapshot.Role {
-		case "menu item", "check menu item", "radio menu item":
+		case "menu", "menu item", "check menu item", "radio menu item":
 			snapshot.Focused = true
 		}
 	}
