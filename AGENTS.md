@@ -16,6 +16,14 @@ After synchronization, check whether the reported issue still exists and inspect
 
 Cthulhu is a Go Linux screen reader. `cmd/` contains executables; `internal/` owns reader subsystems. Embedded audio lives in `assets/sounds/`, Tentacle libraries in `sdk/`, native harnesses in `tests/`, and parity records in `testdata/`. Go tests sit beside implementation files. Arch packaging lives in `distro-packages/Arch-Linux/cthulhu-git/`.
 
+Reader-independent Go code shared with Fenrir lives in
+`git.stormux.org/storm/screenreader-common`; check it before duplicating pure
+data or behavior. The emoji catalog is shared there. Keep Cthulhu's picker form,
+AT-SPI insertion, clipboard choice, speech, and Braille integration here. For
+shared changes, test the common package, tag a version, and update the pinned
+module in `go.mod`; keep local `go.work` or `replace` paths out of commits.
+The common module must remain compatible with Cthulhu's Go minimum.
+
 ## Build, Test, and Development Commands
 
 Use Go 1.24+ with CGO and development libraries listed by the Arch `PKGBUILD`.

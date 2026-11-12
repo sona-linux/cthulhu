@@ -7,13 +7,14 @@ import (
 	"testing"
 
 	"git.stormux.org/storm/cthulhu/internal/interaction"
+	commonemoji "git.stormux.org/storm/screenreader-common/emoji"
 )
 
 func TestCatalogUniquenessAndSequences(t *testing.T) {
 	seen := map[string]bool{}
 	strip := strings.NewReplacer("\ufe0e", "", "\ufe0f", "")
-	for _, category := range categories {
-		for _, item := range category.choices {
+	for _, category := range commonemoji.Categories() {
+		for _, item := range category.Entries {
 			id := strip.Replace(item.ID)
 			if seen[id] {
 				t.Fatalf("duplicate presentation: %q", item.ID)
@@ -21,8 +22,20 @@ func TestCatalogUniquenessAndSequences(t *testing.T) {
 			seen[id] = true
 		}
 	}
-	if len(seen) != 501 || !seen["🧑‍🚀"] || !seen["🐐"] || !seen["🎉"] {
+	if len(seen) != 506 || !seen["🧑‍🚀"] || !seen["🐐"] || !seen["🎉"] || !seen["💋"] {
 		t.Fatalf("catalog missing entries: %d", len(seen))
+	}
+}
+
+func TestKissMarkSearch(t *testing.T) {
+	session, err := NewSession(false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	session.Handle(interaction.Event{Key: interaction.Tab})
+	session.Handle(interaction.Event{Text: "Kiss mark"})
+	if got := session.Values()["grid"].Selected; got != "💋" {
+		t.Fatalf("kiss mark selection = %q", got)
 	}
 }
 func TestPickerSearchSelectionAndIndependentCategories(t *testing.T) {
