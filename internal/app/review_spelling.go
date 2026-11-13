@@ -11,17 +11,11 @@ import (
 	"git.stormux.org/storm/cthulhu/internal/input"
 	"git.stormux.org/storm/cthulhu/internal/presentation"
 	"git.stormux.org/storm/cthulhu/internal/review"
+	"git.stormux.org/storm/screenreader-common/phonetic"
 )
 
 // Shared by review spelling and learn mode, matching Python Cthulhu's names.
-func phoneticLetter(letter rune) string {
-	words := [...]string{"alpha", "bravo", "charlie", "delta", "echo", "foxtrot", "golf", "hotel", "india", "juliet", "kilo", "lima", "mike", "november", "oscar", "papa", "quebec", "romeo", "sierra", "tango", "uniform", "victor", "whiskey", "xray", "yankee", "zulu"}
-	letter = unicode.ToLower(letter)
-	if letter < 'a' || letter > 'z' {
-		return ""
-	}
-	return words[letter-'a']
-}
+func phoneticLetter(letter rune) string { return phonetic.Letter(letter) }
 
 func flat_review_speech(command input.Command) review.FlatSpeech {
 	switch command {

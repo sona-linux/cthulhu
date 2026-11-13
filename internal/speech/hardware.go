@@ -8,12 +8,13 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"math"
 	"path/filepath"
 	"strings"
 	"sync"
 	"syscall"
 	"time"
+
+	"git.stormux.org/storm/screenreader-common/hardware"
 )
 
 // Hardware ports Python Cthulhu's serial protocols. One owner serializes text
@@ -45,39 +46,24 @@ func NewHardware(device, synth string, baud int) (*Hardware, error) {
 }
 
 func hardware_bytes(synth, text string, voice HardwareVoice) []byte {
-	data := []byte{}
+	profile := hardware.Serial(synth == "dectalk")
+	var values [3]*float64
 	for index, value := range []*float64{voice.Rate, voice.Pitch, voice.Volume} {
 		if value == nil {
 			continue
 		}
-		limit := 9.0
+		maximum := 9.0
 		if index == 0 {
-			limit = 99
+			maximum = 99
 		}
-		normalized := math.Max(0, math.Min(limit, *value)) / limit
-		if synth == "dectalk" {
-			minimum := []int{75, 50, 0}[index]
-			maximum := []int{650, 180, 100}[index]
-			command := []string{"ra", "dv ap", "vo"}[index]
-			data = fmt.Appendf(data, "[:%s %d]", command, int(math.RoundToEven(float64(minimum)+normalized*float64(maximum-minimum))))
-		} else {
-			maximum := []int{9, 99, 9}[index]
-			command := []byte{'S', 'P', 'V'}[index]
-			data = fmt.Appendf(data, "\x01%d%c", int(math.RoundToEven(normalized*float64(maximum))), command)
-		}
+		normalized := hardware.LegacyValue(*value, maximum)
+		values[index] = &normalized
 	}
-	// Devices accept ASCII. Strip control bytes and retain spacing just as
-	// Python's driver does.
-	for _, value := range text {
-		if value < 0x20 || value > 0x7e {
-			value = ' '
-		}
-		data = append(data, byte(value))
+	var data []byte
+	for _, command := range profile.Commands(hardware.Parameters{Rate: values[0], Pitch: values[1], Volume: values[2]}) {
+		data = append(data, command...)
 	}
-	if synth == "dectalk" {
-		return append(data, 1)
-	}
-	return append(data, '\r')
+	return append(data, profile.Text(text)...)
 }
 
 func (client *Hardware) Speak(ctx context.Context, text string, voice HardwareVoice) error {
@@ -148,7 +134,7 @@ func (client *Hardware) Cancel(ctx context.Context) error {
 	if err := flush_serial(client.fd); err != nil {
 		return err
 	}
-	return client.write_serial(ctx, []byte{0x18}, generation)
+	return client.write_serial(ctx, hardware.Serial(client.synth == "dectalk").Cancel(), generation)
 }
 
 func (client *Hardware) Close(ctx context.Context) error {

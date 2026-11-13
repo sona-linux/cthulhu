@@ -60,7 +60,11 @@ func TestHardwareSerialWritesCancelsAndCloses(t *testing.T) {
 				t.Fatal(err)
 			}
 			n, err = master.Read(buffer)
-			if err != nil || !bytes.Equal(buffer[:n], []byte{0x18}) {
+			cancelByte := byte(0x18)
+			if synth == "dectalk" {
+				cancelByte = 3
+			}
+			if err != nil || !bytes.Equal(buffer[:n], []byte{cancelByte}) {
 				t.Fatalf("cancel=%q error=%v", buffer[:n], err)
 			}
 			if err := client.Close(context.Background()); err != nil {

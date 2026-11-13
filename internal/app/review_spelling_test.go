@@ -30,6 +30,7 @@ func TestFlatReviewSpellingPresentation(t *testing.T) {
 		{input.ReviewCurrentCharacter, "b", nil, true},
 		{input.ReviewPhoneticCharacter, "B", []string{"bravo"}, false},
 		{input.ReviewSpellWord, "Book", []string{"B", "o", "o", "k"}, true},
+		{input.ReviewPhoneticWord, "WXwx", []string{"whiskey", "x ray", "whiskey", "x ray"}, false},
 		{input.ReviewPhoneticWord, "Book", []string{"bravo", "oscar", "oscar", "kilo"}, false},
 		{input.ReviewSpellWord, "猫1!", []string{"猫", "1", "!"}, true},
 		{input.ReviewPhoneticWord, "猫1!", []string{"猫", "1", "!"}, false},

@@ -7,37 +7,10 @@ package sound
 import (
 	"bytes"
 	"context"
-	"crypto/sha256"
-	"encoding/binary"
-	"fmt"
 	"log/slog"
 	"testing"
 	"time"
 )
-
-func TestProgressAudioMatchesNVDAGenerator(t *testing.T) {
-	// PCM digests from the unmodified generateBeep in the reference commit
-	// named in progress.go, compiled locally with a small output-only harness.
-	all := sha256.New()
-	for percentage := 0; percentage <= 100; percentage++ {
-		data := progress_tone_wav(float64(percentage))
-		if binary.LittleEndian.Uint32(data[24:]) != 44100 || binary.LittleEndian.Uint16(data[22:]) != 2 {
-			t.Fatal("progress tone is not 44100 Hz stereo")
-		}
-		all.Write(data[44:])
-	}
-	if got := fmt.Sprintf("%x", all.Sum(nil)); got != "ef56e46be365269af544e22d94eb1de7d171c5946d1dd5b168cc7e570c0a159f" {
-		t.Fatalf("0 through 100 percent PCM differs from NVDA: %s", got)
-	}
-	for percentage, digest := range map[float64]string{
-		12.5:  "4fc87ad5310038ed281a4516e9431d5dc247b7ce75662e4fe51cb4d2ab616a36",
-		50.25: "6b4a9a7d254686b2fb52ead07763ff596ccdcbdd30d5e9d4ce956df13cc1bdf5",
-	} {
-		if got := fmt.Sprintf("%x", sha256.Sum256(progress_tone_wav(percentage)[44:])); got != digest {
-			t.Fatalf("%g percent PCM differs from NVDA: %s", percentage, got)
-		}
-	}
-}
 
 type progressPlayback struct {
 	context context.Context
