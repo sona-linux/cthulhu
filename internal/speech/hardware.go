@@ -93,7 +93,7 @@ func (client *Hardware) Speak(ctx context.Context, text string, voice HardwareVo
 }
 
 func (client *Hardware) write_serial(ctx context.Context, data []byte, generation uint64) error {
-	ctx, cancel := context.WithTimeout(ctx, ioTimeout)
+	ctx, cancel := context.WithTimeout(ctx, 5*time.Second)
 	defer cancel()
 	for len(data) > 0 {
 		if err := ctx.Err(); err != nil {
