@@ -128,6 +128,22 @@ func (adapter *Adapter) captureNativeEventSnapshot(event *C.AtspiEvent, target *
 			C.g_object_unref(C.gpointer(editor))
 		}
 	}
+	// Gecko can cache the empty name of a newly created Find entry before
+	// localization supplies its label. Refresh only unnamed editable entries
+	// gaining focus, and only this object's cache; never guess a Find label.
+	if snapshot.Role == "entry" && snapshot.Editable && snapshot.Name == "" &&
+		(eventType == FocusEvent || eventType == FocusedStateEvent && C.cthulhu_event_detail1(event) != 0) {
+		toolkit := C.atspi_accessible_get_toolkit_name(target, nil)
+		snapshot.ToolkitName = sanitizeSnapshotField(C.GoString(toolkit))
+		gecko := strings.EqualFold(snapshot.ToolkitName, "Gecko")
+		C.g_free(C.gpointer(toolkit))
+		if gecko {
+			C.atspi_accessible_clear_cache_single(target)
+			name := C.atspi_accessible_get_name(target, nil)
+			snapshot.Name = sanitizeSnapshotField(C.GoString(name))
+			C.g_free(C.gpointer(name))
+		}
+	}
 	snapshot.ApplicationProcess = adapter.applicationProcess(target)
 	if snapshot.Role == "slider" ||
 		snapshot.Role == "combo box" && (snapshot.Name == "Key echo speech synthesizer" || snapshot.Name == "Key echo person") {
@@ -650,5 +666,6 @@ func dispatch_native_event(event *C.AtspiEvent, userData unsafe.Pointer, deferre
 		C.g_object_unref(C.gpointer(target))
 	}
 
+	adapter.entryNameRefresh.observe(focusEvent, adapter.Foreground().Epoch, secureEpoch, time.Now())
 	adapter.enqueueSecureEvent(focusEvent, secureEpoch)
 }

@@ -60,6 +60,7 @@ func cthulhuAtspiForegroundCallback(data unsafe.Pointer) {
 		adapter.foregroundRecovery = 8
 	}
 	adapter.recoverForeground()
+	adapter.refresh_entry_name()
 }
 
 func (adapter *Adapter) matchesForeground(source, window *C.AtspiAccessible, id ObjectID) bool {

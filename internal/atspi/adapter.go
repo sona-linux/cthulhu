@@ -127,9 +127,10 @@ type Adapter struct {
 	foregroundChanges    chan struct{}
 	foregroundTitle      atomic.Pointer[ForegroundTitle]
 	titleChanges         chan struct{}
-	foregroundWindow     ObjectID // GLib thread: correlated accessible for current X client
-	promptRefreshWindow  ObjectID // GLib thread: frame activated before its prompt label appeared
-	promptScannedWindow  ObjectID // GLib thread: avoid rescanning repeated activations
+	foregroundWindow     ObjectID         // GLib thread: correlated accessible for current X client
+	entryNameRefresh     pendingEntryName // GLib thread: delayed Gecko entry localization
+	promptRefreshWindow  ObjectID         // GLib thread: frame activated before its prompt label appeared
+	promptScannedWindow  ObjectID         // GLib thread: avoid rescanning repeated activations
 	promptScannedEpoch   uint64
 	foregroundRecovery   int // GLib thread: bounded retries while a new client publishes AT-SPI
 	recoveringForeground bool

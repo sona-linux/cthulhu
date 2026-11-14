@@ -11,6 +11,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"os/exec"
+	"strings"
 	"testing"
 	"time"
 
@@ -133,17 +134,58 @@ document.addEventListener('keydown', event => {
 			return review.Result{}
 		}
 	}
+	if generated {
+		// The inline link now shares its paragraph's visual line. Move by
+		// word to retain a caret in the generated text while it is replaced.
+		move(review.CaretNextLine, "Published ↺ by Publisher some hours ago. Article continues")
+		move(review.CaretNextWord, "Published")
+		old := move(review.CaretNextWord, "↺").DocumentPosition.Object
+		move(review.CaretNextWord, "by")
+		for {
+			tree, err := adapter.CaptureDocument(ctx, document)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if _, err := tree.Resolve(old); err != nil {
+				break
+			}
+			select {
+			case <-adapter.Events():
+			case <-ctx.Done():
+				t.Fatal("native generated-link object was not replaced: ", ctx.Err())
+			}
+		}
+		move(review.CaretPreviousWord, "by")
+		current := move(review.CaretPreviousWord, "↺")
+		if current.DocumentPosition.Object == old {
+			t.Fatal("backward word navigation retained the replaced generated text")
+		}
+		if err := worker.ReadAll(ctx); err != nil {
+			t.Fatal(err)
+		}
+		select {
+		case result := <-worker.Results():
+			if result.Err != nil || len(result.ReadAllLines) != 1 {
+				t.Fatalf("Read All after generated-link replacement: err=%v lines=%d", result.Err, len(result.ReadAllLines))
+			}
+			var text strings.Builder
+			for _, part := range result.ReadAllLines[0].Contents {
+				text.WriteString(part.RawText)
+			}
+			if got, want := text.String(), "↺ by Publisher some hours ago. Article continues"; got != want {
+				t.Fatalf("Read All after generated-link replacement: %q, want %q", got, want)
+			}
+		case <-ctx.Done():
+			t.Fatal(ctx.Err())
+		}
+		return
+	}
 	move(review.CaretNextLine, "Published")
 	attribution, after := "↺ by Publisher", "Article continues"
-	if generated {
-		attribution, after = "↺ by Publisher some hours ago", ". Article continues"
-	}
 	current := move(review.CaretNextLine, attribution)
 	for generation := 0; generation < 4; generation++ {
 		old := current.DocumentPosition.Object
-		if !generated {
-			command("key", "--clearmodifiers", "F8")
-		}
+		command("key", "--clearmodifiers", "F8")
 		// Require a genuinely replaced native static-text object. Merely
 		// changing a label would not exercise recovery of a missing cursor.
 		for {

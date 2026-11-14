@@ -137,9 +137,31 @@ func TestNativeBrowserFind(t *testing.T) {
 			}
 		}
 	}
+	// Drain delayed focus speech at setup/transition boundaries so a previous
+	// heading cannot satisfy the next step while native focus is elsewhere.
+	settleSpeech := func() {
+		t.Helper()
+		quiet := time.NewTimer(200 * time.Millisecond)
+		defer quiet.Stop()
+		for {
+			select {
+			case <-output.speech:
+				quiet.Reset(200 * time.Millisecond)
+			case <-quiet.C:
+				return
+			case <-ctx.Done():
+				t.Fatal(ctx.Err())
+			}
+		}
+	}
 	// A focusable heading gives both browser families a known browse-mode start.
 	key("ctrl+l")
+	if os.Getenv("CTHULHU_NATIVE_FIREFOX") == "1" {
+		waitSpeech("", "combo box")
+	}
+	settleSpeech()
 	key("Escape")
+	settleSpeech()
 	heading := false
 	for attempt := 0; attempt < 25 && !heading; attempt++ {
 		key("Tab")
@@ -163,6 +185,7 @@ func TestNativeBrowserFind(t *testing.T) {
 	if !heading {
 		t.Fatal("fixture heading focus missing")
 	}
+	settleSpeech()
 	for !commands.BrowseNavigationEnabled() {
 		select {
 		case <-time.After(5 * time.Millisecond):
@@ -174,19 +197,7 @@ func TestNativeBrowserFind(t *testing.T) {
 	waitStart()
 	// Wait for the native caret/focus echoes of navigation before opening
 	// browser chrome. They must not satisfy the Find field assertion.
-	quiet := time.NewTimer(200 * time.Millisecond)
-	defer quiet.Stop()
-settle:
-	for {
-		select {
-		case <-output.speech:
-			quiet.Reset(200 * time.Millisecond)
-		case <-quiet.C:
-			break settle
-		case <-ctx.Done():
-			t.Fatal(ctx.Err())
-		}
-	}
+	settleSpeech()
 	key("ctrl+f")
 	waitSpeech("Find", "entry")
 	for commands.BrowseNavigationEnabled() {
@@ -203,6 +214,7 @@ settle:
 	key("shift+Tab")
 	waitSpeech("Find", "entry")
 	key("Escape")
+	settleSpeech()
 	for !commands.BrowseNavigationEnabled() {
 		select {
 		case <-time.After(5 * time.Millisecond):
