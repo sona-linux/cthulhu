@@ -330,7 +330,7 @@ void prefs_wine_validation(const char *message) {
     apply_sensitivity();
 }
 void prefs_present(void) { gtk_window_present(GTK_WINDOW(prefs_widget("window"))); }
-void prefs_close(void) { prefs_extensions_close(); busy_focus = NULL; gtk_widget_destroy(prefs_widget("window")); g_object_unref(builder); builder = NULL; }
+void prefs_close(void) { prefs_profile_close(); prefs_extensions_close(); busy_focus = NULL; gtk_widget_destroy(prefs_widget("window")); g_object_unref(builder); builder = NULL; }
 void prefs_status(const char *message, int focus) {
     gtk_entry_set_text(GTK_ENTRY(prefs_widget("status")), message);
     atk_object_set_name(gtk_widget_get_accessible(prefs_widget("status")), message);

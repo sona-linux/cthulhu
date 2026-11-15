@@ -102,6 +102,9 @@ func migrateSpeechScale(document *writableDocument) {
 }
 
 func effectiveSettings(document writableDocument) (Settings, error) {
+	if err := document.VoiceProfiles.Validate(); err != nil {
+		return Settings{}, err
+	}
 	if strings.TrimSpace(document.ActiveProfile) == "" {
 		return Settings{}, errors.New("validate configuration: active-profile is empty")
 	}
@@ -137,6 +140,7 @@ func effectiveSettings(document writableDocument) (Settings, error) {
 	}
 	settings := DefaultSettings()
 	applyProfile(&settings, profile)
+	settings.VoiceProfiles = document.VoiceProfiles.Clone()
 	settings.ActiveProfile = document.ActiveProfile
 	return settings, nil
 }
@@ -156,6 +160,7 @@ func encodeWritable(settings Settings) ([]byte, error) {
 	if profileName == "" {
 		profileName = document.ActiveProfile
 	}
+	document.VoiceProfiles = settings.VoiceProfiles.Clone()
 	document.ActiveProfile = profileName
 	document.Profiles = map[string]writableProfile{profileName: profileFromSettings(settings)}
 	return encodeDocument(document)

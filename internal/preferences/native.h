@@ -104,3 +104,21 @@ void prefs_extension_option(const char *page, const char *id, const char *option
 void prefs_extension_set(const char *page, const char *id, int kind, const char *text, int checked);
 const char *prefs_extension_text(const char *page, const char *id, int kind);
 int prefs_extension_checked(const char *page, const char *id);
+
+void prefs_profiles_init(void);
+void prefs_profiles_clear(void);
+void prefs_profiles_append(const char *name);
+void prefs_profiles_select(int index, int count);
+int prefs_profiles_selected(void);
+void prefs_profile_begin(void);
+void prefs_profile_control(const char *id, const char *label, int kind, int row, int maxLength, double minimum, double maximum, double step);
+void prefs_profile_option(const char *id, const char *label);
+void prefs_profile_clear(const char *id);
+void prefs_profile_set(const char *id, int kind, const char *text, double number, int selected, int hidden);
+const char *prefs_profile_text(const char *id);
+double prefs_profile_number(const char *id);
+int prefs_profile_selected(const char *id);
+void prefs_profile_show(void);
+int prefs_profile_response(void);
+void prefs_profile_status(const char *message);
+void prefs_profile_close(void);

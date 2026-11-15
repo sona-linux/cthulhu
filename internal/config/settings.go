@@ -19,6 +19,7 @@ package config
 
 import (
 	"git.stormux.org/storm/cthulhu/internal/input"
+	"git.stormux.org/storm/screenreader-common/voiceprofiles"
 )
 
 type VoiceFamily struct {
@@ -124,6 +125,7 @@ type WineSettings struct {
 }
 
 type Settings struct {
+	VoiceProfiles                         voiceprofiles.Collection
 	Wine                                  WineSettings
 	StructuralNavigationTriggersFocusMode bool
 

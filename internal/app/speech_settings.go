@@ -169,6 +169,9 @@ func (host *quickSettingsHost) categories() []quicksettings.Category {
 			quicksettings.Entry{ID: "speech.language", Label: "Speech-dispatcher language", Kind: quicksettings.Choice, EmptyIsDefault: true},
 			quicksettings.Entry{ID: "speech.voice", Label: "Speech-dispatcher voice", Kind: quicksettings.Choice, EmptyIsDefault: true})
 	}
+	if len(host.settings.VoiceProfiles.Profiles) > 0 {
+		voice = append(voice, quicksettings.Entry{ID: "speech.profile", Label: "Voice profile", Kind: quicksettings.Choice})
+	}
 	reading := []quicksettings.Entry{
 		{ID: "reading.punctuation", Label: "Punctuation level", Kind: quicksettings.Choice},
 		{ID: "reading.indentation", Label: "Indentation", Kind: quicksettings.Choice},
@@ -218,6 +221,8 @@ func (host *quickSettingsHost) Value(entry quicksettings.Entry) quicksettings.Va
 		return quicksettings.Value{Number: int(math.Round(*value))}
 	}
 	switch entry.ID {
+	case "speech.profile":
+		return quicksettings.Value{Choice: settings.VoiceProfiles.Matching(config.Primary_voice(settings))}
 	case "speech.rate":
 		return number(settings.DefaultVoice.Rate, 0)
 	case "speech.pitch":
@@ -266,6 +271,15 @@ func (host *quickSettingsHost) catalog() bool {
 
 func (host *quickSettingsHost) Options(entry quicksettings.Entry) []quicksettings.Option {
 	switch entry.ID {
+	case "speech.profile":
+		options := []quicksettings.Option{}
+		if host.settings.VoiceProfiles.Matching(config.Primary_voice(host.settings)) == "" {
+			options = append(options, quicksettings.Option{ID: "", Label: "Custom"})
+		}
+		for _, p := range host.settings.VoiceProfiles.Profiles {
+			options = append(options, quicksettings.Option{ID: p.Name, Label: p.Name, Literal: true})
+		}
+		return options
 	case "speech.module":
 		var options []quicksettings.Option
 		if host.hardware() {
@@ -396,7 +410,23 @@ func (worker *preferencesWorker) apply_quick_setting(ctx context.Context, host *
 		return worker.handle_extension_quick(ctx, setting, result.Value.Choice)
 	}
 	next := host.settings
-	speechChanged := host.set(&next, result.Entry, result.Value)
+	var speechChanged bool
+	if result.Entry.ID == "speech.profile" {
+		p, ok := next.VoiceProfiles.Find(result.Value.Choice)
+		if !ok {
+			worker.announceSpeechSetting("Choose a saved voice profile")
+			return false
+		}
+		var err error
+		next, err = config.Apply_primary_voice(next, p)
+		if err != nil {
+			worker.announceSpeechSetting("Voice profile was not changed: " + err.Error())
+			return false
+		}
+		speechChanged = true
+	} else {
+		speechChanged = host.set(&next, result.Entry, result.Value)
+	}
 	err := config.Validate(next)
 	if err == nil && speechChanged {
 		err = worker.updateSpeech(ctx, next)
@@ -414,6 +444,11 @@ func (worker *preferencesWorker) apply_quick_setting(ctx context.Context, host *
 	if worker.speechOverride == nil || !speechChanged {
 		if worker.quickSpeech.adjusted == nil {
 			worker.quickSpeech.adjusted = make(map[string]bool)
+		}
+		if result.Entry.ID == "speech.profile" {
+			for _, id := range []string{"speech.rate", "speech.pitch", "speech.volume", "speech.module", "speech.language", "speech.voice"} {
+				delete(worker.quickSpeech.adjusted, id)
+			}
 		}
 		worker.quickSpeech.settings = next
 		worker.quickSpeech.adjusted[result.Entry.ID] = true
@@ -447,6 +482,14 @@ func (quick quickSpeechSettings) apply(settings config.Settings) config.Settings
 			entry.Kind = quicksettings.Toggle
 		}
 		value := host.Value(entry)
+		if id == "speech.profile" {
+			settings.SpeechServerFactory = quick.settings.SpeechServerFactory
+			settings.SpeechOutputModule = quick.settings.SpeechOutputModule
+			settings.HardwareSpeechDevice = quick.settings.HardwareSpeechDevice
+			settings.HardwareSpeechBaudRate = quick.settings.HardwareSpeechBaudRate
+			settings.DefaultVoice = quick.settings.DefaultVoice
+			continue
+		}
 		if id == "speech.module" || id == "speech.language" || id == "speech.voice" {
 			// A voice belongs to its synthesizer, and a hardware synthesizer also
 			// needs its transport. Keep this selection valid across app profiles.
@@ -468,6 +511,13 @@ func sortedQuickIDs(ids map[string]bool) []string {
 		result = append(result, id)
 	}
 	sort.Strings(result)
+	// Apply the preset before individual adjustments.
+	for index, id := range result {
+		if id == "speech.profile" {
+			result = append([]string{id}, append(result[:index], result[index+1:]...)...)
+			break
+		}
+	}
 	return result
 }
 

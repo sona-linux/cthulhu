@@ -12,7 +12,7 @@ import (
 )
 
 func FromSettings(settings config.Settings) Values {
-	return Values{StructuralNavigationTriggersFocusMode: settings.StructuralNavigationTriggersFocusMode, Wine: cloneWineSettings(settings.Wine), OCR: settings.OCR, Pronunciations: append([]config.PronunciationEntry(nil), settings.Pronunciations...),
+	return Values{VoiceProfiles: settings.VoiceProfiles.Clone(), StructuralNavigationTriggersFocusMode: settings.StructuralNavigationTriggersFocusMode, Wine: cloneWineSettings(settings.Wine), OCR: settings.OCR, Pronunciations: append([]config.PronunciationEntry(nil), settings.Pronunciations...),
 		TextAttributes: config.TextAttributeSettings{Choices: append([]config.TextAttributeChoice(nil), settings.TextAttributes.Choices...), Indicator: settings.TextAttributes.Indicator},
 		KeyboardLayout: settings.KeyboardLayout, CthulhuModifierKeys: append([]string(nil), settings.CthulhuModifierKeys...),
 		KeyBindings: input.CloneBindingOverrides(settings.KeyBindings), TimeFormat: settings.TimeFormat, DateFormat: settings.DateFormat,
@@ -78,6 +78,7 @@ func (values Values) Merge(settings config.Settings) (config.Settings, error) {
 	if err != nil {
 		return settings, err
 	}
+	settings.VoiceProfiles = values.VoiceProfiles.Clone()
 	settings.Wine = wine
 	settings.Pronunciations = append([]config.PronunciationEntry(nil), values.Pronunciations...)
 	settings.TextAttributes = config.TextAttributeSettings{Choices: append([]config.TextAttributeChoice(nil), values.TextAttributes.Choices...), Indicator: values.TextAttributes.Indicator}

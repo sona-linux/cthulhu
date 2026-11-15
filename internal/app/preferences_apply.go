@@ -39,6 +39,7 @@ func (worker *preferencesWorker) apply(ctx context.Context, request preferences.
 		// application preferences, so an application-scoped Apply never
 		// edits them: the base values pass through unchanged and only a
 		// global Apply can republish the governing Wine list.
+		request.Values.VoiceProfiles = base.VoiceProfiles.Clone()
 		request.Values.Wine = config.WineSettings{ControllerOnly: base.Wine.ControllerOnly,
 			ExcludedPrograms: append([]string(nil), base.Wine.ExcludedPrograms...)}
 	}

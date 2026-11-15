@@ -42,6 +42,9 @@ func ValidWineProgramName(name string) bool {
 }
 
 func validate(settings Settings) error {
+	if err := settings.VoiceProfiles.Validate(); err != nil {
+		return err
+	}
 	if len(settings.Wine.ExcludedPrograms) > 256 {
 		return errors.New("too many Wine hook exclusions")
 	}

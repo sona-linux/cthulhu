@@ -167,6 +167,9 @@ func (store *Store) save(settings Settings, application string) error {
 	if application != "" {
 		profile = applicationProfileDifference(global, settings)
 	}
+	if application == "" {
+		document.VoiceProfiles = settings.VoiceProfiles.Clone()
+	}
 	document.Profiles[profileName] = profile
 	contents, err := encodeDocument(document)
 	if err != nil {

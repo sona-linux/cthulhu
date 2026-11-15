@@ -647,3 +647,30 @@ input and recorded speech requests; real-page listening, physical keyboard
 and Braille checks remain necessary. On an updating page, traverse headings in
 both directions, pause and continue, read changing lines with arrows and word
 commands, then verify Tab, selection, editable fields and browser chrome.
+
+## Primary voice profiles
+
+Preferences has a **Voice Profiles** tab. Start with **Add Voice Profile**;
+its dialog focuses **Voice Profile Name**, then offers the synthesizer and its
+settings. A blank name is filled from the module and voice, or the hardware
+synthesizer. Names must be unique. Profiles include rate, pitch and volume on
+the -100..100 scale and, for serial hardware, the device and baud rate.
+
+Edit and Remove change the preferences draft. **Use Voice Profile** loads the
+selected primary voice into the Speech controls; Apply/OK commits it. Cancelling
+the child editor discards that edit, and cancelling Preferences discards profile
+changes since the last Apply. Voice Profiles is global and is absent from
+application preferences. Explicit key echo and system-message voice settings
+retain their existing behavior, including inheritance from the primary voice.
+
+The Speech quick-settings category also offers **Voice profile** when profiles
+exist. Cycling switches immediately for the session; the ordinary quick-settings
+save command persists it. Adjusting individual speech settings does not rewrite
+the preset. Failed speech changes retain the previous configuration. Cthulhu's
+existing restriction on combining hardware primary speech with a separate echo
+synthesizer still applies.
+
+Standalone builds pin `screenreader-common v0.6.0`, which supplies the shared
+profile model and editor. A sibling Go workspace can use local common-module
+changes during development.
+See [profile verification](docs/testing/voice-profiles.md).

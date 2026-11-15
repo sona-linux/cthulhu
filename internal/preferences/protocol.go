@@ -13,9 +13,11 @@ import (
 	"git.stormux.org/storm/cthulhu/internal/speech"
 	"git.stormux.org/storm/cthulhu/internal/tentacle"
 	"git.stormux.org/storm/cthulhu/internal/tentaclewire"
+	"git.stormux.org/storm/screenreader-common/voiceprofiles"
 )
 
 type Values struct {
+	VoiceProfiles                         voiceprofiles.Collection
 	StructuralNavigationTriggersFocusMode bool
 
 	// Wine is global-only: it is edited only in global preferences, and

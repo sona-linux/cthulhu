@@ -66,6 +66,9 @@ func Run(ctx context.Context, input io.Reader, output io.Writer) error {
 	}
 	session := &uiSession{catalog: initial.Catalog, speechDefaults: initial.SpeechDefaults, soundThemes: []string{"default", "none"},
 		wineEditable: initial.Application == ""}
+	if session.wineEditable {
+		C.prefs_profiles_init()
+	}
 	session.setValues(initial.Values)
 	if err := session.set_extension_pages(initial.ExtensionPages); err != nil {
 		return err
@@ -142,10 +145,17 @@ func Run(ctx context.Context, input io.Reader, output io.Writer) error {
 			status(response.Message, !response.Accepted)
 		case <-ticker.C:
 			C.prefs_iterate()
+			if session.profile_tick() {
+				continue
+			}
 			session.refreshEchoVoices()
 			session.refreshSpeechVoices()
 			session.refreshKeyBindingLayout()
 			action := C.prefs_action()
+			if action >= 30 && action <= 33 && !busy && session.wineEditable {
+				session.profile_action(int(action))
+				continue
+			}
 			if action >= C.PREFS_TENTACLE_REPOSITORY_ADD && action <= C.PREFS_TENTACLE_UPDATE && !busy {
 				request, err := tentacles.action(int(action))
 				if err != nil {

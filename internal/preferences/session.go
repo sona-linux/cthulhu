@@ -9,11 +9,17 @@ import (
 	"git.stormux.org/storm/cthulhu/internal/config"
 	"git.stormux.org/storm/cthulhu/internal/input"
 	"git.stormux.org/storm/cthulhu/internal/speech"
+	ui "git.stormux.org/storm/screenreader-common/internalui"
+	"git.stormux.org/storm/screenreader-common/voiceprofiles"
 )
 
 // uiSession lives for one helper window. Only the locked GTK thread in Run
 // accesses these fields; pipe readers deliver immutable responses by channel.
 type uiSession struct {
+	profiles             voiceprofiles.Collection
+	profileEditor        *voiceprofiles.Editor
+	profileIndex         int
+	profileControls      []ui.Control
 	extensionPages       []ExtensionPage
 	progressBar          config.ProgressBarSettings
 	wine                 config.WineSettings

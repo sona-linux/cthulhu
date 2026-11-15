@@ -19,6 +19,7 @@ package config
 
 import (
 	"git.stormux.org/storm/cthulhu/internal/input"
+	"git.stormux.org/storm/screenreader-common/voiceprofiles"
 )
 
 const CurrentSchemaVersion = 3
@@ -27,6 +28,7 @@ const CurrentSchemaVersion = 3
 const speechScaleSchemaVersion = 3
 
 type writableDocument struct {
+	VoiceProfiles voiceprofiles.Collection   `toml:"voice-profiles,omitempty"`
 	SchemaVersion int                        `toml:"schema-version"`
 	ActiveProfile string                     `toml:"active-profile"`
 	Profiles      map[string]writableProfile `toml:"profiles"`

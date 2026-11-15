@@ -127,6 +127,12 @@ def inside():
                            "test-module": [{"Name": "English test voice", "Language": "en", "Variant": "none"},
                                            {"Name": "Spanish test voice", "Language": "es", "Variant": "none"}]},
                "CanSave": True, "Accepted": True, "Message": "Preferences test ready."}
+    if os.environ.get("CTHULHU_PREFS_VOICE_PROFILES_ONLY") == "1":
+        initial["Values"].update(SpeechServerFactory="speechdispatcherfactory", HardwareSpeechBaudRate=9600,
+                                 SystemVoice={"Rate": -15, "AveragePitch": None, "Gain": None, "Family": None},
+                                 UseCustomEchoVoice=True, UseCustomEchoSpeechServer=True, EchoSpeechServer="test-module",
+                                 EchoVoice={"Rate": 12, "AveragePitch": -5, "Gain": 40,
+                                            "Family": {"Name": "English test voice", "Lang": "en", "Dialect": "", "Variant": "none"}})
     echoFocusMode = os.environ.get("CTHULHU_PREFS_ECHO_PREVIEW_ONLY") == "1"
     echo_mode = os.environ.get("CTHULHU_PREFS_KEY_ECHO_ONLY") or ("custom" if echoFocusMode else None)
     if echo_mode:
@@ -221,6 +227,10 @@ def inside():
         xid = subprocess.check_output(["xdotool", "search", "--onlyvisible", "--name", "^" + window_name + "$"], text=True).splitlines()[0]
         subprocess.run(["xdotool", "windowfocus", xid], check=True)
         assert not any(node.name == "Profiles" for node in nodes), "removed profile controls remain in preferences"
+        if os.environ.get("CTHULHU_PREFS_VOICE_PROFILES_ONLY") == "1":
+            from native_voice_profiles import check_profiles
+            check_profiles(window, initial, send, request, nodes)
+            return
         if os.environ.get("CTHULHU_PREFS_INTERRUPTION_ONLY") == "1":
             from native_x11 import press_physical_key
             tabs = next(node for node in nodes if node.getRole() == pyatspi.ROLE_PAGE_TAB_LIST)
@@ -564,7 +574,7 @@ def inside():
             if application:
                 print("PASS: Wine tab absent from application preferences")
                 return
-            assert tabs.querySelection().selectChild(tabs.childCount - 1), "cannot select Wine tab"
+            assert tabs.querySelection().selectChild(next(i for i in range(tabs.childCount) if tabs.getChildAtIndex(i).name == "Wine")), "cannot select Wine tab"
             wait_for(lambda: named("Wine").getState().contains(pyatspi.STATE_SELECTED), "Wine page missing")
             table = named("Controller-only programs").queryTable()
             assert table.nRows == 1 and table.getAccessibleAt(0, 0).name == "Game.exe", table.nRows
@@ -1356,6 +1366,7 @@ def inside():
         if not application:
             expected_tabs.add("Tentacles")
             expected_tabs.add("Wine")
+            expected_tabs.add("Voice Profiles")
         main_tabs = next(n for n in nodes if n.getRole() == pyatspi.ROLE_PAGE_TAB_LIST)
         tabs = {main_tabs.getChildAtIndex(index).name for index in range(main_tabs.childCount)
                 if main_tabs.getChildAtIndex(index).getRole() == pyatspi.ROLE_PAGE_TAB}

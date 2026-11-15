@@ -5,6 +5,8 @@
 package preferences
 
 func (session *uiSession) setValues(values Values) {
+	session.profiles = values.VoiceProfiles.Clone()
+	session.populate_profiles(0)
 	// The Wine page exists only in global preferences. Application
 	// preferences retain the values their base carries and submit them
 	// unchanged, so they are never a Wine editing surface.
@@ -28,6 +30,7 @@ func (session *uiSession) setValues(values Values) {
 
 func (session *uiSession) getValues() (Values, error) {
 	var values Values
+	values.VoiceProfiles = session.profiles.Clone()
 	var err error
 	if session.wineEditable {
 		if values.Wine, err = getWineValues(); err != nil {
