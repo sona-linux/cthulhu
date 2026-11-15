@@ -20,6 +20,8 @@ void prefs_profiles_init(void) {
     profilePage = gtk_box_new(GTK_ORIENTATION_VERTICAL, 8);
     gtk_container_set_border_width(GTK_CONTAINER(profilePage), 12);
     profileCombo = gtk_combo_box_text_new();
+    // Focus the internal combo button so Tab and Shift+Tab leave it normally.
+    gtk_widget_set_can_focus(profileCombo, FALSE);
     atk_object_set_name(gtk_widget_get_accessible(profileCombo), "Voice Profiles");
     gtk_box_pack_start(GTK_BOX(profilePage), profileCombo, FALSE, FALSE, 0);
     GtkWidget **buttons[] = {&profileAdd, &profileEdit, &profileRemove, &profileUse};
@@ -86,6 +88,7 @@ void prefs_profile_control(const char *id, const char *label, int kind, int row,
         gtk_spin_button_set_numeric(GTK_SPIN_BUTTON(widget), TRUE);
     } else {
         widget = gtk_combo_box_text_new();
+        gtk_widget_set_can_focus(widget, FALSE);
         g_object_set_data_full(G_OBJECT(widget), "profile-label", g_strdup(label), g_free);
         g_signal_connect(widget, "changed", G_CALLBACK(profile_combo_changed), NULL);
     }

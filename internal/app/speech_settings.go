@@ -18,7 +18,12 @@ import (
 	"git.stormux.org/storm/cthulhu/internal/tentaclewire"
 	"git.stormux.org/storm/screenreader-common/quicksettings"
 	sd "git.stormux.org/storm/screenreader-common/speechdispatcher"
+	"git.stormux.org/storm/screenreader-common/voiceprofiles"
 )
+
+// quickSavedVoice is the voice-profile choice for the saved speech settings.
+// Profile names are visible text, so this identifier cannot collide.
+const quickSavedVoice = "\x00saved"
 
 // Use the settings worker's bounded mailbox, keeping discovery, disk writes,
 // and speech connection replacement off the input and focus paths.
@@ -156,11 +161,9 @@ func (host *quickSettingsHost) hardware() bool {
 }
 
 func (host *quickSettingsHost) categories() []quicksettings.Category {
-	voice := []quicksettings.Entry{
-		{ID: "speech.rate", Label: "Rate", Kind: quicksettings.Range, Min: -100, Max: 100, Step: quickVoiceStep},
-		{ID: "speech.pitch", Label: "Pitch", Kind: quicksettings.Range, Min: -100, Max: 100, Step: quickVoiceStep},
-		{ID: "speech.volume", Label: "Volume", Kind: quicksettings.Range, Min: -100, Max: 100, Step: quickVoiceStep},
-	}
+	// Match the preferences order: synthesizer and voice, then rate, pitch
+	// and volume, then saved profiles.
+	var voice []quicksettings.Entry
 	if host.hardware() {
 		voice = append(voice, quicksettings.Entry{ID: "speech.module", Label: "Hardware synthesizer", Kind: quicksettings.Choice})
 	} else {
@@ -169,6 +172,10 @@ func (host *quickSettingsHost) categories() []quicksettings.Category {
 			quicksettings.Entry{ID: "speech.language", Label: "Speech-dispatcher language", Kind: quicksettings.Choice, EmptyIsDefault: true},
 			quicksettings.Entry{ID: "speech.voice", Label: "Speech-dispatcher voice", Kind: quicksettings.Choice, EmptyIsDefault: true})
 	}
+	voice = append(voice,
+		quicksettings.Entry{ID: "speech.rate", Label: "Rate", Kind: quicksettings.Range, Min: -100, Max: 100, Step: quickVoiceStep},
+		quicksettings.Entry{ID: "speech.pitch", Label: "Pitch", Kind: quicksettings.Range, Min: -100, Max: 100, Step: quickVoiceStep},
+		quicksettings.Entry{ID: "speech.volume", Label: "Volume", Kind: quicksettings.Range, Min: -100, Max: 100, Step: quickVoiceStep})
 	if len(host.settings.VoiceProfiles.Profiles) > 0 {
 		voice = append(voice, quicksettings.Entry{ID: "speech.profile", Label: "Voice profile", Kind: quicksettings.Choice})
 	}
@@ -222,7 +229,7 @@ func (host *quickSettingsHost) Value(entry quicksettings.Entry) quicksettings.Va
 	}
 	switch entry.ID {
 	case "speech.profile":
-		return quicksettings.Value{Choice: settings.VoiceProfiles.Matching(config.Primary_voice(settings))}
+		return quicksettings.Value{Choice: host.voice_profile_choice(settings)}
 	case "speech.rate":
 		return number(settings.DefaultVoice.Rate, 0)
 	case "speech.pitch":
@@ -273,8 +280,11 @@ func (host *quickSettingsHost) Options(entry quicksettings.Entry) []quicksetting
 	switch entry.ID {
 	case "speech.profile":
 		options := []quicksettings.Option{}
-		if host.settings.VoiceProfiles.Matching(config.Primary_voice(host.settings)) == "" {
+		if host.voice_profile_choice(host.settings) == "" {
 			options = append(options, quicksettings.Option{ID: "", Label: "Custom"})
+		}
+		if host.worker != nil && host.worker.savedVoice != nil {
+			options = append(options, quicksettings.Option{ID: quickSavedVoice, Label: "Default"})
 		}
 		for _, p := range host.settings.VoiceProfiles.Profiles {
 			options = append(options, quicksettings.Option{ID: p.Name, Label: p.Name, Literal: true})
@@ -413,6 +423,9 @@ func (worker *preferencesWorker) apply_quick_setting(ctx context.Context, host *
 	var speechChanged bool
 	if result.Entry.ID == "speech.profile" {
 		p, ok := next.VoiceProfiles.Find(result.Value.Choice)
+		if result.Value.Choice == quickSavedVoice && worker.savedVoice != nil {
+			p, ok = *worker.savedVoice, true
+		}
 		if !ok {
 			worker.announceSpeechSetting("Choose a saved voice profile")
 			return false
@@ -529,4 +542,24 @@ func quickSpeechVoices(module string, voices []speech.Voice) []speech.Voice {
 		return voices
 	}
 	return speech.LocaleVoices(voices)
+}
+
+// voice_profile_choice names the matching profile, then the saved voice, and
+// otherwise reports a custom session voice.
+func (host *quickSettingsHost) voice_profile_choice(settings config.Settings) string {
+	primary := config.Primary_voice(settings)
+	if name := settings.VoiceProfiles.Matching(primary); name != "" {
+		return name
+	}
+	if host.worker != nil && host.worker.savedVoice != nil && voiceprofiles.Same_voice(*host.worker.savedVoice, primary) {
+		return quickSavedVoice
+	}
+	return ""
+}
+
+// remember_saved_voice records the voice that quick settings "Default"
+// restores: the one in the settings at startup or the last explicit Apply.
+func (worker *preferencesWorker) remember_saved_voice(settings config.Settings) {
+	saved := config.Primary_voice(worker.effective_settings(settings))
+	worker.savedVoice = &saved
 }

@@ -28,9 +28,12 @@ func TestQuickVoiceProfilesFailurePersistenceAndApplicationInheritance(t *testin
 		t.Fatal("failed profile changed current voice")
 	}
 	failure = nil
-	for _, name := range []string{"Reading", "Presentation", "Reading"} {
+	saved := config.Primary_voice(settings)
+	// After the last profile, Default restores the saved voice.
+	for _, name := range []string{"Reading", "Presentation", "", "Reading"} {
 		worker.handleSpeechCommand(t.Context(), input.IncreaseSpeechSetting)
-		if got := worker.settings.VoiceProfiles.Matching(config.Primary_voice(worker.settings)); got != name {
+		primary := config.Primary_voice(worker.settings)
+		if got := worker.settings.VoiceProfiles.Matching(primary); got != name || name == "" && !voiceprofiles.Same_voice(primary, saved) {
 			t.Fatal(got, name, worker.settings.DefaultVoice)
 		}
 	}
@@ -46,5 +49,25 @@ func TestQuickVoiceProfilesFailurePersistenceAndApplicationInheritance(t *testin
 	}
 	if !reflect.DeepEqual(application.EchoVoice, settings.EchoVoice) || !reflect.DeepEqual(application.SystemVoice, settings.SystemVoice) {
 		t.Fatal("profile changed auxiliary voices")
+	}
+}
+
+func TestQuickVoiceProfileDefaultRestoresSavedVoiceFromCustom(t *testing.T) {
+	settings := config.DefaultSettings()
+	settings.Path = filepath.Join(t.TempDir(), "settings.toml")
+	settings.VoiceProfiles.Profiles = []voiceprofiles.Profile{{Name: "Reading", Driver: "speech-dispatcher", Rate: 30, Volume: 80}}
+	saved := config.Primary_voice(settings)
+	worker := newPreferencesWorker(slog.New(slog.DiscardHandler), settings, settingsUpdateFunc(func(context.Context, speech.Settings) error { return nil }))
+	var messages []string
+	worker.announce = func(text string) { messages = append(messages, text) }
+	selectQuickSetting(t, worker, "speech.rate")
+	worker.handleSpeechCommand(t.Context(), input.IncreaseSpeechSetting)
+	selectQuickSetting(t, worker, "speech.profile")
+	if got := messages[len(messages)-1]; got != "Voice profile Custom" {
+		t.Fatal("session voice not reported as Custom", got)
+	}
+	worker.handleSpeechCommand(t.Context(), input.IncreaseSpeechSetting)
+	if got := messages[len(messages)-1]; got != "Default" || !voiceprofiles.Same_voice(config.Primary_voice(worker.settings), saved) {
+		t.Fatal("Default did not restore the saved voice", messages, worker.settings.DefaultVoice)
 	}
 }

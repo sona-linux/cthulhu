@@ -48,6 +48,7 @@ func TestApplicationPreferencesSwitchAndPersistIndependently(t *testing.T) {
 	if worker.settings.TimeFormat != "24-hour" || worker.live.Load().TimeFormat != "24-hour" {
 		t.Fatal("application settings were not restored on return")
 	}
+	selectQuickSetting(t, worker, "speech.rate")
 	worker.handleSpeechCommand(ctx, input.IncreaseSpeechSetting)
 	worker.handleSpeechCommand(ctx, input.SaveSpeechSettings)
 	if !worker.beginEdit(ctx, "") {

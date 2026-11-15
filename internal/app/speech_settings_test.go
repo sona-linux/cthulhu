@@ -56,6 +56,7 @@ func TestSpeechShortcutsApplySaveAndFailure(t *testing.T) {
 	message := ""
 	worker.announce = func(text string) { message = text }
 	command := func(c input.Command) { t.Helper(); worker.handleSpeechCommand(context.Background(), c) }
+	selectQuickSetting(t, worker, "speech.rate")
 	command(input.IncreaseSpeechSetting)
 	if message != "60" || applied.Rate == nil || *applied.Rate != 60 || *worker.live.Load().DefaultVoice.Rate != 60 || rate != 50 {
 		t.Fatalf("rate: message %q, applied %+v, original %g", message, applied, rate)
@@ -91,7 +92,7 @@ func TestSpeechShortcutsApplySaveAndFailure(t *testing.T) {
 	}
 	command(input.SelectNextSpeechSetting)
 	if message != "Rate 60" {
-		t.Fatal("selector did not wrap to the first setting", message)
+		t.Fatal("selector did not move from voice to rate", message)
 	}
 	command(input.SaveSpeechSettings)
 	if message != "Speech settings saved" {
@@ -151,7 +152,7 @@ func TestQuickSettingsCategoriesReadingAndKeyboard(t *testing.T) {
 		{input.SelectNextSpeechSetting, "Character echo unchecked"},
 		{input.SelectNextSpeechSetting, "Word echo unchecked"},
 		{input.IncreaseSpeechSetting, "checked"},
-		{input.SelectNextSpeechCategory, "Speech. Rate 0"},
+		{input.SelectNextSpeechCategory, "Speech. Speech-dispatcher module default"},
 		{input.SelectPreviousSpeechCategory, "Keyboard. Word echo checked"},
 	}
 	for _, step := range steps {
@@ -319,6 +320,7 @@ func TestQuickSpeechFailureAndPreferencesReplacement(t *testing.T) {
 	worker.appSettings["Example Editor"] = application
 	ctx := t.Context()
 	worker.switchApplication(ctx, "Presentation")
+	selectQuickSetting(t, worker, "speech.rate")
 	worker.handleSpeechCommand(ctx, input.IncreaseSpeechSetting)
 	worker.handleSpeechCommand(ctx, input.SelectNextSpeechSetting)
 	worker.handleSpeechCommand(ctx, input.IncreaseSpeechSetting)
@@ -373,6 +375,7 @@ func TestSpeechShortcutReadsAndSavesRoundedNumbers(t *testing.T) {
 	worker := newPreferencesWorker(slog.New(slog.DiscardHandler), settings, nil)
 	message := ""
 	worker.announce = func(text string) { message = text }
+	selectQuickSetting(t, worker, "speech.rate")
 	for _, step := range []struct {
 		command input.Command
 		want    string
@@ -450,7 +453,7 @@ func TestHardwareQuickSettingsOfferSynthesizersWithoutVoices(t *testing.T) {
 	}
 	var messages []string
 	worker.announce = func(text string) { messages = append(messages, text) }
-	for _, want := range []string{"Pitch 0", "Volume 100", "Hardware synthesizer doubletalk", "Rate 0"} {
+	for _, want := range []string{"Rate 0", "Pitch 0", "Volume 100", "Hardware synthesizer doubletalk"} {
 		worker.handleSpeechCommand(t.Context(), input.SelectNextSpeechSetting)
 		if got := messages[len(messages)-1]; got != want {
 			t.Fatalf("got %q, want %q", got, want)

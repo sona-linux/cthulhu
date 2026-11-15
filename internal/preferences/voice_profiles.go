@@ -112,6 +112,26 @@ func set_profile_control(c ui.Control) {
 	C.prefs_profile_set(id, C.int(c.Kind), text, C.double(c.Number), C.int(c.Selected), boolean(c.Hidden))
 }
 
+// set_profile_state updates a combo's selection and visibility in place.
+func set_profile_state(c ui.Control) {
+	id, text := C.CString(c.ID), C.CString(c.Text)
+	defer C.free(unsafe.Pointer(id))
+	defer C.free(unsafe.Pointer(text))
+	C.prefs_profile_set(id, C.int(c.Kind), text, C.double(c.Number), C.int(c.Selected), boolean(c.Hidden))
+}
+
+func same_choices(a, b []ui.Choice) bool {
+	if len(a) != len(b) {
+		return false
+	}
+	for index := range a {
+		if a[index].ID != b[index].ID || a[index].Label != b[index].Label {
+			return false
+		}
+	}
+	return true
+}
+
 func (session *uiSession) profile_tick() bool {
 	if session.profileEditor == nil {
 		return false
@@ -135,7 +155,13 @@ func (session *uiSession) profile_tick() bool {
 		if c.Kind == ui.Entry {
 			c.Text = values[voiceprofiles.PageID+"."+c.ID].Text
 		}
-		set_profile_control(c)
+		// Rebuilding the combo the user is changing moves GTK focus out of
+		// it. Like the main speech page, refill only lists that changed.
+		if old := values[voiceprofiles.PageID+"."+c.ID]; c.Kind != ui.ComboBox || !same_choices(old.Choices, c.Choices) {
+			set_profile_control(c)
+		} else if old.Selected != c.Selected || old.Hidden != c.Hidden {
+			set_profile_state(c)
+		}
 		values[voiceprofiles.PageID+"."+c.ID] = c
 		for index, old := range session.profileControls {
 			if old.ID == c.ID {

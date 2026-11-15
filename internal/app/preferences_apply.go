@@ -84,6 +84,7 @@ func (worker *preferencesWorker) applyNext(ctx context.Context, next config.Sett
 	// An explicit preferences Apply replaces the session's quick speech choices.
 	if worker.editingActive {
 		worker.quickSpeech = quickSpeechSettings{}
+		worker.remember_saved_voice(next)
 	}
 	if worker.editingActive {
 		worker.editing = next

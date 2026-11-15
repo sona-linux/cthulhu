@@ -17,6 +17,7 @@ import (
 	"git.stormux.org/storm/cthulhu/internal/tentacle"
 	"git.stormux.org/storm/cthulhu/internal/tentaclewire"
 	"git.stormux.org/storm/screenreader-common/quicksettings"
+	"git.stormux.org/storm/screenreader-common/voiceprofiles"
 )
 
 type speechSettingsUpdater interface {
@@ -48,6 +49,7 @@ type preferencesWorker struct {
 	globalSettings      config.Settings
 	appSettings         map[string]config.Settings
 	quickSpeech         quickSpeechSettings
+	savedVoice          *voiceprofiles.Profile // Quick settings "Default"; nil when unknown.
 	laptopLayout        bool
 	activeApp           string
 	editApp             string
@@ -96,7 +98,8 @@ func (worker *preferencesWorker) setGlobalSettings(settings config.Settings) {
 }
 
 func newPreferencesWorker(logger *slog.Logger, settings config.Settings, updater any) *preferencesWorker {
-	return &preferencesWorker{logger: logger, settings: settings, globalSettings: settings, appSettings: make(map[string]config.Settings), updater: updater,
+	saved := config.Primary_voice(settings)
+	return &preferencesWorker{savedVoice: &saved, logger: logger, settings: settings, globalSettings: settings, appSettings: make(map[string]config.Settings), updater: updater,
 		extensionRequests: make(chan readerSettingsCall, 16), extensions: make(map[string]*readerExtension), speechCommands: make(chan input.Command, 16), remoteChanges: make(chan remoteSettingsChange, 16), discover: speech.Discover, readSpeechDefaults: speech.ReadDefaults, open: make(chan string, 1), applicationChanges: make(chan string, 1), done: make(chan struct{})}
 }
 
