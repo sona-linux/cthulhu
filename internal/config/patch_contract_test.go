@@ -57,7 +57,8 @@ speak-blank-lines = false
 			if settings.EnableSpeech || settings.EnableBraille || settings.SoundVolume != 0 ||
 				settings.PlaySoundForRole || settings.Reading.SpeakBlankLines ||
 				len(settings.CthulhuModifierKeys) != 0 || settings.EchoSpeechServer != "" ||
-				settings.DefaultVoice.Rate == nil || *settings.DefaultVoice.Rate != 0 {
+				// Both inputs use the legacy scale, where rate 0 is the slowest.
+				settings.DefaultVoice.Rate == nil || *settings.DefaultVoice.Rate != -98 {
 				t.Fatalf("explicit false/zero/empty values were lost: %+v", settings)
 			}
 			if !settings.EnableSound || !settings.PlaySoundForState || !settings.EnableKeyEcho ||

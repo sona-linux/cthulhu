@@ -253,9 +253,9 @@ func TestReaderExtensionQuickNavigationRollbackDefaultAndBaseEdits(t *testing.T)
 	worker, _, recorder := reader_extension_fixture(t, "normal")
 	var messages []string
 	worker.announce = func(message string) { messages = append(messages, message) }
-	worker.speechSetting = 4
-	worker.handleSpeechCommand(t.Context(), input.SelectNextSpeechSetting)
-	if messages[len(messages)-1] != "Probe mode Default" {
+	probe := "tentacle." + worker.quick_settings()[0].key
+	selectQuickSetting(t, worker, probe)
+	if messages[len(messages)-1] != "Tentacles. Probe mode Default" {
 		t.Fatal(messages)
 	}
 	worker.handleSpeechCommand(t.Context(), input.IncreaseSpeechSetting)
@@ -267,10 +267,9 @@ func TestReaderExtensionQuickNavigationRollbackDefaultAndBaseEdits(t *testing.T)
 		t.Fatal("failed switch committed")
 	}
 	// Built-in changes edit the active temporary override, not the normal voice.
-	worker.quickSettingKey = ""
-	worker.speechSetting = 0
+	selectQuickSetting(t, worker, "speech.rate")
 	worker.handleSpeechCommand(t.Context(), input.IncreaseSpeechSetting)
-	if *worker.live.Load().DefaultVoice.Rate != 81 || *worker.settings.DefaultVoice.Rate != 50 {
+	if *worker.live.Load().DefaultVoice.Rate != 90 || *worker.settings.DefaultVoice.Rate != 50 {
 		t.Fatal("built-in adjustment changed base")
 	}
 	// A core preference edit still targets and saves the ordinary settings.
@@ -278,10 +277,10 @@ func TestReaderExtensionQuickNavigationRollbackDefaultAndBaseEdits(t *testing.T)
 	pitch := 6.0
 	next.DefaultVoice.AveragePitch = &pitch
 	response := worker.applyNext(t.Context(), next, false, false)
-	if !response.Accepted || *worker.live.Load().DefaultVoice.Rate != 81 {
+	if !response.Accepted || *worker.live.Load().DefaultVoice.Rate != 90 {
 		t.Fatal(response.Message)
 	}
-	worker.quickSettingKey = worker.quick_settings()[0].key
+	selectQuickSetting(t, worker, probe)
 	worker.handleSpeechCommand(t.Context(), input.DecreaseSpeechSetting)
 	if worker.speechOverride != nil || *worker.live.Load().DefaultVoice.Rate != 50 || *worker.live.Load().DefaultVoice.AveragePitch != 6 {
 		t.Fatal("default did not restore edited base")
@@ -316,7 +315,7 @@ func TestReaderExtensionRejectionCrashAndFailedApplyLeaveDraftUncommitted(t *tes
 }
 func TestReaderExtensionRevocationRestoresAndRemovesContributions(t *testing.T) {
 	worker, session, _ := reader_extension_fixture(t, "normal")
-	worker.quickSettingKey = worker.quick_settings()[0].key
+	selectQuickSetting(t, worker, "tentacle."+worker.quick_settings()[0].key)
 	value := tentaclewire.SpeechFromSettings(worker.settings)
 	rate := 82.0
 	value.DefaultVoice.Rate = &rate
@@ -334,7 +333,7 @@ func TestReaderExtensionRevocationRestoresAndRemovesContributions(t *testing.T) 
 	message := ""
 	worker.announce = func(text string) { message = text }
 	worker.handleSpeechCommand(t.Context(), input.IncreaseSpeechSetting)
-	if message != "The selected speech setting is no longer available" || worker.settings.DefaultVoice.Family != nil {
+	if message != "The selected setting is no longer available" || worker.settings.DefaultVoice.Family != nil {
 		t.Fatal("a removed quick setting silently adjusted a different setting", message)
 	}
 }

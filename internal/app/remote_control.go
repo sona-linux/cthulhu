@@ -68,19 +68,20 @@ func remoteValue(settings config.Settings, module, property string) (dbus.Varian
 				return dbus.MakeVariant(settings.DefaultVoice.Family.Name), true
 			}
 			return dbus.MakeVariant(""), true
+		// The Orca-compatible API keeps its 0..100 rate and 0..10 pitch/volume.
 		case "Rate":
 			if settings.DefaultVoice.Rate != nil {
-				return dbus.MakeVariant(int32(*settings.DefaultVoice.Rate)), true
+				return dbus.MakeVariant(int32(math.Round(config.LegacyFromSpeech(config.VoiceRate, *settings.DefaultVoice.Rate)))), true
 			}
 			return dbus.MakeVariant(int32(50)), true
 		case "Pitch":
 			if settings.DefaultVoice.AveragePitch != nil {
-				return dbus.MakeVariant(*settings.DefaultVoice.AveragePitch), true
+				return dbus.MakeVariant(config.LegacyFromSpeech(config.VoicePitch, *settings.DefaultVoice.AveragePitch)), true
 			}
 			return dbus.MakeVariant(float64(5)), true
 		case "Volume":
 			if settings.DefaultVoice.Gain != nil {
-				return dbus.MakeVariant(*settings.DefaultVoice.Gain), true
+				return dbus.MakeVariant(config.LegacyFromSpeech(config.VoiceGain, *settings.DefaultVoice.Gain)), true
 			}
 			return dbus.MakeVariant(float64(10)), true
 		case "SpeechIsEnabled":
@@ -171,32 +172,29 @@ func (worker *preferencesWorker) applyRemoteChange(ctx context.Context, change r
 	return worker.applyNext(applyCtx, next, false, false).Accepted
 }
 
+// Remote steps match the quick settings menu on the stored -100..100 scale.
 func adjustRemoteSpeech(settings *config.Settings, command string) bool {
 	var field **float64
-	var defaultValue, step, upper float64
-	delta := float64(1)
+	defaultValue := 0.0
 	switch command {
 	case "DecreaseRate", "IncreaseRate":
 		field = &settings.DefaultVoice.Rate
-		defaultValue, step, upper = 50, 1, 99
 	case "DecreasePitch", "IncreasePitch":
 		field = &settings.DefaultVoice.AveragePitch
-		defaultValue, step, upper = 5, 0.1, 9
 	case "DecreaseVolume", "IncreaseVolume":
-		field = &settings.DefaultVoice.Gain
-		defaultValue, step, upper = 9, 0.1, 9
+		field, defaultValue = &settings.DefaultVoice.Gain, 100
 	default:
 		return false
 	}
+	delta := float64(quickVoiceStep)
 	if strings.HasPrefix(command, "Decrease") {
-		delta = -1
+		delta = -delta
 	}
 	value := defaultValue
 	if *field != nil {
 		value = **field
 	}
-	value = math.Round((value+delta*step)*10) / 10
-	value = math.Max(0, math.Min(upper, value))
+	value = math.Max(-100, math.Min(100, math.Round(value+delta)))
 	*field = &value
 	return true
 }
@@ -209,16 +207,20 @@ func setRemoteValue(settings *config.Settings, module, property string, value db
 			var number float64
 			if property == "Rate" {
 				v, ok := value.Value().(int32)
-				if !ok || v < 0 || v > 99 {
+				if !ok || v < 0 || v > 100 {
 					return false
 				}
-				number = float64(v)
+				number = config.SpeechFromLegacy(config.VoiceRate, float64(v))
 			} else {
 				v, ok := value.Value().(float64)
-				if !ok {
+				if !ok || !(v >= 0 && v <= 10) {
 					return false
 				}
-				number = v
+				field := config.VoicePitch
+				if property == "Volume" {
+					field = config.VoiceGain
+				}
+				number = config.SpeechFromLegacy(field, v)
 			}
 			switch property {
 			case "Rate":

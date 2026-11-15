@@ -86,7 +86,7 @@ func (worker *preferencesWorker) preview_echo_voice(ctx context.Context, request
 		}
 	}
 	if value != nil {
-		text = fmt.Sprintf("%.1f", *value)
+		text = fmt.Sprintf("%.0f", *value)
 	}
 	if !request.Values.UseCustomEchoVoice || text == "" {
 		response.Message = "Choose a custom echo voice and a valid echo control value."

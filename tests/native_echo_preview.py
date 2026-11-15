@@ -349,10 +349,10 @@ lang = "en"
         check_output(("Tab",), [("Key echo person", "main", ""), ("Default", "echo-b", "")])
         check_output(("Down",), [("Echo B (en)", "echo-b", "Echo B")])
         for control in ("rate", "pitch", "volume"):
-            value = "50.0" if control == "rate" else "5.0"
+            value = {"rate": "2", "pitch": "10", "volume": "40"}[control]
             check_output(("Tab",), [("Key echo " + control, "main", ""), (value, "echo-b", "Echo B")])
         for control in ("pitch", "rate", "person", "synthesizer"):
-            value = {"pitch": "5.0", "rate": "50.0", "person": "Echo B (en)", "synthesizer": "echo-b"}[control]
+            value = {"pitch": "10", "rate": "2", "person": "Echo B (en)", "synthesizer": "echo-b"}[control]
             label = "Key echo speech synthesizer" if control == "synthesizer" else "Key echo " + control
             check_output(("shift+Tab",), [(label, "main", ""), (value, "echo-b", "Echo B")])
         print(f"PASS: real reader + GTK + SSIP focus/selection previews, voice completion, no duplicate menu-item speech; evidence: {directory}")

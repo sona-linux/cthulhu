@@ -18,6 +18,8 @@
 package app
 
 import (
+	"math"
+
 	"git.stormux.org/storm/cthulhu/internal/config"
 	"git.stormux.org/storm/cthulhu/internal/input"
 	"git.stormux.org/storm/cthulhu/internal/presentation"
@@ -31,17 +33,15 @@ func speechSettingsFromConfig(settings config.Settings) speech.Settings {
 		Punctuation:    map[int]string{0: "all", 1: "most", 2: "some", 3: "none"}[settings.VerbalizePunctuationStyle],
 		Capitalization: "none",
 	}
-	if settings.DefaultVoice.Rate != nil {
-		value := int(2*(*settings.DefaultVoice.Rate) - 98)
-		speechSettings.Rate = &value
-	}
-	if settings.DefaultVoice.AveragePitch != nil {
-		value := int(20*(*settings.DefaultVoice.AveragePitch) - 90)
-		speechSettings.Pitch = &value
-	}
-	if settings.DefaultVoice.Gain != nil {
-		value := int(15*(*settings.DefaultVoice.Gain) - 35)
-		speechSettings.Volume = &value
+	// Voices are stored on Speech Dispatcher's own -100..100 scale.
+	for _, field := range []struct {
+		value  *float64
+		target **int
+	}{{settings.DefaultVoice.Rate, &speechSettings.Rate}, {settings.DefaultVoice.AveragePitch, &speechSettings.Pitch}, {settings.DefaultVoice.Gain, &speechSettings.Volume}} {
+		if field.value != nil {
+			value := int(math.Round(*field.value))
+			*field.target = &value
+		}
 	}
 	if family := settings.DefaultVoice.Family; family != nil {
 		speechSettings.Language = family.Lang

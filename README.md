@@ -124,16 +124,26 @@ Native X11 grab-window regression:
 
 ## Speech preferences
 
-Use Cthulhu+Left/Right to select a quick speech setting and Cthulhu+Up/Down
-to adjust it. These changes follow you across windows, including application
-profiles, for the current session. Cthulhu+Control+Shift+S saves the choices to
+Quick settings work as in Fenrir and share their behavior through
+`screenreader-common/quicksettings`. Cthulhu+Left/Right selects a setting and
+Cthulhu+Up/Down changes it; Cthulhu+Control+Left/Right moves between the
+Speech, Reading, Keyboard and Tentacles categories. Settings and categories wrap
+at both ends; rate, pitch and volume move in steps of 10 and stop at -100 and
+100. Reading and Keyboard settings toggle between checked and unchecked, and
+Punctuation level and Indentation cycle through their choices. Object
+navigation between siblings is Cthulhu+Alt+Left/Right. These changes follow
+you across windows, including application profiles, for the current session. Cthulhu+Control+Shift+S saves the choices to
 the global profile. Switching windows does not save or discard them. Applying
 preferences replaces the temporary quick speech choices; restarting discards
 unsaved changes. Saved application overrides still apply on the next startup.
 
 Speech preferences let you adjust rate, pitch and volume directly, without
-first disabling a default checkbox. Unconfigured values display Speech
-Dispatcher's defaults when available, or rate 50, pitch 5 and volume 5.
+first disabling a default checkbox. Rate, pitch and volume use Speech
+Dispatcher's own -100 through 100 scale, like Fenrir. Settings saved as schema
+2 or imported from Orca and Python Cthulhu are converted when loaded, keeping
+the same voice; the D-Bus remote API still reports and accepts Orca's 0-100
+rate and 0-10 pitch and volume. Unconfigured values display Speech
+Dispatcher's defaults when available, or rate 0, pitch 0 and volume 100.
 Adjusting a slider creates an explicit setting; untouched values retain their
 inheritance, including automatic Uppercase pitch. Apply saves the changes;
 Cancel restores the last applied voice. See

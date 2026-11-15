@@ -45,7 +45,7 @@ func test_hardware_switch(t *testing.T, speaker *configuredSpeaker, software con
 	hardware.SpeechOutputModule = "litetalk"
 	hardware.HardwareSpeechDevice = fmt.Sprintf("/dev/pts/%d", number)
 	hardware.HardwareSpeechBaudRate = 9600
-	rate, pitch, volume := 99.0, 9.0, 9.0
+	rate, pitch, volume := 100.0, 100.0, 100.0
 	hardware.DefaultVoice = config.Voice{Rate: &rate, AveragePitch: &pitch, Gain: &volume}
 	if err := speaker.UpdateConfiguration(ctx, hardware); err != nil {
 		t.Fatal(err)
@@ -67,7 +67,7 @@ func test_hardware_switch(t *testing.T, speaker *configuredSpeaker, software con
 
 	worker := newPreferencesWorker(slog.New(slog.DiscardHandler), hardware, speaker)
 	values := preferences.FromSettings(hardware)
-	rateLow := 0.0
+	rateLow := -100.0
 	values.Rate = &rateLow
 	if response := worker.apply(ctx, preferences.Request{Values: values}); !response.Accepted {
 		t.Fatal(response.Message)

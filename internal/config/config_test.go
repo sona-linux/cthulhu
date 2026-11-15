@@ -59,7 +59,7 @@ func TestLegacySayAllStyleMapsToRuntimeChoice(t *testing.T) {
 func TestLoadRejectsInvalidVersionedSettingsWithoutWriting(t *testing.T) {
 	for name, contents := range map[string]string{
 		"old":           "schema-version = 1\n[general]\n",
-		"future":        "schema-version = 3\nactive-profile = 'default'\n[profiles.default]\n",
+		"future":        "schema-version = 4\nactive-profile = 'default'\n[profiles.default]\n",
 		"zero":          "schema-version = 0\n[general]\n",
 		"negative":      "schema-version = -1\n[general]\n",
 		"wrong type":    "schema-version = '1'\n[general]\n",
@@ -153,11 +153,12 @@ dialect = "US"
 	if settings.SpeechServerFactory != "cthulhu.speechdispatcherfactory" {
 		t.Fatalf("speech server factory = %q", settings.SpeechServerFactory)
 	}
-	if settings.DefaultVoice.Rate == nil || *settings.DefaultVoice.Rate != 75 {
-		t.Fatalf("voice rate = %v, want 75", settings.DefaultVoice.Rate)
+	// Legacy 0..100 rate 75 and 0..10 gain 8 migrate to Speech Dispatcher's scale.
+	if settings.DefaultVoice.Rate == nil || *settings.DefaultVoice.Rate != 52 {
+		t.Fatalf("voice rate = %v, want 52", settings.DefaultVoice.Rate)
 	}
-	if settings.DefaultVoice.Gain == nil || *settings.DefaultVoice.Gain != 8 {
-		t.Fatalf("voice gain = %v, want inherited value 8", settings.DefaultVoice.Gain)
+	if settings.DefaultVoice.Gain == nil || *settings.DefaultVoice.Gain != 85 {
+		t.Fatalf("voice gain = %v, want inherited value 85", settings.DefaultVoice.Gain)
 	}
 	if settings.DefaultVoice.Family == nil || settings.DefaultVoice.Family.Name != "Generic Voice" {
 		t.Fatalf("voice family = %#v", settings.DefaultVoice.Family)
@@ -277,7 +278,7 @@ roleSoundPresentation = "sound_only"
 func TestLoadRejectsNonFiniteVoiceValues(t *testing.T) {
 	for _, value := range []string{"nan", "+inf", "-inf"} {
 		path := writeConfig(t, "[general.voices.default]\nrate = "+value+"\n")
-		if _, err := Load(path); err == nil || !strings.Contains(err.Error(), "default voice rate") {
+		if _, err := Load(path); err == nil || !strings.Contains(err.Error(), "voice rate") {
 			t.Fatalf("Load rate %s error = %v", value, err)
 		}
 	}

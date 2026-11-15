@@ -58,7 +58,7 @@ func TestStoreSaveAndLoadRoundTrip(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(string(contents), "schema-version = 2") ||
+	if !strings.Contains(string(contents), "schema-version = 3") ||
 		!strings.Contains(string(contents), "[profiles.default.speech]") ||
 		!strings.Contains(string(contents), "history-limit = 1000") {
 		t.Fatalf("settings do not contain schema version:\n%s", contents)
@@ -119,7 +119,7 @@ func TestStoreMissingFileUsesDefaults(t *testing.T) {
 func TestStoreRejectsSchemaVersionsAndUnknownFields(t *testing.T) {
 	for name, contents := range map[string]string{
 		"missing": `[general]`,
-		"future":  "schema-version = 3\nactive-profile = 'default'\n[profiles.default]\n",
+		"future":  "schema-version = 4\nactive-profile = 'default'\n[profiles.default]\n",
 		"unknown": "schema-version = 2\nactive-profile = 'default'\n[profiles.default]\nfuture-setting = true\n",
 	} {
 		t.Run(name, func(t *testing.T) {
@@ -151,15 +151,16 @@ func TestStoreVersionFixtures(t *testing.T) {
 	if err != nil {
 		t.Fatalf("decode current fixture: %v", err)
 	}
-	if settings.SpeakDescription || settings.VerbalizePunctuationStyle != 2 || settings.DefaultVoice.Rate == nil || *settings.DefaultVoice.Rate != 65 {
+	// Schema 2's legacy rate 65 migrates to 32 on Speech Dispatcher's scale.
+	if settings.SpeakDescription || settings.VerbalizePunctuationStyle != 2 || settings.DefaultVoice.Rate == nil || *settings.DefaultVoice.Rate != 32 {
 		t.Fatalf("current fixture settings = %#v", settings)
 	}
 
-	future, err := os.ReadFile(filepath.Join("testdata", "settings-v3.toml"))
+	future, err := os.ReadFile(filepath.Join("testdata", "settings-v4.toml"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := decodeWritable(future); err == nil || !strings.Contains(err.Error(), "schema version 3") {
+	if _, err := decodeWritable(future); err == nil || !strings.Contains(err.Error(), "schema version 4") {
 		t.Fatalf("future fixture error = %v", err)
 	}
 }

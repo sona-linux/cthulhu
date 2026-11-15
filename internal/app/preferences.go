@@ -16,6 +16,7 @@ import (
 	"git.stormux.org/storm/cthulhu/internal/speech"
 	"git.stormux.org/storm/cthulhu/internal/tentacle"
 	"git.stormux.org/storm/cthulhu/internal/tentaclewire"
+	"git.stormux.org/storm/screenreader-common/quicksettings"
 )
 
 type speechSettingsUpdater interface {
@@ -42,7 +43,7 @@ type preferencesWorker struct {
 	speechOverride      *tentaclewire.SpeechConfiguration
 	speechOverrideOwner string
 	extensionRevision   uint64
-	quickSettingKey     string
+	quickMenu           *quicksettings.Menu
 	settings            config.Settings
 	globalSettings      config.Settings
 	appSettings         map[string]config.Settings
@@ -75,7 +76,6 @@ type preferencesWorker struct {
 	socket              string
 	speechCommands      chan input.Command
 	remoteChanges       chan remoteSettingsChange
-	speechSetting       int
 	announce            func(string)
 	announceApply       func(string)
 	announceEchoPreview func(string, string)

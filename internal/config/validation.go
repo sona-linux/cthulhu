@@ -214,7 +214,7 @@ func validate(settings Settings) error {
 	if strings.ContainsAny(settings.EchoSpeechServer, "\r\n\x00") {
 		return fmt.Errorf("invalid echo speech synthesizer")
 	}
-	if err := validateVoice(settings.EchoVoice, true); err != nil {
+	if err := validateVoice(settings.EchoVoice); err != nil {
 		return fmt.Errorf("echo voice: %w", err)
 	}
 	if err := validateVoice(settings.DefaultVoice); err != nil {
@@ -233,28 +233,13 @@ func validate(settings Settings) error {
 	return nil
 }
 
-func validateVoice(voice Voice, echo ...bool) error {
-	values := []struct {
-		name    string
-		value   *float64
-		maximum float64
-	}{
-		{name: "rate", value: voice.Rate, maximum: 99},
-		{name: "average-pitch", value: voice.AveragePitch, maximum: 9},
-		{name: "gain", value: voice.Gain, maximum: 9},
-	}
-	if len(echo) != 0 && echo[0] {
-		values[0].maximum = 100
-		values[1].maximum = 10
-		values[2].maximum = 10
-	}
-	for _, field := range values {
-		name, value, maximum := field.name, field.value, field.maximum
-		if value == nil {
+func validateVoice(voice Voice) error {
+	for field, value := range voiceFields(&voice) {
+		if *value == nil {
 			continue
 		}
-		if *value < 0 || *value > maximum || math.IsNaN(*value) || math.IsInf(*value, 0) {
-			return fmt.Errorf("validate configuration: default voice %s %.2f is outside 0 through %.0f", name, *value, maximum)
+		if **value < -100 || **value > 100 || math.IsNaN(**value) || math.IsInf(**value, 0) {
+			return fmt.Errorf("validate configuration: voice %s %.2f is outside -100 through 100", []string{"rate", "average-pitch", "gain"}[field], **value)
 		}
 	}
 	if voice.Family == nil {

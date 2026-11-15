@@ -192,13 +192,13 @@ func TestPreferencesApplySaveAndRejectedDraft(t *testing.T) {
 	rate := 75.0
 	values.Rate = &rate
 	response := worker.apply(context.Background(), preferences.Request{Values: values, Save: true})
-	if !response.Accepted || len(updates) != 1 || *updates[0].Rate != 52 {
+	if !response.Accepted || len(updates) != 1 || *updates[0].Rate != 75 {
 		t.Fatalf("apply = %+v; updates = %+v", response, updates)
 	}
 	if _, err := os.Stat(settings.Path); err != nil || response.Close {
 		t.Fatalf("Apply did not save and stay open: %v", err)
 	}
-	badRate := 100.0
+	badRate := 101.0
 	bad := values
 	bad.Rate = &badRate
 	response = worker.apply(context.Background(), preferences.Request{Values: bad, Save: true})
@@ -305,9 +305,9 @@ func TestPreferencesVoicePreviewDoesNotCommitAndCancelRestores(t *testing.T) {
 	values.Volume = &previewVolume
 	response := worker.preview(context.Background(), preferences.Request{Values: values, Preview: true})
 	if !response.Accepted || !response.Preview || len(updates) != 1 ||
-		updates[0].Rate == nil || *updates[0].Rate != 52 ||
-		updates[0].Pitch == nil || *updates[0].Pitch != 60 ||
-		updates[0].Volume == nil || *updates[0].Volume != 85 {
+		updates[0].Rate == nil || *updates[0].Rate != 75 ||
+		updates[0].Pitch == nil || *updates[0].Pitch != 8 ||
+		updates[0].Volume == nil || *updates[0].Volume != 8 {
 		t.Fatalf("preview = %+v; updates = %+v", response, updates)
 	}
 	if worker.settings.DefaultVoice.Rate == nil || *worker.settings.DefaultVoice.Rate != originalRate ||
@@ -317,9 +317,9 @@ func TestPreferencesVoicePreviewDoesNotCommitAndCancelRestores(t *testing.T) {
 	}
 	response = worker.restorePreview(context.Background())
 	if !response.Accepted || !response.Close || len(updates) != 2 ||
-		updates[1].Rate == nil || *updates[1].Rate != -18 ||
-		updates[1].Pitch == nil || *updates[1].Pitch != -10 ||
-		updates[1].Volume == nil || *updates[1].Volume != 55 {
+		updates[1].Rate == nil || *updates[1].Rate != 40 ||
+		updates[1].Pitch == nil || *updates[1].Pitch != 4 ||
+		updates[1].Volume == nil || *updates[1].Volume != 6 {
 		t.Fatalf("restore = %+v; updates = %+v", response, updates)
 	}
 }

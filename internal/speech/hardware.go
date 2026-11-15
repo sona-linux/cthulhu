@@ -47,20 +47,8 @@ func NewHardware(device, synth string, baud int) (*Hardware, error) {
 
 func hardware_bytes(synth, text string, voice HardwareVoice) []byte {
 	profile := hardware.Serial(synth == "dectalk")
-	var values [3]*float64
-	for index, value := range []*float64{voice.Rate, voice.Pitch, voice.Volume} {
-		if value == nil {
-			continue
-		}
-		maximum := 9.0
-		if index == 0 {
-			maximum = 99
-		}
-		normalized := hardware.LegacyValue(*value, maximum)
-		values[index] = &normalized
-	}
 	var data []byte
-	for _, command := range profile.Commands(hardware.Parameters{Rate: values[0], Pitch: values[1], Volume: values[2]}) {
+	for _, command := range profile.Commands(hardware.Parameters{Rate: voice.Rate, Pitch: voice.Pitch, Volume: voice.Volume}) {
 		data = append(data, command...)
 	}
 	return append(data, profile.Text(text)...)

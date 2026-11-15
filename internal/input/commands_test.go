@@ -221,25 +221,30 @@ func TestWhereAmIBindingsAreLayoutSpecific(t *testing.T) {
 }
 
 func TestObjectNavigationBindingsMatchPython(t *testing.T) {
+	// Python used Control for all four; siblings moved to Alt so Control+Left/Right
+	// can switch quick settings categories as in Fenrir.
 	tests := []struct {
-		symbol  uint32
-		command Command
+		symbol    uint32
+		modifiers uint16
+		command   Command
 	}{
-		{upKeySymbol, ObjectParent},
-		{downKeySymbol, ObjectFirstChild},
-		{leftKeySymbol, ObjectPreviousSibling},
-		{rightKeySymbol, ObjectNextSibling},
+		{upKeySymbol, controlModifier, ObjectParent},
+		{downKeySymbol, controlModifier, ObjectFirstChild},
+		{leftKeySymbol, altModifier, ObjectPreviousSibling},
+		{rightKeySymbol, altModifier, ObjectNextSibling},
+		{leftKeySymbol, controlModifier, SelectPreviousSpeechCategory},
+		{rightKeySymbol, controlModifier, SelectNextSpeechCategory},
 	}
 	for _, test := range tests {
 		router := NewCommandRouter([]uint32{0xff63}, DefaultCommandBindings(DesktopKeyboardLayout))
 		router.Handle(0xff63, 118, 0, true)
-		if consumed, command := router.Handle(test.symbol, 111, controlModifier, true); !consumed || command != test.command {
+		if consumed, command := router.Handle(test.symbol, 111, test.modifiers, true); !consumed || command != test.command {
 			t.Fatalf("symbol %#x press = %v %q", test.symbol, consumed, command)
 		}
-		if consumed, command := router.Handle(test.symbol, 111, controlModifier, false); !consumed || command != "" {
+		if consumed, command := router.Handle(test.symbol, 111, test.modifiers, false); !consumed || command != "" {
 			t.Fatalf("symbol %#x release = %v %q", test.symbol, consumed, command)
 		}
-		if consumed, command := router.Handle(0xff63, 118, controlModifier, false); !consumed || command != "" {
+		if consumed, command := router.Handle(0xff63, 118, test.modifiers, false); !consumed || command != "" {
 			t.Fatalf("symbol %#x modifier release = %v %q, want %q", test.symbol, consumed, command, Command(""))
 		}
 	}

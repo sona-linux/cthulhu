@@ -160,7 +160,7 @@ func test_echo_speaker(t *testing.T, wrapped bool) {
 		}
 	}
 	check(false, "", "")
-	check(true, "echo-module", "62")
+	check(true, "echo-module", "80")
 	if wrapped {
 		// Exercise the new request path through the actual configured backend
 		// and private SSIP connections, including a failure in the echo client
@@ -178,19 +178,19 @@ func test_echo_speaker(t *testing.T, wrapped bool) {
 		if _, err := readerWorker.apply_reader_request(ctx, session, tentaclewire.ReaderRequest{Speech: &configuration}, false); err != nil {
 			t.Fatal(err)
 		}
-		check(false, "tentacle-module", "32")
-		check(true, "echo-module", "62")
+		check(false, "tentacle-module", "65")
+		check(true, "echo-module", "80")
 		configuration.Module, configuration.EchoServer = "candidate-module", "rejected"
 		if _, err := readerWorker.apply_reader_request(ctx, session, tentaclewire.ReaderRequest{Speech: &configuration}, false); err == nil {
 			t.Fatal("failed echo client accepted through reader API")
 		}
-		check(false, "tentacle-module", "32")
-		check(true, "echo-module", "62")
+		check(false, "tentacle-module", "65")
+		check(true, "echo-module", "80")
 		if _, err := readerWorker.apply_reader_request(ctx, session, tentaclewire.ReaderRequest{RestoreSpeech: true}, false); err != nil {
 			t.Fatal(err)
 		}
 		check(false, "", "")
-		check(true, "echo-module", "62")
+		check(true, "echo-module", "80")
 	}
 	// Key names use completion notifications on the selected voice's real
 	// SSIP connection, so following navigation cannot cancel an active echo.
@@ -202,7 +202,7 @@ func test_echo_speaker(t *testing.T, wrapped bool) {
 		got := <-spoken
 		wantModule, wantRate := "", ""
 		if custom {
-			wantModule, wantRate = "echo-module", "62"
+			wantModule, wantRate = "echo-module", "80"
 		}
 		if got.text != "right" || got.module != wantModule || got.rate != wantRate {
 			t.Fatalf("key echo custom=%v: %+v", custom, got)
@@ -241,7 +241,7 @@ func test_echo_speaker(t *testing.T, wrapped bool) {
 			got := <-spoken
 			wantModule, wantRate := "", ""
 			if selected {
-				wantModule, wantRate = "echo-module", "62"
+				wantModule, wantRate = "echo-module", "80"
 			}
 			if got.text != want || got.module != wantModule || got.rate != wantRate {
 				t.Fatalf("%s custom=%v: %+v", kind, selected, got)
@@ -262,7 +262,7 @@ func test_echo_speaker(t *testing.T, wrapped bool) {
 			t.Fatal(err)
 		}
 	}
-	for _, test := range []struct{ slider, text string }{{"rate", "70.0"}, {"pitch", "6.0"}, {"volume", "10.0"}, {"synthesizer", "preview-module"}, {"person", "Preview voice (en)"}} {
+	for _, test := range []struct{ slider, text string }{{"rate", "70"}, {"pitch", "6"}, {"volume", "10"}, {"synthesizer", "preview-module"}, {"person", "Preview voice (en)"}} {
 		if response := previewWorker.preview(ctx, preferences.Request{Values: previewValues, Preview: true, EchoPreview: test.slider, EchoPreviewFocus: true}); !response.Accepted {
 			t.Fatalf("echo preview rejected: %+v", response)
 		}
@@ -277,7 +277,7 @@ func test_echo_speaker(t *testing.T, wrapped bool) {
 		select {
 		case got := <-spoken:
 			if got.text != test.text || got.module != "preview-module" || got.voice != "Preview voice" ||
-				got.rate != "42" || got.pitch != "30" || got.volume != "100" {
+				got.rate != "70" || got.pitch != "6" || got.volume != "10" {
 				t.Fatalf("echo slider SSIP request = %+v", got)
 			}
 		case <-ctx.Done():
@@ -288,7 +288,7 @@ func test_echo_speaker(t *testing.T, wrapped bool) {
 	if response := previewWorker.restorePreview(ctx); !response.Accepted {
 		t.Fatalf("restore echo preview: %+v", response)
 	}
-	check(true, "echo-module", "62")
+	check(true, "echo-module", "80")
 	checkCharacters := func(wantNormal string) {
 		t.Helper()
 		worker := newSpeechWorker(slog.New(slog.DiscardHandler), speaker)
@@ -340,7 +340,7 @@ func test_echo_speaker(t *testing.T, wrapped bool) {
 				wantPitch = "50"
 			}
 			if custom {
-				wantModule, wantRate = "echo-module", "62"
+				wantModule, wantRate = "echo-module", "80"
 			}
 			if got.text != text || got.pitch != wantPitch || got.module != wantModule || got.rate != wantRate {
 				t.Fatalf("deleted %q, custom=%v: %+v", text, custom, got)
@@ -379,7 +379,7 @@ func test_echo_speaker(t *testing.T, wrapped bool) {
 				wantPitch = "50"
 			}
 			if custom {
-				wantModule, wantRate = "echo-module", "62"
+				wantModule, wantRate = "echo-module", "80"
 			}
 			if got.text != text || got.pitch != wantPitch || got.module != wantModule || got.rate != wantRate {
 				t.Fatalf("Wine insertion %q, custom=%v: %+v; want pitch %q module %q rate %q", text, custom, got, wantPitch, wantModule, wantRate)
@@ -399,7 +399,7 @@ func test_echo_speaker(t *testing.T, wrapped bool) {
 		if text == "a" {
 			wantPitch = ""
 		}
-		if got.module != "echo-module" || got.rate != "62" || got.pitch != wantPitch {
+		if got.module != "echo-module" || got.rate != "80" || got.pitch != wantPitch {
 			t.Fatalf("custom character echo = %+v; want pitch %s", got, wantPitch)
 		}
 	}
@@ -410,7 +410,7 @@ func test_echo_speaker(t *testing.T, wrapped bool) {
 	capitalPreferences.live = capitalLive
 	for mask := 0; mask < 8; mask++ {
 		choices := settings
-		echoPitch := 6.0
+		echoPitch := 30.0
 		choices.EchoVoice.AveragePitch = &echoPitch
 		choices.RaisePitchForCapitals = mask&1 != 0
 		choices.BeepForCapitals = mask&2 != 0
@@ -540,7 +540,7 @@ func test_echo_speaker(t *testing.T, wrapped bool) {
 	if err := speaker.UpdateConfiguration(ctx, settings); err != nil {
 		t.Fatal(err)
 	}
-	upperPitch, linkPitch, systemPitch := 8.0, 1.0, 2.0
+	upperPitch, linkPitch, systemPitch := 70.0, -70.0, -50.0
 	settings.UppercaseVoice.AveragePitch = &upperPitch
 	settings.HyperlinkVoice.AveragePitch = &linkPitch
 	settings.SystemVoice.AveragePitch = &systemPitch
@@ -612,13 +612,13 @@ func test_echo_speaker(t *testing.T, wrapped bool) {
 		t.Fatal("invalid module accepted")
 	}
 	check(false, "", "")
-	check(true, "echo-module", "62")
+	check(true, "echo-module", "80")
 	settings.UseCustomEchoVoice = false
 	if err := speaker.UpdateConfiguration(ctx, settings); err != nil {
 		t.Fatal(err)
 	}
 	check(true, "", "")
-	pitch := 3.0
+	pitch := -30.0
 	settings.DefaultVoice.AveragePitch = &pitch
 	if err := speaker.UpdateConfiguration(ctx, settings); err != nil {
 		t.Fatal(err)

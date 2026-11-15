@@ -266,7 +266,7 @@ func apply_legacy_echo(settings *Settings, values rawSettings) {
 		settings.UseCustomEchoForSentence = *values.UseCustomEchoForSentence
 	}
 	if values.EchoVoice != nil {
-		mergeVoice(&settings.EchoVoice, *values.EchoVoice)
+		mergeVoice(&settings.EchoVoice, voiceFromLegacy(*values.EchoVoice))
 	}
 	if len(values.EchoSpeechServerInfo) > 1 {
 		settings.EchoSpeechServer = values.EchoSpeechServerInfo[1]
@@ -314,7 +314,11 @@ func apply_legacy_echo(settings *Settings, values rawSettings) {
 
 func apply_legacy_default_voice(settings *Settings, values rawSettings) {
 	if voice, exists := values.Voices["default"]; exists {
-		mergeVoice(&settings.DefaultVoice, voice)
+		converted := voiceFromLegacy(voice)
+		if settings.SpeechServerFactory == "hardwarefactory" {
+			converted = hardwareVoiceFromLegacy(voice)
+		}
+		mergeVoice(&settings.DefaultVoice, converted)
 	}
 }
 

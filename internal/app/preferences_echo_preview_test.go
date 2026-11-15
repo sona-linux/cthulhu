@@ -43,7 +43,7 @@ func TestPreferencesEchoSliderPreviewsDraftWithoutChangingMainVoice(t *testing.T
 	values.SpeechOutputModule = "unapplied-module"
 	values.VoiceType = "uppercase"
 	values.Rate = &rate
-	for _, test := range []struct{ slider, want string }{{"rate", "78.2"}, {"pitch", "6.3"}, {"volume", "10.0"}, {"synthesizer", "echo-module"}, {"person", "Echo voice (en)"}} {
+	for _, test := range []struct{ slider, want string }{{"rate", "78"}, {"pitch", "6"}, {"volume", "10"}, {"synthesizer", "echo-module"}, {"person", "Echo voice (en)"}} {
 		announced := ""
 		worker.announceEchoPreview = func(_ string, value string) {
 			if updater.calls == 0 || !reflect.DeepEqual(updater.settings.EchoVoice, values.EchoVoice) {
@@ -95,7 +95,7 @@ func TestPreferencesEchoPreviewRejectsInvalidDraftAndBackendFailure(t *testing.T
 			case "missing value":
 				request.Values.EchoVoice.Gain = nil
 			case "out of range":
-				volume = 11
+				volume = 101
 			}
 			if response := worker.preview(t.Context(), request); response.Accepted || !response.Preview {
 				t.Fatalf("invalid preview response: %+v", response)

@@ -45,7 +45,8 @@ def check_no_config(window, tabs, server, configPath):
     controls = controls_for(window)
     assert not any(name.startswith(("Use server default", "Use Default voice", "Use automatic uppercase"))
                    for name in controls)
-    expected = {"Rate": 59, "Pitch": 4, "Volume": 9} if server.defaultsSupported else {"Rate": 50, "Pitch": 5, "Volume": 5}
+    # Sliders show Speech Dispatcher's own -100..100 values without conversion.
+    expected = {"Rate": 20, "Pitch": -10, "Volume": 100} if server.defaultsSupported else {"Rate": 0, "Pitch": 0, "Volume": 100}
     for name, value in expected.items():
         slider = controls[name]
         assert slider.getRole() == pyatspi.ROLE_SLIDER, (name, slider.getRoleName())
@@ -59,7 +60,7 @@ def check_no_config(window, tabs, server, configPath):
 
     voiceType = controls["Voice type"]
     assert voiceType.querySelection().selectChild(1)
-    wait_for(lambda: controls["Pitch"].queryValue().currentValue == 7, "automatic uppercase pitch missing")
+    wait_for(lambda: controls["Pitch"].queryValue().currentValue == 50, "automatic uppercase pitch missing")
     assert voiceType.querySelection().selectChild(0)
     wait_for(lambda: controls["Pitch"].queryValue().currentValue == expected["Pitch"], "Default pitch did not return")
     focus(controls["Apply"]); key("space")
@@ -70,11 +71,11 @@ def check_no_config(window, tabs, server, configPath):
     wait_for(lambda: controls["Apply"].getState().contains(pyatspi.STATE_SENSITIVE), "Apply stayed busy")
 
     expectedRaw = {}
-    for name, scale, offset in (("Rate", 2, 98), ("Pitch", 20, 90), ("Volume", 15, 35)):
+    for name in ("Rate", "Pitch", "Volume"):
         slider = controls[name]
         focus(slider); key("Down" if name == "Volume" else "Up")
-        expected[name] += -1 if name == "Volume" else 1
-        expectedRaw[name.upper()] = int(scale * expected[name] - offset)
+        expected[name] += -10 if name == "Volume" else 10
+        expectedRaw[name.upper()] = expected[name]
         wait_for(lambda: slider.queryValue().currentValue == expected[name], name + " did not change directly")
         wait_for(lambda: any(all(record["settings"][field] == value for field, value in expectedRaw.items())
                              for record in server.snapshot()), name + " preview did not reach speech backend")
@@ -96,11 +97,11 @@ def check_no_config(window, tabs, server, configPath):
     for name, value in expected.items():
         assert controls[name].queryValue().currentValue == value, (name, value)
     assert controls["Voice type"].querySelection().selectChild(1)
-    wait_for(lambda: controls["Pitch"].queryValue().currentValue == max(7, expected["Pitch"] + 2),
+    wait_for(lambda: controls["Pitch"].queryValue().currentValue == min(100, max(50, expected["Pitch"] + 40)),
              "untouched Uppercase pitch stopped following Default")
     assert controls["Voice type"].querySelection().selectChild(0)
     focus(controls["Rate"]); key("Up")
-    changedRaw = dict(expectedRaw, RATE=expectedRaw["RATE"] + 2)
+    changedRaw = dict(expectedRaw, RATE=expectedRaw["RATE"] + 10)
     wait_for(lambda: any(record["settings"] == changedRaw for record in server.snapshot()), "unsaved preview missing")
     focus(controls["Cancel"]); key("space")
     wait_for(lambda: find_window() is None, "Cancel did not close preferences")

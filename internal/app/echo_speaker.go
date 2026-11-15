@@ -215,16 +215,6 @@ func echoSpeechSettings(settings config.Settings) speech.Settings {
 	if v := settings.EchoVoice.Family; v != nil {
 		voice.Family = v
 	}
-	// Cthulhu accepts UI endpoints 100/10/10 and clamps for SSIP.
-	for _, field := range []struct {
-		value **float64
-		max   float64
-	}{{&voice.Rate, 99}, {&voice.AveragePitch, 9}, {&voice.Gain, 9}} {
-		if *field.value != nil {
-			value := min(**field.value, field.max)
-			*field.value = &value
-		}
-	}
 	settings.DefaultVoice = voice
 	result := speechSettingsFromConfig(settings)
 	if settings.UseCustomEchoSpeechServer {

@@ -16,7 +16,26 @@ import (
 	"git.stormux.org/storm/cthulhu/internal/input"
 	"git.stormux.org/storm/cthulhu/internal/preferences"
 	"git.stormux.org/storm/cthulhu/internal/speech"
+	"git.stormux.org/storm/screenreader-common/quicksettings"
 )
+
+// selectQuickSetting moves the quick menu to id with ordinary commands.
+func selectQuickSetting(t *testing.T, worker *preferencesWorker, id string) {
+	t.Helper()
+	for range 4 {
+		for range 32 {
+			worker.handleSpeechCommand(t.Context(), input.SelectNextSpeechSetting)
+			if entry, ok := worker.quickMenu.Selected(); ok && entry.ID == id {
+				return
+			}
+		}
+		worker.handleSpeechCommand(t.Context(), input.SelectNextSpeechCategory)
+		if entry, ok := worker.quickMenu.Selected(); ok && entry.ID == id {
+			return
+		}
+	}
+	t.Fatalf("quick setting %s not found", id)
+}
 
 func TestSpeechShortcutsApplySaveAndFailure(t *testing.T) {
 	settings := config.DefaultSettings()
@@ -38,34 +57,37 @@ func TestSpeechShortcutsApplySaveAndFailure(t *testing.T) {
 	worker.announce = func(text string) { message = text }
 	command := func(c input.Command) { t.Helper(); worker.handleSpeechCommand(context.Background(), c) }
 	command(input.IncreaseSpeechSetting)
-	if message != "Rate 51" || applied.Rate == nil || *applied.Rate != 4 || *worker.live.Load().DefaultVoice.Rate != 51 || rate != 50 {
+	if message != "60" || applied.Rate == nil || *applied.Rate != 60 || *worker.live.Load().DefaultVoice.Rate != 60 || rate != 50 {
 		t.Fatalf("rate: message %q, applied %+v, original %g", message, applied, rate)
 	}
 	updateError = errors.New("backend unavailable")
 	command(input.IncreaseSpeechSetting)
-	if message != "Speech settings were not applied" || *worker.live.Load().DefaultVoice.Rate != 51 {
-		t.Fatal("failed update changed session")
+	if message != "Rate was not changed" || *worker.live.Load().DefaultVoice.Rate != 60 {
+		t.Fatal("failed update changed session", message)
 	}
 	updateError = nil
 	worker.catalog = speech.Catalog{"": {{Name: "default", Language: "en"}}, "alpha": {{Name: "one", Language: "en"}, {Name: "two", Language: "en"}}, "beta": {{Name: "three", Language: "en"}}}
-	for _, want := range []string{"Pitch server default", "Volume server default", "Speech-dispatcher module server default"} {
+	for _, want := range []string{"Pitch 0", "Volume 100", "Speech-dispatcher module default"} {
 		command(input.SelectNextSpeechSetting)
 		if message != want {
 			t.Fatalf("got %q, want %q", message, want)
 		}
 	}
 	command(input.IncreaseSpeechSetting)
-	if applied.OutputModule != "alpha" || applied.SynthesisVoice != "one" {
-		t.Fatalf("module: %+v", applied)
+	if message != "alpha" || applied.OutputModule != "alpha" || applied.SynthesisVoice != "one" {
+		t.Fatalf("module: %q %+v", message, applied)
 	}
 	command(input.SelectNextSpeechSetting)
+	if message != "Speech-dispatcher voice one" {
+		t.Fatal(message)
+	}
 	command(input.IncreaseSpeechSetting)
 	if applied.SynthesisVoice != "two" {
 		t.Fatalf("voice: %+v", applied)
 	}
 	command(input.SelectNextSpeechSetting)
-	if worker.speechSetting != 4 {
-		t.Fatal("selector wrapped")
+	if message != "Rate 60" {
+		t.Fatal("selector did not wrap to the first setting", message)
 	}
 	command(input.SaveSpeechSettings)
 	if message != "Speech settings saved" {
@@ -79,7 +101,7 @@ func TestSpeechShortcutsApplySaveAndFailure(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if saved.SpeechOutputModule != "alpha" || saved.DefaultVoice.Family.Name != "two" || *saved.DefaultVoice.Rate != 51 {
+	if saved.SpeechOutputModule != "alpha" || saved.DefaultVoice.Family.Name != "two" || *saved.DefaultVoice.Rate != 60 {
 		t.Fatalf("saved settings did not retain speech choices: %+v", saved.DefaultVoice)
 	}
 	worker.settings.Path = t.TempDir()
@@ -90,22 +112,79 @@ func TestSpeechShortcutsApplySaveAndFailure(t *testing.T) {
 	}
 	// A backend failure must not affect later selection or saving.
 	command(input.SelectPreviousSpeechSetting)
-	if worker.speechSetting != 3 {
-		t.Fatal("selector did not recover")
+	if message != "Speech-dispatcher voice two" {
+		t.Fatal("selector did not recover", message)
+	}
+}
+
+func TestQuickSettingsCategoriesReadingAndKeyboard(t *testing.T) {
+	settings := config.DefaultSettings()
+	settings.VerbalizePunctuationStyle = 2
+	settings.Reading.EnableIndentation = false
+	settings.Reading.SpeakBlankLines = false
+	settings.EnableEchoByWord = false
+	var applied []speech.Settings
+	worker := newPreferencesWorker(slog.New(slog.DiscardHandler), settings, settingsUpdateFunc(func(_ context.Context, next speech.Settings) error {
+		applied = append(applied, next)
+		return nil
+	}))
+	worker.live = &liveSettings{}
+	worker.live.Store(settings)
+	var messages []string
+	worker.announce = func(text string) { messages = append(messages, text) }
+	steps := []struct {
+		command input.Command
+		want    string
+	}{
+		{input.SelectNextSpeechCategory, "Reading. Punctuation level some"},
+		{input.IncreaseSpeechSetting, "none"},
+		{input.IncreaseSpeechSetting, "all"},
+		{input.SelectNextSpeechSetting, "Indentation none"},
+		{input.IncreaseSpeechSetting, "speech"},
+		{input.IncreaseSpeechSetting, "beeps"},
+		{input.SelectPreviousSpeechSetting, "Punctuation level all"},
+		{input.SelectNextSpeechCategory, "Keyboard. Key echo checked"},
+		{input.SelectNextSpeechSetting, "Character echo unchecked"},
+		{input.SelectNextSpeechSetting, "Word echo unchecked"},
+		{input.IncreaseSpeechSetting, "checked"},
+		{input.SelectNextSpeechCategory, "Speech. Rate 0"},
+		{input.SelectPreviousSpeechCategory, "Keyboard. Word echo checked"},
+	}
+	for _, step := range steps {
+		worker.handleSpeechCommand(t.Context(), step.command)
+		if got := messages[len(messages)-1]; got != step.want {
+			t.Fatalf("got %q, want %q", got, step.want)
+		}
+	}
+	live := worker.live.Load()
+	if live.VerbalizePunctuationStyle != 0 || !live.Reading.EnableIndentation || live.Reading.IndentationPresentationMode != "beeps" || !live.EnableEchoByWord {
+		t.Fatalf("quick changes were not published: %+v", live.Reading)
+	}
+	if worker.globalSettings.VerbalizePunctuationStyle != 0 || !worker.globalSettings.EnableEchoByWord {
+		t.Fatal("quick changes did not reach the session's global settings")
+	}
+	// Punctuation reaches speech; indentation and key echo do not reconfigure it.
+	if len(applied) != 2 || applied[len(applied)-1].Punctuation != "all" {
+		t.Fatalf("speech updates = %+v", applied)
+	}
+	selectQuickSetting(t, worker, "reading.blank-lines")
+	worker.handleSpeechCommand(t.Context(), input.IncreaseSpeechSetting)
+	if !worker.live.Load().Reading.SpeakBlankLines || messages[len(messages)-1] != "checked" {
+		t.Fatal("reading toggle", messages[len(messages)-1])
 	}
 }
 
 func TestQuickSpeechFollowsWindowSwitchesAndSavesGlobally(t *testing.T) {
-	for index, name := range []string{"rate", "pitch", "volume", "synthesizer", "voice"} {
-		t.Run(name, func(t *testing.T) {
+	for _, id := range []string{"speech.rate", "speech.pitch", "speech.volume", "speech.module", "speech.voice", "keyboard.word-echo"} {
+		t.Run(id, func(t *testing.T) {
 			global := config.DefaultSettings()
 			global.Path = filepath.Join(t.TempDir(), "settings.toml")
-			rate, pitch, gain := 50.0, 5.0, 5.0
+			rate, pitch, gain := 50.0, 50.0, 50.0
 			global.DefaultVoice = config.Voice{Rate: &rate, AveragePitch: &pitch, Gain: &gain,
 				Family: &config.VoiceFamily{Name: "one", Lang: "en"}}
 			global.SpeechOutputModule = "alpha"
 			application := global
-			appRate, appPitch, appGain := 25.0, 2.0, 2.0
+			appRate, appPitch, appGain := 25.0, 20.0, 20.0
 			application.DefaultVoice = config.Voice{Rate: &appRate, AveragePitch: &appPitch, Gain: &appGain,
 				Family: &config.VoiceFamily{Name: "three", Lang: "en"}}
 			application.SpeechOutputModule = "beta"
@@ -136,35 +215,45 @@ func TestQuickSpeechFollowsWindowSwitchesAndSavesGlobally(t *testing.T) {
 			ctx := t.Context()
 			worker.switchApplication(ctx, "Cached Application")
 			worker.switchApplication(ctx, "Presentation")
-			worker.speechSetting = index
+			selectQuickSetting(t, worker, id)
+			applied = speechSettingsFromConfig(worker.settings)
 			worker.handleSpeechCommand(ctx, input.IncreaseSpeechSetting)
 			adjusted := worker.settings
-			check := func(base config.Settings) {
-				t.Helper()
-				switch index {
-				case 0:
-					value := 51.0
+			change := func(base config.Settings) config.Settings {
+				switch id {
+				case "speech.rate":
+					value := 60.0
 					base.DefaultVoice.Rate = &value
-				case 1:
-					value := 5.1
+				case "speech.pitch":
+					value := 60.0
 					base.DefaultVoice.AveragePitch = &value
-				case 2:
-					value := 5.1
+				case "speech.volume":
+					value := 60.0
 					base.DefaultVoice.Gain = &value
-				case 3:
+				case "speech.module":
 					base.SpeechOutputModule = "beta"
 					base.DefaultVoice.Family = &config.VoiceFamily{Name: "three", Lang: "en"}
-				case 4:
+				case "speech.voice":
 					base.SpeechOutputModule = "alpha"
 					base.DefaultVoice.Family = &config.VoiceFamily{Name: "two", Lang: "en"}
+				case "keyboard.word-echo":
+					base.EnableEchoByWord = !global.EnableEchoByWord
 				}
+				return base
+			}
+			check := func(base config.Settings) {
+				t.Helper()
+				base = change(base)
 				if !reflect.DeepEqual(speechSettingsFromConfig(worker.settings), speechSettingsFromConfig(base)) ||
 					!reflect.DeepEqual(speechSettingsFromConfig(worker.live.Load()), speechSettingsFromConfig(base)) ||
 					!reflect.DeepEqual(applied, speechSettingsFromConfig(base)) {
 					t.Fatalf("speech choice lost in %q: got %+v, want %+v", worker.activeApp, worker.settings.DefaultVoice, base.DefaultVoice)
 				}
+				if worker.settings.EnableEchoByWord != base.EnableEchoByWord || worker.live.Load().EnableEchoByWord != base.EnableEchoByWord {
+					t.Fatalf("word echo lost in %q", worker.activeApp)
+				}
 				if worker.settings.TimeFormat != base.TimeFormat {
-					t.Fatal("quick speech changed unrelated application preferences")
+					t.Fatal("quick settings changed unrelated application preferences")
 				}
 			}
 			check(global)
@@ -181,19 +270,19 @@ func TestQuickSpeechFollowsWindowSwitchesAndSavesGlobally(t *testing.T) {
 				t.Fatalf("unsaved shortcuts wrote settings: %v", err)
 			}
 			// Saving while an application profile is active must update the global
-			// speech choice without copying its other preferences into the default.
+			// choice without copying its other preferences into the default.
 			worker.switchApplication(ctx, "Cached Application")
 			worker.handleSpeechCommand(ctx, input.SaveSpeechSettings)
 			loaded, err := store.Load()
-			if err != nil || !reflect.DeepEqual(speechSettingsFromConfig(loaded), speechSettingsFromConfig(adjusted)) || loaded.TimeFormat != global.TimeFormat {
-				t.Fatalf("global speech settings were not saved: %+v, %v", loaded, err)
+			if err != nil || !reflect.DeepEqual(speechSettingsFromConfig(loaded), speechSettingsFromConfig(adjusted)) || loaded.TimeFormat != global.TimeFormat || loaded.EnableEchoByWord != adjusted.EnableEchoByWord {
+				t.Fatalf("global settings were not saved: %+v, %v", loaded, err)
 			}
 			appLoaded, mapped, err := store.LoadForApplication("Cached Application")
 			if err != nil || !mapped || !reflect.DeepEqual(speechSettingsFromConfig(appLoaded), speechSettingsFromConfig(application)) {
 				t.Fatalf("save shortcut overwrote application profile: %+v, %v", appLoaded, err)
 			}
 			if _, mapped, err := store.LoadForApplication("Presentation"); err != nil || mapped {
-				t.Fatalf("quick speech created an application profile: %t, %v", mapped, err)
+				t.Fatalf("quick settings created an application profile: %t, %v", mapped, err)
 			}
 			worker.switchApplication(ctx, "Presentation")
 			check(global)
@@ -239,32 +328,32 @@ func TestQuickSpeechFailureAndPreferencesReplacement(t *testing.T) {
 	}
 	worker.globalSettings.Path = path
 	worker.switchApplication(ctx, "Example Editor")
-	if *worker.settings.DefaultVoice.Rate != 51 || *worker.settings.DefaultVoice.AveragePitch != 5.1 {
+	if *worker.settings.DefaultVoice.Rate != 60 || *worker.settings.DefaultVoice.AveragePitch != 10 {
 		t.Fatal("failed adjustment or save lost prior session choices")
 	}
 	if !worker.beginEdit(ctx, "") {
 		t.Fatal("could not open global preferences")
 	}
 	values := preferences.FromSettings(worker.editing)
-	appliedRate := 60.0
+	appliedRate := 70.0
 	values.Rate = &appliedRate
 	updateError = errors.New("backend unavailable")
 	if response := worker.apply(ctx, preferences.Request{Values: values}); response.Accepted {
 		t.Fatal("failed preferences apply was accepted")
 	}
-	if settings, err := worker.applicationSettings("Example Editor"); err != nil || *settings.DefaultVoice.Rate != 51 {
+	if settings, err := worker.applicationSettings("Example Editor"); err != nil || *settings.DefaultVoice.Rate != 60 {
 		t.Fatalf("failed preferences apply discarded quick speech: %v", err)
 	}
 	updateError = nil
 	if response := worker.apply(ctx, preferences.Request{Values: values}); !response.Accepted {
 		t.Fatal(response.Message)
 	}
-	if *worker.settings.DefaultVoice.Rate != 25 || *worker.globalSettings.DefaultVoice.Rate != 60 {
+	if *worker.settings.DefaultVoice.Rate != 25 || *worker.globalSettings.DefaultVoice.Rate != 70 {
 		t.Fatal("explicit preferences apply did not restore application profile ownership")
 	}
 	worker.editingActive = false
 	worker.switchApplication(ctx, "Presentation")
-	if *worker.settings.DefaultVoice.Rate != 60 {
+	if *worker.settings.DefaultVoice.Rate != 70 {
 		t.Fatal("old quick speech choice replaced applied preferences")
 	}
 }
@@ -277,14 +366,18 @@ func TestSpeechShortcutReadsAndSavesRoundedNumbers(t *testing.T) {
 	worker := newPreferencesWorker(slog.New(slog.DiscardHandler), settings, nil)
 	message := ""
 	worker.announce = func(text string) { message = text }
-	for index, want := range []string{"Rate 90", "Pitch 4.5", "Volume 5"} {
-		command := input.SelectNextSpeechSetting
-		if index == 0 {
-			command = input.SelectPreviousSpeechSetting
-		}
-		worker.handleSpeechCommand(t.Context(), command)
-		if message != want {
-			t.Fatalf("got %q, want %q", message, want)
+	for _, step := range []struct {
+		command input.Command
+		want    string
+	}{
+		{input.SelectNextSpeechSetting, "Pitch 4"},
+		{input.SelectNextSpeechSetting, "Volume 5"},
+		{input.SelectPreviousSpeechSetting, "Pitch 4"},
+		{input.SelectPreviousSpeechSetting, "Rate 90"},
+	} {
+		worker.handleSpeechCommand(t.Context(), step.command)
+		if message != step.want {
+			t.Fatalf("got %q, want %q", message, step.want)
 		}
 	}
 	if _, err := os.Stat(settings.Path); !errors.Is(err, os.ErrNotExist) {
@@ -296,48 +389,65 @@ func TestSpeechShortcutReadsAndSavesRoundedNumbers(t *testing.T) {
 		t.Fatal(err)
 	}
 	saved, err := store.Load()
-	if err != nil || *saved.DefaultVoice.Rate != 90 || *saved.DefaultVoice.AveragePitch != 4.5 || *saved.DefaultVoice.Gain != 5 {
+	if err != nil || *saved.DefaultVoice.Rate != 90 || *saved.DefaultVoice.AveragePitch != 4 || *saved.DefaultVoice.Gain != 5 {
 		t.Fatalf("speech numbers were not saved rounded: %+v, %v", saved.DefaultVoice, err)
 	}
 }
 
 func TestSpeechShortcutNumericBounds(t *testing.T) {
-	for index, maximum := range []float64{99, 9, 9} {
+	for index, id := range []string{"speech.rate", "speech.pitch", "speech.volume"} {
 		settings := config.DefaultSettings()
 		worker := newPreferencesWorker(slog.New(slog.DiscardHandler), settings, settingsUpdateFunc(func(context.Context, speech.Settings) error { return nil }))
-		worker.speechSetting = index
+		selectQuickSetting(t, worker, id)
 		fields := []**float64{&worker.settings.DefaultVoice.Rate, &worker.settings.DefaultVoice.AveragePitch, &worker.settings.DefaultVoice.Gain}
+		maximum := 100.0
 		*fields[index] = &maximum
 		worker.handleSpeechCommand(context.Background(), input.IncreaseSpeechSetting)
-		if **fields[index] != maximum {
+		if **fields[index] != 100 {
 			t.Fatal("upper bound exceeded")
 		}
-		zero := 0.0
-		*fields[index] = &zero
+		minimum := -100.0
+		*fields[index] = &minimum
 		worker.handleSpeechCommand(context.Background(), input.DecreaseSpeechSetting)
-		if **fields[index] != 0 {
+		if **fields[index] != -100 {
 			t.Fatal("lower bound exceeded")
 		}
 		worker.handleSpeechCommand(context.Background(), input.IncreaseSpeechSetting)
-		want := 0.1
-		if index == 0 {
-			want = 1
-		}
-		if **fields[index] != want {
-			t.Fatalf("step %g, want %g", **fields[index], want)
+		if **fields[index] != -90 {
+			t.Fatalf("step %g, want -90", **fields[index])
 		}
 	}
 }
 
 func TestSpeechShortcutUnavailableDiscovery(t *testing.T) {
 	worker := newPreferencesWorker(slog.New(slog.DiscardHandler), config.DefaultSettings(), nil)
-	worker.speechSetting = 3
 	worker.discover = func(context.Context, string) (speech.Catalog, error) { return nil, errors.New("offline") }
 	message := ""
 	worker.announce = func(text string) { message = text }
+	selectQuickSetting(t, worker, "speech.module")
 	worker.handleSpeechCommand(context.Background(), input.IncreaseSpeechSetting)
 	if message != "Speech settings unavailable" || worker.settings.SpeechOutputModule != "" {
 		t.Fatal(message)
+	}
+}
+
+func TestHardwareQuickSettingsOfferSynthesizersWithoutVoices(t *testing.T) {
+	settings := config.DefaultSettings()
+	settings.SpeechServerFactory = "hardwarefactory"
+	settings.SpeechOutputModule = "doubletalk"
+	settings.HardwareSpeechDevice = "/dev/fixture-synth"
+	worker := newPreferencesWorker(slog.New(slog.DiscardHandler), settings, nil)
+	worker.discover = func(context.Context, string) (speech.Catalog, error) {
+		t.Fatal("hardware speech discovered Speech Dispatcher voices")
+		return nil, nil
+	}
+	var messages []string
+	worker.announce = func(text string) { messages = append(messages, text) }
+	for _, want := range []string{"Pitch 0", "Volume 100", "Hardware synthesizer doubletalk", "Rate 0"} {
+		worker.handleSpeechCommand(t.Context(), input.SelectNextSpeechSetting)
+		if got := messages[len(messages)-1]; got != want {
+			t.Fatalf("got %q, want %q", got, want)
+		}
 	}
 }
 
@@ -396,24 +506,37 @@ func TestSpeechShortcutESpeakDefaultAndVariants(t *testing.T) {
 		{Name: "en-us", Language: "en-us"},
 		{Name: "fr", Language: "fr"},
 	}}
-	worker.speechSetting = 3
+	selectQuickSetting(t, worker, "speech.module")
 	worker.handleSpeechCommand(context.Background(), input.IncreaseSpeechSetting)
 	if applied.OutputModule != "espeak-ng" || applied.SynthesisVoice != "en-us" || applied.Language != "en-us" {
 		t.Fatalf("module switch: %+v", applied)
 	}
 	worker.handleSpeechCommand(context.Background(), input.SelectNextSpeechSetting)
+	// Voices wrap through the module default, as in Fenrir.
 	for _, tc := range []struct {
 		command input.Command
 		want    string
 	}{
 		{input.IncreaseSpeechSetting, "en-us+max"},
-		{input.IncreaseSpeechSetting, "en-us+max"},
-		{input.DecreaseSpeechSetting, "en-us"},
+		{input.IncreaseSpeechSetting, ""},
+		{input.DecreaseSpeechSetting, "en-us+max"},
 		{input.DecreaseSpeechSetting, "en-us"},
 	} {
 		worker.handleSpeechCommand(context.Background(), tc.command)
 		if applied.SynthesisVoice != tc.want {
 			t.Fatalf("voice = %q, want %q", applied.SynthesisVoice, tc.want)
 		}
+	}
+}
+
+func TestQuickSettingsRetainPartialDiscovery(t *testing.T) {
+	worker := newPreferencesWorker(slog.New(slog.DiscardHandler), config.DefaultSettings(), nil)
+	worker.discover = func(context.Context, string) (speech.Catalog, error) {
+		return speech.Catalog{"working": {{Name: "Voice", Language: "en"}}}, errors.New("another module failed")
+	}
+	host := &quickSettingsHost{worker: worker, ctx: t.Context(), settings: worker.settings}
+	options := host.Options(quicksettings.Entry{ID: "speech.module"})
+	if host.unavailable != "" || len(options) != 2 || options[1].ID != "working" {
+		t.Fatal(options, host.unavailable)
 	}
 }

@@ -300,18 +300,16 @@ func set_speech_numbers(values Values, inherited config.Voice, defaults speech.S
 		value     *float64
 		inherited *float64
 		server    *int
-		scale     float64
-		offset    float64
 		fallback  float64
 	}{
-		{"rate", values.Rate, inherited.Rate, defaults.Rate, 2, 98, 50},
-		{"pitch", values.Pitch, inherited.AveragePitch, defaults.Pitch, 20, 90, 5},
-		{"volume", values.Volume, inherited.Gain, defaults.Volume, 15, 35, 5},
+		{"rate", values.Rate, inherited.Rate, defaults.Rate, 0},
+		{"pitch", values.Pitch, inherited.AveragePitch, defaults.Pitch, 0},
+		{"volume", values.Volume, inherited.Gain, defaults.Volume, 100},
 	} {
 		id := C.CString(item.id)
 		value := item.fallback
 		if item.server != nil {
-			value = math.Round((float64(*item.server)+item.offset)/item.scale*10) / 10
+			value = float64(*item.server)
 		}
 		if item.inherited != nil {
 			value = *item.inherited
@@ -413,19 +411,18 @@ func (session *uiSession) read_voice_editor() (config.Voice, error) {
 	for _, item := range []struct {
 		id     string
 		target **float64
-		max    float64
 	}{
-		{"rate", &voice.Rate, 99}, {"pitch", &voice.AveragePitch, 9}, {"volume", &voice.Gain, 9},
+		{"rate", &voice.Rate}, {"pitch", &voice.AveragePitch}, {"volume", &voice.Gain},
 	} {
 		id := C.CString(item.id)
 		edited := C.prefs_number_edited(id) != 0
-		value := math.Round(float64(C.prefs_number_value(id))*10) / 10
+		value := math.Round(float64(C.prefs_number_value(id)))
 		C.free(unsafe.Pointer(id))
 		if !edited {
 			continue
 		}
-		if !(value >= 0 && value <= item.max) {
-			return voice, fmt.Errorf("Enter a %s between 0 and %.0f.", item.id, item.max)
+		if !(value >= -100 && value <= 100) {
+			return voice, fmt.Errorf("Enter a %s between -100 and 100.", item.id)
 		}
 		*item.target = &value
 	}

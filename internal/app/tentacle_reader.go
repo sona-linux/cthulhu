@@ -576,61 +576,57 @@ func (worker *preferencesWorker) quick_settings() []readerQuickSetting {
 	}
 	return result
 }
-func (worker *preferencesWorker) handle_extension_quick(ctx context.Context, setting readerQuickSetting, adjust bool, delta int) {
-	selected := 0
-	for index, option := range setting.setting.Options {
-		if option.ID == setting.setting.Selected {
-			selected = index
+
+// handle_extension_quick asks the tentacle to select option; the shared quick
+// menu has already chosen it and announces it after success.
+func (worker *preferencesWorker) handle_extension_quick(ctx context.Context, setting readerQuickSetting, selected string) bool {
+	var option interaction.Item
+	found := false
+	for _, candidate := range setting.setting.Options {
+		if candidate.ID == selected && !candidate.Disabled {
+			option, found = candidate, true
 			break
 		}
 	}
-	candidate := selected
-	if adjust {
-		for index := selected + delta; index >= 0 && index < len(setting.setting.Options); index += delta {
-			if !setting.setting.Options[index].Disabled {
-				candidate = index
-				break
-			}
-		}
+	if !found {
+		worker.announceSpeechSetting(setting.setting.Label + " was not changed")
+		return false
 	}
-	option := setting.setting.Options[candidate]
-	if candidate != selected {
-		event := tentaclewire.ExtensionEvent{Event: "quick-setting", ID: setting.setting.ID, Selected: option.ID, Reader: worker.reader_state(setting.extension)}
-		request, err := worker.extension_effect(ctx, setting.extension, setting.setting.Command, event)
-		transaction := worker.reader_transaction()
-		if err == nil {
-			err = worker.stage_reader_request(ctx, &transaction, setting.extension.session, request)
-		}
-		if err == nil {
-			found := false
-			extension := transaction.extensions[setting.extension.session.Identity()]
-			for index := range extension.value.QuickSettings {
-				current := &extension.value.QuickSettings[index]
-				if current.ID != setting.setting.ID {
-					continue
-				}
-				for _, choice := range current.Options {
-					if choice.ID == option.ID && !choice.Disabled {
-						current.Selected = option.ID
-						found = true
-						break
-					}
+	event := tentaclewire.ExtensionEvent{Event: "quick-setting", ID: setting.setting.ID, Selected: option.ID, Reader: worker.reader_state(setting.extension)}
+	request, err := worker.extension_effect(ctx, setting.extension, setting.setting.Command, event)
+	transaction := worker.reader_transaction()
+	if err == nil {
+		err = worker.stage_reader_request(ctx, &transaction, setting.extension.session, request)
+	}
+	if err == nil {
+		found := false
+		extension := transaction.extensions[setting.extension.session.Identity()]
+		for index := range extension.value.QuickSettings {
+			current := &extension.value.QuickSettings[index]
+			if current.ID != setting.setting.ID {
+				continue
+			}
+			for _, choice := range current.Options {
+				if choice.ID == option.ID && !choice.Disabled {
+					current.Selected = option.ID
+					found = true
+					break
 				}
 			}
-			if !found {
-				err = errors.New("selected quick setting was removed by its callback")
-			}
 		}
-		if err == nil {
-			err = worker.commit_reader_transaction(ctx, setting.extension.session, transaction)
-		}
-		if err != nil {
-			worker.logger.Warn("apply tentacle quick setting", "error", err)
-			worker.announceSpeechSetting(setting.setting.Label + " was not changed")
-			return
+		if !found {
+			err = errors.New("selected quick setting was removed by its callback")
 		}
 	}
-	worker.announceSpeechSetting(setting.setting.Label + " " + option.Label)
+	if err == nil {
+		err = worker.commit_reader_transaction(ctx, setting.extension.session, transaction)
+	}
+	if err != nil {
+		worker.logger.Warn("apply tentacle quick setting", "error", err)
+		worker.announceSpeechSetting(setting.setting.Label + " was not changed")
+		return false
+	}
+	return true
 }
 
 func (runtime *tentacleRuntime) reader_continuation(command tentacleCommand, id string) bool {

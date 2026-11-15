@@ -36,8 +36,9 @@ func TestSpeechSettingsFromConfig(t *testing.T) {
 	}
 
 	got := speechSettingsFromConfig(settings)
-	if got.Rate == nil || *got.Rate != 52 || got.Pitch == nil || *got.Pitch != 0 ||
-		got.Volume == nil || *got.Volume != 40 {
+	// Stored voices already use Speech Dispatcher's scale; 4.5 rounds to 5.
+	if got.Rate == nil || *got.Rate != 75 || got.Pitch == nil || *got.Pitch != 5 ||
+		got.Volume == nil || *got.Volume != 5 {
 		t.Fatalf("converted voice values = rate %v pitch %v volume %v", got.Rate, got.Pitch, got.Volume)
 	}
 	if got.Punctuation != "some" || got.Capitalization != "none" ||

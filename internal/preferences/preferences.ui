@@ -1,26 +1,26 @@
 <interface>
   <requires lib="gtk+" version="3.20" />
   <object class="GtkAdjustment" id="rate_adjustment">
-    <property name="lower">0</property>
-    <property name="upper">99</property>
-    <property name="step-increment">0.1</property>
-    <property name="page-increment">5</property>
+    <property name="lower">-100</property>
+    <property name="upper">100</property>
+    <property name="step-increment">1</property>
+    <property name="page-increment">10</property>
   </object>
   <object class="GtkAdjustment" id="pitch_adjustment">
-    <property name="lower">0</property>
-    <property name="upper">9</property>
-    <property name="step-increment">0.1</property>
-    <property name="page-increment">1</property>
+    <property name="lower">-100</property>
+    <property name="upper">100</property>
+    <property name="step-increment">1</property>
+    <property name="page-increment">10</property>
   </object>
   <object class="GtkAdjustment" id="volume_adjustment">
-    <property name="lower">0</property>
-    <property name="upper">9</property>
-    <property name="step-increment">0.1</property>
-    <property name="page-increment">1</property>
+    <property name="lower">-100</property>
+    <property name="upper">100</property>
+    <property name="step-increment">1</property>
+    <property name="page-increment">10</property>
   </object>
-  <object class="GtkAdjustment" id="echo_rate_adjustment"><property name="lower">0</property><property name="upper">100</property><property name="step-increment">0.1</property><property name="page-increment">1</property></object>
-  <object class="GtkAdjustment" id="echo_pitch_adjustment"><property name="lower">0</property><property name="upper">10</property><property name="step-increment">0.1</property><property name="page-increment">1</property></object>
-  <object class="GtkAdjustment" id="echo_volume_adjustment"><property name="lower">0</property><property name="upper">10</property><property name="step-increment">0.1</property><property name="page-increment">1</property></object>
+  <object class="GtkAdjustment" id="echo_rate_adjustment"><property name="lower">-100</property><property name="upper">100</property><property name="step-increment">1</property><property name="page-increment">10</property></object>
+  <object class="GtkAdjustment" id="echo_pitch_adjustment"><property name="lower">-100</property><property name="upper">100</property><property name="step-increment">1</property><property name="page-increment">10</property></object>
+  <object class="GtkAdjustment" id="echo_volume_adjustment"><property name="lower">-100</property><property name="upper">100</property><property name="step-increment">1</property><property name="page-increment">10</property></object>
   <object class="GtkAdjustment" id="sound_volume_adjustment"><property name="lower">0</property><property name="upper">1</property><property name="value">0.5</property><property name="step-increment">0.05</property><property name="page-increment">0.1</property></object>
   <object class="GtkAdjustment" id="braille_flash_adjustment"><property name="lower">0</property><property name="upper">60</property><property name="value">5</property><property name="step-increment">1</property><property name="page-increment">5</property></object>
   <object class="GtkAdjustment" id="speech_history_limit_adjustment"><property name="lower">1</property><property name="upper">1000</property><property name="value">50</property><property name="step-increment">1</property><property name="page-increment">10</property></object>
@@ -116,11 +116,11 @@
                 <child><object class="GtkComboBoxText" id="voiceTypesCombo"><property name="can-focus">False</property><items><item>Default</item><item>Uppercase</item><item>Hyperlink</item><item>System</item></items></object><packing><property name="left-attach">1</property><property name="top-attach">4</property></packing></child>
                 <child><object class="GtkLabel"><property name="label">_Voice type:</property><property name="use-underline">True</property><property name="mnemonic-widget">voiceTypesCombo</property><property name="xalign">1</property></object><packing><property name="left-attach">0</property><property name="top-attach">4</property></packing></child>
                 <child><object class="GtkLabel" id="volume_label"><property name="label">Vo_lume:</property><property name="use-underline">True</property><property name="mnemonic-widget">volume</property><property name="xalign">1</property></object><packing><property name="left-attach">0</property><property name="top-attach">5</property></packing></child>
-                <child><object class="GtkScale" id="volume"><property name="adjustment">volume_adjustment</property><property name="can-focus">True</property><property name="digits">1</property><property name="hexpand">True</property><property name="value-pos">right</property></object><packing><property name="left-attach">1</property><property name="top-attach">5</property></packing></child>
+                <child><object class="GtkScale" id="volume"><property name="adjustment">volume_adjustment</property><property name="can-focus">True</property><property name="digits">0</property><property name="hexpand">True</property><property name="value-pos">right</property></object><packing><property name="left-attach">1</property><property name="top-attach">5</property></packing></child>
                 <child><object class="GtkLabel" id="pitch_label"><property name="label">Pi_tch:</property><property name="use-underline">True</property><property name="mnemonic-widget">pitch</property><property name="xalign">1</property></object><packing><property name="left-attach">0</property><property name="top-attach">6</property></packing></child>
-                <child><object class="GtkScale" id="pitch"><property name="adjustment">pitch_adjustment</property><property name="can-focus">True</property><property name="digits">1</property><property name="hexpand">True</property><property name="value-pos">right</property></object><packing><property name="left-attach">1</property><property name="top-attach">6</property></packing></child>
+                <child><object class="GtkScale" id="pitch"><property name="adjustment">pitch_adjustment</property><property name="can-focus">True</property><property name="digits">0</property><property name="hexpand">True</property><property name="value-pos">right</property></object><packing><property name="left-attach">1</property><property name="top-attach">6</property></packing></child>
                 <child><object class="GtkLabel" id="rate_label"><property name="label">_Rate:</property><property name="use-underline">True</property><property name="mnemonic-widget">rate</property><property name="xalign">1</property></object><packing><property name="left-attach">0</property><property name="top-attach">7</property></packing></child>
-                <child><object class="GtkScale" id="rate"><property name="adjustment">rate_adjustment</property><property name="can-focus">True</property><property name="digits">1</property><property name="hexpand">True</property><property name="value-pos">right</property></object><packing><property name="left-attach">1</property><property name="top-attach">7</property></packing></child>
+                <child><object class="GtkScale" id="rate"><property name="adjustment">rate_adjustment</property><property name="can-focus">True</property><property name="digits">0</property><property name="hexpand">True</property><property name="value-pos">right</property></object><packing><property name="left-attach">1</property><property name="top-attach">7</property></packing></child>
                 <child><object class="GtkFrame" id="capitalLettersFrame"><property name="label">Capital letters</property><child><object class="GtkBox"><property name="orientation">vertical</property><property name="spacing">6</property><property name="border-width">8</property>
                   <child><object class="GtkCheckButton" id="raisePitchForCapitals"><property name="label">Raise pitch for capital letters</property><property name="can-focus">True</property></object></child>
                   <child><object class="GtkCheckButton" id="beepForCapitals"><property name="label">Beep for capital letters</property><property name="can-focus">True</property></object></child>
@@ -222,9 +222,9 @@
               <child><object class="GtkComboBoxText" id="echoSpeechServers"><property name="can-focus">False</property><items><item>Default</item></items></object></child>
               <child><object class="GtkLabel"><property name="label">Voice</property><property name="mnemonic-widget">echoSpeechFamilies</property><property name="xalign">0</property></object></child>
               <child><object class="GtkComboBoxText" id="echoSpeechFamilies"><property name="can-focus">False</property><items><item>Default</item></items></object></child>
-              <child><object class="GtkScale" id="echoRateScale"><property name="digits">1</property><property name="adjustment">echo_rate_adjustment</property><property name="can-focus">True</property><property name="hexpand">True</property><property name="tooltip-text">Key echo rate</property></object></child>
-              <child><object class="GtkScale" id="echoPitchScale"><property name="digits">1</property><property name="adjustment">echo_pitch_adjustment</property><property name="can-focus">True</property><property name="hexpand">True</property><property name="tooltip-text">Key echo pitch</property></object></child>
-              <child><object class="GtkScale" id="echoVolumeScale"><property name="digits">1</property><property name="adjustment">echo_volume_adjustment</property><property name="can-focus">True</property><property name="hexpand">True</property><property name="tooltip-text">Key echo volume</property></object></child>
+              <child><object class="GtkScale" id="echoRateScale"><property name="digits">0</property><property name="adjustment">echo_rate_adjustment</property><property name="can-focus">True</property><property name="hexpand">True</property><property name="tooltip-text">Key echo rate</property></object></child>
+              <child><object class="GtkScale" id="echoPitchScale"><property name="digits">0</property><property name="adjustment">echo_pitch_adjustment</property><property name="can-focus">True</property><property name="hexpand">True</property><property name="tooltip-text">Key echo pitch</property></object></child>
+              <child><object class="GtkScale" id="echoVolumeScale"><property name="digits">0</property><property name="adjustment">echo_volume_adjustment</property><property name="can-focus">True</property><property name="hexpand">True</property><property name="tooltip-text">Key echo volume</property></object></child>
               <child><object class="GtkFrame"><property name="label">Use the custom voice for:</property><child><object class="GtkBox"><property name="orientation">vertical</property><property name="spacing">7</property><property name="border-width">8</property>
                 <child><object class="GtkCheckButton" id="useCustomEchoForKeyCheckButton"><property name="label">Key names</property><property name="can-focus">True</property></object></child>
                 <child><object class="GtkCheckButton" id="useCustomEchoForCharacterCheckButton"><property name="label">Typed characters</property><property name="can-focus">True</property></object></child>

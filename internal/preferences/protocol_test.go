@@ -25,9 +25,9 @@ func TestSpeechValuesMergeRoundsNumbersAndPreservesInheritance(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if *merged.DefaultVoice.Rate != 61.3 || *merged.DefaultVoice.AveragePitch != 4.5 || *merged.DefaultVoice.Gain != 5 ||
-		*merged.UppercaseVoice.AveragePitch != 4.5 || *merged.HyperlinkVoice.Rate != 61.3 || *merged.SystemVoice.Gain != 5 ||
-		*merged.EchoVoice.Rate != 61.3 || *merged.EchoVoice.AveragePitch != 4.5 || *merged.EchoVoice.Gain != 5 {
+	if *merged.DefaultVoice.Rate != 61 || *merged.DefaultVoice.AveragePitch != 4 || *merged.DefaultVoice.Gain != 5 ||
+		*merged.UppercaseVoice.AveragePitch != 4 || *merged.HyperlinkVoice.Rate != 61 || *merged.SystemVoice.Gain != 5 ||
+		*merged.EchoVoice.Rate != 61 || *merged.EchoVoice.AveragePitch != 4 || *merged.EchoVoice.Gain != 5 {
 		t.Fatal("speech values retained floating-point noise")
 	}
 	if merged.UppercaseVoice.Rate != nil || merged.HyperlinkVoice.Gain != nil || merged.SystemVoice.AveragePitch != nil {
@@ -36,7 +36,7 @@ func TestSpeechValuesMergeRoundsNumbersAndPreservesInheritance(t *testing.T) {
 	if pitch != 4.499999999999998 {
 		t.Fatal("merging mutated caller's values")
 	}
-	for _, invalid := range []float64{9.01, -0.01, math.NaN(), math.Inf(1)} {
+	for _, invalid := range []float64{101, -101, math.NaN(), math.Inf(1)} {
 		values.Pitch = &invalid
 		if _, err := values.Merge(settings); err == nil {
 			t.Fatalf("rounding hid invalid pitch %g", invalid)

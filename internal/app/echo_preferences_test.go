@@ -142,7 +142,7 @@ func TestCustomEchoVoiceInheritanceAndRouting(t *testing.T) {
 	settings.UseCustomEchoSpeechServer = true
 	settings.EchoSpeechServer = "echo-module"
 	got := echoSpeechSettings(settings)
-	if *got.Rate != 32 || *got.Pitch != 90 || *got.Volume != 100 || got.OutputModule != "echo-module" || got.SynthesisVoice != "base" {
+	if *got.Rate != 65 || *got.Pitch != 10 || *got.Volume != 10 || got.OutputModule != "echo-module" || got.SynthesisVoice != "base" {
 		t.Fatalf("echo settings = %+v", got)
 	}
 	if !customEcho(settings, "key") || !customEcho(settings, "character") || customEcho(settings, "word") || customEcho(settings, "sentence") || customEcho(settings, "") {

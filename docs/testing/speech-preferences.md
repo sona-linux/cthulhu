@@ -8,9 +8,10 @@ automatic pitch until its pitch slider is changed.
 
 The preferences worker queries Speech Dispatcher over a separate connection,
 with a 500 ms overall deadline. Unsupported, invalid or unavailable values use
-display defaults of rate 50, pitch 5 and volume 5. Server values are converted
-to the reader's existing scales, rounded to one decimal place and constrained
-by the sliders' existing ranges. Hardware speech uses the display defaults.
+display defaults of rate 0, pitch 0 and volume 100. Sliders use Speech
+Dispatcher's own -100 through 100 scale, so server values are shown without
+conversion, as whole numbers. Left and Right change a slider by 1; Up and Down
+change it by 10. Hardware speech uses the display defaults.
 Merely opening preferences or applying unrelated changes does not save these
 display values as speech overrides.
 

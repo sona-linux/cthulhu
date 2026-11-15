@@ -81,9 +81,9 @@ func (session *uiSession) setEchoVoice(values Values) {
 		value    *float64
 		fallback float64
 	}{
-		{"echoRateScale", values.EchoVoice.Rate, voiceFallback(values.Rate, 50)},
-		{"echoPitchScale", values.EchoVoice.AveragePitch, voiceFallback(values.Pitch, 5)},
-		{"echoVolumeScale", values.EchoVoice.Gain, voiceFallback(values.Volume, 10)},
+		{"echoRateScale", values.EchoVoice.Rate, voiceFallback(values.Rate, 0)},
+		{"echoPitchScale", values.EchoVoice.AveragePitch, voiceFallback(values.Pitch, 0)},
+		{"echoVolumeScale", values.EchoVoice.Gain, voiceFallback(values.Volume, 100)},
 	} {
 		id := C.CString(item.id)
 		C.prefs_range_set(id, C.double(voiceFallback(item.value, item.fallback)))
@@ -143,7 +143,7 @@ func (session *uiSession) getEchoVoice() (config.Voice, string) {
 		{"echoRateScale", &voice.Rate}, {"echoPitchScale", &voice.AveragePitch}, {"echoVolumeScale", &voice.Gain},
 	} {
 		id := C.CString(item.id)
-		value := math.Round(float64(C.prefs_number_value(id))*10) / 10
+		value := math.Round(float64(C.prefs_number_value(id)))
 		C.free(unsafe.Pointer(id))
 		*item.target = &value
 	}

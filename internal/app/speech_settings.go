@@ -6,9 +6,9 @@ package app
 
 import (
 	"context"
-	"fmt"
 	"math"
 	"sort"
+	"strconv"
 	"strings"
 	"time"
 
@@ -16,6 +16,7 @@ import (
 	"git.stormux.org/storm/cthulhu/internal/input"
 	"git.stormux.org/storm/cthulhu/internal/speech"
 	"git.stormux.org/storm/cthulhu/internal/tentaclewire"
+	"git.stormux.org/storm/screenreader-common/quicksettings"
 )
 
 // Use the settings worker's bounded mailbox, keeping discovery, disk writes,
@@ -60,183 +61,333 @@ func (worker *preferencesWorker) handleSpeechCommand(ctx context.Context, comman
 		return
 	}
 	worker.sync_extensions(ctx)
-	quickSettings := worker.quick_settings()
-	settingIndex := worker.speechSetting
-	if worker.quickSettingKey != "" {
-		settingIndex = 4
-		found := false
-		for index, setting := range quickSettings {
-			if setting.key == worker.quickSettingKey {
-				settingIndex = 5 + index
-				found = true
+	quickCommand, ok := quickSettingCommands[command]
+	if !ok {
+		return
+	}
+	host := &quickSettingsHost{worker: worker, ctx: ctx, settings: worker.effective_settings(worker.settings)}
+	if worker.quickMenu == nil {
+		worker.quickMenu = quicksettings.New(nil, quicksettings.Messages{})
+	}
+	if !worker.quickMenu.Replace(host.categories()) && quicksettings.IsValueChange(quickCommand) {
+		worker.announceSpeechSetting("The selected setting is no longer available")
+		return
+	}
+	result := worker.quickMenu.Handle(quickCommand, host)
+	if host.unavailable != "" {
+		worker.announceSpeechSetting(host.unavailable)
+		return
+	}
+	if result.Changed {
+		if !worker.apply_quick_setting(ctx, host, result) {
+			return
+		}
+	}
+	worker.announceSpeechSetting(result.Text)
+}
+
+// quickVoiceStep matches Fenrir: 5% of Speech Dispatcher's -100..100 scale.
+const quickVoiceStep = 10
+
+var quickSettingCommands = map[input.Command]quicksettings.Command{
+	input.SelectPreviousSpeechSetting:  quicksettings.PreviousEntry,
+	input.SelectNextSpeechSetting:      quicksettings.NextEntry,
+	input.DecreaseSpeechSetting:        quicksettings.PreviousValue,
+	input.IncreaseSpeechSetting:        quicksettings.NextValue,
+	input.SelectPreviousSpeechCategory: quicksettings.PreviousCategory,
+	input.SelectNextSpeechCategory:     quicksettings.NextCategory,
+}
+
+var hardwareSynthesizers = []string{"litetalk", "doubletalk", "tripletalk", "dectalk"}
+
+// quickToggle is one boolean setting in the Reading or Keyboard category.
+type quickToggle struct {
+	id, label string
+	field     func(*config.Settings) *bool
+}
+
+var quickReadingToggles = []quickToggle{
+	{"reading.raise-pitch-for-capitals", "Raise pitch for capital letters", func(s *config.Settings) *bool { return &s.RaisePitchForCapitals }},
+	{"reading.numbers-as-digits", "Speak numbers as digits", func(s *config.Settings) *bool { return &s.Reading.SpeakNumbersAsDigits }},
+	{"reading.blank-lines", "Speak blank lines", func(s *config.Settings) *bool { return &s.Reading.SpeakBlankLines }},
+	{"reading.only-displayed-text", "Only speak displayed text", func(s *config.Settings) *bool { return &s.Reading.OnlySpeakDisplayedText }},
+	{"reading.misspelled-indicator", "Speak misspelled indicator", func(s *config.Settings) *bool { return &s.Reading.SpeakMisspelledIndicator }},
+	{"reading.color-names", "Use color names", func(s *config.Settings) *bool { return &s.Reading.UseColorNames }},
+	{"reading.tooltips", "Present tooltips", func(s *config.Settings) *bool { return &s.Reading.PresentTooltips }},
+	{"reading.mouse-review", "Mouse review", func(s *config.Settings) *bool { return &s.Reading.EnableMouseReview }},
+	{"reading.clipboard-changes", "Automatically read clipboard changes", func(s *config.Settings) *bool { return &s.Reading.AutomaticallyReadClipboardChanges }},
+	{"reading.title-changes", "Automatically read title changes", func(s *config.Settings) *bool { return &s.Reading.AutomaticallyReadTitleChanges }},
+	{"reading.tutorial-messages", "Tutorial messages", func(s *config.Settings) *bool { return &s.Reading.EnableTutorialMessages }},
+	{"reading.full-row-document-table", "Read full row in document tables", func(s *config.Settings) *bool { return &s.Reading.ReadFullRowInDocumentTable }},
+}
+
+var quickKeyboardToggles = []quickToggle{
+	{"keyboard.key-echo", "Key echo", func(s *config.Settings) *bool { return &s.EnableKeyEcho }},
+	{"keyboard.character-echo", "Character echo", func(s *config.Settings) *bool { return &s.EnableEchoByCharacter }},
+	{"keyboard.word-echo", "Word echo", func(s *config.Settings) *bool { return &s.EnableEchoByWord }},
+	{"keyboard.sentence-echo", "Sentence echo", func(s *config.Settings) *bool { return &s.EnableEchoBySentence }},
+}
+
+var quickPunctuation = []quicksettings.Option{{ID: "0", Label: "all"}, {ID: "1", Label: "most"}, {ID: "2", Label: "some"}, {ID: "3", Label: "none"}}
+var quickIndentation = []quicksettings.Option{{ID: "none", Label: "none"}, {ID: "speech", Label: "speech"}, {ID: "beeps", Label: "beeps"}, {ID: "both", Label: "speech and beeps"}}
+
+func quickToggleByID(id string) (quickToggle, bool) {
+	for _, toggle := range append(append([]quickToggle(nil), quickReadingToggles...), quickKeyboardToggles...) {
+		if toggle.id == id {
+			return toggle, true
+		}
+	}
+	return quickToggle{}, false
+}
+
+// quickSettingsHost describes Cthulhu's settings to the shared menu for one
+// command. Discovery failures are reported once instead of an option list.
+type quickSettingsHost struct {
+	worker      *preferencesWorker
+	ctx         context.Context
+	settings    config.Settings
+	extensions  map[string]readerQuickSetting
+	unavailable string
+}
+
+func (host *quickSettingsHost) hardware() bool {
+	return host.settings.SpeechServerFactory == "hardwarefactory"
+}
+
+func (host *quickSettingsHost) categories() []quicksettings.Category {
+	voice := []quicksettings.Entry{
+		{ID: "speech.rate", Label: "Rate", Kind: quicksettings.Range, Min: -100, Max: 100, Step: quickVoiceStep},
+		{ID: "speech.pitch", Label: "Pitch", Kind: quicksettings.Range, Min: -100, Max: 100, Step: quickVoiceStep},
+		{ID: "speech.volume", Label: "Volume", Kind: quicksettings.Range, Min: -100, Max: 100, Step: quickVoiceStep},
+	}
+	if host.hardware() {
+		voice = append(voice, quicksettings.Entry{ID: "speech.module", Label: "Hardware synthesizer", Kind: quicksettings.Choice})
+	} else {
+		voice = append(voice,
+			quicksettings.Entry{ID: "speech.module", Label: "Speech-dispatcher module", Kind: quicksettings.Choice, EmptyIsDefault: true},
+			quicksettings.Entry{ID: "speech.voice", Label: "Speech-dispatcher voice", Kind: quicksettings.Choice, EmptyIsDefault: true})
+	}
+	reading := []quicksettings.Entry{
+		{ID: "reading.punctuation", Label: "Punctuation level", Kind: quicksettings.Choice},
+		{ID: "reading.indentation", Label: "Indentation", Kind: quicksettings.Choice},
+	}
+	for _, toggle := range quickReadingToggles {
+		reading = append(reading, quicksettings.Entry{ID: toggle.id, Label: toggle.label, Kind: quicksettings.Toggle})
+	}
+	var keyboard []quicksettings.Entry
+	for _, toggle := range quickKeyboardToggles {
+		keyboard = append(keyboard, quicksettings.Entry{ID: toggle.id, Label: toggle.label, Kind: quicksettings.Toggle})
+	}
+	var tentacles []quicksettings.Entry
+	host.extensions = make(map[string]readerQuickSetting)
+	for _, setting := range host.worker.quick_settings() {
+		id := "tentacle." + setting.key
+		host.extensions[id] = setting
+		tentacles = append(tentacles, quicksettings.Entry{ID: id, Label: setting.setting.Label, Kind: quicksettings.Choice})
+	}
+	return []quicksettings.Category{
+		{ID: "speech", Label: "Speech", Entries: voice},
+		{ID: "reading", Label: "Reading", Entries: reading},
+		{ID: "keyboard", Label: "Keyboard", Entries: keyboard},
+		{ID: "tentacles", Label: "Tentacles", Entries: tentacles},
+	}
+}
+
+func voiceOptionID(family *config.VoiceFamily) string {
+	if family == nil || family.Name == "" {
+		return ""
+	}
+	return family.Name + "\x00" + family.Lang + "\x00" + family.Variant
+}
+
+func (host *quickSettingsHost) Value(entry quicksettings.Entry) quicksettings.Value {
+	settings := host.settings
+	number := func(value *float64, fallback int) quicksettings.Value {
+		if value == nil {
+			return quicksettings.Value{Number: fallback}
+		}
+		return quicksettings.Value{Number: int(math.Round(*value))}
+	}
+	switch entry.ID {
+	case "speech.rate":
+		return number(settings.DefaultVoice.Rate, 0)
+	case "speech.pitch":
+		return number(settings.DefaultVoice.AveragePitch, 0)
+	case "speech.volume":
+		return number(settings.DefaultVoice.Gain, 100)
+	case "speech.module":
+		return quicksettings.Value{Choice: settings.SpeechOutputModule}
+	case "speech.voice":
+		return quicksettings.Value{Choice: voiceOptionID(settings.DefaultVoice.Family)}
+	case "reading.punctuation":
+		return quicksettings.Value{Choice: strconv.Itoa(settings.VerbalizePunctuationStyle)}
+	case "reading.indentation":
+		mode := settings.Reading.IndentationPresentationMode
+		if mode == "" {
+			mode = "speech"
+		}
+		if !settings.Reading.EnableIndentation {
+			mode = "none"
+		}
+		return quicksettings.Value{Choice: mode}
+	}
+	if toggle, ok := quickToggleByID(entry.ID); ok {
+		return quicksettings.Value{Checked: *toggle.field(&settings)}
+	}
+	if setting, ok := host.extensions[entry.ID]; ok {
+		return quicksettings.Value{Choice: setting.setting.Selected}
+	}
+	return quicksettings.Value{}
+}
+
+func (host *quickSettingsHost) catalog() bool {
+	if host.worker.catalog != nil {
+		return true
+	}
+	catalog, err := host.worker.discover(host.ctx, host.worker.socket)
+	if err != nil && len(catalog) == 0 {
+		host.unavailable = "Speech settings unavailable"
+		return false
+	}
+	host.worker.catalog = catalog
+	return true
+}
+
+func (host *quickSettingsHost) Options(entry quicksettings.Entry) []quicksettings.Option {
+	switch entry.ID {
+	case "speech.module":
+		var options []quicksettings.Option
+		if host.hardware() {
+			for _, module := range hardwareSynthesizers {
+				options = append(options, quicksettings.Option{ID: module, Label: module})
+			}
+			return options
+		}
+		if !host.catalog() {
+			return nil
+		}
+		options = []quicksettings.Option{{ID: "", Label: "default"}}
+		for module := range host.worker.catalog {
+			if module != "" {
+				options = append(options, quicksettings.Option{ID: module, Label: module})
+			}
+		}
+		sort.Slice(options[1:], func(i, j int) bool { return options[1+i].ID < options[1+j].ID })
+		return options
+	case "speech.voice":
+		if !host.catalog() {
+			return nil
+		}
+		options := []quicksettings.Option{{ID: "", Label: "default"}}
+		for _, voice := range quickSpeechVoices(host.settings.SpeechOutputModule, host.worker.catalog[host.settings.SpeechOutputModule]) {
+			options = append(options, quicksettings.Option{ID: voiceOptionID(&config.VoiceFamily{Name: voice.Name, Lang: voice.Language, Variant: voice.Variant}), Label: voice.Name})
+		}
+		return options
+	case "reading.punctuation":
+		return quickPunctuation
+	case "reading.indentation":
+		return quickIndentation
+	}
+	if setting, ok := host.extensions[entry.ID]; ok {
+		var options []quicksettings.Option
+		for _, option := range setting.setting.Options {
+			if !option.Disabled {
+				options = append(options, quicksettings.Option{ID: option.ID, Label: option.Label})
+			}
+		}
+		return options
+	}
+	return nil
+}
+
+// set writes one quick value into settings and reports whether speech must be
+// reconfigured for it.
+func (host *quickSettingsHost) set(settings *config.Settings, entry quicksettings.Entry, value quicksettings.Value) bool {
+	number := float64(value.Number)
+	switch entry.ID {
+	case "speech.rate":
+		settings.DefaultVoice.Rate = &number
+	case "speech.pitch":
+		settings.DefaultVoice.AveragePitch = &number
+	case "speech.volume":
+		settings.DefaultVoice.Gain = &number
+	case "speech.module":
+		// A voice belongs to its module. Start with the first voice for the
+		// user's locale so eSpeak NG keeps the expected dialect.
+		settings.SpeechOutputModule = value.Choice
+		if !host.hardware() {
+			settings.DefaultVoice.Family = nil
+			if voices := quickSpeechVoices(value.Choice, host.worker.catalog[value.Choice]); len(voices) > 0 {
+				settings.DefaultVoice.Family = &config.VoiceFamily{Name: voices[0].Name, Lang: voices[0].Language, Variant: voices[0].Variant}
+			}
+		}
+	case "speech.voice":
+		settings.DefaultVoice.Family = nil
+		for _, voice := range host.worker.catalog[settings.SpeechOutputModule] {
+			family := &config.VoiceFamily{Name: voice.Name, Lang: voice.Language, Variant: voice.Variant}
+			if voiceOptionID(family) == value.Choice {
+				settings.DefaultVoice.Family = family
 				break
 			}
 		}
-		if !found && (command == input.IncreaseSpeechSetting || command == input.DecreaseSpeechSetting) {
-			worker.quickSettingKey, worker.speechSetting = "", 4
-			worker.announceSpeechSetting("The selected speech setting is no longer available")
-			return
+	case "reading.punctuation":
+		settings.VerbalizePunctuationStyle, _ = strconv.Atoi(value.Choice)
+	case "reading.indentation":
+		settings.Reading.EnableIndentation = value.Choice != "none"
+		if value.Choice != "none" {
+			settings.Reading.IndentationPresentationMode = value.Choice
 		}
+		return false
+	default:
+		if toggle, ok := quickToggleByID(entry.ID); ok {
+			*toggle.field(settings) = value.Checked
+			return entry.ID == "reading.raise-pitch-for-capitals"
+		}
+		return false
 	}
-	switch command {
-	case input.SelectPreviousSpeechSetting:
-		settingIndex = max(0, settingIndex-1)
-	case input.SelectNextSpeechSetting:
-		settingIndex = min(4+len(quickSettings), settingIndex+1)
+	return true
+}
+
+// apply_quick_setting applies one change for this session. Speech changes are
+// validated by reconfiguring speech first; failures leave settings unchanged.
+func (worker *preferencesWorker) apply_quick_setting(ctx context.Context, host *quickSettingsHost, result quicksettings.Result) bool {
+	if setting, ok := host.extensions[result.Entry.ID]; ok {
+		return worker.handle_extension_quick(ctx, setting, result.Value.Choice)
 	}
-	worker.quickSettingKey = ""
-	if settingIndex >= 5 {
-		worker.quickSettingKey = quickSettings[settingIndex-5].key
-	} else {
-		worker.speechSetting = settingIndex
+	next := host.settings
+	speechChanged := host.set(&next, result.Entry, result.Value)
+	err := config.Validate(next)
+	if err == nil && speechChanged {
+		err = worker.updateSpeech(ctx, next)
 	}
-	next := worker.effective_settings(worker.settings)
-	adjust := command == input.IncreaseSpeechSetting || command == input.DecreaseSpeechSetting
-	delta := 1
-	if command == input.DecreaseSpeechSetting {
-		delta = -1
+	if err != nil {
+		worker.logger.Warn("adjust quick setting", "setting", result.Entry.ID, "error", err)
+		worker.catalog = nil
+		worker.announceSpeechSetting(result.Entry.Label + " was not changed")
+		return false
 	}
-	if settingIndex >= 5 {
-		worker.handle_extension_quick(ctx, quickSettings[settingIndex-5], adjust, delta)
-		return
+	if worker.speechOverride != nil && speechChanged {
+		value := tentaclewire.SpeechFromSettings(next)
+		worker.speechOverride = &value
 	}
-	message := ""
-	switch worker.speechSetting {
-	case 0, 1, 2:
-		names := []string{"Rate", "Pitch", "Volume"}
-		fields := []**float64{&next.DefaultVoice.Rate, &next.DefaultVoice.AveragePitch, &next.DefaultVoice.Gain}
-		defaults := []float64{50, 5, 9}
-		limits := []float64{99, 9, 9}
-		steps := []float64{1, 0.1, 0.1}
-		field := fields[worker.speechSetting]
-		value := defaults[worker.speechSetting]
-		if *field != nil {
-			value = math.Round(**field*10) / 10
+	if worker.speechOverride == nil || !speechChanged {
+		if worker.quickSpeech.adjusted == nil {
+			worker.quickSpeech.adjusted = make(map[string]bool)
 		}
-		if adjust {
-			value = math.Round((value+float64(delta)*steps[worker.speechSetting])*10) / 10
-			value = math.Max(0, math.Min(limits[worker.speechSetting], value))
-			*field = &value
+		worker.quickSpeech.settings = next
+		worker.quickSpeech.adjusted[result.Entry.ID] = true
+		change := quickSpeechSettings{settings: next, adjusted: map[string]bool{result.Entry.ID: true}}
+		global := change.apply(worker.globalSettings)
+		for application, settings := range worker.appSettings {
+			worker.appSettings[application] = config.RebaseApplicationSettings(worker.globalSettings, global, settings)
 		}
-		message = fmt.Sprintf("%s %g", names[worker.speechSetting], value)
-		if *field == nil {
-			message = names[worker.speechSetting] + " server default"
-		}
-	case 3, 4:
-		if next.SpeechServerFactory == "hardwarefactory" {
-			if worker.speechSetting == 4 {
-				worker.announceSpeechSetting("Hardware speech has no selectable voices")
-				return
-			}
-			modules := []string{"litetalk", "doubletalk", "tripletalk", "dectalk"}
-			if adjust {
-				for index, module := range modules {
-					if module == next.SpeechOutputModule {
-						next.SpeechOutputModule = modules[max(0, min(len(modules)-1, index+delta))]
-						break
-					}
-				}
-			}
-			message = "Hardware synthesizer " + next.SpeechOutputModule
-			break
-		}
-		if worker.catalog == nil {
-			catalog, err := worker.discover(ctx, worker.socket)
-			if err != nil {
-				worker.announceSpeechSetting("Speech settings unavailable")
-				return
-			}
-			worker.catalog = catalog
-		}
-		if worker.speechSetting == 3 {
-			modules := []string{}
-			for module := range worker.catalog {
-				if module != "" {
-					modules = append(modules, module)
-				}
-			}
-			sort.Strings(modules)
-			if len(modules) == 0 {
-				worker.announceSpeechSetting("No speech-dispatcher modules available")
-				return
-			}
-			if adjust {
-				index := 0
-				for i, module := range modules {
-					if module == next.SpeechOutputModule {
-						index = i
-						break
-					}
-				}
-				// An unspecified module is a server default, not a known list position.
-				if next.SpeechOutputModule != "" {
-					index = max(0, min(len(modules)-1, index+delta))
-				}
-				next.SpeechOutputModule = modules[index]
-				next.DefaultVoice.Family = nil
-				if voices := quickSpeechVoices(next.SpeechOutputModule, worker.catalog[next.SpeechOutputModule]); len(voices) > 0 {
-					next.DefaultVoice.Family = &config.VoiceFamily{Name: voices[0].Name, Lang: voices[0].Language, Variant: voices[0].Variant}
-				}
-			}
-			name := next.SpeechOutputModule
-			if name == "" {
-				name = "server default"
-			}
-			message = "Speech-dispatcher module " + name
-		} else {
-			voices := quickSpeechVoices(next.SpeechOutputModule, worker.catalog[next.SpeechOutputModule])
-			if len(voices) == 0 {
-				worker.announceSpeechSetting("No speech-dispatcher voices available")
-				return
-			}
-			name := "server default"
-			if family := next.DefaultVoice.Family; family != nil && family.Name != "" {
-				name = family.Name
-			}
-			if adjust {
-				index := 0
-				for i, voice := range voices {
-					if voice.Name == name {
-						index = max(0, min(len(voices)-1, i+delta))
-						break
-					}
-				}
-				voice := voices[index]
-				next.DefaultVoice.Family = &config.VoiceFamily{Name: voice.Name, Lang: voice.Language, Variant: voice.Variant}
-				name = voice.Name
-			}
-			message = "Speech-dispatcher voice " + name
-		}
+		worker.setGlobalSettings(global)
+		worker.settings = change.apply(worker.settings)
 	}
-	if adjust {
-		err := config.Validate(next)
-		if err == nil {
-			err = worker.updateSpeech(ctx, next)
-		}
-		if err != nil {
-			worker.logger.Warn("adjust speech setting", "error", err)
-			worker.catalog = nil
-			worker.announceSpeechSetting("Speech settings were not applied")
-			return
-		}
-		if worker.speechOverride != nil {
-			value := tentaclewire.SpeechFromSettings(next)
-			worker.speechOverride = &value
-		} else {
-			worker.quickSpeech.settings = next
-			worker.quickSpeech.adjusted[worker.speechSetting] = true
-			global := copyQuickSpeechSetting(worker.globalSettings, next, worker.speechSetting)
-			for application, settings := range worker.appSettings {
-				worker.appSettings[application] = config.RebaseApplicationSettings(worker.globalSettings, global, settings)
-			}
-			worker.setGlobalSettings(global)
-			worker.settings = next
-		}
-		if worker.live != nil {
-			worker.live.Store(next)
-		}
+	if worker.live != nil {
+		worker.live.Store(next)
 	}
-	worker.announceSpeechSetting(message)
+	return true
 }
 
 // The preferences worker owns these session-only choices. Apply them after
@@ -244,36 +395,39 @@ func (worker *preferencesWorker) handleSpeechCommand(ctx context.Context, comman
 // Explicit preferences Apply or reader exit ends this override; saving does not.
 type quickSpeechSettings struct {
 	settings config.Settings
-	adjusted [5]bool
+	adjusted map[string]bool
 }
 
 func (quick quickSpeechSettings) apply(settings config.Settings) config.Settings {
-	for index, adjusted := range quick.adjusted {
-		if adjusted {
-			settings = copyQuickSpeechSetting(settings, quick.settings, index)
+	host := &quickSettingsHost{settings: quick.settings}
+	for _, id := range sortedQuickIDs(quick.adjusted) {
+		entry := quicksettings.Entry{ID: id}
+		if _, ok := quickToggleByID(id); ok {
+			entry.Kind = quicksettings.Toggle
 		}
+		value := host.Value(entry)
+		if id == "speech.module" || id == "speech.voice" {
+			// A voice belongs to its synthesizer, and a hardware synthesizer also
+			// needs its transport. Keep this selection valid across app profiles.
+			settings.SpeechServerFactory = quick.settings.SpeechServerFactory
+			settings.SpeechOutputModule = quick.settings.SpeechOutputModule
+			settings.HardwareSpeechDevice = quick.settings.HardwareSpeechDevice
+			settings.HardwareSpeechBaudRate = quick.settings.HardwareSpeechBaudRate
+			settings.DefaultVoice.Family = quick.settings.DefaultVoice.Family
+			continue
+		}
+		host.set(&settings, entry, value)
 	}
 	return settings
 }
 
-func copyQuickSpeechSetting(target, source config.Settings, index int) config.Settings {
-	switch index {
-	case 0:
-		target.DefaultVoice.Rate = source.DefaultVoice.Rate
-	case 1:
-		target.DefaultVoice.AveragePitch = source.DefaultVoice.AveragePitch
-	case 2:
-		target.DefaultVoice.Gain = source.DefaultVoice.Gain
-	case 3, 4:
-		// A voice belongs to its synthesizer, and a hardware synthesizer also
-		// needs its transport. Keep this selection valid across app profiles.
-		target.SpeechServerFactory = source.SpeechServerFactory
-		target.SpeechOutputModule = source.SpeechOutputModule
-		target.HardwareSpeechDevice = source.HardwareSpeechDevice
-		target.HardwareSpeechBaudRate = source.HardwareSpeechBaudRate
-		target.DefaultVoice.Family = source.DefaultVoice.Family
+func sortedQuickIDs(ids map[string]bool) []string {
+	result := make([]string, 0, len(ids))
+	for id := range ids {
+		result = append(result, id)
 	}
-	return target
+	sort.Strings(result)
+	return result
 }
 
 // Keep eSpeak NG's language/variant cross product manageable in quick settings.

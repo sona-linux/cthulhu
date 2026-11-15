@@ -50,7 +50,7 @@ func decodeDocument(contents []byte) (writableDocument, Settings, error) {
 	if err := toml.Unmarshal(contents, &envelope); err != nil {
 		return writableDocument{}, Settings{}, fmt.Errorf("parse settings: %w", err)
 	}
-	if envelope.SchemaVersion != CurrentSchemaVersion {
+	if envelope.SchemaVersion != CurrentSchemaVersion && envelope.SchemaVersion != speechScaleSchemaVersion-1 {
 		return writableDocument{}, Settings{}, fmt.Errorf("unsupported settings schema version %d; expected %d", envelope.SchemaVersion, CurrentSchemaVersion)
 	}
 	var document writableDocument
@@ -63,11 +63,42 @@ func decodeDocument(contents []byte) (writableDocument, Settings, error) {
 		}
 		return writableDocument{}, Settings{}, fmt.Errorf("parse settings schema %d: %w", CurrentSchemaVersion, err)
 	}
+	if document.SchemaVersion < speechScaleSchemaVersion {
+		migrateSpeechScale(&document)
+	}
 	settings, err := effectiveSettings(document)
 	if err != nil {
 		return writableDocument{}, Settings{}, err
 	}
 	return document, settings, nil
+}
+
+// Schema 2 differs only in its legacy voice scale. The migrated document is
+// written as the current schema on the next save.
+func migrateSpeechScale(document *writableDocument) {
+	applicationProfiles := make(map[string]bool)
+	for _, name := range document.Applications {
+		applicationProfiles[name] = true
+	}
+	globalFactory := document.Profiles[document.ActiveProfile].Speech.ServerFactory
+	for name, profile := range document.Profiles {
+		factory := profile.Speech.ServerFactory
+		if factory == nil && applicationProfiles[name] {
+			factory = globalFactory
+		}
+		for _, voice := range []**Voice{&profile.Speech.DefaultVoice, &profile.Speech.UppercaseVoice, &profile.Speech.HyperlinkVoice, &profile.Speech.SystemVoice, &profile.KeyEcho.EchoVoice} {
+			if *voice != nil {
+				converted := voiceFromLegacy(**voice)
+				// Echo always uses Speech Dispatcher, including with serial output.
+				if voice != &profile.KeyEcho.EchoVoice && factory != nil && *factory == "hardwarefactory" {
+					converted = hardwareVoiceFromLegacy(**voice)
+				}
+				*voice = &converted
+			}
+		}
+		document.Profiles[name] = profile
+	}
+	document.SchemaVersion = CurrentSchemaVersion
 }
 
 func effectiveSettings(document writableDocument) (Settings, error) {

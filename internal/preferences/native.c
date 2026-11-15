@@ -119,10 +119,10 @@ static gboolean voice_scale_key_press(GtkWidget *control, GdkEventKey *event, gp
     if (event->state & gtk_accelerator_get_default_mod_mask()) return FALSE;
     double step;
     switch (event->keyval) {
-        case GDK_KEY_Up: case GDK_KEY_KP_Up: step = 1.0; break;
-        case GDK_KEY_Down: case GDK_KEY_KP_Down: step = -1.0; break;
-        case GDK_KEY_Right: case GDK_KEY_KP_Right: step = 0.1; break;
-        case GDK_KEY_Left: case GDK_KEY_KP_Left: step = -0.1; break;
+        case GDK_KEY_Up: case GDK_KEY_KP_Up: step = 10.0; break;
+        case GDK_KEY_Down: case GDK_KEY_KP_Down: step = -10.0; break;
+        case GDK_KEY_Right: case GDK_KEY_KP_Right: step = 1.0; break;
+        case GDK_KEY_Left: case GDK_KEY_KP_Left: step = -1.0; break;
         default: return FALSE;
     }
     // GtkRange clamps at the adjustment's bounds and emits value-changed,
@@ -195,7 +195,7 @@ int prefs_init(const char *xml) {
         GtkWidget *control = prefs_widget(voiceScales[i]);
         g_signal_connect(control, "key-press-event", G_CALLBACK(voice_scale_key_press), NULL);
         atk_object_set_description(gtk_widget_get_accessible(control),
-                                  "Up and Down change by 1; Left and Right change by 0.1.");
+                                  "Up and Down change by 10; Left and Right change by 1.");
     }
     for (unsigned i = 0; i < G_N_ELEMENTS(echoControls); i++)
         g_signal_connect(prefs_widget(echoControls[i]), i < 3 ? "value-changed" : "changed",

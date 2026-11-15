@@ -164,8 +164,9 @@ func TestCheckVersionedConfig(t *testing.T) {
 		contents  string
 		wantError bool
 	}{
-		{"current", "schema-version = 2\nactive-profile = 'default'\n[profiles.default.speech]\nenabled = false\n", false},
-		{"future", "schema-version = 3\nactive-profile = 'default'\n[profiles.default]\n", true},
+		{"current", "schema-version = 3\nactive-profile = 'default'\n[profiles.default.speech]\nenabled = false\n", false},
+		{"previous", "schema-version = 2\nactive-profile = 'default'\n[profiles.default.speech.default-voice]\nrate = 50.0\n", false},
+		{"future", "schema-version = 4\nactive-profile = 'default'\n[profiles.default]\n", true},
 		{"invalid", "schema-version = 2\nactive-profile = 'default'\n[profiles.default.sound]\nvolume = 2.0\n", true},
 	} {
 		t.Run(test.name, func(t *testing.T) {

@@ -21,7 +21,10 @@ import (
 	"git.stormux.org/storm/cthulhu/internal/input"
 )
 
-const CurrentSchemaVersion = 2
+const CurrentSchemaVersion = 3
+
+// speechScaleSchemaVersion moved voices to Speech Dispatcher's -100..100 scale.
+const speechScaleSchemaVersion = 3
 
 type writableDocument struct {
 	SchemaVersion int                        `toml:"schema-version"`

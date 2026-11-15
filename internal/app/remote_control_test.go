@@ -58,7 +58,8 @@ func TestRemoteSettingsUseWorkerWithoutSaving(t *testing.T) {
 		t.Fatal("rate command rejected")
 	}
 	value, ok = presenter.RemoteGet("SpeechManager", "Rate")
-	if !ok || value.Value() != int32(51) {
+	// Unset rate 0 steps to 10, which the Orca-compatible API reports as 54.
+	if !ok || value.Value() != int32(54) {
 		t.Fatalf("rate after command = %v, %v", value, ok)
 	}
 	if presenter.RemoteCommand("SpeechManager", "Unknown", false) {
@@ -90,5 +91,18 @@ func TestLegacyRemoteCapitalStyleControlsIndependentCues(t *testing.T) {
 	}
 	if setRemoteValue(&settings, "SpeechManager", "CapitalizationStyle", dbus.MakeVariant("invalid")) {
 		t.Fatal("invalid style accepted")
+	}
+}
+
+func TestRemoteRateMaximumRoundTrip(t *testing.T) {
+	settings := config.DefaultSettings()
+	maximum := 100.0
+	settings.DefaultVoice.Rate = &maximum
+	value, ok := remoteValue(settings, "SpeechManager", "Rate")
+	if !ok || !setRemoteValue(&settings, "SpeechManager", "Rate", value) || *settings.DefaultVoice.Rate != 100 {
+		t.Fatal("remote maximum cannot be written back", value)
+	}
+	if setRemoteValue(&settings, "SpeechManager", "Rate", dbus.MakeVariant(int32(101))) {
+		t.Fatal("accepted out of range rate")
 	}
 }

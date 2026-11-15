@@ -10,6 +10,8 @@ const (
 	SelectNextSpeechSetting         Command = "select-next-speech-setting"
 	DecreaseSpeechSetting           Command = "decrease-speech-setting"
 	IncreaseSpeechSetting           Command = "increase-speech-setting"
+	SelectPreviousSpeechCategory    Command = "select-previous-speech-category"
+	SelectNextSpeechCategory        Command = "select-next-speech-category"
 	SaveSpeechSettings              Command = "save-speech-settings"
 	PresentTime                     Command = "present-time"
 	PresentDate                     Command = "present-date"
@@ -168,6 +170,7 @@ const (
 	leftShiftKeySymbol    uint32 = 0xffe1
 	rightShiftKeySymbol   uint32 = 0xffe2
 	controlModifier       uint16 = 1 << 2
+	altModifier           uint16 = 1 << 3
 )
 
 type CommandChord struct {
@@ -236,8 +239,10 @@ func DefaultCommandBindings(layout KeyboardLayout) CommandBindings {
 		{Symbol: 'f', CthulhuModifier: true}:                                        PresentCharacterAttributes,
 		{Symbol: upKeySymbol, Modifiers: controlModifier, CthulhuModifier: true}:    ObjectParent,
 		{Symbol: downKeySymbol, Modifiers: controlModifier, CthulhuModifier: true}:  ObjectFirstChild,
-		{Symbol: leftKeySymbol, Modifiers: controlModifier, CthulhuModifier: true}:  ObjectPreviousSibling,
-		{Symbol: rightKeySymbol, Modifiers: controlModifier, CthulhuModifier: true}: ObjectNextSibling,
+		{Symbol: leftKeySymbol, Modifiers: controlModifier, CthulhuModifier: true}:  SelectPreviousSpeechCategory,
+		{Symbol: rightKeySymbol, Modifiers: controlModifier, CthulhuModifier: true}: SelectNextSpeechCategory,
+		{Symbol: leftKeySymbol, Modifiers: altModifier, CthulhuModifier: true}:      ObjectPreviousSibling,
+		{Symbol: rightKeySymbol, Modifiers: altModifier, CthulhuModifier: true}:     ObjectNextSibling,
 	}
 	for index := 0; index < 12; index++ {
 		bindings[CommandChord{Symbol: 0xffbe + uint32(index), CthulhuModifier: true}] = MessageCommand(index, false)

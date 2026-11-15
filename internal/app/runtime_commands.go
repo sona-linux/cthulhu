@@ -205,7 +205,7 @@ func (worker commandRuntime) run(ctx context.Context) error {
 					default:
 					}
 				}
-			case input.SelectPreviousSpeechSetting, input.SelectNextSpeechSetting, input.DecreaseSpeechSetting, input.IncreaseSpeechSetting, input.SaveSpeechSettings, input.CycleProgressBarOutput:
+			case input.SelectPreviousSpeechSetting, input.SelectNextSpeechSetting, input.DecreaseSpeechSetting, input.IncreaseSpeechSetting, input.SelectPreviousSpeechCategory, input.SelectNextSpeechCategory, input.SaveSpeechSettings, input.CycleProgressBarOutput:
 				logger.Debug("speech setting command received", "command", command)
 				preferences.SpeechCommand(command)
 			case input.Preferences:
