@@ -8,6 +8,7 @@ import (
 	"context"
 	"log/slog"
 	"reflect"
+	"strconv"
 	"testing"
 
 	"git.stormux.org/storm/cthulhu/internal/atspi"
@@ -56,5 +57,36 @@ func TestComboSelectionSpeaksValueWithoutRepeatingRoleSound(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+func TestClosedGTKComboSelectionSpeaksOnlyNewValue(t *testing.T) {
+	queue := &modeSoundQueue{speech: &fakeSpeechQueue{spoken: make(chan string, 32)}, sounds: make(chan sound.Cue, 32)}
+	adapter := &fakeAdapter{events: make(chan atspi.Event, 32)}
+	combo := atspi.Snapshot{BusName: ":1.70", Path: "/combo", Role: "combo box", Name: "Speech synthesizer", Description: "kokoro", Focused: true}
+	focus := atspi.NewEvent(atspi.FocusedStateEvent, combo)
+	focus.Detail1 = 1
+	adapter.events <- focus
+	for index, value := range []string{"espeak-ng", "kokoro", "rhvoice"} {
+		// GTK renames the combo, selects the menu item, then restores the label.
+		combo.Description, combo.Focused = value, false
+		adapter.events <- atspi.NewEvent(atspi.AccessibleNameEvent, combo)
+		item := atspi.Snapshot{BusName: combo.BusName, Path: "/item" + strconv.Itoa(index), Role: "menu item", Name: value}
+		selection := atspi.NewEvent(atspi.SelectionChangedEvent, item)
+		selection.OriginPath = combo.Path
+		adapter.events <- selection
+		adapter.events <- atspi.NewEvent(atspi.AccessibleNameEvent, combo)
+	}
+	close(adapter.events)
+	options := presentation.DefaultOptions()
+	processEventsWithInput(context.Background(), slog.New(slog.DiscardHandler), queue, adapter, nil, nil, 0, nil, nil, nil, nil, options)
+	close(queue.speech.spoken)
+	var got []string
+	for text := range queue.speech.spoken {
+		got = append(got, text)
+	}
+	want := []string{"Speech synthesizer, combo box, kokoro", "espeak-ng", "kokoro", "rhvoice"}
+	if !reflect.DeepEqual(got, want) {
+		t.Fatalf("speech = %q, want %q", got, want)
 	}
 }

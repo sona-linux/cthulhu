@@ -110,6 +110,12 @@ func (adapter *Adapter) captureNativeEventSnapshot(event *C.AtspiEvent, target *
 	// Document focus/load presentation needs only the title. Real caret
 	// events still capture text, including carets hosted on document roots.
 	captureCaret := !isDocumentLifecycleEvent(eventType) && eventType != BusyStateEvent
+	// GTK emits a combo's name change before later "changed" handlers can
+	// publish its new value as the description. The cached description is
+	// then the previous selection, so refresh only this combo's cache.
+	if eventType == AccessibleNameEvent && C.atspi_accessible_get_role(target, nil) == C.ATSPI_ROLE_COMBO_BOX {
+		C.atspi_accessible_clear_cache_single(target)
+	}
 	if eventType == FocusEvent || eventType == FocusedStateEvent {
 		role := C.atspi_accessible_get_role(target, nil)
 		captureCaret = role != C.ATSPI_ROLE_DOCUMENT_WEB && role != C.ATSPI_ROLE_DOCUMENT_FRAME && role != C.ATSPI_ROLE_EMBEDDED

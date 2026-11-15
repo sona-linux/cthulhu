@@ -37,3 +37,18 @@ func (history *comboPresentation) observe(event atspi.Event) (text string, updat
 	}
 	return text, update, duplicate
 }
+
+// echoesSelection reports a closed GTK combo's menu-item selection whose value
+// the focused combo already presented. GTK sends the combo's name change first.
+func (history *comboPresentation) echoesSelection(event atspi.Event) bool {
+	if event.Type != atspi.SelectionChangedEvent || event.Source.Role != "menu item" ||
+		!history.focus.Valid() || atspi.NewObjectID(event.Source.BusName, event.OriginPath) != history.focus {
+		return false
+	}
+	text := event.Source.Name
+	duplicate := text != "" && text == history.value
+	if text != "" {
+		history.value = text
+	}
+	return duplicate
+}

@@ -62,6 +62,7 @@ func (presenter *eventPresenter) speak(event atspi.Event, capturedIntent ...inpu
 	if comboDuplicate {
 		return
 	}
+	comboSelectionEcho := state.comboHistory.echoesSelection(event)
 	sequence := recentInput(inputSource).Sequence
 	intent := recentInput(inputSource).Intent
 	if len(capturedIntent) != 0 {
@@ -185,6 +186,11 @@ func (presenter *eventPresenter) speak(event atspi.Event, capturedIntent ...inpu
 	}
 	spoken, fallbackSpeech = prompt.focusSpeech(spoken.WithText(text), fallbackSpeech.WithText(fallbackText))
 	text, fallbackText = spoken.Text, fallbackSpeech.Text
+	if comboSelectionEcho {
+		// Keep the item's position cue without repeating the combo's value.
+		spoken, fallbackSpeech = spoken.WithText(""), fallbackSpeech.WithText("")
+		text, fallbackText = "", ""
+	}
 	cueKey := strings.Join(cueParts, "\x00")
 	// Adjacent characters can have the same text while the caret moves.
 	// Treat each character caret event as a new review position.
