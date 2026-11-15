@@ -1,6 +1,6 @@
 # Primary voice profiles
 
-Standalone builds pin screenreader-common v0.6.0. Use `GOWORK=off` to verify
+Standalone builds pin screenreader-common v0.6.1. Use `GOWORK=off` to verify
 the released dependency; a sibling workspace remains useful for development.
 Run shared tests with `GOWORK=off go test -race ./...` in screenreader-common.
 In Cthulhu, run `GOWORK=off go test ./internal/config ./internal/preferences
