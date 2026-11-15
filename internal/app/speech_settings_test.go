@@ -68,7 +68,7 @@ func TestSpeechShortcutsApplySaveAndFailure(t *testing.T) {
 	}
 	updateError = nil
 	worker.catalog = speech.Catalog{"": {{Name: "default", Language: "en"}}, "alpha": {{Name: "one", Language: "en"}, {Name: "two", Language: "en"}}, "beta": {{Name: "three", Language: "en"}}}
-	for _, want := range []string{"Pitch 0", "Volume 100", "Speech-dispatcher module default"} {
+	for _, want := range []string{"Pitch 0", "Volume 100", "Voice profile Custom", "Speech-dispatcher module default"} {
 		command(input.SelectNextSpeechSetting)
 		if message != want {
 			t.Fatalf("got %q, want %q", message, want)
@@ -453,7 +453,7 @@ func TestHardwareQuickSettingsOfferSynthesizersWithoutVoices(t *testing.T) {
 	}
 	var messages []string
 	worker.announce = func(text string) { messages = append(messages, text) }
-	for _, want := range []string{"Rate 0", "Pitch 0", "Volume 100", "Hardware synthesizer doubletalk"} {
+	for _, want := range []string{"Rate 0", "Pitch 0", "Volume 100", "Voice profile Default", "Hardware synthesizer doubletalk"} {
 		worker.handleSpeechCommand(t.Context(), input.SelectNextSpeechSetting)
 		if got := messages[len(messages)-1]; got != want {
 			t.Fatalf("got %q, want %q", got, want)
@@ -548,6 +548,28 @@ func TestQuickSettingsRetainPartialDiscovery(t *testing.T) {
 	options := host.Options(quicksettings.Entry{ID: "speech.module"})
 	if host.unavailable != "" || len(options) != 2 || options[1].ID != "working" {
 		t.Fatal(options, host.unavailable)
+	}
+}
+
+func TestQuickSpeechNamesBypassTranslation(t *testing.T) {
+	settings := config.DefaultSettings()
+	settings.SpeechOutputModule = "all"
+	worker := newPreferencesWorker(slog.New(slog.DiscardHandler), settings, nil)
+	worker.catalog = speech.Catalog{"all": {{Name: "default", Language: "en"}}}
+	host := &quickSettingsHost{worker: worker, ctx: t.Context(), settings: settings}
+	menu := quicksettings.New(nil, quicksettings.Messages{Translate: func(text string) string { return "translated " + text }})
+	for _, id := range []string{"module", "language", "voice"} {
+		entry := quicksettings.Entry{ID: "speech." + id, Kind: quicksettings.Choice}
+		options := host.Options(entry)
+		if len(options) != 2 {
+			t.Fatal(id, options)
+		}
+		if got := menu.Describe(entry, quicksettings.Value{Choice: options[1].ID}, options); got != options[1].Label {
+			t.Fatalf("%s name translated: %q", id, got)
+		}
+		if got := menu.Describe(entry, quicksettings.Value{}, options); got != "translated default" {
+			t.Fatalf("%s default label not translated: %q", id, got)
+		}
 	}
 }
 

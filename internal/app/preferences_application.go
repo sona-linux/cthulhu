@@ -60,6 +60,7 @@ func (worker *preferencesWorker) applicationSettings(application string) (config
 	if !mapped {
 		return worker.globalSettings, nil
 	}
+	worker.remember_application(application, persistedGlobal, settings)
 	settings = config.RebaseApplicationSettings(persistedGlobal, worker.globalSettings, settings)
 	worker.appSettings[application] = settings
 	return worker.quickSpeech.apply(settings), nil

@@ -71,3 +71,47 @@ func TestQuickVoiceProfileDefaultRestoresSavedVoiceFromCustom(t *testing.T) {
 		t.Fatal("Default did not restore the saved voice", messages, worker.settings.DefaultVoice)
 	}
 }
+
+func TestQuickVoiceProfileDefaultIsFocusedApplicationVoice(t *testing.T) {
+	global := config.DefaultSettings()
+	global.Path = filepath.Join(t.TempDir(), "settings.toml")
+	store, err := config.NewStore(global.Path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := store.Save(global); err != nil {
+		t.Fatal(err)
+	}
+	application := global
+	rate, volume := 82.0, 40.0
+	application.DefaultVoice.Rate, application.DefaultVoice.Gain = &rate, &volume
+	if err := store.SaveForApplication("Voiced Application", application); err != nil {
+		t.Fatal(err)
+	}
+	if err := store.SaveForApplication("Plain Application", global); err != nil {
+		t.Fatal(err)
+	}
+	worker := newPreferencesWorker(slog.New(slog.DiscardHandler), global, settingsUpdateFunc(func(context.Context, speech.Settings) error { return nil }))
+	var messages []string
+	worker.announce = func(text string) { messages = append(messages, text) }
+	worker.switchApplication(t.Context(), "Voiced Application")
+	selectQuickSetting(t, worker, "speech.profile")
+	if got := messages[len(messages)-1]; got != "Voice profile Default" {
+		t.Fatal("application voice not reported as Default", got)
+	}
+	selectQuickSetting(t, worker, "speech.rate")
+	worker.handleSpeechCommand(t.Context(), input.IncreaseSpeechSetting)
+	selectQuickSetting(t, worker, "speech.profile")
+	if got := messages[len(messages)-1]; got != "Voice profile Custom" {
+		t.Fatal("changed application voice not reported as Custom", got)
+	}
+	worker.handleSpeechCommand(t.Context(), input.IncreaseSpeechSetting)
+	if got := messages[len(messages)-1]; got != "Default" || *worker.settings.DefaultVoice.Rate != 82 || *worker.settings.DefaultVoice.Gain != 40 {
+		t.Fatal("Default did not restore the application voice", messages, worker.settings.DefaultVoice)
+	}
+	// An application without its own voice follows the global saved voice.
+	worker.switchApplication(t.Context(), "Plain Application")
+	if saved := worker.saved_voice(); saved == nil || !voiceprofiles.Same_voice(*saved, config.Primary_voice(global)) {
+		t.Fatal("inherited application voice was not the global voice", saved)
+	}
+}

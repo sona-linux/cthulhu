@@ -49,7 +49,10 @@ type preferencesWorker struct {
 	globalSettings      config.Settings
 	appSettings         map[string]config.Settings
 	quickSpeech         quickSpeechSettings
-	savedVoice          *voiceprofiles.Profile // Quick settings "Default"; nil when unknown.
+	savedVoice          *voiceprofiles.Profile // Global quick settings "Default"; nil when unknown.
+	// savedApplications holds each mapped application's saved settings for
+	// its quick settings "Default" voice.
+	savedApplications   map[string]savedApplicationSettings
 	laptopLayout        bool
 	activeApp           string
 	editApp             string
@@ -95,6 +98,12 @@ func (worker *preferencesWorker) setGlobalSettings(settings config.Settings) {
 	if worker.live != nil {
 		worker.live.StoreGlobalWine(settings.Wine)
 	}
+}
+
+// savedApplicationSettings is an application's saved settings and the global
+// settings they were saved over.
+type savedApplicationSettings struct {
+	global, application config.Settings
 }
 
 func newPreferencesWorker(logger *slog.Logger, settings config.Settings, updater any) *preferencesWorker {

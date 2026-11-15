@@ -31,9 +31,11 @@ func (history *comboPresentation) observe(event atspi.Event) (text string, updat
 	text = presentation.ComboBoxSelectionText(event.Source)
 	update = !focusGain || event.Source.ID() == history.focus
 	duplicate = update && event.Source.ID() == history.focus && text == history.value
-	history.value = text
 	if focusGain {
 		history.focus = event.Source.ID()
+	}
+	if event.Source.ID() == history.focus {
+		history.value = text
 	}
 	return text, update, duplicate
 }

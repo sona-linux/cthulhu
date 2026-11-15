@@ -90,3 +90,18 @@ func TestClosedGTKComboSelectionSpeaksOnlyNewValue(t *testing.T) {
 		t.Fatalf("speech = %q, want %q", got, want)
 	}
 }
+
+func TestComboHistoryKeepsFocusedValueAcrossOtherComboUpdates(t *testing.T) {
+	var history comboPresentation
+	combo := atspi.Snapshot{BusName: ":1.70", Path: "/focused", Role: "combo box", ValueText: "Selected"}
+	history.observe(atspi.NewEvent(atspi.FocusEvent, combo))
+	other := combo
+	other.Path, other.ValueText = "/other", "Other selection"
+	history.observe(atspi.NewEvent(atspi.AccessibleNameEvent, other))
+	item := atspi.Snapshot{BusName: combo.BusName, Path: "/item", Role: "menu item", Name: "Selected"}
+	selection := atspi.NewEvent(atspi.SelectionChangedEvent, item)
+	selection.OriginPath = combo.Path
+	if !history.echoesSelection(selection) {
+		t.Fatal("another combo replaced the focused combo's remembered selection")
+	}
+}

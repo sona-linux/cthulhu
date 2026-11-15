@@ -670,7 +670,7 @@ the preset. Failed speech changes retain the previous configuration. Cthulhu's
 existing restriction on combining hardware primary speech with a separate echo
 synthesizer still applies.
 
-Standalone builds pin `screenreader-common v0.6.1`, which supplies the shared
+Standalone builds pin `screenreader-common v0.7.0`, which supplies the shared
 profile model and editor. A sibling Go workspace can use local common-module
 changes during development.
 See [profile verification](docs/testing/voice-profiles.md).

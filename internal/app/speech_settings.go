@@ -21,10 +21,6 @@ import (
 	"git.stormux.org/storm/screenreader-common/voiceprofiles"
 )
 
-// quickSavedVoice is the voice-profile choice for the saved speech settings.
-// Profile names are visible text, so this identifier cannot collide.
-const quickSavedVoice = "\x00saved"
-
 // Use the settings worker's bounded mailbox, keeping discovery, disk writes,
 // and speech connection replacement off the input and focus paths.
 func (worker *preferencesWorker) SpeechCommand(command input.Command) {
@@ -176,9 +172,8 @@ func (host *quickSettingsHost) categories() []quicksettings.Category {
 		quicksettings.Entry{ID: "speech.rate", Label: "Rate", Kind: quicksettings.Range, Min: -100, Max: 100, Step: quickVoiceStep},
 		quicksettings.Entry{ID: "speech.pitch", Label: "Pitch", Kind: quicksettings.Range, Min: -100, Max: 100, Step: quickVoiceStep},
 		quicksettings.Entry{ID: "speech.volume", Label: "Volume", Kind: quicksettings.Range, Min: -100, Max: 100, Step: quickVoiceStep})
-	if len(host.settings.VoiceProfiles.Profiles) > 0 {
-		voice = append(voice, quicksettings.Entry{ID: "speech.profile", Label: "Voice profile", Kind: quicksettings.Choice})
-	}
+	// Always offered so "Default" can restore the saved voice without profiles.
+	voice = append(voice, quicksettings.Entry{ID: "speech.profile", Label: "Voice profile", Kind: quicksettings.Choice})
 	reading := []quicksettings.Entry{
 		{ID: "reading.punctuation", Label: "Punctuation level", Kind: quicksettings.Choice},
 		{ID: "reading.indentation", Label: "Indentation", Kind: quicksettings.Choice},
@@ -279,22 +274,12 @@ func (host *quickSettingsHost) catalog() bool {
 func (host *quickSettingsHost) Options(entry quicksettings.Entry) []quicksettings.Option {
 	switch entry.ID {
 	case "speech.profile":
-		options := []quicksettings.Option{}
-		if host.voice_profile_choice(host.settings) == "" {
-			options = append(options, quicksettings.Option{ID: "", Label: "Custom"})
-		}
-		if host.worker != nil && host.worker.savedVoice != nil {
-			options = append(options, quicksettings.Option{ID: quickSavedVoice, Label: "Default"})
-		}
-		for _, p := range host.settings.VoiceProfiles.Profiles {
-			options = append(options, quicksettings.Option{ID: p.Name, Label: p.Name, Literal: true})
-		}
-		return options
+		return host.settings.VoiceProfiles.Quick_options(config.Primary_voice(host.settings), host.saved_voice())
 	case "speech.module":
 		var options []quicksettings.Option
 		if host.hardware() {
 			for _, module := range hardwareSynthesizers {
-				options = append(options, quicksettings.Option{ID: module, Label: module})
+				options = append(options, quicksettings.Option{ID: module, Label: module, Literal: true})
 			}
 			return options
 		}
@@ -304,7 +289,7 @@ func (host *quickSettingsHost) Options(entry quicksettings.Entry) []quicksetting
 		options = []quicksettings.Option{{ID: "", Label: "default"}}
 		for module := range host.worker.catalog {
 			if module != "" {
-				options = append(options, quicksettings.Option{ID: module, Label: module})
+				options = append(options, quicksettings.Option{ID: module, Label: module, Literal: true})
 			}
 		}
 		sort.Slice(options[1:], func(i, j int) bool { return options[1+i].ID < options[1+j].ID })
@@ -320,7 +305,7 @@ func (host *quickSettingsHost) Options(entry quicksettings.Entry) []quicksetting
 			normalized := sd.NormalizeLanguage(language)
 			if language != "" && !seen[normalized] {
 				seen[normalized] = true
-				options = append(options, quicksettings.Option{ID: language, Label: language})
+				options = append(options, quicksettings.Option{ID: language, Label: language, Literal: true})
 			}
 		}
 		return options
@@ -336,7 +321,7 @@ func (host *quickSettingsHost) Options(entry quicksettings.Entry) []quicksetting
 			voices = quickSpeechVoices(host.settings.SpeechOutputModule, voices)
 		}
 		for _, voice := range voices {
-			options = append(options, quicksettings.Option{ID: voiceOptionID(&config.VoiceFamily{Name: voice.Name, Lang: voice.Language, Variant: voice.Variant}), Label: voice.Name})
+			options = append(options, quicksettings.Option{ID: voiceOptionID(&config.VoiceFamily{Name: voice.Name, Lang: voice.Language, Variant: voice.Variant}), Label: voice.Name, Literal: true})
 		}
 		return options
 	case "reading.punctuation":
@@ -422,10 +407,7 @@ func (worker *preferencesWorker) apply_quick_setting(ctx context.Context, host *
 	next := host.settings
 	var speechChanged bool
 	if result.Entry.ID == "speech.profile" {
-		p, ok := next.VoiceProfiles.Find(result.Value.Choice)
-		if result.Value.Choice == quickSavedVoice && worker.savedVoice != nil {
-			p, ok = *worker.savedVoice, true
-		}
+		p, ok := next.VoiceProfiles.Quick_profile(result.Value.Choice, host.saved_voice())
 		if !ok {
 			worker.announceSpeechSetting("Choose a saved voice profile")
 			return false
@@ -547,19 +529,49 @@ func quickSpeechVoices(module string, voices []speech.Voice) []speech.Voice {
 // voice_profile_choice names the matching profile, then the saved voice, and
 // otherwise reports a custom session voice.
 func (host *quickSettingsHost) voice_profile_choice(settings config.Settings) string {
-	primary := config.Primary_voice(settings)
-	if name := settings.VoiceProfiles.Matching(primary); name != "" {
-		return name
+	return settings.VoiceProfiles.Quick_choice(config.Primary_voice(settings), host.saved_voice())
+}
+
+func (host *quickSettingsHost) saved_voice() *voiceprofiles.Profile {
+	if host.worker == nil {
+		return nil
 	}
-	if host.worker != nil && host.worker.savedVoice != nil && voiceprofiles.Same_voice(*host.worker.savedVoice, primary) {
-		return quickSavedVoice
+	return host.worker.saved_voice()
+}
+
+// saved_voice is the voice quick settings "Default" restores: the focused
+// application's saved voice when it has its own, otherwise the global voice
+// from startup or the last explicit Apply.
+func (worker *preferencesWorker) saved_voice() *voiceprofiles.Profile {
+	saved, ok := worker.savedApplications[worker.activeApp]
+	if worker.savedVoice == nil || !ok {
+		return worker.savedVoice
 	}
-	return ""
+	// Rebase onto the saved global voice so an application that inherits the
+	// global voice keeps following it.
+	global, err := config.Apply_primary_voice(saved.global, *worker.savedVoice)
+	if err != nil {
+		global = saved.global
+	}
+	voice := config.Primary_voice(worker.effective_settings(config.RebaseApplicationSettings(saved.global, global, saved.application)))
+	return &voice
 }
 
 // remember_saved_voice records the voice that quick settings "Default"
-// restores: the one in the settings at startup or the last explicit Apply.
-func (worker *preferencesWorker) remember_saved_voice(settings config.Settings) {
+// restores after an explicit Apply. An application Apply records only that
+// application's saved settings, over the global settings it was edited from.
+func (worker *preferencesWorker) remember_saved_voice(settings config.Settings, application string) {
+	if application != "" {
+		worker.remember_application(application, worker.globalSettings, settings)
+		return
+	}
 	saved := config.Primary_voice(worker.effective_settings(settings))
 	worker.savedVoice = &saved
+}
+
+func (worker *preferencesWorker) remember_application(application string, global, settings config.Settings) {
+	if worker.savedApplications == nil {
+		worker.savedApplications = make(map[string]savedApplicationSettings)
+	}
+	worker.savedApplications[application] = savedApplicationSettings{global: global, application: settings}
 }
