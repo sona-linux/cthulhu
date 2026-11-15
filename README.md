@@ -663,8 +663,14 @@ changes since the last Apply. Voice Profiles is global and is absent from
 application preferences. Explicit key echo and system-message voice settings
 retain their existing behavior, including inheritance from the primary voice.
 
-The Speech quick-settings category also offers **Voice profile** when profiles
-exist. Cycling switches immediately for the session; the ordinary quick-settings
+Software voice and numeric changes in the profile editor are previewed through
+the ordinary speech-settings path. Saving or cancelling the child restores the
+parent preferences voice; **Use Voice Profile** previews the selected profile.
+Apply/OK makes added or edited profiles available immediately in quick settings.
+
+The Speech quick-settings category offers **Voice profile**, with Default
+available even when no named profiles are saved. Cycling switches immediately
+for the session; the ordinary quick-settings
 save command persists it. Adjusting individual speech settings does not rewrite
 the preset. Failed speech changes retain the previous configuration. Cthulhu's
 existing restriction on combining hardware primary speech with a separate echo

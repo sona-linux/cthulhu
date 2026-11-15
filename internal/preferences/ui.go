@@ -108,7 +108,13 @@ func Run(ctx context.Context, input io.Reader, output io.Writer) error {
 			if response.Preview {
 				previewPending = false
 				if !response.Accepted {
-					status(response.Message, true)
+					if session.profileEditor != nil {
+						message := C.CString(response.Message)
+						C.prefs_profile_status(message)
+						C.free(unsafe.Pointer(message))
+					} else {
+						status(response.Message, true)
+					}
 				}
 				continue
 			}
@@ -145,7 +151,15 @@ func Run(ctx context.Context, input io.Reader, output io.Writer) error {
 			status(response.Message, !response.Accepted)
 		case <-ticker.C:
 			C.prefs_iterate()
-			if session.profile_tick() {
+			profileActive := session.profile_tick()
+			if session.profilePreview != nil && !previewPending && !busy {
+				if err := encoder.Encode(Request{Values: *session.profilePreview, Preview: true}); err != nil {
+					return err
+				}
+				session.profilePreview = nil
+				previewPending = true
+			}
+			if profileActive {
 				continue
 			}
 			session.refreshEchoVoices()
@@ -224,6 +238,7 @@ func Run(ctx context.Context, input io.Reader, output io.Writer) error {
 				}
 				busy = true
 				previewDirty = false
+				session.profilePreview = nil
 				C.prefs_busy(1, boolean(canSave))
 				continue
 			}

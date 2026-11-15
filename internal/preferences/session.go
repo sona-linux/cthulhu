@@ -20,6 +20,9 @@ type uiSession struct {
 	profileEditor        *voiceprofiles.Editor
 	profileIndex         int
 	profileControls      []ui.Control
+	profileBase          Values
+	profileVoice         *voiceprofiles.Profile
+	profilePreview       *Values
 	extensionPages       []ExtensionPage
 	progressBar          config.ProgressBarSettings
 	wine                 config.WineSettings

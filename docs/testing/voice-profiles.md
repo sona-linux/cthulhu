@@ -14,18 +14,24 @@ CTHULHU_BINARY=/tmp/cthulhu-voice-profiles CTHULHU_PREFS_VOICE_PROFILES_ONLY=1 p
 
 This exercises actual GTK widgets on a private X display/accessibility bus. It
 checks name focus, Tab/Shift+Tab, backend-specific fields, automatic names,
-duplicate rejection, editing, cancellation, selection and removal. Go regressions
-cover atomic storage, global/application boundaries, auxiliary voices and failed
-runtime selection. These checks do not prove audible output or physical hardware.
+duplicate rejection, editing, cancellation, selection and removal. It also checks
+preview requests for edited voices and numeric values, restoration of the parent
+voice when a preview is still pending, and Use Voice Profile previews. Go
+regressions cover backend preview delivery, atomic storage, immediate quick-menu
+availability after Apply, global/application boundaries, auxiliary voices and
+failed runtime selection. These checks do not prove audible output or physical
+hardware.
 
 Before submitting, review all three diffs and test with the intended reader:
 
 1. Add two installed software voices, leaving one name blank. Save preferences,
    reopen them and verify both complete profiles.
-2. Change rate/pitch/volume in a preset. Cancel once, then save and Apply; verify
-   only the saved edit survives reopening and restarting.
+2. Change voice/rate/pitch/volume in a preset and listen to the editor's feedback
+   before saving. Cancel once and verify the parent voice returns, then save and
+   Apply; verify only the saved edit survives reopening and restarting.
 3. Use the profile selector in quick settings to cycle both directions. Listen
-   to an article in each voice. Save the selection and verify it after restart.
+   to an article in each voice. Confirm a newly applied profile appears without
+   restarting. Save the selection and verify it after restart.
 4. Check typing echo and system messages with explicit custom settings and with
    inheritance. Check uppercase/hyperlink speech and application window changes.
 5. Select an unavailable module/device. Confirm an error and continued speech
