@@ -129,7 +129,9 @@ Quick settings work as in Fenrir and share their behavior through
 Cthulhu+Up/Down changes it; Cthulhu+Control+Left/Right moves between the
 Speech, Reading, Keyboard and Tentacles categories. Settings and categories wrap
 at both ends; rate, pitch and volume move in steps of 10 and stop at -100 and
-100. Reading and Keyboard settings toggle between checked and unchecked, and
+100. Speech settings include module, language and voice; selecting a language
+clears the explicit voice and limits voice choices to that language. Reading
+and Keyboard settings toggle between checked and unchecked, and
 Punctuation level and Indentation cycle through their choices. Object
 navigation between siblings is Cthulhu+Alt+Left/Right. These changes follow
 you across windows, including application profiles, for the current session. Cthulhu+Control+Shift+S saves the choices to

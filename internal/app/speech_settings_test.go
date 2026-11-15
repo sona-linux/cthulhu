@@ -78,6 +78,10 @@ func TestSpeechShortcutsApplySaveAndFailure(t *testing.T) {
 		t.Fatalf("module: %q %+v", message, applied)
 	}
 	command(input.SelectNextSpeechSetting)
+	if message != "Speech-dispatcher language en" {
+		t.Fatal(message)
+	}
+	command(input.SelectNextSpeechSetting)
 	if message != "Speech-dispatcher voice one" {
 		t.Fatal(message)
 	}
@@ -175,7 +179,7 @@ func TestQuickSettingsCategoriesReadingAndKeyboard(t *testing.T) {
 }
 
 func TestQuickSpeechFollowsWindowSwitchesAndSavesGlobally(t *testing.T) {
-	for _, id := range []string{"speech.rate", "speech.pitch", "speech.volume", "speech.module", "speech.voice", "keyboard.word-echo"} {
+	for _, id := range []string{"speech.rate", "speech.pitch", "speech.volume", "speech.module", "speech.language", "speech.voice", "keyboard.word-echo"} {
 		t.Run(id, func(t *testing.T) {
 			global := config.DefaultSettings()
 			global.Path = filepath.Join(t.TempDir(), "settings.toml")
@@ -210,7 +214,7 @@ func TestQuickSpeechFollowsWindowSwitchesAndSavesGlobally(t *testing.T) {
 				settingsUpdateFunc(func(_ context.Context, next speech.Settings) error { applied = next; return nil }))
 			worker.live = &liveSettings{}
 			worker.live.Store(global)
-			worker.catalog = speech.Catalog{"alpha": {{Name: "one", Language: "en"}, {Name: "two", Language: "en"}},
+			worker.catalog = speech.Catalog{"alpha": {{Name: "one", Language: "en"}, {Name: "two", Language: "en"}, {Name: "French", Language: "fr"}},
 				"beta": {{Name: "three", Language: "en"}}}
 			ctx := t.Context()
 			worker.switchApplication(ctx, "Cached Application")
@@ -233,6 +237,9 @@ func TestQuickSpeechFollowsWindowSwitchesAndSavesGlobally(t *testing.T) {
 				case "speech.module":
 					base.SpeechOutputModule = "beta"
 					base.DefaultVoice.Family = &config.VoiceFamily{Name: "three", Lang: "en"}
+				case "speech.language":
+					base.SpeechOutputModule = "alpha"
+					base.DefaultVoice.Family = &config.VoiceFamily{Lang: "fr"}
 				case "speech.voice":
 					base.SpeechOutputModule = "alpha"
 					base.DefaultVoice.Family = &config.VoiceFamily{Name: "two", Lang: "en"}
@@ -511,7 +518,7 @@ func TestSpeechShortcutESpeakDefaultAndVariants(t *testing.T) {
 	if applied.OutputModule != "espeak-ng" || applied.SynthesisVoice != "en-us" || applied.Language != "en-us" {
 		t.Fatalf("module switch: %+v", applied)
 	}
-	worker.handleSpeechCommand(context.Background(), input.SelectNextSpeechSetting)
+	selectQuickSetting(t, worker, "speech.voice")
 	// Voices wrap through the module default, as in Fenrir.
 	for _, tc := range []struct {
 		command input.Command
@@ -538,5 +545,91 @@ func TestQuickSettingsRetainPartialDiscovery(t *testing.T) {
 	options := host.Options(quicksettings.Entry{ID: "speech.module"})
 	if host.unavailable != "" || len(options) != 2 || options[1].ID != "working" {
 		t.Fatal(options, host.unavailable)
+	}
+}
+
+func TestQuickSpeechLanguageFiltersVoicesAndKeepsDefaultLanguage(t *testing.T) {
+	settings := config.DefaultSettings()
+	settings.Path = filepath.Join(t.TempDir(), "settings.toml")
+	settings.SpeechOutputModule = "espeak-ng"
+	settings.DefaultVoice.Family = &config.VoiceFamily{Name: "English", Lang: "en"}
+	store, err := config.NewStore(settings.Path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := store.Save(settings); err != nil {
+		t.Fatal(err)
+	}
+	original, err := os.ReadFile(settings.Path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var applied speech.Settings
+	var updateError error
+	worker := newPreferencesWorker(slog.New(slog.DiscardHandler), settings, settingsUpdateFunc(func(_ context.Context, next speech.Settings) error {
+		if updateError != nil {
+			return updateError
+		}
+		applied = next
+		return nil
+	}))
+	worker.catalog = speech.Catalog{"espeak-ng": {
+		{Name: "English", Language: "en"},
+		{Name: "German+variant", Language: "de"},
+		{Name: "German", Language: "de"},
+		{Name: "French", Language: "fr"},
+	}}
+	catalog := worker.catalog
+	worker.discover = func(context.Context, string) (speech.Catalog, error) { return catalog, nil }
+	message := ""
+	worker.announce = func(text string) { message = text }
+	selectQuickSetting(t, worker, "speech.language")
+	host := &quickSettingsHost{worker: worker, ctx: t.Context(), settings: worker.settings}
+	languages := host.Options(quicksettings.Entry{ID: "speech.language"})
+	if len(languages) != 4 {
+		t.Fatal("languages not deduplicated", languages)
+	}
+	worker.handleSpeechCommand(t.Context(), input.IncreaseSpeechSetting)
+	if applied.Language != "de" || applied.SynthesisVoice != "" || message != "de" {
+		t.Fatal(applied, message)
+	}
+	host.settings = worker.settings
+	voices := host.Options(quicksettings.Entry{ID: "speech.voice"})
+	if len(voices) != 3 || voices[1].Label != "German" || voices[2].Label != "German+variant" {
+		t.Fatal(voices)
+	}
+	worker.handleSpeechCommand(t.Context(), input.SelectNextSpeechSetting)
+	worker.handleSpeechCommand(t.Context(), input.IncreaseSpeechSetting)
+	if applied.Language != "de" || applied.SynthesisVoice != "German" {
+		t.Fatal(applied)
+	}
+	worker.handleSpeechCommand(t.Context(), input.DecreaseSpeechSetting)
+	if applied.Language != "de" || applied.SynthesisVoice != "" {
+		t.Fatal("default voice lost selected language", applied)
+	}
+	selectQuickSetting(t, worker, "speech.language")
+	updateError = errors.New("selection failed")
+	worker.handleSpeechCommand(t.Context(), input.IncreaseSpeechSetting)
+	if quickVoiceLanguage(worker.settings.DefaultVoice.Family) != "de" || message != "Speech-dispatcher language was not changed" {
+		t.Fatal(worker.settings.DefaultVoice.Family, message)
+	}
+	contents, err := os.ReadFile(settings.Path)
+	if err != nil || string(contents) != string(original) {
+		t.Fatal("temporary selection changed settings file", err)
+	}
+	restarted, err := store.Load()
+	if err != nil || restarted.DefaultVoice.Family.Lang != "en" || restarted.DefaultVoice.Family.Name != "English" {
+		t.Fatal("restart did not restore saved selection", restarted.DefaultVoice.Family, err)
+	}
+	updateError = nil
+	worker.handleSpeechCommand(t.Context(), input.SaveSpeechSettings)
+	saved, err := store.Load()
+	if err != nil || saved.DefaultVoice.Family.Lang != "de" || saved.DefaultVoice.Family.Name != "" {
+		t.Fatal("explicit save lost language", saved.DefaultVoice.Family, err)
+	}
+	worker.handleSpeechCommand(t.Context(), input.IncreaseSpeechSetting)
+	worker.handleSpeechCommand(t.Context(), input.IncreaseSpeechSetting)
+	if applied.Language != "" || applied.SynthesisVoice != "" || worker.settings.DefaultVoice.Family != nil {
+		t.Fatal("language default did not reset selection", applied)
 	}
 }

@@ -17,6 +17,7 @@ import (
 	"git.stormux.org/storm/cthulhu/internal/speech"
 	"git.stormux.org/storm/cthulhu/internal/tentaclewire"
 	"git.stormux.org/storm/screenreader-common/quicksettings"
+	sd "git.stormux.org/storm/screenreader-common/speechdispatcher"
 )
 
 // Use the settings worker's bounded mailbox, keeping discovery, disk writes,
@@ -165,6 +166,7 @@ func (host *quickSettingsHost) categories() []quicksettings.Category {
 	} else {
 		voice = append(voice,
 			quicksettings.Entry{ID: "speech.module", Label: "Speech-dispatcher module", Kind: quicksettings.Choice, EmptyIsDefault: true},
+			quicksettings.Entry{ID: "speech.language", Label: "Speech-dispatcher language", Kind: quicksettings.Choice, EmptyIsDefault: true},
 			quicksettings.Entry{ID: "speech.voice", Label: "Speech-dispatcher voice", Kind: quicksettings.Choice, EmptyIsDefault: true})
 	}
 	reading := []quicksettings.Entry{
@@ -200,6 +202,13 @@ func voiceOptionID(family *config.VoiceFamily) string {
 	return family.Name + "\x00" + family.Lang + "\x00" + family.Variant
 }
 
+func quickVoiceLanguage(family *config.VoiceFamily) string {
+	if family == nil {
+		return ""
+	}
+	return strings.TrimSuffix(family.Lang+"-"+family.Dialect, "-")
+}
+
 func (host *quickSettingsHost) Value(entry quicksettings.Entry) quicksettings.Value {
 	settings := host.settings
 	number := func(value *float64, fallback int) quicksettings.Value {
@@ -217,6 +226,8 @@ func (host *quickSettingsHost) Value(entry quicksettings.Entry) quicksettings.Va
 		return number(settings.DefaultVoice.Gain, 100)
 	case "speech.module":
 		return quicksettings.Value{Choice: settings.SpeechOutputModule}
+	case "speech.language":
+		return quicksettings.Value{Choice: quickVoiceLanguage(settings.DefaultVoice.Family)}
 	case "speech.voice":
 		return quicksettings.Value{Choice: voiceOptionID(settings.DefaultVoice.Family)}
 	case "reading.punctuation":
@@ -274,12 +285,33 @@ func (host *quickSettingsHost) Options(entry quicksettings.Entry) []quicksetting
 		}
 		sort.Slice(options[1:], func(i, j int) bool { return options[1+i].ID < options[1+j].ID })
 		return options
+	case "speech.language":
+		if !host.catalog() {
+			return nil
+		}
+		options := []quicksettings.Option{{ID: "", Label: "default"}}
+		seen := map[string]bool{}
+		for _, voice := range host.worker.catalog[host.settings.SpeechOutputModule] {
+			language := voice.Language
+			normalized := sd.NormalizeLanguage(language)
+			if language != "" && !seen[normalized] {
+				seen[normalized] = true
+				options = append(options, quicksettings.Option{ID: language, Label: language})
+			}
+		}
+		return options
 	case "speech.voice":
 		if !host.catalog() {
 			return nil
 		}
 		options := []quicksettings.Option{{ID: "", Label: "default"}}
-		for _, voice := range quickSpeechVoices(host.settings.SpeechOutputModule, host.worker.catalog[host.settings.SpeechOutputModule]) {
+		voices := host.worker.catalog[host.settings.SpeechOutputModule]
+		if language := quickVoiceLanguage(host.settings.DefaultVoice.Family); language != "" {
+			voices = sd.LanguageVoices(voices, language)
+		} else {
+			voices = quickSpeechVoices(host.settings.SpeechOutputModule, voices)
+		}
+		for _, voice := range voices {
 			options = append(options, quicksettings.Option{ID: voiceOptionID(&config.VoiceFamily{Name: voice.Name, Lang: voice.Language, Variant: voice.Variant}), Label: voice.Name})
 		}
 		return options
@@ -321,8 +353,17 @@ func (host *quickSettingsHost) set(settings *config.Settings, entry quicksetting
 				settings.DefaultVoice.Family = &config.VoiceFamily{Name: voices[0].Name, Lang: voices[0].Language, Variant: voices[0].Variant}
 			}
 		}
-	case "speech.voice":
+	case "speech.language":
 		settings.DefaultVoice.Family = nil
+		if value.Choice != "" {
+			settings.DefaultVoice.Family = &config.VoiceFamily{Lang: value.Choice}
+		}
+	case "speech.voice":
+		language := quickVoiceLanguage(settings.DefaultVoice.Family)
+		settings.DefaultVoice.Family = nil
+		if language != "" {
+			settings.DefaultVoice.Family = &config.VoiceFamily{Lang: language}
+		}
 		for _, voice := range host.worker.catalog[settings.SpeechOutputModule] {
 			family := &config.VoiceFamily{Name: voice.Name, Lang: voice.Language, Variant: voice.Variant}
 			if voiceOptionID(family) == value.Choice {
@@ -406,7 +447,7 @@ func (quick quickSpeechSettings) apply(settings config.Settings) config.Settings
 			entry.Kind = quicksettings.Toggle
 		}
 		value := host.Value(entry)
-		if id == "speech.module" || id == "speech.voice" {
+		if id == "speech.module" || id == "speech.language" || id == "speech.voice" {
 			// A voice belongs to its synthesizer, and a hardware synthesizer also
 			// needs its transport. Keep this selection valid across app profiles.
 			settings.SpeechServerFactory = quick.settings.SpeechServerFactory
