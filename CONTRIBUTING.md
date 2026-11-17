@@ -93,8 +93,11 @@ existing hook rather than overwriting it. The old Python version hook and
 ### Speech regression push check
 
 Run `python3 tests/check_speech.py` for speech queue, title, Wine review metadata,
-held-key repeat and fresh-key interruption regressions. This uses a private
-D-Bus session, the race detector and the native build dependencies above;
+held-key repeat, fresh-key interruption, voice-profile persistence and defaults,
+preview restoration, and combo selection regressions. The check uses the pinned
+shared reader core with `GOWORK=off`, including when launched from a development
+workspace. It uses a private D-Bus session, the race detector and the native
+build dependencies above;
 it requires Python 3 and `dbus-run-session`. Required tests must pass: deleting
 or skipping a required test fails the check. It does not use the active reader,
 the desktop display, or audible speech.

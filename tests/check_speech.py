@@ -26,6 +26,16 @@ requiredTests = {
     "TestEchoSpeakerSwitchesBothVoicesTransactionally",
     "TestSpeechWorkerKeyEchoCompletesBeforeCaretSpeech",
     "TestSpeechWorkerKeyEchoWaitStillAllowsInputInterruption",
+    "TestQuickVoiceProfilesFailurePersistenceAndApplicationInheritance",
+    "TestQuickVoiceProfileDefaultRestoresSavedVoiceFromCustom",
+    "TestQuickVoiceProfileDefaultIsFocusedApplicationVoice",
+    "TestAppliedNewVoiceProfileIsImmediatelyAvailableAcrossApplications",
+    "TestProfileVoicePreviewReachesBackendWithoutCommitting",
+    "TestPreferencesVoicePreviewDoesNotCommitAndCancelRestores",
+    "TestPreferencesSessionRestoresPreviewAfterRejectedApplyAndReopen",
+    "TestVoiceProfilesPersistencePrimaryScopeAndApplicationSave",
+    "TestClosedGTKComboSelectionSpeaksOnlyNewValue",
+    "TestComboHistoryKeepsFocusedValueAcrossOtherComboUpdates",
 }
 
 
@@ -37,13 +47,18 @@ def run_checks(sourceRoot: Path) -> None:
             del testEnv[name]
     testEnv.pop("DISPLAY", None)
     testEnv.pop("WAYLAND_DISPLAY", None)
+    # A pushed snapshot must use its pinned dependency, even when the caller
+    # develops against a sibling screenreader-common workspace.
+    testEnv["GOWORK"] = "off"
     testEnv["CTHULHU_WINE_TITLE_DBUS"] = "1"
+    testPattern = ("^Test.*(Title|Repeat|Interrupt|Echo)|^Test(SpeechWorker|Cancel|WineReview)|"
+                   "^(" + "|".join(sorted(requiredTests)) + ")$")
     command = [
         "dbus-run-session", "--", "go", "test", "-json", "-race", "-count=1",
-        "-timeout=60s", "-run", "^Test.*(Title|Repeat|Interrupt|Echo)|^Test(SpeechWorker|Cancel|WineReview)",
-        "./internal/app", "./internal/input", "./internal/presentation", "./internal/speech", "./internal/wine",
+        "-timeout=60s", "-run", testPattern,
+        "./internal/app", "./internal/config", "./internal/input", "./internal/presentation", "./internal/speech", "./internal/wine",
     ]
-    print("Checking speech queues, key echo, Wine metadata and key interruption...", flush=True)
+    print("Checking speech queues, key echo, voice profiles, previews, combo feedback and key interruption...", flush=True)
     result = run_private_session(command, cwd=sourceRoot, env=testEnv, text=True,
                             stdout=subprocess.PIPE, stderr=subprocess.STDOUT, check=False)
     passedTests = set()
