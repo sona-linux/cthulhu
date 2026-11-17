@@ -14,6 +14,10 @@ from native_test_session import run_private_session
 
 def inside():
     import pyatspi
+    import gi
+    gi.require_version("Gtk", "3.0")
+    gi.require_version("Gdk", "3.0")
+    from gi.repository import Gdk, Gtk
 
     binary = os.environ.get("CTHULHU_BINARY", str(Path(__file__).resolve().parents[1] / "cthulhu"))
     process = subprocess.Popen(
@@ -64,7 +68,7 @@ def inside():
                 {"key": "default", "label": "View"},
                 {"key": "reply", "label": "Reply"},
             ]),
-            entry("0", "Older message", "1 minute ago"),
+            entry("0", "Older\n\nmessage\t", "1 minute ago"),
         ],
     }
     try:
@@ -79,7 +83,10 @@ def inside():
         table = next(node for node in nodes if node.getRole() == pyatspi.ROLE_TABLE)
         assert table.name == "2 notifications", table.name
         names = {node.name for node in nodes}
-        for name in ("Live message", "Older message", "0 seconds ago", "1 minute ago",
+        assert table.queryTable().nColumns == 1, "notification split into multiple cells"
+        assert table.queryTable().nRows == 2
+        original_cells = [table.queryTable().getAccessibleAt(row, 0) for row in range(2)]
+        for name in ("Live message, 0 seconds ago", "Older message, 1 minute ago",
                       "Copy", "Dismiss Notification", "Clear", "Close", "View", "Reply"):
             assert name in names, ("missing accessible name", name)
         interactive_roles = {
@@ -97,9 +104,9 @@ def inside():
         subprocess.run(["xdotool", "windowfocus", xid], check=True)
         assert table.queryComponent().grabFocus(), "cannot focus notification table"
         subprocess.run(["xdotool", "key", "--clearmodifiers", "Down"], check=True)
-        selected = request()
-        assert selected == {"selection": "0", "row": 1}, selected
-        send(dict(initial, selected="0"))
+        wait_for(lambda: table.querySelection().getSelectedChild(0).name ==
+                 "Older message, 1 minute ago", "Down did not move exactly one notification")
+        assert not select.select([process.stdout], [], [], 0.1)[0], "navigation requested a host refresh"
 
         wait_for(lambda: "Notification is no longer available" in {
             node.name for node in walk(window)
@@ -108,9 +115,11 @@ def inside():
         assert "View" not in {node.name for node in walk(window)}
         assert "Reply" not in {node.name for node in walk(window)}
 
-        send(dict(initial, selected="1"))
+        subprocess.run(["xdotool", "key", "--clearmodifiers", "Up"], check=True)
         wait_for(lambda: controls["Dismiss Notification"].getState().contains(pyatspi.STATE_SENSITIVE),
                  "live selection did not restore controls")
+        assert original_cells == [table.queryTable().getAccessibleAt(row, 0) for row in range(2)], \
+            "arrow navigation replaced accessible rows"
         refresh_controls()
         press(controls["Reply"])
         invoked = request()
@@ -120,22 +129,47 @@ def inside():
 
         press(controls["Copy"])
         copied = request()
-        assert copied == {"copy": True}, copied
+        assert copied == {"copy": True, "selection": "1"}, copied
 
         press(controls["Dismiss Notification"])
         dismissed = request()
         assert dismissed == {"dismiss": True, "selection": "1", "row": 0}, dismissed
         send({"title": "1 notification", "selected": "0",
-              "entries": [entry("0", "Older message", "1 minute ago")]})
+              "entries": [entry("0", "Older\n\nmessage\t", "1 minute ago")]})
         refresh_controls()
 
+        # Fill the history and navigate every row in both directions. No blank
+        # stops, detached cells, or IPC requests should result from navigation.
+        history = [entry(str(index), f"Message {index}\nbody", "1 minute ago")
+                   for index in range(55)]
+        send({"title": "55 notifications", "selected": "0", "entries": history})
+        wait_for(lambda: table.queryTable().nRows == 55, "full history missing")
+        assert table.queryComponent().grabFocus()
+        cells = [table.queryTable().getAccessibleAt(row, 0) for row in range(55)]
+        for key, rows in (("Down", range(1, 55)), ("Up", range(53, -1, -1))):
+            for row in rows:
+                subprocess.run(["xdotool", "key", "--clearmodifiers", key], check=True)
+                expected = f"Message {row} body, 1 minute ago"
+                wait_for(lambda: table.querySelection().getSelectedChild(0).name == expected,
+                         f"{key} failed to select {expected}")
+        assert cells == [table.queryTable().getAccessibleAt(row, 0) for row in range(55)], \
+            "history navigation replaced accessible rows"
+        assert not select.select([process.stdout], [], [], 0.1)[0], "history navigation used IPC"
+        subprocess.run(["xdotool", "key", "--clearmodifiers", "End"], check=True)
+        wait_for(lambda: table.querySelection().getSelectedChild(0).name ==
+                 "Message 54 body, 1 minute ago", "End did not select the oldest notification")
+        refresh_controls()
+        press(controls["Copy"])
+        assert request() == {"copy": True, "selection": "54"}, "copy lost the selected row"
+        clipboard = Gtk.Clipboard.get(Gdk.SELECTION_CLIPBOARD).wait_for_text()
+        assert clipboard == "Message 54\nbody\t1 minute ago", ("copy changed original text", clipboard)
         press(controls["Clear"])
         cleared = request()
         assert cleared == {"clear": True}, cleared
         send({"close": True})
         assert process.wait(timeout=5) == 0
         assert process.stdout.read() == "", "clear submitted extra requests"
-        print("PASS: notification list accessibility, selection refresh, actions, copy, dismiss, clear")
+        print("PASS: single-line notifications, stable full-history navigation, actions, original clipboard text, dismiss, clear")
     finally:
         if process.poll() is None:
             process.kill()
@@ -145,6 +179,11 @@ def inside():
 def main():
     if "--inside" in sys.argv:
         inside()
+        environment = dict(os.environ, CTHULHU_NATIVE_NOTIFICATIONS="1")
+        environment.setdefault("CTHULHU_BINARY", str(Path(__file__).resolve().parents[1] / "cthulhu"))
+        subprocess.run(["go", "test", "./internal/app", "-run", "^TestNativeNotificationListOutput$",
+                        "-count=1", "-v"], cwd=Path(__file__).resolve().parents[1],
+                       env=environment, check=True)
         return
     read_fd, write_fd = os.pipe()
     server = subprocess.Popen(
@@ -158,7 +197,7 @@ def main():
         assert display, "Xvfb failed"
         environment = dict(
             os.environ, DISPLAY=":" + display, GDK_BACKEND="x11",
-            GTK_MODULES="gail:atk-bridge", GIO_USE_VFS="local",
+            GTK_MODULES="gail:atk-bridge", GIO_USE_VFS="local", G_DEBUG="fatal-criticals",
         )
         for key in ("DBUS_SESSION_BUS_ADDRESS", "AT_SPI_BUS_ADDRESS", "WAYLAND_DISPLAY"):
             environment.pop(key, None)

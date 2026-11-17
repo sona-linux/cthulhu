@@ -18,6 +18,7 @@ import (
 	"errors"
 	"io"
 	"runtime"
+	"strings"
 	"time"
 	"unsafe"
 )
@@ -60,19 +61,12 @@ func Run(ctx context.Context, input io.Reader, output io.Writer) error {
 	case <-ctx.Done():
 		return ctx.Err()
 	}
-	title := C.CString(initial.Title)
-	defer C.free(unsafe.Pointer(title))
-	messageHeader := C.CString("Notifications")
-	defer C.free(unsafe.Pointer(messageHeader))
-	receivedHeader := C.CString("Received")
-	defer C.free(unsafe.Pointer(receivedHeader))
-	if C.notification_list_init(title, messageHeader, receivedHeader) == 0 {
-		return errors.New("cannot open the notification list on this display")
+	if err := initialize(initial); err != nil {
+		return err
 	}
-	defer C.notification_list_close()
-	apply(initial)
-	C.notification_list_show()
+	defer closeWindow()
 
+	current := initial
 	encoder := json.NewEncoder(output)
 	ticker := time.NewTicker(10 * time.Millisecond)
 	defer ticker.Stop()
@@ -93,13 +87,14 @@ func Run(ctx context.Context, input io.Reader, output io.Writer) error {
 				C.notification_list_present()
 				continue
 			}
+			current = response
 			apply(response)
 		case <-ticker.C:
 			C.notification_list_iterate()
 			switch C.notification_list_action() {
 			case 1:
 				if C.notification_list_copy() != 0 {
-					if err := encoder.Encode(Request{Copy: true}); err != nil {
+					if err := encoder.Encode(Request{Copy: true, Selection: C.GoString(C.notification_list_selected_id())}); err != nil {
 						return err
 					}
 				}
@@ -117,10 +112,9 @@ func Run(ctx context.Context, input io.Reader, output io.Writer) error {
 				return nil
 			case 5:
 				selection := C.GoString(C.notification_list_selected_id())
-				row := int(C.notification_list_selected_row())
-				if err := encoder.Encode(Request{Selection: selection, Row: &row}); err != nil {
-					return err
-				}
+				// Navigation is local: keep the GTK rows and cursor intact and
+				// avoid a daemon refresh and pipe round trip for every arrow.
+				updateSelection(current, selection)
 			case 6:
 				action := C.GoString(C.notification_list_selected_action())
 				selection := C.GoString(C.notification_list_selected_id())
@@ -133,16 +127,48 @@ func Run(ctx context.Context, input io.Reader, output io.Writer) error {
 	}
 }
 
+func initialize(initial Response) error {
+	title := C.CString(initial.Title)
+	defer C.free(unsafe.Pointer(title))
+	messageHeader := C.CString("Notifications")
+	defer C.free(unsafe.Pointer(messageHeader))
+	if C.notification_list_init(title, messageHeader) == 0 {
+		return errors.New("cannot open the notification list on this display")
+	}
+	apply(initial)
+	C.notification_list_show()
+
+	return nil
+}
+
+func closeWindow() { C.notification_list_close() }
+
+func updateSelection(response Response, selected string) {
+	var selectedEntry Entry
+	for _, entry := range response.Entries {
+		if entry.ID == selected {
+			selectedEntry = entry
+			break
+		}
+	}
+	applyActions(selectedEntry)
+}
+
 func apply(response Response) {
+	lines := make([]*C.char, len(response.Entries))
 	messages := make([]*C.char, len(response.Entries))
 	received := make([]*C.char, len(response.Entries))
 	identifiers := make([]*C.char, len(response.Entries))
 	for index, entry := range response.Entries {
 		identifiers[index] = C.CString(entry.ID)
+		lines[index] = C.CString(entryLine(entry))
 		messages[index] = C.CString(entry.Message)
 		received[index] = C.CString(entry.Received)
 	}
 	defer func() {
+		for _, value := range lines {
+			C.free(unsafe.Pointer(value))
+		}
 		for _, value := range messages {
 			C.free(unsafe.Pointer(value))
 		}
@@ -156,13 +182,26 @@ func apply(response Response) {
 
 	selectedID := C.CString(response.Selected)
 	defer C.free(unsafe.Pointer(selectedID))
-	var selectedEntry Entry
-	for _, entry := range response.Entries {
-		if entry.ID == response.Selected {
-			selectedEntry = entry
-			break
-		}
+	C.notification_list_set_entries(
+		cStringArray(lines), cStringArray(messages), cStringArray(received), C.int(len(response.Entries)),
+		cStringArray(identifiers), selectedID,
+	)
+	updateSelection(response, response.Selected)
+}
+
+func entryLine(entry Entry) string {
+	message := strings.Join(strings.Fields(entry.Message), " ")
+	received := strings.Join(strings.Fields(entry.Received), " ")
+	if message == "" {
+		return received
 	}
+	if received == "" {
+		return message
+	}
+	return message + ", " + received
+}
+
+func applyActions(selectedEntry Entry) {
 	actionKeys := make([]*C.char, len(selectedEntry.Actions))
 	actionLabels := make([]*C.char, len(selectedEntry.Actions))
 	for index, action := range selectedEntry.Actions {
@@ -178,11 +217,8 @@ func apply(response Response) {
 		}
 	}()
 
-	C.notification_list_set_entries(
-		cStringArray(messages), cStringArray(received), C.int(len(response.Entries)),
-		cStringArray(identifiers), selectedID, cBoolean(selectedEntry.CanControl),
-		cStringArray(actionKeys), cStringArray(actionLabels), C.int(len(selectedEntry.Actions)),
-	)
+	C.notification_list_set_actions(cBoolean(selectedEntry.CanControl),
+		cStringArray(actionKeys), cStringArray(actionLabels), C.int(len(selectedEntry.Actions)))
 }
 
 func cStringArray(values []*C.char) **C.char {

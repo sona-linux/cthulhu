@@ -11,6 +11,7 @@ enum { ACTION_NONE, ACTION_COPY, ACTION_DISMISS, ACTION_CLEAR, ACTION_CLOSE,
 
 static GtkWidget *dialog;
 static GtkListStore *model;
+static GtkWidget *tree;
 static GtkTreeSelection *selection;
 static GtkWidget *dismiss_button;
 static GtkWidget *actions_box;
@@ -24,13 +25,25 @@ static void set_action(int code) {
     if (!action_code) action_code = code;
 }
 
+static void dialog_destroyed(GtkWidget *widget, gpointer data) {
+    (void)widget;
+    (void)data;
+    dialog = NULL;
+    tree = NULL;
+    selection = NULL;
+    dismiss_button = NULL;
+    actions_box = NULL;
+    actions_status = NULL;
+    action_code = ACTION_CLOSE;
+}
+
 static void response(GtkDialog *widget, int response_id, gpointer data) {
     (void)widget;
     (void)data;
     if (response_id == ACTION_COPY) set_action(ACTION_COPY);
     else if (response_id == ACTION_DISMISS) set_action(ACTION_DISMISS);
     else if (response_id == ACTION_CLEAR) set_action(ACTION_CLEAR);
-    else if (response_id == ACTION_CLOSE) set_action(ACTION_CLOSE);
+    else if (response_id == ACTION_CLOSE || response_id == GTK_RESPONSE_DELETE_EVENT) set_action(ACTION_CLOSE);
 }
 
 static void selection_changed(GtkTreeSelection *widget, gpointer data) {
@@ -67,10 +80,11 @@ static void set_actions(char **keys, char **labels, int count) {
     gtk_widget_show_all(actions_box);
 }
 
-int notification_list_init(const char *title, const char *message_header,
-                           const char *received_header) {
+int notification_list_init(const char *title, const char *message_header) {
     if (!gtk_init_check(NULL, NULL)) return 0;
-    g_set_application_name("Cthulhu Notifications");
+    action_code = ACTION_NONE;
+    if (g_strcmp0(g_get_application_name(), "Cthulhu Notifications"))
+        g_set_application_name("Cthulhu Notifications");
     dialog = gtk_dialog_new();
     gtk_window_set_title(GTK_WINDOW(dialog), title ? title : "Notifications");
     gtk_window_set_default_size(GTK_WINDOW(dialog), 600, 400);
@@ -81,6 +95,7 @@ int notification_list_init(const char *title, const char *message_header,
     gtk_dialog_add_button(GTK_DIALOG(dialog), "Close", ACTION_CLOSE);
     gtk_dialog_set_default_response(GTK_DIALOG(dialog), ACTION_CLOSE);
     g_signal_connect(dialog, "response", G_CALLBACK(response), NULL);
+    g_signal_connect(dialog, "destroy", G_CALLBACK(dialog_destroyed), NULL);
 
     GtkWidget *content = gtk_dialog_get_content_area(GTK_DIALOG(dialog));
     GtkWidget *grid = gtk_grid_new();
@@ -91,20 +106,20 @@ int notification_list_init(const char *title, const char *message_header,
     gtk_widget_set_vexpand(scrolled, TRUE);
     gtk_container_add(GTK_CONTAINER(grid), scrolled);
 
-    model = gtk_list_store_new(3, G_TYPE_STRING, G_TYPE_STRING, G_TYPE_STRING);
-    GtkWidget *tree = gtk_tree_view_new_with_model(GTK_TREE_MODEL(model));
+    model = gtk_list_store_new(4, G_TYPE_STRING, G_TYPE_STRING, G_TYPE_STRING, G_TYPE_STRING);
+    tree = gtk_tree_view_new_with_model(GTK_TREE_MODEL(model));
     gtk_widget_set_hexpand(tree, TRUE);
     gtk_widget_set_vexpand(tree, TRUE);
     AtkObject *tree_accessible = gtk_widget_get_accessible(tree);
     if (tree_accessible) atk_object_set_name(tree_accessible, title ? title : "Notifications");
-    for (int column = 0; column < 2; column++) {
-        const char *header = column == 0 ? message_header : received_header;
-        GtkCellRenderer *renderer = gtk_cell_renderer_text_new();
-        GtkTreeViewColumn *view = gtk_tree_view_column_new_with_attributes(header, renderer,
-            "text", column, NULL);
-        if (header && header[0]) gtk_tree_view_column_set_sort_column_id(view, column);
-        gtk_tree_view_append_column(GTK_TREE_VIEW(tree), view);
-    }
+    // A single accessible cell contains both the message and received time.
+    // Keep history order fixed, with the newest notification first.
+    GtkCellRenderer *renderer = gtk_cell_renderer_text_new();
+    g_object_set(renderer, "single-paragraph-mode", TRUE, NULL);
+    GtkTreeViewColumn *view = gtk_tree_view_column_new_with_attributes(message_header,
+        renderer, "text", 3, NULL);
+    gtk_tree_view_append_column(GTK_TREE_VIEW(tree), view);
+    gtk_tree_view_set_headers_visible(GTK_TREE_VIEW(tree), FALSE);
     selection = gtk_tree_view_get_selection(GTK_TREE_VIEW(tree));
     gtk_tree_selection_set_mode(selection, GTK_SELECTION_SINGLE);
     g_signal_connect(selection, "changed", G_CALLBACK(selection_changed), NULL);
@@ -129,11 +144,9 @@ int notification_list_init(const char *title, const char *message_header,
     return 1;
 }
 
-void notification_list_set_entries(char **messages, char **received, int count,
-                                   char **ids, const char *selected, int can_control,
-                                   char **action_keys, char **action_labels,
-                                   int action_count) {
-    if (!model) return;
+void notification_list_set_entries(char **lines, char **messages, char **received, int count,
+                                   char **ids, const char *selected) {
+    if (!dialog || !model) return;
     suppress_selection = 1;
     gtk_list_store_clear(model);
     for (int index = 0; index < count; index++) {
@@ -141,7 +154,7 @@ void notification_list_set_entries(char **messages, char **received, int count,
         gtk_list_store_append(model, &iterator);
         gtk_list_store_set(model, &iterator, 0, messages && messages[index] ? messages[index] : "",
                            1, received && received[index] ? received[index] : "",
-                           2, ids && ids[index] ? ids[index] : "", -1);
+                           2, ids && ids[index] ? ids[index] : "", 3, lines && lines[index] ? lines[index] : "", -1);
     }
     GtkTreeIter iterator;
     gboolean found = FALSE;
@@ -153,13 +166,20 @@ void notification_list_set_entries(char **messages, char **received, int count,
             g_free(value);
             if (found) {
                 GtkTreePath *path = gtk_tree_model_get_path(GTK_TREE_MODEL(model), &iterator);
-                gtk_tree_selection_select_path(selection, path);
+                gtk_tree_view_set_cursor(GTK_TREE_VIEW(tree), path, NULL, FALSE);
+                gtk_tree_view_scroll_to_cell(GTK_TREE_VIEW(tree), path, NULL, FALSE, 0, 0);
                 gtk_tree_path_free(path);
                 break;
             }
         } while (gtk_tree_model_iter_next(GTK_TREE_MODEL(model), &iterator));
     }
     if (!found) gtk_tree_selection_unselect_all(selection);
+    suppress_selection = 0;
+}
+
+void notification_list_set_actions(int can_control, char **action_keys,
+                                   char **action_labels, int action_count) {
+    if (!dialog) return;
     gtk_widget_set_sensitive(dismiss_button, can_control != 0);
     if (!can_control) {
         clear_action_buttons();
@@ -174,13 +194,13 @@ void notification_list_set_entries(char **messages, char **received, int count,
         gtk_label_set_text(GTK_LABEL(actions_status), "");
         gtk_widget_hide(actions_status);
     }
-    suppress_selection = 0;
 }
 
 void notification_list_show(void) {
     if (!dialog) return;
     gtk_widget_show_all(dialog);
     gtk_window_present(GTK_WINDOW(dialog));
+    gtk_widget_grab_focus(tree);
 }
 
 void notification_list_present(void) {
@@ -248,10 +268,11 @@ int notification_list_copy(void) {
 }
 
 void notification_list_close(void) {
-    if (!dialog) return;
-    gtk_widget_destroy(dialog);
+    if (dialog) gtk_widget_destroy(dialog);
     dialog = NULL;
+    if (model) g_object_unref(model);
     model = NULL;
+    tree = NULL;
     selection = NULL;
     dismiss_button = NULL;
     actions_box = NULL;
