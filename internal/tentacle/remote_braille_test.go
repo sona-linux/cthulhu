@@ -21,9 +21,9 @@ func brailleRequest(lease tentaclewire.RemoteLease, sequence uint64, value tenta
 func TestRemoteBrailleSDKDirectionsAndEvents(t *testing.T) {
 	for _, language := range []string{"go", "python"} {
 		t.Run(language, func(t *testing.T) {
-			manager := test_manager(t, DefaultLimits(), nil)
+			manager := testManager(t, DefaultLimits(), nil)
 			session := startSessionSDK(t, manager, language, "braille", "braille-stream")
-			lease := speech_fixture_lease(t, session, "controlled", []string{"output-observe", "braille-stream"})
+			lease := speechFixtureLease(t, session, "controlled", []string{"output-observe", "braille-stream"})
 			size := tentaclewire.RemoteBraille{Op: "size", Width: 40}
 			if _, code := remoteCall(t, session, "remote.braille", brailleRequest(lease, 1, size)); code != -32601 {
 				t.Fatal("Braille admitted without owner", code)
@@ -55,7 +55,7 @@ func TestRemoteBrailleSDKDirectionsAndEvents(t *testing.T) {
 			}
 			session.RevokeRemote()
 			nextSDKEvent(t, session)
-			lease = speech_fixture_lease(t, session, "controller", []string{"remote-present", "braille-stream"})
+			lease = speechFixtureLease(t, session, "controller", []string{"remote-present", "braille-stream"})
 			if _, code := remoteCall(t, session, "remote.braille", brailleRequest(lease, 1, cells)); code != 0 {
 				t.Fatal("controller cells refused", code)
 			}
@@ -94,17 +94,17 @@ func TestRemoteBrailleSDKDirectionsAndEvents(t *testing.T) {
 }
 
 func TestRemoteBrailleSDKGrantAndSaturation(t *testing.T) {
-	manager := test_manager(t, DefaultLimits(), nil)
+	manager := testManager(t, DefaultLimits(), nil)
 	session := startSessionSDK(t, manager, "go", "braille", "braille-stream")
 	deliveries := session.EnableRemoteBraille()
-	lease := speech_fixture_lease(t, session, "controlled", []string{"output-observe"})
+	lease := speechFixtureLease(t, session, "controlled", []string{"output-observe"})
 	size := tentaclewire.RemoteBraille{Op: "size", Width: 40}
 	if _, code := remoteCall(t, session, "remote.braille", brailleRequest(lease, 1, size)); code != -32001 {
 		t.Fatal("Braille admitted without grant", code)
 	}
 	session.RevokeRemote()
 	invokeSessionSDK(t, session, "event", nil)
-	lease = speech_fixture_lease(t, session, "controlled", []string{"braille-stream"})
+	lease = speechFixtureLease(t, session, "controlled", []string{"braille-stream"})
 	for sequence := uint64(1); sequence <= tentaclewire.RemoteBrailleQueueSize; sequence++ {
 		if _, code := remoteCall(t, session, "remote.braille", brailleRequest(lease, sequence, size)); code != 0 {
 			t.Fatal("refused before saturation", code)

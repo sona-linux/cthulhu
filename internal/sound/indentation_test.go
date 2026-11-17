@@ -18,7 +18,7 @@ func TestIndentationToneIsBoundedAndHonorsSoundPolicy(t *testing.T) {
 		if err != nil || len(data) != 44+3307*2 || binary.LittleEndian.Uint32(data[24:]) != 22050 {
 			t.Fatalf("indentation WAV: bytes %d, error %v", len(data), err)
 		}
-		if !service.cue_available(name) || !generated_tone(name) {
+		if !service.cueAvailable(name) || !generatedTone(name) {
 			t.Fatal("generated indentation unavailable")
 		}
 	}
@@ -26,11 +26,11 @@ func TestIndentationToneIsBoundedAndHonorsSoundPolicy(t *testing.T) {
 		t.Fatal("unbounded pitch accepted")
 	}
 	service.Configure(Configuration{Enabled: false, Theme: "default", Volume: .5})
-	if service.cue_available(IndentationCueName(200)) {
+	if service.cueAvailable(IndentationCueName(200)) {
 		t.Fatal("disabled sound played indentation")
 	}
 	service.Configure(Configuration{Enabled: true, Theme: "none", Volume: .5})
-	if service.cue_available(IndentationCueName(200)) {
+	if service.cueAvailable(IndentationCueName(200)) {
 		t.Fatal("None theme played indentation")
 	}
 }

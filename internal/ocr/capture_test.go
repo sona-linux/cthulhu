@@ -24,11 +24,11 @@ import (
 	"time"
 )
 
-func capture_request() CaptureRequest {
+func captureRequest() CaptureRequest {
 	return CaptureRequest{Kind: ObjectSource, Bounds: image.Rect(-20, 10, 30, 50), Foreground: 123, Generation: 7}
 }
 
-func capture_frame(t *testing.T, header CaptureHeader, pixels image.Image) []byte {
+func captureFrame(t *testing.T, header CaptureHeader, pixels image.Image) []byte {
 	t.Helper()
 	var output bytes.Buffer
 	if err := WriteCaptureResponse(&output, header, pixels); err != nil {
@@ -38,7 +38,7 @@ func capture_frame(t *testing.T, header CaptureHeader, pixels image.Image) []byt
 }
 
 func TestCaptureRequestRejectsUnownedOrInvalidSources(t *testing.T) {
-	base := capture_request()
+	base := captureRequest()
 	if err := base.Validate(); err != nil {
 		t.Fatal(err)
 	}
@@ -80,20 +80,20 @@ func TestCaptureRequestRejectsUnownedOrInvalidSources(t *testing.T) {
 }
 
 func TestCaptureFrameClippingAndGeneration(t *testing.T) {
-	request := capture_request()
+	request := captureRequest()
 	header := CaptureHeader{Request: request, SourceWindow: request.Foreground,
 		RootBounds: image.Rect(0, 0, 100, 100), SourceBounds: image.Rect(-10, 0, 80, 80), ScreenBounds: image.Rect(0, 10, 30, 50)}
 	pixels := image.NewRGBA(image.Rect(0, 0, 30, 40))
 	pixels.Set(1, 2, color.RGBA{12, 34, 56, 255})
-	frame := capture_frame(t, header, pixels)
-	result, err := decode_capture(frame, request)
+	frame := captureFrame(t, header, pixels)
+	result, err := decodeCapture(frame, request)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if color.RGBAModel.Convert(result.Pixels.At(1, 2)) != pixels.At(1, 2) {
 		t.Fatal("pixels changed")
 	}
-	if _, err := decode_capture(append(append([]byte(nil), frame...), 'x'), request); !errors.Is(err, ErrCapture) {
+	if _, err := decodeCapture(append(append([]byte(nil), frame...), 'x'), request); !errors.Is(err, ErrCapture) {
 		t.Fatalf("trailing payload accepted: %v", err)
 	}
 	mapped, ok := result.Transform.ScreenRectangle(image.Rect(1, 2, 3, 4))
@@ -101,7 +101,7 @@ func TestCaptureFrameClippingAndGeneration(t *testing.T) {
 		t.Fatalf("mapping: %v, %v", mapped, ok)
 	}
 	request.Generation++
-	if _, err := decode_capture(frame, request); !errors.Is(err, ErrCapture) {
+	if _, err := decodeCapture(frame, request); !errors.Is(err, ErrCapture) {
 		t.Fatalf("old generation accepted: %v", err)
 	}
 	request.Generation--
@@ -113,7 +113,7 @@ func TestCaptureFrameClippingAndGeneration(t *testing.T) {
 	} {
 		bad := header
 		change(&bad)
-		if _, err := decode_capture(capture_frame(t, bad, pixels), request); err == nil {
+		if _, err := decodeCapture(captureFrame(t, bad, pixels), request); err == nil {
 			t.Fatalf("invalid mapping accepted: %+v", bad)
 		}
 	}
@@ -123,47 +123,47 @@ func TestCaptureClipboardDoesNotMapToScreen(t *testing.T) {
 	request := CaptureRequest{Kind: ClipboardSource, Foreground: 123, Generation: 1}
 	header := CaptureHeader{Request: request}
 	pixels := image.NewRGBA(image.Rect(0, 0, 10, 10))
-	result, err := decode_capture(capture_frame(t, header, pixels), request)
+	result, err := decodeCapture(captureFrame(t, header, pixels), request)
 	if err != nil || result.Transform.HasScreenMapping {
 		t.Fatalf("clipboard: %+v, %v", result, err)
 	}
 	header.ScreenBounds = image.Rect(0, 0, 10, 10)
-	if _, err := decode_capture(capture_frame(t, header, pixels), request); err == nil {
+	if _, err := decodeCapture(captureFrame(t, header, pixels), request); err == nil {
 		t.Fatal("clipboard gained coordinates")
 	}
 }
 
 func TestCaptureProtocolErrorsAndPixelLimit(t *testing.T) {
-	request := capture_request()
+	request := captureRequest()
 	for status, want := range map[string]error{"unavailable": ErrCapture, "source": ErrSource, "changed": ErrSourceChanged, "limit": ErrLimit, "Private diagnostics": ErrCapture} {
-		frame := capture_frame(t, CaptureHeader{Request: request, Status: status}, nil)
-		_, err := decode_capture(frame, request)
+		frame := captureFrame(t, CaptureHeader{Request: request, Status: status}, nil)
+		_, err := decodeCapture(frame, request)
 		if !errors.Is(err, want) || strings.Contains(err.Error(), "Private") {
 			t.Fatalf("status %q: %v", status, err)
 		}
-		if _, err := decode_capture(append(frame, 'x'), request); !errors.Is(err, ErrCapture) {
+		if _, err := decodeCapture(append(frame, 'x'), request); !errors.Is(err, ErrCapture) {
 			t.Fatal("failure with payload accepted")
 		}
 	}
 	clipboard := CaptureRequest{Kind: ClipboardSource, Foreground: 123, Generation: 1}
-	frame := capture_frame(t, CaptureHeader{Request: clipboard}, image.NewRGBA(image.Rect(0, 0, 1, 1)))
+	frame := captureFrame(t, CaptureHeader{Request: clipboard}, image.NewRGBA(image.Rect(0, 0, 1, 1)))
 	start := bytes.IndexByte(frame, '\n') + 1
 	// A valid CRC and malicious IHDR are rejected before allocating pixel data.
 	binary.BigEndian.PutUint32(frame[start+16:start+20], 10000)
 	binary.BigEndian.PutUint32(frame[start+20:start+24], 10000)
 	binary.BigEndian.PutUint32(frame[start+29:start+33], crc32.ChecksumIEEE(frame[start+12:start+29]))
-	if _, err := decode_capture(frame, clipboard); !errors.Is(err, ErrLimit) {
+	if _, err := decodeCapture(frame, clipboard); !errors.Is(err, ErrLimit) {
 		t.Fatalf("oversize PNG: %v", err)
 	}
 	for _, invalid := range [][]byte{nil, []byte("{}\nnot a png"), bytes.Repeat([]byte{'x'}, maxCaptureHeader+1)} {
-		if _, err := decode_capture(invalid, request); !errors.Is(err, ErrCapture) {
+		if _, err := decodeCapture(invalid, request); !errors.Is(err, ErrCapture) {
 			t.Fatalf("invalid response: %v", err)
 		}
 	}
 }
 
 func TestCapturerMissingHelperAndCancellation(t *testing.T) {
-	request := capture_request()
+	request := captureRequest()
 	if _, err := NewCapturer("/nonexistent-ocr-capture-helper").Capture(context.Background(), request); !errors.Is(err, ErrCapture) {
 		t.Fatalf("missing helper: %v", err)
 	}

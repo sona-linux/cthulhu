@@ -49,7 +49,7 @@ func (worker *speechWorker) SetEnabled(enabled bool) {
 }
 
 func (worker *speechWorker) interruptLocked() {
-	worker.retire_remote_speech_locked()
+	worker.retireRemoteSpeechLocked()
 	if worker.hintCancel != nil {
 		worker.hintCancel()
 	}
@@ -77,7 +77,7 @@ func (worker *speechWorker) interruptLocked() {
 	worker.pending = nil
 	worker.generation++
 	worker.interrupting = true
-	worker.observe_cancel_locked()
+	worker.observeCancelLocked()
 
 	select {
 	case worker.interrupt <- struct{}{}:
@@ -89,7 +89,7 @@ func (worker *speechWorker) BeginReadAll(ctx context.Context, timestamp uint32) 
 	worker.mutex.Lock()
 	defer worker.mutex.Unlock()
 	worker.startupUntil = time.Time{}
-	if !worker.has_uninterruptible_locked() {
+	if !worker.hasUninterruptibleLocked() {
 		worker.interruptLocked()
 	} else if worker.readAllCancel != nil {
 		worker.readAllCancel()
@@ -103,7 +103,7 @@ func (worker *speechWorker) BeginReadAll(ctx context.Context, timestamp uint32) 
 func (worker *speechWorker) InterruptForInput(event input.Event) bool {
 	worker.mutex.Lock()
 	defer worker.mutex.Unlock()
-	return worker.interrupt_for_input_locked(event)
+	return worker.interruptForInputLocked(event)
 }
 
 // Terminal keystrokes normally belong entirely to its delegated reader. Only
@@ -115,10 +115,10 @@ func (worker *speechWorker) InterruptForHandoffInput(event input.Event) bool {
 	if !worker.handoffSpeech {
 		return false
 	}
-	return worker.interrupt_for_input_locked(event)
+	return worker.interruptForInputLocked(event)
 }
 
-func (worker *speechWorker) interrupt_for_input_locked(event input.Event) bool {
+func (worker *speechWorker) interruptForInputLocked(event input.Event) bool {
 	if event.Timestamp != 0 && worker.commandTimestamp != 0 && int32(event.Timestamp-worker.commandTimestamp) <= 0 {
 		return false
 	}
@@ -135,7 +135,7 @@ func (worker *speechWorker) interrupt_for_input_locked(event input.Event) bool {
 	if event.Timestamp != 0 {
 		worker.lastInputTimestamp = event.Timestamp
 	}
-	if worker.has_uninterruptible_locked() {
+	if worker.hasUninterruptibleLocked() {
 		return false
 	}
 	worker.startupUntil = time.Time{}
@@ -155,7 +155,7 @@ func (worker *speechWorker) ProtectCommand(timestamp uint32) {
 	if timestamp != 0 {
 		worker.commandTimestamp = timestamp
 	}
-	if !worker.has_uninterruptible_locked() {
+	if !worker.hasUninterruptibleLocked() {
 		worker.startupUntil = time.Time{}
 		worker.interruptLocked()
 	}
@@ -173,7 +173,7 @@ func (worker *speechWorker) EnqueueStartup(request speechRequest) {
 func (worker *speechWorker) InterruptForUser() {
 	worker.mutex.Lock()
 	defer worker.mutex.Unlock()
-	if worker.has_uninterruptible_locked() {
+	if worker.hasUninterruptibleLocked() {
 		return
 	}
 	worker.startupUntil = time.Time{}

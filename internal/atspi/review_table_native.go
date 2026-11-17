@@ -14,11 +14,11 @@ import (
 	"fmt"
 )
 
-// native_review_table_children enumerates a selectable table's viewport, as
+// nativeReviewTableChildren enumerates a selectable table's viewport, as
 // Orca's flat review does. GTK exposes every offscreen row as a child; fetching
 // that list creates thousands of transient cell proxies during timeline refresh.
 // Returned references belong to the caller. All queries run on the GLib owner.
-func native_review_table_children(ctx context.Context, source *C.AtspiAccessible, clip Rectangle) (children []*C.AtspiAccessible, handled bool, err error) {
+func nativeReviewTableChildren(ctx context.Context, source *C.AtspiAccessible, clip Rectangle) (children []*C.AtspiAccessible, handled bool, err error) {
 	if !clip.Valid() {
 		return nil, false, nil
 	}

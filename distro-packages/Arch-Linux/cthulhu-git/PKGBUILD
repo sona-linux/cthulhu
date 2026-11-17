@@ -43,6 +43,7 @@ depends=(
 )
 optdepends=(
   'git: Discover and update Tentacle repositories'
+  'libusb: DECtalk USB hardware speech'
   'tesseract: OCR engine for text recognition'
   'tesseract-data-eng: English OCR language data'
 )

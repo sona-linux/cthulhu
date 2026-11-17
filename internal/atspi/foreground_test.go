@@ -125,7 +125,7 @@ func TestPreferencesForegroundIdentity(t *testing.T) {
 		{"unknown foreground", xorg.Foreground{Window: 45, PID: 123}, 123, 123, false},
 	} {
 		t.Run(test.name, func(t *testing.T) {
-			if got := preferences_foreground_matches(test.client, test.pid, test.owned); got != test.want {
+			if got := preferencesForegroundMatches(test.client, test.pid, test.owned); got != test.want {
 				t.Fatalf("match = %v, want %v", got, test.want)
 			}
 		})

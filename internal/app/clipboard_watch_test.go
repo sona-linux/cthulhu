@@ -30,7 +30,7 @@ func TestAutomaticClipboardQueuesTextAndNormalInputCancels(t *testing.T) {
 	changes <- clipboard.TextChange{Text: "Third", Epoch: 1, Timestamp: 40}
 	close(changes)
 	var output bytes.Buffer
-	serve_clipboard_changes(context.Background(), live, nil, worker, json.NewEncoder(&output), changes, nil)
+	serveClipboardChanges(context.Background(), live, nil, worker, json.NewEncoder(&output), changes, nil)
 	if len(worker.pending) != 3 {
 		t.Fatalf("clipboard queue = %+v", worker.pending)
 	}
@@ -77,7 +77,7 @@ func TestAutomaticClipboardRejectsDisabledAndStaleApplications(t *testing.T) {
 			close(changes)
 			speech := &fakeSpeechQueue{spoken: make(chan string, 1), interrupt: make(chan struct{}, 1)}
 			var output bytes.Buffer
-			serve_clipboard_changes(context.Background(), live, nil, speech, json.NewEncoder(&output), changes, nil)
+			serveClipboardChanges(context.Background(), live, nil, speech, json.NewEncoder(&output), changes, nil)
 			if len(speech.spoken) != 0 || len(speech.interrupt) != 0 {
 				t.Fatal("disabled/stale clipboard was spoken")
 			}
@@ -89,7 +89,7 @@ func TestAutomaticClipboardDisabledStartsNoHelperAndStops(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	live := &liveSettings{clipboardChanges: make(chan struct{}, 1)}
 	live.Store(config.DefaultSettings())
-	done := run_automatic_clipboard(ctx, slog.New(slog.DiscardHandler), live, nil, discardSpeech{})
+	done := runAutomaticClipboard(ctx, slog.New(slog.DiscardHandler), live, nil, discardSpeech{})
 	cancel()
 	select {
 	case <-done:

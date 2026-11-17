@@ -46,7 +46,7 @@ func (worker *brailleWorker) SetInternalUIFrame(frame *braille.Frame) {
 	worker.flashContext = nil
 	worker.protectedFlash = false
 	worker.internalUIFrame = nil
-	next := worker.shown_base_locked()
+	next := worker.shownBaseLocked()
 	if frame != nil {
 		next = *frame
 		next.WordWrap = worker.wordWrap
@@ -107,7 +107,7 @@ func (worker *brailleWorker) enqueueSecureFrameLocked(frame braille.Frame, base 
 	if worker.internalUIFrame != nil {
 		if base {
 			worker.baseFrame = frame
-			worker.export_locked(frame, 0) // Not displayed: unroutable.
+			worker.exportLocked(frame, 0) // Not displayed: unroutable.
 		}
 		return false
 	}
@@ -118,14 +118,14 @@ func (worker *brailleWorker) enqueueSecureFrameLocked(frame braille.Frame, base 
 		// A peer's display owns the base position; keep the newest local
 		// frame for restoration without showing it.
 		worker.baseFrame = frame
-		worker.export_locked(frame, 0)
+		worker.exportLocked(frame, 0)
 		return false
 	}
 	if base {
 		worker.flashContext = nil
 		if worker.protectedFlash {
 			worker.baseFrame = frame
-			worker.export_locked(frame, 0)
+			worker.exportLocked(frame, 0)
 			return false
 		}
 		worker.flashGeneration++
@@ -149,7 +149,7 @@ func (worker *brailleWorker) enqueueSecureFrameLocked(frame braille.Frame, base 
 		worker.baseFrame.ID = frame.ID
 	}
 	if base {
-		worker.export_locked(frame, frame.ID)
+		worker.exportLocked(frame, frame.ID)
 	}
 	frame.Routes = append([]braille.TextRoute(nil), frame.Routes...)
 	frame.Dots = append([]byte(nil), frame.Dots...)
@@ -168,20 +168,20 @@ func (worker *brailleWorker) wakeDisplay() {
 }
 
 func (worker *brailleWorker) Flash(text string, options config.BrailleOptions) bool {
-	return worker.flash_message(text, options, false)
+	return worker.flashMessage(text, options, false)
 }
 
 // Confirmation flashes survive the automatic focus change caused by Apply/OK.
 // Normal flashes keep their existing focus-replacement behavior.
 func (worker *brailleWorker) FlashConfirmation(text string, options config.BrailleOptions) bool {
-	return worker.flash_message(text, options, true)
+	return worker.flashMessage(text, options, true)
 }
 
-func (worker *brailleWorker) flash_message(text string, options config.BrailleOptions, confirmation bool) bool {
-	return worker.flash_message_guarded(text, options, confirmation, nil, 0)
+func (worker *brailleWorker) flashMessage(text string, options config.BrailleOptions, confirmation bool) bool {
+	return worker.flashMessageGuarded(text, options, confirmation, nil, 0)
 }
 
-func (worker *brailleWorker) flash_message_guarded(text string, options config.BrailleOptions, confirmation bool, owner context.Context, sequence uint64) bool {
+func (worker *brailleWorker) flashMessageGuarded(text string, options config.BrailleOptions, confirmation bool, owner context.Context, sequence uint64) bool {
 	if text == "" || !options.FlashMessages {
 		return false
 	}
@@ -222,7 +222,7 @@ func (worker *brailleWorker) flash_message_guarded(text string, options config.B
 			worker.flashTimer = nil
 			worker.flashContext = nil
 			worker.protectedFlash = false
-			queued := worker.enqueueFrameLocked(worker.shown_base_locked(), false)
+			queued := worker.enqueueFrameLocked(worker.shownBaseLocked(), false)
 			worker.mu.Unlock()
 			if queued {
 				worker.wakeDisplay()
@@ -248,7 +248,7 @@ func (worker *brailleWorker) DismissConfirmation() {
 		worker.flashTimer.Stop()
 		worker.flashTimer = nil
 	}
-	queued := worker.enqueueFrameLocked(worker.shown_base_locked(), false)
+	queued := worker.enqueueFrameLocked(worker.shownBaseLocked(), false)
 	worker.mu.Unlock()
 	if queued {
 		worker.wakeDisplay()
@@ -306,7 +306,7 @@ func (worker *brailleWorker) retirePresentationLocked(owner context.Context) boo
 		worker.flashTimer.Stop()
 		worker.flashTimer = nil
 	}
-	return worker.enqueueFrameLocked(worker.shown_base_locked(), false)
+	return worker.enqueueFrameLocked(worker.shownBaseLocked(), false)
 }
 
 func (worker *brailleWorker) retirePresentation(owner context.Context) {

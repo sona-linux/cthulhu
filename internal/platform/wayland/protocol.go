@@ -78,14 +78,14 @@ func (owner *keyboardOwner) call(ctx context.Context, method string, arguments .
 	return owner.connection.Object(owner.owner, managerPath).CallWithContext(deadline, monitorInterface+"."+method, 0, arguments...).Err
 }
 
-func (owner *keyboardOwner) requested_policy() keyboardPolicy {
+func (owner *keyboardOwner) requestedPolicy() keyboardPolicy {
 	keyboard := owner.keyboard
 	if !keyboard.enabled.Load() || keyboard.secure.Load() {
 		owner.learning = false
 		keyboard.learn.Store(false)
 		if owner.uiSession != 0 {
 			session := owner.uiSession
-			owner.dismiss_internal_ui()
+			owner.dismissInternalUi()
 			select {
 			case keyboard.commands <- input.CommandEvent{Command: input.InternalUIDismiss, UISession: session}:
 			default:
@@ -95,7 +95,7 @@ func (owner *keyboardOwner) requested_policy() keyboardPolicy {
 	return keyboardPolicy{enabled: keyboard.enabled.Load(), browse: keyboard.browse.Load(), button: keyboard.nativeButton.Load(), secure: keyboard.secure.Load(), learn: owner.learning, bypass: keyboard.bypass.Load(), ui: owner.uiSession != 0}
 }
 
-func (owner *keyboardOwner) retire_secure_generation() {
+func (owner *keyboardOwner) retireSecureGeneration() {
 	generation := owner.keyboard.secureGeneration.Load()
 	if generation == owner.generation {
 		return
@@ -110,7 +110,7 @@ func (owner *keyboardOwner) retire_secure_generation() {
 	owner.keyboard.learn.Store(false)
 	if owner.uiSession != 0 {
 		session := owner.uiSession
-		owner.dismiss_internal_ui()
+		owner.dismissInternalUi()
 		select {
 		case owner.keyboard.commands <- input.CommandEvent{Command: input.InternalUIDismiss, UISession: session}:
 		default:
@@ -120,7 +120,7 @@ func (owner *keyboardOwner) retire_secure_generation() {
 }
 
 func (owner *keyboardOwner) configure(ctx context.Context, configuration keyboardConfiguration, policy keyboardPolicy) error {
-	symbols, grabs, bindings := make_grabs(configuration, policy)
+	symbols, grabs, bindings := makeGrabs(configuration, policy)
 	if err := owner.call(ctx, "SetKeyGrabs", symbols, grabs); err != nil {
 		return err
 	}
@@ -198,7 +198,7 @@ func (keyboard *Keyboard) run(ctx context.Context, configuration keyboardConfigu
 		setup <- err
 		return
 	}
-	policy := owner.requested_policy()
+	policy := owner.requestedPolicy()
 	if !policy.secure {
 		if err := owner.call(ctx, "WatchKeyboard"); err != nil {
 			setup <- err
@@ -245,8 +245,8 @@ func (owner *keyboardOwner) loop(ctx context.Context, queue *signalQueue) error 
 				return nil
 			}
 		}
-		owner.retire_secure_generation()
-		policy := owner.requested_policy()
+		owner.retireSecureGeneration()
+		policy := owner.requestedPolicy()
 		if policy.secure != owner.policy.secure {
 			owner.learning, policy.learn = false, false
 			keyboard.learn.Store(false)
@@ -269,8 +269,8 @@ func (owner *keyboardOwner) loop(ctx context.Context, queue *signalQueue) error 
 		// sync below retains the compositor grab until those releases
 		// arrive, mirroring the Escape path and the Xorg owner.
 		if owner.uiSession != 0 && keyboard.uiClose.Load() >= owner.uiSession {
-			owner.dismiss_internal_ui()
-			policy = owner.requested_policy()
+			owner.dismissInternalUi()
+			policy = owner.requestedPolicy()
 		}
 		if !stopping && len(owner.held) == 0 {
 			if pendingUI != nil {
@@ -280,13 +280,13 @@ func (owner *keyboardOwner) loop(ctx context.Context, queue *signalQueue) error 
 				if reply.err == nil {
 					if update.closeSession != 0 {
 						if update.closeSession == owner.uiSession {
-							owner.dismiss_internal_ui()
+							owner.dismissInternalUi()
 						}
 						if owner.policy.ui {
-							reply.err = owner.configure(update.ctx, owner.configuration, owner.requested_policy())
+							reply.err = owner.configure(update.ctx, owner.configuration, owner.requestedPolicy())
 						}
 					} else {
-						reply.session, reply.err = owner.begin_internal_ui(update.ctx)
+						reply.session, reply.err = owner.beginInternalUi(update.ctx)
 					}
 				}
 				update.result <- reply
@@ -374,7 +374,7 @@ func (owner *keyboardOwner) loop(ctx context.Context, queue *signalQueue) error 
 				}
 				continue
 			}
-			if err := owner.handle_key(key); err != nil {
+			if err := owner.handleKey(key); err != nil {
 				return err
 			}
 		}

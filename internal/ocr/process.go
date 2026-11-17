@@ -15,9 +15,9 @@ import (
 	"time"
 )
 
-// bounded_buffer never retains more than limit bytes. Child-output overflow
+// boundedBuffer never retains more than limit bytes. Child-output overflow
 // cancels its process immediately instead of leaving a stopped pipe reader.
-type bounded_buffer struct {
+type boundedBuffer struct {
 	data     bytes.Buffer
 	limit    int
 	ctx      context.Context
@@ -25,7 +25,7 @@ type bounded_buffer struct {
 	overflow bool
 }
 
-func (buffer *bounded_buffer) Write(data []byte) (int, error) {
+func (buffer *boundedBuffer) Write(data []byte) (int, error) {
 	if err := buffer.ctx.Err(); err != nil {
 		return 0, err
 	}
@@ -39,14 +39,14 @@ func (buffer *bounded_buffer) Write(data []byte) (int, error) {
 	return buffer.data.Write(data)
 }
 
-func (buffer *bounded_buffer) Bytes() []byte { return buffer.data.Bytes() }
-func (buffer *bounded_buffer) Len() int      { return buffer.data.Len() }
+func (buffer *boundedBuffer) Bytes() []byte { return buffer.data.Bytes() }
+func (buffer *boundedBuffer) Len() int      { return buffer.data.Len() }
 
 func (engine *Engine) run(parent context.Context, input []byte, limit int, args ...string) ([]byte, []byte, error) {
-	return run_process(parent, engine.command, input, limit, args...)
+	return runProcess(parent, engine.command, input, limit, args...)
 }
 
-func run_process(parent context.Context, factory func(context.Context, ...string) *exec.Cmd, input []byte, limit int, args ...string) ([]byte, []byte, error) {
+func runProcess(parent context.Context, factory func(context.Context, ...string) *exec.Cmd, input []byte, limit int, args ...string) ([]byte, []byte, error) {
 	ctx, cancel := context.WithCancel(parent)
 	defer cancel()
 	command := factory(ctx, args...)
@@ -65,10 +65,10 @@ func run_process(parent context.Context, factory func(context.Context, ...string
 	}
 	command.Cancel = kill
 	command.WaitDelay = time.Second
-	command.Env = process_environment(command.Env)
+	command.Env = processEnvironment(command.Env)
 	command.Stdin = bytes.NewReader(input)
-	output := &bounded_buffer{limit: limit, ctx: ctx, cancel: cancel}
-	diagnostics := &bounded_buffer{limit: maxStderrBytes, ctx: ctx, cancel: cancel}
+	output := &boundedBuffer{limit: limit, ctx: ctx, cancel: cancel}
+	diagnostics := &boundedBuffer{limit: maxStderrBytes, ctx: ctx, cancel: cancel}
 	command.Stdout, command.Stderr = output, diagnostics
 	err := command.Run()
 	// WaitDelay closes inherited pipes after a bound, but os/exec only kills the
@@ -92,7 +92,7 @@ func run_process(parent context.Context, factory func(context.Context, ...string
 	return output.Bytes(), diagnostics.Bytes(), nil
 }
 
-func process_environment(environment []string) []string {
+func processEnvironment(environment []string) []string {
 	if environment == nil {
 		environment = os.Environ()
 	}

@@ -60,7 +60,7 @@ func (worker *preferencesWorker) applicationSettings(application string) (config
 	if !mapped {
 		return worker.globalSettings, nil
 	}
-	worker.remember_application(application, persistedGlobal, settings)
+	worker.rememberApplication(application, persistedGlobal, settings)
 	settings = config.RebaseApplicationSettings(persistedGlobal, worker.globalSettings, settings)
 	worker.appSettings[application] = settings
 	return worker.quickSpeech.apply(settings), nil
@@ -83,7 +83,7 @@ func (worker *preferencesWorker) switchApplication(ctx context.Context, applicat
 	worker.activeApp = application
 	if worker.live != nil {
 		worker.live.application.Store(&application)
-		worker.live.notify_clipboard()
+		worker.live.notifyClipboard()
 	}
 }
 

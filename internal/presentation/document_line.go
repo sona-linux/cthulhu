@@ -19,7 +19,7 @@ func DocumentLineTextWithOptions(line atspi.DocumentLine, options Options) strin
 }
 
 func DocumentLineSpeechWithOptions(line atspi.DocumentLine, options Options) Speech {
-	reading := reading_options(options)
+	reading := readingOptions(options)
 	var parts []string
 	seen := make(map[atspi.ObjectID]bool)
 	type rowKey struct {

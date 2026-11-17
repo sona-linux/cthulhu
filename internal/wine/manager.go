@@ -73,13 +73,13 @@ type Manager struct {
 	unconfirmed   map[string]bool
 }
 
-func (manager *Manager) helper_unconfirmed(helper string) bool {
+func (manager *Manager) helperUnconfirmed(helper string) bool {
 	manager.unconfirmedMu.Lock()
 	defer manager.unconfirmedMu.Unlock()
 	return manager.unconfirmed[helper]
 }
 
-func (manager *Manager) mark_unconfirmed(helper string) {
+func (manager *Manager) markUnconfirmed(helper string) {
 	manager.unconfirmedMu.Lock()
 	defer manager.unconfirmedMu.Unlock()
 	if manager.unconfirmed == nil {
@@ -177,7 +177,7 @@ func (manager *Manager) run(ctx context.Context) {
 	}
 }
 
-func (manager *Manager) current_settings() Settings {
+func (manager *Manager) currentSettings() Settings {
 	if manager.SettingsSource == nil {
 		return Settings{}
 	}
@@ -189,7 +189,7 @@ func (manager *Manager) poll(active map[string]*process) {
 	// Read the live settings once per poll. Restart decisions and every
 	// spawn in this poll use this snapshot, so a value applied between
 	// polls governs the next poll and spawn without a reader restart.
-	settings := manager.current_settings()
+	settings := manager.currentSettings()
 	discovered := discover(manager.procRoot, uint32(os.Getuid()))
 	for path, source := range discovered {
 		child := active[path]
@@ -209,7 +209,7 @@ func (manager *Manager) poll(active map[string]*process) {
 				child.next = now.Add(backoff(child.failures))
 				child.cmd = nil
 			default:
-				if manager.restart_running_helper(child, source, settings) {
+				if manager.restartRunningHelper(child, source, settings) {
 					stop(child)
 				} else {
 					continue
@@ -233,19 +233,19 @@ func (manager *Manager) poll(active map[string]*process) {
 	}
 }
 
-// restart_running_helper decides whether a running helper must restart to
+// restartRunningHelper decides whether a running helper must restart to
 // gain protection it lacks. Restarts only ever add protection: a wholesale
 // helper never restarts here, and removing a listing or clearing the
 // global switch never downgrades a running helper.
-func (manager *Manager) restart_running_helper(child *process, source prefix, settings Settings) bool {
+func (manager *Manager) restartRunningHelper(child *process, source prefix, settings Settings) bool {
 	if child.controllerOnly {
 		return false
 	}
-	if wholesale_controller_only(settings) || manager.helper_unconfirmed(child.launchedHelper) {
+	if wholesaleControllerOnly(settings) || manager.helperUnconfirmed(child.launchedHelper) {
 		return true
 	}
 	if child.readySeen.Load() && int(child.readyExclusions.Load()) != len(child.exclusions) {
-		manager.mark_unconfirmed(child.launchedHelper)
+		manager.markUnconfirmed(child.launchedHelper)
 		manager.logger.Warn("Wine accessibility helper did not confirm hook exclusions; restarting without dialog reading",
 			"sent", len(child.exclusions), "reported", child.readyExclusions.Load())
 		return true
@@ -253,7 +253,7 @@ func (manager *Manager) restart_running_helper(child *process, source prefix, se
 	// A newly listed program that is currently discovered but lacks its
 	// flag restarts the helper once, in the same mode, now carrying it.
 	// Listings for programs that are not running wait for the next spawn.
-	for _, name := range exclusion_names(settings) {
+	for _, name := range exclusionNames(settings) {
 		if source.programs[name] && !child.exclusions[name] {
 			return true
 		}
@@ -269,13 +269,13 @@ func backoff(failures int) time.Duration {
 }
 
 func (manager *Manager) launch(child *process, source prefix, now time.Time, settings Settings) error {
-	helper, err := stage_helper(manager.helper, source.environment)
+	helper, err := stageHelper(manager.helper, source.environment)
 	if err != nil {
 		return err
 	}
-	controllerOnly := child.controllerOnly || wholesale_controller_only(settings) ||
-		manager.helper_unconfirmed(helper)
-	arguments := helper_arguments(controllerOnly, settings)
+	controllerOnly := child.controllerOnly || wholesaleControllerOnly(settings) ||
+		manager.helperUnconfirmed(helper)
+	arguments := helperArguments(controllerOnly, settings)
 	cmd := exec.Command(helper, arguments...)
 	diagnostics := newHelperDiagnostics()
 	generation := child.generation.Add(1)
@@ -322,7 +322,7 @@ func (manager *Manager) launch(child *process, source prefix, now time.Time, set
 	child.controllerOnly = controllerOnly
 	child.launchedHelper = helper
 	child.exclusions = make(map[string]bool)
-	for _, name := range exclusion_names(settings) {
+	for _, name := range exclusionNames(settings) {
 		child.exclusions[name] = true
 	}
 	logger := manager.logger.With("helper_pid", cmd.Process.Pid)
@@ -472,10 +472,10 @@ func discover(root string, uid uint32) map[string]prefix {
 		if !filepath.IsAbs(path) {
 			continue
 		}
-		loader := wine_loader(exe, environment["WINELOADER"])
-		programs := map[string]bool{program_name(string(commandLine)): true}
+		loader := wineLoader(exe, environment["WINELOADER"])
+		programs := map[string]bool{programName(string(commandLine)): true}
 		if previous, ok := result[path]; ok {
-			previous.programs[program_name(string(commandLine))] = true
+			previous.programs[programName(string(commandLine))] = true
 			continue
 		}
 		result[path] = prefix{path: path, loader: loader, environment: environment, programs: programs}

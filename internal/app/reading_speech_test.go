@@ -45,7 +45,7 @@ func TestPronunciationPreservesCharacterReadingAndSpelling(t *testing.T) {
 		{"echo", speechRequest{Text: "a", Character: true, CustomEcho: true}, []string{"a"}},
 		{"spelling", func() speechRequest {
 			request := speechRequest{Text: "Aa"}
-			set_review_spelling(&request, "Aa", review.FlatSpell)
+			setReviewSpelling(&request, "Aa", review.FlatSpell)
 			return request
 		}(), []string{"A", "a"}},
 		{"word", speechRequest{Text: "a"}, []string{"article"}},

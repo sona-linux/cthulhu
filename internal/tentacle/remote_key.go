@@ -39,13 +39,13 @@ func (session *Session) EnableRemoteKeys() <-chan RemoteKeyDelivery {
 	return session.remoteKeys
 }
 
-func (session *Session) remote_key_locked(params json.RawMessage) (any, *RPCError) {
+func (session *Session) remoteKeyLocked(params json.RawMessage) (any, *RPCError) {
 	var request tentaclewire.RemoteKeyRequest
-	if decode_strict(params, &request) != nil {
+	if decodeStrict(params, &request) != nil {
 		return nil, &RPCError{Code: -32602, Message: "Invalid session parameters"}
 	}
 	lease := tentaclewire.RemoteLease{Lease: request.Lease, Epoch: request.Epoch}
-	access := session.remote_access_locked(lease, "keyboard-inject")
+	access := session.remoteAccessLocked(lease, "keyboard-inject")
 	if access == nil || access.role != "controlled" || request.Sequence <= access.sequence {
 		return nil, &RPCError{Code: -32001, Message: "Session permission denied"}
 	}
@@ -58,7 +58,7 @@ func (session *Session) remote_key_locked(params json.RawMessage) (any, *RPCErro
 	bytes := len(data)
 	if access.keyItems == tentaclewire.RemoteKeyQueueSize || access.keyBytes+bytes > tentaclewire.RemoteKeyQueueBytes {
 		session.log("tentacle remote queue full", "queue", "keyboard", "epoch", access.epoch)
-		session.revoke_remote_locked("local", true)
+		session.revokeRemoteLocked("local", true)
 		return nil, &RPCError{Code: -32002, Message: "Remote keyboard queue full"}
 	}
 	access.keyItems++
@@ -81,7 +81,7 @@ func (session *Session) remote_key_locked(params json.RawMessage) (any, *RPCErro
 	default:
 		// Losing a release must never leave the input lease active.
 		session.log("tentacle remote queue full", "queue", "keyboard", "epoch", access.epoch)
-		session.revoke_remote_locked("local", true)
+		session.revokeRemoteLocked("local", true)
 		return nil, &RPCError{Code: -32002, Message: "Remote keyboard queue full"}
 	}
 }

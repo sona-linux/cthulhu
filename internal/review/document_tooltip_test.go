@@ -12,7 +12,7 @@ import (
 	"git.stormux.org/storm/cthulhu/internal/atspi"
 )
 
-func tooltip_cursor(t *testing.T, focusable, editable, hypertext bool) (*DocumentCursor, caretTextReader) {
+func tooltipCursor(t *testing.T, focusable, editable, hypertext bool) (*DocumentCursor, caretTextReader) {
 	t.Helper()
 	reader := caretTextReader{webID("/before"): "Project", webID("/tiptext"): "Project", webID("/after"): "After"}
 	node := func(path, role string, children ...atspi.ObjectID) atspi.TreeNode {
@@ -48,7 +48,7 @@ func TestDocumentCaretSkipsPassiveTooltip(t *testing.T) {
 	for _, hypertext := range []bool{false, true} {
 		for _, command := range []DocumentCaretCommand{CaretNextLine, CaretNextCharacter, CaretNextWord} {
 			t.Run(command.String(), func(t *testing.T) {
-				cursor, reader := tooltip_cursor(t, false, false, hypertext)
+				cursor, reader := tooltipCursor(t, false, false, hypertext)
 				if command != CaretNextLine {
 					cursor.places[0].offset = len("Project") - 1
 				}
@@ -74,7 +74,7 @@ func TestDocumentCaretSkipsPassiveTooltip(t *testing.T) {
 
 func TestDocumentCaretPreservesInteractiveTooltip(t *testing.T) {
 	for _, focusable := range []bool{false, true} {
-		cursor, reader := tooltip_cursor(t, focusable, !focusable, false)
+		cursor, reader := tooltipCursor(t, focusable, !focusable, false)
 		move, err := cursor.MoveCaret(context.Background(), reader, CaretNextLine)
 		if err != nil || !move.Moved || move.Position.Object.ID() != webID("/tiptext") {
 			t.Fatalf("interactive tooltip: %+v, %v", move, err)
@@ -83,7 +83,7 @@ func TestDocumentCaretPreservesInteractiveTooltip(t *testing.T) {
 }
 
 func TestReadAllSkipsPassiveTooltip(t *testing.T) {
-	cursor, reader := tooltip_cursor(t, false, false, true)
+	cursor, reader := tooltipCursor(t, false, false, true)
 	worker, err := NewWorker(&readAllCapturer{tree: cursor.tree, caretTextReader: reader}, time.Second)
 	if err != nil {
 		t.Fatal(err)

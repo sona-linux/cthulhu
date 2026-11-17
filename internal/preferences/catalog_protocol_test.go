@@ -51,7 +51,7 @@ func TestInitialCatalogRoundTrip(t *testing.T) {
 		}
 		updates := make(chan Response, 3)
 		errorsIn := make(chan error, 1)
-		read_responses(t.Context(), &wire, updates, errorsIn)
+		readResponses(t.Context(), &wire, updates, errorsIn)
 		if err := <-errorsIn; err != nil {
 			t.Fatal(err)
 		}
@@ -82,13 +82,13 @@ func TestInitialCatalogRejectsOversizedEntry(t *testing.T) {
 func TestInitialCatalogIncompleteAndCancellation(t *testing.T) {
 	updates := make(chan Response, 1)
 	errorsIn := make(chan error, 1)
-	read_responses(t.Context(), strings.NewReader(`{"CatalogPending":true}`+"\n"), updates, errorsIn)
+	readResponses(t.Context(), strings.NewReader(`{"CatalogPending":true}`+"\n"), updates, errorsIn)
 	if err := <-errorsIn; !errors.Is(err, io.ErrUnexpectedEOF) || len(updates) != 0 {
 		t.Fatalf("incomplete catalog reached the UI: %v", err)
 	}
 	ctx, cancel := context.WithCancel(t.Context())
 	cancel()
-	read_responses(ctx, strings.NewReader("{}\n"), make(chan Response), errorsIn)
+	readResponses(ctx, strings.NewReader("{}\n"), make(chan Response), errorsIn)
 }
 
 func TestDefaultVoicesFiltersESpeakAndDefaultAlias(t *testing.T) {
@@ -96,18 +96,18 @@ func TestDefaultVoicesFiltersESpeakAndDefaultAlias(t *testing.T) {
 	voices := []speech.Voice{{Name: "German", Language: "de"}, {Name: "English", Language: "en-US"}}
 	session := &uiSession{catalog: speech.Catalog{"": voices, "espeak-ng": voices, "other": voices}}
 	for _, module := range []string{"", "espeak-ng"} {
-		if got := session.default_voices(module); !reflect.DeepEqual(got, voices[1:]) {
+		if got := session.defaultVoices(module); !reflect.DeepEqual(got, voices[1:]) {
 			t.Fatalf("module %q: %v", module, got)
 		}
 	}
-	if got := session.default_voices("other"); !reflect.DeepEqual(got, voices) {
+	if got := session.defaultVoices("other"); !reflect.DeepEqual(got, voices) {
 		t.Fatal("other synthesizer was filtered")
 	}
 	if !reflect.DeepEqual(session.catalog["espeak-ng"], voices) {
 		t.Fatal("language selection lost the full catalog")
 	}
 	session.catalog[""] = voices[:1]
-	if got := session.default_voices(""); !reflect.DeepEqual(got, voices[:1]) {
+	if got := session.defaultVoices(""); !reflect.DeepEqual(got, voices[:1]) {
 		t.Fatal("unidentified default synthesizer was filtered")
 	}
 }

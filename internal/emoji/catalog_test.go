@@ -6,8 +6,8 @@ import (
 	"strings"
 	"testing"
 
-	"git.stormux.org/storm/cthulhu/internal/interaction"
 	commonemoji "git.stormux.org/storm/screenreader-common/emoji"
+	ui "git.stormux.org/storm/screenreader-common/internalui"
 )
 
 func TestCatalogUniquenessAndSequences(t *testing.T) {
@@ -32,9 +32,9 @@ func TestKissMarkSearch(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	session.Handle(interaction.Event{Key: interaction.Tab})
-	session.Handle(interaction.Event{Text: "Kiss mark"})
-	if got := session.Values()["grid"].Selected; got != "💋" {
+	session.Handle(ui.Key{Name: "tab"})
+	session.Handle(ui.Key{Text: "Kiss mark"})
+	if got := selected(session); got != "💋" {
 		t.Fatalf("kiss mark selection = %q", got)
 	}
 }
@@ -43,48 +43,79 @@ func TestPickerSearchSelectionAndIndependentCategories(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := session.Opening().Speech; got != "Emoji Menu. All tab" {
+	if got := session.Open(); got != "Emoji Menu. All tab" {
 		t.Fatal(got)
 	}
-	session.Handle(interaction.Event{Key: interaction.Tab})
-	session.Handle(interaction.Event{Text: "astronaut"})
-	if got := session.Values()["grid"].Selected; got != "🧑‍🚀" {
+	session.Handle(ui.Key{Name: "tab"})
+	session.Handle(ui.Key{Text: "astronaut"})
+	if got := selected(session); got != "🧑‍🚀" {
 		t.Fatalf("sequence changed: %q", got)
 	}
 	// Empty results must not activate or retain a previous selection.
-	session.Handle(interaction.Event{Text: "zz"})
-	if session.Values()["grid"].Selected != "" || session.Handle(interaction.Event{Key: interaction.Enter}).Activated != "" {
+	session.Handle(ui.Key{Text: "zz"})
+	if selected(session) != "" || session.Handle(ui.Key{Name: "enter"}).Action != "" {
 		t.Fatal("stale selection after empty search")
 	}
-	session.Handle(interaction.Event{Key: interaction.Backspace, Control: true})
-	session.Handle(interaction.Event{Text: "goat"})
-	if session.Values()["grid"].Selected != "🐐" {
+	session.Handle(ui.Key{Name: "backspace", Ctrl: true})
+	session.Handle(ui.Key{Text: "goat"})
+	if selected(session) != "🐐" {
 		t.Fatal("search not reset")
 	}
 	// Forward and reverse Tab include the checkbox and category strip.
-	session.Handle(interaction.Event{Key: interaction.Tab})
-	session.Handle(interaction.Event{Text: " "})
-	if session.Values()["copy"].Checked {
+	session.Handle(ui.Key{Name: "tab"})
+	session.Handle(ui.Key{Name: "space", Text: " "})
+	SyncCopy(session)
+	if copied(session) {
 		t.Fatal("checkbox did not toggle")
 	}
-	session.Handle(interaction.Event{Key: interaction.Tab})
-	session.Handle(interaction.Event{Key: interaction.Right})
-	session.Handle(interaction.Event{Key: interaction.Tab})
+	session.Handle(ui.Key{Name: "tab"})
+	session.Handle(ui.Key{Name: "right"})
+	session.Handle(ui.Key{Name: "tab"})
 	if strings.Contains(session.Presentation().Speech, "Goat") {
 		t.Fatal("category search leaked")
 	}
-	session.Handle(interaction.Event{Key: interaction.Tab, Shift: true})
-	session.Handle(interaction.Event{Key: interaction.Left})
-	session.Handle(interaction.Event{Key: interaction.Tab})
-	if session.Values()["grid"].Selected != "🐐" {
+	session.Handle(ui.Key{Name: "tab", Shift: true})
+	session.Handle(ui.Key{Name: "left"})
+	session.Handle(ui.Key{Name: "tab"})
+	if selected(session) != "🐐" {
 		t.Fatal("category search not retained")
 	}
-	if got := session.Handle(interaction.Event{Key: interaction.Enter}).Activated; got != "select-grid-item" {
+	if got := session.Handle(ui.Key{Name: "enter"}).Action; got != "select-grid-item" {
 		t.Fatal(got)
 	}
 	other, _ := NewSession(true)
-	other.Handle(interaction.Event{Key: interaction.Tab})
-	if other.Values()["grid"].Selected == "🐐" {
+	other.Handle(ui.Key{Name: "tab"})
+	if selected(other) == "🐐" {
 		t.Fatal("new picker inherited search")
+	}
+}
+
+func selected(session *ui.Session) string {
+	id, _, _ := Selection(session)
+	return id
+}
+
+func copied(session *ui.Session) bool {
+	checked, _ := CopyChecked(session)
+	return checked
+}
+
+func TestCopyChoiceFollowsEveryTab(t *testing.T) {
+	session, err := NewSession(false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	session.Handle(ui.Key{Name: "tab"})
+	session.Handle(ui.Key{Name: "tab"})
+	session.Handle(ui.Key{Name: "space", Text: " "})
+	SyncCopy(session)
+	for key, control := range session.Values() {
+		if control.Kind == ui.CheckBox && !control.Checked {
+			t.Fatalf("%s kept the old copy choice", key)
+		}
+	}
+	session.Close()
+	if _, ok := CopyChecked(session); ok {
+		t.Fatal("closed picker still reported a copy choice")
 	}
 }

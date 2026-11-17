@@ -31,7 +31,7 @@ func (reader fragmentTextReader) ReadDocumentCaret(ctx context.Context, ref atsp
 	return text, err
 }
 
-func fragment_cursor(t *testing.T, boundary string) (*DocumentCursor, fragmentTextReader) {
+func fragmentCursor(t *testing.T, boundary string) (*DocumentCursor, fragmentTextReader) {
 	t.Helper()
 	reader := fragmentTextReader{caretTextReader: caretTextReader{
 		webID("/one"): "One ", webID("/two"): "two.", webID("/three"): "Three ", webID("/four"): "four.", webID("/after"): "Next paragraph",
@@ -79,7 +79,7 @@ func fragment_cursor(t *testing.T, boundary string) (*DocumentCursor, fragmentTe
 }
 
 func TestDocumentFragmentLines(t *testing.T) {
-	cursor, reader := fragment_cursor(t, "paragraph")
+	cursor, reader := fragmentCursor(t, "paragraph")
 	ctx := context.Background()
 	for _, step := range []struct {
 		command    DocumentCaretCommand
@@ -115,7 +115,7 @@ func TestDocumentFragmentSpacingAndPunctuation(t *testing.T) {
 		{"One", "two.", "One two.", 40},
 		{"Hello", ",", "Hello,", 30},
 	} {
-		cursor, reader := fragment_cursor(t, "paragraph")
+		cursor, reader := fragmentCursor(t, "paragraph")
 		reader.caretTextReader[webID("/one")] = test.first
 		reader.caretTextReader[webID("/two")] = test.second
 		bounds := reader.bounds[webID("/two")]
@@ -150,7 +150,7 @@ func (capturer *fragmentReadAllCapturer) ReadDocumentCaret(ctx context.Context, 
 }
 
 func TestReadAllFragmentLinesAndRemainder(t *testing.T) {
-	cursor, reader := fragment_cursor(t, "paragraph")
+	cursor, reader := fragmentCursor(t, "paragraph")
 	ctx := context.Background()
 	if _, err := cursor.MoveCaret(ctx, reader, CaretNextCharacter); err != nil {
 		t.Fatal(err)
@@ -163,7 +163,7 @@ func TestReadAllFragmentLinesAndRemainder(t *testing.T) {
 		t.Fatalf("read all: %+v", result)
 	}
 	for index, want := range []string{"ne two.", "Three four.", "Next paragraph"} {
-		if got := visual_line_test_text(result.ReadAllLines[index]); got != want {
+		if got := visualLineTestText(result.ReadAllLines[index]); got != want {
 			t.Fatalf("line %d: %q, want %q", index, got, want)
 		}
 	}
@@ -190,7 +190,7 @@ func TestReadAllFragmentLinesAndRemainder(t *testing.T) {
 }
 
 func TestDocumentFragmentSourceLookupFailureKeepsLocalText(t *testing.T) {
-	cursor, reader := fragment_cursor(t, "paragraph")
+	cursor, reader := fragmentCursor(t, "paragraph")
 	doc, err := cursor.tree.Document(t.Context(), cursor.places[0].object)
 	if err != nil {
 		t.Fatal(err)
@@ -208,7 +208,7 @@ func TestDocumentFragmentSourceLookupFailureKeepsLocalText(t *testing.T) {
 	// Metadata can become stale after the successful text read. The local
 	// text stays usable; missing source evidence must remain explicit.
 	cursor.tree.InvalidateSnapshot(webID("/span"))
-	line, raw, _ := assemble_visual_line(cursor.tree, doc, parts)
+	line, raw, _ := assembleVisualLine(cursor.tree, doc, parts)
 	if raw != "One two." || len(line.SourceContexts) != 2 || len(line.SourceContexts[0]) == 0 || line.SourceContexts[1] != nil {
 		t.Fatal("stale source context changed local text or looked classified")
 	}
@@ -217,7 +217,7 @@ func TestDocumentFragmentSourceLookupFailureKeepsLocalText(t *testing.T) {
 func TestDocumentFragmentBoundaries(t *testing.T) {
 	for _, boundary := range []string{"heading", "link", "table cell", "pre", "code", "entry"} {
 		t.Run(boundary, func(t *testing.T) {
-			cursor, reader := fragment_cursor(t, boundary)
+			cursor, reader := fragmentCursor(t, boundary)
 			move, err := cursor.MoveCaret(context.Background(), reader, CaretDocumentStart)
 			want := "One two."
 			if boundary == "pre" || boundary == "code" || boundary == "entry" {
@@ -235,7 +235,7 @@ func TestDocumentFragmentBoundaries(t *testing.T) {
 
 func TestDocumentFragmentErrorsDoNotMoveCursor(t *testing.T) {
 	for _, failure := range []error{context.Canceled, atspi.ErrStaleObject} {
-		cursor, reader := fragment_cursor(t, "paragraph")
+		cursor, reader := fragmentCursor(t, "paragraph")
 		reader.err = failure
 		before := cursor.places[0]
 		_, err := cursor.MoveCaret(context.Background(), reader, CaretNextLine)
@@ -256,7 +256,7 @@ func (reader wrappedFragmentReader) ReadDocumentCaret(ctx context.Context, ref a
 }
 
 func TestDocumentFragmentLineAcrossWrappedObject(t *testing.T) {
-	cursor, base := fragment_cursor(t, "paragraph")
+	cursor, base := fragmentCursor(t, "paragraph")
 	base.caretTextReader[webID("/one")] = "First\nSecond "
 	base.bounds[webID("/two")] = atspi.Rectangle{X: 60, Y: 30, Width: 30, Height: 18}
 	base.bounds[webID("/three")] = atspi.Rectangle{X: 0, Y: 50, Width: 30, Height: 18}
@@ -291,7 +291,7 @@ func TestDocumentFragmentLineAcrossWrappedObject(t *testing.T) {
 	}
 }
 
-func visual_line_test_text(line atspi.DocumentLine) string {
+func visualLineTestText(line atspi.DocumentLine) string {
 	var text strings.Builder
 	for _, part := range line.Contents {
 		text.WriteString(part.Separator)
@@ -303,7 +303,7 @@ func visual_line_test_text(line atspi.DocumentLine) string {
 func TestDocumentSameRowLinksAndListItems(t *testing.T) {
 	for _, role := range []string{"link", "list item"} {
 		t.Run(role, func(t *testing.T) {
-			cursor, reader := fragment_cursor(t, "list")
+			cursor, reader := fragmentCursor(t, "list")
 			doc, _ := cursor.tree.Document(t.Context(), cursor.places[0].object)
 			var nodes []atspi.TreeNode
 			for _, node := range doc.Nodes {
@@ -332,7 +332,7 @@ func TestDocumentSameRowLinksAndListItems(t *testing.T) {
 }
 
 func TestDocumentGridListItemsStaySeparate(t *testing.T) {
-	cursor, reader := fragment_cursor(t, "list")
+	cursor, reader := fragmentCursor(t, "list")
 	doc, _ := cursor.tree.Document(t.Context(), cursor.places[0].object)
 	var nodes []atspi.TreeNode
 	for _, node := range doc.Nodes {

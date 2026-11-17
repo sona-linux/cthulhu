@@ -40,9 +40,9 @@ type remoteSpeechStreamError struct {
 func (err *remoteSpeechStreamError) Error() string { return err.cause.Error() }
 func (err *remoteSpeechStreamError) Unwrap() error { return err.cause }
 
-// run_remote_speech_playback supplies the isolated backend to the stream owner.
+// runRemoteSpeechPlayback supplies the isolated backend to the stream owner.
 // The caller supplies original-lease policy and optional local-output admission.
-func run_remote_speech_playback(ctx context.Context, speaker *configuredSpeaker,
+func runRemoteSpeechPlayback(ctx context.Context, speaker *configuredSpeaker,
 	incoming <-chan tentacle.RemoteSpeechDelivery, allow func(tentacle.RemoteSpeechDelivery) bool,
 	admit remoteSpeechAdmission, logger *slog.Logger) error {
 	if speaker == nil || allow == nil {
@@ -62,11 +62,11 @@ func run_remote_speech_playback(ctx context.Context, speaker *configuredSpeaker,
 		}
 	}
 	defer closeVoice()
-	return run_remote_speech_stream(ctx, incoming, allow, admit, func(request context.Context, delivery tentacle.RemoteSpeechDelivery, utterance remoteSpeechUtterance) error {
+	return runRemoteSpeechStream(ctx, incoming, allow, admit, func(request context.Context, delivery tentacle.RemoteSpeechDelivery, utterance remoteSpeechUtterance) error {
 		if voice == nil || voice.ctx.Err() != nil || voiceLease != delivery.Lease {
 			closeVoice()
 			var err error
-			voice, err = speaker.open_remote_voice(request)
+			voice, err = speaker.openRemoteVoice(request)
 			if err != nil {
 				return err
 			}
@@ -102,13 +102,13 @@ func run_remote_speech_playback(ctx context.Context, speaker *configuredSpeaker,
 	})
 }
 
-// run_remote_speech_stream retains complete deliveries until cleanup. allow must
+// runRemoteSpeechStream retains complete deliveries until cleanup. allow must
 // recheck original lease, focus and output policy without backend I/O. render
 // must honor cancellation, recheck policy after acquisition, and complete scoped
 // backend cleanup before returning. Neither callback may observe this output.
 // The caller must retire the session on error. A dequeue retains mailbox budget
 // until completion/discard, including while a cancelled renderer is closing.
-func run_remote_speech_stream(ctx context.Context, incoming <-chan tentacle.RemoteSpeechDelivery,
+func runRemoteSpeechStream(ctx context.Context, incoming <-chan tentacle.RemoteSpeechDelivery,
 	allow func(tentacle.RemoteSpeechDelivery) bool,
 	admit remoteSpeechAdmission,
 	render func(context.Context, tentacle.RemoteSpeechDelivery, remoteSpeechUtterance) error) error {
@@ -213,7 +213,7 @@ func run_remote_speech_stream(ctx context.Context, incoming <-chan tentacle.Remo
 					continue
 				}
 			}
-			utterance, err := prepare_remote_utterance(delivery.Speeches)
+			utterance, err := prepareRemoteUtterance(delivery.Speeches)
 			if err != nil {
 				delivery.Release()
 				return &remoteSpeechStreamError{lease: delivery.Lease, cause: err}

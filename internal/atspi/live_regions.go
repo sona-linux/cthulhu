@@ -35,7 +35,7 @@ func (store *deferredLiveRegionStore) take(object ObjectID) (ObjectID, bool) {
 	return ObjectID{}, false
 }
 
-func (store *deferredLiveRegionStore) forget_document(document ObjectID) {
+func (store *deferredLiveRegionStore) forgetDocument(document ObjectID) {
 	kept := (*store)[:0]
 	for _, entry := range *store {
 		if entry.document != document {

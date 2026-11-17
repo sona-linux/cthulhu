@@ -187,7 +187,7 @@ func (worker *Worker) captureDocumentForMove(ctx context.Context, cursor *Docume
 	if err == nil || !errors.Is(err, atspi.ErrObjectNotFound) {
 		return tree, duration, err
 	}
-	anchor, ok := cursor.capture_anchor(focus)
+	anchor, ok := cursor.captureAnchor(focus)
 	if !ok {
 		return tree, duration, err
 	}
@@ -212,14 +212,14 @@ func (worker *Worker) moveDocumentRepeated(ctx context.Context, cursor *Document
 		return result, cursor
 	}
 	move := func() (moveErr error) {
-		attempt := DocumentAttempt{Focus: result.DocumentFocus, Before: cursor.diagnostic_state(), Stage: "focus"}
-		defer func() { result.record_document_attempt(cursor, attempt, moveErr) }()
+		attempt := DocumentAttempt{Focus: result.DocumentFocus, Before: cursor.diagnosticState(), Stage: "focus"}
+		defer func() { result.recordDocumentAttempt(cursor, attempt, moveErr) }()
 		if cursor == nil {
 			attempt.Recovery = "no-cursor"
 			return ErrNoCurrent
 		}
-		_, recovery, err := cursor.sync_focus(ctx, result.DocumentFocus)
-		attempt.Recovery, attempt.Synced = recovery, cursor.diagnostic_state()
+		_, recovery, err := cursor.syncFocus(ctx, result.DocumentFocus)
+		attempt.Recovery, attempt.Synced = recovery, cursor.diagnosticState()
 		if err != nil {
 			return err
 		}
@@ -398,14 +398,14 @@ func (worker *Worker) moveDocumentCaret(ctx context.Context, cursor *DocumentCur
 		return result, cursor
 	}
 	move := func() (moveErr error) {
-		attempt := DocumentAttempt{Focus: result.DocumentFocus, Before: cursor.diagnostic_state(), Stage: "focus"}
-		defer func() { result.record_document_attempt(cursor, attempt, moveErr) }()
+		attempt := DocumentAttempt{Focus: result.DocumentFocus, Before: cursor.diagnosticState(), Stage: "focus"}
+		defer func() { result.recordDocumentAttempt(cursor, attempt, moveErr) }()
 		if cursor == nil {
 			attempt.Recovery = "no-cursor"
 			return ErrNoCurrent
 		}
-		_, recovery, err := cursor.sync_focus(ctx, result.DocumentFocus)
-		attempt.Recovery, attempt.Synced = recovery, cursor.diagnostic_state()
+		_, recovery, err := cursor.syncFocus(ctx, result.DocumentFocus)
+		attempt.Recovery, attempt.Synced = recovery, cursor.diagnosticState()
 		if err != nil {
 			return err
 		}
@@ -506,7 +506,7 @@ func (worker *Worker) placeDocumentCaret(ctx context.Context, cursor *DocumentCu
 	deadline, cancel := context.WithTimeout(ctx, worker.captureTimeout)
 	defer cancel()
 	nativeOffset := result.DocumentPosition.Offset
-	if named_link_label(result.DocumentPosition.Snapshot) != "" {
+	if namedLinkLabel(result.DocumentPosition.Snapshot) != "" {
 		// The label's review offset has no relationship to the native badge
 		// or embedded-object text. Place only the link's native anchor.
 		nativeOffset = 0
@@ -600,17 +600,17 @@ func (cursor *DocumentCursor) syncActionFocus(ctx context.Context, focus atspi.O
 // Refresh before an action, retaining the virtual position only within the same
 // document and focus. Never substitute another link if the selected one vanished.
 func (worker *Worker) refreshDocumentCursor(ctx context.Context, cursor *DocumentCursor, focus atspi.ObjectID) (*DocumentCursor, error) {
-	return worker.refresh_document_cursor(ctx, cursor, focus, false)
+	return worker.refreshDocumentCursorWithRecovery(ctx, cursor, focus, false)
 }
 
 // Read All is navigation: a missing text child can recover within the same
 // captured tree using its generation-checked parent and sibling boundaries.
 // Activation keeps the stricter refreshDocumentCursor path above.
-func (worker *Worker) refresh_read_all_cursor(ctx context.Context, cursor *DocumentCursor, focus atspi.ObjectID) (*DocumentCursor, error) {
-	return worker.refresh_document_cursor(ctx, cursor, focus, true)
+func (worker *Worker) refreshReadAllCursor(ctx context.Context, cursor *DocumentCursor, focus atspi.ObjectID) (*DocumentCursor, error) {
+	return worker.refreshDocumentCursorWithRecovery(ctx, cursor, focus, true)
 }
 
-func (worker *Worker) refresh_document_cursor(ctx context.Context, cursor *DocumentCursor, focus atspi.ObjectID, recoverNavigation bool) (*DocumentCursor, error) {
+func (worker *Worker) refreshDocumentCursorWithRecovery(ctx context.Context, cursor *DocumentCursor, focus atspi.ObjectID, recoverNavigation bool) (*DocumentCursor, error) {
 	var saved documentPlace
 	if cursor != nil && len(cursor.places) > 0 {
 		saved = cursor.places[len(cursor.places)-1]

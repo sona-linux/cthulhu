@@ -18,7 +18,7 @@ func TestRemoteSpeechLocalPriorityDiscardsActiveAndQueuedWork(t *testing.T) {
 		t.Run(change, func(t *testing.T) {
 			worker := newSpeechWorker(slog.New(slog.DiscardHandler), nil)
 			worker.running, worker.workerContext = true, t.Context()
-			f := remote_stream_fixture(t, false, worker.admit_remote_speech)
+			f := newRemoteStreamFixture(t, false, worker.admitRemoteSpeech)
 			activeRelease := f.speak(t, "old active", 2)
 			active := f.next(t, "old active")
 			pendingRelease := f.speak(t, "old pending", 2)
@@ -31,16 +31,16 @@ func TestRemoteSpeechLocalPriorityDiscardsActiveAndQueuedWork(t *testing.T) {
 			case "interrupt":
 				worker.InterruptForUser()
 			case "mode":
-				worker.cycle_speech_mode()
+				worker.cycleSpeechMode()
 			case "disable":
 				worker.SetEnabled(false)
 			case "secure":
 				worker.SetSecureInputActive(true)
 			}
-			remote_stream_wait(t, active.stopped)
-			remote_stream_wait(t, activeRelease)
-			remote_stream_wait(t, pendingRelease)
-			remote_stream_wait(t, f.speak(t, "blocked by local policy", 2))
+			remoteStreamWait(t, active.stopped)
+			remoteStreamWait(t, activeRelease)
+			remoteStreamWait(t, pendingRelease)
+			remoteStreamWait(t, f.speak(t, "blocked by local policy", 2))
 			select {
 			case <-f.started:
 				t.Fatal("old or blocked incoming speech reached rendering")
@@ -53,7 +53,7 @@ func TestRemoteSpeechLocalPriorityDiscardsActiveAndQueuedWork(t *testing.T) {
 			freshRelease := f.speak(t, "fresh output", 0)
 			fresh := f.next(t, "fresh output")
 			fresh.finish <- nil
-			remote_stream_wait(t, freshRelease)
+			remoteStreamWait(t, freshRelease)
 			f.stop(t)
 		})
 	}
@@ -69,11 +69,11 @@ func TestRemoteSpeechLocalPriorityRejectsOldMailboxAndIncompleteAssembly(t *test
 	worker.mutex.Lock()
 	worker.pending = nil // Local queue drained before the old mailbox is read.
 	worker.mutex.Unlock()
-	if _, ok := worker.admit_remote_speech(old); ok {
+	if _, ok := worker.admitRemoteSpeech(old); ok {
 		t.Fatal("old mailbox/assembly work followed local output")
 	}
 	fresh := tentacle.RemoteSpeechDelivery{Context: t.Context(), Received: time.Now()}
-	permit, ok := worker.admit_remote_speech(fresh)
+	permit, ok := worker.admitRemoteSpeech(fresh)
 	if !ok || permit.context.Err() != nil || !permit.current() {
 		t.Fatal("fresh incoming output was rejected after local reading")
 	}
@@ -83,7 +83,7 @@ func TestRemoteSpeechLocalPriorityRejectsOldMailboxAndIncompleteAssembly(t *test
 func TestRemoteSpeechRejectedLocalRequestPreservesRemoteAndServerCancelContinues(t *testing.T) {
 	worker := newSpeechWorker(slog.New(slog.DiscardHandler), nil)
 	worker.running, worker.workerContext = true, t.Context()
-	f := remote_stream_fixture(t, false, worker.admit_remote_speech)
+	f := newRemoteStreamFixture(t, false, worker.admitRemoteSpeech)
 	released := f.speak(t, "active", 0)
 	active := f.next(t, "active")
 	oldGeneration := worker.generation + 1
@@ -96,20 +96,20 @@ func TestRemoteSpeechRejectedLocalRequestPreservesRemoteAndServerCancelContinues
 	// A server priority cancellation discards this assembly. It must not
 	// disable the owner or retire consent, and no suffix is retried.
 	active.finish <- context.Canceled
-	remote_stream_wait(t, released)
+	remoteStreamWait(t, released)
 	nextRelease := f.speak(t, "after cancellation", 0)
 	next := f.next(t, "after cancellation")
 	next.finish <- nil
-	remote_stream_wait(t, nextRelease)
+	remoteStreamWait(t, nextRelease)
 	f.stop(t)
 }
 
 func TestRemoteSpeechBackgroundPriorityRejectionClosesCandidate(t *testing.T) {
-	speaker, server := isolated_voice_fixture(t)
+	speaker, server := isolatedVoiceFixture(t)
 	server.mutex.Lock()
 	server.queryReplies = map[string]string{"SET SELF PRIORITY TEXT": "400 Rejected\r\n"}
 	server.mutex.Unlock()
-	if _, err := speaker.open_remote_voice(t.Context()); err == nil {
+	if _, err := speaker.openRemoteVoice(t.Context()); err == nil {
 		t.Fatal("isolated client acquired without lower backend priority")
 	}
 	speaker.mu.RLock()
@@ -121,7 +121,7 @@ func TestRemoteSpeechBackgroundPriorityRejectionClosesCandidate(t *testing.T) {
 	server.mutex.Lock()
 	server.queryReplies = nil
 	server.mutex.Unlock()
-	voice, err := speaker.open_remote_voice(t.Context())
+	voice, err := speaker.openRemoteVoice(t.Context())
 	if err != nil {
 		t.Fatal("failed priority setup prevented a fresh acquisition", err)
 	}

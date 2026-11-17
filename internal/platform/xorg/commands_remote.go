@@ -67,7 +67,7 @@ func (listener *CommandListener) BeginRemoteCapture(ctx context.Context, localPr
 	if !strings.HasPrefix(localPrefix, "tentacle/") || !strings.HasSuffix(localPrefix, "/") {
 		return 0, nil, errors.New("invalid remote capture command prefix")
 	}
-	reply, err := listener.update_remote_capture(ctx, 0, localPrefix)
+	reply, err := listener.updateRemoteCapture(ctx, 0, localPrefix)
 	return reply.session, reply.events, err
 }
 
@@ -78,11 +78,11 @@ func (listener *CommandListener) EndRemoteCapture(ctx context.Context, session u
 	if session == 0 {
 		return errors.New("missing remote capture session")
 	}
-	_, err := listener.update_remote_capture(ctx, session, "")
+	_, err := listener.updateRemoteCapture(ctx, session, "")
 	return err
 }
 
-func (listener *CommandListener) update_remote_capture(ctx context.Context, session uint64, prefix string) (remoteCaptureReply, error) {
+func (listener *CommandListener) updateRemoteCapture(ctx context.Context, session uint64, prefix string) (remoteCaptureReply, error) {
 	listener.mutex.Lock()
 	done := listener.done
 	listener.mutex.Unlock()
@@ -105,14 +105,14 @@ func (listener *CommandListener) update_remote_capture(ctx context.Context, sess
 	}
 }
 
-// sync_remote_capture ends capture on reader policy and services begin/end
+// syncRemoteCapture ends capture on reader policy and services begin/end
 // requests between chords. The core escape never passes through here.
-func (owner *commandOwner) sync_remote_capture() {
+func (owner *commandOwner) syncRemoteCapture() {
 	if owner.remote != nil && (!owner.commandGrabsAllowed() || owner.learnMode || owner.ocrReview) {
-		owner.end_remote_capture("local")
+		owner.endRemoteCapture("local")
 	}
 	if owner.remote != nil {
-		owner.flush_remote(time.Now())
+		owner.flushRemote(time.Now())
 	}
 	if len(owner.held) != 0 {
 		return
@@ -123,10 +123,10 @@ func (owner *commandOwner) sync_remote_capture() {
 		if reply.err == nil {
 			if update.session != 0 {
 				if owner.remote != nil && owner.remote.session == update.session {
-					owner.end_remote_capture("requested")
+					owner.endRemoteCapture("requested")
 				}
 			} else {
-				reply.session, reply.events, reply.err = owner.begin_remote_capture(update.prefix)
+				reply.session, reply.events, reply.err = owner.beginRemoteCapture(update.prefix)
 			}
 		}
 		update.result <- reply
@@ -134,7 +134,7 @@ func (owner *commandOwner) sync_remote_capture() {
 	}
 }
 
-func (owner *commandOwner) begin_remote_capture(prefix string) (uint64, <-chan input.RemoteCaptureEvent, error) {
+func (owner *commandOwner) beginRemoteCapture(prefix string) (uint64, <-chan input.RemoteCaptureEvent, error) {
 	if !owner.commandGrabsAllowed() || owner.learnMode || owner.ocrReview || owner.uiSession != 0 || owner.remote != nil {
 		return 0, nil, errors.New("remote capture unavailable")
 	}
@@ -163,21 +163,21 @@ func (owner *commandOwner) begin_remote_capture(prefix string) (uint64, <-chan i
 	return session, owner.remote.events, nil
 }
 
-// end_remote_capture releases every owned remote key through the event
+// endRemoteCapture releases every owned remote key through the event
 // stream, then the end marker, and closes the stream. Physically held keys
 // keep the grab until their releases arrive, so none leak to an application
 // that never received the press.
-func (owner *commandOwner) end_remote_capture(reason string) {
+func (owner *commandOwner) endRemoteCapture(reason string) {
 	capture := owner.remote
 	if capture == nil || capture.ending {
 		return
 	}
 	capture.ending = true
 	for _, transition := range capture.normalizer.Retire() {
-		owner.route_remote(input.RemoteCaptureKey{Keycode: transition.Keycode})
+		owner.routeRemote(input.RemoteCaptureKey{Keycode: transition.Keycode})
 	}
 	for _, transition := range capture.router.Retire().Remote {
-		owner.send_remote(input.RemoteCaptureEvent{Key: &input.RemoteCaptureTransition{Code: transition.Keycode}})
+		owner.sendRemote(input.RemoteCaptureEvent{Key: &input.RemoteCaptureTransition{Code: transition.Keycode}})
 	}
 	capture.events <- input.RemoteCaptureEvent{Ended: reason} // Reserved capacity.
 	close(capture.events)
@@ -191,28 +191,28 @@ func (owner *commandOwner) end_remote_capture(reason string) {
 	}
 }
 
-// send_remote never blocks the X thread. Running into the reserve ends
+// sendRemote never blocks the X thread. Running into the reserve ends
 // capture; the reserve still holds the release plan and end marker.
-func (owner *commandOwner) send_remote(event input.RemoteCaptureEvent) bool {
+func (owner *commandOwner) sendRemote(event input.RemoteCaptureEvent) bool {
 	capture := owner.remote
 	if capture == nil {
 		return false
 	}
 	if !capture.ending && len(capture.events) >= cap(capture.events)-remoteCaptureReserve && event.Key != nil && event.Key.Pressed {
-		owner.end_remote_capture("local")
+		owner.endRemoteCapture("local")
 		return false
 	}
 	capture.events <- event
 	return true
 }
 
-func (owner *commandOwner) flush_remote(now time.Time) {
+func (owner *commandOwner) flushRemote(now time.Time) {
 	for _, transition := range owner.remote.normalizer.Flush(now) {
-		owner.route_remote(input.RemoteCaptureKey{Keycode: transition.Keycode})
+		owner.routeRemote(input.RemoteCaptureKey{Keycode: transition.Keycode})
 	}
 }
 
-func (owner *commandOwner) handle_remote_key(key C.CommandKey) {
+func (owner *commandOwner) handleRemoteKey(key C.CommandKey) {
 	owner.bound = true
 	capture := owner.remote
 	event := input.Event{Keycode: uint8(key.code), Pressed: key.pressed != 0, Timestamp: uint32(key.timestamp)}
@@ -231,21 +231,21 @@ func (owner *commandOwner) handle_remote_key(key C.CommandKey) {
 			capture.names[transition.Keycode] = name
 			routed.Unsupported = name == ""
 		}
-		owner.route_remote(routed)
+		owner.routeRemote(routed)
 	}
 	if err != nil && owner.remote != nil {
-		owner.end_remote_capture("local")
+		owner.endRemoteCapture("local")
 	}
 }
 
-func (owner *commandOwner) route_remote(key input.RemoteCaptureKey) {
+func (owner *commandOwner) routeRemote(key input.RemoteCaptureKey) {
 	capture := owner.remote
 	if capture == nil {
 		return
 	}
 	result, err := capture.router.Route(key)
 	if err != nil {
-		owner.end_remote_capture("local") // No-op while already ending.
+		owner.endRemoteCapture("local") // No-op while already ending.
 		return
 	}
 	for _, transition := range result.Remote {
@@ -253,7 +253,7 @@ func (owner *commandOwner) route_remote(key input.RemoteCaptureKey) {
 		if transition.Pressed && !transition.Repeat {
 			forwarded.Name = capture.names[transition.Keycode]
 		}
-		if !owner.send_remote(input.RemoteCaptureEvent{Key: forwarded}) {
+		if !owner.sendRemote(input.RemoteCaptureEvent{Key: forwarded}) {
 			return
 		}
 	}
@@ -261,12 +261,12 @@ func (owner *commandOwner) route_remote(key input.RemoteCaptureKey) {
 		return
 	}
 	if result.Escape {
-		owner.end_remote_capture("escape")
+		owner.endRemoteCapture("escape")
 		return
 	}
 	// A Remote shortcut returns the keyboard here instead of running: running it
 	// would race with the focus change. Press it again under local focus.
 	if result.Local != "" {
-		owner.end_remote_capture("requested")
+		owner.endRemoteCapture("requested")
 	}
 }

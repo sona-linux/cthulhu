@@ -32,7 +32,7 @@ func TestDeferredLiveRegionLifetime(t *testing.T) {
 		t.Fatal("completed update remained deferred")
 	}
 	store.remember(testID("/other_region"), testID("/other_document"))
-	store.forget_document(testID("/document"))
+	store.forgetDocument(testID("/document"))
 	if len(store) != 1 || store[0].document != testID("/other_document") {
 		t.Fatal("document retirement retained old entries or removed another document")
 	}

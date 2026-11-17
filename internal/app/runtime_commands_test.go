@@ -166,7 +166,7 @@ func TestRunRoutesNotificationCommands(t *testing.T) {
 
 	select {
 	case message := <-speaker.spoken:
-		if !contains_string(startupMessages, message) {
+		if !containsString(startupMessages, message) {
 			t.Fatalf("startup speech = %q, want one of %q", message, startupMessages)
 		}
 	case <-time.After(time.Second):

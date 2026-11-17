@@ -37,11 +37,11 @@ func TestOCRAutoReadAllDefaultsAndExplicitFalse(t *testing.T) {
 		t.Fatal("automatic OCR reading must default off")
 	}
 	settings.OCR.AutoReadAll = true
-	apply_profile_ocr(&settings.OCR, writableOCR{})
+	applyProfileOcr(&settings.OCR, writableOCR{})
 	if !settings.OCR.AutoReadAll {
 		t.Fatal("omitted setting changed inherited value")
 	}
-	apply_profile_ocr(&settings.OCR, writableOCR{AutoReadAll: boolPointer(false)})
+	applyProfileOcr(&settings.OCR, writableOCR{AutoReadAll: boolPointer(false)})
 	if settings.OCR.AutoReadAll {
 		t.Fatal("explicit false did not override inherited value")
 	}

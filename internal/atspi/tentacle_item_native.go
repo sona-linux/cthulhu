@@ -25,7 +25,7 @@ func (adapter *Adapter) ReadTransferItem(ctx context.Context, object ObjectID, o
 	return result.item, err
 }
 func (adapter *Adapter) nativeTransferItem(ctx context.Context, object ObjectID, offset int) (TransferItem, error) {
-	source, _, err := adapter.native_action_source(object)
+	source, _, err := adapter.nativeActionSource(object)
 	if err != nil || ctx.Err() != nil {
 		return TransferItem{}, ErrStaleObject
 	}

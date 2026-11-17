@@ -46,26 +46,26 @@ func (session *uiSession) setSoundTheme(theme string) {
 	comboItems("soundThemeCombo", labels, selected)
 }
 
-func set_sound_checks(values Values) {
+func setSoundChecks(values Values) {
 	for _, check := range soundChecks(&values) {
 		setCheck(check.id, *check.value)
 	}
 }
 
-func (session *uiSession) set_sound_values(values Values) {
+func (session *uiSession) setSoundValues(values Values) {
 	setRange("soundVolumeScale", values.SoundVolume)
 	setCombo("soundSinkCombo", map[string]int{"auto": 0, "pipewire": 1, "pulse": 2, "alsa": 3}[values.SoundSink])
 	session.setSoundTheme(values.SoundTheme)
 	setCombo("roleSoundPresentationCombo", map[string]int{"sound_and_speech": 0, "speech_only": 1, "sound_only": 2}[values.RoleSoundPresentation])
 }
 
-func get_sound_checks(values *Values) {
+func getSoundChecks(values *Values) {
 	for _, check := range soundChecks(values) {
 		*check.value = getCheck(check.id)
 	}
 }
 
-func (session *uiSession) get_sound_values(values *Values) error {
+func (session *uiSession) getSoundValues(values *Values) error {
 	values.SoundVolume = getRange("soundVolumeScale")
 	sink, theme, presentation := getCombo("soundSinkCombo"), getCombo("soundThemeCombo"), getCombo("roleSoundPresentationCombo")
 	if sink < 0 || sink > 3 || theme < 0 || theme >= len(session.soundThemes) || presentation < 0 || presentation > 2 {

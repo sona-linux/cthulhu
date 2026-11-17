@@ -22,12 +22,12 @@ import (
 // consumer. Failure retains the old context. Secure/terminal policy still wins.
 // The session must dismiss on real focus changes and ordinary XRecord input.
 func (listener *CommandListener) SetOCRReview(ctx context.Context, enabled bool) error {
-	return listener.set_ocr_context(ctx, enabled, false, 0)
+	return listener.setOcrContext(ctx, enabled, false, 0)
 }
 
 // SetOCRPending owns Escape only; recognition never claims document navigation.
 func (listener *CommandListener) SetOCRPending(ctx context.Context, enabled bool) error {
-	return listener.set_ocr_context(ctx, enabled, enabled, 0)
+	return listener.setOcrContext(ctx, enabled, enabled, 0)
 }
 
 // SetOCRContext admits a live session only in its expected foreground client.
@@ -35,10 +35,10 @@ func (listener *CommandListener) SetOCRContext(ctx context.Context, foreground u
 	if foreground == 0 {
 		return errors.New("OCR foreground unavailable")
 	}
-	return listener.set_ocr_context(ctx, true, pending, foreground)
+	return listener.setOcrContext(ctx, true, pending, foreground)
 }
 
-func (listener *CommandListener) set_ocr_context(ctx context.Context, enabled, pending bool, foreground uint64) error {
+func (listener *CommandListener) setOcrContext(ctx context.Context, enabled, pending bool, foreground uint64) error {
 	if err := ctx.Err(); err != nil {
 		return err
 	}
@@ -70,7 +70,7 @@ func (listener *CommandListener) OCRReviewEnabled() bool {
 	return !listener.bypass.Load() && !listener.ocrPending.Load() && !listener.secure.Load() && listener.commandsEnabled.Load() && listener.commandsApplied.Load() && listener.ocrApplied.Load()
 }
 
-func (owner *commandOwner) context_bindings() input.CommandBindings {
+func (owner *commandOwner) contextBindings() input.CommandBindings {
 	if owner.device.bypass != 0 {
 		return input.BypassCommandBindings(owner.globalBindings)
 	}
@@ -85,13 +85,13 @@ func (owner *commandOwner) context_bindings() input.CommandBindings {
 
 // Configure grabs and routing together. Native replacement restores old
 // bindings on error; restore its old mode too before reporting a failed entry.
-func configure_context_bindings(device *C.CommandDevice, layout input.KeyboardLayout, modifiers []string, overrides []input.BindingOverride, browse, ocrReview bool, pending ...bool) error {
+func configureContextBindings(device *C.CommandDevice, layout input.KeyboardLayout, modifiers []string, overrides []input.BindingOverride, browse, ocrReview bool, pending ...bool) error {
 	previous, enabled := device.browse, device.commands
 	device.browse = 0
 	if device.bypass == 0 && (browse || ocrReview) {
 		device.browse = 1
 	}
-	err := configure_native_bindings(device, layout, modifiers, overrides, ocrReview, pending...)
+	err := configureNativeBindingsWithOCR(device, layout, modifiers, overrides, ocrReview, pending...)
 	if err != nil {
 		device.browse = previous
 		if result := C.set_command_keys(device, enabled); result != 0 {
@@ -103,11 +103,11 @@ func configure_context_bindings(device *C.CommandDevice, layout input.KeyboardLa
 	return nil
 }
 
-func (owner *commandOwner) leave_ocr_review() bool {
+func (owner *commandOwner) leaveOcrReview() bool {
 	if !owner.ocrReview {
 		return true
 	}
-	if err := configure_context_bindings(owner.device, owner.layout, owner.modifiers, owner.overrides, owner.listener.browse.Load(), false); err != nil {
+	if err := configureContextBindings(owner.device, owner.layout, owner.modifiers, owner.overrides, owner.listener.browse.Load(), false); err != nil {
 		owner.listener.failures <- err
 		return false
 	}
@@ -115,6 +115,6 @@ func (owner *commandOwner) leave_ocr_review() bool {
 	owner.listener.ocrPending.Store(false)
 	owner.listener.ocrApplied.Store(false)
 	owner.listener.browseApplied.Store(owner.device.browse != 0)
-	owner.router.ReplaceBindings(owner.context_bindings())
+	owner.router.ReplaceBindings(owner.contextBindings())
 	return true
 }

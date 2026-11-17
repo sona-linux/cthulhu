@@ -188,7 +188,7 @@ func (runtime *tentacleRuntime) Manage(ctx context.Context, request tentacle.Man
 	}
 }
 
-func change_tentacle_entries(entries []tentacle.Entry, request tentacle.ManagementRequest) ([]tentacle.Entry, error) {
+func changeTentacleEntries(entries []tentacle.Entry, request tentacle.ManagementRequest) ([]tentacle.Entry, error) {
 	next := tentacle.CloneEntries(entries)
 	index := slices.IndexFunc(next, func(entry tentacle.Entry) bool { return entry.ID == request.ID })
 	if request.Action == "add" || request.Action == "update" {

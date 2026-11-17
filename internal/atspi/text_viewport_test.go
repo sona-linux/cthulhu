@@ -104,7 +104,7 @@ type pointReviewText struct {
 	textByOffset map[int]string
 }
 
-func (source *pointReviewText) offset_at_point(ctx context.Context, x, y int32) (int, error) {
+func (source *pointReviewText) offsetAtPoint(ctx context.Context, x, y int32) (int, error) {
 	source.pointCalls++
 	for span, bounds := range source.rectangles {
 		if span[1]-span[0] == 1 && int64(x) >= int64(bounds.X) && int64(x) < int64(bounds.X)+int64(bounds.Width) && int64(y) >= int64(bounds.Y) && int64(y) < int64(bounds.Y)+int64(bounds.Height) {
@@ -113,7 +113,7 @@ func (source *pointReviewText) offset_at_point(ctx context.Context, x, y int32) 
 	}
 	return -1, ctx.Err()
 }
-func (source *pointReviewText) text_span(ctx context.Context, start, end int) (string, error) {
+func (source *pointReviewText) textSpan(ctx context.Context, start, end int) (string, error) {
 	var text strings.Builder
 	for offset := start; offset < end; offset++ {
 		character, ok := source.textByOffset[offset]
@@ -130,7 +130,7 @@ func TestPointReviewViewportKeepsDisjointBidiOffsets(t *testing.T) {
 		{0, 1}: {-100, 0, 10, 10}, {99999, 100000}: {100, 0, 10, 10},
 		{10, 11}: {30, 0, 10, 10}, {70000, 70001}: {10, 0, 10, 10}, {80000, 80001}: {20, 0, 10, 10},
 	}}, textByOffset: map[int]string{10: "א", 70000: "猫", 80000: "é"}}
-	ranges, err := point_review_viewport(context.Background(), source, 0, 100000, Rectangle{X: 10, Width: 30, Height: 10})
+	ranges, err := pointReviewViewport(context.Background(), source, 0, 100000, Rectangle{X: 10, Width: 30, Height: 10})
 	if err != nil || len(ranges) != 3 || source.pointCalls != 3 {
 		t.Fatalf("point bidi = %+v, %v; calls=%d", ranges, err, source.pointCalls)
 	}
@@ -145,7 +145,7 @@ func TestPointReviewViewportDoesNotSkipVerticallyInsetGlyph(t *testing.T) {
 	source := &pointReviewText{fakeReviewText: fakeReviewText{rectangles: map[[2]int]Rectangle{
 		{0, 1}: {0, 0, 10, 20}, {1, 2}: {10, 5, 10, 10}, {2, 3}: {20, 0, 10, 20},
 	}}, textByOffset: map[int]string{0: "A", 1: "é", 2: "B"}}
-	ranges, err := point_review_viewport(context.Background(), source, 0, 3, Rectangle{Width: 30, Height: 20})
+	ranges, err := pointReviewViewport(context.Background(), source, 0, 3, Rectangle{Width: 30, Height: 20})
 	if err != nil || len(ranges) != 3 || ranges[1].Text != "é" {
 		t.Fatalf("inset glyph omitted: %+v %v", ranges, err)
 	}
@@ -155,7 +155,7 @@ func TestPointReviewViewportBoundsSparseProviderWork(t *testing.T) {
 	source := &pointReviewText{fakeReviewText: fakeReviewText{rectangles: map[[2]int]Rectangle{
 		{0, 1}: {-100, 0, 10, 100}, {99999, 100000}: {1000, 0, 10, 100},
 	}}}
-	ranges, err := point_review_viewport(context.Background(), source, 0, 100000, Rectangle{Width: 100, Height: 100})
+	ranges, err := pointReviewViewport(context.Background(), source, 0, 100000, Rectangle{Width: 100, Height: 100})
 	if !errors.Is(err, errReviewViewportScanLimit) || len(ranges) != 0 || source.pointCalls != 4096 {
 		t.Fatalf("sparse provider work: ranges=%d calls=%d err=%v", len(ranges), source.pointCalls, err)
 	}
@@ -165,7 +165,7 @@ func TestPointReviewViewportRetainsLineWithZeroAreaTrailingNewline(t *testing.T)
 	source := &pointReviewText{fakeReviewText: fakeReviewText{rectangles: map[[2]int]Rectangle{
 		{0, 1}: {Width: 10, Height: 10}, {1, 2}: {X: 10, Width: 10, Height: 10}, {2, 3}: {},
 	}}, textByOffset: map[int]string{0: "é", 1: "猫", 2: "\n"}}
-	ranges, err := point_review_viewport(context.Background(), source, 0, 3, Rectangle{Width: 20, Height: 20})
+	ranges, err := pointReviewViewport(context.Background(), source, 0, 3, Rectangle{Width: 20, Height: 20})
 	if err != nil || len(ranges) != 1 || ranges[0].Text != "é猫" || ranges[0].End != 2 {
 		t.Fatalf("trailing newline discarded visible glyphs: %+v %v", ranges, err)
 	}
@@ -207,7 +207,7 @@ func TestPointReviewViewportRetainsZeroAreaCombiningMark(t *testing.T) {
 	source := &pointReviewText{fakeReviewText: fakeReviewText{rectangles: map[[2]int]Rectangle{
 		{0, 1}: {Width: 10, Height: 10}, {1, 2}: {}, {2, 3}: {X: 10, Width: 10, Height: 10},
 	}}, textByOffset: map[int]string{0: "a", 1: "\u0301", 2: "b"}}
-	ranges, err := point_review_viewport(context.Background(), source, 0, 3, Rectangle{Width: 20, Height: 10})
+	ranges, err := pointReviewViewport(context.Background(), source, 0, 3, Rectangle{Width: 20, Height: 10})
 	if err != nil || len(ranges) != 2 || ranges[0].Text != "a\u0301" || ranges[0].End != 2 || ranges[1].Text != "b" {
 		t.Fatalf("point traversal lost accent: %+v %v", ranges, err)
 	}
@@ -221,7 +221,7 @@ func TestPointReviewViewportRejectsExcessiveClusterWithoutPartialText(t *testing
 	for offset := 1; offset < finalOffset; offset++ {
 		source.textByOffset[offset] = "\u0301"
 	}
-	ranges, err := point_review_viewport(context.Background(), source, 0, finalOffset+1, Rectangle{Width: 20, Height: 10})
+	ranges, err := pointReviewViewport(context.Background(), source, 0, finalOffset+1, Rectangle{Width: 20, Height: 10})
 	if !errors.Is(err, errReviewViewportScanLimit) || len(ranges) != 0 {
 		t.Fatalf("cluster limit silently omitted text: %+v %v", ranges, err)
 	}

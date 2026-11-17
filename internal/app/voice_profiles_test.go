@@ -29,12 +29,12 @@ func TestQuickVoiceProfilesFailurePersistenceAndApplicationInheritance(t *testin
 		t.Fatal("failed profile changed current voice")
 	}
 	failure = nil
-	saved := config.Primary_voice(settings)
+	saved := config.PrimaryVoice(settings)
 	// After the last profile, Default restores the saved voice.
 	for _, name := range []string{"Reading", "Presentation", "", "Reading"} {
 		worker.handleSpeechCommand(t.Context(), input.IncreaseSpeechSetting)
-		primary := config.Primary_voice(worker.settings)
-		if got := worker.settings.VoiceProfiles.Matching(primary); got != name || name == "" && !voiceprofiles.Same_voice(primary, saved) {
+		primary := config.PrimaryVoice(worker.settings)
+		if got := worker.settings.VoiceProfiles.Matching(primary); got != name || name == "" && !voiceprofiles.SameVoice(primary, saved) {
 			t.Fatal(got, name, worker.settings.DefaultVoice)
 		}
 	}
@@ -57,7 +57,7 @@ func TestQuickVoiceProfileDefaultRestoresSavedVoiceFromCustom(t *testing.T) {
 	settings := config.DefaultSettings()
 	settings.Path = filepath.Join(t.TempDir(), "settings.toml")
 	settings.VoiceProfiles.Profiles = []voiceprofiles.Profile{{Name: "Reading", Driver: "speech-dispatcher", Rate: 30, Volume: 80}}
-	saved := config.Primary_voice(settings)
+	saved := config.PrimaryVoice(settings)
 	worker := newPreferencesWorker(slog.New(slog.DiscardHandler), settings, settingsUpdateFunc(func(context.Context, speech.Settings) error { return nil }))
 	var messages []string
 	worker.announce = func(text string) { messages = append(messages, text) }
@@ -68,7 +68,7 @@ func TestQuickVoiceProfileDefaultRestoresSavedVoiceFromCustom(t *testing.T) {
 		t.Fatal("session voice not reported as Custom", got)
 	}
 	worker.handleSpeechCommand(t.Context(), input.IncreaseSpeechSetting)
-	if got := messages[len(messages)-1]; got != "Default" || !voiceprofiles.Same_voice(config.Primary_voice(worker.settings), saved) {
+	if got := messages[len(messages)-1]; got != "Default" || !voiceprofiles.SameVoice(config.PrimaryVoice(worker.settings), saved) {
 		t.Fatal("Default did not restore the saved voice", messages, worker.settings.DefaultVoice)
 	}
 }
@@ -112,7 +112,7 @@ func TestQuickVoiceProfileDefaultIsFocusedApplicationVoice(t *testing.T) {
 	}
 	// An application without its own voice follows the global saved voice.
 	worker.switchApplication(t.Context(), "Plain Application")
-	if saved := worker.saved_voice(); saved == nil || !voiceprofiles.Same_voice(*saved, config.Primary_voice(global)) {
+	if saved := worker.savedVoiceProfile(); saved == nil || !voiceprofiles.SameVoice(*saved, config.PrimaryVoice(global)) {
 		t.Fatal("inherited application voice was not the global voice", saved)
 	}
 }
@@ -148,7 +148,7 @@ func TestAppliedNewVoiceProfileIsImmediatelyAvailableAcrossApplications(t *testi
 		worker.switchApplication(t.Context(), application)
 		selectQuickSetting(t, worker, "speech.profile")
 		worker.handleSpeechCommand(t.Context(), input.IncreaseSpeechSetting)
-		if got := config.Primary_voice(worker.settings); got.Rate != 30 || got.Volume != 80 {
+		if got := config.PrimaryVoice(worker.settings); got.Rate != 30 || got.Volume != 80 {
 			t.Fatal("new profile unavailable without restart", application, got)
 		}
 		worker.handleSpeechCommand(t.Context(), input.IncreaseSpeechSetting) // Return to Default.
@@ -160,14 +160,14 @@ func TestProfileVoicePreviewReachesBackendWithoutCommitting(t *testing.T) {
 	updater := &voiceConfigurationRecorder{}
 	worker := newPreferencesWorker(slog.New(slog.DiscardHandler), settings, updater)
 	profile := voiceprofiles.Profile{Name: "Reading", Driver: "speech-dispatcher", Module: "fixture", Language: "es", Voice: "Reading voice", Rate: 30, Pitch: -10, Volume: 80}
-	draft, err := config.Apply_primary_voice(settings, profile)
+	draft, err := config.ApplyPrimaryVoice(settings, profile)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if response := worker.preview(t.Context(), preferences.Request{Values: preferences.FromSettings(draft), Preview: true}); !response.Accepted {
 		t.Fatal(response.Message)
 	}
-	if got := config.Primary_voice(updater.settings); !voiceprofiles.Same_voice(got, profile) {
+	if got := config.PrimaryVoice(updater.settings); !voiceprofiles.SameVoice(got, profile) {
 		t.Fatal("profile preview did not reach the speech backend", got)
 	}
 	if !reflect.DeepEqual(worker.settings, settings) || len(worker.settings.VoiceProfiles.Profiles) != 0 {

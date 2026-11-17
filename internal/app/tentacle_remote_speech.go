@@ -16,7 +16,7 @@ import (
 // Called under the speech mutex. Cancellation performs no backend I/O. A local
 // announcement or interruption discards all older incoming work, including work
 // waiting behind an active renderer. Later Remote output needs fresh admission.
-func (worker *speechWorker) retire_remote_speech_locked() {
+func (worker *speechWorker) retireRemoteSpeechLocked() {
 	worker.remoteAfter = time.Now()
 	if worker.remoteCancel != nil {
 		worker.remoteCancel()
@@ -24,7 +24,7 @@ func (worker *speechWorker) retire_remote_speech_locked() {
 	worker.remoteLifetime, worker.remoteCancel = nil, nil
 }
 
-func (worker *speechWorker) admit_remote_speech(delivery tentacle.RemoteSpeechDelivery) (remoteSpeechPermit, bool) {
+func (worker *speechWorker) admitRemoteSpeech(delivery tentacle.RemoteSpeechDelivery) (remoteSpeechPermit, bool) {
 	worker.mutex.Lock()
 	defer worker.mutex.Unlock()
 	if !worker.running || !worker.enabled || worker.secure || worker.mode != speechModeSpeech ||
@@ -42,17 +42,17 @@ func (worker *speechWorker) admit_remote_speech(delivery tentacle.RemoteSpeechDe
 		release: func() { stop(); cancel() }}, true
 }
 
-func (worker *speechWorker) remote_speech_available(delivery tentacle.RemoteSpeechDelivery) bool {
+func (worker *speechWorker) remoteSpeechAvailable(delivery tentacle.RemoteSpeechDelivery) bool {
 	worker.mutex.Lock()
 	defer worker.mutex.Unlock()
 	return worker.running && worker.enabled && !worker.secure && worker.mode == speechModeSpeech &&
 		delivery.Received.After(worker.remoteAfter)
 }
 
-// start_remote_speech installs the mailbox before the child becomes active.
+// startRemoteSpeech installs the mailbox before the child becomes active.
 // One session worker owns it until output revocation or reader shutdown. The
 // lifecycle watcher joins cleanup; input/focus callers only cancel contexts.
-func (runtime *tentacleRuntime) start_remote_speech(ctx context.Context, session *tentacle.Session) <-chan struct{} {
+func (runtime *tentacleRuntime) startRemoteSpeech(ctx context.Context, session *tentacle.Session) <-chan struct{} {
 	done := make(chan struct{})
 	owner := runtime.output
 	if owner == nil || owner.speech == nil || owner.gate == nil || runtime.remotePolicy == nil ||
@@ -75,7 +75,7 @@ func (runtime *tentacleRuntime) start_remote_speech(ctx context.Context, session
 		owner.gate.mutex.Lock()
 		defer owner.gate.mutex.Unlock()
 		if owner.gate.Locked() || owner.gate.Suspended() || owner.gate.InternalUIActive() ||
-			!owner.speech.remote_speech_available(delivery) {
+			!owner.speech.remoteSpeechAvailable(delivery) {
 			return false
 		}
 		lifetime, err := session.RemoteContext(delivery.Lease, "remote-present")
@@ -86,7 +86,7 @@ func (runtime *tentacleRuntime) start_remote_speech(ctx context.Context, session
 		defer cancel()
 		defer stop()
 		for ctx.Err() == nil {
-			err := run_remote_speech_playback(ctx, speaker, incoming, allow, owner.speech.admit_remote_speech, runtime.logger)
+			err := runRemoteSpeechPlayback(ctx, speaker, incoming, allow, owner.speech.admitRemoteSpeech, runtime.logger)
 			if ctx.Err() != nil || err == nil {
 				return
 			}

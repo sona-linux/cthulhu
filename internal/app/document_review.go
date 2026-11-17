@@ -197,7 +197,7 @@ func presentDocumentCaretResult(logger *slog.Logger, speech speechEnqueuer, resu
 			"source_path", result.DocumentPosition.Object.ID().Path,
 			"virtual_caret_offset", result.DocumentPosition.Offset,
 			"native_text_start", result.DocumentCaretStart, "native_text_end", result.DocumentCaretEnd,
-			"line_fragments", document_line_ranges(result.DocumentCaretLine),
+			"line_fragments", documentLineRanges(result.DocumentCaretLine),
 			"caret_sync_error", result.CaretErr,
 			"braille_line_available", result.DocumentBrailleLine != nil || result.DocumentCaretLine != nil,
 			"braille_read_error", result.DocumentBrailleErr)
@@ -220,9 +220,9 @@ func presentDocumentCaretResult(logger *slog.Logger, speech speechEnqueuer, resu
 		}
 		text = "blank"
 	}
-	request := speechRequest{origin: document_speech_origin(result.DocumentPosition.Snapshot, result.DocumentCaretContext), Text: text, Role: result.DocumentPosition.Snapshot.Role, Cause: "document-caret"}
+	request := speechRequest{origin: documentSpeechOrigin(result.DocumentPosition.Snapshot, result.DocumentCaretContext), Text: text, Role: result.DocumentPosition.Snapshot.Role, Cause: "document-caret"}
 	if result.DocumentCaretLine != nil {
-		if origin := document_line_speech_origin(*result.DocumentCaretLine); origin != speechOriginLocal {
+		if origin := documentLineSpeechOrigin(*result.DocumentCaretLine); origin != speechOriginLocal {
 			request.origin = origin
 		}
 	}
@@ -270,7 +270,7 @@ func presentDocumentCaretResult(logger *slog.Logger, speech speechEnqueuer, resu
 		review.CaretNextWord, review.CaretPreviousWord:
 		line := atspi.DocumentLine{Contents: []atspi.DocumentContent{{Snapshot: result.DocumentPosition.Snapshot, Text: text, RawText: result.DocumentCaretRawText}}}
 		if result.DocumentCaretCommand != review.CaretNextWord && result.DocumentCaretCommand != review.CaretPreviousWord {
-			request.Line = document_speech_line(line)
+			request.Line = documentSpeechLine(line)
 		}
 		roles := map[string]bool{result.DocumentPosition.Snapshot.Role: true}
 		// Chromium commonly exposes link/heading text in static descendants.
@@ -301,7 +301,7 @@ func presentDocumentCaretResult(logger *slog.Logger, speech speechEnqueuer, resu
 	speech.Enqueue(request)
 }
 
-func document_line_ranges(line *atspi.DocumentLine) []map[string]any {
+func documentLineRanges(line *atspi.DocumentLine) []map[string]any {
 	if line == nil {
 		return nil
 	}
@@ -402,8 +402,8 @@ func presentDocumentResult(logger *slog.Logger, speech speechEnqueuer, result re
 			text = "No more large objects."
 		}
 	default:
-		origin = document_speech_origin(result.DocumentPosition.Snapshot, result.DocumentCaretContext)
-		if link := result.DocumentPosition.LinkedHeading; link != nil && accessibility_speech_origin(*link) == speechOriginSecret {
+		origin = documentSpeechOrigin(result.DocumentPosition.Snapshot, result.DocumentCaretContext)
+		if link := result.DocumentPosition.LinkedHeading; link != nil && accessibilitySpeechOrigin(*link) == speechOriginSecret {
 			origin = speechOriginSecret
 		}
 		if link := result.DocumentPosition.LinkedHeading; link != nil {
@@ -467,7 +467,7 @@ func presentDocumentResult(logger *slog.Logger, speech speechEnqueuer, result re
 			logger.Warn("document caret synchronization failed", "error", result.CaretErr)
 		}
 	}
-	voiceType := ancestor_voice(result.DocumentCaretContext)
+	voiceType := ancestorVoice(result.DocumentCaretContext)
 	if result.DocumentPosition.LinkedHeading != nil {
 		voiceType = "hyperlink"
 	}

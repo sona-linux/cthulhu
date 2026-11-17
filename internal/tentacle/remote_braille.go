@@ -33,13 +33,13 @@ func (session *Session) EnableRemoteBraille() <-chan RemoteBrailleDelivery {
 	return session.remoteBraille
 }
 
-func (session *Session) remote_braille_locked(params json.RawMessage) (any, *RPCError) {
+func (session *Session) remoteBrailleLocked(params json.RawMessage) (any, *RPCError) {
 	var request tentaclewire.RemoteBrailleRequest
-	if decode_strict(params, &request) != nil {
+	if decodeStrict(params, &request) != nil {
 		return nil, &RPCError{Code: -32602, Message: "Invalid session parameters"}
 	}
 	lease := tentaclewire.RemoteLease{Lease: request.Lease, Epoch: request.Epoch}
-	access := session.remote_access_locked(lease, "braille-stream")
+	access := session.remoteAccessLocked(lease, "braille-stream")
 	if access == nil || request.Sequence <= access.sequence || !tentaclewire.ValidRemoteBrailleFor(access.role, true, request.Braille) {
 		return nil, &RPCError{Code: -32001, Message: "Session permission denied"}
 	}
@@ -52,7 +52,7 @@ func (session *Session) remote_braille_locked(params json.RawMessage) (any, *RPC
 		return struct{}{}, nil
 	default:
 		session.log("tentacle remote queue full", "queue", "braille", "epoch", access.epoch)
-		session.revoke_remote_locked("local", true)
+		session.revokeRemoteLocked("local", true)
 		return nil, &RPCError{Code: -32002, Message: "Remote Braille queue full"}
 	}
 }
@@ -63,7 +63,7 @@ func (session *Session) remote_braille_locked(params json.RawMessage) (any, *RPC
 func (session *Session) PublishRemoteBraille(lease tentaclewire.RemoteLease, value tentaclewire.RemoteBraille) error {
 	session.mutex.Lock()
 	defer session.mutex.Unlock()
-	access := session.remote_access_locked(lease, "braille-stream")
+	access := session.remoteAccessLocked(lease, "braille-stream")
 	if access == nil || !tentaclewire.ValidRemoteBrailleFor(access.role, false, value) {
 		return ErrPermission
 	}
@@ -72,8 +72,8 @@ func (session *Session) PublishRemoteBraille(lease tentaclewire.RemoteLease, val
 		value.Cells = nil
 	}
 	event := tentaclewire.SessionEvent{Kind: "remote.braille", Lease: lease.Lease, Epoch: lease.Epoch, Braille: &value}
-	if !session.remote_event_locked(&event) {
-		session.fail_locked(ErrLimit)
+	if !session.remoteEventLocked(&event) {
+		session.failLocked(ErrLimit)
 		return ErrLimit
 	}
 	return nil

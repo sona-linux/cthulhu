@@ -24,7 +24,7 @@ func capitalVoice(customEcho bool) string {
 
 // Called only by serialized speech delivery, after mode and context handling.
 // No cue outlives its owning request's cancellation context.
-func (worker *speechWorker) present_capital(ctx context.Context, request speechRequest) error {
+func (worker *speechWorker) presentCapital(ctx context.Context, request speechRequest) error {
 	if worker.capitalization == nil {
 		return nil
 	}

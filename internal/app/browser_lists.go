@@ -6,15 +6,20 @@ package app
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"strconv"
 	"strings"
 	"unicode"
 
 	"git.stormux.org/storm/cthulhu/internal/input"
-	"git.stormux.org/storm/cthulhu/internal/interaction"
 	"git.stormux.org/storm/cthulhu/internal/review"
+	commonui "git.stormux.org/storm/screenreader-common/internalui"
 )
+
+// maxBrowserListItems bounds a core document list; Tentacle forms keep their
+// smaller protocol limit.
+const maxBrowserListItems = 65536
 
 type documentListSource interface {
 	ListDocument(context.Context, review.DocumentTarget, int) (review.DocumentListSnapshot, error)
@@ -44,7 +49,7 @@ func documentListTarget(binding input.DocumentListBinding) review.DocumentTarget
 	return target
 }
 
-func (ui *internalUI) browserList(ctx context.Context, binding input.DocumentListBinding) (*interaction.Session, review.DocumentListSnapshot, error) {
+func (ui *internalUI) browserList(ctx context.Context, binding input.DocumentListBinding) (*commonui.Session, review.DocumentListSnapshot, error) {
 	if ui.documents == nil {
 		return nil, review.DocumentListSnapshot{}, review.ErrNoCurrent
 	}
@@ -55,7 +60,10 @@ func (ui *internalUI) browserList(ctx context.Context, binding input.DocumentLis
 	if len(list.Entries) == 0 {
 		return nil, list, nil
 	}
-	items := make([]interaction.Item, 0, len(list.Entries))
+	if len(list.Entries) > maxBrowserListItems {
+		return nil, list, errors.New("too many list items")
+	}
+	items := make([]commonui.Choice, 0, len(list.Entries))
 	for index, position := range list.Entries {
 		snapshot := position.Snapshot
 		label := position.Label
@@ -87,12 +95,23 @@ func (ui *internalUI) browserList(ctx context.Context, binding input.DocumentLis
 				label += ", not checked"
 			}
 		}
-		items = append(items, interaction.Item{ID: strconv.Itoa(index), Label: label})
+		items = append(items, commonui.Choice{ID: strconv.Itoa(index), Label: label, Literal: true})
 	}
 	title := fmt.Sprintf("%s: %d items found", binding.Title, len(items))
 	if len(items) == 1 {
 		title = binding.Title + ": 1 item found"
 	}
-	session, err := interaction.NewNavigationSession(title, items, list.Selected)
+	session, err := newCoreSession(browserListForm(title, items, list.Selected))
 	return session, list, err
+}
+
+// browserListForm is a single list whose selected row follows the reading
+// caret. Activation returns the chosen entry's index as its ID.
+func browserListForm(title string, items []commonui.Choice, selected int) commonui.Form {
+	if selected < 0 || selected >= len(items) {
+		selected = 0
+	}
+	return commonui.Form{Type: commonui.FlatForm, Title: title, Detailed: true, Tabs: []commonui.Tab{{ID: "list", Label: title, Controls: []commonui.Control{
+		{ID: "items", Label: title, Kind: commonui.List, Choices: items, Selected: selected, SelectAction: true},
+	}}}}
 }

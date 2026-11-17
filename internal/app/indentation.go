@@ -22,7 +22,7 @@ type indentationData struct {
 }
 type indentationHistory map[atspi.ObjectID]indentationData
 
-func indentation_data(line string) indentationData {
+func newIndentationData(line string) indentationData {
 	var data indentationData
 	for _, value := range line {
 		switch value {
@@ -39,11 +39,11 @@ func indentation_data(line string) indentationData {
 	return data
 }
 
-func (worker *speechWorker) line_text(text string, line *speechLine) string {
+func (worker *speechWorker) lineText(text string, line *speechLine) string {
 	if line == nil || worker.reading == nil {
 		return text
 	}
-	data := indentation_data(line.Raw)
+	data := newIndentationData(line.Raw)
 	previous, known := worker.indentation[line.Object]
 	if worker.indentation == nil || len(worker.indentation) >= 128 && !known {
 		worker.indentation = make(indentationHistory)
@@ -73,7 +73,7 @@ func (worker *speechWorker) line_text(text string, line *speechLine) string {
 	return strings.TrimSuffix(fmt.Sprintf("indentation %d %s, %s", data.columns, word, text), ", ")
 }
 
-func document_speech_line(line atspi.DocumentLine) *speechLine {
+func documentSpeechLine(line atspi.DocumentLine) *speechLine {
 	if len(line.Contents) == 0 {
 		return nil
 	}

@@ -31,7 +31,7 @@ func (mode speechMode) announcement() string {
 	}
 }
 
-func (worker *speechWorker) cycle_speech_mode() speechMode {
+func (worker *speechWorker) cycleSpeechMode() speechMode {
 	worker.mutex.Lock()
 	defer worker.mutex.Unlock()
 	worker.mode = (worker.mode + 1) % 3
@@ -43,7 +43,7 @@ func (worker *speechWorker) cycle_speech_mode() speechMode {
 
 // Capture mode and beep cancellation together so a concurrent mode change or
 // key press cannot leave a beep running behind its interruption barrier.
-func (worker *speechWorker) deliver_mode(ctx context.Context, request speechRequest) (bool, error) {
+func (worker *speechWorker) deliverMode(ctx context.Context, request speechRequest) (bool, error) {
 	worker.mutex.Lock()
 	mode := worker.mode
 	if request.ForceSpeech || mode == speechModeSpeech {
@@ -52,13 +52,13 @@ func (worker *speechWorker) deliver_mode(ctx context.Context, request speechRequ
 	}
 	if mode == speechModeOff {
 		worker.mutex.Unlock()
-		worker.log_mode_delivery(ctx, request, mode)
+		worker.logModeDelivery(ctx, request, mode)
 		return true, nil
 	}
 	beepContext, cancelBeep := context.WithCancel(ctx)
 	worker.beepCancel = cancelBeep
 	worker.mutex.Unlock()
-	worker.log_mode_delivery(ctx, request, mode)
+	worker.logModeDelivery(ctx, request, mode)
 	defer func() {
 		cancelBeep()
 		worker.mutex.Lock()
@@ -71,7 +71,7 @@ func (worker *speechWorker) deliver_mode(ctx context.Context, request speechRequ
 	return true, worker.beep(beepContext)
 }
 
-func (worker *speechWorker) log_mode_delivery(ctx context.Context, request speechRequest, mode speechMode) {
+func (worker *speechWorker) logModeDelivery(ctx context.Context, request speechRequest, mode speechMode) {
 	// Say All depends on synth completion. In beeps/off, do not run those
 	// callbacks and race the reading cursor to the end of the document.
 	text := request.Text

@@ -56,7 +56,7 @@ func TestNativeBrowserChromeFlatReview(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		lines, status, err := build_flat_layout(ctx, snapshot.Nodes)
+		lines, status, err := buildFlatLayout(ctx, snapshot.Nodes)
 		if err != nil {
 			t.Fatal(err)
 		}

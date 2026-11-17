@@ -11,7 +11,7 @@ import (
 
 // Derive rows from the already captured document. This performs no native
 // queries and keeps large tables bounded to 32 cells and 4096 bytes per row.
-func populate_document_rows(document *DocumentSnapshot) {
+func populateDocumentRows(document *DocumentSnapshot) {
 	nodes := document.data.indices
 	type rowKey struct {
 		table ObjectID

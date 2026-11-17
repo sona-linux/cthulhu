@@ -87,11 +87,11 @@ func CloneRepositories(repositories []Repository) []Repository {
 	return result
 }
 
-func metadata_text(value string, required bool) bool {
+func metadataText(value string, required bool) bool {
 	return (!required || strings.TrimSpace(value) != "") && len(value) <= 4096 && !strings.ContainsFunc(value, func(character rune) bool { return unicode.IsControl(character) })
 }
 
-func metadata_id(value string) bool {
+func metadataId(value string) bool {
 	if len(value) == 0 || len(value) > 128 || value[0] < 'a' || value[0] > 'z' {
 		return false
 	}
@@ -111,7 +111,7 @@ func ValidateRepositories(repositories []Repository) error {
 	count := 0
 	for _, repository := range repositories {
 		origin, err := RepositoryURL(repository.URL)
-		if err != nil || origin != repository.URL || seen[origin] || !metadata_id(repository.ID) || !metadata_text(repository.Name, true) || !metadata_text(repository.Description, false) || len(repository.Revision) != 40 && len(repository.Revision) != 64 {
+		if err != nil || origin != repository.URL || seen[origin] || !metadataId(repository.ID) || !metadataText(repository.Name, true) || !metadataText(repository.Description, false) || len(repository.Revision) != 40 && len(repository.Revision) != 64 {
 			return errors.New("invalid or duplicate tentacle repository metadata")
 		}
 		for _, character := range repository.Revision {
@@ -126,7 +126,7 @@ func ValidateRepositories(repositories []Repository) error {
 			if count > 256 {
 				return ErrLimit
 			}
-			if manifest.FormatVersion != 1 || !metadata_id(manifest.ID) || ids[manifest.ID] || !metadata_text(manifest.Name, true) || !metadata_text(manifest.Description, false) || !metadata_text(manifest.Version, true) {
+			if manifest.FormatVersion != 1 || !metadataId(manifest.ID) || ids[manifest.ID] || !metadataText(manifest.Name, true) || !metadataText(manifest.Description, false) || !metadataText(manifest.Version, true) {
 				return errors.New("invalid or duplicate tentacle manifest metadata")
 			}
 			ids[manifest.ID] = true
@@ -135,12 +135,12 @@ func ValidateRepositories(repositories []Repository) error {
 			}
 			capabilities := make(map[string]bool)
 			for _, capability := range manifest.Capabilities {
-				if !metadata_id(capability) || capabilities[capability] {
+				if !metadataId(capability) || capabilities[capability] {
 					return errors.New("invalid or duplicate tentacle capability metadata")
 				}
 				capabilities[capability] = true
 			}
-			if err := validate_releases(manifest.Releases); err != nil {
+			if err := validateReleases(manifest.Releases); err != nil {
 				return err
 			}
 		}
@@ -148,9 +148,9 @@ func ValidateRepositories(repositories []Repository) error {
 	return nil
 }
 
-// read_repository uses regular blobs from one immutable revision. Tests supply
+// readRepository uses regular blobs from one immutable revision. Tests supply
 // this reader directly; the public fetch path only permits HTTPS origins.
-func read_repository(origin, revision string, read func(string) ([]byte, error)) (Repository, error) {
+func readRepository(origin, revision string, read func(string) ([]byte, error)) (Repository, error) {
 	repository := Repository{URL: origin, Revision: revision}
 	var metadata struct {
 		FormatVersion int    `toml:"format-version"`
@@ -199,7 +199,7 @@ func read_repository(origin, revision string, read func(string) ([]byte, error))
 	}
 	for _, item := range catalog.Tentacles {
 		parts := strings.Split(item.Manifest, "/")
-		if len(parts) != 2 || parts[0] == "" || parts[0] == "." || parts[0] == ".." || parts[1] != "tentacle.toml" || strings.ContainsAny(item.Manifest, "\\\x00\r\n:") || !metadata_text(item.Manifest, true) {
+		if len(parts) != 2 || parts[0] == "" || parts[0] == "." || parts[0] == ".." || parts[1] != "tentacle.toml" || strings.ContainsAny(item.Manifest, "\\\x00\r\n:") || !metadataText(item.Manifest, true) {
 			return repository, errors.New("Catalog manifests must be inside direct top-level tentacle folders.")
 		}
 		var manifest Manifest
@@ -225,7 +225,7 @@ func (output *boundedGitOutput) Write(data []byte) (int, error) {
 	return output.Buffer.Write(data)
 }
 
-func repository_git(ctx context.Context, directory string, arguments ...string) ([]byte, error) {
+func repositoryGit(ctx context.Context, directory string, arguments ...string) ([]byte, error) {
 	command := exec.CommandContext(ctx, "git", append([]string{"--literal-pathspecs", "-c", "core.hooksPath=/dev/null", "-c", "protocol.allow=never", "-c", "protocol.https.allow=always", "-c", "http.followRedirects=false", "-c", "credential.helper=", "-c", "gc.auto=0"}, arguments...)...)
 	command.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
 	command.Cancel = func() error { return syscall.Kill(-command.Process.Pid, syscall.SIGKILL) }
@@ -259,27 +259,27 @@ func FetchRepository(ctx context.Context, origin string) (Repository, error) {
 		return Repository{}, err
 	}
 	defer func() { _ = os.RemoveAll(directory) }()
-	if _, err := repository_git(ctx, directory, "init", "--bare", "--template="); err != nil {
+	if _, err := repositoryGit(ctx, directory, "init", "--bare", "--template="); err != nil {
 		return Repository{}, err
 	}
-	if _, err := repository_git(ctx, directory, "fetch", "--depth=1", "--no-tags", "--no-recurse-submodules", "--", origin, "HEAD"); err != nil {
+	if _, err := repositoryGit(ctx, directory, "fetch", "--depth=1", "--no-tags", "--no-recurse-submodules", "--", origin, "HEAD"); err != nil {
 		return Repository{}, err
 	}
-	return read_git_repository(ctx, directory, origin)
+	return readGitRepository(ctx, directory, origin)
 }
 
-func read_git_repository(ctx context.Context, directory, origin string) (Repository, error) {
-	revision, err := repository_git(ctx, directory, "rev-parse", "--verify", "FETCH_HEAD^{commit}")
+func readGitRepository(ctx context.Context, directory, origin string) (Repository, error) {
+	revision, err := repositoryGit(ctx, directory, "rev-parse", "--verify", "FETCH_HEAD^{commit}")
 	if err != nil {
 		return Repository{}, err
 	}
 	commit := strings.TrimSpace(string(revision))
-	return read_repository(origin, commit, func(filename string) ([]byte, error) {
+	return readRepository(origin, commit, func(filename string) ([]byte, error) {
 		// Reject symlinks, trees and submodules before reading any metadata.
-		mode, err := repository_git(ctx, directory, "ls-tree", commit, "--", filename)
+		mode, err := repositoryGit(ctx, directory, "ls-tree", commit, "--", filename)
 		if err != nil || !(bytes.HasPrefix(mode, []byte("100644 blob ")) || bytes.HasPrefix(mode, []byte("100755 blob "))) {
 			return nil, errors.New("metadata must be a regular blob")
 		}
-		return repository_git(ctx, directory, "show", commit+":"+filename)
+		return repositoryGit(ctx, directory, "show", commit+":"+filename)
 	})
 }

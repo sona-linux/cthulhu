@@ -15,7 +15,7 @@ const phoneticHintDelay = 300 * time.Millisecond
 // The speech owner retains the hint with its character request. Waiting here
 // keeps output ordered without blocking input or accessibility event handling;
 // the normal input, settings, secure-session and shutdown barriers cancel it.
-func (worker *speechWorker) deliver_phonetic_hint(ctx context.Context, request speechRequest) (bool, error) {
+func (worker *speechWorker) deliverPhoneticHint(ctx context.Context, request speechRequest) (bool, error) {
 	if !request.PhoneticHint || !request.Character || request.Role == "password text" ||
 		worker.reading == nil || !worker.reading().PhoneticCharacterHints || worker.inputActivity == nil {
 		return false, nil

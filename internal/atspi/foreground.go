@@ -32,7 +32,7 @@ func (adapter *Adapter) SetPreferencesProcess(pid int) {
 	adapter.preferencesPID.Store(int64(pid))
 }
 
-func preferences_foreground_matches(client xorg.Foreground, pid int, preferencesPID int64) bool {
+func preferencesForegroundMatches(client xorg.Foreground, pid int, preferencesPID int64) bool {
 	return client.Known && client.Window != 0 && preferencesPID > 0 &&
 		int64(pid) == preferencesPID && client.PID == pid
 }

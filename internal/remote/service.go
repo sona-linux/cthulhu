@@ -180,7 +180,7 @@ func (service *Service) Start(ctx context.Context) error {
 	if service.orca {
 		name = OrcaBusName
 	}
-	registrations := service_bindings(endpoint, service.orca, service.handler)
+	registrations := serviceBindings(endpoint, service.orca, service.handler)
 	started := false
 	exported := 0
 	defer func() {

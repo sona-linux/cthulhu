@@ -40,7 +40,7 @@ func libreOfficeFocusSnapshot(snapshot atspi.Snapshot, options Options) atspi.Sn
 	// and insensitive-state chatter; these bits are not cell availability.
 	snapshot.Multiselectable = false
 	snapshot.SensitiveKnown = false
-	if reading_options(options).OnlySpeakDisplayedText {
+	if readingOptions(options).OnlySpeakDisplayedText {
 		snapshot.Text = ""
 		return snapshot
 	}

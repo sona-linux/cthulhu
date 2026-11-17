@@ -15,11 +15,11 @@ import (
 	"git.stormux.org/storm/cthulhu/internal/review"
 )
 
-func where_am_i_observation_handler(t *testing.T, privacy string) (*eventReviewHandler, *fakeSpeechQueue) {
+func whereAmIObservationHandler(t *testing.T, privacy string) (*eventReviewHandler, *fakeSpeechQueue) {
 	t.Helper()
 	// Use owned-tree ancestry, as document movement does, rather than treating
 	// the presentation's filtered SpeechContext as a complete source capture.
-	position := review_observation_result(t, "object", privacy).Position
+	position := reviewObservationResult(t, "object", privacy).Position
 	focus := atspi.NewObjectID(":1.42", "/document")
 	worker, err := review.NewWorker(&fakeAdapter{}, time.Second)
 	if err != nil {
@@ -42,7 +42,7 @@ func where_am_i_observation_handler(t *testing.T, privacy string) (*eventReviewH
 func TestRemoteWhereAmIInvalidatesSource(t *testing.T) {
 	for _, change := range []string{"same-object-update", "say-all-position", "focus", "epoch", "foreground", "missing-owner", "no-location"} {
 		t.Run(change, func(t *testing.T) {
-			handler, queue := where_am_i_observation_handler(t, "ordinary")
+			handler, queue := whereAmIObservationHandler(t, "ordinary")
 			switch change {
 			case "same-object-update":
 				// Even identical native text cannot reuse older capture ancestry.
@@ -64,7 +64,7 @@ func TestRemoteWhereAmIInvalidatesSource(t *testing.T) {
 			}
 			handler.whereAmI()
 			request := <-queue.requests
-			if exportable_speech(request) {
+			if exportableSpeech(request) {
 				t.Fatal("Where Am I reused retired source classification")
 			}
 			if change != "no-location" && !strings.Contains(request.Text, "Review colour.") {
@@ -75,20 +75,20 @@ func TestRemoteWhereAmIInvalidatesSource(t *testing.T) {
 }
 
 func TestRemoteWhereAmIRejectsMismatchedSource(t *testing.T) {
-	handler, queue := where_am_i_observation_handler(t, "ordinary")
+	handler, queue := whereAmIObservationHandler(t, "ordinary")
 	current := handler.state.current
 	handler.state.setCurrentDocument(review.Result{DocumentFocus: handler.objectReview.Focus(),
 		DocumentPosition:     review.DocumentPosition{Snapshot: current},
 		DocumentCaretContext: []atspi.Snapshot{{BusName: current.BusName, Path: "/other", Role: "static"}}})
 	handler.whereAmI()
-	if exportable_speech(<-queue.requests) {
+	if exportableSpeech(<-queue.requests) {
 		t.Fatal("unrelated ancestry authorized Where Am I export")
 	}
 }
 
 func TestRemoteWhereAmISecureFocus(t *testing.T) {
 	for _, mode := range []string{"lock", "handoff", "foreground-handoff"} {
-		handler, queue := where_am_i_observation_handler(t, "ordinary")
+		handler, queue := whereAmIObservationHandler(t, "ordinary")
 		if mode == "lock" {
 			handler.focusGate.SetLocked(true, nil, nil, nil, nil, &brailleWorker{})
 		} else if mode == "foreground-handoff" {
@@ -104,32 +104,32 @@ func TestRemoteWhereAmISecureFocus(t *testing.T) {
 }
 
 func TestRemoteWhereAmIResolvedOutput(t *testing.T) {
-	worker, session, _, _ := observation_fixture(t)
+	worker, session, _, _ := observationFixture(t)
 	worker.textTransform = func(text string) string { return strings.ReplaceAll(text, "colour", "color") }
 	for _, privacy := range []string{"ordinary", "snapshot-ancestor", "missing", "stale"} {
-		request := where_am_i_observation_request(t, privacy)
+		request := whereAmIObservationRequest(t, privacy)
 		if err := worker.EnqueueAndWait(t.Context(), request); err != nil {
 			t.Fatal(err)
 		}
 		for len(worker.speaker.(*observationSpeaker).spoken) > 0 {
 			want := <-worker.speaker.(*observationSpeaker).spoken
 			if privacy == "ordinary" {
-				value := observed_speech(t, session)
+				value := observedSpeech(t, session)
 				if value.Kind != "speak" || len(value.Parts) != 2 || value.Parts[0].Text != want || !value.Parts[1].End {
 					t.Fatal("Where Am I export differed from resolved local chunks", value, want)
 				}
 			}
 		}
 		worker.InterruptForUser()
-		if value := observed_speech(t, session); value.Kind != "cancel" {
+		if value := observedSpeech(t, session); value.Kind != "cancel" {
 			t.Fatal("private Where Am I reached the child", value)
 		}
 	}
 }
 
-func where_am_i_observation_request(t *testing.T, privacy string) speechRequest {
+func whereAmIObservationRequest(t *testing.T, privacy string) speechRequest {
 	t.Helper()
-	handler, queue := where_am_i_observation_handler(t, privacy)
+	handler, queue := whereAmIObservationHandler(t, privacy)
 	handler.whereAmI()
 	return <-queue.requests
 }
@@ -137,9 +137,9 @@ func where_am_i_observation_request(t *testing.T, privacy string) speechRequest 
 func TestRemoteWhereAmISourcePrivacy(t *testing.T) {
 	for _, privacy := range []string{"ordinary", "password", "ancestor", "snapshot-ancestor", "unknown", "unknown-role", "invalid", "defunct", "unknown-ancestor", "unknown-snapshot-ancestor", "missing", "stale"} {
 		t.Run(privacy, func(t *testing.T) {
-			request := where_am_i_observation_request(t, privacy)
-			if exportable_speech(request) != (privacy == "ordinary") {
-				t.Fatalf("privacy %s produced exportable=%v", privacy, exportable_speech(request))
+			request := whereAmIObservationRequest(t, privacy)
+			if exportableSpeech(request) != (privacy == "ordinary") {
+				t.Fatalf("privacy %s produced exportable=%v", privacy, exportableSpeech(request))
 			}
 			if privacy != "password" && !strings.Contains(request.Text, "Review colour.") {
 				t.Fatal("source privacy changed local Where Am I", request.Text)

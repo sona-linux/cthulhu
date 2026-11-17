@@ -13,7 +13,7 @@ import (
 // its removal event reaches us. Refresh its metadata and parent's child order
 // rather than silently skipping text from an obsolete snapshot. Empty text
 // alone does not prove removal, so keep identities and live siblings intact.
-func (adapter *Adapter) document_text_became_empty(object ObjectID) error {
+func (adapter *Adapter) documentTextBecameEmpty(object ObjectID) error {
 	adapter.treeMutex.Lock()
 	tree := adapter.documentTree
 	adapter.treeMutex.Unlock()
@@ -33,7 +33,7 @@ func (adapter *Adapter) document_text_became_empty(object ObjectID) error {
 // libatspi forwards Chromium's missing-object response as an untyped GError.
 // Match the queried path exactly; a timeout or unsupported caret is not proof
 // that the virtual reading position has disappeared.
-func (adapter *Adapter) document_object_error(object ObjectID, err error) error {
+func (adapter *Adapter) documentObjectError(object ObjectID, err error) error {
 	if err == nil || !object.Valid() || !strings.HasSuffix(strings.TrimSpace(err.Error()),
 		"could not be processed as object "+object.Path+" does not exist") {
 		return err

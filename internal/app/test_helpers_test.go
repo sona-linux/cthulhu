@@ -174,15 +174,6 @@ func (listener *fakeInputListener) Stop(context.Context) error {
 	return nil
 }
 
-func contains_string(values []string, wanted string) bool {
-	for _, value := range values {
-		if value == wanted {
-			return true
-		}
-	}
-	return false
-}
-
 type eventDiagnosticsWriter struct {
 	started    chan struct{}
 	startOnce  sync.Once

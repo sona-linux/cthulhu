@@ -16,7 +16,7 @@ import (
 // The virtual coordinate survives a spanning cell so reversing direction keeps
 // the user's column/row. Nested tables have independent coordinate spaces.
 func (cursor *DocumentCursor) moveTable(ctx context.Context, doc atspi.DocumentSnapshot, place *documentPlace, command DocumentCaretCommand) (DocumentCaretMove, error) {
-	tableIndex, found := document_table_index(doc, place.object.ID())
+	tableIndex, found := documentTableIndex(doc, place.object.ID())
 	message := func(text string) (DocumentCaretMove, error) {
 		return DocumentCaretMove{Position: documentPosition(doc, *place), Text: text}, nil
 	}
@@ -110,7 +110,7 @@ func (cursor *DocumentCursor) moveTable(ctx context.Context, doc atspi.DocumentS
 			}
 		}
 		if !target.Reference.Valid() && (dr != 0 || dc != 0) {
-			target, row, col = next_available_table_cell(cells, current, row, col, dr, dc)
+			target, row, col = nextAvailableTableCell(cells, current, row, col, dr, dc)
 		}
 		if !target.Reference.Valid() {
 			return message("Table cell unavailable.")
@@ -168,7 +168,7 @@ func (cursor *DocumentCursor) moveTable(ctx context.Context, doc atspi.DocumentS
 }
 
 // Use the immutable document index and avoid rebuilding whole-page parent maps.
-func document_table_index(doc atspi.DocumentSnapshot, id atspi.ObjectID) (int, bool) {
+func documentTableIndex(doc atspi.DocumentSnapshot, id atspi.ObjectID) (int, bool) {
 	for depth := 0; id.Valid() && depth < 128; depth++ {
 		index, ok := doc.Index(id)
 		if !ok {
@@ -185,7 +185,7 @@ func document_table_index(doc atspi.DocumentSnapshot, id atspi.ObjectID) (int, b
 
 // Search captured cells rather than iterating potentially enormous sparse
 // dimensions. Horizontal neighbors can occupy a lower row of a spanning cell.
-func next_available_table_cell(cells []atspi.DocumentNode, current atspi.DocumentNode, row, col, dr, dc int) (atspi.DocumentNode, int, int) {
+func nextAvailableTableCell(cells []atspi.DocumentNode, current atspi.DocumentNode, row, col, dr, dc int) (atspi.DocumentNode, int, int) {
 	var target atspi.DocumentNode
 	bestRow, bestCol := row, col
 	for _, node := range cells {

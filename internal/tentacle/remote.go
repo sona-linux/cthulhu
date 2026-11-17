@@ -54,10 +54,10 @@ func (session *Session) AuthorizeRemote(role string, grants []string) (tentaclew
 	if session.manager.remotePolicy != nil {
 		return tentaclewire.SessionEvent{}, ErrPermission
 	}
-	return session.authorize_remote_locked(role, grants, session.outputContext)
+	return session.authorizeRemoteLocked(role, grants, session.outputContext)
 }
 
-func (session *Session) authorize_remote_locked(role string, grants []string, parent context.Context) (tentaclewire.SessionEvent, error) {
+func (session *Session) authorizeRemoteLocked(role string, grants []string, parent context.Context) (tentaclewire.SessionEvent, error) {
 	if session.state != Active || session.ctx.Err() != nil || !session.spec.SessionEvents {
 		return tentaclewire.SessionEvent{}, ErrUnavailable
 	}
@@ -79,7 +79,7 @@ func (session *Session) authorize_remote_locked(role string, grants []string, pa
 		return tentaclewire.SessionEvent{}, ErrBusy
 	}
 	session.manager.remoteMutex.Unlock()
-	session.revoke_remote_locked("replaced", true)
+	session.revokeRemoteLocked("replaced", true)
 	// Claim and check atomically: a different session may have acquired the slot
 	// while the old lease was being revoked.
 	session.manager.remoteMutex.Lock()
@@ -90,7 +90,7 @@ func (session *Session) authorize_remote_locked(role string, grants []string, pa
 	session.manager.remoteOwner = session
 	session.manager.remoteMutex.Unlock()
 	if session.state != Active {
-		session.release_remote_owner()
+		session.releaseRemoteOwner()
 		return tentaclewire.SessionEvent{}, ErrUnavailable
 	}
 	session.remoteEpoch++
@@ -106,13 +106,13 @@ func (session *Session) authorize_remote_locked(role string, grants []string, pa
 		defer session.mutex.Unlock()
 		if session.remote == access {
 			session.log("tentacle remote policy cancelled", "epoch", access.epoch)
-			session.revoke_remote_locked("local", true)
+			session.revokeRemoteLocked("local", true)
 		}
 	})
-	session.refresh_remote_locked(remoteApprovalTimeout)
+	session.refreshRemoteLocked(remoteApprovalTimeout)
 	event := tentaclewire.SessionEvent{Kind: "remote.action", Action: access.action, Epoch: access.epoch, Role: role, Grants: slices.Clone(grants)}
-	if !session.remote_event_locked(&event) {
-		session.fail_locked(ErrLimit)
+	if !session.remoteEventLocked(&event) {
+		session.failLocked(ErrLimit)
 		return tentaclewire.SessionEvent{}, ErrLimit
 	}
 	return event, nil
@@ -123,7 +123,7 @@ func (session *Session) authorize_remote_locked(role string, grants []string, pa
 func (session *Session) RevokeRemote() {
 	session.mutex.Lock()
 	defer session.mutex.Unlock()
-	session.revoke_remote_locked("local", true)
+	session.revokeRemoteLocked("local", true)
 }
 
 // RevokeRemoteEpoch retires only the action/lease owned by a completed core
@@ -132,7 +132,7 @@ func (session *Session) RevokeRemoteEpoch(epoch uint64) {
 	session.mutex.Lock()
 	defer session.mutex.Unlock()
 	if session.remote != nil && session.remote.epoch == epoch {
-		session.revoke_remote_locked("local", true)
+		session.revokeRemoteLocked("local", true)
 	}
 }
 
@@ -141,7 +141,7 @@ func (session *Session) RevokeRemoteEpoch(epoch uint64) {
 func (session *Session) RemoteContext(lease tentaclewire.RemoteLease, grant string) (context.Context, error) {
 	session.mutex.Lock()
 	defer session.mutex.Unlock()
-	access := session.remote_access_locked(lease, grant)
+	access := session.remoteAccessLocked(lease, grant)
 	if access == nil {
 		return nil, ErrPermission
 	}
@@ -154,14 +154,14 @@ func (session *Session) RemoteContext(lease tentaclewire.RemoteLease, grant stri
 func (session *Session) RemoteLeaseContext(lease tentaclewire.RemoteLease) (context.Context, error) {
 	session.mutex.Lock()
 	defer session.mutex.Unlock()
-	access := session.remote_lease_locked(lease)
+	access := session.remoteLeaseLocked(lease)
 	if access == nil {
 		return nil, ErrPermission
 	}
 	return access.ctx, nil
 }
 
-func (session *Session) release_remote_owner() {
+func (session *Session) releaseRemoteOwner() {
 	session.manager.remoteMutex.Lock()
 	if session.manager.remoteOwner == session {
 		session.manager.remoteOwner = nil
@@ -169,7 +169,7 @@ func (session *Session) release_remote_owner() {
 	session.manager.remoteMutex.Unlock()
 }
 
-func (session *Session) revoke_remote_locked(reason string, notify bool) {
+func (session *Session) revokeRemoteLocked(reason string, notify bool) {
 	if session.remoteApproval != nil {
 		session.remoteApproval.cancel()
 		session.remoteApproval = nil
@@ -230,16 +230,16 @@ func (session *Session) revoke_remote_locked(reason string, notify bool) {
 	if access.timer != nil {
 		access.timer.Stop()
 	}
-	session.release_remote_owner()
+	session.releaseRemoteOwner()
 	if notify {
 		event := tentaclewire.SessionEvent{Kind: "remote.revoked", Action: access.action, Lease: access.lease, Epoch: access.epoch, Reason: reason}
-		if !session.remote_event_locked(&event) {
-			session.fail_locked(ErrLimit)
+		if !session.remoteEventLocked(&event) {
+			session.failLocked(ErrLimit)
 		}
 	}
 }
 
-func (session *Session) refresh_remote_locked(duration time.Duration) {
+func (session *Session) refreshRemoteLocked(duration time.Duration) {
 	access := session.remote
 	access.deadline = time.Now().Add(duration)
 	if access.timer != nil {
@@ -250,25 +250,25 @@ func (session *Session) refresh_remote_locked(duration time.Duration) {
 		defer session.mutex.Unlock()
 		// An old timer may already be running when heartbeat resets it.
 		if session.remote == access && !time.Now().Before(access.deadline) {
-			session.revoke_remote_locked("expired", true)
+			session.revokeRemoteLocked("expired", true)
 		}
 	})
 }
 
-func (session *Session) remote_event_locked(event *tentaclewire.SessionEvent) bool {
+func (session *Session) remoteEventLocked(event *tentaclewire.SessionEvent) bool {
 	session.eventSequence++
 	event.Sequence = session.eventSequence
-	return session.notify_locked("session.event", event)
+	return session.notifyLocked("session.event", event)
 }
 
-func (session *Session) accept_child_request(frame []byte) error {
+func (session *Session) acceptChildRequest(frame []byte) error {
 	var message struct {
 		JSONRPC string          `json:"jsonrpc"`
 		ID      string          `json:"id"`
 		Method  string          `json:"method"`
 		Params  json.RawMessage `json:"params"`
 	}
-	if decode_strict(frame, &message) != nil || message.JSONRPC != "2.0" || !strings.HasPrefix(message.ID, "c:") || message.Method == "" || len(message.Method) > 128 || len(message.Params) == 0 || len(message.Params) > 8192 {
+	if decodeStrict(frame, &message) != nil || message.JSONRPC != "2.0" || !strings.HasPrefix(message.ID, "c:") || message.Method == "" || len(message.Method) > 128 || len(message.Params) == 0 || len(message.Params) > 8192 {
 		return ErrProtocol
 	}
 	number, err := strconv.ParseUint(strings.TrimPrefix(message.ID, "c:"), 10, 64)
@@ -281,7 +281,7 @@ func (session *Session) accept_child_request(frame []byte) error {
 		return ErrProtocol
 	}
 	session.childSequence = number
-	value, failure := session.remote_call_locked(message.Method, message.Params)
+	value, failure := session.remoteCallLocked(message.Method, message.Params)
 	reply := map[string]any{"jsonrpc": "2.0", "id": message.ID}
 	if failure != nil {
 		session.log("tentacle session operation rejected", "operation", diagnosticOperation(message.Method), "code", failure.Code, "epoch", session.remoteEpoch)
@@ -290,27 +290,27 @@ func (session *Session) accept_child_request(frame []byte) error {
 		reply["result"] = value
 	}
 	data, err := json.Marshal(reply)
-	if err != nil || !session.enqueue_locked(outgoing{frame: append(data, '\n')}) {
+	if err != nil || !session.enqueueLocked(outgoing{frame: append(data, '\n')}) {
 		return ErrLimit
 	}
 	return nil
 }
 
-func (session *Session) remote_call_locked(method string, params json.RawMessage) (any, *RPCError) {
+func (session *Session) remoteCallLocked(method string, params json.RawMessage) (any, *RPCError) {
 	denied := &RPCError{Code: -32001, Message: "Session permission denied"}
 	invalid := &RPCError{Code: -32602, Message: "Invalid session parameters"}
 	switch method {
 	case "remote.present":
-		return session.remote_present_locked(params)
+		return session.remotePresentLocked(params)
 	case "remote.key":
-		return session.remote_key_locked(params)
+		return session.remoteKeyLocked(params)
 	case "remote.focus":
-		return session.remote_focus_locked(params)
+		return session.remoteFocusLocked(params)
 	case "remote.braille":
-		return session.remote_braille_locked(params)
+		return session.remoteBrailleLocked(params)
 	case "remote.open":
 		var request tentaclewire.RemoteOpen
-		if decode_strict(params, &request) != nil || len(request.Action) != 32 || request.Epoch == 0 || !tentaclewire.ValidRoleGrants(request.Role, request.Grants) {
+		if decodeStrict(params, &request) != nil || len(request.Action) != 32 || request.Epoch == 0 || !tentaclewire.ValidRoleGrants(request.Role, request.Grants) {
 			return nil, invalid
 		}
 		access := session.remote
@@ -327,12 +327,12 @@ func (session *Session) remote_call_locked(method string, params json.RawMessage
 			return nil, &RPCError{Code: -32603, Message: "Session unavailable"}
 		}
 		access.lease, access.action, access.grants = hex.EncodeToString(token[:]), "", slices.Clone(request.Grants)
-		session.refresh_remote_locked(RemoteHeartbeatTimeout)
+		session.refreshRemoteLocked(RemoteHeartbeatTimeout)
 		session.log("tentacle remote lease opened", "epoch", access.epoch, "role", access.role, "heartbeat_timeout_ms", RemoteHeartbeatTimeout.Milliseconds())
 		return tentaclewire.RemoteLease{Lease: access.lease, Epoch: access.epoch}, nil
 	case "remote.close", "remote.heartbeat":
 		var request tentaclewire.RemoteOperation
-		if decode_strict(params, &request) != nil || len(request.Lease) != 32 || request.Epoch == 0 || request.Sequence == 0 {
+		if decodeStrict(params, &request) != nil || len(request.Lease) != 32 || request.Epoch == 0 || request.Sequence == 0 {
 			return nil, invalid
 		}
 		access := session.remote
@@ -352,9 +352,9 @@ func (session *Session) remote_call_locked(method string, params json.RawMessage
 		}
 		access.sequence = request.Sequence
 		if method == "remote.close" {
-			session.revoke_remote_locked("closed", true)
+			session.revokeRemoteLocked("closed", true)
 		} else {
-			session.refresh_remote_locked(RemoteHeartbeatTimeout)
+			session.refreshRemoteLocked(RemoteHeartbeatTimeout)
 		}
 		return struct{}{}, nil
 	default:

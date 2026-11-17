@@ -22,7 +22,7 @@ const (
 	speechOriginSecret
 )
 
-func accessibility_speech_origin(source atspi.Snapshot) speechOrigin {
+func accessibilitySpeechOrigin(source atspi.Snapshot) speechOrigin {
 	if source.Role == "password text" {
 		return speechOriginSecret
 	}
@@ -33,37 +33,37 @@ func accessibility_speech_origin(source atspi.Snapshot) speechOrigin {
 			return speechOriginSecret
 		}
 	}
-	if !known_speech_source(source) {
+	if !knownSpeechSource(source) {
 		return speechOriginUnknown
 	}
 	for _, ancestor := range source.SpeechContext {
-		if !known_speech_source(ancestor) {
+		if !knownSpeechSource(ancestor) {
 			return speechOriginUnknown
 		}
 	}
 	return speechOriginLocal
 }
 
-func known_speech_source(source atspi.Snapshot) bool {
+func knownSpeechSource(source atspi.Snapshot) bool {
 	return !source.Defunct && source.Role != "" && source.Role != "unknown" && source.Role != "invalid"
 }
 
 // Document producers may remove the current object from their presentation
 // context. Inspect the original sources before that filtering, including every
 // content object in an assembled line. A mixed sensitive line stays private.
-func document_speech_origin(source atspi.Snapshot, ancestors []atspi.Snapshot) speechOrigin {
-	if origin := accessibility_speech_origin(source); origin != speechOriginLocal {
+func documentSpeechOrigin(source atspi.Snapshot, ancestors []atspi.Snapshot) speechOrigin {
+	if origin := accessibilitySpeechOrigin(source); origin != speechOriginLocal {
 		return origin
 	}
 	for _, ancestor := range ancestors {
-		if origin := accessibility_speech_origin(ancestor); origin != speechOriginLocal {
+		if origin := accessibilitySpeechOrigin(ancestor); origin != speechOriginLocal {
 			return origin
 		}
 	}
 	return speechOriginLocal
 }
 
-func document_line_speech_origin(line atspi.DocumentLine) speechOrigin {
+func documentLineSpeechOrigin(line atspi.DocumentLine) speechOrigin {
 	if len(line.Contents) == 0 {
 		return speechOriginUnknown
 	}
@@ -72,13 +72,13 @@ func document_line_speech_origin(line atspi.DocumentLine) speechOrigin {
 			return speechOriginUnknown
 		}
 		for _, source := range sources {
-			if origin := document_speech_origin(source, nil); origin != speechOriginLocal {
+			if origin := documentSpeechOrigin(source, nil); origin != speechOriginLocal {
 				return origin
 			}
 		}
 	}
 	for _, content := range line.Contents {
-		if origin := document_speech_origin(content.Snapshot, line.Context); origin != speechOriginLocal {
+		if origin := documentSpeechOrigin(content.Snapshot, line.Context); origin != speechOriginLocal {
 			return origin
 		}
 	}
@@ -87,7 +87,7 @@ func document_line_speech_origin(line atspi.DocumentLine) speechOrigin {
 
 // Review privacy metadata comes from the same owned capture as its text.
 // Missing ancestry and unknown roles deny export, including any joined zone.
-func review_speech_origin(contexts ...[]atspi.Snapshot) speechOrigin {
+func reviewSpeechOrigin(contexts ...[]atspi.Snapshot) speechOrigin {
 	if len(contexts) == 0 {
 		return speechOriginUnknown
 	}
@@ -96,7 +96,7 @@ func review_speech_origin(contexts ...[]atspi.Snapshot) speechOrigin {
 			return speechOriginUnknown
 		}
 		for _, source := range sources {
-			if origin := document_speech_origin(source, source.SpeechContext); origin != speechOriginLocal {
+			if origin := documentSpeechOrigin(source, source.SpeechContext); origin != speechOriginLocal {
 				return origin
 			}
 		}
@@ -104,7 +104,7 @@ func review_speech_origin(contexts ...[]atspi.Snapshot) speechOrigin {
 	return speechOriginLocal
 }
 
-func exportable_speech(request speechRequest) bool {
+func exportableSpeech(request speechRequest) bool {
 	if request.origin != speechOriginLocal || request.Role == "password text" ||
 		request.ExcludeFromHistory || request.Confirmation || request.Uninterruptible || request.ForceSpeech {
 		return false
@@ -117,7 +117,7 @@ func exportable_speech(request speechRequest) bool {
 	return true
 }
 
-func (worker *speechWorker) observe_remote_output(manager *tentacle.Manager) {
+func (worker *speechWorker) observeRemoteOutput(manager *tentacle.Manager) {
 	worker.mutex.Lock()
 	defer worker.mutex.Unlock()
 	worker.remoteOutput = manager.CaptureRemoteSpeechOutput
@@ -125,7 +125,7 @@ func (worker *speechWorker) observe_remote_output(manager *tentacle.Manager) {
 
 // Optional source verification must not add native reads to ordinary commands
 // when no live observer could receive their output.
-func (worker *speechWorker) remote_observation_active() bool {
+func (worker *speechWorker) remoteObservationActive() bool {
 	worker.mutex.Lock()
 	defer worker.mutex.Unlock()
 	return worker.running && worker.enabled && !worker.secure && worker.mode == speechModeSpeech &&
@@ -135,8 +135,8 @@ func (worker *speechWorker) remote_observation_active() bool {
 // Serialize observation with user interruption. No event may be published after
 // that interruption's cancel using an older delivery generation. This performs
 // bounded IPC queue admission only, never pipe, relay or backend I/O.
-func (worker *speechWorker) observe_speech(ctx context.Context, request speechRequest, text string, characters bool) {
-	if request.observation == nil || !exportable_speech(request) || ctx.Err() != nil {
+func (worker *speechWorker) observeSpeech(ctx context.Context, request speechRequest, text string, characters bool) {
+	if request.observation == nil || !exportableSpeech(request) || ctx.Err() != nil {
 		return
 	}
 	worker.mutex.Lock()
@@ -149,7 +149,7 @@ func (worker *speechWorker) observe_speech(ctx context.Context, request speechRe
 	_ = request.observation.PublishText(text, characters)
 }
 
-func (worker *speechWorker) observe_cancel_locked() {
+func (worker *speechWorker) observeCancelLocked() {
 	if worker.remoteOutput != nil && !worker.secure {
 		if output := worker.remoteOutput(); output != nil {
 			_ = output.Cancel()

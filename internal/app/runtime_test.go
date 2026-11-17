@@ -31,10 +31,10 @@ import (
 )
 
 func TestRandomString(t *testing.T) {
-	if got := random_string(nil); got != "" {
+	if got := randomString(nil); got != "" {
 		t.Fatalf("random_string(nil) = %q, want empty string", got)
 	}
-	if got := random_string([]string{"only"}); got != "only" {
+	if got := randomString([]string{"only"}); got != "only" {
 		t.Fatalf("random_string(single item) = %q, want %q", got, "only")
 	}
 }

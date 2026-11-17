@@ -20,11 +20,11 @@ import (
 	"git.stormux.org/storm/cthulhu/internal/tentacle"
 )
 
-func prepare_upgrade_fixture(t *testing.T, mode string) (*tentacleRuntime, *tentacleBindingRecorder, tentacle.Repository, tentacle.Entry) {
+func prepareUpgradeFixture(t *testing.T, mode string) (*tentacleRuntime, *tentacleBindingRecorder, tentacle.Repository, tentacle.Entry) {
 	t.Helper()
-	repository, data := install_fixture(t)
+	repository, data := installFixture(t)
 
-	set_install_transport(t, func(*http.Request) (*http.Response, error) {
+	setInstallTransport(t, func(*http.Request) (*http.Response, error) {
 		return &http.Response{
 			StatusCode:    200,
 			ContentLength: int64(len(data)),
@@ -34,7 +34,7 @@ func prepare_upgrade_fixture(t *testing.T, mode string) (*tentacleRuntime, *tent
 	})
 
 	registryPath := filepath.Join(t.TempDir(), "tentacles.toml")
-	owner, bindings := managed_tentacle_fixture(t, registryPath, false)
+	owner, bindings := managedTentacleFixture(t, registryPath, false)
 
 	owner.fetchRepository = func(context.Context, string) (tentacle.Repository, error) {
 		return repository, nil
@@ -57,7 +57,7 @@ func prepare_upgrade_fixture(t *testing.T, mode string) (*tentacleRuntime, *tent
 	}
 
 	id := tentacle.PackageID(repository, "echo")
-	wait_managed_state(t, owner, id, "active")
+	waitManagedState(t, owner, id, "active")
 	before := owner.Snapshot().Entries[0].Entry
 
 	// Rebuild the downloaded archive with a matching version 0.2 manifest.
@@ -137,7 +137,7 @@ func prepare_upgrade_fixture(t *testing.T, mode string) (*tentacleRuntime, *tent
 }
 
 func TestUpgradeReplacesRunningPackageAndCleansOldFiles(t *testing.T) {
-	owner, _, repository, before := prepare_upgrade_fixture(t, "called")
+	owner, _, repository, before := prepareUpgradeFixture(t, "called")
 	id := before.ID
 
 	if err := owner.Manage(context.Background(), tentacle.ManagementRequest{
@@ -146,7 +146,7 @@ func TestUpgradeReplacesRunningPackageAndCleansOldFiles(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	wait_managed_state(t, owner, id, "active")
+	waitManagedState(t, owner, id, "active")
 	after := owner.Snapshot().Entries[0].Entry
 
 	if !after.Enabled {
@@ -173,7 +173,7 @@ func TestUpgradeFailureAndCancellationRestorePreviousPackage(t *testing.T) {
 			if operation == "fail" {
 				mode = "fail"
 			}
-			owner, bindings, repository, before := prepare_upgrade_fixture(t, mode)
+			owner, bindings, repository, before := prepareUpgradeFixture(t, mode)
 			ctx, cancel := context.WithTimeout(context.Background(), 8*time.Second)
 			defer cancel()
 			result := make(chan error, 1)
@@ -192,7 +192,7 @@ func TestUpgradeFailureAndCancellationRestorePreviousPackage(t *testing.T) {
 				case "cancel":
 					cancel()
 				case "disable", "remove":
-					manage_tentacle(t, owner, operation, before.ID, nil)
+					manageTentacle(t, owner, operation, before.ID, nil)
 				case "shutdown":
 					if err := owner.Stop(ctx); err != nil {
 						t.Fatal(err)
@@ -208,19 +208,19 @@ func TestUpgradeFailureAndCancellationRestorePreviousPackage(t *testing.T) {
 				t.Fatal("update did not finish")
 			}
 			if operation == "fail" || operation == "cancel" {
-				wait_managed_state(t, owner, before.ID, "active")
+				waitManagedState(t, owner, before.ID, "active")
 				owner.Invoke(context.Background(), bindings.TentacleBindings()[0].Command)
 				waitTentacle(t, func() bool { _, err := os.Stat(before.Program[len(before.Program)-1]); return err == nil })
 			}
 			if operation == "disable" {
-				wait_managed_state(t, owner, before.ID, "disabled")
+				waitManagedState(t, owner, before.ID, "disabled")
 			}
 			if operation == "shutdown" {
-				restarted, _ := managed_tentacle_fixture(t, owner.registry.Path, false)
+				restarted, _ := managedTentacleFixture(t, owner.registry.Path, false)
 				if err := restarted.Start(context.Background()); err != nil {
 					t.Fatal(err)
 				}
-				wait_managed_state(t, restarted, before.ID, "active")
+				waitManagedState(t, restarted, before.ID, "active")
 			}
 			disk, err := (&tentacle.Registry{Path: owner.registry.Path}).Load()
 			if err != nil {
@@ -255,7 +255,7 @@ func TestUpgradeFailureAndCancellationRestorePreviousPackage(t *testing.T) {
 }
 
 func TestUpgradePreparationCancellationLeavesRunningPackage(t *testing.T) {
-	owner, _, repository, before := prepare_upgrade_fixture(t, "called")
+	owner, _, repository, before := prepareUpgradeFixture(t, "called")
 	preparing := make(chan struct{})
 	owner.preparePackage = func(ctx context.Context, _ string, _ tentacle.Repository, _ string) (*tentacle.PreparedPackage, error) {
 		close(preparing)
@@ -289,7 +289,7 @@ func TestUpgradePreparationCancellationLeavesRunningPackage(t *testing.T) {
 }
 
 func TestUpgradeUsesEnablementAtCommit(t *testing.T) {
-	owner, _, repository, before := prepare_upgrade_fixture(t, "called")
+	owner, _, repository, before := prepareUpgradeFixture(t, "called")
 	preparing, release := make(chan struct{}), make(chan struct{})
 	owner.preparePackage = func(ctx context.Context, root string, repository tentacle.Repository, id string) (*tentacle.PreparedPackage, error) {
 		close(preparing)
@@ -311,7 +311,7 @@ func TestUpgradeUsesEnablementAtCommit(t *testing.T) {
 	case <-ctx.Done():
 		t.Fatal("preparation did not start")
 	}
-	manage_tentacle(t, owner, "disable", before.ID, nil)
+	manageTentacle(t, owner, "disable", before.ID, nil)
 	close(release)
 	select {
 	case err := <-result:
@@ -321,7 +321,7 @@ func TestUpgradeUsesEnablementAtCommit(t *testing.T) {
 	case <-ctx.Done():
 		t.Fatal("upgrade did not finish")
 	}
-	wait_managed_state(t, owner, before.ID, "disabled")
+	waitManagedState(t, owner, before.ID, "disabled")
 	status := owner.Snapshot().Entries[0]
 	if status.Entry.Version != "0.2" || status.Entry.Enabled {
 		t.Fatal(status)

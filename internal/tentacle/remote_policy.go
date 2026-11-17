@@ -77,7 +77,7 @@ func (session *Session) BeginRemoteApproval(role string, grants []string) (*Remo
 	if !policy.available {
 		return nil, ErrPermission
 	}
-	session.revoke_remote_locked("replaced", true)
+	session.revokeRemoteLocked("replaced", true)
 	if session.state != Active {
 		return nil, ErrUnavailable
 	}
@@ -131,5 +131,5 @@ func (session *Session) AuthorizeRemoteWithApproval(approval *RemoteApproval, ro
 	}
 	session.remoteApproval = nil
 	defer approval.cancel()
-	return session.authorize_remote_locked(role, grants, approval.lifetime)
+	return session.authorizeRemoteLocked(role, grants, approval.lifetime)
 }

@@ -17,24 +17,24 @@ import (
 func TestCaptureDiagnosticsTimeoutDuringNativeCall(t *testing.T) {
 	var output bytes.Buffer
 	logger := logging.New(&output, logging.Options{Level: slog.LevelDebug})
-	ctx, trace := new_capture_diagnostics(context.Background(), logger, NewObjectID(":1.7", "/focus"))
-	if capture_diagnostics(ctx) != trace {
+	ctx, trace := newCaptureDiagnostics(context.Background(), logger, NewObjectID(":1.7", "/focus"))
+	if captureDiagnosticsFrom(ctx) != trace {
 		t.Fatal("capture context lost its diagnostics")
 	}
 	root := NewObjectID(":1.7", "/window")
 	cell := NewObjectID(":1.7", "/cell")
-	trace.set_root(root, "window")
-	trace.begin_stage("queue-wait", root, "frame")
+	trace.setRoot(root, "window")
+	trace.beginStage("queue-wait", root, "frame")
 	started, resume, done := make(chan struct{}), make(chan struct{}), make(chan struct{})
 	go func() {
 		defer close(done)
-		trace.begin_stage("visible-text", cell, "table cell")
+		trace.beginStage("visible-text", cell, "table cell")
 		trace.progress("table cell", 12, 3, 250)
 		close(started)
 		<-resume // The native operation is still running when its caller times out.
-		trace.begin_stage("child-count", cell, "table cell")
+		trace.beginStage("child-count", cell, "table cell")
 		trace.progress("table cell", 13, 2, 400)
-		trace.set_root(NewObjectID(":1.7", "/late-root"), "desktop")
+		trace.setRoot(NewObjectID(":1.7", "/late-root"), "desktop")
 		trace.finish(nil)
 	}()
 	<-started
@@ -78,13 +78,13 @@ func TestCaptureDiagnosticsTimeoutDuringNativeCall(t *testing.T) {
 func TestCaptureDiagnosticsRequiresDebugLogging(t *testing.T) {
 	ctx := context.Background()
 	for _, logger := range []*slog.Logger{nil, logging.New(nil, logging.Options{Level: slog.LevelInfo})} {
-		gotContext, trace := new_capture_diagnostics(ctx, logger, ObjectID{})
+		gotContext, trace := newCaptureDiagnostics(ctx, logger, ObjectID{})
 		if gotContext != ctx || trace != nil {
 			t.Fatal("disabled diagnostics added capture state")
 		}
-		trace.begin_stage("snapshot", ObjectID{}, "")
+		trace.beginStage("snapshot", ObjectID{}, "")
 		trace.progress("", 0, 0, 0)
-		trace.set_root(ObjectID{}, "")
+		trace.setRoot(ObjectID{}, "")
 		trace.finish(nil)
 	}
 }

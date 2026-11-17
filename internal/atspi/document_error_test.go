@@ -16,7 +16,7 @@ func TestDocumentMissingObjectRetiresCachedTarget(t *testing.T) {
 	object := testID("/second")
 	failure := fmt.Errorf("get document caret: Method %q with signature %q on interface %q could not be processed as object %s does not exist\n",
 		"Get", "ss", "org.freedesktop.DBus.Properties", object.Path)
-	err := adapter.document_object_error(object, failure)
+	err := adapter.documentObjectError(object, failure)
 	if !errors.Is(err, ErrDeadObject) || !errors.Is(err, failure) {
 		t.Fatalf("missing-object error lost classification or details: %v", err)
 	}
@@ -49,7 +49,7 @@ func TestDocumentCaretFailuresDoNotRetireLiveTargets(t *testing.T) {
 			adapter := New()
 			adapter.documentTree = testTree(t)
 			failure := errors.New(message)
-			if err := adapter.document_object_error(testID("/second"), failure); err != failure {
+			if err := adapter.documentObjectError(testID("/second"), failure); err != failure {
 				t.Fatalf("ordinary failure reclassified: %v", err)
 			}
 			if _, err := adapter.documentTree.Reference(testID("/second")); err != nil {
@@ -66,7 +66,7 @@ func TestDocumentEmptyTextRefreshesMetadataAndParentWithoutRetiringTargets(t *te
 	object := testID("/second")
 	target, _ := tree.Reference(object)
 	sibling, _ := tree.Reference(testID("/first"))
-	if err := adapter.document_text_became_empty(object); !errors.Is(err, ErrStaleText) {
+	if err := adapter.documentTextBecameEmpty(object); !errors.Is(err, ErrStaleText) {
 		t.Fatalf("unexpected empty-text classification: %v", err)
 	}
 	if current, err := tree.Reference(object); err != nil || current != target {
@@ -89,7 +89,7 @@ func TestDocumentMissingDescendantRefreshesAncestorChildOrder(t *testing.T) {
 	adapter.tree, adapter.documentTree, adapter.documentTextTree = testTree(t), testTree(t), testTree(t)
 	object := testID("/grandchild")
 	failure := fmt.Errorf("get document caret: could not be processed as object %s does not exist", object.Path)
-	if err := adapter.document_object_error(object, failure); !errors.Is(err, ErrDeadObject) {
+	if err := adapter.documentObjectError(object, failure); !errors.Is(err, ErrDeadObject) {
 		t.Fatal(err)
 	}
 	for _, tree := range []*AccessibleTree{adapter.tree, adapter.documentTree, adapter.documentTextTree} {

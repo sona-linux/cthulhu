@@ -39,7 +39,7 @@ func moveCaretText(ctx context.Context, reader DocumentCaretReader, doc atspi.Do
 			return DocumentCaretMove{}, err
 		}
 		node := doc.Nodes[indices[position].index]
-		if caret_text_count(node.Snapshot) == 0 || wholeCaretNode(node.Snapshot) && named_link_label(node.Snapshot) == "" {
+		if caretTextCount(node.Snapshot) == 0 || wholeCaretNode(node.Snapshot) && namedLinkLabel(node.Snapshot) == "" {
 			if node.Reference != place.object {
 				place.object, place.offset, place.origin = node.Reference, 0, CaretNavigation
 				return DocumentCaretMove{Position: documentPosition(doc, *place), Moved: true}, nil
@@ -62,8 +62,8 @@ func moveCaretText(ctx context.Context, reader DocumentCaretReader, doc atspi.Do
 			if err == nil && character.End > character.Start {
 				value, _ := utf8.DecodeRuneInString(character.Text)
 				if character.Text == "" || byWord && unicode.IsSpace(value) || value == '\ufffc' || value == '\ufeff' {
-					if blocks, ok := reader.(DocumentCharacterReader); byWord && unicode.IsSpace(value) && ok && named_link_label(node.Snapshot) == "" {
-						nextOffset, err := skip_word_spaces(ctx, blocks, node.Reference, indices[position], offset, step)
+					if blocks, ok := reader.(DocumentCharacterReader); byWord && unicode.IsSpace(value) && ok && namedLinkLabel(node.Snapshot) == "" {
+						nextOffset, err := skipWordSpaces(ctx, blocks, node.Reference, indices[position], offset, step)
 						if err != nil {
 							return DocumentCaretMove{}, err
 						}
@@ -123,7 +123,7 @@ func moveCaretText(ctx context.Context, reader DocumentCaretReader, doc atspi.Do
 // Keep native Unicode offsets and stop at embedded-object range boundaries.
 // A broken optional block cannot advance the cursor; ordinary unit reads then
 // retain their existing provider-error handling.
-func skip_word_spaces(ctx context.Context, reader DocumentCharacterReader, object atspi.ObjectReference, item caretRange, offset, step int) (int, error) {
+func skipWordSpaces(ctx context.Context, reader DocumentCharacterReader, object atspi.ObjectReference, item caretRange, offset, step int) (int, error) {
 	block, err := reader.ReadDocumentCharacters(ctx, object, offset)
 	if err != nil {
 		return offset, err

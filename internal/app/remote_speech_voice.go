@@ -29,11 +29,11 @@ type remoteSpeechVoice struct {
 	renderCancel context.CancelFunc // Protected by request; never backend I/O.
 }
 
-// open_remote_voice is called only by an output worker, never an input callback.
+// openRemoteVoice is called only by an output worker, never an input callback.
 // Acquisition neither changes the local configuration nor opens a serial device.
 // There is at most one handle; a replacement requires its predecessor to close.
 // ctx bounds acquisition only. A future lease owner must Close on revocation.
-func (speaker *configuredSpeaker) open_remote_voice(ctx context.Context) (*remoteSpeechVoice, error) {
+func (speaker *configuredSpeaker) openRemoteVoice(ctx context.Context) (*remoteSpeechVoice, error) {
 	if !speaker.update.TryLock() {
 		return nil, errors.New("speech configuration is busy")
 	}
@@ -78,7 +78,7 @@ func (speaker *configuredSpeaker) open_remote_voice(ctx context.Context) (*remot
 
 // A successful configuration commit retires the old remote voice. A failed
 // preparation must leave it usable. Handles never silently adopt new settings.
-func (speaker *configuredSpeaker) retire_remote_voice(settings config.Settings) {
+func (speaker *configuredSpeaker) retireRemoteVoice(settings config.Settings) {
 	speaker.mu.Lock()
 	speaker.settings = settings
 	remote := speaker.remote

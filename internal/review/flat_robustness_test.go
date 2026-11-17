@@ -146,7 +146,7 @@ func TestFlatReviewCompositeControlKeepsLabelBesideChildAction(t *testing.T) {
 					nodes[0] = parent
 					nodes = append(nodes, label)
 				}
-				lines, status, err := build_flat_layout(context.Background(), nodes)
+				lines, status, err := buildFlatLayout(context.Background(), nodes)
 				if err != nil || status.Incomplete() {
 					t.Fatalf("layout: %+v %v", status, err)
 				}

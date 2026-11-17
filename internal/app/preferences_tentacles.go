@@ -13,7 +13,7 @@ import (
 	"git.stormux.org/storm/cthulhu/internal/tentacle"
 )
 
-func (worker *preferencesWorker) manage_tentacle(ctx context.Context, request preferences.Request) preferences.Response {
+func (worker *preferencesWorker) manageTentacle(ctx context.Context, request preferences.Request) preferences.Response {
 	response := preferences.Response{}
 	if worker.choosingApplication || worker.editApp != "" || request.Application != "" {
 		response.Message = "Tentacles can only be managed in global preferences."

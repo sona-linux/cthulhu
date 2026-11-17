@@ -19,12 +19,12 @@ func TestPythonPeerUsesSameContract(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	manager := test_manager(t, DefaultLimits(), nil)
+	manager := testManager(t, DefaultLimits(), nil)
 	session, err := manager.Start(context.Background(), Spec{ID: "python", Program: []string{python, "-I", "-u", fixture}})
 	if err != nil {
 		t.Fatal(err)
 	}
-	wait_signal(t, session.Ready())
+	waitSignal(t, session.Ready())
 	if err := session.Activate(); err != nil {
 		t.Fatal(err)
 	}
@@ -33,7 +33,7 @@ func TestPythonPeerUsesSameContract(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	result := wait_result(t, pending)
+	result := waitResult(t, pending)
 	var value struct {
 		Text    string
 		Enabled bool
@@ -48,12 +48,12 @@ func TestPythonPeerUsesSameContract(t *testing.T) {
 }
 
 func TestManyTentaclesHaveAggregateBoundAndIndependentProgress(t *testing.T) {
-	manager := test_manager(t, DefaultLimits(), nil)
+	manager := testManager(t, DefaultLimits(), nil)
 	sessions := make([]*Session, 0, 16)
 	// Keep one healthy peer alongside fifteen peers that never reply.
-	healthy := start_active(t, manager, "healthy", "echo")
+	healthy := startActive(t, manager, "healthy", "echo")
 	for index := range 15 {
-		sessions = append(sessions, start_active(t, manager, fmt.Sprintf("blocked-%d", index), "timeout"))
+		sessions = append(sessions, startActive(t, manager, fmt.Sprintf("blocked-%d", index), "timeout"))
 	}
 	for index := range 63 {
 		if _, err := sessions[index%len(sessions)].Invoke(context.Background(), "echo", nil); err != nil {
@@ -64,7 +64,7 @@ func TestManyTentaclesHaveAggregateBoundAndIndependentProgress(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if reply := wait_result(t, result); reply.Err != nil || string(reply.Value) != `{"healthy":true}` {
+	if reply := waitResult(t, result); reply.Err != nil || string(reply.Value) != `{"healthy":true}` {
 		t.Fatalf("healthy peer stalled: %+v", reply)
 	}
 	if _, err := sessions[0].Invoke(context.Background(), "echo", nil); err != nil {
@@ -83,7 +83,7 @@ func TestManyTentaclesHaveAggregateBoundAndIndependentProgress(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if reply := wait_result(t, result); reply.Err != nil {
+	if reply := waitResult(t, result); reply.Err != nil {
 		t.Fatal(reply.Err)
 	}
 }
@@ -91,10 +91,10 @@ func TestManyTentaclesHaveAggregateBoundAndIndependentProgress(t *testing.T) {
 func BenchmarkCommandRoundTrip(b *testing.B) {
 	for _, count := range []int{1, 8, 16} {
 		b.Run(fmt.Sprintf("processes-%d", count), func(b *testing.B) {
-			manager := test_manager(b, DefaultLimits(), nil)
+			manager := testManager(b, DefaultLimits(), nil)
 			sessions := make([]*Session, count)
 			for index := range count {
-				sessions[index] = start_active(b, manager, fmt.Sprintf("peer-%d", index), "echo")
+				sessions[index] = startActive(b, manager, fmt.Sprintf("peer-%d", index), "echo")
 			}
 			arguments := json.RawMessage(`{"text":"sample"}`)
 			b.ReportAllocs()

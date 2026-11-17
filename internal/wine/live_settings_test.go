@@ -19,15 +19,15 @@ func TestManagerReadsSettingsSourceAtEachPoll(t *testing.T) {
 	root := t.TempDir()
 	procRoot := filepath.Join(root, "proc")
 	loader := filepath.Join(root, "wine")
-	write_helper_file(t, loader, "loader")
+	writeHelperFile(t, loader, "loader")
 	base := filepath.Join(procRoot, "101")
-	write_helper_file(t, filepath.Join(base, "cmdline"), "launcher.exe\x00")
-	write_helper_file(t, filepath.Join(base, "environ"), "WINEPREFIX="+root+"\x00")
+	writeHelperFile(t, filepath.Join(base, "cmdline"), "launcher.exe\x00")
+	writeHelperFile(t, filepath.Join(base, "environ"), "WINEPREFIX="+root+"\x00")
 	if err := os.Symlink(loader, filepath.Join(base, "exe")); err != nil {
 		t.Fatal(err)
 	}
 	helper := filepath.Join(root, "helper")
-	write_helper_file(t, helper, "#!/bin/sh\nexec sleep 30\n")
+	writeHelperFile(t, helper, "#!/bin/sh\nexec sleep 30\n")
 
 	current := Settings{}
 	reads := 0

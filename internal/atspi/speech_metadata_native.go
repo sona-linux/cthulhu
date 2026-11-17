@@ -15,7 +15,7 @@ import (
 	"unsafe"
 )
 
-func native_mnemonic(source *C.AtspiAccessible) string {
+func nativeMnemonic(source *C.AtspiAccessible) string {
 	action := C.atspi_accessible_get_action_iface(source)
 	if action == nil {
 		return ""
@@ -35,12 +35,12 @@ func native_mnemonic(source *C.AtspiAccessible) string {
 	return sanitizeSnapshotField(parts[0])
 }
 
-func native_misspelled(text *C.AtspiText, offset int) bool {
-	run := native_text_attribute_run(text, offset)
+func nativeMisspelled(text *C.AtspiText, offset int) bool {
+	run := nativeTextAttributeRun(text, offset)
 	return TextAttributesMisspelled(run.Values)
 }
 
-func native_text_attribute_run(text *C.AtspiText, offset int) TextAttributeRun {
+func nativeTextAttributeRun(text *C.AtspiText, offset int) TextAttributeRun {
 	if offset < 0 {
 		return TextAttributeRun{}
 	}
@@ -64,7 +64,7 @@ func native_text_attribute_run(text *C.AtspiText, offset int) TextAttributeRun {
 
 // Each provider request can block. Stop after a bounded number of runs and a
 // short deadline; the caret run is still available if a provider is slow.
-func native_text_attribute_runs(text *C.AtspiText, start, end int, caret TextAttributeRun) []TextAttributeRun {
+func nativeTextAttributeRuns(text *C.AtspiText, start, end int, caret TextAttributeRun) []TextAttributeRun {
 	if start < 0 || end <= start {
 		return nil
 	}
@@ -73,7 +73,7 @@ func native_text_attribute_runs(text *C.AtspiText, start, end int, caret TextAtt
 	for offset := start; offset < end && len(runs) < 32 && time.Now().Before(deadline); {
 		run := caret
 		if offset < run.Start || offset >= run.End {
-			run = native_text_attribute_run(text, offset)
+			run = nativeTextAttributeRun(text, offset)
 		}
 		if run.End <= offset {
 			break
@@ -86,7 +86,7 @@ func native_text_attribute_runs(text *C.AtspiText, start, end int, caret TextAtt
 
 // Queries stay on the GLib owner. This copies only container metadata, bounded
 // by depth and time, and never scans children or retains native references.
-func native_speech_context(source *C.AtspiAccessible) ([]Snapshot, []Snapshot) {
+func nativeSpeechContext(source *C.AtspiAccessible) ([]Snapshot, []Snapshot) {
 	result := make([]Snapshot, 0)
 	brailleContext := make([]Snapshot, 0)
 	speechOpen := true

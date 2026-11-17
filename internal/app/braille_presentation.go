@@ -197,7 +197,7 @@ func brailleFocusFrame(s atspi.Snapshot) braille.Frame {
 }
 
 func brailleFocusFrameWithOptions(s atspi.Snapshot, options config.BrailleOptions, configured ...config.TextAttributeSettings) braille.Frame {
-	return braille_context_frame(braille_object_frame(s, options, configured...), s, options)
+	return brailleContextFrame(brailleObjectFrame(s, options, configured...), s, options)
 }
 
 // Embedded-object placeholders stand for child accessibles in native text.
@@ -217,7 +217,7 @@ func brailleDisplayedText(snapshot atspi.Snapshot) string {
 	return ""
 }
 
-func braille_object_frame(s atspi.Snapshot, options config.BrailleOptions, configured ...config.TextAttributeSettings) braille.Frame {
+func brailleObjectFrame(s atspi.Snapshot, options config.BrailleOptions, configured ...config.TextAttributeSettings) braille.Frame {
 	if frame, handled := libreOfficeBrailleFrame(s, options); handled {
 		return frame
 	}

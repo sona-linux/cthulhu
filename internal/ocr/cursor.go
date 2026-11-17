@@ -59,12 +59,12 @@ func NewCursor(result Result) *Cursor {
 	return cursor
 }
 
-func (cursor *Cursor) line_index() int {
+func (cursor *Cursor) lineIndex() int {
 	return sort.Search(len(cursor.lines), func(index int) bool { return cursor.lines[index].End >= cursor.offset })
 }
 
 func (cursor *Cursor) Current(unit Unit) Position {
-	lineIndex := cursor.line_index()
+	lineIndex := cursor.lineIndex()
 	line := cursor.lines[lineIndex]
 	position := Position{Offset: cursor.offset, Line: cursor.lineTexts[lineIndex], LineStart: line.Start, Cursor: cursor.offset - line.Start}
 	switch unit {
@@ -84,7 +84,7 @@ func (cursor *Cursor) Current(unit Unit) Position {
 
 func (cursor *Cursor) Move(unit Unit, step int) Position {
 	previous := cursor.offset
-	lineIndex := cursor.line_index()
+	lineIndex := cursor.lineIndex()
 	line := cursor.lines[lineIndex]
 	switch unit {
 	case Character:
@@ -119,7 +119,7 @@ func (cursor *Cursor) Move(unit Unit, step int) Position {
 		cursor.offset = len(cursor.text)
 	}
 	if unit != LineUnit && unit != PageUnit {
-		cursor.column = cursor.offset - cursor.lines[cursor.line_index()].Start
+		cursor.column = cursor.offset - cursor.lines[cursor.lineIndex()].Start
 	}
 	position := cursor.Current(unit)
 	position.Moved = previous != cursor.offset
@@ -133,7 +133,7 @@ func (cursor *Cursor) Set(offset int) (Position, bool) {
 		return Position{}, false
 	}
 	cursor.offset = offset
-	cursor.column = offset - cursor.lines[cursor.line_index()].Start
+	cursor.column = offset - cursor.lines[cursor.lineIndex()].Start
 	return cursor.Current(Character), true
 }
 
@@ -152,7 +152,7 @@ func (cursor *Cursor) Slice(start, end int) (string, bool) {
 // LinesFrom returns whole lines after the virtual cursor. The first line
 // begins at the cursor position; following lines retain recognition order.
 func (cursor *Cursor) LinesFrom() []ReadLine {
-	index := cursor.line_index()
+	index := cursor.lineIndex()
 	first := index
 	parts := make([]ReadLine, 0, len(cursor.lines)-index)
 	for ; index < len(cursor.lines); index++ {

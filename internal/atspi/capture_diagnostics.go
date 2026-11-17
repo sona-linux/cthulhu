@@ -44,7 +44,7 @@ type captureDiagnostics struct {
 	finished      bool
 }
 
-func (trace *captureDiagnostics) text_issue(issue TextCaptureIssue) {
+func (trace *captureDiagnostics) textIssue(issue TextCaptureIssue) {
 	if trace == nil {
 		return
 	}
@@ -58,7 +58,7 @@ func (trace *captureDiagnostics) text_issue(issue TextCaptureIssue) {
 	}
 }
 
-func new_capture_diagnostics(ctx context.Context, logger *slog.Logger, focus ObjectID) (context.Context, *captureDiagnostics) {
+func newCaptureDiagnostics(ctx context.Context, logger *slog.Logger, focus ObjectID) (context.Context, *captureDiagnostics) {
 	if logger == nil || !logger.Enabled(ctx, slog.LevelDebug) {
 		return ctx, nil
 	}
@@ -67,12 +67,12 @@ func new_capture_diagnostics(ctx context.Context, logger *slog.Logger, focus Obj
 	return context.WithValue(ctx, captureDiagnosticKey{}, trace), trace
 }
 
-func capture_diagnostics(ctx context.Context) *captureDiagnostics {
+func captureDiagnosticsFrom(ctx context.Context) *captureDiagnostics {
 	trace, _ := ctx.Value(captureDiagnosticKey{}).(*captureDiagnostics)
 	return trace
 }
 
-func (trace *captureDiagnostics) record_stage(now time.Time) {
+func (trace *captureDiagnostics) recordStage(now time.Time) {
 	duration := now.Sub(trace.stageStarted)
 	index := 0
 	for index < len(trace.timings) && trace.timings[index].Stage != trace.stage {
@@ -90,7 +90,7 @@ func (trace *captureDiagnostics) record_stage(now time.Time) {
 	}
 }
 
-func (trace *captureDiagnostics) begin_stage(stage string, object ObjectID, role string) {
+func (trace *captureDiagnostics) beginStage(stage string, object ObjectID, role string) {
 	if trace == nil {
 		return
 	}
@@ -100,11 +100,11 @@ func (trace *captureDiagnostics) begin_stage(stage string, object ObjectID, role
 		return
 	}
 	now := time.Now()
-	trace.record_stage(now)
+	trace.recordStage(now)
 	trace.stage, trace.object, trace.role, trace.stageStarted = stage, object, role, now
 }
 
-func (trace *captureDiagnostics) set_root(root ObjectID, scope string) {
+func (trace *captureDiagnostics) setRoot(root ObjectID, scope string) {
 	if trace == nil {
 		return
 	}
@@ -137,7 +137,7 @@ func (trace *captureDiagnostics) finish(err error) {
 		return
 	}
 	now := time.Now()
-	trace.record_stage(now)
+	trace.recordStage(now)
 	trace.finished = true
 	message := "flat review capture timing"
 	if trace.kind != "" {

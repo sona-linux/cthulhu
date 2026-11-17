@@ -52,10 +52,10 @@ func (router peerRouteRecorder) RouteBraille(_ context.Context, route atspi.Brai
 	return nil
 }
 
-func braille_fixture(t *testing.T, grants []string) (*tentacle.Session, *tentacle.RemotePolicy, *brailleWorker, *fakeVirtualBraille, peerRouteRecorder) {
+func brailleFixture(t *testing.T, grants []string) (*tentacle.Session, *tentacle.RemotePolicy, *brailleWorker, *fakeVirtualBraille, peerRouteRecorder) {
 	t.Helper()
 	policy := tentacle.NewRemotePolicy()
-	session := keyboard_owner_session(t, policy, grants)
+	session := keyboardOwnerSession(t, policy, grants)
 	router := peerRouteRecorder{routes: make(chan atspi.BrailleRoute, 4)}
 	worker := &brailleWorker{logger: slog.New(slog.DiscardHandler), wake: make(chan struct{}, 1), cancel: func() {},
 		connected: true, cells: 20, router: router, frame: braille.Frame{Cursor: -1}, baseFrame: braille.Frame{Cursor: -1}}
@@ -63,7 +63,7 @@ func braille_fixture(t *testing.T, grants []string) (*tentacle.Session, *tentacl
 	runtime := &tentacleRuntime{logger: slog.New(slog.DiscardHandler), remotePolicy: policy, announcements: make(chan string, 4),
 		output: &tentacleOutput{braille: worker, gate: &focusGate{}}, virtualBraille: func() (virtualBraille, error) { return fake, nil }}
 	ctx, cancel := context.WithCancel(t.Context())
-	done := runtime.start_remote_braille(ctx, session)
+	done := runtime.startRemoteBraille(ctx, session)
 	t.Cleanup(func() {
 		cancel()
 		select {
@@ -75,7 +75,7 @@ func braille_fixture(t *testing.T, grants []string) (*tentacle.Session, *tentacl
 	return session, policy, worker, fake, router
 }
 
-func braille_open(t *testing.T, session *tentacle.Session, role string, grants []string) tentaclewire.RemoteLease {
+func brailleOpen(t *testing.T, session *tentacle.Session, role string, grants []string) tentaclewire.RemoteLease {
 	t.Helper()
 	approval, err := session.BeginRemoteApproval(role, grants)
 	if err != nil {
@@ -85,19 +85,19 @@ func braille_open(t *testing.T, session *tentacle.Session, role string, grants [
 		t.Fatal(err)
 	}
 	var lease tentaclewire.RemoteLease
-	if json.Unmarshal(keyboard_owner_invoke(t, session, "open", nil), &lease) != nil || lease.Epoch == 0 {
+	if json.Unmarshal(keyboardOwnerInvoke(t, session, "open", nil), &lease) != nil || lease.Epoch == 0 {
 		t.Fatal("lease did not open")
 	}
 	return lease
 }
 
-func braille_call(t *testing.T, session *tentacle.Session, lease tentaclewire.RemoteLease, sequence uint64, value tentaclewire.RemoteBraille) {
+func brailleCall(t *testing.T, session *tentacle.Session, lease tentaclewire.RemoteLease, sequence uint64, value tentaclewire.RemoteBraille) {
 	t.Helper()
 	request := tentaclewire.RemoteBrailleRequest{RemoteOperation: tentaclewire.RemoteOperation{Lease: lease.Lease, Epoch: lease.Epoch, Sequence: sequence}, Braille: value}
-	keyboard_owner_invoke(t, session, "rpc", map[string]any{"Method": "remote.braille", "Params": request})
+	keyboardOwnerInvoke(t, session, "rpc", map[string]any{"Method": "remote.braille", "Params": request})
 }
 
-func wait_until(t *testing.T, what string, predicate func() bool) {
+func waitUntil(t *testing.T, what string, predicate func() bool) {
 	t.Helper()
 	deadline := time.Now().Add(5 * time.Second)
 	for !predicate() {
@@ -109,12 +109,12 @@ func wait_until(t *testing.T, what string, predicate func() bool) {
 }
 
 func TestRemoteBrailleExportsApplicationFramesOnly(t *testing.T) {
-	session, policy, worker, fake, router := braille_fixture(t, []string{"braille-stream"})
+	session, policy, worker, fake, router := brailleFixture(t, []string{"braille-stream"})
 	route := braille.TextRoute{Start: 0, End: 5, SourceStart: 0, TextLength: 5, BusName: ":1.2", Path: "/text", SourceText: "hello"}
 	worker.EnqueueFrame(braille.Frame{Text: "hello", Cursor: -1, Routes: []braille.TextRoute{route}})
-	lease := braille_open(t, session, "controlled", []string{"braille-stream"})
-	braille_call(t, session, lease, 1, tentaclewire.RemoteBraille{Op: "size", Width: 20})
-	wait_until(t, "width and initial frame", func() bool { return len(fake.seen()) >= 2 })
+	lease := brailleOpen(t, session, "controlled", []string{"braille-stream"})
+	brailleCall(t, session, lease, 1, tentaclewire.RemoteBraille{Op: "size", Width: 20})
+	waitUntil(t, "width and initial frame", func() bool { return len(fake.seen()) >= 2 })
 	seen := fake.seen()
 	if seen[0].Width == nil || *seen[0].Width != 20 || seen[1].Frame == nil || seen[1].Frame.Text != "hello" || seen[1].Frame.ID == 0 || seen[1].Frame.Routes != nil {
 		t.Fatalf("initial export = %+v", seen)
@@ -122,12 +122,12 @@ func TestRemoteBrailleExportsApplicationFramesOnly(t *testing.T) {
 	exportedID := seen[1].Frame.ID
 	fake.responses <- braille.VirtualResponse{Cells: []int{1, 3, 9}}
 	var event tentaclewire.SessionEvent
-	if json.Unmarshal(keyboard_owner_invoke(t, session, "event", nil), &event) != nil || event.Kind != "remote.braille" || !reflect.DeepEqual(event.Braille.Cells, []int{1, 3, 9}) {
+	if json.Unmarshal(keyboardOwnerInvoke(t, session, "event", nil), &event) != nil || event.Kind != "remote.braille" || !reflect.DeepEqual(event.Braille.Cells, []int{1, 3, 9}) {
 		t.Fatal("cells not published", event)
 	}
-	braille_call(t, session, lease, 2, tentaclewire.RemoteBraille{Op: "gesture", Gesture: "route", Index: 3})
-	braille_call(t, session, lease, 3, tentaclewire.RemoteBraille{Op: "gesture", Gesture: "pan-right"})
-	wait_until(t, "gestures", func() bool { return len(fake.seen()) >= 4 })
+	brailleCall(t, session, lease, 2, tentaclewire.RemoteBraille{Op: "gesture", Gesture: "route", Index: 3})
+	brailleCall(t, session, lease, 3, tentaclewire.RemoteBraille{Op: "gesture", Gesture: "pan-right"})
+	waitUntil(t, "gestures", func() bool { return len(fake.seen()) >= 4 })
 	if seen = fake.seen(); seen[2].Route == nil || *seen[2].Route != 3 || seen[3].Pan != "right" {
 		t.Fatalf("gestures = %+v", seen[2:])
 	}
@@ -143,7 +143,7 @@ func TestRemoteBrailleExportsApplicationFramesOnly(t *testing.T) {
 	// Reader UI is never exported; application frames under it are, unroutable.
 	worker.SetInternalUIFrame(&braille.Frame{Text: "private form", Cursor: -1})
 	worker.EnqueueFrame(braille.Frame{Text: "world", Cursor: -1})
-	wait_until(t, "frame under reader UI", func() bool { return len(fake.seen()) >= 5 })
+	waitUntil(t, "frame under reader UI", func() bool { return len(fake.seen()) >= 5 })
 	for _, request := range fake.seen() {
 		if request.Frame != nil && request.Frame.Text == "private form" {
 			t.Fatal("reader UI frame exported")
@@ -168,17 +168,17 @@ func TestRemoteBrailleExportsApplicationFramesOnly(t *testing.T) {
 }
 
 func TestRemoteBrailleControllerShowsPeerCellsAndReportsKeys(t *testing.T) {
-	session, policy, worker, _, _ := braille_fixture(t, []string{"braille-stream", "remote-present"})
+	session, policy, worker, _, _ := brailleFixture(t, []string{"braille-stream", "remote-present"})
 	worker.EnqueueFrame(braille.Frame{Text: "local", Cursor: -1})
 	worker.SetContraction(true, "en-ueb-g2.ctb")
-	lease := braille_open(t, session, "controller", []string{"braille-stream"})
-	braille_call(t, session, lease, 1, tentaclewire.RemoteBraille{Op: "geometry"})
+	lease := brailleOpen(t, session, "controller", []string{"braille-stream"})
+	brailleCall(t, session, lease, 1, tentaclewire.RemoteBraille{Op: "geometry"})
 	var event tentaclewire.SessionEvent
-	if json.Unmarshal(keyboard_owner_invoke(t, session, "event", nil), &event) != nil || event.Braille == nil || event.Braille.Op != "geometry" || event.Braille.Width != 20 {
+	if json.Unmarshal(keyboardOwnerInvoke(t, session, "event", nil), &event) != nil || event.Braille == nil || event.Braille.Op != "geometry" || event.Braille.Width != 20 {
 		t.Fatal("geometry not reported", event)
 	}
-	braille_call(t, session, lease, 2, tentaclewire.RemoteBraille{Op: "cells", Cells: []int{1, 2, 255}})
-	wait_until(t, "peer cells", func() bool { return worker.current().Raw })
+	brailleCall(t, session, lease, 2, tentaclewire.RemoteBraille{Op: "cells", Cells: []int{1, 2, 255}})
+	waitUntil(t, "peer cells", func() bool { return worker.current().Raw })
 	frame := worker.current()
 	if frame.Text != "⠁⠂⣿" || frame.Contract || frame.Table != "" || frame.WordWrap {
 		t.Fatalf("peer frame = %+v", frame)
@@ -193,12 +193,12 @@ func TestRemoteBrailleControllerShowsPeerCellsAndReportsKeys(t *testing.T) {
 	worker.route(t.Context(), braille.RoutingEvent{ID: frame.ID, Offset: -1, Pan: "right"})
 	worker.route(t.Context(), braille.RoutingEvent{ID: frame.ID + 99, Offset: 0}) // Stale.
 	for _, want := range []tentaclewire.RemoteBraille{{Op: "gesture", Gesture: "route", Index: 1}, {Op: "gesture", Gesture: "pan-right"}} {
-		if json.Unmarshal(keyboard_owner_invoke(t, session, "event", nil), &event) != nil || event.Braille == nil || !reflect.DeepEqual(*event.Braille, want) {
+		if json.Unmarshal(keyboardOwnerInvoke(t, session, "event", nil), &event) != nil || event.Braille == nil || !reflect.DeepEqual(*event.Braille, want) {
 			t.Fatal("gesture changed", event)
 		}
 	}
 	policy.SetAvailable(false)
-	wait_until(t, "local frame restored", func() bool { return !worker.current().Raw })
+	waitUntil(t, "local frame restored", func() bool { return !worker.current().Raw })
 	if text := worker.current().Text; text != "newer" {
 		t.Fatal("restored frame", text)
 	}

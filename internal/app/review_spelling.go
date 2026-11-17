@@ -17,7 +17,7 @@ import (
 // Shared by review spelling and learn mode, matching Python Cthulhu's names.
 func phoneticLetter(letter rune) string { return phonetic.Letter(letter) }
 
-func flat_review_speech(command input.Command) review.FlatSpeech {
+func flatReviewSpeech(command input.Command) review.FlatSpeech {
 	switch command {
 	case input.ReviewSpellWord, input.ReviewSpellLine:
 		return review.FlatSpell
@@ -29,7 +29,7 @@ func flat_review_speech(command input.Command) review.FlatSpeech {
 
 // Preserve blank/whitespace announcements. Otherwise spell Unicode runes as
 // separate utterances, retaining repeated letters and character-mode speech.
-func set_review_spelling(request *speechRequest, text string, style review.FlatSpeech) {
+func setReviewSpelling(request *speechRequest, text string, style review.FlatSpeech) {
 	if style == review.FlatSpeak || strings.TrimSpace(text) == "" {
 		return
 	}

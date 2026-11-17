@@ -122,7 +122,7 @@ func (worker *Worker) readFlat(ctx context.Context, cursor *FlatCursor, tree *at
 			if !cursor.seek(origin, offset, true) {
 				if !cursor.seek(origin, 0, false) {
 					if !cursor.seekDescendant(origin) {
-						cursor.seek_ancestor(origin)
+						cursor.seekAncestor(origin)
 					}
 				}
 			}

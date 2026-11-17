@@ -16,7 +16,7 @@ func TestPreferencesTentacleSettingsDispatchAndMissingSettings(t *testing.T) {
 		t.Run(mode, func(t *testing.T) {
 			directory := t.TempDir()
 			path, marker := filepath.Join(directory, "tentacles.toml"), filepath.Join(directory, mode)
-			runtime, _ := managed_tentacle_fixture(t, path, false)
+			runtime, _ := managedTentacleFixture(t, path, false)
 			runtime.output = tentacleOutputFixture(t)
 			keys := &uiTestKeys{}
 			output := &ocrTestOutput{speech: make(chan speechRequest, 32)}
@@ -30,7 +30,7 @@ func TestPreferencesTentacleSettingsDispatchAndMissingSettings(t *testing.T) {
 			}
 			executable, _ := os.Executable()
 			entry := tentacle.Entry{ID: "probe", Enabled: true, Presentation: true, Interaction: true, Program: []string{executable, "-test.run=^TestTentacleInteractionPeer$", "--", "interaction-peer", marker}}
-			manage_tentacle(t, runtime, "add", entry.ID, &entry)
+			manageTentacle(t, runtime, "add", entry.ID, &entry)
 			waitTentacle(t, func() bool {
 				snapshot := runtime.Snapshot()
 				return len(snapshot.Entries) == 1 && snapshot.Entries[0].State == "active"
@@ -45,7 +45,7 @@ func TestPreferencesTentacleSettingsDispatchAndMissingSettings(t *testing.T) {
 				t.Fatal("snapshot shared shortcut storage")
 			}
 			worker := &preferencesWorker{tentacles: runtime}
-			response := worker.manage_tentacle(ctx, preferences.Request{Tentacle: &tentacle.ManagementRequest{Action: "settings", ID: entry.ID}})
+			response := worker.manageTentacle(ctx, preferences.Request{Tentacle: &tentacle.ManagementRequest{Action: "settings", ID: entry.ID}})
 			if mode == "no-settings" {
 				if response.Accepted || response.Message != "No settings for this tentacle." || keys.InternalUISession() != 0 {
 					t.Fatal(response)
@@ -64,7 +64,7 @@ func TestPreferencesTentacleSettingsDispatchAndMissingSettings(t *testing.T) {
 			case "settings-cancel":
 				ui.Handle(input.CommandEvent{Command: input.InternalUIKey, UISession: sessionID, Chord: input.CommandChord{Symbol: 0xff1b}})
 			case "settings-disable":
-				manage_tentacle(t, runtime, "disable", entry.ID, nil)
+				manageTentacle(t, runtime, "disable", entry.ID, nil)
 			}
 			waitTentacle(t, func() bool { return len(runtime.resultSlots) == 0 && keys.InternalUISession() == 0 })
 			if mode != "settings-disable" {

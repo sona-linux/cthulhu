@@ -16,7 +16,7 @@ import (
 
 func (worker *preferencesWorker) preview(ctx context.Context, request preferences.Request) preferences.Response {
 	if request.EchoPreview != "" {
-		return worker.preview_echo_voice(ctx, request)
+		return worker.previewEchoVoice(ctx, request)
 	}
 	next := worker.settings
 	if worker.editingActive {
@@ -53,7 +53,7 @@ func (worker *preferencesWorker) preview(ctx context.Context, request preference
 	return response
 }
 
-func (worker *preferencesWorker) preview_echo_voice(ctx context.Context, request preferences.Request) preferences.Response {
+func (worker *preferencesWorker) previewEchoVoice(ctx context.Context, request preferences.Request) preferences.Response {
 	response := worker.response("Speech settings previewed.", false)
 	response.Preview = true
 	var value *float64
@@ -117,7 +117,7 @@ func (worker *preferencesWorker) preview_echo_voice(ctx context.Context, request
 	return response
 }
 
-func echo_preview_speech(label, value string) speechRequest {
+func echoPreviewSpeech(label, value string) speechRequest {
 	parts := []readAllPart{}
 	if label != "" {
 		parts = append(parts, readAllPart{Text: label, VoiceType: "default"})
@@ -130,7 +130,7 @@ func echo_preview_speech(label, value string) speechRequest {
 
 func (worker *preferencesWorker) restorePreview(ctx context.Context) preferences.Response {
 	response := worker.response("Speech settings restored.", false)
-	if err := worker.updateSpeech(ctx, worker.effective_settings(worker.settings)); err != nil {
+	if err := worker.updateSpeech(ctx, worker.effectiveSettings(worker.settings)); err != nil {
 		response.Message = "Speech settings could not be restored: " + err.Error()
 		return response
 	}

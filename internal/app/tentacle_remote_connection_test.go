@@ -25,20 +25,20 @@ import (
 	"git.stormux.org/storm/cthulhu/internal/atspi"
 	"git.stormux.org/storm/cthulhu/internal/config"
 	"git.stormux.org/storm/cthulhu/internal/input"
-	"git.stormux.org/storm/cthulhu/internal/interaction"
 	"git.stormux.org/storm/cthulhu/internal/review"
 	"git.stormux.org/storm/cthulhu/internal/tentacle"
 	"git.stormux.org/storm/cthulhu/internal/tentaclewire"
+	commonui "git.stormux.org/storm/screenreader-common/internalui"
 )
 
 // This uses the source-built external executable and real host/SDK IPC. Only
 // OpenLocal submissions are synthetic; it cannot prove physical-source input.
-func remote_command_fixture(t *testing.T, setup ...func(*tentacleRuntime)) (*tentacleRuntime, *consentTestForms, input.Command) {
+func remoteCommandFixture(t *testing.T, setup ...func(*tentacleRuntime)) (*tentacleRuntime, *consentTestForms, input.Command) {
 	t.Helper()
-	return remote_command_fixture_grants(t, []string{"output-observe", "remote-present"}, setup...)
+	return remoteCommandFixtureGrants(t, []string{"output-observe", "remote-present"}, setup...)
 }
 
-func remote_command_fixture_grants(t *testing.T, grants []string, setup ...func(*tentacleRuntime)) (*tentacleRuntime, *consentTestForms, input.Command) {
+func remoteCommandFixtureGrants(t *testing.T, grants []string, setup ...func(*tentacleRuntime)) (*tentacleRuntime, *consentTestForms, input.Command) {
 	t.Helper()
 	program := os.Getenv("CTHULHU_REMOTE_BINARY")
 	if program == "" {
@@ -90,14 +90,18 @@ func remote_command_fixture_grants(t *testing.T, grants []string, setup ...func(
 	return runtime, forms, command
 }
 
-func next_remote_form(t *testing.T, forms *consentTestForms) consentFormRequest {
+func nextRemoteForm(t *testing.T, forms *consentTestForms) consentFormRequest {
 	t.Helper()
 	select {
 	case request := <-forms.requests:
 		if request.ctx.Err() != nil {
 			t.Fatal("form already cancelled")
 		}
-		if _, err := interaction.NewSession(request.form); err != nil {
+		if request.core != nil {
+			if _, err := newCoreSession(*request.core); err != nil {
+				t.Fatal("invalid core form", err)
+			}
+		} else if _, err := tentaclewire.NewSession(request.form); err != nil {
 			t.Fatal("invalid form", err)
 		}
 		return request
@@ -107,14 +111,14 @@ func next_remote_form(t *testing.T, forms *consentTestForms) consentFormRequest 
 	}
 }
 
-func select_remote_relay(t *testing.T, forms *consentTestForms, address, role string) consentFormRequest {
+func selectRemoteRelay(t *testing.T, forms *consentTestForms, address, role string) consentFormRequest {
 	t.Helper()
-	selection := next_remote_form(t, forms)
+	selection := nextRemoteForm(t, forms)
 	if selection.form.Title != "Remote" || selection.form.Elements[0].ID != "cancel" {
 		t.Fatal("missing compact connection form")
 	}
-	selectionSession, _ := interaction.NewSession(selection.form)
-	if effect := selectionSession.Handle(interaction.Event{Key: interaction.Enter}); effect.Activated != "cancel" {
+	selectionSession, _ := tentaclewire.NewSession(selection.form)
+	if effect := selectionSession.Handle(commonui.Key{Name: "enter"}); effect.Action != "cancel" {
 		t.Fatal("empty entries blocked Cancel")
 	}
 	for _, element := range selection.form.Elements {
@@ -123,25 +127,25 @@ func select_remote_relay(t *testing.T, forms *consentTestForms, address, role st
 		}
 		// The only Tentacle checkbox is remembering the host and key;
 		// access is chosen solely in the reader-owned approval form.
-		if element.Kind == interaction.CheckBox && element.ID != "remember" {
+		if element.Kind == tentaclewire.CheckBox && element.ID != "remember" {
 			t.Fatal("permissions duplicated")
 		}
 	}
-	selection.reply <- internalUIResult{Activated: "options", Values: map[string]interaction.Value{"host": {Text: address}, "role": {Selected: role}}}
-	options := next_remote_form(t, forms)
+	selection.reply <- tentacleReply("options", map[string]tentaclewire.Value{"host": {Text: address}, "role": {Selected: role}})
+	options := nextRemoteForm(t, forms)
 	if options.form.Title != "Remote options" {
 		t.Fatal("missing options")
 	}
 	return options
 }
 
-func approve_remote_form(t *testing.T, forms *consentTestForms, consent consentFormRequest, role string, extra ...string) consentFormRequest {
+func approveRemoteForm(t *testing.T, forms *consentTestForms, consent consentFormRequest, role string, extra ...string) consentFormRequest {
 	t.Helper()
-	if !strings.Contains(consent.form.Title, "Remote access for remote") {
+	if consent.core == nil || !strings.Contains(consent.core.Title, "Remote access for remote") {
 		t.Fatal("missing reader approval")
 	}
-	for _, element := range consent.form.Elements {
-		if element.Checked {
+	for _, control := range consentControls(t, consent) {
+		if control.Checked {
 			t.Fatal("permission preselected")
 		}
 	}
@@ -149,19 +153,15 @@ func approve_remote_form(t *testing.T, forms *consentTestForms, consent consentF
 	if role == "controlled" {
 		grant = "output-observe"
 	}
-	values := map[string]interaction.Value{grant: {Checked: true}}
-	for _, name := range extra {
-		values[name] = interaction.Value{Checked: true}
-	}
-	consent.reply <- internalUIResult{Activated: "approve", Values: values}
-	progress := next_remote_form(t, forms)
+	consent.reply <- consentReply(append([]string{grant}, extra...)...)
+	progress := nextRemoteForm(t, forms)
 	if progress.form.Title != "Connecting Remote" {
 		t.Fatal("approval did not start connection", progress.form.Title)
 	}
 	return progress
 }
 
-func remote_consent_listener(t *testing.T) net.Listener {
+func remoteConsentListener(t *testing.T) net.Listener {
 	t.Helper()
 	key, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
 	if err != nil {
@@ -193,28 +193,28 @@ func remote_consent_listener(t *testing.T) net.Listener {
 	return listener
 }
 
-func prepare_remote_consent(t *testing.T, forms *consentTestForms, address, role string) consentFormRequest {
+func prepareRemoteConsent(t *testing.T, forms *consentTestForms, address, role string) consentFormRequest {
 	t.Helper()
-	options := select_remote_relay(t, forms, address, role)
+	options := selectRemoteRelay(t, forms, address, role)
 	options.reply <- internalUIResult{Activated: "inspect-certificate"}
-	next_remote_form(t, forms)           // Cancellable progress.
-	review := next_remote_form(t, forms) // Poll replaces progress automatically.
+	nextRemoteForm(t, forms)           // Cancellable progress.
+	review := nextRemoteForm(t, forms) // Poll replaces progress automatically.
 	if review.form.Title != "Review Remote relay certificate" {
 		t.Fatal("inspection did not advance")
 	}
 	review.reply <- internalUIResult{Activated: "trust-once"}
-	options = next_remote_form(t, forms)
-	options.reply <- internalUIResult{Activated: "connect", Values: map[string]interaction.Value{"channel-key": {Text: "synthetic-fixture"}}}
-	next_remote_form(t, forms) // Verified preflight; no lease/key sent.
-	return next_remote_form(t, forms)
+	options = nextRemoteForm(t, forms)
+	options.reply <- tentacleReply("connect", map[string]tentaclewire.Value{"channel-key": {Text: "synthetic-fixture"}})
+	nextRemoteForm(t, forms) // Verified preflight; no lease/key sent.
+	return nextRemoteForm(t, forms)
 }
 
 func TestRemoteConnectionCommandConsentDenialAndPolicyCancellation(t *testing.T) {
 	for _, mode := range []string{"deny", "empty", "lock", "handoff"} {
 		t.Run(mode, func(t *testing.T) {
-			runtime, forms, command := remote_command_fixture(t)
-			listener := remote_consent_listener(t)
-			consent := prepare_remote_consent(t, forms, listener.Addr().String(), "controller")
+			runtime, forms, command := remoteCommandFixture(t)
+			listener := remoteConsentListener(t)
+			consent := prepareRemoteConsent(t, forms, listener.Addr().String(), "controller")
 			switch mode {
 			case "deny":
 				consent.reply <- internalUIResult{Cancelled: true}
@@ -233,7 +233,7 @@ func TestRemoteConnectionCommandConsentDenialAndPolicyCancellation(t *testing.T)
 			// The command must recover after a denied/cancelled review, without
 			// keeping an awaiting flag or reviving the previous approval.
 			runtime.Invoke(t.Context(), command)
-			form := next_remote_form(t, forms)
+			form := nextRemoteForm(t, forms)
 			if form.form.Title != "Remote" {
 				t.Fatal("stale setup survived cancellation")
 			}
@@ -262,10 +262,10 @@ func TestRemoteConnectionCommandCancelsInspectionOnHandoff(t *testing.T) {
 		io.Copy(io.Discard, connection)
 		close(closed)
 	}()
-	runtime, forms, _ := remote_command_fixture(t)
-	credentials := select_remote_relay(t, forms, listener.Addr().String(), "controller")
+	runtime, forms, _ := remoteCommandFixture(t)
+	credentials := selectRemoteRelay(t, forms, listener.Addr().String(), "controller")
 	credentials.reply <- internalUIResult{Activated: "inspect-certificate"}
-	inspection := next_remote_form(t, forms)
+	inspection := nextRemoteForm(t, forms)
 	select {
 	case <-accepted:
 	case <-time.After(5 * time.Second):
@@ -415,7 +415,7 @@ func TestRemoteConnectionCommandPrivateRelay(t *testing.T) {
 			var rendered isolatedVoiceUtterance
 			var configure []func(*tentacleRuntime)
 			if test.playback {
-				speaker, fixture := isolated_voice_fixture(t)
+				speaker, fixture := isolatedVoiceFixture(t)
 				server = fixture
 				configure = append(configure, func(runtime *tentacleRuntime) {
 					worker := runtime.output.speech
@@ -436,14 +436,14 @@ func TestRemoteConnectionCommandPrivateRelay(t *testing.T) {
 			var keyLog string
 			if keyboard {
 				grants = append(grants, "keyboard-inject")
-				helper, log := keyboard_owner_helper(t)
+				helper, log := keyboardOwnerHelper(t)
 				keyLog = log
 				if ending == "missing-helper" {
 					helper = filepath.Join(t.TempDir(), "absent")
 				}
 				configure = append(configure, func(runtime *tentacleRuntime) { runtime.remoteInputHelper = helper })
 			}
-			runtime, forms, shortcut := remote_command_fixture_grants(t, grants, configure...)
+			runtime, forms, shortcut := remoteCommandFixtureGrants(t, grants, configure...)
 			if role == "controlled" {
 				worker := runtime.output.speech
 				worker.speaker = &observationSpeaker{fakeSpeaker{spoken: make(chan string, 64)}}
@@ -476,28 +476,28 @@ func TestRemoteConnectionCommandPrivateRelay(t *testing.T) {
 					t.Fatal("Remote fixture session unavailable")
 				}
 			}
-			credentials := select_remote_relay(t, forms, listener.Addr().String(), role)
+			credentials := selectRemoteRelay(t, forms, listener.Addr().String(), role)
 			credentials.reply <- internalUIResult{Activated: "inspect-certificate"}
-			inspection := next_remote_form(t, forms)
+			inspection := nextRemoteForm(t, forms)
 			select {
 			case <-probed:
 			case <-time.After(5 * time.Second):
 				t.Fatal("certificate probe did not finish")
 			}
-			inspection = next_remote_form(t, forms)
+			inspection = nextRemoteForm(t, forms)
 			if inspection.form.Title != "Review Remote relay certificate" {
 				t.Fatal("certificate result was not automatic")
 			}
 			inspection.reply <- internalUIResult{Activated: "trust-once"}
-			credentials = next_remote_form(t, forms)
-			credentials.reply <- internalUIResult{Activated: "connect", Values: map[string]interaction.Value{"channel-key": {Text: "synthetic-fixture"}}}
-			next_remote_form(t, forms) // Verified certificate progress.
-			consent := next_remote_form(t, forms)
+			credentials = nextRemoteForm(t, forms)
+			credentials.reply <- tentacleReply("connect", map[string]tentaclewire.Value{"channel-key": {Text: "synthetic-fixture"}})
+			nextRemoteForm(t, forms) // Verified certificate progress.
+			consent := nextRemoteForm(t, forms)
 			var extra []string
 			if keyboard {
 				extra = append(extra, "keyboard-inject")
 			}
-			status := approve_remote_form(t, forms, consent, role, extra...)
+			status := approveRemoteForm(t, forms, consent, role, extra...)
 			select {
 			case <-joined:
 			case <-time.After(5 * time.Second):
@@ -515,7 +515,7 @@ func TestRemoteConnectionCommandPrivateRelay(t *testing.T) {
 			}
 			for _, closeMode := range []string{"close", "escape"} {
 				runtime.Invoke(t.Context(), shortcut)
-				reopened := next_remote_form(t, forms)
+				reopened := nextRemoteForm(t, forms)
 				if reopened.form.Title != "Remote status" {
 					t.Fatal("status reopening requested new consent")
 				}
@@ -546,7 +546,7 @@ func TestRemoteConnectionCommandPrivateRelay(t *testing.T) {
 			}
 			close(speechReady)
 			if ending == "missing-helper" {
-				remote_stream_wait(t, closed)
+				remoteStreamWait(t, closed)
 				if _, err := os.Stat(keyLog); !os.IsNotExist(err) {
 					t.Fatal("missing helper unexpectedly delivered input", err)
 				}
@@ -560,18 +560,18 @@ func TestRemoteConnectionCommandPrivateRelay(t *testing.T) {
 				})
 			}
 			if ending == "backend-failure" {
-				remote_stream_wait(t, closed)
+				remoteStreamWait(t, closed)
 				// Backend failure retires the lease, while the process and
 				// mailbox owner remain usable for an explicit new connection.
 				runtime.Invoke(t.Context(), shortcut)
-				selection := next_remote_form(t, forms)
+				selection := nextRemoteForm(t, forms)
 				if selection.form.Title == "Remote status" {
 					// An ended attempt remains inspectable until explicitly
 					// closed, as with ordinary transport failure.
 					selection.reply <- internalUIResult{Activated: "cancel"}
 					waitTentacle(t, func() bool { return len(runtime.resultSlots) == 0 })
 					runtime.Invoke(t.Context(), shortcut)
-					selection = next_remote_form(t, forms)
+					selection = nextRemoteForm(t, forms)
 				}
 				if selection.form.Title != "Remote" {
 					t.Fatal("backend failure retained a connected workflow")
@@ -594,11 +594,11 @@ func TestRemoteConnectionCommandPrivateRelay(t *testing.T) {
 			}
 			var delivery tentacle.RemoteSpeechDelivery
 			if test.playback {
-				utterance := server.next_utterance(t)
+				utterance := server.nextUtterance(t)
 				for utterance.priority == "MESSAGE" {
 					// Returning to desktop produces local status on its ordinary
 					// client. The production Remote voice must stay separate.
-					utterance = server.next_utterance(t)
+					utterance = server.nextUtterance(t)
 				}
 				rendered = utterance
 				if utterance.text != remoteText || utterance.language != "fr" || utterance.spelling != "on" ||
@@ -649,7 +649,7 @@ func TestRemoteConnectionCommandPrivateRelay(t *testing.T) {
 				// peer. Poll status before testing actual output rather than
 				// depending on a scheduling delay or replaying pre-peer output.
 				runtime.Invoke(t.Context(), shortcut)
-				status = next_remote_form(t, forms)
+				status = nextRemoteForm(t, forms)
 				deadline := time.Now().Add(5 * time.Second)
 				for {
 					encoded, _ := json.Marshal(status.form)
@@ -660,7 +660,7 @@ func TestRemoteConnectionCommandPrivateRelay(t *testing.T) {
 						t.Fatal("peer did not become ready")
 					}
 					status.reply <- internalUIResult{Activated: "refresh"}
-					status = next_remote_form(t, forms)
+					status = nextRemoteForm(t, forms)
 				}
 				status.reply <- internalUIResult{Activated: "desktop"}
 				waitTentacle(t, func() bool { return len(runtime.resultSlots) == 0 })
@@ -675,7 +675,7 @@ func TestRemoteConnectionCommandPrivateRelay(t *testing.T) {
 						t.Fatal(err)
 					}
 				}
-				request := document_observation_request(t, "read-all", review.Result{
+				request := documentObservationRequest(t, "read-all", review.Result{
 					ReadAllContext: t.Context(), ReadAllLines: []atspi.DocumentLine{{Contents: []atspi.DocumentContent{{
 						Snapshot: atspi.Snapshot{Role: "text"}, Text: "First colour. Second colour.",
 					}}}},
@@ -683,7 +683,7 @@ func TestRemoteConnectionCommandPrivateRelay(t *testing.T) {
 				if err := worker.EnqueueAndWait(t.Context(), request); err != nil {
 					t.Fatal(err)
 				}
-				request = current_line_observation_request(t, review.Result{CurrentLineBrowse: true,
+				request = currentLineObservationRequest(t, review.Result{CurrentLineBrowse: true,
 					DocumentCaretText: "Current colour.", DocumentPosition: review.DocumentPosition{Snapshot: atspi.Snapshot{Role: "static"}},
 					DocumentCaretContext: []atspi.Snapshot{{Role: "static"}, {Role: "paragraph"}, {Role: "document web"}}})
 				if err := worker.EnqueueAndWait(t.Context(), request); err != nil {
@@ -695,7 +695,7 @@ func TestRemoteConnectionCommandPrivateRelay(t *testing.T) {
 				privateLine := atspi.DocumentLine{Contents: []atspi.DocumentContent{{Snapshot: caret, Text: "private joined text"}},
 					SourceContexts: [][]atspi.Snapshot{{caret}, {{Role: "static"}, {Role: "password text"}}}}
 				for _, kind := range []string{"caret", "read-all", "current-line"} {
-					request := document_observation_request(t, kind, review.Result{
+					request := documentObservationRequest(t, kind, review.Result{
 						Moved: true, DocumentCaretCommand: review.CaretNextLine,
 						DocumentPosition: review.DocumentPosition{Snapshot: caret}, DocumentCaretText: "private joined text",
 						DocumentCaretContext: []atspi.Snapshot{caret, {Role: "document web"}},
@@ -706,30 +706,30 @@ func TestRemoteConnectionCommandPrivateRelay(t *testing.T) {
 					}
 				}
 				for _, private := range []bool{false, true} {
-					result := native_current_line_result()
+					result := nativeCurrentLineResult()
 					if private {
 						result.DocumentCaretText = "private native text"
 						result.DocumentCaretContext[1].Role = "password text"
 					}
-					if err := worker.EnqueueAndWait(t.Context(), current_line_observation_request(t, result)); err != nil {
+					if err := worker.EnqueueAndWait(t.Context(), currentLineObservationRequest(t, result)); err != nil {
 						t.Fatal(err)
 					}
 				}
 				for _, kind := range []string{"object", "line"} {
 					for _, privacy := range []string{"ordinary", "snapshot-ancestor", "stale"} {
-						request := review_observation_request(t, kind, review_observation_result(t, kind, privacy))
+						request := reviewObservationRequest(t, kind, reviewObservationResult(t, kind, privacy))
 						if err := worker.EnqueueAndWait(t.Context(), request); err != nil {
 							t.Fatal(err)
 						}
 					}
 				}
 				for _, privacy := range []string{"ordinary", "snapshot-ancestor", "missing", "stale"} {
-					if err := worker.EnqueueAndWait(t.Context(), where_am_i_observation_request(t, privacy)); err != nil {
+					if err := worker.EnqueueAndWait(t.Context(), whereAmIObservationRequest(t, privacy)); err != nil {
 						t.Fatal(err)
 					}
 				}
 				for _, privacy := range []string{"ordinary", "ancestor", "changed-text", "failure"} {
-					if err := worker.EnqueueAndWait(t.Context(), native_where_am_i_request(t, privacy)); err != nil {
+					if err := worker.EnqueueAndWait(t.Context(), nativeWhereAmIRequest(t, privacy)); err != nil {
 						t.Fatal(err)
 					}
 				}
@@ -790,7 +790,7 @@ func TestRemoteConnectionCommandPrivateRelay(t *testing.T) {
 			switch ending {
 			case "disconnect":
 				runtime.Invoke(t.Context(), shortcut)
-				status = next_remote_form(t, forms)
+				status = nextRemoteForm(t, forms)
 				if status.form.Title != "Remote status" {
 					t.Fatal("reopening lost the approved connection")
 				}
@@ -811,7 +811,7 @@ func TestRemoteConnectionCommandPrivateRelay(t *testing.T) {
 			}
 			waitTentacle(t, func() bool { return len(runtime.resultSlots) == 0 })
 			if test.playback {
-				remote_stream_wait(t, voice.closed)
+				remoteStreamWait(t, voice.closed)
 				server.mutex.Lock()
 				pending := server.connections[rendered.id].pending
 				server.mutex.Unlock()

@@ -70,7 +70,7 @@ func (gate *focusGate) SetSuspended(suspended bool) bool {
 		return false
 	}
 	gate.retireTentacleOutput()
-	gate.sync_remote_policy()
+	gate.syncRemotePolicy()
 	if gate.commands != nil {
 		gate.commands.SetCommandGrabs(!suspended && !gate.secure.Load())
 	}
@@ -79,7 +79,7 @@ func (gate *focusGate) SetSuspended(suspended bool) bool {
 
 // Called during startup or with gate.mutex held. Cancellation never calls back
 // into the gate or runtime locks. Lock/unlock and handoff cannot restore consent.
-func (gate *focusGate) sync_remote_policy() {
+func (gate *focusGate) syncRemotePolicy() {
 	if gate.remotePolicy != nil {
 		gate.remotePolicy.SetAvailable(!gate.secure.Load() && !gate.suspended.Load())
 	}
@@ -99,7 +99,7 @@ func (gate *focusGate) retireTentacleOutput() {
 	}
 }
 
-func (gate *focusGate) dismiss_confirmation() {
+func (gate *focusGate) dismissConfirmation() {
 	if gate != nil && gate.braille != nil {
 		gate.braille.DismissConfirmation()
 	}
@@ -145,7 +145,7 @@ func (speaker gatedSpeech) InterruptForUser() {
 	if speaker.gate.Locked() || speaker.gate.Suspended() {
 		return
 	}
-	speaker.gate.dismiss_confirmation()
+	speaker.gate.dismissConfirmation()
 	if interrupt, ok := speaker.speech.(interface{ InterruptForUser() }); ok {
 		interrupt.InterruptForUser()
 	} else {
@@ -166,7 +166,7 @@ func (speaker gatedSpeech) InterruptForInput(event input.Event) bool {
 	if speech, ok := speaker.speech.(interface{ InterruptForInput(input.Event) bool }); ok {
 		interrupted := speech.InterruptForInput(event)
 		if interrupted {
-			speaker.gate.dismiss_confirmation()
+			speaker.gate.dismissConfirmation()
 		}
 		return interrupted
 	}

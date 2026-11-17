@@ -87,7 +87,7 @@ Debug logs record capture-ending reasons and remote speech text handed to the
 software speech backend, with spelling/language state and priority. Remote speech
 text is omitted at ordinary log levels, as for other private reader output.
 
-`start_remote_capture` attaches this owner for sessions installed with
+`startRemoteCapture` attaches this owner for sessions installed with
 `keyboard-capture`, from both local launch and managed startup. It enters
 capture only for a current controller lease while the reader is unlocked, not
 handed off and showing no reader UI. Revocation of the lease ends capture.

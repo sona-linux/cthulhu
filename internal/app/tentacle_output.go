@@ -75,7 +75,7 @@ func (owner *tentacleOutput) Stop() {
 	defer owner.mutex.Unlock()
 	owner.retireLocked()
 	if owner.speech != nil {
-		owner.speech.stop_uninterruptible()
+		owner.speech.stopUninterruptible()
 	}
 }
 
@@ -128,7 +128,7 @@ func (owner *tentacleOutput) Present(ticket tentacleOutputTicket, value tentacle
 	if value.Braille != "" && owner.braille != nil && owner.live != nil {
 		settings := owner.live.Load()
 		if settings.EnableBraille {
-			if owner.braille.flash_message_guarded(value.Braille, settings.Braille, false, ticket.ctx, ticket.brailleSequence) {
+			if owner.braille.flashMessageGuarded(value.Braille, settings.Braille, false, ticket.ctx, ticket.brailleSequence) {
 				owner.braille.mu.Lock()
 				if owner.braille.flashContext == ticket.ctx {
 					owner.braille.logger.Debug("queued tentacle braille message", "command", command,

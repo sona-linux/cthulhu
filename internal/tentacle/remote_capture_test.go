@@ -29,9 +29,9 @@ func nextSDKEvent(t *testing.T, session *Session) tentaclewire.SessionEvent {
 func TestRemoteCaptureSDKFocusAndInputEvents(t *testing.T) {
 	for _, language := range []string{"go", "python"} {
 		t.Run(language, func(t *testing.T) {
-			manager := test_manager(t, DefaultLimits(), nil)
+			manager := testManager(t, DefaultLimits(), nil)
 			session := startSessionSDK(t, manager, language, "capture", "keyboard-capture")
-			lease := speech_fixture_lease(t, session, "controller", []string{"remote-present", "keyboard-capture"})
+			lease := speechFixtureLease(t, session, "controller", []string{"remote-present", "keyboard-capture"})
 			if _, code := remoteCall(t, session, "remote.focus", focusRequest(lease, 1, true)); code != -32601 {
 				t.Fatal("focus admitted without capture owner", code)
 			}
@@ -100,21 +100,21 @@ func TestRemoteCaptureSDKFocusAndInputEvents(t *testing.T) {
 func TestRemoteCaptureSDKPermissionAndParameters(t *testing.T) {
 	for _, language := range []string{"go", "python"} {
 		t.Run(language, func(t *testing.T) {
-			manager := test_manager(t, DefaultLimits(), nil)
+			manager := testManager(t, DefaultLimits(), nil)
 			session := startSessionSDK(t, manager, language, "capture", "keyboard-capture", "keyboard-inject")
 			deliveries := session.EnableRemoteCapture()
-			lease := speech_fixture_lease(t, session, "controller", []string{"remote-present"})
+			lease := speechFixtureLease(t, session, "controller", []string{"remote-present"})
 			if _, code := remoteCall(t, session, "remote.focus", focusRequest(lease, 1, true)); code != -32001 {
 				t.Fatal("speech-only controller requested capture", code)
 			}
 			if !errors.Is(session.PublishRemoteInput(lease, tentaclewire.RemoteCapturedKey{Code: 38, Name: "a", Pressed: true}), ErrPermission) {
 				t.Fatal("input published without keyboard-capture")
 			}
-			lease = speech_fixture_lease(t, session, "controlled", []string{"keyboard-inject"})
+			lease = speechFixtureLease(t, session, "controlled", []string{"keyboard-inject"})
 			if _, code := remoteCall(t, session, "remote.focus", focusRequest(lease, 1, true)); code != -32001 {
 				t.Fatal("controlled role requested capture", code)
 			}
-			lease = speech_fixture_lease(t, session, "controller", []string{"keyboard-capture"})
+			lease = speechFixtureLease(t, session, "controller", []string{"keyboard-capture"})
 			data, _ := json.Marshal(focusRequest(lease, 1, true))
 			for _, raw := range []string{
 				strings.Replace(string(data), `"remote":true`, `"remote":null`, 1),

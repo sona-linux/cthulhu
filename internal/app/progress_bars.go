@@ -64,7 +64,7 @@ func (history *ProgressBarHistory) report(id atspi.ObjectID, percentage float64,
 
 // Handle progress before ordinary focused-object filtering. This path never
 // changes window ownership, native focus, review or browser mode.
-func (handler *accessibilityEventHandler) handle_progress_bar(event atspi.Event) bool {
+func (handler *accessibilityEventHandler) handleProgressBar(event atspi.Event) bool {
 	percentage, shaderProgress := webscripts.ShaderProgress(event.Source.ApplicationProcess, event.Type, event.Source.Role, event.Source.Name)
 	if !shaderProgress && (!isValueChangeEvent(event.Type) || event.Source.Role != "progress bar") {
 		return false

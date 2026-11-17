@@ -16,7 +16,7 @@ import (
 	"git.stormux.org/storm/cthulhu/internal/tentacle"
 )
 
-func managed_tentacle_fixture(t *testing.T, path string, contained bool) (*tentacleRuntime, *tentacleBindingRecorder) {
+func managedTentacleFixture(t *testing.T, path string, contained bool) (*tentacleRuntime, *tentacleBindingRecorder) {
 	t.Helper()
 	bindings := &tentacleBindingRecorder{}
 	runtime := newTentacleRuntime(slog.New(slog.DiscardHandler), bindings, "", "auto")
@@ -42,7 +42,7 @@ func managed_tentacle_fixture(t *testing.T, path string, contained bool) (*tenta
 	return runtime, bindings
 }
 
-func manage_tentacle(t *testing.T, runtime *tentacleRuntime, action, id string, entry *tentacle.Entry) {
+func manageTentacle(t *testing.T, runtime *tentacleRuntime, action, id string, entry *tentacle.Entry) {
 	t.Helper()
 	ctx, cancel := context.WithTimeout(context.Background(), 8*time.Second)
 	defer cancel()
@@ -51,7 +51,7 @@ func manage_tentacle(t *testing.T, runtime *tentacleRuntime, action, id string, 
 	}
 }
 
-func probe_entry(t *testing.T, id, mode string) tentacle.Entry {
+func probeEntry(t *testing.T, id, mode string) tentacle.Entry {
 	t.Helper()
 	executable, err := os.Executable()
 	if err != nil {
@@ -60,7 +60,7 @@ func probe_entry(t *testing.T, id, mode string) tentacle.Entry {
 	return tentacle.Entry{ID: id, Program: []string{executable, "-test.run=^TestTentacleReaderPeer$", "--", "reader-peer", filepath.Join(t.TempDir(), mode)}}
 }
 
-func wait_managed_state(t *testing.T, runtime *tentacleRuntime, id, state string) {
+func waitManagedState(t *testing.T, runtime *tentacleRuntime, id, state string) {
 	t.Helper()
 	waitTentacle(t, func() bool {
 		for _, status := range runtime.Snapshot().Entries {
@@ -74,28 +74,28 @@ func wait_managed_state(t *testing.T, runtime *tentacleRuntime, id, state string
 
 func TestManagedTentaclePersistenceLifecycleAndRecovery(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "tentacles.toml")
-	runtime, bindings := managed_tentacle_fixture(t, path, false)
+	runtime, bindings := managedTentacleFixture(t, path, false)
 	if err := runtime.Start(context.Background()); err != nil {
 		t.Fatal(err)
 	}
-	first := probe_entry(t, "first", "called")
-	second := probe_entry(t, "second", "called")
-	manage_tentacle(t, runtime, "add", first.ID, &first)
-	manage_tentacle(t, runtime, "add", second.ID, &second)
+	first := probeEntry(t, "first", "called")
+	second := probeEntry(t, "second", "called")
+	manageTentacle(t, runtime, "add", first.ID, &first)
+	manageTentacle(t, runtime, "add", second.ID, &second)
 	if len(bindings.TentacleBindings()) != 0 {
 		t.Fatal("adding disabled entries launched them")
 	}
-	manage_tentacle(t, runtime, "enable", first.ID, nil)
-	wait_managed_state(t, runtime, first.ID, "active")
+	manageTentacle(t, runtime, "enable", first.ID, nil)
+	waitManagedState(t, runtime, first.ID, "active")
 	firstCommand := bindings.TentacleBindings()[0].Command
-	manage_tentacle(t, runtime, "enable", first.ID, nil)
+	manageTentacle(t, runtime, "enable", first.ID, nil)
 	if bindings.TentacleBindings()[0].Command != firstCommand {
 		t.Fatal("enable of active entry restarted it")
 	}
-	manage_tentacle(t, runtime, "enable", second.ID, nil)
-	wait_managed_state(t, runtime, second.ID, "active")
-	manage_tentacle(t, runtime, "disable", first.ID, nil)
-	wait_managed_state(t, runtime, first.ID, "disabled")
+	manageTentacle(t, runtime, "enable", second.ID, nil)
+	waitManagedState(t, runtime, second.ID, "active")
+	manageTentacle(t, runtime, "disable", first.ID, nil)
+	waitManagedState(t, runtime, first.ID, "disabled")
 	waitTentacle(t, func() bool {
 		bound := bindings.TentacleBindings()
 		return len(bound) > 0 && bound[0].Command != firstCommand
@@ -105,8 +105,8 @@ func TestManagedTentaclePersistenceLifecycleAndRecovery(t *testing.T) {
 		t.Fatal("stale command invoked disabled child")
 	}
 	secondCommand := bindings.TentacleBindings()[0].Command
-	manage_tentacle(t, runtime, "retry", second.ID, nil)
-	wait_managed_state(t, runtime, second.ID, "active")
+	manageTentacle(t, runtime, "retry", second.ID, nil)
+	waitManagedState(t, runtime, second.ID, "active")
 	if bindings.TentacleBindings()[0].Command == secondCommand {
 		t.Fatal("retry reused old session identity")
 	}
@@ -123,14 +123,14 @@ func TestManagedTentaclePersistenceLifecycleAndRecovery(t *testing.T) {
 	if err := runtime.Stop(ctx); err != nil {
 		t.Fatal(err)
 	}
-	restarted, _ := managed_tentacle_fixture(t, path, false)
+	restarted, _ := managedTentacleFixture(t, path, false)
 	if err := restarted.Start(context.Background()); err != nil {
 		t.Fatal(err)
 	}
-	wait_managed_state(t, restarted, second.ID, "active")
-	wait_managed_state(t, restarted, first.ID, "disabled")
-	manage_tentacle(t, restarted, "remove", first.ID, nil)
-	manage_tentacle(t, restarted, "remove", second.ID, nil)
+	waitManagedState(t, restarted, second.ID, "active")
+	waitManagedState(t, restarted, first.ID, "disabled")
+	manageTentacle(t, restarted, "remove", first.ID, nil)
+	manageTentacle(t, restarted, "remove", second.ID, nil)
 	loaded, err = (&tentacle.Registry{Path: path}).Load()
 	if err != nil || len(loaded) != 0 {
 		t.Fatalf("remove all: %v %v", loaded, err)
@@ -142,25 +142,25 @@ func TestManagedTentaclePersistenceLifecycleAndRecovery(t *testing.T) {
 
 func TestManagedTentacleFailureRetryAndSaveFailure(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "tentacles.toml")
-	runtime, bindings := managed_tentacle_fixture(t, path, false)
+	runtime, bindings := managedTentacleFixture(t, path, false)
 	if err := runtime.Start(context.Background()); err != nil {
 		t.Fatal(err)
 	}
-	entry := probe_entry(t, "probe", "crash")
+	entry := probeEntry(t, "probe", "crash")
 	entry.Enabled = true
-	manage_tentacle(t, runtime, "add", entry.ID, &entry)
-	wait_managed_state(t, runtime, entry.ID, "active")
+	manageTentacle(t, runtime, "add", entry.ID, &entry)
+	waitManagedState(t, runtime, entry.ID, "active")
 	runtime.Invoke(context.Background(), bindings.TentacleBindings()[0].Command)
-	wait_managed_state(t, runtime, entry.ID, "failed")
+	waitManagedState(t, runtime, entry.ID, "failed")
 	if !runtime.Snapshot().Entries[0].Entry.Enabled {
 		t.Fatal("failure changed desired enablement")
 	}
-	manage_tentacle(t, runtime, "retry", entry.ID, nil)
-	wait_managed_state(t, runtime, entry.ID, "active")
+	manageTentacle(t, runtime, "retry", entry.ID, nil)
+	waitManagedState(t, runtime, entry.ID, "active")
 	entry.Program[len(entry.Program)-1] = filepath.Join(t.TempDir(), "called")
 	entry.Presentation = true
-	manage_tentacle(t, runtime, "update", entry.ID, &entry)
-	wait_managed_state(t, runtime, entry.ID, "active")
+	manageTentacle(t, runtime, "update", entry.ID, &entry)
+	waitManagedState(t, runtime, entry.ID, "active")
 	if !runtime.Snapshot().Entries[0].Entry.Presentation {
 		t.Fatal("grant lost")
 	}
@@ -183,7 +183,7 @@ func TestManagedTentacleEmptyAndBrokenRegistryDoNotLaunch(t *testing.T) {
 				t.Fatal(err)
 			}
 		}
-		runtime, _ := managed_tentacle_fixture(t, path, false)
+		runtime, _ := managedTentacleFixture(t, path, false)
 		runtime.newManager = func() (*tentacle.Manager, error) {
 			t.Error("empty/broken registry initialized host")
 			return nil, tentacle.ErrUnavailable
@@ -191,7 +191,7 @@ func TestManagedTentacleEmptyAndBrokenRegistryDoNotLaunch(t *testing.T) {
 		if err := runtime.Start(context.Background()); err != nil {
 			t.Fatal(err)
 		}
-		entry := probe_entry(t, "probe", "called")
+		entry := probeEntry(t, "probe", "called")
 		err := runtime.Manage(context.Background(), tentacle.ManagementRequest{Action: "add", ID: entry.ID, Entry: &entry})
 		if (err != nil) != broken {
 			t.Fatalf("broken=%v: %v", broken, err)
@@ -203,25 +203,25 @@ func TestManagedTentacleEmptyAndBrokenRegistryDoNotLaunch(t *testing.T) {
 }
 
 func TestPreferencesTentacleOperationsAreGlobalAndSeparate(t *testing.T) {
-	runtime, _ := managed_tentacle_fixture(t, filepath.Join(t.TempDir(), "tentacles.toml"), false)
+	runtime, _ := managedTentacleFixture(t, filepath.Join(t.TempDir(), "tentacles.toml"), false)
 	if err := runtime.Start(context.Background()); err != nil {
 		t.Fatal(err)
 	}
 	worker := newPreferencesWorker(slog.New(slog.DiscardHandler), config.DefaultSettings(), nil)
 	worker.tentacles = runtime
-	entry := probe_entry(t, "probe", "called")
+	entry := probeEntry(t, "probe", "called")
 	request := preferences.Request{Tentacle: &tentacle.ManagementRequest{Action: "add", ID: entry.ID, Entry: &entry}}
 	worker.editApp = "Example"
-	if response := worker.manage_tentacle(context.Background(), request); response.Accepted {
+	if response := worker.manageTentacle(context.Background(), request); response.Accepted {
 		t.Fatal("application preferences added a program")
 	}
 	worker.editApp = ""
 	request.Save = true
-	if response := worker.manage_tentacle(context.Background(), request); response.Accepted {
+	if response := worker.manageTentacle(context.Background(), request); response.Accepted {
 		t.Fatal("mixed settings request accepted")
 	}
 	request.Save = false
-	if response := worker.manage_tentacle(context.Background(), request); !response.Accepted || response.Tentacles == nil || len(response.Tentacles.Entries) != 1 {
+	if response := worker.manageTentacle(context.Background(), request); !response.Accepted || response.Tentacles == nil || len(response.Tentacles.Entries) != 1 {
 		t.Fatalf("add: %+v", response)
 	}
 }
@@ -237,7 +237,7 @@ func TestManagedTentacleGuardianPeer(t *testing.T) {
 }
 
 func TestManagedSupervisedTentacle(t *testing.T) {
-	runtime, bindings := managed_tentacle_fixture(t, filepath.Join(t.TempDir(), "tentacles.toml"), true)
+	runtime, bindings := managedTentacleFixture(t, filepath.Join(t.TempDir(), "tentacles.toml"), true)
 	readerGroup, err := os.ReadFile("/proc/self/cgroup")
 	if err != nil {
 		t.Fatal(err)
@@ -252,10 +252,10 @@ func TestManagedSupervisedTentacle(t *testing.T) {
 	if err := runtime.Start(context.Background()); err != nil {
 		t.Fatal(err)
 	}
-	entry := probe_entry(t, "probe", "called")
+	entry := probeEntry(t, "probe", "called")
 	entry.Enabled = true
-	manage_tentacle(t, runtime, "add", entry.ID, &entry)
-	wait_managed_state(t, runtime, entry.ID, "active")
+	manageTentacle(t, runtime, "add", entry.ID, &entry)
+	waitManagedState(t, runtime, entry.ID, "active")
 	runtime.Invoke(context.Background(), bindings.TentacleBindings()[0].Command)
 	marker := entry.Program[len(entry.Program)-1]
 	waitTentacle(t, func() bool { _, err := os.Stat(marker); return err == nil })
@@ -278,10 +278,10 @@ func TestManagedSupervisedTentacle(t *testing.T) {
 	if err != nil || string(readerGroup) != string(afterGroup) {
 		t.Fatal("management moved the reader")
 	}
-	manage_tentacle(t, runtime, "disable", entry.ID, nil)
+	manageTentacle(t, runtime, "disable", entry.ID, nil)
 	waitTentacle(t, func() bool { return len(bindings.TentacleBindings()) == 0 })
-	manage_tentacle(t, runtime, "enable", entry.ID, nil)
-	wait_managed_state(t, runtime, entry.ID, "active")
+	manageTentacle(t, runtime, "enable", entry.ID, nil)
+	waitManagedState(t, runtime, entry.ID, "active")
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 	if err := runtime.Stop(ctx); err != nil {
@@ -296,21 +296,21 @@ func TestManagedTentacleCancelledStartupAndConcurrentDisable(t *testing.T) {
 	for _, operation := range []string{"cancel", "disable", "remove"} {
 		t.Run(operation, func(t *testing.T) {
 			registryPath := filepath.Join(t.TempDir(), "tentacles.toml")
-			owner, bindings := managed_tentacle_fixture(t, registryPath, false)
+			owner, bindings := managedTentacleFixture(t, registryPath, false)
 			if err := owner.Start(context.Background()); err != nil {
 				t.Fatal(err)
 			}
-			entry := probe_entry(t, "probe", "stall")
-			manage_tentacle(t, owner, "add", entry.ID, &entry)
+			entry := probeEntry(t, "probe", "stall")
+			manageTentacle(t, owner, "add", entry.ID, &entry)
 			ctx, cancel := context.WithCancel(context.Background())
 			defer cancel()
 			result := make(chan error, 1)
 			go func() { result <- owner.Manage(ctx, tentacle.ManagementRequest{Action: "enable", ID: entry.ID}) }()
-			wait_managed_state(t, owner, entry.ID, "starting")
+			waitManagedState(t, owner, entry.ID, "starting")
 			if operation == "cancel" {
 				cancel()
 			} else {
-				manage_tentacle(t, owner, operation, entry.ID, nil)
+				manageTentacle(t, owner, operation, entry.ID, nil)
 			}
 			select {
 			case err := <-result:
@@ -340,17 +340,17 @@ func TestManagedTentacleCancelledStartupAndConcurrentDisable(t *testing.T) {
 }
 
 func TestManagedTentacleEnableRestartsFailedSession(t *testing.T) {
-	owner, bindings := managed_tentacle_fixture(t, filepath.Join(t.TempDir(), "tentacles.toml"), false)
+	owner, bindings := managedTentacleFixture(t, filepath.Join(t.TempDir(), "tentacles.toml"), false)
 	if err := owner.Start(context.Background()); err != nil {
 		t.Fatal(err)
 	}
-	entry := probe_entry(t, "probe", "crash")
+	entry := probeEntry(t, "probe", "crash")
 	entry.Enabled = true
-	manage_tentacle(t, owner, "add", entry.ID, &entry)
+	manageTentacle(t, owner, "add", entry.ID, &entry)
 	command := bindings.TentacleBindings()[0].Command
 	owner.Invoke(context.Background(), command)
-	wait_managed_state(t, owner, entry.ID, "failed")
-	manage_tentacle(t, owner, "enable", entry.ID, nil)
+	waitManagedState(t, owner, entry.ID, "failed")
+	manageTentacle(t, owner, "enable", entry.ID, nil)
 	status := owner.Snapshot().Entries[0]
 	if status.State != "active" || !status.Entry.Enabled || status.Message != "" {
 		t.Fatalf("enable reported success without restarting: %+v", status)
@@ -376,19 +376,19 @@ func (bindings *cancellingTentacleBindings) SetTentacleBindings(ctx context.Cont
 
 func TestManagedTentacleCancellationDuringBindingsRollsBack(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "tentacles.toml")
-	owner, bindings := managed_tentacle_fixture(t, path, false)
+	owner, bindings := managedTentacleFixture(t, path, false)
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	owner.input = &cancellingTentacleBindings{tentacleBindingRecorder: bindings, cancel: cancel}
 	if err := owner.Start(context.Background()); err != nil {
 		t.Fatal(err)
 	}
-	first := probe_entry(t, "first", "called")
+	first := probeEntry(t, "first", "called")
 	first.Enabled = true
-	manage_tentacle(t, owner, "add", first.ID, &first)
+	manageTentacle(t, owner, "add", first.ID, &first)
 	firstCommand := bindings.TentacleBindings()[0].Command
-	second := probe_entry(t, "second", "called")
-	manage_tentacle(t, owner, "add", second.ID, &second)
+	second := probeEntry(t, "second", "called")
+	manageTentacle(t, owner, "add", second.ID, &second)
 	if err := owner.Manage(ctx, tentacle.ManagementRequest{Action: "enable", ID: second.ID}); err == nil {
 		t.Fatal("startup cancelled during binding reported success")
 	}
@@ -410,7 +410,7 @@ func TestUpdatePreservesEnabledState(t *testing.T) {
 	for _, enabled := range []bool{false, true} {
 		current := tentacle.Entry{ID: "example", Program: []string{"/bin/true"}, Enabled: enabled, Version: "0.1.3"}
 		replacement := tentacle.Entry{ID: "example", Program: []string{"/bin/true"}, Enabled: !enabled, Version: "0.1.4"}
-		next, err := change_tentacle_entries(
+		next, err := changeTentacleEntries(
 			[]tentacle.Entry{current},
 			tentacle.ManagementRequest{
 				Action: "update",

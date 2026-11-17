@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"git.stormux.org/storm/cthulhu/internal/config"
+	"git.stormux.org/storm/cthulhu/internal/i18n"
 	"git.stormux.org/storm/cthulhu/internal/input"
 	"git.stormux.org/storm/cthulhu/internal/speech"
 	"git.stormux.org/storm/cthulhu/internal/tentaclewire"
@@ -44,7 +45,7 @@ func (worker *preferencesWorker) announceSpeechSetting(message string) {
 
 func (worker *preferencesWorker) handleSpeechCommand(ctx context.Context, command input.Command) {
 	if command == input.CycleProgressBarOutput {
-		worker.cycle_progress_output()
+		worker.cycleProgressOutput()
 		return
 	}
 	ctx, cancel := context.WithTimeout(ctx, 6*time.Second)
@@ -62,14 +63,14 @@ func (worker *preferencesWorker) handleSpeechCommand(ctx context.Context, comman
 		}
 		return
 	}
-	worker.sync_extensions(ctx)
+	worker.syncExtensions(ctx)
 	quickCommand, ok := quickSettingCommands[command]
 	if !ok {
 		return
 	}
-	host := &quickSettingsHost{worker: worker, ctx: ctx, settings: worker.effective_settings(worker.settings)}
+	host := &quickSettingsHost{worker: worker, ctx: ctx, settings: worker.effectiveSettings(worker.settings)}
 	if worker.quickMenu == nil {
-		worker.quickMenu = quicksettings.New(nil, quicksettings.Messages{})
+		worker.quickMenu = quicksettings.New(nil, quicksettings.Messages{Translate: i18n.T})
 	}
 	if !worker.quickMenu.Replace(host.categories()) && quicksettings.IsValueChange(quickCommand) {
 		worker.announceSpeechSetting("The selected setting is no longer available")
@@ -81,7 +82,7 @@ func (worker *preferencesWorker) handleSpeechCommand(ctx context.Context, comman
 		return
 	}
 	if result.Changed {
-		if !worker.apply_quick_setting(ctx, host, result) {
+		if !worker.applyQuickSetting(ctx, host, result) {
 			return
 		}
 	}
@@ -100,7 +101,7 @@ var quickSettingCommands = map[input.Command]quicksettings.Command{
 	input.SelectNextSpeechCategory:     quicksettings.NextCategory,
 }
 
-var hardwareSynthesizers = []string{"litetalk", "doubletalk", "tripletalk", "dectalk"}
+var hardwareSynthesizers = []string{"litetalk", "doubletalk", "tripletalk", "dectalk", "dectalk-usb"}
 
 // quickToggle is one boolean setting in the Reading or Keyboard category.
 type quickToggle struct {
@@ -187,7 +188,7 @@ func (host *quickSettingsHost) categories() []quicksettings.Category {
 	}
 	var tentacles []quicksettings.Entry
 	host.extensions = make(map[string]readerQuickSetting)
-	for _, setting := range host.worker.quick_settings() {
+	for _, setting := range host.worker.quickSettings() {
 		id := "tentacle." + setting.key
 		host.extensions[id] = setting
 		tentacles = append(tentacles, quicksettings.Entry{ID: id, Label: setting.setting.Label, Kind: quicksettings.Choice})
@@ -224,7 +225,7 @@ func (host *quickSettingsHost) Value(entry quicksettings.Entry) quicksettings.Va
 	}
 	switch entry.ID {
 	case "speech.profile":
-		return quicksettings.Value{Choice: host.voice_profile_choice(settings)}
+		return quicksettings.Value{Choice: host.voiceProfileChoice(settings)}
 	case "speech.rate":
 		return number(settings.DefaultVoice.Rate, 0)
 	case "speech.pitch":
@@ -274,7 +275,7 @@ func (host *quickSettingsHost) catalog() bool {
 func (host *quickSettingsHost) Options(entry quicksettings.Entry) []quicksettings.Option {
 	switch entry.ID {
 	case "speech.profile":
-		return host.settings.VoiceProfiles.Quick_options(config.Primary_voice(host.settings), host.saved_voice())
+		return host.settings.VoiceProfiles.QuickOptions(config.PrimaryVoice(host.settings), host.savedVoiceProfile())
 	case "speech.module":
 		var options []quicksettings.Option
 		if host.hardware() {
@@ -398,22 +399,22 @@ func (host *quickSettingsHost) set(settings *config.Settings, entry quicksetting
 	return true
 }
 
-// apply_quick_setting applies one change for this session. Speech changes are
+// applyQuickSetting applies one change for this session. Speech changes are
 // validated by reconfiguring speech first; failures leave settings unchanged.
-func (worker *preferencesWorker) apply_quick_setting(ctx context.Context, host *quickSettingsHost, result quicksettings.Result) bool {
+func (worker *preferencesWorker) applyQuickSetting(ctx context.Context, host *quickSettingsHost, result quicksettings.Result) bool {
 	if setting, ok := host.extensions[result.Entry.ID]; ok {
-		return worker.handle_extension_quick(ctx, setting, result.Value.Choice)
+		return worker.handleExtensionQuick(ctx, setting, result.Value.Choice)
 	}
 	next := host.settings
 	var speechChanged bool
 	if result.Entry.ID == "speech.profile" {
-		p, ok := next.VoiceProfiles.Quick_profile(result.Value.Choice, host.saved_voice())
+		p, ok := next.VoiceProfiles.QuickProfile(result.Value.Choice, host.savedVoiceProfile())
 		if !ok {
 			worker.announceSpeechSetting("Choose a saved voice profile")
 			return false
 		}
 		var err error
-		next, err = config.Apply_primary_voice(next, p)
+		next, err = config.ApplyPrimaryVoice(next, p)
 		if err != nil {
 			worker.announceSpeechSetting("Voice profile was not changed: " + err.Error())
 			return false
@@ -526,50 +527,50 @@ func quickSpeechVoices(module string, voices []speech.Voice) []speech.Voice {
 	return speech.LocaleVoices(voices)
 }
 
-// voice_profile_choice names the matching profile, then the saved voice, and
+// voiceProfileChoice names the matching profile, then the saved voice, and
 // otherwise reports a custom session voice.
-func (host *quickSettingsHost) voice_profile_choice(settings config.Settings) string {
-	return settings.VoiceProfiles.Quick_choice(config.Primary_voice(settings), host.saved_voice())
+func (host *quickSettingsHost) voiceProfileChoice(settings config.Settings) string {
+	return settings.VoiceProfiles.QuickChoice(config.PrimaryVoice(settings), host.savedVoiceProfile())
 }
 
-func (host *quickSettingsHost) saved_voice() *voiceprofiles.Profile {
+func (host *quickSettingsHost) savedVoiceProfile() *voiceprofiles.Profile {
 	if host.worker == nil {
 		return nil
 	}
-	return host.worker.saved_voice()
+	return host.worker.savedVoiceProfile()
 }
 
-// saved_voice is the voice quick settings "Default" restores: the focused
+// savedVoiceProfile is the voice quick settings "Default" restores: the focused
 // application's saved voice when it has its own, otherwise the global voice
 // from startup or the last explicit Apply.
-func (worker *preferencesWorker) saved_voice() *voiceprofiles.Profile {
+func (worker *preferencesWorker) savedVoiceProfile() *voiceprofiles.Profile {
 	saved, ok := worker.savedApplications[worker.activeApp]
 	if worker.savedVoice == nil || !ok {
 		return worker.savedVoice
 	}
 	// Rebase onto the saved global voice so an application that inherits the
 	// global voice keeps following it.
-	global, err := config.Apply_primary_voice(saved.global, *worker.savedVoice)
+	global, err := config.ApplyPrimaryVoice(saved.global, *worker.savedVoice)
 	if err != nil {
 		global = saved.global
 	}
-	voice := config.Primary_voice(worker.effective_settings(config.RebaseApplicationSettings(saved.global, global, saved.application)))
+	voice := config.PrimaryVoice(worker.effectiveSettings(config.RebaseApplicationSettings(saved.global, global, saved.application)))
 	return &voice
 }
 
-// remember_saved_voice records the voice that quick settings "Default"
+// rememberSavedVoice records the voice that quick settings "Default"
 // restores after an explicit Apply. An application Apply records only that
 // application's saved settings, over the global settings it was edited from.
-func (worker *preferencesWorker) remember_saved_voice(settings config.Settings, application string) {
+func (worker *preferencesWorker) rememberSavedVoice(settings config.Settings, application string) {
 	if application != "" {
-		worker.remember_application(application, worker.globalSettings, settings)
+		worker.rememberApplication(application, worker.globalSettings, settings)
 		return
 	}
-	saved := config.Primary_voice(worker.effective_settings(settings))
+	saved := config.PrimaryVoice(worker.effectiveSettings(settings))
 	worker.savedVoice = &saved
 }
 
-func (worker *preferencesWorker) remember_application(application string, global, settings config.Settings) {
+func (worker *preferencesWorker) rememberApplication(application string, global, settings config.Settings) {
 	if worker.savedApplications == nil {
 		worker.savedApplications = make(map[string]savedApplicationSettings)
 	}

@@ -17,18 +17,18 @@ import (
 func TestRemoteSpeechOutputSDKTicket(t *testing.T) {
 	for _, language := range []string{"go", "python"} {
 		t.Run(language, func(t *testing.T) {
-			manager := test_manager(t, DefaultLimits(), nil)
+			manager := testManager(t, DefaultLimits(), nil)
 			session := startSessionSDK(t, manager, language, "speech")
 			if manager.CaptureRemoteSpeechOutput() != nil {
 				t.Fatal("captured output without consent")
 			}
-			lease := speech_fixture_lease(t, session, "controller", []string{"remote-present"})
+			lease := speechFixtureLease(t, session, "controller", []string{"remote-present"})
 			if manager.CaptureRemoteSpeechOutput() != nil {
 				t.Fatal("controller acquired observation")
 			}
 			session.RevokeRemote()
 			invokeSessionSDK(t, session, "event", nil) // Revocation.
-			lease = speech_fixture_lease(t, session, "controlled", []string{"output-observe"})
+			lease = speechFixtureLease(t, session, "controlled", []string{"output-observe"})
 			output := manager.CaptureRemoteSpeechOutput()
 			if output == nil {
 				t.Fatal("live controlled output unavailable")
@@ -72,7 +72,7 @@ func TestRemoteSpeechOutputSDKTicket(t *testing.T) {
 			}
 			session.RevokeRemote()
 			invokeSessionSDK(t, session, "event", nil)
-			_ = speech_fixture_lease(t, session, "controlled", []string{"output-observe"})
+			_ = speechFixtureLease(t, session, "controlled", []string{"output-observe"})
 			if !errors.Is(output.PublishText("old", false), ErrPermission) || !errors.Is(output.Cancel(), ErrPermission) {
 				t.Fatal("old ticket followed replacement lease")
 			}
@@ -85,7 +85,7 @@ func TestRemoteSpeechOutputSDKTicket(t *testing.T) {
 func TestRemoteSpeechOutputAdmissionAndPolicy(t *testing.T) {
 	for _, mode := range []string{"slots", "bytes", "frames", "invalid", "policy", "expired", "pending"} {
 		t.Run(mode, func(t *testing.T) {
-			manager := test_manager(t, DefaultLimits(), nil)
+			manager := testManager(t, DefaultLimits(), nil)
 			ctx, cancel := context.WithCancel(t.Context())
 			defer cancel()
 			outputContext, revoke := context.WithCancel(ctx)

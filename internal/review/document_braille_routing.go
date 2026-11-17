@@ -35,7 +35,7 @@ func (worker *Worker) RouteDocumentBraille(ctx context.Context, epoch uint64, fo
 	}
 }
 
-func (worker *Worker) route_document_braille(ctx context.Context, cursor *DocumentCursor, request request) (result Result) {
+func (worker *Worker) routeDocumentBraille(ctx context.Context, cursor *DocumentCursor, request request) (result Result) {
 	route := request.brailleRoute
 	result = Result{DocumentBrailleRoute: true, DocumentCaretCommand: CaretReadLine, DocumentFocus: route.focus, DocumentEpoch: request.documentEpoch}
 	defer func() { route.done <- result.Err }()
@@ -77,7 +77,7 @@ func (worker *Worker) route_document_braille(ctx context.Context, cursor *Docume
 		result.Err = err
 		return
 	}
-	node, caretOffset, err := native_caret_node(ctx, reader, doc, route.target, route.offset)
+	node, caretOffset, err := nativeCaretNode(ctx, reader, doc, route.target, route.offset)
 	if err != nil {
 		result.Err = err
 		return
@@ -103,7 +103,7 @@ func (worker *Worker) route_document_braille(ctx context.Context, cursor *Docume
 	place := &cursor.places[len(cursor.places)-1]
 	place.object, place.offset, place.origin = node.Reference, caretOffset, CaretNavigation
 	place.tableCell = atspi.ObjectID{}
-	remember_text_parent(doc, place)
+	rememberTextParent(doc, place)
 	snapshot, err := cursor.tree.Resolve(node.Reference)
 	result.DocumentPosition = DocumentPosition{Document: owner.TopLevel, Object: node.Reference, Snapshot: snapshot, Offset: caretOffset, Origin: CaretNavigation}
 	cursor.mu.Unlock()
@@ -123,9 +123,9 @@ func (worker *Worker) route_document_braille(ctx context.Context, cursor *Docume
 			}
 		}
 		if position >= 0 {
-			parts, err := collect_visual_line(deadline, reader, doc, indices, visual_line_owners(doc.Nodes), position, caretOffset, true)
+			parts, err := collectVisualLine(deadline, reader, doc, indices, visualLineOwners(doc.Nodes), position, caretOffset, true)
 			if err == nil && len(parts) > 1 {
-				line, _, _ := assemble_visual_line(cursor.tree, doc, parts)
+				line, _, _ := assembleVisualLine(cursor.tree, doc, parts)
 				result.DocumentCaretLine = &line
 			}
 		}

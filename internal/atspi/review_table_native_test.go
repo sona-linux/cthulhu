@@ -17,11 +17,11 @@ func TestNativeFlatReviewLargeGTKTable(t *testing.T) {
 		t.Skip("requires private Xvfb/AT-SPI session")
 	}
 	for _, mode := range []string{"large", "small", "empty", "horizontal", "compound"} {
-		t.Run(mode, func(t *testing.T) { test_native_review_table(t, mode) })
+		t.Run(mode, func(t *testing.T) { testNativeReviewTable(t, mode) })
 	}
 }
 
-func test_native_review_table(t *testing.T, mode string) {
+func testNativeReviewTable(t *testing.T, mode string) {
 	t.Helper()
 	ctx, cancel := context.WithTimeout(context.Background(), 25*time.Second)
 	defer cancel()

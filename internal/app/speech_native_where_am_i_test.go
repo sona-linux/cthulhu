@@ -17,9 +17,9 @@ import (
 	"git.stormux.org/storm/cthulhu/internal/review"
 )
 
-func native_where_am_i_handler(t *testing.T) (*eventReviewHandler, *fakeSpeechQueue, review.Result) {
+func nativeWhereAmIHandler(t *testing.T) (*eventReviewHandler, *fakeSpeechQueue, review.Result) {
 	t.Helper()
-	result := native_current_line_result()
+	result := nativeCurrentLineResult()
 	result.WhereAmI, result.DocumentFocus = true, result.DocumentPosition.Snapshot.ID()
 	result.DocumentPosition.Snapshot.Name = "Native colour."
 	worker, err := review.NewWorker(&fakeAdapter{}, time.Second)
@@ -36,9 +36,9 @@ func native_where_am_i_handler(t *testing.T) (*eventReviewHandler, *fakeSpeechQu
 	return handler, queue, result
 }
 
-func native_where_am_i_request(t *testing.T, privacy string) speechRequest {
+func nativeWhereAmIRequest(t *testing.T, privacy string) speechRequest {
 	t.Helper()
-	handler, queue, result := native_where_am_i_handler(t)
+	handler, queue, result := nativeWhereAmIHandler(t)
 	switch privacy {
 	case "password":
 		result.DocumentPosition.Snapshot.Role = "password text"
@@ -74,9 +74,9 @@ func native_where_am_i_request(t *testing.T, privacy string) speechRequest {
 func TestRemoteNativeWhereAmISourcePrivacy(t *testing.T) {
 	for _, privacy := range []string{"ordinary", "password", "ancestor", "unknown", "invalid", "defunct", "missing", "truncated", "mismatched", "foreign", "changed-text", "cached-ancestor", "fresh-ancestor", "failure"} {
 		t.Run(privacy, func(t *testing.T) {
-			request := native_where_am_i_request(t, privacy)
-			if exportable_speech(request) != (privacy == "ordinary") {
-				t.Fatalf("privacy %s produced exportable=%v", privacy, exportable_speech(request))
+			request := nativeWhereAmIRequest(t, privacy)
+			if exportableSpeech(request) != (privacy == "ordinary") {
+				t.Fatalf("privacy %s produced exportable=%v", privacy, exportableSpeech(request))
 			}
 			if !strings.Contains(request.Text, "Native colour.") || request.Cause != "where-am-i" {
 				t.Fatal("privacy verification changed the local report", request.Text)
@@ -88,7 +88,7 @@ func TestRemoteNativeWhereAmISourcePrivacy(t *testing.T) {
 func TestRemoteNativeWhereAmIRetiresCapture(t *testing.T) {
 	for _, change := range []string{"snapshot", "focus", "epoch", "lock", "handoff", "foreground"} {
 		t.Run(change, func(t *testing.T) {
-			handler, queue, result := native_where_am_i_handler(t)
+			handler, queue, result := nativeWhereAmIHandler(t)
 			switch change {
 			case "snapshot":
 				handler.state.setCurrent(handler.state.current)
@@ -121,14 +121,14 @@ type whereAmIObservationQueue struct {
 	active bool
 }
 
-func (queue *whereAmIObservationQueue) remote_observation_active() bool { return queue.active }
+func (queue *whereAmIObservationQueue) remoteObservationActive() bool { return queue.active }
 
 func (capturer *whereAmICapturer) ReadFocusedSnapshot(context.Context, atspi.ObjectID) (atspi.DocumentContent, error) {
 	return capturer.content, nil
 }
 
 func TestRemoteNativeWhereAmIQueuesCapture(t *testing.T) {
-	handler, queue, result := native_where_am_i_handler(t)
+	handler, queue, result := nativeWhereAmIHandler(t)
 	capturer := &whereAmICapturer{fakeAdapter: &fakeAdapter{}, content: atspi.DocumentContent{
 		Snapshot: result.DocumentPosition.Snapshot, SourceContext: result.DocumentCaretContext}}
 	worker, err := review.NewWorker(capturer, time.Second)
@@ -140,7 +140,7 @@ func TestRemoteNativeWhereAmIQueuesCapture(t *testing.T) {
 	observedQueue := &whereAmIObservationQueue{fakeSpeechQueue: queue}
 	handler.speech = observedQueue
 	handler.whereAmI()
-	if request := <-queue.requests; exportable_speech(request) {
+	if request := <-queue.requests; exportableSpeech(request) {
 		t.Fatal("inactive observation authorized native export")
 	}
 	<-queue.spoken
@@ -156,7 +156,7 @@ func TestRemoteNativeWhereAmIQueuesCapture(t *testing.T) {
 	select {
 	case captured := <-worker.Results():
 		handler.handle(captured)
-		if request := <-queue.requests; !exportable_speech(request) {
+		if request := <-queue.requests; !exportableSpeech(request) {
 			t.Fatal("ordinary native report stayed private after fresh verification")
 		}
 	case <-time.After(time.Second):
@@ -165,31 +165,31 @@ func TestRemoteNativeWhereAmIQueuesCapture(t *testing.T) {
 }
 
 func TestRemoteNativeWhereAmIResolvedOutput(t *testing.T) {
-	worker, session, _, _ := observation_fixture(t)
-	if !worker.remote_observation_active() {
+	worker, session, _, _ := observationFixture(t)
+	if !worker.remoteObservationActive() {
 		t.Fatal("live software observer did not enable source verification")
 	}
 	worker.textTransform = func(text string) string { return strings.ReplaceAll(text, "colour", "color") }
 	for _, privacy := range []string{"ordinary", "ancestor", "changed-text", "failure"} {
-		if err := worker.EnqueueAndWait(t.Context(), native_where_am_i_request(t, privacy)); err != nil {
+		if err := worker.EnqueueAndWait(t.Context(), nativeWhereAmIRequest(t, privacy)); err != nil {
 			t.Fatal(err)
 		}
 		for len(worker.speaker.(*observationSpeaker).spoken) > 0 {
 			want := <-worker.speaker.(*observationSpeaker).spoken
 			if privacy == "ordinary" {
-				value := observed_speech(t, session)
+				value := observedSpeech(t, session)
 				if value.Kind != "speak" || len(value.Parts) != 2 || value.Parts[0].Text != want || !value.Parts[1].End {
 					t.Fatal("native Where Am I export lost resolved text or chunks", value)
 				}
 			}
 		}
 		worker.InterruptForUser()
-		if value := observed_speech(t, session); value.Kind != "cancel" {
+		if value := observedSpeech(t, session); value.Kind != "cancel" {
 			t.Fatal("private native report reached the child", value)
 		}
 	}
 	session.RevokeRemote()
-	if worker.remote_observation_active() {
+	if worker.remoteObservationActive() {
 		t.Fatal("revoked observer still enabled native verification")
 	}
 }

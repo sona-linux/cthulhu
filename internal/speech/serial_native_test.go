@@ -9,6 +9,7 @@ package speech
 import (
 	"bytes"
 	"context"
+	"errors"
 	"fmt"
 	"os"
 	"strings"
@@ -18,7 +19,7 @@ import (
 	"unsafe"
 )
 
-func serial_fixture(t *testing.T) (*os.File, string) {
+func serialFixture(t *testing.T) (*os.File, string) {
 	t.Helper()
 	fd, err := syscall.Open("/dev/ptmx", syscall.O_RDWR|syscall.O_NOCTTY|syscall.O_NONBLOCK, 0600)
 	if err != nil {
@@ -40,7 +41,7 @@ func serial_fixture(t *testing.T) (*os.File, string) {
 func TestHardwareSerialWritesCancelsAndCloses(t *testing.T) {
 	for _, synth := range []string{"litetalk", "doubletalk", "tripletalk", "dectalk"} {
 		t.Run(synth, func(t *testing.T) {
-			master, device := serial_fixture(t)
+			master, device := serialFixture(t)
 			client, err := NewHardware(device, synth, 9600)
 			if err != nil {
 				t.Fatal(err)
@@ -49,7 +50,7 @@ func TestHardwareSerialWritesCancelsAndCloses(t *testing.T) {
 			if err := client.Speak(context.Background(), "Serial test", HardwareVoice{}); err != nil {
 				t.Fatal(err)
 			}
-			want := hardware_bytes(synth, "Serial test", HardwareVoice{})
+			want := hardwareBytes(synth, "Serial test", HardwareVoice{})
 			master.SetReadDeadline(time.Now().Add(time.Second))
 			buffer := make([]byte, 256)
 			n, err := master.Read(buffer)
@@ -82,7 +83,7 @@ func TestHardwareSerialWritesCancelsAndCloses(t *testing.T) {
 }
 
 func TestHardwareCancellationRetiresBlockedSerialWrite(t *testing.T) {
-	_, device := serial_fixture(t)
+	master, device := serialFixture(t)
 	client, err := NewHardware(device, "litetalk", 9600)
 	if err != nil {
 		t.Fatal(err)
@@ -90,23 +91,11 @@ func TestHardwareCancellationRetiresBlockedSerialWrite(t *testing.T) {
 	defer client.Close(context.Background())
 	done := make(chan error, 1)
 	go func() { done <- client.Speak(context.Background(), strings.Repeat("x", 1024*1024), HardwareVoice{}) }()
-	// Wait until the PTY output queue fills, then use the same cancellation
-	// path used by keyboard input. No reader drains that queue.
-	deadline := time.Now().Add(time.Second)
-	for {
-		client.mu.Lock()
-		locked := !client.ioMu.TryLock()
-		if !locked {
-			client.ioMu.Unlock()
-		}
-		client.mu.Unlock()
-		if locked {
-			break
-		}
-		if time.Now().After(deadline) {
-			t.Fatal("serial write did not start")
-		}
-		time.Sleep(time.Millisecond)
+	// One byte proves the write started; nothing drains the rest, so the
+	// PTY output queue fills and the write blocks.
+	_ = master.SetReadDeadline(time.Now().Add(time.Second))
+	if _, err := master.Read(make([]byte, 1)); err != nil {
+		t.Fatal("serial write did not start", err)
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), time.Second)
 	defer cancel()
@@ -115,10 +104,30 @@ func TestHardwareCancellationRetiresBlockedSerialWrite(t *testing.T) {
 	}
 	select {
 	case err := <-done:
-		if err != context.Canceled {
+		if !errors.Is(err, context.Canceled) {
 			t.Fatalf("blocked write: %v", err)
 		}
 	case <-ctx.Done():
 		t.Fatal("cancellation did not release serial writer")
 	}
+}
+
+func TestHardwareSerialDeviceIsExclusive(t *testing.T) {
+	_, device := serialFixture(t)
+	client, err := NewHardware(device, "dectalk", 9600)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if other, err := NewHardware(device, "dectalk", 9600); err == nil {
+		other.Close(context.Background())
+		t.Fatal("second owner opened a locked device")
+	}
+	if err := client.Close(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	reopened, err := NewHardware(device, "dectalk", 19200)
+	if err != nil {
+		t.Fatal("lock survived close", err)
+	}
+	reopened.Close(context.Background())
 }

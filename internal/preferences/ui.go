@@ -37,7 +37,7 @@ func Run(ctx context.Context, input io.Reader, output io.Writer) error {
 	defer cancel()
 	updates := make(chan Response, 1)
 	errorsIn := make(chan error, 1)
-	go read_responses(ctx, input, updates, errorsIn)
+	go readResponses(ctx, input, updates, errorsIn)
 	var initial Response
 	select {
 	case initial = <-updates:
@@ -47,7 +47,7 @@ func Run(ctx context.Context, input io.Reader, output io.Writer) error {
 		return ctx.Err()
 	}
 	if initial.ChooseApplication {
-		response, chosen, err := choose_application(ctx, updates, errorsIn, output)
+		response, chosen, err := chooseApplication(ctx, updates, errorsIn, output)
 		if err != nil || !chosen {
 			return err
 		}
@@ -70,7 +70,7 @@ func Run(ctx context.Context, input io.Reader, output io.Writer) error {
 		C.prefs_profiles_init()
 	}
 	session.setValues(initial.Values)
-	if err := session.set_extension_pages(initial.ExtensionPages); err != nil {
+	if err := session.setExtensionPages(initial.ExtensionPages); err != nil {
 		return err
 	}
 	tentacles := &tentaclePage{}
@@ -96,7 +96,7 @@ func Run(ctx context.Context, input io.Reader, output io.Writer) error {
 			return err
 		case response := <-updates:
 			if response.ExtensionsOnly {
-				if err := session.set_extension_pages(response.ExtensionPages); err != nil {
+				if err := session.setExtensionPages(response.ExtensionPages); err != nil {
 					return err
 				}
 				continue
@@ -141,7 +141,7 @@ func Run(ctx context.Context, input io.Reader, output io.Writer) error {
 			busy, canSave = false, response.CanSave
 			if response.Accepted {
 				session.setValues(response.Values)
-				if err := session.set_extension_pages(response.ExtensionPages); err != nil {
+				if err := session.setExtensionPages(response.ExtensionPages); err != nil {
 					return err
 				}
 				C.prefs_voice_changed()
@@ -151,7 +151,7 @@ func Run(ctx context.Context, input io.Reader, output io.Writer) error {
 			status(response.Message, !response.Accepted)
 		case <-ticker.C:
 			C.prefs_iterate()
-			profileActive := session.profile_tick()
+			profileActive := session.profileTick()
 			if session.profilePreview != nil && !previewPending && !busy {
 				if err := encoder.Encode(Request{Values: *session.profilePreview, Preview: true}); err != nil {
 					return err
@@ -167,7 +167,7 @@ func Run(ctx context.Context, input io.Reader, output io.Writer) error {
 			session.refreshKeyBindingLayout()
 			action := C.prefs_action()
 			if action >= 30 && action <= 33 && !busy && session.wineEditable {
-				session.profile_action(int(action))
+				session.profileAction(int(action))
 				continue
 			}
 			if action >= C.PREFS_TENTACLE_REPOSITORY_ADD && action <= C.PREFS_TENTACLE_UPDATE && !busy {
@@ -219,7 +219,7 @@ func Run(ctx context.Context, input io.Reader, output io.Writer) error {
 					status(err.Error(), true)
 					continue
 				}
-				drafts, err := session.extension_drafts()
+				drafts, err := session.extensionDrafts()
 				if err != nil {
 					status(err.Error(), true)
 					continue

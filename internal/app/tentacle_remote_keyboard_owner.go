@@ -17,11 +17,11 @@ import (
 
 const remoteInputHelperName = "cthulhu-input-helper"
 
-// remote_input_supervisor returns the one Supervisor retained for the reader
+// remoteInputSupervisor returns the one Supervisor retained for the reader
 // lifetime, so its permanent uncertainty latch survives session replacement.
 // A missing helper leaves keyboard injection unavailable rather than failing
 // reader or Tentacle startup.
-func (runtime *tentacleRuntime) remote_input_supervisor() *remoteinput.Supervisor {
+func (runtime *tentacleRuntime) remoteInputSupervisor() *remoteinput.Supervisor {
 	runtime.mutex.Lock()
 	defer runtime.mutex.Unlock()
 	if runtime.remoteInput != nil || runtime.remoteInputChecked {
@@ -49,13 +49,13 @@ func (runtime *tentacleRuntime) remote_input_supervisor() *remoteinput.Superviso
 	return supervisor
 }
 
-// start_remote_keyboard attaches the production incoming-key owner for a
+// startRemoteKeyboard attaches the production incoming-key owner for a
 // session installed with keyboard-inject. Like speech, the mailbox exists
 // before the child becomes active; a session without the grant or a reader
 // without the helper keeps remote.key owner-unavailable. Delivery-time policy
 // rechecks lock, handoff suspension and internal reader UI, in addition to the
 // worker's lease, grant and deadline checks.
-func (runtime *tentacleRuntime) start_remote_keyboard(ctx context.Context, session *tentacle.Session) <-chan struct{} {
+func (runtime *tentacleRuntime) startRemoteKeyboard(ctx context.Context, session *tentacle.Session) <-chan struct{} {
 	done := make(chan struct{})
 	owner := runtime.output
 	if owner == nil || owner.gate == nil || runtime.remotePolicy == nil ||
@@ -63,7 +63,7 @@ func (runtime *tentacleRuntime) start_remote_keyboard(ctx context.Context, sessi
 		close(done)
 		return done
 	}
-	supervisor := runtime.remote_input_supervisor()
+	supervisor := runtime.remoteInputSupervisor()
 	if supervisor == nil {
 		close(done)
 		return done
@@ -75,7 +75,7 @@ func (runtime *tentacleRuntime) start_remote_keyboard(ctx context.Context, sessi
 	}
 	go func() {
 		defer close(done)
-		err := run_remote_keyboard(ctx, session, supervisor, allow)
+		err := runRemoteKeyboard(ctx, session, supervisor, allow)
 		if err == nil || ctx.Err() != nil {
 			return
 		}

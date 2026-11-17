@@ -6,7 +6,7 @@ package atspi
 
 import "strings"
 
-func is_window_switcher_selection_type(eventType string, detail1 int) bool {
+func isWindowSwitcherSelectionType(eventType string, detail1 int) bool {
 	switch eventType {
 	case TextInsertedEvent, SelectionChangedEvent:
 		return true
@@ -24,7 +24,7 @@ func is_window_switcher_selection_type(eventType string, detail1 int) bool {
 // out of this exception. This does not grant native or application focus.
 func IsWindowSwitcherSelection(event Event) bool {
 	source := event.Source
-	return is_window_switcher_selection_type(event.Type, event.Detail1) &&
+	return isWindowSwitcherSelectionType(event.Type, event.Detail1) &&
 		source.ApplicationProcess == "marco" && strings.EqualFold(source.ApplicationName, "marco") &&
 		source.Role == "status bar" && source.StatesKnown && source.Visible && source.Showing && !source.Defunct &&
 		source.ID().Valid() && event.Window.Valid() && event.Window.BusName == source.BusName

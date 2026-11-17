@@ -81,9 +81,9 @@ func EncodeInitial(encoder *json.Encoder, response Response) error {
 	return encoder.Encode(catalogPart{})
 }
 
-// read_responses owns catalog assembly for the lifetime of the helper pipe.
+// readResponses owns catalog assembly for the lifetime of the helper pipe.
 // Only complete responses reach GTK, including after application selection.
-func read_responses(ctx context.Context, input io.Reader, updates chan<- Response, errorsIn chan<- error) {
+func readResponses(ctx context.Context, input io.Reader, updates chan<- Response, errorsIn chan<- error) {
 	scanner := bufio.NewScanner(input)
 	scanner.Buffer(make([]byte, 4096), 1024*1024)
 	var initial *Response

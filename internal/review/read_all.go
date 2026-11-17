@@ -37,10 +37,10 @@ func (worker *Worker) readAll(ctx context.Context, cursor *DocumentCursor) Resul
 		result.Err = ErrNoCurrent
 	}
 	if documentNeedsCapture(result.Err) {
-		cursor, result.Err = worker.refresh_read_all_cursor(ctx, cursor, result.DocumentFocus)
+		cursor, result.Err = worker.refreshReadAllCursor(ctx, cursor, result.DocumentFocus)
 	}
 	if documentNeedsCapture(result.Err) {
-		cursor, result.Err = worker.refresh_read_all_cursor(ctx, cursor, result.DocumentFocus)
+		cursor, result.Err = worker.refreshReadAllCursor(ctx, cursor, result.DocumentFocus)
 	}
 	if errors.Is(result.Err, atspi.ErrNotInDocument) {
 		if reader, ok := worker.nativeCapturerFor(result.DocumentFocus).(interface {
@@ -123,7 +123,7 @@ func (worker *Worker) readAll(ctx context.Context, cursor *DocumentCursor) Resul
 				result.Err = err
 				return result
 			}
-			refreshed, refreshErr := worker.refresh_read_all_cursor(ctx, cursor, result.DocumentFocus)
+			refreshed, refreshErr := worker.refreshReadAllCursor(ctx, cursor, result.DocumentFocus)
 			if refreshErr != nil {
 				result.Err = refreshErr
 				return result
@@ -164,7 +164,7 @@ func (worker *Worker) readAllMove(ctx context.Context, cursor *DocumentCursor, r
 	if err == nil || !documentNeedsCapture(err) {
 		return movement, cursor, err
 	}
-	cursor, refreshErr := worker.refresh_read_all_cursor(ctx, cursor, focus)
+	cursor, refreshErr := worker.refreshReadAllCursor(ctx, cursor, focus)
 	if refreshErr != nil {
 		return movement, cursor, refreshErr
 	}

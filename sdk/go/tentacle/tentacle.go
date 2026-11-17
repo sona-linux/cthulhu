@@ -16,7 +16,6 @@ import (
 	"strconv"
 	"sync"
 
-	"git.stormux.org/storm/cthulhu/internal/interaction"
 	"git.stormux.org/storm/cthulhu/internal/tentaclewire"
 )
 
@@ -47,19 +46,19 @@ type Presentation = tentaclewire.Presentation
 type Interaction = tentaclewire.Interaction
 type Submission = tentaclewire.Submission
 type Item = tentaclewire.Item
-type Form = interaction.Form
+type Form = tentaclewire.Form
 
 // Element.Secret masks transient Entry controls; it is not supported in
 // persistent PreferencePage controls. Submitted Value.Text remains sensitive.
-type Element = interaction.Element
-type ListItem = interaction.Item
-type Value = interaction.Value
+type Element = tentaclewire.Element
+type ListItem = tentaclewire.FormItem
+type Value = tentaclewire.Value
 
 const (
-	List     = interaction.List
-	Entry    = interaction.Entry
-	CheckBox = interaction.CheckBox
-	Button   = interaction.Button
+	List     = tentaclewire.List
+	Entry    = tentaclewire.Entry
+	CheckBox = tentaclewire.CheckBox
+	Button   = tentaclewire.Button
 )
 
 // Handlers may run concurrently. Cancellation applies to the entire session;
@@ -284,7 +283,7 @@ func serve(input io.ReadCloser, output io.WriteCloser, commands []Command, exten
 				Command   string          `json:"command"`
 				Arguments json.RawMessage `json:"arguments"`
 			}
-			if !active || message.ID == "" || tentaclewire.DecodeStrict(message.Params, &params) != nil || len(params.Arguments) == 0 || len(params.Arguments) > command_argument_limit(readerCommands[params.Command]) || handlers[params.Command] == nil {
+			if !active || message.ID == "" || tentaclewire.DecodeStrict(message.Params, &params) != nil || len(params.Arguments) == 0 || len(params.Arguments) > commandArgumentLimit(readerCommands[params.Command]) || handlers[params.Command] == nil {
 				return ErrProtocol
 			}
 			select {
@@ -303,7 +302,7 @@ func serve(input io.ReadCloser, output io.WriteCloser, commands []Command, exten
 					}
 				}
 				defer release()
-				value, err := call_handler(ctx, handler, arguments)
+				value, err := callHandler(ctx, handler, arguments)
 				if writeReply(id, value, err != nil, release) != nil {
 					cancel()
 					input.Close()
@@ -320,7 +319,7 @@ func serve(input io.ReadCloser, output io.WriteCloser, commands []Command, exten
 	}
 }
 
-func call_handler(ctx context.Context, handler Handler, arguments json.RawMessage) (value any, err error) {
+func callHandler(ctx context.Context, handler Handler, arguments json.RawMessage) (value any, err error) {
 	defer func() {
 		if recover() != nil {
 			value = nil
@@ -330,7 +329,7 @@ func call_handler(ctx context.Context, handler Handler, arguments json.RawMessag
 	return handler(ctx, arguments)
 }
 
-func command_argument_limit(reader bool) int {
+func commandArgumentLimit(reader bool) int {
 	if reader {
 		return 48 * 1024
 	}

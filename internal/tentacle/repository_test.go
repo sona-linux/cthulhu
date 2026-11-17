@@ -11,15 +11,15 @@ import (
 	"testing"
 )
 
-func repository_files() map[string]string {
+func repositoryFiles() map[string]string {
 	return map[string]string{
 		"repository.toml":    "format-version = 1\nid = 'example.tentacles'\nname = 'Example tentacles'\ndescription = 'Test catalog'\nmaintainer = 'Maintainer'\n",
 		"catalog.toml":       "format-version = 1\n[[tentacles]]\nid = 'echo'\nmanifest = 'echo/tentacle.toml'\n",
 		"echo/tentacle.toml": "format-version = 1\nid = 'echo'\nname = 'Echo'\nversion = '0.1'\ndescription = 'An example'\ncapabilities = ['presentation']\n",
 	}
 }
-func read_repository_fixture(files map[string]string) (Repository, error) {
-	return read_repository("https://example.org/team/tentacles", strings.Repeat("a", 40), func(filename string) ([]byte, error) {
+func readRepositoryFixture(files map[string]string) (Repository, error) {
+	return readRepository("https://example.org/team/tentacles", strings.Repeat("a", 40), func(filename string) ([]byte, error) {
 		data, found := files[filename]
 		if !found {
 			return nil, os.ErrNotExist
@@ -28,13 +28,13 @@ func read_repository_fixture(files map[string]string) (Repository, error) {
 	})
 }
 func TestRepositoryMetadataDiscoveryValidation(t *testing.T) {
-	repository, err := read_repository_fixture(repository_files())
+	repository, err := readRepositoryFixture(repositoryFiles())
 	if err != nil || repository.ID != "example.tentacles" || len(repository.Tentacles) != 1 || repository.Tentacles[0].Name != "Echo" {
 		t.Fatalf("discovery: %+v %v", repository, err)
 	}
 	for _, problem := range []string{"missing root", "version", "missing manifest", "traversal", "nested", "mismatch", "duplicate", "oversized", "invalid id"} {
 		t.Run(problem, func(t *testing.T) {
-			files := repository_files()
+			files := repositoryFiles()
 			switch problem {
 			case "missing root":
 				delete(files, "repository.toml")
@@ -55,7 +55,7 @@ func TestRepositoryMetadataDiscoveryValidation(t *testing.T) {
 			case "invalid id":
 				files["echo/tentacle.toml"] = strings.Replace(files["echo/tentacle.toml"], "id = 'echo'", "id = 'Echo!'", 1)
 			}
-			if _, err := read_repository_fixture(files); err == nil {
+			if _, err := readRepositoryFixture(files); err == nil {
 				t.Fatal("accepted invalid metadata")
 			}
 		})
@@ -73,7 +73,7 @@ func TestRepositoryURLAndLabel(t *testing.T) {
 	}
 }
 func TestRepositorySnapshotPersistenceAndIsolation(t *testing.T) {
-	repository, err := read_repository_fixture(repository_files())
+	repository, err := readRepositoryFixture(repositoryFiles())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -111,11 +111,11 @@ func TestRepositoryGitIgnoresInheritedConfigAndReadsBlobs(t *testing.T) {
 	t.Setenv("GIT_CONFIG_KEY_0", "core.bare")
 	t.Setenv("GIT_CONFIG_VALUE_0", "invalid")
 	ctx := context.Background()
-	if _, err := repository_git(ctx, directory, "init", "--bare", "--template="); err != nil {
+	if _, err := repositoryGit(ctx, directory, "init", "--bare", "--template="); err != nil {
 		t.Fatal(err)
 	}
 	source := t.TempDir()
-	for name, data := range repository_files() {
+	for name, data := range repositoryFiles() {
 		filename := filepath.Join(source, name)
 		if err := os.MkdirAll(filepath.Dir(filename), 0700); err != nil {
 			t.Fatal(err)
@@ -146,12 +146,12 @@ func TestRepositoryGitIgnoresInheritedConfigAndReadsBlobs(t *testing.T) {
 		}
 	}
 	setHead()
-	repository, err := read_git_repository(ctx, source, "https://example.org/team/tentacles")
+	repository, err := readGitRepository(ctx, source, "https://example.org/team/tentacles")
 	if err != nil || len(repository.Tentacles) != 1 {
 		t.Fatalf("Git discovery: %+v %v", repository, err)
 	}
 	revision := run("rev-parse", "HEAD")
-	data, err := repository_git(ctx, source, "show", revision+":repository.toml")
+	data, err := repositoryGit(ctx, source, "show", revision+":repository.toml")
 	if err != nil || !strings.Contains(string(data), "example.tentacles") {
 		t.Fatalf("read blob: %s %v", data, err)
 	}
@@ -166,12 +166,12 @@ func TestRepositoryGitIgnoresInheritedConfigAndReadsBlobs(t *testing.T) {
 	run("add", ".")
 	run("commit", "-m", "Symlink fixture")
 	setHead()
-	if _, err := read_git_repository(ctx, source, "https://example.org/team/tentacles"); err == nil {
+	if _, err := readGitRepository(ctx, source, "https://example.org/team/tentacles"); err == nil {
 		t.Fatal("accepted symlink metadata")
 	}
 	cancelled, cancel := context.WithCancel(ctx)
 	cancel()
-	if _, err := repository_git(cancelled, source, "status"); err == nil {
+	if _, err := repositoryGit(cancelled, source, "status"); err == nil {
 		t.Fatal("ignored cancellation")
 	}
 }

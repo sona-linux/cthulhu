@@ -134,7 +134,7 @@ func TestTerminalScrollbackDeletionPreservesEditing(t *testing.T) {
 		t.Run(test.name, func(t *testing.T) {
 			event := base
 			test.modify(&event)
-			if got := should_ignore_terminal_scrollback(event); got != test.ignore {
+			if got := shouldIgnoreTerminalScrollback(event); got != test.ignore {
 				t.Fatalf("ignore = %v, want %v", got, test.ignore)
 			}
 		})
@@ -435,7 +435,7 @@ func TestUserTerminalDeletionClassification(t *testing.T) {
 		t.Run(test.name, func(t *testing.T) {
 			event := atspi.NewEventWithPayload(atspi.TextDeletedEvent, terminal, "x")
 			test.modify(&event)
-			if got := is_user_terminal_deletion(event, test.intent); got != test.want {
+			if got := isUserTerminalDeletion(event, test.intent); got != test.want {
 				t.Fatalf("is_user_terminal_deletion = %v, want %v", got, test.want)
 			}
 		})

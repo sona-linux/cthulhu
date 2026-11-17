@@ -97,7 +97,7 @@ unchanged. No public form schema flag lets a child choose its own trust level.
 From the reader checkout:
 
 ```sh
-GOCACHE=/tmp/cthulhu-go-cache GOPROXY=off go test -race ./internal/tentacle ./internal/tentaclewire ./internal/interaction ./sdk/... -count=1 -timeout=240s
+GOCACHE=/tmp/cthulhu-go-cache GOPROXY=off go test -race ./internal/tentacle ./internal/tentaclewire ./sdk/... -count=1 -timeout=240s
 GOCACHE=/tmp/cthulhu-go-cache GOPROXY=off go test -race ./internal/app -run 'Tentacle|InternalUI|ScreenLock|XTermHandoff|Remote|CommandLoop' -count=1 -timeout=180s
 python3 -B tests/native_remote_input.py
 python3 tests/native_internal_ui.py

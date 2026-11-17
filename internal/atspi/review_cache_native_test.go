@@ -26,21 +26,21 @@ func TestNativeFlatReviewPreservesProviderCache(t *testing.T) {
 	if os.Getenv("CTHULHU_NATIVE_REVIEW_CACHE") != "1" {
 		t.Skip("requires private Xvfb/AT-SPI session")
 	}
-	test_native_review_provider(t, "cache")
+	testNativeReviewProvider(t, "cache")
 }
 
 func TestNativeFlatReviewBoundsSlowLongRanges(t *testing.T) {
 	if os.Getenv("CTHULHU_NATIVE_REVIEW_BOUNDS") != "1" {
 		t.Skip("requires private Xvfb/AT-SPI session")
 	}
-	test_native_review_provider(t, "bounds")
+	testNativeReviewProvider(t, "bounds")
 }
 
 func TestNativeFlatReviewClippedViewport(t *testing.T) {
 	if os.Getenv("CTHULHU_NATIVE_REVIEW_CLIPPED") != "1" {
 		t.Skip("requires private Xvfb/AT-SPI session")
 	}
-	test_native_review_provider(t, "clipped")
+	testNativeReviewProvider(t, "clipped")
 }
 
 func TestNativeFlatReviewLargeTextViewport(t *testing.T) {
@@ -52,24 +52,24 @@ func TestNativeFlatReviewLargeTextViewport(t *testing.T) {
 	if mode != "lines" && mode != "long" {
 		t.Fatal("set viewport mode to lines or long")
 	}
-	test_native_review_provider(t, mode)
+	testNativeReviewProvider(t, mode)
 }
 
 func TestNativeFlatReviewUnavailableSubtree(t *testing.T) {
 	if os.Getenv("CTHULHU_NATIVE_REVIEW_SUBTREE") != "1" {
 		t.Skip("requires private Xvfb/AT-SPI session")
 	}
-	test_native_review_provider(t, "children")
+	testNativeReviewProvider(t, "children")
 }
 
 func TestNativeFlatReviewZeroAreaGlyph(t *testing.T) {
 	if os.Getenv("CTHULHU_NATIVE_REVIEW_GLYPHS") != "1" {
 		t.Skip("requires private Xvfb/AT-SPI session")
 	}
-	test_native_review_provider(t, "glyphs")
+	testNativeReviewProvider(t, "glyphs")
 }
 
-func test_native_review_provider(t *testing.T, mode string) {
+func testNativeReviewProvider(t *testing.T, mode string) {
 	t.Helper()
 	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
 	defer cancel()

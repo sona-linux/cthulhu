@@ -9,7 +9,7 @@ import "git.stormux.org/storm/cthulhu/internal/config"
 // The preferences worker owns shortcut changes, just like GUI changes.
 // Follow NVDA+U's off -> speak -> beep -> both -> off order. Saving remains
 // explicit; application profiles continue to inherit unchanged global values.
-func (worker *preferencesWorker) cycle_progress_output() {
+func (worker *preferencesWorker) cycleProgressOutput() {
 	next := worker.settings
 	message := ""
 	switch next.ProgressBar.OutputMode {
@@ -31,6 +31,6 @@ func (worker *preferencesWorker) cycle_progress_output() {
 		}
 		worker.setGlobalSettings(profileNext)
 	}
-	worker.commit_settings(next)
+	worker.commitSettings(next)
 	worker.announceSpeechSetting(message)
 }

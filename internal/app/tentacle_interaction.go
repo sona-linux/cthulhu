@@ -12,12 +12,11 @@ import (
 	"time"
 
 	"git.stormux.org/storm/cthulhu/internal/atspi"
-	"git.stormux.org/storm/cthulhu/internal/interaction"
 	"git.stormux.org/storm/cthulhu/internal/tentaclewire"
 )
 
 type tentacleForms interface {
-	Open(context.Context, interaction.Form) (<-chan internalUIResult, error)
+	Open(context.Context, tentaclewire.Form) (<-chan internalUIResult, error)
 	Notice(context.Context, tentaclewire.Presentation)
 }
 
@@ -92,7 +91,7 @@ func (runtime *tentacleRuntime) interact(ctx context.Context, command tentacleCo
 		}
 		cleanupNext = value.Next
 		if value.Remote != nil {
-			action, approvalErr := runtime.authorize_remote_request(ctx, command.session, *value.Remote)
+			action, approvalErr := runtime.authorizeRemoteRequest(ctx, command.session, *value.Remote)
 			submission := tentaclewire.Submission{}
 			if approvalErr != nil {
 				submission.Cancelled = true
@@ -119,11 +118,11 @@ func (runtime *tentacleRuntime) interact(ctx context.Context, command tentacleCo
 			}
 		}
 		if value.Reader != nil {
-			if !command.reader || runtime.readerSettings == nil || value.Next != "" && !runtime.reader_continuation(command, value.Next) {
+			if !command.reader || runtime.readerSettings == nil || value.Next != "" && !runtime.readerContinuation(command, value.Next) {
 				command.session.Disable()
 				return
 			}
-			state, readerErr := runtime.readerSettings.request_reader(ctx, command.session, *value.Reader)
+			state, readerErr := runtime.readerSettings.requestReader(ctx, command.session, *value.Reader)
 			if value.Next == "" {
 				if readerErr != nil {
 					runtime.report("Tentacle settings were not applied: " + readerErr.Error())
@@ -153,7 +152,7 @@ func (runtime *tentacleRuntime) interact(ctx context.Context, command tentacleCo
 				return
 			}
 			formCtx, closeForm := context.WithCancel(ctx)
-			replies, openErr := runtime.open_tentacle_form(formCtx, command, *value.Form)
+			replies, openErr := runtime.openTentacleForm(formCtx, command, *value.Form)
 			if openErr != nil {
 				closeForm()
 				_, _ = runtime.callInteraction(ctx, command, value.Next, tentaclewire.Submission{Cancelled: true})
@@ -176,7 +175,7 @@ func (runtime *tentacleRuntime) interact(ctx context.Context, command tentacleCo
 				raw = completed
 				continue
 			}
-			submission = tentaclewire.Submission{Activated: reply.Activated, Values: reply.Values, Cancelled: reply.Cancelled || reply.Err != nil}
+			submission = tentaclewire.Submission{Activated: reply.Activated, Values: tentaclewire.SubmissionValues(reply.Controls), Cancelled: reply.Cancelled || reply.Err != nil}
 			if submission.Cancelled {
 				submission.Activated, submission.Values = "", nil
 			}
@@ -222,7 +221,7 @@ func (runtime *tentacleRuntime) interact(ctx context.Context, command tentacleCo
 	}
 }
 
-func (runtime *tentacleRuntime) open_tentacle_form(ctx context.Context, command tentacleCommand, form interaction.Form) (<-chan internalUIResult, error) {
+func (runtime *tentacleRuntime) openTentacleForm(ctx context.Context, command tentacleCommand, form tentaclewire.Form) (<-chan internalUIResult, error) {
 	if len(command.session.RemoteGrants()) != 0 {
 		local, ok := runtime.forms.(localTentacleForms)
 		if !ok {

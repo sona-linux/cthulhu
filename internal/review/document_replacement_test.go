@@ -52,7 +52,7 @@ func TestDocumentCaretRecoversSingleReplacedTextChild(t *testing.T) {
 			if err := tree.Replace(webID("/doc"), nodes); err != nil {
 				t.Fatal(err)
 			}
-			position, recovery, err := cursor.sync_focus(ctx, webID("/doc"))
+			position, recovery, err := cursor.syncFocus(ctx, webID("/doc"))
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -122,7 +122,7 @@ func TestDocumentCaretRecoversRecreatedTextSiblings(t *testing.T) {
 	if err := tree.Replace(webID("/doc"), generation("b")); err != nil {
 		t.Fatal(err)
 	}
-	position, recovery, err := cursor.sync_focus(ctx, webID("/doc"))
+	position, recovery, err := cursor.syncFocus(ctx, webID("/doc"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -135,7 +135,7 @@ func TestDocumentCaretRecoversRecreatedTextSiblings(t *testing.T) {
 	if err := tree.Replace(webID("/doc"), generation("c")); err != nil {
 		t.Fatal(err)
 	}
-	if _, _, err := cursor.sync_focus(ctx, webID("/doc")); err != nil {
+	if _, _, err := cursor.syncFocus(ctx, webID("/doc")); err != nil {
 		t.Fatal(err)
 	}
 	if move, err := cursor.MoveCaret(ctx, reader, CaretNextLine); err != nil || move.Moved {
@@ -186,7 +186,7 @@ func TestDocumentCaretRecoversRecreatedChildByIndex(t *testing.T) {
 	if err := tree.Replace(webID("/doc"), generation("b")); err != nil {
 		t.Fatal(err)
 	}
-	position, recovery, err := cursor.sync_focus(ctx, webID("/doc"))
+	position, recovery, err := cursor.syncFocus(ctx, webID("/doc"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -225,7 +225,7 @@ func TestDocumentCaretMoveCrossesTextInvalidatedLines(t *testing.T) {
 	}
 	tree.InvalidateText(webID("/first"))
 	tree.InvalidateText(webID("/second"))
-	if _, _, err := cursor.sync_focus(ctx, webID("/doc")); err != nil {
+	if _, _, err := cursor.syncFocus(ctx, webID("/doc")); err != nil {
 		t.Fatalf("sync across ticking text: %v", err)
 	}
 	move, err := cursor.MoveCaret(ctx, reader, CaretNextLine)
@@ -290,7 +290,7 @@ func TestDocumentRecoveryUsesSurvivingContainerWithoutTransferringOffset(t *test
 			if err := tree.Replace(webID("/doc"), nodes); err != nil {
 				t.Fatal(err)
 			}
-			position, recovery, err := cursor.sync_focus(ctx, webID("/doc"))
+			position, recovery, err := cursor.syncFocus(ctx, webID("/doc"))
 			if err != nil || recovery != "surviving-parent" || position.Object.ID() != webID("/section") || position.Offset != 0 {
 				t.Fatalf("container recovery: %+v, %s, %v", position, recovery, err)
 			}

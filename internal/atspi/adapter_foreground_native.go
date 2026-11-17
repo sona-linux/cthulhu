@@ -60,7 +60,7 @@ func cthulhuAtspiForegroundCallback(data unsafe.Pointer) {
 		adapter.foregroundRecovery = 8
 	}
 	adapter.recoverForeground()
-	adapter.refresh_entry_name()
+	adapter.refreshEntryName()
 }
 
 func (adapter *Adapter) matchesForeground(source, window *C.AtspiAccessible, id ObjectID) bool {
@@ -86,7 +86,7 @@ func (adapter *Adapter) matchForeground(source, window *C.AtspiAccessible, id Ob
 	// Desktop panel menus can grab the keyboard while X11 still names the
 	// previous application. Orca accepts their active, showing menu window.
 	// Keep the correlated X11 owner so dismissal can return to that client.
-	if adapter.is_panel_menu(source, window) {
+	if adapter.isPanelMenu(source, window) {
 		return true
 	}
 	if state.Window == 0 {
@@ -139,7 +139,7 @@ func (adapter *Adapter) matchForeground(source, window *C.AtspiAccessible, id Ob
 	// Tiling window managers can report GTK's frame and X11's client at
 	// different origins and sizes. Our own active preferences child is known
 	// by its launched PID; require X11 to confirm that process is foreground.
-	if preferences_foreground_matches(state, pid, adapter.preferencesPID.Load()) {
+	if preferencesForegroundMatches(state, pid, adapter.preferencesPID.Load()) {
 		adapter.foregroundWindow = id
 		adapter.foregroundRecovery = 0
 		return true
@@ -195,7 +195,7 @@ func (adapter *Adapter) matchForeground(source, window *C.AtspiAccessible, id Ob
 // The exception is for a native menu from the panel process, never an
 // arbitrary panel control or a provider claiming the panel's accessible name.
 // Query fresh window state on the GLib owner; no popup state is retained.
-func (adapter *Adapter) is_panel_menu(source, window *C.AtspiAccessible) bool {
+func (adapter *Adapter) isPanelMenu(source, window *C.AtspiAccessible) bool {
 	if adapter.applicationProcess(window) != "mate-panel" {
 		return false
 	}

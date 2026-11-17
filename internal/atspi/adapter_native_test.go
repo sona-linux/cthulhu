@@ -446,8 +446,8 @@ func TestNativeTreeCaptureDefunctAndShutdownInvalidation(t *testing.T) {
 	}
 	assertNativeReviewText(t, tree, textRef, "Café 猫Second line")
 	if os.Getenv("CTHULHU_TREE_CONTAINER") == "list" {
-		assert_native_list_position(t, tree, "Persistent control", 1, 7)
-		assert_native_list_position(t, tree, "Removable control", 2, 7)
+		assertNativeListPosition(t, tree, "Persistent control", 1, 7)
+		assertNativeListPosition(t, tree, "Removable control", 2, 7)
 	}
 	caretRef := findNamedReference(t, tree, "Caret review probe")
 	if captured, err := tree.VisibleText(caretRef); err != nil || !captured.CaretKnown || captured.CaretOffset != 6 {
@@ -509,7 +509,7 @@ func TestNativeTreeCaptureDefunctAndShutdownInvalidation(t *testing.T) {
 		t.Fatal("recapture did not contain persistent control")
 	}
 	if os.Getenv("CTHULHU_TREE_CONTAINER") == "list" {
-		assert_native_list_position(t, tree, "Persistent control", 1, 6)
+		assertNativeListPosition(t, tree, "Persistent control", 1, 6)
 	}
 	if os.Getenv("CTHULHU_TREE_CONTAINER") == "box" {
 		container := findNamedReference(t, tree, "Dynamic controls")
@@ -653,7 +653,7 @@ func waitForSoundGeometry(t *testing.T, ctx context.Context, events <-chan Event
 	}
 }
 
-func assert_native_list_position(t *testing.T, tree *AccessibleTree, name string, position, size int) {
+func assertNativeListPosition(t *testing.T, tree *AccessibleTree, name string, position, size int) {
 	t.Helper()
 	label := findNamedReference(t, tree, name)
 	row, ok, err := tree.Parent(label)

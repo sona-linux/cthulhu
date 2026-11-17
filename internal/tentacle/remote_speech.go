@@ -50,15 +50,15 @@ func (session *Session) EnableRemoteSpeech() <-chan RemoteSpeechDelivery {
 	return session.remoteSpeech
 }
 
-func (session *Session) remote_access_locked(lease tentaclewire.RemoteLease, grant string) *remoteAccess {
-	access := session.remote_lease_locked(lease)
+func (session *Session) remoteAccessLocked(lease tentaclewire.RemoteLease, grant string) *remoteAccess {
+	access := session.remoteLeaseLocked(lease)
 	if access == nil || !slices.Contains(access.grants, grant) {
 		return nil
 	}
 	return access
 }
 
-func (session *Session) remote_lease_locked(lease tentaclewire.RemoteLease) *remoteAccess {
+func (session *Session) remoteLeaseLocked(lease tentaclewire.RemoteLease) *remoteAccess {
 	access := session.remote
 	if session.state != Active || access == nil || access.lease == "" || access.lease != lease.Lease || access.epoch != lease.Epoch || !time.Now().Before(access.deadline) || access.ctx.Err() != nil {
 		return nil
@@ -76,26 +76,26 @@ func (session *Session) PublishRemoteSpeech(lease tentaclewire.RemoteLease, orig
 	}
 	session.mutex.Lock()
 	defer session.mutex.Unlock()
-	access := session.remote_access_locked(lease, "output-observe")
+	access := session.remoteAccessLocked(lease, "output-observe")
 	if access == nil || access.role != "controlled" {
 		return ErrPermission
 	}
 	event := tentaclewire.SessionEvent{Kind: "remote.output", Lease: lease.Lease, Epoch: lease.Epoch, Speech: &speech}
-	if !session.remote_event_locked(&event) {
+	if !session.remoteEventLocked(&event) {
 		// Shared lifecycle IPC cannot lose revocation or cancel order.
-		session.fail_locked(ErrLimit)
+		session.failLocked(ErrLimit)
 		return ErrLimit
 	}
 	return nil
 }
 
-func (session *Session) remote_present_locked(params json.RawMessage) (any, *RPCError) {
+func (session *Session) remotePresentLocked(params json.RawMessage) (any, *RPCError) {
 	var request tentaclewire.RemotePresentation
-	if decode_strict(params, &request) != nil {
+	if decodeStrict(params, &request) != nil {
 		return nil, &RPCError{Code: -32602, Message: "Invalid session parameters"}
 	}
 	lease := tentaclewire.RemoteLease{Lease: request.Lease, Epoch: request.Epoch}
-	access := session.remote_access_locked(lease, "remote-present")
+	access := session.remoteAccessLocked(lease, "remote-present")
 	if access == nil || access.role != "controller" || request.Sequence <= access.sequence {
 		return nil, &RPCError{Code: -32001, Message: "Session permission denied"}
 	}
@@ -116,7 +116,7 @@ func (session *Session) remote_present_locked(params json.RawMessage) (any, *RPC
 	data, _ := json.Marshal(request.Speech)
 	if access.speechItems == tentaclewire.RemoteSpeechQueueSize || access.speechBytes+len(data) > tentaclewire.RemoteSpeechQueueBytes {
 		session.log("tentacle remote queue full", "queue", "speech", "epoch", access.epoch)
-		session.revoke_remote_locked("local", true)
+		session.revokeRemoteLocked("local", true)
 		return nil, &RPCError{Code: -32002, Message: "Remote speech queue full"}
 	}
 	access.speechItems++
@@ -146,7 +146,7 @@ func (session *Session) remote_present_locked(params json.RawMessage) (any, *RPC
 	default:
 		// A dropped cancel would let stale speech outlive the intended stream.
 		session.log("tentacle remote queue full", "queue", "speech", "epoch", access.epoch)
-		session.revoke_remote_locked("local", true)
+		session.revokeRemoteLocked("local", true)
 		return nil, &RPCError{Code: -32002, Message: "Remote speech queue full"}
 	}
 }

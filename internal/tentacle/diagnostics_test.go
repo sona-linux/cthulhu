@@ -36,7 +36,7 @@ func TestDiagnosticStreamBoundsAndPrivacy(t *testing.T) {
 
 func TestRemoteLifecycleDiagnosticsOmitAuthorityTokens(t *testing.T) {
 	var output bytes.Buffer
-	manager := test_manager(t, DefaultLimits(), nil)
+	manager := testManager(t, DefaultLimits(), nil)
 	manager.SetLogger(slog.New(slog.NewJSONHandler(&output, &slog.HandlerOptions{Level: slog.LevelDebug})))
 	// Exercise the real lease lifecycle with a logger attached, without a child.
 	ctx, cancel := context.WithCancel(context.Background())
@@ -50,7 +50,7 @@ func TestRemoteLifecycleDiagnosticsOmitAuthorityTokens(t *testing.T) {
 	params := tentaclewire.RemoteOpen{Action: action.Action, Epoch: action.Epoch, Role: action.Role, Grants: action.Grants}
 	session.mutex.Lock()
 	raw, _ := json.Marshal(params)
-	value, failure := session.remote_call_locked("remote.open", raw)
+	value, failure := session.remoteCallLocked("remote.open", raw)
 	session.mutex.Unlock()
 	if failure != nil {
 		t.Fatal(failure)

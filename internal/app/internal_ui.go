@@ -17,8 +17,8 @@ import (
 	"git.stormux.org/storm/cthulhu/internal/atspi"
 	"git.stormux.org/storm/cthulhu/internal/braille"
 	"git.stormux.org/storm/cthulhu/internal/emoji"
+	"git.stormux.org/storm/cthulhu/internal/i18n"
 	"git.stormux.org/storm/cthulhu/internal/input"
-	"git.stormux.org/storm/cthulhu/internal/interaction"
 	"git.stormux.org/storm/cthulhu/internal/review"
 	"git.stormux.org/storm/cthulhu/internal/tentaclewire"
 )
@@ -32,21 +32,23 @@ type accessibleActionSource interface {
 	AccessibleActions(context.Context, atspi.ObjectID) (atspi.ActionSet, error)
 	PerformAccessibleAction(context.Context, atspi.ActionTarget, string) error
 }
+
+// internalUIResult carries the submitted controls keyed by page.control.
+// They are for submission only and may contain plaintext secrets.
 type internalUIResult struct {
-	Controls  map[string]commonui.Control // Submission only; may contain secrets.
+	Controls  map[string]commonui.Control
 	Activated string
-	Values    map[string]interaction.Value
 	Cancelled bool
 	Err       error
 }
 type internalUINotice struct {
 	ctx   context.Context
-	value interaction.Presentation
+	value commonui.Result
 }
 type internalUIRequest struct {
 	localOnly bool
 	ctx       context.Context
-	session   *interaction.Session
+	session   *commonui.Session
 	result    chan internalUIResult
 	ready     chan error
 }
@@ -72,34 +74,49 @@ type internalUI struct {
 	done     chan struct{}
 }
 
-func (ui *internalUI) Open(ctx context.Context, form interaction.Form) (<-chan internalUIResult, error) {
-	return ui.open_form(ctx, form, false)
+// Open runs a Tentacle form under the external protocol limits. Its values
+// come back keyed tentaclewire.FormTab + "." + element ID.
+func (ui *internalUI) Open(ctx context.Context, form tentaclewire.Form) (<-chan internalUIResult, error) {
+	return ui.openTentacleForm(ctx, form, false)
 }
 
-// OpenLocal is core-only. Unknown input backends cannot silently fall back to
-// ordinary forms when authorizing remote access or handling its secrets/trust.
-func (ui *internalUI) OpenLocal(ctx context.Context, form interaction.Form) (<-chan internalUIResult, error) {
-	return ui.open_form(ctx, form, true)
+// OpenLocal is for Tentacle sessions holding remote grants. Unknown input
+// backends cannot silently fall back to ordinary forms while remote access
+// or its secrets are involved.
+func (ui *internalUI) OpenLocal(ctx context.Context, form tentaclewire.Form) (<-chan internalUIResult, error) {
+	return ui.openTentacleForm(ctx, form, true)
 }
 
-func (ui *internalUI) open_form(ctx context.Context, form interaction.Form, localOnly bool) (<-chan internalUIResult, error) {
-	session, err := interaction.NewSession(form)
+func (ui *internalUI) openTentacleForm(ctx context.Context, form tentaclewire.Form, localOnly bool) (<-chan internalUIResult, error) {
+	session, err := tentaclewire.NewSession(form)
 	if err != nil {
 		return nil, err
 	}
-	return ui.open_session(ctx, session, localOnly)
+	return ui.openSession(ctx, session, localOnly)
 }
 
-// OpenUI is the core-only rich form API. localOnly preserves the same input
-// authorization boundary as OpenLocal; rich controls do not extend the wire API.
+// OpenUI runs a core form with translated toolkit and form text. localOnly
+// gives it the same input authorization boundary as OpenLocal.
 func (ui *internalUI) OpenUI(ctx context.Context, form commonui.Form, localOnly bool) (<-chan internalUIResult, error) {
-	session, err := interaction.NewUnifiedSession(form, commonui.Messages{})
+	session, err := newCoreSession(form)
 	if err != nil {
 		return nil, err
 	}
-	return ui.open_session(ctx, session, localOnly)
+	return ui.openSession(ctx, session, localOnly)
 }
-func (ui *internalUI) open_session(ctx context.Context, session *interaction.Session, localOnly bool) (<-chan internalUIResult, error) {
+
+func newCoreSession(form commonui.Form) (*commonui.Session, error) {
+	return commonui.NewSession(form, commonui.Messages{Translate: i18n.T})
+}
+
+// opening announces the form title with its first focus.
+func opening(session *commonui.Session) commonui.Result {
+	output := session.Presentation()
+	output.Speech = session.Open()
+	return output
+}
+
+func (ui *internalUI) openSession(ctx context.Context, session *commonui.Session, localOnly bool) (<-chan internalUIResult, error) {
 	request := internalUIRequest{ctx: ctx, session: session, result: make(chan internalUIResult, 1), ready: make(chan error, 1), localOnly: localOnly}
 	select {
 	case <-ctx.Done():
@@ -130,7 +147,7 @@ func (ui *internalUI) Notice(ctx context.Context, value tentaclewire.Presentatio
 		return
 	}
 	select {
-	case ui.notices <- internalUINotice{ctx, interaction.Presentation{Speech: value.Speech, Braille: value.Braille, Cursor: -1}}:
+	case ui.notices <- internalUINotice{ctx, commonui.Result{Speech: value.Speech, Braille: value.Braille, Cursor: -1}}:
 	default:
 	}
 }
@@ -147,7 +164,7 @@ func (ui *internalUI) Handle(event input.CommandEvent) bool {
 	return true
 }
 
-func (ui *internalUI) present(output interaction.Presentation) {
+func (ui *internalUI) present(output commonui.Result) {
 	if ui.gate.Locked() || ui.gate.Suspended() {
 		return
 	}
@@ -161,7 +178,7 @@ func (ui *internalUI) present(output interaction.Presentation) {
 
 func (ui *internalUI) run(ctx context.Context) {
 	defer close(ui.done)
-	var session *interaction.Session
+	var session *commonui.Session
 	var sessionID uint64
 	var target atspi.ActionTarget
 	var documentList review.DocumentListSnapshot
@@ -172,8 +189,8 @@ func (ui *internalUI) run(ctx context.Context) {
 	var requestDone <-chan struct{}
 	finish := func(reply internalUIResult) error {
 		if emojiActive && session != nil {
-			if values := session.Values(); values != nil {
-				copyEmoji = values["copy"].Checked
+			if checked, ok := emoji.CopyChecked(session); ok {
+				copyEmoji = checked
 			}
 		}
 		emojiActive = false
@@ -194,7 +211,7 @@ func (ui *internalUI) run(ctx context.Context) {
 				reply.Err = closeErr
 			}
 			if reply.Cancelled || reply.Err != nil {
-				reply.Activated, reply.Values, reply.Controls = "", nil, nil
+				reply.Activated, reply.Controls = "", nil
 			}
 			result <- reply
 			close(result)
@@ -247,7 +264,7 @@ func (ui *internalUI) run(ctx context.Context) {
 				continue
 			}
 			session, result, requestDone = request.session, request.result, request.ctx.Done()
-			ui.present(session.Opening())
+			ui.present(opening(session))
 			request.ready <- nil
 		case event := <-ui.events:
 			if binding, ok := input.LookupDocumentList(event.Command); ok {
@@ -274,7 +291,7 @@ func (ui *internalUI) run(ctx context.Context) {
 					ui.browserListMessage(message)
 					continue
 				}
-				ui.present(session.Opening())
+				ui.present(opening(session))
 				continue
 			}
 			if event.Command == input.EmojiMenu {
@@ -287,7 +304,7 @@ func (ui *internalUI) run(ctx context.Context) {
 				cancel()
 				if err != nil || sessionID == 0 || ui.keys.InternalUISession() != sessionID {
 					_ = finish(internalUIResult{Cancelled: true})
-					ui.emoji_message("Emoji Menu unavailable")
+					ui.emojiMessage("Emoji Menu unavailable")
 					continue
 				}
 				session, err = emoji.NewSession(copyEmoji)
@@ -296,7 +313,7 @@ func (ui *internalUI) run(ctx context.Context) {
 					continue
 				}
 				emojiActive = true
-				ui.present(session.Opening())
+				ui.present(opening(session))
 				continue
 			}
 			if event.Command == input.ShowActions {
@@ -335,17 +352,13 @@ func (ui *internalUI) run(ctx context.Context) {
 					}
 					continue
 				}
-				items := make([]interaction.Item, 0, len(actions.Actions))
-				for _, action := range actions.Actions {
-					items = append(items, interaction.Item{ID: action.Name, Label: action.Label})
-				}
-				session, err = interaction.NewSession(interaction.Form{Title: "Actions", Elements: []interaction.Element{{ID: "actions", Label: "Actions", Kind: interaction.List, Items: items}}})
+				session, err = newCoreSession(actionsForm(actions.Actions))
 				if err != nil {
 					_ = finish(internalUIResult{Err: err})
 					continue
 				}
 				target = actions.Target
-				ui.present(session.Opening())
+				ui.present(opening(session))
 				continue
 			}
 			if session == nil || event.UISession != sessionID {
@@ -355,11 +368,14 @@ func (ui *internalUI) run(ctx context.Context) {
 				_ = finish(internalUIResult{Cancelled: true})
 				continue
 			}
-			key := internal_ui_event(event)
+			key := internalUIKey(event)
 			if emojiActive {
-				copyEmoji = session.Values()["copy"].Checked
+				copyEmoji, _ = emoji.CopyChecked(session)
 			}
 			effect := session.Handle(key)
+			if emojiActive {
+				emoji.SyncCopy(session)
+			}
 			if effect.Cancelled {
 				_ = finish(internalUIResult{Cancelled: true})
 				continue
@@ -370,7 +386,7 @@ func (ui *internalUI) run(ctx context.Context) {
 			}
 			if effect.Paste {
 				clipboardCtx, cancel := context.WithTimeout(ctx, time.Second)
-				text, err := read_internal_clipboard(clipboardCtx)
+				text, err := readInternalClipboard(clipboardCtx)
 				cancel()
 				if ui.keys.InternalUISession() != sessionID {
 					_ = finish(internalUIResult{Cancelled: true})
@@ -379,7 +395,7 @@ func (ui *internalUI) run(ctx context.Context) {
 				if err == nil {
 					effect = session.Insert(text)
 				} else {
-					effect.Presentation = interaction.Presentation{Speech: "Clipboard text unavailable", Braille: "Clipboard text unavailable", Cursor: -1}
+					effect = commonui.Result{Speech: "Clipboard text unavailable", Braille: "Clipboard text unavailable", Cursor: -1}
 				}
 			}
 			if effect.Copy != nil {
@@ -394,30 +410,30 @@ func (ui *internalUI) run(ctx context.Context) {
 				if err != nil {
 					message = "Copy failed"
 				} else if strings.EqualFold(key.Text, "x") {
-					effect = session.Handle(interaction.Event{Key: interaction.Delete})
+					effect = session.Handle(commonui.Key{Name: "delete"})
 					message = "Cut"
 				}
-				effect.Presentation = session.Presentation()
+				effect = session.Presentation()
 				effect.Speech = message
 			}
-			if effect.Activated != "" {
-				values := session.Values()
+			if effect.Action != "" {
 				if emojiActive {
-					if effect.Activated != "select-grid-item" || values["grid"].Selected == "" {
+					id, label, selected := emoji.Selection(session)
+					if effect.Action != emoji.SelectAction || !selected {
 						continue
 					}
+					copyChecked, _ := emoji.CopyChecked(session)
 					closeErr := finish(internalUIResult{})
 					if closeErr == nil && !ui.gate.Locked() && !ui.gate.Suspended() {
-						ui.select_emoji(ctx, values["grid"], values["copy"].Checked)
+						ui.selectEmoji(ctx, id, label, copyChecked)
 					}
 					continue
 				}
 				actionTarget := target
 				selectedList := documentList
-				controls := session.ControlValues()
-				closeErr := finish(internalUIResult{Activated: effect.Activated, Values: values, Controls: controls})
+				closeErr := finish(internalUIResult{Activated: effect.Action, Controls: session.Values()})
 				if len(selectedList.Entries) > 0 && closeErr == nil && !ui.gate.Locked() && !ui.gate.Suspended() {
-					index, err := strconv.Atoi(effect.Activated)
+					index, err := strconv.Atoi(effect.Action)
 					if err == nil {
 						err = ui.documents.SelectDocumentList(selectedList, index)
 					}
@@ -427,7 +443,7 @@ func (ui *internalUI) run(ctx context.Context) {
 				}
 				if actionTarget.Object.Valid() && closeErr == nil {
 					actionCtx, cancel := context.WithTimeout(ctx, 2*time.Second)
-					err := ui.actions.PerformAccessibleAction(actionCtx, actionTarget, effect.Activated)
+					err := ui.actions.PerformAccessibleAction(actionCtx, actionTarget, effect.Action)
 					cancel()
 					if err != nil && !ui.gate.Locked() && !ui.gate.Suspended() {
 						ui.speech.Enqueue(speechRequest{Text: "Action unavailable", Role: "system", Cause: "internal-ui"})
@@ -444,50 +460,53 @@ func (ui *internalUI) run(ctx context.Context) {
 				continue
 			}
 			if effect.Speech != "" || effect.Braille != "" {
-				ui.present(effect.Presentation)
+				ui.present(effect)
 			}
 		}
 	}
 }
 
-func internal_ui_event(event input.CommandEvent) interaction.Event {
-	key := interaction.Text
-	switch event.Chord.Symbol {
-	case 0xff52, 0xff97:
-		key = interaction.Up
-	case 0xff54, 0xff99:
-		key = interaction.Down
-	case 0xff51, 0xff96:
-		key = interaction.Left
-	case 0xff53, 0xff98:
-		key = interaction.Right
-	case 0xff50, 0xff95:
-		key = interaction.Home
-	case 0xff57, 0xff9c:
-		key = interaction.End
-	case 0xff55, 0xff9a:
-		key = interaction.PageUp
-	case 0xff56, 0xff9b:
-		key = interaction.PageDown
-	case 0xff09, 0xfe20:
-		key = interaction.Tab
-	case 0xff0d, 0xff8d:
-		key = interaction.Enter
-	case 0xff1b:
-		key = interaction.Escape
-	case 0xff08:
-		key = interaction.Backspace
-	case 0xffff, 0xff9f:
-		key = interaction.Delete
-	}
+// internalUIKeyNames maps keysyms, including keypad forms, to toolkit keys.
+var internalUIKeyNames = map[uint32]string{
+	0xff52: "up", 0xff97: "up",
+	0xff54: "down", 0xff99: "down",
+	0xff51: "left", 0xff96: "left",
+	0xff53: "right", 0xff98: "right",
+	0xff50: "home", 0xff95: "home",
+	0xff57: "end", 0xff9c: "end",
+	0xff55: "pageup", 0xff9a: "pageup",
+	0xff56: "pagedown", 0xff9b: "pagedown",
+	0xff09: "tab", 0xfe20: "tab",
+	0xff0d: "enter", 0xff8d: "enter",
+	0xff1b: "escape",
+	0xff08: "backspace",
+	0xffff: "delete", 0xff9f: "delete",
+}
+
+func internalUIKey(event input.CommandEvent) commonui.Key {
 	text := event.Text
 	if event.Chord.CthulhuModifier {
 		text = ""
 	}
-	return interaction.Event{Key: key, Text: text, Shift: event.Chord.Modifiers&1 != 0, Control: event.Chord.Modifiers&4 != 0, Alt: event.Chord.Modifiers&(8|64) != 0}
+	name := internalUIKeyNames[event.Chord.Symbol]
+	if name == "" && text == " " {
+		name = "space"
+	}
+	return commonui.Key{Name: name, Text: text, Shift: event.Chord.Modifiers&1 != 0, Ctrl: event.Chord.Modifiers&4 != 0, Alt: event.Chord.Modifiers&(8|64) != 0}
 }
 
-func read_internal_clipboard(ctx context.Context) (string, error) {
+// actionsForm lists the accessible actions of the object of interest.
+func actionsForm(actions []atspi.AccessibleAction) commonui.Form {
+	choices := make([]commonui.Choice, 0, len(actions))
+	for _, action := range actions {
+		choices = append(choices, commonui.Choice{ID: action.Name, Label: action.Label, Literal: true})
+	}
+	return commonui.Form{Type: commonui.FlatForm, Title: "Actions", Detailed: true, Tabs: []commonui.Tab{{ID: "actions", Label: "Actions", Controls: []commonui.Control{
+		{ID: "actions", Label: "Actions", Kind: commonui.List, Choices: choices, SelectAction: true},
+	}}}}
+}
+
+func readInternalClipboard(ctx context.Context) (string, error) {
 	command := exec.CommandContext(ctx, "xclip", "-selection", "clipboard", "-out")
 	output, err := command.StdoutPipe()
 	if err != nil {

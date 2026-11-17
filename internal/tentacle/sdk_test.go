@@ -72,7 +72,7 @@ func TestSDKChild(t *testing.T) {
 	os.Exit(0)
 }
 
-func sdk_program(t *testing.T, language, cancelFile string) []string {
+func sdkProgram(t *testing.T, language, cancelFile string) []string {
 	t.Helper()
 	if language == "go" {
 		executable, err := os.Executable()
@@ -99,12 +99,12 @@ func TestSDKHostConformance(t *testing.T) {
 				cancelFile := filepath.Join(t.TempDir(), "cancelled")
 				limits := DefaultLimits()
 				limits.RequestTimeout = 5 * time.Second
-				manager := test_manager(t, limits, nil)
-				session, err := manager.Start(context.Background(), Spec{ID: "sdk", Program: sdk_program(t, language, cancelFile)})
+				manager := testManager(t, limits, nil)
+				session, err := manager.Start(context.Background(), Spec{ID: "sdk", Program: sdkProgram(t, language, cancelFile)})
 				if err != nil {
 					t.Fatal(err)
 				}
-				wait_signal(t, session.Ready())
+				waitSignal(t, session.Ready())
 				if state, err := session.Status(); state != Ready || err != nil {
 					t.Fatalf("%s: %v", state, err)
 				}
@@ -120,7 +120,7 @@ func TestSDKHostConformance(t *testing.T) {
 					if err != nil {
 						t.Fatal(err)
 					}
-					return wait_result(t, pending)
+					return waitResult(t, pending)
 				}
 				for _, raw := range []string{`{"text":"é猫😀é","nested":[true,null,42]}`, `null`, `[1,"two"]`} {
 					result := invoke("echo", json.RawMessage(raw))
@@ -140,7 +140,7 @@ func TestSDKHostConformance(t *testing.T) {
 						}
 					}
 					for index, reply := range replies {
-						result := wait_result(t, reply)
+						result := waitResult(t, reply)
 						var value struct {
 							Index int `json:"index"`
 						}
@@ -173,10 +173,10 @@ func TestSDKHostConformance(t *testing.T) {
 				} else {
 					cancel()
 				}
-				if result := wait_result(t, pending); result.Err == nil {
+				if result := waitResult(t, pending); result.Err == nil {
 					t.Fatal("late success", result)
 				}
-				wait_signal(t, session.Done())
+				waitSignal(t, session.Done())
 				if ending == "disable" {
 					if data, err := os.ReadFile(cancelFile); err != nil || string(data) != "cancelled" {
 						t.Fatalf("SDK did not cancel handler: %q, %v", data, err)
@@ -191,13 +191,13 @@ func TestSDKPresentationGrantAndRevocation(t *testing.T) {
 	for _, language := range []string{"go", "python"} {
 		for _, grant := range []bool{false, true} {
 			t.Run(language+"/grant="+strconv.FormatBool(grant), func(t *testing.T) {
-				manager := test_manager(t, DefaultLimits(), nil)
-				program := sdk_program(t, language, filepath.Join(t.TempDir(), "presentation"))
+				manager := testManager(t, DefaultLimits(), nil)
+				program := sdkProgram(t, language, filepath.Join(t.TempDir(), "presentation"))
 				session, err := manager.Start(context.Background(), Spec{ID: "sdk", Program: program, Presentation: grant})
 				if err != nil {
 					t.Fatal(err)
 				}
-				wait_signal(t, session.Ready())
+				waitSignal(t, session.Ready())
 				state, err := session.Status()
 				if !grant {
 					if state != Failed || err == nil {
@@ -215,7 +215,7 @@ func TestSDKPresentationGrantAndRevocation(t *testing.T) {
 				if err != nil {
 					t.Fatal(err)
 				}
-				result := wait_result(t, pending)
+				result := waitResult(t, pending)
 				value, err := tentaclewire.DecodePresentation(result.Value)
 				if result.Err != nil || err != nil || value.Speech != "Hello, é猫😀é" || value.Braille != "Display é猫😀é" || !value.Uninterruptible {
 					t.Fatalf("presentation: %+v, %v", result, err)
@@ -251,7 +251,7 @@ func TestSDKRejectsInvalidHostMessages(t *testing.T) {
 	for _, language := range []string{"go", "python"} {
 		for name, input := range cases {
 			t.Run(language+"/"+name, func(t *testing.T) {
-				program := sdk_program(t, language, filepath.Join(t.TempDir(), "cancelled"))
+				program := sdkProgram(t, language, filepath.Join(t.TempDir(), "cancelled"))
 				ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 				defer cancel()
 				command := exec.CommandContext(ctx, program[0], program[1:]...)
@@ -270,12 +270,12 @@ func TestSDKRejectsInvalidHostMessages(t *testing.T) {
 func TestSDKSecretFormConformance(t *testing.T) {
 	for _, language := range []string{"go", "python"} {
 		t.Run(language, func(t *testing.T) {
-			manager := test_manager(t, DefaultLimits(), nil)
-			session, err := manager.Start(context.Background(), Spec{ID: "sdk", Program: sdk_program(t, language, filepath.Join(t.TempDir(), "secret")), Presentation: true, Interaction: true})
+			manager := testManager(t, DefaultLimits(), nil)
+			session, err := manager.Start(context.Background(), Spec{ID: "sdk", Program: sdkProgram(t, language, filepath.Join(t.TempDir(), "secret")), Presentation: true, Interaction: true})
 			if err != nil {
 				t.Fatal(err)
 			}
-			wait_signal(t, session.Ready())
+			waitSignal(t, session.Ready())
 			if err := session.Activate(); err != nil {
 				t.Fatal(err)
 			}
@@ -285,7 +285,7 @@ func TestSDKSecretFormConformance(t *testing.T) {
 				if err != nil {
 					t.Fatal(err)
 				}
-				return wait_result(t, pending)
+				return waitResult(t, pending)
 			}
 			result := invoke("secret", nil)
 			value, err := tentaclewire.DecodeInteraction(result.Value)

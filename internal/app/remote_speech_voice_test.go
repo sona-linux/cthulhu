@@ -56,7 +56,7 @@ type isolatedVoiceServer struct {
 	held, resume chan struct{}
 }
 
-func isolated_voice_fixture(t *testing.T) (*configuredSpeaker, *isolatedVoiceServer) {
+func isolatedVoiceFixture(t *testing.T) (*configuredSpeaker, *isolatedVoiceServer) {
 	t.Helper()
 	path := filepath.Join(t.TempDir(), "speech.sock")
 	listener, err := net.Listen("unix", path)
@@ -226,7 +226,7 @@ func (server *isolatedVoiceServer) pending(text string) (int, string) {
 	return 0, ""
 }
 
-func begin_isolated_speech(t *testing.T, voice *remoteSpeechVoice, ctx context.Context, text string) <-chan error {
+func beginIsolatedSpeech(t *testing.T, voice *remoteSpeechVoice, ctx context.Context, text string) <-chan error {
 	t.Helper()
 	began := make(chan struct{})
 	finished := make(chan error, 1)
@@ -241,7 +241,7 @@ func begin_isolated_speech(t *testing.T, voice *remoteSpeechVoice, ctx context.C
 	return finished
 }
 
-func finish_isolated_speech(t *testing.T, finished <-chan error) {
+func finishIsolatedSpeech(t *testing.T, finished <-chan error) {
 	t.Helper()
 	select {
 	case err := <-finished:
@@ -256,20 +256,20 @@ func finish_isolated_speech(t *testing.T, finished <-chan error) {
 func TestRemoteSpeechVoiceCancellationKeepsLocalStatusAndEcho(t *testing.T) {
 	for _, operation := range []string{"cancel", "caller", "close"} {
 		t.Run(operation, func(t *testing.T) {
-			speaker, server := isolated_voice_fixture(t)
+			speaker, server := isolatedVoiceFixture(t)
 			if err := speaker.SpeakVoice(t.Context(), "local status", "system"); err != nil {
 				t.Fatal(err)
 			}
 			if err := speaker.SpeakEcho(t.Context(), "local echo"); err != nil {
 				t.Fatal(err)
 			}
-			voice, err := speaker.open_remote_voice(t.Context())
+			voice, err := speaker.openRemoteVoice(t.Context())
 			if err != nil {
 				t.Fatal(err)
 			}
 			ctx, cancel := context.WithCancel(t.Context())
 			defer cancel()
-			finished := begin_isolated_speech(t, voice, ctx, "remote")
+			finished := beginIsolatedSpeech(t, voice, ctx, "remote")
 			remoteID, _ := server.pending("remote")
 			statusID, _ := server.pending("local status")
 			echoID, _ := server.pending("local echo")
@@ -292,7 +292,7 @@ func TestRemoteSpeechVoiceCancellationKeepsLocalStatusAndEcho(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			finish_isolated_speech(t, finished)
+			finishIsolatedSpeech(t, finished)
 			if id, _ := server.pending("local status"); id != statusID {
 				t.Fatal("remote cancellation discarded local status")
 			}
@@ -304,11 +304,11 @@ func TestRemoteSpeechVoiceCancellationKeepsLocalStatusAndEcho(t *testing.T) {
 			}
 			if operation != "close" {
 				// Notification cleanup leaves the same isolated connection reusable.
-				finished = begin_isolated_speech(t, voice, t.Context(), "remote again")
+				finished = beginIsolatedSpeech(t, voice, t.Context(), "remote again")
 				if err := speaker.Cancel(t.Context()); err != nil {
 					t.Fatal(err)
 				}
-				finish_isolated_speech(t, finished)
+				finishIsolatedSpeech(t, finished)
 				if id, _ := server.pending("local status"); id != 0 {
 					t.Fatal("core cancellation failed to stop local output")
 				}
@@ -318,15 +318,15 @@ func TestRemoteSpeechVoiceCancellationKeepsLocalStatusAndEcho(t *testing.T) {
 }
 
 func TestRemoteSpeechVoiceConfigurationAndOwnership(t *testing.T) {
-	speaker, server := isolated_voice_fixture(t)
-	voice, err := speaker.open_remote_voice(t.Context())
+	speaker, server := isolatedVoiceFixture(t)
+	voice, err := speaker.openRemoteVoice(t.Context())
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := speaker.open_remote_voice(t.Context()); err == nil {
+	if _, err := speaker.openRemoteVoice(t.Context()); err == nil {
 		t.Fatal("two simultaneous Remote voices admitted")
 	}
-	finished := begin_isolated_speech(t, voice, t.Context(), "old settings")
+	finished := beginIsolatedSpeech(t, voice, t.Context(), "old settings")
 	settings := config.DefaultSettings()
 	settings.SpeechOutputModule = "rejected"
 	if err := speaker.UpdateConfiguration(t.Context(), settings); err == nil {
@@ -339,15 +339,15 @@ func TestRemoteSpeechVoiceConfigurationAndOwnership(t *testing.T) {
 	if err := speaker.UpdateConfiguration(t.Context(), settings); err != nil {
 		t.Fatal(err)
 	}
-	finish_isolated_speech(t, finished)
+	finishIsolatedSpeech(t, finished)
 	if err := voice.SpeakAndWait(t.Context(), "stale", nil); !errors.Is(err, context.Canceled) {
 		t.Fatal("retired handle reused new configuration", err)
 	}
-	replacement, err := speaker.open_remote_voice(t.Context())
+	replacement, err := speaker.openRemoteVoice(t.Context())
 	if err != nil {
 		t.Fatal(err)
 	}
-	finished = begin_isolated_speech(t, replacement, t.Context(), "new settings")
+	finished = beginIsolatedSpeech(t, replacement, t.Context(), "new settings")
 	if _, module := server.pending("new settings"); module != "replacement" {
 		t.Fatal("isolated voice used stale settings", module)
 	}
@@ -360,26 +360,26 @@ func TestRemoteSpeechVoiceConfigurationAndOwnership(t *testing.T) {
 	if err := speaker.Close(t.Context()); err != nil {
 		t.Fatal(err)
 	}
-	finish_isolated_speech(t, finished)
-	if _, err := speaker.open_remote_voice(t.Context()); err == nil {
+	finishIsolatedSpeech(t, finished)
+	if _, err := speaker.openRemoteVoice(t.Context()); err == nil {
 		t.Fatal("closed speaker admitted Remote")
 	}
 }
 
 func TestRemoteSpeechVoiceCompletionAndAcquisitionLifetime(t *testing.T) {
-	speaker, server := isolated_voice_fixture(t)
+	speaker, server := isolatedVoiceFixture(t)
 	ctx, cancel := context.WithCancel(t.Context())
 	defer cancel()
 	server.mutex.Lock()
 	before := server.accepted
 	server.mutex.Unlock()
-	voice, err := speaker.open_remote_voice(ctx)
+	voice, err := speaker.openRemoteVoice(ctx)
 	if err != nil {
 		t.Fatal(err)
 	}
 	// Acquisition cancellation must not become accidental session revocation.
 	cancel()
-	finished := begin_isolated_speech(t, voice, t.Context(), "complete")
+	finished := beginIsolatedSpeech(t, voice, t.Context(), "complete")
 	server.mutex.Lock()
 	if server.accepted != before+2 {
 		t.Error("isolated voice did not open exactly one speaking/control pair")
@@ -408,7 +408,7 @@ func TestRemoteSpeechVoiceCompletionAndAcquisitionLifetime(t *testing.T) {
 	if err := voice.Close(t.Context()); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := speaker.open_remote_voice(t.Context()); err != nil {
+	if _, err := speaker.openRemoteVoice(t.Context()); err != nil {
 		t.Fatal("closed voice retained exclusive ownership", err)
 	}
 }
@@ -416,17 +416,17 @@ func TestRemoteSpeechVoiceCompletionAndAcquisitionLifetime(t *testing.T) {
 func TestRemoteSpeechVoiceRejectsUnavailableBackendsAndCancelledAcquisition(t *testing.T) {
 	for _, active := range []configuredVoice{nil, &hardwareSpeaker{}} {
 		speaker := &configuredSpeaker{active: active}
-		if _, err := speaker.open_remote_voice(t.Context()); err == nil {
+		if _, err := speaker.openRemoteVoice(t.Context()); err == nil {
 			t.Fatal("unavailable software backend admitted Remote")
 		}
 	}
-	speaker, server := isolated_voice_fixture(t)
+	speaker, server := isolatedVoiceFixture(t)
 	ctx, cancel := context.WithCancel(t.Context())
 	cancel()
 	server.mutex.Lock()
 	before := server.accepted
 	server.mutex.Unlock()
-	if _, err := speaker.open_remote_voice(ctx); !errors.Is(err, context.Canceled) {
+	if _, err := speaker.openRemoteVoice(ctx); !errors.Is(err, context.Canceled) {
 		t.Fatal("cancelled acquisition succeeded", err)
 	}
 	server.mutex.Lock()

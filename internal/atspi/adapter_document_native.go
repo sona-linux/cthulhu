@@ -201,7 +201,7 @@ func (adapter *Adapter) activateNativeDocumentObject(ctx context.Context, positi
 	if len(adapter.nativeFocus) > 0 {
 		latest := adapter.nativeFocus[len(adapter.nativeFocus)-1].id
 		if latest != focus {
-			if err := document_position_matches_retained_focus(tree, position, adapter.nativeFocus[len(adapter.nativeFocus)-1]); err != nil {
+			if err := documentPositionMatchesRetainedFocus(tree, position, adapter.nativeFocus[len(adapter.nativeFocus)-1]); err != nil {
 				return err
 			}
 		}
@@ -325,13 +325,13 @@ func (adapter *Adapter) readNativeDocumentCaret(ctx context.Context, position Ob
 	var nativeErr *C.GError
 	count := int(C.atspi_text_get_character_count(text, &nativeErr))
 	if nativeErr != nil {
-		err := adapter.document_object_error(position.ID(), nativeError("get document text count", nativeErr))
+		err := adapter.documentObjectError(position.ID(), nativeError("get document text count", nativeErr))
 		C.g_error_free(nativeErr)
 		return DocumentCaretText{}, err
 	}
 	if count == 0 && snapshot.CharacterCount > 0 && !snapshot.Editable &&
 		(snapshot.Role == "static" || snapshot.Role == "text") {
-		return DocumentCaretText{}, adapter.document_text_became_empty(position.ID())
+		return DocumentCaretText{}, adapter.documentTextBecameEmpty(position.ID())
 	}
 	if count <= 0 || offset >= count {
 		if unit != DocumentCaretBrailleLine || count <= 0 || offset != count {
@@ -345,7 +345,7 @@ func (adapter *Adapter) readNativeDocumentCaret(ctx context.Context, position Ob
 		end := min(count, start+128)
 		content := C.atspi_text_get_text(text, C.gint(start), C.gint(end), &nativeErr)
 		if nativeErr != nil {
-			err := adapter.document_object_error(position.ID(), nativeError("read document characters", nativeErr))
+			err := adapter.documentObjectError(position.ID(), nativeError("read document characters", nativeErr))
 			C.g_error_free(nativeErr)
 			C.g_free(C.gpointer(content))
 			return DocumentCaretText{}, err
@@ -366,7 +366,7 @@ func (adapter *Adapter) readNativeDocumentCaret(ctx context.Context, position Ob
 			line = expandNativeDocumentText(ctx, source, snapshot, line)
 		}
 		if unit == DocumentCaretBrailleLine && adapter.captureTextAttributes.Load() {
-			line.TextAttributeRuns = native_text_attribute_runs(text, line.Start, line.End, TextAttributeRun{})
+			line.TextAttributeRuns = nativeTextAttributeRuns(text, line.Start, line.End, TextAttributeRun{})
 		}
 		if unit == DocumentCaretBrailleLine && C.atspi_text_get_n_selections(text, nil) > 0 {
 			if selection := C.atspi_text_get_selection(text, 0, nil); selection != nil {
@@ -380,7 +380,7 @@ func (adapter *Adapter) readNativeDocumentCaret(ctx context.Context, position Ob
 			var boundsErr error
 			line.Bounds, boundsErr = (nativeReviewText{text: text}).bounds(ctx, line.Start, line.End)
 			if boundsErr != nil {
-				if err := adapter.document_object_error(position.ID(), boundsErr); errors.Is(err, ErrDeadObject) {
+				if err := adapter.documentObjectError(position.ID(), boundsErr); errors.Is(err, ErrDeadObject) {
 					return DocumentCaretText{}, err
 				}
 			}
@@ -396,13 +396,13 @@ func (adapter *Adapter) readNativeDocumentCaret(ctx context.Context, position Ob
 			var verifyErr *C.GError
 			remaining := int(C.atspi_text_get_character_count(text, &verifyErr))
 			if verifyErr != nil {
-				err := adapter.document_object_error(position.ID(), nativeError("verify document text count", verifyErr))
+				err := adapter.documentObjectError(position.ID(), nativeError("verify document text count", verifyErr))
 				C.g_error_free(verifyErr)
 				if errors.Is(err, ErrDeadObject) {
 					return DocumentCaretText{}, err
 				}
 			} else if remaining == 0 && count > 0 {
-				return DocumentCaretText{}, adapter.document_text_became_empty(position.ID())
+				return DocumentCaretText{}, adapter.documentTextBecameEmpty(position.ID())
 			}
 		}
 		if unit == DocumentCaretLineRemainder && line.Start < offset && offset < line.End && offset-line.Start <= utf8.RuneCountInString(line.Text) {
@@ -410,7 +410,7 @@ func (adapter *Adapter) readNativeDocumentCaret(ctx context.Context, position Ob
 			line.Start = offset
 		}
 		if unit != DocumentCaretBrailleLine {
-			line.Misspelled = native_misspelled(text, offset)
+			line.Misspelled = nativeMisspelled(text, offset)
 			line.Text = sanitizeSnapshotField(line.Text)
 		}
 		return line, nil
@@ -424,7 +424,7 @@ func (adapter *Adapter) readNativeDocumentCaret(ctx context.Context, position Ob
 	}
 	rangeText := C.atspi_text_get_string_at_offset(text, C.gint(offset), granularity, &nativeErr)
 	if nativeErr != nil {
-		err := adapter.document_object_error(position.ID(), nativeError("read document text", nativeErr))
+		err := adapter.documentObjectError(position.ID(), nativeError("read document text", nativeErr))
 		C.g_error_free(nativeErr)
 		return DocumentCaretText{}, err
 	}
@@ -441,7 +441,7 @@ func (adapter *Adapter) readNativeDocumentCaret(ctx context.Context, position Ob
 	}
 	return DocumentCaretText{
 		Start: int(rangeText.start_offset), End: int(rangeText.end_offset),
-		Text: content, CharacterCount: count, Misspelled: native_misspelled(text, offset),
+		Text: content, CharacterCount: count, Misspelled: nativeMisspelled(text, offset),
 	}, nil
 }
 
@@ -539,7 +539,7 @@ func (adapter *Adapter) setNativeDocumentPosition(ctx context.Context, position 
 	if len(adapter.nativeFocus) > 0 {
 		latest := adapter.nativeFocus[len(adapter.nativeFocus)-1].id
 		if latest != focus {
-			if err := document_position_matches_retained_focus(tree, position, adapter.nativeFocus[len(adapter.nativeFocus)-1]); err != nil {
+			if err := documentPositionMatchesRetainedFocus(tree, position, adapter.nativeFocus[len(adapter.nativeFocus)-1]); err != nil {
 				return err
 			}
 		}
@@ -587,7 +587,7 @@ func (adapter *Adapter) setNativeDocumentPosition(ctx context.Context, position 
 	} else {
 		caretOffset = C.atspi_text_get_caret_offset(text, &nativeErr)
 		if nativeErr != nil {
-			err := adapter.document_object_error(position.ID(), nativeError("get document caret", nativeErr))
+			err := adapter.documentObjectError(position.ID(), nativeError("get document caret", nativeErr))
 			C.g_error_free(nativeErr)
 			clear(adapter.navigationEcho)
 			return err
@@ -615,7 +615,7 @@ func (adapter *Adapter) setNativeDocumentPosition(ctx context.Context, position 
 	}
 	moved := C.atspi_text_set_caret_offset(text, caretOffset, &nativeErr)
 	if nativeErr != nil {
-		err := adapter.document_object_error(position.ID(), nativeError("set document caret", nativeErr))
+		err := adapter.documentObjectError(position.ID(), nativeError("set document caret", nativeErr))
 		C.g_error_free(nativeErr)
 		clear(adapter.navigationEcho)
 		return err
@@ -633,7 +633,7 @@ func (adapter *Adapter) setNativeDocumentPosition(ctx context.Context, position 
 // before the next command. That remembered position is not evidence that native
 // focus left the document. Retain its generation-checked document proof while
 // continuing to reject actual focus changes to chrome or another document.
-func document_position_matches_retained_focus(tree *AccessibleTree, position ObjectReference, focus nativeFocusReference) error {
+func documentPositionMatchesRetainedFocus(tree *AccessibleTree, position ObjectReference, focus nativeFocusReference) error {
 	err := documentPositionMatchesFocus(tree, position, focus.id)
 	if !errors.Is(err, ErrObjectNotFound) || !focus.navigationDocument.Valid() {
 		return err

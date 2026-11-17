@@ -103,14 +103,14 @@ func TestInterestPrefersVirtualCaretThenExplicitReview(t *testing.T) {
 	if _, err := document.MoveCaret(ctx, reader, CaretNextLine); err != nil {
 		t.Fatal(err)
 	}
-	got, err := resolve_interest(ctx, webID("/text"), 0, nil, nil, nil, document)
+	got, err := resolveInterest(ctx, webID("/text"), 0, nil, nil, nil, document)
 	if err != nil || got.Object != webID("/next") {
 		t.Fatalf("virtual caret: %+v %v", got, err)
 	}
 	cursor, _ := NewCursor(newTree(t))
 	cursor.SyncFocus(objectID("/first"))
 	cursor.Move(NextSibling)
-	got, err = resolve_interest(ctx, webID("/text"), 1, cursor, nil, nil, document)
+	got, err = resolveInterest(ctx, webID("/text"), 1, cursor, nil, nil, document)
 	if err != nil || got.Object != objectID("/second") {
 		t.Fatalf("explicit precedence: %+v %v", got, err)
 	}

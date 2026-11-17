@@ -79,7 +79,7 @@ func TestRunWaylandWithoutX11SpeaksAndStops(t *testing.T) {
 	for _, expected := range []string{"", "Save", "push button"} {
 		select {
 		case spoken := <-speaker.spoken:
-			if expected == "" && contains_string(startupMessages, spoken) || expected != "" && spoken == expected {
+			if expected == "" && containsString(startupMessages, spoken) || expected != "" && spoken == expected {
 				continue
 			}
 			t.Fatalf("speech = %q, expected %q", spoken, expected)

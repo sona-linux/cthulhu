@@ -117,7 +117,7 @@ func (session *Session) Extensions() tentaclewire.Extensions {
 func (session *Session) Commands() []Command {
 	session.mutex.Lock()
 	defer session.mutex.Unlock()
-	return clone_commands(session.commands)
+	return cloneCommands(session.commands)
 }
 
 // Activate is the host publication barrier. The reader stages acknowledged
@@ -125,18 +125,18 @@ func (session *Session) Commands() []Command {
 func (session *Session) Activate() error {
 	session.manager.mutex.Lock()
 	defer session.manager.mutex.Unlock()
-	occupied := session.manager.occupied_bindings()
+	occupied := session.manager.occupiedBindings()
 	session.mutex.Lock()
 	defer session.mutex.Unlock()
 	if session.state != Ready || session.ctx.Err() != nil {
 		return ErrUnavailable
 	}
-	if !session.notify_locked("initialized", struct {
+	if !session.notifyLocked("initialized", struct {
 		Session string `json:"session"`
 	}{session.identity}) {
 		return ErrBusy
 	}
-	session.bindings = resolve_bindings(session.spec.ID, session.commands, occupied)
+	session.bindings = resolveBindings(session.spec.ID, session.commands, occupied)
 	session.state = Active
 	session.log("tentacle activated")
 	return nil
@@ -155,7 +155,7 @@ func (session *Session) Invoke(ctx context.Context, command string, arguments js
 	if len(arguments) == 0 {
 		arguments = json.RawMessage(`{}`)
 	}
-	if err := validate_json(arguments); err != nil {
+	if err := validateJson(arguments); err != nil {
 		return nil, err
 	}
 	session.mutex.Lock()
@@ -179,13 +179,13 @@ func (session *Session) Invoke(ctx context.Context, command string, arguments js
 	if !known {
 		return nil, ErrUnavailable
 	}
-	return session.request_locked(ctx, "command.invoke", struct {
+	return session.requestLocked(ctx, "command.invoke", struct {
 		Command   string          `json:"command"`
 		Arguments json.RawMessage `json:"arguments"`
 	}{command, arguments}, session.manager.limits.RequestTimeout)
 }
 
-func (session *Session) request_locked(parent context.Context, method string, params any, timeout time.Duration) (<-chan Result, error) {
+func (session *Session) requestLocked(parent context.Context, method string, params any, timeout time.Duration) (<-chan Result, error) {
 	if len(session.pending) >= session.manager.limits.PendingPerProcess {
 		return nil, ErrBusy
 	}
@@ -196,7 +196,7 @@ func (session *Session) request_locked(parent context.Context, method string, pa
 	}
 	session.sequence++
 	id := strconv.FormatUint(session.sequence, 10)
-	frame, err := encode_request(id, method, params)
+	frame, err := encodeRequest(id, method, params)
 	if err != nil {
 		<-session.manager.pending
 		return nil, err
@@ -207,28 +207,28 @@ func (session *Session) request_locked(parent context.Context, method string, pa
 	session.callbacks.Add(1)
 	call.stopWatch = context.AfterFunc(ctx, func() {
 		defer session.callbacks.Done()
-		session.cancel_call(id)
+		session.cancelCall(id)
 	})
-	if session.enqueue_locked(outgoing{id: id, frame: frame}) {
+	if session.enqueueLocked(outgoing{id: id, frame: frame}) {
 		return call.result, nil
 	}
-	session.finish_locked(id, nil, ErrBusy)
+	session.finishLocked(id, nil, ErrBusy)
 	if session.spec.SessionEvents {
-		session.fail_locked(ErrLimit)
+		session.failLocked(ErrLimit)
 	}
 	return nil, ErrBusy
 }
 
-func (session *Session) notify_locked(method string, params any) bool {
-	frame, err := encode_request("", method, params)
+func (session *Session) notifyLocked(method string, params any) bool {
+	frame, err := encodeRequest("", method, params)
 	if err != nil {
 		return false
 	}
-	return session.enqueue_locked(outgoing{frame: frame})
+	return session.enqueueLocked(outgoing{frame: frame})
 }
 
 // Session.mutex owns byte accounting, including the in-flight write.
-func (session *Session) enqueue_locked(item outgoing) bool {
+func (session *Session) enqueueLocked(item outgoing) bool {
 	if session.spec.SessionEvents && session.queuedBytes+len(item.frame) > tentaclewire.SessionQueueBytes {
 		return false
 	}
@@ -241,7 +241,7 @@ func (session *Session) enqueue_locked(item outgoing) bool {
 	}
 }
 
-func (session *Session) finish_locked(id string, value json.RawMessage, err error) {
+func (session *Session) finishLocked(id string, value json.RawMessage, err error) {
 	call := session.pending[id]
 	if call == nil {
 		return
@@ -263,7 +263,7 @@ func (session *Session) finish_locked(id string, value json.RawMessage, err erro
 	close(call.result)
 }
 
-func (session *Session) cancel_call(id string) {
+func (session *Session) cancelCall(id string) {
 	session.mutex.Lock()
 	defer session.mutex.Unlock()
 	call := session.pending[id]
@@ -271,14 +271,14 @@ func (session *Session) cancel_call(id string) {
 		return
 	}
 	err := call.ctx.Err()
-	session.finish_locked(id, nil, err)
+	session.finishLocked(id, nil, err)
 	// Without a cancellation acknowledgment contract, a timed-out child could
 	// accumulate unlimited still-running work. Retire the whole session instead.
 	// Explicit cancellation follows the same conservative rule in this slice.
-	session.fail_locked(err)
+	session.failLocked(err)
 }
 
-func (session *Session) accept_reply(reply response) {
+func (session *Session) acceptReply(reply response) {
 	session.mutex.Lock()
 	defer session.mutex.Unlock()
 	if session.state == Stopping || session.state == Stopped || session.state == Failed {
@@ -286,17 +286,17 @@ func (session *Session) accept_reply(reply response) {
 	}
 	if session.pending[reply.ID] == nil {
 		// Unknown/duplicate responses are not allowed to keep a flood alive.
-		session.fail_locked(ErrProtocol)
+		session.failLocked(ErrProtocol)
 		return
 	}
 	var err error
 	if reply.Error != nil {
 		err = reply.Error
 	}
-	session.finish_locked(reply.ID, reply.Result, err)
+	session.finishLocked(reply.ID, reply.Result, err)
 }
 
-func (session *Session) fail_locked(err error) {
+func (session *Session) failLocked(err error) {
 	if session.state == Stopping || session.state == Stopped || session.state == Failed {
 		return
 	}
@@ -304,12 +304,12 @@ func (session *Session) fail_locked(err error) {
 	session.state, session.failure = Failed, err
 	close(session.revoked)
 	session.revokeOutput()
-	session.revoke_remote_locked("local", false)
+	session.revokeRemoteLocked("local", false)
 	session.commands = nil
 	session.extensions = tentaclewire.Extensions{}
 	session.bindings = nil
 	for id := range session.pending {
-		session.finish_locked(id, nil, err)
+		session.finishLocked(id, nil, err)
 	}
 	session.cancel()
 }
@@ -317,7 +317,7 @@ func (session *Session) fail_locked(err error) {
 func (session *Session) fail(err error) {
 	session.mutex.Lock()
 	defer session.mutex.Unlock()
-	session.fail_locked(err)
+	session.failLocked(err)
 }
 
 // Disable revokes commands and retires replies synchronously; pipe shutdown and
@@ -332,13 +332,13 @@ func (session *Session) Disable() {
 	session.state = Stopping
 	close(session.revoked)
 	session.revokeOutput()
-	session.revoke_remote_locked("local", false)
+	session.revokeRemoteLocked("local", false)
 	session.commands = nil
 	session.extensions = tentaclewire.Extensions{}
 	session.bindings = nil
 	for id := range session.pending {
-		session.finish_locked(id, nil, ErrDisabled)
+		session.finishLocked(id, nil, ErrDisabled)
 	}
-	session.notify_locked("shutdown", nil)
+	session.notifyLocked("shutdown", nil)
 	close(session.stop)
 }

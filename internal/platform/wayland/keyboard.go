@@ -108,7 +108,7 @@ func (keyboard *Keyboard) Start(ctx context.Context) error {
 	if err := ctx.Err(); err != nil {
 		return err
 	}
-	if err := validate_configuration(keyboard.configuration); err != nil {
+	if err := validateConfiguration(keyboard.configuration); err != nil {
 		return err
 	}
 	keyboard.started = true
@@ -199,11 +199,11 @@ func (keyboard *Keyboard) SetSecureInputActive(active bool) {
 	}
 }
 
-func validate_configuration(configuration keyboardConfiguration) error {
+func validateConfiguration(configuration keyboardConfiguration) error {
 	if configuration.layout != input.DesktopKeyboardLayout && configuration.layout != input.LaptopKeyboardLayout {
 		return fmt.Errorf("invalid keyboard layout %d", configuration.layout)
 	}
-	if _, err := modifier_symbols(configuration.modifiers); err != nil {
+	if _, err := modifierSymbols(configuration.modifiers); err != nil {
 		return err
 	}
 	return input.ValidateBindingOverrides(configuration.bindings)
@@ -221,7 +221,7 @@ func (keyboard *Keyboard) SetKeyboardConfiguration(ctx context.Context, layout i
 	if err := ctx.Err(); err != nil {
 		return err
 	}
-	if err := validate_configuration(configuration); err != nil {
+	if err := validateConfiguration(configuration); err != nil {
 		return err
 	}
 	keyboard.mutex.Lock()

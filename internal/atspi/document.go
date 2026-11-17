@@ -120,11 +120,11 @@ func (tree *AccessibleTree) Document(ctx context.Context, reference ObjectRefere
 func (tree *AccessibleTree) DocumentView(ctx context.Context, reference ObjectReference) (DocumentSnapshot, error) {
 	tree.mu.Lock()
 	defer tree.mu.Unlock()
-	view, err := tree.navigation_document_locked(ctx, reference)
+	view, err := tree.navigationDocumentLocked(ctx, reference)
 	if err != nil {
 		return DocumentSnapshot{}, err
 	}
-	if err := tree.validate_document_range_locked(ctx, view, 0, len(view.Nodes)-1); err != nil {
+	if err := tree.validateDocumentRangeLocked(ctx, view, 0, len(view.Nodes)-1); err != nil {
 		return DocumentSnapshot{}, err
 	}
 	return view, nil
@@ -137,10 +137,10 @@ func (tree *AccessibleTree) DocumentView(ctx context.Context, reference ObjectRe
 func (tree *AccessibleTree) NavigationDocument(ctx context.Context, reference ObjectReference) (DocumentSnapshot, error) {
 	tree.mu.Lock()
 	defer tree.mu.Unlock()
-	return tree.navigation_document_locked(ctx, reference)
+	return tree.navigationDocumentLocked(ctx, reference)
 }
 
-func (tree *AccessibleTree) navigation_document_locked(ctx context.Context, reference ObjectReference) (DocumentSnapshot, error) {
+func (tree *AccessibleTree) navigationDocumentLocked(ctx context.Context, reference ObjectReference) (DocumentSnapshot, error) {
 	if err := ctx.Err(); err != nil {
 		return DocumentSnapshot{}, err
 	}
@@ -191,8 +191,8 @@ func (tree *AccessibleTree) navigation_document_locked(ctx context.Context, refe
 			pending = append(pending, pendingNode{entry.children[i], hidden})
 		}
 	}
-	result.data = new_document_data(result.Nodes)
-	populate_document_rows(&result)
+	result.data = newDocumentData(result.Nodes)
+	populateDocumentRows(&result)
 	if tree.documents == nil {
 		tree.documents = make(map[ObjectID]*documentData)
 	}

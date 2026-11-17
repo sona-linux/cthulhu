@@ -19,12 +19,12 @@ import (
 	"git.stormux.org/storm/cthulhu/internal/tentaclewire"
 )
 
-func keyboard_attach_runtime(policy *tentacle.RemotePolicy, helper string) *tentacleRuntime {
+func keyboardAttachRuntime(policy *tentacle.RemotePolicy, helper string) *tentacleRuntime {
 	return &tentacleRuntime{logger: slog.New(slog.DiscardHandler), remotePolicy: policy, remoteInputHelper: helper,
 		output: &tentacleOutput{gate: &focusGate{}}, announcements: make(chan string, 1)}
 }
 
-func keyboard_attach_key(t *testing.T, session *tentacle.Session, lease tentaclewire.RemoteLease, sequence uint64, name string, pressed bool) error {
+func keyboardAttachKey(t *testing.T, session *tentacle.Session, lease tentaclewire.RemoteLease, sequence uint64, name string, pressed bool) error {
 	t.Helper()
 	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
 	defer cancel()
@@ -43,7 +43,7 @@ func keyboard_attach_key(t *testing.T, session *tentacle.Session, lease tentacle
 	}
 }
 
-func keyboard_attach_open(t *testing.T, session *tentacle.Session) tentaclewire.RemoteLease {
+func keyboardAttachOpen(t *testing.T, session *tentacle.Session) tentaclewire.RemoteLease {
 	t.Helper()
 	approval, err := session.BeginRemoteApproval("controlled", []string{"keyboard-inject"})
 	if err != nil {
@@ -53,7 +53,7 @@ func keyboard_attach_open(t *testing.T, session *tentacle.Session) tentaclewire.
 		t.Fatal(err)
 	}
 	var lease tentaclewire.RemoteLease
-	if json.Unmarshal(keyboard_owner_invoke(t, session, "open", nil), &lease) != nil || lease.Epoch == 0 {
+	if json.Unmarshal(keyboardOwnerInvoke(t, session, "open", nil), &lease) != nil || lease.Epoch == 0 {
 		t.Fatal("keyboard peer failed to open lease")
 	}
 	return lease
@@ -61,11 +61,11 @@ func keyboard_attach_open(t *testing.T, session *tentacle.Session) tentaclewire.
 
 func TestRemoteKeyboardProductionAttachDeliversAndRetires(t *testing.T) {
 	policy := tentacle.NewRemotePolicy()
-	program, log := keyboard_owner_helper(t)
-	session := keyboard_owner_session(t, policy, []string{"keyboard-inject", "output-observe"})
-	runtime := keyboard_attach_runtime(policy, program)
+	program, log := keyboardOwnerHelper(t)
+	session := keyboardOwnerSession(t, policy, []string{"keyboard-inject", "output-observe"})
+	runtime := keyboardAttachRuntime(policy, program)
 	ctx, cancel := context.WithCancel(t.Context())
-	done := runtime.start_remote_keyboard(ctx, session)
+	done := runtime.startRemoteKeyboard(ctx, session)
 	t.Cleanup(func() {
 		cancel()
 		select {
@@ -74,11 +74,11 @@ func TestRemoteKeyboardProductionAttachDeliversAndRetires(t *testing.T) {
 			t.Error("production keyboard owner did not join")
 		}
 	})
-	lease := keyboard_attach_open(t, session)
-	if err := keyboard_attach_key(t, session, lease, 1, "a", true); err != nil {
+	lease := keyboardAttachOpen(t, session)
+	if err := keyboardAttachKey(t, session, lease, 1, "a", true); err != nil {
 		t.Fatal(err)
 	}
-	if err := keyboard_attach_key(t, session, lease, 2, "a", false); err != nil {
+	if err := keyboardAttachKey(t, session, lease, 2, "a", false); err != nil {
 		t.Fatal(err)
 	}
 	f := &keyboardOwnerFixture{log: log}
@@ -88,22 +88,22 @@ func TestRemoteKeyboardProductionAttachDeliversAndRetires(t *testing.T) {
 	policy.SetAvailable(false)
 	f.wait(t, func() bool { return strings.Contains(f.effects(), prefix+"cleanup\n") })
 	policy.SetAvailable(true)
-	if runtime.remote_input_supervisor() != runtime.remoteInput || runtime.remoteInput == nil {
+	if runtime.remoteInputSupervisor() != runtime.remoteInput || runtime.remoteInput == nil {
 		t.Fatal("supervisor was not retained for the reader lifetime")
 	}
 }
 
 func TestRemoteKeyboardProductionAttachRechecksReaderUI(t *testing.T) {
 	policy := tentacle.NewRemotePolicy()
-	program, log := keyboard_owner_helper(t)
-	session := keyboard_owner_session(t, policy, []string{"keyboard-inject"})
-	runtime := keyboard_attach_runtime(policy, program)
+	program, log := keyboardOwnerHelper(t)
+	session := keyboardOwnerSession(t, policy, []string{"keyboard-inject"})
+	runtime := keyboardAttachRuntime(policy, program)
 	runtime.output.gate.suspended.Store(true) // XTerm handoff.
 	ctx, cancel := context.WithCancel(t.Context())
-	done := runtime.start_remote_keyboard(ctx, session)
+	done := runtime.startRemoteKeyboard(ctx, session)
 	defer func() { cancel(); <-done }()
-	lease := keyboard_attach_open(t, session)
-	_ = keyboard_attach_key(t, session, lease, 1, "a", true)
+	lease := keyboardAttachOpen(t, session)
+	_ = keyboardAttachKey(t, session, lease, 1, "a", true)
 	deadline := time.Now().Add(5 * time.Second)
 	for {
 		if _, err := session.RemoteContext(lease, "keyboard-inject"); err != nil {
@@ -122,7 +122,7 @@ func TestRemoteKeyboardProductionAttachRechecksReaderUI(t *testing.T) {
 
 func TestRemoteKeyboardProductionAttachRequiresGrantAndHelper(t *testing.T) {
 	policy := tentacle.NewRemotePolicy()
-	program, _ := keyboard_owner_helper(t)
+	program, _ := keyboardOwnerHelper(t)
 	for name, test := range map[string]struct {
 		grants []string
 		helper string
@@ -131,17 +131,17 @@ func TestRemoteKeyboardProductionAttachRequiresGrantAndHelper(t *testing.T) {
 		"missing helper": {[]string{"keyboard-inject"}, filepath.Join(t.TempDir(), "absent")},
 	} {
 		t.Run(name, func(t *testing.T) {
-			session := keyboard_owner_session(t, policy, test.grants)
-			runtime := keyboard_attach_runtime(policy, test.helper)
-			done := runtime.start_remote_keyboard(t.Context(), session)
+			session := keyboardOwnerSession(t, policy, test.grants)
+			runtime := keyboardAttachRuntime(policy, test.helper)
+			done := runtime.startRemoteKeyboard(t.Context(), session)
 			select {
 			case <-done:
 			case <-time.After(time.Second):
 				t.Fatal("unavailable keyboard owner did not finish immediately")
 			}
 			if name == "missing helper" {
-				lease := keyboard_attach_open(t, session)
-				err := keyboard_attach_key(t, session, lease, 1, "a", true)
+				lease := keyboardAttachOpen(t, session)
+				err := keyboardAttachKey(t, session, lease, 1, "a", true)
 				if err == nil || errors.Is(err, context.DeadlineExceeded) {
 					t.Fatalf("missing helper accepted a key: %v", err)
 				}

@@ -135,10 +135,10 @@ func (owner *tentacleLifecycle) startPending() {
 			}
 		})
 		owner.watchers = append(owner.watchers, done)
-		speechDone := owner.runtime.start_remote_speech(owner.ctx, session)
-		keysDone := owner.runtime.start_remote_keyboard(owner.ctx, session)
-		captureDone := owner.runtime.start_remote_capture(owner.ctx, session)
-		brailleDone := owner.runtime.start_remote_braille(owner.ctx, session)
+		speechDone := owner.runtime.startRemoteSpeech(owner.ctx, session)
+		keysDone := owner.runtime.startRemoteKeyboard(owner.ctx, session)
+		captureDone := owner.runtime.startRemoteCapture(owner.ctx, session)
+		brailleDone := owner.runtime.startRemoteBraille(owner.ctx, session)
 		go func() {
 			defer close(done)
 			defer func() { <-speechDone; <-keysDone; <-captureDone; <-brailleDone }()
@@ -147,7 +147,7 @@ func (owner *tentacleLifecycle) startPending() {
 			case <-owner.ctx.Done():
 			}
 			owner.runtime.output.RetireRevoked()
-			owner.runtime.signal_extensions()
+			owner.runtime.signalExtensions()
 			owner.notify()
 			<-session.Done()
 			owner.notify()

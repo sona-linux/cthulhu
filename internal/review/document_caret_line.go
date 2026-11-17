@@ -13,9 +13,9 @@ import (
 	"git.stormux.org/storm/cthulhu/internal/atspi"
 )
 
-// move_caret_line handles line and document boundaries under the cursor lock
+// moveCaretLine handles line and document boundaries under the cursor lock
 // held by MoveCaret. Text-unit movement has its separate traversal helper.
-func move_caret_object_line(ctx context.Context, reader DocumentCaretReader, doc atspi.DocumentSnapshot, place *documentPlace, indices []caretRange, lookup *caretRangeLookup, current int, command DocumentCaretCommand) (DocumentCaretMove, error) {
+func moveCaretObjectLine(ctx context.Context, reader DocumentCaretReader, doc atspi.DocumentSnapshot, place *documentPlace, indices []caretRange, lookup *caretRangeLookup, current int, command DocumentCaretCommand) (DocumentCaretMove, error) {
 	unit := atspi.DocumentCaretLine
 	if command == CaretReadLine {
 		unit = atspi.DocumentCaretLineRemainder
@@ -64,12 +64,12 @@ func move_caret_object_line(ctx context.Context, reader DocumentCaretReader, doc
 			continue
 		}
 		node := doc.Nodes[indices[position].index]
-		if named_link_label(node.Snapshot) != "" && (command == CaretLineStart || command == CaretLineEnd) {
+		if namedLinkLabel(node.Snapshot) != "" && (command == CaretLineStart || command == CaretLineEnd) {
 			offset = 0
 			if command == CaretLineEnd {
-				offset = caret_text_count(node.Snapshot) - 1
+				offset = caretTextCount(node.Snapshot) - 1
 			}
-			character, err := read_caret_text(ctx, reader, node, offset, atspi.DocumentCaretCharacter)
+			character, err := readCaretText(ctx, reader, node, offset, atspi.DocumentCaretCharacter)
 			if err != nil {
 				return DocumentCaretMove{}, err
 			}

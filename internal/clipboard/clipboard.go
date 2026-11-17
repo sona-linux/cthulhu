@@ -27,7 +27,7 @@ type Snapshot struct {
 // WriteMessage is called only by the short lived clipboard helper process.
 // URI filesystem checks stay here so the parent can enforce a read deadline.
 func WriteMessage(output io.Writer) error {
-	snapshot, err := read_native()
+	snapshot, err := readNative()
 	if err != nil {
 		return err
 	}
@@ -41,7 +41,7 @@ func Format(snapshot Snapshot) string {
 		return "The clipboard contains a image"
 	}
 	if len(snapshot.URIs) != 0 {
-		return format_uris(snapshot.URIs)
+		return formatUris(snapshot.URIs)
 	}
 	if snapshot.HasText {
 		return "Text in clipboard " + snapshot.Text
@@ -49,7 +49,7 @@ func Format(snapshot Snapshot) string {
 	return "The clipboard is empty"
 }
 
-func format_uris(uris []string) string {
+func formatUris(uris []string) string {
 	objects := make([]string, 0, len(uris))
 	for _, raw := range uris {
 		if raw == "" {
@@ -77,7 +77,7 @@ func format_uris(uris []string) string {
 				} else if info.Mode().IsRegular() {
 					parts = append(parts, "File")
 				}
-				if !link && is_mount(localPath, info) {
+				if !link && isMount(localPath, info) {
 					parts = append(parts, "Disk")
 				}
 			}
@@ -97,7 +97,7 @@ func format_uris(uris []string) string {
 	return strconv.Itoa(len(objects)) + label + strings.Join(objects, " ")
 }
 
-func is_mount(localPath string, info os.FileInfo) bool {
+func isMount(localPath string, info os.FileInfo) bool {
 	parentPath := filepath.Dir(filepath.Clean(localPath))
 	parent, err := os.Stat(parentPath)
 	if err != nil {

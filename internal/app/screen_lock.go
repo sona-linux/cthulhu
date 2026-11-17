@@ -143,7 +143,7 @@ func (gate *focusGate) SetLocked(active bool, adapter Adapter, listener InputLis
 		gate.bypass.restore()
 	}
 	gate.retireTentacleOutput()
-	gate.sync_remote_policy()
+	gate.syncRemotePolicy()
 	for _, target := range []any{adapter, listener, commands} {
 		if controller, ok := target.(secureInputController); ok {
 			controller.SetSecureInputActive(active)

@@ -83,13 +83,13 @@ func SoundCues(snapshot atspi.Snapshot, options Options) []sound.Cue {
 	if hasStateCue {
 		cues = append(cues, stateCue)
 	}
-	if cue, ok := position_sound_cue(snapshot, options); ok {
+	if cue, ok := positionSoundCue(snapshot, options); ok {
 		cues = append(cues, cue)
 	}
 	return cues
 }
 
-func position_sound_cue(snapshot atspi.Snapshot, options Options) (sound.Cue, bool) {
+func positionSoundCue(snapshot atspi.Snapshot, options Options) (sound.Cue, bool) {
 	if !options.EnableSound || !options.PlaySoundForPositionInSet || options.RoleSoundPresentation == "speech_only" ||
 		snapshot.Defunct || snapshot.SetSize <= 1 || snapshot.PositionInSet < 1 || snapshot.PositionInSet > snapshot.SetSize {
 		return sound.Cue{}, false

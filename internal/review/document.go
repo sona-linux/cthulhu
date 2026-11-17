@@ -119,10 +119,10 @@ func (cursor *DocumentCursor) rebindPlace(tree *atspi.AccessibleTree, oldPositio
 	cursor.active = newPosition.Document
 }
 
-// capture_anchor returns the saved document identity for a recapture when
+// captureAnchor returns the saved document identity for a recapture when
 // the page destroyed the focused anchor itself. The anchor only locates the
 // document to capture; position recovery still runs against the fresh tree.
-func (cursor *DocumentCursor) capture_anchor(focus atspi.ObjectID) (atspi.ObjectID, bool) {
+func (cursor *DocumentCursor) captureAnchor(focus atspi.ObjectID) (atspi.ObjectID, bool) {
 	if cursor == nil {
 		return atspi.ObjectID{}, false
 	}
@@ -207,13 +207,13 @@ func (cursor *DocumentCursor) ActivationTarget() (atspi.ObjectReference, error) 
 }
 
 func (cursor *DocumentCursor) SyncFocus(ctx context.Context, focus atspi.ObjectID) (DocumentPosition, error) {
-	position, _, err := cursor.sync_focus(ctx, focus)
+	position, _, err := cursor.syncFocus(ctx, focus)
 	return position, err
 }
 
 // The outcome explains whether focus synchronization retained the reading
 // position, recovered a replacement text child, or fell back to native focus.
-func (cursor *DocumentCursor) sync_focus(ctx context.Context, focus atspi.ObjectID) (DocumentPosition, string, error) {
+func (cursor *DocumentCursor) syncFocus(ctx context.Context, focus atspi.ObjectID) (DocumentPosition, string, error) {
 	cursor.mu.Lock()
 	defer cursor.mu.Unlock()
 	// Failed ownership resolution must never leave web navigation active for
@@ -244,12 +244,12 @@ func (cursor *DocumentCursor) sync_focus(ctx context.Context, focus atspi.Object
 				recovery = "preserved"
 				place = saved
 				place.focus = ref
-			} else if replacement, kind, ok := replacement_text_node(doc, saved); ok {
+			} else if replacement, kind, ok := replacementTextNode(doc, saved); ok {
 				recovery = kind
 				place = saved
 				place.focus, place.object = ref, replacement.Reference
 				place.offset = min(saved.offset, max(0, replacement.Snapshot.CharacterCount-1))
-			} else if replacement, kind, ok := replacement_child_node(doc, saved); ok {
+			} else if replacement, kind, ok := replacementChildNode(doc, saved); ok {
 				recovery = kind
 				place = saved
 				place.focus, place.object = ref, replacement.Reference
@@ -278,7 +278,7 @@ func (cursor *DocumentCursor) sync_focus(ctx context.Context, focus atspi.Object
 	if removeIndex >= 0 {
 		cursor.places = append(cursor.places[:removeIndex], cursor.places[removeIndex+1:]...)
 	}
-	remember_text_parent(doc, &place)
+	rememberTextParent(doc, &place)
 	if len(cursor.places) == 16 {
 		cursor.places = cursor.places[1:]
 	}
@@ -423,7 +423,7 @@ func (cursor *DocumentCursor) Move(ctx context.Context, target DocumentTarget, l
 		}
 		place.tableCell = atspi.ObjectID{}
 		place.object, place.origin, place.offset = doc.Nodes[targetIndex].Reference, StructuralNavigation, 0
-		remember_text_parent(doc, place)
+		rememberTextParent(doc, place)
 		return DocumentMoveResult{Position: documentPosition(doc, *place), Moved: true, Wrapped: wrapped}, nil
 	}
 	step := 1

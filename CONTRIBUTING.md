@@ -33,7 +33,7 @@ Record changed behavior and remaining acceptance gaps in the contribution descri
 
 ## Development and Architecture
 
-Use Go 1.24 or newer, CGO, `pkg-config`, and development libraries for GTK3, AT-SPI, GStreamer, and X11. Braille builds also require BRLTTY/BrlAPI and liblouis. The Arch `PKGBUILD` lists runtime and build dependencies.
+Use Go 1.27.2 or newer, CGO, `pkg-config`, and development libraries for GTK3, AT-SPI, GStreamer, and X11. Braille builds also require BRLTTY/BrlAPI and liblouis. The Arch `PKGBUILD` lists runtime and build dependencies.
 
 ```sh
 ./build-cthulhu.sh --output-dir build
@@ -56,11 +56,13 @@ they use isolated fake tools and require no network or running reader.
 Start verification with the affected packages; run broader checks when the change affects shared behavior or before submission where practical. Format edited Go files with `gofmt`; run `shellcheck` for edited shell scripts. Use deterministic tests and synchronization instead of timing sleeps. Keep fixtures generic, without real usernames or personal identifiers.
 
 Lint with `golangci-lint run ./...` before submission. The configuration in
-`.golangci.yml` is v2-schema and already sets the `brlapi` and `duckdb`
-build tags, so tagged native files are analyzed; that needs the same
-development libraries as the Arch `PKGBUILD` plus DuckDB headers while the
-master-tracking `cthulhu-git` recipe does not build the unreleased DuckDB
-feature. Keep `golangci-lint` built with a Go version at least
+`.golangci.yml` is v2-schema and already sets the `brlapi` build tag, so
+tagged native files are analyzed; that needs the same development libraries
+as the Arch `PKGBUILD`. The optional DuckDB debug-log sink is not part of
+this gate and needs no DuckDB headers. When changing that feature, also run
+`golangci-lint run --build-tags duckdb ./...` and
+`go test -tags duckdb ./internal/logging/ ./cmd/cthulhu/` with the DuckDB
+headers installed. Keep `golangci-lint` built with a Go version at least
 as new as the project toolchain: an older linter cannot decode current
 export data and reports spurious typecheck errors. Deliberate exclusions
 (cleanup `Close` calls, test-fixture error handling, style checks that
@@ -166,7 +168,7 @@ git show legacy:src/cthulhu/settings.py
 
 Use the newer Orca implementation as the first reference for Firefox, Thunderbird, and LibreOffice when available. [LibreOffice support](LIBREOFFICE_SUPPORT.md) describes its integration boundaries and remaining acceptance checks. Reference implementations guide behavior; do not mechanically copy Python class or plugin boundaries. Preserve accepted behavior unless the user chooses a deliberate difference, and describe that difference. Do not modify reference checkouts or installed readers without authorization.
 
-Use complete messages and self-contained labels with placeholders for variable content. Keep internal states, commands, and settings identifiers independent of user-facing wording. Preserve deliberate speech/Braille segmentation, verbosity, and separate role/state announcements. Apply these rules within the change; adding translation infrastructure or sweeping existing strings requires separate scope.
+Use complete messages and self-contained labels with placeholders for variable content. Keep internal states, commands, and settings identifiers independent of user-facing wording. Preserve deliberate speech/Braille segmentation, verbosity, and separate role/state announcements. Apply these rules within the change. Wrap new user-facing messages with `i18n.T` or `i18n.Format` and run `go run ./tools/translations update`; never translate application text, accessible names or Tentacle-provided text. Sweeping existing strings into translations requires separate scope. See the shared [translation guide](https://git.stormux.org/storm/screenreader-common/src/branch/master/TRANSLATIONS.md).
 
 ## Accessibility and Settings Verification
 

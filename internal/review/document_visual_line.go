@@ -48,7 +48,7 @@ func (reader *visualLineReader) ReadDocumentCaret(ctx context.Context, object at
 	return text, err
 }
 
-func move_caret_line(ctx context.Context, source DocumentCaretReader, tree *atspi.AccessibleTree, doc atspi.DocumentSnapshot, place *documentPlace, indices []caretRange, lookup *caretRangeLookup, current int, command DocumentCaretCommand, owners map[int]atspi.ObjectID) (DocumentCaretMove, error) {
+func moveCaretLine(ctx context.Context, source DocumentCaretReader, tree *atspi.AccessibleTree, doc atspi.DocumentSnapshot, place *documentPlace, indices []caretRange, lookup *caretRangeLookup, current int, command DocumentCaretCommand, owners map[int]atspi.ObjectID) (DocumentCaretMove, error) {
 	reader := &visualLineReader{DocumentCaretReader: source, cache: make(map[visualLineKey]atspi.DocumentCaretText)}
 	next := *place
 	// Move beyond the entire current line, even when character/word movement
@@ -60,7 +60,7 @@ func move_caret_line(ctx context.Context, source DocumentCaretReader, tree *atsp
 			position = lookup.after[current]
 		}
 		if position >= 0 {
-			parts, err := collect_visual_line(ctx, reader, doc, indices, owners, position, place.offset, true)
+			parts, err := collectVisualLine(ctx, reader, doc, indices, owners, position, place.offset, true)
 			if err != nil {
 				return DocumentCaretMove{}, err
 			}
@@ -74,7 +74,7 @@ func move_caret_line(ctx context.Context, source DocumentCaretReader, tree *atsp
 			}
 		}
 	}
-	movement, err := move_caret_object_line(ctx, reader, doc, &next, indices, lookup, current, command)
+	movement, err := moveCaretObjectLine(ctx, reader, doc, &next, indices, lookup, current, command)
 	if err != nil || !movement.Moved {
 		if err == nil {
 			movement.Position = documentPosition(doc, *place)
@@ -84,7 +84,7 @@ func move_caret_line(ctx context.Context, source DocumentCaretReader, tree *atsp
 	nextIndex, _ := doc.Index(next.object.ID())
 	position := lookup.containing(indices, nextIndex, next.offset)
 	if position >= 0 {
-		parts, err := collect_visual_line(ctx, reader, doc, indices, owners, position, next.offset, command != CaretReadLine)
+		parts, err := collectVisualLine(ctx, reader, doc, indices, owners, position, next.offset, command != CaretReadLine)
 		if err != nil {
 			return DocumentCaretMove{}, err
 		}
@@ -98,7 +98,7 @@ func move_caret_line(ctx context.Context, source DocumentCaretReader, tree *atsp
 				next.offset = part.text.End - 1
 			}
 			movement.Start, movement.End = part.text.Start, part.text.End
-			line, raw, misspelled := assemble_visual_line(tree, doc, parts)
+			line, raw, misspelled := assembleVisualLine(tree, doc, parts)
 			movement.Line, movement.RawText, movement.Misspelled = &line, raw, movement.Misspelled || misspelled
 			movement.Text = strings.Join(strings.Fields(movement.RawText), " ")
 			if command == CaretLineStart || command == CaretLineEnd {
@@ -118,7 +118,7 @@ func move_caret_line(ctx context.Context, source DocumentCaretReader, tree *atsp
 // Retain semantic boundaries even if unrelated blocks have matching y values.
 // Links and same-row list items inherit their surrounding block. Headings,
 // paragraphs and table cells remain separate; grid items retain their boundaries.
-func visual_line_owners(nodes []atspi.DocumentNode) map[int]atspi.ObjectID {
+func visualLineOwners(nodes []atspi.DocumentNode) map[int]atspi.ObjectID {
 	owners := make(map[int]atspi.ObjectID, len(nodes))
 	byID := make(map[atspi.ObjectID]atspi.ObjectID, len(nodes))
 	displays := make(map[atspi.ObjectID]string, len(nodes))
@@ -156,7 +156,7 @@ func visual_line_owners(nodes []atspi.DocumentNode) map[int]atspi.ObjectID {
 	return owners
 }
 
-func collect_visual_line(ctx context.Context, reader DocumentCaretReader, doc atspi.DocumentSnapshot, indices []caretRange, owners map[int]atspi.ObjectID, position, offset int, left bool) ([]visualLinePart, error) {
+func collectVisualLine(ctx context.Context, reader DocumentCaretReader, doc atspi.DocumentSnapshot, indices []caretRange, owners map[int]atspi.ObjectID, position, offset int, left bool) ([]visualLinePart, error) {
 	index := indices[position].index
 	node := doc.Nodes[index]
 	if !owners[index].Valid() || node.Snapshot.Editable || wholeCaretNode(node.Snapshot) || node.Snapshot.CharacterCount <= 0 {
@@ -173,7 +173,7 @@ func collect_visual_line(ctx context.Context, reader DocumentCaretReader, doc at
 	if err != nil {
 		return nil, err
 	}
-	if !visual_line_text(text) {
+	if !visualLineText(text) {
 		return nil, nil
 	}
 	if !left && text.RawText != "" {
@@ -206,7 +206,7 @@ func collect_visual_line(ctx context.Context, reader DocumentCaretReader, doc at
 			if err != nil {
 				return nil, err
 			}
-			if !visual_line_text(piece) || !visual_line_bounds(text.Bounds, piece.Bounds) {
+			if !visualLineText(piece) || !visualLineBounds(text.Bounds, piece.Bounds) {
 				break
 			}
 			// A fragment containing a hard newline ends the line, even when
@@ -233,12 +233,12 @@ func collect_visual_line(ctx context.Context, reader DocumentCaretReader, doc at
 	return parts, nil
 }
 
-func visual_line_text(text atspi.DocumentCaretText) bool {
+func visualLineText(text atspi.DocumentCaretText) bool {
 	return text.Bounds.Valid() && text.Start >= 0 && text.End > text.Start && text.End <= text.CharacterCount &&
 		!strings.ContainsRune(text.Text, '\ufffc') && (text.Text != "" || text.RawText != "")
 }
 
-func visual_line_bounds(first, second atspi.Rectangle) bool {
+func visualLineBounds(first, second atspi.Rectangle) bool {
 	if !first.Valid() || !second.Valid() {
 		return false
 	}
@@ -247,7 +247,7 @@ func visual_line_bounds(first, second atspi.Rectangle) bool {
 	return bottom > top && math.Abs(float64(first.Y)+float64(first.Height)/2-float64(second.Y)-float64(second.Height)/2) <= 5
 }
 
-func visual_line_space(first, second atspi.DocumentCaretText) bool {
+func visualLineSpace(first, second atspi.DocumentCaretText) bool {
 	left, right := first.RawText, second.RawText
 	if left == "" {
 		left = first.Text
@@ -261,7 +261,7 @@ func visual_line_space(first, second atspi.DocumentCaretText) bool {
 	return gap > 1 && !unicode.IsSpace(last) && !unicode.IsSpace(start)
 }
 
-func assemble_visual_line(tree *atspi.AccessibleTree, doc atspi.DocumentSnapshot, parts []visualLinePart) (atspi.DocumentLine, string, bool) {
+func assembleVisualLine(tree *atspi.AccessibleTree, doc atspi.DocumentSnapshot, parts []visualLinePart) (atspi.DocumentLine, string, bool) {
 	misspelled := false
 	line := atspi.DocumentLine{Document: doc.Context.TopLevel}
 	var raw strings.Builder
@@ -272,7 +272,7 @@ func assemble_visual_line(tree *atspi.AccessibleTree, doc atspi.DocumentSnapshot
 		}
 		// Preserve native spacing and punctuation across span boundaries.
 		separator := ""
-		if i > 0 && visual_line_space(parts[i-1].text, part.text) {
+		if i > 0 && visualLineSpace(parts[i-1].text, part.text) {
 			separator = " "
 		}
 		raw.WriteString(separator)

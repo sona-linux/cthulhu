@@ -12,19 +12,19 @@ import (
 	"git.stormux.org/storm/cthulhu/internal/config"
 )
 
-func reading_options(options Options) config.ReadingSettings {
+func readingOptions(options Options) config.ReadingSettings {
 	if options.Reading != nil {
 		return *options.Reading
 	}
 	return config.DefaultSettings().Reading
 }
-func join_speech_parts(parts []string, options Options) string {
-	if !reading_options(options).EnablePauseBreaks {
+func joinSpeechParts(parts []string, options Options) string {
+	if !readingOptions(options).EnablePauseBreaks {
 		return strings.Join(parts, " ")
 	}
 	return strings.Join(parts, ", ")
 }
-func displayed_focus_text(snapshot atspi.Snapshot) string {
+func displayedFocusText(snapshot atspi.Snapshot) string {
 	var parts []string
 	for _, text := range []string{snapshot.Name, snapshot.Text, controlValue(snapshot)} {
 		if text != "" && !contains(parts, text) {
@@ -33,7 +33,7 @@ func displayed_focus_text(snapshot atspi.Snapshot) string {
 	}
 	return strings.Join(parts, " ")
 }
-func control_tutorial(snapshot atspi.Snapshot) string {
+func controlTutorial(snapshot atspi.Snapshot) string {
 	switch snapshot.Role {
 	case "push button", "button":
 		return "Press Space to activate."
@@ -56,7 +56,7 @@ func control_tutorial(snapshot atspi.Snapshot) string {
 }
 
 func FullRowEnabled(snapshot atspi.Snapshot, options Options) bool {
-	reading := reading_options(options)
+	reading := readingOptions(options)
 	if snapshot.Spreadsheet {
 		return reading.ReadFullRowInSpreadSheet
 	}

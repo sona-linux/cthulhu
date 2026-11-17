@@ -24,7 +24,7 @@ func (display *switcherBrailleRecorder) Flash(text string, _ config.BrailleOptio
 	return true
 }
 
-func mate_switcher_event(eventType, title string, foreground atspi.ForegroundState) atspi.Event {
+func mateSwitcherEvent(eventType, title string, foreground atspi.ForegroundState) atspi.Event {
 	event := ownerEvent(eventType, ":1.43", "/switcher", "/switcher/status")
 	event.Source.ApplicationName, event.Source.ApplicationProcess = "marco", "marco"
 	event.Source.Role, event.Source.Name = "status bar", title
@@ -60,7 +60,7 @@ func TestMateWindowSwitcherOutsideForeground(t *testing.T) {
 	// Replay the log's non-focused status insertion, then repeated forward
 	// and reverse selection updates without an X11 foreground change.
 	for _, title := range []string{"Editor", "Terminal", "Editor"} {
-		adapter.events <- mate_switcher_event(atspi.TextInsertedEvent, title, foreground)
+		adapter.events <- mateSwitcherEvent(atspi.TextInsertedEvent, title, foreground)
 		expectActivationSpeech(t, queue.spoken, title)
 		request := <-queue.requests
 		if request.Cause != "window-switcher" || request.Role != "system" || !request.BypassFocusGate {
@@ -75,12 +75,12 @@ func TestMateWindowSwitcherOutsideForeground(t *testing.T) {
 			t.Fatal("missing switcher Braille message")
 		}
 	}
-	showing := mate_switcher_event(atspi.ShowingStateEvent, "Browser", foreground)
+	showing := mateSwitcherEvent(atspi.ShowingStateEvent, "Browser", foreground)
 	showing.Detail1 = 1
 	adapter.events <- showing
 	expectActivationSpeech(t, queue.spoken, "Browser")
 	<-queue.requests
-	adapter.events <- mate_switcher_event(atspi.SelectionChangedEvent, "Terminal", foreground)
+	adapter.events <- mateSwitcherEvent(atspi.SelectionChangedEvent, "Terminal", foreground)
 	expectActivationSpeech(t, queue.spoken, "Terminal")
 	<-queue.requests
 
@@ -100,7 +100,7 @@ func TestMateWindowSwitcherOutsideForeground(t *testing.T) {
 		func(e *atspi.Event) { e.Window.BusName = ":1.44" },
 		func(e *atspi.Event) { e.Source.Name = "  " },
 	} {
-		event := mate_switcher_event(atspi.TextInsertedEvent, "Unwanted output", foreground)
+		event := mateSwitcherEvent(atspi.TextInsertedEvent, "Unwanted output", foreground)
 		change(&event)
 		adapter.events <- event
 	}
@@ -117,8 +117,8 @@ func TestMateWindowSwitcherTerminalHandoffAndLock(t *testing.T) {
 	gate := &focusGate{}
 	gate.suspended.Store(true)
 	handler := accessibilityEventHandler{focusGate: gate, speech: gatedSpeech{speech: queue, gate: gate}}
-	event := mate_switcher_event(atspi.TextInsertedEvent, "Editor", atspi.ForegroundState{})
-	if !handler.handle_window_switcher(event) {
+	event := mateSwitcherEvent(atspi.TextInsertedEvent, "Editor", atspi.ForegroundState{})
+	if !handler.handleWindowSwitcher(event) {
 		t.Fatal("switcher selection was not handled")
 	}
 	expectActivationSpeech(t, queue.spoken, "Editor")

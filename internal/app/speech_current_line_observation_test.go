@@ -14,7 +14,7 @@ import (
 	"git.stormux.org/storm/cthulhu/internal/review"
 )
 
-func current_line_observation_request(t *testing.T, result review.Result) speechRequest {
+func currentLineObservationRequest(t *testing.T, result review.Result) speechRequest {
 	t.Helper()
 	focus := atspi.NewObjectID(":1.42", "/focus")
 	worker, err := review.NewWorker(&fakeAdapter{}, time.Second)
@@ -27,7 +27,7 @@ func current_line_observation_request(t *testing.T, result review.Result) speech
 		browser: &browserModeController{ready: true, mode: review.BrowseMode, focus: focus,
 			document: result.DocumentPosition.Document.ID()}}
 	result.DocumentFocus = focus
-	handler.present_current_line(result)
+	handler.presentCurrentLine(result)
 	select {
 	case request := <-queue.requests:
 		return request
@@ -73,9 +73,9 @@ func TestRemoteCurrentLineSourcePrivacy(t *testing.T) {
 				case "failure":
 					result.Err = errors.New("fixture unavailable")
 				}
-				request := current_line_observation_request(t, result)
-				if exportable_speech(request) != (source == "ordinary" || source == "ordinary-neighbor") {
-					t.Fatalf("source %s produced exportable=%v", source, exportable_speech(request))
+				request := currentLineObservationRequest(t, result)
+				if exportableSpeech(request) != (source == "ordinary" || source == "ordinary-neighbor") {
+					t.Fatalf("source %s produced exportable=%v", source, exportableSpeech(request))
 				}
 				if source != "failure" && request.Text != "book" {
 					t.Fatal("privacy classification changed local text")
@@ -86,7 +86,7 @@ func TestRemoteCurrentLineSourcePrivacy(t *testing.T) {
 }
 
 func TestRemoteCurrentLineResolvedOutput(t *testing.T) {
-	worker, session, _, _ := observation_fixture(t)
+	worker, session, _, _ := observationFixture(t)
 	worker.textTransform = func(text string) string { return strings.ReplaceAll(text, "colour", "color") }
 	for _, probe := range []struct {
 		text       string
@@ -103,11 +103,11 @@ func TestRemoteCurrentLineResolvedOutput(t *testing.T) {
 		result := review.Result{CurrentLineBrowse: true, FlatSpeech: probe.style, DocumentCaretText: probe.text,
 			DocumentPosition:     review.DocumentPosition{Snapshot: source},
 			DocumentCaretContext: []atspi.Snapshot{source, {Role: "paragraph"}, {Role: "document web"}}}
-		if err := worker.EnqueueAndWait(t.Context(), current_line_observation_request(t, result)); err != nil {
+		if err := worker.EnqueueAndWait(t.Context(), currentLineObservationRequest(t, result)); err != nil {
 			t.Fatal(err)
 		}
 		for _, want := range probe.want {
-			value := observed_speech(t, session)
+			value := observedSpeech(t, session)
 			if value.Kind != "speak" || len(value.Parts) != 2 || value.Parts[0].Text != want ||
 				value.Parts[0].Characters != probe.characters || !value.Parts[1].End {
 				t.Fatal("current-line delivery lost resolved text, repetition or character state", value)
@@ -119,11 +119,11 @@ func TestRemoteCurrentLineResolvedOutput(t *testing.T) {
 		// A sensitive ancestor must suppress every spelling/phonetic part,
 		// while the complete local reading remains available.
 		result.DocumentCaretContext[1].Role = "password text"
-		if err := worker.EnqueueAndWait(t.Context(), current_line_observation_request(t, result)); err != nil {
+		if err := worker.EnqueueAndWait(t.Context(), currentLineObservationRequest(t, result)); err != nil {
 			t.Fatal(err)
 		}
 		worker.InterruptForUser()
-		if value := observed_speech(t, session); value.Kind != "cancel" {
+		if value := observedSpeech(t, session); value.Kind != "cancel" {
 			t.Fatal("sensitive current-line output reached the child", value)
 		}
 		for _, want := range probe.want {
@@ -134,7 +134,7 @@ func TestRemoteCurrentLineResolvedOutput(t *testing.T) {
 	}
 }
 
-func native_current_line_result() review.Result {
+func nativeCurrentLineResult() review.Result {
 	source := atspi.Snapshot{BusName: ":1.42", Path: "/focus", Role: "text"}
 	return review.Result{DocumentCaretText: "Native colour.", DocumentPosition: review.DocumentPosition{Snapshot: source},
 		DocumentCaretContext: []atspi.Snapshot{source, {BusName: source.BusName, Path: "/window", Role: "frame"},
@@ -144,7 +144,7 @@ func native_current_line_result() review.Result {
 func TestRemoteNativeCurrentLineSourcePrivacy(t *testing.T) {
 	for _, privacy := range []string{"ordinary", "password", "ancestor", "unknown", "invalid", "defunct", "missing", "truncated", "mismatched", "foreign", "failure"} {
 		t.Run(privacy, func(t *testing.T) {
-			result := native_current_line_result()
+			result := nativeCurrentLineResult()
 			switch privacy {
 			case "password":
 				result.DocumentPosition.Snapshot.Role = "password text"
@@ -168,9 +168,9 @@ func TestRemoteNativeCurrentLineSourcePrivacy(t *testing.T) {
 			case "failure":
 				result.Err = errors.New("fixture unavailable")
 			}
-			request := current_line_observation_request(t, result)
-			if exportable_speech(request) != (privacy == "ordinary") {
-				t.Fatalf("native source %s produced exportable=%v", privacy, exportable_speech(request))
+			request := currentLineObservationRequest(t, result)
+			if exportableSpeech(request) != (privacy == "ordinary") {
+				t.Fatalf("native source %s produced exportable=%v", privacy, exportableSpeech(request))
 			}
 			if privacy != "failure" && request.Text != result.DocumentCaretText {
 				t.Fatal("privacy classification changed local native reading")
@@ -180,7 +180,7 @@ func TestRemoteNativeCurrentLineSourcePrivacy(t *testing.T) {
 }
 
 func TestRemoteNativeCurrentLineResolvedOutput(t *testing.T) {
-	worker, session, _, _ := observation_fixture(t)
+	worker, session, _, _ := observationFixture(t)
 	worker.textTransform = func(text string) string { return strings.ReplaceAll(text, "colour", "color") }
 	for _, probe := range []struct {
 		style      review.FlatSpeech
@@ -193,18 +193,18 @@ func TestRemoteNativeCurrentLineResolvedOutput(t *testing.T) {
 		{review.FlatPhonetic, "book", []string{"bravo", "oscar", "oscar", "kilo"}, false},
 		{review.FlatSpeak, "\n", []string{"blank"}, false},
 	} {
-		result := native_current_line_result()
+		result := nativeCurrentLineResult()
 		result.FlatSpeech, result.DocumentCaretText = probe.style, probe.text
 		for _, private := range []bool{false, true} {
 			if private {
 				result.DocumentCaretContext[1].Role = "password text"
 			}
-			if err := worker.EnqueueAndWait(t.Context(), current_line_observation_request(t, result)); err != nil {
+			if err := worker.EnqueueAndWait(t.Context(), currentLineObservationRequest(t, result)); err != nil {
 				t.Fatal(err)
 			}
 			for _, want := range probe.want {
 				if !private {
-					value := observed_speech(t, session)
+					value := observedSpeech(t, session)
 					if value.Kind != "speak" || len(value.Parts) != 2 || value.Parts[0].Text != want ||
 						value.Parts[0].Characters != probe.characters || !value.Parts[1].End {
 						t.Fatal("native report lost resolved output or spelling boundaries", value)
@@ -215,7 +215,7 @@ func TestRemoteNativeCurrentLineResolvedOutput(t *testing.T) {
 				}
 			}
 			worker.InterruptForUser()
-			if value := observed_speech(t, session); value.Kind != "cancel" {
+			if value := observedSpeech(t, session); value.Kind != "cancel" {
 				t.Fatal("private native output reached the child", value)
 			}
 		}

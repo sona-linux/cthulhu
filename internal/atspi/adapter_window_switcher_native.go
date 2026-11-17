@@ -12,9 +12,9 @@ import "C"
 // Capture only the verified window manager's visible status container, before
 // background filtering or selected-child resolution. All native queries run
 // on the GLib owner; no native references or mutable switcher state survive.
-func (adapter *Adapter) window_switcher_event(event *C.AtspiEvent, eventType string) *Event {
+func (adapter *Adapter) windowSwitcherEvent(event *C.AtspiEvent, eventType string) *Event {
 	detail1 := int(C.cthulhu_event_detail1(event))
-	if !is_window_switcher_selection_type(eventType, detail1) ||
+	if !isWindowSwitcherSelectionType(eventType, detail1) ||
 		C.atspi_accessible_get_role(event.source, nil) != C.ATSPI_ROLE_STATUS_BAR ||
 		adapter.applicationProcess(event.source) != "marco" {
 		return nil

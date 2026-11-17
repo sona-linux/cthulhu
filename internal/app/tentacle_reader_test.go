@@ -18,7 +18,6 @@ import (
 
 	"git.stormux.org/storm/cthulhu/internal/config"
 	"git.stormux.org/storm/cthulhu/internal/input"
-	"git.stormux.org/storm/cthulhu/internal/interaction"
 	"git.stormux.org/storm/cthulhu/internal/preferences"
 	"git.stormux.org/storm/cthulhu/internal/speech"
 	"git.stormux.org/storm/cthulhu/internal/tentacle"
@@ -27,7 +26,7 @@ import (
 )
 
 // A private protocol fixture, not an installable or bundled tentacle.
-func reader_probe_extensions() sdk.Extensions {
+func readerProbeExtensions() sdk.Extensions {
 	return sdk.Extensions{Pages: []sdk.PreferencePage{{ID: "probe", Title: "Extension probe", Command: "apply", Elements: []sdk.Element{
 		{ID: "rate", Label: "Probe rate", Kind: sdk.Entry, Required: true, MaxLength: 3},
 		{ID: "enabled", Label: "Probe enabled", Kind: sdk.CheckBox},
@@ -122,7 +121,7 @@ func TestTentacleReaderExtensionPeer(t *testing.T) {
 		configuration.DefaultVoice.Rate = &rate
 		return sdk.Interaction{Reader: &sdk.ReaderRequest{Speech: &configuration}}, nil
 	}}}
-	extensions := reader_probe_extensions()
+	extensions := readerProbeExtensions()
 	if strings.HasPrefix(mode, "load") {
 		extensions.Pages[0].Load = true
 	}
@@ -148,10 +147,10 @@ func (recorder *readerSpeechRecorder) UpdateConfiguration(ctx context.Context, n
 	if next.SpeechOutputModule == recorder.failure && recorder.failure != "" {
 		return errors.New("module unavailable")
 	}
-	recorder.values = append(recorder.values, copy_reader_value(next))
+	recorder.values = append(recorder.values, copyReaderValue(next))
 	return nil
 }
-func reader_extension_fixture(t *testing.T, mode string) (*preferencesWorker, *tentacle.Session, *readerSpeechRecorder) {
+func readerExtensionFixture(t *testing.T, mode string) (*preferencesWorker, *tentacle.Session, *readerSpeechRecorder) {
 	t.Helper()
 	manager, err := tentacle.NewManager(tentacle.DefaultLimits(), nil)
 	if err != nil {
@@ -197,20 +196,20 @@ func reader_extension_fixture(t *testing.T, mode string) (*preferencesWorker, *t
 	worker.discover = func(context.Context, string) (speech.Catalog, error) {
 		return speech.Catalog{"alpha": {{Name: "Example voice", Language: "en"}}}, nil
 	}
-	worker.sync_extensions(t.Context())
+	worker.syncExtensions(t.Context())
 	return worker, session, recorder
 }
-func reader_page_request(worker *preferencesWorker, rate string) preferences.Request {
-	page := worker.extension_pages()[0]
-	values := copy_reader_value(page.Values)
-	values["rate"] = interaction.Value{Text: rate}
+func readerPageRequest(worker *preferencesWorker, rate string) preferences.Request {
+	page := worker.extensionPages()[0]
+	values := copyReaderValue(page.Values)
+	values["rate"] = tentaclewire.Value{Text: rate}
 	return preferences.Request{Values: preferences.FromSettings(worker.settings), ExtensionPages: []preferences.PageDraft{{Session: page.Session, ID: page.ID, Revision: page.Revision, Values: values}}}
 }
 func TestReaderExtensionPageApplyCancelSaveAndReopen(t *testing.T) {
-	worker, session, recorder := reader_extension_fixture(t, "normal")
-	before := copy_reader_value(worker.settings)
+	worker, session, recorder := readerExtensionFixture(t, "normal")
+	before := copyReaderValue(worker.settings)
 	// Creating or editing a draft has no effect until Apply reaches the owner.
-	request := reader_page_request(worker, "73")
+	request := readerPageRequest(worker, "73")
 	if len(recorder.values) != 0 || worker.speechOverride != nil {
 		t.Fatal("draft changed runtime")
 	}
@@ -225,7 +224,7 @@ func TestReaderExtensionPageApplyCancelSaveAndReopen(t *testing.T) {
 	if !reflect.DeepEqual(worker.settings, before) {
 		t.Fatal("override overwrote base settings")
 	}
-	if worker.extension_pages()[0].Values["rate"].Text != "73" {
+	if worker.extensionPages()[0].Values["rate"].Text != "73" {
 		t.Fatal("draft not committed")
 	}
 	store, _ := config.NewStore(worker.settings.Path)
@@ -240,8 +239,8 @@ func TestReaderExtensionPageApplyCancelSaveAndReopen(t *testing.T) {
 	// Re-registering after a new session loads only saved page values, not speech.
 	worker.extensions = map[string]*readerExtension{}
 	worker.speechOverride, worker.speechOverrideOwner = nil, ""
-	worker.sync_extensions(t.Context())
-	if worker.extension_pages()[0].Values["rate"].Text != "73" || worker.speechOverride != nil {
+	worker.syncExtensions(t.Context())
+	if worker.extensionPages()[0].Values["rate"].Text != "73" || worker.speechOverride != nil {
 		t.Fatal("page restoration activated speech")
 	}
 	response = worker.apply(t.Context(), request)
@@ -250,10 +249,10 @@ func TestReaderExtensionPageApplyCancelSaveAndReopen(t *testing.T) {
 	}
 }
 func TestReaderExtensionQuickNavigationRollbackDefaultAndBaseEdits(t *testing.T) {
-	worker, _, recorder := reader_extension_fixture(t, "normal")
+	worker, _, recorder := readerExtensionFixture(t, "normal")
 	var messages []string
 	worker.announce = func(message string) { messages = append(messages, message) }
-	probe := "tentacle." + worker.quick_settings()[0].key
+	probe := "tentacle." + worker.quickSettings()[0].key
 	selectQuickSetting(t, worker, probe)
 	if messages[len(messages)-1] != "Tentacles. Probe mode Default" {
 		t.Fatal(messages)
@@ -263,7 +262,7 @@ func TestReaderExtensionQuickNavigationRollbackDefaultAndBaseEdits(t *testing.T)
 		t.Fatal("quick override corrupted base")
 	}
 	worker.handleSpeechCommand(t.Context(), input.IncreaseSpeechSetting)
-	if messages[len(messages)-1] != "Probe mode was not changed" || worker.quick_settings()[0].setting.Selected != "fast" || *worker.live.Load().DefaultVoice.Rate != 80 {
+	if messages[len(messages)-1] != "Probe mode was not changed" || worker.quickSettings()[0].setting.Selected != "fast" || *worker.live.Load().DefaultVoice.Rate != 80 {
 		t.Fatal("failed switch committed")
 	}
 	// Built-in changes edit the active temporary override, not the normal voice.
@@ -292,8 +291,8 @@ func TestReaderExtensionQuickNavigationRollbackDefaultAndBaseEdits(t *testing.T)
 func TestReaderExtensionRejectionCrashAndFailedApplyLeaveDraftUncommitted(t *testing.T) {
 	for _, mode := range []string{"reject", "crash", "normal"} {
 		t.Run(mode, func(t *testing.T) {
-			worker, _, recorder := reader_extension_fixture(t, mode)
-			request := reader_page_request(worker, "74")
+			worker, _, recorder := readerExtensionFixture(t, mode)
+			request := readerPageRequest(worker, "74")
 			if mode == "normal" {
 				worker.braille = &recordingBrailleSettings{err: errors.New("braille failed")}
 				request.Values.EnableBraille = !worker.settings.EnableBraille
@@ -306,7 +305,7 @@ func TestReaderExtensionRejectionCrashAndFailedApplyLeaveDraftUncommitted(t *tes
 				if len(recorder.values) != 2 || *recorder.values[0].DefaultVoice.Rate != 74 || *recorder.values[1].DefaultVoice.Rate != 50 {
 					t.Fatal("speech not rolled back after later failure", recorder.values)
 				}
-				if worker.extension_pages()[0].Values["rate"].Text != "70" {
+				if worker.extensionPages()[0].Values["rate"].Text != "70" {
 					t.Fatal("page values committed on failure")
 				}
 			}
@@ -314,20 +313,20 @@ func TestReaderExtensionRejectionCrashAndFailedApplyLeaveDraftUncommitted(t *tes
 	}
 }
 func TestReaderExtensionRevocationRestoresAndRemovesContributions(t *testing.T) {
-	worker, session, _ := reader_extension_fixture(t, "normal")
-	selectQuickSetting(t, worker, "tentacle."+worker.quick_settings()[0].key)
+	worker, session, _ := readerExtensionFixture(t, "normal")
+	selectQuickSetting(t, worker, "tentacle."+worker.quickSettings()[0].key)
 	value := tentaclewire.SpeechFromSettings(worker.settings)
 	rate := 82.0
 	value.DefaultVoice.Rate = &rate
-	if _, err := worker.apply_reader_request(t.Context(), session, tentaclewire.ReaderRequest{Speech: &value}, false); err != nil {
+	if _, err := worker.applyReaderRequest(t.Context(), session, tentaclewire.ReaderRequest{Speech: &value}, false); err != nil {
 		t.Fatal(err)
 	}
 	session.Disable()
-	worker.sync_extensions(t.Context())
-	if worker.speechOverride != nil || len(worker.extension_pages()) != 0 || len(worker.quick_settings()) != 0 || *worker.live.Load().DefaultVoice.Rate != 50 {
+	worker.syncExtensions(t.Context())
+	if worker.speechOverride != nil || len(worker.extensionPages()) != 0 || len(worker.quickSettings()) != 0 || *worker.live.Load().DefaultVoice.Rate != 50 {
 		t.Fatal("revoked contributions survived")
 	}
-	if _, err := worker.apply_reader_request(t.Context(), session, tentaclewire.ReaderRequest{Speech: &value}, false); err == nil {
+	if _, err := worker.applyReaderRequest(t.Context(), session, tentaclewire.ReaderRequest{Speech: &value}, false); err == nil {
 		t.Fatal("late effect applied")
 	}
 	message := ""
@@ -338,18 +337,18 @@ func TestReaderExtensionRevocationRestoresAndRemovesContributions(t *testing.T) 
 	}
 }
 func TestReaderExtensionRevocationDuringBackendPreparation(t *testing.T) {
-	worker, session, recorder := reader_extension_fixture(t, "normal")
+	worker, session, recorder := readerExtensionFixture(t, "normal")
 	value := tentaclewire.SpeechFromSettings(worker.settings)
 	rate := 82.0
 	value.DefaultVoice.Rate = &rate
 	recorder.hook = func() { session.Disable() }
-	_, err := worker.apply_reader_request(t.Context(), session, tentaclewire.ReaderRequest{Speech: &value}, false)
+	_, err := worker.applyReaderRequest(t.Context(), session, tentaclewire.ReaderRequest{Speech: &value}, false)
 	if err == nil || worker.speechOverride != nil || *worker.live.Load().DefaultVoice.Rate != 50 {
 		t.Fatal("revoked update committed", err)
 	}
 }
 func TestReaderExtensionSnapshotBoundsAndPreferenceWindowGate(t *testing.T) {
-	worker, session, _ := reader_extension_fixture(t, "normal")
+	worker, session, _ := readerExtensionFixture(t, "normal")
 	worker.discover = func(context.Context, string) (speech.Catalog, error) {
 		voices := make([]speech.Voice, 10000)
 		for index := range voices {
@@ -357,7 +356,7 @@ func TestReaderExtensionSnapshotBoundsAndPreferenceWindowGate(t *testing.T) {
 		}
 		return speech.Catalog{"alpha": voices, "beta": nil}, nil
 	}
-	state, err := worker.apply_reader_request(t.Context(), session, tentaclewire.ReaderRequest{Snapshot: true, Module: "alpha"}, true)
+	state, err := worker.applyReaderRequest(t.Context(), session, tentaclewire.ReaderRequest{Snapshot: true, Module: "alpha"}, true)
 	if err != nil || !state.CatalogTruncated || len(state.Voices) == 0 || len(state.Modules) != 2 {
 		t.Fatal(state, err)
 	}
@@ -366,36 +365,36 @@ func TestReaderExtensionSnapshotBoundsAndPreferenceWindowGate(t *testing.T) {
 		t.Fatal("oversized continuation")
 	}
 	value := state.Speech
-	if _, err := worker.apply_reader_request(t.Context(), session, tentaclewire.ReaderRequest{Speech: &value}, true); err == nil {
+	if _, err := worker.applyReaderRequest(t.Context(), session, tentaclewire.ReaderRequest{Speech: &value}, true); err == nil {
 		t.Fatal("changed speech behind preferences draft")
 	}
 	ctx, cancel := context.WithCancel(t.Context())
 	cancel()
-	if _, err := worker.apply_reader_request(ctx, session, tentaclewire.ReaderRequest{Speech: &value}, false); err == nil {
+	if _, err := worker.applyReaderRequest(ctx, session, tentaclewire.ReaderRequest{Speech: &value}, false); err == nil {
 		t.Fatal("cancelled request applied")
 	}
-	page := worker.extension_pages()[0]
-	page.Values["rate"] = interaction.Value{Text: "1"}
-	if worker.extension_pages()[0].Values["rate"].Text != "70" {
+	page := worker.extensionPages()[0]
+	page.Values["rate"] = tentaclewire.Value{Text: "1"}
+	if worker.extensionPages()[0].Values["rate"].Text != "70" {
 		t.Fatal("snapshot aliases page values")
 	}
 }
 func TestReaderExtensionSlowCallbackTimesOutAndRetiresSession(t *testing.T) {
-	worker, session, _ := reader_extension_fixture(t, "slow")
+	worker, session, _ := readerExtensionFixture(t, "slow")
 	ctx, cancel := context.WithTimeout(t.Context(), 40*time.Millisecond)
 	defer cancel()
-	response := worker.apply(ctx, reader_page_request(worker, "75"))
+	response := worker.apply(ctx, readerPageRequest(worker, "75"))
 	if response.Accepted || worker.speechOverride != nil {
 		t.Fatal("timeout applied")
 	}
 	waitTentacle(t, func() bool { state, _ := session.Status(); return state != tentacle.Active })
-	worker.sync_extensions(t.Context())
-	if len(worker.extension_pages()) != 0 {
+	worker.syncExtensions(t.Context())
+	if len(worker.extensionPages()) != 0 {
 		t.Fatal("timed-out page survived")
 	}
 }
 func TestReaderExtensionWorkerMailboxAndProtocolContinuation(t *testing.T) {
-	worker, session, _ := reader_extension_fixture(t, "normal")
+	worker, session, _ := readerExtensionFixture(t, "normal")
 	// The real runtime interaction asks the worker for a snapshot, receives it
 	// through the protocol continuation, and proposes a speech change.
 	if err := worker.Start(t.Context()); err != nil {
@@ -412,23 +411,23 @@ func TestReaderExtensionWorkerMailboxAndProtocolContinuation(t *testing.T) {
 	raw, _ := json.Marshal(sdk.Interaction{Reader: &sdk.ReaderRequest{Snapshot: true}, Next: "receive"})
 	worker.tentacles.interact(t.Context(), command, raw)
 	// Query through the same owner mailbox; do not read mutable worker state.
-	state, err := worker.request_reader(t.Context(), session, tentaclewire.ReaderRequest{Snapshot: true})
+	state, err := worker.requestReader(t.Context(), session, tentaclewire.ReaderRequest{Snapshot: true})
 	if err != nil || state.Speech.DefaultVoice.Rate == nil || *state.Speech.DefaultVoice.Rate != 77 {
 		t.Fatal(state, err)
 	}
 	session.Disable()
-	worker.tentacles.signal_extensions()
+	worker.tentacles.signalExtensions()
 	// Sync is owner-serialized by the next request, proving queued late work is rejected.
-	if _, err := worker.request_reader(t.Context(), session, tentaclewire.ReaderRequest{RestoreSpeech: true}); err == nil {
+	if _, err := worker.requestReader(t.Context(), session, tentaclewire.ReaderRequest{RestoreSpeech: true}); err == nil {
 		t.Fatal("revoked mailbox work accepted")
 	}
 }
 func TestReaderExtensionPersistFailureReportsSessionOnly(t *testing.T) {
-	worker, _, _ := reader_extension_fixture(t, "normal")
+	worker, _, _ := readerExtensionFixture(t, "normal")
 	if err := os.WriteFile(worker.pageStore.Path, []byte(`{}`), 0600); err != nil {
 		t.Fatal(err)
 	}
-	request := reader_page_request(worker, "76")
+	request := readerPageRequest(worker, "76")
 	request.Save = true
 	request.Close = true
 	response := worker.apply(t.Context(), request)
@@ -442,11 +441,11 @@ func TestReaderExtensionPersistFailureReportsSessionOnly(t *testing.T) {
 }
 
 func TestReaderExtensionApplicationOverlayAndDisabledSpeech(t *testing.T) {
-	worker, session, recorder := reader_extension_fixture(t, "normal")
+	worker, session, recorder := readerExtensionFixture(t, "normal")
 	value := tentaclewire.SpeechFromSettings(worker.settings)
 	rate := 83.0
 	value.DefaultVoice.Rate = &rate
-	if _, err := worker.apply_reader_request(t.Context(), session, tentaclewire.ReaderRequest{Speech: &value}, false); err != nil {
+	if _, err := worker.applyReaderRequest(t.Context(), session, tentaclewire.ReaderRequest{Speech: &value}, false); err != nil {
 		t.Fatal(err)
 	}
 	appSettings := worker.settings
@@ -458,7 +457,7 @@ func TestReaderExtensionApplicationOverlayAndDisabledSpeech(t *testing.T) {
 	if *worker.live.Load().DefaultVoice.Rate != 83 || worker.live.Load().SpeechVerbosityLevel != 0 {
 		t.Fatal("application switch lost override or app preferences")
 	}
-	if _, err := worker.apply_reader_request(t.Context(), session, tentaclewire.ReaderRequest{RestoreSpeech: true}, false); err != nil {
+	if _, err := worker.applyReaderRequest(t.Context(), session, tentaclewire.ReaderRequest{RestoreSpeech: true}, false); err != nil {
 		t.Fatal(err)
 	}
 	if *worker.live.Load().DefaultVoice.Rate != 61 {
@@ -470,7 +469,7 @@ func TestReaderExtensionApplicationOverlayAndDisabledSpeech(t *testing.T) {
 		t.Fatal(err)
 	}
 	count := len(recorder.values)
-	if _, err := worker.apply_reader_request(t.Context(), session, tentaclewire.ReaderRequest{Speech: &value}, false); err != nil {
+	if _, err := worker.applyReaderRequest(t.Context(), session, tentaclewire.ReaderRequest{Speech: &value}, false); err != nil {
 		t.Fatal(err)
 	}
 	if len(recorder.values) != count || worker.live.Load().EnableSpeech {
@@ -489,67 +488,67 @@ func TestReaderExtensionApplicationOverlayAndDisabledSpeech(t *testing.T) {
 	}
 	count = len(recorder.values)
 	session.Disable()
-	worker.sync_extensions(t.Context())
+	worker.syncExtensions(t.Context())
 	if worker.speechOverride != nil || len(recorder.values) != count {
 		t.Fatal("disabled speech required a backend restoration")
 	}
 }
 func TestReaderExtensionOwnershipLockAndAtomicContributionUpdate(t *testing.T) {
-	worker, first, _ := reader_extension_fixture(t, "normal")
-	_, second, _ := reader_extension_fixture(t, "other")
+	worker, first, _ := readerExtensionFixture(t, "normal")
+	_, second, _ := readerExtensionFixture(t, "other")
 	worker.tentacles.publishCommands([]*tentacle.Session{first, second})
-	worker.sync_extensions(t.Context())
+	worker.syncExtensions(t.Context())
 	value := tentaclewire.SpeechFromSettings(worker.settings)
 	rate := 85.0
 	value.DefaultVoice.Rate = &rate
-	if _, err := worker.apply_reader_request(t.Context(), first, tentaclewire.ReaderRequest{Speech: &value}, false); err != nil {
+	if _, err := worker.applyReaderRequest(t.Context(), first, tentaclewire.ReaderRequest{Speech: &value}, false); err != nil {
 		t.Fatal(err)
 	}
 	for _, request := range []tentaclewire.ReaderRequest{{Speech: &value}, {RestoreSpeech: true}} {
-		if _, err := worker.apply_reader_request(t.Context(), second, request, false); err == nil {
+		if _, err := worker.applyReaderRequest(t.Context(), second, request, false); err == nil {
 			t.Fatal("another session changed the owner's override")
 		}
 	}
-	extensions := copy_reader_value(worker.extensions[first.Identity()].value)
+	extensions := copyReaderValue(worker.extensions[first.Identity()].value)
 	extensions.QuickSettings[0].Label = "Renamed probe"
 	value.Module = "unavailable"
-	if _, err := worker.apply_reader_request(t.Context(), first, tentaclewire.ReaderRequest{Speech: &value, Extensions: &extensions}, false); err == nil {
+	if _, err := worker.applyReaderRequest(t.Context(), first, tentaclewire.ReaderRequest{Speech: &value, Extensions: &extensions}, false); err == nil {
 		t.Fatal("unavailable module accepted")
 	}
 	if worker.extensions[first.Identity()].value.QuickSettings[0].Label != "Probe mode" {
 		t.Fatal("partial contribution update committed")
 	}
 	worker.tentacles.output.gate.secure.Store(true)
-	if _, err := worker.apply_reader_request(t.Context(), first, tentaclewire.ReaderRequest{RestoreSpeech: true}, false); err == nil {
+	if _, err := worker.applyReaderRequest(t.Context(), first, tentaclewire.ReaderRequest{RestoreSpeech: true}, false); err == nil {
 		t.Fatal("locked reader accepted request")
 	}
 	worker.tentacles.output.gate.secure.Store(false)
 	worker.tentacles.output.gate.suspended.Store(true)
-	if _, err := worker.apply_reader_request(t.Context(), first, tentaclewire.ReaderRequest{Snapshot: true}, false); err == nil {
+	if _, err := worker.applyReaderRequest(t.Context(), first, tentaclewire.ReaderRequest{Snapshot: true}, false); err == nil {
 		t.Fatal("suspended reader exposed state")
 	}
 	worker.tentacles.output.gate.suspended.Store(false)
 }
 func TestReaderExtensionRestorationFailureRetainsWorkingVoiceAndReports(t *testing.T) {
-	worker, session, recorder := reader_extension_fixture(t, "normal")
+	worker, session, recorder := readerExtensionFixture(t, "normal")
 	value := tentaclewire.SpeechFromSettings(worker.settings)
 	value.Module = "alpha"
-	if _, err := worker.apply_reader_request(t.Context(), session, tentaclewire.ReaderRequest{Speech: &value}, false); err != nil {
+	if _, err := worker.applyReaderRequest(t.Context(), session, tentaclewire.ReaderRequest{Speech: &value}, false); err != nil {
 		t.Fatal(err)
 	}
 	worker.settings.SpeechOutputModule = "unavailable"
 	message := ""
 	worker.announce = func(text string) { message = text }
 	session.Disable()
-	worker.sync_extensions(t.Context())
+	worker.syncExtensions(t.Context())
 	if worker.speechOverride == nil || worker.live.Load().SpeechOutputModule != "alpha" || !strings.Contains(message, "could not be restored") {
 		t.Fatal("failed restoration lost working speech", message)
 	}
-	if len(worker.extension_pages()) != 0 || len(worker.quick_settings()) != 0 {
+	if len(worker.extensionPages()) != 0 || len(worker.quickSettings()) != 0 {
 		t.Fatal("revoked UI survived failed restoration")
 	}
 	recorder.failure = ""
-	worker.sync_extensions(t.Context())
+	worker.syncExtensions(t.Context())
 	if worker.speechOverride != nil || worker.live.Load().SpeechOutputModule != "unavailable" {
 		t.Fatal("later restoration did not recover")
 	}
@@ -559,7 +558,7 @@ func TestReaderExtensionManagedLifecycleRestoresWithoutAnotherCommand(t *testing
 	for _, ending := range []string{"disable", "remove", "exit", "emergency"} {
 		t.Run(ending, func(t *testing.T) {
 			directory := t.TempDir()
-			runtime, _ := managed_tentacle_fixture(t, filepath.Join(directory, "tentacles.toml"), false)
+			runtime, _ := managedTentacleFixture(t, filepath.Join(directory, "tentacles.toml"), false)
 			runtime.output = tentacleOutputFixture(t)
 			settings := config.DefaultSettings()
 			settings.Path = filepath.Join(directory, "settings.toml")
@@ -589,8 +588,8 @@ func TestReaderExtensionManagedLifecycleRestoresWithoutAnotherCommand(t *testing
 				t.Fatal(err)
 			}
 			entry := tentacle.Entry{ID: "managed-reader-probe", Enabled: true, Presentation: true, Interaction: true, ReaderSettings: true, Program: []string{executable, "-test.run=^TestTentacleReaderExtensionPeer$", "--", "reader-extension-peer", "normal"}}
-			manage_tentacle(t, runtime, "add", entry.ID, &entry)
-			sessions := runtime.reader_sessions()
+			manageTentacle(t, runtime, "add", entry.ID, &entry)
+			sessions := runtime.readerSessions()
 			if len(sessions) != 1 {
 				t.Fatal("reader session not published", runtime.Snapshot())
 			}
@@ -601,7 +600,7 @@ func TestReaderExtensionManagedLifecycleRestoresWithoutAnotherCommand(t *testing
 			configuration := tentaclewire.SpeechFromSettings(settings)
 			rate := 87.0
 			configuration.DefaultVoice.Rate = &rate
-			if _, err := worker.request_reader(t.Context(), session, tentaclewire.ReaderRequest{Speech: &configuration}); err != nil {
+			if _, err := worker.requestReader(t.Context(), session, tentaclewire.ReaderRequest{Speech: &configuration}); err != nil {
 				t.Fatal(err)
 			}
 			if *worker.live.Load().DefaultVoice.Rate != 87 {
@@ -609,7 +608,7 @@ func TestReaderExtensionManagedLifecycleRestoresWithoutAnotherCommand(t *testing
 			}
 			switch ending {
 			case "disable", "remove":
-				manage_tentacle(t, runtime, ending, entry.ID, nil)
+				manageTentacle(t, runtime, ending, entry.ID, nil)
 			case "exit":
 				replies, err := session.Invoke(t.Context(), "apply", json.RawMessage(`{"event":"exit"}`))
 				if err != nil {
@@ -633,8 +632,8 @@ func TestReaderExtensionManagedLifecycleRestoresWithoutAnotherCommand(t *testing
 func TestReaderExtensionPageLoadCanInspectCatalogWithoutChangingSpeech(t *testing.T) {
 	for _, mode := range []string{"load", "load-snapshot", "load-denied"} {
 		t.Run(mode, func(t *testing.T) {
-			worker, _, recorder := reader_extension_fixture(t, mode)
-			response, err := worker.initial_response(t.Context())
+			worker, _, recorder := readerExtensionFixture(t, mode)
+			response, err := worker.initialResponse(t.Context())
 			if err != nil {
 				t.Fatal(err)
 			}

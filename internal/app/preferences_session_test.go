@@ -41,10 +41,10 @@ func TestPreferencesSessionRestoresPreviewAfterRejectedApplyAndReopen(t *testing
 	readDone := make(chan error, 1)
 	done := make(chan error, 1)
 	go func() {
-		done <- worker.serve_preferences(ctx, ctx, json.NewEncoder(writer), requests, readDone)
+		done <- worker.servePreferences(ctx, ctx, json.NewEncoder(writer), requests, readDone)
 	}()
 	decoder := json.NewDecoder(reader)
-	read_response := func() preferences.Response {
+	readResponse := func() preferences.Response {
 		t.Helper()
 		var response preferences.Response
 		if err := decoder.Decode(&response); err != nil {
@@ -60,7 +60,7 @@ func TestPreferencesSessionRestoresPreviewAfterRejectedApplyAndReopen(t *testing
 	case <-ctx.Done():
 		t.Fatal(ctx.Err())
 	}
-	if response := read_response(); !response.Accepted || !response.Preview {
+	if response := readResponse(); !response.Accepted || !response.Preview {
 		t.Fatalf("preview was rejected: %+v", response)
 	}
 	if len(updates) != 1 {
@@ -70,7 +70,7 @@ func TestPreferencesSessionRestoresPreviewAfterRejectedApplyAndReopen(t *testing
 		t.Fatalf("preview did not reach speech: %+v", update)
 	}
 	worker.Open()
-	if response := read_response(); !response.Present || response.Close {
+	if response := readResponse(); !response.Present || response.Close {
 		t.Fatalf("reopen did not raise the existing window: %+v", response)
 	}
 	values.Punctuation = 99
@@ -79,7 +79,7 @@ func TestPreferencesSessionRestoresPreviewAfterRejectedApplyAndReopen(t *testing
 	case <-ctx.Done():
 		t.Fatal(ctx.Err())
 	}
-	if response := read_response(); response.Accepted || response.Close {
+	if response := readResponse(); response.Accepted || response.Close {
 		t.Fatalf("invalid draft committed or closed: %+v", response)
 	}
 	readDone <- io.EOF
@@ -129,7 +129,7 @@ func TestChooserSelectionSavesSelectedProfileWhileAnotherAppIsActive(t *testing.
 	requests := make(chan preferences.Request)
 	readDone := make(chan error, 1)
 	done := make(chan error, 1)
-	go func() { done <- worker.serve_preferences(ctx, ctx, json.NewEncoder(writer), requests, readDone) }()
+	go func() { done <- worker.servePreferences(ctx, ctx, json.NewEncoder(writer), requests, readDone) }()
 	requests <- preferences.Request{Application: "Chosen Application"}
 	decoder := json.NewDecoder(reader)
 	var initial preferences.Response

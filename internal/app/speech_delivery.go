@@ -32,10 +32,10 @@ func (worker *speechWorker) deliver(ctx context.Context, request speechRequest) 
 	}
 	// Suppressed utterances must not cancel the spoken mode announcement.
 	// Mode changes already interrupt the synth through the worker barrier.
-	if handled, err := worker.deliver_mode(ctx, request); handled {
+	if handled, err := worker.deliverMode(ctx, request); handled {
 		return err
 	}
-	if handled, err := worker.deliver_phonetic_hint(ctx, request); handled {
+	if handled, err := worker.deliverPhoneticHint(ctx, request); handled {
 		return err
 	}
 	// Incoming output always queues. Only input/command handling may cancel
@@ -43,7 +43,7 @@ func (worker *speechWorker) deliver(ctx context.Context, request speechRequest) 
 	if len(request.Spelling) != 0 {
 		// One parent request owns its context; letter recursion must not
 		// re-announce it or alter the original character's voice choice.
-		if err := worker.deliver_context(ctx, request); err != nil {
+		if err := worker.deliverContext(ctx, request); err != nil {
 			return err
 		}
 		request.Context = nil
@@ -70,7 +70,7 @@ func (worker *speechWorker) deliver(ctx context.Context, request speechRequest) 
 		}
 		return nil
 	}
-	if err := worker.deliver_context(ctx, request); err != nil {
+	if err := worker.deliverContext(ctx, request); err != nil {
 		return err
 	}
 	if len(request.ReadAll) != 0 {
@@ -85,15 +85,15 @@ func (worker *speechWorker) deliver(ctx context.Context, request speechRequest) 
 				return err
 			}
 			if part.Context != nil && !request.ResetContext {
-				if err := worker.deliver_context_for(ctx, request, part.Context, true); err != nil {
+				if err := worker.deliverContextFor(ctx, request, part.Context, true); err != nil {
 					return err
 				}
 			}
-			text := worker.transformText(worker.line_text(part.Text, part.Line))
+			text := worker.transformText(worker.lineText(part.Text, part.Line))
 			delivery := request
 			delivery.VoiceType, delivery.CustomEcho = part.VoiceType, part.VoiceType == "echo"
 			worker.logDelivery(ctx, delivery, text, index)
-			worker.observe_speech(ctx, delivery, text, false)
+			worker.observeSpeech(ctx, delivery, text, false)
 			if worker.history != nil && !request.ExcludeFromHistory && request.Cause != "speech-history" {
 				worker.history.add(text, request.Role)
 			}
@@ -113,18 +113,18 @@ func (worker *speechWorker) deliver(ctx context.Context, request speechRequest) 
 	}
 	if request.Uninterruptible {
 		reader, ok := worker.speaker.(interface {
-			speak_uninterruptible(context.Context, string) error
+			speakUninterruptible(context.Context, string) error
 		})
 		if !ok {
 			return errors.New("speech backend does not support uninterruptible completion")
 		}
-		text := worker.transformText(worker.line_text(request.Text, request.Line))
-		worker.record_delivery(ctx, request, text)
-		return reader.speak_uninterruptible(ctx, text)
+		text := worker.transformText(worker.lineText(request.Text, request.Line))
+		worker.recordDelivery(ctx, request, text)
+		return reader.speakUninterruptible(ctx, text)
 	}
 	if request.Confirmation {
-		text := worker.transformText(worker.line_text(request.Text, request.Line))
-		worker.record_delivery(ctx, request, text)
+		text := worker.transformText(worker.lineText(request.Text, request.Line))
+		worker.recordDelivery(ctx, request, text)
 		if voiced, ok := worker.speaker.(interface {
 			SpeakVoiceAndWait(context.Context, string, string, func()) error
 		}); ok {
@@ -211,7 +211,7 @@ func (worker *speechWorker) deliver(ctx context.Context, request speechRequest) 
 			return context.Canceled
 		}
 		if index == 0 {
-			chunk = worker.line_text(chunk, request.Line)
+			chunk = worker.lineText(chunk, request.Line)
 		}
 		text := chunk
 		// Character navigation and literal spelling must retain the original
@@ -222,14 +222,14 @@ func (worker *speechWorker) deliver(ctx context.Context, request speechRequest) 
 			text = worker.transformText(chunk)
 		}
 		if (request.Character && capitalCharacter(chunk)) || request.VoiceType == "uppercase" {
-			if err := worker.present_capital(ctx, request); err != nil {
+			if err := worker.presentCapital(ctx, request); err != nil {
 				return err
 			}
 		}
 		part := request
 		part.Append = request.Append || index > 0
-		worker.record_delivery(ctx, part, text)
-		worker.observe_speech(ctx, part, text, characters && utf8.RuneCountInString(text) == 1 && !strings.ContainsAny(text, "\r\n\x00"))
+		worker.recordDelivery(ctx, part, text)
+		worker.observeSpeech(ctx, part, text, characters && utf8.RuneCountInString(text) == 1 && !strings.ContainsAny(text, "\r\n\x00"))
 		if err := speak(ctx, text); err != nil {
 			return fmt.Errorf("speak: %w", err)
 		}
@@ -237,7 +237,7 @@ func (worker *speechWorker) deliver(ctx context.Context, request speechRequest) 
 	return nil
 }
 
-func (worker *speechWorker) record_delivery(ctx context.Context, request speechRequest, text string) {
+func (worker *speechWorker) recordDelivery(ctx context.Context, request speechRequest, text string) {
 	worker.logDelivery(ctx, request, text, -1)
 	if worker.history != nil && !request.ExcludeFromHistory && request.Cause != "speech-history" {
 		worker.history.add(text, request.Role)

@@ -342,7 +342,7 @@ func (router *CommandRouter) Handle(symbol uint32, code uint16, modifiers uint16
 		}
 		if command := router.bindings[chord]; command != "" {
 			router.consumed[code] = true
-			command = router.review_press(command, chord)
+			command = router.reviewPress(command, chord)
 			if command == ToggleDocumentMode {
 				now := router.now()
 				if !router.lastModePress.IsZero() && now.Sub(router.lastModePress) >= 0 && now.Sub(router.lastModePress) <= 500*time.Millisecond {

@@ -218,7 +218,7 @@ func TestWineEditorFlushInvalidatesOldTimer(t *testing.T) {
 	owner.timer.Stop()
 	owner.mu.Unlock()
 	// Model a timer that fired before Stop but was waiting for delivery.
-	owner.flush_generation(oldGeneration)
+	owner.flushGeneration(oldGeneration)
 	if !slices.Equal(spoken, []string{"edit", "a"}) {
 		t.Fatalf("stale timer delivered new focus: %v", spoken)
 	}

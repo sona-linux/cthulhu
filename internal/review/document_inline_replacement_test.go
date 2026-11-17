@@ -14,7 +14,7 @@ import (
 	"git.stormux.org/storm/cthulhu/internal/atspi"
 )
 
-func inline_replacement_cursor(t *testing.T, role string, slot int) (*DocumentCursor, caretTextReader, []atspi.TreeNode) {
+func inlineReplacementCursor(t *testing.T, role string, slot int) (*DocumentCursor, caretTextReader, []atspi.TreeNode) {
 	t.Helper()
 	reader := caretTextReader{webID("/before"): "Published", webID("/old"): "↺ by Publisher", webID("/after"): "Article continues"}
 	paths := []string{"/before", "/after"}
@@ -57,7 +57,7 @@ func TestDocumentCaretRecoversReplacedInlineText(t *testing.T) {
 	for _, role := range []string{"paragraph", "heading", "section", "link"} {
 		for slot := 0; slot < 3; slot++ {
 			t.Run(fmt.Sprintf("%s/%d", role, slot), func(t *testing.T) {
-				cursor, reader, nodes := inline_replacement_cursor(t, role, slot)
+				cursor, reader, nodes := inlineReplacementCursor(t, role, slot)
 				ctx := context.Background()
 				for generation := 0; generation < 4; generation++ {
 					path := fmt.Sprintf("/replacement%d", generation)
@@ -67,7 +67,7 @@ func TestDocumentCaretRecoversReplacedInlineText(t *testing.T) {
 					if err := cursor.tree.Replace(webID("/doc"), nodes); err != nil {
 						t.Fatal(err)
 					}
-					position, recovery, err := cursor.sync_focus(ctx, webID("/paragraph"))
+					position, recovery, err := cursor.syncFocus(ctx, webID("/paragraph"))
 					if err != nil || recovery != "replaced-text-child" || position.Object.ID() != webID(path) {
 						t.Fatalf("replacement %d: %+v, %s, %v", generation, position, recovery, err)
 					}
@@ -100,7 +100,7 @@ func TestDocumentCaretRecoversReplacedInlineText(t *testing.T) {
 func TestDocumentLinkReplacementPreservesActivationOwnership(t *testing.T) {
 	for _, kind := range []string{"same link", "replaced link", "named link", "editable link"} {
 		t.Run(kind, func(t *testing.T) {
-			cursor, _, nodes := inline_replacement_cursor(t, "link", 1)
+			cursor, _, nodes := inlineReplacementCursor(t, "link", 1)
 			ctx := context.Background()
 			originalTarget, err := cursor.ActivationTarget()
 			if err != nil || originalTarget.ID() != webID("/paragraph") {
@@ -122,7 +122,7 @@ func TestDocumentLinkReplacementPreservesActivationOwnership(t *testing.T) {
 			if _, err := cursor.syncActionFocus(ctx, webID("/paragraph")); err == nil {
 				t.Fatal("activation silently recovered a missing text target")
 			}
-			position, recovery, err := cursor.sync_focus(ctx, webID("/paragraph"))
+			position, recovery, err := cursor.syncFocus(ctx, webID("/paragraph"))
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -141,7 +141,7 @@ func TestDocumentLinkReplacementPreservesActivationOwnership(t *testing.T) {
 }
 
 func TestReadAllAfterInlineReplacementRecovery(t *testing.T) {
-	cursor, reader, nodes := inline_replacement_cursor(t, "paragraph", 1)
+	cursor, reader, nodes := inlineReplacementCursor(t, "paragraph", 1)
 	nodes[1].Children[1] = webID("/new")
 	nodes[3].Snapshot.Path = "/new"
 	reader[webID("/new")] = reader[webID("/old")]
@@ -164,7 +164,7 @@ func TestReadAllAfterInlineReplacementRecovery(t *testing.T) {
 func TestReadAllRecoveryRejectsReplacedDocument(t *testing.T) {
 	for _, refresh := range []bool{false, true} {
 		t.Run(fmt.Sprint(refresh), func(t *testing.T) {
-			cursor, reader, nodes := inline_replacement_cursor(t, "link", 1)
+			cursor, reader, nodes := inlineReplacementCursor(t, "link", 1)
 			cursor.tree.Invalidate(webID("/doc"))
 			if err := cursor.tree.Replace(webID("/doc"), nodes); err != nil {
 				t.Fatal(err)
@@ -172,7 +172,7 @@ func TestReadAllRecoveryRejectsReplacedDocument(t *testing.T) {
 			worker, _ := NewWorker(&readAllCapturer{tree: cursor.tree, caretTextReader: reader}, time.Second)
 			worker.SyncFocus(webID("/paragraph"))
 			if refresh {
-				if _, err := worker.refresh_read_all_cursor(context.Background(), cursor, webID("/paragraph")); err == nil {
+				if _, err := worker.refreshReadAllCursor(context.Background(), cursor, webID("/paragraph")); err == nil {
 					t.Fatal("Read All refresh crossed a document generation")
 				}
 				return
@@ -188,7 +188,7 @@ func TestReadAllRecoveryRejectsReplacedDocument(t *testing.T) {
 func TestDocumentInlineReplacementRetainsAndClampsUnicodeOffset(t *testing.T) {
 	for _, replacement := range []string{"↺ by Another publisher", "↺"} {
 		t.Run(replacement, func(t *testing.T) {
-			cursor, reader, nodes := inline_replacement_cursor(t, "paragraph", 1)
+			cursor, reader, nodes := inlineReplacementCursor(t, "paragraph", 1)
 			ctx := context.Background()
 			move, err := cursor.MoveCaret(ctx, reader, CaretNextWord)
 			if err != nil || move.Position.Offset != 4 {
@@ -201,7 +201,7 @@ func TestDocumentInlineReplacementRetainsAndClampsUnicodeOffset(t *testing.T) {
 			if err := cursor.tree.Replace(webID("/doc"), nodes); err != nil {
 				t.Fatal(err)
 			}
-			position, recovery, err := cursor.sync_focus(ctx, webID("/paragraph"))
+			position, recovery, err := cursor.syncFocus(ctx, webID("/paragraph"))
 			wantOffset := min(move.Position.Offset, utf8.RuneCountInString(replacement)-1)
 			if err != nil || recovery != "replaced-text-child" || position.Offset != wantOffset {
 				t.Fatalf("replacement: offset=%d want=%d recovery=%s err=%v", position.Offset, wantOffset, recovery, err)
@@ -215,7 +215,7 @@ func TestDocumentInlineReplacementRejectsAmbiguousOrInteractiveChanges(t *testin
 		"replaced parent", "replaced document", "hidden parent", "editable parent", "clickable parent", "focusable parent",
 		"hidden child", "editable child", "clickable child", "focusable child", "named child", "password child", "native origin"} {
 		t.Run(kind, func(t *testing.T) {
-			cursor, reader, nodes := inline_replacement_cursor(t, "paragraph", 1)
+			cursor, reader, nodes := inlineReplacementCursor(t, "paragraph", 1)
 			nodes[1].Children[1] = webID("/new")
 			nodes[3].Snapshot.Path = "/new"
 			reader[webID("/new")] = reader[webID("/old")]
@@ -260,7 +260,7 @@ func TestDocumentInlineReplacementRejectsAmbiguousOrInteractiveChanges(t *testin
 			if err := cursor.tree.Replace(webID("/doc"), nodes); err != nil {
 				t.Fatal(err)
 			}
-			position, recovery, err := cursor.sync_focus(context.Background(), webID("/paragraph"))
+			position, recovery, err := cursor.syncFocus(context.Background(), webID("/paragraph"))
 			if err != nil || recovery == "replaced-text-child" || position.Object.ID() == webID("/new") {
 				t.Fatalf("unsafe replacement accepted: object=%+v recovery=%s err=%v", position.Object.ID(), recovery, err)
 			}

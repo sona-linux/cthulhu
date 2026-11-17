@@ -78,7 +78,7 @@ func (presenter remoteSpeech) RuntimeStateSnapshot() string {
 }
 
 func (presenter remoteSpeech) PresentAccessibleEvent(event remote.AccessibleEvent) bool {
-	return presenter.wine != nil && presenter.wine.present_event(event, presenter.presentWineEditor)
+	return presenter.wine != nil && presenter.wine.presentEvent(event, presenter.presentWineEditor)
 }
 
 func (presenter remoteSpeech) PresentMessage(message string) bool {

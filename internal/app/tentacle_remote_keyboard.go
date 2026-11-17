@@ -13,14 +13,14 @@ import (
 	"git.stormux.org/storm/cthulhu/internal/tentaclewire"
 )
 
-// run_remote_keyboard is the incoming-key mailbox owner. start_remote_keyboard
+// runRemoteKeyboard is the incoming-key mailbox owner. startRemoteKeyboard
 // is its production caller; it retains one supervisor across sessions,
 // including its permanent uncertainty latch, and provides native focus/security
 // policy without native I/O.
 // Policy invalidation must cancel ctx or the lease, including while idle. This
 // does not establish physical collision safety or trusted command routing.
 // Ending the owner disables its session, leaving no accepting orphan mailbox.
-func run_remote_keyboard(ctx context.Context, session *tentacle.Session, supervisor *remoteinput.Supervisor,
+func runRemoteKeyboard(ctx context.Context, session *tentacle.Session, supervisor *remoteinput.Supervisor,
 	allow func(tentacle.RemoteKeyDelivery) bool) (result error) {
 	if ctx == nil || session == nil || supervisor == nil || allow == nil {
 		return remoteinput.ErrUnavailable

@@ -34,13 +34,13 @@ func (session *Session) EnableRemoteCapture() <-chan RemoteFocusDelivery {
 	return session.remoteCapture
 }
 
-func (session *Session) remote_focus_locked(params json.RawMessage) (any, *RPCError) {
+func (session *Session) remoteFocusLocked(params json.RawMessage) (any, *RPCError) {
 	var request tentaclewire.RemoteFocusRequest
-	if decode_strict(params, &request) != nil {
+	if decodeStrict(params, &request) != nil {
 		return nil, &RPCError{Code: -32602, Message: "Invalid session parameters"}
 	}
 	lease := tentaclewire.RemoteLease{Lease: request.Lease, Epoch: request.Epoch}
-	access := session.remote_access_locked(lease, "keyboard-capture")
+	access := session.remoteAccessLocked(lease, "keyboard-capture")
 	if access == nil || access.role != "controller" || request.Sequence <= access.sequence {
 		return nil, &RPCError{Code: -32001, Message: "Session permission denied"}
 	}
@@ -54,13 +54,13 @@ func (session *Session) remote_focus_locked(params json.RawMessage) (any, *RPCEr
 	default:
 		// A lost "local" request must never leave capture active.
 		session.log("tentacle remote queue full", "queue", "focus", "epoch", access.epoch)
-		session.revoke_remote_locked("local", true)
+		session.revokeRemoteLocked("local", true)
 		return nil, &RPCError{Code: -32002, Message: "Remote focus queue full"}
 	}
 }
 
-func (session *Session) capture_access_locked(lease tentaclewire.RemoteLease) *remoteAccess {
-	access := session.remote_access_locked(lease, "keyboard-capture")
+func (session *Session) captureAccessLocked(lease tentaclewire.RemoteLease) *remoteAccess {
+	access := session.remoteAccessLocked(lease, "keyboard-capture")
 	if access == nil || access.role != "controller" {
 		return nil
 	}
@@ -76,12 +76,12 @@ func (session *Session) PublishRemoteInput(lease tentaclewire.RemoteLease, key t
 	}
 	session.mutex.Lock()
 	defer session.mutex.Unlock()
-	if session.capture_access_locked(lease) == nil {
+	if session.captureAccessLocked(lease) == nil {
 		return ErrPermission
 	}
 	event := tentaclewire.SessionEvent{Kind: "remote.input", Lease: lease.Lease, Epoch: lease.Epoch, Input: &key}
-	if !session.remote_event_locked(&event) {
-		session.fail_locked(ErrLimit)
+	if !session.remoteEventLocked(&event) {
+		session.failLocked(ErrLimit)
 		return ErrLimit
 	}
 	return nil
@@ -96,12 +96,12 @@ func (session *Session) PublishRemoteFocus(lease tentaclewire.RemoteLease, focus
 	}
 	session.mutex.Lock()
 	defer session.mutex.Unlock()
-	if session.capture_access_locked(lease) == nil {
+	if session.captureAccessLocked(lease) == nil {
 		return ErrPermission
 	}
 	event := tentaclewire.SessionEvent{Kind: "remote.focus", Lease: lease.Lease, Epoch: lease.Epoch, Focus: focus, Reason: reason}
-	if !session.remote_event_locked(&event) {
-		session.fail_locked(ErrLimit)
+	if !session.remoteEventLocked(&event) {
+		session.failLocked(ErrLimit)
 		return ErrLimit
 	}
 	return nil

@@ -345,7 +345,7 @@ func (worker *Worker) run(ctx context.Context, done chan<- struct{}) {
 				continue
 			}
 			if request.interest != nil {
-				interest, err := resolve_interest(request.interest.ctx, interestFocus, explicitInterest, cursor, flat, flatTree, document)
+				interest, err := resolveInterest(request.interest.ctx, interestFocus, explicitInterest, cursor, flat, flatTree, document)
 				worker.stateMutex.Lock()
 				currentFocus, currentRevision := worker.latestFocus, worker.focusRevision
 				worker.stateMutex.Unlock()
@@ -370,14 +370,14 @@ func (worker *Worker) run(ctx context.Context, done chan<- struct{}) {
 			}
 			var result Result
 			if request.whereAmI {
-				result = worker.read_where_am_i(ctx, request)
+				result = worker.readWhereAmI(ctx, request)
 			} else if request.currentLine {
-				result = worker.read_current_line(ctx, document, request.currentLineBrowse)
+				result = worker.readCurrentLine(ctx, document, request.currentLineBrowse)
 				result.FlatSpeech = request.flatSpeech
 			} else if request.listSelection != nil {
 				result, document = worker.selectDocumentList(ctx, document, request.listSelection)
 			} else if request.brailleRoute != nil {
-				result = worker.route_document_braille(ctx, document, request)
+				result = worker.routeDocumentBraille(ctx, document, request)
 			} else if request.nativeCaret {
 				result, document = worker.syncDocumentCaret(ctx, document, request)
 			} else if request.readPosition != nil {

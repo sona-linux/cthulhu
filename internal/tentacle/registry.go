@@ -78,18 +78,18 @@ func ValidateEntries(entries []Entry) error {
 	seen := make(map[string]bool)
 	packageDirectories := make(map[string]bool)
 	for _, entry := range entries {
-		if err := validate_spec(entry.Spec()); err != nil {
+		if err := validateSpec(entry.Spec()); err != nil {
 			return err
 		}
 		if entry.Repository != "" {
 			origin, err := RepositoryURL(entry.Repository)
-			if err != nil || origin != entry.Repository || !metadata_id(entry.RepositoryID) || !metadata_id(entry.LocalID) {
+			if err != nil || origin != entry.Repository || !metadataId(entry.RepositoryID) || !metadataId(entry.LocalID) {
 				return errors.New("invalid installed tentacle source identity")
 			}
 		} else if entry.RepositoryID != "" || entry.LocalID != "" {
 			return errors.New("tentacle source identity requires a repository origin")
 		}
-		if !metadata_text(entry.Name, false) || !metadata_text(entry.Version, false) {
+		if !metadataText(entry.Name, false) || !metadataText(entry.Version, false) {
 			return errors.New("invalid installed tentacle display metadata")
 		}
 		if seen[entry.ID] {
@@ -99,9 +99,9 @@ func ValidateEntries(entries []Entry) error {
 			relativeProgram, err := filepath.Rel(entry.PackageDirectory, entry.Program[0])
 			if entry.Repository == "" || !filepath.IsAbs(entry.PackageDirectory) ||
 				filepath.Clean(entry.PackageDirectory) != entry.PackageDirectory || entry.Directory != entry.PackageDirectory ||
-				!valid_digest(entry.PackageSHA256) || !valid_revision(entry.RepositoryRevision) ||
+				!validDigest(entry.PackageSHA256) || !validRevision(entry.RepositoryRevision) ||
 				entry.ID != PackageID(Repository{URL: entry.Repository, ID: entry.RepositoryID}, entry.LocalID) ||
-				err != nil || !package_path(filepath.ToSlash(relativeProgram)) || packageDirectories[entry.PackageDirectory] {
+				err != nil || !packagePath(filepath.ToSlash(relativeProgram)) || packageDirectories[entry.PackageDirectory] {
 				return errors.New("invalid installed package lock")
 			}
 			packageDirectories[entry.PackageDirectory] = true
@@ -117,7 +117,7 @@ func ValidateEntries(entries []Entry) error {
 	return err
 }
 
-func read_registry(path string) ([]byte, error) {
+func readRegistry(path string) ([]byte, error) {
 	file, err := os.OpenFile(path, os.O_RDONLY|syscall.O_NONBLOCK|syscall.O_NOFOLLOW, 0)
 	if errors.Is(err, os.ErrNotExist) {
 		return nil, nil
@@ -142,7 +142,7 @@ func read_registry(path string) ([]byte, error) {
 
 func (registry *Registry) Load() ([]Entry, error) {
 	registry.loaded = false
-	data, err := read_registry(registry.Path)
+	data, err := readRegistry(registry.Path)
 	if err != nil {
 		return nil, err
 	}
@@ -210,7 +210,7 @@ func (registry *Registry) SaveState(entries []Entry, repositories []Repository) 
 		return errors.New("tentacle registry is being edited")
 	}
 	defer func() { _ = syscall.Flock(int(lock.Fd()), syscall.LOCK_UN) }()
-	current, err := read_registry(registry.Path)
+	current, err := readRegistry(registry.Path)
 	if err != nil {
 		return err
 	}

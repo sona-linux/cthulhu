@@ -29,7 +29,7 @@ func (adapter *Adapter) ReadFocusedSnapshot(ctx context.Context, focus ObjectID)
 	return result.content, err
 }
 
-func (adapter *Adapter) read_native_focused_snapshot(ctx context.Context, focus ObjectID) (DocumentContent, error) {
+func (adapter *Adapter) readNativeFocusedSnapshot(ctx context.Context, focus ObjectID) (DocumentContent, error) {
 	if err := ctx.Err(); err != nil {
 		return DocumentContent{}, err
 	}
@@ -39,10 +39,10 @@ func (adapter *Adapter) read_native_focused_snapshot(ctx context.Context, focus 
 	source := adapter.nativeFocus[len(adapter.nativeFocus)-1].source
 	C.atspi_accessible_clear_cache_single(source)
 	snapshot := snapshotFromNativeWithCaret(source, true, false, false, false)
-	return DocumentContent{Snapshot: snapshot, SourceContext: native_focused_line_context(ctx, source)}, ctx.Err()
+	return DocumentContent{Snapshot: snapshot, SourceContext: nativeFocusedLineContext(ctx, source)}, ctx.Err()
 }
 
-func (adapter *Adapter) read_native_focused_line(ctx context.Context, focus ObjectID) (content DocumentContent, err error) {
+func (adapter *Adapter) readNativeFocusedLine(ctx context.Context, focus ObjectID) (content DocumentContent, err error) {
 	if err := ctx.Err(); err != nil {
 		return DocumentContent{}, err
 	}
@@ -58,7 +58,7 @@ func (adapter *Adapter) read_native_focused_line(ctx context.Context, focus Obje
 	content = DocumentContent{Snapshot: snapshot, Text: snapshot.Name}
 	defer func() {
 		if err == nil {
-			content.SourceContext = native_focused_line_context(ctx, source)
+			content.SourceContext = nativeFocusedLineContext(ctx, source)
 		}
 	}()
 	text := C.atspi_accessible_get_text_iface(source)
@@ -116,7 +116,7 @@ func (adapter *Adapter) read_native_focused_line(ctx context.Context, focus Obje
 // even unnamed containers and parents outside the window. Keep it on the GLib
 // owner and bound the walk without scanning children or retaining native refs.
 // Failed/truncated capture must not turn a successful local read into an error.
-func native_focused_line_context(ctx context.Context, source *C.AtspiAccessible) []Snapshot {
+func nativeFocusedLineContext(ctx context.Context, source *C.AtspiAccessible) []Snapshot {
 	deadline, cancel := context.WithTimeout(ctx, 100*time.Millisecond)
 	defer cancel()
 	current := (*C.AtspiAccessible)(C.g_object_ref(C.gpointer(source)))

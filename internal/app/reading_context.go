@@ -12,13 +12,13 @@ import (
 	"git.stormux.org/storm/cthulhu/internal/review"
 )
 
-func (worker *speechWorker) context_messages(ancestors []atspi.Snapshot) []string {
-	return worker.context_messages_for(ancestors, false)
+func (worker *speechWorker) contextMessages(ancestors []atspi.Snapshot) []string {
+	return worker.contextMessagesFor(ancestors, false)
 }
 
-func (worker *speechWorker) context_messages_for(ancestors []atspi.Snapshot, sayAll bool) []string {
+func (worker *speechWorker) contextMessagesFor(ancestors []atspi.Snapshot, sayAll bool) []string {
 	var messages []string
-	for _, message := range worker.context_announcements_for(ancestors, sayAll) {
+	for _, message := range worker.contextAnnouncementsFor(ancestors, sayAll) {
 		messages = append(messages, message.text)
 	}
 	return messages
@@ -29,7 +29,7 @@ type readingContextMessage struct {
 	leaving bool
 }
 
-func (worker *speechWorker) context_announcements_for(ancestors []atspi.Snapshot, sayAll bool) []readingContextMessage {
+func (worker *speechWorker) contextAnnouncementsFor(ancestors []atspi.Snapshot, sayAll bool) []readingContextMessage {
 	if ancestors == nil || worker.reading == nil {
 		return nil
 	}
@@ -90,16 +90,16 @@ func (worker *speechWorker) context_announcements_for(ancestors []atspi.Snapshot
 	return messages
 }
 
-func (worker *speechWorker) deliver_context(ctx context.Context, request speechRequest) error {
+func (worker *speechWorker) deliverContext(ctx context.Context, request speechRequest) error {
 	if request.ResetContext {
 		worker.speechContext = nil
 		worker.speechContextObservation = nil
 		return nil
 	}
-	return worker.deliver_context_for(ctx, request, request.Context, false)
+	return worker.deliverContextFor(ctx, request, request.Context, false)
 }
 
-func (browser *browserModeController) speech_context_enabled() bool {
+func (browser *browserModeController) speechContextEnabled() bool {
 	return browser != nil && browser.ready && browser.mode == review.BrowseMode && browser.document.Valid()
 }
 
@@ -115,15 +115,15 @@ func (queue contextSpeechQueue) Enqueue(request speechRequest) {
 	queue.speechEnqueuer.Enqueue(request)
 }
 
-func (worker *speechWorker) deliver_context_for(ctx context.Context, request speechRequest, ancestors []atspi.Snapshot, sayAll bool) error {
+func (worker *speechWorker) deliverContextFor(ctx context.Context, request speechRequest, ancestors []atspi.Snapshot, sayAll bool) error {
 	previousObservation := worker.speechContextObservation
-	messages := worker.context_announcements_for(ancestors, sayAll)
+	messages := worker.contextAnnouncementsFor(ancestors, sayAll)
 	if ancestors != nil && worker.reading != nil {
 		// Source classification precedes presentation filtering. Independently
 		// check every retained context, including its unfiltered ancestry.
-		eligible := exportable_speech(request)
+		eligible := exportableSpeech(request)
 		for _, ancestor := range ancestors {
-			eligible = eligible && accessibility_speech_origin(ancestor) == speechOriginLocal
+			eligible = eligible && accessibilitySpeechOrigin(ancestor) == speechOriginLocal
 		}
 		if eligible {
 			worker.speechContextObservation = request.observation
@@ -140,7 +140,7 @@ func (worker *speechWorker) deliver_context_for(ctx context.Context, request spe
 			delivery.observation = previousObservation
 		}
 		worker.logDelivery(ctx, delivery, message.text, -1)
-		worker.observe_speech(ctx, delivery, message.text, false)
+		worker.observeSpeech(ctx, delivery, message.text, false)
 		if voiced, ok := worker.speaker.(interface {
 			SpeakVoice(context.Context, string, string) error
 		}); ok {
@@ -154,7 +154,7 @@ func (worker *speechWorker) deliver_context_for(ctx context.Context, request spe
 	return nil
 }
 
-func document_line_voice(line atspi.DocumentLine) string {
+func documentLineVoice(line atspi.DocumentLine) string {
 	for _, content := range line.Contents {
 		if content.Snapshot.Role == "link" {
 			return "hyperlink"
@@ -163,7 +163,7 @@ func document_line_voice(line atspi.DocumentLine) string {
 	return "default"
 }
 
-func ancestor_voice(ancestors []atspi.Snapshot) string {
+func ancestorVoice(ancestors []atspi.Snapshot) string {
 	for _, ancestor := range ancestors {
 		if ancestor.Role == "link" {
 			return "hyperlink"

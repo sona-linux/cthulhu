@@ -11,20 +11,19 @@ import "C"
 
 import (
 	"fmt"
-	"git.stormux.org/storm/cthulhu/internal/interaction"
 	"git.stormux.org/storm/cthulhu/internal/tentaclewire"
 	"unsafe"
 )
 
-func extension_page_key(page ExtensionPage) string { return page.Session + "/" + page.ID }
+func extensionPageKey(page ExtensionPage) string { return page.Session + "/" + page.ID }
 
 // GTK owns native focus. Refreshes keep unchanged widgets and their unapplied
 // drafts, and move focus to the notebook before removing a revoked page.
-func (session *uiSession) set_extension_pages(pages []ExtensionPage) error {
+func (session *uiSession) setExtensionPages(pages []ExtensionPage) error {
 	selected := C.GoString(C.prefs_extension_selected())
 	ids := map[string]bool{}
 	for _, page := range pages {
-		key := extension_page_key(page)
+		key := extensionPageKey(page)
 		if page.Session == "" || ids[key] {
 			return fmt.Errorf("invalid extension page identity")
 		}
@@ -35,9 +34,9 @@ func (session *uiSession) set_extension_pages(pages []ExtensionPage) error {
 	}
 	keep := map[string]bool{}
 	for _, previous := range session.extensionPages {
-		key := extension_page_key(previous)
+		key := extensionPageKey(previous)
 		for _, page := range pages {
-			if extension_page_key(page) == key && page.Revision == previous.Revision {
+			if extensionPageKey(page) == key && page.Revision == previous.Revision {
 				keep[key] = true
 				break
 			}
@@ -49,7 +48,7 @@ func (session *uiSession) set_extension_pages(pages []ExtensionPage) error {
 		}
 	}
 	for _, page := range pages {
-		key := extension_page_key(page)
+		key := extensionPageKey(page)
 		if keep[key] {
 			continue
 		}
@@ -68,7 +67,7 @@ func (session *uiSession) set_extension_pages(pages []ExtensionPage) error {
 			}
 			value := page.Values[element.ID]
 			text := value.Text
-			if element.Kind == interaction.List {
+			if element.Kind == tentaclewire.List {
 				text = value.Selected
 			}
 			cText := C.CString(text)
@@ -86,20 +85,20 @@ func (session *uiSession) set_extension_pages(pages []ExtensionPage) error {
 	}
 	return nil
 }
-func (session *uiSession) extension_drafts() ([]PageDraft, error) {
+func (session *uiSession) extensionDrafts() ([]PageDraft, error) {
 	var drafts []PageDraft
 	for _, page := range session.extensionPages {
-		values := map[string]interaction.Value{}
-		key := C.CString(extension_page_key(page))
+		values := map[string]tentaclewire.Value{}
+		key := C.CString(extensionPageKey(page))
 		for _, element := range page.Elements {
 			id := C.CString(element.ID)
-			value := interaction.Value{}
+			value := tentaclewire.Value{}
 			switch element.Kind {
-			case interaction.List:
+			case tentaclewire.List:
 				value.Selected = C.GoString(C.prefs_extension_text(key, id, C.int(element.Kind)))
-			case interaction.Entry:
+			case tentaclewire.Entry:
 				value.Text = C.GoString(C.prefs_extension_text(key, id, C.int(element.Kind)))
-			case interaction.CheckBox:
+			case tentaclewire.CheckBox:
 				value.Checked = C.prefs_extension_checked(key, id) != 0
 			}
 			C.free(unsafe.Pointer(id))

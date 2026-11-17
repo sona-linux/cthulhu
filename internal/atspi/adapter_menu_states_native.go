@@ -12,7 +12,7 @@ import "C"
 // A hiding submenu can return focus only from its most recently focused
 // direct item. Queries and the returned reference belong to the GLib owner;
 // the callback releases the reference after the ordinary foreground gates.
-func (adapter *Adapter) returned_menu_item(event *C.AtspiEvent, eventType string, origin ObjectID) *C.AtspiAccessible {
+func (adapter *Adapter) returnedMenuItem(event *C.AtspiEvent, eventType string, origin ObjectID) *C.AtspiAccessible {
 	if eventType != ShowingStateEvent || event.detail1 != 0 || len(adapter.nativeFocus) == 0 {
 		return nil
 	}

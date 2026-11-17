@@ -33,7 +33,7 @@ type archiveMember struct {
 	mode int64
 }
 
-func package_archive(t *testing.T, members []archiveMember) []byte {
+func packageArchive(t *testing.T, members []archiveMember) []byte {
 	t.Helper()
 	var output bytes.Buffer
 	compressed := gzip.NewWriter(&output)
@@ -62,11 +62,11 @@ func package_archive(t *testing.T, members []archiveMember) []byte {
 	return output.Bytes()
 }
 
-func package_manifest() string {
+func packageManifest() string {
 	return "format-version=1\nid='echo'\nname='Echo'\nversion='0.1'\nruntime='native'\nplatforms=['linux']\nentry-point=['bin/echo']\napis=['commands','presentation']\ncapabilities=['presentation']\n[protocol]\nmajor=1\nminor=0\n"
 }
 
-func package_fixture(t *testing.T, data []byte) (Repository, *http.Client) {
+func packageFixture(t *testing.T, data []byte) (Repository, *http.Client) {
 	t.Helper()
 	digest := sha256.Sum256(data)
 	repository := Repository{URL: "https://example.org/team/tentacles", ID: "example.tentacles", Name: "Example", Revision: strings.Repeat("a", 40),
@@ -81,7 +81,7 @@ func package_fixture(t *testing.T, data []byte) (Repository, *http.Client) {
 	return repository, client
 }
 
-func native_members(t *testing.T) []archiveMember {
+func nativeMembers(t *testing.T) []archiveMember {
 	t.Helper()
 	filename, err := os.Executable()
 	if err != nil {
@@ -91,14 +91,14 @@ func native_members(t *testing.T) []archiveMember {
 	if err != nil {
 		t.Fatal(err)
 	}
-	return []archiveMember{{name: "tentacle.toml", data: []byte(package_manifest()), mode: 0644}, {name: "bin/echo", data: data, mode: 0755}}
+	return []archiveMember{{name: "tentacle.toml", data: []byte(packageManifest()), mode: 0644}, {name: "bin/echo", data: data, mode: 0755}}
 }
 
 func TestPackageInstallPinsIdentityPermissionsAndSurvivesRestart(t *testing.T) {
-	data := package_archive(t, native_members(t))
-	repository, client := package_fixture(t, data)
+	data := packageArchive(t, nativeMembers(t))
+	repository, client := packageFixture(t, data)
 	root := filepath.Join(t.TempDir(), "packages")
-	prepared, err := prepare_package(context.Background(), root, repository, "echo", client)
+	prepared, err := preparePackage(context.Background(), root, repository, "echo", client)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -136,20 +136,20 @@ func TestPackageInstallPinsIdentityPermissionsAndSurvivesRestart(t *testing.T) {
 func TestPackageRejectsBadDownloadsAndManifestsWithoutFiles(t *testing.T) {
 	for _, problem := range []string{"digest", "status", "unsupported architecture", "version", "grant", "runtime", "protocol", "api", "entry traversal", "missing executable", "not executable", "not ELF", "cancelled", "corrupt gzip"} {
 		t.Run(problem, func(t *testing.T) {
-			members := native_members(t)
+			members := nativeMembers(t)
 			switch problem {
 			case "version":
-				members[0].data = []byte(strings.Replace(package_manifest(), "version='0.1'", "version='0.2'", 1))
+				members[0].data = []byte(strings.Replace(packageManifest(), "version='0.1'", "version='0.2'", 1))
 			case "grant":
-				members[0].data = []byte(strings.Replace(package_manifest(), "capabilities=['presentation']", "capabilities=[]", 1))
+				members[0].data = []byte(strings.Replace(packageManifest(), "capabilities=['presentation']", "capabilities=[]", 1))
 			case "runtime":
-				members[0].data = []byte(strings.Replace(package_manifest(), "runtime='native'", "runtime='python'", 1))
+				members[0].data = []byte(strings.Replace(packageManifest(), "runtime='native'", "runtime='python'", 1))
 			case "protocol":
-				members[0].data = []byte(strings.Replace(package_manifest(), "major=1", "major=2", 1))
+				members[0].data = []byte(strings.Replace(packageManifest(), "major=1", "major=2", 1))
 			case "api":
-				members[0].data = []byte(strings.Replace(package_manifest(), "'commands','presentation'", "'commands','focused-text'", 1))
+				members[0].data = []byte(strings.Replace(packageManifest(), "'commands','presentation'", "'commands','focused-text'", 1))
 			case "entry traversal":
-				members[0].data = []byte(strings.Replace(package_manifest(), "bin/echo", "../echo", 1))
+				members[0].data = []byte(strings.Replace(packageManifest(), "bin/echo", "../echo", 1))
 			case "missing executable":
 				members = members[:1]
 			case "not executable":
@@ -157,11 +157,11 @@ func TestPackageRejectsBadDownloadsAndManifestsWithoutFiles(t *testing.T) {
 			case "not ELF":
 				members[1].data = []byte("#!/bin/sh\nexit 0\n")
 			}
-			data := package_archive(t, members)
+			data := packageArchive(t, members)
 			if problem == "corrupt gzip" {
 				data[len(data)-8] ^= 0xff
 			}
-			repository, client := package_fixture(t, data)
+			repository, client := packageFixture(t, data)
 			if problem == "digest" {
 				repository.Tentacles[0].Releases[0].SHA256 = strings.Repeat("0", 64)
 			}
@@ -179,7 +179,7 @@ func TestPackageRejectsBadDownloadsAndManifestsWithoutFiles(t *testing.T) {
 				cancel()
 			}
 			root := filepath.Join(t.TempDir(), "packages")
-			if prepared, err := prepare_package(ctx, root, repository, "echo", client); err == nil {
+			if prepared, err := preparePackage(ctx, root, repository, "echo", client); err == nil {
 				prepared.Discard()
 				t.Fatal("accepted", problem)
 			}
@@ -205,7 +205,7 @@ func TestPackageExtractionRejectsEscapesLinksConflictsAndExpansion(t *testing.T)
 	}
 	for index, members := range cases {
 		t.Run(fmt.Sprint(index), func(t *testing.T) {
-			if err := extract_package(context.Background(), bytes.NewReader(package_archive(t, members)), t.TempDir()); err == nil {
+			if err := extractPackage(context.Background(), bytes.NewReader(packageArchive(t, members)), t.TempDir()); err == nil {
 				t.Fatal("unsafe archive accepted")
 			}
 		})
@@ -234,9 +234,9 @@ func TestPackageRemovalPreservesLocalFilesAndRejectsForeignDirectories(t *testin
 }
 
 func TestReleaseCatalogValidationAndDeepClone(t *testing.T) {
-	files := repository_files()
+	files := repositoryFiles()
 	files["catalog.toml"] += "[[tentacles.releases]]\nplatform='linux'\narchitecture='amd64'\nurl='https://example.org/release.tar.gz'\nsha256='" + strings.Repeat("a", 64) + "'\n"
-	repository, err := read_repository_fixture(files)
+	repository, err := readRepositoryFixture(files)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -283,7 +283,7 @@ func TestPackageRecoveryKeepsSelectedFilesAndLocalReferences(t *testing.T) {
 func TestPackageRedirectsRejectHTTPAndCredentials(t *testing.T) {
 	for _, location := range []string{"http://example.org/archive", "https://Username@example.org/archive"} {
 		t.Run(location, func(t *testing.T) {
-			client := new_package_client()
+			client := newPackageClient()
 			calls := 0
 			client.Transport = packageTransport(func(request *http.Request) (*http.Response, error) {
 				calls++
@@ -305,7 +305,7 @@ func TestBuiltHelloWorldPackageThroughHost(t *testing.T) {
 	if root == "" {
 		t.Skip("set CTHULHU_TENTACLE_RELEASE_ROOT to validate prepared release artifacts")
 	}
-	repository, err := read_repository("https://example.org/team/tentacles", strings.Repeat("a", 40), func(filename string) ([]byte, error) { return os.ReadFile(filepath.Join(root, filename)) })
+	repository, err := readRepository("https://example.org/team/tentacles", strings.Repeat("a", 40), func(filename string) ([]byte, error) { return os.ReadFile(filepath.Join(root, filename)) })
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -328,11 +328,11 @@ func TestBuiltHelloWorldPackageThroughHost(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	client := new_package_client()
+	client := newPackageClient()
 	client.Transport = packageTransport(func(*http.Request) (*http.Response, error) {
 		return &http.Response{StatusCode: 200, Body: io.NopCloser(bytes.NewReader(data)), Header: make(http.Header)}, nil
 	})
-	prepared, err := prepare_package(context.Background(), filepath.Join(t.TempDir(), "packages"), repository, "hello-world", client)
+	prepared, err := preparePackage(context.Background(), filepath.Join(t.TempDir(), "packages"), repository, "hello-world", client)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -375,16 +375,16 @@ func TestBuiltHelloWorldPackageThroughHost(t *testing.T) {
 }
 
 func TestInstallInteractivePackageGrant(t *testing.T) {
-	members := native_members(t)
+	members := nativeMembers(t)
 	for index := range members {
 		if members[index].name == "tentacle.toml" {
-			members[index].data = []byte(strings.ReplaceAll(strings.ReplaceAll(package_manifest(), "apis=['commands','presentation']", "apis=['commands','presentation','interaction']"), "capabilities=['presentation']", "capabilities=['presentation','interaction']"))
+			members[index].data = []byte(strings.ReplaceAll(strings.ReplaceAll(packageManifest(), "apis=['commands','presentation']", "apis=['commands','presentation','interaction']"), "capabilities=['presentation']", "capabilities=['presentation','interaction']"))
 		}
 	}
-	data := package_archive(t, members)
-	repository, client := package_fixture(t, data)
+	data := packageArchive(t, members)
+	repository, client := packageFixture(t, data)
 	repository.Tentacles[0].Capabilities = []string{"presentation", "interaction"}
-	prepared, err := prepare_package(context.Background(), t.TempDir(), repository, "echo", client)
+	prepared, err := preparePackage(context.Background(), t.TempDir(), repository, "echo", client)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -405,13 +405,13 @@ func TestInstallReaderSettingsPackageGrantAndDependencies(t *testing.T) {
 				apis = "'commands','presentation','interaction','reader-settings'"
 				granted = []string{"presentation", "interaction", "reader-settings"}
 			}
-			members := native_members(t)
-			manifest := strings.ReplaceAll(package_manifest(), "apis=['commands','presentation']", "apis=["+apis+"]")
+			members := nativeMembers(t)
+			manifest := strings.ReplaceAll(packageManifest(), "apis=['commands','presentation']", "apis=["+apis+"]")
 			manifest = strings.ReplaceAll(manifest, "capabilities=['presentation']", "capabilities=["+capabilities+"]")
 			members[0].data = []byte(manifest)
-			repository, client := package_fixture(t, package_archive(t, members))
+			repository, client := packageFixture(t, packageArchive(t, members))
 			repository.Tentacles[0].Capabilities = granted
-			prepared, err := prepare_package(t.Context(), t.TempDir(), repository, "echo", client)
+			prepared, err := preparePackage(t.Context(), t.TempDir(), repository, "echo", client)
 			if !interactive {
 				if err == nil {
 					prepared.Discard()
@@ -444,8 +444,8 @@ func TestInstallReaderSettingsPackageGrantAndDependencies(t *testing.T) {
 func TestSessionPackageGrantsPersistAndRejectMismatch(t *testing.T) {
 	for _, variant := range []string{"valid", "missing API", "unknown grant", "duplicate grant", "old version"} {
 		t.Run(variant, func(t *testing.T) {
-			members := native_members(t)
-			manifest := strings.Replace(package_manifest(), "minor=0", "minor=1", 1)
+			members := nativeMembers(t)
+			manifest := strings.Replace(packageManifest(), "minor=0", "minor=1", 1)
 			manifest = strings.Replace(manifest, "apis=['commands','presentation']", "apis=['remote-access','session-events','presentation','commands']", 1)
 			capabilities := []string{"presentation", "output-observe"}
 			grantText := "capabilities=['presentation','output-observe']"
@@ -463,9 +463,9 @@ func TestSessionPackageGrantsPersistAndRejectMismatch(t *testing.T) {
 			}
 			manifest = strings.Replace(manifest, "capabilities=['presentation']", grantText, 1)
 			members[0].data = []byte(manifest)
-			repository, client := package_fixture(t, package_archive(t, members))
+			repository, client := packageFixture(t, packageArchive(t, members))
 			repository.Tentacles[0].Capabilities = capabilities
-			prepared, err := prepare_package(t.Context(), filepath.Join(t.TempDir(), "packages"), repository, "echo", client)
+			prepared, err := preparePackage(t.Context(), filepath.Join(t.TempDir(), "packages"), repository, "echo", client)
 			if variant != "valid" {
 				if err == nil {
 					prepared.Discard()

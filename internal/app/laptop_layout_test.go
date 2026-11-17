@@ -55,7 +55,7 @@ func TestLaptopLayoutSessionAndExplicitPreferences(t *testing.T) {
 		}
 	}
 	checkLaptop(worker.settings)
-	worker.cycle_progress_output()
+	worker.cycleProgressOutput()
 	if worker.globalSettings.KeyboardLayout != global.KeyboardLayout || !reflect.DeepEqual(worker.globalSettings.CthulhuModifierKeys, global.CthulhuModifierKeys) {
 		t.Fatal("progress shortcut cached the startup keyboard in global settings")
 	}
@@ -81,7 +81,7 @@ func TestLaptopLayoutSessionAndExplicitPreferences(t *testing.T) {
 	if response := worker.applyNext(t.Context(), next, false, false); !response.Accepted {
 		t.Fatal(response.Message)
 	}
-	worker.cycle_progress_output()
+	worker.cycleProgressOutput()
 	cached := worker.appSettings[worker.activeApp]
 	if cached.KeyboardLayout != app.KeyboardLayout || !reflect.DeepEqual(cached.CthulhuModifierKeys, app.CthulhuModifierKeys) {
 		t.Fatal("session changes cached the startup keyboard in application settings")

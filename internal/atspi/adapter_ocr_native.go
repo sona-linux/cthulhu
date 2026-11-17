@@ -128,7 +128,7 @@ func (adapter *Adapter) nativeOCRGeometry(ctx context.Context, object ObjectID, 
 		}
 		bounds = clipped
 	}
-	screen, err := ocr_screen_bounds(bounds, windowGeometry.Bounds, before.Client)
+	screen, err := ocrScreenBounds(bounds, windowGeometry.Bounds, before.Client)
 	adapter.refreshForeground()
 	if err := ctx.Err(); err != nil {
 		return OCRGeometry{}, err

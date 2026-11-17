@@ -81,7 +81,7 @@ type textAttributeCaptureConfigurer interface {
 	SetCaptureTextAttributes(bool)
 }
 
-func random_string(messages []string) string {
+func randomString(messages []string) string {
 	if len(messages) == 0 {
 		return ""
 	}
@@ -284,7 +284,7 @@ func Run(ctx context.Context, options Options) error {
 			return pronunciationSpeechText(readingSpeechText(text, settings.Reading), settings.Pronunciations)
 		}
 	}
-	ocrSession := new_ocr_session(logger, commands, adapter, objectReview, speechOutput, speechMessages, brailleOutput, focusGate, live)
+	ocrSession := newOcrSession(logger, commands, adapter, objectReview, speechOutput, speechMessages, brailleOutput, focusGate, live)
 	brailleOutput.ocr = ocrSession
 	brailleOutput.document = objectReview
 	focusGate.ocr = ocrSession
@@ -300,7 +300,7 @@ func Run(ctx context.Context, options Options) error {
 		tentacles.output = &tentacleOutput{speech: speechMessages, braille: brailleOutput, gate: focusGate, live: live}
 		focusGate.tentacleOutput = tentacles.output
 		focusGate.remotePolicy = tentacle.NewRemotePolicy()
-		focusGate.sync_remote_policy()
+		focusGate.syncRemotePolicy()
 		tentacles.remotePolicy = focusGate.remotePolicy
 		services = append(services, lifecycle.Service{Name: "tentacles", Start: tentacles.Start, Stop: tentacles.Stop})
 	}
@@ -352,7 +352,7 @@ func Run(ctx context.Context, options Options) error {
 		brailleOutput.FlashConfirmation(message, live.Load().Braille)
 	}
 	preferences.announceEchoPreview = func(label, value string) {
-		speechOutput.Enqueue(echo_preview_speech(label, value))
+		speechOutput.Enqueue(echoPreviewSpeech(label, value))
 	}
 	services = append(services, lifecycle.Service{Name: "preferences", Start: preferences.Start, Stop: preferences.Stop})
 
@@ -402,7 +402,7 @@ func Run(ctx context.Context, options Options) error {
 		sounds.Enqueue(sound.Cue{Name: "start"})
 	}
 	if speechMessages != nil && !focusGate.Locked() {
-		speechMessages.EnqueueStartup(speechRequest{Text: random_string(startupMessages), Role: "system", Cause: "startup"})
+		speechMessages.EnqueueStartup(speechRequest{Text: randomString(startupMessages), Role: "system", Cause: "startup"})
 	}
 	commandWorker := commandRuntime{
 		logger: logger, commands: commands, focusChanges: focusChanges, focusGate: focusGate,

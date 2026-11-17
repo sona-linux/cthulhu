@@ -40,13 +40,13 @@ func TestReviewComponentRecoveryRequiresVerifiedContent(t *testing.T) {
 			if tc.clipped {
 				geometry.Bounds.Width++
 			}
-			got, ok := recover_review_component(context.Background(), source, Snapshot{Role: tc.role, Name: tc.label, Editable: tc.editable}, geometry, clip)
+			got, ok := recoverReviewComponent(context.Background(), source, Snapshot{Role: tc.role, Name: tc.label, Editable: tc.editable}, geometry, clip)
 			if ok != tc.want || got.Known != tc.known || len(got.Ranges) != 0 || got.CaretKnown {
 				t.Fatalf("recovery = %+v, %v", got, ok)
 			}
 			ctx, cancel := context.WithCancel(context.Background())
 			cancel()
-			if _, ok := recover_review_component(ctx, source, Snapshot{Role: tc.role, Name: tc.label}, geometry, clip); ok {
+			if _, ok := recoverReviewComponent(ctx, source, Snapshot{Role: tc.role, Name: tc.label}, geometry, clip); ok {
 				t.Fatal("recovered canceled request")
 			}
 		})

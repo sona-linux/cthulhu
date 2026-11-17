@@ -26,8 +26,8 @@ import (
 	"unicode"
 	"unicode/utf16"
 
-	"git.stormux.org/storm/cthulhu/internal/datetime"
 	"git.stormux.org/storm/cthulhu/internal/input"
+	"git.stormux.org/storm/screenreader-common/datetime"
 )
 
 // Validate checks the complete configuration without touching the filesystem.
@@ -169,11 +169,12 @@ func validate(settings Settings) error {
 			return errors.New("a separate echo synthesizer requires Speech Dispatcher; disable custom echo voice for hardware speech")
 		}
 		switch settings.SpeechOutputModule {
-		case "litetalk", "doubletalk", "tripletalk", "dectalk":
+		case "litetalk", "doubletalk", "tripletalk", "dectalk", "dectalk-usb":
 		default:
 			return errors.New("choose a hardware speech synthesizer")
 		}
-		if !filepath.IsAbs(settings.HardwareSpeechDevice) {
+		// DECtalk USB finds its device itself; serial synthesizers need a path.
+		if settings.SpeechOutputModule != "dectalk-usb" && !filepath.IsAbs(settings.HardwareSpeechDevice) {
 			return errors.New("choose an explicit serial device path for hardware speech")
 		}
 	}

@@ -115,8 +115,8 @@ func (cursor *DocumentCursor) MoveCaret(ctx context.Context, reader DocumentCare
 	if !doc.SameContent(cursor.caretDocument) {
 		cursor.caretDocument = doc
 		cursor.caretRanges = caretNodeRanges(doc.Nodes)
-		cursor.caretLookup = new_caret_range_lookup(cursor.caretRanges, len(doc.Nodes))
-		cursor.lineOwners = visual_line_owners(doc.Nodes)
+		cursor.caretLookup = newCaretRangeLookup(cursor.caretRanges, len(doc.Nodes))
+		cursor.lineOwners = visualLineOwners(doc.Nodes)
 	}
 	indices := cursor.caretRanges
 	if len(indices) == 0 {
@@ -137,7 +137,7 @@ func (cursor *DocumentCursor) MoveCaret(ctx context.Context, reader DocumentCare
 			command == CaretPreviousWord || command == CaretPreviousCharacter,
 			command == CaretNextWord || command == CaretPreviousWord)
 	default:
-		movement, err = move_caret_line(ctx, reader, cursor.tree, doc, place, indices, cursor.caretLookup, current, command, cursor.lineOwners)
+		movement, err = moveCaretLine(ctx, reader, cursor.tree, doc, place, indices, cursor.caretLookup, current, command, cursor.lineOwners)
 	}
 	if err == nil && movement.Moved {
 		target, found := doc.Index(place.object.ID())
@@ -148,12 +148,12 @@ func (cursor *DocumentCursor) MoveCaret(ctx context.Context, reader DocumentCare
 		// removes its ancestor immediately afterwards. Repeating that move
 		// during recovery would skip the line. Synthetic whole-object stops
 		// still need validation because they bypass the native text reader.
-		if !navigationReader.did_read(place.object) {
+		if !navigationReader.didRead(place.object) {
 			if err := cursor.tree.ValidateDocumentCaretRange(ctx, doc, current, target); err != nil {
 				return DocumentCaretMove{}, err
 			}
 		}
-		remember_text_parent(doc, place)
+		rememberTextParent(doc, place)
 		*saved = next
 	} else if err == nil {
 		// Reaching a boundary must not silently skip newly readable text in a

@@ -112,7 +112,7 @@ func TestNativePreferencesDropdownEscape(t *testing.T) {
 	if err := json.NewEncoder(in).Encode(initial); err != nil {
 		t.Fatal(err)
 	}
-	wait_event := func(timeout time.Duration, match func(Event) bool) Event {
+	waitEvent := func(timeout time.Duration, match func(Event) bool) Event {
 		t.Helper()
 		timer := time.NewTimer(timeout)
 		defer timer.Stop()
@@ -144,7 +144,7 @@ func TestNativePreferencesDropdownEscape(t *testing.T) {
 			return event.Type == FocusedStateEvent && event.Detail1 == 1 && event.Source.Name == name
 		}
 	}
-	wait_event(5*time.Second, func(event Event) bool { return event.Type == WindowActivatedEvent })
+	waitEvent(5*time.Second, func(event Event) bool { return event.Type == WindowActivatedEvent })
 	xdotool := func(args ...string) string {
 		t.Helper()
 		output, err := exec.CommandContext(ctx, "xdotool", args...).CombinedOutput()
@@ -155,7 +155,7 @@ func TestNativePreferencesDropdownEscape(t *testing.T) {
 	}
 	window := xdotool("search", "--onlyvisible", "--name", "^Cthulhu Preferences$")
 	xdotool("windowfocus", window)
-	capture_review := func(name, wantName string, focus ObjectID) {
+	captureReview := func(name, wantName string, focus ObjectID) {
 		t.Helper()
 		captureCtx, stop := context.WithTimeout(ctx, 2*time.Second)
 		defer stop()
@@ -185,57 +185,57 @@ func TestNativePreferencesDropdownEscape(t *testing.T) {
 	}
 	// Match the reported workflow: focus the General tab header itself.
 	xdotool("key", "ctrl+Page_Down", "ctrl+Page_Up")
-	general := wait_event(5*time.Second, focused("General"))
-	capture_review("General", "Desktop", general.Source.ID())
+	general := waitEvent(5*time.Second, focused("General"))
+	captureReview("General", "Desktop", general.Source.ID())
 	xdotool("key", "ctrl+Page_Down", "ctrl+Page_Down")
-	speech := wait_event(5*time.Second, focused("Speech"))
-	capture_review("Speech", "Enable speech", speech.Source.ID())
+	speech := waitEvent(5*time.Second, focused("Speech"))
+	captureReview("Speech", "Enable speech", speech.Source.ID())
 	xdotool("key", "Tab", "Tab")
-	wait_event(5*time.Second, focused("Speech system"))
+	waitEvent(5*time.Second, focused("Speech system"))
 	xdotool("key", "alt+Down")
-	popup := wait_event(5*time.Second, focused("Speech Dispatcher"))
-	capture_review("open dropdown", "Speech Dispatcher", popup.Source.ID())
+	popup := waitEvent(5*time.Second, focused("Speech Dispatcher"))
+	captureReview("open dropdown", "Speech Dispatcher", popup.Source.ID())
 	xdotool("key", "Escape")
-	combo := wait_event(1500*time.Millisecond, focused("Speech system"))
-	capture_review("closed dropdown", "Speech system", combo.Source.ID())
+	combo := waitEvent(1500*time.Millisecond, focused("Speech system"))
+	captureReview("closed dropdown", "Speech system", combo.Source.ID())
 	xdotool("key", "alt+Down")
-	popup = wait_event(5*time.Second, focused("Speech Dispatcher"))
-	capture_review("reopened dropdown", "Speech Dispatcher", popup.Source.ID())
+	popup = waitEvent(5*time.Second, focused("Speech Dispatcher"))
+	captureReview("reopened dropdown", "Speech Dispatcher", popup.Source.ID())
 	xdotool("key", "Escape")
-	wait_event(1500*time.Millisecond, focused("Speech system"))
+	waitEvent(1500*time.Millisecond, focused("Speech system"))
 	xdotool("key", "ctrl+Page_Up", "ctrl+Page_Up")
-	general = wait_event(5*time.Second, focused("Desktop"))
-	capture_review("returned General", "Desktop", general.Source.ID())
+	general = waitEvent(5*time.Second, focused("Desktop"))
+	captureReview("returned General", "Desktop", general.Source.ID())
 	xdotool("key", "shift+Tab")
-	wait_event(5*time.Second, focused("General"))
+	waitEvent(5*time.Second, focused("General"))
 	xdotool("key", "--clearmodifiers", "ctrl+Page_Down", "ctrl+Page_Down")
-	wait_event(5*time.Second, focused("Speech"))
+	waitEvent(5*time.Second, focused("Speech"))
 	xdotool("key", "Tab", "Tab")
-	wait_event(5*time.Second, focused("Speech system"))
+	waitEvent(5*time.Second, focused("Speech system"))
 	xdotool("key", "alt+Down")
-	wait_event(5*time.Second, focused("Speech Dispatcher"))
+	waitEvent(5*time.Second, focused("Speech Dispatcher"))
 	started := time.Now()
 	xdotool("key", "Escape")
-	wait_event(1500*time.Millisecond, focused("Speech system"))
+	waitEvent(1500*time.Millisecond, focused("Speech system"))
 	t.Logf("dropdown Escape restored focus in %s", time.Since(started))
 	xdotool("key", "Tab")
-	wait_event(1500*time.Millisecond, focused("Speech synthesizer"))
+	waitEvent(1500*time.Millisecond, focused("Speech synthesizer"))
 	xdotool("key", "alt+Down")
-	wait_event(5*time.Second, focused("Default"))
+	waitEvent(5*time.Second, focused("Default"))
 	xdotool("key", "Escape")
-	wait_event(1500*time.Millisecond, focused("Speech synthesizer"))
+	waitEvent(1500*time.Millisecond, focused("Speech synthesizer"))
 	if largeCatalog {
 		xdotool("key", "Down")
 	}
 	xdotool("key", "Tab")
-	wait_event(1500*time.Millisecond, focused("Language"))
+	waitEvent(1500*time.Millisecond, focused("Language"))
 	if largeCatalog {
 		xdotool("key", "Tab")
-		wait_event(1500*time.Millisecond, focused("Person"))
+		waitEvent(1500*time.Millisecond, focused("Person"))
 		xdotool("key", "alt+Down")
-		wait_event(1500*time.Millisecond, focused("Default"))
+		waitEvent(1500*time.Millisecond, focused("Default"))
 		xdotool("key", "Escape")
-		wait_event(1500*time.Millisecond, focused("Person"))
+		waitEvent(1500*time.Millisecond, focused("Person"))
 	}
 	xdotool("key", "Escape")
 	select {

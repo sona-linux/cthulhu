@@ -7,6 +7,7 @@ package app
 import (
 	"context"
 	"errors"
+	"path/filepath"
 	"sync"
 	"unicode"
 	"unicode/utf8"
@@ -71,14 +72,14 @@ func (speaker *configuredSpeaker) UpdateConfiguration(ctx context.Context, setti
 		}
 		hardware.settings = settings
 		hardware.mu.Unlock()
-		speaker.retire_remote_voice(settings)
+		speaker.retireRemoteVoice(settings)
 		return nil
 	}
 	if software, ok := current.(*echoSpeaker); ok && settings.SpeechServerFactory != "hardwarefactory" {
 		if err := software.UpdateConfiguration(ctx, settings); err != nil {
 			return err
 		}
-		speaker.retire_remote_voice(settings)
+		speaker.retireRemoteVoice(settings)
 		return nil
 	}
 	var candidate configuredVoice
@@ -87,6 +88,9 @@ func (speaker *configuredSpeaker) UpdateConfiguration(ctx context.Context, setti
 			synth: settings.SpeechOutputModule, settings: settings}
 	} else {
 		candidate = newEchoSpeaker(speaker.socket, settings)
+	}
+	if old, ok := current.(*hardwareSpeaker); ok && settings.SpeechServerFactory == "hardwarefactory" && old.sameDevice(settings) {
+		return speaker.reopenHardware(ctx, old, candidate, settings)
 	}
 	if err := candidate.Connect(ctx); err != nil {
 		return err
@@ -106,7 +110,7 @@ func (speaker *configuredSpeaker) UpdateConfiguration(ctx context.Context, setti
 	}
 	speaker.active = candidate
 	speaker.mu.Unlock()
-	speaker.retire_remote_voice(settings)
+	speaker.retireRemoteVoice(settings)
 	// The new backend is committed. A retired connection's cleanup error must
 	// not report this successful swap as a rejected preferences transaction.
 	if current != nil {
@@ -114,6 +118,53 @@ func (speaker *configuredSpeaker) UpdateConfiguration(ctx context.Context, setti
 	}
 	return nil
 }
+
+// reopenHardware moves a hardware device to new settings (synthesizer or baud
+// rate). The transport locks the device, so the current owner is released
+// before the new one opens; if the new settings cannot open it, the previous
+// configuration is reopened so speech keeps working.
+func (speaker *configuredSpeaker) reopenHardware(ctx context.Context, old *hardwareSpeaker, candidate configuredVoice, settings config.Settings) error {
+	speaker.mu.Lock()
+	if speaker.closed || ctx.Err() != nil {
+		speaker.mu.Unlock()
+		return errors.New("speech configuration was canceled")
+	}
+	speaker.active = nil
+	speaker.mu.Unlock()
+	_ = old.Close(context.Background()) // Being replaced; Close cancels speech first.
+	connectErr := candidate.Connect(ctx)
+	if connectErr == nil {
+		connectErr = ctx.Err()
+		if connectErr != nil {
+			// Release a connected candidate before restoring the exclusive
+			// device lock. A failed Connect has no live client to close.
+			_ = candidate.Close(context.Background())
+		}
+	}
+	next := candidate
+	if connectErr != nil {
+		old.mu.RLock()
+		next = &hardwareSpeaker{device: old.device, baud: old.baud, synth: old.synth, settings: old.settings}
+		old.mu.RUnlock()
+		if err := next.Connect(context.Background()); err != nil {
+			return errors.Join(connectErr, err)
+		}
+	}
+	speaker.mu.Lock()
+	if speaker.closed {
+		speaker.mu.Unlock()
+		_ = next.Close(context.Background())
+		return errors.New("speech configuration was canceled")
+	}
+	speaker.active = next
+	speaker.mu.Unlock()
+	if connectErr != nil {
+		return connectErr
+	}
+	speaker.retireRemoteVoice(settings)
+	return nil
+}
+
 func (speaker *configuredSpeaker) voice() (configuredVoice, error) {
 	speaker.mu.RLock()
 	defer speaker.mu.RUnlock()
@@ -172,18 +223,18 @@ func (speaker *configuredSpeaker) SpeakAndWait(ctx context.Context, text string,
 	return voice.SpeakAndWait(ctx, text, began)
 }
 
-func (speaker *configuredSpeaker) speak_uninterruptible(ctx context.Context, text string) error {
+func (speaker *configuredSpeaker) speakUninterruptible(ctx context.Context, text string) error {
 	voice, err := speaker.voice()
 	if err != nil {
 		return err
 	}
 	reader, ok := voice.(interface {
-		speak_uninterruptible(context.Context, string) error
+		speakUninterruptible(context.Context, string) error
 	})
 	if !ok {
 		return errors.New("speech backend does not report utterance completion")
 	}
-	return reader.speak_uninterruptible(ctx, text)
+	return reader.speakUninterruptible(ctx, text)
 }
 func (speaker *configuredSpeaker) Cancel(ctx context.Context) error {
 	speaker.mu.RLock()
@@ -244,12 +295,12 @@ func (speaker *hardwareSpeaker) SpeakEcho(ctx context.Context, text string) erro
 	return speaker.speak(ctx, text, true, "default")
 }
 func (speaker *hardwareSpeaker) SpeakCharacter(ctx context.Context, text string) error {
-	return speaker.speak_character(ctx, text, false)
+	return speaker.speakCharacter(ctx, text, false)
 }
 func (speaker *hardwareSpeaker) SpeakEchoCharacter(ctx context.Context, text string) error {
-	return speaker.speak_character(ctx, text, true)
+	return speaker.speakCharacter(ctx, text, true)
 }
-func (speaker *hardwareSpeaker) speak_character(ctx context.Context, text string, echo bool) error {
+func (speaker *hardwareSpeaker) speakCharacter(ctx context.Context, text string, echo bool) error {
 	r, size := utf8.DecodeRuneInString(text)
 	kind := "default"
 	if size == len(text) && unicode.IsUpper(r) {
@@ -314,5 +365,16 @@ func (speaker *hardwareSpeaker) SpeakVoiceAndWait(ctx context.Context, text, kin
 	}
 	return nil
 }
+
+// sameDevice reports whether settings name the device this speaker holds:
+// both DECtalk USB, or the same serial path.
+func (speaker *hardwareSpeaker) sameDevice(settings config.Settings) bool {
+	usb := speaker.synth == "dectalk-usb"
+	if usb || settings.SpeechOutputModule == "dectalk-usb" {
+		return usb && settings.SpeechOutputModule == "dectalk-usb"
+	}
+	return filepath.Clean(speaker.device) == filepath.Clean(settings.HardwareSpeechDevice)
+}
+
 func (speaker *hardwareSpeaker) Cancel(ctx context.Context) error { return speaker.client.Cancel(ctx) }
 func (speaker *hardwareSpeaker) Close(ctx context.Context) error  { return speaker.client.Close(ctx) }

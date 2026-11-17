@@ -35,6 +35,7 @@ import (
 	"git.stormux.org/storm/cthulhu/internal/atspi"
 	"git.stormux.org/storm/cthulhu/internal/clipboard"
 	"git.stormux.org/storm/cthulhu/internal/config"
+	"git.stormux.org/storm/cthulhu/internal/i18n"
 	"git.stormux.org/storm/cthulhu/internal/logging"
 	"git.stormux.org/storm/cthulhu/internal/notificationui"
 	"git.stormux.org/storm/cthulhu/internal/ocrcapture"
@@ -57,6 +58,7 @@ func main() {
 }
 
 func run(ctx context.Context, arguments []string, stdout, stderr io.Writer) (result error) {
+	i18n.Use(i18n.New(i18n.LocaleDir, i18n.Language()))
 	options := flag.NewFlagSet("cthulhu", flag.ContinueOnError)
 	options.SetOutput(stderr)
 	tentacleFile := options.String("tentacles", "", "explicit local tentacle launch list (experimental JSON)")
@@ -177,7 +179,7 @@ func run(ctx context.Context, arguments []string, stdout, stderr io.Writer) (res
 	}
 	if *greeter != "" {
 		var err error
-		greeterAccount, err = greeter_account(*greeter)
+		greeterAccount, err = lookupGreeterAccount(*greeter)
 		if err != nil {
 			return err
 		}
@@ -253,7 +255,7 @@ func run(ctx context.Context, arguments []string, stdout, stderr io.Writer) (res
 		return nil
 	}
 	if greeterAccount != nil {
-		return copy_greeter_settings(ctx, settings, greeterAccount, stdout, stderr)
+		return copyGreeterSettings(ctx, settings, greeterAccount, stdout, stderr)
 	}
 	if *replace || *shortReplace {
 		if err := replaceRunning(ctx); err != nil {

@@ -16,27 +16,27 @@ var errReviewViewportScanLimit = errors.New("review viewport scan limit")
 
 type reviewSpanSource interface {
 	bounds(context.Context, int, int) (Rectangle, error)
-	text_span(context.Context, int, int) (string, error)
+	textSpan(context.Context, int, int) (string, error)
 }
 
 type reviewPointSource interface {
 	reviewSpanSource
-	offset_at_point(context.Context, int32, int32) (int, error)
+	offsetAtPoint(context.Context, int32, int32) (int, error)
 }
 
 // Walk visible glyph rectangles rather than logical offsets. Logical offsets
 // need not increase left-to-right (bidi), and a single line can be enormous.
 // Check every intervening pixel when a provider cannot identify a glyph. A
 // finite query budget rejects sparse or defective providers without omissions.
-func point_review_viewport(ctx context.Context, source reviewPointSource, start, end int, clip Rectangle) ([]TextRange, error) {
+func pointReviewViewport(ctx context.Context, source reviewPointSource, start, end int, clip Rectangle) ([]TextRange, error) {
 	if end <= start {
 		return nil, nil
 	}
-	first, err := review_endpoint_bounds(ctx, source, start, end, false)
+	first, err := reviewEndpointBounds(ctx, source, start, end, false)
 	if err != nil {
 		return nil, err
 	}
-	last, err := review_endpoint_bounds(ctx, source, start, end, true)
+	last, err := reviewEndpointBounds(ctx, source, start, end, true)
 	if err != nil {
 		return nil, err
 	}
@@ -57,7 +57,7 @@ func point_review_viewport(ctx context.Context, source reviewPointSource, start,
 				return nil, errReviewViewportScanLimit
 			}
 			queries++
-			offset, err := source.offset_at_point(ctx, int32(x), int32(y))
+			offset, err := source.offsetAtPoint(ctx, int32(x), int32(y))
 			if err != nil {
 				return nil, err
 			}
@@ -106,7 +106,7 @@ func point_review_viewport(ctx context.Context, source reviewPointSource, start,
 			next++
 		}
 		last := ordered[next-1] + 1
-		content, err := source.text_span(ctx, first, last)
+		content, err := source.textSpan(ctx, first, last)
 		if err != nil {
 			return nil, err
 		}
@@ -117,12 +117,12 @@ func point_review_viewport(ctx context.Context, source reviewPointSource, start,
 			limit = min(limit, ordered[next])
 		}
 		if last < limit {
-			tail, err := source.text_span(ctx, last, limit)
+			tail, err := source.textSpan(ctx, last, limit)
 			if err != nil {
 				return nil, err
 			}
 			for _, character := range tail {
-				if !review_cluster_continuation(character) {
+				if !reviewClusterContinuation(character) {
 					break
 				}
 				bounds, err := source.bounds(ctx, last, last+1)
@@ -136,12 +136,12 @@ func point_review_viewport(ctx context.Context, source reviewPointSource, start,
 				last++
 			}
 			if last == limit && limit < end && (next == len(ordered) || limit < ordered[next]) {
-				following, err := source.text_span(ctx, last, last+1)
+				following, err := source.textSpan(ctx, last, last+1)
 				if err != nil {
 					return nil, err
 				}
 				for _, character := range following {
-					if review_cluster_continuation(character) {
+					if reviewClusterContinuation(character) {
 						return nil, errReviewViewportScanLimit
 					}
 				}
@@ -156,7 +156,7 @@ func point_review_viewport(ctx context.Context, source reviewPointSource, start,
 // Trailing newlines and formatting characters can have no glyph rectangle.
 // Look only within a bounded edge block, rather than discarding a long line
 // or scanning arbitrary offscreen text to find an endpoint.
-func review_endpoint_bounds(ctx context.Context, source reviewSpanSource, start, end int, backwards bool) (Rectangle, error) {
+func reviewEndpointBounds(ctx context.Context, source reviewSpanSource, start, end int, backwards bool) (Rectangle, error) {
 	for index := 0; index < min(end-start, maxReviewBoundsCharacters); index++ {
 		if err := ctx.Err(); err != nil {
 			return Rectangle{}, err
@@ -179,7 +179,7 @@ func review_endpoint_bounds(ctx context.Context, source reviewSpanSource, start,
 // Line rectangles can be usable when single-character extents are missing.
 // Move by complete line boundaries on each binary-search step; never scan
 // scrollback or accept a non-progressing/provider-clamped line as a match.
-func visible_line_offsets(ctx context.Context, source reviewTextSource, count int, clip Rectangle) (int, int, error) {
+func visibleLineOffsets(ctx context.Context, source reviewTextSource, count int, clip Rectangle) (int, int, error) {
 	if !clip.Valid() {
 		return 0, 0, errors.New("invalid review text clip")
 	}
@@ -227,14 +227,14 @@ func visible_line_offsets(ctx context.Context, source reviewTextSource, count in
 	return start, end, err
 }
 
-func capture_review_viewport(ctx context.Context, source reviewTextSource, count int, clip Rectangle, reason TextCaptureIssue) (VisibleText, error) {
+func captureReviewViewport(ctx context.Context, source reviewTextSource, count int, clip Rectangle, reason TextCaptureIssue) (VisibleText, error) {
 	if spatial, ok := source.(reviewViewportSource); ok {
 		ranges, err := spatial.viewport(ctx, 0, count, clip)
 		if ctx.Err() != nil {
 			return VisibleText{}, ctx.Err()
 		}
 		if err == nil && len(ranges) > 0 {
-			return capture_review_lines(ctx, source, count, 0, count, clip, ranges)
+			return captureReviewLines(ctx, source, count, 0, count, clip, ranges)
 		}
 		if errors.Is(err, errReviewViewportScanLimit) {
 			reason = TextViewportScanLimit
@@ -245,7 +245,7 @@ func capture_review_viewport(ctx context.Context, source reviewTextSource, count
 
 // Validate all spatial output before accepting any of it. Native offsets can
 // be large, but the amount of copied text and the number of spans cannot.
-func validate_viewport_ranges(ranges []TextRange, count int) error {
+func validateViewportRanges(ranges []TextRange, count int) error {
 	if len(ranges) > maxReviewRanges {
 		return errors.New("review viewport range limit")
 	}
@@ -265,7 +265,7 @@ func validate_viewport_ranges(ranges []TextRange, count int) error {
 
 // Provider spatial ranges need not stop at line breaks. Split without making
 // another whole-line native request; wrapping is handled by glyph geometry.
-func split_viewport_lines(ranges []TextRange) []TextRange {
+func splitViewportLines(ranges []TextRange) []TextRange {
 	var lines []TextRange
 	for _, span := range ranges {
 		start := span.Start

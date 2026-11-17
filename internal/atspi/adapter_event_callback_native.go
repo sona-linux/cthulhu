@@ -352,7 +352,7 @@ func (adapter *Adapter) enrichNativeWindowEvent(event *C.AtspiEvent, target *C.A
 		}
 		focusEvent.Source = snapshot
 		if eventType == FocusEvent || eventType == FocusedStateEvent && focusEvent.Detail1 != 0 || eventType == CaretEvent || eventType == ActiveDescendantEvent || eventType == SelectionChangedEvent {
-			snapshot.SpeechContext, snapshot.BrailleContext = native_speech_context(target)
+			snapshot.SpeechContext, snapshot.BrailleContext = nativeSpeechContext(target)
 			for _, ancestor := range snapshot.SpeechContext {
 				if ancestor.Role == "document spreadsheet" {
 					snapshot.Spreadsheet = true
@@ -418,15 +418,15 @@ func (adapter *Adapter) enrichNativeWindowEvent(event *C.AtspiEvent, target *C.A
 
 //export cthulhuAtspiEventCallback
 func cthulhuAtspiEventCallback(event *C.AtspiEvent, userData unsafe.Pointer) {
-	dispatch_native_event(event, userData, false, 0)
+	dispatchNativeEvent(event, userData, false, 0)
 }
 
 //export cthulhuAtspiSelectionCallback
 func cthulhuAtspiSelectionCallback(event *C.AtspiEvent, userData unsafe.Pointer, epoch C.uint64_t) {
-	dispatch_native_event(event, userData, true, uint64(epoch))
+	dispatchNativeEvent(event, userData, true, uint64(epoch))
 }
 
-func dispatch_native_event(event *C.AtspiEvent, userData unsafe.Pointer, deferredSelection bool, selectionEpoch uint64) {
+func dispatchNativeEvent(event *C.AtspiEvent, userData unsafe.Pointer, deferredSelection bool, selectionEpoch uint64) {
 	if event == nil || userData == nil {
 		return
 	}
@@ -495,7 +495,7 @@ func dispatch_native_event(event *C.AtspiEvent, userData unsafe.Pointer, deferre
 	adapter.refreshForeground()
 	if isDocumentLifecycleEvent(eventType) || eventType == DefunctStateEvent && C.cthulhu_event_detail1(event) != 0 {
 		adapter.deferredLiveRegions.take(originID)
-		adapter.deferredLiveRegions.forget_document(originID)
+		adapter.deferredLiveRegions.forgetDocument(originID)
 	}
 	if eventType == DefunctStateEvent && C.cthulhu_event_detail1(event) != 0 {
 		adapter.forgetDocumentWindow(originID)
@@ -503,14 +503,14 @@ func dispatch_native_event(event *C.AtspiEvent, userData unsafe.Pointer, deferre
 		adapter.forgetWindowDocuments(originID)
 	}
 	invalidated := adapter.applyTreeInvalidation(eventType, event)
-	returnedTarget := adapter.returned_menu_item(event, eventType, originID)
+	returnedTarget := adapter.returnedMenuItem(event, eventType, originID)
 	if returnedTarget != nil {
 		defer C.g_object_unref(C.gpointer(returnedTarget))
 		// Keep the original showing event and popup origin in diagnostics.
 		// Only fresh focus on its parent supplies this normalized focus event.
 		eventType, invalidated = FocusEvent, false
 	}
-	if selection := adapter.window_switcher_event(event, eventType); selection != nil {
+	if selection := adapter.windowSwitcherEvent(event, eventType); selection != nil {
 		adapter.enqueueSecureEvent(*selection, secureEpoch)
 		return
 	}
@@ -570,7 +570,7 @@ func dispatch_native_event(event *C.AtspiEvent, userData unsafe.Pointer, deferre
 	}
 	var live nativeLiveProperties
 	if eventType == TextInsertedEvent || eventType == ChildrenAddedEvent || eventType == BusyStateEvent {
-		live = capture_live_properties(event.source)
+		live = captureLiveProperties(event.source)
 	}
 	if invalidated && webNotification == nil && eventType == ChildrenAddedEvent && (live.politeness == "" || live.politeness == "off") {
 		return
@@ -578,7 +578,7 @@ func dispatch_native_event(event *C.AtspiEvent, userData unsafe.Pointer, deferre
 	if !deferredSelection && !selectionBoundary {
 		C.cthulhu_flush_selection(adapter.callbackData)
 	}
-	deferLive, completeLive := adapter.prepare_live_region(event, eventType, originID, live)
+	deferLive, completeLive := adapter.prepareLiveRegion(event, eventType, originID, live)
 	if deferLive {
 		return
 	}

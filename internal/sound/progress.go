@@ -18,7 +18,7 @@ func ProgressCueName(percentage float64) string {
 	return progressCuePrefix + strconv.FormatFloat(percentage, 'g', -1, 64)
 }
 
-func progress_percentage(cue string) (float64, bool) {
+func progressPercentage(cue string) (float64, bool) {
 	if !strings.HasPrefix(cue, progressCuePrefix) {
 		return 0, false
 	}
@@ -26,5 +26,5 @@ func progress_percentage(cue string) (float64, bool) {
 	return percentage, err == nil && !math.IsNaN(percentage) && !math.IsInf(percentage, 0) && percentage >= 0 && percentage <= 100
 }
 
-func progress_tone_wav(percentage float64) []byte       { return tones.ProgressWAV(percentage) }
-func nvda_tone_wav(hz float64, milliseconds int) []byte { return tones.NVDAWAV(hz, milliseconds) }
+func progressToneWav(percentage float64) []byte       { return tones.ProgressWAV(percentage) }
+func nvdaToneWav(hz float64, milliseconds int) []byte { return tones.NVDAWAV(hz, milliseconds) }

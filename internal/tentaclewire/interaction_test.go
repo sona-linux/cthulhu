@@ -2,13 +2,12 @@ package tentaclewire
 
 import (
 	"encoding/json"
-	"git.stormux.org/storm/cthulhu/internal/interaction"
 	"strings"
 	"testing"
 )
 
 func TestInteractionContract(t *testing.T) {
-	form := &interaction.Form{Title: "Wormhole menu", Elements: []interaction.Element{{ID: "choices", Label: "Options", Kind: interaction.List, Items: []interaction.Item{{ID: "send", Label: "Send focused item"}}}}}
+	form := &Form{Title: "Wormhole menu", Elements: []Element{{ID: "choices", Label: "Options", Kind: List, Items: []FormItem{{ID: "send", Label: "Send focused item"}}}}}
 	for _, value := range []Interaction{
 		{Form: form, Next: "choice"}, {Form: form, Next: "choice", Poll: "status"}, {Source: "focus", Next: "send"}, {Source: "clipboard", Next: "send"},
 		{Presentation: Presentation{Speech: "Ready"}, Done: true}, {Done: true}, {},
@@ -70,8 +69,8 @@ func TestSecretInteractionContract(t *testing.T) {
 		}
 	}
 	page := PreferencePage{ID: "connection", Title: "Connection", Command: "connect",
-		Elements: []interaction.Element{{ID: "key", Label: "Channel key", Kind: interaction.Entry, Secret: true}},
-		Values:   map[string]interaction.Value{"key": {Text: "fixture"}}}
+		Elements: []Element{{ID: "key", Label: "Channel key", Kind: Entry, Secret: true}},
+		Values:   map[string]Value{"key": {Text: "fixture"}}}
 	if ValidateExtensions(Extensions{Pages: []PreferencePage{page}}) == nil || ValidatePageValues(page, page.Values) == nil {
 		t.Fatal("secret permitted in persistent page values")
 	}

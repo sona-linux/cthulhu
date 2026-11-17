@@ -45,7 +45,7 @@ import (
 	"unsafe"
 )
 
-func read_native() (Snapshot, error) {
+func readNative() (Snapshot, error) {
 	native := C.read_clipboard()
 	defer C.free_clipboard(&native)
 	if native.initialized == 0 {

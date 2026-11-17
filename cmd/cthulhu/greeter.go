@@ -18,7 +18,7 @@ import (
 	"git.stormux.org/storm/cthulhu/internal/config"
 )
 
-func greeter_account(name string) (*user.User, error) {
+func lookupGreeterAccount(name string) (*user.User, error) {
 	if name != "lightdm" {
 		return nil, fmt.Errorf("unsupported greeter %q; supported: lightdm", name)
 	}
@@ -32,13 +32,13 @@ func greeter_account(name string) (*user.User, error) {
 	return account, nil
 }
 
-func copy_greeter_settings(ctx context.Context, settings config.Settings, account *user.User, stdout, stderr io.Writer) error {
+func copyGreeterSettings(ctx context.Context, settings config.Settings, account *user.User, stdout, stderr io.Writer) error {
 	if account.Uid != strconv.Itoa(os.Geteuid()) {
 		executable, err := os.Executable()
 		if err != nil {
 			return fmt.Errorf("find Cthulhu executable: %w", err)
 		}
-		command, err := greeter_copy_command(ctx, executable, settings, account)
+		command, err := greeterCopyCommand(ctx, executable, settings, account)
 		if err != nil {
 			return err
 		}
@@ -61,7 +61,7 @@ func copy_greeter_settings(ctx context.Context, settings config.Settings, accoun
 	return nil
 }
 
-func greeter_copy_command(ctx context.Context, executable string, settings config.Settings, account *user.User) (*exec.Cmd, error) {
+func greeterCopyCommand(ctx context.Context, executable string, settings config.Settings, account *user.User) (*exec.Cmd, error) {
 	contents, err := config.GreeterSettings(settings)
 	if err != nil {
 		return nil, err

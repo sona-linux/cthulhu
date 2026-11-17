@@ -68,13 +68,13 @@ func TestNativeSteamFocusRepair(t *testing.T) {
 	defer reader.Close()
 	readSteam := func() steamFocusSample {
 		t.Helper()
-		match, sample := read_command_focus(reader.display, true)
+		match, sample := readCommandFocus(reader.display, true)
 		if match != 2 {
 			t.Fatalf("Steam/ordinary window XTerm match = %d", match)
 		}
 		return sample
 	}
-	match, disabled := read_command_focus(reader.display, false)
+	match, disabled := readCommandFocus(reader.display, false)
 	if match != 2 || disabled != (steamFocusSample{}) {
 		t.Fatalf("disabled Steam sampling = %d, %+v", match, disabled)
 	}
@@ -99,7 +99,7 @@ func TestNativeSteamFocusRepair(t *testing.T) {
 		return repair.observe(readSteam())
 	}
 	target := roundTrip()
-	if target != windows["browser"] || !restore_steam_focus(reader.display, sample.window, sample.pid, target) {
+	if target != windows["browser"] || !restoreSteamFocus(reader.display, sample.window, sample.pid, target) {
 		t.Fatal("main browser keyboard focus was not repaired")
 	}
 	key("key", "Escape")
@@ -127,52 +127,52 @@ func TestNativeSteamFocusRepair(t *testing.T) {
 		t.Fatal("valid popup focus was overridden")
 	}
 	target = roundTrip()
-	if target != windows["popup"] || !restore_steam_focus(reader.display, sample.window, sample.pid, target) {
+	if target != windows["popup"] || !restoreSteamFocus(reader.display, sample.window, sample.pid, target) {
 		t.Fatal("popup keyboard focus was not repaired")
 	}
 	command("focus", "browser")
-	if restore_steam_focus(reader.display, sample.window, sample.pid, target) {
+	if restoreSteamFocus(reader.display, sample.window, sample.pid, target) {
 		t.Fatal("valid search/control browser focus was overridden")
 	}
 	command("activate", "steam")
 	key("keydown", "Control_L")
-	blocked := restore_steam_focus(reader.display, sample.window, sample.pid, target)
+	blocked := restoreSteamFocus(reader.display, sample.window, sample.pid, target)
 	key("keyup", "Control_L")
 	if blocked {
 		t.Fatal("focus moved while a physical modifier was held")
 	}
 	command("activate", "other")
-	if restore_steam_focus(reader.display, sample.window, sample.pid, target) {
+	if restoreSteamFocus(reader.display, sample.window, sample.pid, target) {
 		t.Fatal("repair stole focus from another application")
 	}
 	command("activate", "steam")
-	if restore_steam_focus(reader.display, sample.window, sample.pid, windows["otherChild"]) {
+	if restoreSteamFocus(reader.display, sample.window, sample.pid, windows["otherChild"]) {
 		t.Fatal("repair targeted an unrelated child")
 	}
 	command("unmap", "popupHost")
-	if restore_steam_focus(reader.display, sample.window, sample.pid, target) {
+	if restoreSteamFocus(reader.display, sample.window, sample.pid, target) {
 		t.Fatal("repair focused a hidden popup")
 	}
 	command("map", "popupHost")
 	command("pid", "popup")
-	if restore_steam_focus(reader.display, sample.window, sample.pid, target) {
+	if restoreSteamFocus(reader.display, sample.window, sample.pid, target) {
 		t.Fatal("repair focused a child from a different process")
 	}
 	command("destroy", "popup")
-	if restore_steam_focus(reader.display, sample.window, sample.pid, target) {
+	if restoreSteamFocus(reader.display, sample.window, sample.pid, target) {
 		t.Fatal("repair focused a destroyed popup")
 	}
 	command("class", "steam")
-	if readSteam().steam || restore_steam_focus(reader.display, sample.window, sample.pid, windows["browser"]) {
+	if readSteam().steam || restoreSteamFocus(reader.display, sample.window, sample.pid, windows["browser"]) {
 		t.Fatal("repair changed focus in an ordinary application")
 	}
 	command("xterm", "steam")
-	match, terminal := read_command_focus(reader.display, true)
+	match, terminal := readCommandFocus(reader.display, true)
 	if match != 1 || !terminal.known || terminal.steam || terminal.focus != 0 {
 		t.Fatalf("XTerm class change = %d, %+v", match, terminal)
 	}
 	command("unknown", "steam")
-	match, unknown := read_command_focus(reader.display, true)
+	match, unknown := readCommandFocus(reader.display, true)
 	if match != 0 || unknown != (steamFocusSample{}) {
 		t.Fatalf("unknown foreground = %d, %+v", match, unknown)
 	}

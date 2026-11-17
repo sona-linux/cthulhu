@@ -12,7 +12,7 @@ import (
 	"git.stormux.org/storm/cthulhu/internal/input"
 )
 
-func should_ignore_terminal_scrollback(event atspi.Event) bool {
+func shouldIgnoreTerminalScrollback(event atspi.Event) bool {
 	// VTE can remove old lines at the start of its accessible text while
 	// appending output at a different offset. A deletion entirely before
 	// the caret line is not an edit to the prompt. VTE wrapped rows have
@@ -25,12 +25,12 @@ func should_ignore_terminal_scrollback(event atspi.Event) bool {
 		event.TextChangeLength <= event.Source.BrailleLineStart
 }
 
-// is_user_terminal_deletion identifies a deletion the user just caused at
+// isUserTerminalDeletion identifies a deletion the user just caused at
 // the caret on its own line: a Backspace or Delete edit. The deleted text
 // is the user's confirmation that the edit took, so repaint coalescing
 // must not swallow it. Program repaints start above the caret line, and
 // deletions without a preceding delete key are program output churn.
-func is_user_terminal_deletion(event atspi.Event, intent input.Intent) bool {
+func isUserTerminalDeletion(event atspi.Event, intent input.Intent) bool {
 	return intent == input.DeleteIntent &&
 		event.Type == atspi.TextDeletedEvent && event.Source.Role == "terminal" &&
 		event.Source.TextCaretKnown &&
@@ -38,13 +38,13 @@ func is_user_terminal_deletion(event atspi.Event, intent input.Intent) bool {
 		event.Detail1 <= event.Source.BrailleCaret
 }
 
-// is_latest_wins_terminal_repaint identifies an in-place rewrite: an
+// isLatestWinsTerminalRepaint identifies an in-place rewrite: an
 // insertion that replaced a just-deleted range. Status regions update
 // this way several times a second and only the newest state is worth
 // hearing. Editing feedback on the caret line after a typing or delete
 // key stays immediate; appended output has no preceding deletion and
 // never qualifies.
-func is_latest_wins_terminal_repaint(event atspi.Event, intent input.Intent, replacedDeletion bool) bool {
+func isLatestWinsTerminalRepaint(event atspi.Event, intent input.Intent, replacedDeletion bool) bool {
 	if !replacedDeletion || event.Type != atspi.TextInsertedEvent || event.Source.Role != "terminal" {
 		return false
 	}
@@ -57,7 +57,7 @@ func is_latest_wins_terminal_repaint(event atspi.Event, intent input.Intent, rep
 
 // Blank repaints carry no speech. Short nonblank updates can still be
 // meaningful ("OK", a count, or one Unicode character) and must survive.
-func is_trivial_terminal_repaint(event atspi.Event) bool {
+func isTrivialTerminalRepaint(event atspi.Event) bool {
 	return event.Type == atspi.TextInsertedEvent && event.Source.Role == "terminal" &&
 		strings.TrimSpace(event.Payload) == ""
 }
@@ -79,7 +79,7 @@ func terminalReplacementOverlap(deletion, insertion atspi.Event) bool {
 
 // Preserve the first deadline so a continuously redrawn status still speaks
 // its latest value. The event loop owns both the event and the timer.
-func (pending *pendingPresentation) coalesce_terminal_repaint(event atspi.Event) {
+func (pending *pendingPresentation) coalesceTerminalRepaint(event atspi.Event) {
 	if pending.event.Type == "" {
 		pending.schedule(event, input.NoIntent, terminalRepaintDebounce)
 		return

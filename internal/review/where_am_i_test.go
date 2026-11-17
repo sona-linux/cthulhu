@@ -56,7 +56,7 @@ func TestWhereAmIRejectsChangedFocusBeforeCapture(t *testing.T) {
 		t.Fatal("missing focus queued a native request")
 	}
 	worker.SyncFocus(webID("/new"))
-	result := worker.read_where_am_i(t.Context(), request{readFocus: webID("/old")})
+	result := worker.readWhereAmI(t.Context(), request{readFocus: webID("/old")})
 	if result.Err == nil || capturer.reads != 0 {
 		t.Fatal("retired focus started a native capture")
 	}

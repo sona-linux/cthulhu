@@ -13,7 +13,7 @@ import (
 // A window-manager switcher can leave the old client as X11 foreground while
 // Alt is held. Present its selection without replacing that client's focus,
 // review position, browser mode or native ownership. No session state is kept.
-func (handler *accessibilityEventHandler) handle_window_switcher(event atspi.Event) bool {
+func (handler *accessibilityEventHandler) handleWindowSwitcher(event atspi.Event) bool {
 	if !atspi.IsWindowSwitcherSelection(event) {
 		return false
 	}

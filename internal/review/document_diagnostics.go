@@ -35,7 +35,7 @@ type DocumentState struct {
 	Active     bool           `json:"active"`
 }
 
-func (cursor *DocumentCursor) diagnostic_state() DocumentState {
+func (cursor *DocumentCursor) diagnosticState() DocumentState {
 	if cursor == nil {
 		return DocumentState{}
 	}
@@ -57,8 +57,8 @@ func (cursor *DocumentCursor) diagnostic_state() DocumentState {
 		Origin: origin, Active: cursor.active == place.document}
 }
 
-func (result *Result) record_document_attempt(cursor *DocumentCursor, attempt DocumentAttempt, err error) {
-	attempt.After = cursor.diagnostic_state()
+func (result *Result) recordDocumentAttempt(cursor *DocumentCursor, attempt DocumentAttempt, err error) {
+	attempt.After = cursor.diagnosticState()
 	if err != nil {
 		attempt.Error = err.Error()
 	}

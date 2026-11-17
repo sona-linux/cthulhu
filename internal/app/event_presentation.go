@@ -130,7 +130,7 @@ func (presenter *eventPresenter) speak(event atspi.Event, capturedIntent ...inpu
 			state.typingText = event.Source.Text
 		}
 	}
-	if state.submitted_text_clear(event, recentInput(inputSource)) {
+	if state.submittedTextClear(event, recentInput(inputSource)) {
 		// Focus, caret suppression and Braille were already updated by the
 		// event handler. Only omit speech for the entry's submission clear.
 		logger.Debug("skipped deletion feedback after submitting text", "role", event.Source.Role)
@@ -179,7 +179,7 @@ func (presenter *eventPresenter) speak(event atspi.Event, capturedIntent ...inpu
 		// The control's own focus event will present its role and cue.
 		cues = nil
 	}
-	cues = presenter.coalesce_radio_sound(event, cues)
+	cues = presenter.coalesceRadioSound(event, cues)
 	cueParts := make([]string, 0, len(cues))
 	for _, cue := range cues {
 		cueParts = append(cueParts, cue.Name+":"+strconv.FormatFloat(cue.Pan, 'g', -1, 64))
@@ -225,7 +225,7 @@ func (presenter *eventPresenter) speak(event atspi.Event, capturedIntent ...inpu
 		(event.Type == atspi.CaretEvent && intent == input.LineIntent || isFocusGainEvent(event)) {
 		line = &speechLine{Object: event.Source.ID(), Raw: event.Source.BrailleLine}
 	}
-	browseContext := browser.speech_context_enabled() && event.Source.BusName == browser.document.BusName
+	browseContext := browser.speechContextEnabled() && event.Source.BusName == browser.document.BusName
 	context := event.Source.SpeechContext
 	if !browseContext && isFocusGainEvent(event) {
 		// Named articles label a focused descendant even in focus mode (for
@@ -241,8 +241,8 @@ func (presenter *eventPresenter) speak(event atspi.Event, capturedIntent ...inpu
 		browseContext = len(context) != 0
 	}
 	speech.Enqueue(speechRequest{
-		origin:  accessibility_speech_origin(event.Source),
-		Context: context, ResetContext: !browseContext, VoiceType: ancestor_voice(event.Source.SpeechContext),
+		origin:  accessibilitySpeechOrigin(event.Source),
+		Context: context, ResetContext: !browseContext, VoiceType: ancestorVoice(event.Source.SpeechContext),
 		Window: eventWindow(event),
 		IntroducesWindow: (event.Type == atspi.WindowActivatedEvent || event.Type == atspi.WindowCreateEvent) &&
 			activationTitle(event) != "",

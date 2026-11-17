@@ -477,11 +477,11 @@ func TestRemovedBrowseCaretRetainsOnlyItsDocument(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if err := document_position_matches_retained_focus(tree, position, focus); (err == nil) != test.allowed {
+			if err := documentPositionMatchesRetainedFocus(tree, position, focus); (err == nil) != test.allowed {
 				t.Fatalf("caret ownership error = %v, allowed = %t", err, test.allowed)
 			}
 			tree.Invalidate(position.ID())
-			if err := document_position_matches_retained_focus(tree, position, focus); err == nil {
+			if err := documentPositionMatchesRetainedFocus(tree, position, focus); err == nil {
 				t.Fatal("removed target accepted")
 			}
 		})

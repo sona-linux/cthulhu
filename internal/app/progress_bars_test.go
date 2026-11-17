@@ -57,7 +57,7 @@ func TestSteamShaderProgressUsesSharedOutputAndGates(t *testing.T) {
 			}
 			for _, percentage := range []int{18, 18, 19, 100} {
 				event.Source.Name = fmt.Sprintf("Processing Vulkan shaders (%d%%)", percentage)
-				if handled := handler.handle_progress_bar(event); handled != step.wantHandled {
+				if handled := handler.handleProgressBar(event); handled != step.wantHandled {
 					t.Fatalf("handled=%t, want %t", handled, step.wantHandled)
 				}
 			}
@@ -96,7 +96,7 @@ func TestProgressSecureEpochAndBrailleGates(t *testing.T) {
 	state.current = event.Source
 	handler := &accessibilityEventHandler{state: state, live: live, speech: speech, brailleOutput: frames, focusGate: gate}
 	gate.secure.Store(true)
-	handler.handle_progress_bar(event)
+	handler.handleProgressBar(event)
 	if len(speech.requests) != 0 || len(frames.frames) != 0 {
 		t.Fatal("progress bypassed secure input")
 	}
@@ -104,12 +104,12 @@ func TestProgressSecureEpochAndBrailleGates(t *testing.T) {
 	handler.foreground = &titleProbeSource{}
 	state.foregroundState.Epoch = 2
 	event.Foreground.Epoch = 1
-	handler.handle_progress_bar(event)
+	handler.handleProgressBar(event)
 	if len(speech.requests) != 0 || len(frames.frames) != 0 {
 		t.Fatal("stale epoch produced progress output")
 	}
 	event.Foreground.Epoch = 2
-	handler.handle_progress_bar(event)
+	handler.handleProgressBar(event)
 	if len(speech.requests) != 1 || len(frames.frames) != 1 {
 		t.Fatal("displayed progress failed to update")
 	}
@@ -117,7 +117,7 @@ func TestProgressSecureEpochAndBrailleGates(t *testing.T) {
 		t.Fatalf("progress braille: %+v", frame)
 	}
 	event.Source.Path, event.Source.CurrentValue = "/other-progress", 50
-	handler.handle_progress_bar(event)
+	handler.handleProgressBar(event)
 	if len(frames.frames) != 0 {
 		t.Fatal("unrelated progress took over braille")
 	}
@@ -200,7 +200,7 @@ func TestProgressModesBackgroundAndFocusOwnership(t *testing.T) {
 			handler := &accessibilityEventHandler{state: state, live: live, speech: speech}
 			event := atspi.NewEvent(atspi.ValueChangedEvent, atspi.Snapshot{BusName: ":1.1", Path: "/progress", Role: "progress bar", ValueKnown: true, CurrentValue: 50.25, MaximumValue: 100, StatesKnown: true, Visible: true, Showing: true})
 			event.Window = state.owner.window
-			handled := handler.handle_progress_bar(event)
+			handled := handler.handleProgressBar(event)
 			if mode == "off" {
 				if handled || len(speech.requests) != 0 {
 					t.Fatal("off bypassed focused-control fallback")
@@ -225,23 +225,23 @@ func TestProgressModesBackgroundAndFocusOwnership(t *testing.T) {
 			}
 			event.Source.CurrentValue = 75
 			event.ForegroundMismatch = true
-			handler.handle_progress_bar(event)
+			handler.handleProgressBar(event)
 			if len(speech.requests) != 0 {
 				t.Fatal("background reporting enabled by default")
 			}
 			settings.ProgressBar.ReportBackground = true
 			live.Store(settings)
-			handler.handle_progress_bar(event)
+			handler.handleProgressBar(event)
 			if len(speech.requests) != 1 {
 				t.Fatal("opted-in background reporting was lost")
 			}
 			<-speech.requests
 			event.Source.Showing = false
-			if handler.handle_progress_bar(event) {
+			if handler.handleProgressBar(event) {
 				t.Fatal("offscreen progress did not use focused fallback")
 			}
 			event.Source.Showing, event.Source.Indeterminate = true, true
-			if handler.handle_progress_bar(event) {
+			if handler.handleProgressBar(event) {
 				t.Fatal("indeterminate progress generated output")
 			}
 		})

@@ -15,8 +15,8 @@ import (
 	"time"
 	"unsafe"
 
-	"git.stormux.org/storm/cthulhu/internal/datetime"
 	"git.stormux.org/storm/cthulhu/internal/input"
+	"git.stormux.org/storm/screenreader-common/datetime"
 )
 
 func setFormatCombo(name string, options []datetime.Option, value string) {
@@ -40,7 +40,7 @@ func formatIndex(options []datetime.Option, value string) int {
 	return 0
 }
 
-func (session *uiSession) set_general_values(values Values) {
+func (session *uiSession) setGeneralValues(values Values) {
 	setCheck("structuralNavigationFocusCheckButton", values.StructuralNavigationTriggersFocusMode)
 	session.progressBar = values.ProgressBar
 	session.setKeyBindings(values)
@@ -51,7 +51,7 @@ func (session *uiSession) set_general_values(values Values) {
 	setFormatCombo("dateFormatCombo", datetime.DateOptions(now), values.DateFormat)
 }
 
-func (session *uiSession) get_general_values(values *Values) error {
+func (session *uiSession) getGeneralValues(values *Values) error {
 	values.StructuralNavigationTriggersFocusMode = getCheck("structuralNavigationFocusCheckButton")
 	values.KeyBindings = input.CloneBindingOverrides(session.bindingDraft)
 	values.KeyboardLayout = 1

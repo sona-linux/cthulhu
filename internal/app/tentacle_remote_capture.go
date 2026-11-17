@@ -24,13 +24,13 @@ type remoteCaptureInput interface {
 	EndRemoteCapture(context.Context, uint64) error
 }
 
-// start_remote_capture attaches the controller capture owner for a session
+// startRemoteCapture attaches the controller capture owner for a session
 // installed with keyboard-capture. Without a native capture owner remote.focus
 // stays owner-unavailable. Capture is entered only on a request for the current
 // controller lease while the reader is unlocked, not handed off and showing no
 // reader UI. Revocation, policy or the core escape end it; ending releases all
 // forwarded keys through the stream before the local focus event.
-func (runtime *tentacleRuntime) start_remote_capture(ctx context.Context, session *tentacle.Session) <-chan struct{} {
+func (runtime *tentacleRuntime) startRemoteCapture(ctx context.Context, session *tentacle.Session) <-chan struct{} {
 	done := make(chan struct{})
 	capture, ok := runtime.input.(remoteCaptureInput)
 	owner := runtime.output

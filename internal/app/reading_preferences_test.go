@@ -41,7 +41,7 @@ func TestIndentationTracksRawSpacingAndModes(t *testing.T) {
 		{" text", "text", "text", 0},
 	} {
 		cues = nil
-		if got := worker.line_text(tc.spoken, &speechLine{Object: id, Raw: tc.raw}); got != tc.want {
+		if got := worker.lineText(tc.spoken, &speechLine{Object: id, Raw: tc.raw}); got != tc.want {
 			t.Fatalf("%q: %q, want %q", tc.raw, got, tc.want)
 		}
 		if tc.frequency == 0 {
@@ -53,16 +53,16 @@ func TestIndentationTracksRawSpacingAndModes(t *testing.T) {
 		}
 	}
 	reading.IndentationPresentationMode = "beeps"
-	if got := worker.line_text("text", &speechLine{Object: id, Raw: "   text"}); got != "text" {
+	if got := worker.lineText("text", &speechLine{Object: id, Raw: "   text"}); got != "text" {
 		t.Fatal("beeps mode spoke indentation")
 	}
 	reading.OnlySpeakDisplayedText = true
 	cues = nil
-	if got := worker.line_text("text", &speechLine{Object: id, Raw: "    text"}); got != "text" || len(cues) != 0 {
+	if got := worker.lineText("text", &speechLine{Object: id, Raw: "    text"}); got != "text" || len(cues) != 0 {
 		t.Fatal("displayed-text mode presented indentation")
 	}
 	reading.OnlySpeakDisplayedText, reading.EnableIndentation = false, false
-	if got := worker.line_text("text", &speechLine{Object: id, Raw: "text"}); got != "text" {
+	if got := worker.lineText("text", &speechLine{Object: id, Raw: "text"}); got != "text" {
 		t.Fatal("disabled indentation spoke")
 	}
 }
@@ -73,21 +73,21 @@ func TestNavigationContextFlagsAndTransitions(t *testing.T) {
 	worker.reading = func() config.ReadingSettings { return reading }
 	list := atspi.Snapshot{BusName: ":1.42", Path: "/list", Role: "list", Name: "Items"}
 	panel := atspi.Snapshot{BusName: ":1.42", Path: "/panel", Role: "panel", Name: "Options"}
-	if got := worker.context_messages([]atspi.Snapshot{list, panel}); !reflect.DeepEqual(got, []string{"Options panel", "Items list"}) {
+	if got := worker.contextMessages([]atspi.Snapshot{list, panel}); !reflect.DeepEqual(got, []string{"Options panel", "Items list"}) {
 		t.Fatalf("enter context = %v", got)
 	}
-	if got := worker.context_messages([]atspi.Snapshot{list, panel}); len(got) != 0 {
+	if got := worker.contextMessages([]atspi.Snapshot{list, panel}); len(got) != 0 {
 		t.Fatal("unchanged context repeated")
 	}
 	reading.SpeakContextList = false
-	if got := worker.context_messages([]atspi.Snapshot{panel}); len(got) != 0 {
+	if got := worker.contextMessages([]atspi.Snapshot{panel}); len(got) != 0 {
 		t.Fatal("disabled list exit announced")
 	}
-	if got := worker.context_messages([]atspi.Snapshot{}); !reflect.DeepEqual(got, []string{"Leaving Options panel."}) {
+	if got := worker.contextMessages([]atspi.Snapshot{}); !reflect.DeepEqual(got, []string{"Leaving Options panel."}) {
 		t.Fatalf("exit context = %v", got)
 	}
 	reading.OnlySpeakDisplayedText = true
-	if got := worker.context_messages([]atspi.Snapshot{list, panel}); len(got) != 0 {
+	if got := worker.contextMessages([]atspi.Snapshot{list, panel}); len(got) != 0 {
 		t.Fatal("displayed-text mode announced context")
 	}
 }
@@ -99,12 +99,12 @@ func TestListContextCountFollowsSpeechVerbosity(t *testing.T) {
 	worker.reading = func() config.ReadingSettings { return reading }
 	worker.verbosity = func() int { return verbosity }
 	list := atspi.Snapshot{BusName: ":1.42", Path: "/list", Role: "list", Name: "Tasks", ChildCount: 3, ChildCountKnown: true}
-	if got := worker.context_messages([]atspi.Snapshot{list}); !reflect.DeepEqual(got, []string{"Tasks, 3 items"}) {
+	if got := worker.contextMessages([]atspi.Snapshot{list}); !reflect.DeepEqual(got, []string{"Tasks, 3 items"}) {
 		t.Fatalf("verbose list context = %v", got)
 	}
-	worker.context_messages([]atspi.Snapshot{})
+	worker.contextMessages([]atspi.Snapshot{})
 	verbosity = 0
-	if got := worker.context_messages([]atspi.Snapshot{list}); !reflect.DeepEqual(got, []string{"Tasks list"}) {
+	if got := worker.contextMessages([]atspi.Snapshot{list}); !reflect.DeepEqual(got, []string{"Tasks list"}) {
 		t.Fatalf("brief list context = %v", got)
 	}
 }
@@ -125,16 +125,16 @@ func TestSayAllContextFlagsAreIndependentOfNavigation(t *testing.T) {
 		worker := newSpeechWorker(slog.New(slog.DiscardHandler), nil)
 		worker.reading = func() config.ReadingSettings { return reading }
 		ancestor := atspi.Snapshot{BusName: ":1.42", Path: "/context", Role: test.role}
-		if got := worker.context_messages_for([]atspi.Snapshot{ancestor}, true); len(got) != 1 {
+		if got := worker.contextMessagesFor([]atspi.Snapshot{ancestor}, true); len(got) != 1 {
 			t.Fatalf("%s Say All context = %v", test.role, got)
 		}
 		test.disable(&reading)
 		worker.speechContext = nil
-		if got := worker.context_messages_for([]atspi.Snapshot{ancestor}, true); len(got) != 0 {
+		if got := worker.contextMessagesFor([]atspi.Snapshot{ancestor}, true); len(got) != 0 {
 			t.Fatalf("%s disabled Say All context = %v", test.role, got)
 		}
 		worker.speechContext = nil
-		if got := worker.context_messages([]atspi.Snapshot{ancestor}); len(got) != 1 {
+		if got := worker.contextMessages([]atspi.Snapshot{ancestor}); len(got) != 1 {
 			t.Fatalf("%s navigation context changed = %v", test.role, got)
 		}
 	}
@@ -150,7 +150,7 @@ func TestNavigationContextCollapsesRepeatedPanels(t *testing.T) {
 	}
 	check := func(ancestors []atspi.Snapshot, want []string) {
 		t.Helper()
-		if got := worker.context_messages(ancestors); !reflect.DeepEqual(got, want) {
+		if got := worker.contextMessages(ancestors); !reflect.DeepEqual(got, want) {
 			t.Fatalf("context = %v, want %v", got, want)
 		}
 	}
@@ -255,7 +255,7 @@ func TestTypedCapitalRetainsCharacterAndCustomEcho(t *testing.T) {
 		t.Fatalf("capital insertion routing = %+v", request)
 	}
 	// Document spelling must retain case after replacing letters with words.
-	set_review_spelling(&request, "Aa", review.FlatPhonetic)
+	setReviewSpelling(&request, "Aa", review.FlatPhonetic)
 	if !reflect.DeepEqual(request.SpellingVoices, []string{"uppercase", ""}) {
 		t.Fatal("phonetic spelling lost uppercase voice")
 	}

@@ -18,7 +18,7 @@ import (
 	"git.stormux.org/storm/cthulhu/internal/input"
 )
 
-func test_manager(t testing.TB, limits Limits, overrides []input.BindingOverride) *Manager {
+func testManager(t testing.TB, limits Limits, overrides []input.BindingOverride) *Manager {
 	t.Helper()
 	manager, err := NewManager(limits, overrides)
 	if err != nil {
@@ -37,7 +37,7 @@ func test_manager(t testing.TB, limits Limits, overrides []input.BindingOverride
 	return manager
 }
 
-func child_spec(t testing.TB, id, mode string) Spec {
+func childSpec(t testing.TB, id, mode string) Spec {
 	t.Helper()
 	executable, err := os.Executable()
 	if err != nil {
@@ -46,7 +46,7 @@ func child_spec(t testing.TB, id, mode string) Spec {
 	return Spec{ID: id, Program: []string{executable, "-test.run=^TestTentacleChild$", "--", "tentacle-child:" + mode}}
 }
 
-func wait_signal(t testing.TB, signal <-chan struct{}) {
+func waitSignal(t testing.TB, signal <-chan struct{}) {
 	t.Helper()
 	select {
 	case <-signal:
@@ -55,29 +55,29 @@ func wait_signal(t testing.TB, signal <-chan struct{}) {
 	}
 }
 
-func start_ready(t testing.TB, manager *Manager, id, mode string) *Session {
+func startReady(t testing.TB, manager *Manager, id, mode string) *Session {
 	t.Helper()
-	session, err := manager.Start(context.Background(), child_spec(t, id, mode))
+	session, err := manager.Start(context.Background(), childSpec(t, id, mode))
 	if err != nil {
 		t.Fatal(err)
 	}
-	wait_signal(t, session.Ready())
+	waitSignal(t, session.Ready())
 	if state, err := session.Status(); state != Ready || err != nil {
 		t.Fatalf("state %s: %v", state, err)
 	}
 	return session
 }
 
-func start_active(t testing.TB, manager *Manager, id, mode string) *Session {
+func startActive(t testing.TB, manager *Manager, id, mode string) *Session {
 	t.Helper()
-	session := start_ready(t, manager, id, mode)
+	session := startReady(t, manager, id, mode)
 	if err := session.Activate(); err != nil {
 		t.Fatal(err)
 	}
 	return session
 }
 
-func wait_result(t testing.TB, result <-chan Result) Result {
+func waitResult(t testing.TB, result <-chan Result) Result {
 	t.Helper()
 	select {
 	case reply, ok := <-result:
@@ -92,8 +92,8 @@ func wait_result(t testing.TB, result <-chan Result) Result {
 }
 
 func TestActivationAndUnicodeRoundTrip(t *testing.T) {
-	manager := test_manager(t, DefaultLimits(), nil)
-	session := start_ready(t, manager, "sample", "echo")
+	manager := testManager(t, DefaultLimits(), nil)
+	session := startReady(t, manager, "sample", "echo")
 	if _, err := session.Invoke(context.Background(), "echo", nil); !errors.Is(err, ErrUnavailable) {
 		t.Fatal(err)
 	}
@@ -117,7 +117,7 @@ func TestActivationAndUnicodeRoundTrip(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	result := wait_result(t, pending)
+	result := waitResult(t, pending)
 	if result.Err != nil || string(result.Value) != string(arguments) || result.Session != session.Identity() {
 		t.Fatalf("%+v", result)
 	}
@@ -131,19 +131,19 @@ func TestActivationAndUnicodeRoundTrip(t *testing.T) {
 	if _, err := session.Invoke(context.Background(), "echo", nil); !errors.Is(err, ErrUnavailable) {
 		t.Fatal(err)
 	}
-	wait_signal(t, session.Done())
+	waitSignal(t, session.Done())
 	if state, err := session.Status(); state != Stopped || err != nil {
 		t.Fatalf("state %s: %v", state, err)
 	}
-	replacement := start_active(t, manager, "sample", "echo")
+	replacement := startActive(t, manager, "sample", "echo")
 	if replacement.Identity() == session.Identity() {
 		t.Fatal("session identity reused")
 	}
 }
 
 func TestRepliesCorrelateOutOfOrder(t *testing.T) {
-	manager := test_manager(t, DefaultLimits(), nil)
-	session := start_active(t, manager, "sample", "reverse")
+	manager := testManager(t, DefaultLimits(), nil)
+	session := startActive(t, manager, "sample", "reverse")
 	first, err := session.Invoke(context.Background(), "echo", json.RawMessage(`1`))
 	if err != nil {
 		t.Fatal(err)
@@ -153,7 +153,7 @@ func TestRepliesCorrelateOutOfOrder(t *testing.T) {
 		t.Fatal(err)
 	}
 	for index, pending := range []<-chan Result{first, second} {
-		result := wait_result(t, pending)
+		result := waitResult(t, pending)
 		if result.Err != nil || string(result.Value) != strconv.Itoa(index+1) {
 			t.Fatalf("misrouted response: %+v", result)
 		}
@@ -161,13 +161,13 @@ func TestRepliesCorrelateOutOfOrder(t *testing.T) {
 }
 
 func TestDisabledStagingCannotPublish(t *testing.T) {
-	manager := test_manager(t, DefaultLimits(), nil)
-	session := start_ready(t, manager, "sample", "echo")
+	manager := testManager(t, DefaultLimits(), nil)
+	session := startReady(t, manager, "sample", "echo")
 	session.Disable()
 	if err := session.Activate(); !errors.Is(err, ErrUnavailable) {
 		t.Fatal("disabled staging published", err)
 	}
-	wait_signal(t, session.Done())
+	waitSignal(t, session.Done())
 	if len(session.outbound) != 0 {
 		t.Fatal("cleanup retained unsent frames")
 	}
@@ -178,17 +178,17 @@ func TestBadChildrenAreContained(t *testing.T) {
 		t.Run(mode, func(t *testing.T) {
 			limits := DefaultLimits()
 			limits.StartupTimeout = 500 * time.Millisecond
-			manager := test_manager(t, limits, nil)
-			session, err := manager.Start(context.Background(), child_spec(t, "broken", mode))
+			manager := testManager(t, limits, nil)
+			session, err := manager.Start(context.Background(), childSpec(t, "broken", mode))
 			if err != nil {
 				t.Fatal(err)
 			}
-			wait_signal(t, session.Done())
+			waitSignal(t, session.Done())
 			if state, err := session.Status(); state != Failed || err == nil || len(session.Commands()) != 0 {
 				t.Fatalf("state %s: %v", state, err)
 			}
 			// Failure releases capacity for a healthy tentacle.
-			start_active(t, manager, "healthy", "echo")
+			startActive(t, manager, "healthy", "echo")
 		})
 	}
 }
@@ -198,8 +198,8 @@ func TestRequestFailureCancellationAndDisable(t *testing.T) {
 		t.Run(mode, func(t *testing.T) {
 			limits := DefaultLimits()
 			limits.RequestTimeout = 150 * time.Millisecond
-			manager := test_manager(t, limits, nil)
-			session := start_active(t, manager, "sample", mode)
+			manager := testManager(t, limits, nil)
+			session := startActive(t, manager, "sample", mode)
 			ctx, cancel := context.WithCancel(context.Background())
 			defer cancel()
 			pending, err := session.Invoke(ctx, "echo", json.RawMessage(`{"text":"sample"}`))
@@ -212,7 +212,7 @@ func TestRequestFailureCancellationAndDisable(t *testing.T) {
 			if mode == "disable" {
 				session.Disable()
 			}
-			result := wait_result(t, pending)
+			result := waitResult(t, pending)
 			if mode != "duplicate-reply" && result.Err == nil {
 				t.Fatal("failed call succeeded")
 			}
@@ -225,7 +225,7 @@ func TestRequestFailureCancellationAndDisable(t *testing.T) {
 			if mode == "disable" && !errors.Is(result.Err, ErrDisabled) {
 				t.Fatal(result.Err)
 			}
-			wait_signal(t, session.Done())
+			waitSignal(t, session.Done())
 			if len(session.Commands()) != 0 {
 				t.Fatal("failure retained commands")
 			}
@@ -236,19 +236,19 @@ func TestRequestFailureCancellationAndDisable(t *testing.T) {
 func TestAdmissionAndAggregatePendingLimits(t *testing.T) {
 	limits := DefaultLimits()
 	limits.Processes, limits.Starting, limits.PendingPerProcess, limits.PendingTotal = 2, 1, 2, 3
-	manager := test_manager(t, limits, nil)
-	blocked, err := manager.Start(context.Background(), child_spec(t, "blocked", "hang-start"))
+	manager := testManager(t, limits, nil)
+	blocked, err := manager.Start(context.Background(), childSpec(t, "blocked", "hang-start"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := manager.Start(context.Background(), child_spec(t, "second", "echo")); !errors.Is(err, ErrBusy) {
+	if _, err := manager.Start(context.Background(), childSpec(t, "second", "echo")); !errors.Is(err, ErrBusy) {
 		t.Fatal("startup limit", err)
 	}
 	blocked.Disable()
-	wait_signal(t, blocked.Done())
-	first := start_active(t, manager, "first", "timeout")
-	second := start_active(t, manager, "second", "timeout")
-	if _, err := manager.Start(context.Background(), child_spec(t, "third", "echo")); !errors.Is(err, ErrBusy) {
+	waitSignal(t, blocked.Done())
+	first := startActive(t, manager, "first", "timeout")
+	second := startActive(t, manager, "second", "timeout")
+	if _, err := manager.Start(context.Background(), childSpec(t, "third", "echo")); !errors.Is(err, ErrBusy) {
 		t.Fatal("process limit", err)
 	}
 	for range 2 {
@@ -275,13 +275,13 @@ func TestAdmissionAndAggregatePendingLimits(t *testing.T) {
 }
 
 func TestParentCancellationAndConcurrentShutdown(t *testing.T) {
-	manager := test_manager(t, DefaultLimits(), nil)
+	manager := testManager(t, DefaultLimits(), nil)
 	ctx, cancel := context.WithCancel(context.Background())
-	session, err := manager.Start(ctx, child_spec(t, "sample", "echo"))
+	session, err := manager.Start(ctx, childSpec(t, "sample", "echo"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	wait_signal(t, session.Ready())
+	waitSignal(t, session.Ready())
 	if err := session.Activate(); err != nil {
 		t.Fatal(err)
 	}
@@ -296,11 +296,11 @@ func TestParentCancellationAndConcurrentShutdown(t *testing.T) {
 	}
 	cancel()
 	workers.Wait()
-	wait_signal(t, session.Done())
+	waitSignal(t, session.Done())
 	if err := manager.Shutdown(context.Background()); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := manager.Start(context.Background(), child_spec(t, "after-shutdown", "echo")); !errors.Is(err, ErrUnavailable) {
+	if _, err := manager.Start(context.Background(), childSpec(t, "after-shutdown", "echo")); !errors.Is(err, ErrUnavailable) {
 		t.Fatal(err)
 	}
 }
@@ -308,8 +308,8 @@ func TestParentCancellationAndConcurrentShutdown(t *testing.T) {
 func TestBlockedPipeCannotBlockSubmissionOrDisable(t *testing.T) {
 	limits := DefaultLimits()
 	limits.RequestTimeout = 10 * time.Second
-	manager := test_manager(t, limits, nil)
-	session := start_active(t, manager, "sample", "blocked-input")
+	manager := testManager(t, limits, nil)
+	session := startActive(t, manager, "sample", "blocked-input")
 	arguments, err := json.Marshal(strings.Repeat("x", MaxArgumentBytes-2))
 	if err != nil {
 		t.Fatal(err)
@@ -333,17 +333,17 @@ func TestBlockedPipeCannotBlockSubmissionOrDisable(t *testing.T) {
 	case <-time.After(2 * time.Second):
 		t.Fatal("pipe backpressure blocked host submission or disable")
 	}
-	wait_signal(t, session.Done())
+	waitSignal(t, session.Done())
 }
 
 func TestLaunchValidationAndMissingExecutable(t *testing.T) {
-	manager := test_manager(t, DefaultLimits(), nil)
-	if _, err := manager.Start(nil, child_spec(t, "sample", "echo")); err == nil { //nolint:staticcheck // SA1012: verifies nil contexts are rejected
+	manager := testManager(t, DefaultLimits(), nil)
+	if _, err := manager.Start(nil, childSpec(t, "sample", "echo")); err == nil { //nolint:staticcheck // SA1012: verifies nil contexts are rejected
 		t.Fatal("nil context accepted")
 	}
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
-	if _, err := manager.Start(ctx, child_spec(t, "sample", "echo")); !errors.Is(err, context.Canceled) {
+	if _, err := manager.Start(ctx, childSpec(t, "sample", "echo")); !errors.Is(err, context.Canceled) {
 		t.Fatal(err)
 	}
 	for _, spec := range []Spec{
@@ -360,7 +360,7 @@ func TestLaunchValidationAndMissingExecutable(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	wait_signal(t, session.Done())
+	waitSignal(t, session.Done())
 	if state, err := session.Status(); state != Failed || !errors.Is(err, ErrExited) {
 		t.Fatalf("%s: %v", state, err)
 	}
@@ -370,13 +370,13 @@ func TestLaunchValidationAndMissingExecutable(t *testing.T) {
 }
 
 func TestBindingConflictsLeaveCommandsAvailable(t *testing.T) {
-	manager := test_manager(t, DefaultLimits(), nil)
-	first := start_active(t, manager, "first", "echo")
+	manager := testManager(t, DefaultLimits(), nil)
+	first := startActive(t, manager, "first", "echo")
 	bindings := first.Bindings()
 	if len(bindings) != 2 || bindings[0].Bound || bindings[0].Conflict != string(input.CycleSpeechMode) || !bindings[1].Bound {
 		t.Fatalf("core conflict: %+v", bindings)
 	}
-	second := start_active(t, manager, "second", "echo")
+	second := startActive(t, manager, "second", "echo")
 	if bindings := second.Bindings(); bindings[1].Bound || bindings[1].Conflict != "tentacle/first/echo" {
 		t.Fatalf("tentacle conflict: %+v", bindings)
 	}
@@ -388,27 +388,27 @@ func TestBindingConflictsLeaveCommandsAvailable(t *testing.T) {
 	if second.Bindings()[1].Bound {
 		t.Fatal("silently rebound")
 	}
-	third := start_active(t, manager, "third", "echo")
+	third := startActive(t, manager, "third", "echo")
 	if !third.Bindings()[1].Bound {
 		t.Fatal("revoked shortcut remains reserved")
 	}
 }
 
 func TestBindingsRespectUserOverridesAndScopes(t *testing.T) {
-	manager := test_manager(t, DefaultLimits(), []input.BindingOverride{{
+	manager := testManager(t, DefaultLimits(), []input.BindingOverride{{
 		Layout: input.DesktopKeyboardLayout, Scope: "global", Command: input.PresentTime, Keys: []string{"Cthulhu+Ctrl+F12"},
 	}})
-	session := start_active(t, manager, "sample", "echo")
+	session := startActive(t, manager, "sample", "echo")
 	if bindings := session.Bindings(); bindings[1].Bound || bindings[1].Conflict != string(input.PresentTime) {
 		t.Fatalf("user override conflict: %+v", bindings)
 	}
-	occupied := manager.occupied_bindings()
+	occupied := manager.occupiedBindings()
 	commands := []Command{{ID: "scoped", Bindings: []Binding{
 		{Layout: "desktop", Scope: "global", Key: "h"},
 		{Layout: "laptop", Scope: "global", Key: "Cthulhu+Ctrl+F12"},
 		{Layout: "laptop", Scope: "browse", Key: "Ctrl+Cthulhu+F12"},
 	}}}
-	bindings := resolve_bindings("scope", commands, occupied)
+	bindings := resolveBindings("scope", commands, occupied)
 	if bindings[0].Bound || !bindings[1].Bound || bindings[2].Bound {
 		t.Fatalf("scope/alias conflicts: %+v", bindings)
 	}
@@ -439,7 +439,7 @@ func TestTentacleChild(t *testing.T) {
 	var heldID string
 	var heldValue json.RawMessage
 	for {
-		frame, err := read_frame(reader)
+		frame, err := readFrame(reader)
 		if err != nil {
 			os.Exit(0)
 		}
@@ -558,19 +558,19 @@ func TestTentacleChild(t *testing.T) {
 }
 
 func TestDisableKillsGroupDescendantsAndJoinsPipes(t *testing.T) {
-	manager := test_manager(t, DefaultLimits(), nil)
-	session := start_active(t, manager, "sample", "spawn")
+	manager := testManager(t, DefaultLimits(), nil)
+	session := startActive(t, manager, "sample", "spawn")
 	pending, err := session.Invoke(context.Background(), "echo", nil)
 	if err != nil {
 		t.Fatal(err)
 	}
-	result := wait_result(t, pending)
+	result := waitResult(t, pending)
 	var pid int
 	if result.Err != nil || json.Unmarshal(result.Value, &pid) != nil || pid <= 1 {
 		t.Fatalf("bad descendant result: %+v", result)
 	}
 	session.Disable()
-	wait_signal(t, session.Done())
+	waitSignal(t, session.Done())
 	// SIGKILL delivery/reaping is scheduled by the kernel; wait for /proc to
 	// report disappearance or zombie state, not an arbitrary sleep duration.
 	// A task that exits during ReadFile can return ESRCH rather than ENOENT.

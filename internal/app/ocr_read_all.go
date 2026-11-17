@@ -4,16 +4,16 @@
 
 package app
 
-// read_all_locked starts ordinary paced speech from the current virtual
+// readAllLocked starts ordinary paced speech from the current virtual
 // offset. Progress moves only OCR's cursor and braille; native focus is intact.
-func (session *ocrSession) read_all_locked(timestamp uint32) {
+func (session *ocrSession) readAllLocked(timestamp uint32) {
 	if session.cursor == nil || session.readAll == nil {
-		session.status_locked("OCR Say All is unavailable")
+		session.statusLocked("OCR Say All is unavailable")
 		return
 	}
 	lines := session.cursor.LinesFrom()
 	if len(lines) == 0 {
-		session.status_locked("OCR text boundary")
+		session.statusLocked("OCR text boundary")
 		return
 	}
 	job := session.job
@@ -27,14 +27,14 @@ func (session *ocrSession) read_all_locked(timestamp uint32) {
 		parts = append(parts, readAllPart{Text: line.Text, Began: func() {
 			session.mu.Lock()
 			defer session.mu.Unlock()
-			if ctx.Err() != nil || !session.current_locked(job) || session.cursor == nil {
+			if ctx.Err() != nil || !session.currentLocked(job) || session.cursor == nil {
 				return
 			}
 			position, ok := session.cursor.Set(offset)
 			if !ok {
 				return
 			}
-			frame := session.frame_locked(position)
+			frame := session.frameLocked(position)
 			if session.display != nil {
 				session.display.EnqueueFrame(frame)
 			}

@@ -6,7 +6,7 @@ package preferences
 
 func (session *uiSession) setValues(values Values) {
 	session.profiles = values.VoiceProfiles.Clone()
-	session.populate_profiles(0)
+	session.populateProfiles(0)
 	// The Wine page exists only in global preferences. Application
 	// preferences retain the values their base carries and submit them
 	// unchanged, so they are never a Wine editing surface.
@@ -17,15 +17,15 @@ func (session *uiSession) setValues(values Values) {
 	setPronunciations(values.Pronunciations)
 	setTextAttributes(values.TextAttributes)
 	setOCRValues(values.OCR)
-	session.set_general_values(values)
-	set_sound_checks(values)
-	set_speech_support(values)
-	session.set_braille_values(values)
-	session.set_sound_values(values)
+	session.setGeneralValues(values)
+	setSoundChecks(values)
+	setSpeechSupport(values)
+	session.setBrailleValues(values)
+	session.setSoundValues(values)
 	session.setEchoVoice(values)
 	session.setSpeechVoice(values)
-	set_echo_checks(values)
-	set_speech_presentation(values)
+	setEchoChecks(values)
+	setSpeechPresentation(values)
 }
 
 func (session *uiSession) getValues() (Values, error) {
@@ -44,20 +44,20 @@ func (session *uiSession) getValues() (Values, error) {
 	}
 	values.TextAttributes = getTextAttributes()
 	values.OCR = getOCRValues()
-	if err := session.get_general_values(&values); err != nil {
+	if err := session.getGeneralValues(&values); err != nil {
 		return values, err
 	}
-	get_sound_checks(&values)
-	get_speech_support(&values)
-	if err := session.get_braille_values(&values); err != nil {
+	getSoundChecks(&values)
+	getSpeechSupport(&values)
+	if err := session.getBrailleValues(&values); err != nil {
 		return values, err
 	}
-	if err := session.get_sound_values(&values); err != nil {
+	if err := session.getSoundValues(&values); err != nil {
 		return values, err
 	}
-	get_echo_checks(&values)
+	getEchoChecks(&values)
 	getReading(&values)
-	if err := session.get_speech_values(&values); err != nil {
+	if err := session.getSpeechValues(&values); err != nil {
 		return values, err
 	}
 	return values, nil

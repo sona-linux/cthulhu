@@ -86,7 +86,7 @@ func startSessionSDK(t *testing.T, manager *Manager, language, id string, extraG
 	if err != nil {
 		t.Fatal(err)
 	}
-	wait_signal(t, session.Ready())
+	waitSignal(t, session.Ready())
 	if err := session.Activate(); err != nil {
 		state, reason := session.Status()
 		t.Fatalf("activate: %v, %s %v", err, state, reason)
@@ -104,7 +104,7 @@ func invokeSessionSDK(t *testing.T, session *Session, command string, params any
 	if err != nil {
 		t.Fatal(err)
 	}
-	result := wait_result(t, pending)
+	result := waitResult(t, pending)
 	if result.Err != nil {
 		t.Fatal(result.Err)
 	}
@@ -196,7 +196,7 @@ func TestSessionSDKLifecycleConformance(t *testing.T) {
 		t.Run(language, func(t *testing.T) {
 			limits := DefaultLimits()
 			limits.RequestTimeout = 5 * time.Second
-			manager := test_manager(t, limits, nil)
+			manager := testManager(t, limits, nil)
 			session := startSessionSDK(t, manager, language, "session-sdk")
 			if _, code := remoteCall(t, session, "remote.open", tentaclewire.RemoteOpen{Action: strings.Repeat("a", 32), Epoch: 1, Role: "controlled", Grants: []string{"output-observe"}}); code != -32001 {
 				t.Fatal("child minted consent", code)
@@ -269,10 +269,10 @@ func TestSessionSDKLifecycleConformance(t *testing.T) {
 			if current.Err() == nil {
 				t.Fatal("disable left lease live")
 			}
-			if result := wait_result(t, waiting); result.Err == nil {
+			if result := waitResult(t, waiting); result.Err == nil {
 				t.Fatal("blocked handler survived disable")
 			}
-			wait_signal(t, session.Done())
+			waitSignal(t, session.Done())
 		})
 	}
 }
@@ -280,7 +280,7 @@ func TestSessionSDKLifecycleConformance(t *testing.T) {
 func TestSessionLeaseExpiryAndExclusiveOwner(t *testing.T) {
 	limits := DefaultLimits()
 	limits.RequestTimeout = 5 * time.Second
-	manager := test_manager(t, limits, nil)
+	manager := testManager(t, limits, nil)
 	first := startSessionSDK(t, manager, "go", "first")
 	second := startSessionSDK(t, manager, "python", "second")
 	lease := openRemote(t, first)
@@ -325,7 +325,7 @@ func TestSessionSDKCallTimeout(t *testing.T) {
 				writer := json.NewEncoder(input)
 				reader := bufio.NewReader(output)
 				writer.Encode(map[string]any{"jsonrpc": "2.0", "id": "1", "method": "initialize", "params": Initialization{Protocol: Version{1, 1}, Session: "test", APIs: []string{"commands", "session-events"}, Capabilities: []string{}}})
-				if _, err := read_frame(reader); err != nil {
+				if _, err := readFrame(reader); err != nil {
 					t.Fatal(err)
 				}
 				writer.Encode(map[string]any{"jsonrpc": "2.0", "method": "initialized", "params": map[string]string{"session": "test"}})
@@ -336,7 +336,7 @@ func TestSessionSDKCallTimeout(t *testing.T) {
 				}
 				writer.Encode(map[string]any{"jsonrpc": "2.0", "id": requestID, "method": "command.invoke", "params": map[string]any{"command": "request", "arguments": map[string]any{"method": "remote.heartbeat", "params": map[string]any{}}}})
 				if !blockedWriter {
-					frame, err := read_frame(reader)
+					frame, err := readFrame(reader)
 					if err != nil || !strings.Contains(string(frame), `"id":"c:1"`) {
 						t.Fatal("missing child request", string(frame), err)
 					}
@@ -353,7 +353,7 @@ func TestSessionSDKCallTimeout(t *testing.T) {
 }
 
 func TestSessionQueueOverflowRevokesLease(t *testing.T) {
-	manager := test_manager(t, DefaultLimits(), nil)
+	manager := testManager(t, DefaultLimits(), nil)
 	ctx, cancel := context.WithCancel(t.Context())
 	defer cancel()
 	output, revoke := context.WithCancel(ctx)
@@ -364,7 +364,7 @@ func TestSessionQueueOverflowRevokesLease(t *testing.T) {
 	}
 	params, _ := json.Marshal(tentaclewire.RemoteOpen{Action: action.Action, Epoch: action.Epoch, Role: action.Role, Grants: action.Grants})
 	session.mutex.Lock()
-	value, failure := session.remote_call_locked("remote.open", params)
+	value, failure := session.remoteCallLocked("remote.open", params)
 	session.mutex.Unlock()
 	if failure != nil {
 		t.Fatal(failure)
@@ -394,25 +394,25 @@ func TestSessionHostRejectsMalformedChildRequests(t *testing.T) {
 	} {
 		t.Run(frame, func(t *testing.T) {
 			session := &Session{spec: Spec{SessionEvents: true}, ctx: t.Context(), state: Active, outbound: make(chan outgoing, 32)}
-			if err := session.accept_child_request([]byte(frame)); err == nil {
+			if err := session.acceptChildRequest([]byte(frame)); err == nil {
 				t.Fatal("malformed request accepted")
 			}
 		})
 	}
 	session := &Session{spec: Spec{SessionEvents: true}, ctx: t.Context(), state: Active, outbound: make(chan outgoing, 32)}
 	frame := []byte(`{"jsonrpc":"2.0","id":"c:1","method":"remote.unknown","params":{}}`)
-	if err := session.accept_child_request(frame); err != nil {
+	if err := session.acceptChildRequest(frame); err != nil {
 		t.Fatal(err)
 	}
-	reply, err := decode_response((<-session.outbound).frame)
+	reply, err := decodeResponse((<-session.outbound).frame)
 	if err != nil || reply.Error == nil || reply.Error.Code != -32601 {
 		t.Fatal("unknown method response", reply, err)
 	}
-	if err := session.accept_child_request(frame); err == nil {
+	if err := session.acceptChildRequest(frame); err == nil {
 		t.Fatal("duplicate child ID accepted")
 	}
 	session.spec.SessionEvents = false
-	if err := session.accept_child_request([]byte(`{"jsonrpc":"2.0","id":"c:2","method":"remote.close","params":{}}`)); err == nil {
+	if err := session.acceptChildRequest([]byte(`{"jsonrpc":"2.0","id":"c:2","method":"remote.close","params":{}}`)); err == nil {
 		t.Fatal("1.0 accepted child request")
 	}
 }
@@ -469,11 +469,11 @@ func TestSessionAggregateQueueBound(t *testing.T) {
 	session := &Session{spec: Spec{SessionEvents: true}, outbound: make(chan outgoing, 32)}
 	frame := make([]byte, MaxFrameBytes)
 	for range 4 {
-		if !session.enqueue_locked(outgoing{frame: frame}) {
+		if !session.enqueueLocked(outgoing{frame: frame}) {
 			t.Fatal("queue rejected boundary")
 		}
 	}
-	if session.enqueue_locked(outgoing{frame: []byte{1}}) {
+	if session.enqueueLocked(outgoing{frame: []byte{1}}) {
 		t.Fatal("aggregate byte ceiling exceeded")
 	}
 }
@@ -482,7 +482,7 @@ func TestPendingRemoteRevocationReachesBothSDKs(t *testing.T) {
 	for _, language := range []string{"go", "python"} {
 		for _, reason := range []string{"local", "expired", "replaced"} {
 			t.Run(language+"/"+reason, func(t *testing.T) {
-				session := startSessionSDK(t, test_manager(t, DefaultLimits(), nil), language, "pending-revoke")
+				session := startSessionSDK(t, testManager(t, DefaultLimits(), nil), language, "pending-revoke")
 				action, err := session.AuthorizeRemote("controller", []string{"remote-present"})
 				if err != nil {
 					t.Fatal(err)
@@ -490,9 +490,9 @@ func TestPendingRemoteRevocationReachesBothSDKs(t *testing.T) {
 				invokeSessionSDK(t, session, "event", nil)
 				session.mutex.Lock()
 				if reason == "expired" {
-					session.refresh_remote_locked(time.Millisecond)
+					session.refreshRemoteLocked(time.Millisecond)
 				} else {
-					session.revoke_remote_locked(reason, true)
+					session.revokeRemoteLocked(reason, true)
 				}
 				session.mutex.Unlock()
 				var event tentaclewire.SessionEvent

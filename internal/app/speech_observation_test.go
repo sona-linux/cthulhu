@@ -58,7 +58,7 @@ func (speaker *observationSpeaker) SpeakCharacter(ctx context.Context, text stri
 	return speaker.Speak(ctx, text)
 }
 
-func observation_fixture(t *testing.T) (*speechWorker, *tentacle.Session, *tentacle.Manager, *tentacle.RemotePolicy) {
+func observationFixture(t *testing.T) (*speechWorker, *tentacle.Session, *tentacle.Manager, *tentacle.RemotePolicy) {
 	t.Helper()
 	executable, err := os.Executable()
 	if err != nil {
@@ -100,10 +100,10 @@ func observation_fixture(t *testing.T) (*speechWorker, *tentacle.Session, *tenta
 	if _, err := session.AuthorizeRemoteWithApproval(approval, "controlled", []string{"output-observe"}); err != nil {
 		t.Fatal(err)
 	}
-	observation_call(t, session, "open")
+	observationCall(t, session, "open")
 	speaker := &observationSpeaker{fakeSpeaker{spoken: make(chan string, 64)}}
 	worker := newSpeechWorker(slog.New(slog.DiscardHandler), speaker)
-	worker.observe_remote_output(manager)
+	worker.observeRemoteOutput(manager)
 	if err := worker.Start(t.Context()); err != nil {
 		t.Fatal(err)
 	}
@@ -117,7 +117,7 @@ func observation_fixture(t *testing.T) (*speechWorker, *tentacle.Session, *tenta
 	return worker, session, manager, policy
 }
 
-func observation_call(t *testing.T, session *tentacle.Session, command string) json.RawMessage {
+func observationCall(t *testing.T, session *tentacle.Session, command string) json.RawMessage {
 	t.Helper()
 	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
 	defer cancel()
@@ -137,17 +137,17 @@ func observation_call(t *testing.T, session *tentacle.Session, command string) j
 	}
 }
 
-func observed_speech(t *testing.T, session *tentacle.Session) tentaclewire.RemoteSpeech {
+func observedSpeech(t *testing.T, session *tentacle.Session) tentaclewire.RemoteSpeech {
 	t.Helper()
 	var event tentaclewire.SessionEvent
-	if err := json.Unmarshal(observation_call(t, session, "event"), &event); err != nil || event.Kind != "remote.output" || event.Speech == nil {
+	if err := json.Unmarshal(observationCall(t, session, "event"), &event); err != nil || event.Kind != "remote.output" || event.Speech == nil {
 		t.Fatal("expected observed speech event", event.Kind, err)
 	}
 	return *event.Speech
 }
 
 func TestRemoteSpeechObservationResolvedOutputAndPrivateOrigins(t *testing.T) {
-	worker, session, _, _ := observation_fixture(t)
+	worker, session, _, _ := observationFixture(t)
 	worker.textTransform = func(text string) string { return strings.ReplaceAll(text, "colour", "color") }
 	for _, request := range []speechRequest{
 		{Text: "colour", origin: speechOriginLocal},
@@ -160,7 +160,7 @@ func TestRemoteSpeechObservationResolvedOutputAndPrivateOrigins(t *testing.T) {
 		}
 	}
 	for index, text := range []string{"color", "A", "one", "two", "a", "b"} {
-		speech := observed_speech(t, session)
+		speech := observedSpeech(t, session)
 		if speech.Kind != "speak" || len(speech.Parts) != 2 || speech.Parts[0].Text != text ||
 			speech.Parts[0].Characters != (index == 1 || index >= 4) || !speech.Parts[1].End {
 			t.Fatal("observation preceded policy/character resolution", speech)
@@ -182,19 +182,19 @@ func TestRemoteSpeechObservationResolvedOutputAndPrivateOrigins(t *testing.T) {
 		}
 	}
 	worker.InterruptForUser()
-	if speech := observed_speech(t, session); speech.Kind != "cancel" {
+	if speech := observedSpeech(t, session); speech.Kind != "cancel" {
 		t.Fatal("exported private output before cancellation", speech)
 	}
 }
 
 func TestRemoteSpeechObservationAccessibilityPresenter(t *testing.T) {
-	worker, session, _, _ := observation_fixture(t)
+	worker, session, _, _ := observationFixture(t)
 	state := &eventLoopState{}
 	state.presentationOptions = presentation.DefaultOptions()
 	presenter := eventPresenter{state: state, logger: slog.New(slog.DiscardHandler), speech: worker}
 	presenter.speak(atspi.Event{Type: atspi.CaretEvent,
 		Source: atspi.Snapshot{Path: "/entry", Role: "entry", CaretCharacter: "a"}})
-	speech := observed_speech(t, session)
+	speech := observedSpeech(t, session)
 	if speech.Kind != "speak" || speech.Parts[0].Text != "a" || !speech.Parts[0].Characters {
 		t.Fatal("ordinary accessibility speech did not reach observation", speech)
 	}
@@ -216,13 +216,13 @@ func TestRemoteSpeechObservationAccessibilityPresenter(t *testing.T) {
 		t.Fatal(err)
 	}
 	worker.InterruptForUser()
-	if speech := observed_speech(t, session); speech.Kind != "cancel" {
+	if speech := observedSpeech(t, session); speech.Kind != "cancel" {
 		t.Fatal("filtered presentation context hid a private ancestor", speech)
 	}
 }
 
 func TestRemoteSpeechObservationModesAndGeneration(t *testing.T) {
-	worker, session, manager, _ := observation_fixture(t)
+	worker, session, manager, _ := observationFixture(t)
 	for _, mode := range []speechMode{speechModeOff, speechModeBeeps} {
 		worker.mutex.Lock()
 		worker.mode = mode
@@ -237,12 +237,12 @@ func TestRemoteSpeechObservationModesAndGeneration(t *testing.T) {
 	old := speechRequest{origin: speechOriginLocal, observation: manager.CaptureRemoteSpeechOutput(), deliveryGeneration: worker.generation}
 	worker.mutex.Unlock()
 	worker.InterruptForUser()
-	worker.observe_speech(t.Context(), old, "stale generation", false)
-	if speech := observed_speech(t, session); speech.Kind != "cancel" {
+	worker.observeSpeech(t.Context(), old, "stale generation", false)
+	if speech := observedSpeech(t, session); speech.Kind != "cancel" {
 		t.Fatal("exported suppressed speech", speech)
 	}
 	worker.InterruptForUser()
-	if speech := observed_speech(t, session); speech.Kind != "cancel" {
+	if speech := observedSpeech(t, session); speech.Kind != "cancel" {
 		t.Fatal("older generation overtook cancellation", speech)
 	}
 }
@@ -250,7 +250,7 @@ func TestRemoteSpeechObservationModesAndGeneration(t *testing.T) {
 func TestRemoteSpeechObservationRevokedBeforeDelivery(t *testing.T) {
 	for _, change := range []string{"revoke", "lock", "handoff"} {
 		t.Run(change, func(t *testing.T) {
-			worker, session, manager, policy := observation_fixture(t)
+			worker, session, manager, policy := observationFixture(t)
 			request := speechRequest{origin: speechOriginLocal, observation: manager.CaptureRemoteSpeechOutput()}
 			if request.observation == nil {
 				t.Fatal("no observation ticket")
@@ -267,9 +267,9 @@ func TestRemoteSpeechObservationRevokedBeforeDelivery(t *testing.T) {
 				gate.SetSuspended(true)
 				gate.SetSuspended(false)
 			}
-			worker.observe_speech(t.Context(), request, "retired", false)
+			worker.observeSpeech(t.Context(), request, "retired", false)
 			var event tentaclewire.SessionEvent
-			if err := json.Unmarshal(observation_call(t, session, "event"), &event); err != nil || event.Kind != "remote.revoked" {
+			if err := json.Unmarshal(observationCall(t, session, "event"), &event); err != nil || event.Kind != "remote.revoked" {
 				t.Fatal("retirement exported text", event.Kind, err)
 			}
 		})
@@ -295,7 +295,7 @@ func (speaker *observationBarrierSpeaker) Speak(ctx context.Context, text string
 }
 
 func TestRemoteSpeechObservationCancellationBarrier(t *testing.T) {
-	worker, session, _, _ := observation_fixture(t)
+	worker, session, _, _ := observationFixture(t)
 	speaker := &observationBarrierSpeaker{fakeSpeaker: fakeSpeaker{spoken: make(chan string, 4)},
 		began: make(chan struct{}), release: make(chan struct{})}
 	worker.speaker = speaker // No requests have reached this worker yet.
@@ -305,12 +305,12 @@ func TestRemoteSpeechObservationCancellationBarrier(t *testing.T) {
 	case <-time.After(time.Second):
 		t.Fatal("backend did not block")
 	}
-	if speech := observed_speech(t, session); speech.Parts[0].Text != "old active" {
+	if speech := observedSpeech(t, session); speech.Parts[0].Text != "old active" {
 		t.Fatal("missing first attempt")
 	}
 	worker.Enqueue(speechRequest{Text: "old pending", origin: speechOriginLocal})
 	worker.InterruptForUser()
-	if speech := observed_speech(t, session); speech.Kind != "cancel" {
+	if speech := observedSpeech(t, session); speech.Kind != "cancel" {
 		t.Fatal("cancel overtaken by pending output", speech)
 	}
 	close(speaker.release)
@@ -319,13 +319,13 @@ func TestRemoteSpeechObservationCancellationBarrier(t *testing.T) {
 	if err := worker.EnqueueAndWait(ctx, speechRequest{Text: "new generation", origin: speechOriginLocal}); err != nil {
 		t.Fatal(err)
 	}
-	if speech := observed_speech(t, session); speech.Parts[0].Text != "new generation" {
+	if speech := observedSpeech(t, session); speech.Parts[0].Text != "new generation" {
 		t.Fatal("old pending speech crossed interruption", speech)
 	}
 }
 
 func TestRemoteSpeechObservationQueuedAuthorityDoesNotFollowReconnect(t *testing.T) {
-	worker, session, _, _ := observation_fixture(t)
+	worker, session, _, _ := observationFixture(t)
 	worker.reading = func() config.ReadingSettings { return config.DefaultSettings().Reading }
 	speaker := &observationBarrierSpeaker{fakeSpeaker: fakeSpeaker{spoken: make(chan string, 8)},
 		began: make(chan struct{}), release: make(chan struct{})}
@@ -349,7 +349,7 @@ func TestRemoteSpeechObservationQueuedAuthorityDoesNotFollowReconnect(t *testing
 	worker.Enqueue(speechRequest{Text: "old consent", origin: speechOriginLocal, Context: []atspi.Snapshot{list}})
 	session.RevokeRemote()
 	var event tentaclewire.SessionEvent
-	if err := json.Unmarshal(observation_call(t, session, "event"), &event); err != nil || event.Kind != "remote.revoked" {
+	if err := json.Unmarshal(observationCall(t, session, "event"), &event); err != nil || event.Kind != "remote.revoked" {
 		t.Fatal("expected old lease revocation", err)
 	}
 	list.Name = "Before consent"
@@ -361,20 +361,20 @@ func TestRemoteSpeechObservationQueuedAuthorityDoesNotFollowReconnect(t *testing
 	if _, err := session.AuthorizeRemoteWithApproval(approval, "controlled", []string{"output-observe"}); err != nil {
 		t.Fatal(err)
 	}
-	observation_call(t, session, "open")
+	observationCall(t, session, "open")
 	worker.Enqueue(speechRequest{Text: "new consent", origin: speechOriginLocal, Context: []atspi.Snapshot{}})
 	close(speaker.release)
-	if speech := observed_speech(t, session); speech.Kind != "speak" || speech.Parts[0].Text != "new consent" {
+	if speech := observedSpeech(t, session); speech.Kind != "speak" || speech.Parts[0].Text != "new consent" {
 		t.Fatal("queued output acquired replacement consent", speech)
 	}
 	worker.InterruptForUser()
-	if speech := observed_speech(t, session); speech.Kind != "cancel" {
+	if speech := observedSpeech(t, session); speech.Kind != "cancel" {
 		t.Fatal("unexpected output after replacement delivery", speech)
 	}
 }
 
 func TestRemoteSpeechObservationOverflowPreservesLocalSpeech(t *testing.T) {
-	worker, session, _, _ := observation_fixture(t)
+	worker, session, _, _ := observationFixture(t)
 	// Exceed the complete utterance's frame budget. Remote must retire without
 	// making local speech depend on a healthy child or exposing a prefix.
 	text := strings.Repeat("x", 768*tentaclewire.RemoteSpeechQueueSize+1)

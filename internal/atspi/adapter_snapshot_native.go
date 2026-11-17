@@ -67,7 +67,7 @@ func snapshotFromNativeWithOptions(source *C.AtspiAccessible, text, caretCharact
 	if text && snapshot.Role != "password text" {
 		switch snapshot.Role {
 		case "button", "push button", "check box", "radio button", "toggle button", "menu item", "check menu item", "radio menu item":
-			snapshot.Mnemonic = native_mnemonic(source)
+			snapshot.Mnemonic = nativeMnemonic(source)
 		}
 	}
 	if snapshot.TextCaretKnown {
@@ -79,11 +79,11 @@ func snapshotFromNativeWithOptions(source *C.AtspiAccessible, text, caretCharact
 			if caretCharacter && strings.ContainsRune(textContent, '\ufffc') && characterCount <= 0 {
 				characterCount = int(C.atspi_text_get_character_count(text, nil))
 			}
-			snapshot.TextAttributeRun = native_text_attribute_run(text, snapshot.BrailleCaret)
+			snapshot.TextAttributeRun = nativeTextAttributeRun(text, snapshot.BrailleCaret)
 			snapshot.Misspelled = TextAttributesMisspelled(snapshot.TextAttributeRun.Values)
 			if len(captureAttributes) != 0 && captureAttributes[0] {
 				start := snapshot.BrailleLineStart
-				snapshot.TextAttributeRuns = native_text_attribute_runs(text, start, start+len([]rune(snapshot.BrailleLine)), snapshot.TextAttributeRun)
+				snapshot.TextAttributeRuns = nativeTextAttributeRuns(text, start, start+len([]rune(snapshot.BrailleLine)), snapshot.TextAttributeRun)
 			}
 			if C.atspi_text_get_n_selections(text, nil) > 0 {
 				if selection := C.atspi_text_get_selection(text, 0, nil); selection != nil {

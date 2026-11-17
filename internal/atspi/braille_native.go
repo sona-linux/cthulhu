@@ -43,7 +43,7 @@ func (adapter *Adapter) routeNativeBraille(ctx context.Context, route BrailleRou
 		return err
 	}
 	if route.Position.Valid() {
-		return adapter.route_document_braille(ctx, route)
+		return adapter.routeDocumentBraille(ctx, route)
 	}
 	if !adapter.nativeFocusIs(route.Focus) {
 		return ErrStaleObject
@@ -76,7 +76,7 @@ func (adapter *Adapter) routeNativeBraille(ctx context.Context, route BrailleRou
 	return nil
 }
 
-func (adapter *Adapter) route_document_braille(ctx context.Context, route BrailleRoute) error {
+func (adapter *Adapter) routeDocumentBraille(ctx context.Context, route BrailleRoute) error {
 	adapter.treeMutex.Lock()
 	tree := adapter.documentTree
 	adapter.treeMutex.Unlock()

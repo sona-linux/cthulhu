@@ -16,7 +16,7 @@ import (
 
 // Exercise the actual owned-tree cursors and presentation producers rather
 // than attaching an allow flag to synthetic text.
-func review_observation_result(t *testing.T, kind, privacy string) review.Result {
+func reviewObservationResult(t *testing.T, kind, privacy string) review.Result {
 	t.Helper()
 	id := func(path string) atspi.ObjectID { return atspi.NewObjectID(":1.42", path) }
 	node := func(path, role, text string, x int32) atspi.TreeNode {
@@ -98,7 +98,7 @@ func review_observation_result(t *testing.T, kind, privacy string) review.Result
 	return result
 }
 
-func review_observation_request(t *testing.T, kind string, result review.Result) speechRequest {
+func reviewObservationRequest(t *testing.T, kind string, result review.Result) speechRequest {
 	t.Helper()
 	queue := &fakeSpeechQueue{requests: make(chan speechRequest, 1), spoken: make(chan string, 1)}
 	logger := slog.New(slog.DiscardHandler)
@@ -114,16 +114,16 @@ func TestRemoteReviewSourcePrivacy(t *testing.T) {
 	for _, kind := range []string{"object", "line"} {
 		for _, privacy := range []string{"ordinary", "password", "ancestor", "snapshot-ancestor", "unknown", "unknown-role", "invalid", "defunct", "unknown-ancestor", "unknown-snapshot-ancestor", "missing", "stale", "failure", "boundary"} {
 			t.Run(kind+"/"+privacy, func(t *testing.T) {
-				result := review_observation_result(t, kind, privacy)
+				result := reviewObservationResult(t, kind, privacy)
 				if privacy == "failure" {
 					result.Err = errors.New("private fixture failure")
 				} else if privacy == "boundary" {
 					result.Moved = false
 					result.FlatStep = 1
 				}
-				request := review_observation_request(t, kind, result)
-				if exportable_speech(request) != (privacy == "ordinary") {
-					t.Fatalf("privacy %s produced exportable=%v", privacy, exportable_speech(request))
+				request := reviewObservationRequest(t, kind, result)
+				if exportableSpeech(request) != (privacy == "ordinary") {
+					t.Fatalf("privacy %s produced exportable=%v", privacy, exportableSpeech(request))
 				}
 				if privacy != "failure" && privacy != "boundary" && privacy != "password" && !strings.Contains(request.Text, "Review colour.") {
 					t.Fatal("privacy classification changed local reading", request.Text)
@@ -135,22 +135,22 @@ func TestRemoteReviewSourcePrivacy(t *testing.T) {
 
 func TestRemoteFlatReviewChecksOnlySpokenZones(t *testing.T) {
 	for _, kind := range []string{"word", "character"} {
-		result := review_observation_result(t, kind, "snapshot-ancestor")
-		request := review_observation_request(t, kind, result)
-		if !exportable_speech(request) || len(result.FlatPosition.SourceContexts) != 1 {
+		result := reviewObservationResult(t, kind, "snapshot-ancestor")
+		request := reviewObservationRequest(t, kind, result)
+		if !exportableSpeech(request) || len(result.FlatPosition.SourceContexts) != 1 {
 			t.Fatal("private neighboring zone blocked ordinary word/character", kind)
 		}
 	}
 }
 
 func TestRemoteReviewResolvedOutput(t *testing.T) {
-	worker, session, _, _ := observation_fixture(t)
+	worker, session, _, _ := observationFixture(t)
 	worker.textTransform = func(text string) string { return strings.ReplaceAll(text, "colour", "color") }
 	for _, kind := range []string{"object", "line"} {
 		for _, style := range []review.FlatSpeech{review.FlatSpeak, review.FlatSpell, review.FlatPhonetic} {
-			result := review_observation_result(t, kind, "ordinary")
+			result := reviewObservationResult(t, kind, "ordinary")
 			result.FlatSpeech = style
-			request := review_observation_request(t, kind, result)
+			request := reviewObservationRequest(t, kind, result)
 			if err := worker.EnqueueAndWait(t.Context(), request); err != nil {
 				t.Fatal(err)
 			}
@@ -158,7 +158,7 @@ func TestRemoteReviewResolvedOutput(t *testing.T) {
 			// this includes pronunciation and repeated spelling characters.
 			for len(worker.speaker.(*observationSpeaker).spoken) > 0 {
 				want := <-worker.speaker.(*observationSpeaker).spoken
-				value := observed_speech(t, session)
+				value := observedSpeech(t, session)
 				characters := request.Character
 				if len([]rune(want)) != 1 {
 					characters = false // Expanded spaces/phonetic words use ordinary speech.
@@ -168,13 +168,13 @@ func TestRemoteReviewResolvedOutput(t *testing.T) {
 					t.Fatal("review export differed from resolved local output", value, want)
 				}
 			}
-			result = review_observation_result(t, kind, "snapshot-ancestor")
+			result = reviewObservationResult(t, kind, "snapshot-ancestor")
 			result.FlatSpeech = style
-			if err := worker.EnqueueAndWait(t.Context(), review_observation_request(t, kind, result)); err != nil {
+			if err := worker.EnqueueAndWait(t.Context(), reviewObservationRequest(t, kind, result)); err != nil {
 				t.Fatal(err)
 			}
 			worker.InterruptForUser()
-			if value := observed_speech(t, session); value.Kind != "cancel" {
+			if value := observedSpeech(t, session); value.Kind != "cancel" {
 				t.Fatal("private review reached the child", value)
 			}
 			if len(worker.speaker.(*observationSpeaker).spoken) == 0 {

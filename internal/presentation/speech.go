@@ -19,8 +19,8 @@ func SpeechWithOptions(parts []string, options Options) Speech {
 		}
 	}
 	parts = nonempty
-	result := Speech{Text: join_speech_parts(parts, options)}
-	if reading_options(options).EnablePauseBreaks {
+	result := Speech{Text: joinSpeechParts(parts, options)}
+	if readingOptions(options).EnablePauseBreaks {
 		result.Chunks = parts
 	}
 	return result

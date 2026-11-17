@@ -12,21 +12,21 @@ import (
 	"git.stormux.org/storm/cthulhu/internal/braille"
 )
 
-// shown_base_locked is the frame a flash, reader UI or message restores to:
+// shownBaseLocked is the frame a flash, reader UI or message restores to:
 // a peer's cells while they own the display, otherwise the application frame.
-func (worker *brailleWorker) shown_base_locked() braille.Frame {
+func (worker *brailleWorker) shownBaseLocked() braille.Frame {
 	if worker.remoteFrame != nil {
 		return *worker.remoteFrame
 	}
 	return worker.baseFrame
 }
 
-// export_locked offers an accepted application frame to a Remote exporter.
+// exportLocked offers an accepted application frame to a Remote exporter.
 // Only base frames reach it: reader UI, flashed messages and secure-input
 // frames are never exported. The callback must not block.
 // id is the displayed frame's ID, or 0 when the frame is stored but not
 // shown, so routing from the peer can only reach the frame it saw.
-func (worker *brailleWorker) export_locked(frame braille.Frame, id uint64) {
+func (worker *brailleWorker) exportLocked(frame braille.Frame, id uint64) {
 	if worker.remoteExport == nil || worker.secure || frame.Raw {
 		return
 	}
@@ -115,8 +115,8 @@ func (worker *brailleWorker) SetRemoteCells(cells []int, gesture func(string, in
 	}
 }
 
-// remote_gesture_locked reports a key pressed on a displayed peer frame.
-func (worker *brailleWorker) remote_gesture_locked(event braille.RoutingEvent) (func(string, int), string, int, bool) {
+// remoteGestureLocked reports a key pressed on a displayed peer frame.
+func (worker *brailleWorker) remoteGestureLocked(event braille.RoutingEvent) (func(string, int), string, int, bool) {
 	frame := worker.frame
 	if !frame.Raw || worker.remoteGesture == nil || frame.ID == 0 || event.ID != frame.ID {
 		return nil, "", 0, false

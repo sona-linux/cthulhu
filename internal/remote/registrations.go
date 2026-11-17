@@ -7,9 +7,9 @@ package remote
 
 import "github.com/godbus/dbus/v5/introspect"
 
-// service_bindings builds exports in their existing registration order. Start
+// serviceBindings builds exports in their existing registration order. Start
 // performs exports and rollback; Stop reverses this list before releasing names.
-func service_bindings(endpoint *endpoint, orca bool, handler Handler) []serviceBinding {
+func serviceBindings(endpoint *endpoint, orca bool, handler Handler) []serviceBinding {
 	path, iface := ObjectPath, InterfaceName
 	if orca {
 		path, iface = OrcaObjectPath, OrcaInterfaceName

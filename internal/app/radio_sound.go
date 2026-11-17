@@ -22,7 +22,7 @@ type pendingRadioSound struct {
 	inputSequence uint64
 }
 
-func (presenter *eventPresenter) coalesce_radio_sound(event atspi.Event, cues []sound.Cue) []sound.Cue {
+func (presenter *eventPresenter) coalesceRadioSound(event atspi.Event, cues []sound.Cue) []sound.Cue {
 	pending := &presenter.state.pending.radioSound
 	if isFocusGainEvent(event) && event.Source.ID() != pending.event.Source.ID() {
 		pending.clear()
@@ -53,7 +53,7 @@ func (presenter *eventPresenter) coalesce_radio_sound(event atspi.Event, cues []
 	return cues
 }
 
-func (presenter *eventPresenter) flush_radio_sound(gate *focusGate) {
+func (presenter *eventPresenter) flushRadioSound(gate *focusGate) {
 	pending := &presenter.state.pending.radioSound
 	sequence := pending.inputSequence
 	event, _ := pending.take()

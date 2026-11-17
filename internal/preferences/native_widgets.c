@@ -59,9 +59,9 @@ void prefs_hardware_device_set(const char *text) {
 const char *prefs_hardware_device_get(void) {
     return gtk_entry_get_text(GTK_ENTRY(prefs_widget("hardwareDeviceEntry")));
 }
-void prefs_hardware_sensitivity(int enabled) {
-    gtk_widget_set_sensitive(prefs_widget("hardwareDeviceEntry"), enabled);
-    gtk_widget_set_sensitive(prefs_widget("hardwareBaudCombo"), enabled);
+void prefs_hardware_sensitivity(int enabled, int serial) {
+    gtk_widget_set_sensitive(prefs_widget("hardwareDeviceEntry"), enabled && serial);
+    gtk_widget_set_sensitive(prefs_widget("hardwareBaudCombo"), enabled && serial);
     gtk_widget_set_sensitive(prefs_widget("speechLanguages"), !enabled);
     gtk_widget_set_sensitive(prefs_widget("speechFamilies"), !enabled);
 }

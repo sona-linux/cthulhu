@@ -25,7 +25,7 @@ func (worker *preferencesWorker) response(message string, accepted bool) prefere
 	if err == nil {
 		_, err = store.Load()
 	}
-	return preferences.Response{Values: preferences.FromSettings(settings), ExtensionPages: worker.extension_pages(), CanSave: err == nil,
+	return preferences.Response{Values: preferences.FromSettings(settings), ExtensionPages: worker.extensionPages(), CanSave: err == nil,
 		Message: message, Accepted: accepted}
 }
 
@@ -47,7 +47,7 @@ func (worker *preferencesWorker) apply(ctx context.Context, request preferences.
 	if err != nil {
 		return worker.response("Settings were not applied: "+err.Error(), false)
 	}
-	transaction, err := worker.prepare_extension_pages(ctx, request.ExtensionPages)
+	transaction, err := worker.prepareExtensionPages(ctx, request.ExtensionPages)
 	if err != nil {
 		return worker.response("Tentacle settings were not applied: "+err.Error(), false)
 	}
@@ -55,7 +55,7 @@ func (worker *preferencesWorker) apply(ctx context.Context, request preferences.
 	defer func() { worker.stagedReader = nil }()
 	response := worker.applyNext(ctx, next, request.Save, request.Close)
 	if response.Accepted && request.Save && len(request.ExtensionPages) > 0 {
-		if err := worker.save_extension_pages(); err != nil {
+		if err := worker.saveExtensionPages(); err != nil {
 			response.Message = "Applied for this session, but tentacle preferences could not be saved: " + err.Error()
 			response.Close = false
 		}
@@ -84,7 +84,7 @@ func (worker *preferencesWorker) applyNext(ctx context.Context, next config.Sett
 	// An explicit preferences Apply replaces the session's quick speech choices.
 	if worker.editingActive {
 		worker.quickSpeech = quickSpeechSettings{}
-		worker.remember_saved_voice(next, scopeApp)
+		worker.rememberSavedVoice(next, scopeApp)
 	}
 	if worker.editingActive {
 		worker.editing = next
@@ -134,24 +134,24 @@ func (worker *preferencesWorker) applyRuntime(ctx context.Context, next config.S
 		if worker.bindings == nil {
 			return errors.New("Key bindings cannot be changed by this input backend.")
 		}
-		if err := worker.apply_keyboard(ctx, next, keyboardChanged); err != nil {
+		if err := worker.applyKeyboard(ctx, next, keyboardChanged); err != nil {
 			return errors.New("Key bindings were not applied: " + err.Error())
 		}
 		defer func() {
 			if !bindingsCommitted {
 				rollbackCtx, cancel := context.WithTimeout(context.Background(), time.Second)
 				defer cancel()
-				if err := worker.apply_keyboard(rollbackCtx, worker.settings, keyboardChanged); err != nil {
+				if err := worker.applyKeyboard(rollbackCtx, worker.settings, keyboardChanged); err != nil {
 					worker.logger.Error("restore key bindings after failed preferences apply", "error", err)
 				}
 			}
 		}()
 	}
-	effectiveNext := worker.effective_settings(next)
-	effectiveCurrent := worker.effective_settings(worker.settings)
+	effectiveNext := worker.effectiveSettings(next)
+	effectiveCurrent := worker.effectiveSettings(worker.settings)
 	if worker.stagedReader != nil {
 		for _, extension := range worker.stagedReader.extensions {
-			if err := worker.reader_allowed(ctx, extension.session); err != nil {
+			if err := worker.readerAllowed(ctx, extension.session); err != nil {
 				return err
 			}
 		}
@@ -172,7 +172,7 @@ func (worker *preferencesWorker) applyRuntime(ctx context.Context, next config.S
 		}
 	}()
 	if next.EnableSpeech && (speechChanged || !worker.settings.EnableSpeech) {
-		if message := worker.apply_speech_settings(ctx, effectiveNext); message != "" {
+		if message := worker.applySpeechSettings(ctx, effectiveNext); message != "" {
 			return errors.New(message)
 		}
 		speechApplied = true
@@ -193,7 +193,7 @@ func (worker *preferencesWorker) applyRuntime(ctx context.Context, next config.S
 	}
 	if worker.stagedReader != nil {
 		for _, extension := range worker.stagedReader.extensions {
-			if err := worker.reader_allowed(ctx, extension.session); err != nil {
+			if err := worker.readerAllowed(ctx, extension.session); err != nil {
 				return err
 			}
 		}
@@ -201,11 +201,11 @@ func (worker *preferencesWorker) applyRuntime(ctx context.Context, next config.S
 		worker.speechOverride, worker.speechOverrideOwner = worker.stagedReader.override, worker.stagedReader.owner
 	}
 	bindingsCommitted = true
-	worker.commit_settings(next)
+	worker.commitSettings(next)
 	return nil
 }
 
-func (worker *preferencesWorker) apply_keyboard(ctx context.Context, settings config.Settings, keyboardChanged bool) error {
+func (worker *preferencesWorker) applyKeyboard(ctx context.Context, settings config.Settings, keyboardChanged bool) error {
 	if updater, ok := worker.bindings.(interface {
 		SetKeyboardConfiguration(context.Context, input.KeyboardLayout, []string, []input.BindingOverride) error
 	}); ok {
@@ -217,7 +217,7 @@ func (worker *preferencesWorker) apply_keyboard(ctx context.Context, settings co
 	return worker.bindings.SetKeyBindings(ctx, settings.KeyBindings)
 }
 
-func (worker *preferencesWorker) apply_speech_settings(ctx context.Context, next config.Settings) string {
+func (worker *preferencesWorker) applySpeechSettings(ctx context.Context, next config.Settings) string {
 	var err error
 
 	if worker.updater == nil {
@@ -243,7 +243,7 @@ func (worker *preferencesWorker) apply_speech_settings(ctx context.Context, next
 
 // Commit follows the existing backend updates and keyboard rollback boundary.
 // It publishes settings to runtime consumers without changing their ownership.
-func (worker *preferencesWorker) commit_settings(next config.Settings) {
+func (worker *preferencesWorker) commitSettings(next config.Settings) {
 	soundChanged := soundConfiguration(next) != soundConfiguration(worker.settings)
 	worker.settings = next
 	if updater, ok := worker.braille.(interface{ SetWordWrap(bool) }); ok {
@@ -273,7 +273,7 @@ func (worker *preferencesWorker) commit_settings(next config.Settings) {
 		worker.textAttributes.SetCaptureTextAttributes(captureTextAttributes(next))
 	}
 	if worker.live != nil {
-		worker.live.Store(worker.effective_settings(next))
+		worker.live.Store(worker.effectiveSettings(next))
 	}
 	if worker.speechWorker != nil && next.EnableSpeech {
 		worker.speechWorker.SetEnabled(true)

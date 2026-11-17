@@ -20,8 +20,8 @@ package config
 import (
 	"reflect"
 
-	"git.stormux.org/storm/cthulhu/internal/datetime"
 	"git.stormux.org/storm/cthulhu/internal/input"
+	"git.stormux.org/storm/screenreader-common/datetime"
 )
 
 // Application profiles store only values that differ from the global profile.
@@ -117,7 +117,7 @@ func profileFromSettings(settings Settings) writableProfile {
 			},
 		},
 		Speech: writableSpeech{
-			Interruption:     interruption_pointer(settings.SpeechInterruption),
+			Interruption:     interruptionPointer(settings.SpeechInterruption),
 			HardwareDevice:   stringPointer(settings.HardwareSpeechDevice),
 			HardwareBaudRate: intPointer(settings.HardwareSpeechBaudRate),
 			Enabled:          boolPointer(settings.EnableSpeech), ServerFactory: stringPointer(settings.SpeechServerFactory),
@@ -182,14 +182,14 @@ func applyProfile(settings *Settings, profile writableProfile) {
 	if profile.Wine.ExcludedPrograms != nil {
 		settings.Wine.ExcludedPrograms = append([]string(nil), (*profile.Wine.ExcludedPrograms)...)
 	}
-	apply_profile_ocr(&settings.OCR, profile.OCR)
+	applyProfileOcr(&settings.OCR, profile.OCR)
 	// Keep the established patch order; absent fields leave prior values intact.
-	apply_profile_formats(settings, profile)
-	apply_profile_echo_voice(settings, profile)
-	apply_profile_reading(settings, profile)
-	apply_profile_output(settings, profile)
-	apply_profile_speech(settings, profile)
-	apply_profile_sound(settings, profile)
+	applyProfileFormats(settings, profile)
+	applyProfileEchoVoice(settings, profile)
+	applyProfileReading(settings, profile)
+	applyProfileOutput(settings, profile)
+	applyProfileSpeech(settings, profile)
+	applyProfileSound(settings, profile)
 	if value := profile.ProgressBar.OutputMode; value != nil {
 		settings.ProgressBar.OutputMode = *value
 	}
@@ -202,11 +202,11 @@ func applyProfile(settings *Settings, profile writableProfile) {
 	if value := profile.ProgressBar.SpeechPercentageInterval; value != nil {
 		settings.ProgressBar.SpeechPercentageInterval = *value
 	}
-	apply_profile_keyboard(settings, profile)
-	apply_profile_echo_keys(settings, profile)
+	applyProfileKeyboard(settings, profile)
+	applyProfileEchoKeys(settings, profile)
 }
 
-func apply_profile_ocr(settings *OCRSettings, patch writableOCR) {
+func applyProfileOcr(settings *OCRSettings, patch writableOCR) {
 	if patch.Language != nil {
 		settings.Language = *patch.Language
 	}
@@ -245,7 +245,7 @@ func apply_profile_ocr(settings *OCRSettings, patch writableOCR) {
 	}
 }
 
-func apply_profile_formats(settings *Settings, profile writableProfile) {
+func applyProfileFormats(settings *Settings, profile writableProfile) {
 	if v := profile.Presentation.TimeFormat; v != nil {
 		settings.TimeFormat = *v
 	}
@@ -254,7 +254,7 @@ func apply_profile_formats(settings *Settings, profile writableProfile) {
 	}
 }
 
-func apply_profile_echo_voice(settings *Settings, profile writableProfile) {
+func applyProfileEchoVoice(settings *Settings, profile writableProfile) {
 	if v := profile.KeyEcho.UseCustomEchoVoice; v != nil {
 		settings.UseCustomEchoVoice = *v
 	}
@@ -281,7 +281,7 @@ func apply_profile_echo_voice(settings *Settings, profile writableProfile) {
 	}
 }
 
-func apply_profile_reading(settings *Settings, profile writableProfile) {
+func applyProfileReading(settings *Settings, profile writableProfile) {
 	if value := profile.Presentation.Pronunciations; value != nil {
 		settings.Pronunciations = append([]PronunciationEntry(nil), (*value)...)
 	}
@@ -422,9 +422,9 @@ func apply_profile_reading(settings *Settings, profile writableProfile) {
 	}
 }
 
-func apply_profile_output(settings *Settings, profile writableProfile) {
+func applyProfileOutput(settings *Settings, profile writableProfile) {
 	if value := profile.Speech.Interruption; value != nil {
-		settings.SpeechInterruption = *interruption_pointer(*value)
+		settings.SpeechInterruption = *interruptionPointer(*value)
 	}
 	if value := profile.Speech.Enabled; value != nil {
 		settings.EnableSpeech = *value
@@ -473,12 +473,12 @@ func apply_profile_output(settings *Settings, profile writableProfile) {
 	}
 }
 
-func interruption_pointer(settings input.InterruptionSettings) *input.InterruptionSettings {
+func interruptionPointer(settings input.InterruptionSettings) *input.InterruptionSettings {
 	settings.Keys = append([]string(nil), settings.Keys...)
 	return &settings
 }
 
-func apply_profile_speech(settings *Settings, profile writableProfile) {
+func applyProfileSpeech(settings *Settings, profile writableProfile) {
 	if value := profile.Speech.HardwareDevice; value != nil {
 		settings.HardwareSpeechDevice = *value
 	}
@@ -520,7 +520,7 @@ func apply_profile_speech(settings *Settings, profile writableProfile) {
 	}
 }
 
-func apply_profile_sound(settings *Settings, profile writableProfile) {
+func applyProfileSound(settings *Settings, profile writableProfile) {
 	if value := profile.Sound.Enabled; value != nil {
 		settings.EnableSound = *value
 	}
@@ -550,7 +550,7 @@ func apply_profile_sound(settings *Settings, profile writableProfile) {
 	}
 }
 
-func apply_profile_keyboard(settings *Settings, profile writableProfile) {
+func applyProfileKeyboard(settings *Settings, profile writableProfile) {
 	if value := profile.Keyboard.Bindings; value != nil {
 		settings.KeyBindings = input.CloneBindingOverrides(*value)
 	}
@@ -562,7 +562,7 @@ func apply_profile_keyboard(settings *Settings, profile writableProfile) {
 	}
 }
 
-func apply_profile_echo_keys(settings *Settings, profile writableProfile) {
+func applyProfileEchoKeys(settings *Settings, profile writableProfile) {
 	if value := profile.KeyEcho.Enabled; value != nil {
 		settings.EnableKeyEcho = *value
 	}

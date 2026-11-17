@@ -29,7 +29,7 @@ func (adapter *Adapter) TypeText(ctx context.Context, text string) error {
 	_, err := adapter.documentOperation(ctx, treeCaptureRequest{typeText: true, insertionText: text})
 	return err
 }
-func (adapter *Adapter) native_type_text(ctx context.Context, text string) error {
+func (adapter *Adapter) nativeTypeText(ctx context.Context, text string) error {
 	if ctx.Err() != nil {
 		return ctx.Err()
 	}

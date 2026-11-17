@@ -8,18 +8,25 @@ import (
 	"slices"
 	"time"
 
-	"git.stormux.org/storm/cthulhu/internal/interaction"
 	"git.stormux.org/storm/cthulhu/internal/tentacle"
 	"git.stormux.org/storm/cthulhu/internal/tentaclewire"
+	commonui "git.stormux.org/storm/screenreader-common/internalui"
 )
 
 type localTentacleForms interface {
-	OpenLocal(context.Context, interaction.Form) (<-chan internalUIResult, error)
+	OpenLocal(context.Context, tentaclewire.Form) (<-chan internalUIResult, error)
 }
 
-// authorize_remote reserves a standalone core dialog. Interactive commands use
-// authorize_remote_session with their already-reserved slot and exact session.
-func (runtime *tentacleRuntime) authorize_remote(ctx context.Context, id, role string, grants []string) (tentaclewire.SessionEvent, error) {
+// coreForms opens reader-owned forms; consent passes localOnly.
+type coreForms interface {
+	OpenUI(context.Context, commonui.Form, bool) (<-chan internalUIResult, error)
+}
+
+const consentTab = "consent"
+
+// authorizeRemote reserves a standalone core dialog. Interactive commands use
+// authorizeRemoteSession with their already-reserved slot and exact session.
+func (runtime *tentacleRuntime) authorizeRemote(ctx context.Context, id, role string, grants []string) (tentaclewire.SessionEvent, error) {
 	if runtime == nil || runtime.remotePolicy == nil || !tentaclewire.ValidRoleGrants(role, grants) {
 		return tentaclewire.SessionEvent{}, tentacle.ErrPermission
 	}
@@ -45,16 +52,16 @@ func (runtime *tentacleRuntime) authorize_remote(ctx context.Context, id, role s
 		return tentaclewire.SessionEvent{}, tentacle.ErrBusy
 	}
 	defer func() { <-runtime.interactionSlots }()
-	return runtime.authorize_remote_session(ctx, target, role, grants)
+	return runtime.authorizeRemoteSession(ctx, target, role, grants)
 }
 
 // Caller owns interactionSlots. A child request may open a dialog, but only
 // local capture and the core-issued ticket can authorize the requesting session.
-func (runtime *tentacleRuntime) authorize_remote_session(ctx context.Context, target *tentacle.Session, role string, grants []string) (tentaclewire.SessionEvent, error) {
+func (runtime *tentacleRuntime) authorizeRemoteSession(ctx context.Context, target *tentacle.Session, role string, grants []string) (tentaclewire.SessionEvent, error) {
 	if runtime == nil || runtime.remotePolicy == nil || target == nil || !tentaclewire.ValidRoleGrants(role, grants) {
 		return tentaclewire.SessionEvent{}, tentacle.ErrPermission
 	}
-	forms, ok := runtime.forms.(localTentacleForms)
+	forms, ok := runtime.forms.(coreForms)
 	if !ok {
 		return tentaclewire.SessionEvent{}, tentacle.ErrUnavailable
 	}
@@ -82,8 +89,8 @@ func (runtime *tentacleRuntime) authorize_remote_session(ctx context.Context, ta
 	defer stopPolicy()
 	stopSession := context.AfterFunc(target.OutputContext(), cancel)
 	defer stopSession()
-	form := remote_consent_form(target.TentacleID(), role, grants)
-	replies, err := forms.OpenLocal(ctx, form)
+	form := remoteConsentForm(target.TentacleID(), role, grants)
+	replies, err := forms.OpenUI(ctx, form, true)
 	if err != nil {
 		return tentaclewire.SessionEvent{}, err
 	}
@@ -94,7 +101,7 @@ func (runtime *tentacleRuntime) authorize_remote_session(ctx context.Context, ta
 		}
 		var selected []string
 		for _, grant := range grants {
-			if reply.Values[grant].Checked {
+			if reply.Controls[consentTab+"."+grant].Checked {
 				selected = append(selected, grant)
 			}
 		}
@@ -107,13 +114,13 @@ func (runtime *tentacleRuntime) authorize_remote_session(ctx context.Context, ta
 	}
 }
 
-func remote_consent_form(id, role string, grants []string) interaction.Form {
+func remoteConsentForm(id, role string, grants []string) commonui.Form {
 	roleText := "control another computer"
 	if role == "controlled" {
 		roleText = "allow a helper to access this computer"
 	}
-	form := interaction.Form{Title: "Remote access for " + id + ": " + roleText + ". The relay can read session contents. Select access for this session.",
-		Elements: []interaction.Element{{ID: "cancel", Label: "Cancel", Kind: interaction.Button}}}
+	title := "Remote access for " + id + ": " + roleText + ". The relay can read session contents. Select access for this session."
+	controls := []commonui.Control{{ID: "cancel", Label: "Cancel", Kind: commonui.Button, Action: "cancel", SkipValidation: true}}
 	labels := map[string]string{
 		"output-observe":     "Share speech with the helper",
 		"remote-present":     "Hear the other computer",
@@ -123,13 +130,13 @@ func remote_consent_form(id, role string, grants []string) interaction.Form {
 		"braille-stream":     "Braille display and routing",
 	}
 	for _, grant := range grants {
-		form.Elements = append(form.Elements, interaction.Element{ID: grant, Label: labels[grant], Kind: interaction.CheckBox})
+		controls = append(controls, commonui.Control{ID: grant, Label: labels[grant], Kind: commonui.CheckBox})
 	}
-	form.Elements = append(form.Elements, interaction.Element{ID: "approve", Label: "Allow selected access and connect", Kind: interaction.Button})
-	return form
+	controls = append(controls, commonui.Control{ID: "approve", Label: "Allow selected access and connect", Kind: commonui.Button, Action: "approve"})
+	return commonui.Form{Type: commonui.FlatForm, Title: title, Detailed: true, Tabs: []commonui.Tab{{ID: consentTab, Label: "Remote access", Controls: controls}}}
 }
 
-func (runtime *tentacleRuntime) authorize_remote_request(ctx context.Context, target *tentacle.Session, request tentaclewire.RemoteRequest) (tentaclewire.SessionEvent, error) {
+func (runtime *tentacleRuntime) authorizeRemoteRequest(ctx context.Context, target *tentacle.Session, request tentaclewire.RemoteRequest) (tentaclewire.SessionEvent, error) {
 	if target == nil || !tentaclewire.ValidRemoteRequest(request) {
 		return tentaclewire.SessionEvent{}, tentacle.ErrPermission
 	}
@@ -140,5 +147,5 @@ func (runtime *tentacleRuntime) authorize_remote_request(ctx context.Context, ta
 			grants = append(grants, grant)
 		}
 	}
-	return runtime.authorize_remote_session(ctx, target, request.Role, grants)
+	return runtime.authorizeRemoteSession(ctx, target, request.Role, grants)
 }

@@ -12,7 +12,7 @@ import (
 
 	"git.stormux.org/storm/cthulhu/internal/braille"
 	"git.stormux.org/storm/cthulhu/internal/input"
-	"git.stormux.org/storm/cthulhu/internal/interaction"
+	"git.stormux.org/storm/cthulhu/internal/tentaclewire"
 )
 
 type secretTestKeys struct {
@@ -42,8 +42,8 @@ func TestInternalUISecretOutputAndLifetime(t *testing.T) {
 			defer func() { cancel(); <-ui.done }()
 			formCtx, closeForm := context.WithCancel(ctx)
 			defer closeForm()
-			result, err := ui.Open(formCtx, interaction.Form{Title: "Connection", Elements: []interaction.Element{
-				{ID: "key", Label: "Channel key", Kind: interaction.Entry, Secret: true},
+			result, err := ui.Open(formCtx, tentaclewire.Form{Title: "Connection", Elements: []tentaclewire.Element{
+				{ID: "key", Label: "Channel key", Kind: tentaclewire.Entry, Secret: true},
 			}})
 			if err != nil {
 				t.Fatal(err)
@@ -76,10 +76,10 @@ func TestInternalUISecretOutputAndLifetime(t *testing.T) {
 			select {
 			case got := <-result:
 				if ending == "submit" {
-					if got.Err != nil || got.Cancelled || got.Activated != "key" || got.Values["key"].Text != "fixture猫" {
+					if got.Err != nil || got.Cancelled || got.Activated != "key" || tentaclewire.SubmissionValues(got.Controls)["key"].Text != "fixture猫" {
 						t.Fatal("secret not delivered on successful submission")
 					}
-				} else if got.Values != nil || got.Controls != nil || got.Activated != "" || !got.Cancelled && got.Err == nil {
+				} else if got.Controls != nil || got.Activated != "" || !got.Cancelled && got.Err == nil {
 					t.Fatal("failed or cancelled form delivered secret values")
 				}
 			case <-ctx.Done():

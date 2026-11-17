@@ -25,7 +25,7 @@ saturation and revocation.
 
 ## Reader owners
 
-`start_remote_braille` attaches an owner for sessions installed with
+`startRemoteBraille` attaches an owner for sessions installed with
 `braille-stream`, from local launch and managed startup.
 
 **Controlled computer.** A `size` request starts `cthulhu-braille --virtual`,

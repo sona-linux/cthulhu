@@ -23,11 +23,11 @@ func TestNativeEmbeddedPanelApplet(t *testing.T) {
 	// Embedding belongs to the window ancestry contract, not a process-name
 	// exception. Both MATE and an ordinary GTK host must retain ownership.
 	for _, hostName := range []string{"panel", "other-host"} {
-		t.Run(hostName, func(t *testing.T) { check_native_embedded_applet(t, hostName) })
+		t.Run(hostName, func(t *testing.T) { checkNativeEmbeddedApplet(t, hostName) })
 	}
 }
 
-func check_native_embedded_applet(t *testing.T, hostName string) {
+func checkNativeEmbeddedApplet(t *testing.T, hostName string) {
 	t.Helper()
 	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
 	defer cancel()

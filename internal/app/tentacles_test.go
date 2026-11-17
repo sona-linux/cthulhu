@@ -20,7 +20,7 @@ import (
 )
 
 // Publish complete fixture data before readers can observe the marker.
-func write_tentacle_fixture_marker(markerPath string, data []byte) error {
+func writeTentacleFixtureMarker(markerPath string, data []byte) error {
 	if err := os.WriteFile(markerPath+".tmp", data, 0600); err != nil {
 		return err
 	}
@@ -49,7 +49,7 @@ func TestTentacleReaderPeer(t *testing.T) {
 				os.Exit(3)
 			}
 			group, _ := os.ReadFile("/proc/self/cgroup")
-			if err := write_tentacle_fixture_marker(marker, group); err != nil {
+			if err := writeTentacleFixtureMarker(marker, group); err != nil {
 				return nil, err
 			}
 			if filepath.Base(marker) == "present-delay" {

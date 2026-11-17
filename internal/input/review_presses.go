@@ -9,7 +9,7 @@ import "time"
 // The router owns this sequence across fully released chords and browse grab
 // updates. Another key/chord, timeout, or the final press retires it. Held-key
 // repeats never reach this helper. Reset only clears held keys, as for time/date.
-func (router *CommandRouter) review_press(command Command, chord CommandChord) Command {
+func (router *CommandRouter) reviewPress(command Command, chord CommandChord) Command {
 	if command != ReviewCurrentCharacter && command != ReviewCurrentWord && command != ReviewCurrentLine && command != PresentCurrentLine {
 		router.lastReviewPress = time.Time{}
 		return command

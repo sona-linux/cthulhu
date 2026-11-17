@@ -12,7 +12,7 @@ import (
 // A submission can clear an entry before its message appears in a transcript.
 // Do not mistake that clear for an editing command. Unknown input/caret data,
 // other controls and selected-text replacement keep their existing feedback.
-func (state *eventLoopState) submitted_text_clear(event atspi.Event, activity input.Activity) bool {
+func (state *eventLoopState) submittedTextClear(event atspi.Event, activity input.Activity) bool {
 	source := event.Source
 	if event.Type != atspi.TextDeletedEvent || event.Payload == "" || event.Detail1 != 0 ||
 		!activity.PlainEnter || activity.Sequence == 0 || !atspi.IsEchoEditField(source) ||

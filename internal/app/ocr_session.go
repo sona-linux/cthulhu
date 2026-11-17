@@ -114,7 +114,7 @@ type ocrSession struct {
 	activationInterrupted bool
 }
 
-func new_ocr_session(logger *slog.Logger, commands commandListener, adapter Adapter, interest *review.Worker, speech speechEnqueuer, readAll ocrReadAllStarter, display brailleFrameEnqueuer, gate *focusGate, live *liveSettings) *ocrSession {
+func newOcrSession(logger *slog.Logger, commands commandListener, adapter Adapter, interest *review.Worker, speech speechEnqueuer, readAll ocrReadAllStarter, display brailleFrameEnqueuer, gate *focusGate, live *liveSettings) *ocrSession {
 	executable, _ := os.Executable()
 	session := &ocrSession{logger: logger, interest: interest, speech: gatedSpeech{speech: speech, gate: gate}, readAll: readAll, display: display, gate: gate, live: live,
 		capture: ocr.NewCapturer(executable), engine: ocr.NewEngine(), copier: xclipOCRCopier{}, copyRequests: make(chan ocrCopyRequest, 1),
@@ -160,7 +160,7 @@ func (session *ocrSession) signal() {
 	}
 }
 
-func (session *ocrSession) retire_locked() {
+func (session *ocrSession) retireLocked() {
 	if session.autoTimer != nil {
 		session.autoTimer.Stop()
 		session.autoTimer = nil
@@ -193,7 +193,7 @@ func (session *ocrSession) Retire() {
 	}
 	session.mu.Lock()
 	defer session.mu.Unlock()
-	session.retire_locked()
+	session.retireLocked()
 }
 
 func (session *ocrSession) Secure() {
@@ -202,13 +202,13 @@ func (session *ocrSession) Secure() {
 	}
 	session.mu.Lock()
 	defer session.mu.Unlock()
-	session.retire_locked()
+	session.retireLocked()
 	session.focus, session.window = atspi.ObjectID{}, atspi.ObjectID{}
 	session.focusForeground = 0
 	clear(session.held)
 }
 
-func ocr_source_command(command input.Command) (ocr.SourceKind, bool) {
+func ocrSourceCommand(command input.Command) (ocr.SourceKind, bool) {
 	switch command {
 	case input.OCRObject:
 		return ocr.ObjectSource, true
@@ -222,8 +222,8 @@ func ocr_source_command(command input.Command) (ocr.SourceKind, bool) {
 	return "", false
 }
 
-func (session *ocrSession) request_locked(kind ocr.SourceKind, timestamp uint32) {
-	session.retire_locked()
+func (session *ocrSession) requestLocked(kind ocr.SourceKind, timestamp uint32) {
+	session.retireLocked()
 	session.cutoff = timestamp
 	if session.ctx == nil || session.ctx.Err() != nil {
 		return
@@ -232,12 +232,12 @@ func (session *ocrSession) request_locked(kind ocr.SourceKind, timestamp uint32)
 		return
 	}
 	if session.keys == nil || session.foreground == nil {
-		session.status_locked("OCR source unavailable")
+		session.statusLocked("OCR source unavailable")
 		return
 	}
 	foreground := session.foreground.Foreground()
 	if !foreground.Client.Known || foreground.Client.Window == 0 {
-		session.status_locked("OCR source unavailable")
+		session.statusLocked("OCR source unavailable")
 		return
 	}
 	// An inaccessible client may leave the previous application's AT-SPI focus
@@ -246,7 +246,7 @@ func (session *ocrSession) request_locked(kind ocr.SourceKind, timestamp uint32)
 		session.focus, session.window = atspi.ObjectID{}, atspi.ObjectID{}
 	}
 	if kind == ocr.ObjectSource && (session.geometry == nil || session.interest == nil || !session.focus.Valid()) {
-		session.status_locked("OCR source unavailable")
+		session.statusLocked("OCR source unavailable")
 		return
 	}
 	session.generation++
@@ -259,8 +259,8 @@ func (session *ocrSession) request_locked(kind ocr.SourceKind, timestamp uint32)
 	session.signal()
 }
 
-func (session *ocrSession) refresh_locked(automatic bool) {
-	if session.cancel == nil || session.cursor == nil || session.refreshing || !session.current_locked(session.job) {
+func (session *ocrSession) refreshLocked(automatic bool) {
+	if session.cancel == nil || session.cursor == nil || session.refreshing || !session.currentLocked(session.job) {
 		return
 	}
 	if automatic && (session.job.kind == ocr.ClipboardSource || !session.settings().OCR.AutoRefresh) {
@@ -272,7 +272,7 @@ func (session *ocrSession) refresh_locked(automatic bool) {
 		select {
 		case _ = <-session.readAllDone:
 		default:
-			session.schedule_refresh_locked()
+			session.scheduleRefreshLocked()
 			return
 		}
 	}
@@ -296,7 +296,7 @@ func (session *ocrSession) refresh_locked(automatic bool) {
 	session.signal()
 }
 
-func (session *ocrSession) schedule_refresh_locked() {
+func (session *ocrSession) scheduleRefreshLocked() {
 	if session.autoTimer != nil {
 		session.autoTimer.Stop()
 		session.autoTimer = nil
@@ -307,7 +307,7 @@ func (session *ocrSession) schedule_refresh_locked() {
 	}
 }
 
-func (session *ocrSession) timer_channel() <-chan time.Time {
+func (session *ocrSession) timerChannel() <-chan time.Time {
 	session.mu.Lock()
 	defer session.mu.Unlock()
 	if session.autoTimer != nil {
@@ -322,14 +322,14 @@ func (session *ocrSession) run() {
 		select {
 		case <-session.ctx.Done():
 			session.Retire()
-			session.release_input()
+			session.releaseInput()
 			return
 		case <-session.wake:
 			session.mu.Lock()
 			job, active, ready := session.job, session.cancel != nil, session.cursor != nil && !session.refreshing
 			session.mu.Unlock()
 			if !active {
-				session.release_input()
+				session.releaseInput()
 				continue
 			}
 			if !ready {
@@ -339,16 +339,16 @@ func (session *ocrSession) run() {
 			session.copy(request)
 		case request := <-session.activateRequests:
 			session.activate(request)
-		case <-session.timer_channel():
+		case <-session.timerChannel():
 			session.mu.Lock()
 			session.autoTimer = nil
-			session.refresh_locked(true)
+			session.refreshLocked(true)
 			session.mu.Unlock()
 		}
 	}
 }
 
-func (session *ocrSession) release_input() {
+func (session *ocrSession) releaseInput() {
 	if session.keys == nil {
 		return
 	}
@@ -369,7 +369,7 @@ func (session *ocrSession) release_input() {
 	}
 }
 
-func (session *ocrSession) current_locked(job ocrJob) bool {
+func (session *ocrSession) currentLocked(job ocrJob) bool {
 	return session.cancel != nil && session.generation == job.generation && job.ctx.Err() == nil &&
 		!session.gate.Locked() && !session.gate.Suspended() && session.focus == job.focus &&
 		session.foreground.Foreground() == job.foreground
@@ -403,7 +403,7 @@ func (session *ocrSession) recognize(job ocrJob) {
 			request.Bounds = geometry.ScreenBounds
 			if err == nil {
 				session.mu.Lock()
-				if session.current_locked(job) {
+				if session.currentLocked(job) {
 					session.source = interest
 				} else {
 					err = context.Canceled
@@ -442,12 +442,12 @@ func (session *ocrSession) recognize(job ocrJob) {
 		}
 	}
 	session.mu.Lock()
-	current := session.current_locked(job)
+	current := session.currentLocked(job)
 	if current {
 		if job.refresh {
-			session.finish_refresh_locked(job, interest, capture, result, err)
+			session.finishRefreshLocked(job, interest, capture, result, err)
 		} else if err != nil || result.Text == "" {
-			session.retire_locked()
+			session.retireLocked()
 			message := "OCR recognition failed"
 			switch {
 			case errors.Is(err, ocr.ErrUnavailable):
@@ -459,20 +459,20 @@ func (session *ocrSession) recognize(job ocrJob) {
 			case errors.Is(err, atspi.ErrOCRGeometry), errors.Is(err, atspi.ErrObjectNotFound), errors.Is(err, review.ErrNoCurrent), errors.Is(err, ocr.ErrSource), errors.Is(err, ocr.ErrCapture):
 				message = "OCR source unavailable"
 			}
-			session.status_locked(message)
+			session.statusLocked(message)
 		} else {
 			session.source, session.pixels = interest, capture
 			session.cursor = ocr.NewCursor(result)
 			session.selectionAnchor = -1
 			if job.autoReadAll && session.readAll != nil {
 				if session.display != nil {
-					session.display.EnqueueFrame(session.frame_locked(session.cursor.Current(ocr.LineUnit)))
+					session.display.EnqueueFrame(session.frameLocked(session.cursor.Current(ocr.LineUnit)))
 				}
-				session.read_all_locked(job.timestamp)
+				session.readAllLocked(job.timestamp)
 			} else {
-				session.present_locked(session.cursor.Current(ocr.LineUnit), ocr.LineUnit)
+				session.presentLocked(session.cursor.Current(ocr.LineUnit), ocr.LineUnit)
 			}
-			session.schedule_refresh_locked()
+			session.scheduleRefreshLocked()
 			if job.copyFirstResult && session.copier != nil && session.copyRequests != nil {
 				select {
 				case session.copyRequests <- ocrCopyRequest{ctx: job.ctx, generation: job.generation, text: result.Text, automatic: true}:
@@ -481,15 +481,15 @@ func (session *ocrSession) recognize(job ocrJob) {
 			}
 		}
 	} else if session.generation == job.generation {
-		session.retire_locked()
+		session.retireLocked()
 	}
 	session.mu.Unlock()
 	if !job.refresh && (!current || err != nil || result.Text == "") {
-		session.release_input()
+		session.releaseInput()
 	}
 }
 
-func (session *ocrSession) status_locked(message string) {
+func (session *ocrSession) statusLocked(message string) {
 	if session.gate.Locked() || session.gate.Suspended() {
 		return
 	}
@@ -500,43 +500,43 @@ func (session *ocrSession) status_locked(message string) {
 	session.logger.Debug("OCR status", "text", message)
 }
 
-func (session *ocrSession) present_locked(position ocr.Position, unit ocr.Unit) {
-	session.present_spelling_locked(position, unit, review.FlatSpeak)
+func (session *ocrSession) presentLocked(position ocr.Position, unit ocr.Unit) {
+	session.presentSpellingLocked(position, unit, review.FlatSpeak)
 }
 
-func (session *ocrSession) present_spelling_locked(position ocr.Position, unit ocr.Unit, style review.FlatSpeech) {
+func (session *ocrSession) presentSpellingLocked(position ocr.Position, unit ocr.Unit, style review.FlatSpeech) {
 	text := presentationOCRText(position.Text, unit)
 	request := speechRequest{Text: text, Role: "text", Cause: "ocr-cursor", context: session.job.ctx, Character: unit == ocr.Character || unit == ocr.LineStart || unit == ocr.LineEnd}
-	set_review_spelling(&request, position.Text, style)
-	session.present_request_locked(position, unit, request)
+	setReviewSpelling(&request, position.Text, style)
+	session.presentRequestLocked(position, unit, request)
 }
 
-func (session *ocrSession) present_request_locked(position ocr.Position, unit ocr.Unit, request speechRequest) {
+func (session *ocrSession) presentRequestLocked(position ocr.Position, unit ocr.Unit, request speechRequest) {
 	session.speech.Enqueue(request)
-	frame := session.frame_locked(position)
+	frame := session.frameLocked(position)
 	if session.display != nil {
 		session.display.EnqueueFrame(frame)
 	}
-	from, to := session.selection_locked()
+	from, to := session.selectionLocked()
 	session.logger.Debug("OCR cursor presentation", "generation", session.generation, "source_path", session.source.Object.Path,
 		"focus_path", session.focus.Path, "unit", unit, "offset", position.Offset, "line_start", position.LineStart,
 		"selection_start", from, "selection_end", to,
 		"speech_text", request.Text, "spelling", request.Spelling, "braille_text", frame.Text, "braille_cursor", frame.Cursor)
 }
 
-func (session *ocrSession) selection_locked() (int, int) {
+func (session *ocrSession) selectionLocked() (int, int) {
 	if session.cursor == nil || session.selectionAnchor < 0 {
 		return -1, -1
 	}
 	return min(session.selectionAnchor, session.cursor.Offset()), max(session.selectionAnchor, session.cursor.Offset())
 }
 
-func (session *ocrSession) frame_locked(position ocr.Position) braille.Frame {
-	frame := ocr_braille_frame(position)
+func (session *ocrSession) frameLocked(position ocr.Position) braille.Frame {
+	frame := ocrBrailleFrame(position)
 	start := position.LineStart + position.Cursor - frame.Cursor
 	length := utf8.RuneCountInString(frame.Text)
 	frame.Virtual = &braille.VirtualRoute{Generation: session.generation, Start: 0, End: length, SourceStart: start}
-	if from, to := session.selection_locked(); from >= 0 && from != to {
+	if from, to := session.selectionLocked(); from >= 0 && from != to {
 		indicator := byte(session.settings().Braille.SelectionIndicator)
 		if indicator != 0 {
 			frame.Dots = make([]byte, length)
@@ -550,7 +550,7 @@ func (session *ocrSession) frame_locked(position ocr.Position) braille.Frame {
 
 // Keep long Unicode lines inside the helper frame limit without losing the
 // cursor. This is a presentation window; the document keeps the full line.
-func ocr_braille_frame(position ocr.Position) braille.Frame {
+func ocrBrailleFrame(position ocr.Position) braille.Frame {
 	if len(position.Line) <= 10000 {
 		return braille.Frame{Text: position.Line, Cursor: position.Cursor}
 	}
@@ -606,7 +606,7 @@ func (session *ocrSession) Observe(event atspi.Event) bool {
 		return false
 	}
 	if session.cancel != nil && session.foreground.Foreground() != session.job.foreground {
-		session.retire_locked()
+		session.retireLocked()
 	}
 	if isFocusGainEvent(event) && !event.ForegroundMismatch && !eventBypassesXTermHandoff(event) &&
 		(session.foreground == nil || event.Foreground.Epoch == 0 || event.Foreground.Epoch == session.foreground.Foreground().Epoch) {
@@ -615,7 +615,7 @@ func (session *ocrSession) Observe(event atspi.Event) bool {
 		}
 		session.window = eventWindow(event)
 		if session.focus != event.Source.ID() {
-			session.retire_locked()
+			session.retireLocked()
 		}
 		session.focus = event.Source.ID()
 		if session.foreground != nil {
@@ -630,7 +630,7 @@ func (session *ocrSession) Observe(event atspi.Event) bool {
 			(event.Source.ID() == session.source.Object || event.Source.ID() == session.job.window)
 		windowLost := event.Type != atspi.DefunctStateEvent && session.cancel != nil && eventWindow(event) == session.job.window
 		if sourceLost || windowLost {
-			session.retire_locked()
+			session.retireLocked()
 			session.focus = atspi.ObjectID{}
 		}
 	}
@@ -648,7 +648,7 @@ func (session *ocrSession) ForegroundChanged() {
 		return
 	}
 	if session.cancel != nil && session.foreground.Foreground() != session.job.foreground {
-		session.retire_locked()
+		session.retireLocked()
 	}
 }
 
@@ -676,7 +676,7 @@ func (session *ocrSession) RouteBraille(ctx context.Context, generation uint64, 
 	}
 	session.mu.Lock()
 	defer session.mu.Unlock()
-	if generation != session.generation || session.cursor == nil || !session.current_locked(session.job) || ctx.Err() != nil {
+	if generation != session.generation || session.cursor == nil || !session.currentLocked(session.job) || ctx.Err() != nil {
 		return
 	}
 	position, ok := session.cursor.Set(offset)
@@ -686,5 +686,5 @@ func (session *ocrSession) RouteBraille(ctx context.Context, generation uint64, 
 	session.selectionAnchor = -1
 	session.logger.Debug("OCR braille route", "command", "braille-route", "generation", generation,
 		"focus_path", session.focus.Path, "source_path", session.source.Object.Path, "offset", offset)
-	session.present_locked(position, ocr.Character)
+	session.presentLocked(position, ocr.Character)
 }

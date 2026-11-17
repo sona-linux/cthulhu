@@ -27,9 +27,9 @@ type liveSettings struct {
 
 func (live *liveSettings) Store(settings config.Settings) {
 	live.current.Store(&settings)
-	live.notify_clipboard()
+	live.notifyClipboard()
 }
-func (live *liveSettings) notify_clipboard() {
+func (live *liveSettings) notifyClipboard() {
 	select {
 	case live.clipboardChanges <- struct{}{}:
 	default:

@@ -26,7 +26,7 @@ func TestSubmittedMessageIsAnnouncedOnce(t *testing.T) {
 			tracker := &input.IntentTracker{}
 			tracker.Observe(input.NewKeyEvent(0, true, key))
 			tracker.Observe(input.NewKeyEvent(0, false, key))
-			got := submitted_text_speech(t, tracker, entry, deletion,
+			got := submittedTextSpeech(t, tracker, entry, deletion,
 				atspi.NewEvent(atspi.CaretEvent, entry.Source), message)
 			want := []string{"text", "Username: A sample message."}
 			if !slices.Equal(got, want) {
@@ -82,7 +82,7 @@ func TestSubmissionClearPreservesEditingFeedback(t *testing.T) {
 			if test.insert != "" {
 				events = append(events, atspi.NewEventWithPayload(atspi.TextInsertedEvent, entry, test.insert))
 			}
-			got := submitted_text_speech(t, tracker, events...)
+			got := submittedTextSpeech(t, tracker, events...)
 			// Initial focus also presents an existing selection.
 			got = got[1:]
 			if !slices.Equal(got, test.want) {
@@ -92,7 +92,7 @@ func TestSubmissionClearPreservesEditingFeedback(t *testing.T) {
 	}
 }
 
-func submitted_text_speech(t *testing.T, inputSource any, events ...atspi.Event) []string {
+func submittedTextSpeech(t *testing.T, inputSource any, events ...atspi.Event) []string {
 	t.Helper()
 	adapter := &fakeAdapter{events: make(chan atspi.Event, len(events))}
 	for _, event := range events {

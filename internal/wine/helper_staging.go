@@ -28,7 +28,7 @@ type helperFile struct {
 // A pressure-vessel wineserver cannot see the host's /usr. Publish complete,
 // immutable helper sets in the home-mounted state directory. Never overwrite
 // an older set: running processes may still have its sidecar mapped.
-func stage_helper(helper string, environment map[string]string) (string, error) {
+func stageHelper(helper string, environment map[string]string) (string, error) {
 	if _, present := environment["PRESSURE_VESSEL_RUNTIME"]; !present {
 		return helper, nil
 	}

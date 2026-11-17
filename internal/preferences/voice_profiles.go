@@ -16,7 +16,7 @@ import (
 	"unsafe"
 )
 
-func (session *uiSession) populate_profiles(index int) {
+func (session *uiSession) populateProfiles(index int) {
 	if !session.wineEditable {
 		return
 	}
@@ -29,11 +29,11 @@ func (session *uiSession) populate_profiles(index int) {
 	C.prefs_profiles_select(C.int(index), C.int(len(session.profiles.Profiles)))
 }
 
-func (session *uiSession) profile_action(action int) {
+func (session *uiSession) profileAction(action int) {
 	index := int(C.prefs_profiles_selected())
 	if action == 32 {
 		session.profiles = session.profiles.Remove(index)
-		session.populate_profiles(index)
+		session.populateProfiles(index)
 		return
 	}
 	if action == 33 {
@@ -45,15 +45,15 @@ func (session *uiSession) profile_action(action int) {
 			status(err.Error(), true)
 			return
 		}
-		settings := primary_settings(values)
-		next, err := config.Apply_primary_voice(settings, session.profiles.Profiles[index])
+		settings := primarySettings(values)
+		next, err := config.ApplyPrimaryVoice(settings, session.profiles.Profiles[index])
 		if err != nil {
 			status(err.Error(), true)
 			return
 		}
 		session.activeVoiceType = 0
 		session.setSpeechVoice(FromSettings(next))
-		preview := profile_preview_values(values, next)
+		preview := profilePreviewValues(values, next)
 		session.profilePreview = &preview
 		return
 	}
@@ -62,8 +62,8 @@ func (session *uiSession) profile_action(action int) {
 		status(err.Error(), true)
 		return
 	}
-	settings := primary_settings(values)
-	p := config.Primary_voice(settings)
+	settings := primarySettings(values)
+	p := config.PrimaryVoice(settings)
 	p.Name = ""
 	if p.Device == "" {
 		p.Device = "/dev/ttyUSB0"
@@ -79,13 +79,7 @@ func (session *uiSession) profile_action(action int) {
 	} else {
 		index = -1
 	}
-	drivers := []voiceprofiles.Driver{}
-	for _, d := range voiceprofiles.Drivers() {
-		if d.ID != "dectalk-usb" {
-			drivers = append(drivers, d)
-		}
-	}
-	session.profileEditor = voiceprofiles.New_editor(p, drivers, session.catalog)
+	session.profileEditor = voiceprofiles.NewEditor(p, voiceprofiles.Drivers(), session.catalog)
 	session.profileBase = values
 	session.profileVoice = nil
 	session.profileIndex = index
@@ -96,12 +90,12 @@ func (session *uiSession) profile_action(action int) {
 		C.prefs_profile_control(id, label, C.int(c.Kind), C.int(row), C.int(c.MaxLength), C.double(c.Min), C.double(c.Max), C.double(c.Step))
 		C.free(unsafe.Pointer(id))
 		C.free(unsafe.Pointer(label))
-		set_profile_control(c)
+		setProfileControl(c)
 	}
 	C.prefs_profile_show()
 }
 
-func set_profile_control(c ui.Control) {
+func setProfileControl(c ui.Control) {
 	id, text := C.CString(c.ID), C.CString(c.Text)
 	defer C.free(unsafe.Pointer(id))
 	defer C.free(unsafe.Pointer(text))
@@ -116,15 +110,15 @@ func set_profile_control(c ui.Control) {
 	C.prefs_profile_set(id, C.int(c.Kind), text, C.double(c.Number), C.int(c.Selected), boolean(c.Hidden))
 }
 
-// set_profile_state updates a combo's selection and visibility in place.
-func set_profile_state(c ui.Control) {
+// setProfileState updates a combo's selection and visibility in place.
+func setProfileState(c ui.Control) {
 	id, text := C.CString(c.ID), C.CString(c.Text)
 	defer C.free(unsafe.Pointer(id))
 	defer C.free(unsafe.Pointer(text))
 	C.prefs_profile_set(id, C.int(c.Kind), text, C.double(c.Number), C.int(c.Selected), boolean(c.Hidden))
 }
 
-func same_choices(a, b []ui.Choice) bool {
+func sameChoices(a, b []ui.Choice) bool {
 	if len(a) != len(b) {
 		return false
 	}
@@ -136,7 +130,7 @@ func same_choices(a, b []ui.Choice) bool {
 	return true
 }
 
-func (session *uiSession) profile_tick() bool {
+func (session *uiSession) profileTick() bool {
 	if session.profileEditor == nil {
 		return false
 	}
@@ -161,10 +155,10 @@ func (session *uiSession) profile_tick() bool {
 		}
 		// Rebuilding the combo the user is changing moves GTK focus out of
 		// it. Like the main speech page, refill only lists that changed.
-		if old := values[voiceprofiles.PageID+"."+c.ID]; c.Kind != ui.ComboBox || !same_choices(old.Choices, c.Choices) {
-			set_profile_control(c)
+		if old := values[voiceprofiles.PageID+"."+c.ID]; c.Kind != ui.ComboBox || !sameChoices(old.Choices, c.Choices) {
+			setProfileControl(c)
 		} else if old.Selected != c.Selected || old.Hidden != c.Hidden {
-			set_profile_state(c)
+			setProfileState(c)
 		}
 		values[voiceprofiles.PageID+"."+c.ID] = c
 		for index, old := range session.profileControls {
@@ -174,7 +168,7 @@ func (session *uiSession) profile_tick() bool {
 			}
 		}
 	}
-	session.preview_profile(values)
+	session.previewProfile(values)
 	response := int(C.prefs_profile_response())
 	if response == 0 {
 		return true
@@ -200,27 +194,27 @@ func (session *uiSession) profile_tick() bool {
 	// Both Save and Cancel return to the unchanged parent speech draft.
 	preview := session.profileBase
 	session.profilePreview = &preview
-	session.populate_profiles(max(0, session.profileIndex))
+	session.populateProfiles(max(0, session.profileIndex))
 	return true
 }
 
-func (session *uiSession) preview_profile(values map[string]ui.Control) {
+func (session *uiSession) previewProfile(values map[string]ui.Control) {
 	profile, err := session.profileEditor.Read(values)
-	if err != nil || session.profileVoice != nil && voiceprofiles.Same_voice(*session.profileVoice, profile) {
+	if err != nil || session.profileVoice != nil && voiceprofiles.SameVoice(*session.profileVoice, profile) {
 		return
 	}
-	next, err := config.Apply_primary_voice(primary_settings(session.profileBase), profile)
+	next, err := config.ApplyPrimaryVoice(primarySettings(session.profileBase), profile)
 	if err != nil {
 		return // Incomplete or unsupported edits retain the working voice.
 	}
-	preview := profile_preview_values(session.profileBase, next)
+	preview := profilePreviewValues(session.profileBase, next)
 	session.profileVoice = &profile
 	session.profilePreview = &preview
 }
 
 // Profile previews change only primary speech. The parent form and its other
 // voice drafts remain intact and are restored when the child editor closes.
-func profile_preview_values(base Values, settings config.Settings) Values {
+func profilePreviewValues(base Values, settings config.Settings) Values {
 	voice := FromSettings(settings)
 	base.Rate, base.Pitch, base.Volume = voice.Rate, voice.Pitch, voice.Volume
 	base.SpeechServerFactory = voice.SpeechServerFactory
@@ -232,7 +226,7 @@ func profile_preview_values(base Values, settings config.Settings) Values {
 	return base
 }
 
-func primary_settings(values Values) config.Settings {
+func primarySettings(values Values) config.Settings {
 	settings := config.DefaultSettings()
 	settings.SpeechServerFactory = values.SpeechServerFactory
 	settings.SpeechOutputModule = values.SpeechOutputModule

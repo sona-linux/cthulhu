@@ -11,8 +11,8 @@ import (
 
 // Selection is owned by the session's anchor and cursor. Compare ranges in the
 // current document without retaining text or inventing a native object identity.
-func (session *ocrSession) selection_change_locked(oldStart, oldEnd int) string {
-	start, end := session.selection_locked()
+func (session *ocrSession) selectionChangeLocked(oldStart, oldEnd int) string {
+	start, end := session.selectionLocked()
 	var changes []string
 	fragment := func(from, to int, selected bool) {
 		if from < 0 || to <= from {

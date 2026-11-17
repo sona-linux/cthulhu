@@ -32,13 +32,13 @@ func (session *Session) run() {
 		session.cancel()
 		session.mutex.Lock()
 		if cleanupError != nil {
-			session.fail_locked(cleanupError)
+			session.failLocked(cleanupError)
 			// Even a requested disable must report incomplete containment.
 			session.state, session.failure = Failed, cleanupError
 		} else if session.state == Stopping {
 			session.state = Stopped
 		} else if session.state != Failed {
-			session.fail_locked(ErrExited)
+			session.failLocked(ErrExited)
 		}
 		session.log("tentacle stopped", "state", session.state, "cleanup_reason", diagnosticError(cleanupError))
 		session.mutex.Unlock()
@@ -122,12 +122,12 @@ func (session *Session) run() {
 	command.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
 	var group *cgroup
 	if containment := session.manager.containment; containment != nil {
-		group, err = create_cgroup(filepath.Join(containment.group.path, session.identity), containment.limits.PerSession, 0)
+		group, err = createCgroup(filepath.Join(containment.group.path, session.identity), containment.limits.PerSession, 0)
 		if err != nil {
 			session.fail(err)
 			return
 		}
-		defer func() { cleanupError = group.kill_and_remove(containment.limits.CleanupTimeout) }()
+		defer func() { cleanupError = group.killAndRemove(containment.limits.CleanupTimeout) }()
 		// clone3(CLONE_INTO_CGROUP) applies limits before the child executes.
 		// Moving an already-running PID would leave a fork/allocation race.
 		command.SysProcAttr.UseCgroupFD = true
@@ -169,9 +169,9 @@ func (session *Session) run() {
 		}()
 	}
 	workers.Add(3)
-	go func() { defer workers.Done(); session.write_requests(input) }()
-	go func() { defer workers.Done(); session.read_replies(output) }()
-	go func() { defer workers.Done(); session.drain_diagnostics(diagnostics) }()
+	go func() { defer workers.Done(); session.writeRequests(input) }()
+	go func() { defer workers.Done(); session.readReplies(output) }()
+	go func() { defer workers.Done(); session.drainDiagnostics(diagnostics) }()
 	defer func() {
 		session.cancel()
 		if supervised {
@@ -179,7 +179,7 @@ func (session *Session) run() {
 			configuration.Close()
 		}
 		if group != nil {
-			_ = write_control(group.path, "cgroup.kill", "1")
+			_ = writeControl(group.path, "cgroup.kill", "1")
 			if command.Process != nil {
 				_ = command.Process.Kill()
 			}
@@ -221,7 +221,7 @@ func (session *Session) run() {
 		if session.spec.ReaderSettings {
 			apis = append(apis, "reader-settings")
 		}
-		initialized, err = session.request_locked(session.ctx, "initialize", Initialization{
+		initialized, err = session.requestLocked(session.ctx, "initialize", Initialization{
 			Protocol: session.spec.protocol(), Session: session.identity,
 			APIs: session.spec.apis(apis), Capabilities: session.spec.capabilities(apis),
 		}, session.manager.limits.StartupTimeout)
@@ -240,7 +240,7 @@ func (session *Session) run() {
 			return
 		}
 		var registration Registration
-		if decode_strict(result.Value, &registration) != nil || validate_registration_version(registration, session.identity, session.spec.protocol()) != nil {
+		if decodeStrict(result.Value, &registration) != nil || validateRegistrationVersion(registration, session.identity, session.spec.protocol()) != nil {
 			session.fail(ErrProtocol)
 			return
 		}
@@ -271,7 +271,7 @@ func (session *Session) run() {
 		session.fail(ErrExited)
 		return
 	case <-session.stop:
-		session.wait_shutdown(exited)
+		session.waitShutdown(exited)
 		return
 	}
 	select {
@@ -280,11 +280,11 @@ func (session *Session) run() {
 	case <-exited:
 		session.fail(ErrExited)
 	case <-session.stop:
-		session.wait_shutdown(exited)
+		session.waitShutdown(exited)
 	}
 }
 
-func (session *Session) wait_shutdown(exited <-chan struct{}) {
+func (session *Session) waitShutdown(exited <-chan struct{}) {
 	timer := time.NewTimer(session.manager.limits.ShutdownTimeout)
 	defer timer.Stop()
 	select {
@@ -294,7 +294,7 @@ func (session *Session) wait_shutdown(exited <-chan struct{}) {
 	}
 }
 
-func (session *Session) write_requests(writer io.Writer) {
+func (session *Session) writeRequests(writer io.Writer) {
 	for {
 		select {
 		case <-session.ctx.Done():
@@ -327,10 +327,10 @@ func (session *Session) write_requests(writer io.Writer) {
 	}
 }
 
-func (session *Session) read_replies(reader io.Reader) {
+func (session *Session) readReplies(reader io.Reader) {
 	buffer := bufio.NewReaderSize(reader, 4096)
 	for session.ctx.Err() == nil {
-		frame, err := read_frame(buffer)
+		frame, err := readFrame(buffer)
 		if err != nil {
 			if errors.Is(err, io.EOF) {
 				err = ErrExited
@@ -339,27 +339,27 @@ func (session *Session) read_replies(reader io.Reader) {
 			return
 		}
 		var fields map[string]json.RawMessage
-		if validate_json(frame) != nil || json.Unmarshal(frame, &fields) != nil {
+		if validateJson(frame) != nil || json.Unmarshal(frame, &fields) != nil {
 			session.fail(ErrProtocol)
 			return
 		}
 		if _, request := fields["method"]; request {
-			if err := session.accept_child_request(frame); err != nil {
+			if err := session.acceptChildRequest(frame); err != nil {
 				session.fail(err)
 				return
 			}
 			continue
 		}
-		reply, err := decode_response(frame)
+		reply, err := decodeResponse(frame)
 		if err != nil {
 			session.fail(err)
 			return
 		}
-		session.accept_reply(reply)
+		session.acceptReply(reply)
 	}
 }
 
-func (session *Session) drain_diagnostics(reader io.Reader) {
+func (session *Session) drainDiagnostics(reader io.Reader) {
 	count, err := io.Copy(&diagnosticWriter{session: session}, io.LimitReader(reader, MaxDiagnosticBytes+1))
 	if count > MaxDiagnosticBytes {
 		session.log("tentacle diagnostic budget exceeded", "bytes", count)

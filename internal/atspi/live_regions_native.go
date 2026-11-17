@@ -14,7 +14,7 @@ type nativeLiveProperties struct {
 	atomic, busy bool
 }
 
-func capture_live_properties(source *C.AtspiAccessible) nativeLiveProperties {
+func captureLiveProperties(source *C.AtspiAccessible) nativeLiveProperties {
 	properties := C.cthulhu_capture_live_properties(source)
 	defer C.g_free(C.gpointer(properties.politeness))
 	return nativeLiveProperties{sanitizeSnapshotField(C.GoString(properties.politeness)), properties.atomic != 0, properties.busy != 0}
@@ -22,7 +22,7 @@ func capture_live_properties(source *C.AtspiAccessible) nativeLiveProperties {
 
 // Called after foreground filtering. A completion is transformed into a live
 // insertion so it cannot acquire focus or enter document-loading policy.
-func (adapter *Adapter) prepare_live_region(event *C.AtspiEvent, eventType string, origin ObjectID, properties nativeLiveProperties) (deferEvent, complete bool) {
+func (adapter *Adapter) prepareLiveRegion(event *C.AtspiEvent, eventType string, origin ObjectID, properties nativeLiveProperties) (deferEvent, complete bool) {
 	if eventType != TextInsertedEvent && eventType != ChildrenAddedEvent && eventType != BusyStateEvent {
 		return false, false
 	}

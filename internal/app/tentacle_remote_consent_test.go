@@ -11,25 +11,39 @@ import (
 	"testing"
 	"time"
 
-	"git.stormux.org/storm/cthulhu/internal/interaction"
 	"git.stormux.org/storm/cthulhu/internal/tentacle"
 	"git.stormux.org/storm/cthulhu/internal/tentaclewire"
+	commonui "git.stormux.org/storm/screenreader-common/internalui"
 )
 
+// consentFormRequest is a Tentacle form, or a reader-owned core form when
+// core is set.
 type consentFormRequest struct {
 	ctx   context.Context
-	form  interaction.Form
+	form  tentaclewire.Form
+	core  *commonui.Form
 	reply chan internalUIResult
 }
 type consentTestForms struct{ requests chan consentFormRequest }
 
-func (forms *consentTestForms) Open(context.Context, interaction.Form) (<-chan internalUIResult, error) {
+func (forms *consentTestForms) Open(context.Context, tentaclewire.Form) (<-chan internalUIResult, error) {
 	return nil, errors.New("ordinary form used for consent")
 }
 func (forms *consentTestForms) Notice(context.Context, tentaclewire.Presentation) {}
-func (forms *consentTestForms) OpenLocal(ctx context.Context, form interaction.Form) (<-chan internalUIResult, error) {
+func (forms *consentTestForms) OpenLocal(ctx context.Context, form tentaclewire.Form) (<-chan internalUIResult, error) {
+	return forms.open(consentFormRequest{ctx: ctx, form: form})
+}
+func (forms *consentTestForms) OpenUI(ctx context.Context, form commonui.Form, localOnly bool) (<-chan internalUIResult, error) {
+	if !localOnly {
+		return nil, errors.New("ordinary form used for consent")
+	}
+	return forms.open(consentFormRequest{ctx: ctx, core: &form})
+}
+func (forms *consentTestForms) open(request consentFormRequest) (<-chan internalUIResult, error) {
+	ctx := request.ctx
 	reply := make(chan internalUIResult, 1)
-	forms.requests <- consentFormRequest{ctx, form, reply}
+	request.reply = reply
+	forms.requests <- request
 	output := make(chan internalUIResult, 1)
 	go func() {
 		select {
@@ -42,7 +56,7 @@ func (forms *consentTestForms) OpenLocal(ctx context.Context, form interaction.F
 	return output, nil
 }
 
-func consent_runtime_fixture(t *testing.T) (*tentacleRuntime, *tentacle.Session, *consentTestForms, *focusGate) {
+func consentRuntimeFixture(t *testing.T) (*tentacleRuntime, *tentacle.Session, *consentTestForms, *focusGate) {
 	t.Helper()
 	executable, err := os.Executable()
 	if err != nil {
@@ -83,12 +97,12 @@ func consent_runtime_fixture(t *testing.T) (*tentacleRuntime, *tentacle.Session,
 func TestRemoteConsentFormDefaultsAndRevocation(t *testing.T) {
 	for _, action := range []string{"approve", "cancel", "empty", "lock", "handoff", "revoke", "disable"} {
 		t.Run(action, func(t *testing.T) {
-			runtime, session, forms, gate := consent_runtime_fixture(t)
+			runtime, session, forms, gate := consentRuntimeFixture(t)
 			ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
 			defer cancel()
 			result := make(chan error, 1)
 			go func() {
-				_, err := runtime.authorize_remote(ctx, "consent-probe", "controlled", []string{"output-observe", "clipboard-exchange"})
+				_, err := runtime.authorizeRemote(ctx, "consent-probe", "controlled", []string{"output-observe", "clipboard-exchange"})
 				result <- err
 			}()
 			var request consentFormRequest
@@ -97,23 +111,21 @@ func TestRemoteConsentFormDefaultsAndRevocation(t *testing.T) {
 			case <-ctx.Done():
 				t.Fatal("no consent form")
 			}
-			if _, err := interaction.NewSession(request.form); err != nil {
-				t.Fatal("invalid consent form", err)
-			}
-			if request.form.Elements[0].ID != "cancel" {
+			controls := consentControls(t, request)
+			if controls[0].ID != "cancel" {
 				t.Fatal("approval was default action")
 			}
-			for _, element := range request.form.Elements {
-				if element.Checked {
+			for _, control := range controls {
+				if control.Checked {
 					t.Fatal("permission preselected")
 				}
 			}
-			reply := internalUIResult{Activated: "approve", Values: map[string]interaction.Value{"output-observe": {Checked: true}}}
+			reply := consentReply("output-observe")
 			switch action {
 			case "cancel":
 				reply.Activated = "cancel"
 			case "empty":
-				reply.Values = nil
+				reply.Controls = nil
 			case "lock":
 				gate.SetLocked(true, nil, nil, nil, nil, &brailleWorker{})
 				gate.SetLocked(false, nil, nil, nil, nil, &brailleWorker{})
@@ -173,9 +185,9 @@ func TestRemoteConsentFormDefaultsAndRevocation(t *testing.T) {
 }
 
 func TestRemoteGrantedTentacleUsesLocalForms(t *testing.T) {
-	runtime, session, forms, _ := consent_runtime_fixture(t)
-	form := interaction.Form{Title: "Certificate review", Elements: []interaction.Element{{ID: "cancel", Label: "Cancel", Kind: interaction.Button}}}
-	if _, err := runtime.open_tentacle_form(t.Context(), tentacleCommand{session: session}, form); err != nil {
+	runtime, session, forms, _ := consentRuntimeFixture(t)
+	form := tentaclewire.Form{Title: "Certificate review", Elements: []tentaclewire.Element{{ID: "cancel", Label: "Cancel", Kind: tentaclewire.Button}}}
+	if _, err := runtime.openTentacleForm(t.Context(), tentacleCommand{session: session}, form); err != nil {
 		t.Fatal(err)
 	}
 	select {
@@ -188,12 +200,13 @@ func TestRemoteGrantedTentacleUsesLocalForms(t *testing.T) {
 type ordinaryOnlyForms struct{ tentacleForms }
 
 func TestRemoteConsentCannotFallBackToOrdinaryForms(t *testing.T) {
-	runtime, session, _, _ := consent_runtime_fixture(t)
+	runtime, session, _, _ := consentRuntimeFixture(t)
 	runtime.forms = ordinaryOnlyForms{runtime.forms}
-	if _, err := runtime.authorize_remote(t.Context(), "consent-probe", "controlled", []string{"output-observe"}); err == nil {
+	if _, err := runtime.authorizeRemote(t.Context(), "consent-probe", "controlled", []string{"output-observe"}); err == nil {
 		t.Fatal("consent fell back to ordinary input")
 	}
-	if _, err := runtime.open_tentacle_form(t.Context(), tentacleCommand{session: session}, remote_consent_form("consent-probe", "controlled", []string{"output-observe"})); err == nil {
+	form := tentaclewire.Form{Title: "Certificate review", Elements: []tentaclewire.Element{{ID: "cancel", Label: "Cancel", Kind: tentaclewire.Button}}}
+	if _, err := runtime.openTentacleForm(t.Context(), tentacleCommand{session: session}, form); err == nil {
 		t.Fatal("sensitive form fell back to ordinary input")
 	}
 }
@@ -210,22 +223,22 @@ func TestRemotePolicyAttachedToRuntimeManagers(t *testing.T) {
 }
 
 func TestRemoteOptionalGrantsRespectInstallationAndLocalSelection(t *testing.T) {
-	runtime, session, forms, _ := consent_runtime_fixture(t)
+	runtime, session, forms, _ := consentRuntimeFixture(t)
 	type result struct {
 		action tentaclewire.SessionEvent
 		err    error
 	}
 	completed := make(chan result, 1)
 	go func() {
-		action, err := runtime.authorize_remote_request(t.Context(), session, tentaclewire.RemoteRequest{Role: "controlled", Grants: []string{"output-observe"}, OptionalGrants: []string{"clipboard-exchange", "keyboard-inject", "braille-stream"}})
+		action, err := runtime.authorizeRemoteRequest(t.Context(), session, tentaclewire.RemoteRequest{Role: "controlled", Grants: []string{"output-observe"}, OptionalGrants: []string{"clipboard-exchange", "keyboard-inject", "braille-stream"}})
 		completed <- result{action, err}
 	}()
-	request := next_remote_form(t, forms)
+	request := nextRemoteForm(t, forms)
 	offered := map[string]bool{}
-	for _, element := range request.form.Elements {
-		if element.Kind == interaction.CheckBox {
-			offered[element.ID] = true
-			if element.Checked {
+	for _, control := range consentControls(t, request) {
+		if control.Kind == commonui.CheckBox {
+			offered[control.ID] = true
+			if control.Checked {
 				t.Fatal("grant preselected")
 			}
 		}
@@ -233,7 +246,7 @@ func TestRemoteOptionalGrantsRespectInstallationAndLocalSelection(t *testing.T) 
 	if !offered["output-observe"] || !offered["clipboard-exchange"] || offered["keyboard-inject"] || offered["braille-stream"] {
 		t.Fatal("uninstalled access offered", offered)
 	}
-	request.reply <- internalUIResult{Activated: "approve", Values: map[string]interaction.Value{"output-observe": {Checked: true}, "keyboard-inject": {Checked: true}}}
+	request.reply <- consentReply("output-observe", "keyboard-inject")
 	select {
 	case value := <-completed:
 		if value.err != nil || len(value.action.Grants) != 1 || value.action.Grants[0] != "output-observe" {
@@ -242,4 +255,38 @@ func TestRemoteOptionalGrantsRespectInstallationAndLocalSelection(t *testing.T) 
 	case <-time.After(time.Second):
 		t.Fatal("approval did not finish")
 	}
+}
+
+// consentControls returns a validated reader-owned consent form's controls.
+func consentControls(t *testing.T, request consentFormRequest) []commonui.Control {
+	t.Helper()
+	if request.core == nil {
+		t.Fatal("consent used a Tentacle form")
+	}
+	if _, err := newCoreSession(*request.core); err != nil {
+		t.Fatal("invalid consent form", err)
+	}
+	return request.core.Tabs[0].Controls
+}
+
+// consentReply approves the consent form with the given grants checked.
+func consentReply(grants ...string) internalUIResult {
+	controls := map[string]commonui.Control{}
+	for _, grant := range grants {
+		controls[consentTab+"."+grant] = commonui.Control{ID: grant, Kind: commonui.CheckBox, Checked: true}
+	}
+	return internalUIResult{Activated: "approve", Controls: controls}
+}
+
+// tentacleReply submits a Tentacle form with the given wire values.
+func tentacleReply(activated string, values map[string]tentaclewire.Value) internalUIResult {
+	controls := map[string]commonui.Control{}
+	for id, value := range values {
+		control := commonui.Control{ID: id, Kind: commonui.Entry, Text: value.Text, Checked: value.Checked}
+		if value.Selected != "" {
+			control = commonui.Control{ID: id, Kind: commonui.List, Choices: []commonui.Choice{{ID: value.Selected, Label: value.Selected}}}
+		}
+		controls[tentaclewire.FormTab+"."+id] = control
+	}
+	return internalUIResult{Activated: activated, Controls: controls}
 }

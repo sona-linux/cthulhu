@@ -81,19 +81,19 @@ func TestCurrentLinePresentationAndStaleResults(t *testing.T) {
 		{"", review.FlatSpeak, errors.New("unavailable"), "Could not read current line.", nil},
 	} {
 		result := review.Result{CurrentLine: true, DocumentFocus: focus, DocumentCaretText: probe.text, FlatSpeech: probe.style, Err: probe.err}
-		handler.present_current_line(result)
+		handler.presentCurrentLine(result)
 		got := <-queue.requests
 		if got.Text != probe.want || !reflect.DeepEqual(got.Spelling, probe.spelling) {
 			t.Fatalf("current line: %+v, want %q %v", got, probe.want, probe.spelling)
 		}
 	}
 	worker.ResetDocument(focus)
-	handler.present_current_line(review.Result{CurrentLine: true, DocumentFocus: focus})
+	handler.presentCurrentLine(review.Result{CurrentLine: true, DocumentFocus: focus})
 	if len(queue.requests) != 0 {
 		t.Fatal("stale report was spoken")
 	}
 	worker.SyncFocus(atspi.ObjectID{BusName: ":1.42", Path: "/other"})
-	handler.present_current_line(review.Result{CurrentLine: true, DocumentFocus: focus, DocumentEpoch: worker.DocumentEpoch()})
+	handler.presentCurrentLine(review.Result{CurrentLine: true, DocumentFocus: focus, DocumentEpoch: worker.DocumentEpoch()})
 	if len(queue.requests) != 0 {
 		t.Fatal("report from previous focus was spoken")
 	}
@@ -122,11 +122,11 @@ func TestCurrentLineSecureFocus(t *testing.T) {
 			} else {
 				handler.syncForeground = secure
 			}
-			handler.current_line(input.PresentCurrentLine)
+			handler.currentLine(input.PresentCurrentLine)
 			// An already completed read must also be rejected on secure input.
-			result := native_current_line_result()
+			result := nativeCurrentLineResult()
 			result.DocumentFocus = focus
-			handler.present_current_line(result)
+			handler.presentCurrentLine(result)
 			if len(queue.requests) != 0 {
 				t.Fatal("current line spoke during lock or handoff")
 			}

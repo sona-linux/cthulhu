@@ -13,15 +13,15 @@ import (
 	"git.stormux.org/storm/cthulhu/internal/atspi"
 )
 
-func named_link_label(snapshot atspi.Snapshot) string {
+func namedLinkLabel(snapshot atspi.Snapshot) string {
 	if snapshot.Role == "link" && snapshot.ExplicitName && !snapshot.Editable {
 		return strings.TrimSpace(snapshot.Name)
 	}
 	return ""
 }
 
-func caret_text_count(snapshot atspi.Snapshot) int {
-	if label := named_link_label(snapshot); label != "" {
+func caretTextCount(snapshot atspi.Snapshot) int {
+	if label := namedLinkLabel(snapshot); label != "" {
 		return utf8.RuneCountInString(label)
 	}
 	return snapshot.CharacterCount
@@ -30,11 +30,11 @@ func caret_text_count(snapshot atspi.Snapshot) int {
 // Named links can expose no Text interface, or only a badge/embedded object.
 // Review the label used by line speech, retaining the link for activation.
 // These offsets belong to the label and must never become native text offsets.
-func read_caret_text(ctx context.Context, reader DocumentCaretReader, node atspi.DocumentNode, offset int, unit atspi.DocumentCaretUnit) (atspi.DocumentCaretText, error) {
+func readCaretText(ctx context.Context, reader DocumentCaretReader, node atspi.DocumentNode, offset int, unit atspi.DocumentCaretUnit) (atspi.DocumentCaretText, error) {
 	if err := ctx.Err(); err != nil {
 		return atspi.DocumentCaretText{}, err
 	}
-	label := named_link_label(node.Snapshot)
+	label := namedLinkLabel(node.Snapshot)
 	if label == "" {
 		return reader.ReadDocumentCaret(ctx, node.Reference, offset, unit)
 	}

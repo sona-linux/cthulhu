@@ -13,7 +13,6 @@ import (
 	"time"
 
 	"git.stormux.org/storm/cthulhu/internal/config"
-	"git.stormux.org/storm/cthulhu/internal/interaction"
 	"git.stormux.org/storm/cthulhu/internal/preferences"
 	"git.stormux.org/storm/cthulhu/internal/tentacle"
 	"git.stormux.org/storm/cthulhu/internal/tentaclewire"
@@ -41,14 +40,14 @@ type readerTransaction struct {
 	owner      string
 }
 
-func copy_reader_value[T any](value T) T {
+func copyReaderValue[T any](value T) T {
 	data, _ := json.Marshal(value)
 	var result T
 	_ = json.Unmarshal(data, &result)
 	return result
 }
 
-func (runtime *tentacleRuntime) signal_extensions() {
+func (runtime *tentacleRuntime) signalExtensions() {
 	if runtime == nil {
 		return
 	}
@@ -57,13 +56,13 @@ func (runtime *tentacleRuntime) signal_extensions() {
 	default:
 	}
 }
-func (worker *preferencesWorker) extension_changes() <-chan struct{} {
+func (worker *preferencesWorker) extensionChanges() <-chan struct{} {
 	if worker.tentacles == nil {
 		return nil
 	}
 	return worker.tentacles.extensionChanges
 }
-func (runtime *tentacleRuntime) reader_sessions() map[string]*tentacle.Session {
+func (runtime *tentacleRuntime) readerSessions() map[string]*tentacle.Session {
 	sessions := map[string]*tentacle.Session{}
 	if runtime == nil {
 		return sessions
@@ -83,11 +82,11 @@ func (runtime *tentacleRuntime) reader_sessions() map[string]*tentacle.Session {
 
 // Called only by the settings owner. Revocation wakes this mailbox even if no
 // preferences window is open. No native input callback waits for restoration.
-func (worker *preferencesWorker) sync_extensions(ctx context.Context) {
+func (worker *preferencesWorker) syncExtensions(ctx context.Context) {
 	if ctx.Err() != nil {
 		return
 	}
-	sessions := worker.tentacles.reader_sessions()
+	sessions := worker.tentacles.readerSessions()
 	if worker.extensions == nil {
 		worker.extensions = map[string]*readerExtension{}
 	}
@@ -101,16 +100,16 @@ func (worker *preferencesWorker) sync_extensions(ctx context.Context) {
 			continue
 		}
 		value := session.Extensions()
-		worker.load_page_store()
+		worker.loadPageStore()
 		for index := range value.Pages {
 			page := &value.Pages[index]
 			if saved := worker.savedPages[session.TentacleID()][page.ID]; saved != nil && tentaclewire.ValidatePageValues(*page, saved) == nil {
-				page.Values = copy_reader_value(saved)
+				page.Values = copyReaderValue(saved)
 			}
 		}
 		worker.extensionRevision++
 		worker.extensions[id] = &readerExtension{session: session, value: value, revision: worker.extensionRevision}
-		if err := validate_reader_extensions(worker.extensions); err != nil {
+		if err := validateReaderExtensions(worker.extensions); err != nil {
 			delete(worker.extensions, id)
 			session.Disable()
 			worker.announceSpeechSetting("A tentacle exceeded the reader settings limits and was disabled.")
@@ -134,7 +133,7 @@ func (worker *preferencesWorker) sync_extensions(ctx context.Context) {
 		}
 	}
 }
-func (worker *preferencesWorker) load_page_store() {
+func (worker *preferencesWorker) loadPageStore() {
 	if worker.pageStore != nil {
 		return
 	}
@@ -148,26 +147,26 @@ func (worker *preferencesWorker) load_page_store() {
 	}
 }
 
-func (worker *preferencesWorker) effective_settings(base config.Settings) config.Settings {
+func (worker *preferencesWorker) effectiveSettings(base config.Settings) config.Settings {
 	if worker.speechOverride != nil {
 		return worker.speechOverride.Apply(base)
 	}
 	return base
 }
-func (worker *preferencesWorker) extension_pages() []preferences.ExtensionPage {
+func (worker *preferencesWorker) extensionPages() []preferences.ExtensionPage {
 	if worker.editApp != "" {
 		return nil
 	}
 	var pages []preferences.ExtensionPage
-	for _, id := range sorted_extension_ids(worker.extensions) {
+	for _, id := range sortedExtensionIds(worker.extensions) {
 		extension := worker.extensions[id]
 		for _, page := range extension.value.Pages {
-			pages = append(pages, preferences.ExtensionPage{Session: id, Revision: extension.revision, PreferencePage: copy_reader_value(page)})
+			pages = append(pages, preferences.ExtensionPage{Session: id, Revision: extension.revision, PreferencePage: copyReaderValue(page)})
 		}
 	}
 	return pages
 }
-func sorted_extension_ids(extensions map[string]*readerExtension) []string {
+func sortedExtensionIds(extensions map[string]*readerExtension) []string {
 	ids := make([]string, 0, len(extensions))
 	for id := range extensions {
 		ids = append(ids, id)
@@ -181,10 +180,10 @@ func sorted_extension_ids(extensions map[string]*readerExtension) []string {
 	})
 	return ids
 }
-func (worker *preferencesWorker) reader_state(extension *readerExtension) tentaclewire.ReaderState {
-	return copy_reader_value(tentaclewire.ReaderState{Speech: tentaclewire.SpeechFromSettings(worker.effective_settings(worker.settings)), DefaultSpeech: tentaclewire.SpeechFromSettings(worker.settings), Extensions: extension.value})
+func (worker *preferencesWorker) readerState(extension *readerExtension) tentaclewire.ReaderState {
+	return copyReaderValue(tentaclewire.ReaderState{Speech: tentaclewire.SpeechFromSettings(worker.effectiveSettings(worker.settings)), DefaultSpeech: tentaclewire.SpeechFromSettings(worker.settings), Extensions: extension.value})
 }
-func (worker *preferencesWorker) request_reader(ctx context.Context, session *tentacle.Session, request tentaclewire.ReaderRequest) (*tentaclewire.ReaderState, error) {
+func (worker *preferencesWorker) requestReader(ctx context.Context, session *tentacle.Session, request tentaclewire.ReaderRequest) (*tentaclewire.ReaderState, error) {
 	call := readerSettingsCall{ctx: ctx, session: session, request: request, result: make(chan readerSettingsResult, 1)}
 	select {
 	case worker.extensionRequests <- call:
@@ -202,7 +201,7 @@ func (worker *preferencesWorker) request_reader(ctx context.Context, session *te
 		return nil, tentacle.ErrUnavailable
 	}
 }
-func (worker *preferencesWorker) handle_reader_call(ctx context.Context, call readerSettingsCall, windowOpen bool) {
+func (worker *preferencesWorker) handleReaderCall(ctx context.Context, call readerSettingsCall, windowOpen bool) {
 	callCtx, cancel := context.WithCancel(ctx)
 	defer cancel()
 	stop := context.AfterFunc(call.ctx, cancel)
@@ -211,11 +210,11 @@ func (worker *preferencesWorker) handle_reader_call(ctx context.Context, call re
 		stopSession := context.AfterFunc(call.session.OutputContext(), cancel)
 		defer stopSession()
 	}
-	worker.sync_extensions(ctx)
-	state, err := worker.apply_reader_request(callCtx, call.session, call.request, windowOpen)
+	worker.syncExtensions(ctx)
+	state, err := worker.applyReaderRequest(callCtx, call.session, call.request, windowOpen)
 	call.result <- readerSettingsResult{state, err}
 }
-func (worker *preferencesWorker) reader_allowed(ctx context.Context, session *tentacle.Session) error {
+func (worker *preferencesWorker) readerAllowed(ctx context.Context, session *tentacle.Session) error {
 	if err := ctx.Err(); err != nil {
 		return err
 	}
@@ -232,15 +231,15 @@ func (worker *preferencesWorker) reader_allowed(ctx context.Context, session *te
 	}
 	return nil
 }
-func (worker *preferencesWorker) reader_transaction() readerTransaction {
+func (worker *preferencesWorker) readerTransaction() readerTransaction {
 	extensions := map[string]*readerExtension{}
 	for id, extension := range worker.extensions {
-		extensions[id] = &readerExtension{session: extension.session, value: copy_reader_value(extension.value), revision: extension.revision}
+		extensions[id] = &readerExtension{session: extension.session, value: copyReaderValue(extension.value), revision: extension.revision}
 	}
-	return readerTransaction{extensions, copy_reader_value(worker.speechOverride), worker.speechOverrideOwner}
+	return readerTransaction{extensions, copyReaderValue(worker.speechOverride), worker.speechOverrideOwner}
 }
-func (worker *preferencesWorker) stage_reader_request(ctx context.Context, transaction *readerTransaction, session *tentacle.Session, request tentaclewire.ReaderRequest) error {
-	if err := worker.reader_allowed(ctx, session); err != nil {
+func (worker *preferencesWorker) stageReaderRequest(ctx context.Context, transaction *readerTransaction, session *tentacle.Session, request tentaclewire.ReaderRequest) error {
+	if err := worker.readerAllowed(ctx, session); err != nil {
 		return err
 	}
 	if err := tentaclewire.ValidateReaderRequest(request); err != nil {
@@ -264,7 +263,7 @@ func (worker *preferencesWorker) stage_reader_request(ctx context.Context, trans
 				return tentacle.ErrProtocol
 			}
 		}
-		transaction.extensions[id].value = copy_reader_value(*request.Extensions)
+		transaction.extensions[id].value = copyReaderValue(*request.Extensions)
 		transaction.extensions[id].revision++
 	}
 	if request.Speech != nil || request.RestoreSpeech {
@@ -278,13 +277,13 @@ func (worker *preferencesWorker) stage_reader_request(ctx context.Context, trans
 			if err := config.Validate(next); err != nil {
 				return err
 			}
-			transaction.override, transaction.owner = copy_reader_value(request.Speech), id
+			transaction.override, transaction.owner = copyReaderValue(request.Speech), id
 		}
 	}
-	return validate_reader_extensions(transaction.extensions)
+	return validateReaderExtensions(transaction.extensions)
 }
-func (worker *preferencesWorker) commit_reader_transaction(ctx context.Context, session *tentacle.Session, transaction readerTransaction) error {
-	if err := worker.reader_allowed(ctx, session); err != nil {
+func (worker *preferencesWorker) commitReaderTransaction(ctx context.Context, session *tentacle.Session, transaction readerTransaction) error {
+	if err := worker.readerAllowed(ctx, session); err != nil {
 		return err
 	}
 	next := worker.settings
@@ -300,10 +299,10 @@ func (worker *preferencesWorker) commit_reader_transaction(ctx context.Context, 
 		if err != nil {
 			return err
 		}
-		if err := worker.reader_allowed(ctx, session); err != nil {
+		if err := worker.readerAllowed(ctx, session); err != nil {
 			restoreCtx, restoreCancel := context.WithTimeout(context.Background(), 6*time.Second)
 			defer restoreCancel()
-			if restoreErr := worker.updateSpeech(restoreCtx, worker.effective_settings(worker.settings)); restoreErr != nil {
+			if restoreErr := worker.updateSpeech(restoreCtx, worker.effectiveSettings(worker.settings)); restoreErr != nil {
 				worker.logger.Error("restore revoked speech transaction", "error", restoreErr)
 			}
 			return err
@@ -316,21 +315,21 @@ func (worker *preferencesWorker) commit_reader_transaction(ctx context.Context, 
 	}
 	return nil
 }
-func (worker *preferencesWorker) apply_reader_request(ctx context.Context, session *tentacle.Session, request tentaclewire.ReaderRequest, windowOpen bool) (*tentaclewire.ReaderState, error) {
-	if err := worker.reader_allowed(ctx, session); err != nil {
+func (worker *preferencesWorker) applyReaderRequest(ctx context.Context, session *tentacle.Session, request tentaclewire.ReaderRequest, windowOpen bool) (*tentaclewire.ReaderState, error) {
+	if err := worker.readerAllowed(ctx, session); err != nil {
 		return nil, err
 	}
 	if windowOpen && (request.Speech != nil || request.RestoreSpeech || request.Extensions != nil) {
 		return nil, errors.New("close preferences before changing reader settings from a command")
 	}
-	transaction := worker.reader_transaction()
-	if err := worker.stage_reader_request(ctx, &transaction, session, request); err != nil {
+	transaction := worker.readerTransaction()
+	if err := worker.stageReaderRequest(ctx, &transaction, session, request); err != nil {
 		return nil, err
 	}
-	if err := worker.commit_reader_transaction(ctx, session, transaction); err != nil {
+	if err := worker.commitReaderTransaction(ctx, session, transaction); err != nil {
 		return nil, err
 	}
-	state := worker.reader_state(worker.extensions[session.Identity()])
+	state := worker.readerState(worker.extensions[session.Identity()])
 	if request.Snapshot {
 		catalogCtx, cancel := context.WithTimeout(ctx, 4*time.Second)
 		catalog, err := worker.discover(catalogCtx, worker.socket)
@@ -365,10 +364,10 @@ func (worker *preferencesWorker) apply_reader_request(ctx context.Context, sessi
 	return &state, nil
 }
 
-func (worker *preferencesWorker) extension_effect(ctx context.Context, extension *readerExtension, command string, event tentaclewire.ExtensionEvent) (tentaclewire.ReaderRequest, error) {
+func (worker *preferencesWorker) extensionEffect(ctx context.Context, extension *readerExtension, command string, event tentaclewire.ExtensionEvent) (tentaclewire.ReaderRequest, error) {
 	arguments := any(event)
 	for transition := 0; transition < 16; transition++ {
-		if err := worker.reader_allowed(ctx, extension.session); err != nil {
+		if err := worker.readerAllowed(ctx, extension.session); err != nil {
 			return tentaclewire.ReaderRequest{}, err
 		}
 		data, err := json.Marshal(arguments)
@@ -393,10 +392,10 @@ func (worker *preferencesWorker) extension_effect(ctx context.Context, extension
 			}
 			return *value.Reader, nil
 		}
-		if !worker.tentacles.reader_continuation(tentacleCommand{session: extension.session}, value.Next) {
+		if !worker.tentacles.readerContinuation(tentacleCommand{session: extension.session}, value.Next) {
 			return tentaclewire.ReaderRequest{}, tentacle.ErrProtocol
 		}
-		state, snapshotErr := worker.apply_reader_request(ctx, extension.session, *value.Reader, true)
+		state, snapshotErr := worker.applyReaderRequest(ctx, extension.session, *value.Reader, true)
 		submission := tentaclewire.Submission{Reader: state}
 		if snapshotErr != nil {
 			submission.Error = snapshotErr.Error()
@@ -408,11 +407,11 @@ func (worker *preferencesWorker) extension_effect(ctx context.Context, extension
 
 // Optional page loading happens before GTK constructs controls. Handlers may
 // inspect the reader/catalog and replace declarations, but cannot apply speech.
-func (worker *preferencesWorker) load_extension_pages(ctx context.Context) error {
+func (worker *preferencesWorker) loadExtensionPages(ctx context.Context) error {
 	loadCtx, cancel := context.WithTimeout(ctx, 6*time.Second)
 	defer cancel()
 	var failures error
-	for _, view := range worker.extension_pages() {
+	for _, view := range worker.extensionPages() {
 		if !view.Load {
 			continue
 		}
@@ -420,14 +419,14 @@ func (worker *preferencesWorker) load_extension_pages(ctx context.Context) error
 		if extension == nil {
 			continue
 		}
-		event := tentaclewire.ExtensionEvent{Event: "preferences.open", ID: view.ID, Reader: worker.reader_state(extension)}
-		request, err := worker.extension_effect(loadCtx, extension, view.Command, event)
+		event := tentaclewire.ExtensionEvent{Event: "preferences.open", ID: view.ID, Reader: worker.readerState(extension)}
+		request, err := worker.extensionEffect(loadCtx, extension, view.Command, event)
 		if err == nil && (request.Speech != nil || request.RestoreSpeech || request.Extensions == nil) {
 			err = errors.New("opening a preference page may only update its declarations")
 		}
-		transaction := worker.reader_transaction()
+		transaction := worker.readerTransaction()
 		if err == nil {
-			err = worker.stage_reader_request(loadCtx, &transaction, extension.session, request)
+			err = worker.stageReaderRequest(loadCtx, &transaction, extension.session, request)
 		}
 		if err == nil {
 			worker.extensions = transaction.extensions
@@ -435,13 +434,13 @@ func (worker *preferencesWorker) load_extension_pages(ctx context.Context) error
 			failures = errors.Join(failures, err)
 		}
 	}
-	worker.sync_extensions(ctx)
+	worker.syncExtensions(ctx)
 	return failures
 }
 
-func (worker *preferencesWorker) prepare_extension_pages(ctx context.Context, drafts []preferences.PageDraft) (readerTransaction, error) {
-	worker.sync_extensions(ctx)
-	transaction := worker.reader_transaction()
+func (worker *preferencesWorker) prepareExtensionPages(ctx context.Context, drafts []preferences.PageDraft) (readerTransaction, error) {
+	worker.syncExtensions(ctx)
+	transaction := worker.readerTransaction()
 	if len(drafts) == 0 {
 		return transaction, nil
 	}
@@ -479,8 +478,8 @@ func (worker *preferencesWorker) prepare_extension_pages(ctx context.Context, dr
 		if reflect.DeepEqual(page.Values, draft.Values) {
 			continue
 		}
-		event := tentaclewire.ExtensionEvent{Event: "preferences.apply", ID: page.ID, Values: draft.Values, Reader: worker.reader_state(extension)}
-		request, err := worker.extension_effect(ctx, extension, page.Command, event)
+		event := tentaclewire.ExtensionEvent{Event: "preferences.apply", ID: page.ID, Values: draft.Values, Reader: worker.readerState(extension)}
+		request, err := worker.extensionEffect(ctx, extension, page.Command, event)
 		if err != nil {
 			return transaction, err
 		}
@@ -490,7 +489,7 @@ func (worker *preferencesWorker) prepare_extension_pages(ctx context.Context, dr
 		if speechProposals > 1 {
 			return transaction, errors.New("multiple pages proposed conflicting speech changes")
 		}
-		if err := worker.stage_reader_request(ctx, &transaction, extension.session, request); err != nil {
+		if err := worker.stageReaderRequest(ctx, &transaction, extension.session, request); err != nil {
 			return transaction, err
 		}
 		staged := transaction.extensions[draft.Session]
@@ -500,7 +499,7 @@ func (worker *preferencesWorker) prepare_extension_pages(ctx context.Context, dr
 				// A callback may replace choices or normalize input. Otherwise
 				// the successfully submitted draft becomes its committed value.
 				if request.Extensions == nil {
-					staged.value.Pages[index].Values = copy_reader_value(draft.Values)
+					staged.value.Pages[index].Values = copyReaderValue(draft.Values)
 				}
 				found = true
 			}
@@ -510,10 +509,10 @@ func (worker *preferencesWorker) prepare_extension_pages(ctx context.Context, dr
 		}
 		staged.revision++
 	}
-	return transaction, validate_reader_extensions(transaction.extensions)
+	return transaction, validateReaderExtensions(transaction.extensions)
 }
 
-func validate_reader_extensions(extensions map[string]*readerExtension) error {
+func validateReaderExtensions(extensions map[string]*readerExtension) error {
 	total := 0
 	for _, extension := range extensions {
 		if err := tentaclewire.ValidateExtensions(extension.value); err != nil {
@@ -530,21 +529,21 @@ func validate_reader_extensions(extensions map[string]*readerExtension) error {
 	}
 	return nil
 }
-func (worker *preferencesWorker) save_extension_pages() error {
+func (worker *preferencesWorker) saveExtensionPages() error {
 	if worker.pageStore == nil {
 		return nil
 	}
 	if worker.pageLoadError != nil {
 		return worker.pageLoadError
 	}
-	values := copy_reader_value(worker.savedPages)
+	values := copyReaderValue(worker.savedPages)
 	if values == nil {
 		values = tentacle.PageValues{}
 	}
 	for _, extension := range worker.extensions {
-		pages := map[string]map[string]interaction.Value{}
+		pages := map[string]map[string]tentaclewire.Value{}
 		for _, page := range extension.value.Pages {
-			pages[page.ID] = copy_reader_value(page.Values)
+			pages[page.ID] = copyReaderValue(page.Values)
 		}
 		if len(pages) > 0 {
 			values[extension.session.TentacleID()] = pages
@@ -566,9 +565,9 @@ type readerQuickSetting struct {
 	setting   tentaclewire.QuickSetting
 }
 
-func (worker *preferencesWorker) quick_settings() []readerQuickSetting {
+func (worker *preferencesWorker) quickSettings() []readerQuickSetting {
 	var result []readerQuickSetting
-	for _, id := range sorted_extension_ids(worker.extensions) {
+	for _, id := range sortedExtensionIds(worker.extensions) {
 		extension := worker.extensions[id]
 		for _, setting := range extension.value.QuickSettings {
 			result = append(result, readerQuickSetting{id + "/" + setting.ID, extension, setting})
@@ -577,10 +576,10 @@ func (worker *preferencesWorker) quick_settings() []readerQuickSetting {
 	return result
 }
 
-// handle_extension_quick asks the tentacle to select option; the shared quick
+// handleExtensionQuick asks the tentacle to select option; the shared quick
 // menu has already chosen it and announces it after success.
-func (worker *preferencesWorker) handle_extension_quick(ctx context.Context, setting readerQuickSetting, selected string) bool {
-	var option interaction.Item
+func (worker *preferencesWorker) handleExtensionQuick(ctx context.Context, setting readerQuickSetting, selected string) bool {
+	var option tentaclewire.FormItem
 	found := false
 	for _, candidate := range setting.setting.Options {
 		if candidate.ID == selected && !candidate.Disabled {
@@ -592,11 +591,11 @@ func (worker *preferencesWorker) handle_extension_quick(ctx context.Context, set
 		worker.announceSpeechSetting(setting.setting.Label + " was not changed")
 		return false
 	}
-	event := tentaclewire.ExtensionEvent{Event: "quick-setting", ID: setting.setting.ID, Selected: option.ID, Reader: worker.reader_state(setting.extension)}
-	request, err := worker.extension_effect(ctx, setting.extension, setting.setting.Command, event)
-	transaction := worker.reader_transaction()
+	event := tentaclewire.ExtensionEvent{Event: "quick-setting", ID: setting.setting.ID, Selected: option.ID, Reader: worker.readerState(setting.extension)}
+	request, err := worker.extensionEffect(ctx, setting.extension, setting.setting.Command, event)
+	transaction := worker.readerTransaction()
 	if err == nil {
-		err = worker.stage_reader_request(ctx, &transaction, setting.extension.session, request)
+		err = worker.stageReaderRequest(ctx, &transaction, setting.extension.session, request)
 	}
 	if err == nil {
 		found := false
@@ -619,7 +618,7 @@ func (worker *preferencesWorker) handle_extension_quick(ctx context.Context, set
 		}
 	}
 	if err == nil {
-		err = worker.commit_reader_transaction(ctx, setting.extension.session, transaction)
+		err = worker.commitReaderTransaction(ctx, setting.extension.session, transaction)
 	}
 	if err != nil {
 		worker.logger.Warn("apply tentacle quick setting", "error", err)
@@ -629,7 +628,7 @@ func (worker *preferencesWorker) handle_extension_quick(ctx context.Context, set
 	return true
 }
 
-func (runtime *tentacleRuntime) reader_continuation(command tentacleCommand, id string) bool {
+func (runtime *tentacleRuntime) readerContinuation(command tentacleCommand, id string) bool {
 	for _, registered := range command.session.Commands() {
 		if registered.ID == id {
 			return registered.Reader && !registered.Settings

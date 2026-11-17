@@ -24,9 +24,9 @@ func keyRequest(lease tentaclewire.RemoteLease, sequence uint64, pressed bool) t
 func TestRemoteKeySDKMailboxAndSequence(t *testing.T) {
 	for _, language := range []string{"go", "python"} {
 		t.Run(language, func(t *testing.T) {
-			manager := test_manager(t, DefaultLimits(), nil)
+			manager := testManager(t, DefaultLimits(), nil)
 			session := startSessionSDK(t, manager, language, "keys", "keyboard-inject")
-			lease := speech_fixture_lease(t, session, "controlled", []string{"keyboard-inject"})
+			lease := speechFixtureLease(t, session, "controlled", []string{"keyboard-inject"})
 			request := keyRequest(lease, 1, true)
 			if _, code := remoteCall(t, session, "remote.key", request); code != -32601 {
 				t.Fatal("accepted keys without reader input owner", code)
@@ -91,18 +91,18 @@ func TestRemoteKeySDKMailboxAndSequence(t *testing.T) {
 func TestRemoteKeySDKPermissionAndParameters(t *testing.T) {
 	for _, language := range []string{"go", "python"} {
 		t.Run(language, func(t *testing.T) {
-			manager := test_manager(t, DefaultLimits(), nil)
+			manager := testManager(t, DefaultLimits(), nil)
 			session := startSessionSDK(t, manager, language, "keys", "keyboard-inject")
 			deliveries := session.EnableRemoteKeys()
-			lease := speech_fixture_lease(t, session, "controller", []string{"remote-present"})
+			lease := speechFixtureLease(t, session, "controller", []string{"remote-present"})
 			if _, code := remoteCall(t, session, "remote.key", keyRequest(lease, 1, true)); code != -32001 {
 				t.Fatal("controller role injected input", code)
 			}
-			lease = speech_fixture_lease(t, session, "controlled", []string{"output-observe"})
+			lease = speechFixtureLease(t, session, "controlled", []string{"output-observe"})
 			if _, code := remoteCall(t, session, "remote.key", keyRequest(lease, 1, true)); code != -32001 {
 				t.Fatal("output grant allowed input", code)
 			}
-			lease = speech_fixture_lease(t, session, "controlled", []string{"keyboard-inject"})
+			lease = speechFixtureLease(t, session, "controlled", []string{"keyboard-inject"})
 			request := keyRequest(lease, 1, true)
 			for _, foreign := range []tentaclewire.RemoteKeyRequest{
 				keyRequest(tentaclewire.RemoteLease{Lease: strings.Repeat("f", 32), Epoch: lease.Epoch}, 1, true),
@@ -142,8 +142,8 @@ func TestRemoteKeySDKPermissionAndParameters(t *testing.T) {
 func TestRemoteKeySDKOverflowRetiresInFlightWork(t *testing.T) {
 	for _, language := range []string{"go", "python"} {
 		t.Run(language, func(t *testing.T) {
-			session := startSessionSDK(t, test_manager(t, DefaultLimits(), nil), language, "keys", "keyboard-inject")
-			lease := speech_fixture_lease(t, session, "controlled", []string{"keyboard-inject"})
+			session := startSessionSDK(t, testManager(t, DefaultLimits(), nil), language, "keys", "keyboard-inject")
+			lease := speechFixtureLease(t, session, "controlled", []string{"keyboard-inject"})
 			deliveries := session.EnableRemoteKeys()
 			request := keyRequest(lease, 1, true)
 			if _, code := remoteCall(t, session, "remote.key", request); code != 0 {
@@ -191,13 +191,13 @@ func TestRemoteKeySDKRetirementAndReplacement(t *testing.T) {
 	for _, language := range []string{"go", "python"} {
 		for _, reason := range []string{"local", "close", "replace", "expire", "disable", "failure", "policy"} {
 			t.Run(language+"/"+reason, func(t *testing.T) {
-				manager := test_manager(t, DefaultLimits(), nil)
+				manager := testManager(t, DefaultLimits(), nil)
 				policy := NewRemotePolicy()
 				if err := manager.UseRemotePolicy(policy); err != nil {
 					t.Fatal(err)
 				}
 				session := startSessionSDK(t, manager, language, "keys", "keyboard-inject")
-				lease := speech_fixture_lease(t, session, "controlled", []string{"keyboard-inject"})
+				lease := speechFixtureLease(t, session, "controlled", []string{"keyboard-inject"})
 				deliveries := session.EnableRemoteKeys()
 				for sequence := uint64(1); sequence <= 2; sequence++ {
 					if _, code := remoteCall(t, session, "remote.key", keyRequest(lease, sequence, true)); code != 0 {
@@ -216,7 +216,7 @@ func TestRemoteKeySDKRetirementAndReplacement(t *testing.T) {
 						t.Fatal(code)
 					}
 				case "replace":
-					fresh := speech_fixture_lease(t, session, "controlled", []string{"keyboard-inject"})
+					fresh := speechFixtureLease(t, session, "controlled", []string{"keyboard-inject"})
 					if _, code := remoteCall(t, session, "remote.key", keyRequest(fresh, 1, true)); code != 0 {
 						t.Fatal(code)
 					}
@@ -232,7 +232,7 @@ func TestRemoteKeySDKRetirementAndReplacement(t *testing.T) {
 				case "expire", "policy":
 					session.mutex.Lock()
 					if reason == "expire" {
-						session.refresh_remote_locked(time.Millisecond)
+						session.refreshRemoteLocked(time.Millisecond)
 					} else {
 						policy.SetAvailable(false)
 						if inFlight.Context.Err() == nil {

@@ -12,7 +12,7 @@ import (
 // starts at admission, covering time spent in the bounded pending queue too.
 const uninterruptibleSpeechTimeout = 30 * time.Second
 
-func (worker *speechWorker) has_uninterruptible_locked() bool {
+func (worker *speechWorker) hasUninterruptibleLocked() bool {
 	if worker.uninterruptibleContext != nil && worker.uninterruptibleContext.Err() == nil {
 		return true
 	}
@@ -26,7 +26,7 @@ func (worker *speechWorker) has_uninterruptible_locked() bool {
 
 // Preserve unrelated queued speech when explicitly stopping protected output.
 // The existing cancellation barrier prevents CANCEL overtaking it.
-func (worker *speechWorker) stop_uninterruptible() {
+func (worker *speechWorker) stopUninterruptible() {
 	worker.mutex.Lock()
 	defer worker.mutex.Unlock()
 	retained := worker.pending[:0]

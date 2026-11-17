@@ -59,7 +59,7 @@ func (speaker *echoSpeaker) UpdateConfiguration(ctx context.Context, settings co
 		voiceSettings["echo"] = echoSpeechSettings(settings)
 		echoSettings := settings
 		echoSettings.DefaultVoice = config.EffectiveVoice(settings, "default")
-		merge_echo_voice(&echoSettings.DefaultVoice, settings.EchoVoice)
+		mergeEchoVoice(&echoSettings.DefaultVoice, settings.EchoVoice)
 		echoSettings.DefaultVoice = config.EffectiveVoice(echoSettings, "uppercase")
 		if settings.UseCustomEchoSpeechServer {
 			echoSettings.SpeechOutputModule = settings.EchoSpeechServer
@@ -120,12 +120,12 @@ func (speaker *echoSpeaker) SpeakVoice(ctx context.Context, text, kind string) e
 	return client.Speak(ctx, text)
 }
 func (speaker *echoSpeaker) SpeakCharacter(ctx context.Context, text string) error {
-	return speaker.speak_character(ctx, text, false)
+	return speaker.speakCharacter(ctx, text, false)
 }
 func (speaker *echoSpeaker) SpeakEchoCharacter(ctx context.Context, text string) error {
-	return speaker.speak_character(ctx, text, true)
+	return speaker.speakCharacter(ctx, text, true)
 }
-func (speaker *echoSpeaker) speak_character(ctx context.Context, text string, custom bool) error {
+func (speaker *echoSpeaker) speakCharacter(ctx context.Context, text string, custom bool) error {
 	speaker.mu.RLock()
 	defer speaker.mu.RUnlock()
 	kind := "default"
@@ -152,7 +152,7 @@ func (speaker *echoSpeaker) SpeakAndWait(ctx context.Context, text string, began
 	return speaker.SpeakVoiceAndWait(ctx, text, "default", began)
 }
 
-func (speaker *echoSpeaker) speak_uninterruptible(ctx context.Context, text string) error {
+func (speaker *echoSpeaker) speakUninterruptible(ctx context.Context, text string) error {
 	return speaker.SpeakVoiceAndWait(ctx, text, "system", nil)
 }
 
@@ -187,7 +187,7 @@ func (speaker *echoSpeaker) Close(ctx context.Context) error {
 	speaker.voices = nil
 	return result
 }
-func merge_echo_voice(voice *config.Voice, echo config.Voice) {
+func mergeEchoVoice(voice *config.Voice, echo config.Voice) {
 	if echo.Rate != nil {
 		voice.Rate = echo.Rate
 	}

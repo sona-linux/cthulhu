@@ -93,6 +93,6 @@ func startRuntimeWorkers(ctx context.Context, command commandRuntime, inputListe
 	}
 	workers.inputDone = inputDone
 	workers.copyDone = runCopyFeedback(ctx, copyChanges, inputListener, speech, command.live, command.ocr)
-	workers.autoClipboardDone = run_automatic_clipboard(ctx, command.logger, command.live, command.focusGate, speech)
+	workers.autoClipboardDone = runAutomaticClipboard(ctx, command.logger, command.live, command.focusGate, speech)
 	return workers
 }

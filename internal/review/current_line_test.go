@@ -49,7 +49,7 @@ func TestCurrentLineNativeMissingContextPreservesLocalText(t *testing.T) {
 	capturer := &currentLineCapturer{content: atspi.DocumentContent{Text: "Local line"}}
 	worker, _ := NewWorker(capturer, time.Second)
 	worker.SyncFocus(webID("/entry"))
-	result := worker.read_current_line(t.Context(), nil, false)
+	result := worker.readCurrentLine(t.Context(), nil, false)
 	if result.Err != nil || result.DocumentCaretText != "Local line" || len(result.DocumentCaretContext) != 0 {
 		t.Fatalf("missing privacy metadata changed local reading: %+v", result)
 	}
@@ -67,7 +67,7 @@ func TestCurrentLineReadsWholeBrowseLineWithoutMoving(t *testing.T) {
 		}
 	}
 	before := append([]documentPlace(nil), cursor.places...)
-	result := worker.read_current_line(context.Background(), cursor, true)
+	result := worker.readCurrentLine(context.Background(), cursor, true)
 	if result.Err != nil || strings.TrimSpace(result.DocumentCaretText) != "Second café 猫" {
 		t.Fatalf("whole browse line from middle: %+v", result)
 	}
@@ -81,7 +81,7 @@ func TestCurrentLineReadsWholeBrowseLineWithoutMoving(t *testing.T) {
 }
 
 func TestCurrentLineJoinsBrowseFragmentsWithoutMoving(t *testing.T) {
-	cursor, reader := fragment_cursor(t, "paragraph")
+	cursor, reader := fragmentCursor(t, "paragraph")
 	if _, err := cursor.MoveCaret(context.Background(), reader, CaretNextWord); err != nil {
 		t.Fatal(err)
 	}
@@ -91,7 +91,7 @@ func TestCurrentLineJoinsBrowseFragmentsWithoutMoving(t *testing.T) {
 	worker, _ := NewWorker(source, time.Second)
 	worker.SyncFocus(webID("/one"))
 	before := append([]documentPlace(nil), cursor.places...)
-	result := worker.read_current_line(context.Background(), cursor, true)
+	result := worker.readCurrentLine(context.Background(), cursor, true)
 	if result.Err != nil || result.DocumentCaretText != "One two." || !reflect.DeepEqual(cursor.places, before) {
 		t.Fatalf("fragmented current line: %+v", result)
 	}
@@ -115,7 +115,7 @@ func TestCurrentLineReadsBrowseControlLabel(t *testing.T) {
 	}
 	worker, _ := NewWorker(&readAllCapturer{tree: tree, caretTextReader: caretTextReader{}}, time.Second)
 	worker.SyncFocus(button.ID())
-	result := worker.read_current_line(context.Background(), cursor, true)
+	result := worker.readCurrentLine(context.Background(), cursor, true)
 	if result.Err != nil || result.DocumentCaretText != "Example button" {
 		t.Fatalf("browse control label: %+v", result)
 	}
@@ -129,7 +129,7 @@ func TestCurrentLineUsesRecapturedSourceContext(t *testing.T) {
 		invalidateTree: cursor.tree, staleAt: 2}
 	worker, _ := NewWorker(capturer, time.Second)
 	worker.SyncFocus(webID("/text"))
-	result := worker.read_current_line(t.Context(), cursor, true)
+	result := worker.readCurrentLine(t.Context(), cursor, true)
 	if result.Err != nil || strings.TrimSpace(result.DocumentCaretText) != "First" || capturer.index != 1 {
 		t.Fatalf("current line did not recover capture: %+v", result)
 	}
@@ -155,7 +155,7 @@ func TestCurrentLinePreservesLocalTextWithStaleContext(t *testing.T) {
 	capturer := &currentLineStaleContextCapturer{&readAllCapturer{caretTextReader: text, tree: cursor.tree}}
 	worker, _ := NewWorker(capturer, time.Second)
 	worker.SyncFocus(webID("/text"))
-	result := worker.read_current_line(t.Context(), cursor, true)
+	result := worker.readCurrentLine(t.Context(), cursor, true)
 	if result.Err != nil || result.DocumentCaretText != "Local line" || len(result.DocumentCaretContext) != 0 {
 		t.Fatalf("stale ancestry must leave local reading available without export metadata: %+v", result)
 	}

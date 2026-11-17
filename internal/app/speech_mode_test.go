@@ -162,7 +162,7 @@ func TestSpeechModeSwitchCancelsActiveBeepAndDropsPendingSpeech(t *testing.T) {
 		t.Fatal("beep did not start")
 	}
 	worker.Enqueue(speechRequest{Text: "Queued"})
-	if got := worker.cycle_speech_mode(); got != speechModeOff {
+	if got := worker.cycleSpeechMode(); got != speechModeOff {
 		t.Fatalf("mode = %v", got)
 	}
 	select {

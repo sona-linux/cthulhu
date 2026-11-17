@@ -26,11 +26,11 @@ import (
 
 func TestEchoSpeakerSwitchesBothVoicesTransactionally(t *testing.T) {
 	for _, wrapped := range []bool{false, true} {
-		t.Run(fmt.Sprintf("configured=%v", wrapped), func(t *testing.T) { test_echo_speaker(t, wrapped) })
+		t.Run(fmt.Sprintf("configured=%v", wrapped), func(t *testing.T) { testEchoSpeaker(t, wrapped) })
 	}
 }
 
-func test_echo_speaker(t *testing.T, wrapped bool) {
+func testEchoSpeaker(t *testing.T, wrapped bool) {
 	path := filepath.Join(t.TempDir(), "speech.sock")
 	listener, err := net.Listen("unix", path)
 	if err != nil {
@@ -165,7 +165,7 @@ func test_echo_speaker(t *testing.T, wrapped bool) {
 		// Exercise the new request path through the actual configured backend
 		// and private SSIP connections, including a failure in the echo client
 		// after preparation of the new main client has already succeeded.
-		readerWorker, session, _ := reader_extension_fixture(t, "normal")
+		readerWorker, session, _ := readerExtensionFixture(t, "normal")
 		base := settings
 		base.Path = readerWorker.settings.Path
 		readerWorker.settings, readerWorker.globalSettings = base, base
@@ -175,18 +175,18 @@ func test_echo_speaker(t *testing.T, wrapped bool) {
 		configuration.Module = "tentacle-module"
 		profileRate := 65.0
 		configuration.DefaultVoice.Rate = &profileRate
-		if _, err := readerWorker.apply_reader_request(ctx, session, tentaclewire.ReaderRequest{Speech: &configuration}, false); err != nil {
+		if _, err := readerWorker.applyReaderRequest(ctx, session, tentaclewire.ReaderRequest{Speech: &configuration}, false); err != nil {
 			t.Fatal(err)
 		}
 		check(false, "tentacle-module", "65")
 		check(true, "echo-module", "80")
 		configuration.Module, configuration.EchoServer = "candidate-module", "rejected"
-		if _, err := readerWorker.apply_reader_request(ctx, session, tentaclewire.ReaderRequest{Speech: &configuration}, false); err == nil {
+		if _, err := readerWorker.applyReaderRequest(ctx, session, tentaclewire.ReaderRequest{Speech: &configuration}, false); err == nil {
 			t.Fatal("failed echo client accepted through reader API")
 		}
 		check(false, "tentacle-module", "65")
 		check(true, "echo-module", "80")
-		if _, err := readerWorker.apply_reader_request(ctx, session, tentaclewire.ReaderRequest{RestoreSpeech: true}, false); err != nil {
+		if _, err := readerWorker.applyReaderRequest(ctx, session, tentaclewire.ReaderRequest{RestoreSpeech: true}, false); err != nil {
 			t.Fatal(err)
 		}
 		check(false, "", "")
@@ -258,7 +258,7 @@ func test_echo_speaker(t *testing.T, wrapped bool) {
 		Family: &config.VoiceFamily{Name: "Preview voice", Lang: "en"}}
 	previewSpeech := newSpeechWorker(slog.New(slog.DiscardHandler), speaker)
 	previewWorker.announceEchoPreview = func(label, value string) {
-		if err := previewSpeech.deliver(ctx, echo_preview_speech(label, value)); err != nil {
+		if err := previewSpeech.deliver(ctx, echoPreviewSpeech(label, value)); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -625,7 +625,7 @@ func test_echo_speaker(t *testing.T, wrapped bool) {
 	}
 	checkCharacters("-30")
 	if wrapped {
-		test_hardware_switch(t, speaker.(*configuredSpeaker), settings)
+		testHardwareSwitch(t, speaker.(*configuredSpeaker), settings)
 		check(false, "", "")
 		checkCharacters("-30")
 	}

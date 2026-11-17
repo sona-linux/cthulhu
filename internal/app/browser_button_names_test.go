@@ -81,7 +81,7 @@ func TestProcessEventsCoalescesWebButtonNames(t *testing.T) {
 		}
 	}
 	// Native input releases echo ownership before the next focus event.
-	browser.pointer_input()
+	browser.pointerInput()
 	// A redundant native focus notification must not discard the final name.
 	event.Type = atspi.FocusEvent
 	adapter.events <- event
@@ -134,7 +134,7 @@ func TestWebButtonNameScopeAndCancellation(t *testing.T) {
 			case "other focus":
 				state.focusedID.Path = "/other"
 			}
-			deferred := handler.defer_browser_button_name(event, source.activity)
+			deferred := handler.deferBrowserButtonName(event, source.activity)
 			if kind == "live" || kind == "desktop" || kind == "entry" || kind == "other focus" {
 				if deferred {
 					t.Fatal("unrelated event was delayed")
@@ -145,7 +145,7 @@ func TestWebButtonNameScopeAndCancellation(t *testing.T) {
 				t.Fatal("web button name was not delayed")
 			}
 			timer := state.pending.browserButtonName.timer
-			handler.defer_browser_button_name(event, source.activity)
+			handler.deferBrowserButtonName(event, source.activity)
 			if state.pending.browserButtonName.timer != timer {
 				t.Fatal("duplicate name postponed presentation")
 			}
@@ -167,7 +167,7 @@ func TestWebButtonNameScopeAndCancellation(t *testing.T) {
 			case "clear":
 				state.pending.clear()
 			}
-			handler.flush_browser_button_name()
+			handler.flushBrowserButtonName()
 			want := 0
 			if kind == "settled" {
 				want = 1

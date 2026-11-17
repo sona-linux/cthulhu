@@ -235,10 +235,10 @@ func (source nativeReviewText) line(ctx context.Context, offset int) (TextRange,
 }
 
 func (source nativeReviewText) viewport(ctx context.Context, start, end int, clip Rectangle) ([]TextRange, error) {
-	return point_review_viewport(ctx, source, start, end, clip)
+	return pointReviewViewport(ctx, source, start, end, clip)
 }
 
-func (source nativeReviewText) offset_at_point(ctx context.Context, x, y int32) (int, error) {
+func (source nativeReviewText) offsetAtPoint(ctx context.Context, x, y int32) (int, error) {
 	if err := ctx.Err(); err != nil {
 		return 0, err
 	}
@@ -251,7 +251,7 @@ func (source nativeReviewText) offset_at_point(ctx context.Context, x, y int32) 
 	return int(offset), ctx.Err()
 }
 
-func (source nativeReviewText) text_span(ctx context.Context, start, end int) (string, error) {
+func (source nativeReviewText) textSpan(ctx context.Context, start, end int) (string, error) {
 	if err := ctx.Err(); err != nil {
 		return "", err
 	}
@@ -279,14 +279,14 @@ func (source nativeReviewText) text_span(ctx context.Context, start, end int) (s
 }
 
 func (source nativeReviewText) bounds(ctx context.Context, start, end int) (Rectangle, error) {
-	rect, err := bounded_review_bounds(ctx, start, end, source.range_bounds)
+	rect, err := boundedReviewBounds(ctx, start, end, source.rangeBounds)
 	if err != nil {
 		return Rectangle{}, err
 	}
 	return rect, ctx.Err()
 }
 
-func (source nativeReviewText) range_bounds(ctx context.Context, start, end int) (Rectangle, error) {
+func (source nativeReviewText) rangeBounds(ctx context.Context, start, end int) (Rectangle, error) {
 	if err := ctx.Err(); err != nil {
 		return Rectangle{}, err
 	}
@@ -343,12 +343,12 @@ func textFromNative(ctx context.Context, accessible *C.AtspiAccessible, geometry
 		// Some providers advertise Text on component-only controls and
 		// containers. Verify their bounded content before allowing the
 		// established accessible-name/child-content path to handle them.
-		if recovered, ok := recover_review_component(ctx, source, snapshot, geometry, clip); ok {
+		if recovered, ok := recoverReviewComponent(ctx, source, snapshot, geometry, clip); ok {
 			result = recovered
 		}
 	}
 	if result.Issue != "" {
-		capture_diagnostics(ctx).text_issue(result.Issue)
+		captureDiagnosticsFrom(ctx).textIssue(result.Issue)
 	}
 	if result.Known && ctx.Err() == nil {
 		var nativeErr *C.GError

@@ -70,24 +70,24 @@ func (fake *fakeCaptureInput) emit(event input.RemoteCaptureEvent) {
 	}
 }
 
-func capture_next_event(t *testing.T, session *tentacle.Session) tentaclewire.SessionEvent {
+func captureNextEvent(t *testing.T, session *tentacle.Session) tentaclewire.SessionEvent {
 	t.Helper()
 	var event tentaclewire.SessionEvent
-	if err := json.Unmarshal(keyboard_owner_invoke(t, session, "event", nil), &event); err != nil {
+	if err := json.Unmarshal(keyboardOwnerInvoke(t, session, "event", nil), &event); err != nil {
 		t.Fatal(err)
 	}
 	return event
 }
 
-func capture_fixture(t *testing.T) (*tentacle.Session, *tentacle.RemotePolicy, *fakeCaptureInput, *tentacleRuntime) {
+func captureFixture(t *testing.T) (*tentacle.Session, *tentacle.RemotePolicy, *fakeCaptureInput, *tentacleRuntime) {
 	t.Helper()
 	policy := tentacle.NewRemotePolicy()
-	session := keyboard_owner_session(t, policy, []string{"keyboard-capture", "remote-present"})
+	session := keyboardOwnerSession(t, policy, []string{"keyboard-capture", "remote-present"})
 	fake := &fakeCaptureInput{begun: make(chan struct{}, 4), ended: make(chan uint64, 4)}
 	runtime := &tentacleRuntime{logger: slog.New(slog.DiscardHandler), remotePolicy: policy, input: fake,
 		output: &tentacleOutput{gate: &focusGate{}}, announcements: make(chan string, 1)}
 	ctx, cancel := context.WithCancel(t.Context())
-	done := runtime.start_remote_capture(ctx, session)
+	done := runtime.startRemoteCapture(ctx, session)
 	t.Cleanup(func() {
 		cancel()
 		select {
@@ -99,7 +99,7 @@ func capture_fixture(t *testing.T) (*tentacle.Session, *tentacle.RemotePolicy, *
 	return session, policy, fake, runtime
 }
 
-func capture_open(t *testing.T, session *tentacle.Session) tentaclewire.RemoteLease {
+func captureOpen(t *testing.T, session *tentacle.Session) tentaclewire.RemoteLease {
 	t.Helper()
 	grants := []string{"keyboard-capture"}
 	approval, err := session.BeginRemoteApproval("controller", grants)
@@ -110,58 +110,58 @@ func capture_open(t *testing.T, session *tentacle.Session) tentaclewire.RemoteLe
 		t.Fatal(err)
 	}
 	var lease tentaclewire.RemoteLease
-	if json.Unmarshal(keyboard_owner_invoke(t, session, "open", nil), &lease) != nil || lease.Epoch == 0 {
+	if json.Unmarshal(keyboardOwnerInvoke(t, session, "open", nil), &lease) != nil || lease.Epoch == 0 {
 		t.Fatal("controller lease did not open")
 	}
 	return lease
 }
 
-func capture_focus(t *testing.T, session *tentacle.Session, lease tentaclewire.RemoteLease, sequence uint64, remote bool) {
+func captureFocus(t *testing.T, session *tentacle.Session, lease tentaclewire.RemoteLease, sequence uint64, remote bool) {
 	t.Helper()
 	request := tentaclewire.RemoteFocusRequest{RemoteOperation: tentaclewire.RemoteOperation{Lease: lease.Lease, Epoch: lease.Epoch, Sequence: sequence}, Remote: remote}
-	keyboard_owner_invoke(t, session, "rpc", map[string]any{"Method": "remote.focus", "Params": request})
+	keyboardOwnerInvoke(t, session, "rpc", map[string]any{"Method": "remote.focus", "Params": request})
 }
 
 func TestRemoteCaptureForwardsKeysAndReportsFocus(t *testing.T) {
-	session, _, fake, _ := capture_fixture(t)
-	lease := capture_open(t, session)
-	capture_focus(t, session, lease, 1, true)
+	session, _, fake, _ := captureFixture(t)
+	lease := captureOpen(t, session)
+	captureFocus(t, session, lease, 1, true)
 	<-fake.begun
 	if fake.prefix != "tentacle/"+session.Identity()+"/" {
 		t.Fatal("capture prefix does not name this Tentacle", fake.prefix)
 	}
-	if event := capture_next_event(t, session); event.Kind != "remote.focus" || event.Focus != "remote" || event.Reason != "requested" {
+	if event := captureNextEvent(t, session); event.Kind != "remote.focus" || event.Focus != "remote" || event.Reason != "requested" {
 		t.Fatal("missing remote focus", event)
 	}
 	fake.emit(input.RemoteCaptureEvent{Key: &input.RemoteCaptureTransition{Code: 38, Name: "a", Pressed: true}})
 	fake.emit(input.RemoteCaptureEvent{Key: &input.RemoteCaptureTransition{Code: 38, Pressed: true, Repeat: true}})
 	fake.emit(input.RemoteCaptureEvent{Key: &input.RemoteCaptureTransition{Code: 38}})
 	for _, want := range []tentaclewire.RemoteCapturedKey{{Code: 38, Name: "a", Pressed: true}, {Code: 38, Pressed: true, Repeat: true}, {Code: 38}} {
-		if event := capture_next_event(t, session); event.Kind != "remote.input" || event.Input == nil || *event.Input != want {
+		if event := captureNextEvent(t, session); event.Kind != "remote.input" || event.Input == nil || *event.Input != want {
 			t.Fatal("captured key changed", event)
 		}
 	}
 	fake.emit(input.RemoteCaptureEvent{Ended: "escape"})
-	if event := capture_next_event(t, session); event.Kind != "remote.focus" || event.Focus != "local" || event.Reason != "escape" {
+	if event := captureNextEvent(t, session); event.Kind != "remote.focus" || event.Focus != "local" || event.Reason != "escape" {
 		t.Fatal("escape not reported", event)
 	}
 	// Re-enter, then leave by request.
-	capture_focus(t, session, lease, 2, true)
+	captureFocus(t, session, lease, 2, true)
 	<-fake.begun
-	capture_next_event(t, session)
-	capture_focus(t, session, lease, 3, false)
+	captureNextEvent(t, session)
+	captureFocus(t, session, lease, 3, false)
 	<-fake.ended
-	if event := capture_next_event(t, session); event.Focus != "local" || event.Reason != "requested" {
+	if event := captureNextEvent(t, session); event.Focus != "local" || event.Reason != "requested" {
 		t.Fatal("requested local focus not reported", event)
 	}
 }
 
 func TestRemoteCaptureRevocationEndsCapture(t *testing.T) {
-	session, policy, fake, _ := capture_fixture(t)
-	lease := capture_open(t, session)
-	capture_focus(t, session, lease, 1, true)
+	session, policy, fake, _ := captureFixture(t)
+	lease := captureOpen(t, session)
+	captureFocus(t, session, lease, 1, true)
 	<-fake.begun
-	capture_next_event(t, session)
+	captureNextEvent(t, session)
 	policy.SetAvailable(false) // Lock or handoff.
 	select {
 	case <-fake.ended:
@@ -172,19 +172,19 @@ func TestRemoteCaptureRevocationEndsCapture(t *testing.T) {
 }
 
 func TestRemoteCaptureRefusesUnderReaderPolicyOrGrabFailure(t *testing.T) {
-	session, _, fake, runtime := capture_fixture(t)
-	lease := capture_open(t, session)
+	session, _, fake, runtime := captureFixture(t)
+	lease := captureOpen(t, session)
 	runtime.output.gate.suspended.Store(true)
-	capture_focus(t, session, lease, 1, true)
-	if event := capture_next_event(t, session); event.Focus != "local" || event.Reason != "local" {
+	captureFocus(t, session, lease, 1, true)
+	if event := captureNextEvent(t, session); event.Focus != "local" || event.Reason != "local" {
 		t.Fatal("suspended reader entered remote focus", event)
 	}
 	runtime.output.gate.suspended.Store(false)
 	fake.mu.Lock()
 	fake.refuse = true
 	fake.mu.Unlock()
-	capture_focus(t, session, lease, 2, true)
-	if event := capture_next_event(t, session); event.Focus != "local" || event.Reason != "unavailable" {
+	captureFocus(t, session, lease, 2, true)
+	if event := captureNextEvent(t, session); event.Focus != "local" || event.Reason != "unavailable" {
 		t.Fatal("failed grab not reported", event)
 	}
 	if len(fake.begun) != 0 {
@@ -194,11 +194,11 @@ func TestRemoteCaptureRefusesUnderReaderPolicyOrGrabFailure(t *testing.T) {
 
 func TestRemoteCaptureRequiresGrantAndOwner(t *testing.T) {
 	policy := tentacle.NewRemotePolicy()
-	session := keyboard_owner_session(t, policy, []string{"remote-present"})
+	session := keyboardOwnerSession(t, policy, []string{"remote-present"})
 	runtime := &tentacleRuntime{logger: slog.New(slog.DiscardHandler), remotePolicy: policy,
 		input: &fakeCaptureInput{begun: make(chan struct{}, 1), ended: make(chan uint64, 1)}, output: &tentacleOutput{gate: &focusGate{}}}
 	select {
-	case <-runtime.start_remote_capture(t.Context(), session):
+	case <-runtime.startRemoteCapture(t.Context(), session):
 	case <-time.After(time.Second):
 		t.Fatal("ungranted session attached capture")
 	}

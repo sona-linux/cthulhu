@@ -37,14 +37,14 @@ func (listener *CommandListener) InternalUIEchoActive() bool { return listener.u
 // BeginInternalUI acknowledges exclusive capture without changing X input
 // focus. EndInternalUI waits for physical releases, and cannot close a newer UI.
 func (listener *CommandListener) BeginInternalUI(ctx context.Context) (uint64, error) {
-	return listener.update_internal_ui(ctx, 0, false)
+	return listener.updateInternalUi(ctx, 0, false)
 }
 
 // BeginLocalUI admits only device-backed XI2 events and excludes XTEST. This
 // is a core API, never a Tentacle-controlled form flag. It fails on unsupported
 // servers; ordinary forms keep their existing input path.
 func (listener *CommandListener) BeginLocalUI(ctx context.Context) (uint64, error) {
-	return listener.update_internal_ui(ctx, 0, true)
+	return listener.updateInternalUi(ctx, 0, true)
 }
 func (listener *CommandListener) EndInternalUI(ctx context.Context, session uint64) error {
 	if session == 0 {
@@ -59,10 +59,10 @@ func (listener *CommandListener) EndInternalUI(ctx context.Context, session uint
 			break
 		}
 	}
-	_, err := listener.update_internal_ui(ctx, session, false)
+	_, err := listener.updateInternalUi(ctx, session, false)
 	return err
 }
-func (listener *CommandListener) update_internal_ui(ctx context.Context, closeSession uint64, localOnly bool) (uint64, error) {
+func (listener *CommandListener) updateInternalUi(ctx context.Context, closeSession uint64, localOnly bool) (uint64, error) {
 	listener.mutex.Lock()
 	done := listener.done
 	listener.mutex.Unlock()
@@ -85,7 +85,7 @@ func (listener *CommandListener) update_internal_ui(ctx context.Context, closeSe
 	}
 }
 
-func (owner *commandOwner) begin_internal_ui_mode(localOnly bool) (uint64, error) {
+func (owner *commandOwner) beginInternalUiMode(localOnly bool) (uint64, error) {
 	if !owner.commandGrabsAllowed() || owner.learnMode || owner.ocrReview || owner.uiSession != 0 || owner.remote != nil {
 		return 0, errors.New("internal UI input unavailable")
 	}
@@ -111,11 +111,11 @@ func (owner *commandOwner) begin_internal_ui_mode(localOnly bool) (uint64, error
 	return owner.uiSession, nil
 }
 
-func (owner *commandOwner) begin_internal_ui() (uint64, error) {
-	return owner.begin_internal_ui_mode(false)
+func (owner *commandOwner) beginInternalUi() (uint64, error) {
+	return owner.beginInternalUiMode(false)
 }
 
-func (owner *commandOwner) dismiss_internal_ui() {
+func (owner *commandOwner) dismissInternalUi() {
 	owner.uiSession = 0
 	owner.listener.uiSession.Store(0)
 	C.reset_internal_compose(owner.device)
@@ -125,11 +125,11 @@ func (owner *commandOwner) dismiss_internal_ui() {
 		owner.listener.grabActive.Store(false)
 	}
 }
-func (owner *commandOwner) report_ui_failure(err error) bool {
+func (owner *commandOwner) reportUiFailure(err error) bool {
 	owner.listener.failures <- err
 	return false
 }
-func (owner *commandOwner) sync_internal_ui() bool {
+func (owner *commandOwner) syncInternalUi() bool {
 	if owner.uiSession != 0 {
 		var focus C.Window
 		var revert C.int
@@ -137,11 +137,11 @@ func (owner *commandOwner) sync_internal_ui() bool {
 		requestedClose := owner.listener.uiClose.Load() == owner.uiSession
 		if requestedClose || !owner.commandGrabsAllowed() || focus != owner.uiFocus || C.read_foreground(owner.device.display).window != owner.uiWindow {
 			session := owner.uiSession
-			owner.dismiss_internal_ui()
+			owner.dismissInternalUi()
 			// Retain ownership of the current chord until its releases arrive.
 			owner.bound = len(owner.held) != 0
 			if !requestedClose && !owner.listener.enqueueSecureCommand(input.CommandEvent{Command: input.InternalUIDismiss, UISession: session}) {
-				return owner.report_ui_failure(errors.New("internal UI queue overflow"))
+				return owner.reportUiFailure(errors.New("internal UI queue overflow"))
 			}
 		}
 	}
@@ -152,10 +152,10 @@ func (owner *commandOwner) sync_internal_ui() bool {
 			if result.err == nil {
 				if update.closeSession != 0 {
 					if update.closeSession == owner.uiSession {
-						owner.dismiss_internal_ui()
+						owner.dismissInternalUi()
 					}
 				} else {
-					result.session, result.err = owner.begin_internal_ui_mode(update.localOnly)
+					result.session, result.err = owner.beginInternalUiMode(update.localOnly)
 				}
 			}
 			update.result <- result
@@ -165,7 +165,7 @@ func (owner *commandOwner) sync_internal_ui() bool {
 	return true
 }
 
-func (owner *commandOwner) handle_internal_key(key C.CommandKey) bool {
+func (owner *commandOwner) handleInternalKey(key C.CommandKey) bool {
 	owner.bound = true
 	owner.router.Handle(uint32(key.symbol), uint16(key.code), uint16(key.modifiers), key.pressed != 0)
 	if key.pressed == 0 {
@@ -185,10 +185,10 @@ func (owner *commandOwner) handle_internal_key(key C.CommandKey) bool {
 	}
 	event := input.CommandEvent{Command: input.InternalUIKey, UISession: owner.uiSession, Timestamp: uint32(key.timestamp), Chord: chord, Text: C.GoString(&key.text[0])}
 	if uint32(key.symbol) == 0xff1b {
-		owner.dismiss_internal_ui()
+		owner.dismissInternalUi()
 	}
 	if !owner.listener.enqueueSecureCommand(event) {
-		return owner.report_ui_failure(errors.New("internal UI queue overflow"))
+		return owner.reportUiFailure(errors.New("internal UI queue overflow"))
 	}
 	return true
 }

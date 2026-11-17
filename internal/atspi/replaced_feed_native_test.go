@@ -96,7 +96,7 @@ func TestNativeBrowserMissingFeedRefreshesWholeBranch(t *testing.T) {
 	if restoreErr := tree.Replace(root.ID(), oldNodes); restoreErr != nil {
 		t.Fatal(restoreErr)
 	}
-	if replayErr := adapter.document_object_error(missing.ID(), err); !errors.Is(replayErr, ErrDeadObject) {
+	if replayErr := adapter.documentObjectError(missing.ID(), err); !errors.Is(replayErr, ErrDeadObject) {
 		t.Fatal(replayErr)
 	}
 	tree, err = adapter.CaptureDocument(ctx, start.ID())

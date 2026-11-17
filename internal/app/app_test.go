@@ -54,7 +54,7 @@ func TestRunSpeaksFocusEventsAndStops(t *testing.T) {
 		select {
 		case text := <-speaker.spoken:
 			if index == 0 {
-				if !contains_string(startupMessages, text) {
+				if !containsString(startupMessages, text) {
 					t.Fatalf("startup speech = %q, want one of %q", text, startupMessages)
 				}
 				continue
@@ -78,7 +78,7 @@ func TestRunSpeaksFocusEventsAndStops(t *testing.T) {
 	}
 	select {
 	case text := <-speaker.spoken:
-		if !contains_string(shutdownMessages, text) {
+		if !containsString(shutdownMessages, text) {
 			t.Fatalf("shutdown speech = %q, want one of %q", text, shutdownMessages)
 		}
 	default:

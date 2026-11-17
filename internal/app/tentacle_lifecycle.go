@@ -50,7 +50,7 @@ type tentacleLifecycle struct {
 	watchers        []<-chan struct{}
 }
 
-func (runtime *tentacleRuntime) run_managed(ctx context.Context) error {
+func (runtime *tentacleRuntime) runManaged(ctx context.Context) error {
 	entries, loadError := runtime.registry.Load()
 	owner := &tentacleLifecycle{
 		ctx:             ctx,

@@ -24,7 +24,7 @@ type pendingBrowserButtonName struct {
 	inputSequence uint64
 }
 
-func (handler *accessibilityEventHandler) defer_browser_button_name(event atspi.Event, activity input.Activity) bool {
+func (handler *accessibilityEventHandler) deferBrowserButtonName(event atspi.Event, activity input.Activity) bool {
 	browser := handler.browser
 	if event.Type != atspi.AccessibleNameEvent || event.Source.LiveRegion || event.Source.Editable ||
 		browser == nil || !browser.ready || !browser.document.Valid() ||
@@ -51,7 +51,7 @@ func (handler *accessibilityEventHandler) defer_browser_button_name(event atspi.
 	return true
 }
 
-func (handler *accessibilityEventHandler) flush_browser_button_name() {
+func (handler *accessibilityEventHandler) flushBrowserButtonName() {
 	pending := &handler.state.pending.browserButtonName
 	document, generation, inputSequence := pending.document, pending.generation, pending.inputSequence
 	event, _ := pending.take()

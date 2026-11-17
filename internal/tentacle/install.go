@@ -31,29 +31,29 @@ import (
 const maxPackageBytes = 32 << 20
 const maxExpandedBytes = 64 << 20
 
-func valid_digest(value string) bool {
+func validDigest(value string) bool {
 	decoded, err := hex.DecodeString(value)
 	return err == nil && len(decoded) == sha256.Size && value == strings.ToLower(value)
 }
 
-func valid_revision(value string) bool {
+func validRevision(value string) bool {
 	decoded, err := hex.DecodeString(value)
 	return err == nil && (len(decoded) == 20 || len(decoded) == 32) && value == strings.ToLower(value)
 }
 
-func artifact_url(value string) bool {
+func artifactUrl(value string) bool {
 	parsed, err := url.Parse(value)
-	return err == nil && parsed.Scheme == "https" && parsed.Hostname() != "" && parsed.User == nil && parsed.Opaque == "" && parsed.Fragment == "" && !strings.Contains(value, "#") && len(value) <= 2048 && metadata_text(value, true)
+	return err == nil && parsed.Scheme == "https" && parsed.Hostname() != "" && parsed.User == nil && parsed.Opaque == "" && parsed.Fragment == "" && !strings.Contains(value, "#") && len(value) <= 2048 && metadataText(value, true)
 }
 
-func validate_releases(releases []Release) error {
+func validateReleases(releases []Release) error {
 	if len(releases) > 16 {
 		return ErrLimit
 	}
 	seen := make(map[string]bool)
 	for _, release := range releases {
 		key := release.Platform + "/" + release.Architecture
-		if !metadata_id(release.Platform) || !metadata_id(release.Architecture) || !artifact_url(release.URL) || !valid_digest(release.SHA256) || seen[key] {
+		if !metadataId(release.Platform) || !metadataId(release.Architecture) || !artifactUrl(release.URL) || !validDigest(release.SHA256) || seen[key] {
 			return errors.New("Invalid or duplicate package release metadata.")
 		}
 		seen[key] = true
@@ -92,19 +92,19 @@ func (prepared *PreparedPackage) Discard() error {
 func (prepared *PreparedPackage) Retain() { prepared.directory = "" }
 
 func PreparePackage(ctx context.Context, root string, repository Repository, localID string) (*PreparedPackage, error) {
-	return prepare_package(ctx, root, repository, localID, new_package_client())
+	return preparePackage(ctx, root, repository, localID, newPackageClient())
 }
 
-func new_package_client() *http.Client {
+func newPackageClient() *http.Client {
 	return &http.Client{Timeout: 45 * time.Second, CheckRedirect: func(request *http.Request, via []*http.Request) error {
-		if len(via) >= 5 || !artifact_url(request.URL.String()) {
+		if len(via) >= 5 || !artifactUrl(request.URL.String()) {
 			return errors.New("Package redirect must use HTTPS without credentials.")
 		}
 		return nil
 	}}
 }
 
-func prepare_package(ctx context.Context, root string, repository Repository, localID string, client *http.Client) (_ *PreparedPackage, resultError error) {
+func preparePackage(ctx context.Context, root string, repository Repository, localID string, client *http.Client) (_ *PreparedPackage, resultError error) {
 	if err := ValidateRepositories([]Repository{repository}); err != nil {
 		return nil, err
 	}
@@ -175,10 +175,10 @@ func prepare_package(ctx context.Context, root string, repository Repository, lo
 	if _, err := archive.Seek(0, io.SeekStart); err != nil {
 		return nil, err
 	}
-	if err := extract_package(ctx, archive, stage); err != nil {
+	if err := extractPackage(ctx, archive, stage); err != nil {
 		return nil, err
 	}
-	data, err := read_registry(filepath.Join(stage, "tentacle.toml"))
+	data, err := readRegistry(filepath.Join(stage, "tentacle.toml"))
 	if err != nil || data == nil {
 		return nil, errors.New("Package must contain a regular tentacle.toml.")
 	}
@@ -224,11 +224,11 @@ func prepare_package(ctx context.Context, root string, repository Repository, lo
 	if !valid {
 		return nil, errors.New("Package requires unsupported APIs or permissions.")
 	}
-	if len(packageManifest.EntryPoint) == 0 || len(packageManifest.EntryPoint) > 32 || !package_path(packageManifest.EntryPoint[0]) {
+	if len(packageManifest.EntryPoint) == 0 || len(packageManifest.EntryPoint) > 32 || !packagePath(packageManifest.EntryPoint[0]) {
 		return nil, errors.New("Package entry point must be a relative file path inside the package.")
 	}
 	executable := filepath.Join(stage, filepath.FromSlash(packageManifest.EntryPoint[0]))
-	if err := validate_native_program(executable); err != nil {
+	if err := validateNativeProgram(executable); err != nil {
 		return nil, err
 	}
 	if err := ctx.Err(); err != nil {
@@ -239,7 +239,7 @@ func prepare_package(ctx context.Context, root string, repository Repository, lo
 			return walkError
 		}
 		if entry.IsDir() {
-			return sync_directory(filename)
+			return syncDirectory(filename)
 		}
 		return nil
 	}); err != nil {
@@ -266,20 +266,20 @@ func prepare_package(ctx context.Context, root string, repository Repository, lo
 	if err := ValidateEntries([]Entry{prepared.Entry}); err != nil {
 		return nil, err
 	}
-	if err := sync_directory(final); err != nil {
+	if err := syncDirectory(final); err != nil {
 		return nil, err
 	}
-	if err := sync_directory(root); err != nil {
+	if err := syncDirectory(root); err != nil {
 		return nil, err
 	}
 	return prepared, nil
 }
 
-func package_path(filename string) bool {
+func packagePath(filename string) bool {
 	return filename != "" && filename != "." && !strings.HasPrefix(filename, "/") && path.Clean(filename) == filename && filename != ".." && !strings.HasPrefix(filename, "../") && !strings.ContainsAny(filename, "\\\x00\r\n:") && len(filename) <= 4096
 }
 
-func extract_package(ctx context.Context, archive io.Reader, directory string) error {
+func extractPackage(ctx context.Context, archive io.Reader, directory string) error {
 	compressed, err := gzip.NewReader(archive)
 	if err != nil {
 		return errors.New("Package must be a gzip tar archive.")
@@ -303,7 +303,7 @@ func extract_package(ctx context.Context, archive io.Reader, directory string) e
 			return ErrLimit
 		}
 		filename := strings.TrimSuffix(header.Name, "/")
-		if !package_path(filename) || seen[filename] {
+		if !packagePath(filename) || seen[filename] {
 			return errors.New("Package contains unsafe or duplicate paths.")
 		}
 		seen[filename] = true
@@ -348,7 +348,7 @@ func extract_package(ctx context.Context, archive io.Reader, directory string) e
 	return nil
 }
 
-func validate_native_program(filename string) error {
+func validateNativeProgram(filename string) error {
 	info, err := os.Stat(filename)
 	if err != nil || !info.Mode().IsRegular() || info.Mode()&0100 == 0 {
 		return errors.New("Package entry point is missing or not executable.")
@@ -366,7 +366,7 @@ func validate_native_program(filename string) error {
 	return nil
 }
 
-func sync_directory(directory string) error {
+func syncDirectory(directory string) error {
 	file, err := os.Open(directory)
 	if err != nil {
 		return err
@@ -399,7 +399,7 @@ func RemovePackage(root string, entry Entry) error {
 	if err := os.RemoveAll(directory); err != nil {
 		return err
 	}
-	return sync_directory(root)
+	return syncDirectory(root)
 }
 
 // RecoverPackages runs once, after a successful registry load, before accepting
@@ -417,7 +417,7 @@ func RecoverPackages(root string, entries []Entry) error {
 	for _, entry := range entries {
 		for _, filename := range append([]string{entry.PackageDirectory, entry.Directory}, entry.Program...) {
 			relative, err := filepath.Rel(root, filename)
-			if err == nil && package_path(filepath.ToSlash(relative)) {
+			if err == nil && packagePath(filepath.ToSlash(relative)) {
 				retained[strings.Split(filepath.ToSlash(relative), "/")[0]] = true
 			}
 		}
@@ -441,5 +441,5 @@ func RecoverPackages(root string, entries []Entry) error {
 			return err
 		}
 	}
-	return sync_directory(root)
+	return syncDirectory(root)
 }

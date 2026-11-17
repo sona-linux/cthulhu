@@ -32,7 +32,7 @@ func LoadLocalSpecs(path string) ([]Spec, error) {
 	if len(data) > MaxFrameBytes {
 		return nil, ErrLimit
 	}
-	if err := validate_json(data); err != nil {
+	if err := validateJson(data); err != nil {
 		return nil, err
 	}
 	var specs []Spec
@@ -46,7 +46,7 @@ func LoadLocalSpecs(path string) ([]Spec, error) {
 	}
 	seen := make(map[string]bool)
 	for _, spec := range specs {
-		if err := validate_spec(spec); err != nil {
+		if err := validateSpec(spec); err != nil {
 			return nil, err
 		}
 		if seen[spec.ID] {

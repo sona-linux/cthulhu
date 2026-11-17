@@ -122,7 +122,7 @@ original-epoch cleanup/process-exit barrier; unconfirmed retirement blocks
 replacement. The quarantined `app.run_remote_keyboard` worker now joins this
 supervisor to the authenticated mailbox with a required policy callback; see
 [its lifecycle and native evidence](testing/remote-input-helper.md#quarantined-leasemailbox-worker).
-`start_remote_keyboard` is now its production caller; see below.
+`startRemoteKeyboard` is now its production caller; see below.
 
 No capture event API, production Xorg input owner or supervised helper attachment,
 core escape/bypass integration or installed Remote keyboard command is
@@ -139,7 +139,7 @@ suite or native/hardware acceptance was performed; no active reader was replaced
 
 ## Production attachment (2026-11-06)
 
-Local launch and managed-session startup now call `start_remote_keyboard`
+Local launch and managed-session startup now call `startRemoteKeyboard`
 for every session installed with `keyboard-inject`, next to the speech owner.
 It attaches the mailbox before the child becomes active and runs the existing
 lease/mailbox worker with one `remoteinput.Supervisor` retained for the reader

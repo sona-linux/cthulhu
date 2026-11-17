@@ -27,7 +27,7 @@ type clipboardScope struct {
 	enabled                bool
 }
 
-func clipboard_scope(live *liveSettings, gate *focusGate) clipboardScope {
+func newClipboardScope(live *liveSettings, gate *focusGate) clipboardScope {
 	scope := clipboardScope{settings: live.current.Load()}
 	if name := live.application.Load(); name != nil {
 		scope.application = *name
@@ -40,7 +40,7 @@ func clipboard_scope(live *liveSettings, gate *focusGate) clipboardScope {
 	return scope
 }
 
-func run_automatic_clipboard(ctx context.Context, logger *slog.Logger, live *liveSettings, gate *focusGate, speech speechEnqueuer) <-chan struct{} {
+func runAutomaticClipboard(ctx context.Context, logger *slog.Logger, live *liveSettings, gate *focusGate, speech speechEnqueuer) <-chan struct{} {
 	done := make(chan struct{})
 	go func() {
 		defer close(done)
@@ -50,7 +50,7 @@ func run_automatic_clipboard(ctx context.Context, logger *slog.Logger, live *liv
 		// No helper or clipboard reads until an application enables the feature.
 		ticker := time.NewTicker(20 * time.Millisecond)
 		defer ticker.Stop()
-		for !clipboard_scope(live, gate).enabled {
+		for !newClipboardScope(live, gate).enabled {
 			select {
 			case <-ctx.Done():
 				return
@@ -59,14 +59,14 @@ func run_automatic_clipboard(ctx context.Context, logger *slog.Logger, live *liv
 			}
 		}
 		ticker.Stop()
-		if err := watch_clipboard(ctx, live, gate, speech); err != nil && ctx.Err() == nil {
+		if err := watchClipboard(ctx, live, gate, speech); err != nil && ctx.Err() == nil {
 			logger.Warn("automatic clipboard reading unavailable", "error", err)
 		}
 	}()
 	return done
 }
 
-func watch_clipboard(ctx context.Context, live *liveSettings, gate *focusGate, speech speechEnqueuer) error {
+func watchClipboard(ctx context.Context, live *liveSettings, gate *focusGate, speech speechEnqueuer) error {
 	executable, err := os.Executable()
 	if err != nil {
 		return err
@@ -118,17 +118,17 @@ func watch_clipboard(ctx context.Context, live *liveSettings, gate *focusGate, s
 		failures <- err
 	}()
 	defer func() { cancel(); out.Close(); <-readerDone }()
-	return serve_clipboard_changes(ctx, live, gate, speech, json.NewEncoder(in), changes, failures)
+	return serveClipboardChanges(ctx, live, gate, speech, json.NewEncoder(in), changes, failures)
 }
 
-func serve_clipboard_changes(ctx context.Context, live *liveSettings, gate *focusGate, speech speechEnqueuer, encoder *json.Encoder, changes <-chan clipboard.TextChange, failures <-chan error) error {
+func serveClipboardChanges(ctx context.Context, live *liveSettings, gate *focusGate, speech speechEnqueuer, encoder *json.Encoder, changes <-chan clipboard.TextChange, failures <-chan error) error {
 	ticker := time.NewTicker(20 * time.Millisecond)
 	defer ticker.Stop()
 	var previous clipboardScope
 	var epoch uint64
 	var lastText string
 	update := func() error {
-		scope := clipboard_scope(live, gate)
+		scope := newClipboardScope(live, gate)
 		if scope == previous {
 			return nil
 		}
@@ -162,7 +162,7 @@ func serve_clipboard_changes(ctx context.Context, live *liveSettings, gate *focu
 			if change.Ready {
 				continue
 			}
-			if clipboard_scope(live, gate) != previous {
+			if newClipboardScope(live, gate) != previous {
 				if err := update(); err != nil {
 					return err
 				}

@@ -33,7 +33,7 @@ func TestOCRProviderCoordinateConversion(t *testing.T) {
 		{name: "ambiguous decoration scale", window: Rectangle{0, 0, 100, 100}, object: Rectangle{0, 0, 20, 20}, client: xorg.Foreground{Known: true, Window: 1, Width: 200, Height: 200, OuterWidth: 202, OuterHeight: 202}, fail: true},
 	} {
 		t.Run(test.name, func(t *testing.T) {
-			got, err := ocr_screen_bounds(test.object, test.window, test.client)
+			got, err := ocrScreenBounds(test.object, test.window, test.client)
 			if test.fail {
 				if err == nil {
 					t.Fatalf("accepted ambiguous bounds: %v", got)

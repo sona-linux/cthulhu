@@ -15,9 +15,9 @@ import (
 
 	"git.stormux.org/storm/cthulhu/internal/atspi"
 	"git.stormux.org/storm/cthulhu/internal/input"
-	"git.stormux.org/storm/cthulhu/internal/interaction"
 	"git.stormux.org/storm/cthulhu/internal/platform/xorg"
 	"git.stormux.org/storm/cthulhu/internal/review"
+	"git.stormux.org/storm/cthulhu/internal/tentaclewire"
 )
 
 func TestNativeInternalUIActionsAndEntry(t *testing.T) {
@@ -122,7 +122,7 @@ func TestNativeInternalUIActionsAndEntry(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	result, err := ui.Open(ctx, interaction.Form{Title: "Example", Elements: []interaction.Element{{ID: "code", Label: "Code", Kind: interaction.Entry}}})
+	result, err := ui.Open(ctx, tentaclewire.Form{Title: "Example", Elements: []tentaclewire.Element{{ID: "code", Label: "Code", Kind: tentaclewire.Entry}}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -144,14 +144,14 @@ copied:
 			t.Fatal("entry copy did not complete")
 		}
 	}
-	clipboardText, err := read_internal_clipboard(ctx)
+	clipboardText, err := readInternalClipboard(ctx)
 	if err != nil || clipboardText != "aB!" {
 		t.Fatalf("copied text = %q, %v", clipboardText, err)
 	}
 	key("BackSpace", "ctrl+v", "d", "Return")
 	select {
 	case submitted := <-result:
-		if submitted.Err != nil || submitted.Values["code"].Text != "aB!d" {
+		if submitted.Err != nil || tentaclewire.SubmissionValues(submitted.Controls)["code"].Text != "aB!d" {
 			t.Fatalf("entry result=%+v", submitted)
 		}
 	case <-ctx.Done():
@@ -167,9 +167,9 @@ copied:
 	}
 	// The same real X11 capture must protect a secret entry. The existing
 	// clipboard remains available for explicit paste, but copy/cut cannot replace it.
-	result, err = ui.Open(ctx, interaction.Form{Title: "Secret fixture", Elements: []interaction.Element{
-		{ID: "key", Label: "Channel key", Kind: interaction.Entry, Secret: true},
-		{ID: "submit", Label: "Connect", Kind: interaction.Button},
+	result, err = ui.Open(ctx, tentaclewire.Form{Title: "Secret fixture", Elements: []tentaclewire.Element{
+		{ID: "key", Label: "Channel key", Kind: tentaclewire.Entry, Secret: true},
+		{ID: "submit", Label: "Connect", Kind: tentaclewire.Button},
 	}})
 	if err != nil {
 		t.Fatal(err)
@@ -188,13 +188,13 @@ secretOpened:
 	key("s", "e", "c", "r", "e", "t", "Home", "Right", "Delete", "BackSpace", "ctrl+a", "ctrl+c", "ctrl+x", "ctrl+v", "Tab", "shift+Tab", "Return")
 	select {
 	case submitted := <-result:
-		if submitted.Err != nil || submitted.Cancelled || submitted.Values["key"].Text != "aB!" {
+		if submitted.Err != nil || submitted.Cancelled || tentaclewire.SubmissionValues(submitted.Controls)["key"].Text != "aB!" {
 			t.Fatal("secret submission failed")
 		}
 	case <-ctx.Done():
 		t.Fatal("secret form did not submit")
 	}
-	if clipboard, err := read_internal_clipboard(ctx); err != nil || clipboard != "aB!" {
+	if clipboard, err := readInternalClipboard(ctx); err != nil || clipboard != "aB!" {
 		t.Fatal("secret copy/cut changed the clipboard")
 	}
 	allowedSecretSpeech := map[string]bool{
@@ -249,7 +249,7 @@ secretOpened:
 	if text != "q🐐" {
 		t.Fatalf("emoji insertion: %q", text)
 	}
-	if clipboard, err := read_internal_clipboard(ctx); err != nil || clipboard != "aB!" {
+	if clipboard, err := readInternalClipboard(ctx); err != nil || clipboard != "aB!" {
 		t.Fatalf("clipboard changed with copying off: %q %v", clipboard, err)
 	}
 	// The next invocation remembers copying off and replaces a selection with a
@@ -262,7 +262,7 @@ secretOpened:
 	if text != "🧑‍🚀" {
 		t.Fatalf("emoji selection replacement: %q", text)
 	}
-	if clipboard, err := read_internal_clipboard(ctx); err != nil || clipboard != "aB!" {
+	if clipboard, err := readInternalClipboard(ctx); err != nil || clipboard != "aB!" {
 		t.Fatalf("clipboard choice not remembered: %q %v", clipboard, err)
 	}
 	// A cancelled picker has no application or clipboard side effects.

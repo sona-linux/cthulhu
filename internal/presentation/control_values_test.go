@@ -196,7 +196,7 @@ func TestSliderFocusUsesCurrentValueInsteadOfStaleText(t *testing.T) {
 				t.Fatalf("focus speech = %q", got)
 			}
 			options := DefaultOptions()
-			reading := reading_options(options)
+			reading := readingOptions(options)
 			reading.OnlySpeakDisplayedText = true
 			options.Reading = &reading
 			want := tc.want

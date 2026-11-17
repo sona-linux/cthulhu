@@ -82,7 +82,7 @@ func stopRuntime(runtime runtimeShutdown) error {
 		farewellContext, cancelFarewell := context.WithTimeout(context.Background(), farewellTimeout)
 		runtime.speech.InterruptForUser()
 		farewellError := runtime.speech.EnqueueAndWait(farewellContext, speechRequest{
-			Text:  random_string(shutdownMessages),
+			Text:  randomString(shutdownMessages),
 			Role:  "system",
 			Cause: "shutdown",
 		})

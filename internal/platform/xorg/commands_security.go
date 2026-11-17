@@ -23,7 +23,7 @@ func (listener *CommandListener) SetSecureInputActive(active bool) {
 	}
 }
 
-func (listener *CommandListener) publish_lock_state(state input.LockState) {
+func (listener *CommandListener) publishLockState(state input.LockState) {
 	listener.secureMutex.Lock()
 	defer listener.secureMutex.Unlock()
 	if listener.secure.Load() {

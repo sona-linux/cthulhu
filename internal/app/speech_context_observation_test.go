@@ -14,7 +14,7 @@ import (
 )
 
 func TestRemoteSpeechContextObservationTransitions(t *testing.T) {
-	worker, session, _, _ := observation_fixture(t)
+	worker, session, _, _ := observationFixture(t)
 	worker.reading = func() config.ReadingSettings { return config.DefaultSettings().Reading }
 	list := atspi.Snapshot{BusName: ":1.42", Path: "/list", Role: "list", Name: "Items"}
 	for _, request := range []speechRequest{
@@ -30,12 +30,12 @@ func TestRemoteSpeechContextObservationTransitions(t *testing.T) {
 		if got := <-worker.speaker.(*observationSpeaker).spoken; got != want {
 			t.Fatalf("local context speech = %q, want %q", got, want)
 		}
-		if got := observed_speech(t, session); got.Kind != "speak" || got.Parts[0].Text != want || !got.Parts[1].End || got.Parts[0].Characters {
+		if got := observedSpeech(t, session); got.Kind != "speak" || got.Parts[0].Text != want || !got.Parts[1].End || got.Parts[0].Characters {
 			t.Fatalf("observed context speech = %+v, want %q", got, want)
 		}
 	}
 	worker.InterruptForUser()
-	if got := observed_speech(t, session); got.Kind != "cancel" {
+	if got := observedSpeech(t, session); got.Kind != "cancel" {
 		t.Fatal("unexpected context output", got)
 	}
 }
@@ -43,7 +43,7 @@ func TestRemoteSpeechContextObservationTransitions(t *testing.T) {
 func TestRemoteSpeechContextObservationPrivateSources(t *testing.T) {
 	for _, privacy := range []string{"unclassified", "password", "unknown", "invalid", "defunct", "ancestor", "history", "remote", "reset"} {
 		t.Run(privacy, func(t *testing.T) {
-			worker, session, _, _ := observation_fixture(t)
+			worker, session, _, _ := observationFixture(t)
 			worker.reading = func() config.ReadingSettings { return config.DefaultSettings().Reading }
 			list := atspi.Snapshot{BusName: ":1.42", Path: "/list", Role: "list", Name: "Private"}
 			request := speechRequest{origin: speechOriginLocal, Text: "Inside", Context: []atspi.Snapshot{list}}
@@ -53,7 +53,7 @@ func TestRemoteSpeechContextObservationPrivateSources(t *testing.T) {
 			case "password":
 				// Presentation may retain only an article/list while discarding
 				// a private outer ancestor. Preserve the original classification.
-				request.origin = accessibility_speech_origin(atspi.Snapshot{Role: "text", SpeechContext: []atspi.Snapshot{list, {Role: "password text"}}})
+				request.origin = accessibilitySpeechOrigin(atspi.Snapshot{Role: "text", SpeechContext: []atspi.Snapshot{list, {Role: "password text"}}})
 			case "unknown", "invalid":
 				request.Context = append(request.Context, atspi.Snapshot{Role: privacy})
 			case "defunct":
@@ -77,11 +77,11 @@ func TestRemoteSpeechContextObservationPrivateSources(t *testing.T) {
 			if err := worker.EnqueueAndWait(t.Context(), speechRequest{origin: speechOriginLocal, Text: "Outside", Context: []atspi.Snapshot{}}); err != nil {
 				t.Fatal(err)
 			}
-			if got := observed_speech(t, session); got.Kind != "speak" || got.Parts[0].Text != "Outside" {
+			if got := observedSpeech(t, session); got.Kind != "speak" || got.Parts[0].Text != "Outside" {
 				t.Fatal("private context or cached label exported", got)
 			}
 			worker.InterruptForUser()
-			if got := observed_speech(t, session); got.Kind != "cancel" {
+			if got := observedSpeech(t, session); got.Kind != "cancel" {
 				t.Fatal("unexpected private context output", got)
 			}
 			if privacy != "reset" {
@@ -101,13 +101,13 @@ func TestRemoteSpeechContextObservationPrivateSources(t *testing.T) {
 func TestRemoteSpeechContextObservationCachedLabelsKeepOriginalLease(t *testing.T) {
 	for _, priorConsent := range []bool{false, true} {
 		t.Run(map[bool]string{false: "before-consent", true: "replacement"}[priorConsent], func(t *testing.T) {
-			worker, session, _, _ := observation_fixture(t)
+			worker, session, _, _ := observationFixture(t)
 			worker.reading = func() config.ReadingSettings { return config.DefaultSettings().Reading }
 			revoke := func() {
 				t.Helper()
 				session.RevokeRemote()
 				var event tentaclewire.SessionEvent
-				if json.Unmarshal(observation_call(t, session, "event"), &event) != nil || event.Kind != "remote.revoked" {
+				if json.Unmarshal(observationCall(t, session, "event"), &event) != nil || event.Kind != "remote.revoked" {
 					t.Fatal("expected old lease revocation")
 				}
 			}
@@ -120,7 +120,7 @@ func TestRemoteSpeechContextObservationCachedLabelsKeepOriginalLease(t *testing.
 			}
 			if priorConsent {
 				for _, want := range []string{"Old list", "Inside"} {
-					if got := observed_speech(t, session); got.Kind != "speak" || got.Parts[0].Text != want {
+					if got := observedSpeech(t, session); got.Kind != "speak" || got.Parts[0].Text != want {
 						t.Fatal("missing original lease output", got)
 					}
 				}
@@ -133,11 +133,11 @@ func TestRemoteSpeechContextObservationCachedLabelsKeepOriginalLease(t *testing.
 			if _, err := session.AuthorizeRemoteWithApproval(approval, "controlled", []string{"output-observe"}); err != nil {
 				t.Fatal(err)
 			}
-			observation_call(t, session, "open")
+			observationCall(t, session, "open")
 			if err := worker.EnqueueAndWait(t.Context(), speechRequest{origin: speechOriginLocal, Text: "Outside", Context: []atspi.Snapshot{}}); err != nil {
 				t.Fatal(err)
 			}
-			if got := observed_speech(t, session); got.Kind != "speak" || got.Parts[0].Text != "Outside" {
+			if got := observedSpeech(t, session); got.Kind != "speak" || got.Parts[0].Text != "Outside" {
 				t.Fatal("cached exit label acquired new consent", got)
 			}
 			for _, want := range []string{"Old list", "Inside", "Leaving Old list.", "Outside"} {
@@ -146,7 +146,7 @@ func TestRemoteSpeechContextObservationCachedLabelsKeepOriginalLease(t *testing.
 				}
 			}
 			worker.InterruptForUser()
-			if got := observed_speech(t, session); got.Kind != "cancel" {
+			if got := observedSpeech(t, session); got.Kind != "cancel" {
 				t.Fatal("unexpected replacement output", got)
 			}
 		})
@@ -154,7 +154,7 @@ func TestRemoteSpeechContextObservationCachedLabelsKeepOriginalLease(t *testing.
 }
 
 func TestRemoteSpeechContextObservationSayAllAndSpelling(t *testing.T) {
-	worker, session, _, _ := observation_fixture(t)
+	worker, session, _, _ := observationFixture(t)
 	worker.reading = func() config.ReadingSettings { return config.DefaultSettings().Reading }
 	list := atspi.Snapshot{BusName: ":1.42", Path: "/list", Role: "list", Name: "Items"}
 	for _, request := range []speechRequest{
@@ -166,12 +166,12 @@ func TestRemoteSpeechContextObservationSayAllAndSpelling(t *testing.T) {
 		}
 	}
 	for index, want := range []string{"Items list", "First", "Leaving Items list.", "Second", "Items list", "a", "a"} {
-		if got := observed_speech(t, session); got.Kind != "speak" || got.Parts[0].Text != want || got.Parts[0].Characters != (index >= 5) {
+		if got := observedSpeech(t, session); got.Kind != "speak" || got.Parts[0].Text != want || got.Parts[0].Characters != (index >= 5) {
 			t.Fatalf("context/chunk/spelling boundary lost, want %q: %+v", want, got)
 		}
 	}
 	worker.InterruptForUser()
-	if got := observed_speech(t, session); got.Kind != "cancel" {
+	if got := observedSpeech(t, session); got.Kind != "cancel" {
 		t.Fatal("repeated context during spelling", got)
 	}
 }

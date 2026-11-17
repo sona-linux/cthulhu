@@ -14,8 +14,8 @@ import (
 	"git.stormux.org/storm/cthulhu/internal/braille"
 	"git.stormux.org/storm/cthulhu/internal/config"
 	"git.stormux.org/storm/cthulhu/internal/input"
-	"git.stormux.org/storm/cthulhu/internal/interaction"
 	"git.stormux.org/storm/cthulhu/internal/review"
+	"git.stormux.org/storm/cthulhu/internal/tentaclewire"
 )
 
 type uiTestKeys struct{ session atomic.Uint64 }
@@ -89,7 +89,7 @@ func TestInternalUIActionsAndFormUseSameHost(t *testing.T) {
 	case <-ctx.Done():
 		t.Fatal("selection was not announced")
 	}
-	result, err := ui.Open(ctx, interaction.Form{Title: "Example", Elements: []interaction.Element{{ID: "entry", Label: "Code", Kind: interaction.Entry}}})
+	result, err := ui.Open(ctx, tentaclewire.Form{Title: "Example", Elements: []tentaclewire.Element{{ID: "entry", Label: "Code", Kind: tentaclewire.Entry}}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -103,7 +103,7 @@ func TestInternalUIActionsAndFormUseSameHost(t *testing.T) {
 	ui.Handle(input.CommandEvent{Command: input.InternalUIKey, UISession: 1, Chord: input.CommandChord{Symbol: 0xff0d}})
 	select {
 	case submitted := <-result:
-		if submitted.Activated != "entry" || submitted.Values["entry"].Text != "é" {
+		if submitted.Activated != "entry" || tentaclewire.SubmissionValues(submitted.Controls)["entry"].Text != "é" {
 			t.Fatalf("form=%+v", submitted)
 		}
 	case <-ctx.Done():

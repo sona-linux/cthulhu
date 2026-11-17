@@ -157,7 +157,7 @@ func TestNativeBrowserActionOwnership(t *testing.T) {
 	}
 	defer worker.Stop(context.Background())
 	worker.SyncFocus(focus)
-	await_result := func() review.Result {
+	awaitResult := func() review.Result {
 		t.Helper()
 		select {
 		case result := <-worker.Results():
@@ -170,21 +170,21 @@ func TestNativeBrowserActionOwnership(t *testing.T) {
 			return review.Result{}
 		}
 	}
-	move_caret := func(command review.DocumentCaretCommand) review.Result {
+	moveCaret := func(command review.DocumentCaretCommand) review.Result {
 		t.Helper()
 		if err := worker.MoveDocumentCaret(command); err != nil {
 			t.Fatal(err)
 		}
-		return await_result()
+		return awaitResult()
 	}
 	previousContent := "Initial mode content"
 	for _, mode := range []string{"Basic", "Advanced"} {
 		// Use the reader's command path so asynchronous replacement events
 		// exercise its bounded recapture and cursor recovery.
-		move_caret(review.CaretDocumentStart)
+		moveCaret(review.CaretDocumentStart)
 		reached := false
 		for step := 0; step < 16; step++ {
-			move := move_caret(review.CaretNextLine)
+			move := moveCaret(review.CaretNextLine)
 			if strings.TrimSpace(move.DocumentCaretText) == strings.ToUpper(mode) {
 				reached = true
 				break
@@ -196,7 +196,7 @@ func TestNativeBrowserActionOwnership(t *testing.T) {
 		if err := worker.ActivateDocumentCaret(); err != nil {
 			t.Fatal(err)
 		}
-		if result := await_result(); !result.DocumentActivate {
+		if result := awaitResult(); !result.DocumentActivate {
 			t.Fatalf("missing activation result: %+v", result)
 		}
 		activated := false
@@ -239,7 +239,7 @@ func TestNativeBrowserActionOwnership(t *testing.T) {
 		}
 		readNewContent := false
 		for step := 0; step < 8; step++ {
-			move := move_caret(review.CaretNextLine)
+			move := moveCaret(review.CaretNextLine)
 			if strings.TrimSpace(move.DocumentCaretText) == mode+" mode content" {
 				readNewContent = true
 				break

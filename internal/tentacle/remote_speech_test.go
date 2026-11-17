@@ -13,7 +13,7 @@ import (
 	"git.stormux.org/storm/cthulhu/internal/tentaclewire"
 )
 
-func speech_fixture_lease(t *testing.T, session *Session, role string, grants []string) tentaclewire.RemoteLease {
+func speechFixtureLease(t *testing.T, session *Session, role string, grants []string) tentaclewire.RemoteLease {
 	t.Helper()
 	var action tentaclewire.SessionEvent
 	var err error
@@ -44,9 +44,9 @@ func speech_fixture_lease(t *testing.T, session *Session, role string, grants []
 func TestRemoteSpeechSDKDeliveryAndRevocation(t *testing.T) {
 	for _, language := range []string{"go", "python"} {
 		t.Run(language, func(t *testing.T) {
-			manager := test_manager(t, DefaultLimits(), nil)
+			manager := testManager(t, DefaultLimits(), nil)
 			session := startSessionSDK(t, manager, language, "speech")
-			lease := speech_fixture_lease(t, session, "controller", []string{"remote-present"})
+			lease := speechFixtureLease(t, session, "controller", []string{"remote-present"})
 			request := tentaclewire.RemotePresentation{RemoteOperation: tentaclewire.RemoteOperation{Lease: lease.Lease, Epoch: lease.Epoch, Sequence: 1}, Speech: tentaclewire.RemoteSpeech{Kind: "speak", Parts: []tentaclewire.RemoteSpeechPart{{Text: "  text\t世界  ", Characters: true, Language: "en_US"}}}}
 			if _, code := remoteCall(t, session, "remote.present", request); code != -32601 {
 				t.Fatal("accepted without reader owner", code)
@@ -107,9 +107,9 @@ func TestRemoteSpeechSDKDeliveryAndRevocation(t *testing.T) {
 func TestRemoteSpeechSDKOutputAndOrigins(t *testing.T) {
 	for _, language := range []string{"go", "python"} {
 		t.Run(language, func(t *testing.T) {
-			manager := test_manager(t, DefaultLimits(), nil)
+			manager := testManager(t, DefaultLimits(), nil)
 			session := startSessionSDK(t, manager, language, "speech")
-			lease := speech_fixture_lease(t, session, "controlled", []string{"output-observe"})
+			lease := speechFixtureLease(t, session, "controlled", []string{"output-observe"})
 			value := tentaclewire.RemoteSpeech{Kind: "speak", Priority: 2, Parts: []tentaclewire.RemoteSpeechPart{{Text: " whitespace \n "}}}
 			for _, origin := range []string{"remote", "status", "secret", ""} {
 				if err := session.PublishRemoteSpeech(lease, origin, value); err == nil {
@@ -138,9 +138,9 @@ func TestRemoteSpeechSDKOutputAndOrigins(t *testing.T) {
 }
 
 func TestRemoteSpeechQueueOverflowRetiresLease(t *testing.T) {
-	manager := test_manager(t, DefaultLimits(), nil)
+	manager := testManager(t, DefaultLimits(), nil)
 	session := startSessionSDK(t, manager, "go", "speech")
-	lease := speech_fixture_lease(t, session, "controller", []string{"remote-present"})
+	lease := speechFixtureLease(t, session, "controller", []string{"remote-present"})
 	deliveries := session.EnableRemoteSpeech()
 	request := tentaclewire.RemotePresentation{RemoteOperation: tentaclewire.RemoteOperation{Lease: lease.Lease, Epoch: lease.Epoch}, Speech: tentaclewire.RemoteSpeech{Kind: "cancel"}}
 	for index := 1; index <= tentaclewire.RemoteSpeechQueueSize; index++ {
@@ -166,8 +166,8 @@ func TestRemoteSpeechQueueOverflowRetiresLease(t *testing.T) {
 func TestRemoteSpeechSDKAtomicUtterance(t *testing.T) {
 	for _, language := range []string{"go", "python"} {
 		t.Run(language, func(t *testing.T) {
-			session := startSessionSDK(t, test_manager(t, DefaultLimits(), nil), language, "speech")
-			lease := speech_fixture_lease(t, session, "controller", []string{"remote-present"})
+			session := startSessionSDK(t, testManager(t, DefaultLimits(), nil), language, "speech")
+			lease := speechFixtureLease(t, session, "controller", []string{"remote-present"})
 			deliveries := session.EnableRemoteSpeech()
 			frames := []tentaclewire.RemoteSpeech{
 				{Kind: "speak", Priority: 2, Parts: []tentaclewire.RemoteSpeechPart{{Text: "  prefix\t", Characters: true, Language: "fr"}}},
@@ -246,7 +246,7 @@ func TestRemoteSpeechSDKAtomicUtterance(t *testing.T) {
 func TestRemoteSpeechSDKAssemblyRetirement(t *testing.T) {
 	for _, mode := range []string{"revoke", "replace", "close", "expiry", "policy"} {
 		t.Run(mode, func(t *testing.T) {
-			manager := test_manager(t, DefaultLimits(), nil)
+			manager := testManager(t, DefaultLimits(), nil)
 			policy := NewRemotePolicy()
 			if mode == "policy" {
 				if err := manager.UseRemotePolicy(policy); err != nil {
@@ -254,7 +254,7 @@ func TestRemoteSpeechSDKAssemblyRetirement(t *testing.T) {
 				}
 			}
 			session := startSessionSDK(t, manager, "go", "speech")
-			lease := speech_fixture_lease(t, session, "controller", []string{"remote-present"})
+			lease := speechFixtureLease(t, session, "controller", []string{"remote-present"})
 			deliveries := session.EnableRemoteSpeech()
 			request := tentaclewire.RemotePresentation{RemoteOperation: tentaclewire.RemoteOperation{Lease: lease.Lease, Epoch: lease.Epoch, Sequence: 1}, Speech: tentaclewire.RemoteSpeech{Kind: "cancel"}}
 			if _, code := remoteCall(t, session, "remote.present", request); code != 0 {
@@ -273,7 +273,7 @@ func TestRemoteSpeechSDKAssemblyRetirement(t *testing.T) {
 			case "revoke":
 				session.RevokeRemote()
 			case "replace":
-				speech_fixture_lease(t, session, "controller", []string{"remote-present"})
+				speechFixtureLease(t, session, "controller", []string{"remote-present"})
 			case "close":
 				request.Sequence++
 				if _, code := remoteCall(t, session, "remote.close", request.RemoteOperation); code != 0 {
@@ -281,9 +281,9 @@ func TestRemoteSpeechSDKAssemblyRetirement(t *testing.T) {
 				}
 			case "expiry":
 				session.mutex.Lock()
-				session.refresh_remote_locked(time.Millisecond)
+				session.refreshRemoteLocked(time.Millisecond)
 				session.mutex.Unlock()
-				wait_signal(t, old.ctx.Done())
+				waitSignal(t, old.ctx.Done())
 			case "policy":
 				// Cancellation cannot wait for the session mutex; lock/handoff
 				// invalidates work before asynchronous mailbox cleanup.
@@ -320,8 +320,8 @@ func TestRemoteSpeechSDKAssemblyRetirement(t *testing.T) {
 func TestRemoteSpeechSDKAssemblyBudget(t *testing.T) {
 	for _, limit := range []string{"items", "bytes"} {
 		t.Run(limit, func(t *testing.T) {
-			session := startSessionSDK(t, test_manager(t, DefaultLimits(), nil), "python", "speech")
-			lease := speech_fixture_lease(t, session, "controller", []string{"remote-present"})
+			session := startSessionSDK(t, testManager(t, DefaultLimits(), nil), "python", "speech")
+			lease := speechFixtureLease(t, session, "controller", []string{"remote-present"})
 			deliveries := session.EnableRemoteSpeech()
 			text := "x"
 			if limit == "bytes" {

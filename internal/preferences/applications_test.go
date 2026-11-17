@@ -17,7 +17,7 @@ func TestApplicationChoicesUseProfileIdentityAndWineChildren(t *testing.T) {
 		{Application: "Example Editor", PID: 4},
 	}
 	want := []string{"Example Browser", "Example Editor", "Example Terminal", "Game.exe", "Other Unknown PID Application", "Unknown PID Application"}
-	if got := application_choices(accessible, windows); !reflect.DeepEqual(got, want) {
+	if got := applicationChoices(accessible, windows); !reflect.DeepEqual(got, want) {
 		t.Fatalf("applications = %v, want %v", got, want)
 	}
 }

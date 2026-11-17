@@ -1,3 +1,5 @@
+//go:build duckdb && cgo
+
 // Cthulhu screen reader.
 // Copyright (c) 2026 Storm Dragon
 // Authors: Storm Dragon, Angus Kola
@@ -19,8 +21,6 @@ package logging
 
 import (
 	"encoding/json"
-	"errors"
-	"strings"
 	"testing"
 	"time"
 )
@@ -179,50 +179,5 @@ func TestParseLogRecordTimeAttrDoesNotStealTimestamp(t *testing.T) {
 		if got := promotedByKey(record, "role"); !got.valid || got.text != "heading" {
 			t.Fatalf("%s: promoted role = %+v", name, got)
 		}
-	}
-}
-
-type recordingSink struct {
-	writes   [][]byte
-	writeErr error
-	cancels  int
-	closes   int
-}
-
-func (sink *recordingSink) Write(data []byte) (int, error) {
-	sink.writes = append(sink.writes, append([]byte(nil), data...))
-	return len(data), sink.writeErr
-}
-
-func (sink *recordingSink) Cancel() error { sink.cancels++; return nil }
-func (sink *recordingSink) Close() error  { sink.closes++; return nil }
-
-func TestMultiWriterFansOutDespiteFailure(t *testing.T) {
-	failing := &recordingSink{writeErr: errors.New("sink failed")}
-	healthy := &recordingSink{}
-	writer := NewMultiWriter(failing, healthy)
-
-	line := []byte("{\"message\":\"m\"}\n")
-	if _, err := writer.Write(line); err == nil || !strings.Contains(err.Error(), "sink failed") {
-		t.Fatalf("Write error = %v", err)
-	}
-	if len(failing.writes) != 1 || len(healthy.writes) != 1 {
-		t.Fatalf("writes = %d/%d, want both sinks served", len(failing.writes), len(healthy.writes))
-	}
-	if err := writer.Close(); err != nil {
-		t.Fatal(err)
-	}
-	if failing.closes != 1 || healthy.closes != 1 {
-		t.Fatalf("closes = %d/%d", failing.closes, healthy.closes)
-	}
-}
-
-func TestMultiWriterPassesThroughSingleSink(t *testing.T) {
-	sink := &recordingSink{}
-	if got := NewMultiWriter(sink); got != DiagnosticsWriter(sink) {
-		t.Fatalf("single sink wrapped: %T", got)
-	}
-	if got := NewMultiWriter(); got == nil {
-		t.Fatal("empty multi writer is nil")
 	}
 }

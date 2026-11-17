@@ -103,10 +103,10 @@ func (engine *Engine) discover(ctx context.Context) (Catalog, error) {
 		}
 		return Catalog{}, err
 	}
-	return parse_catalog(string(output))
+	return parseCatalog(string(output))
 }
 
-func parse_catalog(output string) (Catalog, error) {
+func parseCatalog(output string) (Catalog, error) {
 	lines := strings.Split(strings.TrimSpace(output), "\n")
 	header := strings.TrimSuffix(lines[0], "\r")
 	countStart := strings.LastIndex(header, "(")
@@ -121,7 +121,7 @@ func parse_catalog(output string) (Catalog, error) {
 	seen := make(map[string]bool)
 	for _, line := range lines[1:] {
 		language := strings.TrimSuffix(line, "\r")
-		if !valid_language(language) || seen[language] {
+		if !validLanguage(language) || seen[language] {
 			return Catalog{}, fmt.Errorf("%w: invalid language catalog", ErrUnavailable)
 		}
 		seen[language] = true
@@ -140,9 +140,9 @@ func parse_catalog(output string) (Catalog, error) {
 	return catalog, nil
 }
 
-// valid_language permits upstream script/Latin-style identifiers, without
+// validLanguage permits upstream script/Latin-style identifiers, without
 // accepting path traversal, options, whitespace or expression delimiters.
-func valid_language(language string) bool {
+func validLanguage(language string) bool {
 	if language == "" || len(language) > 128 {
 		return false
 	}
@@ -163,7 +163,7 @@ func valid_language(language string) bool {
 	return true
 }
 
-func (catalog Catalog) resolve_language(expression string) (string, error) {
+func (catalog Catalog) resolveLanguage(expression string) (string, error) {
 	if expression == "" {
 		return catalog.DefaultLanguage, nil
 	}
@@ -172,7 +172,7 @@ func (catalog Catalog) resolve_language(expression string) (string, error) {
 	}
 	seen := make(map[string]bool)
 	for _, language := range strings.Split(expression, "+") {
-		if !valid_language(language) || language == "osd" || seen[language] {
+		if !validLanguage(language) || language == "osd" || seen[language] {
 			return "", fmt.Errorf("%w: invalid language selection", ErrUnavailable)
 		}
 		seen[language] = true
@@ -190,7 +190,7 @@ func (catalog Catalog) resolve_language(expression string) (string, error) {
 func (engine *Engine) Recognize(ctx context.Context, pixels image.Image, options Options) (Result, error) {
 	ctx, cancel := context.WithTimeout(ctx, recognitionTimeout)
 	defer cancel()
-	if pixels == nil || !valid_dimensions(pixels.Bounds().Dx(), pixels.Bounds().Dy()) {
+	if pixels == nil || !validDimensions(pixels.Bounds().Dx(), pixels.Bounds().Dy()) {
 		return Result{}, ErrInvalidImage
 	}
 	if options.Layout == 0 {
@@ -212,11 +212,11 @@ func (engine *Engine) Recognize(ctx context.Context, pixels image.Image, options
 	if err != nil {
 		return Result{}, err
 	}
-	language, err := catalog.resolve_language(options.Language)
+	language, err := catalog.resolveLanguage(options.Language)
 	if err != nil {
 		return Result{}, err
 	}
-	encoded := &bounded_buffer{limit: maxImageBytes, ctx: ctx}
+	encoded := &boundedBuffer{limit: maxImageBytes, ctx: ctx}
 	if err := png.Encode(encoded, pixels); err != nil {
 		if ctx.Err() != nil {
 			return Result{}, ctx.Err()

@@ -333,10 +333,10 @@ func (titles *windowTitleController) present() {
 		Window: window, ExcludeFromHistory: titles.state.historyWindow.Valid() && window == titles.state.historyWindow})
 }
 
-// repeats_focused_edit recognizes titles whose only changed portion mirrors
+// repeatsFocusedEdit recognizes titles whose only changed portion mirrors
 // the owned entry. Use copied focus and input evidence, never application names
 // or field labels. Window introductions and unrelated status changes still speak.
-func (titles *windowTitleController) repeats_focused_edit(previousTitle, title string) bool {
+func (titles *windowTitleController) repeatsFocusedEdit(previousTitle, title string) bool {
 	current := titles.state.current
 	if previousTitle == "" || !current.Editable || current.ReadOnly || !current.Focused ||
 		!titles.state.focusedID.Valid() || current.ID() != titles.state.focusedID ||
@@ -408,7 +408,7 @@ func (titles *windowTitleController) flush() {
 		return
 	}
 	titles.lastTitle = pending.text
-	if pending.changed && titles.repeats_focused_edit(pending.previousText, pending.text) {
+	if pending.changed && titles.repeatsFocusedEdit(pending.previousText, pending.text) {
 		return
 	}
 	if pending.inputSequence != recentInput(titles.inputSource).TitleInterruptionSequence {

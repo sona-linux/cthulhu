@@ -240,7 +240,7 @@ func TestEchoPreviewFocusSpeechWaitsForBothVoices(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { worker.Stop(context.Background()) })
-	worker.Enqueue(echo_preview_speech("Key echo person", "Selected voice"))
+	worker.Enqueue(echoPreviewSpeech("Key echo person", "Selected voice"))
 	label := expectSpeechCall(t, &speaker.controlledSpeaker, "default:Key echo person")
 	worker.Enqueue(speechRequest{Text: "Later control"})
 	select {
@@ -266,7 +266,7 @@ func TestEchoPreviewFocusSpeechRemainsInterruptible(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { worker.Stop(context.Background()) })
-	worker.Enqueue(echo_preview_speech("Key echo person", "Selected voice"))
+	worker.Enqueue(echoPreviewSpeech("Key echo person", "Selected voice"))
 	label := expectSpeechCall(t, &speaker.controlledSpeaker, "default:Key echo person")
 	close(label.done)
 	value := expectSpeechCall(t, &speaker.controlledSpeaker, "echo:Selected voice")

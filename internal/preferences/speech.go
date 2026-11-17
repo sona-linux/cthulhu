@@ -57,23 +57,23 @@ func (session *uiSession) setSpeechVoice(values Values) {
 		}
 	}
 	setCombo("hardwareBaudCombo", baudIndex)
-	C.prefs_hardware_sensitivity(C.int(session.activeSpeechSystem))
 	session.populateSpeechModules(values)
-	session.load_voice_editor()
+	session.updateHardwareSensitivity()
+	session.loadVoiceEditor()
 }
 
 var hardwareBaudRates = []int{1200, 2400, 4800, 9600, 19200, 38400, 57600, 115200}
 
 func (session *uiSession) populateSpeechModules(values Values) {
 	if session.activeSpeechSystem == 1 {
-		session.speechModules = []string{"litetalk", "doubletalk", "tripletalk", "dectalk"}
+		session.speechModules = []string{"litetalk", "doubletalk", "tripletalk", "dectalk", "dectalk-usb"}
 		selected := 0
 		for index, module := range session.speechModules {
 			if module == values.SpeechOutputModule {
 				selected = index
 			}
 		}
-		comboItems("speechServers", []string{"LiteTalk", "DoubleTalk", "TripleTalk", "DECtalk"}, selected)
+		comboItems("speechServers", []string{"LiteTalk", "DoubleTalk", "TripleTalk", "DECtalk", "DECtalk USB"}, selected)
 		session.activeSpeechModule = session.speechModules[selected]
 		comboItems("speechLanguages", []string{"Default"}, 0)
 		comboItems("speechFamilies", []string{"Default"}, 0)
@@ -143,7 +143,7 @@ func (session *uiSession) populateSpeechFamilies(module, language string, select
 	index := 0
 	voices := session.catalog[module]
 	if language == "" {
-		voices = session.default_voices(module)
+		voices = session.defaultVoices(module)
 	}
 	for _, voice := range voices {
 		if language != "" && !strings.EqualFold(voice.Language, language) {
@@ -163,6 +163,14 @@ func (session *uiSession) populateSpeechFamilies(module, language string, select
 		labels = append(labels, selected.Name+" ("+selected.Lang+")")
 	}
 	comboItems("speechFamilies", labels, index)
+}
+
+// updateHardwareSensitivity enables the serial device and baud rate only for
+// hardware synthesizers that use them; DECtalk USB finds its own device.
+func (session *uiSession) updateHardwareSensitivity() {
+	hardware := session.activeSpeechSystem == 1
+	serial := !hardware || session.selectedSpeechModule() != "dectalk-usb"
+	C.prefs_hardware_sensitivity(C.int(session.activeSpeechSystem), boolean(serial))
 }
 
 func (session *uiSession) selectedSpeechModule() string {
@@ -190,7 +198,7 @@ func (session *uiSession) selectedSpeechFamily() *config.VoiceFamily {
 func (session *uiSession) refreshSpeechVoices() {
 	voiceType := getCombo("voiceTypesCombo")
 	if voiceType >= 0 && voiceType < len(session.voiceDrafts) && voiceType != session.activeVoiceType {
-		voice, err := session.read_voice_editor()
+		voice, err := session.readVoiceEditor()
 		if err != nil {
 			status(err.Error(), true)
 			setCombo("voiceTypesCombo", session.activeVoiceType)
@@ -198,12 +206,12 @@ func (session *uiSession) refreshSpeechVoices() {
 		}
 		session.voiceDrafts[session.activeVoiceType] = voice
 		session.activeVoiceType = voiceType
-		session.load_voice_editor()
+		session.loadVoiceEditor()
 		return
 	}
 	system := getCombo("speechSystems")
 	if system != session.activeSpeechSystem {
-		if voice, err := session.read_voice_editor(); err == nil {
+		if voice, err := session.readVoiceEditor(); err == nil {
 			session.voiceDrafts[session.activeVoiceType] = voice
 		}
 		if session.activeSpeechSystem == 0 {
@@ -217,21 +225,22 @@ func (session *uiSession) refreshSpeechVoices() {
 			module = session.hardwareModule
 		}
 		session.populateSpeechModules(Values{SpeechOutputModule: module})
-		C.prefs_hardware_sensitivity(C.int(system))
+		session.updateHardwareSensitivity()
 		if system == 0 {
-			session.reconcile_voice_families(session.selectedSpeechModule())
+			session.reconcileVoiceFamilies(session.selectedSpeechModule())
 		}
-		session.load_voice_editor()
+		session.loadVoiceEditor()
 	}
 	if system == 1 {
+		session.updateHardwareSensitivity()
 		return
 	}
 	module := session.selectedSpeechModule()
 	if module != session.activeSpeechModule {
-		if voice, err := session.read_voice_editor(); err == nil {
+		if voice, err := session.readVoiceEditor(); err == nil {
 			session.voiceDrafts[session.activeVoiceType] = voice
 		}
-		session.reconcile_voice_families(module)
+		session.reconcileVoiceFamilies(module)
 		session.populateSpeechLanguages(module, session.activeSpeechLanguage, session.voiceDrafts[session.activeVoiceType].Family)
 		return
 	}
@@ -245,7 +254,7 @@ func (session *uiSession) refreshSpeechVoices() {
 	}
 }
 
-func (session *uiSession) reconcile_voice_families(module string) {
+func (session *uiSession) reconcileVoiceFamilies(module string) {
 	for index, voice := range session.voiceDrafts {
 		family := voice.Family
 		if family == nil {
@@ -273,7 +282,7 @@ func (session *uiSession) reconcile_voice_families(module string) {
 	}
 }
 
-func set_speech_support(values Values) {
+func setSpeechSupport(values Values) {
 	setCheck("interruptAllKeysRadio", values.SpeechInterruption.Mode != input.InterruptCommonKeys && values.SpeechInterruption.Mode != input.InterruptCustomKeys)
 	setCheck("interruptCommonKeysRadio", values.SpeechInterruption.Mode == input.InterruptCommonKeys)
 	setCheck("interruptCustomKeysRadio", values.SpeechInterruption.Mode == input.InterruptCustomKeys)
@@ -294,7 +303,7 @@ func set_speech_support(values Values) {
 	setCheck("indentationSpeechAndBeepsButton", mode == "both")
 }
 
-func set_speech_numbers(values Values, inherited config.Voice, defaults speech.Settings) {
+func setSpeechNumbers(values Values, inherited config.Voice, defaults speech.Settings) {
 	for _, item := range []struct {
 		id        string
 		value     *float64
@@ -322,7 +331,7 @@ func set_speech_numbers(values Values, inherited config.Voice, defaults speech.S
 	}
 }
 
-func set_speech_presentation(values Values) {
+func setSpeechPresentation(values Values) {
 	setChoice("punctuation", values.Punctuation)
 	setCheck("raisePitchForCapitals", values.RaisePitchForCapitals)
 	setCheck("beepForCapitals", values.BeepForCapitals)
@@ -330,7 +339,7 @@ func set_speech_presentation(values Values) {
 	setReading(values)
 }
 
-func get_speech_support(values *Values) {
+func getSpeechSupport(values *Values) {
 	values.SpeechInterruption.Mode = input.InterruptAllKeys
 	if getCheck("interruptCommonKeysRadio") {
 		values.SpeechInterruption.Mode = input.InterruptCommonKeys
@@ -359,8 +368,8 @@ func get_speech_support(values *Values) {
 	}
 }
 
-func (session *uiSession) get_speech_values(values *Values) error {
-	voice, err := session.read_voice_editor()
+func (session *uiSession) getSpeechValues(values *Values) error {
+	voice, err := session.readVoiceEditor()
 	if err != nil {
 		return err
 	}
@@ -392,7 +401,7 @@ func (session *uiSession) get_speech_values(values *Values) error {
 	return nil
 }
 
-func (session *uiSession) load_voice_editor() {
+func (session *uiSession) loadVoiceEditor() {
 	voice := session.voiceDrafts[session.activeVoiceType]
 	settings := config.Settings{RaisePitchForCapitals: true, DefaultVoice: session.voiceDrafts[0], UppercaseVoice: session.voiceDrafts[1], HyperlinkVoice: session.voiceDrafts[2], SystemVoice: session.voiceDrafts[3]}
 	kind := []string{"default", "uppercase", "hyperlink", "system"}[session.activeVoiceType]
@@ -400,13 +409,13 @@ func (session *uiSession) load_voice_editor() {
 	if session.activeSpeechSystem == 1 {
 		defaults = speech.Settings{}
 	}
-	set_speech_numbers(Values{Rate: voice.Rate, Pitch: voice.AveragePitch, Volume: voice.Gain}, config.EffectiveVoice(settings, kind), defaults)
+	setSpeechNumbers(Values{Rate: voice.Rate, Pitch: voice.AveragePitch, Volume: voice.Gain}, config.EffectiveVoice(settings, kind), defaults)
 	if session.activeSpeechSystem != 1 {
 		session.populateSpeechLanguages(session.selectedSpeechModule(), "", voice.Family)
 	}
 }
 
-func (session *uiSession) read_voice_editor() (config.Voice, error) {
+func (session *uiSession) readVoiceEditor() (config.Voice, error) {
 	voice := session.voiceDrafts[session.activeVoiceType]
 	for _, item := range []struct {
 		id     string

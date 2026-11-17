@@ -86,7 +86,7 @@ func (target keyboardOwnerTestTarget) record(event string) {
 	}
 }
 
-func keyboard_owner_test_gate(name string) {
+func keyboardOwnerTestGate(name string) {
 	if path := os.Getenv(name); path != "" {
 		for {
 			if _, err := os.Stat(path); err == nil {
@@ -99,7 +99,7 @@ func keyboard_owner_test_gate(name string) {
 
 func (target keyboardOwnerTestTarget) Apply(name string, pressed bool) error {
 	target.record(name + " " + strconv.FormatBool(pressed))
-	keyboard_owner_test_gate("CTHULHU_KEY_OWNER_APPLY_GATE")
+	keyboardOwnerTestGate("CTHULHU_KEY_OWNER_APPLY_GATE")
 	return nil
 }
 
@@ -130,7 +130,7 @@ func TestRemoteKeyboardHelper(t *testing.T) {
 	}
 	target := keyboardOwnerTestTarget{epoch}
 	target.record("starting")
-	keyboard_owner_test_gate("CTHULHU_KEY_OWNER_READY_GATE")
+	keyboardOwnerTestGate("CTHULHU_KEY_OWNER_READY_GATE")
 	if remoteinput.Run(context.Background(), epoch, control, lifetime, output, target) != nil {
 		os.Exit(1)
 	}
@@ -147,10 +147,10 @@ type keyboardOwnerFixture struct {
 	log        string
 }
 
-// keyboard_owner_helper writes the wrapper the real Supervisor launches. The
+// keyboardOwnerHelper writes the wrapper the real Supervisor launches. The
 // wrapper only adapts test-binary arguments; the Supervisor still owns launch,
 // private pipes, heartbeats, ACK validation and process reaping.
-func keyboard_owner_helper(t *testing.T) (program, log string) {
+func keyboardOwnerHelper(t *testing.T) (program, log string) {
 	t.Helper()
 	executable, err := os.Executable()
 	if err != nil {
@@ -167,7 +167,7 @@ func keyboard_owner_helper(t *testing.T) (program, log string) {
 	return program, log
 }
 
-func keyboard_owner_session(t *testing.T, policy *tentacle.RemotePolicy, grants []string) *tentacle.Session {
+func keyboardOwnerSession(t *testing.T, policy *tentacle.RemotePolicy, grants []string) *tentacle.Session {
 	t.Helper()
 	executable, err := os.Executable()
 	if err != nil {
@@ -202,18 +202,18 @@ func keyboard_owner_session(t *testing.T, policy *tentacle.RemotePolicy, grants 
 	return session
 }
 
-func keyboard_owner_fixture(t *testing.T, configure ...func(*keyboardOwnerFixture)) *keyboardOwnerFixture {
+func newKeyboardOwnerFixture(t *testing.T, configure ...func(*keyboardOwnerFixture)) *keyboardOwnerFixture {
 	t.Helper()
 	f := &keyboardOwnerFixture{result: make(chan error, 1), policy: tentacle.NewRemotePolicy()}
 	f.allowed.Store(true)
-	program, log := keyboard_owner_helper(t)
+	program, log := keyboardOwnerHelper(t)
 	f.log = log
 	var err error
 	f.supervisor, err = remoteinput.NewSupervisor(program)
 	if err != nil {
 		t.Fatal(err)
 	}
-	f.session = keyboard_owner_session(t, f.policy, []string{"keyboard-inject", "output-observe"})
+	f.session = keyboardOwnerSession(t, f.policy, []string{"keyboard-inject", "output-observe"})
 	for _, setup := range configure {
 		setup(f)
 	}
@@ -223,7 +223,7 @@ func keyboard_owner_fixture(t *testing.T, configure ...func(*keyboardOwnerFixtur
 	// keyboard service availability. This call grants no consent.
 	f.session.EnableRemoteKeys()
 	go func() {
-		f.result <- run_remote_keyboard(ctx, f.session, f.supervisor, func(tentacle.RemoteKeyDelivery) bool { return f.allowed.Load() })
+		f.result <- runRemoteKeyboard(ctx, f.session, f.supervisor, func(tentacle.RemoteKeyDelivery) bool { return f.allowed.Load() })
 	}()
 	t.Cleanup(func() {
 		// Unblock only these synthetic targets if a test fails before releasing
@@ -243,7 +243,7 @@ func keyboard_owner_fixture(t *testing.T, configure ...func(*keyboardOwnerFixtur
 	return f
 }
 
-func keyboard_owner_invoke(t *testing.T, session *tentacle.Session, command string, params any) json.RawMessage {
+func keyboardOwnerInvoke(t *testing.T, session *tentacle.Session, command string, params any) json.RawMessage {
 	t.Helper()
 	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
 	defer cancel()
@@ -274,7 +274,7 @@ func (f *keyboardOwnerFixture) open(t *testing.T, grant string) tentaclewire.Rem
 		t.Fatal(err)
 	}
 	var lease tentaclewire.RemoteLease
-	if json.Unmarshal(keyboard_owner_invoke(t, f.session, "open", nil), &lease) != nil || lease.Epoch == 0 {
+	if json.Unmarshal(keyboardOwnerInvoke(t, f.session, "open", nil), &lease) != nil || lease.Epoch == 0 {
 		t.Fatal("keyboard peer failed to open lease")
 	}
 	return lease
@@ -283,7 +283,7 @@ func (f *keyboardOwnerFixture) open(t *testing.T, grant string) tentaclewire.Rem
 func (f *keyboardOwnerFixture) key(t *testing.T, lease tentaclewire.RemoteLease, sequence uint64, name string, pressed bool) {
 	t.Helper()
 	request := tentaclewire.RemoteKeyRequest{RemoteOperation: tentaclewire.RemoteOperation{Lease: lease.Lease, Epoch: lease.Epoch, Sequence: sequence}, Key: tentaclewire.RemoteKey{Name: name, Pressed: pressed}}
-	keyboard_owner_invoke(t, f.session, "rpc", map[string]any{"Method": "remote.key", "Params": request})
+	keyboardOwnerInvoke(t, f.session, "rpc", map[string]any{"Method": "remote.key", "Params": request})
 }
 
 func (f *keyboardOwnerFixture) effects() string {
@@ -307,7 +307,7 @@ func (f *keyboardOwnerFixture) wait(t *testing.T, predicate func() bool) {
 }
 
 func TestRemoteKeyboardOwnerOrdersKeysAndReplacementCleanup(t *testing.T) {
-	f := keyboard_owner_fixture(t)
+	f := newKeyboardOwnerFixture(t)
 	first := f.open(t, "keyboard-inject")
 	for index, pressed := range []bool{true, true, false} {
 		f.key(t, first, uint64(index+1), "Shift_L", pressed)
@@ -333,7 +333,7 @@ func TestRemoteKeyboardOwnerOrdersKeysAndReplacementCleanup(t *testing.T) {
 func TestRemoteKeyboardOwnerRechecksPolicyAfterStartup(t *testing.T) {
 	gate := filepath.Join(t.TempDir(), "ready")
 	t.Setenv("CTHULHU_KEY_OWNER_READY_GATE", gate)
-	f := keyboard_owner_fixture(t)
+	f := newKeyboardOwnerFixture(t)
 	lease := f.open(t, "keyboard-inject")
 	f.key(t, lease, 1, "a", true)
 	f.wait(t, func() bool { return strings.Contains(f.effects(), "starting\n") })
@@ -355,7 +355,7 @@ func TestRemoteKeyboardOwnerRechecksPolicyAfterStartup(t *testing.T) {
 }
 
 func TestRemoteKeyboardOwnerDeniedWorkDoesNotLaunchHelper(t *testing.T) {
-	f := keyboard_owner_fixture(t)
+	f := newKeyboardOwnerFixture(t)
 	f.allowed.Store(false)
 	lease := f.open(t, "keyboard-inject")
 	f.key(t, lease, 1, "a", true)
@@ -368,7 +368,7 @@ func TestRemoteKeyboardOwnerDeniedWorkDoesNotLaunchHelper(t *testing.T) {
 func TestRemoteKeyboardOwnerCancelledStartupAllowsFreshLease(t *testing.T) {
 	gate := filepath.Join(t.TempDir(), "ready")
 	t.Setenv("CTHULHU_KEY_OWNER_READY_GATE", gate)
-	f := keyboard_owner_fixture(t)
+	f := newKeyboardOwnerFixture(t)
 	old := f.open(t, "keyboard-inject")
 	f.key(t, old, 1, "a", true)
 	f.wait(t, func() bool { return strings.Contains(f.effects(), "starting\n") })
@@ -387,7 +387,7 @@ func TestRemoteKeyboardOwnerCancelledStartupAllowsFreshLease(t *testing.T) {
 }
 
 func TestRemoteKeyboardOwnerIdleLeaseExpiryRetiresHelper(t *testing.T) {
-	f := keyboard_owner_fixture(t)
+	f := newKeyboardOwnerFixture(t)
 	lease := f.open(t, "keyboard-inject")
 	f.key(t, lease, 1, "Control_R", true)
 	f.wait(t, func() bool { return strings.Contains(f.effects(), "Control_R true\n") })
@@ -400,7 +400,7 @@ func TestRemoteKeyboardOwnerIdleLeaseExpiryRetiresHelper(t *testing.T) {
 }
 
 func TestRemoteKeyboardOwnerShutdownJoinsCleanupAndDisablesMailbox(t *testing.T) {
-	f := keyboard_owner_fixture(t)
+	f := newKeyboardOwnerFixture(t)
 	lease := f.open(t, "keyboard-inject")
 	f.key(t, lease, 1, "Control_R", true)
 	f.wait(t, func() bool { return strings.Contains(f.effects(), "Control_R true\n") })
@@ -422,7 +422,7 @@ func TestRemoteKeyboardOwnerShutdownJoinsCleanupAndDisablesMailbox(t *testing.T)
 func TestRemoteKeyboardOwnerRevokesBlockedAndQueuedKeys(t *testing.T) {
 	gate := filepath.Join(t.TempDir(), "apply")
 	t.Setenv("CTHULHU_KEY_OWNER_APPLY_GATE", gate)
-	f := keyboard_owner_fixture(t)
+	f := newKeyboardOwnerFixture(t)
 	lease := f.open(t, "keyboard-inject")
 	f.key(t, lease, 1, "Shift_L", true)
 	f.wait(t, func() bool { return strings.Contains(f.effects(), "Shift_L true\n") })
@@ -440,7 +440,7 @@ func TestRemoteKeyboardOwnerRevokesBlockedAndQueuedKeys(t *testing.T) {
 
 func TestRemoteKeyboardOwnerUncertainCleanupStopsSession(t *testing.T) {
 	t.Setenv("CTHULHU_KEY_OWNER_FAIL_CLEANUP", "1")
-	f := keyboard_owner_fixture(t)
+	f := newKeyboardOwnerFixture(t)
 	lease := f.open(t, "keyboard-inject")
 	f.key(t, lease, 1, "Control_L", true)
 	f.wait(t, func() bool { return strings.Contains(f.effects(), "Control_L true\n") })

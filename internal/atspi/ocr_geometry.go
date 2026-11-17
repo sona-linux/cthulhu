@@ -28,7 +28,7 @@ type OCRGeometry struct {
 // scaling supported by the capture contract. Origins must match either the
 // physical or uniformly scaled root. Unknown origins are rejected. Use measured
 // per-axis ratios, not DPI.
-func ocr_screen_bounds(bounds, window Rectangle, client xorg.Foreground) (image.Rectangle, error) {
+func ocrScreenBounds(bounds, window Rectangle, client xorg.Foreground) (image.Rectangle, error) {
 	if !bounds.Valid() || !window.Valid() || !client.Known || client.Window == 0 {
 		return image.Rectangle{}, ErrOCRGeometry
 	}
@@ -44,7 +44,7 @@ func ocr_screen_bounds(bounds, window Rectangle, client xorg.Foreground) (image.
 	}
 	if !matched.Valid() {
 		for _, candidate := range []Rectangle{inner, outer} {
-			if ocr_window_matches(window, candidate) {
+			if ocrWindowMatches(window, candidate) {
 				if matched.Valid() && matched != candidate {
 					return image.Rectangle{}, ErrOCRGeometry
 				}
@@ -62,17 +62,17 @@ func ocr_screen_bounds(bounds, window Rectangle, client xorg.Foreground) (image.
 
 	// Use exact integer edge ratios. Provider windows can exceed the OCR image
 	// pixel cap while the chosen object/zone remains a small valid capture.
-	map_edge := func(value int64, origin, extent, screenOrigin, screenExtent int32, upper bool) int {
+	mapEdge := func(value int64, origin, extent, screenOrigin, screenExtent int32, upper bool) int {
 		numerator := (value - int64(origin)) * int64(screenExtent)
 		if upper {
 			numerator += int64(extent) - 1
 		}
 		return int(int64(screenOrigin) + numerator/int64(extent))
 	}
-	mapped := image.Rect(map_edge(int64(clipped.X), window.X, window.Width, matched.X, matched.Width, false),
-		map_edge(int64(clipped.Y), window.Y, window.Height, matched.Y, matched.Height, false),
-		map_edge(int64(clipped.X)+int64(clipped.Width), window.X, window.Width, matched.X, matched.Width, true),
-		map_edge(int64(clipped.Y)+int64(clipped.Height), window.Y, window.Height, matched.Y, matched.Height, true))
+	mapped := image.Rect(mapEdge(int64(clipped.X), window.X, window.Width, matched.X, matched.Width, false),
+		mapEdge(int64(clipped.Y), window.Y, window.Height, matched.Y, matched.Height, false),
+		mapEdge(int64(clipped.X)+int64(clipped.Width), window.X, window.Width, matched.X, matched.Width, true),
+		mapEdge(int64(clipped.Y)+int64(clipped.Height), window.Y, window.Height, matched.Y, matched.Height, true))
 	if mapped.Empty() {
 		return image.Rectangle{}, ErrOCRGeometry
 	}
@@ -83,7 +83,7 @@ func ocr_screen_bounds(bounds, window Rectangle, client xorg.Foreground) (image.
 // GTK can scale the root origin as well as dimensions; Chromium may retain
 // a physical root origin. Admit these two measured contracts only. Other
 // monitor-dependent origin conventions need separate evidence.
-func ocr_window_matches(provider, native Rectangle) bool {
+func ocrWindowMatches(provider, native Rectangle) bool {
 	if !provider.Valid() || !native.Valid() {
 		return false
 	}

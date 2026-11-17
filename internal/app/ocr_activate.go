@@ -44,19 +44,19 @@ func (helper ocrDialogConfirmer) Confirm(ctx context.Context, word string) (bool
 	return output.String() == "yes\n", nil
 }
 
-func (session *ocrSession) activate_locked() {
+func (session *ocrSession) activateLocked() {
 	if session.cursor == nil || session.refreshing || session.refreshFailed || session.activating || session.clicker == nil || session.activateRequests == nil ||
-		!session.current_locked(session.job) || session.job.kind == ocr.ClipboardSource {
-		session.status_locked("OCR activation unavailable; refresh the screen result")
+		!session.currentLocked(session.job) || session.job.kind == ocr.ClipboardSource {
+		session.statusLocked("OCR activation unavailable; refresh the screen result")
 		return
 	}
 	word, ok := session.cursor.CurrentWord()
 	if !ok {
-		session.status_locked("Move to a recognized word to activate it")
+		session.statusLocked("Move to a recognized word to activate it")
 		return
 	}
 	if _, ok = session.pixels.Transform.ScreenRectangle(word.Bounds); !ok {
-		session.status_locked("OCR word has no screen position")
+		session.statusLocked("OCR word has no screen position")
 		return
 	}
 	if session.autoTimer != nil {
@@ -70,15 +70,15 @@ func (session *ocrSession) activate_locked() {
 	session.activateRequests <- ocrActivateRequest{job: job, word: word, capture: session.pixels}
 }
 
-func (session *ocrSession) activation_current(request ocrActivateRequest) bool {
+func (session *ocrSession) activationCurrent(request ocrActivateRequest) bool {
 	session.mu.Lock()
 	defer session.mu.Unlock()
-	return session.activating && !session.activationInterrupted && session.current_locked(request.job)
+	return session.activating && !session.activationInterrupted && session.currentLocked(request.job)
 }
 
 func (session *ocrSession) activate(request ocrActivateRequest) {
-	if !session.activation_current(request) {
-		session.finish_activation(request, true, "OCR source changed")
+	if !session.activationCurrent(request) {
+		session.finishActivation(request, true, "OCR source changed")
 		return
 	}
 	ctx, cancel := context.WithTimeout(request.job.ctx, 35*time.Second)
@@ -87,7 +87,7 @@ func (session *ocrSession) activate(request ocrActivateRequest) {
 		session.mu.Lock()
 		current := session.activating && session.generation == request.job.generation && session.cancel != nil
 		if current {
-			session.retire_locked()
+			session.retireLocked()
 		}
 		session.mu.Unlock()
 		if current && !errors.Is(err, context.DeadlineExceeded) && !errors.Is(err, context.Canceled) {
@@ -97,59 +97,59 @@ func (session *ocrSession) activate(request ocrActivateRequest) {
 			}
 		}
 		if current {
-			session.release_input()
+			session.releaseInput()
 		}
 		return
 	}
 	if session.settings().OCR.ConfirmClick {
 		if session.confirmer == nil {
-			session.finish_activation(request, false, "OCR confirmation unavailable")
+			session.finishActivation(request, false, "OCR confirmation unavailable")
 			return
 		}
 		confirmed, err := session.confirmer.Confirm(ctx, request.word.Text)
-		session.wait_activation_source(ctx, request)
+		session.waitActivationSource(ctx, request)
 		if err != nil || !confirmed {
-			session.finish_activation(request, false, "OCR activation cancelled")
+			session.finishActivation(request, false, "OCR activation cancelled")
 			return
 		}
 	}
-	if !session.activation_current(request) {
-		session.finish_activation(request, true, "OCR source changed")
+	if !session.activationCurrent(request) {
+		session.finishActivation(request, true, "OCR source changed")
 		return
 	}
-	if err := session.validate_activation(ctx, request); err != nil {
-		session.finish_activation(request, true, "OCR source changed; refresh before activation")
+	if err := session.validateActivation(ctx, request); err != nil {
+		session.finishActivation(request, true, "OCR source changed; refresh before activation")
 		return
 	}
 	rectangle, ok := request.capture.Transform.ScreenRectangle(request.word.Bounds)
 	if !ok {
-		session.finish_activation(request, true, "OCR word has no screen position")
+		session.finishActivation(request, true, "OCR word has no screen position")
 		return
 	}
 	point := image.Pt(rectangle.Min.X+(rectangle.Dx()-1)/2, rectangle.Min.Y+(rectangle.Dy()-1)/2)
 	session.mu.Lock()
-	if !session.activating || session.activationInterrupted || !session.current_locked(request.job) {
+	if !session.activating || session.activationInterrupted || !session.currentLocked(request.job) {
 		session.mu.Unlock()
-		session.finish_activation(request, true, "OCR source changed")
+		session.finishActivation(request, true, "OCR source changed")
 		return
 	}
-	session.retire_locked()
+	session.retireLocked()
 	session.mu.Unlock()
 	clickCtx, clickCancel := context.WithTimeout(context.Background(), time.Second)
 	defer clickCancel()
 	if err := session.clicker.ClickOCR(clickCtx, request.job.foreground.Client.Window, request.capture.RootBounds, point); err != nil {
 		session.mu.Lock()
-		session.status_locked("OCR click unavailable")
+		session.statusLocked("OCR click unavailable")
 		session.mu.Unlock()
 	}
 }
 
-func (session *ocrSession) wait_activation_source(ctx context.Context, request ocrActivateRequest) {
+func (session *ocrSession) waitActivationSource(ctx context.Context, request ocrActivateRequest) {
 	deadline := time.NewTimer(time.Second)
 	defer deadline.Stop()
 	ticker := time.NewTicker(20 * time.Millisecond)
 	defer ticker.Stop()
-	for !session.activation_current(request) {
+	for !session.activationCurrent(request) {
 		select {
 		case <-ctx.Done():
 			return
@@ -160,15 +160,15 @@ func (session *ocrSession) wait_activation_source(ctx context.Context, request o
 	}
 }
 
-func (session *ocrSession) finish_activation(request ocrActivateRequest, stale bool, message string) {
+func (session *ocrSession) finishActivation(request ocrActivateRequest, stale bool, message string) {
 	session.mu.Lock()
 	if !session.activating || session.generation != request.job.generation || request.job.ctx.Err() != nil {
 		session.mu.Unlock()
 		return
 	}
-	if session.activationInterrupted || !session.current_locked(request.job) {
-		session.retire_locked()
-		session.status_locked("OCR source changed")
+	if session.activationInterrupted || !session.currentLocked(request.job) {
+		session.retireLocked()
+		session.statusLocked("OCR source changed")
 		session.mu.Unlock()
 		return
 	}
@@ -180,25 +180,25 @@ func (session *ocrSession) finish_activation(request ocrActivateRequest, stale b
 	cancel()
 	session.mu.Lock()
 	defer session.mu.Unlock()
-	if !session.activating || session.activationInterrupted || !session.current_locked(request.job) {
-		session.retire_locked()
+	if !session.activating || session.activationInterrupted || !session.currentLocked(request.job) {
+		session.retireLocked()
 		return
 	}
 	if err != nil {
-		session.retire_locked()
-		session.status_locked("OCR review unavailable")
+		session.retireLocked()
+		session.statusLocked("OCR review unavailable")
 		return
 	}
 	session.activating = false
 	if stale {
 		session.refreshFailed = true
 	} else {
-		session.schedule_refresh_locked()
+		session.scheduleRefreshLocked()
 	}
-	session.status_locked(message)
+	session.statusLocked(message)
 }
 
-func (session *ocrSession) validate_activation(ctx context.Context, request ocrActivateRequest) error {
+func (session *ocrSession) validateActivation(ctx context.Context, request ocrActivateRequest) error {
 	if request.capture.Pixels == nil {
 		return ocr.ErrSourceChanged
 	}

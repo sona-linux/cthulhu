@@ -18,8 +18,8 @@ import (
 
 func (adapter *Adapter) captureDesktop(ctx context.Context, reviewFocus ObjectID, document, documentText bool) (*AccessibleTree, error) {
 	if document {
-		trace := capture_diagnostics(ctx)
-		trace.begin_stage("root-selection", reviewFocus, "")
+		trace := captureDiagnosticsFrom(ctx)
+		trace.beginStage("root-selection", reviewFocus, "")
 		root, err := adapter.nativeDocumentRoot(ctx, reviewFocus)
 		if errors.Is(err, ErrObjectNotFound) || errors.Is(err, ErrStaleObject) {
 			// A removed focus may still belong to a retained capture. Recover
@@ -32,8 +32,8 @@ func (adapter *Adapter) captureDesktop(ctx context.Context, reviewFocus ObjectID
 		if err != nil {
 			return nil, err
 		}
-		trace.set_root(nativeObjectID(root), "document")
-		trace.begin_stage("cache-preparation", nativeObjectID(root), "")
+		trace.setRoot(nativeObjectID(root), "document")
+		trace.beginStage("cache-preparation", nativeObjectID(root), "")
 		adapter.rotateDocumentSlots(nativeObjectID(root))
 		adapter.treeMutex.Lock()
 		previousTree := adapter.documentTree
@@ -60,8 +60,8 @@ func (adapter *Adapter) captureDesktop(ctx context.Context, reviewFocus ObjectID
 		adapter.nativeDocument = retained
 		return tree, nil
 	}
-	trace := capture_diagnostics(ctx)
-	trace.begin_stage("root-selection", reviewFocus, "")
+	trace := captureDiagnosticsFrom(ctx)
+	trace.beginStage("root-selection", reviewFocus, "")
 	rootScope := "window"
 	var rootSource *C.AtspiAccessible
 	if reviewFocus.Valid() {
@@ -82,8 +82,8 @@ func (adapter *Adapter) captureDesktop(ctx context.Context, reviewFocus ObjectID
 	if rootSource == nil {
 		return nil, errors.New("capture AT-SPI review window: root is unavailable")
 	}
-	trace.set_root(nativeObjectID(rootSource), rootScope)
-	trace.begin_stage("cache-preparation", nativeObjectID(rootSource), "")
+	trace.setRoot(nativeObjectID(rootSource), rootScope)
+	trace.beginStage("cache-preparation", nativeObjectID(rootSource), "")
 	retained := make(map[ObjectID]*C.AtspiAccessible)
 	cache := nativeTreeCache{}
 	if reviewFocus.BusName != "" {
@@ -104,7 +104,7 @@ func (adapter *Adapter) captureDesktop(ctx context.Context, reviewFocus ObjectID
 		}
 		return nil, err
 	}
-	trace.begin_stage("tree-installation", root, "")
+	trace.beginStage("tree-installation", root, "")
 	tree, err := adapter.installCapturedTree(root, nodes, document, documentText)
 	if err != nil {
 		for _, source := range retained {
@@ -112,11 +112,11 @@ func (adapter *Adapter) captureDesktop(ctx context.Context, reviewFocus ObjectID
 		}
 		return nil, err
 	}
-	trace.begin_stage("reference-cleanup", root, "")
+	trace.beginStage("reference-cleanup", root, "")
 	adapter.clearNativeReview()
 	adapter.nativeReview = retained
 	adapter.nativeReviewBus = reviewFocus.BusName
-	trace.begin_stage("result-delivery", root, "")
+	trace.beginStage("result-delivery", root, "")
 	return tree, nil
 }
 

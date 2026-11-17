@@ -36,7 +36,7 @@ func (adapter *Adapter) PerformAccessibleAction(ctx context.Context, target Acti
 
 // Native action work stays on the GLib owner, using retained review/document
 // handles as well as focus. Never redirect a stale action to a new focus.
-func (adapter *Adapter) native_action_source(object ObjectID) (*C.AtspiAccessible, ActionTarget, error) {
+func (adapter *Adapter) nativeActionSource(object ObjectID) (*C.AtspiAccessible, ActionTarget, error) {
 	var source *C.AtspiAccessible
 	for _, item := range adapter.nativeFocus {
 		if item.id == object {
@@ -82,11 +82,11 @@ func (adapter *Adapter) native_action_source(object ObjectID) (*C.AtspiAccessibl
 	return source, target, nil
 }
 
-func (adapter *Adapter) native_actions(ctx context.Context, object ObjectID, expected *ActionTarget, name string) (ActionSet, error) {
+func (adapter *Adapter) nativeActions(ctx context.Context, object ObjectID, expected *ActionTarget, name string) (ActionSet, error) {
 	if err := ctx.Err(); err != nil {
 		return ActionSet{}, err
 	}
-	source, target, err := adapter.native_action_source(object)
+	source, target, err := adapter.nativeActionSource(object)
 	if err != nil {
 		return ActionSet{}, err
 	}
@@ -125,7 +125,7 @@ func (adapter *Adapter) native_actions(ctx context.Context, object ObjectID, exp
 				return ActionSet{}, ErrStaleObject
 			}
 			// Recheck ownership immediately before the external side effect.
-			_, current, checkErr := adapter.native_action_source(object)
+			_, current, checkErr := adapter.nativeActionSource(object)
 			if checkErr != nil || current != target {
 				return ActionSet{}, ErrStaleObject
 			}

@@ -142,7 +142,7 @@ func (output *ocrTestOutput) Enqueue(request speechRequest)    { output.speech <
 func (*ocrTestOutput) Interrupt()                              {}
 func (output *ocrTestOutput) EnqueueFrame(frame braille.Frame) { output.frames <- frame }
 
-func ocr_test_receive[T any](t *testing.T, channel <-chan T) T {
+func ocrTestReceive[T any](t *testing.T, channel <-chan T) T {
 	t.Helper()
 	select {
 	case result := <-channel:
@@ -153,10 +153,10 @@ func ocr_test_receive[T any](t *testing.T, channel <-chan T) T {
 	var empty T
 	return empty
 }
-func ocr_test_focus(path, role string) atspi.Event {
+func ocrTestFocus(path, role string) atspi.Event {
 	return atspi.Event{Type: atspi.FocusEvent, Source: atspi.Snapshot{BusName: ":1.42", Path: path, Role: role}, Window: atspi.NewObjectID(":1.42", "/window")}
 }
-func ocr_test_session(t *testing.T) (*ocrSession, *ocrTestKeys, *ocrTestCapture, *ocrTestEngine, *ocrTestOutput) {
+func ocrTestSession(t *testing.T) (*ocrSession, *ocrTestKeys, *ocrTestCapture, *ocrTestEngine, *ocrTestOutput) {
 	t.Helper()
 	keys := &ocrTestKeys{calls: make(chan string, 32)}
 	monitor := &ocrTestForeground{state: atspi.ForegroundState{Epoch: 1, Client: xorg.Foreground{Known: true, Window: 42, PID: 123, Width: 100, Height: 50}}}
@@ -170,7 +170,7 @@ func ocr_test_session(t *testing.T) (*ocrSession, *ocrTestKeys, *ocrTestCapture,
 	if err := session.Start(context.Background()); err != nil {
 		t.Fatal(err)
 	}
-	session.Observe(ocr_test_focus("/focus", "image"))
+	session.Observe(ocrTestFocus("/focus", "image"))
 	t.Cleanup(func() {
 		engine.results <- ocr.Result{}
 		ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
@@ -183,41 +183,41 @@ func ocr_test_session(t *testing.T) (*ocrSession, *ocrTestKeys, *ocrTestCapture,
 }
 
 func TestOCRSessionCommandsOwnSourceAndRunePresentation(t *testing.T) {
-	session, keys, capture, engine, output := ocr_test_session(t)
+	session, keys, capture, engine, output := ocrTestSession(t)
 	if !session.Handle(input.CommandEvent{Command: input.OCRObject, Timestamp: 100}) {
 		t.Fatal("OCR command not claimed")
 	}
-	if got := ocr_test_receive(t, keys.calls); got != "pending" {
+	if got := ocrTestReceive(t, keys.calls); got != "pending" {
 		t.Fatal(got)
 	}
-	request := ocr_test_receive(t, capture.calls)
+	request := ocrTestReceive(t, capture.calls)
 	if request.Kind != ocr.ObjectSource || request.Foreground != 42 || request.Bounds != image.Rect(10, 20, 110, 70) || request.Generation == 0 {
 		t.Fatalf("capture: %+v", request)
 	}
-	ocr_test_receive(t, engine.calls)
+	ocrTestReceive(t, engine.calls)
 	engine.results <- ocr.Result{Text: "é one\ntwo", Words: []ocr.Word{{Text: "é", Span: ocr.Span{Start: 0, End: 1}}, {Text: "one", Span: ocr.Span{Start: 2, End: 5}}, {Text: "two", Span: ocr.Span{Start: 6, End: 9}}}}
-	if got := ocr_test_receive(t, keys.calls); got != "review" {
+	if got := ocrTestReceive(t, keys.calls); got != "review" {
 		t.Fatal(got)
 	}
-	if got := ocr_test_receive(t, output.speech); got.Text != "é one" {
+	if got := ocrTestReceive(t, output.speech); got.Text != "é one" {
 		t.Fatal(got)
 	}
-	if got := ocr_test_receive(t, output.frames); got.Text != "é one" || got.Cursor != 0 || len(got.Routes) != 0 {
+	if got := ocrTestReceive(t, output.frames); got.Text != "é one" || got.Cursor != 0 || len(got.Routes) != 0 {
 		t.Fatalf("braille: %+v", got)
 	}
 	session.Input(input.NewKeyEvent(1, true, "Right"))
 	session.Handle(input.CommandEvent{Command: input.OCRNextCharacter, Timestamp: 101})
-	if got := ocr_test_receive(t, output.speech); got.Text != "space" || !got.Character {
+	if got := ocrTestReceive(t, output.speech); got.Text != "space" || !got.Character {
 		t.Fatal(got)
 	}
-	if got := ocr_test_receive(t, output.frames); got.Cursor != 1 {
+	if got := ocrTestReceive(t, output.frames); got.Cursor != 1 {
 		t.Fatal(got)
 	}
 	session.Handle(input.CommandEvent{Command: input.OCRNextWord, Timestamp: 102})
-	if got := ocr_test_receive(t, output.speech); got.Text != "one" {
+	if got := ocrTestReceive(t, output.speech); got.Text != "one" {
 		t.Fatal(got)
 	}
-	if got := ocr_test_receive(t, output.frames); got.Cursor != 2 {
+	if got := ocrTestReceive(t, output.frames); got.Cursor != 2 {
 		t.Fatal(got)
 	}
 	// A repeated activation of the same top-level is not a focus change.
@@ -234,14 +234,14 @@ func TestOCRSessionCommandsOwnSourceAndRunePresentation(t *testing.T) {
 		if !session.Handle(input.CommandEvent{Command: tc.command}) {
 			t.Fatal("OCR did not claim spelling")
 		}
-		if got := ocr_test_receive(t, output.speech); !reflect.DeepEqual(got.Spelling, tc.parts) {
+		if got := ocrTestReceive(t, output.speech); !reflect.DeepEqual(got.Spelling, tc.parts) {
 			t.Fatalf("OCR spelling: %+v", got)
 		}
-		if got := ocr_test_receive(t, output.frames); got.Text != "é one" || got.Cursor != 2 {
+		if got := ocrTestReceive(t, output.frames); got.Text != "é one" || got.Cursor != 2 {
 			t.Fatalf("spelling moved OCR braille cursor: %+v", got)
 		}
 	}
-	event := ocr_test_focus("/window", "frame")
+	event := ocrTestFocus("/window", "frame")
 	event.Type = atspi.WindowActivatedEvent
 	if !session.Observe(event) {
 		t.Fatal("duplicate activation discarded OCR")
@@ -249,26 +249,26 @@ func TestOCRSessionCommandsOwnSourceAndRunePresentation(t *testing.T) {
 	event.Type = atspi.WindowDeactivatedEvent
 	session.Observe(event)
 	session.Handle(input.CommandEvent{Command: input.OCRNextLine, Timestamp: 103})
-	if got := ocr_test_receive(t, output.speech); got.Text != "two" {
+	if got := ocrTestReceive(t, output.speech); got.Text != "two" {
 		t.Fatal(got)
 	}
-	if got := ocr_test_receive(t, output.frames); got.Text != "two" || got.Cursor != 2 {
+	if got := ocrTestReceive(t, output.frames); got.Text != "two" || got.Cursor != 2 {
 		t.Fatal(got)
 	}
 	session.Handle(input.CommandEvent{Command: input.OCRDismiss, Timestamp: 104})
-	if got := ocr_test_receive(t, output.speech); got.Text != "OCR dismissed" {
+	if got := ocrTestReceive(t, output.speech); got.Text != "OCR dismissed" {
 		t.Fatal(got)
 	}
-	if got := ocr_test_receive(t, keys.calls); got != "released" {
+	if got := ocrTestReceive(t, keys.calls); got != "released" {
 		t.Fatal(got)
 	}
 }
 
 func TestOCRSessionSupersedesAndJoinsBeforeNewJob(t *testing.T) {
-	session, keys, capture, engine, output := ocr_test_session(t)
+	session, keys, capture, engine, output := ocrTestSession(t)
 	session.Handle(input.CommandEvent{Command: input.OCRWindow, Timestamp: 100})
-	first := ocr_test_receive(t, capture.calls)
-	firstContext := ocr_test_receive(t, engine.calls)
+	first := ocrTestReceive(t, capture.calls)
+	firstContext := ocrTestReceive(t, engine.calls)
 	session.Handle(input.CommandEvent{Command: input.OCRClipboard, Timestamp: 101})
 	if firstContext.Err() != context.Canceled {
 		t.Fatal("replacement did not cancel old job")
@@ -279,13 +279,13 @@ func TestOCRSessionSupersedesAndJoinsBeforeNewJob(t *testing.T) {
 	default:
 	}
 	engine.results <- ocr.Result{Text: "stale result"}
-	second := ocr_test_receive(t, capture.calls)
+	second := ocrTestReceive(t, capture.calls)
 	if first.Kind != ocr.WindowSource || second.Kind != ocr.ClipboardSource || second.Generation <= first.Generation {
 		t.Fatalf("generations: %+v %+v", first, second)
 	}
-	ocr_test_receive(t, engine.calls)
+	ocrTestReceive(t, engine.calls)
 	engine.results <- ocr.Result{Text: "current result"}
-	if got := ocr_test_receive(t, output.speech); got.Text != "current result" {
+	if got := ocrTestReceive(t, output.speech); got.Text != "current result" {
 		t.Fatal(got)
 	}
 	// Source options/pixels are owned until dismissal, even for clipboard OCR.
@@ -301,20 +301,20 @@ func TestOCRSessionSupersedesAndJoinsBeforeNewJob(t *testing.T) {
 func TestOCRSessionRetiresEveryJobBoundary(t *testing.T) {
 	for _, boundary := range []string{"input", "same-client-focus", "password", "source-destroyed", "foreground", "lock", "terminal", "dialog", "shutdown"} {
 		t.Run(boundary, func(t *testing.T) {
-			session, keys, _, engine, output := ocr_test_session(t)
+			session, keys, _, engine, output := ocrTestSession(t)
 			session.Handle(input.CommandEvent{Command: input.OCRObject, Timestamp: 100})
-			jobContext := ocr_test_receive(t, engine.calls)
+			jobContext := ocrTestReceive(t, engine.calls)
 			switch boundary {
 			case "input":
 				event := input.NewKeyEvent(1, true, "a")
 				event.Timestamp = 101
 				session.Input(event)
 			case "same-client-focus":
-				session.Observe(ocr_test_focus("/other", "image"))
+				session.Observe(ocrTestFocus("/other", "image"))
 			case "password":
-				session.Observe(ocr_test_focus("/password", "password text"))
+				session.Observe(ocrTestFocus("/password", "password text"))
 			case "source-destroyed":
-				event := ocr_test_focus("/image", "image")
+				event := ocrTestFocus("/image", "image")
 				event.Type = atspi.DefunctStateEvent
 				session.Observe(event)
 			case "foreground":
@@ -342,7 +342,7 @@ func TestOCRSessionRetiresEveryJobBoundary(t *testing.T) {
 				t.Fatal("job not canceled")
 			}
 			engine.results <- ocr.Result{Text: "late private text"}
-			for ocr_test_receive(t, keys.calls) != "released" {
+			for ocrTestReceive(t, keys.calls) != "released" {
 			}
 			select {
 			case got := <-output.speech:
@@ -356,13 +356,13 @@ func TestOCRSessionRetiresEveryJobBoundary(t *testing.T) {
 func TestOCRSessionPasswordFocusAllowsVisibleCapture(t *testing.T) {
 	for _, command := range []input.Command{input.OCRObject, input.OCRWindow, input.OCRDesktop, input.OCRClipboard} {
 		t.Run(string(command), func(t *testing.T) {
-			session, _, capture, engine, output := ocr_test_session(t)
-			session.Observe(ocr_test_focus("/protected", "password text"))
+			session, _, capture, engine, output := ocrTestSession(t)
+			session.Observe(ocrTestFocus("/protected", "password text"))
 			session.Handle(input.CommandEvent{Command: command})
-			ocr_test_receive(t, capture.calls)
-			ocr_test_receive(t, engine.calls)
+			ocrTestReceive(t, capture.calls)
+			ocrTestReceive(t, engine.calls)
 			engine.results <- ocr.Result{Text: "Visible label"}
-			if got := ocr_test_receive(t, output.speech); got.Text != "Visible label" {
+			if got := ocrTestReceive(t, output.speech); got.Text != "Visible label" {
 				t.Fatal(got)
 			}
 		})
@@ -373,7 +373,7 @@ func TestOCRSessionScreenSourcesWithoutAccessibility(t *testing.T) {
 	for _, command := range []input.Command{input.OCRWindow, input.OCRDesktop, input.OCRClipboard} {
 		for _, staleFocus := range []bool{false, true} {
 			t.Run(string(command)+fmt.Sprint("/stale=", staleFocus), func(t *testing.T) {
-				session, _, capture, engine, output := ocr_test_session(t)
+				session, _, capture, engine, output := ocrTestSession(t)
 				session.geometry, session.interest = nil, nil
 				if staleFocus {
 					session.focusForeground = 99
@@ -381,28 +381,28 @@ func TestOCRSessionScreenSourcesWithoutAccessibility(t *testing.T) {
 					session.focus, session.window = atspi.ObjectID{}, atspi.ObjectID{}
 				}
 				session.Handle(input.CommandEvent{Command: command, Timestamp: 100})
-				request := ocr_test_receive(t, capture.calls)
+				request := ocrTestReceive(t, capture.calls)
 				if request.Foreground != 42 || request.Bounds != (image.Rectangle{}) {
 					t.Fatalf("non-object capture: %+v", request)
 				}
-				ocr_test_receive(t, engine.calls)
+				ocrTestReceive(t, engine.calls)
 				engine.results <- ocr.Result{Text: "Visible text"}
-				if got := ocr_test_receive(t, output.speech); got.Text != "Visible text" {
+				if got := ocrTestReceive(t, output.speech); got.Text != "Visible text" {
 					t.Fatal(got)
 				}
-				ocr_test_receive(t, output.frames)
+				ocrTestReceive(t, output.frames)
 				session.Handle(input.CommandEvent{Command: input.OCRRefresh, Timestamp: 101})
 				if command != input.OCRClipboard {
-					ocr_test_receive(t, capture.calls)
+					ocrTestReceive(t, capture.calls)
 				}
-				ocr_test_receive(t, engine.calls)
+				ocrTestReceive(t, engine.calls)
 				engine.results <- ocr.Result{Text: "Updated text"}
-				if got := ocr_test_receive(t, output.speech); got.Text != "Updated text" {
+				if got := ocrTestReceive(t, output.speech); got.Text != "Updated text" {
 					t.Fatal(got)
 				}
-				ocr_test_receive(t, output.frames)
+				ocrTestReceive(t, output.frames)
 				session.Handle(input.CommandEvent{Command: input.OCRDismiss})
-				if got := ocr_test_receive(t, output.speech); got.Text != "OCR dismissed" {
+				if got := ocrTestReceive(t, output.speech); got.Text != "OCR dismissed" {
 					t.Fatal(got)
 				}
 			})
@@ -412,14 +412,14 @@ func TestOCRSessionScreenSourcesWithoutAccessibility(t *testing.T) {
 
 func TestOCRSessionObjectStillRequiresAccessibleFocus(t *testing.T) {
 	for _, staleFocus := range []bool{false, true} {
-		session, _, capture, _, output := ocr_test_session(t)
+		session, _, capture, _, output := ocrTestSession(t)
 		if staleFocus {
 			session.focusForeground = 99
 		} else {
 			session.focus = atspi.ObjectID{}
 		}
 		session.Handle(input.CommandEvent{Command: input.OCRObject})
-		if got := ocr_test_receive(t, output.speech); got.Text != "OCR source unavailable" {
+		if got := ocrTestReceive(t, output.speech); got.Text != "OCR source unavailable" {
 			t.Fatal(got)
 		}
 		select {
@@ -431,25 +431,25 @@ func TestOCRSessionObjectStillRequiresAccessibleFocus(t *testing.T) {
 }
 
 func TestOCRSessionLockRetiresInaccessibleWindowResult(t *testing.T) {
-	session, keys, _, engine, output := ocr_test_session(t)
+	session, keys, _, engine, output := ocrTestSession(t)
 	session.focus, session.window = atspi.ObjectID{}, atspi.ObjectID{}
 	session.geometry = nil
 	session.Handle(input.CommandEvent{Command: input.OCRWindow})
-	ocr_test_receive(t, keys.calls)
-	jobContext := ocr_test_receive(t, engine.calls)
+	ocrTestReceive(t, keys.calls)
+	jobContext := ocrTestReceive(t, engine.calls)
 	engine.results <- ocr.Result{Text: "Visible text"}
-	ocr_test_receive(t, keys.calls)
-	ocr_test_receive(t, output.speech)
-	ocr_test_receive(t, output.frames)
+	ocrTestReceive(t, keys.calls)
+	ocrTestReceive(t, output.speech)
+	ocrTestReceive(t, output.frames)
 	session.gate.ocr = session
 	session.gate.SetLocked(true, nil, nil, nil, nil, &brailleWorker{})
 	if jobContext.Err() != context.Canceled || session.Reviewing() {
 		t.Fatal("screen lock retained OCR result")
 	}
-	if got := ocr_test_receive(t, output.frames); got.Text != "" {
+	if got := ocrTestReceive(t, output.frames); got.Text != "" {
 		t.Fatal("screen lock retained OCR braille text")
 	}
-	for ocr_test_receive(t, keys.calls) != "released" {
+	for ocrTestReceive(t, keys.calls) != "released" {
 	}
 	for _, command := range []input.Command{input.OCRObject, input.OCRWindow, input.OCRDesktop, input.OCRClipboard} {
 		session.Handle(input.CommandEvent{Command: command})
@@ -463,7 +463,7 @@ func TestOCRSessionLockRetiresInaccessibleWindowResult(t *testing.T) {
 
 func TestOCRSessionSourceAndDependencyErrors(t *testing.T) {
 	for _, failure := range []error{ocr.ErrUnavailable, nil, atspi.ErrOCRGeometry} {
-		session, keys, capture, engine, output := ocr_test_session(t)
+		session, keys, capture, engine, output := ocrTestSession(t)
 		engine.err = failure
 		if errors.Is(failure, atspi.ErrOCRGeometry) {
 			session.geometry.(*ocrTestGeometry).err = failure
@@ -474,8 +474,8 @@ func TestOCRSessionSourceAndDependencyErrors(t *testing.T) {
 		}
 		session.Handle(input.CommandEvent{Command: command})
 		if !errors.Is(failure, atspi.ErrOCRGeometry) {
-			ocr_test_receive(t, capture.calls)
-			ocr_test_receive(t, engine.calls)
+			ocrTestReceive(t, capture.calls)
+			ocrTestReceive(t, engine.calls)
 			engine.results <- ocr.Result{}
 		}
 		want := "No text recognized"
@@ -485,18 +485,18 @@ func TestOCRSessionSourceAndDependencyErrors(t *testing.T) {
 		if failure == atspi.ErrOCRGeometry {
 			want = "OCR source unavailable"
 		}
-		if got := ocr_test_receive(t, output.speech); got.Text != want {
+		if got := ocrTestReceive(t, output.speech); got.Text != want {
 			t.Fatal(got)
 		}
-		for ocr_test_receive(t, keys.calls) != "released" {
+		for ocrTestReceive(t, keys.calls) != "released" {
 		}
 	}
 }
 
 func TestOCRSessionDelayedInitiatingInputAndChordRetirement(t *testing.T) {
-	session, _, _, engine, output := ocr_test_session(t)
+	session, _, _, engine, output := ocrTestSession(t)
 	session.Handle(input.CommandEvent{Command: input.OCRWindow, Timestamp: 100})
-	jobContext := ocr_test_receive(t, engine.calls)
+	jobContext := ocrTestReceive(t, engine.calls)
 	event := input.NewKeyEvent(1, true, "o")
 	event.Timestamp = 100
 	session.Input(event)
@@ -504,7 +504,7 @@ func TestOCRSessionDelayedInitiatingInputAndChordRetirement(t *testing.T) {
 		t.Fatal("delayed command observation canceled job")
 	}
 	engine.results <- ocr.Result{Text: "result"}
-	ocr_test_receive(t, output.speech)
+	ocrTestReceive(t, output.speech)
 	session.Input(input.NewKeyEvent(2, true, "Control_L"))
 	session.Input(input.NewKeyEvent(3, true, "Right"))
 	if jobContext.Err() != nil {
@@ -520,7 +520,7 @@ func TestOCRSessionDelayedInitiatingInputAndChordRetirement(t *testing.T) {
 func TestOCRSessionCancellationDuringCaptureAndInputEntry(t *testing.T) {
 	for _, phase := range []string{"capture", "input-entry"} {
 		t.Run(phase, func(t *testing.T) {
-			session, keys, capture, engine, output := ocr_test_session(t)
+			session, keys, capture, engine, output := ocrTestSession(t)
 			started := make(chan context.Context, 1)
 			block := func(ctx context.Context) error { started <- ctx; <-ctx.Done(); return ctx.Err() }
 			if phase == "capture" {
@@ -530,15 +530,15 @@ func TestOCRSessionCancellationDuringCaptureAndInputEntry(t *testing.T) {
 			}
 			session.Handle(input.CommandEvent{Command: input.OCRWindow})
 			if phase == "input-entry" {
-				ocr_test_receive(t, engine.calls)
+				ocrTestReceive(t, engine.calls)
 				engine.results <- ocr.Result{Text: "ready"}
 			}
-			jobContext := ocr_test_receive(t, started)
+			jobContext := ocrTestReceive(t, started)
 			session.Retire()
 			if jobContext.Err() != context.Canceled {
 				t.Fatal("native operation not canceled")
 			}
-			for ocr_test_receive(t, keys.calls) != "released" {
+			for ocrTestReceive(t, keys.calls) != "released" {
 			}
 			select {
 			case got := <-output.speech:
@@ -550,20 +550,20 @@ func TestOCRSessionCancellationDuringCaptureAndInputEntry(t *testing.T) {
 }
 
 func TestOCRSessionReleaseFailureIsReported(t *testing.T) {
-	session, keys, _, engine, output := ocr_test_session(t)
+	session, keys, _, engine, output := ocrTestSession(t)
 	keys.releaseErr = errors.New("release failed")
 	session.Handle(input.CommandEvent{Command: input.OCRWindow})
-	ocr_test_receive(t, engine.calls)
+	ocrTestReceive(t, engine.calls)
 	engine.results <- ocr.Result{Text: "ready"}
-	ocr_test_receive(t, output.speech)
+	ocrTestReceive(t, output.speech)
 	session.Retire()
-	if err := ocr_test_receive(t, session.failures); err != keys.releaseErr {
+	if err := ocrTestReceive(t, session.failures); err != keys.releaseErr {
 		t.Fatal(err)
 	}
 }
 
 func TestOCRSessionWaitForPhysicalReleaseRetries(t *testing.T) {
-	session, keys, _, engine, output := ocr_test_session(t)
+	session, keys, _, engine, output := ocrTestSession(t)
 	count := 0
 	keys.release = func() error {
 		count++
@@ -573,13 +573,13 @@ func TestOCRSessionWaitForPhysicalReleaseRetries(t *testing.T) {
 		return nil
 	}
 	session.Handle(input.CommandEvent{Command: input.OCRWindow})
-	ocr_test_receive(t, engine.calls)
+	ocrTestReceive(t, engine.calls)
 	engine.results <- ocr.Result{Text: "ready"}
-	ocr_test_receive(t, output.speech)
+	ocrTestReceive(t, output.speech)
 	session.Retire()
 	releases := 0
 	for releases < 2 {
-		if ocr_test_receive(t, keys.calls) == "released" {
+		if ocrTestReceive(t, keys.calls) == "released" {
 			releases++
 		}
 	}
@@ -593,15 +593,15 @@ func TestOCRSessionWaitForPhysicalReleaseRetries(t *testing.T) {
 func TestOCRSessionRecognizesCthulhuAndNativeKeypadNames(t *testing.T) {
 	for _, name := range []string{"KP_Insert", "Caps_Lock", "KP_Next", "KP_Prior"} {
 		t.Run(name, func(t *testing.T) {
-			session, _, _, engine, output := ocr_test_session(t)
+			session, _, _, engine, output := ocrTestSession(t)
 			settings := session.settings()
 			settings.CthulhuModifierKeys = []string{"Insert", "KP_Insert", "Caps_Lock"}
 			session.live = &liveSettings{}
 			session.live.Store(settings)
 			session.Handle(input.CommandEvent{Command: input.OCRWindow})
-			jobContext := ocr_test_receive(t, engine.calls)
+			jobContext := ocrTestReceive(t, engine.calls)
 			engine.results <- ocr.Result{Text: "ready"}
-			ocr_test_receive(t, output.speech)
+			ocrTestReceive(t, output.speech)
 			session.Input(input.NewKeyEvent(1, true, name))
 			if jobContext.Err() != nil {
 				t.Fatalf("claimed native key %s retired OCR", name)
@@ -612,66 +612,66 @@ func TestOCRSessionRecognizesCthulhuAndNativeKeypadNames(t *testing.T) {
 
 func TestOCRBrailleKeepsCursorInLongUnicodeLine(t *testing.T) {
 	line := strings.Repeat("界", 5000)
-	frame := ocr_braille_frame(ocr.Position{Line: line, Cursor: 4999})
+	frame := ocrBrailleFrame(ocr.Position{Line: line, Cursor: 4999})
 	if len(frame.Text) > 10000 || frame.Cursor != 1999 || len([]rune(frame.Text)) != 2000 || []rune(frame.Text)[frame.Cursor] != '界' {
 		t.Fatalf("long-line cursor lost: bytes=%d cursor=%d", len(frame.Text), frame.Cursor)
 	}
 }
 
 func TestOCRSelectionCopySayAllAndBrailleRouting(t *testing.T) {
-	session, _, _, engine, output := ocr_test_session(t)
+	session, _, _, engine, output := ocrTestSession(t)
 	copier := &ocrTestCopier{copied: make(chan string, 2)}
 	reader := &ocrTestReadAll{}
 	session.copier = copier
 	session.readAll = reader
 	session.Handle(input.CommandEvent{Command: input.OCRWindow, Timestamp: 100})
-	ocr_test_receive(t, engine.calls)
+	ocrTestReceive(t, engine.calls)
 	engine.results <- ocr.Result{Text: "é one\n猫 two"}
-	ocr_test_receive(t, output.speech)
-	initial := ocr_test_receive(t, output.frames)
+	ocrTestReceive(t, output.speech)
+	initial := ocrTestReceive(t, output.frames)
 	if initial.Virtual == nil || initial.Virtual.Generation == 0 || initial.Virtual.SourceStart != 0 {
 		t.Fatalf("missing OCR route: %+v", initial)
 	}
 	session.Handle(input.CommandEvent{Command: input.OCRNextCharacter, Chord: input.CommandChord{Modifiers: 1}, Timestamp: 101})
-	ocr_test_receive(t, output.speech)
-	selected := ocr_test_receive(t, output.frames)
+	ocrTestReceive(t, output.speech)
+	selected := ocrTestReceive(t, output.frames)
 	if selected.Cursor != 1 || len(selected.Dots) != 5 || selected.Dots[0] == 0 || selected.Dots[1] != 0 {
 		t.Fatalf("selection frame: %+v", selected)
 	}
 	session.Handle(input.CommandEvent{Command: input.OCRCopySelection, Timestamp: 102})
-	if got := ocr_test_receive(t, copier.copied); got != "é" {
+	if got := ocrTestReceive(t, copier.copied); got != "é" {
 		t.Fatalf("copied %q", got)
 	}
-	if got := ocr_test_receive(t, output.speech); got.Text != "OCR text copied to clipboard" {
+	if got := ocrTestReceive(t, output.speech); got.Text != "OCR text copied to clipboard" {
 		t.Fatal(got)
 	}
-	ocr_test_receive(t, output.frames) // copy status
+	ocrTestReceive(t, output.frames) // copy status
 	session.Handle(input.CommandEvent{Command: input.OCRSelectAll, Timestamp: 103})
-	if got := ocr_test_receive(t, output.speech); got.Text != "OCR text selected" {
+	if got := ocrTestReceive(t, output.speech); got.Text != "OCR text selected" {
 		t.Fatal(got)
 	}
-	ocr_test_receive(t, output.frames)
+	ocrTestReceive(t, output.frames)
 	session.Handle(input.CommandEvent{Command: input.OCRCopySelection, Timestamp: 104})
-	if got := ocr_test_receive(t, copier.copied); got != "é one\n猫 two" {
+	if got := ocrTestReceive(t, copier.copied); got != "é one\n猫 two" {
 		t.Fatalf("copied all %q", got)
 	}
-	ocr_test_receive(t, output.speech)
-	ocr_test_receive(t, output.frames)
+	ocrTestReceive(t, output.speech)
+	ocrTestReceive(t, output.frames)
 	session.RouteBraille(context.Background(), initial.Virtual.Generation, 6)
-	if got := ocr_test_receive(t, output.speech); got.Text != "猫" {
+	if got := ocrTestReceive(t, output.speech); got.Text != "猫" {
 		t.Fatal(got)
 	}
-	routed := ocr_test_receive(t, output.frames)
+	routed := ocrTestReceive(t, output.frames)
 	if routed.Text != "猫 two" || routed.Cursor != 0 || routed.Virtual.SourceStart != 6 {
 		t.Fatalf("routed frame: %+v", routed)
 	}
 	session.Handle(input.CommandEvent{Command: input.ReadAll, Timestamp: 105})
-	request := ocr_test_receive(t, output.speech)
+	request := ocrTestReceive(t, output.speech)
 	if reader.timestamp != 105 || len(request.ReadAll) != 1 || request.ReadAll[0].Text != "猫 two" {
 		t.Fatalf("Say All request: %+v", request)
 	}
 	request.ReadAll[0].Began()
-	if got := ocr_test_receive(t, output.frames); got.Cursor != 0 || got.Virtual == nil {
+	if got := ocrTestReceive(t, output.frames); got.Cursor != 0 || got.Virtual == nil {
 		t.Fatalf("Say All braille: %+v", got)
 	}
 	session.Retire()
@@ -686,12 +686,12 @@ func TestOCRSelectionCopySayAllAndBrailleRouting(t *testing.T) {
 }
 
 func TestOCRBrailleWorkerRoutesOnlyCurrentVirtualFrame(t *testing.T) {
-	session, _, _, engine, output := ocr_test_session(t)
+	session, _, _, engine, output := ocrTestSession(t)
 	session.Handle(input.CommandEvent{Command: input.OCRWindow})
-	ocr_test_receive(t, engine.calls)
+	ocrTestReceive(t, engine.calls)
 	engine.results <- ocr.Result{Text: "é猫"}
-	ocr_test_receive(t, output.speech)
-	frame := ocr_test_receive(t, output.frames)
+	ocrTestReceive(t, output.speech)
+	frame := ocrTestReceive(t, output.frames)
 	native := &recordingBrailleRouter{calls: make(chan atspi.BrailleRoute, 1)}
 	worker := &brailleWorker{ocr: session, router: native, logger: slog.New(slog.DiscardHandler), wake: make(chan struct{}, 1), cancel: func() {}}
 	worker.EnqueueFrame(frame)
@@ -703,15 +703,15 @@ func TestOCRBrailleWorkerRoutesOnlyCurrentVirtualFrame(t *testing.T) {
 	default:
 	}
 	worker.route(context.Background(), braille.RoutingEvent{ID: id, Offset: 1})
-	if got := ocr_test_receive(t, output.speech); got.Text != "猫" {
+	if got := ocrTestReceive(t, output.speech); got.Text != "猫" {
 		t.Fatal(got)
 	}
 	if len(native.calls) != 0 {
 		t.Fatal("OCR routing moved the native caret")
 	}
 	session.Retire()
-	ocr_test_receive(t, output.frames) // routed presentation
-	ocr_test_receive(t, output.frames) // retired blank frame
+	ocrTestReceive(t, output.frames) // routed presentation
+	ocrTestReceive(t, output.frames) // retired blank frame
 	worker.route(context.Background(), braille.RoutingEvent{ID: id, Offset: 0})
 	select {
 	case <-output.speech:

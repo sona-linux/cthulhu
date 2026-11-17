@@ -88,8 +88,8 @@ type nativeTreeCache struct {
 // focused application's subtree. The latter keeps flat review independent of
 // unrelated AT-SPI providers that can be slow or transiently unavailable.
 func captureNativeTree(ctx context.Context, root *C.AtspiAccessible, reviewBusName string, document, documentText bool, retained map[ObjectID]*C.AtspiAccessible, cache nativeTreeCache) (ObjectID, []TreeNode, error) {
-	trace := capture_diagnostics(ctx)
-	trace.begin_stage("tree-setup", ObjectID{}, "")
+	trace := captureDiagnosticsFrom(ctx)
+	trace.beginStage("tree-setup", ObjectID{}, "")
 	reviewOnly := !document && reviewBusName != ""
 	rootID := nativeObjectID(root)
 	if !rootID.Valid() {
@@ -129,7 +129,7 @@ func captureNativeTree(ctx context.Context, root *C.AtspiAccessible, reviewBusNa
 		cached, known := cache.nodes[sourceID]
 		refresh := !known || cached.snapshotInvalid || cached.textInvalid || cached.geometryInvalid || cached.childrenInvalid || cached.childrenUnavailable
 		snapshot := cached.snapshot
-		trace.begin_stage("snapshot", sourceID, snapshot.Role)
+		trace.beginStage("snapshot", sourceID, snapshot.Role)
 		if refresh {
 			// Only changed/new objects require synchronous provider queries.
 			// Reusing live siblings matches Python's event-driven web cache and
@@ -185,7 +185,7 @@ func captureNativeTree(ctx context.Context, root *C.AtspiAccessible, reviewBusNa
 			retained[snapshot.ID()] = (*C.AtspiAccessible)(C.g_object_ref(C.gpointer(source)))
 		}
 
-		trace.begin_stage("geometry", snapshot.ID(), snapshot.Role)
+		trace.beginStage("geometry", snapshot.ID(), snapshot.Role)
 		geometry := cached.geometry
 		var geometryErr error
 		if refresh {
@@ -214,7 +214,7 @@ func captureNativeTree(ctx context.Context, root *C.AtspiAccessible, reviewBusNa
 			// can be the displayed page below it. Preserve the parent viewport.
 			childClip, childClipped = item.clip, item.clipped
 		}
-		trace.begin_stage("visible-text", snapshot.ID(), snapshot.Role)
+		trace.beginStage("visible-text", snapshot.ID(), snapshot.Role)
 		text := VisibleText{Limited: true, Issue: TextTreeLimit}
 		if (!document || documentText) && textBytes < maxTreeTextBytes {
 			if known && !cached.textInvalid && !cached.geometryInvalid && !item.clipChanged {
@@ -234,13 +234,13 @@ func captureNativeTree(ctx context.Context, root *C.AtspiAccessible, reviewBusNa
 			}
 			if textBytes+size > maxTreeTextBytes {
 				text = VisibleText{Limited: true, Issue: TextTreeLimit}
-				trace.text_issue(TextTreeLimit)
+				trace.textIssue(TextTreeLimit)
 			} else {
 				textBytes += size
 			}
 		}
 
-		trace.begin_stage("table-viewport", snapshot.ID(), snapshot.Role)
+		trace.beginStage("table-viewport", snapshot.ID(), snapshot.Role)
 		// Visual review cannot use descendants of hidden controls. Inactive
 		// notebook pages and closed GTK combo menus can expose thousands of
 		// children; traversing them can exhaust the entire capture deadline.
@@ -271,7 +271,7 @@ func captureNativeTree(ctx context.Context, root *C.AtspiAccessible, reviewBusNa
 		tableViewport := false
 		if reviewOnly && captureChildren {
 			var tableErr error
-			tableChildren, tableViewport, tableErr = native_review_table_children(ctx, source, clip)
+			tableChildren, tableViewport, tableErr = nativeReviewTableChildren(ctx, source, clip)
 			if tableErr != nil {
 				C.g_object_unref(C.gpointer(source))
 				releasePending()
@@ -284,7 +284,7 @@ func captureNativeTree(ctx context.Context, root *C.AtspiAccessible, reviewBusNa
 				}
 			}(tableChildren)
 		}
-		trace.begin_stage("child-count", snapshot.ID(), snapshot.Role)
+		trace.beginStage("child-count", snapshot.ID(), snapshot.Role)
 		if !captureChildren {
 			childCount = 0
 		} else if tableViewport {
@@ -321,7 +321,7 @@ func captureNativeTree(ctx context.Context, root *C.AtspiAccessible, reviewBusNa
 			return ObjectID{}, nil, fmt.Errorf("%w: native tree exceeds limit %d", ErrInvalidTree, maxTreeNodes)
 		}
 
-		trace.begin_stage("child-enumeration", snapshot.ID(), snapshot.Role)
+		trace.beginStage("child-enumeration", snapshot.ID(), snapshot.Role)
 		children := make([]ObjectID, 0, childCount)
 		for index := 0; index < childCount; index++ {
 			if err := ctx.Err(); err != nil {
@@ -410,7 +410,7 @@ func cthulhuAtspiTreeCaptureCallback(userData unsafe.Pointer) {
 		return
 	}
 	request := <-adapter.treeRequests
-	capture_diagnostics(request.ctx).begin_stage("callback-setup", request.reviewFocus, "")
+	captureDiagnosticsFrom(request.ctx).beginStage("callback-setup", request.reviewFocus, "")
 	adapter.applySecureReset()
 	if request.ctx.Err() != nil {
 		request.result <- treeCaptureResult{err: request.ctx.Err()}
@@ -424,14 +424,14 @@ func cthulhuAtspiTreeCaptureCallback(userData unsafe.Pointer) {
 		item, err := adapter.nativeTransferItem(request.ctx, request.reviewFocus, request.positionOffset)
 		request.result <- treeCaptureResult{item: item, err: err}
 	} else if request.typeText {
-		err := adapter.native_type_text(request.ctx, request.insertionText)
+		err := adapter.nativeTypeText(request.ctx, request.insertionText)
 		request.result <- treeCaptureResult{err: err}
 	} else if request.listActions || request.actionTarget != nil {
 		object := request.reviewFocus
 		if request.actionTarget != nil {
 			object = request.actionTarget.Object
 		}
-		actions, err := adapter.native_actions(request.ctx, object, request.actionTarget, request.actionName)
+		actions, err := adapter.nativeActions(request.ctx, object, request.actionTarget, request.actionName)
 		request.result <- treeCaptureResult{actions: actions, err: err}
 	} else if request.ocrGeometry {
 		geometry, err := adapter.nativeOCRGeometry(request.ctx, request.reviewFocus, request.ocrZone)
@@ -446,10 +446,10 @@ func cthulhuAtspiTreeCaptureCallback(userData unsafe.Pointer) {
 		err := adapter.setNativeFocusedTextCaret(request.ctx, request.reviewFocus, request.positionOffset)
 		request.result <- treeCaptureResult{err: err}
 	} else if request.readFocusedSnapshot {
-		content, err := adapter.read_native_focused_snapshot(request.ctx, request.reviewFocus)
+		content, err := adapter.readNativeFocusedSnapshot(request.ctx, request.reviewFocus)
 		request.result <- treeCaptureResult{content: content, err: err}
 	} else if request.readFocusedLine {
-		content, err := adapter.read_native_focused_line(request.ctx, request.reviewFocus)
+		content, err := adapter.readNativeFocusedLine(request.ctx, request.reviewFocus)
 		request.result <- treeCaptureResult{content: content, err: err}
 	} else if request.readFocusedText {
 		content, err := adapter.readNativeFocusedText(request.ctx, request.reviewFocus)

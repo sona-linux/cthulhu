@@ -403,7 +403,7 @@ func (browser *browserModeController) observeCommand(command input.Command) {
 	browser.mutex.Unlock()
 }
 
-func (browser *browserModeController) pointer_input() {
+func (browser *browserModeController) pointerInput() {
 	browser.mutex.Lock()
 	defer browser.mutex.Unlock()
 	browser.navigation = atspi.ObjectID{}

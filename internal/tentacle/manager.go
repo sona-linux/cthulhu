@@ -127,7 +127,7 @@ func (manager *Manager) Start(ctx context.Context, spec Spec) (*Session, error) 
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
-	if err := validate_spec(spec); err != nil {
+	if err := validateSpec(spec); err != nil {
 		return nil, err
 	}
 	manager.mutex.Lock()
@@ -208,11 +208,11 @@ func (manager *Manager) Shutdown(ctx context.Context) error {
 	return nil
 }
 
-func validate_spec(spec Spec) error {
+func validateSpec(spec Spec) error {
 	if !tentaclewire.ValidRemoteGrants(spec.RemoteGrants) || len(spec.RemoteGrants) > 0 && !spec.SessionEvents {
 		return errors.New("invalid remote grants")
 	}
-	if spec.ReaderSettings && !spec.Interaction || spec.Interaction && !spec.Presentation || !valid_id(spec.ID) || len(spec.Program) == 0 || len(spec.Program) > 32 ||
+	if spec.ReaderSettings && !spec.Interaction || spec.Interaction && !spec.Presentation || !validId(spec.ID) || len(spec.Program) == 0 || len(spec.Program) > 32 ||
 		!filepath.IsAbs(spec.Program[0]) || (spec.Directory != "" && !filepath.IsAbs(spec.Directory)) {
 		return errors.New("invalid local tentacle launch")
 	}

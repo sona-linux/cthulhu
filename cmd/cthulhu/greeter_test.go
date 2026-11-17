@@ -34,7 +34,7 @@ func TestGreeterCopyUsesDestinationHomeAndPreservesSource(t *testing.T) {
 	account := &user.User{Username: "Username", Uid: strconv.Itoa(os.Geteuid()), HomeDir: filepath.Join(directory, "greeter-home")}
 	t.Setenv("XDG_DATA_HOME", filepath.Join(directory, "source-data"))
 	var output bytes.Buffer
-	if err := copy_greeter_settings(context.Background(), settings, account, &output, &output); err != nil {
+	if err := copyGreeterSettings(context.Background(), settings, account, &output, &output); err != nil {
 		t.Fatal(err)
 	}
 	target := filepath.Join(account.HomeDir, ".local", "share", "cthulhu", "user-settings-go.toml")
@@ -55,7 +55,7 @@ func TestGreeterCopyUsesDestinationHomeAndPreservesSource(t *testing.T) {
 	}
 	// A second copy must replace settings without leaving a stale value.
 	settings.EnableEchoByWord = false
-	if err := copy_greeter_settings(context.Background(), settings, account, &output, &output); err != nil {
+	if err := copyGreeterSettings(context.Background(), settings, account, &output, &output); err != nil {
 		t.Fatal(err)
 	}
 	copied, err = config.Load(target)
@@ -69,7 +69,7 @@ func TestGreeterCopyRequestsOnlyDestinationAccountPrivileges(t *testing.T) {
 	settings.Path = "/private/source/settings.toml"
 	settings.EnableEchoByWord = true
 	account := &user.User{Username: "Username"}
-	command, err := greeter_copy_command(context.Background(), "/usr/bin/cthulhu", settings, account)
+	command, err := greeterCopyCommand(context.Background(), "/usr/bin/cthulhu", settings, account)
 	if err != nil {
 		t.Fatal(err)
 	}

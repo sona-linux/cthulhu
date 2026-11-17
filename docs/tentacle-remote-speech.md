@@ -240,7 +240,7 @@ warnings remain in place pending live acceptance.
 
 ### Isolated synthesis prerequisite
 
-The configured software backend now has an internal `open_remote_voice`
+The configured software backend now has an internal `openRemoteVoice`
 primitive. It lazily creates one independent Speech Dispatcher speaking/control
 pair using the last successfully committed default voice settings. Ordinary
 reader startup creates no additional connections. Hardware and unconnected or
@@ -278,7 +278,7 @@ acceptance test is available from these prerequisites alone.
 
 ### Literal utterance rendering prerequisite
 
-`prepare_remote_utterance` now validates a complete speak assembly, retaining its
+`prepareRemoteUtterance` now validates a complete speak assembly, retaining its
 single priority for a future stream owner. It rejects non-speak effects, mixed
 priorities and assemblies beyond the existing 64-frame/256-KiB limits. It joins
 adjacent text with the same language/spelling state across IPC fragment
@@ -333,7 +333,7 @@ no active or installed reader was replaced.
 
 ### Incoming stream prerequisite
 
-`run_remote_speech_playback` now joins the isolated renderer to an explicit
+`runRemoteSpeechPlayback` now joins the isolated renderer to an explicit
 delivery channel. It is not registered with production sessions and provides
 no default authorization callback. Its caller must supply the reader's
 original-lease/focus/output check, bind policy loss to the delivery lifetime,

@@ -107,7 +107,7 @@ type savedApplicationSettings struct {
 }
 
 func newPreferencesWorker(logger *slog.Logger, settings config.Settings, updater any) *preferencesWorker {
-	saved := config.Primary_voice(settings)
+	saved := config.PrimaryVoice(settings)
 	return &preferencesWorker{savedVoice: &saved, logger: logger, settings: settings, globalSettings: settings, appSettings: make(map[string]config.Settings), updater: updater,
 		extensionRequests: make(chan readerSettingsCall, 16), extensions: make(map[string]*readerExtension), speechCommands: make(chan input.Command, 16), remoteChanges: make(chan remoteSettingsChange, 16), discover: speech.Discover, readSpeechDefaults: speech.ReadDefaults, open: make(chan string, 1), applicationChanges: make(chan string, 1), done: make(chan struct{})}
 }
@@ -120,10 +120,10 @@ func (worker *preferencesWorker) Start(ctx context.Context) error {
 			select {
 			case <-ctx.Done():
 				return
-			case <-worker.extension_changes():
-				worker.sync_extensions(ctx)
+			case <-worker.extensionChanges():
+				worker.syncExtensions(ctx)
 			case call := <-worker.extensionRequests:
-				worker.handle_reader_call(ctx, call, false)
+				worker.handleReaderCall(ctx, call, false)
 			case command := <-worker.speechCommands:
 				worker.handleSpeechCommand(ctx, command)
 			case change := <-worker.remoteChanges:
@@ -181,7 +181,7 @@ func (worker *preferencesWorker) SetApplication(application string) {
 	}
 	if worker.live != nil {
 		worker.live.requestedApplication.Store(&application)
-		worker.live.notify_clipboard()
+		worker.live.notifyClipboard()
 	}
 	select {
 	case worker.applicationChanges <- application:

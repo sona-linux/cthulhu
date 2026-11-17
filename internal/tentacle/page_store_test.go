@@ -3,7 +3,7 @@
 package tentacle
 
 import (
-	"git.stormux.org/storm/cthulhu/internal/interaction"
+	"git.stormux.org/storm/cthulhu/internal/tentaclewire"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -20,7 +20,7 @@ func TestPageStoreAtomicPersistenceAndExternalEdits(t *testing.T) {
 	if _, err := os.Stat(path); !os.IsNotExist(err) {
 		t.Fatal("load created a file")
 	}
-	values["probe"] = map[string]map[string]interaction.Value{"page": {"name": {Text: "Example"}}}
+	values["probe"] = map[string]map[string]tentaclewire.Value{"page": {"name": {Text: "Example"}}}
 	if err := store.Save(values); err != nil {
 		t.Fatal(err)
 	}
@@ -33,7 +33,7 @@ func TestPageStoreAtomicPersistenceAndExternalEdits(t *testing.T) {
 	if err != nil || !reflect.DeepEqual(loaded, values) {
 		t.Fatal(loaded, err)
 	}
-	loaded["probe"]["page"]["name"] = interaction.Value{Text: "Changed"}
+	loaded["probe"]["page"]["name"] = tentaclewire.Value{Text: "Changed"}
 	if err := other.Save(loaded); err != nil {
 		t.Fatal(err)
 	}

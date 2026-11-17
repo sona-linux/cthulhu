@@ -8,6 +8,7 @@ package app
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	"log/slog"
@@ -22,7 +23,7 @@ import (
 	"git.stormux.org/storm/cthulhu/internal/preferences"
 )
 
-func test_hardware_switch(t *testing.T, speaker *configuredSpeaker, software config.Settings) {
+func testHardwareSwitch(t *testing.T, speaker *configuredSpeaker, software config.Settings) {
 	t.Helper()
 	fd, err := syscall.Open("/dev/ptmx", syscall.O_RDWR|syscall.O_NOCTTY|syscall.O_NONBLOCK, 0600)
 	if err != nil {
@@ -81,10 +82,37 @@ func test_hardware_switch(t *testing.T, speaker *configuredSpeaker, software con
 		t.Fatal("failed Apply committed a missing device")
 	}
 	check(speaker.Speak, "Retained", "\x010S\x0199P\x019VRetained\r")
+	old := speaker.active.(*hardwareSpeaker)
+	updateContext, cancelUpdate := context.WithCancel(ctx)
+	defer cancelUpdate()
+	candidate := &cancelOnConnectVoice{configuredVoice: old, cancel: cancelUpdate}
+	if err := speaker.reopenHardware(updateContext, old, candidate, hardware); !errors.Is(err, context.Canceled) {
+		t.Fatalf("canceled hardware replacement = %v", err)
+	}
+	if !candidate.closed {
+		t.Fatal("canceled hardware candidate was not closed before rollback")
+	}
+	check(speaker.Speak, "Restored", "\x18\x010S\x0199P\x019VRestored\r")
 	if err := speaker.UpdateConfiguration(ctx, software); err != nil {
 		t.Fatal(err)
 	}
 	if !strings.HasPrefix(worker.settings.HardwareSpeechDevice, "/dev/pts/") {
 		t.Fatal("unexpected fixture device")
 	}
+}
+
+type cancelOnConnectVoice struct {
+	configuredVoice
+	cancel context.CancelFunc
+	closed bool
+}
+
+func (voice *cancelOnConnectVoice) Connect(context.Context) error {
+	voice.cancel()
+	return nil
+}
+
+func (voice *cancelOnConnectVoice) Close(context.Context) error {
+	voice.closed = true
+	return nil
 }

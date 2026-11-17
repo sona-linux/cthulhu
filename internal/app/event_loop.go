@@ -314,10 +314,10 @@ func processEventsWithAttributes(
 			}
 		case <-state.pending.browserButtonName.ready:
 			syncForeground()
-			eventHandler.flush_browser_button_name()
+			eventHandler.flushBrowserButtonName()
 		case <-state.pending.radioSound.ready:
 			syncForeground()
-			presenter.flush_radio_sound(focusGate)
+			presenter.flushRadioSound(focusGate)
 		case <-state.pending.caret.ready:
 			if focusGate.Locked() {
 				state.pending.clear()
@@ -345,7 +345,7 @@ func processEventsWithAttributes(
 				continue
 			}
 			event, _ := state.pending.terminalRepaint.take()
-			if is_trivial_terminal_repaint(event) {
+			if isTrivialTerminalRepaint(event) {
 				logger.Debug("dropped trivial terminal repaint fragment", "role", event.Source.Role)
 				continue
 			}
@@ -353,7 +353,7 @@ func processEventsWithAttributes(
 		case command := <-reviewRequests:
 			switch command {
 			case input.PresentCurrentLine, input.SpellCurrentLine, input.PhoneticCurrentLine:
-				reviewHandler.current_line(command)
+				reviewHandler.currentLine(command)
 			case input.PresentWindowTitle:
 				syncForeground()
 				titles.present()

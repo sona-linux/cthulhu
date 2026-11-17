@@ -24,7 +24,7 @@ func (worker *Worker) ReadCurrentLine(browse bool, style FlatSpeech) error {
 	}
 }
 
-func (worker *Worker) read_current_line(ctx context.Context, cursor *DocumentCursor, browse bool) Result {
+func (worker *Worker) readCurrentLine(ctx context.Context, cursor *DocumentCursor, browse bool) Result {
 	result := Result{CurrentLine: true, CurrentLineBrowse: browse, DocumentFocus: worker.focus()}
 	if !result.DocumentFocus.Valid() {
 		result.Err = ErrNoCurrent

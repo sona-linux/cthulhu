@@ -47,17 +47,17 @@ func (handler *eventReviewHandler) whereAmI() {
 	state.pending.terminalDeletion.clear()
 	state.pending.terminalRepaint.clear()
 	origin := handler.currentSpeechOrigin()
-	observer, observing := handler.speech.(interface{ remote_observation_active() bool })
-	if observing && observer.remote_observation_active() && origin == speechOriginUnknown && handler.objectReview != nil && state.current.ID() == handler.objectReview.Focus() &&
+	observer, observing := handler.speech.(interface{ remoteObservationActive() bool })
+	if observing && observer.remoteObservationActive() && origin == speechOriginUnknown && handler.objectReview != nil && state.current.ID() == handler.objectReview.Focus() &&
 		!(handler.browser != nil && handler.browser.ready && handler.browser.mode == review.BrowseMode) {
 		if err := handler.objectReview.ReadWhereAmI(state.currentRevision); err == nil {
 			return
 		}
 	}
-	handler.present_where_am_i(origin)
+	handler.presentWhereAmI(origin)
 }
 
-func where_am_i_speech(snapshot atspi.Snapshot, options presentation.Options) presentation.Speech {
+func whereAmISpeech(snapshot atspi.Snapshot, options presentation.Options) presentation.Speech {
 	// Python's Where Am I is speech-only. Do not suppress the role merely
 	// because ordinary focus presentation replaces it with a sound cue.
 	options.EnableSound = false
@@ -68,7 +68,7 @@ func where_am_i_speech(snapshot atspi.Snapshot, options presentation.Options) pr
 	return spoken
 }
 
-func (handler *eventReviewHandler) present_native_where_am_i(result review.Result) {
+func (handler *eventReviewHandler) presentNativeWhereAmI(result review.Result) {
 	state := handler.state
 	if handler.focusGate.Locked() || handler.focusGate.Suspended() || handler.objectReview == nil ||
 		!handler.objectReview.CurrentDocumentResult(result) || result.DocumentFocus != handler.objectReview.Focus() ||
@@ -79,22 +79,22 @@ func (handler *eventReviewHandler) present_native_where_am_i(result review.Resul
 	source, ancestry := result.DocumentPosition.Snapshot, result.DocumentCaretContext
 	if result.Err == nil && source.ID() == state.current.ID() && len(ancestry) > 0 &&
 		ancestry[0].ID() == source.ID() && ancestry[len(ancestry)-1].Role == "application" &&
-		review_speech_origin(ancestry) == speechOriginLocal && accessibility_speech_origin(source) == speechOriginLocal &&
-		accessibility_speech_origin(state.current) == speechOriginLocal && source.Role == state.current.Role {
+		reviewSpeechOrigin(ancestry) == speechOriginLocal && accessibilitySpeechOrigin(source) == speechOriginLocal &&
+		accessibilitySpeechOrigin(state.current) == speechOriginLocal && source.Role == state.current.Role {
 		// Fresh ancestry alone cannot authorize older cached text. Require the
 		// complete fresh report, including formula and chunk boundaries, to match.
-		fresh := where_am_i_speech(source, state.presentationOptions)
-		cached := where_am_i_speech(state.current, state.presentationOptions)
+		fresh := whereAmISpeech(source, state.presentationOptions)
+		cached := whereAmISpeech(state.current, state.presentationOptions)
 		if fresh.Text == cached.Text && slices.Equal(fresh.Chunks, cached.Chunks) {
 			origin = speechOriginLocal
 		}
 	}
-	handler.present_where_am_i(origin)
+	handler.presentWhereAmI(origin)
 }
 
-func (handler *eventReviewHandler) present_where_am_i(origin speechOrigin) {
+func (handler *eventReviewHandler) presentWhereAmI(origin speechOrigin) {
 	state := handler.state
-	spoken := where_am_i_speech(state.current, state.presentationOptions)
+	spoken := whereAmISpeech(state.current, state.presentationOptions)
 	text := spoken.Text
 	role := state.current.Role
 	if text == "" {
@@ -110,7 +110,7 @@ func (handler *eventReviewHandler) handle(result review.Result) {
 	handler.refreshPresentation()
 	state := handler.state
 	logger := handler.logger
-	speech := contextSpeechQueue{speechEnqueuer: handler.speech, enabled: handler.browser.speech_context_enabled()}
+	speech := contextSpeechQueue{speechEnqueuer: handler.speech, enabled: handler.browser.speechContextEnabled()}
 	objectReview := handler.objectReview
 	browser := handler.browser
 	brailleOutput := handler.brailleOutput
@@ -131,11 +131,11 @@ func (handler *eventReviewHandler) handle(result review.Result) {
 		return
 	}
 	if result.WhereAmI {
-		handler.present_native_where_am_i(result)
+		handler.presentNativeWhereAmI(result)
 		return
 	}
 	if result.CurrentLine {
-		handler.present_current_line(result)
+		handler.presentCurrentLine(result)
 		return
 	}
 	if result.ReadAllPosition {
@@ -194,7 +194,7 @@ func (handler *eventReviewHandler) handle(result review.Result) {
 		if text == "" && len(cues) == 0 {
 			return
 		}
-		speech.Enqueue(speechRequest{origin: document_line_speech_origin(result.DocumentLineData), Text: text, Chunks: spoken.Chunks, FallbackText: fallback.Text, FallbackChunks: fallback.Chunks, Sound: cues, Role: "text", Cause: "document-caret-line", Line: document_speech_line(result.DocumentLineData), Context: result.DocumentLineData.Context, VoiceType: document_line_voice(result.DocumentLineData)})
+		speech.Enqueue(speechRequest{origin: documentLineSpeechOrigin(result.DocumentLineData), Text: text, Chunks: spoken.Chunks, FallbackText: fallback.Text, FallbackChunks: fallback.Chunks, Sound: cues, Role: "text", Cause: "document-caret-line", Line: documentSpeechLine(result.DocumentLineData), Context: result.DocumentLineData.Context, VoiceType: documentLineVoice(result.DocumentLineData)})
 		return
 	}
 	if result.DocumentTarget != 0 || result.DocumentCaretCommand != 0 || result.DocumentFragment {
@@ -310,7 +310,7 @@ func presentObjectReviewResult(logger *slog.Logger, speech speechEnqueuer, resul
 		text = objectReviewBoundaryMessage(result.Direction)
 	} else {
 		options.EnableSound = false
-		origin = review_speech_origin(result.Position.SourceContext)
+		origin = reviewSpeechOrigin(result.Position.SourceContext)
 		spoken = presentation.FocusSpeechWithOptions(result.Position.Current, options)
 		text = spoken.Text
 		role = result.Position.Current.Role

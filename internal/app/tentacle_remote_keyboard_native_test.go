@@ -23,7 +23,7 @@ func TestNativeRemoteKeyboardOwnerProcess(t *testing.T) {
 	if os.Getenv("CTHULHU_NATIVE_REMOTE_KEYS") != "1" || ready == "" {
 		t.Skip("requires private native_remote_keys.py crash supervisor")
 	}
-	f := keyboard_owner_fixture(t, func(f *keyboardOwnerFixture) {
+	f := newKeyboardOwnerFixture(t, func(f *keyboardOwnerFixture) {
 		var err error
 		f.supervisor, err = remoteinput.NewSupervisor(os.Getenv("CTHULHU_REMOTE_INPUT_HELPER"))
 		if err != nil {
@@ -33,7 +33,7 @@ func TestNativeRemoteKeyboardOwnerProcess(t *testing.T) {
 	lease := f.open(t, "keyboard-inject")
 	f.key(t, lease, 1, "Shift_L", true)
 	f.key(t, lease, 2, "Control_R", true)
-	f.wait(t, func() bool { return keyboard_owner_native_state(t) == "110" })
+	f.wait(t, func() bool { return keyboardOwnerNativeState(t) == "110" })
 	if err := os.WriteFile(ready, []byte("ready\n"), 0600); err != nil {
 		t.Fatal(err)
 	}
@@ -58,12 +58,12 @@ func TestNativeRemoteKeyboardOwnerProcess(t *testing.T) {
 	if _, err := f.supervisor.Start(t.Context(), lease.Epoch+1); !errors.Is(err, remoteinput.ErrUnavailable) {
 		t.Fatal("resumed owner replaced an unconfirmed helper", err)
 	}
-	if state := keyboard_owner_native_state(t); state != "000" {
+	if state := keyboardOwnerNativeState(t); state != "000" {
 		t.Fatal("resumed owner restored retired key state", state)
 	}
 }
 
-func keyboard_owner_native_state(t *testing.T) string {
+func keyboardOwnerNativeState(t *testing.T) string {
 	t.Helper()
 	// Query from a separate connection. No key injection or keymap changes
 	// occur in this probe; the actual source-built helper owns all effects.
@@ -101,26 +101,26 @@ func TestNativeRemoteKeyboardOwner(t *testing.T) {
 	}
 	for _, reason := range []string{"policy", "disconnect", "disable", "owner-stop", "replace"} {
 		t.Run(reason, func(t *testing.T) {
-			f := keyboard_owner_fixture(t, func(f *keyboardOwnerFixture) {
+			f := newKeyboardOwnerFixture(t, func(f *keyboardOwnerFixture) {
 				var err error
 				f.supervisor, err = remoteinput.NewSupervisor(os.Getenv("CTHULHU_REMOTE_INPUT_HELPER"))
 				if err != nil {
 					t.Fatal(err)
 				}
 			})
-			if state := keyboard_owner_native_state(t); state != "000" {
+			if state := keyboardOwnerNativeState(t); state != "000" {
 				t.Fatal("private server already holds test keys", state)
 			}
 			lease := f.open(t, "keyboard-inject")
 			f.key(t, lease, 1, "Shift_L", true)
 			f.key(t, lease, 2, "Control_R", true)
-			f.wait(t, func() bool { return keyboard_owner_native_state(t) == "110" })
+			f.wait(t, func() bool { return keyboardOwnerNativeState(t) == "110" })
 			switch reason {
 			case "policy":
 				f.policy.SetAvailable(false)
 				f.policy.SetAvailable(true)
 			case "disconnect":
-				keyboard_owner_invoke(t, f.session, "rpc", map[string]any{"Method": "remote.close", "Params": map[string]any{"lease": lease.Lease, "epoch": lease.Epoch, "sequence": 3}})
+				keyboardOwnerInvoke(t, f.session, "rpc", map[string]any{"Method": "remote.close", "Params": map[string]any{"lease": lease.Lease, "epoch": lease.Epoch, "sequence": 3}})
 			case "disable":
 				f.session.Disable()
 			case "owner-stop":
@@ -129,10 +129,10 @@ func TestNativeRemoteKeyboardOwner(t *testing.T) {
 				fresh := f.open(t, "keyboard-inject")
 				f.key(t, fresh, 1, "a", true)
 				// Fresh input cannot overtake old native releases/process exit.
-				f.wait(t, func() bool { return keyboard_owner_native_state(t) == "001" })
+				f.wait(t, func() bool { return keyboardOwnerNativeState(t) == "001" })
 				f.session.RevokeRemote()
 			}
-			f.wait(t, func() bool { return keyboard_owner_native_state(t) == "000" })
+			f.wait(t, func() bool { return keyboardOwnerNativeState(t) == "000" })
 		})
 	}
 }

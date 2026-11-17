@@ -15,9 +15,9 @@ import (
 )
 
 func TestUpgradePreparationFailurePreservesInstallation(t *testing.T) {
-	repository, data := install_fixture(t)
+	repository, data := installFixture(t)
 
-	set_install_transport(t, func(*http.Request) (*http.Response, error) {
+	setInstallTransport(t, func(*http.Request) (*http.Response, error) {
 		return &http.Response{
 			StatusCode: 200,
 			Body:       io.NopCloser(bytes.NewReader(data)),
@@ -26,7 +26,7 @@ func TestUpgradePreparationFailurePreservesInstallation(t *testing.T) {
 	})
 
 	registryPath := filepath.Join(t.TempDir(), "tentacles.toml")
-	owner, _ := managed_tentacle_fixture(t, registryPath, false)
+	owner, _ := managedTentacleFixture(t, registryPath, false)
 
 	owner.fetchRepository = func(context.Context, string) (tentacle.Repository, error) {
 		return repository, nil
@@ -57,7 +57,7 @@ func TestUpgradePreparationFailurePreservesInstallation(t *testing.T) {
 	}
 
 	id := tentacle.PackageID(repository, "echo")
-	wait_managed_state(t, owner, id, "disabled")
+	waitManagedState(t, owner, id, "disabled")
 
 	before := owner.Snapshot().Entries[0].Entry
 

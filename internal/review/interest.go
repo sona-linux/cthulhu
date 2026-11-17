@@ -74,7 +74,7 @@ func (worker *Worker) ObjectOfInterest(ctx context.Context) (Interest, error) {
 	}
 }
 
-func resolve_interest(ctx context.Context, focus atspi.ObjectID, explicit interestMode, cursor *Cursor, flat *FlatCursor, flatTree *atspi.AccessibleTree, document *DocumentCursor) (Interest, error) {
+func resolveInterest(ctx context.Context, focus atspi.ObjectID, explicit interestMode, cursor *Cursor, flat *FlatCursor, flatTree *atspi.AccessibleTree, document *DocumentCursor) (Interest, error) {
 	if err := ctx.Err(); err != nil {
 		return Interest{}, err
 	}

@@ -24,13 +24,13 @@ import (
 )
 
 func TestCatalogAndOrderedLanguages(t *testing.T) {
-	catalog, err := parse_catalog("List of available languages in \"/data\" (4):\nfra\nosd\nscript/Latin\neng\n")
+	catalog, err := parseCatalog("List of available languages in \"/data\" (4):\nfra\nosd\nscript/Latin\neng\n")
 	if err != nil || catalog.DefaultLanguage != "eng" ||
 		!reflect.DeepEqual(catalog.Languages, []string{"eng", "fra", "script/Latin"}) {
 		t.Fatalf("catalog: %+v, %v", catalog, err)
 	}
 	for _, expression := range []string{"", "fra+eng", "script/Latin"} {
-		got, err := catalog.resolve_language(expression)
+		got, err := catalog.resolveLanguage(expression)
 		want := expression
 		if want == "" {
 			want = "eng"
@@ -40,11 +40,11 @@ func TestCatalogAndOrderedLanguages(t *testing.T) {
 		}
 	}
 	for _, expression := range []string{"osd", "deu", "fra+missing", "eng+eng", "eng+", "+eng", "../eng", "-l eng", "eng;command", "fra\neng"} {
-		if _, err := catalog.resolve_language(expression); !errors.Is(err, ErrUnavailable) {
+		if _, err := catalog.resolveLanguage(expression); !errors.Is(err, ErrUnavailable) {
 			t.Fatalf("invalid/uninstalled expression %q accepted: %v", expression, err)
 		}
 	}
-	other, err := parse_catalog("List of available languages in \"/data\" (2):\nfra\ndeu\n")
+	other, err := parseCatalog("List of available languages in \"/data\" (2):\nfra\ndeu\n")
 	if err != nil || other.DefaultLanguage != "deu" {
 		t.Fatalf("default without English: %+v, %v", other, err)
 	}
@@ -59,14 +59,14 @@ func TestMissingAndMalformedCatalogs(t *testing.T) {
 		"List of available languages in \"/data\" (1):\neng\nfra\n",
 		"List of available languages in \"/data\" (1):\n../eng\n",
 	} {
-		_, err := parse_catalog(output)
+		_, err := parseCatalog(output)
 		if !errors.Is(err, ErrUnavailable) || !strings.HasPrefix(err.Error(), "OCR not available") || strings.Contains(err.Error(), "Private") {
 			t.Fatalf("unavailable message: %v", err)
 		}
 	}
 }
 
-func test_engine(t *testing.T, mode string) *Engine {
+func testEngine(t *testing.T, mode string) *Engine {
 	t.Helper()
 	executable, err := os.Executable()
 	if err != nil {
@@ -82,7 +82,7 @@ func test_engine(t *testing.T, mode string) *Engine {
 }
 
 func TestEngineRecognizesOneTSVInvocation(t *testing.T) {
-	engine := test_engine(t, "success")
+	engine := testEngine(t, "success")
 	original := engine.command
 	var invocations [][]string
 	engine.command = func(ctx context.Context, args ...string) *exec.Cmd {
@@ -118,7 +118,7 @@ func TestEngineMissingExecutableAndUnavailableLanguage(t *testing.T) {
 	if _, err := engine.Recognize(context.Background(), image.NewGray(image.Rect(0, 0, 100, 100)), Options{}); !errors.Is(err, ErrUnavailable) {
 		t.Fatalf("missing executable recognition: %v", err)
 	}
-	engine = test_engine(t, "success")
+	engine = testEngine(t, "success")
 	original := engine.command
 	var invocations int
 	engine.command = func(ctx context.Context, args ...string) *exec.Cmd {
@@ -158,7 +158,7 @@ func TestEngineFailuresAndOutputBounds(t *testing.T) {
 		{"catalog-limit", ErrLimit},
 	} {
 		t.Run(test.mode, func(t *testing.T) {
-			engine := test_engine(t, test.mode)
+			engine := testEngine(t, test.mode)
 			result, err := engine.Recognize(context.Background(), image.NewGray(image.Rect(0, 0, 100, 100)), Options{})
 			if !errors.Is(err, test.want) || result.Text != "" || len(result.Words) != 0 {
 				t.Fatalf("result: %+v, error: %v; want %v", result, err, test.want)
@@ -176,7 +176,7 @@ func TestEngineRejectsInvalidImageAndLayoutBeforeStartingChild(t *testing.T) {
 		t.Fatal("child invoked for invalid request")
 		return nil
 	}
-	for _, pixels := range []image.Image{nil, image.NewGray(image.Rectangle{}), oversized_image{}} {
+	for _, pixels := range []image.Image{nil, image.NewGray(image.Rectangle{}), oversizedImage{}} {
 		if _, err := engine.Recognize(context.Background(), pixels, Options{}); !errors.Is(err, ErrInvalidImage) {
 			t.Fatalf("invalid image: %v", err)
 		}
@@ -186,18 +186,18 @@ func TestEngineRejectsInvalidImageAndLayoutBeforeStartingChild(t *testing.T) {
 	}
 }
 
-type oversized_image struct{ image.Image }
+type oversizedImage struct{ image.Image }
 
-func (oversized_image) Bounds() image.Rectangle { return image.Rect(0, 0, MaxPixels, 2) }
+func (oversizedImage) Bounds() image.Rectangle { return image.Rect(0, 0, MaxPixels, 2) }
 
 func TestEngineCancellationReapsChildAndUnblocksWaitingRequest(t *testing.T) {
-	t.Run("cancel", func(t *testing.T) { check_child_cancellation(t, false) })
-	t.Run("deadline", func(t *testing.T) { check_child_cancellation(t, true) })
+	t.Run("cancel", func(t *testing.T) { checkChildCancellation(t, false) })
+	t.Run("deadline", func(t *testing.T) { checkChildCancellation(t, true) })
 }
 
-func check_child_cancellation(t *testing.T, deadline bool) {
+func checkChildCancellation(t *testing.T, deadline bool) {
 	t.Helper()
-	engine := test_engine(t, "wait")
+	engine := testEngine(t, "wait")
 	original := engine.command
 	readyRead, readyWrite, err := os.Pipe()
 	if err != nil {
@@ -264,7 +264,7 @@ func check_child_cancellation(t *testing.T, deadline bool) {
 }
 
 func TestEngineRetiresDescendantsHoldingPipes(t *testing.T) {
-	engine := test_engine(t, "orphan")
+	engine := testEngine(t, "orphan")
 	original := engine.command
 	readyRead, readyWrite, err := os.Pipe()
 	if err != nil {
@@ -346,7 +346,7 @@ func TestEngineExpiredDeadlineStartsNoChild(t *testing.T) {
 }
 
 func TestBoundedBufferCannotBypassWriteLimit(t *testing.T) {
-	buffer := &bounded_buffer{limit: 5, ctx: context.Background()}
+	buffer := &boundedBuffer{limit: 5, ctx: context.Background()}
 	if _, err := io.Copy(buffer, strings.NewReader("0123456789")); !errors.Is(err, ErrLimit) || buffer.Len() > 5 {
 		t.Fatalf("writer limit bypassed: %d bytes, %v", buffer.Len(), err)
 	}

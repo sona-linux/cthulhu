@@ -34,7 +34,7 @@ func (worker *Worker) ReadWhereAmI(revision uint64) error {
 	}
 }
 
-func (worker *Worker) read_where_am_i(ctx context.Context, request request) Result {
+func (worker *Worker) readWhereAmI(ctx context.Context, request request) Result {
 	result := Result{WhereAmI: true, WhereAmIRevision: request.whereAmIRevision, DocumentFocus: request.readFocus}
 	if !result.DocumentFocus.Valid() || result.DocumentFocus != worker.Focus() {
 		result.Err = ErrNoCurrent

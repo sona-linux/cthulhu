@@ -103,7 +103,7 @@ func (session *uiSession) populateEchoFamilies(module string, selected *config.V
 	session.echoFamilies = []*config.VoiceFamily{nil}
 	labels := []string{"Default"}
 	index := 0
-	for _, voice := range session.default_voices(module) {
+	for _, voice := range session.defaultVoices(module) {
 		family := &config.VoiceFamily{Name: voice.Name, Lang: voice.Language, Variant: voice.Variant}
 		session.echoFamilies = append(session.echoFamilies, family)
 		labels = append(labels, voice.Name+" ("+voice.Language+")")
@@ -154,7 +154,7 @@ func (session *uiSession) getEchoVoice() (config.Voice, string) {
 	return voice, session.selectedEchoModule()
 }
 
-func set_echo_checks(values Values) {
+func setEchoChecks(values Values) {
 	setCheck("keyEchoDisabledRadio", !values.EnableKeyEcho)
 	setCheck("keyEchoEnabledRadio", values.EnableKeyEcho && !values.KeyEchoInEditFieldsOnly)
 	setCheck("keyEchoEditFieldsRadio", values.EnableKeyEcho && values.KeyEchoInEditFieldsOnly)
@@ -163,7 +163,7 @@ func set_echo_checks(values Values) {
 	}
 }
 
-func get_echo_checks(values *Values) {
+func getEchoChecks(values *Values) {
 	values.EnableKeyEcho = !getCheck("keyEchoDisabledRadio")
 	values.KeyEchoInEditFieldsOnly = getCheck("keyEchoEditFieldsRadio")
 	for _, check := range echoChecks(values) {

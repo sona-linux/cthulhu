@@ -17,24 +17,24 @@ func TestTentacleRepositoryViewsAndRemovedSource(t *testing.T) {
 			{URL: second, ID: "example.second", Tentacles: []tentacle.Manifest{{ID: "echo"}}},
 		},
 	}
-	all := tentacle_rows(snapshot, "")
+	all := tentacleRows(snapshot, "")
 	if len(all) != 4 || !all[0].installed || !all[0].status.Entry.Enabled || all[2].installed || all[0].key == all[3].key {
 		t.Fatalf("All view: %+v", all)
 	}
-	filtered := tentacle_rows(snapshot, first)
+	filtered := tentacleRows(snapshot, first)
 	if len(filtered) != 2 || filtered[0].status.Entry.ID != "installed" || filtered[1].status.Entry.ID != "other" {
 		t.Fatalf("repository view: %+v", filtered)
 	}
 	snapshot.Repositories[0].ID = "example.replacement"
-	if replacement := tentacle_rows(snapshot, first); len(replacement) != 2 || replacement[0].installed {
+	if replacement := tentacleRows(snapshot, first); len(replacement) != 2 || replacement[0].installed {
 		t.Fatalf("replacement source claimed old installation: %+v", replacement)
 	}
 	snapshot.Repositories = snapshot.Repositories[1:]
-	remaining := tentacle_rows(snapshot, "")
+	remaining := tentacleRows(snapshot, "")
 	if len(remaining) != 3 || remaining[0].status.Entry.ID != "installed" {
 		t.Fatalf("removed source lost installed entry: %+v", remaining)
 	}
-	if rows := tentacle_rows(nil, ""); len(rows) != 0 {
+	if rows := tentacleRows(nil, ""); len(rows) != 0 {
 		t.Fatal(rows)
 	}
 }

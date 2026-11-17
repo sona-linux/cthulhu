@@ -37,7 +37,7 @@ void prefs_hardware_devices_clear(void);
 void prefs_hardware_device_append(const char *text);
 void prefs_hardware_device_set(const char *text);
 const char *prefs_hardware_device_get(void);
-void prefs_hardware_sensitivity(int enabled);
+void prefs_hardware_sensitivity(int enabled, int serial);
 void prefs_combo_set(const char *id, int value);
 int prefs_combo_get(const char *id);
 

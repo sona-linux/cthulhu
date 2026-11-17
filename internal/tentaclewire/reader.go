@@ -9,7 +9,6 @@ import (
 	"strings"
 
 	"git.stormux.org/storm/cthulhu/internal/config"
-	"git.stormux.org/storm/cthulhu/internal/interaction"
 	"git.stormux.org/storm/cthulhu/internal/speech"
 )
 
@@ -70,20 +69,20 @@ func (value SpeechConfiguration) Apply(settings config.Settings) config.Settings
 }
 
 type PreferencePage struct {
-	ID       string                       `json:"id"`
-	Title    string                       `json:"title"`
-	Command  string                       `json:"command"`
-	Load     bool                         `json:"load,omitempty"`
-	Elements []interaction.Element        `json:"elements"`
-	Values   map[string]interaction.Value `json:"values"`
+	ID       string           `json:"id"`
+	Title    string           `json:"title"`
+	Command  string           `json:"command"`
+	Load     bool             `json:"load,omitempty"`
+	Elements []Element        `json:"elements"`
+	Values   map[string]Value `json:"values"`
 }
 
 type QuickSetting struct {
-	ID       string             `json:"id"`
-	Label    string             `json:"label"`
-	Command  string             `json:"command"`
-	Options  []interaction.Item `json:"options"`
-	Selected string             `json:"selected"`
+	ID       string     `json:"id"`
+	Label    string     `json:"label"`
+	Command  string     `json:"command"`
+	Options  []FormItem `json:"options"`
+	Selected string     `json:"selected"`
 }
 
 // Extensions are copied at registration/update. IDs are local to one session.
@@ -115,14 +114,14 @@ type ReaderState struct {
 // ExtensionEvent handlers propose effects only. The host commits page values
 // and quick selections after validating all proposals and applying core settings.
 type ExtensionEvent struct {
-	Event    string                       `json:"event"`
-	ID       string                       `json:"id"`
-	Values   map[string]interaction.Value `json:"values,omitempty"`
-	Selected string                       `json:"selected,omitempty"`
-	Reader   ReaderState                  `json:"reader"`
+	Event    string           `json:"event"`
+	ID       string           `json:"id"`
+	Values   map[string]Value `json:"values,omitempty"`
+	Selected string           `json:"selected,omitempty"`
+	Reader   ReaderState      `json:"reader"`
 }
 
-func valid_label(value string) bool {
+func validLabel(value string) bool {
 	return strings.TrimSpace(value) != "" && len(value) <= 256 && validFormText(value)
 }
 
@@ -144,19 +143,19 @@ func ValidateExtensions(value Extensions) error {
 	}
 	ids := map[string]bool{}
 	for _, page := range value.Pages {
-		if !ValidExtensionID(page.ID) || ids[page.ID] || !valid_label(page.Title) || !ValidExtensionID(page.Command) {
+		if !ValidExtensionID(page.ID) || ids[page.ID] || !validLabel(page.Title) || !ValidExtensionID(page.Command) {
 			return ErrProtocol
 		}
 		ids[page.ID] = true
-		if err := interaction.ValidatePreferences(interaction.Form{Title: page.Title, Elements: page.Elements}); err != nil {
+		if err := ValidatePreferences(Form{Title: page.Title, Elements: page.Elements}); err != nil {
 			return ErrProtocol
 		}
 		for _, element := range page.Elements {
-			if !ValidExtensionID(element.ID) || !valid_label(element.Label) || element.Kind == interaction.Button {
+			if !ValidExtensionID(element.ID) || !validLabel(element.Label) || element.Kind == Button {
 				return ErrProtocol
 			}
 			for _, item := range element.Items {
-				if !ValidExtensionID(item.ID) || !valid_label(item.Label) {
+				if !ValidExtensionID(item.ID) || !validLabel(item.Label) {
 					return ErrProtocol
 				}
 			}
@@ -167,14 +166,14 @@ func ValidateExtensions(value Extensions) error {
 	}
 	clear(ids)
 	for _, setting := range value.QuickSettings {
-		if !ValidExtensionID(setting.ID) || ids[setting.ID] || !valid_label(setting.Label) || !ValidExtensionID(setting.Command) || len(setting.Options) == 0 || len(setting.Options) > 64 {
+		if !ValidExtensionID(setting.ID) || ids[setting.ID] || !validLabel(setting.Label) || !ValidExtensionID(setting.Command) || len(setting.Options) == 0 || len(setting.Options) > 64 {
 			return ErrProtocol
 		}
 		ids[setting.ID] = true
 		options := map[string]bool{}
 		selected := false
 		for _, option := range setting.Options {
-			if !ValidExtensionID(option.ID) || options[option.ID] || !valid_label(option.Label) {
+			if !ValidExtensionID(option.ID) || options[option.ID] || !validLabel(option.Label) {
 				return ErrProtocol
 			}
 			options[option.ID] = true
@@ -191,7 +190,7 @@ func ValidateExtensions(value Extensions) error {
 	return nil
 }
 
-func ValidatePageValues(page PreferencePage, values map[string]interaction.Value) error {
+func ValidatePageValues(page PreferencePage, values map[string]Value) error {
 	if len(values) != len(page.Elements) {
 		return errors.New("page values do not match its controls")
 	}
@@ -204,7 +203,7 @@ func ValidatePageValues(page PreferencePage, values map[string]interaction.Value
 			return ErrProtocol
 		}
 		switch element.Kind {
-		case interaction.Entry:
+		case Entry:
 			limit := element.MaxLength
 			if limit == 0 {
 				limit = 8192
@@ -212,11 +211,11 @@ func ValidatePageValues(page PreferencePage, values map[string]interaction.Value
 			if !validFormText(value.Text) || len([]rune(value.Text)) > limit || value.Selected != "" || value.Checked || element.Required && strings.TrimSpace(value.Text) == "" {
 				return ErrProtocol
 			}
-		case interaction.CheckBox:
+		case CheckBox:
 			if value.Text != "" || value.Selected != "" {
 				return ErrProtocol
 			}
-		case interaction.List:
+		case List:
 			valid := false
 			for _, item := range element.Items {
 				valid = valid || item.ID == value.Selected && !item.Disabled

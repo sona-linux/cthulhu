@@ -124,7 +124,7 @@ func TestNativeBrowserFragmentLines(t *testing.T) {
 	content := inline.Line.Contents[1]
 	displayRoute := &documentBrailleRequest{ctx: ctx, focus: focus, document: inline.Position.Document.ID(), target: content.Snapshot.ID(),
 		line: content.RawText, start: content.Start, offset: content.Start + 1, done: make(chan error, 1)}
-	routed := worker.route_document_braille(ctx, cursor, request{brailleRoute: displayRoute})
+	routed := worker.routeDocumentBraille(ctx, cursor, request{brailleRoute: displayRoute})
 	if routed.Err != nil || !routed.Moved || routed.DocumentPosition.Offset != content.Start+1 || routed.DocumentCaretLine == nil || len(routed.DocumentCaretLine.Contents) < 2 {
 		t.Fatalf("native inline braille route = %+v", routed)
 	}
@@ -148,7 +148,7 @@ func TestNativeBrowserFragmentLines(t *testing.T) {
 		t.Fatalf("Read All: %+v", result)
 	}
 	for index, want := range []string{"One two three.", "Four five six.", "Next paragraph."} {
-		if got := visual_line_test_text(result.ReadAllLines[index]); got != want {
+		if got := visualLineTestText(result.ReadAllLines[index]); got != want {
 			t.Fatalf("Read All line %d: %q, want %q", index, got, want)
 		}
 	}

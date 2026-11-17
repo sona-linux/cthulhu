@@ -10,7 +10,7 @@ import (
 	"git.stormux.org/storm/cthulhu/internal/review"
 )
 
-func (handler *eventReviewHandler) current_line(command input.Command) {
+func (handler *eventReviewHandler) currentLine(command input.Command) {
 	if handler.focusGate.Locked() || handler.focusGate.Suspended() {
 		return
 	}
@@ -33,7 +33,7 @@ func (handler *eventReviewHandler) current_line(command input.Command) {
 	}
 }
 
-func (handler *eventReviewHandler) present_current_line(result review.Result) {
+func (handler *eventReviewHandler) presentCurrentLine(result review.Result) {
 	if !handler.objectReview.CurrentDocumentResult(result) || result.DocumentFocus != handler.objectReview.Focus() || handler.focusGate.Locked() || handler.focusGate.Suspended() {
 		return
 	}
@@ -53,9 +53,9 @@ func (handler *eventReviewHandler) present_current_line(result review.Result) {
 		if result.CurrentLineBrowse || nativeSource {
 			sources := atspi.DocumentLine{Contents: []atspi.DocumentContent{{Snapshot: result.DocumentPosition.Snapshot}},
 				SourceContexts: [][]atspi.Snapshot{result.DocumentCaretContext}}
-			request.origin = document_line_speech_origin(sources)
+			request.origin = documentLineSpeechOrigin(sources)
 			if result.DocumentCaretLine != nil {
-				if origin := document_line_speech_origin(*result.DocumentCaretLine); origin != speechOriginLocal {
+				if origin := documentLineSpeechOrigin(*result.DocumentCaretLine); origin != speechOriginLocal {
 					request.origin = origin
 				}
 			}
@@ -63,7 +63,7 @@ func (handler *eventReviewHandler) present_current_line(result review.Result) {
 		text := result.DocumentCaretText
 		request.Text = presentation.FlatReviewText(text, false)
 		request.Role = result.DocumentPosition.Snapshot.Role
-		set_review_spelling(&request, text, result.FlatSpeech)
+		setReviewSpelling(&request, text, result.FlatSpeech)
 	}
 	handler.speech.Enqueue(request)
 }

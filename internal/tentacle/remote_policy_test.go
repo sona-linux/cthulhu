@@ -32,22 +32,22 @@ func TestRemoteCloseBeforeRetirementCallback(t *testing.T) {
 			manager.remoteOwner = session
 			operation := tentaclewire.RemoteOperation{Lease: access.lease, Epoch: 1, Sequence: 1}
 			data, _ := json.Marshal(operation)
-			if _, failure := session.remote_call_locked("remote.heartbeat", data); failure == nil {
+			if _, failure := session.remoteCallLocked("remote.heartbeat", data); failure == nil {
 				t.Fatal("heartbeat revived retired authority")
 			}
 			wrong := operation
 			wrong.Lease = strings.Repeat("b", 32)
 			invalid, _ := json.Marshal(wrong)
-			if _, failure := session.remote_call_locked("remote.close", invalid); failure == nil {
+			if _, failure := session.remoteCallLocked("remote.close", invalid); failure == nil {
 				t.Fatal("foreign token closed pending retirement")
 			}
-			if _, failure := session.remote_call_locked("remote.close", data); failure != nil {
+			if _, failure := session.remoteCallLocked("remote.close", data); failure != nil {
 				t.Fatal("cleanup rejected before retirement callback", failure)
 			}
 			if session.remote != nil || manager.remoteOwner != nil {
 				t.Fatal("close retained remote ownership")
 			}
-			if _, failure := session.remote_call_locked("remote.close", data); failure != nil {
+			if _, failure := session.remoteCallLocked("remote.close", data); failure != nil {
 				t.Fatal("repeated cleanup failed", failure)
 			}
 		})
@@ -57,7 +57,7 @@ func TestRemoteCloseBeforeRetirementCallback(t *testing.T) {
 func TestRemotePolicyRevokesPendingAndLiveSDKAccess(t *testing.T) {
 	for _, language := range []string{"go", "python"} {
 		t.Run(language, func(t *testing.T) {
-			manager := test_manager(t, DefaultLimits(), nil)
+			manager := testManager(t, DefaultLimits(), nil)
 			policy := NewRemotePolicy()
 			if err := manager.UseRemotePolicy(policy); err != nil {
 				t.Fatal(err)

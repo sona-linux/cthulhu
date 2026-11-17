@@ -13,7 +13,7 @@ import (
 	"git.stormux.org/storm/cthulhu/internal/atspi"
 )
 
-func glyph_cursor(t *testing.T, parentRole string, modify func(*atspi.Snapshot)) (*DocumentCursor, caretTextReader) {
+func glyphCursor(t *testing.T, parentRole string, modify func(*atspi.Snapshot)) (*DocumentCursor, caretTextReader) {
 	t.Helper()
 	reader := caretTextReader{webID("/before"): "Member", webID("/icon"): "\uf005", webID("/after"): "Join Date"}
 	node := func(path, role string, children ...string) atspi.TreeNode {
@@ -57,7 +57,7 @@ func TestDocumentCaretSkipsDecorativeGlyph(t *testing.T) {
 	ctx := context.Background()
 	for _, command := range []DocumentCaretCommand{CaretNextLine, CaretNextCharacter, CaretNextWord} {
 		t.Run(command.String(), func(t *testing.T) {
-			cursor, reader := glyph_cursor(t, "section", nil)
+			cursor, reader := glyphCursor(t, "section", nil)
 			if command != CaretNextLine {
 				cursor.places[0].offset = len("Member") - 1
 			}
@@ -74,7 +74,7 @@ func TestDocumentCaretSkipsDecorativeGlyph(t *testing.T) {
 	// Focus/routing may leave the cursor on an omitted icon. Both directions
 	// must still reach surrounding text rather than report a stale position.
 	for _, command := range []DocumentCaretCommand{CaretNextLine, CaretPreviousLine} {
-		cursor, reader := glyph_cursor(t, "section", nil)
+		cursor, reader := glyphCursor(t, "section", nil)
 		if _, err := cursor.SyncFocus(ctx, webID("/icon")); err != nil {
 			t.Fatal(err)
 		}
@@ -108,7 +108,7 @@ func TestDocumentCaretPreservesMeaningfulGlyphs(t *testing.T) {
 		{"different text", "section", func(s *atspi.Snapshot) { s.Text = "X" }},
 	} {
 		t.Run(test.name, func(t *testing.T) {
-			cursor, reader := glyph_cursor(t, test.parentRole, test.modify)
+			cursor, reader := glyphCursor(t, test.parentRole, test.modify)
 			move, err := cursor.MoveCaret(context.Background(), reader, CaretNextLine)
 			if err != nil || !move.Moved || move.Position.Object.ID() != webID("/icon") {
 				t.Fatalf("meaningful glyph omitted: %+v, %v", move, err)
@@ -118,7 +118,7 @@ func TestDocumentCaretPreservesMeaningfulGlyphs(t *testing.T) {
 }
 
 func TestReadAllSkipsDecorativeGlyph(t *testing.T) {
-	cursor, reader := glyph_cursor(t, "section", nil)
+	cursor, reader := glyphCursor(t, "section", nil)
 	capturer := &readAllCapturer{tree: cursor.tree, caretTextReader: reader}
 	worker, err := NewWorker(capturer, time.Second)
 	if err != nil {

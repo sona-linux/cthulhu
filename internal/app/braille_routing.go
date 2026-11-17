@@ -15,7 +15,7 @@ type brailleRouter interface {
 
 func (worker *brailleWorker) route(ctx context.Context, event braille.RoutingEvent) {
 	worker.mu.Lock()
-	if callback, gesture, index, ok := worker.remote_gesture_locked(event); ok {
+	if callback, gesture, index, ok := worker.remoteGestureLocked(event); ok {
 		worker.mu.Unlock()
 		callback(gesture, index) // Must not block.
 		return

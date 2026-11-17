@@ -25,7 +25,7 @@ import (
 type keyGrab struct{ Symbol, Modifiers uint32 }
 type keyboardPolicy struct{ enabled, browse, button, secure, learn, bypass, ui bool }
 
-func modifier_symbols(names []string) ([]uint32, error) {
+func modifierSymbols(names []string) ([]uint32, error) {
 	var symbols []uint32
 	for _, name := range names {
 		switch name {
@@ -42,7 +42,7 @@ func modifier_symbols(names []string) ([]uint32, error) {
 	return symbols, nil
 }
 
-func key_name(symbol uint32) string {
+func keyName(symbol uint32) string {
 	var buffer [128]C.char
 	length := C.xkb_keysym_get_name(C.xkb_keysym_t(symbol), &buffer[0], C.size_t(len(buffer)))
 	if length <= 0 || int(length) >= len(buffer) {
@@ -51,9 +51,9 @@ func key_name(symbol uint32) string {
 	return C.GoString((*C.char)(unsafe.Pointer(&buffer[0])))
 }
 
-func lower_symbol(symbol uint32) uint32 { return uint32(C.xkb_keysym_to_lower(C.xkb_keysym_t(symbol))) }
+func lowerSymbol(symbol uint32) uint32 { return uint32(C.xkb_keysym_to_lower(C.xkb_keysym_t(symbol))) }
 
-func symbol_utf32(symbol uint32) uint32 {
+func symbolUtf32(symbol uint32) uint32 {
 	return uint32(C.xkb_keysym_to_utf32(C.xkb_keysym_t(symbol)))
 }
 
@@ -67,7 +67,7 @@ func symbol_utf32(symbol uint32) uint32 {
 // defaults). The monitor interface does not expose the compositor's keymap;
 // shifted digit and punctuation chords therefore require these defaults to
 // match the compositor's layout. The protocol cannot verify that match.
-func shifted_symbol(symbol uint32) uint32 {
+func shiftedSymbol(symbol uint32) uint32 {
 	return uint32(C.xkb_keysym_to_upper(C.xkb_keysym_t(symbol)))
 }
 
@@ -76,16 +76,16 @@ type shiftPairs struct {
 	unshifted map[uint32]uint32   // Shifted symbol to its one unshifted partner.
 }
 
-var loadShiftPairs = sync.OnceValue(func() shiftPairs { return build_shift_pairs("") })
+var loadShiftPairs = sync.OnceValue(func() shiftPairs { return buildShiftPairs("") })
 
-func shift_pair_base(symbol uint32) bool {
+func shiftPairBase(symbol uint32) bool {
 	if symbol < '!' || symbol > '~' {
 		return false
 	}
 	return (symbol < 'A' || symbol > 'Z') && (symbol < 'a' || symbol > 'z')
 }
 
-func shift_pair_partner(symbol, base uint32) bool {
+func shiftPairPartner(symbol, base uint32) bool {
 	if symbol == 0 || symbol == base || symbol >= 0xfe00 {
 		return false // NoSymbol, unchanged, or dead/function/modifier ranges.
 	}
@@ -93,7 +93,7 @@ func shift_pair_partner(symbol, base uint32) bool {
 }
 
 // An empty layout selects the default keymap; tests name layouts explicitly.
-func build_shift_pairs(layout string) shiftPairs {
+func buildShiftPairs(layout string) shiftPairs {
 	pairs := shiftPairs{shifted: make(map[uint32][]uint32), unshifted: make(map[uint32]uint32)}
 	context := C.xkb_context_new(C.XKB_CONTEXT_NO_FLAGS)
 	if context == nil {
@@ -131,7 +131,7 @@ func build_shift_pairs(layout string) shiftPairs {
 			base := uint32(C.xkb_state_key_get_one_sym(state, code))
 			C.xkb_state_update_mask(state, 1<<shiftIndex, 0, 0, 0, 0, group)
 			shifted := uint32(C.xkb_state_key_get_one_sym(state, code))
-			if !shift_pair_base(base) || !shift_pair_partner(shifted, base) {
+			if !shiftPairBase(base) || !shiftPairPartner(shifted, base) {
 				continue
 			}
 			found := false
@@ -152,15 +152,15 @@ func build_shift_pairs(layout string) shiftPairs {
 	return pairs
 }
 
-func normalize_symbol(symbol uint32) uint32 {
-	symbol = lower_symbol(symbol)
+func normalizeSymbol(symbol uint32) uint32 {
+	symbol = lowerSymbol(symbol)
 	if symbol == 0xfe20 {
 		return 0xff09
 	} // ISO_Left_Tab.
 	return symbol
 }
 
-func make_grabs(configuration keyboardConfiguration, policy keyboardPolicy) ([]uint32, []keyGrab, input.CommandBindings) {
+func makeGrabs(configuration keyboardConfiguration, policy keyboardPolicy) ([]uint32, []keyGrab, input.CommandBindings) {
 	bindings, _ := input.ResolveCommandBindings(configuration.layout, policy.browse, configuration.bindings)
 	if policy.button {
 		for chord, command := range bindings {
@@ -175,7 +175,7 @@ func make_grabs(configuration keyboardConfiguration, policy keyboardPolicy) ([]u
 	if !policy.enabled || policy.secure {
 		return []uint32{}, []keyGrab{}, bindings
 	}
-	symbols, _ := modifier_symbols(configuration.modifiers)
+	symbols, _ := modifierSymbols(configuration.modifiers)
 	unique := make(map[keyGrab]bool)
 	for chord := range bindings {
 		if chord.CthulhuModifier {
@@ -187,7 +187,7 @@ func make_grabs(configuration keyboardConfiguration, policy keyboardPolicy) ([]u
 			// Implementations differ in whether a shifted/capitalized keysym is
 			// emitted; both forms resolve to the same semantic command.
 			if mask&3 != 0 {
-				unique[keyGrab{shifted_symbol(chord.Symbol), mask}] = true
+				unique[keyGrab{shiftedSymbol(chord.Symbol), mask}] = true
 			}
 			if mask&1 != 0 {
 				pairs := loadShiftPairs()
@@ -218,7 +218,7 @@ type keyEvent struct {
 	code                     uint16
 }
 
-func (owner *keyboardOwner) handle_key(key keyEvent) error {
+func (owner *keyboardOwner) handleKey(key keyEvent) error {
 	keyboard := owner.keyboard
 	keyboard.secureMutex.Lock()
 	defer keyboard.secureMutex.Unlock()
@@ -227,10 +227,10 @@ func (owner *keyboardOwner) handle_key(key keyEvent) error {
 	}
 	// A fresh signal can win the select before the policy wakeup. Reset at
 	// delivery as well so it cannot inherit a modifier from before locking.
-	owner.retire_secure_generation()
+	owner.retireSecureGeneration()
 	owner.sequence = max(owner.sequence+1, uint32(time.Since(owner.started).Milliseconds())+1)
 	timestamp := owner.sequence // One local clock shared by monitoring and commands.
-	symbol := normalize_symbol(key.symbol)
+	symbol := normalizeSymbol(key.symbol)
 	// Monitoring below keeps the raw symbol, so typing "#" still echoes as
 	// numbersign; only command lookup sees the unshifted binding symbol.
 	if key.state&1 != 0 {
@@ -271,7 +271,7 @@ func (owner *keyboardOwner) handle_key(key keyEvent) error {
 		return nil
 	}
 	if owner.uiSession != 0 {
-		return owner.handle_ui_key(key, symbol, chord, timestamp)
+		return owner.handleUiKey(key, symbol, chord, timestamp)
 	}
 	if !key.released && !repeated && owner.learning {
 		command = input.LearnKey
@@ -305,21 +305,21 @@ func (owner *keyboardOwner) handle_key(key keyEvent) error {
 			// instead of reporting a command from before the lock.
 			generation := owner.generation
 			keyboard.secureMutex.Unlock()
-			session, err := owner.begin_internal_ui(owner.ctx)
+			session, err := owner.beginInternalUi(owner.ctx)
 			keyboard.secureMutex.Lock()
 			if err == nil {
 				if generation != keyboard.secureGeneration.Load() {
-					owner.retire_secure_generation()
+					owner.retireSecureGeneration()
 					return nil
 				}
 				if !keyboard.enabled.Load() {
-					owner.dismiss_internal_ui()
+					owner.dismissInternalUi()
 					return nil
 				}
 				uiSession = session
 			}
 		}
-		event := input.CommandEvent{Command: command, UISession: uiSession, Timestamp: timestamp, Chord: chord, KeyName: key_name(symbol), LearnModeStarted: command == input.ToggleLearnMode && owner.learning}
+		event := input.CommandEvent{Command: command, UISession: uiSession, Timestamp: timestamp, Chord: chord, KeyName: keyName(symbol), LearnModeStarted: command == input.ToggleLearnMode && owner.learning}
 		select {
 		case keyboard.commands <- event:
 		default:
@@ -329,7 +329,7 @@ func (owner *keyboardOwner) handle_key(key keyEvent) error {
 	// Command presses must not race their own speech through the independent
 	// monitoring worker. Modifier observation still tracks normal input intent.
 	if !consumed && !owner.policy.learn && command == "" && key.code <= 255 {
-		event := input.NewKeyEvent(uint8(key.code), !key.released, key_name(key.symbol))
+		event := input.NewKeyEvent(uint8(key.code), !key.released, keyName(key.symbol))
 		event.Timestamp, event.Repeat = timestamp, !key.released && repeated
 		keyboard.intent.Observe(event)
 		select {

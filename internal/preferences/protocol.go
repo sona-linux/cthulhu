@@ -9,7 +9,6 @@ package preferences
 import (
 	"git.stormux.org/storm/cthulhu/internal/config"
 	"git.stormux.org/storm/cthulhu/internal/input"
-	"git.stormux.org/storm/cthulhu/internal/interaction"
 	"git.stormux.org/storm/cthulhu/internal/speech"
 	"git.stormux.org/storm/cthulhu/internal/tentacle"
 	"git.stormux.org/storm/cthulhu/internal/tentaclewire"
@@ -103,7 +102,7 @@ type PageDraft struct {
 	Session  string
 	ID       string
 	Revision uint64
-	Values   map[string]interaction.Value
+	Values   map[string]tentaclewire.Value
 }
 
 type Request struct {

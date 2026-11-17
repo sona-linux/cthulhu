@@ -19,7 +19,7 @@ import (
 func BenchmarkDocumentWorkerHeadingNavigation(b *testing.B) {
 	for _, contentNodes := range []int{100, 1000, 10000} {
 		b.Run(fmt.Sprintf("nodes-%d", contentNodes), func(b *testing.B) {
-			tree, ids := benchmark_document_tree(b, contentNodes)
+			tree, ids := benchmarkDocumentTree(b, contentNodes)
 			cursor, err := NewDocumentCursor(tree)
 			if err != nil {
 				b.Fatal(err)
@@ -55,7 +55,7 @@ func BenchmarkDocumentWorkerHeadingNavigation(b *testing.B) {
 func BenchmarkDocumentCaretNavigation(b *testing.B) {
 	for _, contentNodes := range []int{100, 1000, 10000} {
 		b.Run(fmt.Sprintf("nodes-%d", contentNodes), func(b *testing.B) {
-			tree, ids := benchmark_document_tree(b, contentNodes)
+			tree, ids := benchmarkDocumentTree(b, contentNodes)
 			cursor, err := NewDocumentCursor(tree)
 			if err != nil {
 				b.Fatal(err)
@@ -89,10 +89,10 @@ func BenchmarkDocumentCaretNavigation(b *testing.B) {
 	}
 }
 
-// benchmark_document_tree models an already captured page, not native AT-SPI
+// benchmarkDocumentTree models an already captured page, not native AT-SPI
 // capture. Each section has twenty content objects: a heading, a link, and
 // ordinary text. Pairs of objects share a visual row, including Unicode text.
-func benchmark_document_tree(b *testing.B, contentNodes int) (*atspi.AccessibleTree, []atspi.ObjectID) {
+func benchmarkDocumentTree(b *testing.B, contentNodes int) (*atspi.AccessibleTree, []atspi.ObjectID) {
 	b.Helper()
 	rootID := webID("/benchmark/document")
 	root := atspi.NewSnapshot(rootID.Path, "Benchmark page", "document web", "", "")
@@ -144,7 +144,7 @@ func benchmark_document_tree(b *testing.B, contentNodes int) (*atspi.AccessibleT
 func BenchmarkDocumentSnapshot(b *testing.B) {
 	for _, contentNodes := range []int{100, 1000, 10000} {
 		b.Run(fmt.Sprintf("nodes-%d", contentNodes), func(b *testing.B) {
-			tree, _ := benchmark_document_tree(b, contentNodes)
+			tree, _ := benchmarkDocumentTree(b, contentNodes)
 			root, err := tree.Root()
 			if err != nil {
 				b.Fatal(err)
@@ -166,7 +166,7 @@ func BenchmarkDocumentHeadingNavigation(b *testing.B) {
 	for _, contentNodes := range []int{100, 1000, 10000} {
 		for _, scenario := range []string{"adjacent", "wrap"} {
 			b.Run(fmt.Sprintf("nodes-%d/%s", contentNodes, scenario), func(b *testing.B) {
-				tree, contentIDs := benchmark_document_tree(b, contentNodes)
+				tree, contentIDs := benchmarkDocumentTree(b, contentNodes)
 				cursor, err := NewDocumentCursor(tree)
 				if err != nil {
 					b.Fatal(err)
@@ -202,7 +202,7 @@ func BenchmarkDocumentHeadingNavigation(b *testing.B) {
 func BenchmarkDocumentLineAssembly(b *testing.B) {
 	for _, contentNodes := range []int{100, 1000, 10000} {
 		b.Run(fmt.Sprintf("nodes-%d", contentNodes), func(b *testing.B) {
-			tree, contentIDs := benchmark_document_tree(b, contentNodes)
+			tree, contentIDs := benchmarkDocumentTree(b, contentNodes)
 			middle := contentNodes / 2
 			reference, err := tree.Reference(contentIDs[middle])
 			if err != nil {

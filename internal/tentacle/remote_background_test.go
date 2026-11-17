@@ -14,13 +14,13 @@ import (
 func TestRemoteBackgroundLeaseOwnershipAndLifetime(t *testing.T) {
 	for _, language := range []string{"go", "python"} {
 		t.Run(language, func(t *testing.T) {
-			manager := test_manager(t, DefaultLimits(), nil)
+			manager := testManager(t, DefaultLimits(), nil)
 			policy := NewRemotePolicy()
 			if err := manager.UseRemotePolicy(policy); err != nil {
 				t.Fatal(err)
 			}
 			session := startSessionSDK(t, manager, language, "speech")
-			lease := speech_fixture_lease(t, session, "controlled", []string{"output-observe"})
+			lease := speechFixtureLease(t, session, "controlled", []string{"output-observe"})
 			lifetime, err := session.RemoteLeaseContext(lease)
 			if err != nil || lifetime.Err() != nil {
 				t.Fatal("live owned lease unavailable", err)
@@ -48,7 +48,7 @@ func TestRemoteBackgroundLeaseOwnershipAndLifetime(t *testing.T) {
 			// A replacement remains distinct, even while old forms finish.
 			session.RevokeRemote()
 			invokeSessionSDK(t, session, "event", nil)
-			replacement := speech_fixture_lease(t, session, "controlled", []string{"output-observe"})
+			replacement := speechFixtureLease(t, session, "controlled", []string{"output-observe"})
 			if _, err := session.RemoteLeaseContext(lease); err == nil {
 				t.Fatal("old controls followed replacement consent")
 			}

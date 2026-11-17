@@ -409,7 +409,7 @@ func (adapter *Adapter) capture(ctx context.Context, reviewFocus ObjectID, captu
 	}
 	var trace *captureDiagnostics
 	if reviewFocus.Valid() {
-		ctx, trace = new_capture_diagnostics(ctx, adapter.captureLogger.Load(), reviewFocus)
+		ctx, trace = newCaptureDiagnostics(ctx, adapter.captureLogger.Load(), reviewFocus)
 		if trace != nil && document {
 			trace.kind = "document"
 		}
@@ -435,7 +435,7 @@ func (adapter *Adapter) capture(ctx context.Context, reviewFocus ObjectID, captu
 		documentText: documentText,
 		result:       make(chan treeCaptureResult, 1),
 	}
-	trace.begin_stage("queue-wait", reviewFocus, "")
+	trace.beginStage("queue-wait", reviewFocus, "")
 	select {
 	case adapter.treeRequests <- request:
 	case <-ctx.Done():

@@ -26,7 +26,7 @@ type packageVersion struct {
 	prerelease []string
 }
 
-func numeric_identifier(value string) bool {
+func numericIdentifier(value string) bool {
 	if value == "" {
 		return false
 	}
@@ -38,7 +38,7 @@ func numeric_identifier(value string) bool {
 	return true
 }
 
-func version_identifiers(value string, prerelease bool) ([]string, error) {
+func versionIdentifiers(value string, prerelease bool) ([]string, error) {
 	identifiers := strings.Split(value, ".")
 	for _, identifier := range identifiers {
 		if identifier == "" {
@@ -49,25 +49,25 @@ func version_identifiers(value string, prerelease bool) ([]string, error) {
 				return nil, fmt.Errorf("invalid version identifier %q", identifier)
 			}
 		}
-		if prerelease && numeric_identifier(identifier) && len(identifier) > 1 && identifier[0] == '0' {
+		if prerelease && numericIdentifier(identifier) && len(identifier) > 1 && identifier[0] == '0' {
 			return nil, fmt.Errorf("prerelease number has a leading zero")
 		}
 	}
 	return identifiers, nil
 }
 
-func parse_package_version(value string) (packageVersion, error) {
+func parsePackageVersion(value string) (packageVersion, error) {
 	var result packageVersion
 	core := strings.TrimPrefix(strings.TrimSpace(value), "v")
 	if before, build, found := strings.Cut(core, "+"); found {
-		if _, err := version_identifiers(build, false); err != nil {
+		if _, err := versionIdentifiers(build, false); err != nil {
 			return result, err
 		}
 		core = before
 	}
 	if before, prerelease, found := strings.Cut(core, "-"); found {
 		var err error
-		result.prerelease, err = version_identifiers(prerelease, true)
+		result.prerelease, err = versionIdentifiers(prerelease, true)
 		if err != nil {
 			return result, err
 		}
@@ -75,7 +75,7 @@ func parse_package_version(value string) (packageVersion, error) {
 	}
 	result.numbers = strings.Split(core, ".")
 	for _, number := range result.numbers {
-		if !numeric_identifier(number) {
+		if !numericIdentifier(number) {
 			return result, fmt.Errorf("invalid numeric version %q", value)
 		}
 	}
@@ -83,7 +83,7 @@ func parse_package_version(value string) (packageVersion, error) {
 }
 
 // Compare decimal strings without an integer-size limit.
-func compare_version_number(first, second string) int {
+func compareVersionNumber(first, second string) int {
 	first, second = strings.TrimLeft(first, "0"), strings.TrimLeft(second, "0")
 	if len(first) < len(second) {
 		return -1
@@ -97,11 +97,11 @@ func compare_version_number(first, second string) int {
 // IsNewerVersion compares release and prerelease precedence. Build metadata
 // does not change precedence; missing numeric components are treated as zero.
 func IsNewerVersion(available, installed string) (bool, error) {
-	first, err := parse_package_version(available)
+	first, err := parsePackageVersion(available)
 	if err != nil {
 		return false, err
 	}
-	second, err := parse_package_version(installed)
+	second, err := parsePackageVersion(installed)
 	if err != nil {
 		return false, err
 	}
@@ -113,7 +113,7 @@ func IsNewerVersion(available, installed string) (bool, error) {
 		if index < len(second.numbers) {
 			secondNumber = second.numbers[index]
 		}
-		if compared := compare_version_number(firstNumber, secondNumber); compared != 0 {
+		if compared := compareVersionNumber(firstNumber, secondNumber); compared != 0 {
 			return compared > 0, nil
 		}
 	}
@@ -122,10 +122,10 @@ func IsNewerVersion(available, installed string) (bool, error) {
 	}
 	for index := 0; index < len(first.prerelease) && index < len(second.prerelease); index++ {
 		firstID, secondID := first.prerelease[index], second.prerelease[index]
-		firstNumeric, secondNumeric := numeric_identifier(firstID), numeric_identifier(secondID)
+		firstNumeric, secondNumeric := numericIdentifier(firstID), numericIdentifier(secondID)
 		compared := strings.Compare(firstID, secondID)
 		if firstNumeric && secondNumeric {
-			compared = compare_version_number(firstID, secondID)
+			compared = compareVersionNumber(firstID, secondID)
 		}
 		if firstNumeric != secondNumeric {
 			return !firstNumeric, nil

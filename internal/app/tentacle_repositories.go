@@ -10,7 +10,7 @@ import (
 	"git.stormux.org/storm/cthulhu/internal/tentacle"
 )
 
-func change_tentacle_repositories(repositories []tentacle.Repository, request tentacle.ManagementRequest, repository *tentacle.Repository) ([]tentacle.Repository, error) {
+func changeTentacleRepositories(repositories []tentacle.Repository, request tentacle.ManagementRequest, repository *tentacle.Repository) ([]tentacle.Repository, error) {
 	if request.Entry != nil || request.ID != "" {
 		return nil, errors.New("unexpected tentacle entry in repository request")
 	}

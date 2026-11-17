@@ -124,7 +124,7 @@ func (worker commandRuntime) run(ctx context.Context) error {
 			if speechMessages != nil {
 				speechMessages.ProtectCommand(state.Timestamp)
 			}
-			focusGate.dismiss_confirmation()
+			focusGate.dismissConfirmation()
 			speechOutput.Enqueue(speechRequest{Text: state.Text(), Role: "system", Cause: "lock-state"})
 			logger.Debug("keyboard lock state changed", "key", state.Name, "locked", state.Locked)
 		case event := <-commands.Commands():
@@ -143,7 +143,7 @@ func (worker commandRuntime) run(ctx context.Context) error {
 			if speechMessages != nil {
 				speechMessages.ProtectCommand(event.Timestamp)
 			}
-			focusGate.dismiss_confirmation()
+			focusGate.dismissConfirmation()
 			logger.Debug("keyboard command received", "command", command, "input_timestamp", event.Timestamp)
 			if command == input.ToggleCommandBypass {
 				if focusGate != nil {
@@ -191,7 +191,7 @@ func (worker commandRuntime) run(ctx context.Context) error {
 				learn.present("Tentacles disabled.", "tentacles-disabled")
 			case input.CycleSpeechMode:
 				if speechMessages != nil {
-					mode := speechMessages.cycle_speech_mode()
+					mode := speechMessages.cycleSpeechMode()
 					speechOutput.Enqueue(speechRequest{Text: mode.announcement(), Role: "system", Cause: "speech-mode", ForceSpeech: true})
 				}
 			case input.Quit:
@@ -311,7 +311,7 @@ func (worker commandRuntime) run(ctx context.Context) error {
 					}
 				} else if unit, step := flatReviewCommand(command); unit != 0 {
 					logger.Info("flat review command received", "command", command)
-					if err := objectReview.ReadFlatWithSpeech(unit, step, flat_review_speech(command)); err != nil {
+					if err := objectReview.ReadFlatWithSpeech(unit, step, flatReviewSpeech(command)); err != nil {
 						logger.Warn("queue flat review", "error", err)
 					}
 				}

@@ -30,7 +30,7 @@ func (transport installTransport) RoundTrip(request *http.Request) (*http.Respon
 	return transport(request)
 }
 
-func install_fixture(t *testing.T) (tentacle.Repository, []byte) {
+func installFixture(t *testing.T) (tentacle.Repository, []byte) {
 	t.Helper()
 	program, err := os.Executable()
 	if err != nil {
@@ -73,7 +73,7 @@ func install_fixture(t *testing.T) (tentacle.Repository, []byte) {
 	return repository, data.Bytes()
 }
 
-func set_install_transport(t *testing.T, transport installTransport) {
+func setInstallTransport(t *testing.T, transport installTransport) {
 	t.Helper()
 	previous := http.DefaultTransport
 	http.DefaultTransport = transport
@@ -81,22 +81,22 @@ func set_install_transport(t *testing.T, transport installTransport) {
 }
 
 func TestRepositoryPackageInstallEnableDisableRemoveAndOfflineRestart(t *testing.T) {
-	test_repository_package_install(t, false)
+	testRepositoryPackageInstall(t, false)
 }
 
 func TestSupervisedRepositoryPackageInstall(t *testing.T) {
-	test_repository_package_install(t, true)
+	testRepositoryPackageInstall(t, true)
 }
 
-func test_repository_package_install(t *testing.T, contained bool) {
-	repository, data := install_fixture(t)
+func testRepositoryPackageInstall(t *testing.T, contained bool) {
+	repository, data := installFixture(t)
 	downloads := 0
-	set_install_transport(t, func(*http.Request) (*http.Response, error) {
+	setInstallTransport(t, func(*http.Request) (*http.Response, error) {
 		downloads++
 		return &http.Response{StatusCode: 200, ContentLength: int64(len(data)), Body: io.NopCloser(bytes.NewReader(data)), Header: make(http.Header)}, nil
 	})
 	registryPath := filepath.Join(t.TempDir(), "tentacles.toml")
-	owner, bindings := managed_tentacle_fixture(t, registryPath, contained)
+	owner, bindings := managedTentacleFixture(t, registryPath, contained)
 	if binary := os.Getenv("CTHULHU_TENTACLE_GUARDIAN_BINARY"); contained && binary != "" {
 		owner.guardianProgram = []string{binary, "--tentacle-guardian"}
 	}
@@ -111,7 +111,7 @@ func test_repository_package_install(t *testing.T, contained bool) {
 		t.Fatal(err)
 	}
 	id := tentacle.PackageID(repository, "echo")
-	wait_managed_state(t, owner, id, "disabled")
+	waitManagedState(t, owner, id, "disabled")
 	entry := owner.Snapshot().Entries[0].Entry
 	if entry.Enabled || downloads != 1 {
 		t.Fatal(entry, downloads)
@@ -119,23 +119,23 @@ func test_repository_package_install(t *testing.T, contained bool) {
 	if err := owner.Manage(context.Background(), tentacle.ManagementRequest{Action: "install-enable", ID: "echo", URL: repository.URL}); err == nil {
 		t.Fatal("duplicate install accepted")
 	}
-	manage_tentacle(t, owner, "enable", id, nil)
-	wait_managed_state(t, owner, id, "active")
+	manageTentacle(t, owner, "enable", id, nil)
+	waitManagedState(t, owner, id, "active")
 	owner.Invoke(context.Background(), bindings.TentacleBindings()[0].Command)
 	waitTentacle(t, func() bool { _, err := os.Stat(entry.Program[len(entry.Program)-1]); return err == nil })
-	manage_tentacle(t, owner, "disable", id, nil)
-	wait_managed_state(t, owner, id, "disabled")
+	manageTentacle(t, owner, "disable", id, nil)
+	waitManagedState(t, owner, id, "disabled")
 	if _, err := os.Stat(entry.Program[0]); err != nil {
 		t.Fatal("disable deleted package", err)
 	}
-	manage_tentacle(t, owner, "enable", id, nil)
-	wait_managed_state(t, owner, id, "active")
+	manageTentacle(t, owner, "enable", id, nil)
+	waitManagedState(t, owner, id, "active")
 	shutdown, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
 	if err := owner.Stop(shutdown); err != nil {
 		t.Fatal(err)
 	}
-	restarted, _ := managed_tentacle_fixture(t, registryPath, contained)
+	restarted, _ := managedTentacleFixture(t, registryPath, contained)
 	if binary := os.Getenv("CTHULHU_TENTACLE_GUARDIAN_BINARY"); contained && binary != "" {
 		restarted.guardianProgram = []string{binary, "--tentacle-guardian"}
 	}
@@ -146,7 +146,7 @@ func test_repository_package_install(t *testing.T, contained bool) {
 	if err := restarted.Start(context.Background()); err != nil {
 		t.Fatal(err)
 	}
-	wait_managed_state(t, restarted, id, "active")
+	waitManagedState(t, restarted, id, "active")
 	if downloads != 1 {
 		t.Fatal("enable/restart downloaded update", downloads)
 	}
@@ -156,7 +156,7 @@ func test_repository_package_install(t *testing.T, contained bool) {
 	if _, err := os.Stat(entry.Program[0]); err != nil {
 		t.Fatal("source removal deleted package", err)
 	}
-	manage_tentacle(t, restarted, "remove", id, nil)
+	manageTentacle(t, restarted, "remove", id, nil)
 	waitTentacle(t, func() bool { _, err := os.Stat(entry.PackageDirectory); return os.IsNotExist(err) })
 	disk, err := (&tentacle.Registry{Path: registryPath}).Load()
 	if err != nil || len(disk) != 0 {
@@ -165,7 +165,7 @@ func test_repository_package_install(t *testing.T, contained bool) {
 }
 
 func TestRepositoryPackageInstallFailureCancellationAndChangedCatalog(t *testing.T) {
-	repository, data := install_fixture(t)
+	repository, data := installFixture(t)
 	for _, problem := range []string{"save failure", "cancel during download", "catalog changed", "emergency disable"} {
 		t.Run(problem, func(t *testing.T) {
 			registryPath := filepath.Join(t.TempDir(), "tentacles.toml")
@@ -176,14 +176,14 @@ func TestRepositoryPackageInstallFailureCancellationAndChangedCatalog(t *testing
 			if err := registry.SaveState(nil, []tentacle.Repository{repository}); err != nil {
 				t.Fatal(err)
 			}
-			owner, _ := managed_tentacle_fixture(t, registryPath, false)
+			owner, _ := managedTentacleFixture(t, registryPath, false)
 			if err := owner.Start(context.Background()); err != nil {
 				t.Fatal(err)
 			}
 			waitTentacle(t, func() bool { return len(owner.Snapshot().Repositories) == 1 })
 			ctx, cancel := context.WithCancel(context.Background())
 			defer cancel()
-			set_install_transport(t, func(request *http.Request) (*http.Response, error) {
+			setInstallTransport(t, func(request *http.Request) (*http.Response, error) {
 				switch problem {
 				case "save failure":
 					if err := os.WriteFile(registryPath, []byte("# external edit\n"), 0600); err != nil {
@@ -220,12 +220,12 @@ func TestRepositoryPackageInstallFailureCancellationAndChangedCatalog(t *testing
 func TestInstallEnableReportsActivationAndDisablesFailedStarts(t *testing.T) {
 	for _, problem := range []string{"none", "manager", "program", "registration", "bindings"} {
 		t.Run(problem, func(t *testing.T) {
-			repository, data := install_fixture(t)
-			set_install_transport(t, func(*http.Request) (*http.Response, error) {
+			repository, data := installFixture(t)
+			setInstallTransport(t, func(*http.Request) (*http.Response, error) {
 				return &http.Response{StatusCode: 200, Body: io.NopCloser(bytes.NewReader(data)), Header: make(http.Header)}, nil
 			})
 			registryPath := filepath.Join(t.TempDir(), "tentacles.toml")
-			owner, bindings := managed_tentacle_fixture(t, registryPath, false)
+			owner, bindings := managedTentacleFixture(t, registryPath, false)
 			if problem == "manager" {
 				owner.newManager = func() (*tentacle.Manager, error) { return nil, errors.New("fixture containment unavailable") }
 			}
@@ -253,7 +253,7 @@ func TestInstallEnableReportsActivationAndDisablesFailedStarts(t *testing.T) {
 			}
 			worker := newPreferencesWorker(owner.logger, config.DefaultSettings(), nil)
 			worker.tentacles = owner
-			response := worker.manage_tentacle(context.Background(), preferences.Request{Tentacle: &tentacle.ManagementRequest{Action: "install-enable", URL: repository.URL, ID: "echo"}})
+			response := worker.manageTentacle(context.Background(), preferences.Request{Tentacle: &tentacle.ManagementRequest{Action: "install-enable", URL: repository.URL, ID: "echo"}})
 			if response.Accepted != (problem == "none") {
 				t.Fatalf("unexpected installation response: %+v", response)
 			}

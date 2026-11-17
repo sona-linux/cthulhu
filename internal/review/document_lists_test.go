@@ -22,12 +22,12 @@ func TestDocumentListPreservesCursorAndSelectsExactTarget(t *testing.T) {
 	capturer := &readAllCapturer{tree: tree}
 	worker, _ := NewWorker(capturer, time.Second)
 	worker.SyncFocus(webID("/doc"))
-	before := cursor.diagnostic_state()
+	before := cursor.diagnosticState()
 	list, err := worker.listDocument(ctx, cursor, &documentListRequest{ctx: ctx, target: DocumentHeading})
 	if err != nil || len(list.Entries) != 2 {
 		t.Fatalf("heading list: %+v %v", list, err)
 	}
-	if after := cursor.diagnostic_state(); after != before {
+	if after := cursor.diagnosticState(); after != before {
 		t.Fatalf("opening moved cursor: %+v -> %+v", before, after)
 	}
 	result, cursor := worker.selectDocumentList(ctx, cursor, &documentListSelection{list: list, index: 1})

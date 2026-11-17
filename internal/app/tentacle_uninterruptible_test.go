@@ -14,11 +14,11 @@ import (
 
 type protectedSpeaker struct{ confirmationSpeaker }
 
-func (speaker *protectedSpeaker) speak_uninterruptible(ctx context.Context, text string) error {
+func (speaker *protectedSpeaker) speakUninterruptible(ctx context.Context, text string) error {
 	return speaker.call(ctx, text)
 }
 
-func protected_output_fixture(t *testing.T) (*tentacleOutput, *protectedSpeaker) {
+func protectedOutputFixture(t *testing.T) (*tentacleOutput, *protectedSpeaker) {
 	t.Helper()
 	owner := tentacleOutputFixture(t)
 	speaker := &protectedSpeaker{confirmationSpeaker{controlledSpeaker{calls: make(chan speechCall, 20)}}}
@@ -32,7 +32,7 @@ func protected_output_fixture(t *testing.T) (*tentacleOutput, *protectedSpeaker)
 }
 
 func TestTentacleUninterruptibleSurvivesInputAndFocusUntilEnd(t *testing.T) {
-	owner, speaker := protected_output_fixture(t)
+	owner, speaker := protectedOutputFixture(t)
 	ticket := owner.Capture(t.Context())
 	owner.Present(ticket, tentaclewire.Presentation{Speech: "Hello world!", Braille: "Hello world!", Uninterruptible: true}, "tentacle/test/hello")
 	// Protection begins on admission, before the backend has accepted SPEAK.
@@ -50,7 +50,7 @@ func TestTentacleUninterruptibleSurvivesInputAndFocusUntilEnd(t *testing.T) {
 	}
 	owner.speech.Enqueue(speechRequest{Text: "Focused control"})
 	owner.speech.mutex.Lock()
-	if len(owner.speech.pending) != 1 || !owner.speech.pending[0].Append || !owner.speech.has_uninterruptible_locked() {
+	if len(owner.speech.pending) != 1 || !owner.speech.pending[0].Append || !owner.speech.hasUninterruptibleLocked() {
 		t.Error("core output did not queue behind protected speech")
 	}
 	owner.speech.mutex.Unlock()
@@ -71,7 +71,7 @@ func TestTentacleUninterruptibleSurvivesInputAndFocusUntilEnd(t *testing.T) {
 func TestTentacleUninterruptibleStillRevokes(t *testing.T) {
 	for _, action := range []string{"session", "disable", "lock", "speech off", "mode", "stop", "lifetime"} {
 		t.Run(action, func(t *testing.T) {
-			owner, speaker := protected_output_fixture(t)
+			owner, speaker := protectedOutputFixture(t)
 			parent, cancel := context.WithCancel(t.Context())
 			defer cancel()
 			ticket := owner.Capture(parent)
@@ -94,7 +94,7 @@ func TestTentacleUninterruptibleStillRevokes(t *testing.T) {
 			case "speech off":
 				owner.speech.SetEnabled(false)
 			case "mode":
-				owner.speech.cycle_speech_mode()
+				owner.speech.cycleSpeechMode()
 			case "stop":
 				if err := owner.speech.Stop(t.Context()); err != nil {
 					t.Fatal(err)
@@ -119,7 +119,7 @@ func TestTentacleUninterruptibleStillRevokes(t *testing.T) {
 			owner.speech.mutex.Unlock()
 			owner.speech.Enqueue(speechRequest{Text: "Resumed"})
 			for {
-				call := expect_next_speech_call(t, &speaker.controlledSpeaker)
+				call := expectNextSpeechCall(t, &speaker.controlledSpeaker)
 				close(call.done)
 				if call.text == "Resumed" {
 					return
@@ -132,7 +132,7 @@ func TestTentacleUninterruptibleStillRevokes(t *testing.T) {
 	}
 }
 
-func expect_next_speech_call(t *testing.T, speaker *controlledSpeaker) speechCall {
+func expectNextSpeechCall(t *testing.T, speaker *controlledSpeaker) speechCall {
 	t.Helper()
 	select {
 	case call := <-speaker.calls:
@@ -175,13 +175,13 @@ func TestTentacleUninterruptibleCannotResurrectStaleReply(t *testing.T) {
 }
 
 func TestTentacleProtectedStopPreservesCoreQueue(t *testing.T) {
-	owner, speaker := protected_output_fixture(t)
+	owner, speaker := protectedOutputFixture(t)
 	owner.Present(owner.Capture(t.Context()), tentaclewire.Presentation{Speech: "Greeting", Uninterruptible: true}, "tentacle/test/hello")
 	_ = expectSpeechCall(t, &speaker.controlledSpeaker, "Greeting")
 	owner.speech.Enqueue(speechRequest{Text: "Core output"})
 	owner.Stop()
 	for {
-		call := expect_next_speech_call(t, &speaker.controlledSpeaker)
+		call := expectNextSpeechCall(t, &speaker.controlledSpeaker)
 		close(call.done)
 		if call.text == "Core output" {
 			return
@@ -216,7 +216,7 @@ func TestTentacleProtectedModesAndUnsupportedHardware(t *testing.T) {
 	// Hardware SpeakAndWait reports transmission rather than audible END. It
 	// must not be treated as a completion-capable protected-speech backend.
 	configured := &configuredSpeaker{active: &hardwareSpeaker{}}
-	if err := configured.speak_uninterruptible(t.Context(), "Greeting"); err == nil {
+	if err := configured.speakUninterruptible(t.Context(), "Greeting"); err == nil {
 		t.Fatal("hardware backend claimed audible completion")
 	}
 }

@@ -14,7 +14,7 @@ import "git.stormux.org/storm/cthulhu/internal/atspi"
 // generation-checked parent, then distinguish recreation from insertion.
 // Labels alone still cannot establish the old reading position, and neither
 // recovery is ever used for activation.
-func remember_text_parent(doc atspi.DocumentSnapshot, place *documentPlace) {
+func rememberTextParent(doc atspi.DocumentSnapshot, place *documentPlace) {
 	place.textParent = atspi.ObjectReference{}
 	place.textPrevious, place.textNext = atspi.ObjectReference{}, atspi.ObjectReference{}
 	place.textChildIndex, place.textChildCount = 0, 0
@@ -26,7 +26,7 @@ func remember_text_parent(doc atspi.DocumentSnapshot, place *documentPlace) {
 	if !ok || node.Reference != place.object {
 		return
 	}
-	plainText := replacement_text_leaf(node)
+	plainText := replacementTextLeaf(node)
 	firstParent := true
 	for parentID := node.Parent; parentID.Valid(); {
 		parent, ok := doc.Node(parentID)
@@ -35,10 +35,10 @@ func remember_text_parent(doc atspi.DocumentSnapshot, place *documentPlace) {
 		}
 		if firstParent {
 			firstParent = false
-			remember_child_slot(doc, place, parent, &place.parent, &place.parentPrevious, &place.parentNext,
+			rememberChildSlot(doc, place, parent, &place.parent, &place.parentPrevious, &place.parentNext,
 				&place.parentChildIndex, &place.parentChildCount)
 		}
-		if len(place.recoveryParents) == 0 && plainText && replacement_text_parent(parent) {
+		if len(place.recoveryParents) == 0 && plainText && replacementTextParent(parent) {
 			place.textParent = parent.Reference
 			for childIndex, id := range parent.Children {
 				if id != place.object.ID() {
@@ -89,7 +89,7 @@ func survivingDocumentParent(doc atspi.DocumentSnapshot, saved documentPlace) (a
 	return atspi.DocumentNode{}, false
 }
 
-func replacement_text_node(doc atspi.DocumentSnapshot, saved documentPlace) (atspi.DocumentNode, string, bool) {
+func replacementTextNode(doc atspi.DocumentSnapshot, saved documentPlace) (atspi.DocumentNode, string, bool) {
 	if saved.document != doc.Context.TopLevel || !saved.textParent.Valid() || saved.origin != CaretNavigation {
 		return atspi.DocumentNode{}, "", false
 	}
@@ -99,7 +99,7 @@ func replacement_text_node(doc atspi.DocumentSnapshot, saved documentPlace) (ats
 		byID[node.Reference.ID()] = node
 	}
 	for _, parent := range doc.Nodes {
-		if parent.Reference != saved.textParent || !replacement_text_parent(parent) {
+		if parent.Reference != saved.textParent || !replacementTextParent(parent) {
 			continue
 		}
 		for index, id := range parent.Children {
@@ -119,7 +119,7 @@ func replacement_text_node(doc atspi.DocumentSnapshot, saved documentPlace) (ats
 				next = sibling.Reference
 			}
 			child := byID[id]
-			if previous == saved.textPrevious && next == saved.textNext && child != nil && replacement_text_leaf(*child) {
+			if previous == saved.textPrevious && next == saved.textNext && child != nil && replacementTextLeaf(*child) {
 				return *child, "replaced-text-child", true
 			}
 		}
@@ -140,7 +140,7 @@ func replacement_text_node(doc atspi.DocumentSnapshot, saved documentPlace) (ats
 		}
 		if siblingsRetired && saved.textChildCount > 0 && len(parent.Children) == saved.textChildCount &&
 			saved.textChildIndex >= 0 && saved.textChildIndex < len(parent.Children) {
-			if child := byID[parent.Children[saved.textChildIndex]]; child != nil && replacement_text_leaf(*child) {
+			if child := byID[parent.Children[saved.textChildIndex]]; child != nil && replacementTextLeaf(*child) {
 				return *child, "replaced-text-child-index", true
 			}
 		}
@@ -149,11 +149,11 @@ func replacement_text_node(doc atspi.DocumentSnapshot, saved documentPlace) (ats
 	return atspi.DocumentNode{}, "", false
 }
 
-// remember_child_slot records a child's slot under its immediate parent:
+// rememberChildSlot records a child's slot under its immediate parent:
 // the generation-checked parent, adjacent sibling references, and index
 // and count. Any unresolved boundary clears the slot; indices alone are
 // never enough evidence on their own.
-func remember_child_slot(doc atspi.DocumentSnapshot, place *documentPlace, parent atspi.DocumentNode,
+func rememberChildSlot(doc atspi.DocumentSnapshot, place *documentPlace, parent atspi.DocumentNode,
 	slotParent, slotPrevious, slotNext *atspi.ObjectReference, slotIndex, slotCount *int) {
 	for childIndex, id := range parent.Children {
 		if id != place.object.ID() {
@@ -179,14 +179,14 @@ func remember_child_slot(doc atspi.DocumentSnapshot, place *documentPlace, paren
 	}
 }
 
-// replacement_child_node generalizes the replaced-text-child recovery to
+// replacementChildNode generalizes the replaced-text-child recovery to
 // any child (recreated button rows, containers) under the same bounded
 // evidence: either the generation-checked sibling boundaries still match,
 // or every sibling retired together with the child count unchanged, so
 // the same index under the same surviving parent is the recreation. Orca
 // recovers removed children the same way (parent plus removed index);
 // activation never uses this fallback.
-func replacement_child_node(doc atspi.DocumentSnapshot, saved documentPlace) (atspi.DocumentNode, string, bool) {
+func replacementChildNode(doc atspi.DocumentSnapshot, saved documentPlace) (atspi.DocumentNode, string, bool) {
 	if saved.document != doc.Context.TopLevel || !saved.parent.Valid() || saved.origin == NativeNavigation {
 		return atspi.DocumentNode{}, "", false
 	}
@@ -248,7 +248,7 @@ func replacement_child_node(doc atspi.DocumentSnapshot, saved documentPlace) (at
 	return atspi.DocumentNode{}, "", false
 }
 
-func replacement_text_parent(node atspi.DocumentNode) bool {
+func replacementTextParent(node atspi.DocumentNode) bool {
 	if len(node.Children) == 0 || node.Hidden || node.ParentEditable || node.Snapshot.Editable {
 		return false
 	}
@@ -263,7 +263,7 @@ func replacement_text_parent(node atspi.DocumentNode) bool {
 		(node.Snapshot.Role == "paragraph" || node.Snapshot.Role == "heading" || node.Snapshot.Role == "section")
 }
 
-func replacement_text_leaf(node atspi.DocumentNode) bool {
+func replacementTextLeaf(node atspi.DocumentNode) bool {
 	return len(node.Children) == 0 && !node.Hidden && !node.ParentEditable &&
 		!node.Snapshot.Editable && !node.Snapshot.Focusable && !node.Snapshot.SupportsClick &&
 		!node.Snapshot.ExplicitName && node.Snapshot.CharacterCount > 0 &&

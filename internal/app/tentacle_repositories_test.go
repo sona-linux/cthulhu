@@ -13,7 +13,7 @@ import (
 
 func TestManagedRepositoryDiscoveryRefreshRemoveAndRestart(t *testing.T) {
 	registryPath := filepath.Join(t.TempDir(), "tentacles.toml")
-	runtime, _ := managed_tentacle_fixture(t, registryPath, false)
+	runtime, _ := managedTentacleFixture(t, registryPath, false)
 	origin := "https://example.org/team/tentacles"
 	repository := tentacle.Repository{URL: origin, ID: "example.tentacles", Name: "Example", Revision: strings.Repeat("a", 40), Tentacles: []tentacle.Manifest{{FormatVersion: 1, ID: "echo", Name: "Echo", Version: "0.1"}}}
 	fail := false
@@ -63,7 +63,7 @@ func TestManagedRepositoryDiscoveryRefreshRemoveAndRestart(t *testing.T) {
 		t.Fatalf("persisted repository: %+v %v", disk.Repositories(), err)
 	}
 	// Cached catalogs load at startup without invoking any fetch function.
-	restarted, _ := managed_tentacle_fixture(t, registryPath, false)
+	restarted, _ := managedTentacleFixture(t, registryPath, false)
 	restarted.fetchRepository = func(context.Context, string) (tentacle.Repository, error) {
 		t.Error("startup fetched repository")
 		return repository, nil
@@ -87,7 +87,7 @@ func TestRepositoryRemovalRetainsInstalledEntries(t *testing.T) {
 	if _, err := registry.Load(); err != nil {
 		t.Fatal(err)
 	}
-	entry := probe_entry(t, "installed", "called")
+	entry := probeEntry(t, "installed", "called")
 	entry.Repository = origin
 	entry.RepositoryID = "example.tentacles"
 	entry.LocalID = "echo"
@@ -95,7 +95,7 @@ func TestRepositoryRemovalRetainsInstalledEntries(t *testing.T) {
 	if err := registry.SaveState([]tentacle.Entry{entry}, []tentacle.Repository{repository}); err != nil {
 		t.Fatal(err)
 	}
-	runtime, _ := managed_tentacle_fixture(t, registryPath, false)
+	runtime, _ := managedTentacleFixture(t, registryPath, false)
 	if err := runtime.Start(context.Background()); err != nil {
 		t.Fatal(err)
 	}

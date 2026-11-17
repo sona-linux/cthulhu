@@ -97,7 +97,7 @@ func (worker *preferencesWorker) window(ctx context.Context) (result error) {
 		}
 	}()
 	encoder := json.NewEncoder(in)
-	initial, err := worker.initial_response(childCtx)
+	initial, err := worker.initialResponse(childCtx)
 	if err != nil {
 		return err
 	}
@@ -107,25 +107,25 @@ func (worker *preferencesWorker) window(ctx context.Context) (result error) {
 	requests := make(chan preferences.Request, 1)
 	readDone := make(chan error, 1)
 	readerStopped := make(chan struct{})
-	go read_preferences_requests(childCtx, stop, out, requests, readDone, readerStopped)
+	go readPreferencesRequests(childCtx, stop, out, requests, readDone, readerStopped)
 	defer func() {
 		stop()
 		out.Close()
 		<-readerStopped
 	}()
-	return worker.serve_preferences(ctx, childCtx, encoder, requests, readDone)
+	return worker.servePreferences(ctx, childCtx, encoder, requests, readDone)
 }
 
-func (worker *preferencesWorker) initial_response(childCtx context.Context) (preferences.Response, error) {
+func (worker *preferencesWorker) initialResponse(childCtx context.Context) (preferences.Response, error) {
 	if worker.choosingApplication {
 		return preferences.Response{ChooseApplication: true}, nil
 	}
 	var err error
 	initial := worker.response("Apply and OK save settings. Cancel discards unapplied edits.", true)
 	initial.Application = worker.editApp
-	worker.sync_extensions(childCtx)
+	worker.syncExtensions(childCtx)
 	if worker.editApp == "" {
-		initial.ExtensionPages = worker.extension_pages()
+		initial.ExtensionPages = worker.extensionPages()
 	}
 	if worker.editApp == "" {
 		snapshot := worker.tentacles.Snapshot()
@@ -149,18 +149,18 @@ func (worker *preferencesWorker) initial_response(childCtx context.Context) (pre
 		}
 	}
 	if worker.editApp == "" {
-		if err := worker.load_extension_pages(childCtx); err != nil {
+		if err := worker.loadExtensionPages(childCtx); err != nil {
 			worker.logger.Warn("load tentacle preference pages", "error", err)
 			initial.Message += " Some tentacle pages could not load; their last valid controls were retained."
 		}
-		initial.ExtensionPages = worker.extension_pages()
+		initial.ExtensionPages = worker.extensionPages()
 	}
 	return initial, nil
 }
 
 // The reader owns decoding only. Its caller closes the pipe and joins it before
 // waiting for the child; cancellation also releases a full request mailbox.
-func read_preferences_requests(childCtx context.Context, stop context.CancelFunc, out io.Reader, requests chan<- preferences.Request, readDone chan<- error, readerStopped chan<- struct{}) {
+func readPreferencesRequests(childCtx context.Context, stop context.CancelFunc, out io.Reader, requests chan<- preferences.Request, readDone chan<- error, readerStopped chan<- struct{}) {
 	defer close(readerStopped)
 	defer stop()
 	scanner := bufio.NewScanner(out)
@@ -183,7 +183,7 @@ func read_preferences_requests(childCtx context.Context, stop context.CancelFunc
 
 // The worker goroutine serializes apply/preview replies and repeated-open
 // requests. Preview restoration precedes pipe joins and child cleanup.
-func (worker *preferencesWorker) serve_preferences(ctx, childCtx context.Context, encoder *json.Encoder, requests <-chan preferences.Request, readDone <-chan error) error {
+func (worker *preferencesWorker) servePreferences(ctx, childCtx context.Context, encoder *json.Encoder, requests <-chan preferences.Request, readDone <-chan error) error {
 	previewActive := false
 	defer func() {
 		if !previewActive || ctx.Err() != nil {
@@ -191,7 +191,7 @@ func (worker *preferencesWorker) serve_preferences(ctx, childCtx context.Context
 		}
 		restoreCtx, cancel := context.WithTimeout(context.Background(), 6*time.Second)
 		defer cancel()
-		if err := worker.updateSpeech(restoreCtx, worker.effective_settings(worker.settings)); err != nil {
+		if err := worker.updateSpeech(restoreCtx, worker.effectiveSettings(worker.settings)); err != nil {
 			worker.logger.Error("restore speech settings after preferences exit", "error", err)
 		}
 	}()
@@ -199,15 +199,15 @@ func (worker *preferencesWorker) serve_preferences(ctx, childCtx context.Context
 		select {
 		case <-ctx.Done():
 			return ctx.Err()
-		case <-worker.extension_changes():
-			worker.sync_extensions(ctx)
+		case <-worker.extensionChanges():
+			worker.syncExtensions(ctx)
 			if worker.editApp == "" {
-				if err := encoder.Encode(preferences.Response{ExtensionsOnly: true, ExtensionPages: worker.extension_pages()}); err != nil {
+				if err := encoder.Encode(preferences.Response{ExtensionsOnly: true, ExtensionPages: worker.extensionPages()}); err != nil {
 					return err
 				}
 			}
 		case call := <-worker.extensionRequests:
-			worker.handle_reader_call(ctx, call, true)
+			worker.handleReaderCall(ctx, call, true)
 		case command := <-worker.speechCommands:
 			if command == input.CycleProgressBarOutput {
 				worker.announceSpeechSetting("Close preferences before changing progress bar output with its shortcut.")
@@ -226,7 +226,7 @@ func (worker *preferencesWorker) serve_preferences(ctx, childCtx context.Context
 			return err
 		case request := <-requests:
 			if request.Tentacle != nil {
-				response := worker.manage_tentacle(childCtx, request)
+				response := worker.manageTentacle(childCtx, request)
 				if err := encoder.Encode(response); err != nil {
 					return err
 				}
@@ -237,7 +237,7 @@ func (worker *preferencesWorker) serve_preferences(ctx, childCtx context.Context
 					return errors.New("invalid application preferences selection")
 				}
 				worker.choosingApplication = false
-				initial, err := worker.initial_response(childCtx)
+				initial, err := worker.initialResponse(childCtx)
 				if err != nil {
 					return err
 				}

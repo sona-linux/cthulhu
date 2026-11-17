@@ -126,7 +126,7 @@ func FuzzParseTSV(f *testing.F) {
 			start, startOK := result.ByteOffset(word.Start)
 			end, endOK := result.ByteOffset(word.End)
 			if !startOK || !endOK || word.Start < lastEnd || word.End <= word.Start ||
-				result.Text[start:end] != word.Text || !valid_word_bounds(word.Bounds, result.Width, result.Height) {
+				result.Text[start:end] != word.Text || !validWordBounds(word.Bounds, result.Width, result.Height) {
 				t.Fatal("invalid word map")
 			}
 			lastEnd = word.End

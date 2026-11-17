@@ -259,7 +259,7 @@ func (worker *Worker) selectDocumentList(ctx context.Context, cursor *DocumentCu
 	place := &cursor.places[len(cursor.places)-1]
 	place.object, place.offset, place.origin = position.Object, 0, StructuralNavigation
 	place.tableCell = atspi.ObjectID{}
-	remember_text_parent(doc, place)
+	rememberTextParent(doc, place)
 	result.DocumentPosition = documentPosition(doc, *place)
 	cursor.mu.Unlock()
 	result.Moved = true

@@ -16,7 +16,7 @@ import (
 	"git.stormux.org/storm/cthulhu/internal/sound"
 )
 
-func radio_sound_fixture(t *testing.T) (*eventPresenter, *fakeSpeechQueue, func(atspi.Event)) {
+func radioSoundFixture(t *testing.T) (*eventPresenter, *fakeSpeechQueue, func(atspi.Event)) {
 	t.Helper()
 	logger := slog.New(slog.DiscardHandler)
 	state := &eventLoopState{}
@@ -37,7 +37,7 @@ func radio_sound_fixture(t *testing.T) (*eventPresenter, *fakeSpeechQueue, func(
 }
 
 func TestRadioFocusSoundCoalescesSelectionWithoutDelayingLabel(t *testing.T) {
-	presenter, queue, present := radio_sound_fixture(t)
+	presenter, queue, present := radioSoundFixture(t)
 	option := atspi.Snapshot{BusName: ":1.7", Path: "/radio", Role: "radio button", Name: "Laptop", Mnemonic: "<Alt>l"}
 	present(atspi.NewEvent(atspi.FocusEvent, option))
 	request := <-queue.requests
@@ -72,7 +72,7 @@ func TestRadioFocusSoundCoalescesSelectionWithoutDelayingLabel(t *testing.T) {
 func TestRadioFocusSoundRetiresStalePendingState(t *testing.T) {
 	for _, change := range []string{"none", "focus", "input", "window", "lock", "handoff", "defunct", "disabled"} {
 		t.Run(change, func(t *testing.T) {
-			presenter, queue, present := radio_sound_fixture(t)
+			presenter, queue, present := radioSoundFixture(t)
 			option := atspi.Snapshot{BusName: ":1.7", Path: "/radio", Role: "radio button", Name: "Option"}
 			present(atspi.NewEvent(atspi.FocusEvent, option))
 			<-queue.requests
@@ -94,7 +94,7 @@ func TestRadioFocusSoundRetiresStalePendingState(t *testing.T) {
 			case "disabled":
 				presenter.state.presentationOptions.EnableSound = false
 			}
-			presenter.flush_radio_sound(gate)
+			presenter.flushRadioSound(gate)
 			if change != "none" {
 				if len(queue.requests) != 0 {
 					t.Fatal("retired focus emitted a delayed sound")
@@ -110,7 +110,7 @@ func TestRadioFocusSoundRetiresStalePendingState(t *testing.T) {
 }
 
 func TestProcessEventsFlushesUncheckedRadioSound(t *testing.T) {
-	presenter, queue, _ := radio_sound_fixture(t)
+	presenter, queue, _ := radioSoundFixture(t)
 	adapter := &fakeAdapter{events: make(chan atspi.Event, 1)}
 	ctx, cancel := context.WithCancel(t.Context())
 	done := make(chan error, 1)
@@ -135,12 +135,12 @@ func TestProcessEventsFlushesUncheckedRadioSound(t *testing.T) {
 }
 
 func TestDeferredRadioSoundPreservesUnavailableCueFallback(t *testing.T) {
-	presenter, queue, present := radio_sound_fixture(t)
+	presenter, queue, present := radioSoundFixture(t)
 	present(atspi.NewEvent(atspi.FocusEvent, atspi.Snapshot{BusName: ":1.7", Path: "/radio", Role: "radio button", Name: "Option"}))
 	<-queue.requests
 	presenter.state.presentationOptions.SoundCueAvailable = func(string) bool { return false }
 	presenter.speech = outputQueue{speech: queue, sounds: rejectingSound{}}
-	presenter.flush_radio_sound(nil)
+	presenter.flushRadioSound(nil)
 	if request := <-queue.requests; request.Text != "not selected" {
 		t.Fatalf("missing state-sound fallback: %+v", request)
 	}

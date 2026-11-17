@@ -30,7 +30,7 @@ type tentaclePage struct {
 	selectedKey string
 }
 
-func tentacle_rows(snapshot *tentacle.Snapshot, origin string) []tentacleRow {
+func tentacleRows(snapshot *tentacle.Snapshot, origin string) []tentacleRow {
 	if snapshot == nil {
 		return nil
 	}
@@ -99,7 +99,7 @@ func (page *tentaclePage) controls() {
 }
 
 func (page *tentaclePage) render() {
-	page.rows = tentacle_rows(page.snapshot, page.origin())
+	page.rows = tentacleRows(page.snapshot, page.origin())
 	C.prefs_tentacles_clear()
 	selectedRow := -1
 	for index, row := range page.rows {

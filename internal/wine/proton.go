@@ -13,12 +13,12 @@ import (
 	"git.stormux.org/storm/cthulhu/internal/config"
 )
 
-func program_name(commandLine string) string {
+func programName(commandLine string) string {
 	name := strings.SplitN(commandLine, "\x00", 2)[0]
 	return filepath.Base(strings.ReplaceAll(strings.ToLower(strings.TrimSpace(name)), "\\", "/"))
 }
 
-func wine_loader(exe, configured string) string {
+func wineLoader(exe, configured string) string {
 	if executable(configured) {
 		// Protontricks' proxy requires its own runtime environment. Join the
 		// existing server with the actual Proton loader instead.
@@ -55,13 +55,13 @@ func wine_loader(exe, configured string) string {
 	return ""
 }
 
-// wholesale_controller_only reports whether the whole helper must run
+// wholesaleControllerOnly reports whether the whole helper must run
 // without dialog reading. Only the global controller-only switch and the
 // environment override select it here; a helper binary remembered as
-// unconfirmed (see Manager.helper_unconfirmed) is the third trigger. A
+// unconfirmed (see Manager.helperUnconfirmed) is the third trigger. A
 // listed program by itself never selects wholesale mode: the helper gates
 // it natively while other programs in the prefix keep dialog reading.
-func wholesale_controller_only(settings Settings) bool {
+func wholesaleControllerOnly(settings Settings) bool {
 	if settings.ControllerOnly {
 		return true
 	}
@@ -69,12 +69,12 @@ func wholesale_controller_only(settings Settings) bool {
 	return override != "" && override != "0"
 }
 
-// exclusion_names returns the hook-exclusion program names exactly as the
+// exclusionNames returns the hook-exclusion program names exactly as the
 // helper will store them: validated at the process boundary, lowercased,
 // deduplicated case-insensitively, and sorted. The validation mirrors the
 // helper's own rules so the count sent here matches the count its ready
 // record reports.
-func exclusion_names(settings Settings) []string {
+func exclusionNames(settings Settings) []string {
 	seen := make(map[string]bool, len(settings.ExcludedPrograms))
 	var names []string
 	for _, name := range settings.ExcludedPrograms {
@@ -92,9 +92,9 @@ func exclusion_names(settings Settings) []string {
 	return names
 }
 
-func helper_arguments(controllerOnly bool, settings Settings) []string {
+func helperArguments(controllerOnly bool, settings Settings) []string {
 	var arguments []string
-	for _, name := range exclusion_names(settings) {
+	for _, name := range exclusionNames(settings) {
 		arguments = append(arguments, "--exclude-hook-program", name)
 	}
 	if controllerOnly {

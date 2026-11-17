@@ -18,7 +18,7 @@ import (
 type caretRange struct{ index, start, end int }
 
 func caretNodeRanges(nodes []atspi.DocumentNode) []caretRange {
-	indices, _, expanded := caret_node_indices(nodes, atspi.ObjectReference{})
+	indices, _, expanded := caretNodeIndices(nodes, atspi.ObjectReference{})
 	eligible := make(map[int]bool, len(indices))
 	byID := make(map[atspi.ObjectID]int, len(nodes))
 	for _, index := range indices {
@@ -31,7 +31,7 @@ func caretNodeRanges(nodes []atspi.DocumentNode) []caretRange {
 	var visit func(int)
 	visit = func(index int) {
 		node := nodes[index]
-		if node.Hidden || node.Snapshot.Role == "password text" || passive_caret_tooltip(node.Snapshot) {
+		if node.Hidden || node.Snapshot.Role == "password text" || passiveCaretTooltip(node.Snapshot) {
 			return
 		}
 		children := node.Snapshot.TextChildren
@@ -73,7 +73,7 @@ func caretNodeRanges(nodes []atspi.DocumentNode) []caretRange {
 			return
 		}
 		if eligible[index] {
-			result = append(result, caretRange{index, 0, caret_text_count(node.Snapshot)})
+			result = append(result, caretRange{index, 0, caretTextCount(node.Snapshot)})
 			if wholeCaretNode(node.Snapshot) && !expanded[node.Reference.ID()] {
 				return
 			}
@@ -98,7 +98,7 @@ type caretRangeLookup struct {
 	after   []int
 }
 
-func new_caret_range_lookup(ranges []caretRange, nodeCount int) *caretRangeLookup {
+func newCaretRangeLookup(ranges []caretRange, nodeCount int) *caretRangeLookup {
 	lookup := &caretRangeLookup{objects: make([][]int, nodeCount), after: make([]int, nodeCount)}
 	for position, item := range ranges {
 		lookup.objects[item.index] = append(lookup.objects[item.index], position)
@@ -139,11 +139,11 @@ func (lookup *caretRangeLookup) position(ranges []caretRange, current, offset in
 func readCaretRange(ctx context.Context, reader DocumentCaretReader, doc atspi.DocumentSnapshot, item caretRange, offset int, unit atspi.DocumentCaretUnit) (atspi.DocumentCaretText, error) {
 	offset = max(item.start, min(offset, item.end-1))
 	node := doc.Nodes[item.index]
-	text, err := read_caret_text(ctx, reader, node, offset, unit)
+	text, err := readCaretText(ctx, reader, node, offset, unit)
 	if err != nil || text.End <= text.Start {
 		return text, err
 	}
-	if item.start == 0 && item.end == caret_text_count(node.Snapshot) {
+	if item.start == 0 && item.end == caretTextCount(node.Snapshot) {
 		return text, nil
 	}
 	if text.Start < 0 || text.Start > offset || text.End <= offset || text.End > text.CharacterCount {

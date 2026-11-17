@@ -31,7 +31,7 @@ type applicationIdentity struct {
 	pid  int
 }
 
-func application_choices(accessible []applicationIdentity, windows []xorg.ApplicationWindow) []string {
+func applicationChoices(accessible []applicationIdentity, windows []xorg.ApplicationWindow) []string {
 	names := make(map[string]bool)
 	byPID := make(map[int]string)
 	add := func(name string) {
@@ -61,7 +61,7 @@ func application_choices(accessible []applicationIdentity, windows []xorg.Applic
 	return choices
 }
 
-func running_applications() []string {
+func runningApplications() []string {
 	var count C.int
 	native := C.prefs_application_names(&count)
 	defer C.prefs_free_application_names(native, count)
@@ -78,13 +78,13 @@ func running_applications() []string {
 	}
 	reader := xorg.OpenForegroundReader()
 	defer reader.Close()
-	return application_choices(accessible, reader.ApplicationWindows())
+	return applicationChoices(accessible, reader.ApplicationWindows())
 }
 
 // The chooser shares the preferences child and bounded pipe protocol. Cancel
 // emits no request, so it cannot open a profile or submit settings.
-func choose_application(ctx context.Context, updates <-chan Response, errorsIn <-chan error, output io.Writer) (Response, bool, error) {
-	choices := running_applications()
+func chooseApplication(ctx context.Context, updates <-chan Response, errorsIn <-chan error, output io.Writer) (Response, bool, error) {
+	choices := runningApplications()
 	if C.prefs_application_chooser_init() == 0 {
 		return Response{}, false, errors.New("cannot open application chooser on this display")
 	}

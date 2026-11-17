@@ -35,9 +35,9 @@ type processVirtualBraille struct {
 	done      chan struct{}
 }
 
-// start_virtual_braille runs `cthulhu-braille --virtual`. It opens no display;
+// startVirtualBraille runs `cthulhu-braille --virtual`. It opens no display;
 // translation stays in the disposable helper, as for the physical display.
-func start_virtual_braille(path string) (virtualBraille, error) {
+func startVirtualBraille(path string) (virtualBraille, error) {
 	cmd := exec.Command(path, "--virtual")
 	stdin, err := cmd.StdinPipe()
 	if err != nil {
@@ -97,14 +97,14 @@ func (helper *processVirtualBraille) Close() {
 	}
 }
 
-// start_remote_braille attaches the Remote Braille owner for a session
+// startRemoteBraille attaches the Remote Braille owner for a session
 // installed with braille-stream. As the controlled computer it exports the
 // application Braille frame, rendered by a virtual helper at the controller's
 // width, and applies the controller's pan and route gestures. As the
 // controller it shows the peer's cells on the local display and reports local
 // pan and route keys. Reader UI, flashed messages and secure frames are never
 // exported; lock, handoff and revocation end both directions.
-func (runtime *tentacleRuntime) start_remote_braille(ctx context.Context, session *tentacle.Session) <-chan struct{} {
+func (runtime *tentacleRuntime) startRemoteBraille(ctx context.Context, session *tentacle.Session) <-chan struct{} {
 	done := make(chan struct{})
 	owner := runtime.output
 	if owner == nil || owner.braille == nil || owner.gate == nil || runtime.remotePolicy == nil ||
@@ -115,7 +115,7 @@ func (runtime *tentacleRuntime) start_remote_braille(ctx context.Context, sessio
 	worker := owner.braille
 	launch := runtime.virtualBraille
 	if launch == nil {
-		launch = func() (virtualBraille, error) { return start_virtual_braille(worker.path) }
+		launch = func() (virtualBraille, error) { return startVirtualBraille(worker.path) }
 	}
 	requests := session.EnableRemoteBraille()
 	allowed := func() bool {

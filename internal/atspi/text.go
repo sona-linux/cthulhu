@@ -147,11 +147,11 @@ type reviewViewportSource interface {
 	viewport(context.Context, int, int, Rectangle) ([]TextRange, error)
 }
 
-// bounded_review_bounds preserves the full range's bounding rectangle without
+// boundedReviewBounds preserves the full range's bounding rectangle without
 // asking a provider to measure thousands of characters in one synchronous call.
 // GTK text cells can exceed libatspi's timeout on such requests. Union every
 // chunk rather than inferring bounds from endpoints, which would lose bidi runs.
-func bounded_review_bounds(ctx context.Context, start, end int, query func(context.Context, int, int) (Rectangle, error)) (Rectangle, error) {
+func boundedReviewBounds(ctx context.Context, start, end int, query func(context.Context, int, int) (Rectangle, error)) (Rectangle, error) {
 	var bounds Rectangle
 	for offset := start; offset < end; {
 		if err := ctx.Err(); err != nil {
@@ -234,14 +234,14 @@ func captureVisibleText(ctx context.Context, source reviewTextSource, clip Recta
 		if ctx.Err() != nil {
 			return unknown, ctx.Err()
 		}
-		start, end, err = visible_line_offsets(ctx, source, count, clip)
+		start, end, err = visibleLineOffsets(ctx, source, count, clip)
 	}
 	if err != nil {
 		if ctx.Err() != nil {
 			return unknown, ctx.Err()
 		}
 		if count > maxReviewCharacters {
-			return capture_review_viewport(ctx, source, count, clip, TextViewportUnavailable)
+			return captureReviewViewport(ctx, source, count, clip, TextViewportUnavailable)
 		}
 		// Some otherwise usable GTK text providers do not expose per-character
 		// extents. Retain the established bounded line capture for those small
@@ -252,7 +252,7 @@ func captureVisibleText(ctx context.Context, source reviewTextSource, clip Recta
 		if spatial, ok := source.(reviewViewportSource); ok {
 			ranges, spatialErr := spatial.viewport(ctx, start, end, clip)
 			if spatialErr == nil && len(ranges) > 0 {
-				return capture_review_lines(ctx, source, count, 0, count, clip, ranges)
+				return captureReviewLines(ctx, source, count, 0, count, clip, ranges)
 			}
 			if errors.Is(spatialErr, errReviewViewportScanLimit) {
 				return VisibleText{Limited: true, Issue: TextViewportScanLimit}, ctx.Err()
@@ -265,16 +265,16 @@ func captureVisibleText(ctx context.Context, source reviewTextSource, clip Recta
 	if end-start > maxReviewCharacters {
 		return VisibleText{Limited: true, Issue: TextCharacterLimit}, nil
 	}
-	return capture_review_lines(ctx, source, count, start, end, clip, nil)
+	return captureReviewLines(ctx, source, count, start, end, clip, nil)
 }
 
-func capture_review_lines(ctx context.Context, source reviewTextSource, count, start, end int, clip Rectangle, spatial []TextRange) (VisibleText, error) {
+func captureReviewLines(ctx context.Context, source reviewTextSource, count, start, end int, clip Rectangle, spatial []TextRange) (VisibleText, error) {
 	unknown := VisibleText{}
 	if spatial != nil {
-		if err := validate_viewport_ranges(spatial, count); err != nil {
+		if err := validateViewportRanges(spatial, count); err != nil {
 			return unknown, err
 		}
-		spatial = split_viewport_lines(spatial)
+		spatial = splitViewportLines(spatial)
 	}
 	result := VisibleText{Known: true}
 	characters := 0
@@ -300,7 +300,7 @@ func capture_review_lines(ctx context.Context, source reviewTextSource, count, s
 			line, err = source.line(ctx, offset)
 		}
 		if errors.Is(err, errReviewLineTooLong) {
-			return capture_review_viewport(ctx, source, count, clip, TextCharacterLimit)
+			return captureReviewViewport(ctx, source, count, clip, TextCharacterLimit)
 		}
 		if err != nil {
 			return unknown, err
@@ -404,7 +404,7 @@ func capture_review_lines(ctx context.Context, source reviewTextSource, count, s
 							return unknown, err
 						}
 						charClip, ok := charBounds.Intersection(clip)
-						if !charBounds.Valid() && spanEnd == i && spanStart >= 0 && review_cluster_continuation(runes[i]) {
+						if !charBounds.Valid() && spanEnd == i && spanStart >= 0 && reviewClusterContinuation(runes[i]) {
 							// Combining marks and joiners belong to the visible base
 							// even when they have no independent glyph rectangle.
 							charClip, ok = spanBounds, true
@@ -440,7 +440,7 @@ func capture_review_lines(ctx context.Context, source reviewTextSource, count, s
 	return result, ctx.Err()
 }
 
-func review_cluster_continuation(character rune) bool {
+func reviewClusterContinuation(character rune) bool {
 	return unicode.IsMark(character) || character == '\u200c' || character == '\u200d'
 }
 
@@ -500,11 +500,11 @@ func searchTextOffset(ctx context.Context, source reviewTextSource, count int, a
 	return low, nil
 }
 
-// recover_review_component distinguishes synthetic Text interfaces from failed
+// recoverReviewComponent distinguishes synthetic Text interfaces from failed
 // text-bearing objects. It never invents offsets or uses editable values as names.
 // A label is usable only when it exactly matches the bounded native text and the
 // component is fully inside the clip. Embedded-only text belongs to children.
-func recover_review_component(ctx context.Context, source interface {
+func recoverReviewComponent(ctx context.Context, source interface {
 	reviewTextSource
 	reviewSpanSource
 }, snapshot Snapshot, geometry Geometry, clip Rectangle) (VisibleText, bool) {
@@ -527,7 +527,7 @@ func recover_review_component(ctx context.Context, source interface {
 	var content strings.Builder
 	for start := 0; start < count; {
 		end := start + min(count-start, maxReviewBoundsCharacters)
-		span, err := source.text_span(ctx, start, end)
+		span, err := source.textSpan(ctx, start, end)
 		if err != nil || !utf8.ValidString(span) || utf8.RuneCountInString(span) != end-start {
 			return VisibleText{}, false
 		}

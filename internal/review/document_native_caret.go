@@ -28,18 +28,18 @@ func (cursor *DocumentCursor) syncNativeCaret(ctx context.Context, reader Docume
 	if err != nil {
 		return err
 	}
-	node, offset, err := native_caret_node(ctx, reader, doc, focus, offset)
+	node, offset, err := nativeCaretNode(ctx, reader, doc, focus, offset)
 	if err != nil {
 		return err
 	}
 
 	place.object, place.offset, place.origin = node.Reference, offset, CaretNavigation
 	place.tableCell = atspi.ObjectID{}
-	remember_text_parent(doc, place)
+	rememberTextParent(doc, place)
 	return nil
 }
 
-func native_caret_node(ctx context.Context, reader DocumentCaretReader, doc atspi.DocumentSnapshot, focus atspi.ObjectID, offset int) (atspi.DocumentNode, int, error) {
+func nativeCaretNode(ctx context.Context, reader DocumentCaretReader, doc atspi.DocumentSnapshot, focus atspi.ObjectID, offset int) (atspi.DocumentNode, int, error) {
 	node, _ := doc.Node(focus)
 	if !node.Reference.Valid() || offset < 0 || offset > node.Snapshot.CharacterCount || node.Snapshot.Editable || node.Snapshot.Role == "password text" {
 		return atspi.DocumentNode{}, 0, atspi.ErrNoDocumentCaret

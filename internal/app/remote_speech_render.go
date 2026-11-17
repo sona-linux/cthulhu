@@ -23,7 +23,7 @@ type remoteSpeechUtterance struct {
 	fragments []speech.Fragment
 }
 
-func prepare_remote_utterance(frames []tentaclewire.RemoteSpeech) (remoteSpeechUtterance, error) {
+func prepareRemoteUtterance(frames []tentaclewire.RemoteSpeech) (remoteSpeechUtterance, error) {
 	var utterance remoteSpeechUtterance
 	if len(frames) == 0 || len(frames) > tentaclewire.RemoteSpeechQueueSize {
 		return utterance, errors.New("invalid Remote speech assembly")

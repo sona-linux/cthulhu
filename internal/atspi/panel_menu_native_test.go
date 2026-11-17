@@ -35,12 +35,12 @@ func TestNativeMatePanelMenuOutsideForeground(t *testing.T) {
 		{"attached impostor", "impostor", false, true, false},
 	} {
 		t.Run(test.name, func(t *testing.T) {
-			check_native_panel_menu(t, test.processName, test.empty, test.attached, test.bottom)
+			checkNativePanelMenu(t, test.processName, test.empty, test.attached, test.bottom)
 		})
 	}
 }
 
-func check_native_panel_menu(t *testing.T, processName string, empty, attached, bottom bool) {
+func checkNativePanelMenu(t *testing.T, processName string, empty, attached, bottom bool) {
 	t.Helper()
 	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
 	defer cancel()
@@ -82,7 +82,7 @@ func check_native_panel_menu(t *testing.T, processName string, empty, attached, 
 	if err != nil {
 		t.Fatal(err)
 	}
-	check_native_panel_icons(t, tree)
+	checkNativePanelIcons(t, tree)
 	key := func(args ...string) {
 		t.Helper()
 		if output, err := exec.CommandContext(ctx, "xdotool", args...).CombinedOutput(); err != nil {
@@ -194,7 +194,7 @@ func check_native_panel_menu(t *testing.T, processName string, empty, attached, 
 	}
 }
 
-func check_native_panel_icons(t *testing.T, tree *AccessibleTree) {
+func checkNativePanelIcons(t *testing.T, tree *AccessibleTree) {
 	t.Helper()
 	tree.mu.RLock()
 	defer tree.mu.RUnlock()

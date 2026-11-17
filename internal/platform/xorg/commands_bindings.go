@@ -31,7 +31,7 @@ type bindingUpdate struct {
 // SetKeyBindings validates and acknowledges a native update after the current
 // chord releases. Before Start it sets the configuration used at startup.
 func (listener *CommandListener) SetKeyBindings(ctx context.Context, overrides []input.BindingOverride) error {
-	return listener.update_keyboard(ctx, bindingUpdate{overrides: overrides})
+	return listener.updateKeyboard(ctx, bindingUpdate{overrides: overrides})
 }
 
 // SetKeyboardConfiguration applies layout, modifier keys, and shortcuts together
@@ -40,13 +40,13 @@ func (listener *CommandListener) SetKeyboardConfiguration(ctx context.Context, l
 	if layout != input.DesktopKeyboardLayout && layout != input.LaptopKeyboardLayout {
 		return fmt.Errorf("invalid keyboard layout %d", layout)
 	}
-	if _, err := command_modifier_symbols(modifiers); err != nil {
+	if _, err := commandModifierSymbols(modifiers); err != nil {
 		return err
 	}
-	return listener.update_keyboard(ctx, bindingUpdate{layout: layout, modifiers: append([]string(nil), modifiers...), overrides: overrides, replaceKeyboard: true})
+	return listener.updateKeyboard(ctx, bindingUpdate{layout: layout, modifiers: append([]string(nil), modifiers...), overrides: overrides, replaceKeyboard: true})
 }
 
-func (listener *CommandListener) update_keyboard(ctx context.Context, update bindingUpdate) error {
+func (listener *CommandListener) updateKeyboard(ctx context.Context, update bindingUpdate) error {
 	if err := ctx.Err(); err != nil {
 		return err
 	}
@@ -91,7 +91,7 @@ func (listener *CommandListener) SetTentacleBindings(ctx context.Context, bindin
 	if err := input.ValidateTentacleBindings(bindings); err != nil {
 		return err
 	}
-	return listener.update_keyboard(ctx, bindingUpdate{replaceTentacles: true, tentacles: input.CloneBindingOverrides(bindings)})
+	return listener.updateKeyboard(ctx, bindingUpdate{replaceTentacles: true, tentacles: input.CloneBindingOverrides(bindings)})
 }
 
 func (listener *CommandListener) TentacleBindings() []input.BindingOverride {
@@ -111,7 +111,7 @@ func (listener *CommandListener) publishTentacleBindings(merged []input.BindingO
 	}
 }
 
-func command_modifier_symbols(modifiers []string) ([]uint32, error) {
+func commandModifierSymbols(modifiers []string) ([]uint32, error) {
 	var symbols []uint32
 	for _, name := range modifiers {
 		switch name {
@@ -134,11 +134,11 @@ func resolvedBindings(layout input.KeyboardLayout, browse bool, overrides []inpu
 }
 
 func configureNativeBindings(device *C.CommandDevice, layout input.KeyboardLayout, modifiers []string, overrides []input.BindingOverride) error {
-	return configure_native_bindings(device, layout, modifiers, overrides, false)
+	return configureNativeBindingsWithOCR(device, layout, modifiers, overrides, false)
 }
 
-func configure_native_bindings(device *C.CommandDevice, layout input.KeyboardLayout, modifiers []string, overrides []input.BindingOverride, ocrReview bool, pending ...bool) error {
-	symbols, err := command_modifier_symbols(modifiers)
+func configureNativeBindingsWithOCR(device *C.CommandDevice, layout input.KeyboardLayout, modifiers []string, overrides []input.BindingOverride, ocrReview bool, pending ...bool) error {
+	symbols, err := commandModifierSymbols(modifiers)
 	if err != nil {
 		return err
 	}

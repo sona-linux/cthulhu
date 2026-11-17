@@ -13,7 +13,7 @@ import "time"
 
 // Called by the existing GLib timer. Never sleep in the event callback or
 // retain a separate native object; stop on focus, foreground or secure changes.
-func (adapter *Adapter) refresh_entry_name() {
+func (adapter *Adapter) refreshEntryName() {
 	pending := &adapter.entryNameRefresh
 	if !pending.event.Source.ID().Valid() {
 		return

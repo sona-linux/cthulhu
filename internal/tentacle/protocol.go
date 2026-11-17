@@ -87,7 +87,7 @@ type request struct {
 	Params  any    `json:"params,omitempty"`
 }
 
-func encode_request(id, method string, params any) ([]byte, error) {
+func encodeRequest(id, method string, params any) ([]byte, error) {
 	data, err := json.Marshal(request{JSONRPC: "2.0", ID: id, Method: method, Params: params})
 	if err != nil {
 		return nil, ErrProtocol
@@ -98,13 +98,13 @@ func encode_request(id, method string, params any) ([]byte, error) {
 	return append(data, '\n'), nil
 }
 
-func read_frame(reader *bufio.Reader) ([]byte, error) { return tentaclewire.ReadFrame(reader) }
-func validate_json(data []byte) error                 { return tentaclewire.ValidateJSON(data) }
-func decode_strict(data []byte, target any) error     { return tentaclewire.DecodeStrict(data, target) }
+func readFrame(reader *bufio.Reader) ([]byte, error) { return tentaclewire.ReadFrame(reader) }
+func validateJson(data []byte) error                 { return tentaclewire.ValidateJSON(data) }
+func decodeStrict(data []byte, target any) error     { return tentaclewire.DecodeStrict(data, target) }
 
-func decode_response(data []byte) (response, error) {
+func decodeResponse(data []byte) (response, error) {
 	var reply response
-	if err := decode_strict(data, &reply); err != nil {
+	if err := decodeStrict(data, &reply); err != nil {
 		return reply, err
 	}
 	// Presence matters: a null result is valid; a null error is not.
@@ -132,7 +132,7 @@ func decode_response(data []byte) (response, error) {
 	return reply, nil
 }
 
-func valid_id(value string) bool {
+func validId(value string) bool {
 	if len(value) == 0 || len(value) > 128 || value[0] < 'a' || value[0] > 'z' {
 		return false
 	}
@@ -144,11 +144,11 @@ func valid_id(value string) bool {
 	return true
 }
 
-func validate_registration(registration Registration, session string) error {
-	return validate_registration_version(registration, session, Version{Major: 1, Minor: 0})
+func validateRegistration(registration Registration, session string) error {
+	return validateRegistrationVersion(registration, session, Version{Major: 1, Minor: 0})
 }
 
-func validate_registration_version(registration Registration, session string, version Version) error {
+func validateRegistrationVersion(registration Registration, session string, version Version) error {
 	if registration.Protocol != version || registration.Session != session ||
 		len(registration.Commands) == 0 || len(registration.Commands) > MaxCommands {
 		return ErrProtocol
@@ -156,7 +156,7 @@ func validate_registration_version(registration Registration, session string, ve
 	seen := make(map[string]bool)
 	settings := false
 	for _, command := range registration.Commands {
-		if command.Reader && !command.Interaction || command.Settings && (!command.Interaction || settings) || command.Interaction && !command.Presentation || !valid_id(command.ID) || seen[command.ID] || strings.TrimSpace(command.Title) == "" ||
+		if command.Reader && !command.Interaction || command.Settings && (!command.Interaction || settings) || command.Interaction && !command.Presentation || !validId(command.ID) || seen[command.ID] || strings.TrimSpace(command.Title) == "" ||
 			len(command.Title) > 256 || len(command.Description) > 1024 {
 			return ErrProtocol
 		}
@@ -166,7 +166,7 @@ func validate_registration_version(registration Registration, session string, ve
 			return ErrLimit
 		}
 		for _, binding := range command.Bindings {
-			if err := validate_binding(binding); err != nil {
+			if err := validateBinding(binding); err != nil {
 				return err
 			}
 		}
@@ -176,12 +176,12 @@ func validate_registration_version(registration Registration, session string, ve
 			return err
 		}
 		for _, page := range registration.Extensions.Pages {
-			if !reader_command(registration.Commands, page.Command) {
+			if !readerCommand(registration.Commands, page.Command) {
 				return ErrProtocol
 			}
 		}
 		for _, setting := range registration.Extensions.QuickSettings {
-			if !reader_command(registration.Commands, setting.Command) {
+			if !readerCommand(registration.Commands, setting.Command) {
 				return ErrProtocol
 			}
 		}
@@ -189,7 +189,7 @@ func validate_registration_version(registration Registration, session string, ve
 	return nil
 }
 
-func reader_command(commands []Command, id string) bool {
+func readerCommand(commands []Command, id string) bool {
 	for _, command := range commands {
 		if command.ID == id {
 			return command.Reader && !command.Settings
@@ -198,7 +198,7 @@ func reader_command(commands []Command, id string) bool {
 	return false
 }
 
-func clone_commands(commands []Command) []Command {
+func cloneCommands(commands []Command) []Command {
 	result := append([]Command(nil), commands...)
 	for index := range result {
 		result[index].Bindings = append([]Binding(nil), result[index].Bindings...)

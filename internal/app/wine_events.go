@@ -68,10 +68,10 @@ func wineTypingEchoEnabled(text string, settings config.Settings) bool {
 }
 
 func (owner *wineEventPresenter) Present(event remote.AccessibleEvent) bool {
-	return owner.present_event(event, nil)
+	return owner.presentEvent(event, nil)
 }
 
-func (owner *wineEventPresenter) present_event(event remote.AccessibleEvent, editor func(remote.AccessibleEvent) bool) bool {
+func (owner *wineEventPresenter) presentEvent(event remote.AccessibleEvent, editor func(remote.AccessibleEvent) bool) bool {
 	owner.mu.Lock()
 	defer owner.mu.Unlock()
 	kind := strings.ToLower(event.EventType)
@@ -114,7 +114,7 @@ func (owner *wineEventPresenter) present_event(event remote.AccessibleEvent, edi
 		}
 		// Establish the queued focus before the action. Neither focus merging
 		// nor duplicate suppression may consume repeated characters/actions.
-		owner.flush_pending()
+		owner.flushPending()
 		if owner.logger != nil {
 			owner.logger.Debug("Wine editor feedback", "source", event.SourceID,
 				"native_utf16_selection", event.States, "text", event.Name)
@@ -182,7 +182,7 @@ func (owner *wineEventPresenter) present_event(event remote.AccessibleEvent, edi
 		owner.pending = &winePresentation{source: event.SourceID, window: event.WindowTitle, message: message, parts: parts}
 		if owner.timer == nil {
 			generation := owner.timerGeneration
-			owner.timer = time.AfterFunc(50*time.Millisecond, func() { owner.flush_generation(generation) })
+			owner.timer = time.AfterFunc(50*time.Millisecond, func() { owner.flushGeneration(generation) })
 		}
 		return true
 	}
@@ -200,20 +200,20 @@ func (owner *wineEventPresenter) present_event(event remote.AccessibleEvent, edi
 func (owner *wineEventPresenter) flush() {
 	owner.mu.Lock()
 	defer owner.mu.Unlock()
-	owner.flush_pending()
+	owner.flushPending()
 }
 
-func (owner *wineEventPresenter) flush_generation(generation uint64) {
+func (owner *wineEventPresenter) flushGeneration(generation uint64) {
 	owner.mu.Lock()
 	defer owner.mu.Unlock()
 	if generation == owner.timerGeneration {
-		owner.flush_pending()
+		owner.flushPending()
 	}
 }
 
-// flush_pending requires mu to be held, including for immediate editor
+// flushPending requires mu to be held, including for immediate editor
 // actions. Stop the old timer so it cannot flush a later focus burst early.
-func (owner *wineEventPresenter) flush_pending() {
+func (owner *wineEventPresenter) flushPending() {
 	owner.timerGeneration++
 	if owner.timer != nil {
 		owner.timer.Stop()

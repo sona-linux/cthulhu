@@ -1,14 +1,16 @@
 version: "2"
 
 run:
-  # The Braille helper and the DuckDB debug-log sink live behind build tags;
-  # without listing them here those files are silently never analyzed.
-  # Analyzing with these tags needs the same development libraries as the
-  # Arch PKGBUILD (at-spi2, gtk3, brltty, liblouis), plus duckdb headers
-  # until the master-tracking package recipe builds the DuckDB feature.
+  # The Braille helper lives behind a build tag; without listing it here those
+  # files are silently never analyzed. Analyzing with it needs the same
+  # development libraries as the Arch PKGBUILD (at-spi2, gtk3, brltty,
+  # liblouis).
+  #
+  # The optional DuckDB debug-log sink is deliberately not listed, so this gate
+  # does not require DuckDB headers. When changing that feature, lint it with:
+  #   golangci-lint run --build-tags duckdb ./...
   build-tags:
     - brlapi
-    - duckdb
   timeout: 5m
 
 linters:

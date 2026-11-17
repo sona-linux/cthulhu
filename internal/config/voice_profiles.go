@@ -4,13 +4,12 @@
 package config
 
 import (
-	"fmt"
 	"git.stormux.org/storm/screenreader-common/voiceprofiles"
 	"math"
 	"strings"
 )
 
-func Primary_voice(settings Settings) voiceprofiles.Profile {
+func PrimaryVoice(settings Settings) voiceprofiles.Profile {
 	p := voiceprofiles.Profile{Driver: "speech-dispatcher", Module: settings.SpeechOutputModule, Volume: 100}
 	number := func(v *float64, fallback int) int {
 		if v != nil {
@@ -38,7 +37,7 @@ func Primary_voice(settings Settings) voiceprofiles.Profile {
 	return p
 }
 
-func Apply_primary_voice(settings Settings, p voiceprofiles.Profile) (Settings, error) {
+func ApplyPrimaryVoice(settings Settings, p voiceprofiles.Profile) (Settings, error) {
 	if err := p.Normalize().Validate(); err != nil {
 		return settings, err
 	}
@@ -51,13 +50,14 @@ func Apply_primary_voice(settings Settings, p voiceprofiles.Profile) (Settings, 
 	voice.AveragePitch = &pitch
 	voice.Gain = &volume
 	if p.Driver != "speech-dispatcher" {
-		if p.Driver == "dectalk-usb" {
-			return settings, fmt.Errorf("DECtalk USB is not supported by Cthulhu")
-		}
 		next.SpeechServerFactory = "hardwarefactory"
 		next.SpeechOutputModule = p.Driver
-		next.HardwareSpeechDevice = p.Device
-		next.HardwareSpeechBaudRate = p.BaudRate
+		// DECtalk USB has no device path or baud rate; keep the saved serial
+		// settings for when a serial synthesizer is chosen again.
+		if p.Driver != "dectalk-usb" {
+			next.HardwareSpeechDevice = p.Device
+			next.HardwareSpeechBaudRate = p.BaudRate
+		}
 	} else if p.Voice != "" || p.Language != "" {
 		voice.Family = &VoiceFamily{Name: p.Voice, Lang: p.Language, Variant: p.Variant}
 	}

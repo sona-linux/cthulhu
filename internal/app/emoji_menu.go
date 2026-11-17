@@ -7,21 +7,19 @@ package app
 import (
 	"context"
 	"time"
-
-	"git.stormux.org/storm/cthulhu/internal/interaction"
 )
 
 type emojiTextSource interface {
 	TypeText(context.Context, string) error
 }
 
-func (ui *internalUI) emoji_insertion_allowed() bool {
+func (ui *internalUI) emojiInsertionAllowed() bool {
 	if owner, ok := ui.keys.(interface{ BrowseNavigationEnabled() bool }); ok {
 		return !owner.BrowseNavigationEnabled()
 	}
 	return true
 }
-func (ui *internalUI) select_emoji(ctx context.Context, selection interaction.Value, copyChecked bool) {
+func (ui *internalUI) selectEmoji(ctx context.Context, id, label string, copyChecked bool) {
 	if ctx.Err() != nil || ui.gate.Locked() || ui.gate.Suspended() {
 		return
 	}
@@ -30,21 +28,21 @@ func (ui *internalUI) select_emoji(ctx context.Context, selection interaction.Va
 	var message string
 	if copyChecked {
 		message = "Copy failed"
-		if ui.emojiCopier != nil && ui.emojiCopier.Copy(actionCtx, selection.Selected) == nil {
-			message = "Copied " + selection.Text + " to clipboard"
+		if ui.emojiCopier != nil && ui.emojiCopier.Copy(actionCtx, id) == nil {
+			message = "Copied " + label + " to clipboard"
 		}
-	} else if !ui.emoji_insertion_allowed() {
+	} else if !ui.emojiInsertionAllowed() {
 		message = "Emoji insertion unavailable in browse mode"
 	} else {
 		message = "Emoji insertion unavailable"
-		if ui.emojiSource != nil && ui.emojiSource.TypeText(actionCtx, selection.Selected) == nil {
-			message = "Inserted " + selection.Text
+		if ui.emojiSource != nil && ui.emojiSource.TypeText(actionCtx, id) == nil {
+			message = "Inserted " + label
 		}
 	}
-	ui.emoji_message(message)
+	ui.emojiMessage(message)
 }
 
-func (ui *internalUI) emoji_message(message string) {
+func (ui *internalUI) emojiMessage(message string) {
 	if ui.gate.Locked() || ui.gate.Suspended() {
 		return
 	}

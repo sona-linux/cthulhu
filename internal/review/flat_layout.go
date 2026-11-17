@@ -68,14 +68,14 @@ type flatLine struct{ zones []flatZone }
 // vertical extents and centres within five pixels. Compare to the first zone
 // so a staircase of overlapping objects cannot merge separate text rows.
 func buildFlatLines(ctx context.Context, nodes []atspi.TreeNode) ([]flatLine, error) {
-	lines, _, err := build_flat_layout(ctx, nodes)
+	lines, _, err := buildFlatLayout(ctx, nodes)
 	return lines, err
 }
 
-func build_flat_layout(ctx context.Context, nodes []atspi.TreeNode) ([]flatLine, FlatCompleteness, error) {
+func buildFlatLayout(ctx context.Context, nodes []atspi.TreeNode) ([]flatLine, FlatCompleteness, error) {
 	var status FlatCompleteness
-	parents, nodeClips, hidden := flat_node_visibility(nodes)
-	zones, err := collect_flat_zones(ctx, nodes, parents, nodeClips, hidden, &status)
+	parents, nodeClips, hidden := flatNodeVisibility(nodes)
+	zones, err := collectFlatZones(ctx, nodes, parents, nodeClips, hidden, &status)
 	if err != nil {
 		return nil, status, err
 	}
@@ -87,7 +87,7 @@ func build_flat_layout(ctx context.Context, nodes []atspi.TreeNode) ([]flatLine,
 		}
 		return nil, status, ErrUnavailableReview
 	}
-	lines, err := arrange_flat_lines(ctx, nodes, zones)
+	lines, err := arrangeFlatLines(ctx, nodes, zones)
 	return lines, status, err
 }
 
@@ -107,8 +107,8 @@ func sameFlatLine(a, b flatZone) bool {
 	return delta >= -10 && delta <= 10
 }
 
-// flat_node_visibility follows parent clipping before collecting any text.
-func flat_node_visibility(nodes []atspi.TreeNode) (map[atspi.ObjectID]atspi.Snapshot, map[atspi.ObjectID]atspi.Rectangle, map[atspi.ObjectID]bool) {
+// flatNodeVisibility follows parent clipping before collecting any text.
+func flatNodeVisibility(nodes []atspi.TreeNode) (map[atspi.ObjectID]atspi.Snapshot, map[atspi.ObjectID]atspi.Rectangle, map[atspi.ObjectID]bool) {
 	parents := make(map[atspi.ObjectID]atspi.Snapshot, len(nodes))
 	clips := make(map[atspi.ObjectID]atspi.Rectangle, len(nodes))
 	nodeClips := make(map[atspi.ObjectID]atspi.Rectangle, len(nodes))
@@ -144,9 +144,9 @@ func flat_node_visibility(nodes []atspi.TreeNode) (map[atspi.ObjectID]atspi.Snap
 	return parents, nodeClips, hidden
 }
 
-// collect_flat_zones walks children before parents to avoid repeating container
+// collectFlatZones walks children before parents to avoid repeating container
 // names and text. Password contents and partly clipped native runs stay excluded.
-func collect_flat_zones(ctx context.Context, nodes []atspi.TreeNode, parents map[atspi.ObjectID]atspi.Snapshot, nodeClips map[atspi.ObjectID]atspi.Rectangle, hidden map[atspi.ObjectID]bool, status *FlatCompleteness) ([]flatZone, error) {
+func collectFlatZones(ctx context.Context, nodes []atspi.TreeNode, parents map[atspi.ObjectID]atspi.Snapshot, nodeClips map[atspi.ObjectID]atspi.Rectangle, hidden map[atspi.ObjectID]bool, status *FlatCompleteness) ([]flatZone, error) {
 	var zones []flatZone
 	textBytes := 0
 	hasContent := make(map[atspi.ObjectID]bool, len(nodes))
@@ -163,7 +163,7 @@ func collect_flat_zones(ctx context.Context, nodes []atspi.TreeNode, parents map
 		if hasContent[id] {
 			hasContent[parent.ID()] = true
 		}
-		if labelContent[id] && !flat_label_control(n.Snapshot.Role) {
+		if labelContent[id] && !flatLabelControl(n.Snapshot.Role) {
 			labelContent[parent.ID()] = true
 		}
 		if hidden[id] {
@@ -264,7 +264,7 @@ func collect_flat_zones(ctx context.Context, nodes []atspi.TreeNode, parents map
 		if len(zones) > before || hasContent[id] {
 			hasContent[parent.ID()] = true
 		}
-		if !flat_label_control(n.Snapshot.Role) && (len(zones) > before || labelContent[id]) {
+		if !flatLabelControl(n.Snapshot.Role) && (len(zones) > before || labelContent[id]) {
 			labelContent[parent.ID()] = true
 		}
 	}
@@ -273,7 +273,7 @@ func collect_flat_zones(ctx context.Context, nodes []atspi.TreeNode, parents map
 
 // Named child controls represent independent actions rather than their
 // enclosing control's label. Text/label descendants retain normal deduplication.
-func flat_label_control(role string) bool {
+func flatLabelControl(role string) bool {
 	switch role {
 	case "button", "push button", "toggle button", "check box", "radio button", "page tab",
 		"menu item", "check menu item", "radio menu item":
@@ -282,9 +282,9 @@ func flat_label_control(role string) bool {
 	return false
 }
 
-// arrange_flat_lines keeps stable provider order for geometry ties and computes
+// arrangeFlatLines keeps stable provider order for geometry ties and computes
 // Unicode word spans only after all bounded content has been collected.
-func arrange_flat_lines(ctx context.Context, nodes []atspi.TreeNode, zones []flatZone) ([]flatLine, error) {
+func arrangeFlatLines(ctx context.Context, nodes []atspi.TreeNode, zones []flatZone) ([]flatLine, error) {
 	if len(zones) == 0 {
 		return nil, ErrNoReviewContent
 	}

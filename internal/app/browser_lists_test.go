@@ -7,12 +7,14 @@ package app
 import (
 	"context"
 	"fmt"
+	"strconv"
 	"testing"
 	"time"
 
 	"git.stormux.org/storm/cthulhu/internal/atspi"
 	"git.stormux.org/storm/cthulhu/internal/input"
 	"git.stormux.org/storm/cthulhu/internal/review"
+	commonui "git.stormux.org/storm/screenreader-common/internalui"
 )
 
 type listTestSource struct {
@@ -93,5 +95,29 @@ func TestBrowserListCatalogMapsAllOrcaListTypes(t *testing.T) {
 		if documentListTarget(binding) == 0 {
 			t.Fatalf("unhandled %s", binding.Command)
 		}
+	}
+}
+
+func TestBrowserListFormKeepsCaretRowBeyondTentacleLimit(t *testing.T) {
+	items := make([]commonui.Choice, 300)
+	for index := range items {
+		items[index] = commonui.Choice{ID: strconv.Itoa(index), Label: "Example item", Literal: true}
+	}
+	session, err := newCoreSession(browserListForm("Links: 300 items found", items, 299))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := session.Open(); got != "Links: 300 items found. Example item" {
+		t.Fatalf("opening = %q", got)
+	}
+	if effect := session.Handle(commonui.Key{Name: "enter"}); effect.Action != "299" {
+		t.Fatalf("lost initial selection: %+v", effect)
+	}
+	session, err = newCoreSession(browserListForm("Links: 300 items found", items, -1))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if effect := session.Handle(commonui.Key{Name: "enter"}); effect.Action != "0" {
+		t.Fatalf("missing caret row did not start at the top: %+v", effect)
 	}
 }

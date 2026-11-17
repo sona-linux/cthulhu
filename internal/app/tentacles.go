@@ -89,7 +89,7 @@ func (runtime *tentacleRuntime) Start(ctx context.Context) error {
 		defer close(runtime.done)
 		run := runtime.run
 		if runtime.registry != nil {
-			run = runtime.run_managed
+			run = runtime.runManaged
 		}
 		if err := run(ctx); err != nil {
 			runtime.logger.Warn("tentacle startup failed", "error", err)
@@ -108,7 +108,7 @@ func (runtime *tentacleRuntime) Disable() {
 	runtime.disabled = true
 	runtime.output.Stop()
 	clear(runtime.commands)
-	runtime.signal_extensions()
+	runtime.signalExtensions()
 	for _, session := range runtime.sessions {
 		session.Disable()
 	}
@@ -189,10 +189,10 @@ func (runtime *tentacleRuntime) run(ctx context.Context) error {
 			}
 			runtime.mutex.Unlock()
 			current, ready = session, session.Ready()
-			speechDone := runtime.start_remote_speech(ctx, session)
-			keysDone := runtime.start_remote_keyboard(ctx, session)
-			captureDone := runtime.start_remote_capture(ctx, session)
-			brailleDone := runtime.start_remote_braille(ctx, session)
+			speechDone := runtime.startRemoteSpeech(ctx, session)
+			keysDone := runtime.startRemoteKeyboard(ctx, session)
+			captureDone := runtime.startRemoteCapture(ctx, session)
+			brailleDone := runtime.startRemoteBraille(ctx, session)
 			watchers.Add(1)
 			go func() {
 				defer watchers.Done()
@@ -202,7 +202,7 @@ func (runtime *tentacleRuntime) run(ctx context.Context) error {
 				case <-ctx.Done():
 				}
 				runtime.output.RetireRevoked()
-				runtime.signal_extensions()
+				runtime.signalExtensions()
 				select {
 				case wake <- struct{}{}:
 				default:
@@ -283,7 +283,7 @@ func (runtime *tentacleRuntime) bind(ctx context.Context, sessions []*tentacle.S
 func (runtime *tentacleRuntime) publishCommands(sessions []*tentacle.Session) {
 	runtime.mutex.Lock()
 	defer runtime.mutex.Unlock()
-	defer runtime.signal_extensions()
+	defer runtime.signalExtensions()
 	clear(runtime.commands)
 	if runtime.disabled {
 		return
@@ -432,7 +432,7 @@ func (runtime *tentacleRuntime) report(message string) {
 
 // makeManager runs on the lifecycle worker, never on input or GTK callbacks.
 func (runtime *tentacleRuntime) makeManager() (*tentacle.Manager, error) {
-	manager, err := runtime.make_manager()
+	manager, err := runtime.buildManager()
 	if err == nil {
 		manager.SetLogger(runtime.logger)
 	}
@@ -440,12 +440,12 @@ func (runtime *tentacleRuntime) makeManager() (*tentacle.Manager, error) {
 		err = manager.UseRemotePolicy(runtime.remotePolicy)
 	}
 	if err == nil && runtime.output != nil && runtime.output.speech != nil {
-		runtime.output.speech.observe_remote_output(manager)
+		runtime.output.speech.observeRemoteOutput(manager)
 	}
 	return manager, err
 }
 
-func (runtime *tentacleRuntime) make_manager() (*tentacle.Manager, error) {
+func (runtime *tentacleRuntime) buildManager() (*tentacle.Manager, error) {
 	if runtime.newManager != nil {
 		return runtime.newManager()
 	}

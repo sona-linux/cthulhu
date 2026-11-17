@@ -84,7 +84,7 @@ func FocusSpeechWithOptions(snapshot atspi.Snapshot, options Options) Speech {
 	if snapshot.Role == "slider" && controlValue(snapshot) != "" {
 		snapshot.Text = ""
 	}
-	reading := reading_options(options)
+	reading := readingOptions(options)
 	var parts []string
 	role := snapshot.ControlRole()
 	if role == "entry" && snapshot.Autocomplete {
@@ -106,7 +106,7 @@ func FocusSpeechWithOptions(snapshot atspi.Snapshot, options Options) Speech {
 		}
 	}
 	if reading.OnlySpeakDisplayedText {
-		return SpeechWithOptions([]string{displayed_focus_text(snapshot)}, options)
+		return SpeechWithOptions([]string{displayedFocusText(snapshot)}, options)
 	}
 	if role == "table" && snapshot.TableRowCount > 0 && snapshot.TableColumnCount > 0 {
 		if options.SpeechVerbosityLevel == 0 {
@@ -171,7 +171,7 @@ func FocusSpeechWithOptions(snapshot atspi.Snapshot, options Options) Speech {
 		fields = append(fields, spokenMnemonic(snapshot.Mnemonic))
 	}
 	if reading.EnableTutorialMessages {
-		fields = append(fields, control_tutorial(snapshot))
+		fields = append(fields, controlTutorial(snapshot))
 	}
 	if reading.SpeakMisspelledIndicator && snapshot.Misspelled {
 		fields = append(fields, "misspelled")
@@ -285,7 +285,7 @@ func EventSpeechWithOptions(event atspi.Event, options Options) Speech {
 		"object:state-changed:required",
 		"object:state-changed:selected",
 		"object:state-changed:sensitive":
-		if reading_options(options).OnlySpeakDisplayedText {
+		if readingOptions(options).OnlySpeakDisplayedText {
 			return Speech{}
 		}
 		text := stateChangeText(event.Source, event.Type)

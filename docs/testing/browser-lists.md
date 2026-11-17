@@ -55,7 +55,7 @@ reopening the list.
 Automated checks:
 
 ```sh
-go test ./internal/input ./internal/review ./internal/interaction ./internal/app -count=1
+go test ./internal/input ./internal/review ./internal/app -count=1
 CTHULHU_NATIVE_BROWSER_TESTS=lists,keys,document,modes,editing python3 tests/native_browser.py
 python3 tests/native_internal_ui.py
 ```

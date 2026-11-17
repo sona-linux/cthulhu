@@ -32,7 +32,7 @@ func (player *progressTestPlayer) Play(ctx context.Context, data []byte, _, _ fl
 	}
 }
 
-func new_progress_test_service(t *testing.T) (*Service, *progressTestPlayer) {
+func newProgressTestService(t *testing.T) (*Service, *progressTestPlayer) {
 	t.Helper()
 	player := &progressTestPlayer{started: make(chan progressPlayback, 16), release: make(chan struct{}, 16)}
 	service := New(slog.New(slog.DiscardHandler), player, "none", 0)
@@ -49,7 +49,7 @@ func new_progress_test_service(t *testing.T) (*Service, *progressTestPlayer) {
 	return service, player
 }
 
-func next_progress_playback(t *testing.T, player *progressTestPlayer) progressPlayback {
+func nextProgressPlayback(t *testing.T, player *progressTestPlayer) progressPlayback {
 	t.Helper()
 	select {
 	case playback := <-player.started:
@@ -61,9 +61,9 @@ func next_progress_playback(t *testing.T, player *progressTestPlayer) progressPl
 }
 
 func TestRapidProgressFinishesActiveToneAndPlaysLatestValue(t *testing.T) {
-	service, player := new_progress_test_service(t)
+	service, player := newProgressTestService(t)
 	service.Enqueue(Cue{Name: ProgressCueName(0)})
-	first := next_progress_playback(t, player)
+	first := nextProgressPlayback(t, player)
 	for percentage := 1; percentage <= 100; percentage++ {
 		if !service.EnqueueBatch([]Cue{{Name: ProgressCueName(float64(percentage))}}) {
 			t.Fatal("rapid progress update rejected")
@@ -73,32 +73,32 @@ func TestRapidProgressFinishesActiveToneAndPlaysLatestValue(t *testing.T) {
 		t.Fatalf("rapid updates canceled the active progress tone: %v", err)
 	}
 	player.release <- struct{}{}
-	latest := next_progress_playback(t, player)
-	if !bytes.Equal(latest.data, progress_tone_wav(100)) {
+	latest := nextProgressPlayback(t, player)
+	if !bytes.Equal(latest.data, progressToneWav(100)) {
 		t.Fatal("played an obsolete percentage instead of the latest value")
 	}
 }
 
 func TestProgressPreservesActiveAndPendingRoleSounds(t *testing.T) {
-	service, player := new_progress_test_service(t)
+	service, player := newProgressTestService(t)
 	service.mutex.Lock()
 	service.enabled, service.theme, service.volume = true, "default", 0.5
 	service.available = map[string]bool{"button": true, "link": true}
 	service.mutex.Unlock()
 	service.EnqueueBatch([]Cue{{Name: "button"}, {Name: "link"}})
-	first := next_progress_playback(t, player)
+	first := nextProgressPlayback(t, player)
 	service.Enqueue(Cue{Name: ProgressCueName(100)})
 	if err := first.context.Err(); err != nil {
 		t.Fatalf("progress interrupted a role sound: %v", err)
 	}
 	player.release <- struct{}{}
-	second := next_progress_playback(t, player)
-	want, err := load_sound("default", "link")
+	second := nextProgressPlayback(t, player)
+	want, err := loadSound("default", "link")
 	if err != nil || !bytes.Equal(second.data, want) {
 		t.Fatal("progress displaced a pending role sound")
 	}
 	player.release <- struct{}{}
-	if got := next_progress_playback(t, player); !bytes.Equal(got.data, progress_tone_wav(100)) {
+	if got := nextProgressPlayback(t, player); !bytes.Equal(got.data, progressToneWav(100)) {
 		t.Fatal("latest progress did not follow the role sounds")
 	}
 }
@@ -106,9 +106,9 @@ func TestProgressPreservesActiveAndPendingRoleSounds(t *testing.T) {
 func TestProgressCancellationDiscardsPendingValue(t *testing.T) {
 	for _, action := range []string{"presentation", "configure", "stop"} {
 		t.Run(action, func(t *testing.T) {
-			service, player := new_progress_test_service(t)
+			service, player := newProgressTestService(t)
 			service.Enqueue(Cue{Name: ProgressCueName(0)})
-			first := next_progress_playback(t, player)
+			first := nextProgressPlayback(t, player)
 			service.Enqueue(Cue{Name: ProgressCueName(100)})
 			switch action {
 			case "presentation":

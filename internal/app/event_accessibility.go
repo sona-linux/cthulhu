@@ -69,7 +69,7 @@ func (handler *accessibilityEventHandler) handle(event atspi.Event) {
 	if event.Type == atspi.MouseButtonEvent {
 		state.pending.clear()
 		if browser != nil {
-			browser.pointer_input()
+			browser.pointerInput()
 		}
 		logger.Debug("released virtual caret for pointer input")
 		return
@@ -119,7 +119,7 @@ func (handler *accessibilityEventHandler) handle(event atspi.Event) {
 		return
 	}
 	syncForeground()
-	if handler.handle_window_switcher(event) {
+	if handler.handleWindowSwitcher(event) {
 		return
 	}
 	if handler.messaging.handle(event) {
@@ -135,7 +135,7 @@ func (handler *accessibilityEventHandler) handle(event atspi.Event) {
 	if webScripts.handle(event) {
 		return
 	}
-	if handler.handle_progress_bar(event) {
+	if handler.handleProgressBar(event) {
 		return
 	}
 	ending := event.Type == atspi.DefunctStateEvent || event.Type == atspi.WindowDestroyedEvent || event.Type == atspi.WindowDeactivatedEvent
@@ -266,7 +266,7 @@ func (handler *accessibilityEventHandler) handle(event atspi.Event) {
 			return
 		}
 		pending, _ := state.pending.terminalRepaint.take()
-		if is_trivial_terminal_repaint(pending) {
+		if isTrivialTerminalRepaint(pending) {
 			logger.Debug("dropped trivial terminal repaint fragment", "role", pending.Source.Role)
 			return
 		}
@@ -290,7 +290,7 @@ func (handler *accessibilityEventHandler) handle(event atspi.Event) {
 			state.pending.terminalDeletion.clear()
 			logger.Debug("coalesced terminal deletion with following insertion", "role", event.Source.Role)
 		} else if !(event.Type == atspi.TextDeletedEvent && sameTerminal && !userDeletion &&
-			(should_ignore_terminal_scrollback(event) || terminalReplacementOverlap(pendingDeletion, event))) {
+			(shouldIgnoreTerminalScrollback(event) || terminalReplacementOverlap(pendingDeletion, event))) {
 			// An overlapping deletion from the same terminal is part of the same
 			// repaint burst. It is handled below: scroll shifts return
 			// early, anything else replaces the pending deletion. Either
@@ -312,7 +312,7 @@ func (handler *accessibilityEventHandler) handle(event atspi.Event) {
 	if handler.acceptFocusedEvent(event, activity) {
 		return
 	}
-	if handler.defer_browser_button_name(event, activity) {
+	if handler.deferBrowserButtonName(event, activity) {
 		return
 	}
 	if handler.handleSelectionAndClipboard(event, activity, intent) {
@@ -328,16 +328,16 @@ func (handler *accessibilityEventHandler) handle(event atspi.Event) {
 	}
 	if event.Type == atspi.TextDeletedEvent && event.Source.Role == "terminal" {
 		if state.pending.terminalRepaint.event.Type != "" &&
-			!should_ignore_terminal_scrollback(event) &&
-			(is_user_terminal_deletion(event, intent) || !terminalReplacementOverlap(state.pending.terminalRepaint.event, event)) {
+			!shouldIgnoreTerminalScrollback(event) &&
+			(isUserTerminalDeletion(event, intent) || !terminalReplacementOverlap(state.pending.terminalRepaint.event, event)) {
 			flushTerminalRepaint()
 		}
-		if should_ignore_terminal_scrollback(event) {
+		if shouldIgnoreTerminalScrollback(event) {
 			logger.Debug("skipped terminal scrollback deletion", "role", event.Source.Role)
 			return
 		}
 		deletionIntent := input.NoIntent
-		if is_user_terminal_deletion(event, intent) {
+		if isUserTerminalDeletion(event, intent) {
 			deletionIntent = input.DeleteIntent
 		}
 		state.pending.terminalDeletion.schedule(event, deletionIntent, terminalMutationDebounce)
@@ -347,12 +347,12 @@ func (handler *accessibilityEventHandler) handle(event atspi.Event) {
 	// briefly so a newer rewrite of the same region replaces it before
 	// either speaks. A rewrite of a different region, or appended output
 	// from the same terminal, first flushes the held repaint in order.
-	if is_latest_wins_terminal_repaint(event, intent, replacedDeletion) {
+	if isLatestWinsTerminalRepaint(event, intent, replacedDeletion) {
 		if state.pending.terminalRepaint.event.Type != "" &&
 			!terminalReplacementOverlap(state.pending.terminalRepaint.event, event) {
 			flushTerminalRepaint()
 		}
-		state.pending.terminalRepaint.coalesce_terminal_repaint(event)
+		state.pending.terminalRepaint.coalesceTerminalRepaint(event)
 		logger.Debug("queued latest-wins terminal repaint", "role", event.Source.Role)
 		if autocompleteRequest.Text != "" {
 			speech.Enqueue(autocompleteRequest)

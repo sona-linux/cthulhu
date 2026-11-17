@@ -34,11 +34,11 @@ func remapOCROffset(oldText, newText string, offset int) int {
 	return min(offset, len(newRunes))
 }
 
-func (session *ocrSession) finish_refresh_locked(job ocrJob, interest review.Interest, capture ocr.Capture, result ocr.Result, err error) {
+func (session *ocrSession) finishRefreshLocked(job ocrJob, interest review.Interest, capture ocr.Capture, result ocr.Result, err error) {
 	session.refreshing = false
 	if err != nil {
 		session.refreshFailed = true
-		session.status_locked("OCR refresh failed; activate after a successful refresh")
+		session.statusLocked("OCR refresh failed; activate after a successful refresh")
 		return
 	}
 	previous := session.cursor.Text()
@@ -53,16 +53,16 @@ func (session *ocrSession) finish_refresh_locked(job ocrJob, interest review.Int
 	session.selectionAnchor = anchor
 	session.refreshFailed = result.Text == ""
 	if result.Text == "" {
-		session.status_locked("No text recognized")
+		session.statusLocked("No text recognized")
 	} else if result.Text != previous {
-		session.status_locked(ocrChangedAnnouncement(previous, result.Text))
+		session.statusLocked(ocrChangedAnnouncement(previous, result.Text))
 	} else if !job.automatic {
-		session.status_locked("OCR text unchanged")
+		session.statusLocked("OCR text unchanged")
 	}
 	if session.display != nil {
-		session.display.EnqueueFrame(session.frame_locked(position))
+		session.display.EnqueueFrame(session.frameLocked(position))
 	}
-	session.schedule_refresh_locked()
+	session.scheduleRefreshLocked()
 }
 
 func ocrChangedAnnouncement(previous, current string) string {

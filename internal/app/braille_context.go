@@ -11,7 +11,7 @@ import (
 
 // Python includes context at the first line of text areas and omits desktop
 // ancestry within web documents. Verbosity changes roles, not group labels.
-func braille_context_frame(frame braille.Frame, snapshot atspi.Snapshot, options config.BrailleOptions) braille.Frame {
+func brailleContextFrame(frame braille.Frame, snapshot atspi.Snapshot, options config.BrailleOptions) braille.Frame {
 	if snapshot.Role == "terminal" || snapshot.TextCaretKnown && snapshot.BrailleLineStart > 0 {
 		return frame
 	}
@@ -49,7 +49,7 @@ func braille_context_frame(frame braille.Frame, snapshot atspi.Snapshot, options
 		if ancestor.Role == "table" && ancestor.LayoutTable {
 			continue
 		}
-		text := braille_object_frame(ancestor, options).Text
+		text := brailleObjectFrame(ancestor, options).Text
 		if text != "" {
 			parts = append(parts, text)
 		}

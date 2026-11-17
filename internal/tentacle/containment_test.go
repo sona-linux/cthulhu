@@ -42,7 +42,7 @@ func TestContainmentRejectsInvalidConfiguration(t *testing.T) {
 	}
 }
 
-func contained_manager(t *testing.T, resources ResourceLimits) *Manager {
+func containedManager(t *testing.T, resources ResourceLimits) *Manager {
 	t.Helper()
 	parent := os.Getenv("CTHULHU_TENTACLE_CGROUP_PARENT")
 	if parent == "" {
@@ -74,7 +74,7 @@ func contained_manager(t *testing.T, resources ResourceLimits) *Manager {
 	return manager
 }
 
-func resource_peer(t *testing.T, manager *Manager, id string) *Session {
+func resourcePeer(t *testing.T, manager *Manager, id string) *Session {
 	t.Helper()
 	python, err := exec.LookPath("python3")
 	if err != nil {
@@ -88,7 +88,7 @@ func resource_peer(t *testing.T, manager *Manager, id string) *Session {
 	if err != nil {
 		t.Fatal(err)
 	}
-	wait_signal(t, session.Ready())
+	waitSignal(t, session.Ready())
 	if state, err := session.Status(); state != Ready || err != nil {
 		t.Fatalf("resource peer %s: %v", state, err)
 	}
@@ -98,16 +98,16 @@ func resource_peer(t *testing.T, manager *Manager, id string) *Session {
 	return session
 }
 
-func resource_call(t *testing.T, session *Session, arguments string) Result {
+func resourceCall(t *testing.T, session *Session, arguments string) Result {
 	t.Helper()
 	pending, err := session.Invoke(context.Background(), "echo", json.RawMessage(arguments))
 	if err != nil {
 		t.Fatal(err)
 	}
-	return wait_result(t, pending)
+	return waitResult(t, pending)
 }
 
-func read_control(t *testing.T, path, name string) string {
+func readControl(t *testing.T, path, name string) string {
 	t.Helper()
 	data, err := os.ReadFile(filepath.Join(path, name))
 	if err != nil {
@@ -116,9 +116,9 @@ func read_control(t *testing.T, path, name string) string {
 	return strings.TrimSpace(string(data))
 }
 
-func control_counter(t *testing.T, path, name, key string) int64 {
+func controlCounter(t *testing.T, path, name, key string) int64 {
 	t.Helper()
-	for _, line := range strings.Split(read_control(t, path, name), "\n") {
+	for _, line := range strings.Split(readControl(t, path, name), "\n") {
 		fields := strings.Fields(line)
 		if len(fields) == 2 && fields[0] == key {
 			value, err := strconv.ParseInt(fields[1], 10, 64)
@@ -132,7 +132,7 @@ func control_counter(t *testing.T, path, name, key string) int64 {
 	return 0
 }
 
-func wait_control(t *testing.T, check func() bool) {
+func waitControl(t *testing.T, check func() bool) {
 	t.Helper()
 	deadline := time.NewTimer(4 * time.Second)
 	defer deadline.Stop()
@@ -148,32 +148,32 @@ func wait_control(t *testing.T, check func() bool) {
 }
 
 func TestNativeContainmentPlacementAndDetachedCleanup(t *testing.T) {
-	manager := contained_manager(t, DefaultResourceLimits())
-	session := resource_peer(t, manager, "detaching")
+	manager := containedManager(t, DefaultResourceLimits())
+	session := resourcePeer(t, manager, "detaching")
 	groupPath := filepath.Join(manager.containment.group.path, session.Identity())
 	for name, expected := range map[string]string{
 		"cpu.max": "25000 100000", "memory.max": "268435456", "memory.swap.max": "0",
 		"pids.max": "64", "memory.oom.group": "1", "cgroup.max.descendants": "0",
 	} {
-		if actual := read_control(t, groupPath, name); actual != expected {
+		if actual := readControl(t, groupPath, name); actual != expected {
 			t.Fatalf("%s = %s, want %s", name, actual, expected)
 		}
 	}
-	result := resource_call(t, session, `{}`)
+	result := resourceCall(t, session, `{}`)
 	var location string
 	if result.Err != nil || json.Unmarshal(result.Value, &location) != nil || !strings.HasSuffix(location, "/"+session.Identity()) {
 		t.Fatalf("child ran outside its group: %+v", result)
 	}
-	result = resource_call(t, session, `{"action":"detach"}`)
+	result = resourceCall(t, session, `{"action":"detach"}`)
 	var pid int
 	if result.Err != nil || json.Unmarshal(result.Value, &pid) != nil || pid <= 1 {
 		t.Fatalf("missing detached child: %+v", result)
 	}
-	if actual := read_control(t, fmt.Sprintf("/proc/%d", pid), "cgroup"); actual != location {
+	if actual := readControl(t, fmt.Sprintf("/proc/%d", pid), "cgroup"); actual != location {
 		t.Fatalf("detached descendant escaped: %s", actual)
 	}
 	session.Disable()
-	wait_signal(t, session.Done())
+	waitSignal(t, session.Done())
 	if state, err := session.Status(); state != Stopped || err != nil {
 		t.Fatalf("cleanup %s: %v", state, err)
 	}
@@ -181,7 +181,7 @@ func TestNativeContainmentPlacementAndDetachedCleanup(t *testing.T) {
 		t.Fatalf("session group survived Done: %v", err)
 	}
 	// Kernel exit can remove a task from its cgroup just before /proc shows Z.
-	wait_control(t, func() bool {
+	waitControl(t, func() bool {
 		data, err := os.ReadFile(fmt.Sprintf("/proc/%d/stat", pid))
 		if os.IsNotExist(err) {
 			return true
@@ -193,17 +193,17 @@ func TestNativeContainmentPlacementAndDetachedCleanup(t *testing.T) {
 		return found && strings.HasPrefix(tail, "Z ")
 	})
 	// A new identity can reuse capacity after all descendants are gone.
-	resource_peer(t, manager, "detaching")
+	resourcePeer(t, manager, "detaching")
 }
 
 func TestNativeContainmentExec(t *testing.T) {
-	manager := contained_manager(t, DefaultResourceLimits())
-	group, err := create_cgroup(filepath.Join(manager.containment.group.path, "exec-proof"), DefaultResourceLimits().PerSession, 0)
+	manager := containedManager(t, DefaultResourceLimits())
+	group, err := createCgroup(filepath.Join(manager.containment.group.path, "exec-proof"), DefaultResourceLimits().PerSession, 0)
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer func() {
-		if err := group.kill_and_remove(time.Second); err != nil {
+		if err := group.killAndRemove(time.Second); err != nil {
 			t.Error(err)
 		}
 	}()
@@ -227,22 +227,22 @@ func TestNativeContainmentExec(t *testing.T) {
 func TestNativeContainmentTaskLimits(t *testing.T) {
 	resources := DefaultResourceLimits()
 	resources.PerSession.Tasks, resources.Total.Tasks = 8, 12
-	manager := contained_manager(t, resources)
-	first := resource_peer(t, manager, "first")
-	second := resource_peer(t, manager, "second")
+	manager := containedManager(t, resources)
+	first := resourcePeer(t, manager, "first")
+	second := resourcePeer(t, manager, "second")
 	for _, session := range []*Session{first, second} {
-		if result := resource_call(t, session, `{"action":"tasks"}`); result.Err != nil {
+		if result := resourceCall(t, session, `{"action":"tasks"}`); result.Err != nil {
 			t.Fatal(result.Err)
 		}
 	}
 	parent := manager.containment.group.path
-	if count := read_control(t, parent, "pids.current"); count != "12" {
+	if count := readControl(t, parent, "pids.current"); count != "12" {
 		t.Fatalf("aggregate task limit was not reached: %s", count)
 	}
-	if count := read_control(t, filepath.Join(parent, first.Identity()), "pids.current"); count != "8" {
+	if count := readControl(t, filepath.Join(parent, first.Identity()), "pids.current"); count != "8" {
 		t.Fatalf("session task limit was not reached: %s", count)
 	}
-	if control_counter(t, parent, "pids.events", "max") == 0 {
+	if controlCounter(t, parent, "pids.events", "max") == 0 {
 		t.Fatal("kernel did not report task limit enforcement")
 	}
 }
@@ -252,23 +252,23 @@ func TestNativeContainmentMemoryLimits(t *testing.T) {
 		t.Run(fmt.Sprintf("aggregate-%t", aggregate), func(t *testing.T) {
 			resources := DefaultResourceLimits()
 			resources.PerSession.MemoryBytes, resources.Total.MemoryBytes = 64<<20, 96<<20
-			manager := contained_manager(t, resources)
-			first := resource_peer(t, manager, "first")
+			manager := containedManager(t, resources)
+			first := resourcePeer(t, manager, "first")
 			if aggregate {
-				second := resource_peer(t, manager, "second")
-				if result := resource_call(t, first, `{"action":"memory","bytes":50331648}`); result.Err != nil {
+				second := resourcePeer(t, manager, "second")
+				if result := resourceCall(t, first, `{"action":"memory","bytes":50331648}`); result.Err != nil {
 					t.Fatal(result.Err)
 				}
 				// The kernel may select either session as the aggregate OOM victim.
-				resource_call(t, second, `{"action":"memory","bytes":50331648}`)
+				resourceCall(t, second, `{"action":"memory","bytes":50331648}`)
 			} else {
-				if result := resource_call(t, first, `{"action":"memory","bytes":100663296}`); result.Err == nil {
+				if result := resourceCall(t, first, `{"action":"memory","bytes":100663296}`); result.Err == nil {
 					t.Fatal("allocation above session limit succeeded")
 				}
-				wait_signal(t, first.Done())
+				waitSignal(t, first.Done())
 			}
-			wait_control(t, func() bool {
-				return control_counter(t, manager.containment.group.path, "memory.events", "oom_kill") > 0
+			waitControl(t, func() bool {
+				return controlCounter(t, manager.containment.group.path, "memory.events", "oom_kill") > 0
 			})
 		})
 	}
@@ -281,50 +281,50 @@ func TestNativeContainmentCPUThrottling(t *testing.T) {
 			if aggregate {
 				resources.PerSession.CPUQuota, resources.Total.CPUQuota = 50000, 50000
 			}
-			manager := contained_manager(t, resources)
-			first := resource_peer(t, manager, "first")
+			manager := containedManager(t, resources)
+			first := resourcePeer(t, manager, "first")
 			path := filepath.Join(manager.containment.group.path, first.Identity())
 			if aggregate {
-				second := resource_peer(t, manager, "second")
-				if result := resource_call(t, second, `{"action":"cpu"}`); result.Err != nil {
+				second := resourcePeer(t, manager, "second")
+				if result := resourceCall(t, second, `{"action":"cpu"}`); result.Err != nil {
 					t.Fatal(result.Err)
 				}
 				path = manager.containment.group.path
 			}
-			if result := resource_call(t, first, `{"action":"cpu"}`); result.Err != nil {
+			if result := resourceCall(t, first, `{"action":"cpu"}`); result.Err != nil {
 				t.Fatal(result.Err)
 			}
-			wait_control(t, func() bool { return control_counter(t, path, "cpu.stat", "nr_throttled") > 0 })
+			waitControl(t, func() bool { return controlCounter(t, path, "cpu.stat", "nr_throttled") > 0 })
 		})
 	}
 }
 
 func TestNativeContainmentFailedLaunchReleasesGroups(t *testing.T) {
-	manager := contained_manager(t, DefaultResourceLimits())
+	manager := containedManager(t, DefaultResourceLimits())
 	session, err := manager.Start(context.Background(), Spec{ID: "missing", Program: []string{"/nonexistent/tentacle-fixture"}})
 	if err != nil {
 		t.Fatal(err)
 	}
-	wait_signal(t, session.Done())
+	waitSignal(t, session.Done())
 	if state, err := session.Status(); state != Failed || err == nil {
 		t.Fatalf("missing executable %s: %v", state, err)
 	}
 	if _, err := os.Stat(filepath.Join(manager.containment.group.path, session.Identity())); !os.IsNotExist(err) {
 		t.Fatalf("failed launch leaked a group: %v", err)
 	}
-	resource_peer(t, manager, "missing")
+	resourcePeer(t, manager, "missing")
 }
 
 func TestNativeContainmentSDKRoundTrip(t *testing.T) {
 	for _, language := range []string{"go", "python"} {
 		t.Run(language, func(t *testing.T) {
-			manager := contained_manager(t, DefaultResourceLimits())
-			program := sdk_program(t, language, filepath.Join(t.TempDir(), "cancelled"))
+			manager := containedManager(t, DefaultResourceLimits())
+			program := sdkProgram(t, language, filepath.Join(t.TempDir(), "cancelled"))
 			session, err := manager.Start(context.Background(), Spec{ID: "sdk", Program: program})
 			if err != nil {
 				t.Fatal(err)
 			}
-			wait_signal(t, session.Ready())
+			waitSignal(t, session.Ready())
 			if state, err := session.Status(); state != Ready || err != nil {
 				t.Fatalf("contained SDK startup %s: %v", state, err)
 			}
@@ -332,7 +332,7 @@ func TestNativeContainmentSDKRoundTrip(t *testing.T) {
 				t.Fatal(err)
 			}
 			const arguments = `{"text":"é猫😀é"}`
-			if result := resource_call(t, session, arguments); result.Err != nil || string(result.Value) != arguments {
+			if result := resourceCall(t, session, arguments); result.Err != nil || string(result.Value) != arguments {
 				t.Fatalf("contained SDK round trip: %+v", result)
 			}
 		})
@@ -340,8 +340,8 @@ func TestNativeContainmentSDKRoundTrip(t *testing.T) {
 }
 
 func TestNativeContainmentCleanupFailure(t *testing.T) {
-	manager := contained_manager(t, DefaultResourceLimits())
-	session := resource_peer(t, manager, "cleanup-failure")
+	manager := containedManager(t, DefaultResourceLimits())
+	session := resourcePeer(t, manager, "cleanup-failure")
 	groupPath := filepath.Join(manager.containment.group.path, session.Identity())
 	killPath := filepath.Join(groupPath, "cgroup.kill")
 	info, err := os.Stat(killPath)
@@ -358,7 +358,7 @@ func TestNativeContainmentCleanupFailure(t *testing.T) {
 			t.Error(err)
 			return
 		}
-		if err := (&cgroup{path: groupPath}).kill_and_remove(time.Second); err != nil {
+		if err := (&cgroup{path: groupPath}).killAndRemove(time.Second); err != nil {
 			t.Error(err)
 			return
 		}
@@ -370,14 +370,14 @@ func TestNativeContainmentCleanupFailure(t *testing.T) {
 		manager.mutex.Unlock()
 	}()
 	session.Disable()
-	wait_signal(t, session.Done())
+	waitSignal(t, session.Done())
 	if state, err := session.Status(); state != Failed || !errors.Is(err, ErrContainment) {
 		t.Fatalf("failed cleanup reported %s: %v", state, err)
 	}
 	if manager.Stats().Processes != 1 {
 		t.Fatal("failed cleanup released admission capacity")
 	}
-	if _, err := manager.Start(context.Background(), child_spec(t, "blocked", "echo")); !errors.Is(err, ErrContainment) {
+	if _, err := manager.Start(context.Background(), childSpec(t, "blocked", "echo")); !errors.Is(err, ErrContainment) {
 		t.Fatalf("cleanup failure admitted a child: %v", err)
 	}
 	if err := manager.Shutdown(context.Background()); !errors.Is(err, ErrContainment) {

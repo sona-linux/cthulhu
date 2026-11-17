@@ -161,7 +161,7 @@ func TestPreferencesApplyAnnouncesBeforeReplyAndPreservesSaveFailure(t *testing.
 			requests := make(chan preferences.Request)
 			readDone := make(chan error, 1)
 			done := make(chan error, 1)
-			go func() { done <- worker.serve_preferences(ctx, ctx, json.NewEncoder(writer), requests, readDone) }()
+			go func() { done <- worker.servePreferences(ctx, ctx, json.NewEncoder(writer), requests, readDone) }()
 			values := preferences.FromSettings(settings)
 			rate := 65.0
 			values.Rate = &rate

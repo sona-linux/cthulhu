@@ -53,7 +53,7 @@ func (request CaptureRequest) Validate() error {
 	}
 	switch request.Kind {
 	case ObjectSource:
-		if !valid_screen_rectangle(request.Bounds) {
+		if !validScreenRectangle(request.Bounds) {
 			return ErrSource
 		}
 	case WindowSource, DesktopSource, ClipboardSource:
@@ -120,14 +120,14 @@ func (capturer *Capturer) Capture(ctx context.Context, request CaptureRequest) (
 	if err != nil {
 		return Capture{}, ErrSource
 	}
-	output, _, err := run_process(ctx, capturer.command, input, maxImageBytes+maxCaptureHeader, "--ocr-capture")
+	output, _, err := runProcess(ctx, capturer.command, input, maxImageBytes+maxCaptureHeader, "--ocr-capture")
 	if err != nil {
 		if errors.Is(err, ErrUnavailable) || errors.Is(err, ErrRecognition) {
 			return Capture{}, ErrCapture
 		}
 		return Capture{}, err
 	}
-	capture, err := decode_capture(output, request)
+	capture, err := decodeCapture(output, request)
 	if ctx.Err() != nil {
 		return Capture{}, ctx.Err()
 	}
@@ -157,10 +157,10 @@ func WriteCaptureResponse(output io.Writer, header CaptureHeader, pixels image.I
 	if err != nil || len(data)+1 > maxCaptureHeader {
 		return ErrLimit
 	}
-	buffer := &bounded_buffer{ctx: context.Background(), limit: maxImageBytes + maxCaptureHeader}
+	buffer := &boundedBuffer{ctx: context.Background(), limit: maxImageBytes + maxCaptureHeader}
 	_, _ = buffer.Write(append(data, '\n'))
 	if header.Status == "" {
-		if pixels == nil || !valid_dimensions(pixels.Bounds().Dx(), pixels.Bounds().Dy()) {
+		if pixels == nil || !validDimensions(pixels.Bounds().Dx(), pixels.Bounds().Dy()) {
 			return ErrInvalidImage
 		}
 		if err := png.Encode(buffer, pixels); err != nil {
@@ -171,7 +171,7 @@ func WriteCaptureResponse(output io.Writer, header CaptureHeader, pixels image.I
 	return err
 }
 
-func decode_capture(data []byte, request CaptureRequest) (Capture, error) {
+func decodeCapture(data []byte, request CaptureRequest) (Capture, error) {
 	separator := bytes.IndexByte(data, '\n')
 	if separator < 0 || separator >= maxCaptureHeader || len(data) > maxImageBytes+maxCaptureHeader {
 		return Capture{}, ErrCapture
@@ -204,7 +204,7 @@ func decode_capture(data []byte, request CaptureRequest) (Capture, error) {
 	if err != nil {
 		return Capture{}, ErrCapture
 	}
-	if !valid_dimensions(config.Width, config.Height) {
+	if !validDimensions(config.Width, config.Height) {
 		return Capture{}, ErrLimit
 	}
 	transform := Transform{ImageContent: image.Rect(0, 0, config.Width, config.Height)}
@@ -213,8 +213,8 @@ func decode_capture(data []byte, request CaptureRequest) (Capture, error) {
 			return Capture{}, ErrCapture
 		}
 	} else {
-		if !valid_screen_rectangle(header.RootBounds) || !valid_screen_rectangle(header.SourceBounds) ||
-			!valid_screen_rectangle(header.ScreenBounds) || !header.ScreenBounds.In(header.RootBounds) || !header.ScreenBounds.In(header.SourceBounds) ||
+		if !validScreenRectangle(header.RootBounds) || !validScreenRectangle(header.SourceBounds) ||
+			!validScreenRectangle(header.ScreenBounds) || !header.ScreenBounds.In(header.RootBounds) || !header.ScreenBounds.In(header.SourceBounds) ||
 			header.ScreenBounds.Dx() != config.Width || header.ScreenBounds.Dy() != config.Height {
 			return Capture{}, ErrCapture
 		}

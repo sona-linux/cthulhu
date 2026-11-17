@@ -116,9 +116,9 @@ type Transform struct {
 // Invalid, empty and entirely padded rectangles have no screen mapping.
 func (transform Transform) ScreenRectangle(bounds image.Rectangle) (image.Rectangle, bool) {
 	content, screen := transform.ImageContent, transform.ScreenBounds
-	if !transform.HasScreenMapping || !valid_dimensions(content.Dx(), content.Dy()) ||
+	if !transform.HasScreenMapping || !validDimensions(content.Dx(), content.Dy()) ||
 		content.Min.X < 0 || content.Min.Y < 0 || content.Max.X > MaxPixels || content.Max.Y > MaxPixels ||
-		!valid_screen_rectangle(screen) {
+		!validScreenRectangle(screen) {
 		return image.Rectangle{}, false
 	}
 	bounds = bounds.Intersect(content)
@@ -137,7 +137,7 @@ func (transform Transform) ScreenRectangle(bounds image.Rectangle) (image.Rectan
 	return mapped, !mapped.Empty()
 }
 
-func valid_screen_rectangle(bounds image.Rectangle) bool {
+func validScreenRectangle(bounds image.Rectangle) bool {
 	return bounds.Min.X > math.MinInt32 && bounds.Min.Y > math.MinInt32 &&
 		bounds.Max.X <= math.MaxInt32 && bounds.Max.Y <= math.MaxInt32 &&
 		bounds.Max.X > bounds.Min.X && bounds.Max.Y > bounds.Min.Y &&
@@ -145,13 +145,13 @@ func valid_screen_rectangle(bounds image.Rectangle) bool {
 		int64(bounds.Max.Y)-int64(bounds.Min.Y) <= MaxPixels
 }
 
-func valid_dimensions(width, height int) bool {
+func validDimensions(width, height int) bool {
 	return width > 0 && height > 0 && height <= MaxPixels && width <= MaxPixels/height
 }
 
-func valid_word_bounds(bounds image.Rectangle, width, height int) bool {
+func validWordBounds(bounds image.Rectangle, width, height int) bool {
 	return bounds.Min.X >= 0 && bounds.Min.Y >= 0 && !bounds.Empty() &&
 		bounds.Max.X <= width && bounds.Max.Y <= height
 }
 
-func rune_length(text string) int { return utf8.RuneCountInString(text) }
+func runeLength(text string) int { return utf8.RuneCountInString(text) }

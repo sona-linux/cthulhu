@@ -96,7 +96,7 @@ func (writer *diagnosticWriter) Write(data []byte) (int, error) {
 
 func (writer *diagnosticWriter) record() {
 	var d childDiagnostic
-	if decode_strict(json.RawMessage(writer.line), &d) != nil || d.Version != 1 || d.ElapsedMS < 0 {
+	if decodeStrict(json.RawMessage(writer.line), &d) != nil || d.Version != 1 || d.ElapsedMS < 0 {
 		return
 	}
 	if d.Operation != "" && diagnosticOperation(d.Operation) == "other" {

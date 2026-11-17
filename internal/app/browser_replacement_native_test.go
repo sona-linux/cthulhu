@@ -20,14 +20,14 @@ import (
 )
 
 func TestNativeBrowserInlineReplacementNavigation(t *testing.T) {
-	run_native_replacement_navigation(t, false)
+	runNativeReplacementNavigation(t, false)
 }
 
 func TestNativeBrowserGeneratedLinkNavigation(t *testing.T) {
-	run_native_replacement_navigation(t, true)
+	runNativeReplacementNavigation(t, true)
 }
 
-func run_native_replacement_navigation(t *testing.T, generated bool) {
+func runNativeReplacementNavigation(t *testing.T, generated bool) {
 	t.Helper()
 	if os.Getenv("CTHULHU_NATIVE_BROWSER") != "1" {
 		t.Skip("requires private browser session")
@@ -92,7 +92,7 @@ document.addEventListener('keydown', event => {
 	}
 	defer worker.Stop(context.Background())
 	worker.SyncFocus(document)
-	dump_generated_tree := func() {
+	dumpGeneratedTree := func() {
 		if !generated {
 			return
 		}
@@ -121,7 +121,7 @@ document.addEventListener('keydown', event => {
 			// require the exact text and subsequent navigation/replacement
 			// checks rather than requiring the transient native caret to stick.
 			if result.Err != nil || result.CaretErr != nil && !generated || !result.Moved || result.DocumentCaretText != want {
-				dump_generated_tree()
+				dumpGeneratedTree()
 				t.Fatalf("%s: text=%q want=%q err=%v caret=%v diagnostics=%+v", command,
 					result.DocumentCaretText, want, result.Err, result.CaretErr, result.DocumentDiagnostics)
 			}
@@ -220,7 +220,7 @@ document.addEventListener('keydown', event => {
 		}
 		for index, want := range []string{attribution, after} {
 			if got := result.ReadAllLines[index].Contents[0].Text; got != want {
-				dump_generated_tree()
+				dumpGeneratedTree()
 				t.Fatalf("Read All line %d: %q, want %q", index, got, want)
 			}
 		}

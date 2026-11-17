@@ -9,8 +9,6 @@ import (
 	"slices"
 	"unicode"
 	"unicode/utf8"
-
-	"git.stormux.org/storm/cthulhu/internal/interaction"
 )
 
 // Interaction is an opt-in command result. The host runs forms outside the
@@ -20,14 +18,14 @@ import (
 // reader-owned consent, or finish with a verified background lease.
 type Interaction struct {
 	Presentation
-	Form      *interaction.Form `json:"form,omitempty"`
-	Next      string            `json:"next,omitempty"`
-	Poll      string            `json:"poll,omitempty"`
-	Source    string            `json:"source,omitempty"` // "focus" or "clipboard", supplied to Next.
-	Clipboard *string           `json:"clipboard,omitempty"`
-	Done      bool              `json:"done,omitempty"`
-	Reader    *ReaderRequest    `json:"reader,omitempty"`
-	Remote    *RemoteRequest    `json:"remote,omitempty"`
+	Form      *Form          `json:"form,omitempty"`
+	Next      string         `json:"next,omitempty"`
+	Poll      string         `json:"poll,omitempty"`
+	Source    string         `json:"source,omitempty"` // "focus" or "clipboard", supplied to Next.
+	Clipboard *string        `json:"clipboard,omitempty"`
+	Done      bool           `json:"done,omitempty"`
+	Reader    *ReaderRequest `json:"reader,omitempty"`
+	Remote    *RemoteRequest `json:"remote,omitempty"`
 	// RemoteBackground ends this interaction while retaining an already-open
 	// lease owned by this process session. It grants no new access or lifetime.
 	RemoteBackground *RemoteLease `json:"remote_background,omitempty"`
@@ -42,13 +40,13 @@ type RemoteRequest struct {
 }
 
 type Submission struct {
-	Activated string                       `json:"activated,omitempty"`
-	Values    map[string]interaction.Value `json:"values,omitempty"`
-	Cancelled bool                         `json:"cancelled,omitempty"`
-	Item      *Item                        `json:"item,omitempty"`
-	Error     string                       `json:"error,omitempty"`
-	Reader    *ReaderState                 `json:"reader,omitempty"`
-	Remote    *SessionEvent                `json:"remote,omitempty"`
+	Activated string           `json:"activated,omitempty"`
+	Values    map[string]Value `json:"values,omitempty"`
+	Cancelled bool             `json:"cancelled,omitempty"`
+	Item      *Item            `json:"item,omitempty"`
+	Error     string           `json:"error,omitempty"`
+	Reader    *ReaderState     `json:"reader,omitempty"`
+	Remote    *SessionEvent    `json:"remote,omitempty"`
 }
 
 // Item is a single copied value, without accessible identities or native handles.
@@ -112,7 +110,7 @@ func DecodeInteraction(data []byte) (Interaction, error) {
 		if !validFormText(value.Form.Title) {
 			return value, ErrProtocol
 		}
-		if _, err := interaction.NewSession(*value.Form); err != nil {
+		if _, err := NewSession(*value.Form); err != nil {
 			return value, ErrProtocol
 		}
 		if value.Next == "" || value.Done || value.Source != "" {

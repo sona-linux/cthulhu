@@ -36,7 +36,7 @@ func (reader *navigationTextReader) ReadDocumentCaret(ctx context.Context, objec
 	return text, err
 }
 
-func (reader *navigationTextReader) did_read(object atspi.ObjectReference) bool {
+func (reader *navigationTextReader) didRead(object atspi.ObjectReference) bool {
 	for _, read := range reader.readObjects {
 		if read == object {
 			return true

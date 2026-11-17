@@ -28,7 +28,7 @@ func (listener *CommandListener) Start(ctx context.Context) error {
 	if listener.done != nil {
 		return errors.New("command listener already started")
 	}
-	symbols, err := command_modifier_symbols(listener.modifiers)
+	symbols, err := commandModifierSymbols(listener.modifiers)
 	if err != nil {
 		return err
 	}

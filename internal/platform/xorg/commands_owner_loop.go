@@ -66,15 +66,15 @@ func (owner *commandOwner) run() {
 				break
 			}
 		}
-		if !owner.sync_internal_ui() {
+		if !owner.syncInternalUi() {
 			return
 		}
-		owner.sync_remote_capture()
+		owner.syncRemoteCapture()
 		if !owner.applyBindingUpdate() {
 			return
 		}
 		if time.Since(owner.lastFocusCheck) >= xtermFocusCheckInterval {
-			owner.check_steam_focus(owner.publishFocus())
+			owner.checkSteamFocus(owner.publishFocus())
 		}
 		owner.resetForSecureInput()
 		if !owner.syncGrabs() {
@@ -97,14 +97,14 @@ func (owner *commandOwner) run() {
 			// A changed XI2 hierarchy invalidates the local source set. A
 			// removed device may never release its held keys; retire that chord.
 			session := owner.uiSession
-			owner.end_remote_capture("local")
+			owner.endRemoteCapture("local")
 			clear(owner.held)
 			owner.buffered = nil
 			owner.router.Reset()
 			owner.bound, owner.passThrough = false, false
-			owner.dismiss_internal_ui()
+			owner.dismissInternalUi()
 			if session != 0 && !owner.listener.enqueueSecureCommand(input.CommandEvent{Command: input.InternalUIDismiss, UISession: session}) {
-				owner.report_ui_failure(errors.New("internal UI queue overflow"))
+				owner.reportUiFailure(errors.New("internal UI queue overflow"))
 				return
 			}
 			continue
@@ -122,7 +122,7 @@ func (owner *commandOwner) run() {
 }
 
 func (owner *commandOwner) publishFocus() steamFocusSample {
-	match, steam := read_command_focus(owner.device.display, !owner.listener.secure.Load() && owner.workerContext.Err() == nil)
+	match, steam := readCommandFocus(owner.device.display, !owner.listener.secure.Load() && owner.workerContext.Err() == nil)
 	owner.lastFocusCheck = time.Now()
 	if match == 0 || C.int(match) == owner.lastFocusMatch {
 		return steam
@@ -174,7 +174,7 @@ func (owner *commandOwner) applyBindingUpdate() bool {
 				}
 			}
 			if err == nil {
-				err = configure_context_bindings(owner.device, nextLayout, nextModifiers, nextOverrides, owner.listener.browse.Load(), nextOCR, nextPending)
+				err = configureContextBindings(owner.device, nextLayout, nextModifiers, nextOverrides, owner.listener.browse.Load(), nextOCR, nextPending)
 			}
 			if err == nil {
 				owner.layout, owner.modifiers, owner.overrides = nextLayout, nextModifiers, nextOverrides
@@ -184,9 +184,9 @@ func (owner *commandOwner) applyBindingUpdate() bool {
 				owner.listener.ocrPending.Store(nextPending)
 				owner.listener.ocrApplied.Store(nextOCR)
 				owner.listener.browseApplied.Store(owner.device.browse != 0 && !nextOCR)
-				owner.symbols, _ = command_modifier_symbols(owner.modifiers)
+				owner.symbols, _ = commandModifierSymbols(owner.modifiers)
 				owner.globalBindings = resolvedBindings(owner.layout, false, owner.overrides)
-				owner.router = input.NewCommandRouter(owner.symbols, owner.context_bindings())
+				owner.router = input.NewCommandRouter(owner.symbols, owner.contextBindings())
 			}
 
 			update.result <- err
@@ -202,7 +202,7 @@ func (owner *commandOwner) applyBindingUpdate() bool {
 
 func (owner *commandOwner) resetForSecureInput() {
 	if owner.listener.secure.Load() && (owner.ocrReview || owner.device.commands != 0 || owner.device.active != 0 || len(owner.held) != 0 || owner.remote != nil) {
-		owner.end_remote_capture("local")
+		owner.endRemoteCapture("local")
 		C.release_command_keyboard(owner.device)
 		C.set_command_keys(owner.device, 0)
 		owner.listener.commandsApplied.Store(false)
@@ -210,7 +210,7 @@ func (owner *commandOwner) resetForSecureInput() {
 		owner.learnMode = false
 		owner.listener.learnMode.Store(false)
 		owner.listener.learnEcho.Store(false)
-		owner.dismiss_internal_ui()
+		owner.dismissInternalUi()
 		owner.listener.uiEcho.Store(false)
 		clear(owner.held)
 		owner.buffered = nil
@@ -218,7 +218,7 @@ func (owner *commandOwner) resetForSecureInput() {
 		owner.ocrReview, owner.ocrPending = false, false
 		owner.listener.ocrPending.Store(false)
 		owner.listener.ocrApplied.Store(false)
-		if err := configure_context_bindings(owner.device, owner.layout, owner.modifiers, owner.overrides, false, false); err != nil {
+		if err := configureContextBindings(owner.device, owner.layout, owner.modifiers, owner.overrides, false, false); err != nil {
 			owner.listener.failures <- err
 		}
 		owner.router = input.NewCommandRouter(owner.symbols, resolvedBindings(owner.layout, false, owner.overrides))
@@ -228,7 +228,7 @@ func (owner *commandOwner) resetForSecureInput() {
 func (owner *commandOwner) syncGrabs() bool {
 	if len(owner.held) == 0 && (owner.device.bypass != 0) != owner.listener.bypass.Load() {
 		if owner.ocrReview {
-			if !owner.leave_ocr_review() || !owner.listener.enqueueSecureCommand(input.CommandEvent{Command: input.OCRDismiss}) {
+			if !owner.leaveOcrReview() || !owner.listener.enqueueSecureCommand(input.CommandEvent{Command: input.OCRDismiss}) {
 				return false
 			}
 		}
@@ -237,19 +237,19 @@ func (owner *commandOwner) syncGrabs() bool {
 		if owner.listener.bypass.Load() {
 			owner.device.bypass = 1
 		}
-		if err := configure_context_bindings(owner.device, owner.layout, owner.modifiers, owner.overrides, owner.listener.browse.Load(), false); err != nil {
+		if err := configureContextBindings(owner.device, owner.layout, owner.modifiers, owner.overrides, owner.listener.browse.Load(), false); err != nil {
 			owner.device.bypass = previous
 			owner.listener.failures <- err
 			return false
 		}
-		owner.router.ReplaceBindings(owner.context_bindings())
+		owner.router.ReplaceBindings(owner.contextBindings())
 		owner.listener.bypassApplied.Store(owner.device.bypass != 0)
 		owner.listener.browseApplied.Store(owner.device.browse != 0)
 	}
 	if owner.ocrReview && len(owner.held) == 0 {
 		foreground := C.read_foreground(owner.device.display)
 		if foreground.known == 0 || foreground.window == 0 || foreground.window != owner.device.browseWindow {
-			if !owner.leave_ocr_review() {
+			if !owner.leaveOcrReview() {
 				return false
 			}
 			if !owner.listener.enqueueSecureCommand(input.CommandEvent{Command: input.OCRDismiss}) {
@@ -259,7 +259,7 @@ func (owner *commandOwner) syncGrabs() bool {
 	}
 	enabled := owner.commandGrabsAllowed()
 	if owner.ocrReview && !enabled && len(owner.held) == 0 {
-		if !owner.leave_ocr_review() {
+		if !owner.leaveOcrReview() {
 			return false
 		}
 	}
@@ -295,7 +295,7 @@ func (owner *commandOwner) syncGrabs() bool {
 			owner.listener.failures <- fmt.Errorf("change X11 browse grabs: native error %d", int(err))
 			return false
 		}
-		owner.router.ReplaceBindings(owner.context_bindings())
+		owner.router.ReplaceBindings(owner.contextBindings())
 		owner.listener.browseApplied.Store(enabled)
 	}
 	owner.device.nativeButtonFocus = 0
@@ -312,7 +312,7 @@ func (owner *commandOwner) publishLocks(key C.CommandKey) {
 		// Remote's lock keys belong to the peer, including its feedback. Local
 		// announcements would cancel incoming speech and repeat the peer's echo.
 		if owner.remote == nil && (key.locks^owner.lastLocks)&mask != 0 {
-			owner.listener.publish_lock_state(input.LockState{Name: name, Locked: key.locks&mask != 0, Timestamp: uint32(key.timestamp)})
+			owner.listener.publishLockState(input.LockState{Name: name, Locked: key.locks&mask != 0, Timestamp: uint32(key.timestamp)})
 		}
 	}
 	owner.lastLocks = key.locks

@@ -21,7 +21,7 @@ func TestUpdateInternalUIWaitsForSentUpdateResult(t *testing.T) {
 	}
 	outcomes := make(chan outcome, 1)
 	go func() {
-		session, err := keyboard.update_internal_ui(ctx, 0)
+		session, err := keyboard.updateInternalUi(ctx, 0)
 		outcomes <- outcome{session: session, err: err}
 	}()
 

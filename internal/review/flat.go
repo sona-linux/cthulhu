@@ -85,7 +85,7 @@ func (cursor *FlatCursor) Refresh(ctx context.Context, tree *atspi.AccessibleTre
 		return err
 	}
 	nodes := snapshot.Nodes
-	lines, completeness, err := build_flat_layout(ctx, nodes)
+	lines, completeness, err := buildFlatLayout(ctx, nodes)
 	if err != nil {
 		return err
 	}
@@ -101,7 +101,7 @@ func (cursor *FlatCursor) Refresh(ctx context.Context, tree *atspi.AccessibleTre
 	// Exact identity takes priority over a displayed descendant of focus.
 	if !next.seek(focus, 0, false) {
 		if !next.seekDescendant(focus) {
-			next.seek_ancestor(focus)
+			next.seekAncestor(focus)
 		}
 	}
 	for _, n := range nodes {
@@ -127,7 +127,7 @@ func (cursor *FlatCursor) Refresh(ctx context.Context, tree *atspi.AccessibleTre
 
 // A focused leaf can have no displayed zone while its parent supplies the
 // text. Choose only an actual ancestor zone, never a sibling or window title.
-func (cursor *FlatCursor) seek_ancestor(object atspi.ObjectID) bool {
+func (cursor *FlatCursor) seekAncestor(object atspi.ObjectID) bool {
 	for id := cursor.parents[object]; id.Valid(); id = cursor.parents[id] {
 		if !cursor.parents[id].Valid() {
 			return false

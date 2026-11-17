@@ -18,22 +18,22 @@
 package config
 
 import (
-	"git.stormux.org/storm/cthulhu/internal/datetime"
+	"git.stormux.org/storm/screenreader-common/datetime"
 )
 
 func apply(settings *Settings, values rawSettings) {
 	// Keep the established patch order; absent fields leave prior values intact.
-	apply_legacy_sound(settings, values)
-	apply_legacy_output(settings, values)
-	apply_legacy_speech_service(settings, values)
-	apply_legacy_reading(settings, values)
-	apply_legacy_speech_formats(settings, values)
-	apply_legacy_keyboard(settings, values)
-	apply_legacy_echo(settings, values)
-	apply_legacy_default_voice(settings, values)
+	applyLegacySound(settings, values)
+	applyLegacyOutput(settings, values)
+	applyLegacySpeechService(settings, values)
+	applyLegacyReading(settings, values)
+	applyLegacySpeechFormats(settings, values)
+	applyLegacyKeyboard(settings, values)
+	applyLegacyEcho(settings, values)
+	applyLegacyDefaultVoice(settings, values)
 }
 
-func apply_legacy_sound(settings *Settings, values rawSettings) {
+func applyLegacySound(settings *Settings, values rawSettings) {
 	if values.EnableSound != nil {
 		settings.EnableSound = *values.EnableSound
 	}
@@ -63,7 +63,7 @@ func apply_legacy_sound(settings *Settings, values rawSettings) {
 	}
 }
 
-func apply_legacy_output(settings *Settings, values rawSettings) {
+func applyLegacyOutput(settings *Settings, values rawSettings) {
 	if values.EnableSpeech != nil {
 		settings.EnableSpeech = *values.EnableSpeech
 	}
@@ -108,7 +108,7 @@ func apply_legacy_output(settings *Settings, values rawSettings) {
 	}
 }
 
-func apply_legacy_speech_service(settings *Settings, values rawSettings) {
+func applyLegacySpeechService(settings *Settings, values rawSettings) {
 	if values.HardwareSpeechDevice != nil {
 		settings.HardwareSpeechDevice = *values.HardwareSpeechDevice
 	}
@@ -132,7 +132,7 @@ func apply_legacy_speech_service(settings *Settings, values rawSettings) {
 	}
 }
 
-func apply_legacy_reading(settings *Settings, values rawSettings) {
+func applyLegacyReading(settings *Settings, values rawSettings) {
 	if values.Reading.OnlySpeakDisplayedText != nil {
 		settings.Reading.OnlySpeakDisplayedText = *values.Reading.OnlySpeakDisplayedText
 	}
@@ -222,7 +222,7 @@ func apply_legacy_reading(settings *Settings, values rawSettings) {
 	}
 }
 
-func apply_legacy_speech_formats(settings *Settings, values rawSettings) {
+func applyLegacySpeechFormats(settings *Settings, values rawSettings) {
 	if values.VerbalizePunctuationStyle != nil {
 		settings.VerbalizePunctuationStyle = *values.VerbalizePunctuationStyle
 	}
@@ -237,7 +237,7 @@ func apply_legacy_speech_formats(settings *Settings, values rawSettings) {
 	}
 }
 
-func apply_legacy_keyboard(settings *Settings, values rawSettings) {
+func applyLegacyKeyboard(settings *Settings, values rawSettings) {
 	if values.KeyboardLayout != nil {
 		settings.KeyboardLayout = *values.KeyboardLayout
 	}
@@ -246,7 +246,7 @@ func apply_legacy_keyboard(settings *Settings, values rawSettings) {
 	}
 }
 
-func apply_legacy_echo(settings *Settings, values rawSettings) {
+func applyLegacyEcho(settings *Settings, values rawSettings) {
 	if values.UseCustomEchoVoice != nil {
 		settings.UseCustomEchoVoice = *values.UseCustomEchoVoice
 	}
@@ -312,7 +312,7 @@ func apply_legacy_echo(settings *Settings, values rawSettings) {
 	}
 }
 
-func apply_legacy_default_voice(settings *Settings, values rawSettings) {
+func applyLegacyDefaultVoice(settings *Settings, values rawSettings) {
 	if voice, exists := values.Voices["default"]; exists {
 		converted := voiceFromLegacy(voice)
 		if settings.SpeechServerFactory == "hardwarefactory" {

@@ -67,7 +67,7 @@ func RunSupervisor(ctx context.Context) error {
 	}
 	configuration.Close()
 	var spec Spec
-	if decode_strict(data, &spec) != nil || validate_spec(spec) != nil {
+	if decodeStrict(data, &spec) != nil || validateSpec(spec) != nil {
 		return nil
 	}
 	if ctx.Err() != nil {
@@ -101,7 +101,7 @@ running:
 		case <-childSignals:
 			// The subreaper owns orphaned descendants for the entire session,
 			// not just teardown. Only command.Wait may reap the main child.
-			supervisionError = reap_exited_supervised_children(command.Process.Pid)
+			supervisionError = reapExitedSupervisedChildren(command.Process.Pid)
 			if supervisionError != nil {
 				break running
 			}
@@ -109,10 +109,10 @@ running:
 	}
 	_ = command.Process.Kill()
 	<-exited
-	return errors.Join(supervisionError, reap_supervised_children(DefaultResourceLimits().CleanupTimeout))
+	return errors.Join(supervisionError, reapSupervisedChildren(DefaultResourceLimits().CleanupTimeout))
 }
 
-func supervised_children() ([]int, error) {
+func supervisedChildren() ([]int, error) {
 	paths, err := filepath.Glob("/proc/self/task/*/children")
 	if err != nil || len(paths) == 0 {
 		return nil, ErrSupervision
@@ -137,8 +137,8 @@ func supervised_children() ([]int, error) {
 	return children, nil
 }
 
-func reap_exited_supervised_children(mainPID int) error {
-	children, err := supervised_children()
+func reapExitedSupervisedChildren(mainPID int) error {
+	children, err := supervisedChildren()
 	if err != nil {
 		return err
 	}
@@ -163,13 +163,13 @@ func reap_exited_supervised_children(mainPID int) error {
 // Only this helper's children are killed. A child PID cannot be reused until
 // it has been reaped, and no other goroutine calls Wait after command.Wait joins.
 // Killing direct children adopts the next generation, including detached ones.
-func reap_supervised_children(timeout time.Duration) error {
+func reapSupervisedChildren(timeout time.Duration) error {
 	deadline := time.NewTimer(timeout)
 	defer deadline.Stop()
 	tick := time.NewTicker(5 * time.Millisecond)
 	defer tick.Stop()
 	for {
-		children, err := supervised_children()
+		children, err := supervisedChildren()
 		if err != nil {
 			return err
 		}

@@ -39,7 +39,7 @@ func TestFlatReviewSpellingPresentation(t *testing.T) {
 	} {
 		queue := &fakeSpeechQueue{requests: make(chan speechRequest, 1), spoken: make(chan string, 1)}
 		unit, step := flatReviewCommand(tc.command)
-		result := review.Result{FlatUnit: unit, FlatStep: step, FlatSpeech: flat_review_speech(tc.command), FlatPosition: review.FlatPosition{Text: tc.text}}
+		result := review.Result{FlatUnit: unit, FlatStep: step, FlatSpeech: flatReviewSpeech(tc.command), FlatPosition: review.FlatPosition{Text: tc.text}}
 		presentFlatReviewResult(slog.New(slog.DiscardHandler), queue, result)
 		request := <-queue.requests
 		if !reflect.DeepEqual(request.Spelling, tc.parts) || request.Character != tc.character {
@@ -74,7 +74,7 @@ func TestReviewSpellingDeliveryAndInterruption(t *testing.T) {
 		speaker := &spellingTestSpeaker{}
 		worker := newSpeechWorker(slog.New(slog.DiscardHandler), speaker)
 		request := speechRequest{Text: "book", Cause: "flat-review"}
-		set_review_spelling(&request, strings.Repeat("book", 20), style)
+		setReviewSpelling(&request, strings.Repeat("book", 20), style)
 		if err := worker.deliver(context.Background(), request); err != nil {
 			t.Fatal(err)
 		}

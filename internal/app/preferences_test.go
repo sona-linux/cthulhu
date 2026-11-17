@@ -33,7 +33,7 @@ func TestPreferencesInitialRetainsLargeVoiceCatalog(t *testing.T) {
 	worker := newPreferencesWorker(slog.New(slog.DiscardHandler), config.DefaultSettings(), nil)
 	worker.discover = func(context.Context, string) (speech.Catalog, error) { return catalog, nil }
 	worker.readSpeechDefaults = func(context.Context, string) (speech.Settings, error) { return speech.Settings{}, nil }
-	response, err := worker.initial_response(t.Context())
+	response, err := worker.initialResponse(t.Context())
 	if err != nil || !reflect.DeepEqual(response.Catalog, catalog) {
 		t.Fatalf("initial response lost discovered voices: err=%v", err)
 	}

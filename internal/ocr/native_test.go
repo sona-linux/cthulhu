@@ -24,7 +24,7 @@ func TestNativeTesseract(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if language, err := catalog.resolve_language("eng"); err != nil || language != "eng" {
+	if language, err := catalog.resolveLanguage("eng"); err != nil || language != "eng" {
 		t.Fatal("the native painted-text fixture requires installed English data")
 	}
 	file, err := os.Open("testdata/painted-text.png")
@@ -52,7 +52,7 @@ func TestNativeTesseract(t *testing.T) {
 			t.Fatalf("PSM %d lost line/word structure: %+v", layout, result)
 		}
 		for _, word := range result.Words {
-			if !valid_word_bounds(word.Bounds, result.Width, result.Height) ||
+			if !validWordBounds(word.Bounds, result.Width, result.Height) ||
 				word.Bounds.Min.X < 20 || word.Bounds.Min.Y < 15 || word.Bounds.Max.Y > 185 {
 				t.Fatalf("PSM %d word outside painted area: %+v", layout, word)
 			}
@@ -67,7 +67,7 @@ func TestNativeTesseract(t *testing.T) {
 		t.Fatalf("scaled recognition did not retain image coordinates: %dx%d, %d words", scaled.Width, scaled.Height, len(scaled.Words))
 	}
 	for _, word := range scaled.Words {
-		if !valid_word_bounds(word.Bounds, scaled.Width, scaled.Height) {
+		if !validWordBounds(word.Bounds, scaled.Width, scaled.Height) {
 			t.Fatalf("invalid scaled word: %+v", word)
 		}
 	}

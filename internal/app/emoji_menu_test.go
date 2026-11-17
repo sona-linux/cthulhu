@@ -9,7 +9,6 @@ import (
 	"time"
 
 	"git.stormux.org/storm/cthulhu/internal/input"
-	"git.stormux.org/storm/cthulhu/internal/interaction"
 )
 
 type emojiTestSource struct {
@@ -102,7 +101,7 @@ func TestEmojiTypingFailure(t *testing.T) {
 	source := &emojiTestSource{keys: &uiTestKeys{}, calls: make(chan string, 1), err: errors.New("unsupported")}
 	output := &ocrTestOutput{speech: make(chan speechRequest, 1)}
 	ui := &internalUI{keys: source.keys, emojiSource: source, speech: output, gate: &focusGate{}}
-	ui.select_emoji(context.Background(), interaction.Value{Selected: "🐐", Text: "Goat"}, false)
+	ui.selectEmoji(context.Background(), "🐐", "Goat", false)
 	if got := (<-output.speech).Text; got != "Emoji insertion unavailable" {
 		t.Fatal(got)
 	}
@@ -117,11 +116,11 @@ func TestEmojiBrowseModeBlocksTypingAndAllowsCopy(t *testing.T) {
 	copier := &ocrTestCopier{copied: make(chan string, 1)}
 	output := &ocrTestOutput{speech: make(chan speechRequest, 2)}
 	ui := &internalUI{keys: keys, emojiSource: source, emojiCopier: copier, speech: output, gate: &focusGate{}}
-	ui.select_emoji(context.Background(), interaction.Value{Selected: "🐐", Text: "Goat"}, false)
+	ui.selectEmoji(context.Background(), "🐐", "Goat", false)
 	if got := (<-output.speech).Text; got != "Emoji insertion unavailable in browse mode" {
 		t.Fatal(got)
 	}
-	ui.select_emoji(context.Background(), interaction.Value{Selected: "🐐", Text: "Goat"}, true)
+	ui.selectEmoji(context.Background(), "🐐", "Goat", true)
 	if got := (<-output.speech).Text; got != "Copied Goat to clipboard" {
 		t.Fatal(got)
 	}

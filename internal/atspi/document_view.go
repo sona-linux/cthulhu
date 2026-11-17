@@ -16,7 +16,7 @@ type documentData struct {
 	rows    map[ObjectID][]ObjectReference
 }
 
-func new_document_data(nodes []DocumentNode) *documentData {
+func newDocumentData(nodes []DocumentNode) *documentData {
 	data := &documentData{nodes: nodes, indices: make(map[ObjectID]int, len(nodes)), ends: make([]int, len(nodes))}
 	for index, node := range nodes {
 		data.indices[node.Reference.ID()] = index
@@ -71,13 +71,13 @@ func (document DocumentSnapshot) SubtreeEnd(index int) int {
 	return end
 }
 
-// document_entry_error_tolerating optionally ignores text, geometry, and
+// documentEntryErrorTolerating optionally ignores text, geometry, and
 // child-order staleness. Caret movement reads text and line bounds live
 // from the provider and generation-checks every endpoint, so captured
 // staleness of those cannot make its result wrong: at worst a just-inserted
 // sibling is skipped until the next capture. Identity and semantics are
 // checked either way.
-func document_entry_error_tolerating(entry treeEntry, tolerateText bool) error {
+func documentEntryErrorTolerating(entry treeEntry, tolerateText bool) error {
 	switch {
 	case entry.snapshotInvalid:
 		return ErrStaleSnapshot
@@ -98,7 +98,7 @@ func document_entry_error_tolerating(entry treeEntry, tolerateText bool) error {
 func (tree *AccessibleTree) ValidateDocumentRange(ctx context.Context, document DocumentSnapshot, from, to int) error {
 	tree.mu.RLock()
 	defer tree.mu.RUnlock()
-	return tree.validate_document_range_locked(ctx, document, from, to)
+	return tree.validateDocumentRangeLocked(ctx, document, from, to)
 }
 
 // ValidateDocumentCaretRange is ValidateDocumentRange for caret movement,
@@ -111,7 +111,7 @@ func (tree *AccessibleTree) ValidateDocumentRange(ctx context.Context, document 
 func (tree *AccessibleTree) ValidateDocumentCaretRange(ctx context.Context, document DocumentSnapshot, from, to int) error {
 	tree.mu.RLock()
 	defer tree.mu.RUnlock()
-	return tree.validate_document_path_locked(ctx, document, from, to, from != to, true)
+	return tree.validateDocumentPathLocked(ctx, document, from, to, from != to, true)
 }
 
 // ValidateDocumentOrder also checks ancestor child order when a structural
@@ -119,14 +119,14 @@ func (tree *AccessibleTree) ValidateDocumentCaretRange(ctx context.Context, docu
 func (tree *AccessibleTree) ValidateDocumentOrder(ctx context.Context, document DocumentSnapshot, index int) error {
 	tree.mu.RLock()
 	defer tree.mu.RUnlock()
-	return tree.validate_document_path_locked(ctx, document, index, index, true, false)
+	return tree.validateDocumentPathLocked(ctx, document, index, index, true, false)
 }
 
-func (tree *AccessibleTree) validate_document_range_locked(ctx context.Context, document DocumentSnapshot, from, to int) error {
-	return tree.validate_document_path_locked(ctx, document, from, to, from != to, false)
+func (tree *AccessibleTree) validateDocumentRangeLocked(ctx context.Context, document DocumentSnapshot, from, to int) error {
+	return tree.validateDocumentPathLocked(ctx, document, from, to, from != to, false)
 }
 
-func (tree *AccessibleTree) validate_document_path_locked(ctx context.Context, document DocumentSnapshot, from, to int, requireOrder, tolerateText bool) error {
+func (tree *AccessibleTree) validateDocumentPathLocked(ctx context.Context, document DocumentSnapshot, from, to int, requireOrder, tolerateText bool) error {
 	if err := ctx.Err(); err != nil {
 		return err
 	}
@@ -145,10 +145,10 @@ func (tree *AccessibleTree) validate_document_path_locked(ctx context.Context, d
 		if err != nil {
 			return err
 		}
-		if err := document_entry_error_tolerating(entry, tolerateText); err != nil {
+		if err := documentEntryErrorTolerating(entry, tolerateText); err != nil {
 			return err
 		}
-		if err := tree.validate_document_row_locked(document, node.Reference.ID(), tolerateText); err != nil {
+		if err := tree.validateDocumentRowLocked(document, node.Reference.ID(), tolerateText); err != nil {
 			return err
 		}
 		for entry.hasParent {
@@ -172,7 +172,7 @@ func (tree *AccessibleTree) validate_document_path_locked(ctx context.Context, d
 			if requireOrder && entry.textInvalid && len(entry.snapshot.TextChildren) != 0 {
 				return ErrStaleText
 			}
-			if err := tree.validate_document_row_locked(document, entry.snapshot.ID(), tolerateText); err != nil {
+			if err := tree.validateDocumentRowLocked(document, entry.snapshot.ID(), tolerateText); err != nil {
 				return err
 			}
 		}
@@ -180,13 +180,13 @@ func (tree *AccessibleTree) validate_document_path_locked(ctx context.Context, d
 	return nil
 }
 
-func (tree *AccessibleTree) validate_document_row_locked(document DocumentSnapshot, id ObjectID, tolerateText bool) error {
+func (tree *AccessibleTree) validateDocumentRowLocked(document DocumentSnapshot, id ObjectID, tolerateText bool) error {
 	for _, reference := range document.data.rows[id] {
 		entry, err := tree.resolveLocked(reference)
 		if err != nil {
 			return err
 		}
-		if err := document_entry_error_tolerating(entry, tolerateText); err != nil {
+		if err := documentEntryErrorTolerating(entry, tolerateText); err != nil {
 			return err
 		}
 	}

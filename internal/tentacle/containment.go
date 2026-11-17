@@ -83,11 +83,11 @@ func NewContainedManager(limits Limits, overrides []input.BindingOverride, paren
 	if _, err := rand.Read(identity[:]); err != nil {
 		return nil, err
 	}
-	group, err := create_cgroup(filepath.Join(parent, fmt.Sprintf("cthulhu-tentacles-%x", identity)), resources.Total, limits.Processes)
+	group, err := createCgroup(filepath.Join(parent, fmt.Sprintf("cthulhu-tentacles-%x", identity)), resources.Total, limits.Processes)
 	if err != nil {
 		return nil, err
 	}
-	if err := write_control(group.path, "cgroup.subtree_control", "+cpu +memory +pids"); err != nil {
+	if err := writeControl(group.path, "cgroup.subtree_control", "+cpu +memory +pids"); err != nil {
 		return nil, errors.Join(err, group.remove())
 	}
 	manager.containment = &containment{group: group, limits: resources}
@@ -104,24 +104,24 @@ type cgroup struct {
 	file *os.File
 }
 
-func write_control(path, name, value string) error {
+func writeControl(path, name, value string) error {
 	// Do not create ordinary files if the kernel lacks a required controller.
 	file, err := os.OpenFile(filepath.Join(path, name), os.O_WRONLY, 0)
 	if err != nil {
 		return fmt.Errorf("%w: open %s: %w", ErrContainment, name, err)
 	}
 	_, writeError := file.WriteString(value)
-	return errors.Join(wrap_control_error(name, writeError), wrap_control_error(name, file.Close()))
+	return errors.Join(wrapControlError(name, writeError), wrapControlError(name, file.Close()))
 }
 
-func wrap_control_error(name string, err error) error {
+func wrapControlError(name string, err error) error {
 	if err == nil {
 		return nil
 	}
 	return fmt.Errorf("%w: %s: %w", ErrContainment, name, err)
 }
 
-func create_cgroup(path string, budget ResourceBudget, children int) (*cgroup, error) {
+func createCgroup(path string, budget ResourceBudget, children int) (*cgroup, error) {
 	if err := os.Mkdir(path, 0700); err != nil {
 		return nil, fmt.Errorf("%w: create group: %w", ErrContainment, err)
 	}
@@ -139,7 +139,7 @@ func create_cgroup(path string, budget ResourceBudget, children int) (*cgroup, e
 		settings = append(settings, struct{ name, value string }{"memory.oom.group", "1"})
 	}
 	for _, setting := range settings {
-		if err := write_control(path, setting.name, setting.value); err != nil {
+		if err := writeControl(path, setting.name, setting.value); err != nil {
 			return nil, errors.Join(err, group.remove())
 		}
 	}
@@ -147,14 +147,14 @@ func create_cgroup(path string, budget ResourceBudget, children int) (*cgroup, e
 	// SIGKILL CLONE_INTO_CGROUP children entering a previously killed group.
 	killFile, err := os.OpenFile(filepath.Join(path, "cgroup.kill"), os.O_WRONLY, 0)
 	if err != nil {
-		return nil, errors.Join(wrap_control_error("open cgroup.kill", err), group.remove())
+		return nil, errors.Join(wrapControlError("open cgroup.kill", err), group.remove())
 	}
 	if err := killFile.Close(); err != nil {
-		return nil, errors.Join(wrap_control_error("close cgroup.kill", err), group.remove())
+		return nil, errors.Join(wrapControlError("close cgroup.kill", err), group.remove())
 	}
 	file, err := os.Open(path)
 	if err != nil {
-		return nil, errors.Join(wrap_control_error("open group", err), group.remove())
+		return nil, errors.Join(wrapControlError("open group", err), group.remove())
 	}
 	group.file = file
 	return group, nil
@@ -165,19 +165,19 @@ func (group *cgroup) remove() error {
 		_ = group.file.Close()
 		group.file = nil
 	}
-	return wrap_control_error("remove group", os.Remove(group.path))
+	return wrapControlError("remove group", os.Remove(group.path))
 }
 
-// kill_and_remove waits only during teardown. Successful removal proves the
+// killAndRemove waits only during teardown. Successful removal proves the
 // kernel no longer has live tasks in the group, including setsid descendants.
-func (group *cgroup) kill_and_remove(timeout time.Duration) error {
+func (group *cgroup) killAndRemove(timeout time.Duration) error {
 	defer func() {
 		if group.file != nil {
 			_ = group.file.Close()
 			group.file = nil
 		}
 	}()
-	if err := write_control(group.path, "cgroup.kill", "1"); err != nil {
+	if err := writeControl(group.path, "cgroup.kill", "1"); err != nil {
 		return err
 	}
 	deadline := time.NewTimer(timeout)

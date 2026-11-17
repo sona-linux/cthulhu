@@ -36,7 +36,7 @@ func (keyboard *Keyboard) InternalUIEchoActive() bool { return keyboard.uiEcho.L
 // the protocol cannot distinguish device-backed from synthesized keys,
 // so local approval input stays unavailable on this backend.
 func (keyboard *Keyboard) BeginInternalUI(ctx context.Context) (uint64, error) {
-	return keyboard.update_internal_ui(ctx, 0)
+	return keyboard.updateInternalUi(ctx, 0)
 }
 
 func (keyboard *Keyboard) EndInternalUI(ctx context.Context, session uint64) error {
@@ -52,11 +52,11 @@ func (keyboard *Keyboard) EndInternalUI(ctx context.Context, session uint64) err
 			break
 		}
 	}
-	_, err := keyboard.update_internal_ui(ctx, session)
+	_, err := keyboard.updateInternalUi(ctx, session)
 	return err
 }
 
-func (keyboard *Keyboard) update_internal_ui(ctx context.Context, closeSession uint64) (uint64, error) {
+func (keyboard *Keyboard) updateInternalUi(ctx context.Context, closeSession uint64) (uint64, error) {
 	keyboard.mutex.Lock()
 	done := keyboard.done
 	keyboard.mutex.Unlock()
@@ -79,9 +79,9 @@ func (keyboard *Keyboard) update_internal_ui(ctx context.Context, closeSession u
 	}
 }
 
-// begin_internal_ui runs on the owner goroutine. The compositor grab is
+// beginInternalUi runs on the owner goroutine. The compositor grab is
 // applied before the session is acknowledged, mirroring the Xorg owner.
-func (owner *keyboardOwner) begin_internal_ui(ctx context.Context) (uint64, error) {
+func (owner *keyboardOwner) beginInternalUi(ctx context.Context) (uint64, error) {
 	if !owner.policy.enabled || owner.policy.secure || !owner.keyboard.enabled.Load() || owner.keyboard.secure.Load() || owner.learning || owner.uiSession != 0 {
 		return 0, errors.New("internal UI input unavailable")
 	}
@@ -95,18 +95,18 @@ func (owner *keyboardOwner) begin_internal_ui(ctx context.Context) (uint64, erro
 	return owner.uiSession, nil
 }
 
-// dismiss_internal_ui only clears session identity. The owner loop's
+// dismissInternalUi only clears session identity. The owner loop's
 // next policy sync releases the compositor grab, mirroring how secure
-// generations retire held state outside handle_key.
-func (owner *keyboardOwner) dismiss_internal_ui() {
+// generations retire held state outside handleKey.
+func (owner *keyboardOwner) dismissInternalUi() {
 	owner.uiSession = 0
 	owner.keyboard.uiSession.Store(0)
 }
 
-// handle_ui_key consumes one key for the active session. Reader modifiers
+// handleUiKey consumes one key for the active session. Reader modifiers
 // and their chords never become field contents; Escape reports the key
 // and dismisses the session, matching the Xorg owner.
-func (owner *keyboardOwner) handle_ui_key(key keyEvent, symbol uint32, chord input.CommandChord, timestamp uint32) error {
+func (owner *keyboardOwner) handleUiKey(key keyEvent, symbol uint32, chord input.CommandChord, timestamp uint32) error {
 	if key.released {
 		return nil
 	}
@@ -121,10 +121,10 @@ func (owner *keyboardOwner) handle_ui_key(key keyEvent, symbol uint32, chord inp
 		UISession: owner.uiSession,
 		Timestamp: timestamp,
 		Chord:     chord,
-		Text:      key_text(key, symbol),
+		Text:      keyText(key, symbol),
 	}
 	if symbol == 0xff1b {
-		owner.dismiss_internal_ui()
+		owner.dismissInternalUi()
 	}
 	select {
 	case owner.keyboard.commands <- event:
@@ -134,11 +134,11 @@ func (owner *keyboardOwner) handle_ui_key(key keyEvent, symbol uint32, chord inp
 	}
 }
 
-// key_text prefers the character reported by the shared interface and
+// keyText prefers the character reported by the shared interface and
 // falls back to the keysym's Unicode mapping. Control characters never
 // become field text.
-func key_text(key keyEvent, symbol uint32) string {
-	for _, candidate := range []uint32{key.character, symbol_utf32(key.symbol), symbol_utf32(symbol)} {
+func keyText(key keyEvent, symbol uint32) string {
+	for _, candidate := range []uint32{key.character, symbolUtf32(key.symbol), symbolUtf32(symbol)} {
 		if candidate >= 0x20 && candidate != 0x7f && candidate <= 0x10ffff {
 			return string(rune(candidate))
 		}

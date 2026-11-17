@@ -33,7 +33,7 @@ func (manager *Manager) CaptureRemoteSpeechOutput() *RemoteSpeechOutput {
 		return nil
 	}
 	lease := tentaclewire.RemoteLease{Lease: access.lease, Epoch: access.epoch}
-	if session.remote_access_locked(lease, "output-observe") == nil || access.role != "controlled" {
+	if session.remoteAccessLocked(lease, "output-observe") == nil || access.role != "controlled" {
 		return nil
 	}
 	return &RemoteSpeechOutput{session: session, lease: lease, ctx: access.ctx}
@@ -90,7 +90,7 @@ func (output *RemoteSpeechOutput) publish(speeches []tentaclewire.RemoteSpeech, 
 		policy.mutex.Lock()
 		defer policy.mutex.Unlock()
 	}
-	access := session.remote_access_locked(output.lease, "output-observe")
+	access := session.remoteAccessLocked(output.lease, "output-observe")
 	if access == nil || access.role != "controlled" || output.ctx.Err() != nil {
 		return ErrPermission
 	}
@@ -99,7 +99,7 @@ func (output *RemoteSpeechOutput) publish(speeches []tentaclewire.RemoteSpeech, 
 	for index, speech := range speeches {
 		event := tentaclewire.SessionEvent{Sequence: session.eventSequence + uint64(index) + 1,
 			Kind: "remote.output", Lease: output.lease.Lease, Epoch: output.lease.Epoch, Speech: &speech}
-		frame, err := encode_request("", "session.event", event)
+		frame, err := encodeRequest("", "session.event", event)
 		if err != nil || !tentaclewire.ValidRemoteSpeech(speech) {
 			overflow = true
 			break
@@ -111,7 +111,7 @@ func (output *RemoteSpeechOutput) publish(speeches []tentaclewire.RemoteSpeech, 
 		session.queuedBytes+bytes > tentaclewire.SessionQueueBytes {
 		// Losing a cancel or a suffix must never leave an apparently healthy
 		// speech stream. Match the existing observed-output overflow policy.
-		session.fail_locked(ErrLimit)
+		session.failLocked(ErrLimit)
 		return ErrLimit
 	}
 	for _, frame := range frames {

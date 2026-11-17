@@ -31,7 +31,7 @@ func (owner *tentacleLifecycle) handleRequest(call tentacleManagementCall) {
 		return
 	}
 	if strings.HasPrefix(call.request.Action, "repository-") {
-		next, err := change_tentacle_repositories(owner.repositories, call.request, call.repository)
+		next, err := changeTentacleRepositories(owner.repositories, call.request, call.repository)
 		if err == nil {
 			err = owner.runtime.registry.SaveState(owner.entries, next)
 		}
@@ -56,7 +56,7 @@ func (owner *tentacleLifecycle) handleRequest(call tentacleManagementCall) {
 	if startup, exists := owner.startups[call.request.ID]; exists && startup.previous != nil {
 		owner.failStartup(call.request.ID, "Tentacle update was cancelled by another operation.")
 	}
-	next, err := change_tentacle_entries(owner.entries, call.request)
+	next, err := changeTentacleEntries(owner.entries, call.request)
 	if err == nil && call.request.Action != "retry" && reflect.DeepEqual(next, owner.entries) {
 		// Saved enablement is intent, not proof of a live session. An
 		// explicit enable/update must recover a failed or starting entry.

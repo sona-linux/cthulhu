@@ -14,7 +14,7 @@ import (
 	"git.stormux.org/storm/cthulhu/internal/atspi"
 )
 
-func editable_caret_cursor(t *testing.T) (*DocumentCursor, caretTextReader) {
+func editableCaretCursor(t *testing.T) (*DocumentCursor, caretTextReader) {
 	t.Helper()
 	reader := caretTextReader{
 		webID("/before"): "Suggested wording",
@@ -63,7 +63,7 @@ func editable_caret_cursor(t *testing.T) (*DocumentCursor, caretTextReader) {
 
 func TestDocumentCaretReadsEditableDescendants(t *testing.T) {
 	ctx := context.Background()
-	cursor, reader := editable_caret_cursor(t)
+	cursor, reader := editableCaretCursor(t)
 	for _, step := range []struct {
 		command DocumentCaretCommand
 		want    string
@@ -89,7 +89,7 @@ func TestDocumentCaretReadsEditableDescendants(t *testing.T) {
 }
 
 func TestReadAllIncludesEditableDescendants(t *testing.T) {
-	cursor, reader := editable_caret_cursor(t)
+	cursor, reader := editableCaretCursor(t)
 	capturer := &readAllCapturer{tree: cursor.tree, caretTextReader: reader}
 	worker, err := NewWorker(capturer, time.Second)
 	if err != nil {

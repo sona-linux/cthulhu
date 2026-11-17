@@ -14,27 +14,27 @@ import (
 )
 
 func TestOCRClipboardRefreshKeepsSnapshotAndCursor(t *testing.T) {
-	session, keys, capture, engine, output := ocr_test_session(t)
+	session, keys, capture, engine, output := ocrTestSession(t)
 	session.Handle(input.CommandEvent{Command: input.OCRClipboard, Timestamp: 100})
-	ocr_test_receive(t, keys.calls)
-	ocr_test_receive(t, capture.calls)
-	ocr_test_receive(t, engine.calls)
+	ocrTestReceive(t, keys.calls)
+	ocrTestReceive(t, capture.calls)
+	ocrTestReceive(t, engine.calls)
 	engine.results <- ocr.Result{Text: "one two", Words: []ocr.Word{{Text: "one", Span: ocr.Span{Start: 0, End: 3}}, {Text: "two", Span: ocr.Span{Start: 4, End: 7}}}}
-	ocr_test_receive(t, keys.calls)
-	ocr_test_receive(t, output.speech)
-	ocr_test_receive(t, output.frames)
+	ocrTestReceive(t, keys.calls)
+	ocrTestReceive(t, output.speech)
+	ocrTestReceive(t, output.frames)
 	session.Handle(input.CommandEvent{Command: input.OCRNextWord, Timestamp: 101})
-	ocr_test_receive(t, output.speech)
-	ocr_test_receive(t, output.frames)
+	ocrTestReceive(t, output.speech)
+	ocrTestReceive(t, output.frames)
 	session.Handle(input.CommandEvent{Command: input.OCRRefresh, Timestamp: 102})
-	ocr_test_receive(t, engine.calls)
+	ocrTestReceive(t, engine.calls)
 	select {
 	case <-capture.calls:
 		t.Fatal("clipboard refresh fetched a changed clipboard")
 	default:
 	}
 	engine.results <- ocr.Result{Text: "one three", Words: []ocr.Word{{Text: "one", Span: ocr.Span{Start: 0, End: 3}}, {Text: "three", Span: ocr.Span{Start: 4, End: 9}}}}
-	if got := ocr_test_receive(t, output.speech); got.Text != "one three" {
+	if got := ocrTestReceive(t, output.speech); got.Text != "one three" {
 		t.Fatal(got)
 	}
 	session.mu.Lock()
@@ -57,10 +57,10 @@ func TestOCRRefreshRetainsUnchangedSuffixAcrossInsertion(t *testing.T) {
 }
 
 func TestOCRStaleActivationCannotRetireReplacement(t *testing.T) {
-	session, keys, _, engine, _ := ocr_test_session(t)
+	session, keys, _, engine, _ := ocrTestSession(t)
 	defer func() { engine.results <- ocr.Result{}; engine.results <- ocr.Result{} }()
 	session.Handle(input.CommandEvent{Command: input.OCRWindow, Timestamp: 100})
-	ocr_test_receive(t, keys.calls)
+	ocrTestReceive(t, keys.calls)
 	session.mu.Lock()
 	old := session.job
 	session.mu.Unlock()
@@ -77,7 +77,7 @@ func TestOCRStaleActivationCannotRetireReplacement(t *testing.T) {
 }
 
 func TestOCRAutoRefreshWaitsForEachJob(t *testing.T) {
-	session, keys, capture, engine, output := ocr_test_session(t)
+	session, keys, capture, engine, output := ocrTestSession(t)
 	live := &liveSettings{}
 	settings := config.DefaultSettings()
 	settings.OCR.AutoRefresh = true
@@ -85,24 +85,24 @@ func TestOCRAutoRefreshWaitsForEachJob(t *testing.T) {
 	live.Store(settings)
 	session.live = live
 	session.Handle(input.CommandEvent{Command: input.OCRWindow, Timestamp: 100})
-	ocr_test_receive(t, keys.calls)
-	ocr_test_receive(t, capture.calls)
-	ocr_test_receive(t, engine.calls)
+	ocrTestReceive(t, keys.calls)
+	ocrTestReceive(t, capture.calls)
+	ocrTestReceive(t, engine.calls)
 	engine.results <- ocr.Result{Text: "ready"}
-	ocr_test_receive(t, keys.calls)
-	ocr_test_receive(t, output.speech)
-	ocr_test_receive(t, output.frames)
-	ocr_test_receive(t, capture.calls)
-	ocr_test_receive(t, engine.calls)
+	ocrTestReceive(t, keys.calls)
+	ocrTestReceive(t, output.speech)
+	ocrTestReceive(t, output.frames)
+	ocrTestReceive(t, capture.calls)
+	ocrTestReceive(t, engine.calls)
 	select {
 	case <-capture.calls:
 		t.Fatal("automatic OCR jobs overlapped")
 	case <-time.After(600 * time.Millisecond):
 	}
 	engine.results <- ocr.Result{Text: "ready"}
-	ocr_test_receive(t, output.frames)
-	ocr_test_receive(t, capture.calls)
-	ocr_test_receive(t, engine.calls)
+	ocrTestReceive(t, output.frames)
+	ocrTestReceive(t, capture.calls)
+	ocrTestReceive(t, engine.calls)
 }
 
 type ocrTestClicker struct{ points chan image.Point }
@@ -134,7 +134,7 @@ func TestOCRActivationChecksFreshPixelsBeforeClick(t *testing.T) {
 		{"inaccessible-window/changed", input.OCRWindow, true},
 	} {
 		t.Run(test.name, func(t *testing.T) {
-			session, keys, capture, engine, output := ocr_test_session(t)
+			session, keys, capture, engine, output := ocrTestSession(t)
 			if test.command == input.OCRWindow {
 				session.focus, session.window = atspi.ObjectID{}, atspi.ObjectID{}
 				session.geometry, session.interest = nil, nil
@@ -154,23 +154,23 @@ func TestOCRActivationChecksFreshPixelsBeforeClick(t *testing.T) {
 					Transform: ocr.Transform{ImageContent: image.Rect(0, 0, 100, 50), ScreenBounds: bounds, HasScreenMapping: true}}, ctx.Err()
 			}
 			session.Handle(input.CommandEvent{Command: test.command, Timestamp: 100})
-			ocr_test_receive(t, keys.calls)
-			ocr_test_receive(t, capture.calls)
-			ocr_test_receive(t, engine.calls)
+			ocrTestReceive(t, keys.calls)
+			ocrTestReceive(t, capture.calls)
+			ocrTestReceive(t, engine.calls)
 			engine.results <- ocr.Result{Text: "go", Width: 100, Height: 50, Words: []ocr.Word{{Text: "go", Bounds: image.Rect(10, 10, 30, 20), Span: ocr.Span{Start: 0, End: 2}}}}
-			ocr_test_receive(t, keys.calls)
-			ocr_test_receive(t, output.speech)
-			ocr_test_receive(t, output.frames)
+			ocrTestReceive(t, keys.calls)
+			ocrTestReceive(t, output.speech)
+			ocrTestReceive(t, output.frames)
 			if test.changed {
 				paint = color.RGBA{R: 30, A: 255}
 			}
 			session.Handle(input.CommandEvent{Command: input.OCRActivate, Timestamp: 101})
-			if got := ocr_test_receive(t, confirmer.called); got != "go" {
+			if got := ocrTestReceive(t, confirmer.called); got != "go" {
 				t.Fatal(got)
 			}
-			ocr_test_receive(t, capture.calls)
+			ocrTestReceive(t, capture.calls)
 			if test.changed {
-				if got := ocr_test_receive(t, output.speech); got.Text != "OCR source changed; refresh before activation" {
+				if got := ocrTestReceive(t, output.speech); got.Text != "OCR source changed; refresh before activation" {
 					t.Fatal(got)
 				}
 				select {

@@ -11,10 +11,10 @@ import (
 	"git.stormux.org/storm/cthulhu/internal/speech"
 )
 
-// default_voices filters eSpeak's language/variant combinations for controls
+// defaultVoices filters eSpeak's language/variant combinations for controls
 // without an explicit language selection. Saved voices remain available through
 // the caller's selected-family entry, and the full language catalog is retained.
-func (session *uiSession) default_voices(module string) []speech.Voice {
+func (session *uiSession) defaultVoices(module string) []speech.Voice {
 	voices := session.catalog[module]
 	if strings.Contains(strings.ToLower(module), "espeak") {
 		return speech.LocaleVoices(voices)

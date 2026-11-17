@@ -14,7 +14,7 @@ import (
 )
 
 // Wait for the complete chord: Shift+CapsLock+V remains a version command.
-func is_caps_lock_toggle(keys []C.CommandKey) bool {
+func isCapsLockToggle(keys []C.CommandKey) bool {
 	caps, shift := false, false
 	for _, key := range keys {
 		if key.modifiers & ^C.int(1) != 0 {
@@ -49,9 +49,9 @@ func (owner *commandOwner) handleKey(key C.CommandKey) bool {
 	}
 	owner.buffered = append(owner.buffered, key)
 	if owner.remote != nil {
-		owner.handle_remote_key(key)
+		owner.handleRemoteKey(key)
 	} else if owner.uiSession != 0 {
-		if !owner.handle_internal_key(key) {
+		if !owner.handleInternalKey(key) {
 			return false
 		}
 	} else if owner.learnMode {
@@ -128,11 +128,11 @@ func (owner *commandOwner) handleRoutedKey(key C.CommandKey) bool {
 		}
 		uiSession := uint64(0)
 		if command == input.ShowActions {
-			if owner.ocrReview && !owner.leave_ocr_review() {
+			if owner.ocrReview && !owner.leaveOcrReview() {
 				return false
 			}
 			var err error
-			uiSession, err = owner.begin_internal_ui()
+			uiSession, err = owner.beginInternalUi()
 			if err != nil {
 				// An unavailable modal grab is a failed command, not a failed reader.
 				uiSession = 0
@@ -147,7 +147,7 @@ func (owner *commandOwner) handleRoutedKey(key C.CommandKey) bool {
 }
 
 func (owner *commandOwner) finishChord() bool {
-	if owner.device.bypass == 0 && !owner.bound && owner.device.capsCode != 0 && is_caps_lock_toggle(owner.buffered) {
+	if owner.device.bypass == 0 && !owner.bound && owner.device.capsCode != 0 && isCapsLockToggle(owner.buffered) {
 		C.toggle_command_caps_lock(owner.device)
 		if result := C.replay_command_keys(owner.device, &owner.buffered[0], C.int(len(owner.buffered))); result != 0 {
 			owner.listener.failures <- fmt.Errorf("release Caps Lock toggle chord: native error %d", int(result))
@@ -168,7 +168,7 @@ func (owner *commandOwner) finishChord() bool {
 	owner.passThrough = false
 	if owner.dismissOCR {
 		owner.dismissOCR = false
-		if !owner.leave_ocr_review() {
+		if !owner.leaveOcrReview() {
 			return false
 		}
 	}

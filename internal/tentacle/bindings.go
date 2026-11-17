@@ -20,14 +20,14 @@ type BindingStatus struct {
 	Conflict  string // Existing command ID; empty when there is no conflict.
 }
 
-func binding_layout(name string) input.KeyboardLayout {
+func bindingLayout(name string) input.KeyboardLayout {
 	if name == "desktop" {
 		return input.DesktopKeyboardLayout
 	}
 	return input.LaptopKeyboardLayout
 }
 
-func validate_binding(binding Binding) error {
+func validateBinding(binding Binding) error {
 	if (binding.Layout != "desktop" && binding.Layout != "laptop") ||
 		(binding.Scope != "global" && binding.Scope != "browse") || len(binding.Key) > 128 {
 		return ErrProtocol
@@ -46,7 +46,7 @@ func (session *Session) Bindings() []BindingStatus {
 
 // Caller holds manager.mutex, but no session lock. Revoked sessions immediately
 // stop reserving chords even while their processes are still shutting down.
-func (manager *Manager) occupied_bindings() map[input.KeyboardLayout]input.CommandBindings {
+func (manager *Manager) occupiedBindings() map[input.KeyboardLayout]input.CommandBindings {
 	occupied := make(map[input.KeyboardLayout]input.CommandBindings)
 	for layout, bindings := range manager.coreBindings {
 		occupied[layout] = make(input.CommandBindings)
@@ -60,7 +60,7 @@ func (manager *Manager) occupied_bindings() map[input.KeyboardLayout]input.Comma
 			for _, binding := range session.bindings {
 				if binding.Bound {
 					chord, _ := input.ParseCommandChord(binding.Suggested.Key)
-					occupied[binding_layout(binding.Suggested.Layout)][chord] = input.Command(binding.Command)
+					occupied[bindingLayout(binding.Suggested.Layout)][chord] = input.Command(binding.Command)
 				}
 			}
 		}
@@ -69,13 +69,13 @@ func (manager *Manager) occupied_bindings() map[input.KeyboardLayout]input.Comma
 	return occupied
 }
 
-func resolve_bindings(identity string, commands []Command, occupied map[input.KeyboardLayout]input.CommandBindings) []BindingStatus {
+func resolveBindings(identity string, commands []Command, occupied map[input.KeyboardLayout]input.CommandBindings) []BindingStatus {
 	var result []BindingStatus
 	for _, command := range commands {
 		commandID := "tentacle/" + identity + "/" + command.ID
 		for _, binding := range command.Bindings {
 			chord, _ := input.ParseCommandChord(binding.Key)
-			bindings := occupied[binding_layout(binding.Layout)]
+			bindings := occupied[bindingLayout(binding.Layout)]
 			previous := bindings[chord]
 			result = append(result, BindingStatus{Command: commandID, Suggested: binding,
 				Bound: previous == "", Conflict: string(previous)})

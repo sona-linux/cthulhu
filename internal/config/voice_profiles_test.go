@@ -29,7 +29,7 @@ func TestVoiceProfilesPersistencePrimaryScopeAndApplicationSave(t *testing.T) {
 	if err != nil || !reflect.DeepEqual(loaded.VoiceProfiles, settings.VoiceProfiles) {
 		t.Fatal(loaded.VoiceProfiles, err)
 	}
-	loaded, err = Apply_primary_voice(loaded, p)
+	loaded, err = ApplyPrimaryVoice(loaded, p)
 	if err != nil || loaded.DefaultVoice.Family.Name != "Reader" || *loaded.DefaultVoice.Rate != 30 {
 		t.Fatal(loaded, err)
 	}
@@ -56,5 +56,27 @@ func TestVoiceProfilesPersistencePrimaryScopeAndApplicationSave(t *testing.T) {
 	global, err = store.Load()
 	if err != nil || len(global.VoiceProfiles.Profiles) != 0 {
 		t.Fatal(global.VoiceProfiles, err)
+	}
+}
+
+func TestDECtalkUSBProfileNeedsNoSerialDevice(t *testing.T) {
+	settings := DefaultSettings()
+	settings.UseCustomEchoSpeechServer = false
+	p := voiceprofiles.Profile{Name: "Desk", Driver: "dectalk-usb", Rate: 10}
+	next, err := ApplyPrimaryVoice(settings, p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if next.SpeechServerFactory != "hardwarefactory" || next.SpeechOutputModule != "dectalk-usb" {
+		t.Fatal(next.SpeechServerFactory, next.SpeechOutputModule)
+	}
+	if got := PrimaryVoice(next); got.Driver != "dectalk-usb" {
+		t.Fatal("round trip", got)
+	}
+	serial := next
+	serial.SpeechOutputModule = "dectalk"
+	serial.HardwareSpeechDevice = ""
+	if err := Validate(serial); err == nil {
+		t.Fatal("serial DECtalk accepted without a device path")
 	}
 }

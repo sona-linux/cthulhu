@@ -42,7 +42,7 @@ func getBrailleIndicator(prefix string) int {
 	return 0
 }
 
-func (session *uiSession) set_braille_values(values Values) {
+func (session *uiSession) setBrailleValues(values Values) {
 	setCheck("enableBrailleCheckButton", values.EnableBraille)
 	setCheck("contractedBrailleCheckButton", values.EnableContractedBraille)
 	setCheck("abbrevRolenames", values.Braille.AbbreviateRoles)
@@ -85,7 +85,7 @@ func (session *uiSession) set_braille_values(values Values) {
 	C.free(unsafe.Pointer(comboID))
 }
 
-func (session *uiSession) get_braille_values(values *Values) error {
+func (session *uiSession) getBrailleValues(values *Values) error {
 	values.EnableBraille = getCheck("enableBrailleCheckButton")
 	values.EnableContractedBraille = getCheck("contractedBrailleCheckButton")
 	values.Braille.AbbreviateRoles = getCheck("abbrevRolenames")

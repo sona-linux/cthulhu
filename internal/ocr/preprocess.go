@@ -13,7 +13,7 @@ import (
 // Preprocess returns owned pixels in recognition coordinates. Scale uses nearest
 // neighbor sampling so recognized word boxes map back through the capture transform.
 func Preprocess(ctx context.Context, source image.Image, options Options) (image.Image, error) {
-	if source == nil || !valid_dimensions(source.Bounds().Dx(), source.Bounds().Dy()) {
+	if source == nil || !validDimensions(source.Bounds().Dx(), source.Bounds().Dy()) {
 		return nil, ErrInvalidImage
 	}
 	scale := options.Scale
@@ -21,7 +21,7 @@ func Preprocess(ctx context.Context, source image.Image, options Options) (image
 		scale = 1
 	}
 	width, height := source.Bounds().Dx(), source.Bounds().Dy()
-	if scale < 1 || scale > 4 || height > MaxPixels/scale || !valid_dimensions(width*scale, height*scale) ||
+	if scale < 1 || scale > 4 || height > MaxPixels/scale || !validDimensions(width*scale, height*scale) ||
 		options.Threshold < 0 || options.Threshold > 255 {
 		return nil, ErrLimit
 	}

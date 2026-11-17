@@ -29,8 +29,8 @@ func (state *eventLoopState) setCurrentDocument(result review.Result) {
 	if result.Err != nil || !state.current.ID().Valid() || len(sources) == 0 || sources[0].ID() != state.current.ID() {
 		return
 	}
-	origin := review_speech_origin(sources)
-	if source := accessibility_speech_origin(state.current); source != speechOriginLocal {
+	origin := reviewSpeechOrigin(sources)
+	if source := accessibilitySpeechOrigin(state.current); source != speechOriginLocal {
 		origin = source
 	}
 	state.currentSpeech = currentSpeechSource{origin: origin, focus: result.DocumentFocus, epoch: result.DocumentEpoch}

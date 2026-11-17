@@ -21,7 +21,7 @@ func TestFramingBoundsAndRequiresNewline(t *testing.T) {
 		{"empty", "", io.EOF},
 	} {
 		t.Run(testCase.name, func(t *testing.T) {
-			_, err := read_frame(bufio.NewReaderSize(strings.NewReader(testCase.input), 32))
+			_, err := readFrame(bufio.NewReaderSize(strings.NewReader(testCase.input), 32))
 			if !errors.Is(err, testCase.want) {
 				t.Fatalf("got %v, want %v", err, testCase.want)
 			}
@@ -35,7 +35,7 @@ func TestResponseValidation(t *testing.T) {
 		`{"jsonrpc":"2.0","id":"1","result":{"text":"é猫😀é"}}`,
 		`{"jsonrpc":"2.0","id":"1","error":{"code":-32601,"message":"Unknown method"}}`,
 	} {
-		if _, err := decode_response([]byte(valid)); err != nil {
+		if _, err := decodeResponse([]byte(valid)); err != nil {
 			t.Errorf("valid response rejected: %v", err)
 		}
 	}
@@ -55,7 +55,7 @@ func TestResponseValidation(t *testing.T) {
 		`{"jsonrpc":"2.0","id":"1","result":` + strings.Repeat("[", 40) + "0" + strings.Repeat("]", 40) + `}`,
 		`{"jsonrpc":"2.0","id":"1","result":null} {}`,
 	} {
-		if _, err := decode_response([]byte(invalid)); err == nil {
+		if _, err := decodeResponse([]byte(invalid)); err == nil {
 			t.Errorf("invalid response accepted: %q", invalid)
 		}
 	}
@@ -71,25 +71,25 @@ func FuzzResponseDecoder(f *testing.F) {
 		if len(data) > MaxFrameBytes {
 			t.Skip()
 		}
-		_, _ = decode_response(data)
-		_, _ = read_frame(bufio.NewReader(bytes.NewReader(data)))
+		_, _ = decodeResponse(data)
+		_, _ = readFrame(bufio.NewReader(bytes.NewReader(data)))
 	})
 }
 
 func TestSettingsRegistrationRequiresOneInteractiveCommand(t *testing.T) {
 	command := Command{ID: "settings", Title: "Settings", Settings: true, Interaction: true, Presentation: true}
 	registration := Registration{Protocol: Version{Major: 1}, Session: "test", Commands: []Command{command}}
-	if err := validate_registration(registration, "test"); err != nil {
+	if err := validateRegistration(registration, "test"); err != nil {
 		t.Fatal(err)
 	}
 	registration.Commands[0].Interaction = false
-	if err := validate_registration(registration, "test"); err == nil {
+	if err := validateRegistration(registration, "test"); err == nil {
 		t.Fatal("accepted a settings handler without interaction")
 	}
 	registration.Commands[0] = command
 	command.ID = "other-settings"
 	registration.Commands = append(registration.Commands, command)
-	if err := validate_registration(registration, "test"); err == nil {
+	if err := validateRegistration(registration, "test"); err == nil {
 		t.Fatal("accepted two settings entry points")
 	}
 }

@@ -11,12 +11,12 @@ import (
 	"path/filepath"
 	"syscall"
 
-	"git.stormux.org/storm/cthulhu/internal/interaction"
+	"git.stormux.org/storm/cthulhu/internal/tentaclewire"
 )
 
 // PageValues contains only host-validated declarative preferences. Active speech
 // overrides and quick-setting selections are deliberately never restored here.
-type PageValues map[string]map[string]map[string]interaction.Value
+type PageValues map[string]map[string]map[string]tentaclewire.Value
 
 type PageStore struct {
 	Path     string
@@ -26,13 +26,13 @@ type PageStore struct {
 
 func (store *PageStore) Load() (PageValues, error) {
 	store.loaded = false
-	data, err := read_registry(store.Path)
+	data, err := readRegistry(store.Path)
 	if err != nil {
 		return nil, err
 	}
 	values := PageValues{}
 	if data != nil {
-		if validate_json(data) != nil {
+		if validateJson(data) != nil {
 			return nil, ErrProtocol
 		}
 		if err := json.Unmarshal(data, &values); err != nil || values == nil {
@@ -70,7 +70,7 @@ func (store *PageStore) Save(values PageValues) error {
 		return errors.New("tentacle preferences are being edited")
 	}
 	defer func() { _ = syscall.Flock(int(lock.Fd()), syscall.LOCK_UN) }()
-	current, err := read_registry(store.Path)
+	current, err := readRegistry(store.Path)
 	if err != nil {
 		return err
 	}

@@ -48,7 +48,7 @@ func ValidateJSON(data []byte) error {
 	}
 	decoder := json.NewDecoder(bytes.NewReader(data))
 	decoder.UseNumber()
-	if err := validate_value(decoder, 0); err != nil {
+	if err := validateValue(decoder, 0); err != nil {
 		return ErrProtocol
 	}
 	if _, err := decoder.Token(); err != io.EOF {
@@ -57,7 +57,7 @@ func ValidateJSON(data []byte) error {
 	return nil
 }
 
-func validate_value(decoder *json.Decoder, depth int) error {
+func validateValue(decoder *json.Decoder, depth int) error {
 	if depth > 32 {
 		return ErrLimit
 	}
@@ -85,7 +85,7 @@ func validate_value(decoder *json.Decoder, depth int) error {
 			}
 			keys[key] = true
 		}
-		if err := validate_value(decoder, depth+1); err != nil {
+		if err := validateValue(decoder, depth+1); err != nil {
 			return err
 		}
 	}

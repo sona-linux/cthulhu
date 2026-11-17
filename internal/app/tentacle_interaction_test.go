@@ -4,8 +4,8 @@ import (
 	"context"
 	"encoding/json"
 	"git.stormux.org/storm/cthulhu/internal/input"
-	"git.stormux.org/storm/cthulhu/internal/interaction"
 	"git.stormux.org/storm/cthulhu/internal/tentacle"
+	"git.stormux.org/storm/cthulhu/internal/tentaclewire"
 	sdk "git.stormux.org/storm/cthulhu/sdk/go/tentacle"
 	"log/slog"
 	"os"
@@ -32,7 +32,7 @@ func TestTentacleInteractionPeer(t *testing.T) {
 		return sdk.Interaction{Form: &sdk.Form{Title: "Wormhole menu", Elements: []sdk.Element{{ID: "code", Label: "Wormhole code", Kind: sdk.Entry, Required: true, MaxLength: 256}}}, Next: next}, nil
 	}
 	submit := func(_ context.Context, raw json.RawMessage) (any, error) {
-		if err := write_tentacle_fixture_marker(marker, raw); err != nil {
+		if err := writeTentacleFixtureMarker(marker, raw); err != nil {
 			return nil, err
 		}
 		return sdk.Interaction{Presentation: sdk.Presentation{Speech: "Submitted", Braille: "Submitted"}}, nil
@@ -161,7 +161,7 @@ func TestInternalUINoticeCannotReachAnotherForm(t *testing.T) {
 	ui := &internalUI{keys: keys, speech: output, gate: &focusGate{}, events: make(chan input.CommandEvent, 16), requests: make(chan internalUIRequest, 1), notices: make(chan internalUINotice, 4), done: make(chan struct{})}
 	go ui.run(ctx)
 	defer func() { cancel(); <-ui.done }()
-	form := interaction.Form{Title: "Receive", Elements: []interaction.Element{{ID: "code", Label: "Code", Kind: interaction.Entry}}}
+	form := tentaclewire.Form{Title: "Receive", Elements: []tentaclewire.Element{{ID: "code", Label: "Code", Kind: tentaclewire.Entry}}}
 	formCtx, closeForm := context.WithCancel(ctx)
 	first, err := ui.Open(formCtx, form)
 	if err != nil {

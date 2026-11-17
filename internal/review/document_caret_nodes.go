@@ -42,13 +42,13 @@ func wholeCaretControl(snapshot atspi.Snapshot) bool {
 // caret placement moves focus away. Entering their text can strand navigation
 // on a removed object and repeatedly recover to the owner's container. Match
 // Orca's web caret policy while retaining focusable/editable tooltip content.
-func passive_caret_tooltip(snapshot atspi.Snapshot) bool {
+func passiveCaretTooltip(snapshot atspi.Snapshot) bool {
 	return snapshot.Role == "tool tip" && !snapshot.Focusable && !snapshot.Editable
 }
 
-// caret_node_indices preserves provider order and treats whole controls as one
+// caretNodeIndices preserves provider order and treats whole controls as one
 // stop. MoveCaret holds the document cursor lock while using these indices.
-func caret_node_indices(nodes []atspi.DocumentNode, object atspi.ObjectReference) ([]int, int, map[atspi.ObjectID]bool) {
+func caretNodeIndices(nodes []atspi.DocumentNode, object atspi.ObjectReference) ([]int, int, map[atspi.ObjectID]bool) {
 	// Container text normally embeds its child text. Whole controls are one
 	// caret stop even when their label is a child or they have no text interface.
 	// Python's web _treatObjectAsWhole makes the same distinction.
@@ -104,11 +104,11 @@ func caret_node_indices(nodes []atspi.DocumentNode, object atspi.ObjectReference
 		if node.Hidden || skipped[node.Reference.ID()] {
 			continue
 		}
-		if snapshot.Role == "password text" || passive_caret_tooltip(snapshot) {
+		if snapshot.Role == "password text" || passiveCaretTooltip(snapshot) {
 			skipChildren(node.Children)
 			continue
 		}
-		if !protected[node.Reference.ID()] && decorative_caret_glyph(node) {
+		if !protected[node.Reference.ID()] && decorativeCaretGlyph(node) {
 			continue
 		}
 		if wholeCaretNode(node.Snapshot) {
@@ -133,7 +133,7 @@ func caret_node_indices(nodes []atspi.DocumentNode, object atspi.ObjectReference
 // Python's web hasValidName/isUselessEmptyElement rejects standalone unnamed
 // private-use icons. Keep this narrower: only a known non-interactive static
 // leaf with one matching name/text character is omitted from browse reading.
-func decorative_caret_glyph(node atspi.DocumentNode) bool {
+func decorativeCaretGlyph(node atspi.DocumentNode) bool {
 	snapshot := node.Snapshot
 	if snapshot.Role != "static" || !snapshot.StatesKnown || snapshot.Focusable ||
 		snapshot.Editable || node.ParentEditable || snapshot.SupportsClick || snapshot.ExplicitName ||

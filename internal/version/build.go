@@ -20,10 +20,10 @@ type Identity struct {
 
 func RuntimeIdentity() Identity {
 	info, _ := debug.ReadBuildInfo()
-	return build_identity(info)
+	return buildIdentity(info)
 }
 
-func build_identity(info *debug.BuildInfo) Identity {
+func buildIdentity(info *debug.BuildInfo) Identity {
 	identity := Identity{GoVersion: runtime.Version(), Revision: "unknown", Time: "unknown", Modified: "unknown"}
 	if info == nil {
 		return identity

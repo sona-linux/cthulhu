@@ -55,7 +55,7 @@ func TestNativeOCRSession(t *testing.T) {
 	gate := newFocusGate(keys)
 	live := &liveSettings{}
 	live.Store(settings)
-	session := new_ocr_session(logger, keys, adapter, objectReview, output, nil, output, gate, live)
+	session := newOcrSession(logger, keys, adapter, objectReview, output, nil, output, gate, live)
 	session.capture = ocr.NewCapturer(executable)
 	gate.ocr = session
 	for _, service := range []interface {
@@ -163,7 +163,7 @@ func TestNativeOCRSession(t *testing.T) {
 	}
 	// Observe actual focused-widget speech, not merely a valid frame identity.
 	for {
-		got := ocr_test_receive(t, output.speech)
+		got := ocrTestReceive(t, output.speech)
 		if strings.Contains(got.Text, "Painted OCR target") {
 			break
 		}

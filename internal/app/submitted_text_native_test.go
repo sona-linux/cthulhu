@@ -87,7 +87,7 @@ func TestNativeSubmissionClearAndSelectedReplacement(t *testing.T) {
 					if !listener.RecentInput().PlainEnter {
 						t.Fatal("native X11 Enter activity missing")
 					}
-					got := submitted_text_speech(t, listener, focus, event)
+					got := submittedTextSpeech(t, listener, focus, event)
 					if mode == "submit" && len(got) != 1 {
 						t.Fatalf("native submission echoed deletion: %q; snapshot=%+v", got, event.Source)
 					}

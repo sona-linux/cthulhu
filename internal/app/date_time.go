@@ -8,8 +8,8 @@ import (
 	"time"
 
 	"git.stormux.org/storm/cthulhu/internal/config"
-	"git.stormux.org/storm/cthulhu/internal/datetime"
 	"git.stormux.org/storm/cthulhu/internal/input"
+	"git.stormux.org/storm/screenreader-common/datetime"
 )
 
 // The command worker supplies local wall time and one immutable settings snapshot.

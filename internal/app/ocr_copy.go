@@ -38,15 +38,15 @@ type ocrCopyRequest struct {
 	automatic  bool
 }
 
-func (session *ocrSession) copy_selection_locked() {
+func (session *ocrSession) copySelectionLocked() {
 	if session.cursor == nil || session.selectionAnchor < 0 || session.selectionAnchor == session.cursor.Offset() {
-		session.status_locked("No OCR text selected")
+		session.statusLocked("No OCR text selected")
 		return
 	}
 	start, end := min(session.selectionAnchor, session.cursor.Offset()), max(session.selectionAnchor, session.cursor.Offset())
 	value, ok := session.cursor.Slice(start, end)
 	if !ok || value == "" || session.copier == nil || session.copyRequests == nil {
-		session.status_locked("OCR copy unavailable")
+		session.statusLocked("OCR copy unavailable")
 		return
 	}
 	request := ocrCopyRequest{ctx: session.job.ctx, generation: session.generation, text: value}
@@ -69,7 +69,7 @@ func (session *ocrSession) copy(request ocrCopyRequest) {
 	err := session.copier.Copy(request.ctx, request.text)
 	session.mu.Lock()
 	defer session.mu.Unlock()
-	if request.ctx.Err() != nil || request.generation != session.generation || !session.current_locked(session.job) {
+	if request.ctx.Err() != nil || request.generation != session.generation || !session.currentLocked(session.job) {
 		return
 	}
 	// A successful optional copy must not cancel initial Say All or replace its
@@ -82,5 +82,5 @@ func (session *ocrSession) copy(request ocrCopyRequest) {
 		message = "OCR copy unavailable"
 		session.logger.Debug("OCR copy failed", "error", err)
 	}
-	session.status_locked(message)
+	session.statusLocked(message)
 }

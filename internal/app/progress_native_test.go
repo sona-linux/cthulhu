@@ -98,7 +98,7 @@ func TestNativeProgressBars(t *testing.T) {
 		t.Fatalf("foreground progress capture: %+v", event)
 	}
 	state.owner.window, state.owner.applicationBus = event.Window, event.Source.BusName
-	if !handler.handle_progress_bar(event) {
+	if !handler.handleProgressBar(event) {
 		t.Fatal("foreground progress was lost")
 	}
 	request := <-speech.requests
@@ -110,19 +110,19 @@ func TestNativeProgressBars(t *testing.T) {
 	if !event.ForegroundMismatch {
 		t.Fatal("native background progress was not identified")
 	}
-	handler.handle_progress_bar(event)
+	handler.handleProgressBar(event)
 	if len(speech.requests) != 0 {
 		t.Fatal("background output enabled by default")
 	}
 	settings.ProgressBar.ReportBackground = true
 	live.Store(settings)
-	handler.handle_progress_bar(event)
+	handler.handleProgressBar(event)
 	request = <-speech.requests
 	if request.Text != "75 percent" || len(request.Sound) != 1 {
 		t.Fatalf("background output: %+v", request)
 	}
 	event = update(0.9, true)
-	if event.Source.Showing || handler.handle_progress_bar(event) {
+	if event.Source.Showing || handler.handleProgressBar(event) {
 		t.Fatal("hidden progress generated automatic output")
 	}
 }

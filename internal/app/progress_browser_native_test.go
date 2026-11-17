@@ -64,7 +64,7 @@ focused:
 			if seen[event.Source.Name] {
 				continue
 			}
-			if !handler.handle_progress_bar(event) || len(speech.requests) != 1 {
+			if !handler.handleProgressBar(event) || len(speech.requests) != 1 {
 				t.Fatalf("web progress was lost: %+v", event)
 			}
 			request := <-speech.requests

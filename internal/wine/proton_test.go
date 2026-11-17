@@ -13,7 +13,7 @@ import (
 	"time"
 )
 
-func write_helper_file(t *testing.T, path, data string) {
+func writeHelperFile(t *testing.T, path, data string) {
 	t.Helper()
 	if err := os.MkdirAll(filepath.Dir(path), 0700); err != nil {
 		t.Fatal(err)
@@ -28,11 +28,11 @@ func TestProtonLoaderBypassesProxy(t *testing.T) {
 	loader := filepath.Join(root, "Proton", "files", "bin", "wine")
 	preloader := filepath.Join(root, "Proton", "files", "lib", "wine", "i386-unix", "wine64-preloader")
 	proxy := filepath.Join(root, "proxy", "wine")
-	write_helper_file(t, loader, "loader")
-	write_helper_file(t, preloader, "preloader")
-	write_helper_file(t, proxy, "#!/bin/sh\n# PROTONTRICKS_STEAM_RUNTIME\n")
+	writeHelperFile(t, loader, "loader")
+	writeHelperFile(t, preloader, "preloader")
+	writeHelperFile(t, proxy, "#!/bin/sh\n# PROTONTRICKS_STEAM_RUNTIME\n")
 	for _, configured := range []string{"", proxy, loader} {
-		if got := wine_loader(preloader, configured); got != loader {
+		if got := wineLoader(preloader, configured); got != loader {
 			t.Fatalf("loader = %q, want %q", got, loader)
 		}
 	}
@@ -44,10 +44,10 @@ func TestContainerHelperPublishesImmutableCompleteSets(t *testing.T) {
 	helper := filepath.Join(root, "installed", "wine-access.exe")
 	names := []string{"wine-access.exe", "wine-access.exe.so", "wine-access-menu.dll", "wine-access-menu32.dll", "wine-access-menu-host32.exe"}
 	for _, name := range names {
-		write_helper_file(t, filepath.Join(filepath.Dir(helper), name), name)
+		writeHelperFile(t, filepath.Join(filepath.Dir(helper), name), name)
 	}
 	environment := map[string]string{"PRESSURE_VESSEL_RUNTIME": "runtime"}
-	original, err := stage_helper(helper, environment)
+	original, err := stageHelper(helper, environment)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -60,8 +60,8 @@ func TestContainerHelperPublishesImmutableCompleteSets(t *testing.T) {
 			t.Fatalf("incomplete set: %s: %v", name, err)
 		}
 	}
-	write_helper_file(t, helper+".so", "new sidecar")
-	updated, err := stage_helper(helper, environment)
+	writeHelperFile(t, helper+".so", "new sidecar")
+	updated, err := stageHelper(helper, environment)
 	if err != nil || updated == original {
 		t.Fatalf("updated set = %q, %v", updated, err)
 	}
@@ -69,17 +69,17 @@ func TestContainerHelperPublishesImmutableCompleteSets(t *testing.T) {
 	if string(data) != "wine-access.exe.so" {
 		t.Fatal("old sidecar overwritten")
 	}
-	write_helper_file(t, updated+".so", "tampered")
-	if _, err := stage_helper(helper, environment); err == nil {
+	writeHelperFile(t, updated+".so", "tampered")
+	if _, err := stageHelper(helper, environment); err == nil {
 		t.Fatal("accepted modified staging")
 	}
 	if err := os.Remove(helper + ".so"); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := stage_helper(helper, environment); err == nil {
+	if _, err := stageHelper(helper, environment); err == nil {
 		t.Fatal("accepted incomplete source set")
 	}
-	if got, err := stage_helper(helper, nil); err != nil || got != helper {
+	if got, err := stageHelper(helper, nil); err != nil || got != helper {
 		t.Fatalf("ordinary Wine = %q, %v", got, err)
 	}
 }
@@ -90,23 +90,23 @@ func TestListedProgramDoesNotForceWholesaleMode(t *testing.T) {
 	// never add the prefix-wide --no-dialog-reader, or ordinary programs in
 	// the same prefix lose dialog reading.
 	listed := Settings{ExcludedPrograms: []string{"Game.EXE", "game.exe"}}
-	if wholesale_controller_only(listed) {
+	if wholesaleControllerOnly(listed) {
 		t.Fatal("listed programs selected wholesale mode")
 	}
-	arguments := helper_arguments(wholesale_controller_only(listed), listed)
+	arguments := helperArguments(wholesaleControllerOnly(listed), listed)
 	if len(arguments) != 2 || arguments[0] != "--exclude-hook-program" || arguments[1] != "game.exe" {
 		t.Fatalf("mixed-prefix arguments = %v", arguments)
 	}
 	global := Settings{ControllerOnly: true, ExcludedPrograms: []string{"Game.exe"}}
-	if !wholesale_controller_only(global) {
+	if !wholesaleControllerOnly(global) {
 		t.Fatal("global controller-only switch ignored")
 	}
-	arguments = helper_arguments(true, global)
+	arguments = helperArguments(true, global)
 	if arguments[len(arguments)-1] != "--no-dialog-reader" {
 		t.Fatalf("global arguments = %v", arguments)
 	}
 	t.Setenv("WINE_ACCESS_NO_DIALOG_READER", "1")
-	if !wholesale_controller_only(Settings{}) {
+	if !wholesaleControllerOnly(Settings{}) {
 		t.Fatal("environment override ignored")
 	}
 }
@@ -122,7 +122,7 @@ func TestHelperArgumentsValidateProgramNames(t *testing.T) {
 		"--exclude-hook-program", "café.exe",
 		"--exclude-hook-program", "game.exe",
 	}
-	if got := helper_arguments(false, settings); !reflect.DeepEqual(got, want) {
+	if got := helperArguments(false, settings); !reflect.DeepEqual(got, want) {
 		t.Fatalf("validated helper arguments = %q, want %q", got, want)
 	}
 }
@@ -144,7 +144,7 @@ func TestLaunchForwardsProtonSyncAndKeepsReaderBus(t *testing.T) {
 	root := t.TempDir()
 	output := filepath.Join(root, "environment")
 	helper := filepath.Join(root, "helper")
-	write_helper_file(t, helper, "#!/bin/sh\nenv > \"$TEST_WINE_ENV\"\n")
+	writeHelperFile(t, helper, "#!/bin/sh\nenv > \"$TEST_WINE_ENV\"\n")
 	t.Setenv("TEST_WINE_ENV", output)
 	t.Setenv("DBUS_SESSION_BUS_ADDRESS", "unix:path=/reader/bus")
 	manager := New(nil)
@@ -176,19 +176,19 @@ func TestDiscoverMixedPrefixKeepsOrdinaryProgramsReadable(t *testing.T) {
 	root := t.TempDir()
 	procRoot := filepath.Join(root, "proc")
 	loader := filepath.Join(root, "wine")
-	write_helper_file(t, loader, "loader")
+	writeHelperFile(t, loader, "loader")
 	makeProcess := func(pid, program string) {
 		t.Helper()
 		base := filepath.Join(procRoot, pid)
-		write_helper_file(t, filepath.Join(base, "cmdline"), program+"\x00")
-		write_helper_file(t, filepath.Join(base, "environ"), "WINEPREFIX="+root+"\x00")
+		writeHelperFile(t, filepath.Join(base, "cmdline"), program+"\x00")
+		writeHelperFile(t, filepath.Join(base, "environ"), "WINEPREFIX="+root+"\x00")
 		if err := os.Symlink(loader, filepath.Join(base, "exe")); err != nil {
 			t.Fatal(err)
 		}
 	}
 	makeProcess("101", "launcher.exe")
 	helper := filepath.Join(root, "helper")
-	write_helper_file(t, helper, "#!/bin/sh\nexec sleep 30\n")
+	writeHelperFile(t, helper, "#!/bin/sh\nexec sleep 30\n")
 	current := Settings{ExcludedPrograms: []string{"GAME.exe"}}
 	manager := New(nil)
 	manager.helper, manager.procRoot = helper, procRoot
@@ -279,10 +279,10 @@ func TestUnconfirmedHelperRestartsWholesaleOnceAndIsRemembered(t *testing.T) {
 	root := t.TempDir()
 	procRoot := filepath.Join(root, "proc")
 	loader := filepath.Join(root, "wine")
-	write_helper_file(t, loader, "loader")
+	writeHelperFile(t, loader, "loader")
 	base := filepath.Join(procRoot, "101")
-	write_helper_file(t, filepath.Join(base, "cmdline"), "launcher.exe\x00")
-	write_helper_file(t, filepath.Join(base, "environ"), "WINEPREFIX="+root+"\x00")
+	writeHelperFile(t, filepath.Join(base, "cmdline"), "launcher.exe\x00")
+	writeHelperFile(t, filepath.Join(base, "environ"), "WINEPREFIX="+root+"\x00")
 	if err := os.Symlink(loader, filepath.Join(base, "exe")); err != nil {
 		t.Fatal(err)
 	}
@@ -291,7 +291,7 @@ func TestUnconfirmedHelperRestartsWholesaleOnceAndIsRemembered(t *testing.T) {
 	script := "#!/bin/sh\n" +
 		"echo 'wine-access: ready {\"reader\":\"org.example.Reader\",\"controls_enabled\":true,\"hook_exclusions\":0}' >&2\n" +
 		"exec sleep 30\n"
-	write_helper_file(t, helper, script)
+	writeHelperFile(t, helper, script)
 	manager := New(nil)
 	manager.helper, manager.procRoot = helper, procRoot
 	manager.SettingsSource = func() Settings {

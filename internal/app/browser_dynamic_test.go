@@ -150,12 +150,12 @@ func TestNativeBrowserDynamicNavigation(t *testing.T) {
 			if event.Type == atspi.AccessibleNameEvent && event.Source.ID() == counter.Source.ID() {
 				updates++
 				state.current = event.Source
-				if !handler.defer_browser_button_name(event, input.Activity{}) {
+				if !handler.deferBrowserButtonName(event, input.Activity{}) {
 					t.Fatal("native web button name was not coalesced")
 				}
 			}
 		case <-state.pending.browserButtonName.ready:
-			handler.flush_browser_button_name()
+			handler.flushBrowserButtonName()
 		case <-ctx.Done():
 			t.Fatal("native counter did not finish: ", ctx.Err())
 		}

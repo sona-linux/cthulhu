@@ -46,7 +46,7 @@ func presentReadAllResult(logger *slog.Logger, speech speechEnqueuer, result rev
 				// One request owns the original observation ticket. Conservatively
 				// keep the entire reading private if any spoken line is sensitive
 				// or lacks source metadata, including sentence-mode continuations.
-				if source := document_line_speech_origin(line); source != speechOriginLocal {
+				if source := documentLineSpeechOrigin(line); source != speechOriginLocal {
 					origin = source
 				}
 				var began func()
@@ -62,9 +62,9 @@ func presentReadAllResult(logger *slog.Logger, speech speechEnqueuer, result rev
 					chunks = append(chunks, readAllLineParts(value, began, options.SayAllStyle)...)
 					began = nil
 				}
-				chunks[0].Line = document_speech_line(line)
+				chunks[0].Line = documentSpeechLine(line)
 				for index := range chunks {
-					chunks[index].VoiceType = document_line_voice(line)
+					chunks[index].VoiceType = documentLineVoice(line)
 				}
 				chunks[0].Context = line.Context
 				parts = append(parts, chunks...)

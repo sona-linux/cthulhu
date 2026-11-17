@@ -375,12 +375,13 @@ Add `--append` to preserve earlier sessions, for example
 `--append` requires `--debug-file` or `--debug-db`. A log can still grow during a long session.
 
 Builds compiled with `-tags duckdb` (needs the DuckDB headers at build time;
-the packaged Arch build is one) also accept `--debug-db PATH`, which writes
-the same redacted debug records to a DuckDB database instead of, or in
-addition to, the NDJSON file. `libduckdb` is loaded only when the flag is
-used, so it is an optional runtime dependency (an Arch `optdepends`); the
-reader runs normally without it, and `--debug-db` reports that the `duckdb`
-package must be installed:
+the `cthulhu-git` Arch package does not build it) also accept
+`--debug-db PATH`, which writes the same redacted debug records to a DuckDB
+database instead of, or in addition to, the NDJSON file. This is an optional
+developer feature; normal builds, tests and the lint gate do not need DuckDB.
+`libduckdb` is loaded only when the flag is used, so it is an optional runtime
+dependency; the reader runs normally without it, and `--debug-db` reports that
+the `duckdb` package must be installed:
 `cthulhu --debug-db /tmp/cthulhu.duckdb`. Passing both flags writes both
 sinks. Without `--append` an existing database at the path is replaced; with
 `--append` each run adds a row to the `sessions` table (`session_id`,
@@ -648,6 +649,16 @@ and Braille checks remain necessary. On an updating page, traverse headings in
 both directions, pause and continue, read changing lines with arrows and word
 commands, then verify Tab, selection, editable fields and browser chrome.
 
+## Localization
+
+Cthulhu selects its interface language from `LANGUAGE`, `LC_ALL`,
+`LC_MESSAGES` or `LANG`. Translations are bundled from
+[internal/i18n/locale](internal/i18n/locale); missing translations fall back
+to English. Translation support is new: so far the template holds the shared
+internal UI and quick-settings messages, and Cthulhu's own messages are being
+wrapped in stages. To add a language or update a catalog, see the
+[translation guide](https://git.stormux.org/storm/screenreader-common/src/branch/master/TRANSLATIONS.md), shared with Fenrir.
+
 ## Primary voice profiles
 
 Preferences has a **Voice Profiles** tab. Start with **Add Voice Profile**;
@@ -676,7 +687,14 @@ the preset. Failed speech changes retain the previous configuration. Cthulhu's
 existing restriction on combining hardware primary speech with a separate echo
 synthesizer still applies.
 
-Standalone builds pin `screenreader-common v0.7.0`, which supplies the shared
+Hardware speech supports LiteTalk, DoubleTalk LT, TripleTalk and DECtalk over a
+serial port, and DECtalk USB. Serial synthesizers need a device path and baud
+rate; Cthulhu locks the device while it uses it, so another reader cannot
+drive the same synthesizer at the same time. DECtalk USB finds a single
+connected device itself and needs libusb 1.0 at runtime, which is loaded only
+when DECtalk USB is selected.
+
+Standalone builds pin `screenreader-common v0.8.0`, which supplies the shared
 profile model and editor. A sibling Go workspace can use local common-module
 changes during development.
 See [profile verification](docs/testing/voice-profiles.md).

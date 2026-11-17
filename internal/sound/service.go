@@ -99,7 +99,7 @@ func (service *Service) Configure(configuration Configuration) {
 func (service *Service) Available(name string) bool {
 	service.mutex.Lock()
 	defer service.mutex.Unlock()
-	return service.running && service.cue_available(name)
+	return service.running && service.cueAvailable(name)
 }
 
 func (service *Service) Start(ctx context.Context) error {
@@ -140,12 +140,12 @@ func (service *Service) EnqueueBatch(cues []Cue) bool {
 		return false
 	}
 	for _, cue := range cues {
-		if !service.cue_available(cue.Name) {
+		if !service.cueAvailable(cue.Name) {
 			return false
 		}
 	}
 	if len(cues) == 1 {
-		if _, progress := progress_percentage(cues[0].Name); progress {
+		if _, progress := progressPercentage(cues[0].Name); progress {
 			cue := cues[0]
 			cue.Pan = normalizedPan(cue.Pan)
 			service.pendingProgress = &queuedCue{Cue: cue, generation: service.generation}
@@ -184,7 +184,7 @@ func (service *Service) discardPending() {
 func (service *Service) run(ctx context.Context, done chan struct{}) {
 	defer close(done)
 	for {
-		cue, ok := service.next_cue(ctx)
+		cue, ok := service.nextCue(ctx)
 		if !ok {
 			return
 		}
@@ -199,7 +199,7 @@ func (service *Service) run(ctx context.Context, done chan struct{}) {
 
 // Preserve the order of ordinary presentation cues before taking the newest
 // progress value. progressWake is only a notification; mutex owns the slot.
-func (service *Service) next_cue(ctx context.Context) (queuedCue, bool) {
+func (service *Service) nextCue(ctx context.Context) (queuedCue, bool) {
 	for {
 		if ctx.Err() != nil {
 			return queuedCue{}, false
@@ -229,12 +229,12 @@ func (service *Service) next_cue(ctx context.Context) (queuedCue, bool) {
 
 func (service *Service) playQueued(ctx context.Context, cue queuedCue) error {
 	service.mutex.Lock()
-	if cue.generation != service.generation || !service.running || !service.cue_available(cue.Name) {
+	if cue.generation != service.generation || !service.running || !service.cueAvailable(cue.Name) {
 		service.mutex.Unlock()
 		return nil
 	}
 	player, theme, volume := service.player, service.theme, service.volume
-	if _, valid := progress_percentage(cue.Name); valid {
+	if _, valid := progressPercentage(cue.Name); valid {
 		volume = 1
 	}
 	cacheKey := theme + "\x00" + cue.Name
@@ -259,7 +259,7 @@ func (service *Service) playQueued(ctx context.Context, cue queuedCue) error {
 			return err
 		}
 		service.mutex.Lock()
-		if !generated_tone(cue.Name) {
+		if !generatedTone(cue.Name) {
 			service.cache[cacheKey] = data
 		}
 		service.mutex.Unlock()
@@ -274,7 +274,7 @@ func (service *Service) playQueued(ctx context.Context, cue queuedCue) error {
 func (service *Service) play(ctx context.Context, cue Cue) error {
 	service.mutex.Lock()
 	player, theme, volume := service.player, service.theme, service.volume
-	if _, valid := progress_percentage(cue.Name); valid {
+	if _, valid := progressPercentage(cue.Name); valid {
 		volume = 1
 	}
 	cacheKey := theme + "\x00" + cue.Name
@@ -287,7 +287,7 @@ func (service *Service) play(ctx context.Context, cue Cue) error {
 			return err
 		}
 		service.mutex.Lock()
-		if !generated_tone(cue.Name) {
+		if !generatedTone(cue.Name) {
 			service.cache[cacheKey] = data
 		}
 		service.mutex.Unlock()
@@ -313,7 +313,7 @@ var namedCues = []string{
 func cueAvailability(theme string) map[string]bool {
 	available := make(map[string]bool, len(namedCues))
 	for _, name := range namedCues {
-		if data, err := load_sound(theme, name); err == nil && len(data) <= maxSoundBytes {
+		if data, err := loadSound(theme, name); err == nil && len(data) <= maxSoundBytes {
 			available[name] = true
 		}
 	}
@@ -322,49 +322,49 @@ func cueAvailability(theme string) map[string]bool {
 
 // Called under the service mutex. Progress output is controlled by its own
 // output mode, independent of role-sound enablement, theme and volume.
-func (service *Service) cue_available(name string) bool {
-	if _, valid := indentation_frequency(name); valid {
+func (service *Service) cueAvailable(name string) bool {
+	if _, valid := indentationFrequency(name); valid {
 		return service.enabled && service.theme != "none" && service.volume > 0
 	}
-	if _, valid := progress_percentage(name); valid {
+	if _, valid := progressPercentage(name); valid {
 		return true
 	}
-	if _, valid := set_position(name); valid {
+	if _, valid := setPosition(name); valid {
 		return service.enabled && service.theme != "none" && service.volume > 0
 	}
 	return service.enabled && service.available[name]
 }
 
-func generated_tone(name string) bool {
-	_, indentation := indentation_frequency(name)
-	_, progress := progress_percentage(name)
-	_, position := set_position(name)
+func generatedTone(name string) bool {
+	_, indentation := indentationFrequency(name)
+	_, progress := progressPercentage(name)
+	_, position := setPosition(name)
 	return progress || position || indentation
 }
 
 func soundData(theme, cue string) ([]byte, error) {
 	if strings.HasPrefix(cue, indentationCuePrefix) {
-		frequency, valid := indentation_frequency(cue)
+		frequency, valid := indentationFrequency(cue)
 		if !valid {
 			return nil, errors.New("invalid generated indentation tone")
 		}
-		return indentation_tone_wav(frequency), nil
+		return indentationToneWav(frequency), nil
 	}
 	if strings.HasPrefix(cue, positionCuePrefix) {
-		position, valid := set_position(cue)
+		position, valid := setPosition(cue)
 		if !valid {
 			return nil, errors.New("invalid generated position tone")
 		}
-		return position_tone_wav(position), nil
+		return positionToneWav(position), nil
 	}
 	if strings.HasPrefix(cue, progressCuePrefix) {
-		percentage, valid := progress_percentage(cue)
+		percentage, valid := progressPercentage(cue)
 		if !valid {
 			return nil, errors.New("invalid generated progress tone")
 		}
-		return progress_tone_wav(percentage), nil
+		return progressToneWav(percentage), nil
 	}
-	return load_sound(theme, cue)
+	return loadSound(theme, cue)
 }
 
 // Stop cancels any active cue, discards pending cues, and plays the stop cue
@@ -405,7 +405,7 @@ func (service *Service) Stop(ctx context.Context) error {
 	return nil
 }
 
-func load_sound(theme, cue string) ([]byte, error) {
+func loadSound(theme, cue string) ([]byte, error) {
 	if filepath.Base(theme) != theme || theme == "." || theme == ".." || filepath.Base(cue) != cue || cue == "." || cue == ".." {
 		return nil, errors.New("invalid sound theme or cue name")
 	}

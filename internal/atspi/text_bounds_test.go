@@ -22,7 +22,7 @@ func (source *longReviewText) line(context.Context, int) (TextRange, error) {
 	return TextRange{Start: 0, End: len(source.runes), Text: string(source.runes)}, nil
 }
 func (source *longReviewText) bounds(ctx context.Context, start, end int) (Rectangle, error) {
-	return bounded_review_bounds(ctx, start, end, func(_ context.Context, first, last int) (Rectangle, error) {
+	return boundedReviewBounds(ctx, start, end, func(_ context.Context, first, last int) (Rectangle, error) {
 		source.queries++
 		source.largest = max(source.largest, last-first)
 		if last-first > 128 {
@@ -57,7 +57,7 @@ func TestCaptureVisibleTextBoundsLongHorizontalLine(t *testing.T) {
 func TestBoundedReviewBoundsIncludesInteriorAndEmptyChunks(t *testing.T) {
 	rectangles := []Rectangle{{X: 500, Width: 100, Height: 20}, {X: -50, Width: 300, Height: 20}, {}, {X: 400, Width: 50, Height: 20}}
 	queries := 0
-	got, err := bounded_review_bounds(context.Background(), 0, 512, func(_ context.Context, start, end int) (Rectangle, error) {
+	got, err := boundedReviewBounds(context.Background(), 0, 512, func(_ context.Context, start, end int) (Rectangle, error) {
 		if end-start > 128 {
 			t.Fatalf("oversized query: %d", end-start)
 		}
@@ -71,7 +71,7 @@ func TestBoundedReviewBoundsIncludesInteriorAndEmptyChunks(t *testing.T) {
 
 func TestBoundedReviewBoundsStopsOnFailureOrCancellation(t *testing.T) {
 	providerError := errors.New("provider unavailable")
-	if _, err := bounded_review_bounds(context.Background(), 0, 512, func(context.Context, int, int) (Rectangle, error) {
+	if _, err := boundedReviewBounds(context.Background(), 0, 512, func(context.Context, int, int) (Rectangle, error) {
 		return Rectangle{}, providerError
 	}); !errors.Is(err, providerError) {
 		t.Fatalf("provider error hidden: %v", err)
@@ -79,7 +79,7 @@ func TestBoundedReviewBoundsStopsOnFailureOrCancellation(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	queries := 0
-	_, err := bounded_review_bounds(ctx, 0, 512, func(context.Context, int, int) (Rectangle, error) {
+	_, err := boundedReviewBounds(ctx, 0, 512, func(context.Context, int, int) (Rectangle, error) {
 		queries++
 		cancel()
 		return Rectangle{Width: 100, Height: 20}, nil

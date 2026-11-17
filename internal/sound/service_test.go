@@ -19,7 +19,7 @@ func TestBundledSoundsDecodeInProcess(t *testing.T) {
 	}
 	for _, cue := range []string{"start", "stop", "autocomplete", "button", "checkbox_checked", "checkbox_mixed", "checkbox_unchecked", "combobox", "link", "link_visited", "radiobutton_checked", "radiobutton_unchecked", "togglebutton_checked", "togglebutton_unchecked", "switch_on", "switch_off", "browse_mode", "focus_mode"} {
 		t.Run(cue, func(t *testing.T) {
-			data, err := load_sound("default", cue)
+			data, err := loadSound("default", cue)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -53,7 +53,7 @@ func TestGeneratedProgressSoundsDecodeInProcess(t *testing.T) {
 }
 
 func TestBundledSoundPanDecodes(t *testing.T) {
-	data, err := load_sound("default", "button")
+	data, err := loadSound("default", "button")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -70,10 +70,10 @@ func TestBundledSoundPanDecodes(t *testing.T) {
 func TestThemePathsAndSizeAreBounded(t *testing.T) {
 	t.Setenv("XDG_DATA_HOME", t.TempDir())
 	for _, name := range []string{"..", "../other", "/tmp/other"} {
-		if _, err := load_sound(name, "start"); err == nil {
+		if _, err := loadSound(name, "start"); err == nil {
 			t.Fatalf("accepted theme %q", name)
 		}
-		if _, err := load_sound("default", name); err == nil {
+		if _, err := loadSound("default", name); err == nil {
 			t.Fatalf("accepted cue %q", name)
 		}
 	}
@@ -84,14 +84,14 @@ func TestThemePathsAndSizeAreBounded(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(path, "start.wav"), []byte("custom"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	data, err := load_sound("custom", "start")
+	data, err := loadSound("custom", "start")
 	if err != nil || string(data) != "custom" {
 		t.Fatalf("custom theme = %q, %v", data, err)
 	}
 	if err := os.WriteFile(filepath.Join(path, "start.wav"), make([]byte, maxSoundBytes+1), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := load_sound("custom", "start"); err == nil {
+	if _, err := loadSound("custom", "start"); err == nil {
 		t.Fatal("accepted oversized sound")
 	}
 }
@@ -191,7 +191,7 @@ func TestNewPresentationInterruptsOldCueAndDiscardsPendingCues(t *testing.T) {
 	case <-time.After(time.Second):
 		t.Fatal("initial cue was not interrupted")
 	}
-	want, err := load_sound("default", "link")
+	want, err := loadSound("default", "link")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -481,7 +481,7 @@ func TestSoundWorkerBoundsQueueAndStopsActiveCue(t *testing.T) {
 }
 
 func TestStopPlaysShutdownCueAfterOversizedPresentation(t *testing.T) {
-	stopData, err := load_sound("default", "stop")
+	stopData, err := loadSound("default", "stop")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -522,7 +522,7 @@ func TestStopPlaysShutdownCueAfterOversizedPresentation(t *testing.T) {
 }
 
 func TestStopTimeoutPreservesShutdownCueForRetry(t *testing.T) {
-	stopData, err := load_sound("default", "stop")
+	stopData, err := loadSound("default", "stop")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -602,7 +602,7 @@ func TestLiveSound(t *testing.T) {
 		t.Skip("explicit live audio test")
 	}
 	for _, cue := range []string{"start", "stop"} {
-		data, err := load_sound("default", cue)
+		data, err := loadSound("default", cue)
 		if err != nil {
 			t.Fatal(err)
 		}

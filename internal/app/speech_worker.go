@@ -212,8 +212,8 @@ func (worker *speechWorker) Enqueue(request speechRequest) {
 		return
 	}
 	request.observation = nil
-	worker.retire_remote_speech_locked()
-	if worker.remoteOutput != nil && exportable_speech(request) && !worker.secure {
+	worker.retireRemoteSpeechLocked()
+	if worker.remoteOutput != nil && exportableSpeech(request) && !worker.secure {
 		request.observation = worker.remoteOutput()
 	}
 	request.Append = true
@@ -230,7 +230,7 @@ func (worker *speechWorker) Enqueue(request speechRequest) {
 	} else if worker.confirmationID != 0 {
 		request.Append = true
 	}
-	if worker.has_uninterruptible_locked() {
+	if worker.hasUninterruptibleLocked() {
 		request.Append = true
 	}
 	// Pair a title with the next announcement from its window. User input
@@ -309,7 +309,7 @@ func (worker *speechWorker) Stop(ctx context.Context) error {
 		return nil
 	}
 	worker.running = false
-	worker.retire_remote_speech_locked()
+	worker.retireRemoteSpeechLocked()
 	worker.confirmationID = 0
 	if worker.uninterruptibleCancel != nil {
 		worker.uninterruptibleCancel()

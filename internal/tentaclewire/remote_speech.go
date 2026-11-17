@@ -49,14 +49,14 @@ func ValidRemotePresentation(request RemotePresentation) bool {
 func (request *RemotePresentation) UnmarshalJSON(data []byte) error {
 	type plain RemotePresentation
 	var value plain
-	if reject_speech_nulls(data) != nil || DecodeStrict(data, &value) != nil || !ValidRemotePresentation(RemotePresentation(value)) {
+	if rejectSpeechNulls(data) != nil || DecodeStrict(data, &value) != nil || !ValidRemotePresentation(RemotePresentation(value)) {
 		return ErrProtocol
 	}
 	*request = RemotePresentation(value)
 	return nil
 }
 
-func reject_speech_nulls(data []byte) error {
+func rejectSpeechNulls(data []byte) error {
 	var fields map[string]json.RawMessage
 	if json.Unmarshal(data, &fields) != nil || fields == nil {
 		return ErrProtocol
@@ -72,7 +72,7 @@ func reject_speech_nulls(data []byte) error {
 func (part *RemoteSpeechPart) UnmarshalJSON(data []byte) error {
 	type plain RemoteSpeechPart
 	var value plain
-	if reject_speech_nulls(data) != nil || DecodeStrict(data, &value) != nil {
+	if rejectSpeechNulls(data) != nil || DecodeStrict(data, &value) != nil {
 		return ErrProtocol
 	}
 	*part = RemoteSpeechPart(value)
@@ -82,7 +82,7 @@ func (part *RemoteSpeechPart) UnmarshalJSON(data []byte) error {
 func (speech *RemoteSpeech) UnmarshalJSON(data []byte) error {
 	type plain RemoteSpeech
 	var value plain
-	if reject_speech_nulls(data) != nil || DecodeStrict(data, &value) != nil || !ValidRemoteSpeech(RemoteSpeech(value)) {
+	if rejectSpeechNulls(data) != nil || DecodeStrict(data, &value) != nil || !ValidRemoteSpeech(RemoteSpeech(value)) {
 		return ErrProtocol
 	}
 	*speech = RemoteSpeech(value)

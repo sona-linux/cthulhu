@@ -57,7 +57,7 @@ interfaces exist. Never retry a rejected secret form as an ordinary entry.
 Focused automated checks:
 
 ```sh
-GOCACHE=/tmp/cthulhu-go-cache GOPROXY=off go test -race ./internal/interaction ./internal/tentaclewire ./internal/tentacle ./sdk/... -count=1
+GOCACHE=/tmp/cthulhu-go-cache GOPROXY=off go test -race ./internal/tentaclewire ./internal/tentacle ./sdk/... -count=1
 GOCACHE=/tmp/cthulhu-go-cache GOPROXY=off go test -race ./internal/app -run 'TestInternalUI|TestReaderTentacle' -count=1
 python3 tests/native_internal_ui.py
 ```
