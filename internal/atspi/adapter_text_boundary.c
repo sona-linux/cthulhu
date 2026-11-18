@@ -7,6 +7,46 @@
 
 AtspiTextRange *cthulhu_text_get_string_at_offset(AtspiText *text, gint offset,
                                                 AtspiTextGranularity unit, GError **error) {
+    if (unit == ATSPI_TEXT_GRANULARITY_WORD && offset >= 0) {
+        // Word queries need a character, not the caret position after the
+        // last one. Qt's default textAtOffset can loop forever at that end
+        // position. Match Orca's bounded word lookup before calling a provider.
+        GError *countError = NULL;
+        gint count = atspi_text_get_character_count(text, &countError);
+        if (countError != NULL) {
+            g_propagate_error(error, countError);
+            return NULL;
+        }
+        if (count <= 0) {
+            AtspiTextRange *empty = g_new0(AtspiTextRange, 1);
+            empty->content = g_strdup("");
+            return empty;
+        }
+        offset = MIN(offset, count - 1);
+        if (offset == 0) {
+            AtspiAccessible *application = atspi_accessible_get_application((AtspiAccessible *)text, NULL);
+            gchar *toolkit = application != NULL ? atspi_accessible_get_toolkit_name(application, NULL) : NULL;
+            if (application != NULL) g_object_unref(application);
+            gboolean qt = toolkit != NULL && g_ascii_strcasecmp(toolkit, "Qt") == 0;
+            g_free(toolkit);
+            if (qt) {
+                GError *probeError = NULL;
+                guint character = atspi_text_get_character_at_offset(text, 0, &probeError);
+                if (probeError != NULL) {
+                    g_propagate_error(error, probeError);
+                    return NULL;
+                }
+                // Qt's default word lookup can also move its boundary finder
+                // before zero for a leading separator/symbol, then loop forever.
+                // Its character lookup is safe and preserves the native grapheme.
+                // Keep native word segmentation for letters/numbers and other
+                // providers; this is independent of the application/control name.
+                if (!g_unichar_isalnum(character)) {
+                    return atspi_text_get_string_at_offset(text, offset, ATSPI_TEXT_GRANULARITY_CHAR, error);
+                }
+            }
+        }
+    }
     if (unit != ATSPI_TEXT_GRANULARITY_LINE || offset < 0) {
         return atspi_text_get_string_at_offset(text, offset, unit, error);
     }

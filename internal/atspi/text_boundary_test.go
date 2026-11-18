@@ -12,7 +12,7 @@ import (
 )
 
 func TestTextBoundaryAvoidsProviderEllipsisAbort(t *testing.T) {
-	flags, err := exec.Command("pkg-config", "--cflags", "--libs", "atspi-2").CombinedOutput()
+	flags, err := exec.Command("pkg-config", "--cflags", "--libs", "atspi-2", "gobject-2.0").CombinedOutput()
 	if err != nil {
 		t.Fatalf("native text dependencies: %v: %s", err, flags)
 	}

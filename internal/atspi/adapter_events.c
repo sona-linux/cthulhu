@@ -737,6 +737,7 @@ gboolean cthulhu_may_be_background_notification(AtspiAccessible *source) {
 // retaining the source object's provider identity. Nested frames (such as
 // Chromium's Find bar) belong to their outer frame too: they have no independent
 // X11 foreground window or ACTIVE state.
+// A top-level dialog must likewise replace any frame inside its page layout.
 AtspiAccessible *cthulhu_window_ancestor(AtspiAccessible *source) {
 	if (source == NULL) return NULL;
 	AtspiAccessible *current = g_object_ref(source);
@@ -754,7 +755,7 @@ AtspiAccessible *cthulhu_window_ancestor(AtspiAccessible *source) {
 			g_object_unref(current);
 			return window;
 		}
-		if (role == ATSPI_ROLE_FRAME || role == ATSPI_ROLE_WINDOW) {
+		if (role == ATSPI_ROLE_FRAME || role == ATSPI_ROLE_WINDOW || role == ATSPI_ROLE_DIALOG) {
 			if (window != NULL) g_object_unref(window);
 			window = g_object_ref(current);
 		}
