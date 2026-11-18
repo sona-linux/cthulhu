@@ -21,7 +21,7 @@ import "strings"
 
 const Name = "Cthulhu"
 
-const Version = "2026.11.16"
+const Version = "2026.11.17"
 const Channel = "testing"
 
 var Build = Version

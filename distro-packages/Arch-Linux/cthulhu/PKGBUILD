@@ -3,7 +3,7 @@
 
 pkgname=cthulhu
 pkgver=2026.10.31
-pkgrel=6
+pkgrel=7
 pkgdesc="Desktop-agnostic screen reader with speech, Braille, and Tentacle support"
 url="https://git.stormux.org/storm/cthulhu"
 arch=(x86_64 aarch64 armv7h)
@@ -55,13 +55,16 @@ makedepends=(
 options=(!debug !lto)
 # The release tag must exist upstream before makepkg can fetch this source.
 source=("${pkgname}::git+https://git.stormux.org/storm/${pkgname}.git#tag=${pkgver}"
-        "ocr-descendant-test.patch")
+        "ocr-descendant-test.patch"
+        "speech-history-test.patch")
 sha512sums=('SKIP'
-            'd733908430bb0de8ce199b44680b9fb38165bd55d0f178f1b9f81cf5b8f9d36dd1c4ab360f6e1fad048a81ba3a52ee3f5f041e0e60aa5aeb0065429623a77a7e')
+            'd733908430bb0de8ce199b44680b9fb38165bd55d0f178f1b9f81cf5b8f9d36dd1c4ab360f6e1fad048a81ba3a52ee3f5f041e0e60aa5aeb0065429623a77a7e'
+            '1fa70d8bf17a8469ef7dae342634a1d656a91bcdc2608e15ca906c4b3f88252042ec89401f9266372461d1e1e329ff7f3b8ff29d05fb04fc7c1f507c4634237a')
 
 prepare() {
   cd "${pkgname}"
   patch -Np1 -i "${srcdir}/ocr-descendant-test.patch"
+  patch -Np1 -i "${srcdir}/speech-history-test.patch"
 }
 
 build() {
@@ -83,13 +86,20 @@ build() {
   fi
 }
 
-check() {
+check() (
   cd "${pkgname}"
   export CGO_ENABLED=1
   export GOPATH="${srcdir}/go"
   export GOCACHE="${GOCACHE:-${srcdir}/go-build}"
-  go test -tags brlapi ./... -count=1
-}
+  # Keep activated services and runtime sockets away from the build desktop.
+  local runtimeDir
+  runtimeDir=$(mktemp -d -t cthulhu-check.XXXXXXXX) || return 1
+  trap 'rm -rf -- "$runtimeDir"' EXIT
+  env -u DISPLAY -u WAYLAND_DISPLAY -u AT_SPI_BUS_ADDRESS \
+    -u DBUS_SESSION_BUS_ADDRESS -u DBUS_STARTER_ADDRESS -u DBUS_STARTER_BUS_TYPE \
+    XDG_RUNTIME_DIR="$runtimeDir" GOWORK=off \
+    dbus-run-session -- go test -tags brlapi ./... -count=1
+)
 
 package() {
   cd "${pkgname}"

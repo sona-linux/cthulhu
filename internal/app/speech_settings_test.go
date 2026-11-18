@@ -133,6 +133,8 @@ func TestQuickSettingsCategoriesReadingAndKeyboard(t *testing.T) {
 		applied = append(applied, next)
 		return nil
 	}))
+	// Category navigation must not query the build machine's speech service.
+	worker.catalog = speech.Catalog{"": {{Name: "default", Language: "en"}}}
 	worker.live = &liveSettings{}
 	worker.live.Store(settings)
 	var messages []string

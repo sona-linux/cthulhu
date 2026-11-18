@@ -5,7 +5,7 @@ pkgbase=cthulhu-git
 pkgname=cthulhu-git
 _pkgname=cthulhu
 pkgver=2026.10.31.r588.g9680b58
-pkgrel=2
+pkgrel=3
 pkgdesc="Desktop-agnostic screen reader with speech, Braille, and Tentacle support"
 url="https://git.stormux.org/storm/cthulhu"
 arch=(x86_64 aarch64 armv7h)
@@ -91,13 +91,20 @@ build() {
   fi
 }
 
-check() {
+check() (
   cd "${_pkgname}"
   export CGO_ENABLED=1
   export GOPATH="${srcdir}/go"
   export GOCACHE="${GOCACHE:-${srcdir}/go-build}"
-  go test -tags brlapi ./... -count=1
-}
+  # Keep activated services and runtime sockets away from the build desktop.
+  local runtimeDir
+  runtimeDir=$(mktemp -d -t cthulhu-check.XXXXXXXX) || return 1
+  trap 'rm -rf -- "$runtimeDir"' EXIT
+  env -u DISPLAY -u WAYLAND_DISPLAY -u AT_SPI_BUS_ADDRESS \
+    -u DBUS_SESSION_BUS_ADDRESS -u DBUS_STARTER_ADDRESS -u DBUS_STARTER_BUS_TYPE \
+    XDG_RUNTIME_DIR="$runtimeDir" GOWORK=off \
+    dbus-run-session -- go test -tags brlapi ./... -count=1
+)
 
 package() {
   cd "${_pkgname}"
