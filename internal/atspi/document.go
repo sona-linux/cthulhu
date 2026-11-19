@@ -124,8 +124,14 @@ func (tree *AccessibleTree) DocumentView(ctx context.Context, reference ObjectRe
 	if err != nil {
 		return DocumentSnapshot{}, err
 	}
+	if view.data != nil && view.data.validated && view.data.validRevision == tree.revision {
+		return view, nil
+	}
 	if err := tree.validateDocumentRangeLocked(ctx, view, 0, len(view.Nodes)-1); err != nil {
 		return DocumentSnapshot{}, err
+	}
+	if view.data != nil {
+		view.data.validated, view.data.validRevision = true, tree.revision
 	}
 	return view, nil
 }

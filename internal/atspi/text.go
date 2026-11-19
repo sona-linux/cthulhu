@@ -132,6 +132,7 @@ func (tree *AccessibleTree) InvalidateText(id ObjectID) int {
 	entry.textInvalid = true
 	entry.text = VisibleText{}
 	tree.nodes[id] = entry
+	tree.revision++
 	return 1
 }
 

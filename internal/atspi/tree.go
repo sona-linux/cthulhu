@@ -89,6 +89,8 @@ type AccessibleTree struct {
 	nodes          map[ObjectID]treeEntry
 	nextGeneration uint64
 	documents      map[ObjectID]*documentData
+	// revision changes whenever an entry is written or removed.
+	revision uint64
 }
 
 func NewAccessibleTree(root ObjectID, nodes []TreeNode) (*AccessibleTree, error) {
@@ -127,6 +129,7 @@ func (tree *AccessibleTree) Replace(root ObjectID, nodes []TreeNode) error {
 	}
 	tree.root = root
 	tree.nodes = next
+	tree.revision++
 	tree.documents = nil
 	return nil
 }
@@ -199,6 +202,7 @@ func (tree *AccessibleTree) InvalidateSnapshot(id ObjectID) int {
 	}
 	entry.snapshotInvalid = true
 	tree.nodes[id] = entry
+	tree.revision++
 	return 1
 }
 
@@ -292,6 +296,7 @@ func (tree *AccessibleTree) InvalidateGeometry(id ObjectID) int {
 		invalidated++
 		entry.geometryInvalid = true
 		tree.nodes[currentID] = entry
+		tree.revision++
 	}
 	return invalidated
 }
@@ -388,6 +393,7 @@ func (tree *AccessibleTree) Invalidate(id ObjectID) int {
 			if childID == id {
 				parent.children = append(parent.children[:index:index], parent.children[index+1:]...)
 				tree.nodes[entry.parent] = parent
+				tree.revision++
 				break
 			}
 		}
@@ -405,6 +411,7 @@ func (tree *AccessibleTree) Invalidate(id ObjectID) int {
 		}
 		pending = append(pending, current.children...)
 		delete(tree.nodes, currentID)
+		tree.revision++
 		removed++
 	}
 	return removed
@@ -427,6 +434,7 @@ func (tree *AccessibleTree) InvalidateChildren(parentID ObjectID) int {
 	parent.children = nil
 	parent.childrenInvalid = true
 	tree.nodes[parentID] = parent
+	tree.revision++
 	removed := 0
 	for len(pending) != 0 {
 		last := len(pending) - 1
@@ -438,6 +446,7 @@ func (tree *AccessibleTree) InvalidateChildren(parentID ObjectID) int {
 		}
 		pending = append(pending, current.children...)
 		delete(tree.nodes, currentID)
+		tree.revision++
 		removed++
 	}
 	return removed
@@ -456,6 +465,7 @@ func (tree *AccessibleTree) MarkChildrenChanged(parentID ObjectID) int {
 	}
 	parent.childrenInvalid = true
 	tree.nodes[parentID] = parent
+	tree.revision++
 	return 1
 }
 
@@ -475,6 +485,7 @@ func (tree *AccessibleTree) markAncestorChildrenChanged(id ObjectID) int {
 		if !entry.childrenInvalid {
 			entry.childrenInvalid = true
 			tree.nodes[id] = entry
+			tree.revision++
 			invalidated++
 		}
 		if !entry.hasParent {

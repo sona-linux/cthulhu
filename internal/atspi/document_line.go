@@ -41,16 +41,13 @@ func (tree *AccessibleTree) DocumentLineAtOffset(ctx context.Context, reference 
 
 	caretIndex := -1
 	if reference.Valid() {
-		for index, node := range document.Nodes {
-			if node.Reference == reference {
-				caretIndex = index
-				break
-			}
+		if index, ok := document.Index(reference.ID()); ok && document.Nodes[index].Reference == reference {
+			caretIndex = index
 		}
 	}
 	if caretIndex < 0 {
-		for index, node := range document.Nodes {
-			if node.Text.CaretKnown {
+		for index := range document.Nodes {
+			if document.Nodes[index].Text.CaretKnown {
 				caretIndex = index
 				break
 			}
@@ -78,7 +75,8 @@ func (tree *AccessibleTree) DocumentLineAtOffset(ctx context.Context, reference 
 		ancestors = ancestors[1:]
 	}
 	line := DocumentLine{Document: document.Context.TopLevel, Context: ancestors}
-	for _, node := range document.Nodes {
+	for index := range document.Nodes {
+		node := &document.Nodes[index]
 		if node.Hidden {
 			continue
 		}

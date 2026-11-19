@@ -14,6 +14,9 @@ type documentData struct {
 	indices map[ObjectID]int
 	ends    []int
 	rows    map[ObjectID][]ObjectReference
+	// validRevision is the tree revision at the last full validation.
+	validRevision uint64
+	validated     bool
 }
 
 func newDocumentData(nodes []DocumentNode) *documentData {
@@ -136,6 +139,13 @@ func (tree *AccessibleTree) validateDocumentPathLocked(ctx context.Context, docu
 	if from < 0 || to < 0 || from >= len(document.Nodes) || to >= len(document.Nodes) {
 		return ErrStaleObject
 	}
+	// Ancestor checks depend only on the ancestor and this call's flags, and
+	// any failure returns immediately. Once an ancestor passes, its own
+	// ancestors have passed too, so later nodes sharing it can stop there.
+	var validatedAncestors map[ObjectID]struct{}
+	if from != to {
+		validatedAncestors = make(map[ObjectID]struct{})
+	}
 	for index := min(from, to); index <= max(from, to); index++ {
 		if err := ctx.Err(); err != nil {
 			return err
@@ -152,7 +162,11 @@ func (tree *AccessibleTree) validateDocumentPathLocked(ctx context.Context, docu
 			return err
 		}
 		for entry.hasParent {
-			entry = tree.nodes[entry.parent]
+			if _, done := validatedAncestors[entry.parent]; done {
+				break
+			}
+			ancestorID := entry.parent
+			entry = tree.nodes[ancestorID]
 			if entry.snapshotInvalid {
 				return ErrStaleSnapshot
 			}
@@ -174,6 +188,9 @@ func (tree *AccessibleTree) validateDocumentPathLocked(ctx context.Context, docu
 			}
 			if err := tree.validateDocumentRowLocked(document, entry.snapshot.ID(), tolerateText); err != nil {
 				return err
+			}
+			if validatedAncestors != nil {
+				validatedAncestors[ancestorID] = struct{}{}
 			}
 		}
 	}
