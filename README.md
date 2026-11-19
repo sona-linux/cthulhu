@@ -695,7 +695,7 @@ drive the same synthesizer at the same time. DECtalk USB finds a single
 connected device itself and needs libusb 1.0 at runtime, which is loaded only
 when DECtalk USB is selected.
 
-Standalone builds pin `screenreader-common v0.8.0`, which supplies the shared
+Standalone builds pin `screenreader-common v0.9.0`, which supplies the shared
 profile model and editor. A sibling Go workspace can use local common-module
 changes during development.
 See [profile verification](docs/testing/voice-profiles.md).

@@ -12,6 +12,11 @@ from native_test_session import run_private_session
 
 
 requiredTests = {
+    "TestConfiguredSpeakerRetuneKeepsQueuedSpeech",
+    "TestApplicationSwitchRetunesAndExplicitChangeReconnects",
+    "TestEchoSpeakerRetuneRejectsChangedVoiceKinds",
+    "TestAutomaticSpeechFailureRestoresAllVoices",
+    "TestAutomaticSpeechCancellationRestoresAllVoices",
     "TestSpeechWorkerRadioSelectionDoesNotCancelLabel",
     "TestPrivateWineReviewUpdatesPreserveQueuedTitleSpeech",
     "TestPrivateWineTitleSurvivesReviewFocusBurst",

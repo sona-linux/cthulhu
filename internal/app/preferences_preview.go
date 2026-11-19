@@ -9,6 +9,7 @@ import (
 	"errors"
 	"fmt"
 	"strings"
+	"time"
 
 	"git.stormux.org/storm/cthulhu/internal/config"
 	"git.stormux.org/storm/cthulhu/internal/preferences"
@@ -139,10 +140,55 @@ func (worker *preferencesWorker) restorePreview(ctx context.Context) preferences
 	return response
 }
 
+func (worker *preferencesWorker) changeSpeech(ctx context.Context, next config.Settings, change speechChange) error {
+	if change == speechChangeAutomatic {
+		return worker.retuneSpeech(ctx, next)
+	}
+	return worker.updateSpeech(ctx, next)
+}
+
+// retuneSpeech applies an automatic change without cancelling queued speech
+// when the backend can change voice parameters in place. Only a change that
+// needs new connections, such as another speech server or an added voice
+// kind, falls back to updateSpeech, which cancels. Both outcomes are logged.
+func (worker *preferencesWorker) retuneSpeech(ctx context.Context, next config.Settings) error {
+	retuner, ok := worker.updater.(interface {
+		RetuneConfiguration(context.Context, config.Settings) error
+	})
+	if !ok {
+		worker.logger.Debug("speech backend cannot retune in place; reconnecting cancels queued speech")
+		return worker.updateSpeech(ctx, next)
+	}
+	err := retuner.RetuneConfiguration(ctx, next)
+	if err == nil {
+		worker.logger.Debug("retuned speech settings in place; queued speech continues",
+			"output_module", next.SpeechOutputModule)
+		return nil
+	}
+	worker.logger.Info("speech settings need new connections; reconnecting cancels queued speech", "reason", err)
+	if err := worker.updateSpeech(ctx, next); err != nil {
+		// Retuning can commit some voice connections before another fails.
+		// If replacement also fails, restore the complete previous effective
+		// configuration, including an active Tentacle override. The initiating
+		// context may already be cancelled, so cleanup needs its own deadline.
+		restoreCtx, cancel := context.WithTimeout(context.Background(), 6*time.Second)
+		defer cancel()
+		if restoreErr := worker.updateSpeech(restoreCtx, worker.effectiveSettings(worker.settings)); restoreErr != nil {
+			return errors.Join(err, fmt.Errorf("restore speech after failed automatic change: %w", restoreErr))
+		}
+		return err
+	}
+	return nil
+}
+
+// updateSpeech replaces the speech connections, cancelling queued speech. It
+// is for explicit user changes; automatic changes use retuneSpeech.
 func (worker *preferencesWorker) updateSpeech(ctx context.Context, next config.Settings) error {
 	if worker.updater == nil {
 		return errors.New("speech is disabled or this backend cannot change settings")
 	}
+	worker.logger.Debug("reconnecting speech with new settings; queued speech is cancelled",
+		"output_module", next.SpeechOutputModule)
 	if updater, ok := worker.updater.(interface {
 		UpdateConfiguration(context.Context, config.Settings) error
 	}); ok {

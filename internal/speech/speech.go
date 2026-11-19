@@ -16,6 +16,9 @@ var DefaultSocketAddress = sd.DefaultSocketAddress
 var Discover = sd.Discover
 var ReadDefaults = sd.ReadDefaults
 
+// ErrRetuneNeedsReconnect reports settings that only a fresh connection can apply.
+var ErrRetuneNeedsReconnect = sd.ErrRetuneNeedsReconnect
+
 func New(socket string) *Client { return NewWithSettings(socket, Settings{}) }
 func NewWithSettings(socket string, settings Settings) *Client {
 	settings.ClientName = "cthulhu"

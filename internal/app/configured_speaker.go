@@ -119,6 +119,50 @@ func (speaker *configuredSpeaker) UpdateConfiguration(ctx context.Context, setti
 	return nil
 }
 
+// RetuneConfiguration applies an automatic settings change, such as an
+// application profile, without cancelling speech already queued. Only the
+// active backend's voice parameters change; utterances queued earlier finish
+// with the voice they were queued with. It returns an error, leaving speech
+// untouched, when the change needs a new backend or connection set; the caller
+// then decides whether UpdateConfiguration, which cancels, is acceptable.
+func (speaker *configuredSpeaker) RetuneConfiguration(ctx context.Context, settings config.Settings) error {
+	if !speaker.update.TryLock() {
+		return errors.New("speech settings update already in progress")
+	}
+	defer speaker.update.Unlock()
+	if err := config.Validate(settings); err != nil {
+		return err
+	}
+	speaker.mu.RLock()
+	current, closed := speaker.active, speaker.closed
+	speaker.mu.RUnlock()
+	if closed {
+		return errors.New("speech is closed")
+	}
+	switch voice := current.(type) {
+	case *hardwareSpeaker:
+		// Serial voice parameters are sent with each utterance.
+		if settings.SpeechServerFactory != "hardwarefactory" || voice.device != settings.HardwareSpeechDevice ||
+			voice.baud != settings.HardwareSpeechBaudRate || voice.synth != settings.SpeechOutputModule {
+			return speech.ErrRetuneNeedsReconnect
+		}
+		voice.mu.Lock()
+		voice.settings = settings
+		voice.mu.Unlock()
+	case *echoSpeaker:
+		if settings.SpeechServerFactory == "hardwarefactory" {
+			return speech.ErrRetuneNeedsReconnect
+		}
+		if err := voice.RetuneConfiguration(ctx, settings); err != nil {
+			return err
+		}
+	default:
+		return speech.ErrRetuneNeedsReconnect
+	}
+	speaker.retireRemoteVoice(settings)
+	return nil
+}
+
 // reopenHardware moves a hardware device to new settings (synthesizer or baud
 // rate). The transport locks the device, so the current owner is released
 // before the new one opens; if the new settings cannot open it, the previous

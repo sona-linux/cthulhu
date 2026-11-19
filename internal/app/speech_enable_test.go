@@ -31,7 +31,7 @@ func TestPreferencesEnableAndDisableSpeechDuringSession(t *testing.T) {
 	worker.speechWorker = speechWorker
 	enabled := settings
 	enabled.EnableSpeech = true
-	if err := worker.applyRuntime(context.Background(), enabled); err != nil {
+	if err := worker.applyRuntime(context.Background(), enabled, speechChangeExplicit); err != nil {
 		t.Fatal(err)
 	}
 	if updates != 1 {
@@ -45,7 +45,7 @@ func TestPreferencesEnableAndDisableSpeechDuringSession(t *testing.T) {
 	if got := <-speaker.spoken; got != "enabled" {
 		t.Fatalf("spoken text = %q", got)
 	}
-	if err := worker.applyRuntime(context.Background(), settings); err != nil {
+	if err := worker.applyRuntime(context.Background(), settings, speechChangeExplicit); err != nil {
 		t.Fatal(err)
 	}
 	if updates != 1 {

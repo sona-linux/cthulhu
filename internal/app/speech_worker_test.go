@@ -374,10 +374,30 @@ func TestSpeechDeliveryDiagnosticsIncludeUtteranceAndPolicy(t *testing.T) {
 	logText := output.String()
 	for _, expected := range []string{
 		`"cause":"object:text-changed:insert"`,
-		`"append":true`,
-		`"interrupt_previous":false`,
+		`"generation":0`,
 		`"utterance":"Terminal output with Café and 猫."`,
 	} {
+		if !strings.Contains(logText, expected) {
+			t.Fatalf("diagnostics %q do not contain %q", logText, expected)
+		}
+	}
+	// Delivery never interrupts; constant policy fields misled diagnosis.
+	if strings.Contains(logText, `"interrupt_previous"`) {
+		t.Fatalf("diagnostics %q report a fixed interruption policy", logText)
+	}
+}
+
+func TestSpeechInterruptionDiagnosticsNameReason(t *testing.T) {
+	var output bytes.Buffer
+	logger := logging.New(&output, logging.Options{Level: slog.LevelDebug})
+	worker := newSpeechWorker(logger, &orderedSpeaker{})
+	worker.mutex.Lock()
+	worker.running = true
+	worker.pending = []speechRequest{{Text: "queued"}}
+	worker.interruptLocked("key press")
+	worker.mutex.Unlock()
+	logText := output.String()
+	for _, expected := range []string{`"speech interrupted"`, `"reason":"key press"`, `"dropped_pending":1`, `"retired_generation":0`} {
 		if !strings.Contains(logText, expected) {
 			t.Fatalf("diagnostics %q do not contain %q", logText, expected)
 		}

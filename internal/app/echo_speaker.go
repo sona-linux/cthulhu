@@ -7,6 +7,7 @@ package app
 import (
 	"context"
 	"errors"
+	"fmt"
 	"reflect"
 	"sync"
 	"unicode"
@@ -46,28 +47,7 @@ func (speaker *echoSpeaker) UpdateConfiguration(ctx context.Context, settings co
 		}
 		return result
 	}
-	voiceSettings := map[string]speech.Settings{"default": speechSettingsFromConfig(settings)}
-	for _, kind := range []string{"uppercase", "hyperlink", "system"} {
-		if kind == "hyperlink" && reflect.DeepEqual(settings.HyperlinkVoice, config.Voice{}) || kind == "system" && reflect.DeepEqual(settings.SystemVoice, config.Voice{}) {
-			continue
-		}
-		candidate := settings
-		candidate.DefaultVoice = config.EffectiveVoice(settings, kind)
-		voiceSettings[kind] = speechSettingsFromConfig(candidate)
-	}
-	if settings.UseCustomEchoVoice {
-		voiceSettings["echo"] = echoSpeechSettings(settings)
-		echoSettings := settings
-		echoSettings.DefaultVoice = config.EffectiveVoice(settings, "default")
-		mergeEchoVoice(&echoSettings.DefaultVoice, settings.EchoVoice)
-		echoSettings.DefaultVoice = config.EffectiveVoice(echoSettings, "uppercase")
-		if settings.UseCustomEchoSpeechServer {
-			echoSettings.SpeechOutputModule = settings.EchoSpeechServer
-		}
-		// Echo endpoints allow 100/10/10; use the existing clamping mapper.
-		echoSettings.EchoVoice = echoSettings.DefaultVoice
-		voiceSettings["uppercase-echo"] = echoSpeechSettings(echoSettings)
-	}
+	voiceSettings := echoVoiceSettings(settings)
 	for _, kind := range []string{"default", "echo", "uppercase", "uppercase-echo", "hyperlink", "system"} {
 		values, exists := voiceSettings[kind]
 		if !exists {
@@ -101,6 +81,68 @@ func (speaker *echoSpeaker) UpdateConfiguration(ctx context.Context, settings co
 	_ = closeClients(retired)
 	return nil
 }
+
+// RetuneConfiguration moves every connection to new settings in place. Speech
+// already queued keeps the voice it was queued with and is not cancelled.
+// It fails before changing anything when the new settings need a different
+// set of voice connections. On any error the caller uses UpdateConfiguration,
+// which replaces every connection. If that replacement also fails, the
+// preferences worker restores the previous complete configuration.
+func (speaker *echoSpeaker) RetuneConfiguration(ctx context.Context, settings config.Settings) error {
+	if !speaker.update.TryLock() {
+		return errors.New("speech settings update already in progress")
+	}
+	defer speaker.update.Unlock()
+	voiceSettings := echoVoiceSettings(settings)
+	speaker.mu.RLock()
+	defer speaker.mu.RUnlock()
+	if speaker.closed {
+		return errors.New("speech is closed")
+	}
+	if len(voiceSettings) != len(speaker.voices) {
+		return speech.ErrRetuneNeedsReconnect
+	}
+	for kind := range voiceSettings {
+		if speaker.voices[kind] == nil {
+			return speech.ErrRetuneNeedsReconnect
+		}
+	}
+	for kind, values := range voiceSettings {
+		if err := speaker.voices[kind].RetuneSettings(ctx, values); err != nil {
+			return fmt.Errorf("retune %s voice: %w", kind, err)
+		}
+	}
+	return nil
+}
+
+// echoVoiceSettings maps each voice kind with its own Speech Dispatcher
+// connection to that connection's settings. Kinds left out use "default".
+func echoVoiceSettings(settings config.Settings) map[string]speech.Settings {
+	voiceSettings := map[string]speech.Settings{"default": speechSettingsFromConfig(settings)}
+	for _, kind := range []string{"uppercase", "hyperlink", "system"} {
+		if kind == "hyperlink" && reflect.DeepEqual(settings.HyperlinkVoice, config.Voice{}) || kind == "system" && reflect.DeepEqual(settings.SystemVoice, config.Voice{}) {
+			continue
+		}
+		candidate := settings
+		candidate.DefaultVoice = config.EffectiveVoice(settings, kind)
+		voiceSettings[kind] = speechSettingsFromConfig(candidate)
+	}
+	if settings.UseCustomEchoVoice {
+		voiceSettings["echo"] = echoSpeechSettings(settings)
+		echoSettings := settings
+		echoSettings.DefaultVoice = config.EffectiveVoice(settings, "default")
+		mergeEchoVoice(&echoSettings.DefaultVoice, settings.EchoVoice)
+		echoSettings.DefaultVoice = config.EffectiveVoice(echoSettings, "uppercase")
+		if settings.UseCustomEchoSpeechServer {
+			echoSettings.SpeechOutputModule = settings.EchoSpeechServer
+		}
+		// Echo endpoints allow 100/10/10; use the existing clamping mapper.
+		echoSettings.EchoVoice = echoSettings.DefaultVoice
+		voiceSettings["uppercase-echo"] = echoSpeechSettings(echoSettings)
+	}
+	return voiceSettings
+}
+
 func (speaker *echoSpeaker) client(kind string) *speech.Client {
 	if client := speaker.voices[kind]; client != nil {
 		return client

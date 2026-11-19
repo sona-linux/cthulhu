@@ -36,7 +36,7 @@ func (worker *speechWorker) cycleSpeechMode() speechMode {
 	defer worker.mutex.Unlock()
 	worker.mode = (worker.mode + 1) % 3
 	worker.startupUntil = time.Time{}
-	worker.interruptLocked()
+	worker.interruptLocked("speech mode changed")
 	worker.logger.Debug("speech mode changed", "mode", worker.mode.announcement())
 	return worker.mode
 }

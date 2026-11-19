@@ -44,11 +44,13 @@ func (worker *speechWorker) SetEnabled(enabled bool) {
 	worker.enabled = enabled
 	if !enabled {
 		worker.startupUntil = time.Time{}
-		worker.interruptLocked()
+		worker.interruptLocked("speech disabled")
 	}
 }
 
-func (worker *speechWorker) interruptLocked() {
+// interruptLocked cancels pending and active speech. The reason names the
+// user action or mode change responsible, so every cancellation is logged.
+func (worker *speechWorker) interruptLocked(reason string) {
 	worker.retireRemoteSpeechLocked()
 	if worker.hintCancel != nil {
 		worker.hintCancel()
@@ -68,11 +70,14 @@ func (worker *speechWorker) interruptLocked() {
 		worker.readAllCancel = nil
 	}
 	if time.Now().Before(worker.startupUntil) {
+		worker.logger.Debug("kept startup speech despite interruption", "reason", reason)
 		return
 	}
 	if !worker.running {
 		return
 	}
+	worker.logger.Debug("speech interrupted", "reason", reason, "dropped_pending", len(worker.pending),
+		"retired_generation", worker.generation)
 	completeSpeechRequests(worker.pending, context.Canceled)
 	worker.pending = nil
 	worker.generation++
@@ -90,7 +95,7 @@ func (worker *speechWorker) BeginReadAll(ctx context.Context, timestamp uint32) 
 	defer worker.mutex.Unlock()
 	worker.startupUntil = time.Time{}
 	if !worker.hasUninterruptibleLocked() {
-		worker.interruptLocked()
+		worker.interruptLocked("read all started")
 	} else if worker.readAllCancel != nil {
 		worker.readAllCancel()
 	}
@@ -139,7 +144,7 @@ func (worker *speechWorker) interruptForInputLocked(event input.Event) bool {
 		return false
 	}
 	worker.startupUntil = time.Time{}
-	worker.interruptLocked()
+	worker.interruptLocked("key press")
 	return true
 }
 
@@ -157,7 +162,7 @@ func (worker *speechWorker) ProtectCommand(timestamp uint32) {
 	}
 	if !worker.hasUninterruptibleLocked() {
 		worker.startupUntil = time.Time{}
-		worker.interruptLocked()
+		worker.interruptLocked("command")
 	}
 }
 
@@ -177,7 +182,7 @@ func (worker *speechWorker) InterruptForUser() {
 		return
 	}
 	worker.startupUntil = time.Time{}
-	worker.interruptLocked()
+	worker.interruptLocked("user action")
 }
 
 func (worker *speechWorker) cancelActiveSpeech(ctx context.Context) {

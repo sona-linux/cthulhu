@@ -465,7 +465,7 @@ func TestReaderExtensionApplicationOverlayAndDisabledSpeech(t *testing.T) {
 	}
 	next := worker.settings
 	next.EnableSpeech = false
-	if err := worker.applyRuntime(t.Context(), next); err != nil {
+	if err := worker.applyRuntime(t.Context(), next, speechChangeExplicit); err != nil {
 		t.Fatal(err)
 	}
 	count := len(recorder.values)
@@ -476,14 +476,14 @@ func TestReaderExtensionApplicationOverlayAndDisabledSpeech(t *testing.T) {
 		t.Fatal("override enabled or connected disabled speech")
 	}
 	next.EnableSpeech = true
-	if err := worker.applyRuntime(t.Context(), next); err != nil {
+	if err := worker.applyRuntime(t.Context(), next, speechChangeExplicit); err != nil {
 		t.Fatal(err)
 	}
 	if len(recorder.values) != count+1 || *recorder.values[len(recorder.values)-1].DefaultVoice.Rate != 83 {
 		t.Fatal("reenabling did not apply pending override")
 	}
 	next.EnableSpeech = false
-	if err := worker.applyRuntime(t.Context(), next); err != nil {
+	if err := worker.applyRuntime(t.Context(), next, speechChangeExplicit); err != nil {
 		t.Fatal(err)
 	}
 	count = len(recorder.values)

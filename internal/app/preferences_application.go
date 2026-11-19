@@ -74,12 +74,13 @@ func (worker *preferencesWorker) switchApplication(ctx context.Context, applicat
 	settings, err := worker.applicationSettings(application)
 	if err == nil {
 		settings = worker.sessionKeyboard(settings)
-		err = worker.applyRuntime(ctx, settings)
+		err = worker.applyRuntime(ctx, settings, speechChangeAutomatic)
 	}
 	if err != nil {
 		worker.logger.Error("switch application settings", "application", application, "error", err)
 		return
 	}
+	worker.logger.Debug("switched application settings", "application", application, "previous_application", worker.activeApp)
 	worker.activeApp = application
 	if worker.live != nil {
 		worker.live.application.Store(&application)

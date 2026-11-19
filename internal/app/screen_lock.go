@@ -168,7 +168,7 @@ func (worker *speechWorker) SetSecureInputActive(active bool) {
 	worker.secure = active
 	if active {
 		worker.startupUntil = time.Time{}
-		worker.interruptLocked()
+		worker.interruptLocked("secure input")
 	}
 }
 

@@ -252,7 +252,10 @@ func (worker *speechWorker) transformText(text string) string {
 }
 
 // Log the text passed to the backend, including each Say All part rather than
-// the entire queued batch. A delivery record is an attempt, not audible proof.
+// the entire queued batch. A delivery record is an attempt, not audible proof:
+// delivery itself never cancels earlier speech, so a later "speech interrupted"
+// record or a speech settings reconnection is what stops queued text.
+// The generation matches the one an interruption record reports retiring.
 func (worker *speechWorker) logDelivery(ctx context.Context, request speechRequest, text string, readAllIndex int) {
 	if !worker.logger.Enabled(ctx, slog.LevelDebug) {
 		return
@@ -262,7 +265,7 @@ func (worker *speechWorker) logDelivery(ctx context.Context, request speechReque
 	}
 	worker.logger.DebugContext(ctx, "delivering accessible presentation",
 		"role", request.Role, "cause", request.Cause, "utterance", text,
-		"append", true, "interrupt_previous", false,
+		"generation", request.deliveryGeneration,
 		"character", request.Character, "custom_echo", request.CustomEcho,
 		"read_all_index", readAllIndex)
 }

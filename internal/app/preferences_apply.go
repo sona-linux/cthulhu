@@ -74,7 +74,7 @@ func (worker *preferencesWorker) applyNext(ctx context.Context, next config.Sett
 	if save && !worker.response("", false).CanSave {
 		return worker.response("This settings file cannot be saved by the Go preview. Use Apply for this session.", false)
 	}
-	if err := worker.applyRuntime(ctx, next); err != nil {
+	if err := worker.applyRuntime(ctx, next, speechChangeExplicit); err != nil {
 		return worker.response(err.Error(), false)
 	}
 	if worker.editingActive {
@@ -126,7 +126,16 @@ func (worker *preferencesWorker) applyNext(ctx context.Context, next config.Sett
 	return response
 }
 
-func (worker *preferencesWorker) applyRuntime(ctx context.Context, next config.Settings) error {
+// speechChange says whether applying new speech settings may cancel speech
+// queued under the old ones. Only explicit user changes may interrupt.
+type speechChange int
+
+const (
+	speechChangeExplicit  speechChange = iota // The user changed settings.
+	speechChangeAutomatic                     // An application switch; queued speech finishes.
+)
+
+func (worker *preferencesWorker) applyRuntime(ctx context.Context, next config.Settings, change speechChange) error {
 	keyboardChanged := next.KeyboardLayout != worker.settings.KeyboardLayout || !reflect.DeepEqual(next.CthulhuModifierKeys, worker.settings.CthulhuModifierKeys)
 	bindingsChanged := keyboardChanged || !reflect.DeepEqual(next.KeyBindings, worker.settings.KeyBindings)
 	bindingsCommitted := false
@@ -166,13 +175,13 @@ func (worker *preferencesWorker) applyRuntime(ctx context.Context, next config.S
 		if speechApplied && !bindingsCommitted {
 			restoreCtx, cancel := context.WithTimeout(context.Background(), 6*time.Second)
 			defer cancel()
-			if err := worker.updateSpeech(restoreCtx, effectiveCurrent); err != nil {
+			if err := worker.changeSpeech(restoreCtx, effectiveCurrent, change); err != nil {
 				worker.logger.Error("restore speech after failed preferences apply", "error", err)
 			}
 		}
 	}()
 	if next.EnableSpeech && (speechChanged || !worker.settings.EnableSpeech) {
-		if message := worker.applySpeechSettings(ctx, effectiveNext); message != "" {
+		if message := worker.applySpeechSettings(ctx, effectiveNext, change); message != "" {
 			return errors.New(message)
 		}
 		speechApplied = true
@@ -217,11 +226,17 @@ func (worker *preferencesWorker) applyKeyboard(ctx context.Context, settings con
 	return worker.bindings.SetKeyBindings(ctx, settings.KeyBindings)
 }
 
-func (worker *preferencesWorker) applySpeechSettings(ctx context.Context, next config.Settings) string {
+func (worker *preferencesWorker) applySpeechSettings(ctx context.Context, next config.Settings, change speechChange) string {
 	var err error
 
 	if worker.updater == nil {
 		return "Speech is disabled or this backend cannot change settings."
+	}
+	if change == speechChangeAutomatic {
+		if err := worker.retuneSpeech(ctx, next); err != nil {
+			return "Settings were not applied: " + err.Error()
+		}
+		return ""
 	}
 	if updater, ok := worker.updater.(interface {
 		UpdateConfiguration(context.Context, config.Settings) error

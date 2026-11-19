@@ -46,7 +46,7 @@ func TestAppliedInterruptionKeysPreserveQueuedSpeechAndSayAll(t *testing.T) {
 	live.Store(settings)
 	preferences := &preferencesWorker{settings: settings, live: live, speechWorker: speech}
 	settings.SpeechInterruption.Mode = input.InterruptCommonKeys
-	if err := preferences.applyRuntime(context.Background(), settings); err != nil {
+	if err := preferences.applyRuntime(context.Background(), settings, speechChangeExplicit); err != nil {
 		t.Fatal(err)
 	}
 	deliver := func(name string) {
@@ -69,7 +69,7 @@ func TestAppliedInterruptionKeysPreserveQueuedSpeechAndSayAll(t *testing.T) {
 		t.Fatal("common interruption key did not cancel Say All and pending output")
 	}
 	settings.SpeechInterruption = input.InterruptionSettings{Mode: input.InterruptCustomKeys, Keys: []string{"F8"}}
-	if err := preferences.applyRuntime(context.Background(), settings); err != nil {
+	if err := preferences.applyRuntime(context.Background(), settings, speechChangeExplicit); err != nil {
 		t.Fatal(err)
 	}
 	speech.Enqueue(speechRequest{Text: "Custom mode announcement"})
