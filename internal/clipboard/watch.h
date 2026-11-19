@@ -13,5 +13,6 @@ typedef struct {
 int clipboard_watch_init(void);
 void clipboard_watch_enable(int enabled, unsigned long long epoch);
 void clipboard_watch_iterate(void);
+int clipboard_watch_timeout(void);
 ClipboardChange *clipboard_watch_next(void);
 void clipboard_watch_free(ClipboardChange *change);

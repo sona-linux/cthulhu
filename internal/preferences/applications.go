@@ -23,6 +23,7 @@ import (
 	"time"
 	"unsafe"
 
+	"git.stormux.org/storm/cthulhu/internal/glibwake"
 	"git.stormux.org/storm/cthulhu/internal/platform/xorg"
 )
 
@@ -83,7 +84,7 @@ func runningApplications() []string {
 
 // The chooser shares the preferences child and bounded pipe protocol. Cancel
 // emits no request, so it cannot open a profile or submit settings.
-func chooseApplication(ctx context.Context, updates <-chan Response, errorsIn <-chan error, output io.Writer) (Response, bool, error) {
+func chooseApplication(ctx context.Context, loop *glibwake.Loop, updates <-chan Response, errorsIn <-chan error, output io.Writer) (Response, bool, error) {
 	choices := runningApplications()
 	if C.prefs_application_chooser_init() == 0 {
 		return Response{}, false, errors.New("cannot open application chooser on this display")
@@ -95,8 +96,7 @@ func chooseApplication(ctx context.Context, updates <-chan Response, errorsIn <-
 		C.free(unsafe.Pointer(name))
 	}
 	C.prefs_application_chooser_present()
-	ticker := time.NewTicker(time.Millisecond)
-	defer ticker.Stop()
+	waitTimeout := time.Duration(-1)
 	selected := false
 	for {
 		select {
@@ -105,12 +105,17 @@ func chooseApplication(ctx context.Context, updates <-chan Response, errorsIn <-
 		case err := <-errorsIn:
 			return Response{}, false, err
 		case response := <-updates:
+			waitTimeout = 0
 			if response.Present {
 				C.prefs_application_chooser_present()
 			} else if selected {
 				return response, true, nil
 			}
-		case <-ticker.C:
+		default:
+			if err := loop.Wait(waitTimeout); err != nil {
+				return Response{}, false, err
+			}
+			waitTimeout = -1
 			C.prefs_application_chooser_iterate()
 			switch C.prefs_application_chooser_action() {
 			case 2:

@@ -83,7 +83,9 @@ func EncodeInitial(encoder *json.Encoder, response Response) error {
 
 // readResponses owns catalog assembly for the lifetime of the helper pipe.
 // Only complete responses reach GTK, including after application selection.
-func readResponses(ctx context.Context, input io.Reader, updates chan<- Response, errorsIn chan<- error) {
+// notify runs after each delivered response or error, waking the GTK loop.
+func readResponses(ctx context.Context, input io.Reader, updates chan<- Response, errorsIn chan<- error, notify func()) {
+	defer notify()
 	scanner := bufio.NewScanner(input)
 	scanner.Buffer(make([]byte, 4096), 1024*1024)
 	var initial *Response
@@ -112,6 +114,7 @@ func readResponses(ctx context.Context, input io.Reader, updates chan<- Response
 		}
 		select {
 		case updates <- response:
+			notify()
 		case <-ctx.Done():
 			return
 		}

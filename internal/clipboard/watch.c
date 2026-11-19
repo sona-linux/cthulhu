@@ -63,6 +63,14 @@ void clipboard_watch_enable(int enabled, unsigned long long epoch) {
 void clipboard_watch_iterate(void) {
     while (gtk_events_pending()) gtk_main_iteration_do(FALSE);
 }
+
+// Milliseconds until the oldest unfinished change expires, or -1 if none.
+int clipboard_watch_timeout(void) {
+    ClipboardChange *change = g_queue_peek_head(&changes);
+    if (!change || change->done) return -1;
+    gint64 remaining = change->deadline - g_get_monotonic_time();
+    return remaining <= 0 ? 0 : (int)MIN(remaining / 1000 + 1, G_MAXINT);
+}
 ClipboardChange *clipboard_watch_next(void) {
     ClipboardChange *change = g_queue_peek_head(&changes);
     if (!change || (!change->done && g_get_monotonic_time() < change->deadline)) return NULL;

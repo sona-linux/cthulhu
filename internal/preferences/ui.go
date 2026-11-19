@@ -22,6 +22,7 @@ import (
 	"unsafe"
 
 	"git.stormux.org/storm/cthulhu/internal/config"
+	"git.stormux.org/storm/cthulhu/internal/glibwake"
 	"git.stormux.org/storm/cthulhu/internal/tentacle"
 )
 
@@ -35,9 +36,14 @@ func Run(ctx context.Context, input io.Reader, output io.Writer) error {
 	defer runtime.UnlockOSThread()
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
+	loop, err := glibwake.New(ctx)
+	if err != nil {
+		return err
+	}
+	defer loop.Close()
 	updates := make(chan Response, 1)
 	errorsIn := make(chan error, 1)
-	go readResponses(ctx, input, updates, errorsIn)
+	go readResponses(ctx, input, updates, errorsIn, loop.Wake)
 	var initial Response
 	select {
 	case initial = <-updates:
@@ -47,7 +53,7 @@ func Run(ctx context.Context, input io.Reader, output io.Writer) error {
 		return ctx.Err()
 	}
 	if initial.ChooseApplication {
-		response, chosen, err := chooseApplication(ctx, updates, errorsIn, output)
+		response, chosen, err := chooseApplication(ctx, loop, updates, errorsIn, output)
 		if err != nil || !chosen {
 			return err
 		}
@@ -84,10 +90,10 @@ func Run(ctx context.Context, input io.Reader, output io.Writer) error {
 	C.prefs_busy(0, boolean(canSave))
 	encoder := json.NewEncoder(output)
 	// AT-SPI calls into this GTK process are served by the same event pump.
-	// Focus snapshots make several synchronous calls, so a 10 ms poll adds
-	// noticeable delay to every Tab stop in the dialog.
-	ticker := time.NewTicker(time.Millisecond)
-	defer ticker.Stop()
+	// Focus snapshots make several synchronous calls, so the loop sleeps in
+	// GLib's poll and answers each one as soon as it arrives. After a
+	// response, one non-blocking iteration observes any state it changed.
+	waitTimeout := time.Duration(-1)
 	for {
 		select {
 		case <-ctx.Done():
@@ -95,6 +101,7 @@ func Run(ctx context.Context, input io.Reader, output io.Writer) error {
 		case err := <-errorsIn:
 			return err
 		case response := <-updates:
+			waitTimeout = 0
 			if response.ExtensionsOnly {
 				if err := session.setExtensionPages(response.ExtensionPages); err != nil {
 					return err
@@ -149,7 +156,11 @@ func Run(ctx context.Context, input io.Reader, output io.Writer) error {
 			}
 			C.prefs_busy(0, boolean(canSave))
 			status(response.Message, !response.Accepted)
-		case <-ticker.C:
+		default:
+			if err := loop.Wait(waitTimeout); err != nil {
+				return err
+			}
+			waitTimeout = -1
 			C.prefs_iterate()
 			profileActive := session.profileTick()
 			if session.profilePreview != nil && !previewPending && !busy {

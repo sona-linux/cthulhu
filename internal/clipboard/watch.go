@@ -17,6 +17,8 @@ import (
 	"io"
 	"runtime"
 	"time"
+
+	"git.stormux.org/storm/cthulhu/internal/glibwake"
 )
 
 type WatchSettings struct {
@@ -39,9 +41,15 @@ func WatchText(ctx context.Context, input io.Reader, output io.Writer) error {
 	defer runtime.UnlockOSThread()
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
+	loop, err := glibwake.New(ctx)
+	if err != nil {
+		return err
+	}
+	defer loop.Close()
 	settings := make(chan WatchSettings, 1)
 	inputDone := make(chan error, 1)
 	go func() {
+		defer loop.Wake()
 		scanner := bufio.NewScanner(input)
 		scanner.Buffer(make([]byte, 1024), 4096)
 		for scanner.Scan() {
@@ -52,6 +60,7 @@ func WatchText(ctx context.Context, input io.Reader, output io.Writer) error {
 			}
 			select {
 			case settings <- request:
+				loop.Wake()
 			case <-ctx.Done():
 				return
 			}
@@ -65,35 +74,43 @@ func WatchText(ctx context.Context, input io.Reader, output io.Writer) error {
 	if err := encoder.Encode(TextChange{Ready: true}); err != nil {
 		return err
 	}
-	ticker := time.NewTicker(time.Millisecond)
-	defer ticker.Stop()
 	for {
-		select {
-		case <-ctx.Done():
-			return ctx.Err()
-		case err := <-inputDone:
-			return err
-		case request := <-settings:
-			enabled := C.int(0)
-			if request.Enabled {
-				enabled = 1
-			}
-			C.clipboard_watch_enable(enabled, C.ulonglong(request.Epoch))
-			if err := encoder.Encode(TextChange{Ready: true, Epoch: request.Epoch}); err != nil {
+		for drained := false; !drained; {
+			select {
+			case <-ctx.Done():
+				return ctx.Err()
+			case err := <-inputDone:
 				return err
-			}
-		case <-ticker.C:
-			C.clipboard_watch_iterate()
-			for {
-				change := C.clipboard_watch_next()
-				if change == nil {
-					break
+			case request := <-settings:
+				enabled := C.int(0)
+				if request.Enabled {
+					enabled = 1
 				}
-				value := TextChange{Text: C.GoString(change.text), Epoch: uint64(change.epoch), Timestamp: uint32(change.timestamp)}
-				C.clipboard_watch_free(change)
-				if err := encoder.Encode(value); err != nil {
+				C.clipboard_watch_enable(enabled, C.ulonglong(request.Epoch))
+				if err := encoder.Encode(TextChange{Ready: true, Epoch: request.Epoch}); err != nil {
 					return err
 				}
+			default:
+				drained = true
+			}
+		}
+		timeout := time.Duration(-1)
+		if milliseconds := C.clipboard_watch_timeout(); milliseconds >= 0 {
+			timeout = time.Duration(milliseconds) * time.Millisecond
+		}
+		if err := loop.Wait(timeout); err != nil {
+			return err
+		}
+		C.clipboard_watch_iterate()
+		for {
+			change := C.clipboard_watch_next()
+			if change == nil {
+				break
+			}
+			value := TextChange{Text: C.GoString(change.text), Epoch: uint64(change.epoch), Timestamp: uint32(change.timestamp)}
+			C.clipboard_watch_free(change)
+			if err := encoder.Encode(value); err != nil {
+				return err
 			}
 		}
 	}

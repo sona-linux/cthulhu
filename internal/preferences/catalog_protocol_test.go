@@ -51,7 +51,7 @@ func TestInitialCatalogRoundTrip(t *testing.T) {
 		}
 		updates := make(chan Response, 3)
 		errorsIn := make(chan error, 1)
-		readResponses(t.Context(), &wire, updates, errorsIn)
+		readResponses(t.Context(), &wire, updates, errorsIn, func() {})
 		if err := <-errorsIn; err != nil {
 			t.Fatal(err)
 		}
@@ -82,13 +82,13 @@ func TestInitialCatalogRejectsOversizedEntry(t *testing.T) {
 func TestInitialCatalogIncompleteAndCancellation(t *testing.T) {
 	updates := make(chan Response, 1)
 	errorsIn := make(chan error, 1)
-	readResponses(t.Context(), strings.NewReader(`{"CatalogPending":true}`+"\n"), updates, errorsIn)
+	readResponses(t.Context(), strings.NewReader(`{"CatalogPending":true}`+"\n"), updates, errorsIn, func() {})
 	if err := <-errorsIn; !errors.Is(err, io.ErrUnexpectedEOF) || len(updates) != 0 {
 		t.Fatalf("incomplete catalog reached the UI: %v", err)
 	}
 	ctx, cancel := context.WithCancel(t.Context())
 	cancel()
-	readResponses(ctx, strings.NewReader("{}\n"), make(chan Response), errorsIn)
+	readResponses(ctx, strings.NewReader("{}\n"), make(chan Response), errorsIn, func() {})
 }
 
 func TestDefaultVoicesFiltersESpeakAndDefaultAlias(t *testing.T) {
