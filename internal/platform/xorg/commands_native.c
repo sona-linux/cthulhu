@@ -573,6 +573,29 @@ void toggle_command_caps_lock(CommandDevice *device) {
     XkbLockModifiers(device->display,XkbUseCoreKbd,LockMask,device->capsLocked ? LockMask:0);
     XSync(device->display,False);
 }
+// EWMH's active client can lag behind X input focus during a window switch.
+// Browse-only keys belong to the recorded document only while native focus is
+// inside that client too. A sibling window of the same process is not proof.
+// Keep browser child windows and verified GTK input-only popup owners working.
+static int cthulhu_browse_focus_matches(CommandDevice *device) {
+    Display *display = device->display;
+    Window focus = None, root = DefaultRootWindow(display);
+    int revert, matches = 0;
+    cthulhu_x11_begin_read(display);
+    XGetInputFocus(display, &focus, &revert);
+    focus = cthulhu_input_grab_owner(display, focus);
+    for (int depth = 0; focus != None && focus != PointerRoot &&
+            focus != root && depth < 64; depth++) {
+        if (focus == device->browseWindow) { matches = 1; break; }
+        Window treeRoot, parent, *children = NULL;
+        unsigned int count = 0;
+        if (!XQueryTree(display, focus, &treeRoot, &parent, &children, &count)) break;
+        if (children) XFree(children);
+        focus = parent;
+    }
+    if (cthulhu_x11_end_read(display)) return 0;
+    return matches;
+}
 int next_command_key(CommandDevice *device, CommandKey *key) {
     if (!XPending(device->display)) {
         struct pollfd fd={ConnectionNumber(device->display),POLLIN,0};
@@ -616,7 +639,7 @@ int next_command_key(CommandDevice *device, CommandKey *key) {
         if (browseOnly) {
             Foreground foreground=read_foreground(device->display);
             if (!device->browse || !foreground.known || foreground.window==0 ||
-                foreground.window!=device->browseWindow) {
+                foreground.window!=device->browseWindow || !cthulhu_browse_focus_matches(device)) {
                 XAllowEvents(device->display,ReplayKeyboard,event.xkey.time); XFlush(device->display); return 0;
             }
         }
