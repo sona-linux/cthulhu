@@ -144,23 +144,20 @@ func (adapter *Adapter) matchForeground(source, window *C.AtspiAccessible, id Ob
 		adapter.foregroundRecovery = 0
 		return true
 	}
-	component := C.atspi_accessible_get_component_iface(window)
-	if component == nil {
-		if check != nil {
-			check.Reason = "accessible window component unavailable"
-		}
-		return false
-	}
-	bounds := C.atspi_component_get_extents(component, C.ATSPI_COORD_TYPE_SCREEN, nil)
-	C.g_object_unref(C.gpointer(component))
-	if bounds == nil {
+	rectangle, ok := accessibleScreenExtents(window)
+	if !ok {
 		if check != nil {
 			check.Reason = "accessible window bounds unavailable"
 		}
 		return false
 	}
-	rectangle := Rectangle{X: int32(bounds.x), Y: int32(bounds.y), Width: int32(bounds.width), Height: int32(bounds.height)}
-	C.g_free(C.gpointer(bounds))
+	if !rectangle.Valid() {
+		// The frame itself is unbounded; its root child may carry the
+		// window-local bounds foregroundBounds can correlate instead.
+		if child, childOK := rootChildScreenExtents(window); childOK {
+			rectangle = foregroundBounds(rectangle, child)
+		}
+	}
 	if check != nil {
 		check.Bounds = rectangle
 	}
@@ -190,6 +187,36 @@ func (adapter *Adapter) matchForeground(source, window *C.AtspiAccessible, id Ob
 	adapter.foregroundWindow = id
 	adapter.foregroundRecovery = 0
 	return true
+}
+
+// accessibleScreenExtents reports the accessible's Component extents in
+// screen coordinates. The returned rectangle may still be invalid (for
+// example all -1) when the toolkit publishes no real bounds; ok only
+// reports whether the query itself succeeded.
+func accessibleScreenExtents(accessible *C.AtspiAccessible) (Rectangle, bool) {
+	component := C.atspi_accessible_get_component_iface(accessible)
+	if component == nil {
+		return Rectangle{}, false
+	}
+	bounds := C.atspi_component_get_extents(component, C.ATSPI_COORD_TYPE_SCREEN, nil)
+	C.g_object_unref(C.gpointer(component))
+	if bounds == nil {
+		return Rectangle{}, false
+	}
+	rectangle := Rectangle{X: int32(bounds.x), Y: int32(bounds.y), Width: int32(bounds.width), Height: int32(bounds.height)}
+	C.g_free(C.gpointer(bounds))
+	return rectangle, true
+}
+
+// rootChildScreenExtents reports the screen extents of the accessible's
+// first child, for frames whose own bounds are unavailable.
+func rootChildScreenExtents(window *C.AtspiAccessible) (Rectangle, bool) {
+	child := C.atspi_accessible_get_child_at_index(window, 0, nil)
+	if child == nil {
+		return Rectangle{}, false
+	}
+	defer C.g_object_unref(C.gpointer(child))
+	return accessibleScreenExtents(child)
 }
 
 // The exception is for a native menu from the panel process, never an
