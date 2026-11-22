@@ -375,8 +375,8 @@ Add `--append` to preserve earlier sessions, for example
 `cthulhu --debug-file /tmp/cthulhu.log --append`.
 `--append` requires `--debug-file` or `--debug-db`. A log can still grow during a long session.
 
-Builds compiled with `-tags duckdb` (needs the DuckDB headers at build time;
-the `cthulhu-git` Arch package does not build it) also accept
+Packaged builds exclude `--debug-db`; build with `-tags duckdb` and the
+DuckDB headers to enable it. Builds compiled that way also accept
 `--debug-db PATH`, which writes the same redacted debug records to a DuckDB
 database instead of, or in addition to, the NDJSON file. This is an optional
 developer feature; normal builds, tests and the lint gate do not need DuckDB.

@@ -126,8 +126,9 @@ func TestHelperReadinessBypassesDiagnosticBackpressure(t *testing.T) {
 				t.Fatalf("readiness publications before logging = %d, want 1", readyCount)
 			}
 			manager := New(nil)
-			if !manager.restartRunningHelper(child, prefix{}, Settings{}) || !manager.helperUnconfirmed("helper") {
-				t.Fatal("lost exclusion mismatch fallback under diagnostic backpressure")
+			manager.helper = "helper"
+			if !manager.restartRunningHelper(child, prefix{}, Settings{}) || !manager.helperUnconfirmed() {
+				t.Fatal("unconfirmed exclusions did not restart the helper wholesale")
 			}
 			output.finish()
 			output.logRecords(slog.New(slog.DiscardHandler))

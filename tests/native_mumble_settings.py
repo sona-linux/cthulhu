@@ -18,6 +18,20 @@ from native_test_session import run_private_session
 from native_x11 import set_active_window, wait_for
 
 
+def stop_process(process):
+    if process is None or process.poll() is not None:
+        return
+    try:
+        process.terminate()
+        try:
+            process.wait(timeout=5)
+        except subprocess.TimeoutExpired:
+            process.kill()
+            process.wait(timeout=5)
+    except Exception:
+        pass
+
+
 def run_inside():
     import gi
     gi.require_version('Atspi', '2.0')
@@ -240,9 +254,7 @@ def run_inside():
         if sys.exc_info()[0] is not None and logPath:
             print(logPath.read_text()[-3000:], flush=True)
         for process in (mumble, observer, windowManager):
-            if process and process.poll() is None:
-                process.kill()
-                process.wait(timeout=5)
+            stop_process(process)
 
 
 if __name__ == '__main__':

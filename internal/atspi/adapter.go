@@ -381,6 +381,13 @@ func (adapter *Adapter) markProviderHung(busName string, at time.Time) {
 	if adapter.hungBuses == nil {
 		adapter.hungBuses = make(map[string]time.Time)
 	}
+	// Sweep expired entries on every mark so the map only ever holds buses
+	// hung within one cooldown window instead of growing without bound.
+	for bus, since := range adapter.hungBuses {
+		if at.Sub(since) > providerHungCooldown {
+			delete(adapter.hungBuses, bus)
+		}
+	}
 	adapter.hungBuses[busName] = at
 }
 

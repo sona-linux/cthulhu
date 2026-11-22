@@ -70,6 +70,14 @@ func (fake *fakeCaptureInput) emit(event input.RemoteCaptureEvent) {
 	}
 }
 
+// emitHeld sends an event without closing the stream, so a test can queue a
+// request between an Ended event and the owner's channel close.
+func (fake *fakeCaptureInput) emitHeld(event input.RemoteCaptureEvent) {
+	fake.mu.Lock()
+	defer fake.mu.Unlock()
+	fake.stream <- event
+}
+
 func captureNextEvent(t *testing.T, session *tentacle.Session) tentaclewire.SessionEvent {
 	t.Helper()
 	var event tentaclewire.SessionEvent
@@ -201,5 +209,29 @@ func TestRemoteCaptureRequiresGrantAndOwner(t *testing.T) {
 	case <-runtime.startRemoteCapture(t.Context(), session):
 	case <-time.After(time.Second):
 		t.Fatal("ungranted session attached capture")
+	}
+}
+
+func TestRemoteCaptureEndedClearsActiveBeforeStreamClose(t *testing.T) {
+	session, _, fake, _ := captureFixture(t)
+	lease := captureOpen(t, session)
+	captureFocus(t, session, lease, 1, true)
+	<-fake.begun
+	captureNextEvent(t, session)
+	// The owner reports the end but has not closed the stream yet.
+	fake.emitHeld(input.RemoteCaptureEvent{Ended: "escape"})
+	if event := captureNextEvent(t, session); event.Focus != "local" || event.Reason != "escape" {
+		t.Fatal("escape not reported", event)
+	}
+	// A queued remote request must begin a fresh capture, not reuse the
+	// ended one and falsely report remote focus.
+	captureFocus(t, session, lease, 2, true)
+	select {
+	case <-fake.begun:
+	case <-time.After(5 * time.Second):
+		t.Fatal("request after Ended did not begin a new capture")
+	}
+	if event := captureNextEvent(t, session); event.Focus != "remote" || event.Reason != "requested" {
+		t.Fatal("missing remote focus after re-capture", event)
 	}
 }

@@ -84,28 +84,48 @@ func (set *helperSet) publish(root string) (string, error) {
 	if err := os.MkdirAll(root, 0700); err != nil {
 		return "", err
 	}
-	stage := filepath.Join(root, set.digest)
-	if _, err := os.Stat(stage); os.IsNotExist(err) {
+	// A damaged or tampered set is never overwritten in place: a running
+	// process may still have its sidecar mapped. Repair by publishing the
+	// same verified bytes under the next suffixed directory; later launches
+	// scan the same sequence and reuse the first set that verifies.
+	for attempt := range 128 {
+		name := set.digest
+		if attempt > 0 {
+			name = fmt.Sprintf("%s-repair-%d", set.digest, attempt)
+		}
+		stage := filepath.Join(root, name)
+		if _, err := os.Stat(stage); err == nil {
+			if err := set.verify(stage); err == nil {
+				return stage, nil
+			}
+			continue
+		} else if !os.IsNotExist(err) {
+			return "", err
+		}
 		temporary, err := os.MkdirTemp(root, ".stage-")
 		if err != nil {
 			return "", err
 		}
-		defer func() { _ = os.RemoveAll(temporary) }()
 		for _, file := range set.files {
 			if err := os.WriteFile(filepath.Join(temporary, file.name), file.data, file.mode); err != nil {
+				_ = os.RemoveAll(temporary)
 				return "", err
 			}
 		}
 		if err := os.Rename(temporary, stage); err != nil {
+			_ = os.RemoveAll(temporary)
 			if info, statErr := os.Stat(stage); statErr != nil || !info.IsDir() {
 				return "", err
 			}
+			// Another publisher won the race; re-evaluate its set.
+			continue
 		}
+		if err := set.verify(stage); err != nil {
+			continue
+		}
+		return stage, nil
 	}
-	if err := set.verify(stage); err != nil {
-		return "", err
-	}
-	return stage, nil
+	return "", fmt.Errorf("no intact staged Wine helper set could be published")
 }
 
 func (set *helperSet) verify(stage string) error {

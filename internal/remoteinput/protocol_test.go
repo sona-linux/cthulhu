@@ -5,6 +5,7 @@
 package remoteinput
 
 import (
+	"bytes"
 	"encoding/binary"
 	"errors"
 	"testing"
@@ -12,6 +13,7 @@ import (
 
 func TestHelperOperationCodec(t *testing.T) {
 	for _, operation := range []Operation{
+		{Kind: Hello, Epoch: 7},
 		{Kind: Down, Epoch: 7, Sequence: 1, Name: "Control_R"},
 		{Kind: Up, Epoch: 7, Sequence: 2, Name: "KP_Enter"},
 		{Kind: Heartbeat, Epoch: 7, Sequence: ^uint64(0)},
@@ -28,9 +30,12 @@ func TestHelperOperationCodec(t *testing.T) {
 	}
 	for _, operation := range []Operation{
 		{Kind: 0, Epoch: 7, Sequence: 1}, {Kind: Heartbeat, Sequence: 1},
+		{Kind: Hello}, {Kind: Hello, Epoch: 7, Sequence: 1},
+		{Kind: Hello, Epoch: 7, Name: "a"},
 		{Kind: Heartbeat, Epoch: 7}, {Kind: Down, Epoch: 7, Sequence: 1},
 		{Kind: Up, Epoch: 7, Sequence: 1, Name: "private unknown"},
 		{Kind: Down, Epoch: 7, Sequence: 1, Name: "a\x00"},
+		{Kind: Down, Epoch: 7, Name: "a"},
 		{Kind: Heartbeat, Epoch: 7, Sequence: 1, Name: "a"},
 		{Kind: Close, Epoch: 7, Sequence: 1, Name: "a"},
 	} {
@@ -50,6 +55,41 @@ func TestHelperOperationCodec(t *testing.T) {
 		if _, err := DecodeOperation(bad); !errors.Is(err, ErrProtocol) {
 			t.Fatal("nonfixed frame was accepted")
 		}
+	}
+}
+
+func TestReadEpochConsumesOnlyHelloFrame(t *testing.T) {
+	hello, err := EncodeOperation(Operation{Kind: Hello, Epoch: 41})
+	if err != nil {
+		t.Fatal(err)
+	}
+	down, err := EncodeOperation(Operation{Kind: Down, Epoch: 41, Sequence: 1, Name: "a"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	reader := bytes.NewReader(append(append([]byte(nil), hello...), down...))
+	epoch, err := ReadEpoch(reader)
+	if err != nil || epoch != 41 {
+		t.Fatalf("ReadEpoch = %d, %v", epoch, err)
+	}
+	if reader.Len() != OperationSize {
+		t.Fatal("ReadEpoch consumed beyond the first fixed frame")
+	}
+	// The next frame stays strictly bound to the adopted epoch.
+	frame := make([]byte, OperationSize)
+	if _, err := reader.Read(frame); err != nil {
+		t.Fatal(err)
+	}
+	if operation, err := DecodeOperation(frame); err != nil || operation.Epoch != epoch || operation.Sequence != 1 {
+		t.Fatal("first regular operation lost its epoch or sequence", err)
+	}
+	for _, bad := range [][]byte{nil, hello[:OperationSize-1], down} {
+		if _, err := ReadEpoch(bytes.NewReader(bad)); !errors.Is(err, ErrProtocol) {
+			t.Fatal("missing, partial or non-Hello epoch frame accepted", err)
+		}
+	}
+	if _, err := ReadEpoch(nil); !errors.Is(err, ErrProtocol) {
+		t.Fatal("missing control pipe accepted", err)
 	}
 }
 

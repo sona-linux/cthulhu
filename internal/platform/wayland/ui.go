@@ -82,7 +82,10 @@ func (keyboard *Keyboard) updateInternalUi(ctx context.Context, closeSession uin
 // beginInternalUi runs on the owner goroutine. The compositor grab is
 // applied before the session is acknowledged, mirroring the Xorg owner.
 func (owner *keyboardOwner) beginInternalUi(ctx context.Context) (uint64, error) {
-	if !owner.policy.enabled || owner.policy.secure || !owner.keyboard.enabled.Load() || owner.keyboard.secure.Load() || owner.learning || owner.uiSession != 0 {
+	// Without a compositor exclusive grab an internal UI could not
+	// capture keys away from applications; fail like any other
+	// unavailable capture (ShowActions then degrades to session zero).
+	if owner.grabUnsupported || !owner.policy.enabled || owner.policy.secure || !owner.keyboard.enabled.Load() || owner.keyboard.secure.Load() || owner.learning || owner.uiSession != 0 {
 		return 0, errors.New("internal UI input unavailable")
 	}
 	policy := owner.policy

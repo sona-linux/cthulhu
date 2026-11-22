@@ -64,7 +64,9 @@ func decodeDocument(contents []byte) (writableDocument, Settings, error) {
 		return writableDocument{}, Settings{}, fmt.Errorf("parse settings schema %d: %w", CurrentSchemaVersion, err)
 	}
 	if document.SchemaVersion < speechScaleSchemaVersion {
-		migrateSpeechScale(&document)
+		if err := migrateSpeechScale(&document); err != nil {
+			return writableDocument{}, Settings{}, err
+		}
 	}
 	settings, err := effectiveSettings(document)
 	if err != nil {
@@ -74,8 +76,9 @@ func decodeDocument(contents []byte) (writableDocument, Settings, error) {
 }
 
 // Schema 2 differs only in its legacy voice scale. The migrated document is
-// written as the current schema on the next save.
-func migrateSpeechScale(document *writableDocument) {
+// written as the current schema on the next save. A legacy value outside
+// its scale rejects the load, leaving the file untouched.
+func migrateSpeechScale(document *writableDocument) error {
 	applicationProfiles := make(map[string]bool)
 	for _, name := range document.Applications {
 		applicationProfiles[name] = true
@@ -86,12 +89,20 @@ func migrateSpeechScale(document *writableDocument) {
 		if factory == nil && applicationProfiles[name] {
 			factory = globalFactory
 		}
-		for _, voice := range []**Voice{&profile.Speech.DefaultVoice, &profile.Speech.UppercaseVoice, &profile.Speech.HyperlinkVoice, &profile.Speech.SystemVoice, &profile.KeyEcho.EchoVoice} {
+		voices := []**Voice{&profile.Speech.DefaultVoice, &profile.Speech.UppercaseVoice, &profile.Speech.HyperlinkVoice, &profile.Speech.SystemVoice, &profile.KeyEcho.EchoVoice}
+		for index, voice := range voices {
 			if *voice != nil {
-				converted := voiceFromLegacy(**voice)
-				// Echo always uses Speech Dispatcher, including with serial output.
-				if voice != &profile.KeyEcho.EchoVoice && factory != nil && *factory == "hardwarefactory" {
-					converted = hardwareVoiceFromLegacy(**voice)
+				var converted Voice
+				var err error
+				// Echo always uses Speech Dispatcher, including with serial output,
+				// so it keeps the wider 0..100 / 0..10 legacy limits.
+				if index < len(voices)-1 && factory != nil && *factory == "hardwarefactory" {
+					converted, err = hardwareVoiceFromLegacy(**voice)
+				} else {
+					converted, err = voiceFromLegacy(**voice)
+				}
+				if err != nil {
+					return fmt.Errorf("profile %q: %w", name, err)
 				}
 				*voice = &converted
 			}
@@ -99,6 +110,7 @@ func migrateSpeechScale(document *writableDocument) {
 		document.Profiles[name] = profile
 	}
 	document.SchemaVersion = CurrentSchemaVersion
+	return nil
 }
 
 func effectiveSettings(document writableDocument) (Settings, error) {

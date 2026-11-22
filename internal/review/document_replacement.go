@@ -21,11 +21,13 @@ func rememberTextParent(doc atspi.DocumentSnapshot, place *documentPlace) {
 	place.parent = atspi.ObjectReference{}
 	place.parentPrevious, place.parentNext = atspi.ObjectReference{}, atspi.ObjectReference{}
 	place.parentChildIndex, place.parentChildCount = 0, 0
+	place.parentChildRole = ""
 	place.recoveryParents = nil
 	node, ok := doc.Node(place.object.ID())
 	if !ok || node.Reference != place.object {
 		return
 	}
+	place.parentChildRole = node.Snapshot.Role
 	plainText := replacementTextLeaf(node)
 	firstParent := true
 	for parentID := node.Parent; parentID.Valid(); {
@@ -201,14 +203,18 @@ func replacementChildNode(doc atspi.DocumentSnapshot, saved documentPlace) (atsp
 		byID[node.Reference.ID()] = node
 	}
 	parent, ok := doc.Node(saved.parent.ID())
-	if !ok || parent.Reference != saved.parent || len(parent.Children) == 0 ||
+	// The document root itself is never a bounded recovery parent: its
+	// children are the whole page, so an index there identifies nothing.
+	if !ok || parent.Reference != saved.parent || parent.Reference == saved.document ||
+		atspi.IsWebDocumentRole(parent.Snapshot.Role) || len(parent.Children) == 0 ||
 		parent.Hidden || parent.ParentEditable || parent.Snapshot.Editable ||
 		parent.Snapshot.Focusable || parent.Snapshot.SupportsClick {
 		return atspi.DocumentNode{}, "", false
 	}
 	usable := func(child *atspi.DocumentNode) bool {
 		return child != nil && !child.Hidden && !child.ParentEditable && !child.Snapshot.Editable &&
-			child.Snapshot.Role != "password text"
+			child.Snapshot.Role != "password text" &&
+			saved.parentChildRole != "" && child.Snapshot.Role == saved.parentChildRole
 	}
 	for index, id := range parent.Children {
 		var previous, next atspi.ObjectReference
@@ -226,20 +232,27 @@ func replacementChildNode(doc atspi.DocumentSnapshot, saved documentPlace) (atsp
 			}
 			next = sibling.Reference
 		}
-		if child := byID[id]; previous == saved.parentPrevious && next == saved.parentNext && usable(child) {
+		// Boundary evidence needs at least one saved boundary: with neither
+		// sibling retained (a sole child) every sole child would match.
+		if child := byID[id]; (saved.parentPrevious.Valid() || saved.parentNext.Valid()) &&
+			previous == saved.parentPrevious && next == saved.parentNext && usable(child) {
 			return *child, "replaced-child", true
 		}
 	}
-	siblingsRetired := true
+	// The index path needs positive evidence of recreation: at least one
+	// saved sibling, and every saved sibling actually retired. A sole child
+	// has no siblings to retire, so its index alone proves nothing.
+	savedSiblings, retiredSiblings := 0, 0
 	for _, sibling := range []atspi.ObjectReference{saved.parentPrevious, saved.parentNext} {
 		if !sibling.Valid() {
 			continue
 		}
-		if node, ok := byID[sibling.ID()]; ok && node.Reference == sibling {
-			siblingsRetired = false
+		savedSiblings++
+		if node, ok := byID[sibling.ID()]; !ok || node.Reference != sibling {
+			retiredSiblings++
 		}
 	}
-	if siblingsRetired && saved.parentChildCount > 0 && len(parent.Children) == saved.parentChildCount &&
+	if savedSiblings > 0 && retiredSiblings == savedSiblings && saved.parentChildCount > 0 && len(parent.Children) == saved.parentChildCount &&
 		saved.parentChildIndex >= 0 && saved.parentChildIndex < len(parent.Children) {
 		if child := byID[parent.Children[saved.parentChildIndex]]; usable(child) {
 			return *child, "replaced-child-index", true

@@ -1322,3 +1322,114 @@ func TestDocumentWorkerUsesSeparateCaptureDeadline(t *testing.T) {
 		t.Fatalf("capture was not canceled: %v", call.ctx.Err())
 	}
 }
+
+// refreshingTreeCapturer recaptures by replacing the same tree with fresh
+// nodes under the same identities, like a production capture that
+// refreshes the retained tree in place.
+type refreshingTreeCapturer struct {
+	tree       *atspi.AccessibleTree
+	nodes      func() []atspi.TreeNode
+	captures   int
+	placements []atspi.ObjectID
+}
+
+func (capturer *refreshingTreeCapturer) CaptureDocument(_ context.Context, _ atspi.ObjectID) (*atspi.AccessibleTree, error) {
+	capturer.captures++
+	if err := capturer.tree.Replace(webID("/doc"), capturer.nodes()); err != nil {
+		return nil, err
+	}
+	return capturer.tree, nil
+}
+
+func (capturer *refreshingTreeCapturer) CaptureDocumentText(ctx context.Context, focus atspi.ObjectID) (*atspi.AccessibleTree, error) {
+	return capturer.CaptureDocument(ctx, focus)
+}
+
+func (capturer *refreshingTreeCapturer) CaptureReviewWindow(ctx context.Context, focus atspi.ObjectID) (*atspi.AccessibleTree, error) {
+	return capturer.CaptureDocument(ctx, focus)
+}
+
+func (capturer *refreshingTreeCapturer) CaptureDesktop(context.Context) (*atspi.AccessibleTree, error) {
+	return nil, atspi.ErrObjectNotFound
+}
+
+func (capturer *refreshingTreeCapturer) SetDocumentPosition(_ context.Context, position atspi.ObjectReference, _ atspi.ObjectID) error {
+	capturer.placements = append(capturer.placements, position.ID())
+	return nil
+}
+
+// Three coalesced heading presses where the second step goes stale must
+// recapture and resume the remaining steps from the first heading,
+// landing on the third instead of silently dropping two presses.
+func TestWorkerCoalescedMoveResumesRemainingStepsAfterRecapture(t *testing.T) {
+	nodes := func() []atspi.TreeNode {
+		node := func(path, role string, children ...string) atspi.TreeNode {
+			snapshot := atspi.NewSnapshot(path, path, role, "", "")
+			snapshot.BusName = webID(path).BusName
+			if role == "heading" {
+				snapshot.HeadingLevel = 2
+			}
+			result := atspi.TreeNode{Snapshot: snapshot}
+			for _, child := range children {
+				result.Children = append(result.Children, webID(child))
+			}
+			return result
+		}
+		return []atspi.TreeNode{
+			node("/doc", "document web", "/h1", "/mid", "/h2", "/h3"),
+			node("/h1", "heading"), node("/mid", "paragraph"), node("/h2", "heading"), node("/h3", "heading"),
+		}
+	}
+	tree, err := atspi.NewAccessibleTree(webID("/doc"), nodes())
+	if err != nil {
+		t.Fatal(err)
+	}
+	cursor, _ := NewDocumentCursor(tree)
+	ctx := context.Background()
+	if _, err := cursor.SyncFocus(ctx, webID("/doc")); err != nil {
+		t.Fatal(err)
+	}
+	// The paragraph between the first and second headings goes stale after
+	// capture: step one commits, step two must demand a recapture.
+	tree.InvalidateText(webID("/mid"))
+	capturer := &refreshingTreeCapturer{tree: tree, nodes: nodes}
+	worker, err := NewWorker(capturer, time.Second)
+	if err != nil {
+		t.Fatal(err)
+	}
+	worker.SyncFocus(webID("/doc"))
+	result, _ := worker.moveDocumentRepeated(ctx, cursor, DocumentHeading, 0, false, 0, 0, 3)
+	if result.Err != nil || !result.Moved || result.DocumentPosition.Object.ID() != webID("/h3") {
+		t.Fatalf("coalesced move = %+v, want third heading /h3 after recapture", result)
+	}
+	if capturer.captures != 1 {
+		t.Fatalf("captures = %d, want exactly one recapture", capturer.captures)
+	}
+}
+
+// The saved-document capture fallback is only for a dead anchor that is
+// the saved place's own focus or object. Focus that legitimately left
+// the document (same bus, unrelated object) must not use it.
+func TestCaptureAnchorRequiresSavedPlaceIdentity(t *testing.T) {
+	_, cursor := webCursor(t)
+	ctx := context.Background()
+	if _, err := cursor.SyncFocus(ctx, webID("/first")); err != nil {
+		t.Fatal(err)
+	}
+	if anchor, ok := cursor.captureAnchor(webID("/first")); !ok || anchor != webID("/doc") {
+		t.Fatalf("dead saved focus anchor = %v, %v; want /doc", anchor, ok)
+	}
+	if _, ok := cursor.captureAnchor(webID("/chrome")); ok {
+		t.Fatal("capture anchor fired for focus that legitimately left the document")
+	}
+	move, err := cursor.Move(ctx, DocumentHeading, 0, false)
+	if err != nil || move.Position.Object.ID() != webID("/second") {
+		t.Fatalf("heading move = %+v, %v", move, err)
+	}
+	if anchor, ok := cursor.captureAnchor(webID("/second")); !ok || anchor != webID("/doc") {
+		t.Fatalf("dead saved object anchor = %v, %v; want /doc", anchor, ok)
+	}
+	if _, ok := cursor.captureAnchor(webID("/link")); ok {
+		t.Fatal("capture anchor fired for an unrelated same-bus object")
+	}
+}

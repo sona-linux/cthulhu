@@ -633,3 +633,37 @@ func TestDocumentCaretContinuesFromStructuralLinkedHeading(t *testing.T) {
 		t.Fatalf("Up after linked heading = %+v, %v", line, err)
 	}
 }
+
+// Text inserted past the caret boundary after capture (signalled by text
+// invalidation of a node that had no captured caret range) must report
+// staleness at the boundary instead of silently reporting "end of
+// document" forever. The live-read move itself stays tolerant.
+func TestDocumentCaretBoundaryReportsInsertionPastBoundary(t *testing.T) {
+	ctx := context.Background()
+	reader := caretTextReader{webID("/text"): "Only line"}
+	cursor := newCaretTextCursor(t, reader)
+	if move, err := cursor.MoveCaret(ctx, reader, CaretNextLine); err != nil || move.Moved {
+		t.Fatalf("clean boundary = %+v, %v; want unmoved without error", move, err)
+	}
+	cursor.tree.InvalidateText(webID("/next"))
+	move, err := cursor.MoveCaret(ctx, reader, CaretNextLine)
+	if !errors.Is(err, atspi.ErrStaleText) || move.Moved {
+		t.Fatalf("boundary after insertion = %+v, %v; want stale text error for recapture", move, err)
+	}
+}
+
+// The same applies when the captured document has no caret ranges at all:
+// text appearing after capture must not keep reporting an empty document.
+func TestDocumentCaretEmptyRangesReportInsertedText(t *testing.T) {
+	ctx := context.Background()
+	reader := caretTextReader{}
+	cursor := newCaretTextCursor(t, reader)
+	if move, err := cursor.MoveCaret(ctx, reader, CaretNextLine); err != nil || move.Moved {
+		t.Fatalf("clean empty document = %+v, %v; want unmoved without error", move, err)
+	}
+	cursor.tree.InvalidateText(webID("/next"))
+	move, err := cursor.MoveCaret(ctx, reader, CaretNextLine)
+	if !errors.Is(err, atspi.ErrStaleText) || move.Moved {
+		t.Fatalf("empty document after insertion = %+v, %v; want stale text error for recapture", move, err)
+	}
+}

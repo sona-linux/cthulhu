@@ -70,8 +70,21 @@ func TestContainerHelperPublishesImmutableCompleteSets(t *testing.T) {
 		t.Fatal("old sidecar overwritten")
 	}
 	writeHelperFile(t, updated+".so", "tampered")
-	if _, err := stageHelper(helper, environment); err == nil {
-		t.Fatal("accepted modified staging")
+	repaired, err := stageHelper(helper, environment)
+	if err != nil {
+		t.Fatalf("damaged staged set was not repaired: %v", err)
+	}
+	if repaired == updated {
+		t.Fatal("repair reused the damaged set")
+	}
+	if data, _ := os.ReadFile(repaired + ".so"); string(data) != "new sidecar" {
+		t.Fatalf("repaired sidecar = %q", data)
+	}
+	if data, _ := os.ReadFile(updated + ".so"); string(data) != "tampered" {
+		t.Fatal("damaged set overwritten in place")
+	}
+	if again, err := stageHelper(helper, environment); err != nil || again != repaired {
+		t.Fatalf("later launch = %q, %v; want repaired %q", again, err, repaired)
 	}
 	if err := os.Remove(helper + ".so"); err != nil {
 		t.Fatal(err)
@@ -115,7 +128,7 @@ func TestHelperArgumentsValidateProgramNames(t *testing.T) {
 	settings := Settings{ExcludedPrograms: []string{
 		"Game.exe", "Another Game.exe", "Café.exe", "game.EXE",
 		"Game\t.exe", "Game\x01.exe", "Game\x1f.exe", `C:\Game.exe`,
-		strings.Repeat("é", 126) + ".exe",
+		strings.Repeat("é", 252) + ".exe",
 	}}
 	want := []string{
 		"--exclude-hook-program", "another game.exe",

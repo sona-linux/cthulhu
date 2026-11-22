@@ -10,6 +10,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"sync/atomic"
@@ -112,11 +113,16 @@ func (target keyboardOwnerTestTarget) Close() error {
 }
 
 func TestRemoteKeyboardHelper(t *testing.T) {
-	if len(os.Args) < 3 || os.Args[len(os.Args)-2] != "--epoch" {
+	// The supervisor script re-execs this test binary with "--" and no
+	// further arguments; the epoch arrives over the control pipe.
+	if !slices.Contains(os.Args, "--") {
 		return
 	}
-	epoch, _ := strconv.ParseUint(os.Args[len(os.Args)-1], 10, 64)
 	control, err := remoteinput.AdoptPipe(os.Stdin, false)
+	if err != nil {
+		os.Exit(2)
+	}
+	epoch, err := remoteinput.ReadEpoch(control)
 	if err != nil {
 		os.Exit(2)
 	}

@@ -11,13 +11,14 @@
 // Xorg marks XTEST devices with a non-deletable, read-only property. Device
 // names and the core send_event flag are not provenance. Unknown/non-device
 // sources stay ineligible; no timing match against XRecord is involved.
-static int local_source(CommandDevice *device, int source) {
-    if (source <= 0 || source == device->localKeyboard) return 0;
+// The caller holds the X11 read guard (acquisition already does; the
+// local_source wrapper below takes it for per-event checks).
+static int local_source_for_master(CommandDevice *device, int source, int master) {
+    if (source <= 0 || source == master) return 0;
     int count = 0, allowed = 0;
-    cthulhu_x11_begin_read(device->display);
     XIDeviceInfo *info = XIQueryDevice(device->display, source, &count);
     if (info && count == 1 && info->use == XISlaveKeyboard && info->enabled &&
-        info->attachment == device->localKeyboard) {
+        info->attachment == master) {
         Atom type = None;
         int format = 0;
         unsigned long items = 0, remaining = 0;
@@ -49,6 +50,12 @@ static int local_source(CommandDevice *device, int source) {
         if (data) XFree(data);
     }
     if (info) XIFreeDeviceInfo(info);
+    return allowed;
+}
+
+static int local_source(CommandDevice *device, int source) {
+    cthulhu_x11_begin_read(device->display);
+    int allowed = local_source_for_master(device, source, device->localKeyboard);
     if (cthulhu_x11_end_read(device->display)) allowed = 0;
     return allowed;
 }
@@ -65,6 +72,19 @@ static int acquire_local_keyboard_unchecked(CommandDevice *device) {
         keyboard = info->attachment;
     if (info) XIFreeDeviceInfo(info);
     if (!keyboard) return -1;
+    // BeginLocalUI must fail on a master no eligible slave can feed, rather
+    // than grab a keyboard whose every event next_local_key would discard.
+    // The read guard is already held here, so use the unchecked check; a
+    // slave vanishing mid-enumeration fails the whole acquisition safely.
+    int slaveCount = 0, eligible = 0;
+    XIDeviceInfo *slaves = XIQueryDevice(device->display, XIAllDevices, &slaveCount);
+    if (slaves) {
+        for (int i = 0; i < slaveCount && !eligible; i++)
+            if (slaves[i].use == XISlaveKeyboard)
+                eligible = local_source_for_master(device, slaves[i].deviceid, keyboard);
+        XIFreeDeviceInfo(slaves);
+    }
+    if (!eligible) return -1;
     // A key held before the dialog cannot submit it on repeat or provide an
     // inherited modifier. The caller may retry after releasing that chord.
     char held[32];

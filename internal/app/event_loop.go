@@ -344,7 +344,12 @@ func processEventsWithAttributes(
 				state.pending.clear()
 				continue
 			}
+			deleted := state.pending.terminalRepaint.deleted
 			event, _ := state.pending.terminalRepaint.take()
+			if deleted {
+				logger.Debug("dropped deleted terminal repaint", "role", event.Source.Role)
+				continue
+			}
 			if isTrivialTerminalRepaint(event) {
 				logger.Debug("dropped trivial terminal repaint fragment", "role", event.Source.Role)
 				continue

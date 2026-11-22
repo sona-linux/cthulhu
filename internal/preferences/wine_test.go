@@ -115,3 +115,23 @@ func TestWineValuesRejectEmbeddedControlCharacters(t *testing.T) {
 		})
 	}
 }
+
+func TestWineProgramsAggregateLimitAndMultibyteNames(t *testing.T) {
+	multibyte := strings.Repeat("€", 100) + ".exe"
+	if err := validateWinePrograms([]string{multibyte}); err != nil {
+		t.Fatalf("multibyte name within UTF-16 cap rejected: %v", err)
+	}
+	entry := strings.Repeat("a", 251) + ".exe"
+	programs := make([]string, 129)
+	for index := range programs {
+		programs[index] = fmt.Sprintf("%03d%s", index, entry[3:])
+	}
+	err := validateWinePrograms(programs)
+	if err == nil || !strings.Contains(err.Error(), "too long") {
+		t.Fatalf("aggregate UTF-16 limit not enforced: %v", err)
+	}
+	// Entry 128 (0-based 127) is the first to reach 32766 units.
+	if !strings.Contains(err.Error(), programs[127]) {
+		t.Fatalf("aggregate error %q does not name offending entry %q", err, programs[127])
+	}
+}

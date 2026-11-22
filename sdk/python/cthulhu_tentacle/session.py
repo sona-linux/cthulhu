@@ -10,8 +10,14 @@ import threading
 from . import MAX_FRAME, ProtocolError, _encode, _fields
 
 REMOTE_GRANTS = frozenset(("output-observe", "remote-present", "keyboard-capture",
-                          "keyboard-inject", "braille-stream", "clipboard-exchange"))
+                          "keyboard-inject", "braille-stream"))
 BASE_APIS = frozenset(("commands", "presentation", "interaction", "reader-settings", "automation"))
+REMOTE_BRAILLE_MAX_CELLS = 4096
+# Child-to-host cells requests must fit the 8192-byte call bound: worst case
+# (32-byte lease, 20-digit epoch/sequence, every cell 255) is 140 + 4*n
+# bytes, so 2000 cells encode to 8140 bytes. Host-to-child events ride the
+# 64KiB frame and keep the 4096 cap (~16.5KiB worst case).
+REMOTE_BRAILLE_REQUEST_MAX_CELLS = 2000
 
 
 def valid_negotiation(apis, capabilities):
@@ -182,13 +188,14 @@ def valid_remote_braille(value, role=None, request=None):
         if type(width) is not int or type(index) is not int or not isinstance(gesture, str):
             return False
         if op in ("size", "geometry"):
-            ok = 0 <= width <= 4096 and gesture == "" and index == 0 and cells is None
+            ok = 0 <= width <= REMOTE_BRAILLE_MAX_CELLS and gesture == "" and index == 0 and cells is None
         elif op == "gesture":
             ok = (width == 0 and cells is None
                   and (gesture in ("pan-left", "pan-right") and index == 0
-                       or gesture == "route" and 0 <= index < 4096))
+                       or gesture == "route" and 0 <= index < REMOTE_BRAILLE_MAX_CELLS))
         elif op == "cells":
-            ok = (isinstance(cells, list) and 1 <= len(cells) <= 4096
+            limit = REMOTE_BRAILLE_REQUEST_MAX_CELLS if request else REMOTE_BRAILLE_MAX_CELLS
+            ok = (isinstance(cells, list) and 1 <= len(cells) <= limit
                   and all(type(cell) is int and 0 <= cell <= 255 for cell in cells)
                   and width == 0 and gesture == "" and index == 0)
         else:
@@ -209,7 +216,7 @@ def valid_remote_braille_request(request):
     try:
         _fields(request, ("lease", "epoch", "sequence", "braille"))
         return (_token(request["lease"]) and _positive(request["epoch"])
-                and _positive(request["sequence"]) and valid_remote_braille(request["braille"]))
+                and _positive(request["sequence"]) and valid_remote_braille(request["braille"], request=True))
     except (ProtocolError, TypeError, ValueError, UnicodeError):
         return False
 

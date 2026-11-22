@@ -1,6 +1,6 @@
 # Shared reader core acceptance
 
-Both readers pin `screenreader-common` v0.4.0 for date/time formatting,
+Both readers pin `screenreader-common` v0.9.0 for date/time formatting,
 language-based voice selection, progress/tone synthesis, phonetic words, and
 hardware protocol encoding. Standalone builds use that published module; the
 sibling workspace remains available for local development. Verify standalone

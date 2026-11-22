@@ -24,37 +24,6 @@ type coreForms interface {
 
 const consentTab = "consent"
 
-// authorizeRemote reserves a standalone core dialog. Interactive commands use
-// authorizeRemoteSession with their already-reserved slot and exact session.
-func (runtime *tentacleRuntime) authorizeRemote(ctx context.Context, id, role string, grants []string) (tentaclewire.SessionEvent, error) {
-	if runtime == nil || runtime.remotePolicy == nil || !tentaclewire.ValidRoleGrants(role, grants) {
-		return tentaclewire.SessionEvent{}, tentacle.ErrPermission
-	}
-	runtime.mutex.Lock()
-	var target *tentacle.Session
-	if !runtime.disabled {
-		for _, session := range runtime.sessions {
-			if session.TentacleID() == id {
-				target = session
-				break
-			}
-		}
-	}
-	runtime.mutex.Unlock()
-	if target == nil {
-		return tentaclewire.SessionEvent{}, tentacle.ErrUnavailable
-	}
-	// Reserve the interaction before creating a ticket, so a second request
-	// rejected as busy cannot invalidate the dialog already on screen.
-	select {
-	case runtime.interactionSlots <- struct{}{}:
-	default:
-		return tentaclewire.SessionEvent{}, tentacle.ErrBusy
-	}
-	defer func() { <-runtime.interactionSlots }()
-	return runtime.authorizeRemoteSession(ctx, target, role, grants)
-}
-
 // Caller owns interactionSlots. A child request may open a dialog, but only
 // local capture and the core-issued ticket can authorize the requesting session.
 func (runtime *tentacleRuntime) authorizeRemoteSession(ctx context.Context, target *tentacle.Session, role string, grants []string) (tentaclewire.SessionEvent, error) {
@@ -122,12 +91,11 @@ func remoteConsentForm(id, role string, grants []string) commonui.Form {
 	title := "Remote access for " + id + ": " + roleText + ". The relay can read session contents. Select access for this session."
 	controls := []commonui.Control{{ID: "cancel", Label: "Cancel", Kind: commonui.Button, Action: "cancel", SkipValidation: true}}
 	labels := map[string]string{
-		"output-observe":     "Share speech with the helper",
-		"remote-present":     "Hear the other computer",
-		"keyboard-capture":   "Keyboard control of the other computer. F11 returns here",
-		"keyboard-inject":    "Allow the helper to type here",
-		"clipboard-exchange": "Clipboard text, transferred on request",
-		"braille-stream":     "Braille display and routing",
+		"output-observe":   "Share speech with the helper",
+		"remote-present":   "Hear the other computer",
+		"keyboard-capture": "Keyboard control of the other computer. F11 returns here",
+		"keyboard-inject":  "Allow the helper to type here",
+		"braille-stream":   "Braille display and routing",
 	}
 	for _, grant := range grants {
 		controls = append(controls, commonui.Control{ID: grant, Label: labels[grant], Kind: commonui.CheckBox})

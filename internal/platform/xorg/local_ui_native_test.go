@@ -58,7 +58,30 @@ func TestNativeLocalUIRejectsInjectedApproval(t *testing.T) {
 	key("keyup", "Return")
 	id, err := listener.BeginLocalUI(ctx)
 	if err != nil {
-		t.Fatal(err)
+		// The private Xvfb server has no device-backed slave keyboard, only
+		// XTEST: BeginLocalUI must fail before grabbing a master no eligible
+		// slave can feed, leaving no session. Ordinary forms still work.
+		if listener.InternalUISession() != 0 {
+			t.Fatal("failed local capture left a session active")
+		}
+		ordinary, err := listener.BeginInternalUI(ctx)
+		if err != nil {
+			t.Fatal(err)
+		}
+		key("key", "Return")
+		select {
+		case event := <-listener.Commands():
+			if event.Command != input.InternalUIKey || event.UISession != ordinary {
+				t.Fatal(event)
+			}
+		case <-ctx.Done():
+			t.Fatal("ordinary form stopped receiving keys")
+		}
+		if err := listener.EndInternalUI(ctx, ordinary); err != nil {
+			t.Fatal(err)
+		}
+		t.Log("no eligible slave keyboard on this server; local capture refused before grabbing")
+		return
 	}
 	// XTEST has send_event=False. Neither navigation, approval, secret entry,
 	// clipboard shortcuts nor Escape may enter this local-only form.

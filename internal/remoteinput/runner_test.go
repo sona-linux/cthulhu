@@ -182,7 +182,7 @@ func TestHelperRunnerOrderedClose(t *testing.T) {
 }
 
 func TestHelperRunnerRejectsStaleAndMalformed(t *testing.T) {
-	for _, failure := range []string{"epoch", "replay", "partial", "reserved", "lifetime-data"} {
+	for _, failure := range []string{"epoch", "replay", "partial", "reserved", "lifetime-data", "late-hello"} {
 		t.Run(failure, func(t *testing.T) {
 			f := startHelper(t, time.Second)
 			f.ack(t)
@@ -211,6 +211,10 @@ func TestHelperRunnerRejectsStaleAndMalformed(t *testing.T) {
 				if _, err := f.life.Write([]byte{1}); err != nil {
 					t.Fatal(err)
 				}
+			case "late-hello":
+				// A Hello is only the opening ReadEpoch frame; Run must
+				// never rebind the epoch mid-stream.
+				f.send(t, Operation{Kind: Hello, Epoch: 8})
 			}
 			if ack := f.ack(t); ack.Kind != Closed || ack.Reason != ReasonProtocol || ack.CleanupFailed {
 				t.Fatal("invalid input did not retire with cleanup", ack)

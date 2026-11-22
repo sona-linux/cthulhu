@@ -120,7 +120,10 @@ func (cursor *DocumentCursor) MoveCaret(ctx context.Context, reader DocumentCare
 	}
 	indices := cursor.caretRanges
 	if len(indices) == 0 {
-		if err := cursor.tree.ValidateDocumentCaretRange(ctx, doc, 0, len(doc.Nodes)-1); err != nil {
+		// No captured range exists to read live, so staleness here is the
+		// only signal that text appeared after capture. Strict validation
+		// runs once and forces one recapture instead of reporting empty.
+		if err := cursor.tree.ValidateDocumentRange(ctx, doc, 0, len(doc.Nodes)-1); err != nil {
 			return DocumentCaretMove{}, err
 		}
 		return DocumentCaretMove{Position: documentPosition(doc, *place)}, nil
@@ -162,7 +165,11 @@ func (cursor *DocumentCursor) MoveCaret(ctx context.Context, reader DocumentCare
 		if command == CaretPreviousCharacter || command == CaretPreviousWord || command == CaretPreviousLine || command == CaretDocumentStart {
 			boundary = 0
 		}
-		if err := cursor.tree.ValidateDocumentCaretRange(ctx, doc, current, boundary); err != nil {
+		// Strict here, unlike the live-read paths above: this check exists
+		// precisely to catch insertions past the boundary, which tolerant
+		// validation would wave through. It runs once at the boundary, so
+		// ticking pages cannot turn it into a recapture loop.
+		if err := cursor.tree.ValidateDocumentRange(ctx, doc, current, boundary); err != nil {
 			return DocumentCaretMove{}, err
 		}
 	}

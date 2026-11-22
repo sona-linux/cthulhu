@@ -163,6 +163,57 @@ func TestNativeCommandBypass(t *testing.T) {
 						t.Fatal("missing Caps Lock unlock")
 					}
 				}
+				// A secure-input reset must not restore full routing while
+				// bypass keeps only the bypass-toggle native grab: a non-toggle
+				// command chord after secure input clears is replayed to the
+				// application, not dispatched owner-side.
+				listener.SetSecureInputActive(true)
+				wait(func() bool { return !listener.commandsApplied.Load() })
+				listener.SetSecureInputActive(false)
+				wait(func() bool { return listener.CommandGrabsEnabled() && listener.CommandBypassEnabled() })
+				key("keydown", modifier, "key", "s", "keyup", modifier)
+				key("key", "F12")
+				postSecure := map[string]int{}
+				for postSecure["F12"] < 2 {
+					select {
+					case line := <-seen:
+						for _, name := range []string{"s", "F12"} {
+							if strings.Contains(strings.ToLower(line), strings.ToLower(", "+name+")")) {
+								postSecure[name]++
+							}
+						}
+					case <-ctx.Done():
+						t.Fatalf("post-secure application events = %v: %v", postSecure, ctx.Err())
+					}
+				}
+				if postSecure["s"] != 2 {
+					t.Fatalf("post-secure bypass chord did not reach the application: %v", postSecure)
+				}
+				select {
+				case event := <-listener.Commands():
+					t.Fatalf("command escaped bypass after secure input: %s", event.Command)
+				default:
+				}
+				if modifier == "Caps_Lock" {
+					// The replayed chord toggled Caps Lock on again; restore it.
+				drainLocks:
+					for {
+						select {
+						case <-listener.LockStates():
+						default:
+							break drainLocks
+						}
+					}
+					key("key", "Caps_Lock")
+					for unlocked := false; !unlocked; {
+						select {
+						case state := <-listener.LockStates():
+							unlocked = !state.Locked
+						case <-ctx.Done():
+							t.Fatal("Caps Lock did not unlock after secure input")
+						}
+					}
+				}
 				key("keydown", modifier, "key", "z", "keyup", modifier)
 				next(input.ToggleCommandBypass)
 				listener.SetCommandBypass(false)

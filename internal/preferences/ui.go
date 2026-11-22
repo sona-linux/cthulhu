@@ -177,7 +177,7 @@ func Run(ctx context.Context, input io.Reader, output io.Writer) error {
 			session.refreshSpeechVoices()
 			session.refreshKeyBindingLayout()
 			action := C.prefs_action()
-			if action >= 30 && action <= 33 && !busy && session.wineEditable {
+			if action >= C.PREFS_PROFILE_ADD && action <= C.PREFS_PROFILE_USE && !busy && session.wineEditable {
 				session.profileAction(int(action))
 				continue
 			}

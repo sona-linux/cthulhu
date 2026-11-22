@@ -184,9 +184,17 @@ func TestDocumentLineAssemblesSameVisualRow(t *testing.T) {
 		}
 		nodes[index].Text = text
 	}
-	lineNode(3, "/heading", "heading", "Before", Rectangle{X: 0, Y: 100, Width: 50, Height: 20}, true)
+	lineNode(3, "/heading", "heading", "Before more", Rectangle{X: 0, Y: 100, Width: 100, Height: 20}, true)
 	lineNode(5, "/link", "link", "link text", Rectangle{X: 100, Y: 100, Width: 80, Height: 20}, true)
 	lineNode(6, "/other", "paragraph", "Other row", Rectangle{X: 0, Y: 200, Width: 80, Height: 20}, false)
+	// The heading contributes a second range to the same visual row. Each
+	// emitted range needs its own SourceContexts entry, or presentation
+	// (which indexes contexts by content index) attributes the link's
+	// ancestry to this fragment and runs past the end for the last one.
+	nodes[3].Text.Ranges = []TextRange{
+		{Start: 0, End: 6, Text: "Before", Bounds: Rectangle{X: 0, Y: 100, Width: 50, Height: 20}},
+		{Start: 7, End: 11, Text: "more", Bounds: Rectangle{X: 50, Y: 100, Width: 50, Height: 20}},
+	}
 	tree, err := NewAccessibleTree(testID("/root"), nodes)
 	if err != nil {
 		t.Fatal(err)
@@ -203,7 +211,7 @@ func TestDocumentLineAssemblesSameVisualRow(t *testing.T) {
 	for _, content := range line.Contents {
 		contents = append(contents, content.Text)
 	}
-	if !reflect.DeepEqual(contents, []string{"Before", "link text"}) {
+	if !reflect.DeepEqual(contents, []string{"Before", "more", "link text"}) {
 		t.Fatalf("line contents = %q", contents)
 	}
 	if line.Document.ID() != testID("/doc") {
@@ -219,7 +227,7 @@ func TestDocumentLineAssemblesSameVisualRow(t *testing.T) {
 	}
 	// The first fragment is outside the caret object's ancestry. Keep its
 	// original ancestry even though line.Context belongs to the caret.
-	if line.SourceContexts[0][1].ID() != testID("/doc") || line.SourceContexts[1][1].ID() != testID("/inner") {
+	if line.SourceContexts[0][1].ID() != testID("/doc") || line.SourceContexts[2][1].ID() != testID("/inner") {
 		t.Fatal("neighbor ancestry was replaced by caret ancestry")
 	}
 }

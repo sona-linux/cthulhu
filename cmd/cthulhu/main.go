@@ -293,14 +293,39 @@ func run(ctx context.Context, arguments []string, stdout, stderr io.Writer) (res
 	return err
 }
 
+// resolvedDestination returns the cleaned absolute path with the parent
+// directory (and a final symlink, even a dangling one) resolved, so aliases
+// compare equal even when the target does not exist yet. Resolution errors
+// fall back to the cleaned absolute path.
+func resolvedDestination(path string, depth int) string {
+	absolute, err := filepath.Abs(path)
+	if err != nil {
+		return filepath.Clean(path)
+	}
+	directory, err := filepath.EvalSymlinks(filepath.Dir(absolute))
+	if err != nil {
+		return absolute
+	}
+	resolved := filepath.Join(directory, filepath.Base(absolute))
+	if depth < 40 {
+		if info, err := os.Lstat(resolved); err == nil && info.Mode()&os.ModeSymlink != 0 {
+			if target, err := os.Readlink(resolved); err == nil {
+				if !filepath.IsAbs(target) {
+					target = filepath.Join(directory, target)
+				}
+				return resolvedDestination(target, depth+1)
+			}
+		}
+	}
+	return resolved
+}
+
 // sameDestination reports whether two sink paths name the same file, via
-// cleaned absolute paths or, when both exist, file identity (symlink and
+// resolved absolute paths or, when both exist, file identity (symlink and
 // ./ aliases). Sharing one file between the NDJSON and DuckDB sinks would
 // corrupt both.
 func sameDestination(a, b string) bool {
-	absA, errA := filepath.Abs(a)
-	absB, errB := filepath.Abs(b)
-	if errA == nil && errB == nil && absA == absB {
+	if resolvedDestination(a, 0) == resolvedDestination(b, 0) {
 		return true
 	}
 	infoA, errA := os.Stat(a)

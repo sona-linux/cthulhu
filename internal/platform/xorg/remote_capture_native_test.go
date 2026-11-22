@@ -263,4 +263,39 @@ func TestNativeRemoteCaptureForwardsBypassesAndEscapes(t *testing.T) {
 			t.Fatalf("captured key %s reached the local application", leaked)
 		}
 	}
+
+	// Shutdown with a capture active and a key held must still end the
+	// capture: the owned key is released, Ended is delivered, the stream
+	// closes, and RemoteCaptureActive does not stick. Ending again through
+	// a fresh owner path must stay harmless.
+	third, events, err := listener.BeginRemoteCapture(ctx, "tentacle/remote-1/")
+	if err != nil || third == second {
+		t.Fatal("shutdown capture refused", err)
+	}
+	run("keydown", "Control_L")
+	control = expect("Control_L", true, true)
+	if err := listener.Stop(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	if expect("", false, false) != control {
+		t.Fatal("shutdown did not release the owned modifier")
+	}
+	if event := next(); event.Ended != "local" {
+		t.Fatalf("shutdown end event = %+v", event)
+	}
+	select {
+	case event, ok := <-events:
+		if ok {
+			t.Fatalf("capture stream stayed open after shutdown: %+v", event)
+		}
+	case <-ctx.Done():
+		t.Fatal("capture stream did not close after shutdown")
+	}
+	if listener.RemoteCaptureActive() {
+		t.Fatal("remote capture still active after shutdown")
+	}
+	if err := listener.Stop(context.Background()); err != nil {
+		t.Fatal("second stop failed", err)
+	}
+	run("keyup", "Control_L")
 }

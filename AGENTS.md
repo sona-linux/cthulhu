@@ -44,7 +44,7 @@ feature needs its headers.
 
 - `go build -o build/cthulhu ./cmd/cthulhu`: build the reader.
 - `go build -tags brlapi -o build/cthulhu-braille ./cmd/cthulhu-braille`: build the Braille helper.
-- `go build -tags duckdb -o build/cthulhu ./cmd/cthulhu`: build the reader with `--debug-db` DuckDB debug-log support (needs duckdb headers at build time only; libduckdb is dlopen'ed at runtime and is an optional package dependency; test with `go test -tags duckdb ./internal/logging/ ./cmd/cthulhu/`).
+- `go build -tags duckdb -o build/cthulhu ./cmd/cthulhu`: build the reader with `--debug-db` DuckDB debug-log support (needs duckdb headers at build time only; libduckdb is dlopen'ed at runtime and is an optional package dependency; test with `go test -tags duckdb ./internal/logging/ ./cmd/cthulhu/`). Packaged builds exclude `--debug-db`; build with `-tags duckdb` and the DuckDB headers to enable it.
 - `go build -o build/cthulhu-input-helper ./cmd/cthulhu-input-helper`: build the remote input helper; install it beside the reader for incoming keyboard control.
 - `go test ./... -count=1`: run default tests; native cases may skip.
 - `go test -tags brlapi ./... -count=1`: run packaging checks.

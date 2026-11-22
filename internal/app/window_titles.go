@@ -417,7 +417,7 @@ func (titles *windowTitleController) flush() {
 	if pending.changed && titles.repeatedWithinWindow(*pending, time.Now()) {
 		if titles.logger != nil {
 			titles.logger.Debug("suppressed repeated window title",
-				"key", animatedWindowTitleKey(pending.text), "recent", len(titles.recent))
+				"title_length", len(pending.text), "recent", len(titles.recent))
 		}
 		return
 	}

@@ -10,6 +10,7 @@ package remoteinput
 import (
 	"encoding/binary"
 	"errors"
+	"io"
 
 	"git.stormux.org/storm/cthulhu/internal/input"
 )
@@ -23,6 +24,11 @@ const (
 	Down      byte = 2
 	Up        byte = 3
 	Close     byte = 4
+	// Hello is the first fixed control frame. It carries the lease epoch
+	// over the private pipe itself, never in argv (world-readable via
+	// /proc/<pid>/cmdline). Possession of the pipe is the authentication;
+	// the epoch only binds subsequent frames to one approved lease.
+	Hello byte = 5
 
 	Ready    byte = 1
 	Accepted byte = 2
@@ -46,16 +52,22 @@ type Operation struct {
 }
 
 func EncodeOperation(operation Operation) ([]byte, error) {
-	if operation.Epoch == 0 || operation.Sequence == 0 || len(operation.Name) > 32 {
+	if operation.Epoch == 0 || len(operation.Name) > 32 {
 		return nil, ErrProtocol
 	}
 	switch operation.Kind {
+	case Hello:
+		// Sequence zero is reserved for the opening epoch frame, mirroring
+		// Ready; regular operations still start at sequence one.
+		if operation.Sequence != 0 || operation.Name != "" {
+			return nil, ErrProtocol
+		}
 	case Down, Up:
-		if !input.ValidRemoteKeyName(operation.Name) {
+		if operation.Sequence == 0 || !input.ValidRemoteKeyName(operation.Name) {
 			return nil, ErrProtocol
 		}
 	case Heartbeat, Close:
-		if operation.Name != "" {
+		if operation.Sequence == 0 || operation.Name != "" {
 			return nil, ErrProtocol
 		}
 	default:
@@ -67,6 +79,27 @@ func EncodeOperation(operation Operation) ([]byte, error) {
 	binary.BigEndian.PutUint64(frame[12:20], operation.Sequence)
 	copy(frame[20:], operation.Name)
 	return frame, nil
+}
+
+// ReadEpoch consumes the mandatory first fixed frame from a control pipe
+// and returns its lease epoch. A helper must call it before Run (and
+// before opening any native target): Ready is only sent by Run for the
+// epoch obtained here. Anything other than one well-formed Hello frame
+// is a protocol failure. Run itself rejects a later Hello, whose
+// sequence zero can never follow the first regular operation.
+func ReadEpoch(control io.Reader) (uint64, error) {
+	if control == nil {
+		return 0, ErrProtocol
+	}
+	frame := make([]byte, OperationSize)
+	if _, err := io.ReadFull(control, frame); err != nil {
+		return 0, ErrProtocol
+	}
+	operation, err := DecodeOperation(frame)
+	if err != nil || operation.Kind != Hello {
+		return 0, ErrProtocol
+	}
+	return operation.Epoch, nil
 }
 
 func DecodeOperation(frame []byte) (Operation, error) {

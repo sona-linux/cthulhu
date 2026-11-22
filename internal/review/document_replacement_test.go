@@ -305,3 +305,85 @@ func TestDocumentRecoveryUsesSurvivingContainerWithoutTransferringOffset(t *test
 		})
 	}
 }
+
+// Generic child-slot recovery needs positive evidence of recreation. A
+// sole child has no sibling that retired (and a role-changed child is a
+// different kind of object), so the place must fall back to the surviving
+// container instead of transferring onto the unrelated replacement.
+func TestDocumentCaretDoesNotRecoverUnrelatedChildByIndex(t *testing.T) {
+	ctx := context.Background()
+	reader := caretTextReader{}
+	node := func(path, role, name string, children ...atspi.ObjectID) atspi.TreeNode {
+		snapshot := atspi.Snapshot{BusName: webID(path).BusName, Path: path, Role: role, Name: name}
+		if role == "button" {
+			snapshot.Focusable = true
+		}
+		return atspi.TreeNode{Snapshot: snapshot, Children: children}
+	}
+	for _, test := range []struct {
+		name       string
+		generation func(suffix string) []atspi.TreeNode
+		landOn     string
+		notOn      string
+	}{
+		{
+			name: "sole child",
+			generation: func(suffix string) []atspi.TreeNode {
+				return []atspi.TreeNode{
+					node("/doc", "document web", "", webID("/section")),
+					node("/section", "section", "", webID("/only"+suffix)),
+					node("/only"+suffix, "button", "Buy"),
+				}
+			},
+			landOn: "/onlya", notOn: "/onlyb",
+		},
+		{
+			name: "role change",
+			generation: func(suffix string) []atspi.TreeNode {
+				middle := node("/b2"+suffix, "button", "Buy two")
+				if suffix == "b" {
+					middle = node("/b2b", "check box", "Buy two")
+				}
+				return []atspi.TreeNode{
+					node("/doc", "document web", "", webID("/section")),
+					node("/section", "section", "", webID("/b1"+suffix), webID("/b2"+suffix), webID("/b3"+suffix)),
+					node("/b1"+suffix, "button", "Buy one"), middle, node("/b3"+suffix, "button", "Buy three"),
+				}
+			},
+			landOn: "/b2a", notOn: "/b2b",
+		},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			tree, err := atspi.NewAccessibleTree(webID("/doc"), test.generation("a"))
+			if err != nil {
+				t.Fatal(err)
+			}
+			cursor, _ := NewDocumentCursor(tree)
+			if _, err := cursor.SyncFocus(ctx, webID("/doc")); err != nil {
+				t.Fatal(err)
+			}
+			for {
+				move, err := cursor.MoveCaret(ctx, reader, CaretNextLine)
+				if err != nil || !move.Moved {
+					t.Fatalf("move onto %s = %+v, %v", test.landOn, move, err)
+				}
+				if move.Position.Object.ID() == webID(test.landOn) {
+					break
+				}
+			}
+			if err := tree.Replace(webID("/doc"), test.generation("b")); err != nil {
+				t.Fatal(err)
+			}
+			position, recovery, err := cursor.syncFocus(ctx, webID("/doc"))
+			if err != nil {
+				t.Fatal(err)
+			}
+			if recovery == "replaced-child" || recovery == "replaced-child-index" || position.Object.ID() == webID(test.notOn) {
+				t.Fatalf("recovery = %q onto %v; place transferred to unrelated child %s", recovery, position.Object.ID(), test.notOn)
+			}
+			if position.Object.ID() != webID("/section") {
+				t.Fatalf("recovery = %q onto %v, want surviving container /section", recovery, position.Object.ID())
+			}
+		})
+	}
+}

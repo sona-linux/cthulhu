@@ -24,8 +24,9 @@ type tentacleStartupCall struct {
 
 // A retired package stays on disk until the session using it has joined.
 type tentacleRetiredPackage struct {
-	entry   tentacle.Entry
-	session *tentacle.Session
+	entry    tentacle.Entry
+	session  *tentacle.Session
+	reported bool
 }
 
 // tentacleLifecycle owns managed state for one run, on the lifecycle goroutine.
@@ -224,8 +225,12 @@ func (owner *tentacleLifecycle) removeRetiredPackages() {
 			continue
 		}
 		if err := tentacle.RemovePackage(tentacle.PackageRoot(owner.runtime.registry.Path), entry); err != nil {
-			owner.runtime.logger.Warn("remove tentacle package", "error", err)
-			owner.runtime.report("Tentacle was removed, but its package files could not be deleted.")
+			if !retired.reported {
+				retired.reported = true
+				owner.removedPackages[directory] = retired
+				owner.runtime.logger.Warn("remove tentacle package", "error", err)
+				owner.runtime.report("Tentacle was removed, but its package files could not be deleted.")
+			}
 			continue
 		}
 		delete(owner.removedPackages, directory)

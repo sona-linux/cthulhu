@@ -80,7 +80,12 @@ func (tree *AccessibleTree) DocumentLineAtOffset(ctx context.Context, reference 
 		if node.Hidden {
 			continue
 		}
-		contributed := false
+		// Presentation indexes SourceContexts by content index, so every
+		// emitted range needs its own entry even when one node contributes
+		// several ranges to the same visual row. Fetch the owner's ancestry
+		// once per node, but append it once per range.
+		var ancestry []Snapshot
+		fetched := false
 		for _, textRange := range node.Text.Ranges {
 			if !boundsAreOnSameLine(caretRange.Bounds, textRange.Bounds) {
 				continue
@@ -88,11 +93,12 @@ func (tree *AccessibleTree) DocumentLineAtOffset(ctx context.Context, reference 
 			if textRange.Text == "" {
 				continue
 			}
-			if !contributed {
+			if !fetched {
 				owner, _ := tree.DocumentContext(node.Reference)
-				line.SourceContexts = append(line.SourceContexts, owner.Ancestors)
-				contributed = true
+				ancestry = owner.Ancestors
+				fetched = true
 			}
+			line.SourceContexts = append(line.SourceContexts, ancestry)
 			line.Contents = append(line.Contents, DocumentContent{
 				Reference: node.Reference,
 				Snapshot:  node.Snapshot,

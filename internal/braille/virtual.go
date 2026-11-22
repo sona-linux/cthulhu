@@ -42,6 +42,19 @@ type VirtualResponse struct {
 // panning and routing maps, so remote cells match local behaviour apart from
 // the explicit uncontracted table and static cursor. It exits on EOF.
 func RunVirtual(ctx context.Context, input io.Reader, output io.Writer) error {
+	// A blocked Scan cannot observe ctx; closing a closable input (the
+	// helper's stdin) on cancellation unblocks it, as RunClient does.
+	if closer, ok := input.(io.Closer); ok {
+		done := make(chan struct{})
+		defer close(done)
+		go func() {
+			select {
+			case <-ctx.Done():
+				_ = closer.Close()
+			case <-done:
+			}
+		}()
+	}
 	scanner := bufio.NewScanner(input)
 	scanner.Buffer(make([]byte, 4096), 65536)
 	encoder := json.NewEncoder(output)
@@ -114,6 +127,9 @@ func RunVirtual(ctx context.Context, input io.Reader, output io.Writer) error {
 		if err != nil {
 			return err
 		}
+	}
+	if ctx.Err() != nil {
+		return nil
 	}
 	return scanner.Err()
 }

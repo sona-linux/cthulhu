@@ -422,7 +422,7 @@ func (adapter *Adapter) readNativeDocumentCaret(ctx context.Context, position Ob
 	case DocumentCaretWord:
 		granularity = C.AtspiTextGranularity(C.ATSPI_TEXT_GRANULARITY_WORD)
 	}
-	rangeText := C.atspi_text_get_string_at_offset(text, C.gint(offset), granularity, &nativeErr)
+	rangeText := C.cthulhu_text_get_string_at_offset(text, C.gint(offset), granularity, &nativeErr)
 	if nativeErr != nil {
 		err := adapter.documentObjectError(position.ID(), nativeError("read document text", nativeErr))
 		C.g_error_free(nativeErr)

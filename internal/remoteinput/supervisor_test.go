@@ -11,7 +11,6 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
-	"strconv"
 	"syscall"
 	"testing"
 	"time"
@@ -43,7 +42,6 @@ func TestSupervisorProcess(t *testing.T) {
 	if mode == "" {
 		return
 	}
-	epoch, _ := strconv.ParseUint(os.Getenv("CTHULHU_SUPERVISOR_EPOCH"), 10, 64)
 	control, err := AdoptPipe(os.Stdin, false)
 	if err != nil {
 		os.Exit(2)
@@ -53,6 +51,12 @@ func TestSupervisorProcess(t *testing.T) {
 		os.Exit(2)
 	}
 	life, err := AdoptPipe(os.NewFile(3, "lifetime"), false)
+	if err != nil {
+		os.Exit(2)
+	}
+	// The epoch only arrives as the first control-pipe frame; neither
+	// argv nor the environment carries it.
+	epoch, err := ReadEpoch(control)
 	if err != nil {
 		os.Exit(2)
 	}
@@ -107,10 +111,9 @@ func TestSupervisorProcess(t *testing.T) {
 func testSupervisor(t *testing.T, mode string) (*Supervisor, func() *exec.Cmd) {
 	t.Helper()
 	var command *exec.Cmd
-	supervisor := &Supervisor{command: func(epoch uint64) *exec.Cmd {
+	supervisor := &Supervisor{command: func() *exec.Cmd {
 		cmd := exec.Command(os.Args[0], "-test.run=^TestSupervisorProcess$")
-		cmd.Env = append(os.Environ(), "CTHULHU_SUPERVISOR_TEST="+mode,
-			"CTHULHU_SUPERVISOR_EPOCH="+strconv.FormatUint(epoch, 10))
+		cmd.Env = append(os.Environ(), "CTHULHU_SUPERVISOR_TEST="+mode)
 		t.Cleanup(func() {
 			if cmd.Process != nil {
 				cmd.Process.Kill()
@@ -227,6 +230,23 @@ pending:
 	}
 	if err := client.Wait(); err != nil {
 		t.Fatal("independent lifeline failed to retire pending call", err)
+	}
+}
+
+func TestSupervisorCommandOmitsEpochFromArgv(t *testing.T) {
+	executable := filepath.Join(t.TempDir(), "helper")
+	supervisor, err := NewSupervisor(executable)
+	if err != nil {
+		t.Fatal(err)
+	}
+	command := supervisor.command()
+	if len(command.Args) != 1 || command.Args[0] != executable {
+		t.Fatalf("helper argv = %v, want only the executable (epoch must travel over the control pipe)", command.Args)
+	}
+	for _, argument := range command.Args {
+		if argument == "--epoch" {
+			t.Fatal("epoch flag present in helper argv")
+		}
 	}
 }
 

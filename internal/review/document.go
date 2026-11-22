@@ -79,6 +79,10 @@ type documentPlace struct {
 	// child's index and count under that generation-checked parent.
 	parent, parentPrevious, parentNext atspi.ObjectReference
 	parentChildIndex, parentChildCount int
+	// parentChildRole is the saved child's role under that parent. Generic
+	// replacement recovery must match it, so a slot cannot transfer the
+	// place to an unrelated kind of object.
+	parentChildRole string
 	// Bounded surviving ancestry is a navigation fallback, never an action target.
 	recoveryParents []atspi.ObjectReference
 }
@@ -131,7 +135,15 @@ func (cursor *DocumentCursor) captureAnchor(focus atspi.ObjectID) (atspi.ObjectI
 	if len(cursor.places) == 0 {
 		return atspi.ObjectID{}, false
 	}
-	document := cursor.places[len(cursor.places)-1].document.ID()
+	place := cursor.places[len(cursor.places)-1]
+	document := place.document.ID()
+	// Only the saved place's own focus or object being reported dead means
+	// the page destroyed the anchor. Any other same-bus focus (for example
+	// focus that legitimately left the document) must not pull a recapture
+	// back into the saved document.
+	if focus != place.focus.ID() && focus != place.object.ID() {
+		return atspi.ObjectID{}, false
+	}
 	if !document.Valid() || document.BusName != focus.BusName || document == focus {
 		return atspi.ObjectID{}, false
 	}

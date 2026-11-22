@@ -65,7 +65,7 @@ func TestRemoteOptionalGrantsValidation(t *testing.T) {
 		optional []string
 		valid    bool
 	}{
-		{[]string{"keyboard-capture", "clipboard-exchange", "braille-stream"}, true},
+		{[]string{"keyboard-capture", "braille-stream"}, true}, {[]string{"clipboard-exchange"}, false},
 		{[]string{"keyboard-inject"}, false}, {[]string{"remote-present"}, false},
 		{[]string{"braille-stream", "braille-stream"}, false}, {[]string{"unknown"}, false},
 	} {

@@ -311,11 +311,23 @@ func TestAppendRequiresDebugSink(t *testing.T) {
 }
 
 func TestDebugFileAndDBSameFileRejected(t *testing.T) {
-	shared := filepath.Join(t.TempDir(), "debug.out")
+	directory := t.TempDir()
+	shared := filepath.Join(directory, "debug.out")
 	alias := filepath.Dir(shared) + string(filepath.Separator) + "." + string(filepath.Separator) + "debug.out"
+	// A dangling symlink and a symlinked parent must alias the absent target.
+	dangling := filepath.Join(directory, "debug-link")
+	if err := os.Symlink(shared, dangling); err != nil {
+		t.Fatal(err)
+	}
+	linkedDirectory := filepath.Join(directory, "linked")
+	if err := os.Symlink(directory, linkedDirectory); err != nil {
+		t.Fatal(err)
+	}
 	for _, arguments := range [][]string{
 		{"--debug-file", shared, "--debug-db", shared},
 		{"--debug-file", shared, "--debug-db", alias},
+		{"--debug-file", dangling, "--debug-db", shared},
+		{"--debug-file", filepath.Join(linkedDirectory, "debug.out"), "--debug-db", shared},
 	} {
 		var output bytes.Buffer
 		err := run(context.Background(), arguments, &output, &output)
