@@ -17,6 +17,7 @@ import (
 // A polling reply may announce a changed status, replace the form, request
 // reader-owned consent, or finish with a verified background lease.
 type Interaction struct {
+	Automation *Automation `json:"automation,omitempty"`
 	Presentation
 	Form      *Form          `json:"form,omitempty"`
 	Next      string         `json:"next,omitempty"`
@@ -84,7 +85,11 @@ func DecodeInteraction(data []byte) (Interaction, error) {
 	if value.Source != "" && value.Source != "focus" && value.Source != "clipboard" {
 		return value, ErrProtocol
 	}
-	if value.RemoteBackground != nil {
+	if value.Automation != nil {
+		if !ValidAutomation(*value.Automation) || !value.Done || value.Next != "" || value.Poll != "" || value.Form != nil || value.Source != "" || value.Clipboard != nil || value.Reader != nil || value.Remote != nil || value.RemoteBackground != nil || value.Uninterruptible {
+			return value, ErrProtocol
+		}
+	} else if value.RemoteBackground != nil {
 		if len(value.RemoteBackground.Lease) != 32 || value.RemoteBackground.Epoch == 0 || !value.Done || value.Next != "" || value.Poll != "" || value.Form != nil || value.Source != "" || value.Clipboard != nil || value.Reader != nil || value.Remote != nil || value.Uninterruptible {
 			return value, ErrProtocol
 		}

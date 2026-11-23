@@ -34,6 +34,9 @@ func isCapsLockToggle(keys []C.CommandKey) bool {
 }
 
 func (owner *commandOwner) handleKey(key C.CommandKey) bool {
+	if owner.applicationActive && len(owner.held) == 0 && key.pressed != 0 && !owner.learnMode && owner.uiSession == 0 && owner.remote == nil {
+		owner.router.ReplaceBindings(owner.contextBindings())
+	}
 	owner.listener.grabActive.Store(true)
 	// Focus policy can change while the native owner waits for an X
 	// event. Replay a stale browse-only press against the requested

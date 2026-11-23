@@ -37,14 +37,16 @@ func DefaultLimits() Limits {
 // Spec is a validated launch description, independent of package metadata.
 // Program[0] must be absolute; arguments are never interpreted by a shell.
 type Spec struct {
-	SessionEvents  bool     // Opt in to protocol 1.1 lifecycle calls and events.
-	RemoteGrants   []string // Install grants only; do not authorize desktop access.
-	ID             string
-	Program        []string
-	Directory      string
-	Presentation   bool // Explicit local grant for command speech/braille results.
-	ReaderSettings bool // Declarative preferences, quick settings and speech overrides.
-	Interaction    bool // Internal forms and explicit focused-item/clipboard exchanges.
+	ApplicationBindings bool     // Opt-in application-scoped command declarations.
+	Automation          bool     // Explicit local mouse/OCR automation grant.
+	SessionEvents       bool     // Opt in to protocol 1.1 lifecycle calls and events.
+	RemoteGrants        []string // Install grants only; do not authorize desktop access.
+	ID                  string
+	Program             []string
+	Directory           string
+	Presentation        bool // Explicit local grant for command speech/braille results.
+	ReaderSettings      bool // Declarative preferences, quick settings and speech overrides.
+	Interaction         bool // Internal forms and explicit focused-item/clipboard exchanges.
 }
 
 type Stats struct {
@@ -54,20 +56,21 @@ type Stats struct {
 }
 
 type Manager struct {
-	logger            *slog.Logger // Copied into sessions under mutex.
-	mutex             sync.Mutex
-	limits            Limits
-	sessions          map[string]*Session
-	starting          chan struct{}
-	pending           chan struct{}
-	closed            bool
-	coreBindings      map[input.KeyboardLayout]input.CommandBindings
-	containment       *containment
-	supervisorProgram []string
-	cleanupError      error
-	remoteMutex       sync.Mutex
-	remoteOwner       *Session
-	remotePolicy      *RemotePolicy // immutable after the first child is started
+	logger                  *slog.Logger // Copied into sessions under mutex.
+	mutex                   sync.Mutex
+	limits                  Limits
+	sessions                map[string]*Session
+	starting                chan struct{}
+	pending                 chan struct{}
+	closed                  bool
+	coreBindings            map[input.KeyboardLayout]input.CommandBindings
+	coreApplicationBindings map[input.KeyboardLayout]input.CommandBindings
+	containment             *containment
+	supervisorProgram       []string
+	cleanupError            error
+	remoteMutex             sync.Mutex
+	remoteOwner             *Session
+	remotePolicy            *RemotePolicy // immutable after the first child is started
 }
 
 // NewSupervisedManager launches a private lifetime helper for each Tentacle.
@@ -106,14 +109,16 @@ func NewManager(limits Limits, overrides []input.BindingOverride) (*Manager, err
 		return nil, err
 	}
 	coreBindings := make(map[input.KeyboardLayout]input.CommandBindings)
+	coreApplicationBindings := make(map[input.KeyboardLayout]input.CommandBindings)
 	for _, layout := range []input.KeyboardLayout{input.DesktopKeyboardLayout, input.LaptopKeyboardLayout} {
 		bindings, err := input.ResolveCommandBindings(layout, true, overrides)
 		if err != nil {
 			return nil, err
 		}
 		coreBindings[layout] = bindings
+		coreApplicationBindings[layout] = input.ApplicationOccupiedBindings(layout, overrides)
 	}
-	return &Manager{limits: limits, sessions: make(map[string]*Session), coreBindings: coreBindings,
+	return &Manager{limits: limits, sessions: make(map[string]*Session), coreBindings: coreBindings, coreApplicationBindings: coreApplicationBindings,
 		starting: make(chan struct{}, limits.Starting), pending: make(chan struct{}, limits.PendingTotal)}, nil
 }
 
@@ -209,6 +214,9 @@ func (manager *Manager) Shutdown(ctx context.Context) error {
 }
 
 func validateSpec(spec Spec) error {
+	if (spec.ApplicationBindings || spec.Automation) && !spec.SessionEvents || spec.Automation && (!spec.ApplicationBindings || !spec.Interaction) {
+		return errors.New("invalid application extension grants")
+	}
 	if !tentaclewire.ValidRemoteGrants(spec.RemoteGrants) || len(spec.RemoteGrants) > 0 && !spec.SessionEvents {
 		return errors.New("invalid remote grants")
 	}

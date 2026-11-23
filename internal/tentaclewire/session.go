@@ -37,13 +37,13 @@ func ValidNegotiation(minor int, apis, capabilities []string) bool {
 	}
 	a, c := map[string]bool{}, map[string]bool{}
 	for _, api := range apis {
-		if a[api] || !slices.Contains([]string{"commands", "presentation", "interaction", "reader-settings", "session-events", "remote-access"}, api) {
+		if a[api] || !slices.Contains([]string{"commands", "presentation", "interaction", "reader-settings", "session-events", "remote-access", "application-bindings", "automation"}, api) {
 			return false
 		}
 		a[api] = true
 	}
 	for _, capability := range capabilities {
-		if c[capability] || !(slices.Contains(RemoteGrants(), capability) || slices.Contains([]string{"presentation", "interaction", "reader-settings"}, capability)) {
+		if c[capability] || !(slices.Contains(RemoteGrants(), capability) || slices.Contains([]string{"presentation", "interaction", "reader-settings", "automation"}, capability)) {
 			return false
 		}
 		c[capability] = true
@@ -51,10 +51,13 @@ func ValidNegotiation(minor int, apis, capabilities []string) bool {
 	if !a["commands"] || !a["session-events"] || a["interaction"] && !a["presentation"] || a["reader-settings"] && !a["interaction"] {
 		return false
 	}
-	for _, api := range []string{"presentation", "interaction", "reader-settings"} {
+	for _, api := range []string{"presentation", "interaction", "reader-settings", "automation"} {
 		if a[api] != c[api] {
 			return false
 		}
+	}
+	if a["automation"] && (!a["application-bindings"] || !a["interaction"]) {
+		return false
 	}
 	hasRemote := false
 	for _, grant := range RemoteGrants() {

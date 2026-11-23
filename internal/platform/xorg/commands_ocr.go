@@ -74,13 +74,18 @@ func (owner *commandOwner) contextBindings() input.CommandBindings {
 	if owner.device.bypass != 0 {
 		return input.BypassCommandBindings(owner.globalBindings)
 	}
+	overrides, global := owner.overrides, owner.globalBindings
+	if owner.hasApplicationBindings() {
+		overrides = owner.applicationOverrides()
+		global = resolvedBindings(owner.layout, false, overrides)
+	}
 	if owner.ocrReview {
 		if owner.ocrPending {
-			return input.OCRPendingBindings(owner.globalBindings)
+			return input.OCRPendingBindings(global)
 		}
-		return input.OCRCommandBindings(owner.globalBindings)
+		return input.ApplicationBindings(input.OCRCommandBindings(global), owner.layout, overrides)
 	}
-	return resolvedBindings(owner.layout, owner.device.browse != 0, owner.overrides)
+	return resolvedBindings(owner.layout, owner.device.browse != 0, overrides)
 }
 
 // Configure grabs and routing together. Native replacement restores old

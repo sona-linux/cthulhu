@@ -9,37 +9,38 @@ import (
 )
 
 type CommandListener struct {
-	secureMutex         sync.Mutex
-	secure              atomic.Bool
-	ocrApplied          atomic.Bool
-	ocrPending          atomic.Bool
-	browse              atomic.Bool
-	browseApplied       atomic.Bool
-	bypass              atomic.Bool
-	bypassApplied       atomic.Bool
-	nativeButtonFocus   atomic.Bool
-	nativeButtonApplied atomic.Bool
-	grabActive          atomic.Bool
-	commandsEnabled     atomic.Bool
-	commandsApplied     atomic.Bool
-	learnMode           atomic.Bool
-	learnEcho           atomic.Bool
-	uiSession           atomic.Uint64
-	uiSequence          atomic.Uint64
-	uiClose             atomic.Uint64
-	uiEcho              atomic.Bool
-	uiUpdates           chan uiUpdate
-	remoteUpdates       chan remoteCaptureUpdate
-	remoteSession       atomic.Uint64
-	remoteSequence      atomic.Uint64
-	focusChanges        chan FocusState
-	modifiers           []string
-	layout              input.KeyboardLayout
-	bindingOverrides    []input.BindingOverride
-	tentacleBindings    []input.BindingOverride
-	registrationMutex   sync.RWMutex
-	appliedTentacles    []input.BindingOverride
-	bindingUpdates      chan bindingUpdate
+	secureMutex            sync.Mutex
+	secure                 atomic.Bool
+	ocrApplied             atomic.Bool
+	ocrPending             atomic.Bool
+	browse                 atomic.Bool
+	browseApplied          atomic.Bool
+	bypass                 atomic.Bool
+	bypassApplied          atomic.Bool
+	applicationUnavailable atomic.Bool
+	nativeButtonFocus      atomic.Bool
+	nativeButtonApplied    atomic.Bool
+	grabActive             atomic.Bool
+	commandsEnabled        atomic.Bool
+	commandsApplied        atomic.Bool
+	learnMode              atomic.Bool
+	learnEcho              atomic.Bool
+	uiSession              atomic.Uint64
+	uiSequence             atomic.Uint64
+	uiClose                atomic.Uint64
+	uiEcho                 atomic.Bool
+	uiUpdates              chan uiUpdate
+	remoteUpdates          chan remoteCaptureUpdate
+	remoteSession          atomic.Uint64
+	remoteSequence         atomic.Uint64
+	focusChanges           chan FocusState
+	modifiers              []string
+	layout                 input.KeyboardLayout
+	bindingOverrides       []input.BindingOverride
+	tentacleBindings       []input.BindingOverride
+	registrationMutex      sync.RWMutex
+	appliedTentacles       []input.BindingOverride
+	bindingUpdates         chan bindingUpdate
 	// Bounded FIFO; overflow fails the listener rather than blocking key releases.
 	commands   chan input.CommandEvent
 	lockStates chan input.LockState
@@ -122,4 +123,10 @@ func (listener *CommandListener) LockStates() <-chan input.LockState  { return l
 func (listener *CommandListener) Failures() <-chan error { return listener.failures }
 func (listener *CommandListener) FocusChanges() <-chan FocusState {
 	return listener.focusChanges
+}
+
+// ApplicationBindingsAvailable reports whether the current application's
+// optional shortcuts could be installed. Core command ownership is independent.
+func (listener *CommandListener) ApplicationBindingsAvailable() bool {
+	return !listener.applicationUnavailable.Load()
 }

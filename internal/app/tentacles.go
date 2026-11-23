@@ -3,12 +3,14 @@ package app
 import (
 	"context"
 	"errors"
+	"image"
 	"log/slog"
 	"os"
 	"strings"
 	"sync"
 	"time"
 
+	"git.stormux.org/storm/cthulhu/internal/atspi"
 	"git.stormux.org/storm/cthulhu/internal/input"
 	"git.stormux.org/storm/cthulhu/internal/remoteinput"
 	"git.stormux.org/storm/cthulhu/internal/shortcutui"
@@ -22,6 +24,11 @@ type tentacleInput interface {
 }
 
 type tentacleCommand struct {
+	automationAllowed      bool
+	application            string
+	window                 uint64
+	bounds                 image.Rectangle
+	foreground             atspi.ForegroundState
 	session                *tentacle.Session
 	entryID                string
 	id, title, description string
@@ -35,6 +42,10 @@ type tentacleCommand struct {
 // native publication; mutex protects dispatch snapshots and immediate disable.
 // Only explicitly granted presentation commands reach the core output owner.
 type tentacleRuntime struct {
+	application        tentacleApplication
+	feedback           func(context.Context) error
+	automation         tentacleAutomation
+	ocr                *ocrSession
 	remotePolicy       *tentacle.RemotePolicy
 	remoteInput        *remoteinput.Supervisor // Retained for the reader lifetime.
 	remoteInputHelper  string                  // Private fixture seam; production uses the reader's directory.
@@ -270,7 +281,7 @@ func (runtime *tentacleRuntime) bind(ctx context.Context, sessions []*tentacle.S
 				if binding.Layout == "laptop" {
 					layout = input.LaptopKeyboardLayout
 				}
-				bindings = append(bindings, input.BindingOverride{Layout: layout, Scope: binding.Scope,
+				bindings = append(bindings, input.BindingOverride{Layout: layout, Scope: binding.Scope, Application: command.Application,
 					Command: input.Command("tentacle/" + session.Identity() + "/" + command.ID), Keys: []string{binding.Key}})
 			}
 		}
@@ -292,8 +303,8 @@ func (runtime *tentacleRuntime) publishCommands(sessions []*tentacle.Session) {
 		for _, command := range session.Commands() {
 			runtime.commands[input.Command("tentacle/"+session.Identity()+"/"+command.ID)] = tentacleCommand{
 				session: session, entryID: session.TentacleID(), id: command.ID, title: command.Title,
-				description: command.Description, presentation: command.Presentation,
-				interactive: command.Interaction, settings: command.Settings, reader: command.Reader,
+				description: command.Description, presentation: command.Presentation, application: command.Application,
+				interactive: command.Interaction, settings: command.Settings, reader: command.Reader, automationAllowed: command.Automation,
 			}
 		}
 	}
@@ -319,6 +330,29 @@ func (runtime *tentacleRuntime) Invoke(ctx context.Context, command input.Comman
 
 // Caller holds runtime.mutex so shutdown cannot race worker admission.
 func (runtime *tentacleRuntime) invokeLocked(ctx context.Context, command input.Command, registered tentacleCommand) error {
+	if registered.application != "" {
+		if runtime.application == nil {
+			return errors.New("application shortcuts unavailable")
+		}
+		window, err := runtime.application.ApplicationWindow(registered.application)
+		if err != nil {
+			return err
+		}
+		registered.window = window
+		if registered.automationAllowed {
+			if runtime.automation == nil {
+				return errors.New("application automation unavailable")
+			}
+			bounds, err := runtime.automation.ApplicationBounds(registered.application, window)
+			if err != nil {
+				return err
+			}
+			registered.bounds = bounds
+			if runtime.ocr != nil && runtime.ocr.foreground != nil {
+				registered.foreground = runtime.ocr.foreground.Foreground()
+			}
+		}
+	}
 	select {
 	case runtime.resultSlots <- struct{}{}:
 	default:
@@ -377,6 +411,17 @@ func (runtime *tentacleRuntime) Describe(chord input.CommandChord, layout input.
 		if binding.Layout != layout || binding.Scope == "browse" && !browse {
 			continue
 		}
+		if binding.Application != "" {
+			if availability, ok := runtime.input.(interface{ ApplicationBindingsAvailable() bool }); ok && !availability.ApplicationBindingsAvailable() {
+				continue
+			}
+			if runtime.application == nil {
+				continue
+			}
+			if window, err := runtime.application.ApplicationWindow(binding.Application); err != nil || window == 0 {
+				continue
+			}
+		}
 		bound, _ := input.ParseCommandChord(binding.Keys[0])
 		registered, ok := runtime.commands[binding.Command]
 		if bound != chord || !ok {
@@ -417,6 +462,12 @@ func (runtime *tentacleRuntime) ShortcutRows(layout input.KeyboardLayout) []shor
 		group := "Tentacles"
 		if binding.Scope == "browse" {
 			group = "Tentacles in browse mode"
+		}
+		if binding.Application != "" {
+			group = "Tentacles for " + binding.Application
+			if availability, ok := runtime.input.(interface{ ApplicationBindingsAvailable() bool }); ok && !availability.ApplicationBindingsAvailable() {
+				label += " (unavailable)"
+			}
 		}
 		rows = append(rows, shortcutui.Row{Group: group, Label: label, Keys: binding.Keys[0]})
 	}

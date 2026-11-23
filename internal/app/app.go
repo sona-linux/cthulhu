@@ -297,6 +297,10 @@ func Run(ctx context.Context, options Options) error {
 			tentacles.requests = make(chan tentacleManagementCall, 16)
 			tentacles.snapshot.Message = "Loading tentacle configuration."
 		}
+		tentacles.application, _ = commands.(tentacleApplication)
+		tentacles.automation, _ = commands.(tentacleAutomation)
+		tentacles.ocr = ocrSession
+		tentacles.feedback = speechMessages.beep
 		tentacles.output = &tentacleOutput{speech: speechMessages, braille: brailleOutput, gate: focusGate, live: live}
 		focusGate.tentacleOutput = tentacles.output
 		focusGate.remotePolicy = tentacle.NewRemotePolicy()

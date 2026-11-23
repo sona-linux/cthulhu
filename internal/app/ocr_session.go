@@ -70,6 +70,8 @@ type ocrJob struct {
 // Retirement cancels synchronously; the worker joins children and releases native
 // input before admitting the next job. No native work runs on an input/event loop.
 type ocrSession struct {
+	tentacleBindings      func() []input.BindingOverride
+	applicationWindow     func(string) (uint64, error)
 	window                atspi.ObjectID
 	mu                    sync.Mutex
 	logger                *slog.Logger
@@ -120,6 +122,14 @@ func newOcrSession(logger *slog.Logger, commands commandListener, adapter Adapte
 		capture: ocr.NewCapturer(executable), engine: ocr.NewEngine(), copier: xclipOCRCopier{}, copyRequests: make(chan ocrCopyRequest, 1),
 		activateRequests: make(chan ocrActivateRequest, 1), confirmer: ocrDialogConfirmer{executable: executable},
 		wake: make(chan struct{}, 1), failures: make(chan error, 1), held: make(map[string]bool), selectionAnchor: -1}
+	if bindings, ok := commands.(interface {
+		TentacleBindings() []input.BindingOverride
+	}); ok {
+		session.tentacleBindings = bindings.TentacleBindings
+	}
+	if application, ok := commands.(interface{ ApplicationWindow(string) (uint64, error) }); ok {
+		session.applicationWindow = application.ApplicationWindow
+	}
 	session.keys, _ = commands.(ocrKeyOwner)
 	session.clicker, _ = commands.(ocrClicker)
 	session.geometry, _ = adapter.(ocrGeometrySource)

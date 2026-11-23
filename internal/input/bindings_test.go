@@ -26,9 +26,9 @@ func TestBindingDefaultsRoundTrip(t *testing.T) {
 
 func TestBindingOverridesScopesLayoutsAndDisable(t *testing.T) {
 	overrides := []BindingOverride{
-		{DesktopKeyboardLayout, "global", Preferences, []string{"Cthulhu+Ctrl+F8", "Alt+F9"}},
-		{DesktopKeyboardLayout, "browse", DocumentNextHeading, []string{"F6"}},
-		{DesktopKeyboardLayout, "global", Quit, []string{}},
+		{DesktopKeyboardLayout, "global", Preferences, []string{"Cthulhu+Ctrl+F8", "Alt+F9"}, ""},
+		{DesktopKeyboardLayout, "browse", DocumentNextHeading, []string{"F6"}, ""},
+		{DesktopKeyboardLayout, "global", Quit, []string{}, ""},
 	}
 	if err := ValidateBindingOverrides(overrides); err != nil {
 		t.Fatal(err)
@@ -72,15 +72,15 @@ func TestBindingOverridesScopesLayoutsAndDisable(t *testing.T) {
 
 func TestBindingValidation(t *testing.T) {
 	for _, overrides := range [][]BindingOverride{
-		{{DesktopKeyboardLayout, "global", Preferences, []string{"Cthulhu+q"}}},
-		{{DesktopKeyboardLayout, "global", Preferences, []string{"h"}}},
-		{{DesktopKeyboardLayout, "browse", DocumentNextHeading, []string{"Cthulhu+q"}}},
-		{{DesktopKeyboardLayout, "global", Preferences, []string{"F8", "f8"}}},
-		{{DesktopKeyboardLayout, "global", Preferences, []string{"Insert"}}},
-		{{DesktopKeyboardLayout, "global", Command("unknown"), []string{"F8"}}},
-		{{KeyboardLayout(0), "global", Preferences, []string{"F8"}}},
-		{{DesktopKeyboardLayout, "unknown", Preferences, []string{"F8"}}},
-		{{DesktopKeyboardLayout, "global", Preferences, nil}, {DesktopKeyboardLayout, "global", Preferences, nil}},
+		{{DesktopKeyboardLayout, "global", Preferences, []string{"Cthulhu+q"}, ""}},
+		{{DesktopKeyboardLayout, "global", Preferences, []string{"h"}, ""}},
+		{{DesktopKeyboardLayout, "browse", DocumentNextHeading, []string{"Cthulhu+q"}, ""}},
+		{{DesktopKeyboardLayout, "global", Preferences, []string{"F8", "f8"}, ""}},
+		{{DesktopKeyboardLayout, "global", Preferences, []string{"Insert"}, ""}},
+		{{DesktopKeyboardLayout, "global", Command("unknown"), []string{"F8"}, ""}},
+		{{KeyboardLayout(0), "global", Preferences, []string{"F8"}, ""}},
+		{{DesktopKeyboardLayout, "unknown", Preferences, []string{"F8"}, ""}},
+		{{DesktopKeyboardLayout, "global", Preferences, nil, ""}, {DesktopKeyboardLayout, "global", Preferences, nil, ""}},
 	} {
 		if err := ValidateBindingOverrides(overrides); err == nil {
 			t.Fatalf("accepted %+v", overrides)
@@ -91,18 +91,18 @@ func TestBindingValidation(t *testing.T) {
 			t.Fatalf("accepted %q", key)
 		}
 	}
-	swaps := []BindingOverride{{DesktopKeyboardLayout, "global", Quit, []string{"Cthulhu+Space"}}, {DesktopKeyboardLayout, "global", Preferences, []string{"Cthulhu+q"}}}
+	swaps := []BindingOverride{{DesktopKeyboardLayout, "global", Quit, []string{"Cthulhu+Space"}, ""}, {DesktopKeyboardLayout, "global", Preferences, []string{"Cthulhu+q"}, ""}}
 	if err := ValidateBindingOverrides(swaps); err != nil {
 		t.Fatalf("swap: %v", err)
 	}
-	unbound := []BindingOverride{{DesktopKeyboardLayout, "global", PresentDate, []string{"F8"}}}
+	unbound := []BindingOverride{{DesktopKeyboardLayout, "global", PresentDate, []string{"F8"}, ""}}
 	if err := ValidateBindingOverrides(unbound); err != nil {
 		t.Fatalf("unbound command: %v", err)
 	}
 }
 
 func TestCustomBindingRouterBalancedReleaseAndMultiPress(t *testing.T) {
-	overrides := []BindingOverride{{DesktopKeyboardLayout, "global", PresentTime, []string{"Cthulhu+Ctrl+Alt+F8"}}}
+	overrides := []BindingOverride{{DesktopKeyboardLayout, "global", PresentTime, []string{"Cthulhu+Ctrl+Alt+F8"}, ""}}
 	bindings, err := ResolveCommandBindings(DesktopKeyboardLayout, true, overrides)
 	if err != nil {
 		t.Fatal(err)

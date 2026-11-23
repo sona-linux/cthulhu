@@ -18,9 +18,19 @@
 static pthread_mutex_t error_mutex = PTHREAD_MUTEX_INITIALIZER;
 static Display *error_display;
 static int grab_error;
+static int installing_application_keys, application_grab_error;
+static Window optional_application_windows[2];
 static int (*previous_error_handler)(Display *, XErrorEvent *);
 static int command_error(Display *display, XErrorEvent *event) {
-    if (display == error_display) { grab_error = event->error_code; return 0; }
+    if (display == error_display) {
+        if (installing_application_keys && (event->error_code==BadAccess || event->error_code==BadWindow)) {
+            application_grab_error=event->error_code; return 0;
+        }
+        if (event->error_code == BadWindow &&
+            ((optional_application_windows[0] && event->resourceid==optional_application_windows[0]) ||
+             (optional_application_windows[1] && event->resourceid==optional_application_windows[1]))) return 0;
+        grab_error = event->error_code; return 0;
+    }
     return previous_error_handler ? previous_error_handler(display, event) : 0;
 }
 // Metadata readers share the keyboard owner's guard because Xlib's error
@@ -422,8 +432,13 @@ static void grab_command_keys(CommandDevice *device) {
         if (device->insertCode) XGrabKey(device->display,device->insertCode,mask,device->root,False,GrabModeAsync,GrabModeSync);
         if (device->keypadCode && !(mask & device->numlockMask)) XGrabKey(device->display,device->keypadCode,mask,device->root,False,GrabModeAsync,GrabModeSync);
     }
+    // Finish root/core requests before classifying optional client-grab errors.
+    for (int client_phase=0;client_phase<2;client_phase++) {
+        if (client_phase && (!device->applicationGrabWindow || device->applicationBindingsBlocked)) continue;
+        installing_application_keys=client_phase;
     for (int j=0;j<device->bindingCount;j++) {
         NativeBinding binding=device->bindings[j];
+        if (!!binding.window != client_phase) continue;
         if (binding.browseOnly && !device->browse && !(device->probeBindings && binding.probe)) continue;
         int code=XKeysymToKeycode(device->display,binding.symbol);
         if (!code) continue;
@@ -431,8 +446,11 @@ static void grab_command_keys(CommandDevice *device) {
             if ((mask & ~device->ignoredModifierMask) != binding.modifiers) continue;
             // Non-numeric keypad navigation has a different meaning with NumLock.
             if (binding.symbol>=XK_KP_Home && binding.symbol<=XK_KP_Delete && (mask & device->numlockMask)) continue;
-            XGrabKey(device->display,code,mask,device->root,False,GrabModeAsync,GrabModeSync);
+            XGrabKey(device->display,code,mask,binding.window ? binding.window : device->root,False,GrabModeAsync,GrabModeSync);
         }
+    }
+        if (device->applicationGrabWindow && !device->applicationBindingsBlocked) XSync(device->display,False);
+        installing_application_keys=0;
     }
 }
 int set_command_keys(CommandDevice *device, int enabled) {
@@ -447,7 +465,13 @@ int set_command_keys(CommandDevice *device, int enabled) {
     XSync(device->display,False);
     error_display=device->display; grab_error=0;
     previous_error_handler=XSetErrorHandler(command_error);
+    application_grab_error=0; installing_application_keys=0;
+    optional_application_windows[0]=device->applicationGrabWindow;
+    optional_application_windows[1]=0;
+    for (int i=0;i<device->bindingCount;i++) if (device->bindings[i].window) {optional_application_windows[1]=device->bindings[i].window;break;}
     XUngrabKey(device->display,AnyKey,AnyModifier,device->root);
+    if (device->applicationGrabWindow) XUngrabKey(device->display,AnyKey,AnyModifier,device->applicationGrabWindow);
+    device->applicationGrabWindow=enabled ? optional_application_windows[1] : 0;
     if (!enabled) {
         // A synchronous passive grab may already have activated before Go
         // consumes its press. XUngrabKey only removes future registrations.
@@ -456,11 +480,21 @@ int set_command_keys(CommandDevice *device, int enabled) {
     }
     if (enabled) grab_command_keys(device);
     XSync(device->display,False);
+    if (application_grab_error) {
+        // Never leave a partially registered application key set behind.
+        if (device->applicationGrabWindow) XUngrabKey(device->display,AnyKey,AnyModifier,device->applicationGrabWindow);
+        device->applicationGrabWindow=0;
+        device->applicationBindingsBlocked=1;
+        XSync(device->display,False);
+    }
     int error=grab_error;
     if (error && enabled) {
         XUngrabKey(device->display,AnyKey,AnyModifier,device->root);
+        if (device->applicationGrabWindow) XUngrabKey(device->display,AnyKey,AnyModifier,device->applicationGrabWindow);
+        device->applicationGrabWindow=0;
         XSync(device->display,False);
     }
+    optional_application_windows[0]=optional_application_windows[1]=0;
     XSetErrorHandler(previous_error_handler); error_display=NULL;
     pthread_mutex_unlock(&error_mutex);
     device->commands=enabled && !error;
@@ -472,10 +506,16 @@ int configure_command_bindings(CommandDevice *device, NativeBinding *bindings, i
     NativeBinding *copy=count ? malloc(sizeof(NativeBinding)*count) : NULL;
     if (count && !copy) return -3;
     if (count) memcpy(copy,bindings,sizeof(NativeBinding)*count);
+    int optional_invalid=0;
     for (int i=0;i<count;i++) {
         int code=XKeysymToKeycode(device->display,copy[i].symbol);
-        if (!code || XkbKeycodeToKeysym(device->display,code,0,0)!=copy[i].symbol) { free(copy); return -2; }
+        if (!code || XkbKeycodeToKeysym(device->display,code,0,0)!=copy[i].symbol) {
+            if (copy[i].window) {optional_invalid=1;continue;}
+            free(copy);return -2;
+        }
     }
+    int previousApplicationBlocked=device->applicationBindingsBlocked;
+    if (optional_invalid) device->applicationBindingsBlocked=1;
     int previousInsert=device->insertCode, previousKeypad=device->keypadCode, previousCaps=device->capsCode;
     NativeBinding *previous=device->bindings;
     int previousCount=device->bindingCount, enabled=device->commands;
@@ -491,6 +531,7 @@ int configure_command_bindings(CommandDevice *device, NativeBinding *bindings, i
     if (!error && probing) error=set_command_keys(device,enabled);
     if (error) {
         device->bindings=previous; device->bindingCount=previousCount; device->extraModifierMask=previousMask;
+        device->applicationBindingsBlocked=previousApplicationBlocked;
         device->insertCode=previousInsert; device->keypadCode=previousKeypad; device->capsCode=previousCaps;
         int restoreError=set_command_keys(device,enabled);
         free(copy);
@@ -633,6 +674,12 @@ int next_command_key(CommandDevice *device, CommandKey *key) {
         for (int i=0;i<device->bindingCount;i++) {
             NativeBinding binding=device->bindings[i];
             if (binding.symbol==symbol && binding.modifiers==modifiers) {
+                if (binding.application[0]) {
+                    Foreground foreground=read_foreground(device->display);
+                    if (!foreground.known || !cthulhu_application_matches(device->display,foreground.window,binding.application)) {
+                        XAllowEvents(device->display,ReplayKeyboard,event.xkey.time); XFlush(device->display); return 0;
+                    }
+                }
                 browseOnly=binding.browseOnly; activate=binding.activate; break;
             }
         }

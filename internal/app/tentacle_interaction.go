@@ -75,6 +75,19 @@ func (runtime *tentacleRuntime) interact(ctx context.Context, command tentacleCo
 		if runtime.output.gate.Locked() || runtime.output.gate.Suspended() {
 			return
 		}
+		if value.Automation != nil {
+			if err := runtime.runAutomation(ctx, command, *value.Automation); err != nil {
+				runtime.logger.Debug("application automation failed", "error", err)
+				if ctx.Err() == nil && runtime.automation != nil {
+					if window, focusErr := runtime.automation.ApplicationWindow(command.application); focusErr == nil && window == command.window {
+						runtime.report("Application command unavailable. Check application focus and refresh OCR before clicking.")
+					}
+				}
+				return
+			}
+			runtime.output.Present(runtime.output.Capture(command.session.OutputContext()), value.Presentation, "tentacle/"+command.id)
+			return
+		}
 		if value.RemoteBackground != nil {
 			lease := *value.RemoteBackground
 			lifetime, leaseErr := command.session.RemoteLeaseContext(lease)

@@ -40,6 +40,9 @@ type commandOwner struct {
 	lastLocks, lastFocusMatch     C.int
 	lastFocusCheck, drainDeadline time.Time
 	steamFocus                    steamFocusRepair
+	applicationSignature          string
+	applicationActive             bool
+	applicationCheck              time.Time
 }
 
 func (listener *CommandListener) runCommandLoop(workerContext context.Context, device *C.CommandDevice, layout input.KeyboardLayout, modifiers []string, core, tentacles []input.BindingOverride, symbols []uint32) {
@@ -50,7 +53,7 @@ func (listener *CommandListener) runCommandLoop(workerContext context.Context, d
 func (owner *commandOwner) run() {
 	owner.publishFocus()
 	owner.globalBindings = resolvedBindings(owner.layout, false, owner.overrides)
-	owner.router = input.NewCommandRouter(owner.symbols, owner.globalBindings)
+	owner.router = input.NewCommandRouter(owner.symbols, owner.contextBindings())
 	owner.lastLocks = C.command_lock_state(owner.device)
 	for {
 		if owner.workerContext.Err() != nil {
@@ -71,6 +74,9 @@ func (owner *commandOwner) run() {
 		}
 		owner.syncRemoteCapture()
 		if !owner.applyBindingUpdate() {
+			return
+		}
+		if !owner.syncApplicationBindings() {
 			return
 		}
 		if time.Since(owner.lastFocusCheck) >= xtermFocusCheckInterval {
@@ -179,6 +185,10 @@ func (owner *commandOwner) applyBindingUpdate() bool {
 			if err == nil {
 				owner.layout, owner.modifiers, owner.overrides = nextLayout, nextModifiers, nextOverrides
 				owner.core, owner.tentacles = nextCore, nextTentacles
+				owner.applicationCheck = time.Time{}
+				if update.ocrReview == nil {
+					owner.applicationSignature = "\x01"
+				}
 				owner.listener.publishTentacleBindings(nextOverrides)
 				owner.ocrReview, owner.ocrPending = nextOCR, nextPending
 				owner.listener.ocrPending.Store(nextPending)
@@ -303,7 +313,7 @@ func (owner *commandOwner) syncGrabs() bool {
 		owner.device.nativeButtonFocus = 1
 	}
 	owner.listener.nativeButtonApplied.Store(owner.device.nativeButtonFocus != 0)
-	return true
+	return owner.syncApplicationAvailability()
 }
 
 func (owner *commandOwner) publishLocks(key C.CommandKey) {

@@ -18,27 +18,29 @@ import (
 // Entry records an explicitly added local program or a verified package.
 // Discovery never adds entries. Enablement is desired state; failures retain it.
 type Entry struct {
-	SessionEvents      bool     `toml:"session-events,omitempty"`
-	RemoteGrants       []string `toml:"remote-grants,omitempty"`
-	ID                 string   `toml:"id"`
-	Program            []string `toml:"program"`
-	Directory          string   `toml:"directory,omitempty"`
-	Enabled            bool     `toml:"enabled"`
-	Presentation       bool     `toml:"presentation"`
-	ReaderSettings     bool     `toml:"reader-settings,omitempty"`
-	Interaction        bool     `toml:"interaction,omitempty"`
-	Repository         string   `toml:"repository,omitempty"`
-	RepositoryID       string   `toml:"repository-id,omitempty"`
-	LocalID            string   `toml:"local-id,omitempty"`
-	Name               string   `toml:"name,omitempty"`
-	Version            string   `toml:"package-version,omitempty"`
-	PackageDirectory   string   `toml:"package-directory,omitempty"`
-	PackageSHA256      string   `toml:"package-sha256,omitempty"`
-	RepositoryRevision string   `toml:"repository-revision,omitempty"`
+	ApplicationBindings bool     `toml:"application-bindings,omitempty"`
+	Automation          bool     `toml:"automation,omitempty"`
+	SessionEvents       bool     `toml:"session-events,omitempty"`
+	RemoteGrants        []string `toml:"remote-grants,omitempty"`
+	ID                  string   `toml:"id"`
+	Program             []string `toml:"program"`
+	Directory           string   `toml:"directory,omitempty"`
+	Enabled             bool     `toml:"enabled"`
+	Presentation        bool     `toml:"presentation"`
+	ReaderSettings      bool     `toml:"reader-settings,omitempty"`
+	Interaction         bool     `toml:"interaction,omitempty"`
+	Repository          string   `toml:"repository,omitempty"`
+	RepositoryID        string   `toml:"repository-id,omitempty"`
+	LocalID             string   `toml:"local-id,omitempty"`
+	Name                string   `toml:"name,omitempty"`
+	Version             string   `toml:"package-version,omitempty"`
+	PackageDirectory    string   `toml:"package-directory,omitempty"`
+	PackageSHA256       string   `toml:"package-sha256,omitempty"`
+	RepositoryRevision  string   `toml:"repository-revision,omitempty"`
 }
 
 func (entry Entry) Spec() Spec {
-	return Spec{SessionEvents: entry.SessionEvents, RemoteGrants: append([]string(nil), entry.RemoteGrants...), ID: entry.ID, Program: append([]string(nil), entry.Program...), Directory: entry.Directory, Presentation: entry.Presentation, Interaction: entry.Interaction, ReaderSettings: entry.ReaderSettings}
+	return Spec{ApplicationBindings: entry.ApplicationBindings, Automation: entry.Automation, SessionEvents: entry.SessionEvents, RemoteGrants: append([]string(nil), entry.RemoteGrants...), ID: entry.ID, Program: append([]string(nil), entry.Program...), Directory: entry.Directory, Presentation: entry.Presentation, Interaction: entry.Interaction, ReaderSettings: entry.ReaderSettings}
 }
 
 type registryDocument struct {

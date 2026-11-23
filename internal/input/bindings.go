@@ -14,10 +14,11 @@ import (
 // An override replaces all shortcuts for one command in one layout and scope.
 // An empty Keys slice disables it; removing the override restores defaults.
 type BindingOverride struct {
-	Layout  KeyboardLayout `toml:"layout"`
-	Scope   string         `toml:"scope"`
-	Command Command        `toml:"command"`
-	Keys    []string       `toml:"keys"`
+	Layout      KeyboardLayout `toml:"layout"`
+	Scope       string         `toml:"scope"`
+	Command     Command        `toml:"command"`
+	Keys        []string       `toml:"keys"`
+	Application string         `toml:"-"` // Runtime Tentacle selector; never persisted.
 }
 
 type BindingRow struct {
@@ -102,6 +103,7 @@ func CommandLabel(command Command) string {
 func ResolveCommandBindings(layout KeyboardLayout, browse bool, overrides []BindingOverride) (CommandBindings, error) {
 	global := bindingDefaults(layout, "global")
 	document := bindingDefaults(layout, "browse")
+	applicationKeys := make(map[CommandChord]bool)
 	for _, override := range overrides {
 		if override.Layout != layout {
 			continue
@@ -146,9 +148,15 @@ func ResolveCommandBindings(layout KeyboardLayout, browse bool, overrides []Bind
 				return nil, fmt.Errorf("%s conflicts with %s", key, CommandLabel(previous))
 			}
 			bindings[chord] = override.Command
+			if override.Application != "" {
+				applicationKeys[chord] = true
+			}
 		}
 	}
 	for chord, command := range document {
+		if applicationKeys[chord] {
+			continue
+		}
 		if previous := global[chord]; previous != "" {
 			return nil, fmt.Errorf("%s conflicts with %s in browse mode", FormatCommandChord(chord), CommandLabel(previous))
 		}

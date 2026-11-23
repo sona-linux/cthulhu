@@ -126,6 +126,7 @@ func (session *Session) Activate() error {
 	session.manager.mutex.Lock()
 	defer session.manager.mutex.Unlock()
 	occupied := session.manager.occupiedBindings()
+	applicationOccupied := session.manager.occupiedBindings(true)
 	session.mutex.Lock()
 	defer session.mutex.Unlock()
 	if session.state != Ready || session.ctx.Err() != nil {
@@ -136,7 +137,7 @@ func (session *Session) Activate() error {
 	}{session.identity}) {
 		return ErrBusy
 	}
-	session.bindings = resolveBindings(session.spec.ID, session.commands, occupied)
+	session.bindings = resolveBindings(session.spec.ID, session.commands, occupied, applicationOccupied)
 	session.state = Active
 	session.log("tentacle activated")
 	return nil

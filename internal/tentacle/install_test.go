@@ -500,3 +500,41 @@ func TestSessionPackageGrantsPersistAndRejectMismatch(t *testing.T) {
 		})
 	}
 }
+
+func TestApplicationAutomationPackagePermission(t *testing.T) {
+	binary, err := os.ReadFile("/bin/true")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, granted := range []bool{false, true} {
+		t.Run(fmt.Sprint(granted), func(t *testing.T) {
+			capabilities := []string{"presentation", "interaction"}
+			text := "'presentation','interaction'"
+			if granted {
+				capabilities = append(capabilities, "automation")
+				text += ",'automation'"
+			}
+			manifest := strings.Replace(packageManifest(), "minor=0", "minor=1", 1)
+			manifest = strings.Replace(manifest, "apis=['commands','presentation']", "apis=['commands','session-events','presentation','interaction','application-bindings','automation']", 1)
+			manifest = strings.Replace(manifest, "capabilities=['presentation']", "capabilities=["+text+"]", 1)
+			data := packageArchive(t, []archiveMember{{name: "tentacle.toml", data: []byte(manifest), mode: 0644}, {name: "bin/echo", data: binary, mode: 0755}})
+			repository, client := packageFixture(t, data)
+			repository.Tentacles[0].Capabilities = capabilities
+			prepared, err := preparePackage(t.Context(), t.TempDir(), repository, "echo", client)
+			if !granted {
+				if err == nil {
+					prepared.Discard()
+					t.Fatal("automation installed without grant")
+				}
+				return
+			}
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer prepared.Discard()
+			if !prepared.Entry.Spec().Automation || !prepared.Entry.Spec().ApplicationBindings {
+				t.Fatal("package grants not propagated")
+			}
+		})
+	}
+}

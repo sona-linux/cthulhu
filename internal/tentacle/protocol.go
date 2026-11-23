@@ -38,6 +38,8 @@ type Version struct {
 }
 
 type Command struct {
+	Application  string    `json:"application,omitempty"`
+	Automation   bool      `json:"automation,omitempty"`
 	ID           string    `json:"id"`
 	Title        string    `json:"title"`
 	Description  string    `json:"description"`
@@ -156,8 +158,11 @@ func validateRegistrationVersion(registration Registration, session string, vers
 	seen := make(map[string]bool)
 	settings := false
 	for _, command := range registration.Commands {
-		if command.Reader && !command.Interaction || command.Settings && (!command.Interaction || settings) || command.Interaction && !command.Presentation || !validId(command.ID) || seen[command.ID] || strings.TrimSpace(command.Title) == "" ||
+		if command.Application != "" && !tentaclewire.ValidApplication(command.Application) || command.Automation && (command.Application == "" || !command.Interaction) || command.Reader && !command.Interaction || command.Settings && (!command.Interaction || settings) || command.Interaction && !command.Presentation || !validId(command.ID) || seen[command.ID] || strings.TrimSpace(command.Title) == "" ||
 			len(command.Title) > 256 || len(command.Description) > 1024 {
+			return ErrProtocol
+		}
+		if command.Application != "" && version.Minor < 1 {
 			return ErrProtocol
 		}
 		seen[command.ID] = true
@@ -166,6 +171,9 @@ func validateRegistrationVersion(registration Registration, session string, vers
 			return ErrLimit
 		}
 		for _, binding := range command.Bindings {
+			if command.Application != "" && binding.Scope != "global" {
+				return ErrProtocol
+			}
 			if err := validateBinding(binding); err != nil {
 				return err
 			}

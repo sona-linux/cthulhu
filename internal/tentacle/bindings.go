@@ -46,9 +46,13 @@ func (session *Session) Bindings() []BindingStatus {
 
 // Caller holds manager.mutex, but no session lock. Revoked sessions immediately
 // stop reserving chords even while their processes are still shutting down.
-func (manager *Manager) occupiedBindings() map[input.KeyboardLayout]input.CommandBindings {
+func (manager *Manager) occupiedBindings(application ...bool) map[input.KeyboardLayout]input.CommandBindings {
 	occupied := make(map[input.KeyboardLayout]input.CommandBindings)
-	for layout, bindings := range manager.coreBindings {
+	core := manager.coreBindings
+	if len(application) > 0 && application[0] {
+		core = manager.coreApplicationBindings
+	}
+	for layout, bindings := range core {
 		occupied[layout] = make(input.CommandBindings)
 		for chord, command := range bindings {
 			occupied[layout][chord] = command
@@ -69,18 +73,25 @@ func (manager *Manager) occupiedBindings() map[input.KeyboardLayout]input.Comman
 	return occupied
 }
 
-func resolveBindings(identity string, commands []Command, occupied map[input.KeyboardLayout]input.CommandBindings) []BindingStatus {
+func resolveBindings(identity string, commands []Command, occupied map[input.KeyboardLayout]input.CommandBindings, applicationOccupied ...map[input.KeyboardLayout]input.CommandBindings) []BindingStatus {
 	var result []BindingStatus
 	for _, command := range commands {
 		commandID := "tentacle/" + identity + "/" + command.ID
 		for _, binding := range command.Bindings {
 			chord, _ := input.ParseCommandChord(binding.Key)
 			bindings := occupied[bindingLayout(binding.Layout)]
+			if command.Application != "" && len(applicationOccupied) > 0 {
+				bindings = applicationOccupied[0][bindingLayout(binding.Layout)]
+			}
 			previous := bindings[chord]
 			result = append(result, BindingStatus{Command: commandID, Suggested: binding,
 				Bound: previous == "", Conflict: string(previous)})
 			if previous == "" {
 				bindings[chord] = input.Command(commandID)
+				occupied[bindingLayout(binding.Layout)][chord] = input.Command(commandID)
+				if len(applicationOccupied) > 0 {
+					applicationOccupied[0][bindingLayout(binding.Layout)][chord] = input.Command(commandID)
+				}
 			}
 		}
 	}

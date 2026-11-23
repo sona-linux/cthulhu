@@ -245,7 +245,7 @@ func (session *Session) run() {
 			return
 		}
 		for _, command := range registration.Commands {
-			if command.Reader && !session.spec.ReaderSettings || command.Presentation && !session.spec.Presentation || command.Interaction && (!command.Presentation || !session.spec.Interaction) {
+			if validateCommandAccess(command, session.spec) != nil {
 				session.fail(ErrProtocol)
 				return
 			}

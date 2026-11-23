@@ -142,6 +142,17 @@ func (session *ocrSession) Handle(event input.CommandEvent) bool {
 		session.presentSpellingLocked(position, unit, flatReviewSpeech(event.Command))
 		return true
 	}
+	// Application commands may need the current OCR target. Their automation
+	// worker validates and retires it before releasing review input.
+	if strings.HasPrefix(string(event.Command), "tentacle/") && session.tentacleBindings != nil && session.applicationWindow != nil {
+		for _, binding := range session.tentacleBindings() {
+			if binding.Command == event.Command && binding.Application != "" && binding.Layout == input.KeyboardLayout(session.settings().KeyboardLayout) {
+				if window, err := session.applicationWindow(binding.Application); err == nil && window == session.job.foreground.Client.Window {
+					return false
+				}
+			}
+		}
+	}
 	// Ordinary reader commands restore their existing source/routing first.
 	session.retireLocked()
 	return false
@@ -176,6 +187,12 @@ func (session *ocrSession) Input(event input.Event) {
 	symbolName := event.Name
 	// XRecord uses Xlib's keypad names; shortcut labels use the page names.
 	switch symbolName {
+	case "slash":
+		symbolName = "/"
+	case "backslash":
+		symbolName = "\\"
+	case "grave":
+		symbolName = "`"
 	case "KP_Next":
 		symbolName = "KP_Page_Down"
 	case "KP_Prior":
@@ -214,6 +231,33 @@ func (session *ocrSession) Input(event input.Event) {
 	if err != nil {
 		session.retireLocked()
 		return
+	}
+	if session.tentacleBindings != nil {
+		var matched []input.BindingOverride
+		classes := map[string]bool{}
+		for _, binding := range session.tentacleBindings() {
+			if binding.Application == "" {
+				continue
+			}
+			if binding.Application != "" {
+				match, known := classes[binding.Application]
+				if !known && session.applicationWindow != nil {
+					window, err := session.applicationWindow(binding.Application)
+					match = err == nil && window == session.job.foreground.Client.Window
+					classes[binding.Application] = match
+				}
+				if !match {
+					continue
+				}
+			}
+			matched = append(matched, binding)
+		}
+		merged := input.MergeTentacleBindings(settings.KeyBindings, matched)
+		bindings, err = input.ResolveCommandBindings(input.KeyboardLayout(settings.KeyboardLayout), false, merged)
+		if err != nil {
+			session.retireLocked()
+			return
+		}
 	}
 	if session.cursor == nil {
 		bindings = input.OCRPendingBindings(bindings)

@@ -66,3 +66,17 @@ func TestRemoteGrantConfirmationExplainsDirectionAndConsent(t *testing.T) {
 		t.Fatal("existing grants hidden")
 	}
 }
+
+func TestAutomationPermissionIsDisclosedSeparately(t *testing.T) {
+	for _, granted := range []bool{false, true} {
+		manifest := tentacle.Manifest{Capabilities: []string{"presentation", "interaction"}}
+		if granted {
+			manifest.Capabilities = append(manifest.Capabilities, "automation")
+		}
+		for _, message := range []string{tentacleInstallConfirmation(tentacle.Entry{}, manifest, "Install"), tentacleUpdateConfirmation(tentacle.Entry{}, tentacle.AvailableUpdate{}, manifest)} {
+			if strings.Contains(message, "control the mouse and OCR") != granted {
+				t.Fatal("automation permission described incorrectly", message)
+			}
+		}
+	}
+}

@@ -19,15 +19,15 @@ func TestTentacleWormholeShortcutAvailableOnBothLayouts(t *testing.T) {
 
 func TestTentacleBindingsCoreWinsAcrossScopesAndRemapping(t *testing.T) {
 	suggestions := []BindingOverride{
-		{DesktopKeyboardLayout, "global", "tentacle/a/one", []string{"F9"}},
-		{DesktopKeyboardLayout, "browse", "tentacle/b/two", []string{"F9"}},
-		{DesktopKeyboardLayout, "global", "tentacle/a/quit", []string{"Cthulhu+q"}},
-		{LaptopKeyboardLayout, "global", "tentacle/b/two", []string{"F9"}},
+		{DesktopKeyboardLayout, "global", "tentacle/a/one", []string{"F9"}, ""},
+		{DesktopKeyboardLayout, "browse", "tentacle/b/two", []string{"F9"}, ""},
+		{DesktopKeyboardLayout, "global", "tentacle/a/quit", []string{"Cthulhu+q"}, ""},
+		{LaptopKeyboardLayout, "global", "tentacle/b/two", []string{"F9"}, ""},
 	}
 	if err := ValidateTentacleBindings(suggestions); err != nil {
 		t.Fatal(err)
 	}
-	for _, core := range [][]BindingOverride{nil, {{DesktopKeyboardLayout, "browse", DocumentNextHeading, []string{"F9"}}}} {
+	for _, core := range [][]BindingOverride{nil, {{DesktopKeyboardLayout, "browse", DocumentNextHeading, []string{"F9"}, ""}}} {
 		merged := MergeTentacleBindings(core, suggestions)
 		bindings, err := ResolveCommandBindings(DesktopKeyboardLayout, true, merged)
 		if err != nil {
@@ -53,10 +53,60 @@ func TestTentacleBindingsCoreWinsAcrossScopesAndRemapping(t *testing.T) {
 }
 
 func TestTentacleBindingsRejectCoreIdentity(t *testing.T) {
-	if ValidateTentacleBindings([]BindingOverride{{DesktopKeyboardLayout, "global", Quit, []string{"F9"}}}) == nil {
+	if ValidateTentacleBindings([]BindingOverride{{DesktopKeyboardLayout, "global", Quit, []string{"F9"}, ""}}) == nil {
 		t.Fatal("accepted core identity")
 	}
-	if ValidateBindingOverrides([]BindingOverride{{DesktopKeyboardLayout, "global", "tentacle/a/one", []string{"F9"}}}) == nil {
+	if ValidateBindingOverrides([]BindingOverride{{DesktopKeyboardLayout, "global", "tentacle/a/one", []string{"F9"}, ""}}) == nil {
 		t.Fatal("persisted runtime registration")
+	}
+}
+
+func TestApplicationBindingsOverrideOCRSelectionOnly(t *testing.T) {
+	binding := BindingOverride{Layout: DesktopKeyboardLayout, Scope: "global", Application: "ck3", Command: "tentacle/test/scroll", Keys: []string{"Shift+Up"}}
+	if err := ValidateTentacleBindings([]BindingOverride{binding}); err != nil {
+		t.Fatal(err)
+	}
+	base := OCRCommandBindings(DefaultCommandBindings(DesktopKeyboardLayout))
+	result := ApplicationBindings(base, DesktopKeyboardLayout, []BindingOverride{binding})
+	chord, _ := ParseCommandChord("Shift+Up")
+	if result[chord] != binding.Command {
+		t.Fatalf("scroll binding: %s", result[chord])
+	}
+	binding.Application = "bad\x00class"
+	if ValidateTentacleBindings([]BindingOverride{binding}) == nil {
+		t.Fatal("accepted control character")
+	}
+}
+
+func TestApplicationShortcutsCanUseDefaultBrowserKeys(t *testing.T) {
+	suggestion := BindingOverride{Layout: DesktopKeyboardLayout, Scope: "global", Application: "ck3", Command: "tentacle/test/center", Keys: []string{"Shift+1"}}
+	merged := MergeTentacleBindings(nil, []BindingOverride{suggestion})
+	if len(merged) != 1 {
+		t.Fatal("browser heading default blocked game shortcut")
+	}
+	bindings, err := ResolveCommandBindings(DesktopKeyboardLayout, true, merged)
+	if err != nil {
+		t.Fatal(err)
+	}
+	chord, _ := ParseCommandChord("Shift+1")
+	if bindings[chord] != suggestion.Command {
+		t.Fatal("game shortcut not resolved")
+	}
+	override := BindingOverride{Layout: DesktopKeyboardLayout, Scope: "browse", Command: DocumentPreviousHeadingAtLevel1, Keys: []string{"Shift+1"}}
+	if got := MergeTentacleBindings([]BindingOverride{override}, []BindingOverride{suggestion}); len(got) != 1 {
+		t.Fatal("application shadowed explicit reader override")
+	}
+}
+
+func TestApplicationSelectorsAreExactPrintableStrings(t *testing.T) {
+	for _, value := range []string{"Example App", "пример", "literal*class"} {
+		if !ValidApplication(value) {
+			t.Errorf("valid class rejected: %q", value)
+		}
+	}
+	for _, value := range []string{"", " \t", "bad\x00class", string([]byte{0xff})} {
+		if ValidApplication(value) {
+			t.Errorf("invalid class accepted: %q", value)
+		}
 	}
 }

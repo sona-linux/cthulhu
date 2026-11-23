@@ -49,15 +49,19 @@ class Command:
     interaction: bool = False
     settings: bool = False
     reader: bool = False
+    application: str = ""
+    automation: bool = False
 
     def declaration(self):
         declaration = {"id": self.id, "title": self.title, "description": self.description,
                        "bindings": self.bindings}
         if self.presentation:
             declaration["presentation"] = True
-        for name in ("interaction", "settings", "reader"):
+        for name in ("interaction", "settings", "reader", "automation"):
             if getattr(self, name):
                 declaration[name] = True
+        if self.application:
+            declaration["application"] = self.application
         return declaration
 
 
@@ -184,7 +188,8 @@ def serve(commands, inputStream=None, outputStream=None, extensions=None, sessio
         if (sum(command.settings for command in commands) > 1
                 or any(command.interaction and not command.presentation
                        or command.settings and not command.interaction
-                       or command.reader and not command.interaction for command in commands)):
+                       or command.reader and not command.interaction
+                       or command.automation and (not command.application or not command.interaction) for command in commands)):
             raise ProtocolError("Invalid command capabilities")
         session, active, sequence = None, False, 0
         while not cancelled.is_set():
@@ -231,6 +236,8 @@ def serve(commands, inputStream=None, outputStream=None, extensions=None, sessio
                         or not isinstance(params["session"], str) or not params["session"]
                         or len(params["session"].encode("utf-8")) > 128
                         or not valid_apis
+                        or (any(command.application for command in commands) and "application-bindings" not in apis)
+                        or (any(command.automation for command in commands) and "automation" not in apis)
                         or (any(command.presentation for command in commands)
                             and "presentation" not in apis)
                         or (any(command.interaction for command in commands) and "interaction" not in apis)

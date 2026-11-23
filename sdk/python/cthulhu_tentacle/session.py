@@ -11,7 +11,7 @@ from . import MAX_FRAME, ProtocolError, _encode, _fields
 
 REMOTE_GRANTS = frozenset(("output-observe", "remote-present", "keyboard-capture",
                           "keyboard-inject", "braille-stream", "clipboard-exchange"))
-BASE_APIS = frozenset(("commands", "presentation", "interaction", "reader-settings"))
+BASE_APIS = frozenset(("commands", "presentation", "interaction", "reader-settings", "automation"))
 
 
 def valid_negotiation(apis, capabilities):
@@ -21,11 +21,12 @@ def valid_negotiation(apis, capabilities):
     a, c = set(apis), set(capabilities)
     return (len(a) == len(apis) and len(c) == len(capabilities)
             and {"commands", "session-events"} <= a
-            and a <= BASE_APIS | {"session-events", "remote-access"}
+            and a <= BASE_APIS | {"session-events", "remote-access", "application-bindings"}
             and c <= (BASE_APIS - {"commands"}) | REMOTE_GRANTS
             and a & (BASE_APIS - {"commands"}) == c & (BASE_APIS - {"commands"})
             and ("interaction" not in a or "presentation" in a)
             and ("reader-settings" not in a or "interaction" in a)
+            and ("automation" not in a or {"interaction", "application-bindings"} <= a)
             and ("remote-access" in a) == bool(c & REMOTE_GRANTS))
 
 

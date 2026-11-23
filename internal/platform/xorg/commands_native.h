@@ -3,7 +3,7 @@
 
 #include <X11/Xlib.h>
 
-typedef struct { unsigned long symbol; unsigned int modifiers; int browseOnly, activate, probe; } NativeBinding;
+typedef struct { unsigned long symbol; unsigned int modifiers; int browseOnly, activate, probe; Window window; char application[128]; } NativeBinding;
 typedef struct {
     NativeBinding *bindings;
     int bindingCount, probeBindings;
@@ -26,6 +26,8 @@ typedef struct {
     int browse;
     int nativeButtonFocus;
     Window browseWindow;
+    Window applicationGrabWindow;
+    int applicationBindingsBlocked;
 } CommandDevice;
 typedef struct { int pressed, code, symbol, remoteSymbol, textSymbol, modifiers, locks; unsigned long timestamp; char text[64]; } CommandKey;
 typedef struct {
@@ -70,5 +72,11 @@ void release_command_keyboard(CommandDevice *device);
 int replay_command_keys(CommandDevice *device, CommandKey *keys, int count);
 void close_commands(CommandDevice *device);
 int cthulhu_ocr_click(unsigned long foreground, int x, int y, int root_width, int root_height);
+
+
+int cthulhu_application_matches(Display *display, Window window, const char *application);
+unsigned long cthulhu_application_window(const char *application);
+Foreground cthulhu_application_foreground(const char *application);
+int cthulhu_application_matches_unchecked(Display *display,Window window,const char *application);
 
 #endif

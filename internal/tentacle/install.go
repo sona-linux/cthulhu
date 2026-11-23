@@ -260,7 +260,7 @@ func preparePackage(ctx context.Context, root string, repository Repository, loc
 			remoteGrants = append(remoteGrants, grant)
 		}
 	}
-	prepared.Entry = Entry{SessionEvents: packageManifest.Protocol.Minor == 1, RemoteGrants: remoteGrants, ID: PackageID(repository, localID), LocalID: localID, Name: manifest.Name, Version: manifest.Version,
+	prepared.Entry = Entry{ApplicationBindings: slices.Contains(packageManifest.APIs, "application-bindings"), Automation: slices.Contains(packageManifest.Capabilities, "automation"), SessionEvents: packageManifest.Protocol.Minor == 1, RemoteGrants: remoteGrants, ID: PackageID(repository, localID), LocalID: localID, Name: manifest.Name, Version: manifest.Version,
 		Program: program, Directory: final, Presentation: presentation, Interaction: interactive, ReaderSettings: readerSettings, Repository: repository.URL, RepositoryID: repository.ID,
 		RepositoryRevision: repository.Revision, PackageDirectory: final, PackageSHA256: release.SHA256}
 	if err := ValidateEntries([]Entry{prepared.Entry}); err != nil {

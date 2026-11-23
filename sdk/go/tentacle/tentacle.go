@@ -43,6 +43,10 @@ type VoiceFamily = config.VoiceFamily
 type Presentation = tentaclewire.Presentation
 
 // Interaction requires the explicit interaction grant as well as presentation.
+func ValidApplication(value string) bool { return tentaclewire.ValidApplication(value) }
+
+type Automation = tentaclewire.Automation
+type AutomationAction = tentaclewire.AutomationAction
 type Interaction = tentaclewire.Interaction
 type Submission = tentaclewire.Submission
 type Item = tentaclewire.Item
@@ -67,6 +71,8 @@ const (
 type Handler func(ctx context.Context, arguments json.RawMessage) (any, error)
 
 type Command struct {
+	Application  string    `json:"application,omitempty"`
+	Automation   bool      `json:"automation,omitempty"`
 	ID           string    `json:"id"`
 	Title        string    `json:"title"`
 	Description  string    `json:"description"`
@@ -143,7 +149,7 @@ func serve(input io.ReadCloser, output io.WriteCloser, commands []Command, exten
 	}
 	settings := false
 	for _, command := range commands {
-		if command.Reader && !command.Interaction || command.Settings && (!command.Interaction || !command.Presentation || settings) || command.ID == "" || command.Handle == nil || handlers[command.ID] != nil {
+		if command.Application != "" && !tentaclewire.ValidApplication(command.Application) || command.Automation && (command.Application == "" || !command.Interaction) || command.Reader && !command.Interaction || command.Settings && (!command.Interaction || !command.Presentation || settings) || command.ID == "" || command.Handle == nil || handlers[command.ID] != nil {
 			return ErrProtocol
 		}
 		settings = settings || command.Settings
@@ -243,7 +249,7 @@ func serve(input io.ReadCloser, output io.WriteCloser, commands []Command, exten
 				return ErrProtocol
 			}
 			for _, command := range commands {
-				if command.Presentation && !slices.Contains(params.APIs, "presentation") || command.Interaction && (!command.Presentation || !slices.Contains(params.APIs, "interaction")) || command.Reader && !slices.Contains(params.APIs, "reader-settings") {
+				if command.Application != "" && !slices.Contains(params.APIs, "application-bindings") || command.Automation && (!slices.Contains(params.APIs, "automation") || !slices.Contains(params.Capabilities, "automation")) || command.Presentation && !slices.Contains(params.APIs, "presentation") || command.Interaction && (!command.Presentation || !slices.Contains(params.APIs, "interaction")) || command.Reader && !slices.Contains(params.APIs, "reader-settings") {
 					return ErrProtocol
 				}
 			}
