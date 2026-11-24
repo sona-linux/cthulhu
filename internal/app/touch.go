@@ -98,6 +98,34 @@ func (reviewer *touchReviewer) run(ctx context.Context) {
 	var state mouseReviewState
 	state.clearItem(xorg.PointerPosition{})
 	lastName := ""
+	// Silence over empty space sounds like a broken screen reader, so empty
+	// space says "Blank" once, until the finger reaches something again.
+	blank := false
+	// Crossing into another window says its title first, so a finger that
+	// slides off one app always knows where it landed.
+	var lastWindow uint64
+	windowKnown := false
+	entered := ""
+	withWindow := func(text string) string {
+		if entered == "" {
+			return text
+		}
+		text, entered = entered+", "+text, ""
+		return text
+	}
+	sayBlank := func(reason string, point touchPoint) {
+		reviewer.logger.Debug("touch review blank", "reason", reason, "x", point.x, "y", point.y)
+		state.clearItem(xorg.PointerPosition{})
+		lastName = ""
+		if blank && !point.force && entered == "" {
+			return
+		}
+		blank = true
+		text := withWindow("Blank")
+		reviewer.speech.Interrupt()
+		reviewer.speech.Enqueue(speechRequest{Text: text, Role: "system", Cause: "touch-review"})
+		reviewer.braille.EnqueueMessage(text)
+	}
 	for {
 		var point touchPoint
 		select {
@@ -105,11 +133,24 @@ func (reviewer *touchReviewer) run(ctx context.Context) {
 			return
 		case point = <-reviewer.points:
 		}
-		pid, _ := locator.WindowAt(point.x, point.y)
-		if pid <= 0 {
-			reviewer.logger.Debug("touch review silent", "reason", "no window", "x", point.x, "y", point.y)
+		pid, window := locator.WindowAt(point.x, point.y)
+		if !windowKnown || window != lastWindow {
+			title := "Desktop"
+			if window != 0 {
+				if title = locator.WindowTitle(window); title == "" {
+					title = "Window"
+				}
+			}
+			// The first touch after starting has no window to leave.
+			if windowKnown {
+				entered = title
+			}
+			lastWindow, windowKnown = window, true
 			state.clearItem(xorg.PointerPosition{})
 			lastName = ""
+		}
+		if pid <= 0 {
+			sayBlank("no window", point)
 			continue
 		}
 		if point.force {
@@ -140,9 +181,7 @@ func (reviewer *touchReviewer) run(ctx context.Context) {
 		}
 		snapshot := hit.Snapshot
 		if !snapshot.ID().Valid() {
-			reviewer.logger.Debug("touch review silent", "reason", "no object", "pid", pid, "x", point.x, "y", point.y)
-			state.clearItem(xorg.PointerPosition{})
-			lastName = ""
+			sayBlank("no object", point)
 			continue
 		}
 		if review.ItemSkips(snapshot) {
@@ -150,15 +189,19 @@ func (reviewer *touchReviewer) run(ctx context.Context) {
 			// finger does: exploring is for reading what is there.
 			if line := strings.TrimSpace(hit.Line); line != "" && line != state.spoken {
 				state.spoken, state.last = line, hit
+				text := withWindow(line)
 				reviewer.speech.Interrupt()
-				reviewer.speech.Enqueue(speechRequest{Text: line, Cause: "touch-review"})
-				reviewer.braille.EnqueueMessage(line)
+				reviewer.speech.Enqueue(speechRequest{Text: text, Cause: "touch-review"})
+				reviewer.braille.EnqueueMessage(text)
+				blank = false
 				reviewer.logger.Debug("touch review line", "role", snapshot.Role, "x", point.x, "y", point.y, "speech", line)
 				continue
 			}
+			if strings.TrimSpace(hit.Line) == "" {
+				sayBlank("empty "+snapshot.Role, point)
+				continue
+			}
 			if !point.force {
-				reviewer.logger.Debug("touch review silent", "reason", "container", "role", snapshot.Role,
-					"x", point.x, "y", point.y)
 				continue
 			}
 		} else if point.commit && reviewer.review != nil {
@@ -181,8 +224,13 @@ func (reviewer *touchReviewer) run(ctx context.Context) {
 		if name != "" {
 			lastName = name
 		}
+		blank = false
+		chunks := spoken.Chunks
+		if entered != "" {
+			spoken.Text, chunks = withWindow(spoken.Text), nil
+		}
 		reviewer.speech.Interrupt()
-		reviewer.speech.Enqueue(speechRequest{Text: spoken.Text, Chunks: spoken.Chunks,
+		reviewer.speech.Enqueue(speechRequest{Text: spoken.Text, Chunks: chunks,
 			Role: snapshot.Role, Cause: "touch-review"})
 		reviewer.braille.EnqueueMessage(spoken.Text)
 		reviewer.logger.Debug("touch review presentation", "bus", snapshot.BusName,

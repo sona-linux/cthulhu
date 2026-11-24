@@ -11,6 +11,7 @@
 #include <X11/Xatom.h>
 #include <X11/extensions/XTest.h>
 #include <X11/keysym.h>
+#include <stdio.h>
 
 Display *cthulhu_window_locator_open(void) { return XOpenDisplay(NULL); }
 
@@ -55,6 +56,45 @@ int cthulhu_window_locator_pid(Display *display, int xres, int x, int y, unsigne
     }
     if (window) *window = pid > 0 ? found : None;
     return pid > 0 ? pid : 0;
+}
+
+static int cthulhu_window_title_once(Display *display, Window window, char *title, int size) {
+    Atom netName = XInternAtom(display, "_NET_WM_NAME", False);
+    Atom utf8 = XInternAtom(display, "UTF8_STRING", False);
+    Atom type = None; int format = 0; unsigned long items = 0, after = 0;
+    unsigned char *data = NULL;
+    if (XGetWindowProperty(display, window, netName, 0, 256, False, utf8, &type, &format,
+                           &items, &after, &data) == Success && data && type == utf8 && format == 8) {
+        snprintf(title, size, "%s", (char *)data);
+    }
+    if (data) XFree(data);
+    if (!title[0]) {
+        char *name = NULL;
+        if (XFetchName(display, window, &name) && name) {
+            snprintf(title, size, "%s", name);
+            XFree(name);
+        }
+    }
+    return title[0] != 0;
+}
+
+// Copy a window's title into title, preferring the UTF-8 _NET_WM_NAME. An
+// inner window without a title takes the nearest titled ancestor's.
+int cthulhu_window_title(Display *display, unsigned long window, char *title, int size) {
+    if (!window || size < 1) return 0;
+    title[0] = 0;
+    Window root = DefaultRootWindow(display), current = (Window)window;
+    cthulhu_x11_begin_read(display);
+    for (int depth = 0; depth < 16 && current != None && current != root; depth++) {
+        if (cthulhu_window_title_once(display, current, title, size)) break;
+        Window queryRoot, parent = None, *children = NULL;
+        unsigned int count = 0;
+        if (!XQueryTree(display, current, &queryRoot, &parent, &children, &count)) break;
+        if (children) XFree(children);
+        current = parent;
+    }
+    if (cthulhu_x11_end_read(display)) title[0] = 0;
+    return title[0] != 0;
 }
 
 // Press and release one key, optionally with Shift, for touch desktop

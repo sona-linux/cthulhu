@@ -14,4 +14,7 @@ int cthulhu_touch_click(Display *display, int x, int y, int button);
 // Takes and releases the X11 guard; the caller must not hold it.
 int cthulhu_touch_key(Display *display, unsigned long keysym, int shift);
 
+// Takes and releases the X11 guard; the caller must not hold it.
+int cthulhu_window_title(Display *display, unsigned long window, char *title, int size);
+
 #endif

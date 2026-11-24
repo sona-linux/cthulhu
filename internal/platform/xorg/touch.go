@@ -46,6 +46,18 @@ func (locator *WindowLocator) WindowAt(x, y int) (pid int, window uint64) {
 	return pid, uint64(native)
 }
 
+// WindowTitle reports a window's title, or "" when it has none.
+func (locator *WindowLocator) WindowTitle(window uint64) string {
+	if locator == nil || locator.display == nil || window == 0 {
+		return ""
+	}
+	var title [512]C.char
+	if C.cthulhu_window_title(locator.display, C.ulong(window), &title[0], C.int(len(title))) == 0 {
+		return ""
+	}
+	return C.GoString(&title[0])
+}
+
 // Click presses and releases a mouse button (1 left, 3 right, 4 and 5 the
 // wheel) at a point and returns the pointer to where it was.
 func (locator *WindowLocator) Click(x, y, button int) bool {

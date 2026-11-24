@@ -52,7 +52,10 @@ own rotor position.
 Shared by every mode:
 
 - One finger rest or drag: speak what is under the finger (line of text over
-  unnamed containers). Lifting moves object review there.
+  unnamed containers). Lifting moves object review there. Empty space says
+  "Blank" once until the finger reaches something; testers found silence
+  sounded broken. Crossing into another window, or off every window, says
+  that window's title (or "Desktop") first, once per crossing.
 - One finger tap: speak it again. Double tap: activate what was last moved
   (click an explored point, `object-activate` after an object move or Tab,
   `document-activate` after a browse move). In speech settings mode, double
@@ -217,3 +220,6 @@ test stopped. Chromium stopped at tables, so cells were never reached.
   test settings file is now kept.
 - 2026-11-24: Browse mode flicks swapped at the tester's request: right and
   left read in page order, down and up follow the rotor.
+- 2026-11-24: MATE testing: the 24 pixel panels were too thin to find by
+  touch (the tester's MATE panels were raised to 64). Explore now says
+  "Blank" over empty space and names the window a finger crosses into.

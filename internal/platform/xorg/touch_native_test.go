@@ -50,20 +50,27 @@ func TestNativeWindowLocatorFallbackReleasesGuard(t *testing.T) {
 	}
 	defer pointer.Close()
 
-	type result struct{ pid int }
+	type result struct {
+		pid   int
+		title string
+	}
 	done := make(chan result, 1)
 	go func() {
-		pid, _ := locator.WindowAt(140, 130)
+		pid, window := locator.WindowAt(140, 130)
+		title := locator.WindowTitle(window)
 		// Another guarded reader must still get the guard afterwards.
 		pointer.Read()
-		done <- result{pid}
+		done <- result{pid, title}
 	}()
 	select {
 	case got := <-done:
 		if locator.xres != 0 && got.pid != client.Process.Pid {
 			t.Fatalf("XRes fallback found pid %d, want xterm %d", got.pid, client.Process.Pid)
 		}
-		t.Logf("xres=%d pid=%s", locator.xres, strconv.Itoa(got.pid))
+		if got.title == "" {
+			t.Fatal("the window under the point has no title; the nearest titled ancestor was not found")
+		}
+		t.Logf("xres=%d pid=%s title=%q", locator.xres, strconv.Itoa(got.pid), got.title)
 	case <-time.After(3 * time.Second):
 		t.Fatal("window lookup left the X11 guard held")
 	}
