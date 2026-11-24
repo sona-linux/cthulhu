@@ -48,6 +48,10 @@ func (worker *preferencesWorker) handleSpeechCommand(ctx context.Context, comman
 		worker.cycleProgressOutput()
 		return
 	}
+	if command == input.ToggleTouchScreen {
+		worker.toggleQuickSetting(ctx, "reading.touch-screen", "Touch screen")
+		return
+	}
 	ctx, cancel := context.WithTimeout(ctx, 6*time.Second)
 	defer cancel()
 	if command == input.SaveSpeechSettings {
@@ -89,6 +93,28 @@ func (worker *preferencesWorker) handleSpeechCommand(ctx context.Context, comman
 	worker.announceSpeechSetting(result.Text)
 }
 
+// toggleQuickSetting flips one boolean quick setting from a direct command,
+// exactly as choosing it in the speech settings menu would: for this session
+// until speech settings are saved.
+func (worker *preferencesWorker) toggleQuickSetting(ctx context.Context, id, label string) {
+	toggle, ok := quickToggleByID(id)
+	if !ok {
+		return
+	}
+	host := &quickSettingsHost{worker: worker, ctx: ctx, settings: worker.effectiveSettings(worker.settings)}
+	enabled := !*toggle.field(&host.settings)
+	result := quicksettings.Result{Entry: quicksettings.Entry{ID: id, Label: label, Kind: quicksettings.Toggle},
+		Value: quicksettings.Value{Checked: enabled}, Changed: true, Available: true}
+	if !worker.applyQuickSetting(ctx, host, result) {
+		return
+	}
+	if enabled {
+		worker.announceSpeechSetting(label + " on")
+	} else {
+		worker.announceSpeechSetting(label + " off")
+	}
+}
+
 // quickVoiceStep matches Fenrir: 5% of Speech Dispatcher's -100..100 scale.
 const quickVoiceStep = 10
 
@@ -118,6 +144,7 @@ var quickReadingToggles = []quickToggle{
 	{"reading.color-names", "Use color names", func(s *config.Settings) *bool { return &s.Reading.UseColorNames }},
 	{"reading.tooltips", "Present tooltips", func(s *config.Settings) *bool { return &s.Reading.PresentTooltips }},
 	{"reading.mouse-review", "Mouse review", func(s *config.Settings) *bool { return &s.Reading.EnableMouseReview }},
+	{"reading.touch-screen", "Touch screen", func(s *config.Settings) *bool { return &s.Reading.EnableTouchScreen }},
 	{"reading.clipboard-changes", "Automatically read clipboard changes", func(s *config.Settings) *bool { return &s.Reading.AutomaticallyReadClipboardChanges }},
 	{"reading.title-changes", "Automatically read title changes", func(s *config.Settings) *bool { return &s.Reading.AutomaticallyReadTitleChanges }},
 	{"reading.tutorial-messages", "Tutorial messages", func(s *config.Settings) *bool { return &s.Reading.EnableTutorialMessages }},

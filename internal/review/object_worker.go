@@ -110,3 +110,58 @@ func (worker *Worker) captureCursor(ctx context.Context, cursor *Cursor) (*Curso
 	}
 	return cursor, nil
 }
+
+// ReviewObject moves object review to an object without speaking, for example
+// the object a finger explored on the touch screen, so item navigation
+// continues from there. It is queued in order with navigation.
+func (worker *Worker) ReviewObject(id atspi.ObjectID) error {
+	if !id.Valid() {
+		return errors.New("review object: invalid identity")
+	}
+	select {
+	case worker.requests <- request{reviewObject: id}:
+		return nil
+	default:
+		return ErrRequestQueueFull
+	}
+}
+
+// reviewObject places the cursor on id. A missing object recaptures the tree
+// once, because the object may have appeared after the last capture. It
+// works without a known focus: a touch user may never produce a focus event,
+// so the touched object itself becomes the review position.
+func (worker *Worker) reviewObject(ctx context.Context, cursor *Cursor, id atspi.ObjectID) (*Cursor, bool) {
+	cursor, err := worker.syncLatestFocus(ctx, cursor, true)
+	if err != nil {
+		return cursor, false
+	}
+	if cursor != nil && cursor.Set(id) == nil {
+		return cursor, true
+	}
+	recovered, err := worker.captureTree(ctx, cursor)
+	if err != nil {
+		return cursor, false
+	}
+	return recovered, recovered.Set(id) == nil
+}
+
+// captureTree captures the desktop for a cursor, synchronizing it to focus
+// only when a focus is known.
+func (worker *Worker) captureTree(ctx context.Context, cursor *Cursor) (*Cursor, error) {
+	if worker.focus().Valid() {
+		return worker.captureCursor(ctx, cursor)
+	}
+	captureContext, cancelCapture := context.WithTimeout(ctx, worker.captureTimeout)
+	tree, err := worker.capturer.CaptureDesktop(captureContext)
+	cancelCapture()
+	if err != nil {
+		return nil, fmt.Errorf("capture object review tree: %w", err)
+	}
+	if tree == nil {
+		return nil, errors.New("capture object review tree: nil tree")
+	}
+	if cursor != nil && cursor.tree == tree {
+		return cursor, nil
+	}
+	return NewCursor(tree)
+}

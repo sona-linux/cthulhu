@@ -262,9 +262,15 @@ func Run(ctx context.Context, options Options) error {
 			return settings
 		}
 	}
+	// Touch gestures enter the same command dispatch as keyboard commands.
+	touchCommands := make(chan input.CommandEvent, 8)
 	if pointAdapter, ok := adapter.(pointReviewAdapter); ok {
+		touchInput := &touchActivity{}
 		services = append(services, mouseReviewService(logger, pointAdapter,
-			gatedSpeech{speech: speechOutput, gate: focusGate}, brailleOutput, live, focusGate))
+			gatedSpeech{speech: speechOutput, gate: focusGate}, brailleOutput, live, focusGate, touchInput))
+		services = append(services, touchService(logger, pointAdapter,
+			gatedSpeech{speech: speechOutput, gate: focusGate}, brailleOutput, live, focusGate, touchInput,
+			objectReview, touchCommands, browser.Browsing))
 	}
 	if speechMessages != nil {
 		speechMessages.capitalization = func() (bool, bool) {
@@ -415,6 +421,7 @@ func Run(ctx context.Context, options Options) error {
 		onPreferences: options.onPreferences, onSpeechHistory: options.onSpeechHistory,
 		onSpeechMonitor: options.onSpeechMonitor, onNotificationList: options.onNotificationList,
 		tentacles: tentacles, ocr: ocrSession, objectReview: objectReview, notifications: notifications, stopRun: stopRun,
+		touchCommands: touchCommands,
 	}
 	commandWorker.actionSource, _ = adapter.(accessibleActionSource)
 	workers := startRuntimeWorkers(ctx, commandWorker, inputListener, settings, backends.copyChanges, brailleOutput)

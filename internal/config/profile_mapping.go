@@ -98,6 +98,7 @@ func profileFromSettings(settings Settings) writableProfile {
 				UseColorNames:                     boolPointer(settings.Reading.UseColorNames),
 				PresentTooltips:                   boolPointer(settings.Reading.PresentTooltips),
 				EnableMouseReview:                 boolPointer(settings.Reading.EnableMouseReview),
+				EnableTouchScreen:                 boolPointer(settings.Reading.EnableTouchScreen),
 				SpeakMisspelledIndicator:          boolPointer(settings.Reading.SpeakMisspelledIndicator),
 				SpeakContextBlockquote:            boolPointer(settings.Reading.SpeakContextBlockquote),
 				SpeakContextList:                  boolPointer(settings.Reading.SpeakContextList),
@@ -371,6 +372,9 @@ func applyProfileReading(settings *Settings, profile writableProfile) {
 	}
 	if value := profile.Presentation.Reading.EnableMouseReview; value != nil {
 		settings.Reading.EnableMouseReview = *value
+	}
+	if value := profile.Presentation.Reading.EnableTouchScreen; value != nil {
+		settings.Reading.EnableTouchScreen = *value
 	}
 	if value := profile.Presentation.Reading.SpeakMisspelledIndicator; value != nil {
 		settings.Reading.SpeakMisspelledIndicator = *value

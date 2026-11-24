@@ -118,6 +118,7 @@ type writableReading struct {
 	UseColorNames                     *bool   `toml:"use-color-names,omitempty"`
 	PresentTooltips                   *bool   `toml:"present-tooltips,omitempty"`
 	EnableMouseReview                 *bool   `toml:"enable-mouse-review,omitempty"`
+	EnableTouchScreen                 *bool   `toml:"enable-touch-screen,omitempty"`
 	SpeakMisspelledIndicator          *bool   `toml:"speak-misspelled-indicator,omitempty"`
 	SpeakContextBlockquote            *bool   `toml:"speak-context-blockquote,omitempty"`
 	SpeakContextList                  *bool   `toml:"speak-context-list,omitempty"`

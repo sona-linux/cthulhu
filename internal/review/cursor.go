@@ -38,6 +38,10 @@ const (
 	FirstChild
 	PreviousSibling
 	NextSibling
+	// NextItem and PreviousItem walk the window in reading order, skipping
+	// unnamed containers, like TalkBack's linear navigation.
+	NextItem
+	PreviousItem
 )
 
 func (direction Direction) String() string {
@@ -50,6 +54,10 @@ func (direction Direction) String() string {
 		return "previous-sibling"
 	case NextSibling:
 		return "next-sibling"
+	case NextItem:
+		return "next-item"
+	case PreviousItem:
+		return "previous-item"
 	default:
 		return fmt.Sprintf("direction(%d)", direction)
 	}
@@ -144,6 +152,10 @@ func (cursor *Cursor) Move(direction Direction) (position Position, moved bool, 
 		next, ok, err = cursor.tree.PreviousSibling(cursor.current)
 	case NextSibling:
 		next, ok, err = cursor.tree.NextSibling(cursor.current)
+	case NextItem:
+		next, ok, err = cursor.itemLocked(true)
+	case PreviousItem:
+		next, ok, err = cursor.itemLocked(false)
 	default:
 		return Position{}, false, fmt.Errorf("%w: %d", ErrInvalidDirection, direction)
 	}
