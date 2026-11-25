@@ -60,6 +60,7 @@ func readingChecks(values *Values) []struct {
 		{"use_color_names", &values.Reading.UseColorNames},
 		{"present_tooltips", &values.Reading.PresentTooltips},
 		{"enable_mouse_review", &values.Reading.EnableMouseReview},
+		{"enable_touch_screen", &values.Reading.EnableTouchScreen},
 		{"speak_misspelled_indicator", &values.Reading.SpeakMisspelledIndicator},
 		{"speak_context_blockquote", &values.Reading.SpeakContextBlockquote},
 		{"speak_context_list", &values.Reading.SpeakContextList},

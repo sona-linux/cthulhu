@@ -71,6 +71,8 @@ static const struct { const char *id; const char *label; const char *description
      "Reads tooltip text when the application displays it."},
     {"enable_mouse_review", "Speak object under mouse",
      "Reads the object under the mouse pointer as you move the mouse."},
+    {"enable_touch_screen", "Use the touch screen with gestures",
+     "Cthulhu takes over the touch screen. Drag a finger to hear what is under it, double tap to activate, and tap with two fingers to stop speech. Touches no longer go straight to applications while this is on."},
     {"say_all_context_blockquote", "Announce block quotes in Say All",
      "Announces entry into and exit from block quotes during continuous reading with Say All. This is separate from navigation announcements."},
     {"say_all_context_list", "Announce lists in Say All",

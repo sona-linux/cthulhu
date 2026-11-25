@@ -256,7 +256,7 @@ func (worker *Worker) ClearFocus() {
 
 // Move queues a semantic navigation request without waiting for AT-SPI.
 func (worker *Worker) Move(direction Direction) error {
-	if direction < Parent || direction > NextSibling {
+	if direction < Parent || direction > PreviousItem {
 		return fmt.Errorf("%w: %d", ErrInvalidDirection, direction)
 	}
 	select {
@@ -356,6 +356,18 @@ func (worker *Worker) run(ctx context.Context, done chan<- struct{}) {
 					interest, err = Interest{}, contextErr
 				}
 				request.interest.result <- interestReply{interest, err}
+				continue
+			}
+			if request.reviewObject.Valid() {
+				if next, ok := worker.reviewObject(ctx, cursor, request.reviewObject); ok {
+					cursor = next
+					explicitInterest = objectInterest
+					worker.stateMutex.Lock()
+					interestFocus, interestRevision = worker.latestFocus, worker.focusRevision
+					worker.stateMutex.Unlock()
+				} else if next != nil {
+					cursor = next
+				}
 				continue
 			}
 			if (request.whereAmI || request.currentLine || request.brailleRoute != nil || request.nativeCaret || request.readAll != nil || request.line || request.listSelection != nil || request.target != 0 || request.caretCommand != 0 || request.activate || request.fragment != "" || request.unit != 0) && request.documentEpoch != documentEpoch {

@@ -127,7 +127,10 @@ func (handler *eventReviewHandler) handle(result review.Result) {
 		return
 	}
 	syncForeground()
-	if !state.current.ID().Valid() {
+	// Object review stands on its own position, which touch can set without
+	// any focus event, so its results do not need a known focus.
+	if !state.current.ID().Valid() && (result.Direction == 0 || result.FlatUnit != 0 ||
+		result.DocumentTarget != 0 || result.DocumentCaretCommand != 0) {
 		return
 	}
 	if result.WhereAmI {
@@ -334,6 +337,10 @@ func objectReviewBoundaryMessage(direction review.Direction) string {
 		return "No previous."
 	case review.NextSibling:
 		return "No next."
+	case review.PreviousItem:
+		return "No previous item."
+	case review.NextItem:
+		return "No next item."
 	default:
 		return "Could not find current location."
 	}

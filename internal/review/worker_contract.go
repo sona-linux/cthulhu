@@ -124,6 +124,7 @@ type request struct {
 	listSelection     *documentListSelection
 	brailleRoute      *documentBrailleRequest
 	interest          *interestRequest
+	reviewObject      atspi.ObjectID
 	nativeCaret       bool
 	nativeCaretFocus  atspi.ObjectID
 	nativeCaretOffset int

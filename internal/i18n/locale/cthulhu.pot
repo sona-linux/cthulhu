@@ -13,12 +13,28 @@ msgstr ""
 msgid "1 character"
 msgstr ""
 
+#: internal/app/object_activate.go:45
+msgid "Activation unavailable."
+msgstr ""
+
+#: internal/app/touch.go:135
+msgid "Blank"
+msgstr ""
+
 #: screenreader-common/internalui
 msgid "Copy and cut are unavailable for password fields"
 msgstr ""
 
+#: internal/app/object_activate.go:69
+msgid "Could not activate."
+msgstr ""
+
 #: screenreader-common/internalui
 msgid "Deleted {0}"
+msgstr ""
+
+#: internal/app/touch.go:157
+msgid "Desktop"
 msgstr ""
 
 #: screenreader-common/internalui
@@ -37,8 +53,20 @@ msgstr ""
 msgid "Invalid text"
 msgstr ""
 
+#: internal/app/object_activate.go:59
+msgid "No action available."
+msgstr ""
+
 #: screenreader-common/internalui
 msgid "No matches"
+msgstr ""
+
+#: internal/app/touch.go:489
+msgid "Not available"
+msgstr ""
+
+#: internal/app/touch_navigation.go:282
+msgid "Nothing to activate"
 msgstr ""
 
 #: screenreader-common/internalui
@@ -63,6 +91,14 @@ msgstr ""
 
 #: screenreader-common/internalui
 msgid "Text limit reached"
+msgstr ""
+
+#: internal/app/touch.go:375
+msgid "Touch screen needs input group access. Add your user to the input group and log in again."
+msgstr ""
+
+#: internal/app/touch.go:160
+msgid "Window"
 msgstr ""
 
 #: screenreader-common/internalui screenreader-common/quicksettings/menu.go
@@ -99,6 +135,10 @@ msgstr ""
 
 #: screenreader-common/internalui
 msgid "{0} grid. {1}"
+msgstr ""
+
+#: internal/app/touch_navigation.go:229
+msgid "{0} has no rotor"
 msgstr ""
 
 #: screenreader-common/internalui

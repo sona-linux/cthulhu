@@ -57,11 +57,50 @@ type commandRuntime struct {
 	ocr                *ocrSession
 	notifications      *notification.Presenter
 	stopRun            context.CancelFunc
+	// touchCommands carries touch gestures; they are dispatched exactly like
+	// keyboard commands.
+	touchCommands <-chan input.CommandEvent
+}
+
+// mergeTouchCommands forwards keyboard and touch commands into one channel
+// owned by the command loop. Without touch it returns the keyboard channel.
+func mergeTouchCommands(ctx context.Context, keyboard, touch <-chan input.CommandEvent) <-chan input.CommandEvent {
+	if touch == nil {
+		return keyboard
+	}
+	merged := make(chan input.CommandEvent)
+	go func() {
+		for keyboard != nil || touch != nil {
+			var event input.CommandEvent
+			var ok bool
+			select {
+			case <-ctx.Done():
+				return
+			case event, ok = <-keyboard:
+				if !ok {
+					keyboard = nil
+					continue
+				}
+			case event, ok = <-touch:
+				if !ok {
+					touch = nil
+					continue
+				}
+			}
+			select {
+			case merged <- event:
+			case <-ctx.Done():
+				return
+			}
+		}
+	}()
+	return merged
 }
 
 func (worker commandRuntime) run(ctx context.Context) error {
 	logger := worker.logger
 	commands := worker.commands
+	commandEvents := mergeTouchCommands(ctx, commands.Commands(), worker.touchCommands)
 	focusChanges := worker.focusChanges
 	focusGate := worker.focusGate
 	speechMessages := worker.speechMessages
@@ -127,7 +166,7 @@ func (worker commandRuntime) run(ctx context.Context) error {
 			focusGate.dismissConfirmation()
 			speechOutput.Enqueue(speechRequest{Text: state.Text(), Role: "system", Cause: "lock-state"})
 			logger.Debug("keyboard lock state changed", "key", state.Name, "locked", state.Locked)
-		case event := <-commands.Commands():
+		case event := <-commandEvents:
 			focusGate.retireTentacleOutput()
 			if focusGate.Locked() {
 				continue
@@ -205,7 +244,7 @@ func (worker commandRuntime) run(ctx context.Context) error {
 					default:
 					}
 				}
-			case input.SelectPreviousSpeechSetting, input.SelectNextSpeechSetting, input.DecreaseSpeechSetting, input.IncreaseSpeechSetting, input.SelectPreviousSpeechCategory, input.SelectNextSpeechCategory, input.SaveSpeechSettings, input.CycleProgressBarOutput:
+			case input.SelectPreviousSpeechSetting, input.SelectNextSpeechSetting, input.DecreaseSpeechSetting, input.IncreaseSpeechSetting, input.SelectPreviousSpeechCategory, input.SelectNextSpeechCategory, input.SaveSpeechSettings, input.CycleProgressBarOutput, input.ToggleTouchScreen:
 				logger.Debug("speech setting command received", "command", command)
 				preferences.SpeechCommand(command)
 			case input.Preferences:
@@ -283,6 +322,12 @@ func (worker commandRuntime) run(ctx context.Context) error {
 				queueObjectReviewMove(logger, objectReview, review.PreviousSibling)
 			case input.ObjectNextSibling:
 				queueObjectReviewMove(logger, objectReview, review.NextSibling)
+			case input.ObjectNextItem:
+				queueObjectReviewMove(logger, objectReview, review.NextItem)
+			case input.ObjectPreviousItem:
+				queueObjectReviewMove(logger, objectReview, review.PreviousItem)
+			case input.ObjectActivate:
+				go activateObjectOfInterest(ctx, logger, objectReview, worker.actionSource, speechOutput, focusGate)
 			case input.DocumentActivate:
 				if objectReview != nil {
 					if err := objectReview.ActivateDocumentCaret(); err != nil {

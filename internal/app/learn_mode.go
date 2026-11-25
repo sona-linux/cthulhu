@@ -156,6 +156,14 @@ func learnCommandDescription(command input.Command) string {
 		return "Open the Emoji Menu"
 	case input.ShowActions:
 		return "Show the actions available for the current object"
+	case input.ObjectNextItem:
+		return "Move object review to the next item in reading order"
+	case input.ObjectPreviousItem:
+		return "Move object review to the previous item in reading order"
+	case input.ObjectActivate:
+		return "Activate the object under review with its default action"
+	case input.ToggleTouchScreen:
+		return "Turn touch screen gestures on or off"
 	case input.ToggleLearnMode:
 		return "Enter or exit learn mode."
 	case input.ToggleCommandBypass:

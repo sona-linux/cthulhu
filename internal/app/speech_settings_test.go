@@ -660,3 +660,25 @@ func TestQuickSpeechLanguageFiltersVoicesAndKeepsDefaultLanguage(t *testing.T) {
 		t.Fatal("language default did not reset selection", applied)
 	}
 }
+
+func TestToggleTouchScreenCommandFlipsTheSessionSetting(t *testing.T) {
+	settings := config.DefaultSettings()
+	worker := newPreferencesWorker(slog.New(slog.DiscardHandler), settings, settingsUpdateFunc(func(context.Context, speech.Settings) error {
+		return nil
+	}))
+	worker.catalog = speech.Catalog{"": {{Name: "default", Language: "en"}}}
+	worker.live = &liveSettings{}
+	worker.live.Store(settings)
+	var messages []string
+	worker.announce = func(text string) { messages = append(messages, text) }
+	worker.handleSpeechCommand(t.Context(), input.ToggleTouchScreen)
+	if !worker.live.Load().Reading.EnableTouchScreen || !worker.globalSettings.Reading.EnableTouchScreen ||
+		messages[len(messages)-1] != "Touch screen on" {
+		t.Fatalf("first toggle: live %v, global %v, said %q", worker.live.Load().Reading.EnableTouchScreen,
+			worker.globalSettings.Reading.EnableTouchScreen, messages[len(messages)-1])
+	}
+	worker.handleSpeechCommand(t.Context(), input.ToggleTouchScreen)
+	if worker.live.Load().Reading.EnableTouchScreen || messages[len(messages)-1] != "Touch screen off" {
+		t.Fatalf("second toggle: live %v, said %q", worker.live.Load().Reading.EnableTouchScreen, messages[len(messages)-1])
+	}
+}

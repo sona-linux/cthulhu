@@ -79,7 +79,8 @@ func (state *mouseReviewState) presentation(point atspi.PointReview, settings co
 // Mouse review owns its pointer connection and last spoken item for one
 // enabled session. Only copied snapshots leave the AT-SPI owner thread.
 func mouseReviewService(logger *slog.Logger, adapter pointReviewAdapter, speech speechEnqueuer,
-	braille interface{ EnqueueMessage(string) bool }, live *liveSettings, gate *focusGate) lifecycle.Service {
+	braille interface{ EnqueueMessage(string) bool }, live *liveSettings, gate *focusGate,
+	touchInput *touchActivity) lifecycle.Service {
 	var cancel context.CancelFunc
 	var done chan struct{}
 	return lifecycle.Service{Name: "mouse review", Start: func(ctx context.Context) error {
@@ -113,6 +114,12 @@ func mouseReviewService(logger *slog.Logger, adapter pointReviewAdapter, speech 
 					continue
 				}
 				if position.PID <= 0 {
+					state.clearItem(position)
+					continue
+				}
+				// The X server moves the pointer with the finger. Touch review
+				// speaks that object; follow the position here without speaking.
+				if touchInput.recent(touchQuietsMouseReview) {
 					state.clearItem(position)
 					continue
 				}

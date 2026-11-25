@@ -8,6 +8,7 @@ import (
 	"context"
 	"errors"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"git.stormux.org/storm/cthulhu/internal/atspi"
@@ -60,6 +61,20 @@ type browserModeController struct {
 	mode               review.DocumentMode
 	ready              bool
 	resolving          bool
+	// browsing mirrors mode == BrowseMode for readers on other goroutines,
+	// such as touch navigation.
+	browsing atomic.Bool
+}
+
+// setMode is the only writer of mode, so Browsing always matches it.
+func (browser *browserModeController) setMode(mode review.DocumentMode) {
+	browser.mode = mode
+	browser.browsing.Store(mode == review.BrowseMode)
+}
+
+// Browsing reports whether browse mode is active. Safe from any goroutine.
+func (browser *browserModeController) Browsing() bool {
+	return browser != nil && browser.browsing.Load()
 }
 
 func newBrowserModeController(source any, keys browseKeyOwner, capturer documentContextCapturer) *browserModeController {
@@ -170,7 +185,7 @@ func (browser *browserModeController) clear() {
 	browser.generation++
 	browser.resolving = false
 	browser.ready = false
-	browser.mode = review.InactiveMode
+	browser.setMode(review.InactiveMode)
 	browser.state = review.DocumentModeState{}
 	browser.invalidateCaptureContextLocked()
 	browser.mutex.Unlock()
@@ -215,7 +230,7 @@ func (browser *browserModeController) accept(result browserModeResult, speech sp
 	browser.resolving = false
 	if result.err != nil {
 		browser.ready = false
-		browser.mode = review.InactiveMode
+		browser.setMode(review.InactiveMode)
 		browser.keys.SetBrowseNavigation(false)
 		return
 	}
@@ -255,7 +270,7 @@ func (browser *browserModeController) navigationMode(result review.Result, speec
 
 func (browser *browserModeController) set(mode review.DocumentMode, speech speechEnqueuer, manual bool) {
 	previous := browser.mode
-	browser.mode = mode
+	browser.setMode(mode)
 	browser.keys.SetBrowseNavigation(mode == review.BrowseMode)
 	// Python starts web content in browse mode. Entering ordinary document
 	// content is therefore silent; only an actual automatic mode change (for
@@ -313,7 +328,7 @@ func (browser *browserModeController) navigated(position review.DocumentPosition
 	browser.mutex.Unlock()
 	browser.state = review.DocumentModeState{}
 	browser.state.SetSticky(browser.stickyModes[browser.document.BusName])
-	browser.mode = browser.state.Current()
+	browser.setMode(browser.state.Current())
 	browser.ready = true
 	browser.keys.SetBrowseNavigation(browser.mode == review.BrowseMode)
 }
@@ -357,7 +372,7 @@ func (browser *browserModeController) loaded(focus atspi.ObjectID) {
 	browser.document = atspi.ObjectID{}
 	browser.invalidateCaptureContextLocked()
 	browser.mutex.Unlock()
-	browser.mode = review.InactiveMode
+	browser.setMode(review.InactiveMode)
 	browser.state = review.DocumentModeState{}
 	browser.follow(focus)
 }
@@ -375,7 +390,7 @@ func (browser *browserModeController) loading() {
 	browser.navigation = atspi.ObjectID{}
 	browser.navigationDocument = atspi.ObjectID{}
 	browser.navigationFocus = atspi.ObjectID{}
-	browser.mode = review.InactiveMode
+	browser.setMode(review.InactiveMode)
 	browser.state = review.DocumentModeState{}
 	browser.invalidateCaptureContextLocked()
 	browser.mutex.Unlock()
@@ -479,7 +494,7 @@ func (browser *browserModeController) sticky(mode review.DocumentMode, speech sp
 	}
 	browser.stickyModes[browser.document.BusName] = mode
 	browser.state.SetSticky(mode)
-	browser.mode = mode
+	browser.setMode(mode)
 	browser.keys.SetBrowseNavigation(mode == review.BrowseMode)
 	text := "Browse mode is sticky."
 	if mode == review.FocusMode {
