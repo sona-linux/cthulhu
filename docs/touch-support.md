@@ -35,7 +35,7 @@ Integrated into `testing` from Chase Cichorz's three-commit touch patch.
 - Setting: `enable-touch-screen` in `[profiles.<name>.presentation.reading]`,
   default off. Preferences checkbox "Use the touch screen with gestures" and
   quick toggle "Touch screen".
-- Keyboard: `toggle-touch-screen`, Cthulhu+Ctrl+Alt+T (as NVDA+Ctrl+Alt+T),
+- Keyboard: `toggle-touch-screen`, Cthulhu+Ctrl+Shift+T,
   flips the quick toggle for the session and says "Touch screen on" or "off".
   Saving speech settings keeps it.
 
@@ -238,7 +238,7 @@ are failures and cancellation closes an outstanding command connection.
 
 Before pushing, build from testing and check on the touchscreen:
 
-1. Toggle with Cthulhu+Ctrl+Alt+T; explore, tap, double tap, rotate, and flick
+1. Toggle with Cthulhu+Ctrl+Shift+T; explore, tap, double tap, rotate, and flick
    through each mode. Check speech and Braille, including window boundaries.
 2. Unplug/reconnect or enable before connecting the device. It should become
    available after the retry interval. Toggle off/on; a double tap must not
