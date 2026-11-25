@@ -358,3 +358,29 @@ func TestSpeechSettingBindings(t *testing.T) {
 		}
 	}
 }
+
+func TestTouchScreenShortcut(t *testing.T) {
+	for _, layout := range []KeyboardLayout{DesktopKeyboardLayout, LaptopKeyboardLayout} {
+		for _, browse := range []bool{false, true} {
+			bindings, err := ResolveCommandBindings(layout, browse, nil)
+			if err != nil {
+				t.Fatal(err)
+			}
+			for _, tc := range []struct {
+				modifiers uint16
+				want      Command
+			}{
+				{controlModifier | 1, ToggleTouchScreen},
+				{controlModifier | altModifier, ""},
+				{0, PresentTime},
+			} {
+				router := NewCommandRouter([]uint32{0xff63}, bindings)
+				router.Handle(0xff63, 118, 0, true)
+				consumed, command := router.Handle('t', 28, tc.modifiers, true)
+				if command != tc.want || consumed != (tc.want != "") {
+					t.Fatalf("layout %v browse %v modifiers %d: got %v %q, want %q", layout, browse, tc.modifiers, consumed, command, tc.want)
+				}
+			}
+		}
+	}
+}

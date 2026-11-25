@@ -220,7 +220,7 @@ func DefaultCommandBindings(layout KeyboardLayout) CommandBindings {
 		{Symbol: upKeySymbol, Modifiers: 1, CthulhuModifier: true}:                     PresentCurrentLine,
 		{Symbol: 's', Modifiers: controlModifier | 1, CthulhuModifier: true}:           SaveSpeechSettings,
 		{Symbol: 't', CthulhuModifier: true}:                                           PresentTime,
-		{Symbol: 't', Modifiers: controlModifier | altModifier, CthulhuModifier: true}: ToggleTouchScreen,
+		{Symbol: 't', Modifiers: controlModifier | 1, CthulhuModifier: true}:           ToggleTouchScreen,
 		{Symbol: 'c', Modifiers: 1, CthulhuModifier: true}:                             PresentClipboard,
 		{Symbol: 'h', Modifiers: controlModifier, CthulhuModifier: true}:               ShowSpeechHistory,
 		{Symbol: 'd', Modifiers: 1, CthulhuModifier: true}:                             ToggleSpeechMonitor,
