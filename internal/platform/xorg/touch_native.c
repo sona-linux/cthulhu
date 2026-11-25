@@ -106,13 +106,24 @@ int cthulhu_touch_key(Display *display, unsigned long keysym, int shift) {
     KeyCode shiftCode = XKeysymToKeycode(display, XK_Shift_L);
     if (!code || (shift && !shiftCode)) return 0;
     cthulhu_x11_begin_read(display);
-    int ok = 1;
-    if (shift) ok = XTestFakeKeyEvent(display, shiftCode, True, CurrentTime);
-    if (ok) {
-        ok = XTestFakeKeyEvent(display, code, True, CurrentTime) &&
-             XTestFakeKeyEvent(display, code, False, CurrentTime);
+    char keys[32];
+    XQueryKeymap(display, keys);
+    // Do not release a physical key or modifier the user is already holding.
+    if (keys[code / 8] & (1 << (code % 8))) {
+        cthulhu_x11_end_read(display);
+        return 0;
     }
-    if (shift) XTestFakeKeyEvent(display, shiftCode, False, CurrentTime);
+    KeyCode rightShift = XKeysymToKeycode(display, XK_Shift_R);
+    int ownShift = shift && !(keys[shiftCode / 8] & (1 << (shiftCode % 8))) &&
+        !(rightShift && (keys[rightShift / 8] & (1 << (rightShift % 8))));
+    int ok = 1;
+    if (ownShift) ok = XTestFakeKeyEvent(display, shiftCode, True, CurrentTime);
+    if (ok) {
+        int pressed = XTestFakeKeyEvent(display, code, True, CurrentTime);
+        int released = XTestFakeKeyEvent(display, code, False, CurrentTime);
+        ok = pressed && released;
+    }
+    if (ownShift) XTestFakeKeyEvent(display, shiftCode, False, CurrentTime);
     XSync(display, False);
     if (cthulhu_x11_end_read(display)) ok = 0;
     return ok;

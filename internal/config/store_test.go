@@ -33,6 +33,7 @@ func TestStoreSaveAndLoadRoundTrip(t *testing.T) {
 	settings.Reading.SayAllContextPanel = false
 	settings.Reading.PresentTooltips = true
 	settings.Reading.EnableMouseReview = true
+	settings.Reading.EnableTouchScreen = true
 	settings.EnableBraille = true
 	settings.EnableContractedBraille = true
 	settings.BrailleContractionTable = "en-us-g2.ctb"

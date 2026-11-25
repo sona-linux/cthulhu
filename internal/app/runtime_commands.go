@@ -327,7 +327,7 @@ func (worker commandRuntime) run(ctx context.Context) error {
 			case input.ObjectPreviousItem:
 				queueObjectReviewMove(logger, objectReview, review.PreviousItem)
 			case input.ObjectActivate:
-				go activateObjectOfInterest(ctx, logger, objectReview, worker.actionSource, speechOutput)
+				go activateObjectOfInterest(ctx, logger, objectReview, worker.actionSource, speechOutput, focusGate)
 			case input.DocumentActivate:
 				if objectReview != nil {
 					if err := objectReview.ActivateDocumentCaret(); err != nil {

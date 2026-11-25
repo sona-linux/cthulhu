@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"git.stormux.org/storm/cthulhu/internal/atspi"
+	"git.stormux.org/storm/cthulhu/internal/i18n"
 	"git.stormux.org/storm/cthulhu/internal/review"
 )
 
@@ -36,12 +37,12 @@ func chooseDefaultAction(actions []atspi.AccessibleAction) (string, bool) {
 // review, or focus when nothing is under explicit review. It runs off the
 // command loop so a slow provider never delays other commands.
 func activateObjectOfInterest(ctx context.Context, logger *slog.Logger, worker *review.Worker,
-	source accessibleActionSource, speech speechEnqueuer) {
+	source accessibleActionSource, speech speechEnqueuer, gate *focusGate) {
 	say := func(text string) {
 		speech.Enqueue(speechRequest{Text: text, Role: "system", Cause: "object-activate"})
 	}
 	if worker == nil || source == nil {
-		say("Activation unavailable.")
+		say(i18n.T("Activation unavailable."))
 		return
 	}
 	lookup, cancel := context.WithTimeout(ctx, 2*time.Second)
@@ -55,14 +56,17 @@ func activateObjectOfInterest(ctx context.Context, logger *slog.Logger, worker *
 	if err != nil || !ok {
 		if ctx.Err() == nil {
 			logger.Debug("object activation unavailable", "error", err)
-			say("No action available.")
+			say(i18n.T("No action available."))
 		}
+		return
+	}
+	if ctx.Err() != nil || (gate != nil && gate.Locked()) {
 		return
 	}
 	if err := source.PerformAccessibleAction(lookup, actions.Target, name); err != nil {
 		if ctx.Err() == nil {
 			logger.Warn("object activation failed", "action", name, "error", err)
-			say("Could not activate.")
+			say(i18n.T("Could not activate."))
 		}
 		return
 	}

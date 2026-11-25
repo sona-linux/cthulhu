@@ -65,3 +65,10 @@ func TestBehaviorRunReportsI3Failure(t *testing.T) {
 		t.Fatal("a missing socket must return an error")
 	}
 }
+
+func TestEmptyReplyIsNotSuccess(t *testing.T) {
+	path, _ := fakeI3(t, `[]`)
+	if err := Run(t.Context(), path, "workspace next"); err == nil {
+		t.Fatal("empty reply accepted")
+	}
+}

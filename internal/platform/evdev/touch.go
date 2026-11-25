@@ -57,6 +57,7 @@ const (
 	Begin  = 0
 	Update = 1
 	End    = 2
+	Cancel = 3 // Lost events invalidate the whole gesture.
 )
 
 // Contact is one finger change in screen pixels.
@@ -157,14 +158,15 @@ func Open(device Device, screenWidth, screenHeight int) (*TouchScreen, error) {
 		return nil, err
 	}
 	fd := int(file.Fd())
-	one := int32(1)
-	if err := ioctl(fd, ioc(iocWrite, 0x90, 4), unsafe.Pointer(&one)); err != nil {
+	if _, _, err := syscall.Syscall(syscall.SYS_IOCTL, uintptr(fd), ioc(iocWrite, 0x90, 4), 1); err != 0 {
 		file.Close()
 		return nil, fmt.Errorf("grab %s: %w", device.Path, err)
 	}
 	return &TouchScreen{Device: device, file: file, fd: fd,
-		tracker: NewTracker(device, screenWidth, screenHeight), buffer: make([]byte, 24*64)}, nil
+		tracker: NewTracker(device, screenWidth, screenHeight), buffer: make([]byte, inputEventSize*64)}, nil
 }
+
+const inputEventSize = int(unsafe.Sizeof(syscall.Timeval{})) + 8
 
 // Next waits up to timeout for one contact change. failed reports that the
 // device went away, for example when it was unplugged.
@@ -174,7 +176,11 @@ func (screen *TouchScreen) Next(timeout time.Duration) (contact Contact, ok, fai
 		return contact, true, false
 	}
 	var set syscall.FdSet
-	set.Bits[screen.fd/64] |= 1 << (uint(screen.fd) % 64)
+	bits := int(unsafe.Sizeof(set.Bits[0])) * 8
+	if screen.fd < 0 || screen.fd >= len(set.Bits)*bits {
+		return Contact{}, false, true
+	}
+	set.Bits[screen.fd/bits] |= 1 << (uint(screen.fd) % uint(bits))
 	tv := syscall.NsecToTimeval(timeout.Nanoseconds())
 	n, err := syscall.Select(screen.fd+1, &set, nil, nil, &tv)
 	if err != nil {
@@ -196,10 +202,17 @@ func (screen *TouchScreen) Next(timeout time.Duration) (contact Contact, ok, fai
 	if count == 0 {
 		return Contact{}, false, true
 	}
-	for offset := 0; offset+24 <= count; offset += 24 {
-		record := screen.buffer[offset : offset+24]
-		screen.pending = screen.tracker.Event(binary.LittleEndian.Uint16(record[16:]),
-			binary.LittleEndian.Uint16(record[18:]), int32(binary.LittleEndian.Uint32(record[20:])), screen.pending)
+	for offset := 0; offset+inputEventSize <= count; offset += inputEventSize {
+		record := screen.buffer[offset+inputEventSize-8 : offset+inputEventSize]
+		screen.pending = screen.tracker.Event(binary.NativeEndian.Uint16(record),
+			binary.NativeEndian.Uint16(record[2:]), int32(binary.NativeEndian.Uint32(record[4:])), screen.pending)
+	}
+	for _, event := range screen.pending {
+		if event.Phase == Cancel {
+			// Reopen after overflow to discard unknown kernel slot state.
+			screen.pending = nil
+			return Contact{}, false, true
+		}
 	}
 	if len(screen.pending) == 0 {
 		return Contact{}, false, false
@@ -213,8 +226,7 @@ func (screen *TouchScreen) Close() {
 	if screen == nil || screen.file == nil {
 		return
 	}
-	zero := int32(0)
-	_ = ioctl(screen.fd, ioc(iocWrite, 0x90, 4), unsafe.Pointer(&zero))
+	_, _, _ = syscall.Syscall(syscall.SYS_IOCTL, uintptr(screen.fd), ioc(iocWrite, 0x90, 4), 0)
 	screen.file.Close()
 	screen.file = nil
 }
@@ -225,6 +237,7 @@ type Tracker struct {
 	device        Device
 	width, height float64
 	slot          int
+	dropped       bool
 	slots         []slotState
 }
 
@@ -253,12 +266,19 @@ func (tracker *Tracker) screen(x, y int32) (float64, float64) {
 // Event handles one input event and appends finished contact changes, which
 // are only emitted at SYN_REPORT so each frame is consistent.
 func (tracker *Tracker) Event(kind, code uint16, value int32, out []Contact) []Contact {
+	if tracker.dropped {
+		if kind == evSyn && code == synReport {
+			tracker.dropped = false
+		}
+		return out
+	}
 	switch kind {
 	case evAbs:
 		if code == absMTSlot {
-			if value >= 0 && int(value) < len(tracker.slots) {
-				tracker.slot = int(value)
-			}
+			tracker.slot = int(value)
+			return out
+		}
+		if tracker.slot < 0 || tracker.slot >= len(tracker.slots) {
 			return out
 		}
 		state := &tracker.slots[tracker.slot]
@@ -286,15 +306,10 @@ func (tracker *Tracker) Event(kind, code uint16, value int32, out []Contact) []C
 		case synReport:
 			out = tracker.flush(out)
 		case synDropped:
-			// Events were lost. End every contact; the recognizer resets cleanly.
-			for index := range tracker.slots {
-				state := &tracker.slots[index]
-				if state.active {
-					x, y := tracker.screen(state.x, state.y)
-					out = append(out, Contact{Phase: End, ID: state.id, X: x, Y: y})
-				}
-				*state = slotState{}
-			}
+			// Never turn incomplete input into taps or activation.
+			clear(tracker.slots)
+			tracker.slot, tracker.dropped = 0, true
+			out = append(out, Contact{Phase: Cancel})
 		}
 	}
 	return out

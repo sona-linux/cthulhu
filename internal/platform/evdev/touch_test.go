@@ -85,7 +85,7 @@ func TestBehaviorTouchWithinOneFrameIsNotReported(t *testing.T) {
 	}
 }
 
-func TestBehaviorDroppedEventsEndEveryContact(t *testing.T) {
+func TestBehaviorDroppedEventsCancelEveryContact(t *testing.T) {
 	tracker := NewTracker(testDevice, 1920, 1200)
 	var out []Contact
 	for _, e := range [][3]int32{abs(absMTSlot, 0), abs(absMTTrackingID, 1), abs(absMTSlot, 1), abs(absMTTrackingID, 2)} {
@@ -93,8 +93,8 @@ func TestBehaviorDroppedEventsEndEveryContact(t *testing.T) {
 	}
 	out = tracker.Event(evSyn, synReport, 0, out)
 	out = tracker.Event(evSyn, synDropped, 0, out[:0])
-	if len(out) != 2 || out[0].Phase != End || out[1].Phase != End {
-		t.Fatalf("want both contacts ended, got %+v", out)
+	if len(out) != 1 || out[0].Phase != Cancel {
+		t.Fatalf("want gesture cancelled, got %+v", out)
 	}
 	out = tracker.Event(evSyn, synReport, 0, out[:0])
 	if len(out) != 0 {
@@ -120,5 +120,33 @@ func TestNativeFindTouchScreens(t *testing.T) {
 	t.Logf("devices=%+v denied=%v", devices, denied)
 	if len(devices) == 0 {
 		t.Fatal("no touch screen found")
+	}
+}
+
+func TestDroppedFrameIgnoresEventsUntilReport(t *testing.T) {
+	tracker := NewTracker(testDevice, 1920, 1200)
+	tracker.Event(evSyn, synDropped, 0, nil)
+	tracker.Event(evAbs, absMTTrackingID, 42, nil)
+	if got := tracker.Event(evSyn, synReport, 0, nil); len(got) != 0 {
+		t.Fatalf("incomplete frame emitted %+v", got)
+	}
+	tracker.Event(evAbs, absMTTrackingID, 43, nil)
+	if got := tracker.Event(evSyn, synReport, 0, nil); len(got) != 1 || got[0].ID != 43 {
+		t.Fatalf("fresh frame = %+v", got)
+	}
+}
+
+func TestInvalidSlotDoesNotModifyPreviousFinger(t *testing.T) {
+	got := run(t, frame{[][3]int32{abs(absMTTrackingID, 7), abs(absMTPositionX, 200)}},
+		frame{[][3]int32{abs(absMTSlot, 100), abs(absMTTrackingID, -1), abs(absMTPositionX, 3000)}})
+	if len(got) != 1 || got[0].Phase != Begin {
+		t.Fatalf("invalid slot changed valid finger: %+v", got)
+	}
+}
+
+func TestHighDescriptorFailsWithoutPanic(t *testing.T) {
+	screen := &TouchScreen{fd: 100000}
+	if _, _, failed := screen.Next(0); !failed {
+		t.Fatal("unsupported descriptor must fail")
 	}
 }

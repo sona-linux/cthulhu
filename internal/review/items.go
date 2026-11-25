@@ -50,7 +50,7 @@ func (cursor *Cursor) adjacentLocked(reference atspi.ObjectReference, forward bo
 		if child, ok, err := tree.FirstChild(reference); err != nil || ok {
 			return child, ok, err
 		}
-		for node := reference; ; {
+		for node, depth := reference, 0; depth < maxItemSteps; depth++ {
 			top, err := cursor.topLevelLocked(node)
 			if err != nil || top {
 				return atspi.ObjectReference{}, false, err
@@ -64,6 +64,7 @@ func (cursor *Cursor) adjacentLocked(reference atspi.ObjectReference, forward bo
 			}
 			node = parent
 		}
+		return atspi.ObjectReference{}, false, nil
 	}
 	top, err := cursor.topLevelLocked(reference)
 	if err != nil || top {

@@ -35,6 +35,8 @@ func Run(ctx context.Context, path, command string) error {
 		return err
 	}
 	defer conn.Close()
+	stop := context.AfterFunc(ctx, func() { conn.Close() })
+	defer stop()
 	deadline := time.Now().Add(timeout)
 	if d, ok := ctx.Deadline(); ok && d.Before(deadline) {
 		deadline = d
@@ -58,6 +60,9 @@ func Run(ctx context.Context, path, command string) error {
 	}
 	if err := json.Unmarshal(body, &replies); err != nil {
 		return fmt.Errorf("i3 reply: %w", err)
+	}
+	if len(replies) == 0 {
+		return errors.New("empty i3 command reply")
 	}
 	for _, reply := range replies {
 		if !reply.Success {

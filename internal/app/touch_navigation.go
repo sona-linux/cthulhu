@@ -4,6 +4,7 @@
 package app
 
 import (
+	"git.stormux.org/storm/cthulhu/internal/i18n"
 	"git.stormux.org/storm/cthulhu/internal/input"
 	"git.stormux.org/storm/cthulhu/internal/touch"
 )
@@ -38,8 +39,8 @@ const (
 )
 
 func (mode touchMode) label() string {
-	return [...]string{"Navigation mode", "Text mode", "Browse mode", "Object mode",
-		"Speech settings mode"}[mode]
+	return i18n.T([...]string{"Navigation mode", "Text mode", "Browse mode", "Object mode",
+		"Speech settings mode"}[mode])
 }
 
 // touchFlick names one flick.
@@ -225,14 +226,14 @@ func (nav *touchNavigation) turn(clockwise bool) touchAction {
 	}
 	rotor := touchModes[nav.mode].rotor
 	if len(rotor) == 0 {
-		return touchAction{announce: nav.mode.label() + " has no rotor"}
+		return touchAction{announce: i18n.Format("{0} has no rotor", nav.mode.label())}
 	}
 	step := 1
 	if !clockwise {
 		step = len(rotor) - 1
 	}
 	nav.rotor[nav.mode] = (nav.rotor[nav.mode] + step) % len(rotor)
-	return touchAction{announce: rotor[nav.rotor[nav.mode]].label}
+	return touchAction{announce: i18n.T(rotor[nav.rotor[nav.mode]].label)}
 }
 
 // flick finds a flick in the current rotor unit, then in the mode itself.
@@ -278,7 +279,7 @@ func (nav *touchNavigation) gesture(gesture touch.Gesture, browsing bool) touchA
 			case touchLastObject:
 				return touchCmd(input.ObjectActivate)
 			}
-			return touchAction{announce: "Nothing to activate"}
+			return touchAction{announce: i18n.T("Nothing to activate")}
 		case touch.DoubleTapHold:
 			if nav.last == touchLastPoint {
 				return touchAction{rightClickPoint: true}

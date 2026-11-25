@@ -76,3 +76,46 @@ func TestBehaviorEmptySpaceSaysBlankOnce(t *testing.T) {
 	reviewer.request(touchPoint{x: 20, y: 20, force: true})
 	expect("Blank")
 }
+
+func TestTouchReviewerDropsDisabledAndRetiredRequests(t *testing.T) {
+	t.Setenv("DISPLAY", "")
+	settings := config.DefaultSettings()
+	live := &liveSettings{}
+	live.Store(settings)
+	speech := blankSpeech{said: make(chan string, 8)}
+	reviewer := &touchReviewer{logger: slog.New(slog.DiscardHandler), speech: speech, braille: blankBraille{}, live: live, gate: &focusGate{}, points: make(chan touchPoint, 1)}
+	ctx, cancel := context.WithCancel(t.Context())
+	done := make(chan struct{})
+	go func() { defer close(done); reviewer.run(ctx) }()
+	defer func() { cancel(); <-done }()
+	reviewer.request(touchPoint{force: true})
+	select {
+	case got := <-speech.said:
+		t.Fatalf("disabled touch said %q", got)
+	case <-time.After(100 * time.Millisecond):
+	}
+	settings.Reading.EnableTouchScreen = true
+	live.Store(settings)
+	reviewer.generation.Add(1)
+	reviewer.points <- touchPoint{force: true, generation: 0}
+	select {
+	case got := <-speech.said:
+		t.Fatalf("retired touch said %q", got)
+	case <-time.After(100 * time.Millisecond):
+	}
+	reviewer.request(touchPoint{force: true})
+	select {
+	case got := <-speech.said:
+		if got != "Blank" {
+			t.Fatalf("fresh touch said %q", got)
+		}
+	case <-time.After(time.Second):
+		t.Fatal("fresh touch was lost")
+	}
+}
+
+func TestWaylandDoesNotOpenTouchDevice(t *testing.T) {
+	t.Setenv("XDG_SESSION_TYPE", "wayland")
+	// No reader dependencies: unsupported sessions must return before opening hardware.
+	runTouchScreen(t.Context(), slog.New(slog.DiscardHandler), nil, nil, nil, nil)
+}

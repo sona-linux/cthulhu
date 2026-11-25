@@ -10,10 +10,12 @@ import (
 	"sync/atomic"
 	"time"
 
+	"git.stormux.org/storm/cthulhu/internal/i18n"
 	"git.stormux.org/storm/cthulhu/internal/i3command"
 	"git.stormux.org/storm/cthulhu/internal/input"
 	"git.stormux.org/storm/cthulhu/internal/lifecycle"
 	"git.stormux.org/storm/cthulhu/internal/platform/evdev"
+	"git.stormux.org/storm/cthulhu/internal/platform/session"
 	"git.stormux.org/storm/cthulhu/internal/platform/xorg"
 	"git.stormux.org/storm/cthulhu/internal/review"
 	"git.stormux.org/storm/cthulhu/internal/touch"
@@ -54,6 +56,7 @@ func (activity *touchActivity) recent(window time.Duration) bool {
 type touchPoint struct {
 	x, y          int
 	force, commit bool
+	generation    uint64
 }
 
 // touchReviewer speaks what is under the finger. It owns its own last spoken
@@ -69,11 +72,13 @@ type touchReviewer struct {
 	gate    *focusGate
 	review  *review.Worker
 	// browsing reports whether browse mode is active on a web page.
-	browsing func() bool
-	points   chan touchPoint
+	browsing   func() bool
+	points     chan touchPoint
+	generation atomic.Uint64
 }
 
 func (reviewer *touchReviewer) request(point touchPoint) {
+	point.generation = reviewer.generation.Load()
 	for {
 		select {
 		case reviewer.points <- point:
@@ -82,8 +87,10 @@ func (reviewer *touchReviewer) request(point touchPoint) {
 		}
 		select {
 		case old := <-reviewer.points:
-			point.force = point.force || old.force
-			point.commit = point.commit || old.commit
+			if old.generation == point.generation {
+				point.force = point.force || old.force
+				point.commit = point.commit || old.commit
+			}
 		default:
 		}
 	}
@@ -105,6 +112,7 @@ func (reviewer *touchReviewer) run(ctx context.Context) {
 	// slides off one app always knows where it landed.
 	var lastWindow uint64
 	windowKnown := false
+	var lastGeneration uint64
 	entered := ""
 	withWindow := func(text string) string {
 		if entered == "" {
@@ -114,6 +122,9 @@ func (reviewer *touchReviewer) run(ctx context.Context) {
 		return text
 	}
 	sayBlank := func(reason string, point touchPoint) {
+		if ctx.Err() != nil || point.generation != reviewer.generation.Load() || !reviewer.live.Load().Reading.EnableTouchScreen || reviewer.gate.Locked() {
+			return
+		}
 		reviewer.logger.Debug("touch review blank", "reason", reason, "x", point.x, "y", point.y)
 		state.clearItem(xorg.PointerPosition{})
 		lastName = ""
@@ -121,7 +132,7 @@ func (reviewer *touchReviewer) run(ctx context.Context) {
 			return
 		}
 		blank = true
-		text := withWindow("Blank")
+		text := withWindow(i18n.T("Blank"))
 		reviewer.speech.Interrupt()
 		reviewer.speech.Enqueue(speechRequest{Text: text, Role: "system", Cause: "touch-review"})
 		reviewer.braille.EnqueueMessage(text)
@@ -133,12 +144,20 @@ func (reviewer *touchReviewer) run(ctx context.Context) {
 			return
 		case point = <-reviewer.points:
 		}
+		if point.generation != reviewer.generation.Load() || ctx.Err() != nil || !reviewer.live.Load().Reading.EnableTouchScreen || reviewer.gate.Locked() {
+			continue
+		}
+		if point.generation != lastGeneration {
+			state.clearItem(xorg.PointerPosition{})
+			lastName, entered, blank, windowKnown = "", "", false, false
+			lastGeneration = point.generation
+		}
 		pid, window := locator.WindowAt(point.x, point.y)
 		if !windowKnown || window != lastWindow {
-			title := "Desktop"
+			title := i18n.T("Desktop")
 			if window != 0 {
 				if title = locator.WindowTitle(window); title == "" {
-					title = "Window"
+					title = i18n.T("Window")
 				}
 			}
 			// The first touch after starting has no window to leave.
@@ -176,7 +195,7 @@ func (reviewer *touchReviewer) run(ctx context.Context) {
 			continue
 		}
 		settings := reviewer.live.Load()
-		if !settings.Reading.EnableTouchScreen || reviewer.gate.Locked() {
+		if point.generation != reviewer.generation.Load() || ctx.Err() != nil || !settings.Reading.EnableTouchScreen || reviewer.gate.Locked() {
 			continue
 		}
 		snapshot := hit.Snapshot
@@ -238,7 +257,7 @@ func (reviewer *touchReviewer) run(ctx context.Context) {
 	}
 }
 
-// touchService owns the XInput2 touch grab while the touch screen setting is
+// touchService owns the evdev touch grab while the touch screen setting is
 // on and the session is not locked. When it is off, touches go to applications.
 func touchService(logger *slog.Logger, adapter pointReviewAdapter, speech speechEnqueuer,
 	braille interface{ EnqueueMessage(string) bool }, live *liveSettings, gate *focusGate,
@@ -287,6 +306,10 @@ func touchService(logger *slog.Logger, adapter pointReviewAdapter, speech speech
 // arriving. Activation clicks use this loop's own X connection.
 func runTouchScreen(ctx context.Context, logger *slog.Logger, reviewer *touchReviewer,
 	speech speechEnqueuer, activity *touchActivity, commands chan<- input.CommandEvent) {
+	if session.Wayland() {
+		logger.Info("touch screen requires an X11 session")
+		return
+	}
 	var screen *evdev.TouchScreen
 	var locator *xorg.WindowLocator
 	defer func() {
@@ -314,12 +337,16 @@ func runTouchScreen(ctx context.Context, logger *slog.Logger, reviewer *touchRev
 	var sentAt time.Time
 
 	release := func() {
+		reviewer.generation.Add(1)
 		if screen != nil {
 			screen.Close()
 			screen = nil
 			logger.Info("touch screen released")
 		}
 		exploreWaiting = false
+		haveExplored = false
+		nav = newTouchNavigation()
+		sentAt = time.Time{}
 		if recognizer != nil {
 			recognizer.Reset()
 		}
@@ -345,8 +372,7 @@ func runTouchScreen(ctx context.Context, logger *slog.Logger, reviewer *touchRev
 			if denied && !toldDenied {
 				toldDenied = true
 				logger.Warn("touch screen unreadable: add the user to the input group")
-				speech.Enqueue(speechRequest{Text: "Touch screen needs input group access. " +
-					"Add your user to the input group and log in again.", Cause: "touch-screen"})
+				speech.Enqueue(speechRequest{Text: i18n.T("Touch screen needs input group access. Add your user to the input group and log in again."), Cause: "touch-screen"})
 			}
 			return false
 		}
@@ -360,17 +386,14 @@ func runTouchScreen(ctx context.Context, logger *slog.Logger, reviewer *touchRev
 			return false
 		}
 		screen = opened
-		if recognizer == nil {
-			recognizer = touch.New(touch.DefaultConfig(width))
-		}
-		recognizer.Reset()
+		recognizer = touch.New(touch.DefaultConfig(width))
 		logger.Info("touch screen grabbed", "device", screen.Device.Path, "name", screen.Device.Name,
 			"slots", screen.Device.Slots, "width", width, "height", height)
 		return true
 	}
 	for ctx.Err() == nil {
 		settings := reviewer.live.Load()
-		if !settings.Reading.EnableTouchScreen || reviewer.gate.Locked() {
+		if ctx.Err() != nil || !settings.Reading.EnableTouchScreen || reviewer.gate.Locked() {
 			release()
 			if !idle() {
 				return
@@ -378,10 +401,12 @@ func runTouchScreen(ctx context.Context, logger *slog.Logger, reviewer *touchRev
 			continue
 		}
 		if screen == nil {
-			if time.Now().Before(retryAt) || !open() {
-				if screen == nil {
+			if !time.Now().Before(retryAt) {
+				if !open() {
 					retryAt = time.Now().Add(touchRetryInterval)
 				}
+			}
+			if screen == nil {
 				if !idle() {
 					return
 				}
@@ -394,6 +419,10 @@ func runTouchScreen(ctx context.Context, logger *slog.Logger, reviewer *touchRev
 			logger.Warn("touch screen lost", "device", screen.Device.Path)
 			release()
 			retryAt = time.Now().Add(touchRetryInterval)
+			continue
+		}
+		if ctx.Err() != nil || !reviewer.live.Load().Reading.EnableTouchScreen || reviewer.gate.Locked() {
+			release()
 			continue
 		}
 		now := time.Since(epoch)
@@ -457,7 +486,7 @@ func runTouchScreen(ctx context.Context, logger *slog.Logger, reviewer *touchRev
 						defer cancel()
 						if err := i3command.Run(runCtx, xorg.I3Socket(), name); err != nil && ctx.Err() == nil {
 							logger.Debug("touch desktop command", "command", name, "error", err)
-							speech.Enqueue(speechRequest{Text: "Not available", Role: "system", Cause: "touch-mode"})
+							speech.Enqueue(speechRequest{Text: i18n.T("Not available"), Role: "system", Cause: "touch-mode"})
 						}
 					}(action.i3)
 				case action.command != "":

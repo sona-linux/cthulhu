@@ -25,7 +25,7 @@ func TestNativeWindowLocatorFallbackReleasesGuard(t *testing.T) {
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
 	defer cancel()
-	client := exec.CommandContext(ctx, "xterm", "-geometry", "40x10+100+100", "-class", "CthulhuTouchFixture")
+	client := exec.CommandContext(ctx, "xterm", "-T", "Touch fixture", "-geometry", "40x10+100+100", "-class", "CthulhuTouchFixture")
 	if err := client.Start(); err != nil {
 		t.Fatal(err)
 	}
@@ -73,5 +73,39 @@ func TestNativeWindowLocatorFallbackReleasesGuard(t *testing.T) {
 		t.Logf("xres=%d pid=%s title=%q", locator.xres, strconv.Itoa(got.pid), got.title)
 	case <-time.After(3 * time.Second):
 		t.Fatal("window lookup left the X11 guard held")
+	}
+}
+
+func TestNativeTouchKeyPreservesHeldKeys(t *testing.T) {
+	if os.Getenv("CTHULHU_NATIVE_X11") != "1" {
+		t.Skip("requires isolated X11 display")
+	}
+	target, err := openRemoteKeyTarget()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer target.close()
+	locator := OpenWindowLocator()
+	if locator == nil {
+		t.Fatal("no locator")
+	}
+	defer locator.Close()
+	for _, name := range []string{"Shift_L", "Shift_R", "Tab"} {
+		code, err := target.backend.Resolve(name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := target.backend.Set(code, true); err != nil {
+			t.Fatal(err)
+		}
+		ok := locator.Key(KeyTab, true)
+		held, err := target.backend.Held(code)
+		target.backend.Set(code, false)
+		if err != nil || !held {
+			t.Fatalf("touch released held %s: %v", name, err)
+		}
+		if ok == (name == "Tab") {
+			t.Fatalf("key result for held %s = %v", name, ok)
+		}
 	}
 }
