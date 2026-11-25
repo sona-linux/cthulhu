@@ -135,6 +135,13 @@ const (
 	speechChangeAutomatic                     // An application switch; queued speech finishes.
 )
 
+// speechStranded reports whether the speech backend lost its only
+// voice to a failed swap and needs the previous configuration retried.
+func (worker *preferencesWorker) speechStranded() bool {
+	stranded, ok := worker.updater.(interface{ speechStranded() bool })
+	return ok && stranded.speechStranded()
+}
+
 func (worker *preferencesWorker) applyRuntime(ctx context.Context, next config.Settings, change speechChange) error {
 	keyboardChanged := next.KeyboardLayout != worker.settings.KeyboardLayout || !reflect.DeepEqual(next.CthulhuModifierKeys, worker.settings.CthulhuModifierKeys)
 	bindingsChanged := keyboardChanged || !reflect.DeepEqual(next.KeyBindings, worker.settings.KeyBindings)
@@ -170,9 +177,15 @@ func (worker *preferencesWorker) applyRuntime(ctx context.Context, next config.S
 		}
 	}
 	speechChanged := !reflect.DeepEqual(tentaclewire.SpeechFromSettings(effectiveNext), tentaclewire.SpeechFromSettings(effectiveCurrent))
-	speechApplied := false
+	// Roll back a committed speech swap when a later step fails, and
+	// also retry the previous configuration when a failed swap stranded
+	// speech with no active voice (reopenHardware releases the old
+	// device before the candidate connects, and its own restore can
+	// also fail). An ordinary failed swap keeps the old voice serving;
+	// re-applying then would only cancel live speech.
+	speechAttempted, speechApplied := false, false
 	defer func() {
-		if speechApplied && !bindingsCommitted {
+		if (speechApplied || speechAttempted && worker.speechStranded()) && !bindingsCommitted {
 			restoreCtx, cancel := context.WithTimeout(context.Background(), 6*time.Second)
 			defer cancel()
 			if err := worker.changeSpeech(restoreCtx, effectiveCurrent, change); err != nil {
@@ -181,6 +194,7 @@ func (worker *preferencesWorker) applyRuntime(ctx context.Context, next config.S
 		}
 	}()
 	if next.EnableSpeech && (speechChanged || !worker.settings.EnableSpeech) {
+		speechAttempted = true
 		if message := worker.applySpeechSettings(ctx, effectiveNext, change); message != "" {
 			return errors.New(message)
 		}

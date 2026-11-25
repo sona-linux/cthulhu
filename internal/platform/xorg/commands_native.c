@@ -743,6 +743,20 @@ void release_command_keyboard(CommandDevice *device) {
     release_local_keyboard(device);
     XUngrabKeyboard(device->display,CurrentTime); XFlush(device->display); device->active=0;
 }
+int discard_pending_key_events(CommandDevice *device, CommandKey *keys, int capacity) {
+    // Pull every event the server has already generated under the grab into
+    // the local queue first, so typeahead cannot surface after the drain.
+    XSync(device->display,False);
+    int count=0;
+    XEvent event;
+    while (count<capacity && XCheckMaskEvent(device->display,KeyPressMask|KeyReleaseMask,&event)) {
+        keys[count].pressed=(event.type==KeyPress);
+        keys[count].code=(int)event.xkey.keycode;
+        keys[count].timestamp=event.xkey.time;
+        count++;
+    }
+    return count;
+}
 int replay_command_keys(CommandDevice *device, CommandKey *keys, int count) {
     pthread_mutex_lock(&error_mutex);
     XSync(device->display,False);

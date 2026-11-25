@@ -36,6 +36,12 @@ type configuredSpeaker struct {
 	socket   string
 	settings config.Settings
 	closed   bool
+	// stranded records that a hardware reopen released the old device
+	// and both the candidate and the restore failed, leaving no active
+	// voice. Preferences rollback uses it to retry the previous
+	// configuration; ordinary failed updates keep the old voice and
+	// must not be re-applied (that would cancel live speech).
+	stranded bool
 }
 
 func newConfiguredSpeaker(socket string, settings config.Settings) *configuredSpeaker {
@@ -109,6 +115,7 @@ func (speaker *configuredSpeaker) UpdateConfiguration(ctx context.Context, setti
 		}
 	}
 	speaker.active = candidate
+	speaker.stranded = false
 	speaker.mu.Unlock()
 	speaker.retireRemoteVoice(settings)
 	// The new backend is committed. A retired connection's cleanup error must
@@ -191,6 +198,9 @@ func (speaker *configuredSpeaker) reopenHardware(ctx context.Context, old *hardw
 		next = &hardwareSpeaker{device: old.device, baud: old.baud, synth: old.synth, settings: old.settings}
 		old.mu.RUnlock()
 		if err := next.Connect(context.Background()); err != nil {
+			speaker.mu.Lock()
+			speaker.stranded = true
+			speaker.mu.Unlock()
 			return errors.Join(connectErr, err)
 		}
 	}
@@ -201,12 +211,22 @@ func (speaker *configuredSpeaker) reopenHardware(ctx context.Context, old *hardw
 		return errors.New("speech configuration was canceled")
 	}
 	speaker.active = next
+	speaker.stranded = false
 	speaker.mu.Unlock()
 	if connectErr != nil {
 		return connectErr
 	}
 	speaker.retireRemoteVoice(settings)
 	return nil
+}
+
+// speechStranded reports whether the last hardware reopen left no
+// active voice (see the stranded field). Preferences rollback retries
+// the previous configuration only in that case.
+func (speaker *configuredSpeaker) speechStranded() bool {
+	speaker.mu.RLock()
+	defer speaker.mu.RUnlock()
+	return speaker.stranded && !speaker.closed
 }
 
 func (speaker *configuredSpeaker) voice() (configuredVoice, error) {
@@ -361,10 +381,19 @@ func (speaker *hardwareSpeaker) SpeakVoice(ctx context.Context, text, kind strin
 	}
 	return speaker.speak(ctx, text, false, kind)
 }
-func (speaker *hardwareSpeaker) speak(ctx context.Context, text string, echo bool, kind string) error {
-	speaker.mu.RLock()
-	defer speaker.mu.RUnlock()
-	settings := speaker.settings
+
+// Unset hardware voice fields fall back to the old-scale mids (rate 50 of
+// 0..99, pitch/volume 5 of 0..9) converted with the hardware legacy
+// formula config migration uses, hardware.LegacyValue: rate
+// round(200*50/99-100) = 1, pitch/volume round(200*5/9-100) = 11 on the
+// -100..100 scale hardware.Parameters expects.
+const (
+	hardwareDefaultRate   = 1.0
+	hardwareDefaultPitch  = 11.0
+	hardwareDefaultVolume = 11.0
+)
+
+func hardwareVoiceFor(settings config.Settings, echo bool, kind string) speech.HardwareVoice {
 	voice := config.EffectiveVoice(settings, "default")
 	if echo && settings.UseCustomEchoVoice {
 		if value := settings.EchoVoice.Rate; value != nil {
@@ -382,18 +411,24 @@ func (speaker *hardwareSpeaker) speak(ctx context.Context, text string, echo boo
 	// Hardware has a single serial engine; echo uses that same synth with its
 	// custom numeric voice settings. Restore the default values each utterance.
 	if voice.Rate == nil {
-		value := 50.0
+		value := hardwareDefaultRate
 		voice.Rate = &value
 	}
 	if voice.AveragePitch == nil {
-		value := 5.0
+		value := hardwareDefaultPitch
 		voice.AveragePitch = &value
 	}
 	if voice.Gain == nil {
-		value := 5.0
+		value := hardwareDefaultVolume
 		voice.Gain = &value
 	}
-	return speaker.client.Speak(ctx, text, speech.HardwareVoice{Rate: voice.Rate, Pitch: voice.AveragePitch, Volume: voice.Gain})
+	return speech.HardwareVoice{Rate: voice.Rate, Pitch: voice.AveragePitch, Volume: voice.Gain}
+}
+
+func (speaker *hardwareSpeaker) speak(ctx context.Context, text string, echo bool, kind string) error {
+	speaker.mu.RLock()
+	defer speaker.mu.RUnlock()
+	return speaker.client.Speak(ctx, text, hardwareVoiceFor(speaker.settings, echo, kind))
 }
 func (speaker *hardwareSpeaker) SpeakAndWait(ctx context.Context, text string, began func()) error {
 	return speaker.SpeakVoiceAndWait(ctx, text, "default", began)

@@ -22,7 +22,7 @@ func TestRemoteBrailleSDKDirectionsAndEvents(t *testing.T) {
 	for _, language := range []string{"go", "python"} {
 		t.Run(language, func(t *testing.T) {
 			manager := testManager(t, DefaultLimits(), nil)
-			session := startSessionSDK(t, manager, language, "braille", "braille-stream")
+			session := startSessionSDK(t, manager, language, "braille")
 			lease := speechFixtureLease(t, session, "controlled", []string{"output-observe", "braille-stream"})
 			size := tentaclewire.RemoteBraille{Op: "size", Width: 40}
 			if _, code := remoteCall(t, session, "remote.braille", brailleRequest(lease, 1, size)); code != -32601 {
@@ -95,7 +95,7 @@ func TestRemoteBrailleSDKDirectionsAndEvents(t *testing.T) {
 
 func TestRemoteBrailleSDKGrantAndSaturation(t *testing.T) {
 	manager := testManager(t, DefaultLimits(), nil)
-	session := startSessionSDK(t, manager, "go", "braille", "braille-stream")
+	session := startSessionSDK(t, manager, "go", "braille")
 	deliveries := session.EnableRemoteBraille()
 	lease := speechFixtureLease(t, session, "controlled", []string{"output-observe"})
 	size := tentaclewire.RemoteBraille{Op: "size", Width: 40}

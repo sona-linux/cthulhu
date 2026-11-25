@@ -81,6 +81,8 @@ build() {
   export CGO_LDFLAGS="${LDFLAGS}"
   export GOPATH="${srcdir}/go"
   export GOCACHE="${GOCACHE:-${srcdir}/go-build}"
+  export GOWORK=off
+  export GOTOOLCHAIN=local
   export GOFLAGS="-buildmode=pie -trimpath -ldflags=-linkmode=external -mod=readonly -modcacherw"
 
   go build -o build/cthulhu ./cmd/cthulhu

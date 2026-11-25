@@ -69,6 +69,10 @@ int next_local_key(CommandDevice *device, XEvent *event);
 void release_local_keyboard(CommandDevice *device);
 void reset_internal_compose(CommandDevice *device);
 void release_command_keyboard(CommandDevice *device);
+// Remove up to capacity already-queued core key events, reporting each as a
+// minimal CommandKey (code/pressed/timestamp) so the owner can reconcile its
+// held-key accounting. Non-key events stay queued. Returns the count removed.
+int discard_pending_key_events(CommandDevice *device, CommandKey *keys, int capacity);
 int replay_command_keys(CommandDevice *device, CommandKey *keys, int count);
 void close_commands(CommandDevice *device);
 int cthulhu_ocr_click(unsigned long foreground, int x, int y, int root_width, int root_height);

@@ -28,7 +28,8 @@ independently of control buffering, so a queued or incomplete key record cannot
 postpone ownership cancellation until the control stream drains. Cancellation
 is checked before every queued effect and after native calls return.
 
-The helper requires `--epoch` with a nonzero uint64. That epoch is bookkeeping,
+The helper takes no arguments. The reader launcher delivers a nonzero epoch
+as the first frame over the private control pipe. That epoch is bookkeeping,
 not consent or a secret. A future reader launcher must bind it to the original
 approved controlled lease, check `keyboard-inject` and policy at delivery, and
 keep all three pipes away from the network Tentacle. Possession of an inherited

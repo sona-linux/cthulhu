@@ -14,6 +14,8 @@ from pathlib import Path
 import sys
 args = sys.argv[1:]
 assert args[0] == "build"
+assert os.environ.get("GOWORK") == "off", "build() must export GOWORK=off"
+assert os.environ.get("GOTOOLCHAIN") == "local", "build() must export GOTOOLCHAIN=local"
 assert Path(args[-1]).is_dir(), "build target is absent from this source version"
 if args[-1] == os.environ.get("FAIL_BUILD_TARGET"):
     sys.exit(2)
@@ -119,6 +121,29 @@ sys.exit(int(os.environ["CHECK_EXIT_CODE"]))
                     self.assertEqual(sorted(p.name for p in installed.iterdir()), sorted(binaries))
                     for binary in binaries:
                         self.assertTrue(os.access(installed / binary, os.X_OK))
+
+    def test_patches_referenced_and_srcinfo_present(self):
+        import re
+        root = Path(__file__).resolve().parents[1]
+        recipes = sorted((root / "distro-packages").rglob("PKGBUILD"))
+        self.assertTrue(recipes)
+        for recipe in recipes:
+            with self.subTest(recipe=recipe.parent.name):
+                text = recipe.read_text()
+                source_block = re.search(r"^source=\((.*?)\)", text, re.S | re.M)
+                self.assertIsNotNone(source_block)
+                for patch in recipe.parent.glob("*.patch"):
+                    self.assertIn(patch.name, source_block.group(1),
+                                  f"unreferenced patch {patch.name}")
+                srcinfo = recipe.parent / ".SRCINFO"
+                self.assertTrue(srcinfo.is_file(), ".SRCINFO missing; run makepkg --printsrcinfo")
+                content = srcinfo.read_text()
+                pkgbase = re.search(r"^pkgbase=(\S+)", text, re.M)
+                srcinfo_base = re.search(r"^pkgbase = (\S+)", content, re.M)
+                self.assertIsNotNone(srcinfo_base)
+                if pkgbase:
+                    self.assertEqual(srcinfo_base.group(1), pkgbase.group(1).strip("'\""))
+                self.assertRegex(content, r"(?m)^pkgname = \S+")
 
 
 if __name__ == "__main__":

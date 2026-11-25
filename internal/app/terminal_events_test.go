@@ -684,3 +684,51 @@ func TestTerminalHeldRepaintPreservesOrderAndRetiresOnFocusChange(t *testing.T) 
 		})
 	}
 }
+
+func TestTerminalHeldRepaintRetiredByOverlappingDeletion(t *testing.T) {
+	for _, next := range []string{"deletion-only", "replacement", "scrollback"} {
+		t.Run(next, func(t *testing.T) {
+			handler, spoken := terminalHandlerFixture(t)
+			terminal := atspi.Snapshot{BusName: ":1.10", Path: "/terminal", Role: "terminal"}
+			handler.handle(atspi.NewEventWithPayload(atspi.TextDeletedEvent, terminal, "Old status"))
+			handler.handle(atspi.NewEventWithPayload(atspi.TextInsertedEvent, terminal, "Latest status"))
+			if handler.state.pending.terminalRepaint.event.Type == "" {
+				t.Fatal("repaint was not held")
+			}
+			deletion := atspi.NewEventWithPayload(atspi.TextDeletedEvent, terminal, "Latest status")
+			if next == "scrollback" {
+				// A scroll shift removes old lines before the caret line; it
+				// must not retire a held repaint.
+				deletion.Source.TextCaretKnown = true
+				deletion.Source.BrailleLineStart = 100
+				deletion.TextChangeLength = 10
+			}
+			handler.handle(deletion)
+			switch next {
+			case "scrollback":
+				if handler.state.pending.terminalRepaint.event.Payload != "Latest status" {
+					t.Fatal("scrollback shift retired held repaint")
+				}
+			case "deletion-only":
+				if !handler.state.pending.terminalRepaint.deleted {
+					t.Fatal("overlapping deletion did not retire held repaint")
+				}
+				for _, text := range *spoken {
+					if text == "Latest status" {
+						t.Fatal("deleted text was spoken")
+					}
+				}
+			case "replacement":
+				firstTimer := handler.state.pending.terminalRepaint.timer
+				handler.handle(atspi.NewEventWithPayload(atspi.TextInsertedEvent, terminal, "Newer status"))
+				pending := &handler.state.pending.terminalRepaint
+				if pending.event.Payload != "Newer status" || pending.deleted {
+					t.Fatalf("replacement did not revive repaint: %q deleted=%v", pending.event.Payload, pending.deleted)
+				}
+				if pending.timer != firstTimer {
+					t.Fatal("replacement postponed the first deadline")
+				}
+			}
+		})
+	}
+}

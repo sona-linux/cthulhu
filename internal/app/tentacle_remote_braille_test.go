@@ -226,6 +226,36 @@ func TestRemoteBrailleInitialExportDuringFlashIsUnroutable(t *testing.T) {
 	}
 }
 
+func TestRemoteBrailleRoutingWorksAfterFlashRestore(t *testing.T) {
+	router := peerRouteRecorder{routes: make(chan atspi.BrailleRoute, 1)}
+	worker := &brailleWorker{cancel: func() {}, connected: true, wake: make(chan struct{}, 1), router: router}
+	route := braille.TextRoute{Start: 0, End: 5, SourceStart: 0, TextLength: 5, BusName: ":1.2", Path: "/text", SourceText: "hello"}
+	worker.EnqueueFrame(braille.Frame{Text: "hello", Cursor: -1, Routes: []braille.TextRoute{route}})
+	var exported []braille.Frame
+	worker.SetRemoteExport(func(frame braille.Frame) { exported = append(exported, frame) })
+	if len(exported) != 1 || exported[0].ID == 0 {
+		t.Fatalf("initial export = %+v", exported)
+	}
+	worker.FlashConfirmation("message", config.BrailleOptions{FlashMessages: true, FlashPersistent: true})
+	worker.DismissConfirmation()
+	if len(exported) < 2 {
+		t.Fatal("restored base frame was not re-exported")
+	}
+	restored := exported[len(exported)-1]
+	if restored.Text != "hello" || restored.ID == 0 || restored.ID == exported[0].ID || restored.ID != worker.current().ID {
+		t.Fatalf("restored export = %+v, current ID %d", restored, worker.current().ID)
+	}
+	worker.RouteExported(t.Context(), braille.RoutingEvent{ID: restored.ID, Offset: 3})
+	select {
+	case routed := <-router.routes:
+		if routed.Offset != 3 {
+			t.Fatal("route changed", routed)
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("peer route after flash restore did not reach the application")
+	}
+}
+
 func TestRemoteBrailleInitialExportSerializedWithUpdates(t *testing.T) {
 	worker := &brailleWorker{cancel: func() {}, wake: make(chan struct{}, 1)}
 	worker.EnqueueFrame(braille.Frame{Text: "initial", Cursor: -1})

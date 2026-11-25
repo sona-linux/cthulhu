@@ -31,12 +31,12 @@ func (session *uiSession) populateProfiles(index int) {
 
 func (session *uiSession) profileAction(action int) {
 	index := int(C.prefs_profiles_selected())
-	if action == 32 {
+	if action == int(C.PREFS_PROFILE_REMOVE) {
 		session.profiles = session.profiles.Remove(index)
 		session.populateProfiles(index)
 		return
 	}
-	if action == 33 {
+	if action == int(C.PREFS_PROFILE_USE) {
 		if index < 0 || index >= len(session.profiles.Profiles) {
 			return
 		}
@@ -71,7 +71,7 @@ func (session *uiSession) profileAction(action int) {
 	if p.BaudRate == 0 {
 		p.BaudRate = 9600
 	}
-	if action == 31 {
+	if action == int(C.PREFS_PROFILE_EDIT) {
 		if index < 0 || index >= len(session.profiles.Profiles) {
 			return
 		}

@@ -289,11 +289,15 @@ func (owner *keyboardOwner) handleKey(key keyEvent) error {
 			owner.learning = false
 			keyboard.learn.Store(false)
 		}
-	} else if command == input.ToggleLearnMode {
+	} else if command == input.ToggleLearnMode && !owner.grabUnsupported {
 		owner.learning = true
 		keyboard.learn.Store(true)
 		keyboard.learnEcho.Store(true)
 	}
+	// With no exclusive grab, learn mode cannot keep keys away from
+	// applications, so it is not entered above: the ToggleLearnMode
+	// event below still dispatches with LearnModeStarted=false,
+	// mirroring ShowActions' session-zero degradation.
 	if command != "" && !repeated {
 		uiSession := uint64(0)
 		if command == input.ShowActions && !key.released {

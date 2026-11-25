@@ -23,12 +23,14 @@ void prefs_profiles_init(void) {
     // Focus the internal combo button so Tab and Shift+Tab leave it normally.
     gtk_widget_set_can_focus(profileCombo, FALSE);
     atk_object_set_name(gtk_widget_get_accessible(profileCombo), "Voice Profiles");
+    g_object_set_data_full(G_OBJECT(profileCombo), "profile-label", g_strdup("Voice Profiles"), g_free);
+    g_signal_connect(profileCombo, "changed", G_CALLBACK(profile_combo_changed), NULL);
     gtk_box_pack_start(GTK_BOX(profilePage), profileCombo, FALSE, FALSE, 0);
     GtkWidget **buttons[] = {&profileAdd, &profileEdit, &profileRemove, &profileUse};
     const char *labels[] = {"Add Voice Profile", "Edit Voice Profile", "Remove Voice Profile", "Use Voice Profile"};
     for (unsigned i = 0; i < G_N_ELEMENTS(buttons); i++) {
         *buttons[i] = gtk_button_new_with_label(labels[i]);
-        g_signal_connect(*buttons[i], "clicked", G_CALLBACK(profile_action), GINT_TO_POINTER(30 + i));
+        g_signal_connect(*buttons[i], "clicked", G_CALLBACK(profile_action), GINT_TO_POINTER(PREFS_PROFILE_ADD + (int)i));
         gtk_box_pack_start(GTK_BOX(profilePage), *buttons[i], FALSE, FALSE, 0);
     }
     gtk_notebook_append_page(GTK_NOTEBOOK(prefs_widget("notebook")), profilePage, gtk_label_new("Voice Profiles"));

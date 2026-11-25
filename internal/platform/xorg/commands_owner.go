@@ -68,6 +68,7 @@ func (listener *CommandListener) Start(ctx context.Context) error {
 		defer listener.ocrApplied.Store(false)
 		defer listener.commandsApplied.Store(false)
 		defer listener.bypassApplied.Store(false)
+		defer listener.remoteSession.Store(0)
 		listener.commandsApplied.Store(true)
 		layout := listener.layout
 		modifiers := append([]string(nil), listener.modifiers...)

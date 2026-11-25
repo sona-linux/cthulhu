@@ -21,9 +21,10 @@ operational only; this contract remains normative if they differ.
 ## Established facts (verified live, 2026-11-01)
 
 - Cthulhu sends one `--exclude-hook-program <name>` argument per entry in
-  the profile's `wine.excluded-hook-programs` setting, plus
-  `--no-dialog-reader` when a listed program (or the global
-  `wine.controller-only` setting) makes the prefix controller-only.
+  the profile's `wine.excluded-hook-programs` setting. Listing a program
+  never by itself adds `--no-dialog-reader`; that wholesale flag is sent
+  only for the global `wine.controller-only` setting, the environment
+  override, or a helper that did not confirm the exclusions it was sent.
 - The wine-access helper enforces exclusions itself: a listed program's
   thread never receives the native menu/input hooks, and its windows get
   no dialog reading, from the helper's first foreground poll. Controller

@@ -5,6 +5,7 @@
 package config
 
 import (
+	"fmt"
 	"math"
 
 	"git.stormux.org/storm/screenreader-common/hardware"
@@ -37,20 +38,30 @@ func voiceFields(voice *Voice) [3]**float64 {
 	return [3]**float64{&voice.Rate, &voice.AveragePitch, &voice.Gain}
 }
 
-func voiceFromLegacy(voice Voice) Voice {
+// voiceFromLegacy converts a legacy 0..100 / 0..10 voice to the -100..100
+// scale. Finite values outside the legacy scale are rejected rather than
+// clamped, so a corrupt schema-2 or Python settings file fails to load
+// instead of silently changing the voice. Non-finite values stay invalid
+// so validation still rejects them. SpeechFromLegacy retains clamping for
+// the remote API, which must tolerate out-of-range requests.
+func voiceFromLegacy(voice Voice) (Voice, error) {
 	voice = cloneVoice(voice)
 	for field, value := range voiceFields(&voice) {
-		// Non-finite values stay invalid so validation still rejects them.
 		if *value != nil && !math.IsNaN(**value) && !math.IsInf(**value, 0) {
+			maximum := legacyVoiceScales[field].maximum
+			if **value < 0 || **value > maximum {
+				return Voice{}, fmt.Errorf("legacy voice %s %g is outside 0 through %g", []string{"rate", "average-pitch", "gain"}[field], **value, maximum)
+			}
 			converted := SpeechFromLegacy(field, **value)
 			*value = &converted
 		}
 	}
-	return voice
+	return voice, nil
 }
 
-// Serial synthesizers used a different legacy conversion from SSIP.
-func hardwareVoiceFromLegacy(voice Voice) Voice {
+// Serial synthesizers used a different legacy conversion from SSIP, with
+// rate 0..99 and pitch/gain 0..9. The same rejection rule applies.
+func hardwareVoiceFromLegacy(voice Voice) (Voice, error) {
 	voice = cloneVoice(voice)
 	for field, value := range voiceFields(&voice) {
 		if *value != nil && !math.IsNaN(**value) && !math.IsInf(**value, 0) {
@@ -58,11 +69,14 @@ func hardwareVoiceFromLegacy(voice Voice) Voice {
 			if field == VoiceRate {
 				maximum = 99
 			}
+			if **value < 0 || **value > maximum {
+				return Voice{}, fmt.Errorf("legacy hardware voice %s %g is outside 0 through %g", []string{"rate", "average-pitch", "gain"}[field], **value, maximum)
+			}
 			converted := math.Round(hardware.LegacyValue(**value, maximum))
 			*value = &converted
 		}
 	}
-	return voice
+	return voice, nil
 }
 
 // RoundSpeechValues keeps speech controls and persisted voices at whole

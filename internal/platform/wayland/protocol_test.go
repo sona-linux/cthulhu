@@ -7,6 +7,7 @@ package wayland
 import (
 	"context"
 	"errors"
+	"fmt"
 	"os"
 	"sync"
 	"testing"
@@ -33,6 +34,8 @@ type FakeKeyboardMonitor struct {
 	rejectNext      bool
 	rejectWatch     bool
 	failGrabNext    bool
+	failUngrabNext  bool
+	grabUnsupported bool
 	grabDelay       time.Duration
 	grabStarted     chan struct{}
 	grabCalls       int
@@ -67,6 +70,10 @@ func (monitor *FakeKeyboardMonitor) UnwatchKeyboard() *dbus.Error {
 func (monitor *FakeKeyboardMonitor) GrabKeyboard() *dbus.Error {
 	monitor.mutex.Lock()
 	monitor.grabCalls++
+	if monitor.grabUnsupported {
+		monitor.mutex.Unlock()
+		return dbus.NewError("org.freedesktop.DBus.Error.UnknownMethod", []any{"no GrabKeyboard"})
+	}
 	failApplied, delay, started := monitor.failGrabNext, monitor.grabDelay, monitor.grabStarted
 	monitor.failGrabNext = false
 	monitor.mutex.Unlock()
@@ -92,8 +99,16 @@ func (monitor *FakeKeyboardMonitor) UngrabKeyboard() *dbus.Error {
 	monitor.mutex.Lock()
 	defer monitor.mutex.Unlock()
 	monitor.ungrabCalls++
+	if monitor.grabUnsupported {
+		return dbus.NewError("org.freedesktop.DBus.Error.UnknownMethod", []any{"no UngrabKeyboard"})
+	}
+	failApplied := monitor.failUngrabNext
+	monitor.failUngrabNext = false
 	monitor.state.grabbed = false
 	monitor.publish()
+	if failApplied {
+		return dbus.NewError("org.freedesktop.DBus.Error.Timeout", []any{"ungrab applied but timed out"})
+	}
 	return nil
 }
 func (monitor *FakeKeyboardMonitor) SetKeyGrabs(modifiers []uint32, grabs []keyGrab) *dbus.Error {
@@ -119,6 +134,18 @@ func (monitor *FakeKeyboardMonitor) failNextGrab() {
 	monitor.mutex.Lock()
 	defer monitor.mutex.Unlock()
 	monitor.failGrabNext = true
+}
+
+func (monitor *FakeKeyboardMonitor) failNextUngrab() {
+	monitor.mutex.Lock()
+	defer monitor.mutex.Unlock()
+	monitor.failUngrabNext = true
+}
+
+func (monitor *FakeKeyboardMonitor) setGrabUnsupported(unsupported bool) {
+	monitor.mutex.Lock()
+	defer monitor.mutex.Unlock()
+	monitor.grabUnsupported = unsupported
 }
 
 func (monitor *FakeKeyboardMonitor) delayNextGrab(delay time.Duration) <-chan struct{} {
@@ -769,4 +796,179 @@ func TestNativeInternalUIRecoversAmbiguousGrabFailure(t *testing.T) {
 	if err := keyboard.EndInternalUI(ctx, session); err != nil {
 		t.Fatal(err)
 	}
+}
+
+func TestGrabUnsupportedClassification(t *testing.T) {
+	for _, err := range []error{
+		dbus.Error{Name: "org.freedesktop.DBus.Error.UnknownMethod"},
+		&dbus.Error{Name: "org.freedesktop.DBus.Error.UnknownInterface"},
+		fmt.Errorf("grab: %w", dbus.Error{Name: "org.freedesktop.DBus.Error.NotSupported"}),
+	} {
+		if !isGrabUnsupported(err) {
+			t.Fatalf("%v not classified as an unsupported grab", err)
+		}
+	}
+	for _, err := range []error{
+		nil,
+		errors.New("timeout"),
+		dbus.Error{Name: "org.freedesktop.DBus.Error.Timeout"},
+		dbus.Error{Name: "org.freedesktop.DBus.Error.AccessDenied"},
+	} {
+		if isGrabUnsupported(err) {
+			t.Fatalf("%v misclassified as an unsupported grab", err)
+		}
+	}
+}
+
+func TestNoteSyncFailureDropsExclusiveSessionsOnce(t *testing.T) {
+	keyboard := New([]string{"Insert"}, input.DesktopKeyboardLayout, nil)
+	keyboard.learn.Store(true)
+	keyboard.uiSession.Store(9)
+	owner := &keyboardOwner{keyboard: keyboard, learning: true, uiSession: 9, grabKnown: true}
+	owner.noteSyncFailure(context.Background(), errors.New("grab timed out"))
+	if owner.grabKnown || owner.learning || owner.uiSession != 0 || keyboard.LearnModeActive() || keyboard.InternalUIActive() {
+		t.Fatal("sync failure did not mark the grab unknown and drop exclusive sessions")
+	}
+	if !owner.syncFailureReported {
+		t.Fatal("sync failure was not marked as reported")
+	}
+	if event := <-keyboard.commands; event.Command != input.ToggleLearnMode || event.LearnModeStarted {
+		t.Fatalf("learn drop announcement = %+v", event)
+	}
+	if event := <-keyboard.commands; event.Command != input.InternalUIDismiss || event.UISession != 9 {
+		t.Fatalf("internal UI drop announcement = %+v", event)
+	}
+	owner.noteSyncFailure(context.Background(), errors.New("grab timed out again"))
+	if len(keyboard.commands) != 0 {
+		t.Fatal("repeated sync failure announced dropped sessions twice")
+	}
+	cancelled, cancel := context.WithCancel(context.Background())
+	cancel()
+	stopped := &keyboardOwner{keyboard: keyboard, learning: true, grabKnown: true}
+	stopped.noteSyncFailure(cancelled, errors.New("grab timed out"))
+	if !stopped.grabKnown || !stopped.learning || len(keyboard.commands) != 0 {
+		t.Fatal("sync failure was reported while the backend was stopping")
+	}
+}
+
+func TestNativeKeyboardSurvivesGrabFailureDuringLearnExitAndSecureEntry(t *testing.T) {
+	monitor := startMonitor(t)
+	keyboard := startKeyboard(t, monitor)
+	assertAlive := func() {
+		t.Helper()
+		select {
+		case err := <-keyboard.Failures():
+			t.Fatalf("transient grab failure terminated the backend: %v", err)
+		default:
+		}
+		select {
+		case <-keyboard.done:
+			t.Fatal("transient grab failure stopped the keyboard owner")
+		default:
+		}
+	}
+	enterLearn := func() {
+		t.Helper()
+		monitor.key(t, 0xff63, 118, 0, false)
+		monitor.key(t, 'h', 43, 0, false)
+		if !awaitCommand(t, keyboard, input.ToggleLearnMode).LearnModeStarted {
+			t.Fatal("learn did not begin")
+		}
+		monitor.key(t, 'h', 43, 0, true)
+		monitor.key(t, 0xff63, 118, 0, true)
+		waitSnapshot(t, monitor, func(state MonitorSnapshot) bool { return state.grabbed })
+	}
+
+	// Learn exit: the ungrab is applied by the compositor but its
+	// reply times out. The backend must reconcile with a second
+	// ungrab instead of terminating the reader.
+	enterLearn()
+	_, _, ungrabsBefore, _ := monitor.grabState()
+	monitor.failNextUngrab()
+	monitor.key(t, 0xff1b, 9, 0, false)
+	if awaitCommand(t, keyboard, input.ToggleLearnMode).LearnModeStarted {
+		t.Fatal("Escape entered learn mode")
+	}
+	monitor.key(t, 0xff1b, 9, 0, true)
+	waitFor(t, func() bool {
+		grabbed, _, ungrabCalls, _ := monitor.grabState()
+		return !grabbed && ungrabCalls >= ungrabsBefore+2
+	}, "failed learn-exit ungrab was not reconciled by a retry")
+	assertAlive()
+	monitor.key(t, 'q', 24, 0, false)
+	monitor.key(t, 'q', 24, 0, true)
+	awaitInput(t, keyboard, "q")
+	awaitInput(t, keyboard, "q")
+
+	// Secure entry from learn mode: the same ambiguous ungrab now
+	// happens on the watch/secure transition path.
+	enterLearn()
+	_, _, ungrabsBefore, _ = monitor.grabState()
+	monitor.failNextUngrab()
+	keyboard.SetSecureInputActive(true)
+	waitFor(t, func() bool {
+		grabbed, _, ungrabCalls, keyGrabs := monitor.grabState()
+		monitor.mutex.Lock()
+		watching := monitor.state.watching
+		monitor.mutex.Unlock()
+		return !watching && !grabbed && keyGrabs == 0 && ungrabCalls >= ungrabsBefore+2
+	}, "failed secure-entry ungrab was not reconciled by a retry")
+	assertAlive()
+	if keyboard.LearnModeActive() {
+		t.Fatal("secure entry retained learn mode")
+	}
+	keyboard.SetSecureInputActive(false)
+	waitFor(t, func() bool {
+		monitor.mutex.Lock()
+		defer monitor.mutex.Unlock()
+		return monitor.state.watching && !monitor.state.grabbed && len(monitor.state.modifiers) == 3
+	}, "keyboard did not resume after secure-entry grab failure")
+	assertAlive()
+	monitor.key(t, 'q', 24, 0, false)
+	monitor.key(t, 'q', 24, 0, true)
+	awaitInput(t, keyboard, "q")
+	awaitInput(t, keyboard, "q")
+}
+
+func TestNativeKeyboardDegradesWhenExclusiveGrabUnsupported(t *testing.T) {
+	monitor := startMonitor(t)
+	keyboard := startKeyboard(t, monitor)
+	monitor.setGrabUnsupported(true)
+	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
+	defer cancel()
+	if session, err := keyboard.BeginInternalUI(ctx); err == nil || session != 0 {
+		t.Fatalf("unsupported grab begin = session %d, %v", session, err)
+	}
+	_, grabCalls, _, _ := monitor.grabState()
+	if session, err := keyboard.BeginInternalUI(ctx); err == nil || session != 0 {
+		t.Fatalf("unsupported grab retry = session %d, %v", session, err)
+	}
+	monitor.key(t, 0xff63, 118, 0, false)
+	monitor.key(t, 0xffe1, 50, 1, false)
+	monitor.key(t, 'A', 38, 1, false)
+	if opened := awaitCommand(t, keyboard, input.ShowActions); opened.UISession != 0 {
+		t.Fatalf("ShowActions on an unsupported grab = %+v, want session-zero degradation", opened)
+	}
+	monitor.key(t, 'A', 38, 1, true)
+	monitor.key(t, 0xffe1, 50, 0, true)
+	monitor.key(t, 0xff63, 118, 0, true)
+	monitor.key(t, 0xff63, 118, 0, false)
+	monitor.key(t, 'h', 43, 0, false)
+	if event := awaitCommand(t, keyboard, input.ToggleLearnMode); event.LearnModeStarted || keyboard.LearnModeActive() {
+		t.Fatalf("learn mode began without an exclusive grab: %+v", event)
+	}
+	monitor.key(t, 'h', 43, 0, true)
+	monitor.key(t, 0xff63, 118, 0, true)
+	if grabbed, afterGrabCalls, _, _ := monitor.grabState(); grabbed || afterGrabCalls != grabCalls {
+		t.Fatalf("unsupported grab was retried or applied: grabbed=%v calls %d -> %d", grabbed, grabCalls, afterGrabCalls)
+	}
+	select {
+	case err := <-keyboard.Failures():
+		t.Fatalf("unsupported grab terminated the backend: %v", err)
+	default:
+	}
+	monitor.key(t, 'q', 24, 0, false)
+	monitor.key(t, 'q', 24, 0, true)
+	awaitInput(t, keyboard, "q")
+	awaitInput(t, keyboard, "q")
 }

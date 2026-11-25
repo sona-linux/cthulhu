@@ -354,3 +354,49 @@ func TestManagerStopsHelperWhenOnlyWineServicesRemain(t *testing.T) {
 		t.Fatal("Wine service restarted the helper")
 	}
 }
+
+func TestUnconfirmedHelperMemorySpansStagedAndUnstagedLaunches(t *testing.T) {
+	root := t.TempDir()
+	t.Setenv("XDG_STATE_HOME", filepath.Join(root, "state"))
+	helper := filepath.Join(root, "installed", "wine-access.exe")
+	writeHelperFile(t, helper, "#!/bin/sh\nexec sleep 30\n")
+	for _, name := range []string{"wine-access.exe.so", "wine-access-menu.dll", "wine-access-menu32.dll", "wine-access-menu-host32.exe"} {
+		writeHelperFile(t, filepath.Join(filepath.Dir(helper), name), name)
+	}
+	manager := &Manager{helper: helper, logger: slog.New(slog.DiscardHandler)}
+	settings := Settings{ExcludedPrograms: []string{"game.exe"}}
+
+	// First launch is staged (pressure-vessel) and does not confirm its
+	// exclusions, so the installed binary is remembered as unconfirmed.
+	staged := &process{}
+	source := prefix{path: root, environment: map[string]string{"PRESSURE_VESSEL_RUNTIME": "runtime"}}
+	if err := manager.launch(staged, source, time.Now(), settings); err != nil {
+		t.Fatal(err)
+	}
+	defer stop(staged)
+	if staged.launchedHelper == helper {
+		t.Fatal("pressure-vessel launch was not staged")
+	}
+	if staged.controllerOnly {
+		t.Fatal("first launch went wholesale before any mismatch")
+	}
+	staged.readySeen.Store(true)
+	staged.readyExclusions.Store(0)
+	if !manager.restartRunningHelper(staged, source, settings) {
+		t.Fatal("unconfirmed staged helper did not restart wholesale")
+	}
+
+	// The same installed binary launched unstaged must go wholesale
+	// directly, not get a fresh non-wholesale start.
+	unstaged := &process{}
+	if err := manager.launch(unstaged, prefix{path: root}, time.Now(), settings); err != nil {
+		t.Fatal(err)
+	}
+	defer stop(unstaged)
+	if unstaged.launchedHelper != helper {
+		t.Fatalf("unstaged launch used %q, want installed %q", unstaged.launchedHelper, helper)
+	}
+	if !unstaged.controllerOnly {
+		t.Fatal("unconfirmed memory did not carry from staged to unstaged launch")
+	}
+}

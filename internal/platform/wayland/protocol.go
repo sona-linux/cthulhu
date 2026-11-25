@@ -67,9 +67,16 @@ type keyboardOwner struct {
 	uiSession     uint64
 	grabbed       bool
 	grabKnown     bool
-	started       time.Time
-	sequence      uint32
-	generation    uint64
+	// grabUnsupported latches when the compositor reports the exclusive
+	// grab methods as unknown/unsupported: learn and internal UI then
+	// degrade instead of retrying an impossible GrabKeyboard forever.
+	grabUnsupported bool
+	// syncFailureReported bounds transient-sync logging to once per
+	// failure episode; a successful configure re-arms it.
+	syncFailureReported bool
+	started             time.Time
+	sequence            uint32
+	generation          uint64
 }
 
 func (owner *keyboardOwner) call(ctx context.Context, method string, arguments ...any) error {
@@ -80,7 +87,7 @@ func (owner *keyboardOwner) call(ctx context.Context, method string, arguments .
 
 func (owner *keyboardOwner) requestedPolicy() keyboardPolicy {
 	keyboard := owner.keyboard
-	if !keyboard.enabled.Load() || keyboard.secure.Load() {
+	if !keyboard.enabled.Load() || keyboard.secure.Load() || owner.grabUnsupported {
 		owner.learning = false
 		keyboard.learn.Store(false)
 		if owner.uiSession != 0 {
@@ -119,13 +126,80 @@ func (owner *keyboardOwner) retireSecureGeneration() {
 	owner.keyboard.active.Store(false)
 }
 
+// isGrabUnsupported reports whether a D-Bus error means the compositor
+// does not implement the exclusive GrabKeyboard/UngrabKeyboard pair at
+// all, as opposed to a transient failure worth retrying.
+func isGrabUnsupported(err error) bool {
+	name := ""
+	var valueError dbus.Error
+	var pointerError *dbus.Error
+	switch {
+	case errors.As(err, &valueError):
+		name = valueError.Name
+	case errors.As(err, &pointerError) && pointerError != nil:
+		name = pointerError.Name
+	}
+	switch name {
+	case "org.freedesktop.DBus.Error.UnknownMethod",
+		"org.freedesktop.DBus.Error.UnknownInterface",
+		"org.freedesktop.DBus.Error.UnknownObject",
+		"org.freedesktop.DBus.Error.NotSupported":
+		return true
+	}
+	return false
+}
+
+// noteSyncFailure keeps one failed policy/secure synchronization from
+// killing the backend. The applied grab state is marked unknown so the
+// next loop tick forces the compositor back to the desired state,
+// exclusively-held learn/UI sessions that this sync could not apply
+// are dropped (and announced through their existing command events),
+// and the failure is logged once until a configure succeeds again.
+// It never reports on the failures channel: that stays reserved for
+// terminal backend loss.
+func (owner *keyboardOwner) noteSyncFailure(ctx context.Context, err error) {
+	if err == nil || ctx.Err() != nil {
+		return
+	}
+	owner.grabKnown = false
+	if owner.learning {
+		owner.learning = false
+		owner.keyboard.learn.Store(false)
+		select {
+		case owner.keyboard.commands <- input.CommandEvent{Command: input.ToggleLearnMode}:
+		default:
+		}
+	}
+	if owner.uiSession != 0 {
+		session := owner.uiSession
+		owner.dismissInternalUi()
+		select {
+		case owner.keyboard.commands <- input.CommandEvent{Command: input.InternalUIDismiss, UISession: session}:
+		default:
+		}
+	}
+	if !owner.syncFailureReported {
+		owner.syncFailureReported = true
+		owner.keyboard.logger.Warn("Wayland keyboard policy synchronization failed; retrying", "error", err)
+	}
+}
+
 func (owner *keyboardOwner) configure(ctx context.Context, configuration keyboardConfiguration, policy keyboardPolicy) error {
 	symbols, grabs, bindings := makeGrabs(configuration, policy)
 	if err := owner.call(ctx, "SetKeyGrabs", symbols, grabs); err != nil {
+		// The compositor may have applied the new grabs before the
+		// reply was lost. Force the whole policy, grab transition
+		// included, to be re-asserted by the next synchronization.
+		owner.grabKnown = false
 		return err
 	}
 	grabKeyboard := policy.enabled && !policy.secure && (policy.learn || policy.ui)
-	if !owner.grabKnown || grabKeyboard != owner.grabbed {
+	if owner.grabUnsupported {
+		// The compositor has no exclusive grab to apply or release;
+		// exclusive sessions are refused or dropped by the callers
+		// that would need one, and ordinary grabs above still apply.
+		owner.grabbed, owner.grabKnown = false, true
+	} else if !owner.grabKnown || grabKeyboard != owner.grabbed {
 		method := "UngrabKeyboard"
 		if grabKeyboard {
 			method = "GrabKeyboard"
@@ -136,12 +210,17 @@ func (owner *keyboardOwner) configure(ctx context.Context, configuration keyboar
 			// policy sync forces the compositor back to the desired state
 			// instead of trusting a diff against stale policy.
 			owner.grabKnown = false
+			if isGrabUnsupported(err) {
+				owner.grabUnsupported = true
+				owner.grabbed = false
+			}
 			return err
 		}
 		owner.grabbed = grabKeyboard
 		owner.grabKnown = true
 	}
 	owner.configuration, owner.policy, owner.bindings = configuration, policy, bindings
+	owner.syncFailureReported = false
 	if owner.router == nil {
 		owner.router = input.NewCommandRouter(symbols, bindings)
 	} else {
@@ -257,11 +336,14 @@ func (owner *keyboardOwner) loop(ctx context.Context, queue *signalQueue) error 
 			if policy.secure {
 				method = "UnwatchKeyboard"
 			}
+			// A transient watch/configure failure must not kill the
+			// reader. Applied policy stays at the previous secure
+			// state, so this branch retries on the next tick; key
+			// signals are discarded while secure either way.
 			if err := owner.call(ctx, method); err != nil {
-				return err
-			}
-			if err := owner.configure(ctx, owner.configuration, policy); err != nil {
-				return err
+				owner.noteSyncFailure(ctx, err)
+			} else if err := owner.configure(ctx, owner.configuration, policy); err != nil {
+				owner.noteSyncFailure(ctx, err)
 			}
 		}
 		// A close request revokes the session identity promptly, even if
@@ -272,7 +354,11 @@ func (owner *keyboardOwner) loop(ctx context.Context, queue *signalQueue) error 
 			owner.dismissInternalUi()
 			policy = owner.requestedPolicy()
 		}
-		if !stopping && len(owner.held) == 0 {
+		// While a secure transition is still unapplied, no other
+		// configure this tick may adopt its policy and thereby lose
+		// the pending Watch/Unwatch retry.
+		secureTransitionPending := policy.secure != owner.policy.secure
+		if !stopping && !secureTransitionPending && len(owner.held) == 0 {
 			if pendingUI != nil {
 				update := pendingUI
 				pendingUI = nil
@@ -311,8 +397,11 @@ func (owner *keyboardOwner) loop(ctx context.Context, queue *signalQueue) error 
 				}
 				update.result <- err
 			} else if policy != owner.policy || !owner.grabKnown {
+				// Transient grab/configure failures (including one
+				// 750ms D-Bus timeout) are reconciled next tick via
+				// grabKnown=false instead of terminating the reader.
 				if err := owner.configure(ctx, owner.configuration, policy); err != nil {
-					return err
+					owner.noteSyncFailure(ctx, err)
 				}
 			}
 		}

@@ -77,7 +77,7 @@ func consentRuntimeFixture(t *testing.T) (*tentacleRuntime, *tentacle.Session, *
 	if err := manager.UseRemotePolicy(policy); err != nil {
 		t.Fatal(err)
 	}
-	session, err := manager.Start(t.Context(), tentacle.Spec{ID: "consent-probe", Program: []string{executable, "-test.run=^TestRemoteManagementPeer$", "--", "remote-management-peer"}, SessionEvents: true, RemoteGrants: []string{"output-observe", "clipboard-exchange"}})
+	session, err := manager.Start(t.Context(), tentacle.Spec{ID: "consent-probe", Program: []string{executable, "-test.run=^TestRemoteManagementPeer$", "--", "remote-management-peer"}, SessionEvents: true, RemoteGrants: []string{"output-observe", "braille-stream"}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -102,7 +102,7 @@ func TestRemoteConsentFormDefaultsAndRevocation(t *testing.T) {
 			defer cancel()
 			result := make(chan error, 1)
 			go func() {
-				_, err := runtime.authorizeRemote(ctx, "consent-probe", "controlled", []string{"output-observe", "clipboard-exchange"})
+				_, err := runtime.authorizeRemoteRequest(ctx, session, tentaclewire.RemoteRequest{Role: "controlled", Grants: []string{"output-observe", "braille-stream"}})
 				result <- err
 			}()
 			var request consentFormRequest
@@ -169,7 +169,7 @@ func TestRemoteConsentFormDefaultsAndRevocation(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if _, err := session.RemoteContext(lease, "clipboard-exchange"); err == nil {
+			if _, err := session.RemoteContext(lease, "braille-stream"); err == nil {
 				t.Fatal("unchecked permission granted")
 			}
 			gate.SetSuspended(true)
@@ -202,7 +202,7 @@ type ordinaryOnlyForms struct{ tentacleForms }
 func TestRemoteConsentCannotFallBackToOrdinaryForms(t *testing.T) {
 	runtime, session, _, _ := consentRuntimeFixture(t)
 	runtime.forms = ordinaryOnlyForms{runtime.forms}
-	if _, err := runtime.authorizeRemote(t.Context(), "consent-probe", "controlled", []string{"output-observe"}); err == nil {
+	if _, err := runtime.authorizeRemoteSession(t.Context(), session, "controlled", []string{"output-observe"}); err == nil {
 		t.Fatal("consent fell back to ordinary input")
 	}
 	form := tentaclewire.Form{Title: "Certificate review", Elements: []tentaclewire.Element{{ID: "cancel", Label: "Cancel", Kind: tentaclewire.Button}}}
@@ -230,7 +230,7 @@ func TestRemoteOptionalGrantsRespectInstallationAndLocalSelection(t *testing.T) 
 	}
 	completed := make(chan result, 1)
 	go func() {
-		action, err := runtime.authorizeRemoteRequest(t.Context(), session, tentaclewire.RemoteRequest{Role: "controlled", Grants: []string{"output-observe"}, OptionalGrants: []string{"clipboard-exchange", "keyboard-inject", "braille-stream"}})
+		action, err := runtime.authorizeRemoteRequest(t.Context(), session, tentaclewire.RemoteRequest{Role: "controlled", Grants: []string{"output-observe"}, OptionalGrants: []string{"braille-stream", "keyboard-inject"}})
 		completed <- result{action, err}
 	}()
 	request := nextRemoteForm(t, forms)
@@ -243,7 +243,7 @@ func TestRemoteOptionalGrantsRespectInstallationAndLocalSelection(t *testing.T) 
 			}
 		}
 	}
-	if !offered["output-observe"] || !offered["clipboard-exchange"] || offered["keyboard-inject"] || offered["braille-stream"] {
+	if !offered["output-observe"] || !offered["braille-stream"] || offered["keyboard-inject"] {
 		t.Fatal("uninstalled access offered", offered)
 	}
 	request.reply <- consentReply("output-observe", "keyboard-inject")

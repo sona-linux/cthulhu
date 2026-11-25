@@ -85,4 +85,5 @@ func (pending *pendingPresentation) coalesceTerminalRepaint(event atspi.Event) {
 		return
 	}
 	pending.event = event
+	pending.deleted = false
 }

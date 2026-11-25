@@ -52,3 +52,24 @@ func TestWineSettingsRejectEmbeddedControlCharacters(t *testing.T) {
 		})
 	}
 }
+
+func TestWineProgramNameCapCountsUTF16Units(t *testing.T) {
+	settings := DefaultSettings()
+	// 100 three-byte runes plus ".exe": 104 UTF-16 units, 304 bytes.
+	name := ""
+	for range 100 {
+		name += "€"
+	}
+	name += ".exe"
+	if len(name) != 304 || WineExclusionUnits(name)-1 != 104 {
+		t.Fatalf("fixture name is %d bytes / %d UTF-16 units", len(name), WineExclusionUnits(name)-1)
+	}
+	settings.Wine.ExcludedPrograms = []string{name}
+	if err := Validate(settings); err != nil {
+		t.Fatalf("multibyte name within UTF-16 cap rejected: %v", err)
+	}
+	settings.Wine.ExcludedPrograms = []string{name + name + name}
+	if err := Validate(settings); err == nil {
+		t.Fatal("name beyond 255 UTF-16 units accepted")
+	}
+}

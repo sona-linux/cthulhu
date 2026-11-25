@@ -51,6 +51,10 @@ func (listener *CommandListener) runCommandLoop(workerContext context.Context, d
 }
 
 func (owner *commandOwner) run() {
+	// Every exit path (context shutdown, native failure, queue overflow)
+	// must close an active capture: release owned keys and deliver Ended
+	// rather than leaving RemoteCaptureActive stuck after the owner dies.
+	defer owner.endRemoteCapture("local")
 	owner.publishFocus()
 	owner.globalBindings = resolvedBindings(owner.layout, false, owner.overrides)
 	owner.router = input.NewCommandRouter(owner.symbols, owner.contextBindings())
@@ -231,7 +235,7 @@ func (owner *commandOwner) resetForSecureInput() {
 		if err := configureContextBindings(owner.device, owner.layout, owner.modifiers, owner.overrides, false, false); err != nil {
 			owner.listener.failures <- err
 		}
-		owner.router = input.NewCommandRouter(owner.symbols, resolvedBindings(owner.layout, false, owner.overrides))
+		owner.router = input.NewCommandRouter(owner.symbols, owner.contextBindings())
 	}
 }
 

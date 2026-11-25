@@ -109,6 +109,7 @@ func TestEachNavigationContextHasItsOwnPreference(t *testing.T) {
 		{atspi.Snapshot{Role: "panel"}, "panel", func(r *config.ReadingSettings) { r.SpeakContextPanel = false }},
 		{atspi.Snapshot{Role: "section", XMLRoles: "navigation"}, "landmark", func(r *config.ReadingSettings) { r.SpeakContextLandmark = false }},
 		{atspi.Snapshot{Role: "form"}, "form", func(r *config.ReadingSettings) { r.SpeakContextNonLandmarkForm = false }},
+		{atspi.Snapshot{Role: "article", Name: "Story"}, "article", func(r *config.ReadingSettings) { r.SpeakContextLandmark = false }},
 	} {
 		reading := config.DefaultSettings().Reading
 		if ContextType(tc.snapshot) != tc.kind || !ContextEnabled(tc.kind, reading) {
@@ -121,5 +122,16 @@ func TestEachNavigationContextHasItsOwnPreference(t *testing.T) {
 	}
 	if ContextType(atspi.Snapshot{Role: "table", LayoutTable: true}) != "" {
 		t.Fatal("layout table announced")
+	}
+}
+
+func TestArticleSayAllContextFollowsLandmarkPreference(t *testing.T) {
+	reading := config.DefaultSettings().Reading
+	if !SayAllContextEnabled("article", reading) {
+		t.Fatal("named article context missing in Say All")
+	}
+	reading.SayAllContextLandmark = false
+	if SayAllContextEnabled("article", reading) {
+		t.Fatal("disabled landmark preference still announced article in Say All")
 	}
 }

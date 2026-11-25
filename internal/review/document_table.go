@@ -25,7 +25,10 @@ func (cursor *DocumentCursor) moveTable(ctx context.Context, doc atspi.DocumentS
 	}
 	table := doc.Nodes[tableIndex]
 	tableEnd := doc.SubtreeEnd(tableIndex)
-	if err := cursor.tree.ValidateDocumentCaretRange(ctx, doc, tableIndex, tableEnd); err != nil {
+	// Table moves consume only captured snapshot coordinates and cell
+	// order; nothing is read live. Strict validation must therefore force
+	// a recapture when the table changed since capture.
+	if err := cursor.tree.ValidateDocumentRange(ctx, doc, tableIndex, tableEnd); err != nil {
 		return DocumentCaretMove{}, err
 	}
 	var current atspi.DocumentNode

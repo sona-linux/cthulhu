@@ -275,3 +275,38 @@ average-pitch = 4.5
 		t.Fatal(reloaded.DefaultVoice, err)
 	}
 }
+
+func TestSchemaTwoOutOfRangeVoicesRejected(t *testing.T) {
+	for name, voice := range map[string]string{
+		"rate above legacy scale": "rate = 150.0",
+		"gain below legacy scale": "gain = -3.0",
+	} {
+		t.Run(name, func(t *testing.T) {
+			contents := "schema-version = 2\nactive-profile = \"default\"\n[profiles.default.speech.default-voice]\n" + voice + "\n"
+			path := writeConfig(t, contents)
+			store, err := NewStore(path)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if _, err := store.Load(); err == nil {
+				t.Fatal("out-of-range legacy voice was clamped and accepted")
+			}
+			saved, err := os.ReadFile(path)
+			if err != nil || string(saved) != contents {
+				t.Fatalf("rejected load rewrote the settings file: %v", err)
+			}
+		})
+	}
+	// Hardware voices use the narrower 0..99 / 0..9 legacy scale.
+	contents := "schema-version = 2\nactive-profile = \"default\"\n[profiles.default.speech]\nserver-factory = \"hardwarefactory\"\noutput-module = \"doubletalk\"\nhardware-device = \"/dev/fixture-synth\"\n[profiles.default.speech.default-voice]\nrate = 100.0\n"
+	if _, err := Load(writeConfig(t, contents)); err == nil {
+		t.Fatal("hardware rate 100 accepted on the 0..99 legacy scale")
+	}
+}
+
+func TestLegacyPythonOutOfRangeVoiceRejected(t *testing.T) {
+	path := writeConfig(t, "[general.voices.default]\nrate = 150.0\n")
+	if _, err := Load(path); err == nil {
+		t.Fatal("out-of-range Python legacy voice was clamped and accepted")
+	}
+}

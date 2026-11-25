@@ -412,6 +412,12 @@ func cthulhuAtspiTreeCaptureCallback(userData unsafe.Pointer) {
 	request := <-adapter.treeRequests
 	captureDiagnosticsFrom(request.ctx).beginStage("callback-setup", request.reviewFocus, "")
 	adapter.applySecureReset()
+	// A deferred selection waits on a DEFAULT_IDLE source, which repeated
+	// G_PRIORITY_HIGH captures can overtake indefinitely. Flush it here so
+	// the selection that preceded this capture is presented first. The
+	// foreground tick needs no flush: it is a short 50ms timeout at default
+	// priority, so the idle source still runs between ticks.
+	C.cthulhu_flush_selection(adapter.callbackData)
 	if request.ctx.Err() != nil {
 		request.result <- treeCaptureResult{err: request.ctx.Err()}
 		return

@@ -183,11 +183,40 @@ func (owner *commandOwner) endRemoteCapture(reason string) {
 	close(capture.events)
 	owner.remote = nil
 	owner.listener.remoteSession.Store(0)
+	// Keys typed under the capture grab may still sit in the Xlib queue.
+	// Drop them now: left queued, they would be read as a fresh local chord
+	// and replayed into the focused window after the grab releases.
+	owner.discardPendingRemoteKeys()
 	if len(owner.held) == 0 {
 		C.release_command_keyboard(owner.device)
 		owner.listener.grabActive.Store(owner.learnMode || owner.uiSession != 0)
 	} else {
 		owner.bound = true
+	}
+}
+
+// discardPendingRemoteKeys removes queued key events natively and folds them
+// into held-key accounting: a discarded press whose release has not arrived
+// stays held (keeping the grab until that release is swallowed), and a
+// discarded release retires its press. Idempotent via endRemoteCapture's
+// ending guard; it runs at most once per capture.
+func (owner *commandOwner) discardPendingRemoteKeys() {
+	var pending [64]C.CommandKey
+	for {
+		count := int(C.discard_pending_key_events(owner.device, &pending[0], C.int(len(pending))))
+		if count <= 0 {
+			return
+		}
+		for _, key := range pending[:count] {
+			if key.pressed != 0 {
+				owner.held[int(key.code)] = true
+			} else {
+				delete(owner.held, int(key.code))
+			}
+		}
+		if count < len(pending) {
+			return
+		}
 	}
 }
 

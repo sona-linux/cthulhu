@@ -66,6 +66,36 @@ func TestForegroundUnpositionedGTK4Correlation(t *testing.T) {
 	}
 }
 
+func TestForegroundRootChildBoundsCorrelation(t *testing.T) {
+	// GPUI via AccessKit reports frame extents of -1 and gives the frame's
+	// root child window-local bounds at 0,0 with the client's size.
+	client := xorg.Foreground{Known: true, Window: 18874369, PID: 777,
+		X: 262, Y: 184, Width: 500, Height: 400, OuterX: 262, OuterY: 184, OuterWidth: 500, OuterHeight: 400}
+	unbounded := Rectangle{-1, -1, -1, -1}
+	for _, test := range []struct {
+		name  string
+		pid   int
+		frame Rectangle
+		child Rectangle
+		want  bool
+	}{
+		{"unbounded frame, root child at origin", 777, unbounded, Rectangle{0, 0, 500, 400}, true},
+		{"unbounded frame, root child other size", 777, unbounded, Rectangle{0, 0, 468, 368}, false},
+		{"unbounded frame, root child offset origin", 777, unbounded, Rectangle{16, 16, 500, 400}, false},
+		{"unbounded frame, other process", 778, unbounded, Rectangle{0, 0, 500, 400}, false},
+		{"unbounded frame, unbounded child", 777, unbounded, unbounded, false},
+		{"valid matching frame wins over child", 777, Rectangle{262, 184, 500, 400}, Rectangle{0, 0, 10, 10}, true},
+		{"valid nonmatching frame blocks child fallback", 777, Rectangle{0, 0, 300, 200}, Rectangle{0, 0, 500, 400}, false},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			bounds := foregroundBounds(test.frame, test.child)
+			if got := foregroundWindowMatches(client, test.pid, bounds); got != test.want {
+				t.Fatalf("match = %v, want %v (bounds %+v)", got, test.want, bounds)
+			}
+		})
+	}
+}
+
 func TestForegroundWindowCorrelationSteamBigPictureScale(t *testing.T) {
 	client := xorg.Foreground{Known: true, Window: 83886130, PID: 111, X: 0, Y: 0, Width: 1920, Height: 1080,
 		OuterX: 0, OuterY: 0, OuterWidth: 1920, OuterHeight: 1080}

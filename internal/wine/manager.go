@@ -67,25 +67,27 @@ type Manager struct {
 	// yields empty settings.
 	SettingsSource func() Settings
 	// unconfirmed remembers helper binaries whose ready record did not
-	// confirm the exclusions sent, keyed by launched executable path.
+	// confirm the exclusions sent, keyed by the installed helper path
+	// (manager.helper), never the launched path: one binary may launch
+	// directly or from a staged digest directory depending on the prefix.
 	// Later spawns of such a binary go wholesale directly.
 	unconfirmedMu sync.Mutex
 	unconfirmed   map[string]bool
 }
 
-func (manager *Manager) helperUnconfirmed(helper string) bool {
+func (manager *Manager) helperUnconfirmed() bool {
 	manager.unconfirmedMu.Lock()
 	defer manager.unconfirmedMu.Unlock()
-	return manager.unconfirmed[helper]
+	return manager.unconfirmed[manager.helper]
 }
 
-func (manager *Manager) markUnconfirmed(helper string) {
+func (manager *Manager) markUnconfirmed() {
 	manager.unconfirmedMu.Lock()
 	defer manager.unconfirmedMu.Unlock()
 	if manager.unconfirmed == nil {
 		manager.unconfirmed = make(map[string]bool)
 	}
-	manager.unconfirmed[helper] = true
+	manager.unconfirmed[manager.helper] = true
 }
 
 func New(logger *slog.Logger) *Manager {
@@ -241,11 +243,11 @@ func (manager *Manager) restartRunningHelper(child *process, source prefix, sett
 	if child.controllerOnly {
 		return false
 	}
-	if wholesaleControllerOnly(settings) || manager.helperUnconfirmed(child.launchedHelper) {
+	if wholesaleControllerOnly(settings) || manager.helperUnconfirmed() {
 		return true
 	}
 	if child.readySeen.Load() && int(child.readyExclusions.Load()) != len(child.exclusions) {
-		manager.markUnconfirmed(child.launchedHelper)
+		manager.markUnconfirmed()
 		manager.logger.Warn("Wine accessibility helper did not confirm hook exclusions; restarting without dialog reading",
 			"sent", len(child.exclusions), "reported", child.readyExclusions.Load())
 		return true
@@ -274,7 +276,7 @@ func (manager *Manager) launch(child *process, source prefix, now time.Time, set
 		return err
 	}
 	controllerOnly := child.controllerOnly || wholesaleControllerOnly(settings) ||
-		manager.helperUnconfirmed(helper)
+		manager.helperUnconfirmed()
 	arguments := helperArguments(controllerOnly, settings)
 	cmd := exec.Command(helper, arguments...)
 	diagnostics := newHelperDiagnostics()

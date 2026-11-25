@@ -33,10 +33,34 @@ import (
 // Validate checks the complete configuration without touching the filesystem.
 func Validate(settings Settings) error { return validate(settings) }
 
+// wineExclusionUnitLimit bounds the UTF-16 exclusion list handed to the
+// Wine helper, NUL terminators included.
+const wineExclusionUnitLimit = 32766
+
+// WineExclusionUnits counts a program name in UTF-16 code units plus its
+// NUL terminator, matching the aggregate limit validation enforces.
+func WineExclusionUnits(name string) int {
+	return len(utf16.Encode([]rune(name))) + 1
+}
+
+// WineExclusionsTooLong returns the first entry whose addition reaches the
+// aggregate UTF-16 limit, or false when the whole list fits.
+func WineExclusionsTooLong(programs []string) (string, bool) {
+	units := 0
+	for _, name := range programs {
+		units += WineExclusionUnits(name)
+		if units >= wineExclusionUnitLimit {
+			return name, true
+		}
+	}
+	return "", false
+}
+
 // ValidWineProgramName reports whether an exclusion is an executable basename
-// accepted by settings, preferences, and the helper launch boundary.
+// accepted by settings, preferences, and the helper launch boundary. The
+// 255 cap counts UTF-16 code units, as the helper boundary does.
 func ValidWineProgramName(name string) bool {
-	return name != "" && len(name) <= 255 && strings.TrimSpace(name) == name &&
+	return name != "" && WineExclusionUnits(name)-1 <= 255 && strings.TrimSpace(name) == name &&
 		!strings.ContainsAny(name, `/\`) &&
 		!strings.ContainsFunc(name, func(character rune) bool { return character < ' ' })
 }
@@ -48,15 +72,12 @@ func validate(settings Settings) error {
 	if len(settings.Wine.ExcludedPrograms) > 256 {
 		return errors.New("too many Wine hook exclusions")
 	}
-	exclusionUnits := 0
 	for _, name := range settings.Wine.ExcludedPrograms {
-		exclusionUnits += len(utf16.Encode([]rune(name))) + 1
 		if !ValidWineProgramName(name) {
 			return errors.New("Wine hook exclusions must be executable basenames")
 		}
 	}
-
-	if exclusionUnits >= 32766 {
+	if _, tooLong := WineExclusionsTooLong(settings.Wine.ExcludedPrograms); tooLong {
 		return errors.New("Wine hook exclusion list is too long")
 	}
 	if err := settings.SpeechInterruption.Validate(); err != nil {

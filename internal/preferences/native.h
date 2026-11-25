@@ -17,6 +17,10 @@ enum {
     PREFS_TENTACLE_INSTALL = 19,
     PREFS_TENTACLE_SETTINGS = 20,
     PREFS_TENTACLE_UPDATE = 21,
+    PREFS_PROFILE_ADD = 30,
+    PREFS_PROFILE_EDIT = 31,
+    PREFS_PROFILE_REMOVE = 32,
+    PREFS_PROFILE_USE = 33,
 };
 int prefs_init(const char *xml);
 void prefs_set_application(const char *name);

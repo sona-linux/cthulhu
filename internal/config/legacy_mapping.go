@@ -18,6 +18,8 @@
 package config
 
 import (
+	"math"
+
 	"git.stormux.org/storm/screenreader-common/datetime"
 )
 
@@ -266,7 +268,7 @@ func applyLegacyEcho(settings *Settings, values rawSettings) {
 		settings.UseCustomEchoForSentence = *values.UseCustomEchoForSentence
 	}
 	if values.EchoVoice != nil {
-		mergeVoice(&settings.EchoVoice, voiceFromLegacy(*values.EchoVoice))
+		mergeVoice(&settings.EchoVoice, convertLegacyVoice(*values.EchoVoice, false))
 	}
 	if len(values.EchoSpeechServerInfo) > 1 {
 		settings.EchoSpeechServer = values.EchoSpeechServerInfo[1]
@@ -314,12 +316,33 @@ func applyLegacyEcho(settings *Settings, values rawSettings) {
 
 func applyLegacyDefaultVoice(settings *Settings, values rawSettings) {
 	if voice, exists := values.Voices["default"]; exists {
-		converted := voiceFromLegacy(voice)
-		if settings.SpeechServerFactory == "hardwarefactory" {
-			converted = hardwareVoiceFromLegacy(voice)
-		}
-		mergeVoice(&settings.DefaultVoice, converted)
+		mergeVoice(&settings.DefaultVoice, convertLegacyVoice(voice, settings.SpeechServerFactory == "hardwarefactory"))
 	}
+}
+
+// convertLegacyVoice converts a Python legacy voice, rejecting values
+// outside the legacy scale instead of clamping them. apply has no error
+// path, so a rejected value is marked non-finite and the caller's
+// validation of the imported settings fails the load.
+func convertLegacyVoice(voice Voice, hardware bool) Voice {
+	var converted Voice
+	var err error
+	if hardware {
+		converted, err = hardwareVoiceFromLegacy(voice)
+	} else {
+		converted, err = voiceFromLegacy(voice)
+	}
+	if err == nil {
+		return converted
+	}
+	converted = cloneVoice(voice)
+	for _, field := range voiceFields(&converted) {
+		if *field != nil {
+			invalid := math.NaN()
+			*field = &invalid
+		}
+	}
+	return converted
 }
 
 func mergeVoice(target *Voice, source Voice) {

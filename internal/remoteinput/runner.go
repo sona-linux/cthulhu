@@ -41,6 +41,8 @@ type ackWrite struct {
 // Stream Close must interrupt blocked reads/writes; AdoptPipe supplies that
 // property for inherited Go file descriptors. The caller supplies one fixed
 // nonzero epoch and must not launch a replacement until cleanup is confirmed.
+// A helper process obtains that epoch from ReadEpoch's opening Hello frame
+// on the control pipe, never from argv; every later frame must still match it.
 func Run(ctx context.Context, epoch uint64, control, lifetime io.ReadCloser, output io.WriteCloser, target Target) error {
 	return run(ctx, epoch, control, lifetime, output, target, Watchdog)
 }

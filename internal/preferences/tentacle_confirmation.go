@@ -67,7 +67,6 @@ func remotePermissions(grants []string) string {
 		{"keyboard-capture", "capture local keyboard input for the controlled computer"},
 		{"keyboard-inject", "accept keyboard input from the remote controller"},
 		{"braille-stream", "exchange remote braille cells and supported display gestures"},
-		{"clipboard-exchange", "send clipboard text explicitly and receive text with session permission"},
 	}
 	var requested []string
 	for _, item := range descriptions {

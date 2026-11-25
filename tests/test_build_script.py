@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
 """Exercise build/toolchain boundaries without network access or a reader."""
-
 import hashlib
 import io
 import json
 import os
 from pathlib import Path
+import re
 import shutil
 import subprocess
 import sys
@@ -34,9 +34,8 @@ elif tool == "pkg-config":
     sys.exit(1 if args[-1] == os.environ.get("MISSING_LIBRARY") else 0)
 elif tool == "curl":
     if args[-1].endswith(".sha256"):
-        print(os.environ["ARCHIVE_SHA"])
-    else:
-        shutil.copyfile(os.environ["ARCHIVE_PATH"], args[args.index("--output") + 1])
+        sys.exit(3)  # The script must use its pinned digest, never fetch one.
+    shutil.copyfile(os.environ["ARCHIVE_PATH"], args[args.index("--output") + 1])
 elif tool in ("go", "bootstrap-go"):
     if args == ["version"]:
         version = "1.24.0" if tool == "bootstrap-go" else os.environ["INSTALLED_GO"]
@@ -58,7 +57,7 @@ class BuildScriptTests(unittest.TestCase):
         source = Path(__file__).resolve().parents[1] / "build-cthulhu.sh"
         self.script = self.project / source.name
         shutil.copyfile(source, self.script)
-        (self.project / "go.mod").write_text("module example.invalid/reader\n\ngo 1.24.0\n")
+        (self.project / "go.mod").write_text("module example.invalid/reader\n\ngo 1.27.2\n")
         self.caller = self.root / "caller directory"
         self.caller.mkdir()
         self.binDir = self.root / "bin"
@@ -76,18 +75,26 @@ class BuildScriptTests(unittest.TestCase):
             entry.size = len(data)
             entry.mode = 0o755
             archive.addfile(entry, io.BytesIO(data))
+        # Pin the fixture archive's digest in the copied script, standing in
+        # for the official amd64 digest shipped in build-cthulhu.sh.
+        self.pin_amd64_digest(hashlib.sha256(self.archive.read_bytes()).hexdigest())
         self.logPath = self.root / "calls.jsonl"
         self.env = dict(os.environ, PATH=f"{self.binDir}:/usr/bin:/bin",
-                        INSTALLED_GO="1.24.0", BUILD_LOG=str(self.logPath),
+                        INSTALLED_GO="1.27.2", BUILD_LOG=str(self.logPath),
                         XDG_CACHE_HOME=str(self.root / "cache"),
                         ARCHIVE_PATH=str(self.archive),
-                        ARCHIVE_SHA=hashlib.sha256(self.archive.read_bytes()).hexdigest(),
                         GOTOOLCHAIN="auto", CGO_ENABLED="1", GOFLAGS="-mod=readonly",
                         CGO_CFLAGS="-O2", GOMODCACHE=str(self.root / "modules"))
 
     def run_build(self, *args):
         return subprocess.run(["/bin/bash", str(self.script), *args], cwd=self.caller,
                               env=self.env, text=True, capture_output=True, check=False)
+
+    def pin_amd64_digest(self, digest):
+        text, count = re.subn(r"(1\.27\.2:amd64\) expectedChecksum=)[0-9a-f]{64}",
+                              r"\g<1>" + digest, self.script.read_text())
+        assert count == 1, "pinned amd64 digest not found in build-cthulhu.sh"
+        self.script.write_text(text)
 
     def calls(self, name):
         if not self.logPath.exists():
@@ -117,19 +124,30 @@ class BuildScriptTests(unittest.TestCase):
         result = self.run_build()
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertTrue((self.project / "cthulhu-braille").is_file())
-        self.assertEqual(len(self.calls("curl")), 2)
+        self.assertEqual(len(self.calls("curl")), 1)
+        self.assertFalse(any(call[1][-1].endswith(".sha256") for call in self.calls("curl")))
         result = self.run_build()
         self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertEqual(len(self.calls("curl")), 2)
+        self.assertEqual(len(self.calls("curl")), 1)
         self.assertEqual(len([c for c in self.calls("bootstrap-go") if c[1][0] == "build"]), 6)
 
     def test_checksum_failure_never_executes_download(self):
-        self.env.update(INSTALLED_GO="1.20.14", ARCHIVE_SHA="0" * 64)
+        self.pin_amd64_digest("0" * 64)
+        self.env["INSTALLED_GO"] = "1.20.14"
         result = self.run_build()
         self.assertNotEqual(result.returncode, 0)
         self.assertIn("checksum mismatch", result.stderr)
         self.assertFalse(self.calls("bootstrap-go"))
         self.assertFalse(list((self.root / "cache").rglob("*.download.*")))
+
+    def test_unverified_cached_toolchain_rejected(self):
+        self.env["INSTALLED_GO"] = "1.20.14"
+        self.assertEqual(self.run_build().returncode, 0)
+        digest_file = next((self.root / "cache").rglob(".archive.sha256"))
+        digest_file.write_text("0" * 64 + "\n")
+        result = self.run_build()
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("unverified", result.stderr)
 
     def test_bootstrap_without_installed_go(self):
         (self.binDir / "go").unlink()
@@ -140,14 +158,14 @@ class BuildScriptTests(unittest.TestCase):
         self.env["PATH"] = str(self.binDir)
         result = self.run_build()
         self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertEqual(len(self.calls("curl")), 2)
+        self.assertEqual(len(self.calls("curl")), 1)
         self.assertTrue((self.project / "cthulhu").is_file())
 
     def test_local_old_go_does_not_download(self):
         self.env.update(INSTALLED_GO="1.20.14", GOTOOLCHAIN="local")
         result = self.run_build()
         self.assertNotEqual(result.returncode, 0)
-        self.assertIn("Install Go 1.24.0", result.stderr)
+        self.assertIn("Install Go 1.27.2", result.stderr)
         self.assertFalse(self.calls("curl"))
 
     def test_preflight_and_arguments_do_not_download(self):

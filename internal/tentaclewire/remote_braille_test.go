@@ -6,6 +6,8 @@ package tentaclewire
 
 import (
 	"encoding/json"
+	"math"
+	"strings"
 	"testing"
 )
 
@@ -40,5 +42,53 @@ func TestRemoteBrailleDirections(t *testing.T) {
 		if json.Unmarshal([]byte(raw), &value) == nil {
 			t.Fatal("invalid Braille decoded", raw)
 		}
+	}
+}
+
+func cellsOf(n int) []int {
+	cells := make([]int, n)
+	for i := range cells {
+		cells[i] = 255
+	}
+	return cells
+}
+
+func TestRemoteBrailleRequestCellsFitCallBound(t *testing.T) {
+	atCap := RemoteBraille{Op: "cells", Cells: cellsOf(RemoteBrailleRequestMaxCells)}
+	overCap := RemoteBraille{Op: "cells", Cells: cellsOf(RemoteBrailleRequestMaxCells + 1)}
+	atMax := RemoteBraille{Op: "cells", Cells: cellsOf(RemoteBrailleMaxCells)}
+	overMax := RemoteBraille{Op: "cells", Cells: cellsOf(RemoteBrailleMaxCells + 1)}
+	// Request direction (child call, 8192-byte params bound).
+	if !ValidRemoteBrailleFor("controller", true, atCap) || ValidRemoteBrailleFor("controller", true, overCap) {
+		t.Fatal("request-direction cells cap not enforced at boundary")
+	}
+	request := RemoteBrailleRequest{
+		RemoteOperation: RemoteOperation{Lease: strings.Repeat("a", 32), Epoch: math.MaxUint64, Sequence: math.MaxUint64},
+		Braille:         atCap,
+	}
+	if !ValidRemoteBrailleRequest(request) {
+		t.Fatal("request at cap rejected")
+	}
+	data, err := json.Marshal(request)
+	if err != nil || len(data) > 8192 {
+		t.Fatalf("worst-case request at cap = %d bytes, err %v", len(data), err)
+	}
+	request.Braille = overCap
+	if ValidRemoteBrailleRequest(request) {
+		t.Fatal("request over cap accepted")
+	}
+	if raw, _ := json.Marshal(request); json.Unmarshal(raw, &RemoteBrailleRequest{}) == nil {
+		t.Fatal("over-cap request decoded")
+	}
+	// Event direction (host frame, 64KiB bound) keeps the larger cap.
+	if !ValidRemoteBrailleFor("controlled", false, atMax) || !ValidRemoteBraille(atMax) {
+		t.Fatal("event-direction cells at max rejected")
+	}
+	if ValidRemoteBraille(overMax) || ValidRemoteBrailleFor("controlled", false, overMax) {
+		t.Fatal("cells over max accepted")
+	}
+	event, err := json.Marshal(SessionEvent{Sequence: math.MaxUint64, Kind: "remote.braille", Lease: strings.Repeat("a", 32), Epoch: math.MaxUint64, Braille: &atMax})
+	if err != nil || len(event) > 64*1024 {
+		t.Fatalf("worst-case event at max = %d bytes, err %v", len(event), err)
 	}
 }

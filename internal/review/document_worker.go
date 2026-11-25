@@ -211,6 +211,11 @@ func (worker *Worker) moveDocumentRepeated(ctx context.Context, cursor *Document
 		result.Err = ErrNoCurrent
 		return result, cursor
 	}
+	// Completed steps live outside the move closure, keyed by cursor: a
+	// recapture-retry of the same cursor resumes only the remaining steps
+	// from its already-advanced place, while a trial on a different
+	// retained cursor still starts its own count from zero.
+	completedSteps := make(map[*DocumentCursor]int)
 	move := func() (moveErr error) {
 		attempt := DocumentAttempt{Focus: result.DocumentFocus, Before: cursor.diagnosticState(), Stage: "focus"}
 		defer func() { result.recordDocumentAttempt(cursor, attempt, moveErr) }()
@@ -224,11 +229,14 @@ func (worker *Worker) moveDocumentRepeated(ctx context.Context, cursor *Document
 			return err
 		}
 		attempt.Stage = "move"
-		moved := false
-		for range repeat {
+		for completedSteps[cursor] < repeat {
 			move, err := cursor.Move(ctx, target, level, backwards)
 			if err != nil {
-				if moved {
+				// A capture-worthy failure after some steps must surface
+				// so the recapture below can resume the remaining ones;
+				// masking it would silently drop those keypresses. Other
+				// failures keep the partial progress already made.
+				if completedSteps[cursor] > 0 && !documentNeedsCapture(err) {
 					return nil
 				}
 				return err
@@ -239,7 +247,7 @@ func (worker *Worker) moveDocumentRepeated(ctx context.Context, cursor *Document
 			if !move.Moved {
 				break
 			}
-			moved = true
+			completedSteps[cursor]++
 		}
 		return nil
 	}

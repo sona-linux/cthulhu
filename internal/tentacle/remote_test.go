@@ -81,7 +81,7 @@ func sessionSDKProgram(t *testing.T, language string) []string {
 
 func startSessionSDK(t *testing.T, manager *Manager, language, id string, extraGrants ...string) *Session {
 	t.Helper()
-	grants := append([]string{"output-observe", "remote-present", "clipboard-exchange"}, extraGrants...)
+	grants := append([]string{"output-observe", "remote-present", "braille-stream"}, extraGrants...)
 	session, err := manager.Start(t.Context(), Spec{ID: id, Program: sessionSDKProgram(t, language), SessionEvents: true, RemoteGrants: grants})
 	if err != nil {
 		t.Fatal(err)
@@ -212,7 +212,7 @@ func TestSessionSDKLifecycleConformance(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if _, err := session.RemoteContext(lease, "clipboard-exchange"); !errors.Is(err, ErrPermission) {
+			if _, err := session.RemoteContext(lease, "braille-stream"); !errors.Is(err, ErrPermission) {
 				t.Fatal("install grant became session grant")
 			}
 			if _, code := remoteCall(t, session, "remote.key", map[string]any{}); code != -32602 {

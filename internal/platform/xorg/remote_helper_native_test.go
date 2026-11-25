@@ -141,7 +141,7 @@ func startNativeHelper(t *testing.T) *nativeHelper {
 	defer lifeWrite.Close()
 	f := &nativeHelper{probe: probe, shift: shift, control: controlCode,
 		writerDone: make(chan struct{}), helperDone: make(chan struct{})}
-	f.helper = exec.Command(path, "--epoch", "7")
+	f.helper = exec.Command(path)
 	f.helper.Stdin = keyRead
 	f.helper.ExtraFiles = []*os.File{lifeRead}
 	f.helper.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
@@ -217,6 +217,8 @@ func startNativeHelper(t *testing.T) *nativeHelper {
 	if err != nil || writerGroup == helperGroup || helperGroup != f.helper.Process.Pid {
 		t.Fatal("input helper was not isolated from its writer process group")
 	}
+	// The epoch travels as the first frame over the control pipe, never argv.
+	f.send(t, remoteinput.Operation{Kind: remoteinput.Hello, Epoch: 7})
 	// Deferred closes now remove every supervisor copy of both write ends.
 	return f
 }

@@ -177,3 +177,39 @@ func TestTableNavigationSkipsHolesAndKeepsLocalDependencies(t *testing.T) {
 		t.Fatal("failed move changed table position")
 	}
 }
+
+// Table moves consume only captured snapshot data, so a cell whose text
+// was invalidated after capture must force a stale error (and recapture)
+// instead of navigating the old coordinates.
+func TestTableNavigationReportsTextInvalidatedTable(t *testing.T) {
+	node := func(path, role string, children ...string) atspi.TreeNode {
+		s := atspi.NewSnapshot(path, path, role, "", "")
+		s.BusName = webID(path).BusName
+		n := atspi.TreeNode{Snapshot: s}
+		for _, child := range children {
+			n.Children = append(n.Children, webID(child))
+		}
+		return n
+	}
+	table := node("/table", "table", "/a", "/b")
+	table.Snapshot.TableRowCount, table.Snapshot.TableColumnCount = 1, 2
+	a, b := node("/a", "table cell"), node("/b", "table cell")
+	for _, cell := range []*atspi.TreeNode{&a, &b} {
+		cell.Snapshot.TablePositionKnown = true
+		cell.Snapshot.TableRowSpan, cell.Snapshot.TableColumnSpan = 1, 1
+	}
+	b.Snapshot.TableColumnIndex = 1
+	tree, err := atspi.NewAccessibleTree(webID("/doc"), []atspi.TreeNode{node("/doc", "document web", "/table"), table, a, b})
+	if err != nil {
+		t.Fatal(err)
+	}
+	cursor, _ := NewDocumentCursor(tree)
+	if _, err := cursor.SyncFocus(context.Background(), webID("/a")); err != nil {
+		t.Fatal(err)
+	}
+	tree.InvalidateText(webID("/b"))
+	move, err := cursor.MoveCaret(context.Background(), caretTextReader{}, TableRight)
+	if !errors.Is(err, atspi.ErrStaleText) || move.Moved {
+		t.Fatalf("text-invalidated table move = %+v, %v; want stale text error for recapture", move, err)
+	}
+}

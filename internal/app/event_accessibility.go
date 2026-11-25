@@ -265,7 +265,12 @@ func (handler *accessibilityEventHandler) handle(event atspi.Event) {
 		if state.pending.terminalRepaint.event.Type == "" {
 			return
 		}
+		deleted := state.pending.terminalRepaint.deleted
 		pending, _ := state.pending.terminalRepaint.take()
+		if deleted {
+			logger.Debug("dropped deleted terminal repaint", "role", pending.Source.Role)
+			return
+		}
 		if isTrivialTerminalRepaint(pending) {
 			logger.Debug("dropped trivial terminal repaint fragment", "role", pending.Source.Role)
 			return
@@ -327,10 +332,19 @@ func (handler *accessibilityEventHandler) handle(event atspi.Event) {
 		return
 	}
 	if event.Type == atspi.TextDeletedEvent && event.Source.Role == "terminal" {
-		if state.pending.terminalRepaint.event.Type != "" &&
-			!shouldIgnoreTerminalScrollback(event) &&
-			(isUserTerminalDeletion(event, intent) || !terminalReplacementOverlap(state.pending.terminalRepaint.event, event)) {
-			flushTerminalRepaint()
+		if state.pending.terminalRepaint.event.Type != "" && !shouldIgnoreTerminalScrollback(event) {
+			if !isUserTerminalDeletion(event, intent) &&
+				terminalReplacementOverlap(state.pending.terminalRepaint.event, event) {
+				// The held repaint's region is being deleted. Mark it
+				// deleted rather than clearing it: a replacement
+				// insertion (the usual repaint pair) revives it under
+				// its first deadline, while a deletion with no
+				// replacement is dropped at flush instead of speaking
+				// text that is already gone.
+				state.pending.terminalRepaint.deleted = true
+			} else {
+				flushTerminalRepaint()
+			}
 		}
 		if shouldIgnoreTerminalScrollback(event) {
 			logger.Debug("skipped terminal scrollback deletion", "role", event.Source.Role)

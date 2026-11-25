@@ -148,7 +148,7 @@ func (worker *brailleWorker) enqueueSecureFrameLocked(frame braille.Frame, base 
 	if base || restoresBase {
 		worker.baseFrame.ID = frame.ID
 	}
-	if base {
+	if base || restoresBase {
 		worker.exportLocked(frame, frame.ID)
 	}
 	frame.Routes = append([]braille.TextRoute(nil), frame.Routes...)

@@ -20,6 +20,11 @@ type pendingPresentation struct {
 	intent input.Intent
 	timer  *time.Timer
 	ready  <-chan time.Time
+	// deleted marks a held terminal repaint whose region a program
+	// deletion removed. It stays pending (keeping its first deadline)
+	// in case a replacement insertion follows; flushes drop it while
+	// set. Only terminalRepaint uses it.
+	deleted bool
 }
 
 func (pending *pendingPresentation) schedule(event atspi.Event, intent input.Intent, delay time.Duration) {

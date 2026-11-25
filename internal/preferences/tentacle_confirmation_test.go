@@ -54,9 +54,9 @@ func TestTentacleInstallConfirmationDescribesInteractionAndSettings(t *testing.T
 
 func TestRemoteGrantConfirmationExplainsDirectionAndConsent(t *testing.T) {
 	entry := tentacle.Entry{RemoteGrants: []string{"output-observe"}}
-	manifest := tentacle.Manifest{Capabilities: []string{"output-observe", "keyboard-inject", "remote-present", "keyboard-capture", "braille-stream", "clipboard-exchange"}}
+	manifest := tentacle.Manifest{Capabilities: []string{"output-observe", "keyboard-inject", "remote-present", "keyboard-capture", "braille-stream"}}
 	for _, message := range []string{tentacleInstallConfirmation(entry, manifest, "Install"), tentacleUpdateConfirmation(entry, tentacle.AvailableUpdate{}, manifest)} {
-		for _, want := range []string{"share local reader output", "accept keyboard input from the remote controller", "capture local keyboard input", "present output received", "Each session requires local approval", "receive text with session permission", "Installation does not start a connection"} {
+		for _, want := range []string{"share local reader output", "accept keyboard input from the remote controller", "capture local keyboard input", "present output received", "Each session requires local approval", "Installation does not start a connection"} {
 			if !strings.Contains(message, want) {
 				t.Fatalf("missing %q in %s", want, message)
 			}

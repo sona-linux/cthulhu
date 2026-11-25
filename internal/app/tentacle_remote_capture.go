@@ -120,8 +120,10 @@ func (runtime *tentacleRuntime) startRemoteCapture(ctx context.Context, session 
 					continue
 				}
 				if event.Ended != "" {
-					runtime.logger.Debug("remote keyboard capture ended", "reason", event.Ended, "session", session.Identity(), "epoch", lease.Epoch)
-					_ = session.PublishRemoteFocus(lease, tentaclewire.RemoteFocusLocal, event.Ended)
+					endedLease := lease
+					active, events, leaseDone = 0, nil, nil
+					runtime.logger.Debug("remote keyboard capture ended", "reason", event.Ended, "session", session.Identity(), "epoch", endedLease.Epoch)
+					_ = session.PublishRemoteFocus(endedLease, tentaclewire.RemoteFocusLocal, event.Ended)
 					runtime.report("Keyboard returned to this computer.")
 					continue
 				}

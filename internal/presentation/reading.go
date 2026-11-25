@@ -114,7 +114,7 @@ func ContextEnabled(kind string, reading config.ReadingSettings) bool {
 	}
 	switch kind {
 	case "article":
-		return true
+		return reading.SpeakContextLandmark
 	case "blockquote":
 		return reading.SpeakContextBlockquote
 	case "list":
@@ -138,7 +138,7 @@ func SayAllContextEnabled(kind string, reading config.ReadingSettings) bool {
 	}
 	switch kind {
 	case "article":
-		return true
+		return reading.SayAllContextLandmark
 	case "blockquote":
 		return reading.SayAllContextBlockquote
 	case "list":

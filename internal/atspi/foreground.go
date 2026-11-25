@@ -53,6 +53,19 @@ func foregroundWindowMatches(client xorg.Foreground, pid int, bounds Rectangle) 
 		unpositionedWindowMatches(client, pid, bounds, inner)
 }
 
+// Some toolkits publish no bounds on the accessible frame itself but give
+// the frame's root child window-local bounds (GPUI via AccessKit, whose
+// frame extents are all -1). A valid frame rectangle always wins; the
+// child rectangle is only a candidate and must still pass
+// foregroundWindowMatches, where its 0,0 origin routes to
+// unpositionedWindowMatches (same process, exact client size).
+func foregroundBounds(frame, rootChild Rectangle) Rectangle {
+	if frame.Valid() {
+		return frame
+	}
+	return rootChild
+}
+
 // Some GTK 4 X11 frames report screen extents with a 0,0 origin wherever
 // the window really is. Accept such a frame only when both sides name the
 // same process and the size equals the X11 client

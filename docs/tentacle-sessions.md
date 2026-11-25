@@ -42,7 +42,6 @@ and reader-settings grants, plus independent remote grants:
 | `keyboard-capture` | Controller consumes and forwards its local keyboard. |
 | `keyboard-inject` | Controlled reader accepts remote key transitions. |
 | `braille-stream` | Exchange display cells and supported Braille gestures. |
-| `clipboard-exchange` | Explicit send and separately consented receive. |
 
 `commands`, `session-events` and `remote-access` are API names, not capability
 strings in 1.1. The installer checks manifest/catalog agreement and persists

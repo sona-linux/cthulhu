@@ -12,7 +12,6 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
-	"strconv"
 	"sync"
 	"syscall"
 	"time"
@@ -34,15 +33,17 @@ type Supervisor struct {
 	mu        sync.Mutex
 	active    bool
 	uncertain bool
-	command   func(uint64) *exec.Cmd
+	command   func() *exec.Cmd
 }
 
 func NewSupervisor(executable string) (*Supervisor, error) {
 	if !filepath.IsAbs(executable) {
 		return nil, ErrUnavailable
 	}
-	return &Supervisor{command: func(epoch uint64) *exec.Cmd {
-		return exec.Command(executable, "--epoch", strconv.FormatUint(epoch, 10))
+	// No arguments at all: the epoch travels as the first frame over the
+	// private control pipe, never in world-readable argv.
+	return &Supervisor{command: func() *exec.Cmd {
+		return exec.Command(executable)
 	}}, nil
 }
 
@@ -173,7 +174,7 @@ func (supervisor *Supervisor) serve(ctx context.Context, epoch uint64, client *C
 	if err != nil {
 		return ErrUnavailable
 	}
-	cmd := supervisor.command(epoch)
+	cmd := supervisor.command()
 	cmd.Stdin, cmd.Stdout, cmd.Stderr = controlRead, outputWrite, io.Discard
 	cmd.ExtraFiles = []*os.File{lifetimeRead}
 	// No CommandContext/Pdeathsig: writer death must allow native retirement.
@@ -286,6 +287,21 @@ func (supervisor *Supervisor) serve(ctx context.Context, epoch uint64, client *C
 		case <-timer.C:
 			return Ack{}, ErrUnavailable
 		}
+	}
+	// Deliver the epoch as the first fixed frame over the control pipe
+	// before expecting Ready; the helper adopts it via ReadEpoch. The
+	// sequence-zero Hello never counts toward sent/accepted operations.
+	hello, helloErr := EncodeOperation(Operation{Kind: Hello, Epoch: epoch})
+	if helloErr == nil {
+		if helloErr = control.SetWriteDeadline(time.Now().Add(operationTimeout)); helloErr == nil {
+			helloErr = writeAll(control, hello)
+		}
+	}
+	if helloErr != nil {
+		if cleanup := retire(); cleanup != nil {
+			return cleanup
+		}
+		return ErrUnavailable
 	}
 	ready, err := readAck()
 	if err != nil || ready != (Ack{Kind: Ready, Epoch: epoch}) {

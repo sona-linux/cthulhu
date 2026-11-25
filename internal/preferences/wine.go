@@ -36,11 +36,14 @@ func validateWinePrograms(programs []string) error {
 			return fmt.Errorf("Wine program entry %d is blank. Type an executable name such as Game.exe, or delete the entry.", index+1)
 		case strings.ContainsAny(name, `/\`):
 			return fmt.Errorf("Wine program \"%s\" is a path. Type only the executable name, such as Game.exe, or delete the entry.", name)
-		case len(name) > 255:
+		case config.WineExclusionUnits(name)-1 > 255:
 			return fmt.Errorf("Wine program \"%s\" is too long. Executable names may be at most 255 characters; fix or delete the entry.", name)
 		case !config.ValidWineProgramName(name):
 			return fmt.Errorf("Wine program \"%s\" is not a valid executable name. Remove the surrounding spaces or control characters, or delete the entry.", name)
 		}
+	}
+	if offending, tooLong := config.WineExclusionsTooLong(programs); tooLong {
+		return fmt.Errorf("Wine program \"%s\" makes the exclusion list too long. Shorten or delete an entry.", offending)
 	}
 	return nil
 }
