@@ -84,11 +84,14 @@ func ParseTSV(input io.Reader, width, height int) (Result, error) {
 			}
 			continue
 		}
-		if strings.TrimSpace(wordText) == "" {
+		// Tesseract can include surrounding spaces in a word (for example,
+		// " Play"). Normalize text before assembling spans; keep its bounds.
+		wordText = strings.TrimSpace(wordText)
+		if wordText == "" {
 			continue
 		}
 		bounds := image.Rect(left, top, left+boxWidth, top+boxHeight)
-		if !validWordBounds(bounds, width, height) || strings.TrimSpace(wordText) != wordText {
+		if !validWordBounds(bounds, width, height) {
 			return Result{}, invalidRow(rows)
 		}
 		separatorBytes := 0

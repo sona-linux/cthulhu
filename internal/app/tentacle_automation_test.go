@@ -105,13 +105,17 @@ func TestOCRAutomationTargetRejectsMissingResult(t *testing.T) {
 }
 
 func TestOCRAutomationTargetChecksPixelsAndMapping(t *testing.T) {
-	for _, mode := range []string{"current", "stale", "release", "hover", "dispatch"} {
+	for _, mode := range []string{"current", "stale", "outside", "release", "release-outside", "hover", "dispatch"} {
 		t.Run(mode, func(t *testing.T) {
 			session, keys, capture, engine, output := ocrTestSession(t)
 			paint := byte(20)
 			capture.produce = func(ctx context.Context, request ocr.CaptureRequest) (ocr.Capture, error) {
 				pixels := image.NewRGBA(image.Rect(0, 0, 100, 50))
-				pixels.Pix[0] = paint
+				point := image.Pt(10, 10)
+				if mode == "outside" || mode == "release-outside" {
+					point = image.Pt(0, 0)
+				}
+				pixels.Pix[pixels.PixOffset(point.X, point.Y)] = paint
 				bounds := image.Rect(10, 20, 110, 70)
 				return ocr.Capture{CaptureHeader: ocr.CaptureHeader{Request: request, RootBounds: image.Rect(0, 0, 200, 200), SourceBounds: bounds, ScreenBounds: bounds, SourceWindow: request.Foreground}, Pixels: pixels, Transform: ocr.Transform{ImageContent: pixels.Bounds(), ScreenBounds: bounds, HasScreenMapping: true}}, ctx.Err()
 			}
@@ -123,12 +127,12 @@ func TestOCRAutomationTargetChecksPixelsAndMapping(t *testing.T) {
 			ocrTestReceive(t, keys.calls)
 			ocrTestReceive(t, output.speech)
 			ocrTestReceive(t, output.frames)
-			if mode == "stale" {
+			if mode == "stale" || mode == "outside" {
 				paint = 30
 			}
 			point, err := session.AutomationTarget(context.Background(), 42)
 
-			if mode == "release" || mode == "hover" || mode == "dispatch" {
+			if mode == "release" || mode == "release-outside" || mode == "hover" || mode == "dispatch" {
 				backend := &automationRecorder{window: 42}
 				if mode == "dispatch" {
 					session.tentacleBindings = func() []input.BindingOverride {
@@ -140,7 +144,7 @@ func TestOCRAutomationTargetChecksPixelsAndMapping(t *testing.T) {
 						t.Fatal("OCR swallowed the application command")
 					}
 				}
-				if mode == "release" {
+				if mode == "release" || mode == "release-outside" {
 					backend.onRelease = func() { paint = 30 }
 				} else if mode == "hover" {
 					backend.onRoute = func() { paint = 30 }
@@ -148,7 +152,7 @@ func TestOCRAutomationTargetChecksPixelsAndMapping(t *testing.T) {
 				runtime := &tentacleRuntime{automation: backend, ocr: session, output: &tentacleOutput{gate: newFocusGate(nil)}}
 				err := runtime.runAutomation(context.Background(), tentacleCommand{automationAllowed: true, application: "ck3", window: 42}, tentaclewire.Automation{Actions: []tentaclewire.AutomationAction{{Kind: "ocr-route"}, {Kind: "click", Button: 1}}})
 				want := []string{"release"}
-				if mode == "hover" || mode == "dispatch" {
+				if mode == "release-outside" || mode == "hover" || mode == "dispatch" {
 					want = append(want, "route", "click")
 				}
 				if (err != nil) != (mode == "release") || !reflect.DeepEqual(backend.calls, want) {

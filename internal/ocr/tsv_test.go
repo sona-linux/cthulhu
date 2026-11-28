@@ -54,6 +54,30 @@ func TestParseTSVEmptyAndQuotedWords(t *testing.T) {
 	}
 }
 
+func TestParseTSVTrimsWordWhitespace(t *testing.T) {
+	for _, word := range []string{" Play", "Play ", "  Play  ", "\u00a0Play\u00a0"} {
+		t.Run(word, func(t *testing.T) {
+			data := tsvHeader + "\n" +
+				"5\t1\t1\t1\t1\t1\t0\t0\t10\t10\t90\té\n" +
+				"5\t1\t1\t1\t1\t2\t10\t0\t10\t10\t95\t \u00a0 \n" +
+				"5\t1\t1\t1\t1\t3\t26\t20\t46\t16\t0\t" + word + "\n" +
+				"5\t1\t1\t1\t2\t1\t0\t40\t60\t16\t90\tTutorial\n"
+			result, err := ParseTSV(strings.NewReader(data), 100, 100)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if result.Text != "é Play\nTutorial" || len(result.Words) != 3 || len(result.Lines) != 2 {
+				t.Fatalf("wrong trimmed document: %+v", result)
+			}
+			if result.Words[1] != (Word{"Play", 0, image.Rect(26, 20, 72, 36), Span{2, 6}}) ||
+				result.Words[2].Span != (Span{7, 15}) || result.Lines[0].Span != (Span{0, 6}) ||
+				result.Lines[1].Span != (Span{7, 15}) {
+				t.Fatalf("lost coordinates or Unicode offsets: %+v", result)
+			}
+		})
+	}
+}
+
 func TestParseTSVRejectsMalformedOutputAtomically(t *testing.T) {
 	row := "5\t1\t1\t1\t1\t1\t0\t0\t10\t10\t90\tPrivate fixture text"
 	for _, bad := range []string{
@@ -71,7 +95,6 @@ func TestParseTSVRejectsMalformedOutputAtomically(t *testing.T) {
 		row + "\x00",
 		row + "\xff",
 		row + "\textra field",
-		row + " ",
 	} {
 		result, err := ParseTSV(strings.NewReader(tsvHeader+"\n"+row+"\n"+bad+"\n"), 100, 100)
 		if !errors.Is(err, ErrInvalidOutput) || result.Text != "" || len(result.Words) != 0 {
