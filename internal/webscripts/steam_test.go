@@ -145,3 +145,32 @@ func TestSteamNotificationDeduplicationAndOwnership(t *testing.T) {
 		t.Fatalf("reset presented pending content: %q", got)
 	}
 }
+
+func TestGamepadPopupDocument(t *testing.T) {
+	for _, name := range []string{"QuickAccess_uid2", "MainMenu_uid12", " QuickAccess_uid2 "} {
+		if !GamepadPopupDocument("steamwebhelper", name) {
+			t.Errorf("%q was not a Steam popup", name)
+		}
+	}
+	for _, name := range []string{"Steam Big Picture Mode", "Steam", "", "QuickAccess_uid", "Quick Access_uid2"} {
+		if GamepadPopupDocument("steamwebhelper", name) {
+			t.Errorf("%q was treated as a Steam popup", name)
+		}
+	}
+	if GamepadPopupDocument("chrome", "QuickAccess_uid2") {
+		t.Error("another browser's document was treated as a Steam popup")
+	}
+}
+
+func TestToastDocument(t *testing.T) {
+	for _, name := range []string{"notificationtoasts_uid2-41", "notificationtoasts_41_desktop"} {
+		if !ToastDocument(name) {
+			t.Errorf("%q was not a toast document", name)
+		}
+	}
+	for _, name := range []string{"Steam Big Picture Mode", "QuickAccess_uid2", ""} {
+		if ToastDocument(name) {
+			t.Errorf("%q was treated as a toast document", name)
+		}
+	}
+}

@@ -312,6 +312,10 @@ func (adapter *Adapter) enrichNativeWindowEvent(event *C.AtspiEvent, target *C.A
 		focusEvent.ForegroundMismatch = !adapter.matchForeground(target, window, focusEvent.Window, &focusEvent.ForegroundCheck, false)
 	} else {
 		focusEvent.ForegroundMismatch = !adapter.matchForeground(target, window, focusEvent.Window, nil, focusedMenuItem)
+		if focusEvent.ForegroundMismatch && (eventType == FocusEvent || eventType == FocusedStateEvent) && snapshot.Focused &&
+			adapter.matchSteamOverlayFocus(window) {
+			focusEvent.ForegroundMismatch = false
+		}
 	}
 	if !focusEvent.ForegroundMismatch && window != nil &&
 		(eventType == WindowActivatedEvent || snapshot.Role == "table" || snapshot.Role == "table cell") {

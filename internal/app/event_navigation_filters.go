@@ -82,6 +82,7 @@ func (handler *accessibilityEventHandler) filterNavigationAndNames(event atspi.E
 	}
 	if browser != nil && isFocusEvent(event.Type) && !ownedAutocompletePopup(event) {
 		browser.nativeButtonFocus(isFocusGainEvent(event) && (event.Source.Role == "button" || event.Source.Role == "push button" || event.Source.Role == "toggle button"))
+		browser.focusProcess = event.Source.ApplicationProcess
 		browser.follow(event.Source.ID())
 	} else if browser != nil && event.Type == atspi.CaretEvent && !event.Source.Editable {
 		browser.followCaret(event.Source.ID())

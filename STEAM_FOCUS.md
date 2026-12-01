@@ -65,3 +65,41 @@ Human review and live Steam acceptance remain required before submission:
 
 Do not count a native fixture pass as audible speech, physical Braille, or
 successful operation of Steam's actual Chromium/controller navigation.
+
+## Big Picture overlays and notifications
+
+Big Picture draws Quick Access (F2), the Steam menu (F1) and the power menu
+as separate Chromium frames inside its one X11 window. Each popup document is
+named `<Name>_uid<n>`, for example `QuickAccess_uid2`; the main view is
+`Steam Big Picture Mode`. Steam moves focus into these frames but never marks
+them active, so the normal active-frame check discarded their focus and
+Cthulhu kept reading the library.
+
+The atspi adapter now accepts a focus gain in a showing Steam frame owned by
+the X11 foreground process, without changing the correlated foreground
+window. Steam closes a popup when focus leaves it, and browse-mode caret
+movement did exactly that, so popup documents start in focus mode and Steam
+keeps its own arrow navigation. A manual mode toggle still works.
+
+Steam notification live regions are announced only inside toast popups
+(`notificationtoasts_uid<n>-<id>` or `notificationtoasts_<id>_desktop`).
+Live regions in page content, such as the store's events calendar, are no
+longer spoken as dozens of "Steam:" notifications. Notification and alert
+roles still work anywhere.
+
+Big Picture maps keys to controller buttons: F1 Steam menu, F2 Quick Access,
+F3 or Backspace secondary, F4 options, F6 and F7 bumpers, F8 select, F9
+start, Enter OK, Escape back. In Quick Access, Up and Down move between tabs
+and Right enters the tab's contents.
+
+Verified live on 2026-12-01: F2, then Notifications, then Right reached the
+hardware survey notification and the survey was completed; the Steam menu
+items spoke in focus mode. Automated: `TestSteamOverlayFocusMatchesForegroundProcessOnly`,
+`TestBrowserModeSteamPopupStartsInFocusMode`, `TestGamepadPopupDocument`,
+`TestToastDocument`, and the native `TestNativeWebScriptNotificationCapture`.
+The toast restriction has not yet been checked against a real toast.
+
+Known remaining issue: when Steam replaces page content (for example the
+RECOMMENDED tab), browse-mode navigation can fail with "Could not find
+current location" because the remembered native focus no longer exists and
+`DocumentCursor.syncFocus` does not fall back to the reading place.

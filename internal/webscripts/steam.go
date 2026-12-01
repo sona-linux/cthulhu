@@ -16,6 +16,10 @@ const steamNotificationDelay = 500 * time.Millisecond
 
 var steamRelativeTime = regexp.MustCompile(`(?i)^(?:just now|now|\d+\s+(?:second|minute|hour|day|week|month|year)s?\s+ago)$`)
 
+// Steam names each Big Picture popup browser "<Name>_uid<browser>", for
+// example QuickAccess_uid2. The main view is "Steam Big Picture Mode".
+var steamPopupDocument = regexp.MustCompile(`^[A-Za-z][A-Za-z0-9]*_uid\d+$`)
+
 var steamShaderProgress = regexp.MustCompile(`^Processing Vulkan shaders \((\d{1,3})%\)$`)
 
 // ShaderProgress recognizes Steam's English shader status, which Chromium
@@ -31,6 +35,20 @@ func ShaderProgress(processName, eventType, role, name string) (float64, bool) {
 	}
 	percentage, err := strconv.Atoi(match[1])
 	return float64(percentage), err == nil && percentage <= 100
+}
+
+// GamepadPopupDocument reports a Steam Big Picture popup, such as Quick Access
+// or the main menu. Steam drives these with its own arrow-key navigation and
+// closes them when focus leaves, so browse-mode caret movement dismisses them.
+func GamepadPopupDocument(processName, documentName string) bool {
+	return MatchProcess(processName) == Steam && steamPopupDocument.MatchString(strings.TrimSpace(documentName))
+}
+
+// ToastDocument reports Steam's toast popup, named notificationtoasts_uid<n>-<id>
+// in Big Picture and notificationtoasts_<id>_desktop otherwise. Live regions
+// elsewhere, such as the store's event calendar, are page content, not toasts.
+func ToastDocument(documentName string) bool {
+	return strings.HasPrefix(strings.TrimSpace(documentName), "notificationtoasts_")
 }
 
 // NotificationRoot mirrors Python's Steam root selection: notification/alert

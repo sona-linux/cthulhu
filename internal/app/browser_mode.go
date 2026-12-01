@@ -15,6 +15,7 @@ import (
 	"git.stormux.org/storm/cthulhu/internal/input"
 	"git.stormux.org/storm/cthulhu/internal/review"
 	"git.stormux.org/storm/cthulhu/internal/sound"
+	"git.stormux.org/storm/cthulhu/internal/webscripts"
 )
 
 type documentContextCapturer interface {
@@ -52,6 +53,7 @@ type browserModeController struct {
 	cancel             context.CancelFunc
 	done               chan struct{}
 	document           atspi.ObjectID
+	focusProcess       string // provider process of the latest native focus
 	navigation         atspi.ObjectID
 	navigationDocument atspi.ObjectID
 	navigationFocus    atspi.ObjectID
@@ -240,6 +242,11 @@ func (browser *browserModeController) accept(result browserModeResult, speech sp
 		browser.mutex.Unlock()
 		browser.state = review.DocumentModeState{}
 		browser.state.SetSticky(browser.stickyModes[browser.document.BusName])
+		// Steam popups own their arrow keys and close when focus leaves.
+		// Start them in focus mode; a manual toggle still clears this.
+		if browser.state.Sticky() == review.InactiveMode && gamepadPopupDocument(browser.focusProcess, result.owner) {
+			browser.state.SetSticky(review.FocusMode)
+		}
 	}
 	browser.ready = true
 	modeInput := runtimeModeInput(result.owner)
@@ -247,6 +254,16 @@ func (browser *browserModeController) accept(result browserModeResult, speech sp
 	mode := browser.state.Update(modeInput, browser.modeSettings())
 	browser.set(mode, speech, false)
 }
+func gamepadPopupDocument(process string, owner atspi.DocumentContext) bool {
+	document := owner.TopLevel.ID()
+	for _, ancestor := range owner.Ancestors {
+		if ancestor.ID() == document {
+			return webscripts.GamepadPopupDocument(process, ancestor.Name)
+		}
+	}
+	return false
+}
+
 func (browser *browserModeController) modeSettings() review.ModeSettings {
 	if browser.settings != nil {
 		return browser.settings()
