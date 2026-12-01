@@ -198,6 +198,52 @@ func (worker *Worker) captureDocumentForMove(ctx context.Context, cursor *Docume
 	return fallbackTree, duration + fallbackDuration, nil
 }
 
+// maxDeadFocusDocuments bounds the documents tried for one dead focus, so an
+// unresponsive provider cannot multiply the interactive capture budget.
+const maxDeadFocusDocuments = 2
+
+// captureRetainedDocumentForDeadFocus handles a focus that died before any
+// navigation adopted it, such as Steam's loading spinner after a popup
+// closes. captureAnchor cannot help because the dead focus was never a saved
+// place. Try the current document first. Only a confirmed missing document
+// permits trying another retained document of the same provider: a timeout or
+// failed refresh is not evidence that focus belongs elsewhere. A live focus
+// never gets here: capture keyed on it succeeds or fails with another error.
+func (worker *Worker) captureRetainedDocumentForDeadFocus(ctx context.Context, current *DocumentCursor, focus atspi.ObjectID, loadEpoch uint64) (*atspi.AccessibleTree, *DocumentCursor, time.Duration, bool) {
+	if current == nil || worker.documentCursorEpochs[current.tree] != loadEpoch {
+		return nil, nil, 0, false
+	}
+	document, ok := current.savedDocument()
+	if !ok || document.BusName != focus.BusName || document == focus {
+		return nil, nil, 0, false
+	}
+	candidates := append([]*DocumentCursor{current}, worker.retainedCursorsExcept(current, loadEpoch)...)
+	var total time.Duration
+	tried := 0
+	for _, retained := range candidates {
+		document, ok := retained.savedDocument()
+		if !ok || document.BusName != focus.BusName || document == focus {
+			continue
+		}
+		if tried == maxDeadFocusDocuments {
+			break
+		}
+		tried++
+		captureContext, cancel := context.WithTimeout(ctx, worker.documentCaptureTimeout)
+		started := time.Now()
+		tree, err := worker.capturer.CaptureDocument(captureContext, document)
+		total += time.Since(started)
+		cancel()
+		if err == nil && tree != nil {
+			return tree, retained, total, true
+		}
+		if !errors.Is(err, atspi.ErrObjectNotFound) && !errors.Is(err, atspi.ErrDeadObject) {
+			return nil, nil, total, false
+		}
+	}
+	return nil, nil, total, false
+}
+
 func (worker *Worker) moveDocument(ctx context.Context, cursor *DocumentCursor, target DocumentTarget, level int, backwards bool, epoch, loadEpoch uint64) (Result, *DocumentCursor) {
 	return worker.moveDocumentRepeated(ctx, cursor, target, level, backwards, epoch, loadEpoch, 1)
 }
@@ -261,6 +307,15 @@ func (worker *Worker) moveDocumentRepeated(ctx context.Context, cursor *Document
 	result.CaptureReason = result.Err
 	result.DocumentDiagnostics.CaptureAttempts++
 	tree, captureDuration, err := worker.captureDocumentForMove(ctx, cursor, result.DocumentFocus)
+	adopted := false
+	if errors.Is(err, atspi.ErrObjectNotFound) {
+		if retainedTree, retained, retainedDuration, ok := worker.captureRetainedDocumentForDeadFocus(ctx, cursor, result.DocumentFocus, loadEpoch); ok {
+			tree, err, cursor, adopted = retainedTree, nil, retained, true
+			captureDuration += retainedDuration
+		} else {
+			captureDuration += retainedDuration
+		}
+	}
 	result.CaptureDuration = captureDuration
 	if err != nil {
 		result.Err = err
@@ -270,7 +325,7 @@ func (worker *Worker) moveDocumentRepeated(ctx context.Context, cursor *Document
 		result.Err = errors.New("capture document tree: nil tree")
 		return result, cursor
 	}
-	recovered := worker.recoverCapturedDocumentFocus(cursor, tree, &result)
+	recovered := worker.recoverCapturedDocumentFocus(cursor, tree, &result, adopted)
 	if cursor == nil || cursor.tree != tree {
 		retained, created, _ := worker.cursorForTree(tree, loadEpoch)
 		result.DocumentDiagnostics.CursorRecreated = created
@@ -395,6 +450,31 @@ func documentCaretNeedsRecapture(err error) bool {
 }
 
 func (worker *Worker) moveDocumentCaret(ctx context.Context, cursor *DocumentCursor, command DocumentCaretCommand, epoch, loadEpoch uint64) (Result, *DocumentCursor) {
+	result, cursor := worker.moveDocumentCaretOnce(ctx, cursor, command, epoch, loadEpoch)
+	if command != CaretDocumentStart && command != CaretDocumentEnd || !errors.Is(result.Err, atspi.ErrDeadObject) ||
+		!worker.CurrentDocumentResult(result) || worker.focus() != result.DocumentFocus {
+		return result, cursor
+	}
+	// The selected first or last object died before placement and is absent
+	// from the fresh tree. Unlike relative moves, start and end name the same
+	// place however often they run, so choosing again cannot skip content.
+	tree, captureDuration, err := worker.captureDocumentForMove(ctx, cursor, result.DocumentFocus)
+	if err != nil || tree == nil {
+		return result, cursor
+	}
+	if cursor == nil || cursor.tree != tree {
+		cursor, _, err = worker.cursorForTree(tree, loadEpoch)
+		if err != nil {
+			return result, cursor
+		}
+	}
+	retry, cursor := worker.moveDocumentCaretOnce(ctx, cursor, command, epoch, loadEpoch)
+	retry.CaptureDuration += result.CaptureDuration + captureDuration
+	retry.DocumentDiagnostics.CaptureAttempts += result.DocumentDiagnostics.CaptureAttempts + 1
+	return retry, cursor
+}
+
+func (worker *Worker) moveDocumentCaretOnce(ctx context.Context, cursor *DocumentCursor, command DocumentCaretCommand, epoch, loadEpoch uint64) (Result, *DocumentCursor) {
 	result := Result{DocumentEpoch: epoch, DocumentCaretCommand: command, DocumentFocus: worker.focus()}
 	if !result.DocumentFocus.Valid() {
 		result.Err = ErrNoCurrent
@@ -456,6 +536,15 @@ func (worker *Worker) moveDocumentCaret(ctx context.Context, cursor *DocumentCur
 	result.CaptureReason = result.Err
 	result.DocumentDiagnostics.CaptureAttempts++
 	tree, captureDuration, err := worker.captureDocumentForMove(ctx, cursor, result.DocumentFocus)
+	adopted := false
+	if errors.Is(err, atspi.ErrObjectNotFound) {
+		if retainedTree, retained, retainedDuration, ok := worker.captureRetainedDocumentForDeadFocus(ctx, cursor, result.DocumentFocus, loadEpoch); ok {
+			tree, err, cursor, adopted = retainedTree, nil, retained, true
+			captureDuration += retainedDuration
+		} else {
+			captureDuration += retainedDuration
+		}
+	}
 	result.CaptureDuration = captureDuration
 	if err != nil {
 		result.Err = err
@@ -465,7 +554,7 @@ func (worker *Worker) moveDocumentCaret(ctx context.Context, cursor *DocumentCur
 		result.Err = errors.New("capture document tree: nil tree")
 		return result, cursor
 	}
-	recovered := worker.recoverCapturedDocumentFocus(cursor, tree, &result)
+	recovered := worker.recoverCapturedDocumentFocus(cursor, tree, &result, adopted)
 	if cursor == nil || cursor.tree != tree {
 		retained, created, _ := worker.cursorForTree(tree, loadEpoch)
 		result.DocumentDiagnostics.CursorRecreated = created
@@ -665,7 +754,10 @@ func (worker *Worker) refreshDocumentCursorWithRecovery(ctx context.Context, cur
 	return fresh, nil
 }
 
-func (worker *Worker) recoverCapturedDocumentFocus(cursor *DocumentCursor, tree *atspi.AccessibleTree, result *Result) bool {
+// adopted reports that the dead focus was never part of cursor's saved place
+// and cursor's document was chosen by captureRetainedDocumentForDeadFocus. The
+// saved place then becomes the anchor, so its reading position is kept.
+func (worker *Worker) recoverCapturedDocumentFocus(cursor *DocumentCursor, tree *atspi.AccessibleTree, result *Result, adopted bool) bool {
 	if cursor == nil || len(cursor.places) == 0 {
 		return false
 	}
@@ -688,7 +780,7 @@ func (worker *Worker) recoverCapturedDocumentFocus(cursor *DocumentCursor, tree 
 	if cursor.tree == tree {
 		cursor.mu.Lock()
 		place := &cursor.places[len(cursor.places)-1]
-		if place.document == root && place.focus.ID() == result.DocumentFocus {
+		if place.document == root && (adopted || place.focus.ID() == result.DocumentFocus) {
 			place.focus = root
 		}
 		cursor.mu.Unlock()

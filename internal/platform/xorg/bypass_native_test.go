@@ -216,6 +216,9 @@ func TestNativeCommandBypass(t *testing.T) {
 				}
 				key("keydown", modifier, "key", "z", "keyup", modifier)
 				next(input.ToggleCommandBypass)
+				// Secure input clears the requested browse state. Restore it as
+				// the focus coordinator does after returning to a document.
+				listener.SetBrowseNavigation(true)
 				listener.SetCommandBypass(false)
 				wait(func() bool { return !listener.CommandBypassEnabled() && listener.BrowseNavigationEnabled() })
 				key("key", "h")

@@ -48,6 +48,8 @@ BROWSER_PROOFS = {
     "document": ("./internal/app", "^TestNativeBrowserDocumentCommands$", 45, 50),
     "editing": ("./internal/app", "^TestNativeBrowserEditing$", 45, 50),
     "editor": ("./internal/app", "^TestNativeBrowserEditorTyping$", 30, 35, "browser-editor.html"),
+    "web-widgets": ("./internal/atspi", "^TestNativeBrowserWebWidgetTraits$", 25, 30, "browser-web-widgets.html"),
+    "late-editable": ("./internal/atspi", "^TestNativeBrowserLateEditableCaret$", 30, 35, "browser-late-editable.html"),
     "selection": ("./internal/app", "^TestNativeBrowserSelection$", 35, 40),
     "modes": ("./internal/app", "^TestNativeBrowserModes$", 45, 50),
     "keys": ("./internal/platform/xorg", "^TestNativeBrowseKeyTransitions$", 20, 25),

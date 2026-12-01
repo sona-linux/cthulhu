@@ -464,12 +464,12 @@ def run_inside(directory):
             print('PASS: Insert+X and desktop Insert+Return passed through; KP Enter routed Where Am I with both NumLock states; repeated Insert+Space routed preferences once')
 
             object_commands = [
-                ('Up', 'parent'),
-                ('Down', 'first-child'),
-                ('Left', 'previous-sibling'),
-                ('Right', 'next-sibling'),
+                ('Up', 'parent', 'Control_L'),
+                ('Down', 'first-child', 'Control_L'),
+                ('Left', 'previous-sibling', 'Alt_L'),
+                ('Right', 'next-sibling', 'Alt_L'),
             ]
-            for arrow, direction in object_commands:
+            for arrow, direction, modifier in object_commands:
                 before_arrow = events.read_text().count(f', {arrow})')
                 before_insert = events.read_text().count('keysym 0xff63, Insert)')
                 before_command = count_records(
@@ -478,8 +478,8 @@ def run_inside(directory):
                     f'"direction":"{direction}"',
                 )
                 subprocess.run([
-                    'xdotool', 'keydown', 'Insert', 'keydown', 'Control_L',
-                    'key', arrow, 'keyup', 'Control_L', 'keyup', 'Insert',
+                    'xdotool', 'keydown', 'Insert', 'keydown', modifier,
+                    'key', arrow, 'keyup', modifier, 'keyup', 'Insert',
                 ], check=True)
                 wait_for(
                     lambda direction=direction, before_command=before_command: count_records(
@@ -487,11 +487,11 @@ def run_inside(directory):
                         '"message":"object review command received"',
                         f'"direction":"{direction}"',
                     ) == before_command + 1,
-                    f'Insert+Control+{arrow} did not route {direction}',
+                    f'Insert+{modifier}+{arrow} did not route {direction}',
                 )
                 time.sleep(0.05)
                 assert events.read_text().count(f', {arrow})') == before_arrow, f'{arrow} object navigation leaked to application'
-                assert events.read_text().count('keysym 0xff63, Insert)') == before_insert, f'Insert+Control+{arrow} modifier leaked to application'
+                assert events.read_text().count('keysym 0xff63, Insert)') == before_insert, f'Insert+{modifier}+{arrow} modifier leaked to application'
 
             before_up = events.read_text().count(', Up)')
             before_insert = events.read_text().count('keysym 0xff63, Insert)')
@@ -516,7 +516,7 @@ def run_inside(directory):
             assert events.read_text().count(', Up)') == before_up, 'Control-first object navigation leaked Up to application'
             assert events.read_text().count('keysym 0xff63, Insert)') == before_insert, 'Control-first object navigation leaked Insert to application'
             assert app.poll() is None, 'object navigation command stopped Cthulhu'
-            print('PASS: Cthulhu+Control+Arrow consumed with balanced Insert-first and Control-first chords')
+            print('PASS: object navigation chords consumed with balanced modifier order')
 
             for arrow, command in [('Left', 'select-previous-speech-setting'),
                                    ('Right', 'select-next-speech-setting'),

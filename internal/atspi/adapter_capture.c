@@ -561,7 +561,12 @@ cthulhu_snapshot cthulhu_capture_snapshot(AtspiAccessible *source, gboolean capt
     error = NULL;
     GHashTable *attributes = NULL;
     gboolean captureSetPosition = !snapshot.defunct && cthulhu_has_set_position(snapshot.role);
-    if (captureDocumentMetadata || g_strcmp0(snapshot.role, "heading") == 0 || captureSetPosition) {
+    // Focus-mode policy needs to distinguish native summaries from ARIA
+    // disclosure buttons, including in the narrow ancestor-only capture.
+    gboolean captureTag = captureDocumentMetadata || (snapshot.expandable && snapshot.focusable);
+    // Event presentation names otherwise unnamed Steam tabs by their ID.
+    gboolean captureElementID = captureDocumentMetadata || g_strcmp0(snapshot.role, "page tab") == 0;
+    if (captureTag || captureElementID || g_strcmp0(snapshot.role, "heading") == 0 || captureSetPosition) {
         attributes = atspi_accessible_get_attributes(source, &error);
     }
     if (error != NULL) {
@@ -569,6 +574,12 @@ cthulhu_snapshot cthulhu_capture_snapshot(AtspiAccessible *source, gboolean capt
     }
     if (captureSetPosition) cthulhu_capture_set_position(source, attributes, &snapshot);
     if (attributes != NULL) {
+        if (captureTag) {
+            snapshot.htmlTag = g_strdup(g_hash_table_lookup(attributes, "tag"));
+        }
+        if (captureElementID) {
+            snapshot.elementID = g_strdup(g_hash_table_lookup(attributes, "id"));
+        }
         if (captureDocumentMetadata) {
             snapshot.explicitName = g_strcmp0(g_hash_table_lookup(attributes, "explicit-name"), "true") == 0;
             const gchar *xmlRoles = g_hash_table_lookup(attributes, "xml-roles");
@@ -576,12 +587,6 @@ cthulhu_snapshot cthulhu_capture_snapshot(AtspiAccessible *source, gboolean capt
                 snapshot.xmlRoles = g_strdup(xmlRoles);
             }
             snapshot.display = g_strdup(g_hash_table_lookup(attributes, "display"));
-            const gchar *htmlTag = g_hash_table_lookup(attributes, "tag");
-            if (htmlTag != NULL) snapshot.htmlTag = g_strdup(htmlTag);
-            const gchar *elementID = g_hash_table_lookup(attributes, "id");
-            if (elementID != NULL) {
-                snapshot.elementID = g_strdup(elementID);
-            }
             const gchar *containerLive = g_hash_table_lookup(attributes, "container-live");
             if (containerLive != NULL && (g_strcmp0(containerLive, "off") == 0 ||
                                           g_strcmp0(containerLive, "polite") == 0 ||

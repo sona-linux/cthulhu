@@ -122,16 +122,22 @@ func (confirm *ocrTestConfirmer) Confirm(_ context.Context, word string) (bool, 
 	return confirm.answer, nil
 }
 
-func TestOCRActivationChecksFreshPixelsBeforeClick(t *testing.T) {
+func TestOCRActivationChecksTargetPixelsBeforeClick(t *testing.T) {
 	for _, test := range []struct {
 		name    string
 		command input.Command
-		changed bool
+		change  image.Point
+		blocked bool
+		scale   int
 	}{
-		{"object/unchanged", input.OCRObject, false},
-		{"object/changed", input.OCRObject, true},
-		{"inaccessible-window/unchanged", input.OCRWindow, false},
-		{"inaccessible-window/changed", input.OCRWindow, true},
+		{"object/unchanged", input.OCRObject, image.Pt(-1, -1), false, 1},
+		{"object/outside-word", input.OCRObject, image.Pt(0, 0), false, 1},
+		{"object/inside-word", input.OCRObject, image.Pt(10, 10), true, 1},
+		{"inaccessible-window/unchanged", input.OCRWindow, image.Pt(-1, -1), false, 1},
+		{"inaccessible-window/outside-word", input.OCRWindow, image.Pt(0, 0), false, 1},
+		{"inaccessible-window/inside-word", input.OCRWindow, image.Pt(29, 19), true, 1},
+		{"scaled/outside-word", input.OCRWindow, image.Pt(30, 20), false, 2},
+		{"scaled/inside-word", input.OCRWindow, image.Pt(10, 10), true, 2},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			session, keys, capture, engine, output := ocrTestSession(t)
@@ -142,13 +148,15 @@ func TestOCRActivationChecksFreshPixelsBeforeClick(t *testing.T) {
 			clicker := &ocrTestClicker{points: make(chan image.Point, 1)}
 			confirmer := &ocrTestConfirmer{answer: true, called: make(chan string, 1)}
 			session.clicker, session.confirmer = clicker, confirmer
-			paint := color.RGBA{R: 20, A: 255}
+			changed := false
 			capture.produce = func(ctx context.Context, request ocr.CaptureRequest) (ocr.Capture, error) {
 				pixels := image.NewRGBA(image.Rect(0, 0, 100, 50))
 				for index := range pixels.Pix {
 					pixels.Pix[index] = 20
 				}
-				pixels.SetRGBA(0, 0, paint)
+				if changed && test.change.In(pixels.Bounds()) {
+					pixels.SetRGBA(test.change.X, test.change.Y, color.RGBA{R: 30, A: 255})
+				}
 				bounds := image.Rect(10, 20, 110, 70)
 				return ocr.Capture{CaptureHeader: ocr.CaptureHeader{Request: request, RootBounds: image.Rect(0, 0, 200, 200), SourceBounds: bounds, ScreenBounds: bounds, SourceWindow: request.Foreground}, Pixels: pixels,
 					Transform: ocr.Transform{ImageContent: image.Rect(0, 0, 100, 50), ScreenBounds: bounds, HasScreenMapping: true}}, ctx.Err()
@@ -157,19 +165,17 @@ func TestOCRActivationChecksFreshPixelsBeforeClick(t *testing.T) {
 			ocrTestReceive(t, keys.calls)
 			ocrTestReceive(t, capture.calls)
 			ocrTestReceive(t, engine.calls)
-			engine.results <- ocr.Result{Text: "go", Width: 100, Height: 50, Words: []ocr.Word{{Text: "go", Bounds: image.Rect(10, 10, 30, 20), Span: ocr.Span{Start: 0, End: 2}}}}
+			engine.results <- ocr.Result{Text: "go", Width: 100 * test.scale, Height: 50 * test.scale, Words: []ocr.Word{{Text: "go", Bounds: image.Rect(10*test.scale, 10*test.scale, 30*test.scale, 20*test.scale), Span: ocr.Span{Start: 0, End: 2}}}}
 			ocrTestReceive(t, keys.calls)
 			ocrTestReceive(t, output.speech)
 			ocrTestReceive(t, output.frames)
-			if test.changed {
-				paint = color.RGBA{R: 30, A: 255}
-			}
+			changed = true
 			session.Handle(input.CommandEvent{Command: input.OCRActivate, Timestamp: 101})
 			if got := ocrTestReceive(t, confirmer.called); got != "go" {
 				t.Fatal(got)
 			}
 			ocrTestReceive(t, capture.calls)
-			if test.changed {
+			if test.blocked {
 				if got := ocrTestReceive(t, output.speech); got.Text != "OCR source changed; refresh before activation" {
 					t.Fatal(got)
 				}

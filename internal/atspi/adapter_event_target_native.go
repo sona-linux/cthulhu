@@ -87,6 +87,20 @@ func refreshNativeEventTarget(event *C.AtspiEvent, target *C.AtspiAccessible, ev
 		// query the current state/name before using either event path.
 		C.atspi_accessible_clear_cache_single(target)
 	}
+	if eventType == CaretEvent || (eventType == FocusEvent || eventType == FocusedStateEvent) && staleEditableCandidate(target) {
+		// Chromium does not announce children (or a generic container) that
+		// become editable when an ancestor turns contenteditable, so a state
+		// cached while the text was read-only survives (ChatGPT canvas). Only
+		// a cached read-only state can be stale this way; re-read it once.
+		states := C.atspi_accessible_get_state_set(target)
+		if states != nil {
+			editable := C.atspi_state_set_contains(states, C.ATSPI_STATE_EDITABLE) != 0
+			C.g_object_unref(C.gpointer(states))
+			if !editable {
+				C.atspi_accessible_clear_cache_single(target)
+			}
+		}
+	}
 	if eventType == WindowDeactivatedEvent {
 		// Match Python's key-grab churn check against fresh window state rather
 		// than an AT-SPI cache entry from before the deactivation event.
@@ -141,4 +155,15 @@ func normalizeNativeMenuFocus(event *C.AtspiEvent, target *C.AtspiAccessible, ev
 		}
 	}
 	return eventType, inlineMenuID
+}
+
+// staleEditableCandidate limits focus refreshes to generic text containers,
+// the roles a contenteditable root reports. Controls keep their cached state.
+func staleEditableCandidate(target *C.AtspiAccessible) bool {
+	switch C.atspi_accessible_get_role(target, nil) {
+	case C.ATSPI_ROLE_SECTION, C.ATSPI_ROLE_PARAGRAPH, C.ATSPI_ROLE_PANEL, C.ATSPI_ROLE_TEXT,
+		C.ATSPI_ROLE_ENTRY, C.ATSPI_ROLE_STATIC, C.ATSPI_ROLE_HEADING, C.ATSPI_ROLE_ARTICLE, C.ATSPI_ROLE_BLOCK_QUOTE:
+		return true
+	}
+	return false
 }

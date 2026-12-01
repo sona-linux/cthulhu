@@ -6,7 +6,7 @@ Cthulhu is a Linux screen reader written in Go.
 - [Contributing](CONTRIBUTING.md): development, accessibility verification, licensing, and the AI-assisted contribution policy.
 - [LibreOffice support](LIBREOFFICE_SUPPORT.md): integration boundaries, initial Calc behavior, remaining work, and verification.
 - [Progress reporting](PROGRESS_BARS.md): web progress bars, Steam shader processing, and verification.
-- [Steam keyboard focus](STEAM_FOCUS.md): Xorg workspace focus recovery and verification.
+- [Steam keyboard focus](STEAM_FOCUS.md): Xorg workspace focus recovery, Big Picture overlays, notifications and verification.
 - [XTerm handoff](docs/testing/xterm-handoff.md): terminal reader keys, lock state, speech interruption, and verification.
 - [Graphical terminals](docs/testing/graphical-terminals.md): repaint coalescing, editing feedback, title animation, and verification.
 - [Messaging support](docs/testing/messaging.md): Pidgin and Mumble message review/copy shortcuts, application boundaries, and verification.

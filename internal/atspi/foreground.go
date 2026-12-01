@@ -9,6 +9,7 @@ import (
 	"slices"
 
 	"git.stormux.org/storm/cthulhu/internal/platform/xorg"
+	"git.stormux.org/storm/cthulhu/internal/webscripts"
 )
 
 // The native caller supplies a complete, fresh, bounded application window
@@ -35,6 +36,16 @@ func (adapter *Adapter) SetPreferencesProcess(pid int) {
 func preferencesForegroundMatches(client xorg.Foreground, pid int, preferencesPID int64) bool {
 	return client.Known && client.Window != 0 && preferencesPID > 0 &&
 		int64(pid) == preferencesPID && client.PID == pid
+}
+
+// Steam Big Picture draws overlays such as Quick Access and the main menu as
+// separate Chromium frames inside its one X11 window. Steam moves focus into
+// them but never marks their frame active, so the normal active-frame check
+// discards that focus. Accept only a confirmed focus gain in a showing frame
+// owned by the X11 foreground process itself.
+func steamOverlayFocusMatches(client xorg.Foreground, process string, pid int, focusGain, showing, iconified bool) bool {
+	return focusGain && showing && !iconified && webscripts.MatchProcess(process) == webscripts.Steam &&
+		client.Known && client.Window != 0 && client.PID > 0 && pid == client.PID
 }
 
 func foregroundWindowMatches(client xorg.Foreground, pid int, bounds Rectangle) bool {

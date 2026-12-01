@@ -93,9 +93,15 @@ func (adapter *Adapter) webNotification(event *C.AtspiEvent) *webscripts.Notific
 			C.g_object_unref(C.gpointer(ancestor))
 		}
 	}()
+	documentName, documentFound := "", false
 	for current := C.web_ref(source); current != nil; {
 		ancestors = append(ancestors, current)
 		role := C.atspi_accessible_get_role(current, nil)
+		if role == C.ATSPI_ROLE_DOCUMENT_WEB && !documentFound {
+			name := C.atspi_accessible_get_name(current, nil)
+			documentName, documentFound = C.GoString(name), true
+			C.g_free(C.gpointer(name))
+		}
 		candidate := webscripts.NotificationCandidate{}
 		switch role {
 		case C.ATSPI_ROLE_NOTIFICATION:
@@ -116,7 +122,7 @@ func (adapter *Adapter) webNotification(event *C.AtspiEvent) *webscripts.Notific
 		current = C.atspi_accessible_get_parent(current, nil)
 	}
 	index := webscripts.NotificationRoot(candidates)
-	if index < 0 {
+	if index < 0 || candidates[index].Role == "" && !webscripts.ToastDocument(documentName) {
 		return nil
 	}
 	root := ancestors[index]

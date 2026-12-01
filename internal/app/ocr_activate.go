@@ -202,6 +202,13 @@ func (session *ocrSession) validateActivation(ctx context.Context, request ocrAc
 	if request.capture.Pixels == nil {
 		return ocr.ErrSourceChanged
 	}
+	rectangle, ok := request.capture.Transform.ScreenRectangle(request.word.Bounds)
+	if !ok {
+		return ocr.ErrSourceChanged
+	}
+	// OCR bounds can be scaled. Map through screen coordinates back into the
+	// original capture so unrelated animation cannot invalidate a stable word.
+	bounds := rectangle.Sub(request.capture.ScreenBounds.Min).Add(request.capture.Pixels.Bounds().Min)
 	if request.job.kind == ocr.ObjectSource {
 		var zone *atspi.Rectangle
 		if request.job.source.HasZone {
@@ -215,17 +222,16 @@ func (session *ocrSession) validateActivation(ctx context.Context, request ocrAc
 	fresh, err := session.capture.Capture(ctx, request.capture.Request)
 	if err != nil || fresh.SourceWindow != request.capture.SourceWindow || fresh.RootBounds != request.capture.RootBounds ||
 		fresh.SourceBounds != request.capture.SourceBounds || fresh.ScreenBounds != request.capture.ScreenBounds ||
-		!equalOCRPixels(ctx, fresh.Pixels, request.capture.Pixels) {
+		!equalOCRPixels(ctx, fresh.Pixels, request.capture.Pixels, bounds) {
 		return ocr.ErrSourceChanged
 	}
 	return nil
 }
 
-func equalOCRPixels(ctx context.Context, first, second image.Image) bool {
-	if first == nil || second == nil || first.Bounds() != second.Bounds() {
+func equalOCRPixels(ctx context.Context, first, second image.Image, bounds image.Rectangle) bool {
+	if first == nil || second == nil || first.Bounds() != second.Bounds() || bounds.Empty() || !bounds.In(first.Bounds()) {
 		return false
 	}
-	bounds := first.Bounds()
 	for y := bounds.Min.Y; y < bounds.Max.Y; y++ {
 		if y%32 == 0 && ctx.Err() != nil {
 			return false

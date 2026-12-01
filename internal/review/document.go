@@ -150,6 +150,20 @@ func (cursor *DocumentCursor) captureAnchor(focus atspi.ObjectID) (atspi.ObjectI
 	return document, true
 }
 
+// savedDocument reports the document of the most recent saved place.
+func (cursor *DocumentCursor) savedDocument() (atspi.ObjectID, bool) {
+	if cursor == nil {
+		return atspi.ObjectID{}, false
+	}
+	cursor.mu.Lock()
+	defer cursor.mu.Unlock()
+	if len(cursor.places) == 0 {
+		return atspi.ObjectID{}, false
+	}
+	document := cursor.places[len(cursor.places)-1].document.ID()
+	return document, document.Valid()
+}
+
 func NewDocumentCursor(tree *atspi.AccessibleTree) (*DocumentCursor, error) {
 	if tree == nil {
 		return nil, errors.New("create document cursor: nil accessible tree")

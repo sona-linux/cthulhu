@@ -9,6 +9,8 @@ package atspi
 */
 import "C"
 
+import "git.stormux.org/storm/cthulhu/internal/webscripts"
+
 // Reject routine background updates before resolving a selected descendant or
 // capturing text, attributes, values and geometry. Global lifecycle events and
 // supported notifications retain their existing handling. No new ownership is
@@ -61,6 +63,10 @@ func (adapter *Adapter) filterNativeBackgroundEvent(event *C.AtspiEvent, eventTy
 	if adapter.matchForeground(event.source, window, windowID, nil, focusedMenuItem) {
 		return false
 	}
+	if (eventType == FocusEvent || eventType == FocusedStateEvent && event.detail1 != 0) &&
+		adapter.matchSteamOverlayFocus(window) {
+		return false
+	}
 	if origin.BusName == adapter.foregroundWindow.BusName {
 		// Browser suggestions and tooltips can occupy a different top-level
 		// without taking X11 focus. Preserve their existing event-loop checks;
@@ -82,4 +88,27 @@ func (adapter *Adapter) filterNativeBackgroundEvent(event *C.AtspiEvent, eventTy
 		}
 	}
 	return true
+}
+
+// matchSteamOverlayFocus checks fresh frame state for a Steam overlay focus
+// gain. It never changes the correlated foreground window: the main Big
+// Picture frame keeps that role and reclaims focus when the overlay closes.
+func (adapter *Adapter) matchSteamOverlayFocus(window *C.AtspiAccessible) bool {
+	if window == nil {
+		return false
+	}
+	process := adapter.applicationProcess(window)
+	if webscripts.MatchProcess(process) != webscripts.Steam {
+		return false
+	}
+	pid := adapter.foregroundProcessID(int(C.atspi_accessible_get_process_id(window, nil)))
+	C.atspi_accessible_clear_cache_single(window)
+	states := C.atspi_accessible_get_state_set(window)
+	if states == nil {
+		return false
+	}
+	showing := C.atspi_state_set_contains(states, C.ATSPI_STATE_SHOWING) != 0
+	iconified := C.atspi_state_set_contains(states, C.ATSPI_STATE_ICONIFIED) != 0
+	C.g_object_unref(C.gpointer(states))
+	return steamOverlayFocusMatches(adapter.Foreground().Client, process, pid, true, showing, iconified)
 }

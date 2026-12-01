@@ -252,7 +252,7 @@ func TestDocumentRecoveryKeepsVirtualPlaceWhenNativeAnchorDisappears(t *testing.
 		t.Fatal(err)
 	}
 	result := Result{DocumentFocus: webID("/text")}
-	if !worker.recoverCapturedDocumentFocus(cursor, cursor.tree, &result) {
+	if !worker.recoverCapturedDocumentFocus(cursor, cursor.tree, &result, false) {
 		t.Fatal("removed native anchor was not recovered")
 	}
 	if _, err := cursor.SyncFocus(ctx, result.DocumentFocus); err != nil {
