@@ -236,7 +236,7 @@ def inside():
             tabs = next(node for node in nodes if node.getRole() == pyatspi.ROLE_PAGE_TAB_LIST)
             assert tabs.querySelection().selectChild(2), "cannot select Speech tab"
             allKeys = named("All keys interrupt")
-            commonKeys = named("Control, Enter, Space, and Escape")
+            commonKeys = named("Control, Enter, Space, Escape, and arrow keys")
             customKeys = named("Define interruption keys")
             recordButton = named("Record interruption keys")
             summary = named("Defined interruption keys")

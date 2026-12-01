@@ -161,8 +161,12 @@ or reader command stops earlier speech and clears its pending announcements.
 Delayed copies of the key that started a command preserve that command's response.
 
 The Speech tab in Preferences offers **All keys interrupt**, **Control, Enter,
-Space, and Escape**, and **Define interruption keys**. The second choice includes
-both Control keys and the keypad Enter key. These choices apply immediately
+Space, Escape, and arrow keys**, and **Define interruption keys**. All keys
+leaves out Shift, Alt, Super, Meta and AltGr pressed by themselves, so typing a
+capital letter does not cut off speech; Control still interrupts. The second
+choice includes both Control keys, the keypad Enter key and the four arrow keys.
+Fenrir offers the same choices with the same keys; both readers share them
+through screenreader-common. These choices apply immediately
 after Apply and are saved with the profile. Key echo remains independent;
 reader commands and explicit stop requests still interrupt speech in every mode.
 
@@ -695,7 +699,7 @@ drive the same synthesizer at the same time. DECtalk USB finds a single
 connected device itself and needs libusb 1.0 at runtime, which is loaded only
 when DECtalk USB is selected.
 
-Standalone builds pin `screenreader-common v0.9.0`, which supplies the shared
+Standalone builds pin `screenreader-common v0.10.0`, which supplies the shared
 profile model and editor. A sibling Go workspace can use local common-module
 changes during development.
 See [profile verification](docs/testing/voice-profiles.md).

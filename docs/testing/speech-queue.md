@@ -92,10 +92,12 @@ also covers read-only entries and keeps password contents excluded.
 After reviewing the diff and authorizing a reader replacement, verify audibly:
 
 1. Select All keys interrupt and Apply. During long speech, press a letter,
-   Tab, an arrow, Shift and Control separately; each should stop old speech.
-2. Select Control, Enter, Space, and Escape and Apply. Letters, arrows, Tab and
-   Shift should let speech continue. Both Control keys, both Enter keys, Space
-   and Escape should stop it. Repeat during Say All.
+   Tab, an arrow and Control separately; each should stop old speech. Shift,
+   Alt and Super pressed by themselves should let it continue.
+2. Select Control, Enter, Space, Escape, and arrow keys and Apply. Letters,
+   Tab and Shift should let speech continue. Both Control keys, both Enter
+   keys, Space, Escape and the four arrow keys should stop it. Repeat during
+   Say All.
 3. Select Define interruption keys. Record Tab, Enter, Escape and Right Control,
    finishing with Control+Enter. Confirm Left Control was not added. Check the
    result field, Apply, close, reopen and confirm the list persists. Test each

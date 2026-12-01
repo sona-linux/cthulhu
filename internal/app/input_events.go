@@ -53,7 +53,7 @@ func processInputEvents(
 					if live != nil {
 						interruption = live.Load().SpeechInterruption
 					}
-					if interruption.ShouldInterrupt(event) && guarded.InterruptForInput(event) {
+					if input.ShouldInterrupt(interruption, event) && guarded.InterruptForInput(event) {
 						logger.Debug("queued desktop speech interrupted during terminal handoff",
 							"input_timestamp", event.Timestamp, "input_keycode", event.Keycode)
 					}
@@ -93,7 +93,7 @@ func processInputEvents(
 					echo.settings.EnableKeyEcho = false
 				}
 			}
-			if interruption.ShouldInterrupt(event) {
+			if input.ShouldInterrupt(interruption, event) {
 				if interrupt, ok := speech.(interface{ InterruptForInput(input.Event) bool }); ok {
 					if !interrupt.InterruptForInput(event) {
 						continue
