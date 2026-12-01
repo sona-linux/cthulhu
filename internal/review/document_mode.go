@@ -152,7 +152,13 @@ func (state *DocumentModeState) decide(input ModeInput, settings ModeSettings) D
 func focusModeWidget(input ModeInput) bool {
 	object := input.Context.Ancestors[0]
 	traits := input.Traits
-	if object.Editable || object.Expandable && object.Focusable && object.Role != "link" {
+	// A native <summary> stays in browse mode so its expanded details can be
+	// read without switching back (Orca issue #543).
+	if object.Editable || object.Expandable && object.Focusable && object.Role != "link" && object.HTMLTag != "summary" {
+		return true
+	}
+	// A focusable separator is a splitter: arrow keys resize the panes.
+	if object.Role == "separator" && object.Focusable {
 		return true
 	}
 	switch object.Role {
