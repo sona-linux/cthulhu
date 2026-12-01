@@ -99,7 +99,15 @@ items spoke in focus mode. Automated: `TestSteamOverlayFocusMatchesForegroundPro
 `TestToastDocument`, and the native `TestNativeWebScriptNotificationCapture`.
 The toast restriction has not yet been checked against a real toast.
 
-Known remaining issue: when Steam replaces page content (for example the
-RECOMMENDED tab), browse-mode navigation can fail with "Could not find
-current location" because the remembered native focus no longer exists and
-`DocumentCursor.syncFocus` does not fall back to the reading place.
+Popup documents are announced by name ("Quick Access", "Main Menu") rather
+than Steam's internal `QuickAccess_uid2`, and Quick Access tabs without an
+aria-label (Friends) are named from their `quickaccess_tab_<n>` id.
+
+When Steam replaces page content, the remembered native focus can die before
+any navigation adopts it (its loading spinner after a popup closes). The review
+worker then recaptures through the most recent retained document of the same
+provider and keeps that document's reading place, instead of failing with
+"Could not find current location". Document start and end choose again once
+if their target died before placement. Verified live on 2026-12-01 in Steam
+and ChatGPT; covered by `TestDeadFocusNeverSavedRecoversThroughRetainedDocument`
+and `TestDocumentStartChoosesAgainWhenFirstObjectDies`.

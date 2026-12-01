@@ -604,12 +604,12 @@ func TestRecoverRemovedDocumentFocusStaysInActiveDocument(t *testing.T) {
 	}
 	worker.SyncFocus(webID("/first"))
 	result := Result{DocumentFocus: webID("/first"), CaptureReason: atspi.ErrObjectNotFound}
-	if !worker.recoverCapturedDocumentFocus(cursor, tree, &result) || result.DocumentFocus != webID("/doc") || worker.focus() != webID("/doc") {
+	if !worker.recoverCapturedDocumentFocus(cursor, tree, &result, false) || result.DocumentFocus != webID("/doc") || worker.focus() != webID("/doc") {
 		t.Fatalf("same-document recovery failed: %+v, focus %v", result, worker.focus())
 	}
 	worker.SyncFocus(webID("/chrome"))
 	result.DocumentFocus = webID("/first")
-	if worker.recoverCapturedDocumentFocus(cursor, tree, &result) || worker.focus() != webID("/chrome") {
+	if worker.recoverCapturedDocumentFocus(cursor, tree, &result, false) || worker.focus() != webID("/chrome") {
 		t.Fatal("recovery displaced browser chrome focus")
 	}
 	worker.SyncFocus(webID("/first"))
@@ -619,7 +619,7 @@ func TestRecoverRemovedDocumentFocusStaysInActiveDocument(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if worker.recoverCapturedDocumentFocus(cursor, otherTree, &result) || worker.focus() != webID("/first") {
+	if worker.recoverCapturedDocumentFocus(cursor, otherTree, &result, false) || worker.focus() != webID("/first") {
 		t.Fatal("recovery crossed to another document")
 	}
 }
@@ -1431,5 +1431,125 @@ func TestCaptureAnchorRequiresSavedPlaceIdentity(t *testing.T) {
 	}
 	if _, ok := cursor.captureAnchor(webID("/link")); ok {
 		t.Fatal("capture anchor fired for an unrelated same-bus object")
+	}
+}
+
+// Steam shows a loading spinner when a popup closes, focus lands on it, and
+// the spinner is removed before the next key. That dead focus was never a
+// saved place, so captureAnchor cannot recover it. The move must continue
+// from the reading place in the surviving document instead of reporting
+// "Could not find current location" on every key.
+func TestDeadFocusNeverSavedRecoversThroughRetainedDocument(t *testing.T) {
+	treeA := retainedDocumentTree(t, "/docA", "/a1", "/a2")
+	treeB := retainedDocumentTree(t, "/docB", "/b1", "/b2", "/b3")
+	cursorA, _ := NewDocumentCursor(treeA)
+	cursorB, _ := NewDocumentCursor(treeB)
+	ctx := context.Background()
+	if _, err := cursorB.SyncFocus(ctx, webID("/b2")); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := cursorA.SyncFocus(ctx, webID("/a1")); err != nil {
+		t.Fatal(err)
+	}
+	// The popup document is gone; the main document survives unchanged.
+	treeA.Invalidate(webID("/a1"))
+	treeA.Invalidate(webID("/docA"))
+	capturer := &retainedDocumentCapturer{trees: map[atspi.ObjectID]*atspi.AccessibleTree{webID("/docB"): treeB}}
+	worker, err := NewWorker(capturer, time.Second)
+	if err != nil {
+		t.Fatal(err)
+	}
+	worker.rememberDocumentCursor(cursorB, 0)
+	worker.rememberDocumentCursor(cursorA, 0)
+	worker.SyncFocus(webID("/spinner"))
+	result, _ := worker.moveDocument(ctx, cursorA, DocumentHeading, 0, false, 0, 0)
+	if result.Err != nil || !result.Moved || result.DocumentPosition.Object.ID() != webID("/b3") {
+		t.Fatalf("dead unsaved focus: object=%v moved=%v error=%v captures=%v",
+			result.DocumentPosition.Object.ID(), result.Moved, result.Err, capturer.captures)
+	}
+	if worker.focus() != webID("/docB") {
+		t.Fatalf("anchor = %v, want surviving document /docB", worker.focus())
+	}
+	result, _ = worker.moveDocument(ctx, cursorB, DocumentHeading, 0, true, 0, 0)
+	if result.Err != nil || result.DocumentPosition.Object.ID() != webID("/b2") {
+		t.Fatalf("next key after recovery: object=%v error=%v", result.DocumentPosition.Object.ID(), result.Err)
+	}
+}
+
+// A dead focus on another provider must not be rebound into an unrelated
+// application's retained document.
+func TestDeadFocusRecoveryStaysOnProviderBus(t *testing.T) {
+	treeB := retainedDocumentTree(t, "/docB", "/b1", "/b2")
+	cursorB, _ := NewDocumentCursor(treeB)
+	if _, err := cursorB.SyncFocus(context.Background(), webID("/b1")); err != nil {
+		t.Fatal(err)
+	}
+	capturer := &retainedDocumentCapturer{trees: map[atspi.ObjectID]*atspi.AccessibleTree{webID("/docB"): treeB}}
+	worker, err := NewWorker(capturer, time.Second)
+	if err != nil {
+		t.Fatal(err)
+	}
+	worker.rememberDocumentCursor(cursorB, 0)
+	other := atspi.NewObjectID(":9.9", "/spinner")
+	if _, _, _, ok := worker.captureRetainedDocumentForDeadFocus(context.Background(), nil, other, 0); ok {
+		t.Fatal("dead focus adopted another provider's document")
+	}
+}
+
+type deadStartNavigator struct {
+	*readAllCapturer
+	caretTextReader
+	placements []atspi.ObjectID
+	replace    func()
+}
+
+func (navigator *deadStartNavigator) SetDocumentCaretPosition(_ context.Context, position atspi.ObjectReference, _ atspi.ObjectID, _ int) error {
+	navigator.placements = append(navigator.placements, position.ID())
+	if position.ID() == webID("/text") {
+		if navigator.replace != nil {
+			navigator.replace()
+			navigator.replace = nil
+		}
+		return atspi.ErrDeadObject
+	}
+	return nil
+}
+
+// Steam replaced the top of its page between capture and placement, so the
+// first object chosen for document start no longer existed. Start must
+// choose again from the fresh tree instead of reporting no location.
+func TestDocumentStartChoosesAgainWhenFirstObjectDies(t *testing.T) {
+	text := caretTextReader{webID("/text"): "Alpha", webID("/next"): "Next line"}
+	cursor := newCaretTextCursor(t, text)
+	ctx := context.Background()
+	if _, err := cursor.SyncFocus(ctx, webID("/next")); err != nil {
+		t.Fatal(err)
+	}
+	if move, err := cursor.MoveCaret(ctx, text, CaretNextCharacter); err != nil || move.Position.Offset != 1 {
+		t.Fatalf("setup move = %+v, %v", move, err)
+	}
+	tree := cursor.tree
+	navigator := &deadStartNavigator{readAllCapturer: &readAllCapturer{tree: tree}, caretTextReader: text}
+	navigator.replace = func() {
+		// The provider retires the dead object; the page keeps /next.
+		tree.Invalidate(webID("/text"))
+		snapshot := atspi.NewSnapshot("/doc", "", "document web", "", "")
+		snapshot.BusName = webID("/doc").BusName
+		next := atspi.NewSnapshot("/next", "", "static", "", "")
+		next.BusName = webID("/next").BusName
+		next.CharacterCount = len("Next line")
+		if err := tree.Replace(webID("/doc"), []atspi.TreeNode{{Snapshot: snapshot, Children: []atspi.ObjectID{webID("/next")}}, {Snapshot: next}}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	worker, err := NewWorker(navigator, time.Second)
+	if err != nil {
+		t.Fatal(err)
+	}
+	worker.SyncFocus(webID("/next"))
+	result, _ := worker.moveDocumentCaret(ctx, cursor, CaretDocumentStart, 0, 0)
+	if result.Err != nil || !result.Moved || result.DocumentPosition.Object.ID() != webID("/next") || result.DocumentPosition.Offset != 0 {
+		t.Fatalf("document start after dead first object: object=%v offset=%d moved=%v error=%v placements=%v",
+			result.DocumentPosition.Object.ID(), result.DocumentPosition.Offset, result.Moved, result.Err, navigator.placements)
 	}
 }
