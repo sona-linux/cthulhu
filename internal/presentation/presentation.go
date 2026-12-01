@@ -158,7 +158,9 @@ func FocusSpeechWithOptions(snapshot atspi.Snapshot, options Options) Speech {
 	if options.SpeakDescription {
 		fields = append(fields, snapshot.Description)
 	}
-	if snapshot.Role != "spin button" {
+	// An empty rich editor can expose only an embedded paragraph's object
+	// replacement character (ChatGPT's message box). It is not content.
+	if snapshot.Role != "spin button" && strings.TrimSpace(strings.ReplaceAll(snapshot.Text, "\ufffc", "")) != "" {
 		fields = append(fields, snapshot.Text)
 	}
 	if snapshot.Autocomplete && snapshot.SelectionEnd > snapshot.SelectionStart {

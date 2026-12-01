@@ -44,6 +44,39 @@ func GamepadPopupDocument(processName, documentName string) bool {
 	return MatchProcess(processName) == Steam && steamPopupDocument.MatchString(strings.TrimSpace(documentName))
 }
 
+// Steam's Quick Access tab keys, from its client UI. Some tabs, such as
+// Friends, carry an icon and no aria-label, so their tab has no name.
+var steamQuickAccessTabs = map[string]string{
+	"quickaccess_tab_0": "Notifications",
+	"quickaccess_tab_1": "Remote Play Together",
+	"quickaccess_tab_2": "Voice Chat",
+	"quickaccess_tab_3": "Friends",
+	"quickaccess_tab_4": "Quick Settings",
+	"quickaccess_tab_5": "Performance",
+	"quickaccess_tab_6": "Help",
+	"quickaccess_tab_7": "Soundtracks",
+}
+
+var steamPopupNameWord = regexp.MustCompile(`[A-Z][a-z0-9]*|[a-z0-9]+`)
+
+// SteamName replaces names Steam leaves internal or empty: a popup document's
+// browser name ("QuickAccess_uid2" becomes "Quick Access") and an unnamed
+// Quick Access tab. It returns false when the name should stay as it is.
+func SteamName(processName, role, name, elementID string) (string, bool) {
+	if MatchProcess(processName) != Steam {
+		return "", false
+	}
+	switch {
+	case role == "document web" && GamepadPopupDocument(processName, name):
+		base, _, _ := strings.Cut(strings.TrimSpace(name), "_uid")
+		return strings.Join(steamPopupNameWord.FindAllString(base, -1), " "), true
+	case role == "page tab" && strings.TrimSpace(name) == "":
+		title, ok := steamQuickAccessTabs[elementID]
+		return title, ok
+	}
+	return "", false
+}
+
 // ToastDocument reports Steam's toast popup, named notificationtoasts_uid<n>-<id>
 // in Big Picture and notificationtoasts_<id>_desktop otherwise. Live regions
 // elsewhere, such as the store's event calendar, are page content, not toasts.

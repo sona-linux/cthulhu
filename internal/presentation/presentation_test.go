@@ -292,3 +292,14 @@ func TestDocumentLoadAnnouncesOnlyTitle(t *testing.T) {
 		}
 	}
 }
+
+func TestFocusTextOmitsEmbeddedObjectPlaceholder(t *testing.T) {
+	entry := atspi.Snapshot{Name: "Ask ChatGPT", Role: "entry", Editable: true, Text: "￼"}
+	if got := FocusTextWithOptions(entry, DefaultOptions()); strings.ContainsRune(got, '￼') || got != FocusTextWithOptions(atspi.Snapshot{Name: "Ask ChatGPT", Role: "entry", Editable: true}, DefaultOptions()) {
+		t.Fatalf("empty rich editor focus = %q", got)
+	}
+	entry.Text = "Hello￼"
+	if got := FocusTextWithOptions(entry, DefaultOptions()); !strings.Contains(got, "Hello") {
+		t.Fatalf("editor with text lost its content: %q", got)
+	}
+}
