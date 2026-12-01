@@ -2,8 +2,8 @@
 # shellcheck shell=bash disable=SC2034,SC2154,SC2164
 
 pkgname=cthulhu
-pkgver=2026.10.31
-pkgrel=7
+pkgver=2026.12.01
+pkgrel=1
 pkgdesc="Desktop-agnostic screen reader with speech, Braille, and Tentacle support"
 url="https://git.stormux.org/storm/cthulhu"
 arch=(x86_64 aarch64 armv7h)
@@ -40,6 +40,7 @@ depends=(
 )
 optdepends=(
   'git: Discover and update Tentacle repositories'
+  'libusb: DECtalk USB hardware speech'
   'tesseract: OCR engine for text recognition'
   'tesseract-data-eng: English OCR language data'
 )
@@ -54,18 +55,8 @@ makedepends=(
 )
 options=(!debug !lto)
 # The release tag must exist upstream before makepkg can fetch this source.
-source=("${pkgname}::git+https://git.stormux.org/storm/${pkgname}.git#tag=${pkgver}"
-        "ocr-descendant-test.patch"
-        "speech-history-test.patch")
-sha512sums=('SKIP'
-            'd733908430bb0de8ce199b44680b9fb38165bd55d0f178f1b9f81cf5b8f9d36dd1c4ab360f6e1fad048a81ba3a52ee3f5f041e0e60aa5aeb0065429623a77a7e'
-            '1fa70d8bf17a8469ef7dae342634a1d656a91bcdc2608e15ca906c4b3f88252042ec89401f9266372461d1e1e329ff7f3b8ff29d05fb04fc7c1f507c4634237a')
-
-prepare() {
-  cd "${pkgname}"
-  patch -Np1 -i "${srcdir}/ocr-descendant-test.patch"
-  patch -Np1 -i "${srcdir}/speech-history-test.patch"
-}
+source=("${pkgname}::git+https://git.stormux.org/storm/${pkgname}.git#tag=${pkgver}")
+sha512sums=('SKIP')
 
 build() {
   cd "${pkgname}"
