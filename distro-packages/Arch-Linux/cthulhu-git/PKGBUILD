@@ -4,8 +4,8 @@
 pkgbase=cthulhu-git
 pkgname=cthulhu-git
 _pkgname=cthulhu
-pkgver=2026.10.31.r588.g9680b58
-pkgrel=3
+pkgver=2026.12.01.r767.ga7e69b1
+pkgrel=1
 pkgdesc="Desktop-agnostic screen reader with speech, Braille, and Tentacle support"
 url="https://git.stormux.org/storm/cthulhu"
 arch=(x86_64 aarch64 armv7h)
@@ -87,7 +87,7 @@ build() {
 
   go build -o build/cthulhu ./cmd/cthulhu
   go build -tags brlapi -o build/cthulhu-braille ./cmd/cthulhu-braille
-  # Include the helper once incoming Remote keyboard support reaches master.
+  # Older source revisions predate incoming Remote keyboard support.
   if [[ -d cmd/cthulhu-input-helper ]]; then
     go build -o build/cthulhu-input-helper ./cmd/cthulhu-input-helper
   fi
