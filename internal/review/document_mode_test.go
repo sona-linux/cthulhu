@@ -217,3 +217,26 @@ func TestDocumentModeUnknownStates(t *testing.T) {
 		t.Fatalf("recaptured states did not restore mode: %v", got)
 	}
 }
+
+func TestDocumentModeSummaryAndSplitter(t *testing.T) {
+	for _, test := range []struct {
+		name     string
+		snapshot atspi.Snapshot
+		want     DocumentMode
+	}{
+		{"native summary", atspi.Snapshot{Role: "toggle button", HTMLTag: "summary", Focusable: true, Expandable: true, Expanded: true}, BrowseMode},
+		{"aria disclosure button", atspi.Snapshot{Role: "toggle button", HTMLTag: "div", Focusable: true, Expandable: true}, FocusMode},
+		{"focusable splitter", atspi.Snapshot{Role: "separator", HTMLTag: "div", Focusable: true}, FocusMode},
+		{"static separator", atspi.Snapshot{Role: "separator", HTMLTag: "hr"}, BrowseMode},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			input := modeInput(t, test.snapshot.Role)
+			test.snapshot.StatesKnown = true
+			input.Context.Ancestors[0] = test.snapshot
+			var state DocumentModeState
+			if got := state.Update(input, DefaultModeSettings()); got != test.want {
+				t.Fatalf("got %v, want %v", got, test.want)
+			}
+		})
+	}
+}

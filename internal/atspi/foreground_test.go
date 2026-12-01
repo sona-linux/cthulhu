@@ -216,3 +216,30 @@ func TestForegroundWindowReplacement(t *testing.T) {
 		})
 	}
 }
+
+func TestSteamOverlayFocusMatchesForegroundProcessOnly(t *testing.T) {
+	client := xorg.Foreground{Known: true, Window: 83886130, PID: 111, Width: 1920, Height: 1080}
+	if !steamOverlayFocusMatches(client, "steamwebhelper", 111, true, true, false) {
+		t.Fatal("Quick Access focus in the foreground Steam process was rejected")
+	}
+	cases := map[string]struct {
+		client                        xorg.Foreground
+		process                       string
+		pid                           int
+		focusGain, showing, iconified bool
+	}{
+		"other application":      {client, "chrome", 111, true, true, false},
+		"other process":          {client, "steamwebhelper", 222, true, true, false},
+		"not a focus gain":       {client, "steamwebhelper", 111, false, true, false},
+		"hidden overlay":         {client, "steamwebhelper", 111, true, false, false},
+		"iconified overlay":      {client, "steamwebhelper", 111, true, true, true},
+		"no foreground window":   {xorg.Foreground{Known: true, PID: 111}, "steamwebhelper", 111, true, true, false},
+		"unknown foreground":     {xorg.Foreground{Window: 83886130, PID: 111}, "steamwebhelper", 111, true, true, false},
+		"unknown foreground pid": {xorg.Foreground{Known: true, Window: 83886130}, "steamwebhelper", 0, true, true, false},
+	}
+	for name, test := range cases {
+		if steamOverlayFocusMatches(test.client, test.process, test.pid, test.focusGain, test.showing, test.iconified) {
+			t.Errorf("%s: accepted Steam overlay focus", name)
+		}
+	}
+}

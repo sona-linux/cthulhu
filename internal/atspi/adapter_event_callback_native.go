@@ -15,6 +15,8 @@ import (
 	"strings"
 	"time"
 	"unsafe"
+
+	"git.stormux.org/storm/cthulhu/internal/webscripts"
 )
 
 func shouldSpeakEvent(eventType string, detail1 int) bool {
@@ -151,6 +153,9 @@ func (adapter *Adapter) captureNativeEventSnapshot(event *C.AtspiEvent, target *
 		}
 	}
 	snapshot.ApplicationProcess = adapter.applicationProcess(target)
+	if name, ok := webscripts.SteamName(snapshot.ApplicationProcess, snapshot.Role, snapshot.Name, snapshot.ElementID); ok {
+		snapshot.Name = name
+	}
 	if snapshot.Role == "slider" ||
 		snapshot.Role == "combo box" && (snapshot.Name == "Key echo speech synthesizer" || snapshot.Name == "Key echo person") {
 		snapshot.ApplicationPID = int(C.atspi_accessible_get_process_id(target, nil))
@@ -312,6 +317,10 @@ func (adapter *Adapter) enrichNativeWindowEvent(event *C.AtspiEvent, target *C.A
 		focusEvent.ForegroundMismatch = !adapter.matchForeground(target, window, focusEvent.Window, &focusEvent.ForegroundCheck, false)
 	} else {
 		focusEvent.ForegroundMismatch = !adapter.matchForeground(target, window, focusEvent.Window, nil, focusedMenuItem)
+		if focusEvent.ForegroundMismatch && (eventType == FocusEvent || eventType == FocusedStateEvent) && snapshot.Focused &&
+			adapter.matchSteamOverlayFocus(window) {
+			focusEvent.ForegroundMismatch = false
+		}
 	}
 	if !focusEvent.ForegroundMismatch && window != nil &&
 		(eventType == WindowActivatedEvent || snapshot.Role == "table" || snapshot.Role == "table cell") {

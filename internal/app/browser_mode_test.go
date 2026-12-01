@@ -806,3 +806,56 @@ func TestStructuralNavigationAutomaticFocus(t *testing.T) {
 		})
 	}
 }
+
+func steamDocumentContext(t *testing.T, documentPath, documentName string) atspi.DocumentContext {
+	t.Helper()
+	button := atspi.Snapshot{BusName: ":1.42", Path: documentPath + "/button", Role: "button", StatesKnown: true, Focusable: true}
+	doc := atspi.Snapshot{BusName: ":1.42", Path: documentPath, Name: documentName, Role: "document web", StatesKnown: true}
+	tree, err := atspi.NewAccessibleTree(doc.ID(), []atspi.TreeNode{{Snapshot: doc, Children: []atspi.ObjectID{button.ID()}}, {Snapshot: button}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	ref, _ := tree.Reference(button.ID())
+	owner, err := tree.DocumentContext(ref)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return owner
+}
+
+func TestBrowserModeSteamPopupStartsInFocusMode(t *testing.T) {
+	keys := &modeKeys{}
+	browser := newBrowserModeController(nil, keys, nil)
+	queue := &fakeSpeechQueue{spoken: make(chan string, 16)}
+	main := steamDocumentContext(t, "/main", "Steam Big Picture Mode")
+	popup := steamDocumentContext(t, "/popup", "QuickAccess_uid2")
+	browser.focusProcess = "steamwebhelper"
+
+	browser.follow(main.Ancestors[0].ID())
+	browser.accept(browserModeResult{focus: main.Ancestors[0].ID(), generation: 1, owner: main}, queue)
+	if browser.mode != review.BrowseMode || !keys.enabled {
+		t.Fatalf("main Big Picture view mode = %v, want browse", browser.mode)
+	}
+	browser.follow(popup.Ancestors[0].ID())
+	browser.accept(browserModeResult{focus: popup.Ancestors[0].ID(), generation: 2, owner: popup}, queue)
+	if browser.mode != review.FocusMode || keys.enabled {
+		t.Fatalf("Quick Access mode = %v, want focus so Steam keeps its arrow keys", browser.mode)
+	}
+	browser.toggle(queue)
+	if browser.mode != review.BrowseMode {
+		t.Fatal("manual toggle could not leave focus mode in a Steam popup")
+	}
+	browser.follow(main.Ancestors[0].ID())
+	browser.accept(browserModeResult{focus: main.Ancestors[0].ID(), generation: 3, owner: main}, queue)
+	if browser.mode != review.BrowseMode {
+		t.Fatalf("returning to the main view kept mode %v", browser.mode)
+	}
+
+	other := newBrowserModeController(nil, &modeKeys{}, nil)
+	other.focusProcess = "chrome"
+	other.follow(popup.Ancestors[0].ID())
+	other.accept(browserModeResult{focus: popup.Ancestors[0].ID(), generation: 1, owner: popup}, queue)
+	if other.mode != review.BrowseMode {
+		t.Fatalf("non-Steam document named like a popup got mode %v", other.mode)
+	}
+}

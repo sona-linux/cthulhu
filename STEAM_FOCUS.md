@@ -65,3 +65,63 @@ Human review and live Steam acceptance remain required before submission:
 
 Do not count a native fixture pass as audible speech, physical Braille, or
 successful operation of Steam's actual Chromium/controller navigation.
+
+## Big Picture overlays and notifications
+
+Big Picture draws Quick Access (F2), the Steam menu (F1) and the power menu
+as separate Chromium frames inside its one X11 window. Each popup document is
+named `<Name>_uid<n>`, for example `QuickAccess_uid2`; the main view is
+`Steam Big Picture Mode`. Steam moves focus into these frames but never marks
+them active, so the normal active-frame check discarded their focus and
+Cthulhu kept reading the library.
+
+The atspi adapter now accepts a focus gain in a showing Steam frame owned by
+the X11 foreground process, without changing the correlated foreground
+window. Steam closes a popup when focus leaves it, and browse-mode caret
+movement did exactly that, so popup documents start in focus mode and Steam
+keeps its own arrow navigation. A manual mode toggle still works.
+
+Steam notification live regions are announced only inside toast popups
+(`notificationtoasts_uid<n>-<id>` or `notificationtoasts_<id>_desktop`).
+Live regions in page content, such as the store's events calendar, are no
+longer spoken as dozens of "Steam:" notifications. Notification and alert
+roles still work anywhere.
+
+Big Picture maps keys to controller buttons: F1 Steam menu, F2 Quick Access,
+F3 or Backspace secondary, F4 options, F6 and F7 bumpers, F8 select, F9
+start, Enter OK, Escape back. In Quick Access, Up and Down move between tabs
+and Right enters the tab's contents.
+
+Verified live on 2026-12-01: F2, then Notifications, then Right reached the
+hardware survey notification and the survey was completed; the Steam menu
+items spoke in focus mode. Automated: `TestSteamOverlayFocusMatchesForegroundProcessOnly`,
+`TestBrowserModeSteamPopupStartsInFocusMode`, `TestGamepadPopupDocument`,
+`TestToastDocument`, and the native `TestNativeWebScriptNotificationCapture`.
+The toast restriction has not yet been checked against a real toast.
+
+Popup documents are announced by name ("Quick Access", "Main Menu") rather
+than Steam's internal `QuickAccess_uid2`, and Quick Access tabs without an
+aria-label (Friends) are named from their `quickaccess_tab_<n>` id.
+
+When Steam replaces page content, the remembered native focus can die before
+any navigation adopts it (its loading spinner after a popup closes). The review
+worker first recaptures the current document and keeps its reading place,
+including the caret offset. Only if that document is confirmed missing may
+it try another retained document of the same provider, within a two-document
+limit. Timeouts, stale captures and other refresh failures do not switch
+documents. This avoids navigating an older page when the current page merely
+removed a temporary focused object. Document start and end choose again once
+if their target died before placement. Automated checks cover recovery in the
+current document, caret-offset retention, failed refreshes, popup disappearance
+and document-start retries. The original popup recovery and start retry were
+checked live in Steam and ChatGPT on 2026-12-01; the current-document preference
+still needs live acceptance.
+
+The `web-widgets` browser proof checks the narrow native-focus context's
+summary tag and the unnamed tab's ID on its focus event, as well as full
+document traits. Run it with
+`CTHULHU_NATIVE_BROWSER_TESTS=web-widgets python3 tests/native_browser.py`.
+These metadata checks do not establish audible tab naming in the live Steam
+client. After building, check F2, move to Friends, and confirm its name is
+spoken; close the popup and verify browse navigation resumes at the saved
+place in the main view.
