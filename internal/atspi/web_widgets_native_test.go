@@ -10,6 +10,8 @@ import (
 	"os/exec"
 	"testing"
 	"time"
+
+	"git.stormux.org/storm/cthulhu/internal/webscripts"
 )
 
 // Records how the browser exposes the widgets behind three web mode and
@@ -29,8 +31,8 @@ func TestNativeBrowserWebWidgetTraits(t *testing.T) {
 	if _, err := adapter.CaptureDesktop(ctx); err != nil {
 		t.Fatal(err)
 	}
-	// Browse mode decides from document captures, which carry HTML tags.
-	// Anchor the capture on the page's own focused button.
+	// Native focus decides mode from the narrow ancestor-only context, not
+	// the full document capture used by structural navigation.
 	if out, err := exec.CommandContext(ctx, "xdotool", "key", "--clearmodifiers", "Tab").CombinedOutput(); err != nil {
 		t.Fatalf("move focus: %v %s", err, out)
 	}
@@ -44,6 +46,13 @@ func TestNativeBrowserWebWidgetTraits(t *testing.T) {
 		case <-ctx.Done():
 			t.Fatal("focus event in the page missing")
 		}
+	}
+	owner, err := adapter.CaptureDocumentContext(ctx, focus)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if summary := owner.Ancestors[0]; summary.HTMLTag != "summary" || !summary.Focusable || !summary.Expandable {
+		t.Fatalf("summary focus context: tag=%q focusable=%v expandable=%v", summary.HTMLTag, summary.Focusable, summary.Expandable)
 	}
 	document, err := adapter.CaptureDocument(ctx, focus)
 	if err != nil {
@@ -77,5 +86,31 @@ func TestNativeBrowserWebWidgetTraits(t *testing.T) {
 	}
 	if plain := resolve("Plain option"); plain.Checkable {
 		t.Errorf("plain tree item reported checkable: %+v", plain)
+	}
+	// The Steam naming fallback consumes an event snapshot. A full document
+	// capture carrying IDs does not prove the event path carries them too.
+	if out, err := exec.CommandContext(ctx, "xdotool", "key", "--clearmodifiers", "Tab", "Tab", "Tab").CombinedOutput(); err != nil {
+		t.Fatalf("focus unnamed tab: %v %s", err, out)
+	}
+	for {
+		select {
+		case event := <-adapter.Events():
+			if (event.Type != FocusedStateEvent && event.Type != FocusEvent) || !event.Source.Focused || event.Source.Role != "page tab" {
+				continue
+			}
+			if event.Source.ElementID != "quickaccess_tab_3" || event.Source.Name != "" {
+				t.Fatalf("unnamed tab event: id=%q name=%q", event.Source.ElementID, event.Source.Name)
+			}
+			name, ok := webscripts.SteamName("steamwebhelper", event.Source.Role, event.Source.Name, event.Source.ElementID)
+			if !ok || name != "Friends" {
+				t.Fatalf("Steam tab name from native event = %q, %v", name, ok)
+			}
+			if _, ok := webscripts.SteamName(event.Source.ApplicationProcess, event.Source.Role, event.Source.Name, event.Source.ElementID); ok {
+				t.Fatal("ordinary browser received a Steam tab name")
+			}
+			return
+		case <-ctx.Done():
+			t.Fatal("unnamed tab focus event missing")
+		}
 	}
 }

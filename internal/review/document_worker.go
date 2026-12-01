@@ -205,13 +205,22 @@ const maxDeadFocusDocuments = 2
 // captureRetainedDocumentForDeadFocus handles a focus that died before any
 // navigation adopted it, such as Steam's loading spinner after a popup
 // closes. captureAnchor cannot help because the dead focus was never a saved
-// place. Try the most recently used retained documents of the same provider;
-// the first one that still exists becomes the anchor. A live focus never gets
-// here: capture keyed on it succeeds or fails with another error.
+// place. Try the current document first. Only a confirmed missing document
+// permits trying another retained document of the same provider: a timeout or
+// failed refresh is not evidence that focus belongs elsewhere. A live focus
+// never gets here: capture keyed on it succeeds or fails with another error.
 func (worker *Worker) captureRetainedDocumentForDeadFocus(ctx context.Context, current *DocumentCursor, focus atspi.ObjectID, loadEpoch uint64) (*atspi.AccessibleTree, *DocumentCursor, time.Duration, bool) {
+	if current == nil || worker.documentCursorEpochs[current.tree] != loadEpoch {
+		return nil, nil, 0, false
+	}
+	document, ok := current.savedDocument()
+	if !ok || document.BusName != focus.BusName || document == focus {
+		return nil, nil, 0, false
+	}
+	candidates := append([]*DocumentCursor{current}, worker.retainedCursorsExcept(current, loadEpoch)...)
 	var total time.Duration
 	tried := 0
-	for _, retained := range worker.retainedCursorsExcept(current, loadEpoch) {
+	for _, retained := range candidates {
 		document, ok := retained.savedDocument()
 		if !ok || document.BusName != focus.BusName || document == focus {
 			continue
@@ -227,6 +236,9 @@ func (worker *Worker) captureRetainedDocumentForDeadFocus(ctx context.Context, c
 		cancel()
 		if err == nil && tree != nil {
 			return tree, retained, total, true
+		}
+		if !errors.Is(err, atspi.ErrObjectNotFound) && !errors.Is(err, atspi.ErrDeadObject) {
+			return nil, nil, total, false
 		}
 	}
 	return nil, nil, total, false

@@ -105,9 +105,23 @@ aria-label (Friends) are named from their `quickaccess_tab_<n>` id.
 
 When Steam replaces page content, the remembered native focus can die before
 any navigation adopts it (its loading spinner after a popup closes). The review
-worker then recaptures through the most recent retained document of the same
-provider and keeps that document's reading place, instead of failing with
-"Could not find current location". Document start and end choose again once
-if their target died before placement. Verified live on 2026-12-01 in Steam
-and ChatGPT; covered by `TestDeadFocusNeverSavedRecoversThroughRetainedDocument`
-and `TestDocumentStartChoosesAgainWhenFirstObjectDies`.
+worker first recaptures the current document and keeps its reading place,
+including the caret offset. Only if that document is confirmed missing may
+it try another retained document of the same provider, within a two-document
+limit. Timeouts, stale captures and other refresh failures do not switch
+documents. This avoids navigating an older page when the current page merely
+removed a temporary focused object. Document start and end choose again once
+if their target died before placement. Automated checks cover recovery in the
+current document, caret-offset retention, failed refreshes, popup disappearance
+and document-start retries. The original popup recovery and start retry were
+checked live in Steam and ChatGPT on 2026-12-01; the current-document preference
+still needs live acceptance.
+
+The `web-widgets` browser proof checks the narrow native-focus context's
+summary tag and the unnamed tab's ID on its focus event, as well as full
+document traits. Run it with
+`CTHULHU_NATIVE_BROWSER_TESTS=web-widgets python3 tests/native_browser.py`.
+These metadata checks do not establish audible tab naming in the live Steam
+client. After building, check F2, move to Friends, and confirm its name is
+spoken; close the popup and verify browse navigation resumes at the saved
+place in the main view.
