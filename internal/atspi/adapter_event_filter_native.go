@@ -101,7 +101,7 @@ func (adapter *Adapter) matchSteamOverlayFocus(window *C.AtspiAccessible) bool {
 	if webscripts.MatchProcess(process) != webscripts.Steam {
 		return false
 	}
-	pid := adapter.foregroundProcessID(int(C.atspi_accessible_get_process_id(window, nil)))
+	pid := adapter.foregroundWindowProcessID(window, int(C.atspi_accessible_get_process_id(window, nil)))
 	C.atspi_accessible_clear_cache_single(window)
 	states := C.atspi_accessible_get_state_set(window)
 	if states == nil {

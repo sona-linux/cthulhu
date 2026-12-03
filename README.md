@@ -11,6 +11,7 @@ Cthulhu is a Linux screen reader written in Go.
 - [Graphical terminals](docs/testing/graphical-terminals.md): repaint coalescing, editing feedback, title animation, and verification.
 - [Messaging support](docs/testing/messaging.md): Pidgin and Mumble message review/copy shortcuts, application boundaries, and verification.
 - [Flatpak foreground accessibility](docs/testing/flatpak-foreground.md): process identity and proxy matching, tests, and live acceptance.
+- [Wine browser foreground ownership](docs/testing/wine-browser-foreground.md): publisher identity, per-window matching, tests, and live acceptance.
 - [Background event filtering](docs/testing/background-events.md): early foreground checks, notification exceptions, and performance verification.
 - [Browser Find](docs/testing/browser-find.md): native Ctrl+F focus, typing, window ownership and verification.
 - [Browse-key focus routing](docs/testing/browser-focus-routing.md): native window transitions, stale foreground metadata, and key-delivery verification.

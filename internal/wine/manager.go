@@ -16,6 +16,8 @@ import (
 	"sync/atomic"
 	"syscall"
 	"time"
+
+	"git.stormux.org/storm/cthulhu/internal/wine/identity"
 )
 
 const managedKey = "CTHULHU_WINE_ACCESS_MANAGED"
@@ -433,8 +435,7 @@ func discover(root string, uid uint32) map[string]prefix {
 		if err != nil {
 			continue
 		}
-		name := strings.ToLower(filepath.Base(exe))
-		if name != "wine" && name != "wine64" && name != "wine-preloader" && name != "wine64-preloader" {
+		if !identity.IsLoader(exe) {
 			continue
 		}
 		commandLine, err := os.ReadFile(filepath.Join(base, "cmdline"))
@@ -455,23 +456,8 @@ func discover(root string, uid uint32) map[string]prefix {
 		if environment[managedKey] == "1" {
 			continue
 		}
-		path := environment["WINEPREFIX"]
-		if path == "" && environment["STEAM_COMPAT_DATA_PATH"] != "" {
-			path = filepath.Join(environment["STEAM_COMPAT_DATA_PATH"], "pfx")
-		}
-		// Wine defaults to .wine in the launching process's home directory.
-		// Use that process's HOME, which may differ from the reader's HOME.
-		if path == "" && filepath.IsAbs(environment["HOME"]) {
-			path = filepath.Join(environment["HOME"], ".wine")
-		}
+		path := identity.Prefix(environment)
 		if path == "" {
-			continue
-		}
-		path = filepath.Clean(path)
-		if resolved, err := filepath.EvalSymlinks(path); err == nil {
-			path = resolved
-		}
-		if !filepath.IsAbs(path) {
 			continue
 		}
 		loader := wineLoader(exe, environment["WINELOADER"])
