@@ -140,7 +140,7 @@ var quickReadingToggles = []quickToggle{
 	{"reading.numbers-as-digits", "Speak numbers as digits", func(s *config.Settings) *bool { return &s.Reading.SpeakNumbersAsDigits }},
 	{"reading.blank-lines", "Speak blank lines", func(s *config.Settings) *bool { return &s.Reading.SpeakBlankLines }},
 	{"reading.only-displayed-text", "Only speak displayed text", func(s *config.Settings) *bool { return &s.Reading.OnlySpeakDisplayedText }},
-	{"reading.misspelled-indicator", "Speak misspelled indicator", func(s *config.Settings) *bool { return &s.Reading.SpeakMisspelledIndicator }},
+	{"reading.misspelled-indicator", "Report spelling and grammar errors", func(s *config.Settings) *bool { return &s.Reading.SpeakMisspelledIndicator }},
 	{"reading.color-names", "Use color names", func(s *config.Settings) *bool { return &s.Reading.UseColorNames }},
 	{"reading.tooltips", "Present tooltips", func(s *config.Settings) *bool { return &s.Reading.PresentTooltips }},
 	{"reading.mouse-review", "Mouse review", func(s *config.Settings) *bool { return &s.Reading.EnableMouseReview }},

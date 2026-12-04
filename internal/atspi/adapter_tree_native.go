@@ -522,7 +522,7 @@ func (adapter *Adapter) applyTreeInvalidation(eventType string, event *C.AtspiEv
 	textChanged := strings.HasPrefix(eventType, TextInsertedEvent) || strings.HasPrefix(eventType, TextDeletedEvent) || eventType == TextBoundsChangedEvent || eventType == TextAttributesChangedEvent || eventType == CaretEvent
 	if textChanged {
 		adapter.invalidateTreeEvent(eventType, int(C.cthulhu_event_detail1(event)), nativeObjectID(event.source), ObjectID{})
-		return eventType == TextBoundsChangedEvent || eventType == TextAttributesChangedEvent
+		return eventType == TextBoundsChangedEvent
 	}
 	geometryChanged := eventType == BoundsChangedEvent || eventType == VisibleStateEvent || eventType == ShowingStateEvent
 	semanticChanged := semanticSnapshotChanged(eventType)

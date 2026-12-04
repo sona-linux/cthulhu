@@ -35,6 +35,7 @@ type Options struct {
 	RoleSoundPresentation   string
 	SpatializeObjectSounds  bool
 	SoundCueAvailable       func(string) bool
+	TextErrorSoundsOnly     bool // Continuous reading retains spoken control semantics.
 	SpeakDescription        bool
 	ReadFullRowInGUITable   bool
 	SpeechVerbosityLevel    int
@@ -175,9 +176,7 @@ func FocusSpeechWithOptions(snapshot atspi.Snapshot, options Options) Speech {
 	if reading.EnableTutorialMessages {
 		fields = append(fields, controlTutorial(snapshot))
 	}
-	if reading.SpeakMisspelledIndicator && snapshot.Misspelled {
-		fields = append(fields, "misspelled")
-	}
+	fields = append(fields, TextErrorIndicators(snapshot, options)...)
 	if LibreOfficeCellFormula(snapshot) != "" {
 		fields = append(fields, "has formula")
 	}
@@ -252,6 +251,8 @@ func EventSpeechWithOptions(event atspi.Event, options Options) Speech {
 			return Speech{Text: strings.TrimSpace(event.Source.Name)}
 		}
 		return Speech{}
+	case atspi.TextAttributesChangedEvent:
+		return SpeechWithOptions(TextErrorIndicators(event.Source, options), options)
 	case atspi.CaretEvent:
 		if event.Source.CaretCharacter != "" {
 			return Speech{Text: caretCharacterText(event.Source.CaretCharacter)}

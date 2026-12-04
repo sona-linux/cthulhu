@@ -234,6 +234,15 @@ without using the clipboard. Browse mode blocks typing. Checked copies the
 emoji without typing it. The choice is remembered for the current reader
 session. Escape cancels.
 
+## Spelling and grammar errors
+
+Cthulhu reports spelling and grammar markers supplied by the application.
+Enable **Report spelling and grammar errors** in Reading preferences. The default
+sound theme includes Fenrir's misspelling cue. With state sounds enabled,
+**Sound only** plays that cue without saying "misspelled"; missing or disabled
+cues retain speech. Grammar errors are spoken as "grammar error".
+See [spelling and grammar verification](docs/testing/text-errors.md).
+
 ## Key echo
 
 The Key Echo preferences page offers three radio choices: Disable key echo,

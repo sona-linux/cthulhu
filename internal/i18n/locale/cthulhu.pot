@@ -109,6 +109,14 @@ msgstr ""
 msgid "default"
 msgstr ""
 
+#: internal/app/character_attributes.go:161 internal/presentation/text_errors.go:31
+msgid "grammar error"
+msgstr ""
+
+#: internal/app/character_attributes.go:158 internal/presentation/text_errors.go:27
+msgid "misspelled"
+msgstr ""
+
 #: screenreader-common/internalui
 msgid "unavailable"
 msgstr ""

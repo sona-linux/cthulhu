@@ -46,12 +46,14 @@ func DocumentVisualLineForSpeech(line atspi.DocumentLine) atspi.DocumentLine {
 			last.Text += content.Separator + value
 			last.RawText = last.Text
 			last.Snapshot.Misspelled = last.Snapshot.Misspelled || content.Snapshot.Misspelled
+			last.Snapshot.GrammarError = last.Snapshot.GrammarError || content.Snapshot.GrammarError
 		} else {
 			if !semantic.Valid() {
 				// Plain spans share a text run; their container is not a role cue.
 				snapshot.Role = "static"
 			}
 			snapshot.Misspelled = content.Snapshot.Misspelled
+			snapshot.GrammarError = content.Snapshot.GrammarError
 			result.Contents = append(result.Contents, atspi.DocumentContent{Snapshot: snapshot, Text: value, RawText: value})
 		}
 		previous = semantic

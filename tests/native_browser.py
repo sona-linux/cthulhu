@@ -12,6 +12,7 @@ from native_test_session import run_private_session
 
 
 BROWSER_PROOFS = {
+    "text-errors": ("./internal/atspi", "^TestNativeBrowserTextErrors$", 30, 35, "browser-text-errors.html"),
     "focus-routing": ("./internal/platform/xorg", "^TestNativeBrowseFocusRouting$", 20, 25),
     "find": ("./internal/app", "^TestNativeBrowserFind$", 35, 40, "browser-find.html"),
     "disclosure": ("./internal/app", "^TestNativeBrowserDisclosureFocus$", 35, 40, "browser-actions.html"),
@@ -181,6 +182,8 @@ def run_browser_proof(browser, proof):
                 else:
                     raise RuntimeError("Browser fixture window missing")
                 environment = dict(os.environ, CTHULHU_NATIVE_BROWSER="1")
+                if proof[1] == "^TestNativeBrowserTextErrors$":
+                    environment["CTHULHU_NATIVE_TEXT_ERRORS"] = "1"
                 if proof[1] == "^TestNativeLinkedHeadings$":
                     environment["CTHULHU_NATIVE_LINKED_HEADINGS"] = "1"
                 environment.setdefault("GOCACHE", "/tmp/cthulhu-cache")

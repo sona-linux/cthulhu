@@ -113,6 +113,7 @@ func (worker *Worker) readAll(ctx context.Context, cursor *DocumentCursor) Resul
 		}
 		previous = movement.Position
 		movement.Position.Snapshot.Misspelled = movement.Misspelled
+		movement.Position.Snapshot.GrammarError = movement.GrammarError
 		line := atspi.DocumentLine{Document: movement.Position.Document, Contents: []atspi.DocumentContent{{Snapshot: movement.Position.Snapshot, Text: movement.Text, RawText: movement.RawText}}}
 		if movement.Line != nil {
 			line = *movement.Line

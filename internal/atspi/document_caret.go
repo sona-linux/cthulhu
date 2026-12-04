@@ -31,6 +31,7 @@ type DocumentCaretText struct {
 	Text              string
 	RawText           string
 	Misspelled        bool
+	GrammarError      bool
 	// Expanded reports that embedded-object placeholders in Text were
 	// replaced by their descendant text. Start, End, selections, attribute
 	// runs, and RawText still describe the unexpanded native line, so

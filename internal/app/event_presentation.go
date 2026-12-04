@@ -57,6 +57,11 @@ func (presenter *eventPresenter) speak(event atspi.Event, capturedIntent ...inpu
 		state.presentationOptions = presentationSettingsFromConfig(settings, true)
 		state.presentationOptions.SoundCueAvailable = available
 	}
+	if event.Type == atspi.TextAttributesChangedEvent &&
+		(event.Source.ID() != state.focusedID && (!event.Source.EditableRoot.Valid() || event.Source.EditableRoot != state.focusedID) ||
+			!event.Source.Editable || event.Source.Role == "password text") {
+		return
+	}
 	echoKind := ""
 	comboValue, comboUpdate, comboDuplicate := state.comboHistory.observe(event)
 	if comboDuplicate {
@@ -136,11 +141,6 @@ func (presenter *eventPresenter) speak(event atspi.Event, capturedIntent ...inpu
 		logger.Debug("skipped deletion feedback after submitting text", "role", event.Source.Role)
 		return
 	}
-	if event.Type == atspi.CaretEvent && (intent == input.WordIntent || intent == input.LineIntent) && event.Source.Misspelled &&
-		settings.Reading.SpeakMisspelledIndicator && !settings.Reading.OnlySpeakDisplayedText {
-		spoken = presentation.SpeechWithOptions([]string{strings.TrimSuffix(text, ", misspelled"), "misspelled"}, table.options)
-		text = spoken.Text
-	}
 	cues := []sound.Cue(nil)
 	fallbackSpeech := presentationFallbackSpeech(event, state.presentationOptions)
 	fallbackText := fallbackSpeech.Text
@@ -152,21 +152,31 @@ func (presenter *eventPresenter) speak(event atspi.Event, capturedIntent ...inpu
 		fallbackText = text
 		fallbackSpeech = spoken.WithText(text)
 	}
-	if event.Type == atspi.CaretEvent && browser != nil && browser.ready && !event.Source.Editable {
-		intent := recentInput(inputSource).Intent
-		if len(capturedIntent) != 0 {
-			intent = capturedIntent[0]
+	if event.Type == atspi.CaretEvent && (intent == input.WordIntent || intent == input.LineIntent) {
+		source := event.Source
+		if len(source.TextAttributeRuns) != 0 {
+			start, end := source.BrailleLineStart, source.BrailleLineStart+utf8.RuneCountInString(source.BrailleLine)
+			if intent == input.WordIntent {
+				start, end = source.CaretWordStart, source.CaretWordEnd
+			}
+			if end > start {
+				source.Misspelled, source.GrammarError = atspi.TextErrorsInRange(source.TextAttributeRuns, start, end)
+			}
 		}
-		if intent == input.LineIntent && event.Source.Text != "" {
-			line := atspi.DocumentLine{Contents: []atspi.DocumentContent{{Snapshot: event.Source, Text: event.Source.Text}}}
-			spoken = presentation.DocumentLineSpeechWithOptions(line, state.presentationOptions)
-			text = spoken.Text
-			cues = presentation.DocumentLineSoundCues(line, state.presentationOptions)
-			fallbackOptions := state.presentationOptions
-			fallbackOptions.RoleSoundPresentation = "sound_and_speech"
+		fallbackOptions := table.options
+		fallbackOptions.RoleSoundPresentation = "sound_and_speech"
+		if intent == input.LineIntent && browser != nil && browser.ready && !source.Editable && source.Text != "" {
+			line := atspi.DocumentLine{Contents: []atspi.DocumentContent{{Snapshot: source, Text: source.Text}}}
+			spoken = presentation.DocumentLineSpeechWithOptions(line, table.options)
 			fallbackSpeech = presentation.DocumentLineSpeechWithOptions(line, fallbackOptions)
-			fallbackText = fallbackSpeech.Text
+			cues = presentation.DocumentLineSoundCues(line, table.options)
+		} else {
+			// Do not attach control roles or state cues to each editor movement.
+			spoken = presentation.SpeechWithOptions(append([]string{text}, presentation.TextErrorIndicators(source, table.options)...), table.options)
+			fallbackSpeech = presentation.SpeechWithOptions(append([]string{text}, presentation.TextErrorIndicators(source, fallbackOptions)...), fallbackOptions)
+			cues = presentation.TextErrorSoundCues(source, table.options)
 		}
+		text, fallbackText = spoken.Text, fallbackSpeech.Text
 	}
 	if event.Type != atspi.CaretEvent && !isTextChangeEvent(event.Type) {
 		cues = presentation.EventSoundCues(event, state.presentationOptions)
@@ -192,6 +202,14 @@ func (presenter *eventPresenter) speak(event atspi.Event, capturedIntent ...inpu
 		text, fallbackText = "", ""
 	}
 	cueKey := strings.Join(cueParts, "\x00")
+	if event.Type == atspi.TextAttributesChangedEvent {
+		// Formatting changes in the same word do not replay its indicator.
+		// Distinct words must still report when key echo is disabled.
+		cueKey += ":" + strconv.Itoa(event.Source.CaretWordStart) + ":" + strconv.Itoa(event.Source.CaretWordEnd)
+		if text == "" && len(cues) == 0 {
+			state.lastSpokenText, state.lastSound = "", ""
+		}
+	}
 	// Adjacent characters can have the same text while the caret moves.
 	// Treat each character caret event as a new review position.
 	characterCaret := event.Type == atspi.CaretEvent && text != "" && text == event.Source.CaretCharacter

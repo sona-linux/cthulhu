@@ -510,6 +510,7 @@ func (worker *Worker) moveDocumentCaretOnce(ctx context.Context, cursor *Documen
 		result.DocumentTablePrefix, result.DocumentTableSuffix = movement.TablePrefix, movement.TableSuffix
 		result.DocumentTableRowHeader, result.DocumentTableColumnHeader = movement.TableRowHeader, movement.TableColumnHeader
 		result.DocumentPosition.Snapshot.Misspelled = movement.Misspelled
+		result.DocumentPosition.Snapshot.GrammarError = movement.GrammarError
 		result.DocumentCaretStart, result.DocumentCaretEnd = movement.Start, movement.End
 		result.Moved = movement.Moved
 		if err == nil && movement.Moved {

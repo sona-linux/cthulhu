@@ -17,11 +17,14 @@ PAGE = Path(__file__).with_name("firefox-baseline.html")
 
 
 def run_inside():
+    textErrors = os.environ.get("CTHULHU_NATIVE_TEXT_ERRORS") == "1"
     linked = os.environ.get("CTHULHU_FIREFOX_LINKED") == "1"
     find = os.environ.get("CTHULHU_FIREFOX_FIND") == "1"
     page = Path(__file__).with_name("browser-linked-headings.html") if linked else PAGE
     if find:
         page = Path(__file__).with_name("browser-find.html")
+    if textErrors:
+        page = Path(__file__).with_name("browser-text-errors.html")
     browser = os.environ.get("CTHULHU_FIREFOX") or shutil.which("firefox")
     if not browser:
         raise RuntimeError("Firefox executable not found")
@@ -31,6 +34,10 @@ def run_inside():
             'user_pref("browser.startup.homepage_override.mstone", "ignore");\n',
             encoding="utf-8",
         )
+        if textErrors:
+            with Path(profile, "user.js").open("a", encoding="utf-8") as preferences:
+                preferences.write('user_pref("layout.spellcheckDefault", 2);\n'
+                                  'user_pref("spellchecker.dictionary", "en-US");\n')
         with tempfile.TemporaryFile() as log:
             environment = dict(os.environ, MOZ_ACCESSIBILITY_ENABLED="1")
             process = subprocess.Popen(
@@ -44,7 +51,9 @@ def run_inside():
                         log.seek(0)
                         raise RuntimeError("Firefox exited before the probe: " + log.read().decode(errors="replace"))
                     windowName = "Cthulhu Firefox Baseline"
-                    if find:
+                    if textErrors:
+                        windowName = "Cthulhu Browser Probe"
+                    elif find:
                         windowName = "Cthulhu Browser Probe"
                     elif linked:
                         windowName = "Cthulhu Linked Headings Probe"
@@ -61,6 +70,13 @@ def run_inside():
                     raise RuntimeError("Firefox fixture window missing")
                 environment["CTHULHU_NATIVE_FIREFOX"] = "1"
                 environment.setdefault("GOCACHE", "/tmp/cthulhu-cache")
+                if textErrors:
+                    subprocess.run(
+                        ["go", "test", "./internal/atspi", "-run", "^TestNativeBrowserTextErrors$",
+                         "-count=1", "-v", "-timeout=30s"],
+                        cwd=ROOT, env=environment, check=True, timeout=35,
+                    )
+                    return
                 if find:
                     subprocess.run(
                         ["go", "test", "./internal/app", "-run", "^TestNativeBrowserFind$",

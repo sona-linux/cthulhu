@@ -58,10 +58,11 @@ type DocumentCharacterReader interface {
 }
 
 type DocumentCaretMove struct {
-	Position   DocumentPosition
-	Text       string
-	RawText    string
-	Misspelled bool
+	Position     DocumentPosition
+	Text         string
+	RawText      string
+	Misspelled   bool
+	GrammarError bool
 	// Line retains each object's native range for an assembled visual line.
 	Line                     *atspi.DocumentLine
 	TablePrefix, TableSuffix string

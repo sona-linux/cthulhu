@@ -50,6 +50,7 @@ type speechRequest struct {
 	Window             atspi.ObjectID
 	IntroducesWindow   bool
 	ReadAll            []readAllPart
+	soundOutput        func([]sound.Cue) bool // Bound by outputQueue; called only as reading reaches a part.
 	CustomEcho         bool
 	PhoneticHint       bool // Eligible character navigation; gated by input and reading settings.
 	Character          bool
@@ -81,11 +82,13 @@ type speechRequest struct {
 }
 
 type readAllPart struct {
-	Text      string
-	VoiceType string
-	Line      *speechLine
-	Context   []atspi.Snapshot
-	Began     func()
+	Sound        []sound.Cue
+	FallbackText string
+	Text         string
+	VoiceType    string
+	Line         *speechLine
+	Context      []atspi.Snapshot
+	Began        func()
 }
 
 // speechWorker owns the pending queue under mutex. Delivery and cancellation

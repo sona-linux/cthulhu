@@ -100,6 +100,9 @@ func moveCaretLine(ctx context.Context, source DocumentCaretReader, tree *atspi.
 			movement.Start, movement.End = part.text.Start, part.text.End
 			line, raw, misspelled := assembleVisualLine(tree, doc, parts)
 			movement.Line, movement.RawText, movement.Misspelled = &line, raw, movement.Misspelled || misspelled
+			for _, content := range line.Contents {
+				movement.GrammarError = movement.GrammarError || content.Snapshot.GrammarError
+			}
 			movement.Text = strings.Join(strings.Fields(movement.RawText), " ")
 			if command == CaretLineStart || command == CaretLineEnd {
 				character, err := reader.ReadDocumentCaret(ctx, next.object, next.offset, atspi.DocumentCaretCharacter)
@@ -282,6 +285,7 @@ func assembleVisualLine(tree *atspi.AccessibleTree, doc atspi.DocumentSnapshot, 
 		snapshot.BrailleContext = owner.Ancestors
 		line.SourceContexts = append(line.SourceContexts, owner.Ancestors)
 		snapshot.Misspelled = part.text.Misspelled
+		snapshot.GrammarError = part.text.GrammarError
 		misspelled = misspelled || part.text.Misspelled
 		line.Contents = append(line.Contents, atspi.DocumentContent{Reference: doc.Nodes[part.index].Reference, Snapshot: snapshot,
 			Start: part.text.Start, End: part.text.End, Text: part.text.Text, RawText: value, Separator: separator, Bounds: part.text.Bounds})

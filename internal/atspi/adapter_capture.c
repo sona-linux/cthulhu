@@ -962,7 +962,7 @@ gchar *cthulhu_live_content(AtspiAccessible *source) {
     return g_string_free(contents, FALSE);
 }
 
-gchar *cthulhu_capture_caret_unit(AtspiAccessible *source, AtspiTextGranularity unit) {
+AtspiTextRange *cthulhu_capture_caret_range(AtspiAccessible *source, AtspiTextGranularity unit) {
     AtspiText *text = atspi_accessible_get_text(source);
     if (text == NULL) {
         return NULL;
@@ -986,6 +986,11 @@ gchar *cthulhu_capture_caret_unit(AtspiAccessible *source, AtspiTextGranularity 
         if (range != NULL) g_boxed_free(atspi_text_range_get_type(), range);
         return NULL;
     }
+    return range;
+}
+
+gchar *cthulhu_capture_caret_unit(AtspiAccessible *source, AtspiTextGranularity unit) {
+    AtspiTextRange *range = cthulhu_capture_caret_range(source, unit);
     if (range == NULL) {
         return NULL;
     }

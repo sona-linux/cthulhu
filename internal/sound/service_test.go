@@ -17,7 +17,7 @@ func TestBundledSoundsDecodeInProcess(t *testing.T) {
 	if !cueAvailability("default")["autocomplete"] {
 		t.Fatal("default theme does not offer the autocomplete cue")
 	}
-	for _, cue := range []string{"start", "stop", "autocomplete", "button", "checkbox_checked", "checkbox_mixed", "checkbox_unchecked", "combobox", "link", "link_visited", "radiobutton_checked", "radiobutton_unchecked", "togglebutton_checked", "togglebutton_unchecked", "switch_on", "switch_off", "browse_mode", "focus_mode"} {
+	for _, cue := range []string{"start", "stop", "autocomplete", "button", "checkbox_checked", "checkbox_mixed", "checkbox_unchecked", "combobox", "link", "link_visited", "radiobutton_checked", "radiobutton_unchecked", "togglebutton_checked", "togglebutton_unchecked", "switch_on", "switch_off", "browse_mode", "focus_mode", "misspelled"} {
 		t.Run(cue, func(t *testing.T) {
 			data, err := loadSound("default", cue)
 			if err != nil {

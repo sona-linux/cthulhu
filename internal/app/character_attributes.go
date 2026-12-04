@@ -14,6 +14,7 @@ import (
 
 	"git.stormux.org/storm/cthulhu/internal/atspi"
 	"git.stormux.org/storm/cthulhu/internal/config"
+	"git.stormux.org/storm/cthulhu/internal/i18n"
 )
 
 type characterAttributeSource interface {
@@ -154,7 +155,10 @@ func spokenCharacterAttributes(values map[string]string, useColorNames bool, con
 	for _, attribute := range order {
 		if attribute.key == "text-spelling" {
 			if atspi.TextAttributesMisspelled(values) {
-				parts = append(parts, "misspelled")
+				parts = append(parts, i18n.T("misspelled"))
+			}
+			if atspi.TextAttributesGrammarError(values) {
+				parts = append(parts, i18n.T("grammar error"))
 			}
 			continue
 		}

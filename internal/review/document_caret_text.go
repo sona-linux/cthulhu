@@ -77,7 +77,7 @@ func moveCaretText(ctx context.Context, reader DocumentCaretReader, doc atspi.Do
 				}
 				if !byWord {
 					place.object, place.offset, place.origin = node.Reference, character.Start, CaretNavigation
-					return DocumentCaretMove{Position: documentPosition(doc, *place), Text: character.Text, Misspelled: character.Misspelled, Moved: true, Start: character.Start, End: character.End}, nil
+					return DocumentCaretMove{Position: documentPosition(doc, *place), Text: character.Text, Misspelled: character.Misspelled, GrammarError: character.GrammarError, Moved: true, Start: character.Start, End: character.End}, nil
 				}
 				word, err := readCaretRange(ctx, reader, doc, indices[position], offset, atspi.DocumentCaretWord)
 				if err != nil {
@@ -108,7 +108,7 @@ func moveCaretText(ctx context.Context, reader DocumentCaretReader, doc atspi.Do
 					}
 				}
 				place.object, place.offset, place.origin = node.Reference, nextOffset, CaretNavigation
-				return DocumentCaretMove{Position: documentPosition(doc, *place), Text: word.Text, Misspelled: word.Misspelled, Moved: true, Start: word.Start, End: word.End}, nil
+				return DocumentCaretMove{Position: documentPosition(doc, *place), Text: word.Text, Misspelled: word.Misspelled, GrammarError: word.GrammarError, Moved: true, Start: word.Start, End: word.End}, nil
 			}
 		}
 		position += step

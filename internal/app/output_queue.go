@@ -30,6 +30,9 @@ type outputQueue struct {
 }
 
 func (queue outputQueue) Enqueue(request speechRequest) {
+	if len(request.ReadAll) != 0 && queue.sounds != nil {
+		request.soundOutput = queue.sounds.EnqueueBatch
+	}
 	if len(request.Sound) != 0 && (queue.sounds == nil || !queue.sounds.EnqueueBatch(request.Sound)) && request.FallbackText != "" {
 		request.Text = request.FallbackText
 		request.Chunks = request.FallbackChunks

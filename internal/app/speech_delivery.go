@@ -89,7 +89,11 @@ func (worker *speechWorker) deliver(ctx context.Context, request speechRequest) 
 					return err
 				}
 			}
-			text := worker.transformText(worker.lineText(part.Text, part.Line))
+			partText := part.Text
+			if len(part.Sound) != 0 && (request.soundOutput == nil || !request.soundOutput(part.Sound)) && part.FallbackText != "" {
+				partText = part.FallbackText
+			}
+			text := worker.transformText(worker.lineText(partText, part.Line))
 			delivery := request
 			delivery.VoiceType, delivery.CustomEcho = part.VoiceType, part.VoiceType == "echo"
 			worker.logDelivery(ctx, delivery, text, index)

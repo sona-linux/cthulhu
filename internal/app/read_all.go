@@ -9,6 +9,7 @@ import (
 	"strings"
 	"unicode"
 
+	"git.stormux.org/storm/cthulhu/internal/atspi"
 	"git.stormux.org/storm/cthulhu/internal/config"
 	"git.stormux.org/storm/cthulhu/internal/presentation"
 	"git.stormux.org/storm/cthulhu/internal/review"
@@ -28,7 +29,7 @@ func presentReadAllResult(logger *slog.Logger, speech speechEnqueuer, result rev
 		origin = speechOriginLocal
 		// Keep semantic roles audible in continuous reading, without firing all
 		// the page's sound cues before the speech has reached those objects.
-		options.RoleSoundPresentation = "sound_and_speech"
+		options.TextErrorSoundsOnly = true
 		// Python reads each cell once in Say All rather than expanding every
 		// cell into the same complete row.
 		reading := config.DefaultSettings().Reading
@@ -61,6 +62,20 @@ func presentReadAllResult(logger *slog.Logger, speech speechEnqueuer, result rev
 				for _, value := range values {
 					chunks = append(chunks, readAllLineParts(value, began, options.SayAllStyle)...)
 					began = nil
+				}
+				// Queue only the proofing cue, at this line's last speech part,
+				// rather than playing sounds for unread lines up front.
+				cues := presentation.DocumentLineSoundCues(line, options)
+				if len(cues) != 0 {
+					last := &chunks[len(chunks)-1]
+					last.Sound = cues
+					last.FallbackText = last.Text
+					if options.RoleSoundPresentation == "sound_only" {
+						marker := atspi.Snapshot{Misspelled: true}
+						fallback := options
+						fallback.RoleSoundPresentation = "sound_and_speech"
+						last.FallbackText = presentation.SpeechWithOptions(append([]string{last.Text}, presentation.TextErrorIndicators(marker, fallback)...), fallback).Text
+					}
 				}
 				chunks[0].Line = documentSpeechLine(line)
 				for index := range chunks {

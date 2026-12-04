@@ -67,8 +67,8 @@ func DocumentLineSpeechWithOptions(line atspi.DocumentLine, options Options) Spe
 			appendPart(&parts, state)
 		}
 		appendPart(&parts, controlValue(content.Snapshot))
-		if reading.SpeakMisspelledIndicator && content.Snapshot.Misspelled {
-			appendPart(&parts, "misspelled")
+		for _, indicator := range TextErrorIndicators(content.Snapshot, options) {
+			appendPart(&parts, indicator)
 		}
 		seen[id] = true
 	}

@@ -41,9 +41,11 @@ import (
 // All native references stay on the GLib owner. Bound nested provider work
 // and output separately; one native call is also bounded by libatspi's timeout.
 type embeddedTextBudget struct {
-	nodes, characters int
-	deadline          time.Time
-	incomplete        bool
+	nodes, characters        int
+	deadline                 time.Time
+	incomplete               bool
+	captureErrors            bool
+	misspelled, grammarError bool
 }
 
 // The display text may expand, but every offset continues to describe RawText.
@@ -150,6 +152,11 @@ func expandNativeEmbeddedChild(source *C.AtspiAccessible, offset, depth int, bud
 	value := C.GoStringN(content, C.int(length))
 	if !utf8.ValidString(value) || utf8.RuneCountInString(value) != min(int(count), maxSnapshotFieldLength) {
 		budget.incomplete = true
+	}
+	if budget.captureErrors && time.Now().Before(budget.deadline) {
+		spelling, grammar := nativeTextErrors(text, 0, min(int(count), maxSnapshotFieldLength))
+		budget.misspelled = budget.misspelled || spelling
+		budget.grammarError = budget.grammarError || grammar
 	}
 	expanded := expandNativeEmbeddedText(child, value, 0, depth, budget)
 	switch role {
