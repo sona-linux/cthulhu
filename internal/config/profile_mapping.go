@@ -85,6 +85,7 @@ func profileFromSettings(settings Settings) writableProfile {
 				AutomaticallyReadTitleChanges:     boolPointer(settings.Reading.AutomaticallyReadTitleChanges),
 				PhoneticCharacterHints:            boolPointer(settings.Reading.PhoneticCharacterHints),
 				EnablePauseBreaks:                 boolPointer(settings.Reading.EnablePauseBreaks),
+				SpeakRoleBeforeContent:            boolPointer(settings.Reading.SpeakRoleBeforeContent),
 				SpeakNumbersAsDigits:              boolPointer(settings.Reading.SpeakNumbersAsDigits),
 				SpeakMultiCaseStringsAsWords:      boolPointer(settings.Reading.SpeakMultiCaseStringsAsWords),
 				EnableIndentation:                 boolPointer(settings.Reading.EnableIndentation),
@@ -336,6 +337,9 @@ func applyProfileReading(settings *Settings, profile writableProfile) {
 	}
 	if value := profile.Presentation.Reading.EnablePauseBreaks; value != nil {
 		settings.Reading.EnablePauseBreaks = *value
+	}
+	if value := profile.Presentation.Reading.SpeakRoleBeforeContent; value != nil {
+		settings.Reading.SpeakRoleBeforeContent = *value
 	}
 	if value := profile.Presentation.Reading.SpeakNumbersAsDigits; value != nil {
 		settings.Reading.SpeakNumbersAsDigits = *value

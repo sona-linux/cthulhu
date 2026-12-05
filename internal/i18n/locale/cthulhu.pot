@@ -17,8 +17,16 @@ msgstr ""
 msgid "Activation unavailable."
 msgstr ""
 
+#: internal/preferences/reading.go:22
+msgid "Announces the element type first, for example, link Home instead of Home link. Applies to focused elements, browser reading and Say All. Turn off pause breaks for smoother speech."
+msgstr ""
+
 #: internal/app/touch.go:135
 msgid "Blank"
+msgstr ""
+
+#: internal/preferences/reading.go:23
+msgid "Break speech into chunks between pauses"
 msgstr ""
 
 #: screenreader-common/internalui
@@ -87,6 +95,14 @@ msgstr ""
 
 #: screenreader-common/internalui
 msgid "Selected all"
+msgstr ""
+
+#: internal/preferences/reading.go:24
+msgid "Separates parts of an announcement with pauses, such as between a control's name, type and state. Turn off for smoother speech. Punctuation in the original text is preserved."
+msgstr ""
+
+#: internal/preferences/reading.go:21
+msgid "Speak element types first"
 msgstr ""
 
 #: screenreader-common/internalui

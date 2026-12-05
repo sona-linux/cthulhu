@@ -42,12 +42,13 @@ func DocumentLineSpeechWithOptions(line atspi.DocumentLine, options Options) Spe
 		if text == "" {
 			text = strings.TrimSpace(content.Snapshot.Name)
 		}
-		appendPart(&parts, text)
 		if reading.OnlySpeakDisplayedText {
+			appendPart(&parts, text)
 			continue
 		}
 		id := content.Snapshot.ID()
 		if seen[id] {
+			appendPart(&parts, text)
 			continue
 		}
 		_, roleCue := roleSoundCue(content.Snapshot, options)
@@ -56,7 +57,14 @@ func DocumentLineSpeechWithOptions(line atspi.DocumentLine, options Options) Spe
 		if options.SpeechVerbosityLevel == 0 && (role == "icon" || role == "canvas") {
 			role = ""
 		}
-		if role != "" && !((roleCue || stateCue) && options.RoleSoundPresentation == "sound_only") {
+		if (roleCue || stateCue) && options.RoleSoundPresentation == "sound_only" {
+			role = ""
+		}
+		if reading.SpeakRoleBeforeContent {
+			appendPart(&parts, role)
+		}
+		appendPart(&parts, text)
+		if !reading.SpeakRoleBeforeContent {
 			appendPart(&parts, role)
 		}
 		states := controlStates(content.Snapshot)

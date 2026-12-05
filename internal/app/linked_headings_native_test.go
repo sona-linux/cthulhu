@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log/slog"
 	"os"
 	"os/exec"
 	"strings"
@@ -152,6 +153,22 @@ func TestNativeLinkedHeadings(t *testing.T) {
 		}
 		if err != nil || !move.Moved || move.Position.Snapshot.Name != tc.name || move.Position.LinkedHeading == nil {
 			t.Fatalf("heading level %d: %+v, %v", tc.level, move, err)
+		}
+		// Verify the alternate speech order against real provider metadata,
+		// while retaining this fixture's existing activation and Braille checks.
+		settings := config.DefaultSettings()
+		settings.Reading.SpeakRoleBeforeContent, settings.Reading.EnablePauseBreaks = true, false
+		queue := &autocompleteRequestQueue{requests: make(chan speechRequest, 1)}
+		presentDocumentResult(slog.New(slog.DiscardHandler), queue, review.Result{
+			Moved: true, DocumentPosition: move.Position,
+		}, presentationSettingsFromConfig(settings, true))
+		spoken := <-queue.requests
+		want := fmt.Sprintf("link heading level %d %s", tc.level, tc.name)
+		if move.Position.LinkedHeading.Visited {
+			want = "visited " + want
+		}
+		if spoken.Text != want || spoken.VoiceType != "hyperlink" || len(spoken.Chunks) != 0 {
+			t.Fatalf("alternate heading speech = %+v, want %q", spoken, want)
 		}
 		target, err := cursor.ActivationTarget()
 		if err != nil {

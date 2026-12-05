@@ -153,6 +153,15 @@ inheritance, including automatic Uppercase pitch. Apply saves the changes;
 Cancel restores the last applied voice. See
 [speech preferences verification](docs/testing/speech-preferences.md).
 
+For smoother reading with element types first, open **Preferences → Speech →
+Reading settings**, enable **Speak element types first**, and
+disable **Break speech into chunks between pauses**. For example, a row of web
+links becomes "link Home link Packages link Forums". The two choices are
+independent and apply to focused controls, browser reading and Say All.
+Punctuation in application text is preserved. Apply saves the choices, including
+application-specific preferences. Existing profiles keep Cthulhu's current
+name-first reading and pause breaks by default.
+
 ## Speech interruption
 
 Incoming announcements queue in order. Focus, selection, state changes,

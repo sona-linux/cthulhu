@@ -27,6 +27,7 @@ static const struct { const char *id; const char *label; const char *description
      "When navigating characters with Left or Right, adds a phonetic name after a 300 ms pause, for example, a then alpha. Further input cancels the hint."},
     {"enable_pause_breaks", "Break speech into chunks between pauses",
      "Separates parts of an announcement with pauses, such as between a control's name, type and state."},
+    {"speak_role_before_content", "", ""}, /* Translated labels are set from Go. */
     {"speak_numbers_as_digits", "Speak numbers as digits",
      "Reads numbers one digit at a time, for example, 123 as one two three."},
     {"speak_multicase_strings_as_words", "Speak multicase strings as words",
@@ -175,6 +176,23 @@ void prefs_init_reading_settings(void) {
     gtk_tree_view_append_column(view, descriptionColumn);
     g_signal_connect(view, "key-press-event", G_CALLBACK(reading_key_press), NULL);
     name_reading_toggle_cells();
+}
+
+void prefs_reading_set_text(const char *id, const char *label, const char *description) {
+    GtkTreeIter iter;
+    gboolean valid = gtk_tree_model_get_iter_first(GTK_TREE_MODEL(reading_store), &iter);
+    while (valid) {
+        gchar *row_id;
+        gtk_tree_model_get(GTK_TREE_MODEL(reading_store), &iter, READING_ID, &row_id, -1);
+        gboolean matches = g_strcmp0(row_id, id) == 0;
+        g_free(row_id);
+        if (matches) {
+            gtk_list_store_set(reading_store, &iter,
+                               READING_LABEL, label, READING_DESCRIPTION, description, -1);
+            return;
+        }
+        valid = gtk_tree_model_iter_next(GTK_TREE_MODEL(reading_store), &iter);
+    }
 }
 
 void prefs_reading_set(const char *id, int value) {

@@ -149,7 +149,11 @@ func FocusSpeechWithOptions(snapshot atspi.Snapshot, options Options) Speech {
 			TableHeaderText(snapshot.TableRowHeaders, "row header", options.SpeechVerbosityLevel),
 			TableHeaderText(snapshot.TableColumnHeaders, "column header", options.SpeechVerbosityLevel))
 	}
-	fields = append(fields, snapshot.Name, role)
+	if reading.SpeakRoleBeforeContent {
+		fields = append(fields, role, snapshot.Name)
+	} else {
+		fields = append(fields, snapshot.Name, role)
+	}
 	states := controlStates(snapshot)
 	if options.RoleSoundPresentation == "sound_only" && replaceState {
 		states = removeReplacedState(states)

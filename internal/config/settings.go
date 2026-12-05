@@ -47,6 +47,7 @@ type ReadingSettings struct {
 	AutomaticallyReadTitleChanges     bool
 	PhoneticCharacterHints            bool
 	EnablePauseBreaks                 bool
+	SpeakRoleBeforeContent            bool
 	SpeakNumbersAsDigits              bool
 	SpeakMultiCaseStringsAsWords      bool
 	EnableIndentation                 bool

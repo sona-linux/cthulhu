@@ -48,6 +48,7 @@ int prefs_combo_get(const char *id);
 void prefs_check_set(const char *id, int value);
 int prefs_check_get(const char *id);
 void prefs_reading_set(const char *id, int value);
+void prefs_reading_set_text(const char *id, const char *label, const char *description);
 int prefs_reading_get(const char *id);
 void prefs_range_set(const char *id, double value);
 void prefs_spin_set(const char *id, double value);

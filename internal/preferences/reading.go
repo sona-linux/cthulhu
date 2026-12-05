@@ -12,9 +12,23 @@ import "C"
 
 import (
 	"unsafe"
+
+	"git.stormux.org/storm/cthulhu/internal/i18n"
 )
 
 func setReading(values Values) {
+	for _, item := range []struct{ id, label, description string }{
+		{"speak_role_before_content", i18n.T("Speak element types first"),
+			i18n.T("Announces the element type first, for example, link Home instead of Home link. Applies to focused elements, browser reading and Say All. Turn off pause breaks for smoother speech.")},
+		{"enable_pause_breaks", i18n.T("Break speech into chunks between pauses"),
+			i18n.T("Separates parts of an announcement with pauses, such as between a control's name, type and state. Turn off for smoother speech. Punctuation in the original text is preserved.")},
+	} {
+		id, label, description := C.CString(item.id), C.CString(item.label), C.CString(item.description)
+		C.prefs_reading_set_text(id, label, description)
+		C.free(unsafe.Pointer(id))
+		C.free(unsafe.Pointer(label))
+		C.free(unsafe.Pointer(description))
+	}
 	for _, item := range readingChecks(&values) {
 		id := C.CString(item.id)
 		C.prefs_reading_set(id, boolean(*item.value))
@@ -49,6 +63,7 @@ func readingChecks(values *Values) []struct {
 		{"automatically_read_clipboard_changes", &values.Reading.AutomaticallyReadClipboardChanges},
 		{"phonetic_character_hints", &values.Reading.PhoneticCharacterHints},
 		{"enable_pause_breaks", &values.Reading.EnablePauseBreaks},
+		{"speak_role_before_content", &values.Reading.SpeakRoleBeforeContent},
 		{"speak_numbers_as_digits", &values.Reading.SpeakNumbersAsDigits},
 		{"speak_multicase_strings_as_words", &values.Reading.SpeakMultiCaseStringsAsWords},
 		{"enable_indentation", &values.Reading.EnableIndentation},
