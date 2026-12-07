@@ -10,6 +10,7 @@ import (
 
 	"git.stormux.org/storm/cthulhu/internal/atspi"
 	"git.stormux.org/storm/cthulhu/internal/config"
+	"git.stormux.org/storm/cthulhu/internal/i18n"
 	"git.stormux.org/storm/cthulhu/internal/presentation"
 	"git.stormux.org/storm/cthulhu/internal/remote"
 )
@@ -51,8 +52,9 @@ func newWineEventPresenter(present func(string) bool) *wineEventPresenter {
 // wineTypingEchoEnabled applies the native insertion policy to the helper's
 // character labels. Navigation and deletion do not pass through this filter.
 func wineTypingEchoEnabled(text string, settings config.Settings) bool {
+	// Current helpers send the typed character; older ones sent labels.
 	switch text {
-	case "tab", "new line":
+	case "\t", "\n", "\r\n", "\r", "tab", "new line":
 		return settings.EnableKeyEcho && settings.EnableActionKeys
 	case "space":
 		text = " "
@@ -108,7 +110,8 @@ func (owner *wineEventPresenter) presentEvent(event remote.AccessibleEvent, edit
 		event.Value = ""
 	}
 	if kind == "text" {
-		if owner.protected || event.Name == "" {
+		// A raw empty name is a blank line, which is presented as such.
+		if owner.protected || event.Name == "" && !wineEditorRaw(event.States) {
 			return false
 		}
 		// Establish the queued focus before the action. Neither focus merging
@@ -128,7 +131,7 @@ func (owner *wineEventPresenter) presentEvent(event remote.AccessibleEvent, edit
 			}
 			return editor(event)
 		}
-		return owner.present(event.Name)
+		return owner.present(wineEditorText(event))
 	}
 	parts := wineEventParts(event)
 	if len(parts) == 0 && (kind != "focus" || event.WindowTitle == "") {
@@ -256,6 +259,10 @@ func wineEventParts(event remote.AccessibleEvent) []string {
 	if mapped, ok := wineLegacyRoles[role]; ok {
 		role = mapped
 	}
+	value := event.Value
+	if value == "" && wineEditorRaw(event.States) && wineEditorKind(event.States) == wineEditorFocus {
+		value = i18n.T("blank")
+	}
 	description := event.Description
 	if wineProtected(event) && (role == "entry" || role == "password text") {
 		// Older helpers mark a password field by description or state.
@@ -265,7 +272,7 @@ func wineEventParts(event remote.AccessibleEvent) []string {
 		}
 	}
 	parts := make([]string, 0, 6)
-	for _, part := range []string{event.Name, presentation.SpokenRole(role), event.Value, description} {
+	for _, part := range []string{event.Name, presentation.SpokenRole(role), value, description} {
 		if part != "" {
 			parts = append(parts, part)
 		}
@@ -312,4 +319,58 @@ func wineSpokenState(role, label string) string {
 		return label
 	}
 	return ""
+}
+
+// Editor action kinds the helper sends as "kind=N" in the states field.
+const (
+	wineEditorFocus      = "1"
+	wineEditorSelected   = "2"
+	wineEditorUnselected = "3"
+	wineEditorDeleted    = "4"
+)
+
+// wineEditorKind returns the editor action kind from the states field, or "".
+func wineEditorKind(states string) string {
+	for _, field := range strings.Fields(states) {
+		if kind, ok := strings.CutPrefix(field, "kind="); ok {
+			return kind
+		}
+	}
+	return ""
+}
+
+// wineEditorRaw reports the helper's marker for raw editor text. Older
+// helpers sent the text already worded in English, without the marker.
+func wineEditorRaw(states string) bool {
+	return slices.Contains(strings.Fields(states), "format=raw")
+}
+
+// wineEditorText words an editor action in the reader's language. The
+// helper sends the raw text: whitespace and an empty line are named here,
+// and selection and deletion are worded from the action kind. Text from
+// older helpers passes through unchanged.
+func wineEditorText(event remote.AccessibleEvent) string {
+	if !wineEditorRaw(event.States) {
+		return event.Name
+	}
+	text := event.Name
+	switch text {
+	case " ":
+		text = i18n.T("space")
+	case "\t":
+		text = i18n.T("tab")
+	case "\n", "\r\n", "\r":
+		text = i18n.T("new line")
+	case "":
+		text = i18n.T("blank")
+	}
+	switch wineEditorKind(event.States) {
+	case wineEditorSelected:
+		return i18n.Format("{0} selected", text)
+	case wineEditorUnselected:
+		return i18n.Format("{0} unselected", text)
+	case wineEditorDeleted:
+		return i18n.Format("{0} deleted", text)
+	}
+	return text
 }

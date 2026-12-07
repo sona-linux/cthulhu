@@ -185,7 +185,7 @@ msgstr ""
 msgid "banner landmark"
 msgstr ""
 
-#: internal/presentation/document_line.go:89 internal/presentation/presentation.go:326
+#: internal/app/wine_events.go:264 internal/app/wine_events.go:365 internal/presentation/document_line.go:89 internal/presentation/presentation.go:326
 msgid "blank"
 msgstr ""
 
@@ -545,6 +545,10 @@ msgstr ""
 msgid "navigation landmark"
 msgstr ""
 
+#: internal/app/wine_events.go:363
+msgid "new line"
+msgstr ""
+
 #: internal/presentation/presentation.go:323
 msgid "no break space"
 msgstr ""
@@ -693,7 +697,7 @@ msgstr ""
 msgid "slider"
 msgstr ""
 
-#: internal/presentation/presentation.go:273 internal/presentation/presentation.go:319
+#: internal/app/wine_events.go:359 internal/presentation/presentation.go:273 internal/presentation/presentation.go:319
 msgid "space"
 msgstr ""
 
@@ -729,7 +733,7 @@ msgstr ""
 msgid "switch"
 msgstr ""
 
-#: internal/presentation/presentation.go:321
+#: internal/app/wine_events.go:361 internal/presentation/presentation.go:321
 msgid "tab"
 msgstr ""
 
@@ -851,6 +855,10 @@ msgstr[1] ""
 msgid "{0} combo box {1}"
 msgstr ""
 
+#: internal/app/wine_events.go:373
+msgid "{0} deleted"
+msgstr ""
+
 #: screenreader-common/internalui
 msgid "{0} entry {1}"
 msgstr ""
@@ -895,8 +903,16 @@ msgid_plural "{0} rows"
 msgstr[0] ""
 msgstr[1] ""
 
+#: internal/app/wine_events.go:369
+msgid "{0} selected"
+msgstr ""
+
 #: screenreader-common/internalui
 msgid "{0} tab"
+msgstr ""
+
+#: internal/app/wine_events.go:371
+msgid "{0} unselected"
 msgstr ""
 
 #: internal/presentation/reading.go:169 internal/presentation/reading.go:180
