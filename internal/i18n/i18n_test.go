@@ -35,3 +35,38 @@ func TestInstalledCatalogTranslatesAndEnglishIsDefault(t *testing.T) {
 		t.Fatal(got)
 	}
 }
+
+func TestNFormatChoosesPluralBeforeFormatting(t *testing.T) {
+	root := t.TempDir()
+	dir := filepath.Join(root, "xx", "LC_MESSAGES")
+	if err := os.MkdirAll(dir, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	po := `msgid ""
+msgstr "Content-Type: text/plain; charset=UTF-8\n"
+"Plural-Forms: nplurals=3; plural=(n==1 ? 0 : n==2 ? 1 : 2);\n"
+
+msgid "{0} item"
+msgid_plural "{0} items"
+msgstr[0] "one item"
+msgstr[1] "pair {0}"
+msgstr[2] "many {0}"
+
+msgid "many {0}"
+msgstr "must not translate twice"
+`
+	if err := os.WriteFile(filepath.Join(dir, Domain+".po"), []byte(po), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	previous := Use(New(root, "xx"))
+	t.Cleanup(func() { Use(previous) })
+	for _, trial := range []struct {
+		count int
+		want  string
+	}{{1, "one item"}, {2, "pair {0}"}, {5, "many {0}"}} {
+		// Replacement contents must remain literal, including braces.
+		if got := NFormat("{0} item", "{0} items", trial.count, "{0}"); got != trial.want {
+			t.Errorf("NFormat(%d) = %q, want %q", trial.count, got, trial.want)
+		}
+	}
+}

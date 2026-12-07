@@ -44,6 +44,12 @@ func T(message string) string { return active.T(message) }
 
 func N(singular, plural string, count int) string { return active.N(singular, plural, count) }
 
+// NFormat chooses the plural form for count, then substitutes positional
+// fields as Format does.
+func NFormat(singular, plural string, count int, fields ...string) string {
+	return active.NFormat(singular, plural, count, fields...)
+}
+
 // Format substitutes positional fields {0}, {1}, ... after lookup, so
 // translators can reorder them.
 func Format(message string, fields ...string) string { return active.Format(message, fields...) }

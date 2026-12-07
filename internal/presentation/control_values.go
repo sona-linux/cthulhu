@@ -20,8 +20,10 @@ package presentation
 import (
 	"fmt"
 	"math"
+	"strconv"
 
 	"git.stormux.org/storm/cthulhu/internal/atspi"
+	"git.stormux.org/storm/cthulhu/internal/i18n"
 )
 
 // ComboBoxSelectionText presents the current choice without repeating the
@@ -83,7 +85,7 @@ func controlValue(snapshot atspi.Snapshot) string {
 	}
 	percentage := math.Round((snapshot.CurrentValue - snapshot.MinimumValue) /
 		(snapshot.MaximumValue - snapshot.MinimumValue) * 100)
-	return fmt.Sprintf("%.0f percent", percentage)
+	return i18n.Format("{0} percent", strconv.FormatFloat(percentage, 'f', 0, 64))
 }
 
 func controlStates(snapshot atspi.Snapshot) []string {

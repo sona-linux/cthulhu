@@ -29,6 +29,9 @@ func TestWineEditFieldsOnlyTypingAndVoices(t *testing.T) {
 		role, states, description string
 		want                      bool
 	}{
+		{"entry", "", "", true}, {"entry", "read only", "", false}, {"password text", "password", "", false},
+		{"push button", "", "", false}, {"label", "", "", false},
+		// Roles from older helpers; their "text" was Wine's static text role.
 		{"edit", "", "", true}, {"read only edit", "", "", false}, {"edit", "read only", "", false},
 		{"button", "", "", false}, {"text", "", "", false}, {"edit", "", "password", false},
 	} {

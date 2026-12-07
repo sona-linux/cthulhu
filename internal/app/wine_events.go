@@ -1,7 +1,6 @@
 package app
 
 import (
-	"fmt"
 	"log/slog"
 	"slices"
 	"strings"
@@ -85,7 +84,7 @@ func (owner *wineEventPresenter) presentEvent(event remote.AccessibleEvent, edit
 		if owner.foreground != nil {
 			owner.echoEpoch = owner.foreground.Foreground().Epoch
 		}
-		owner.protected = event.Description == "password" || slices.Contains(strings.Split(event.States, ", "), "password")
+		owner.protected = wineProtected(event)
 	} else if kind != "value" && kind != "selection" && kind != "text" && kind != "name" && kind != "state" {
 		return false
 	} else if event.SourceID != owner.focused {
@@ -103,7 +102,7 @@ func (owner *wineEventPresenter) presentEvent(event remote.AccessibleEvent, edit
 		} else if slices.Contains(strings.Split(event.States, ", "), "read only") {
 			owner.editable = false
 		}
-		owner.protected = slices.Contains(strings.Split(event.States, ", "), "password") || event.Description == "password"
+		owner.protected = wineProtected(event)
 	}
 	if owner.protected && event.SourceID == owner.focused {
 		event.Value = ""
@@ -123,7 +122,7 @@ func (owner *wineEventPresenter) presentEvent(event remote.AccessibleEvent, edit
 		// uppercase and custom typing voices after focus/password filtering.
 		if editor != nil {
 			if owner.editable {
-				event.Role = "edit"
+				event.Role = "entry"
 			} else {
 				event.Role = ""
 			}
@@ -131,29 +130,7 @@ func (owner *wineEventPresenter) presentEvent(event remote.AccessibleEvent, edit
 		}
 		return owner.present(event.Name)
 	}
-	role := event.Role
-	if strings.EqualFold(role, "client") {
-		role = ""
-	}
-	parts := make([]string, 0, 5)
-	for _, part := range []string{event.Name, role, event.Value, event.Description} {
-		if part != "" {
-			parts = append(parts, part)
-		}
-	}
-	// Only the helper's normalized MSAA states are presentation data. Editor
-	// offsets/action kinds in this same field stay in debug diagnostics.
-	for _, state := range strings.Split(event.States, ", ") {
-		switch state {
-		case "checked", "not checked", "half checked", "selected", "pressed", "expanded", "collapsed", "unavailable", "read only", "password", "busy":
-			if !slices.Contains(parts, state) {
-				parts = append(parts, state)
-			}
-		}
-	}
-	if event.Position > 0 && event.Count > 0 {
-		parts = append(parts, fmt.Sprintf("%d of %d", event.Position, event.Count))
-	}
+	parts := wineEventParts(event)
 	if len(parts) == 0 && (kind != "focus" || event.WindowTitle == "") {
 		return false
 	}
@@ -256,4 +233,83 @@ func (owner *wineEventPresenter) Close() {
 		owner.timer.Stop()
 		owner.timer = nil
 	}
+}
+
+// wineLegacyRoles maps roles from helpers older than its AT-SPI role names.
+var wineLegacyRoles = map[string]string{
+	"edit": "entry", "read only edit": "entry", "button": "push button",
+	"list": "list box", "static text": "label", "submenu": "menu",
+}
+
+// wineEventParts builds the spoken fields of a helper event. Roles and states
+// are identifiers, spoken in native controls' translated wording; names,
+// values and an application's own role text are spoken as received.
+func wineEventParts(event remote.AccessibleEvent) []string {
+	role := event.Role
+	if strings.EqualFold(role, "client") {
+		role = ""
+	}
+	labels := strings.Split(event.States, ", ")
+	if role == "read only edit" {
+		labels = append(labels, "read only")
+	}
+	if mapped, ok := wineLegacyRoles[role]; ok {
+		role = mapped
+	}
+	description := event.Description
+	if wineProtected(event) && (role == "entry" || role == "password text") {
+		// Older helpers mark a password field by description or state.
+		role = "password text"
+		if description == "password" {
+			description = ""
+		}
+	}
+	parts := make([]string, 0, 6)
+	for _, part := range []string{event.Name, presentation.SpokenRole(role), event.Value, description} {
+		if part != "" {
+			parts = append(parts, part)
+		}
+	}
+	// Only the helper's normalized MSAA states are presentation data. Editor
+	// offsets/action kinds in this same field stay in debug diagnostics.
+	for _, label := range labels {
+		state := wineSpokenState(role, label)
+		if state == "" {
+			continue
+		}
+		if text := presentation.SpokenState(state); !slices.Contains(parts, text) {
+			parts = append(parts, text)
+		}
+	}
+	if event.Position > 0 && event.Count > 0 {
+		parts = append(parts, presentation.PositionText(int(event.Position), int(event.Count)))
+	}
+	return parts
+}
+
+// wineSpokenState maps a helper state label to the state native controls
+// present, or "" when it is not presented.
+func wineSpokenState(role, label string) string {
+	switch label {
+	case "checked", "not checked":
+		if role == "radio button" || role == "radio menu item" {
+			if label == "checked" {
+				return "selected"
+			}
+			return "not selected"
+		}
+		return label
+	case "half checked":
+		return "partially checked"
+	case "unavailable":
+		return "grayed"
+	case "password":
+		if role == "password text" {
+			return ""
+		}
+		return label
+	case "selected", "pressed", "expanded", "collapsed", "read only", "busy":
+		return label
+	}
+	return ""
 }

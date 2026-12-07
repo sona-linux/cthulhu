@@ -11,10 +11,22 @@ import (
 	"git.stormux.org/storm/cthulhu/internal/remote"
 )
 
+// wineEchoEditField accepts the helper's AT-SPI entry role and the "edit"
+// role that older helpers send.
 func wineEchoEditField(event remote.AccessibleEvent) bool {
-	return strings.EqualFold(event.Role, "edit") && event.Description != "password" &&
-		!slices.Contains(strings.Split(event.States, ", "), "read only") &&
-		!slices.Contains(strings.Split(event.States, ", "), "password")
+	switch strings.ToLower(event.Role) {
+	case "entry", "edit":
+	default:
+		return false
+	}
+	return !wineProtected(event) && !slices.Contains(strings.Split(event.States, ", "), "read only")
+}
+
+// wineProtected reports a password field in any helper version: older ones
+// mark it by description, current ones by role, and both by state.
+func wineProtected(event remote.AccessibleEvent) bool {
+	return event.Role == "password text" || event.Description == "password" ||
+		slices.Contains(strings.Split(event.States, ", "), "password")
 }
 
 // Raw key names need current desktop ownership as well as Wine's last control.

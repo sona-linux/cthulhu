@@ -8,6 +8,7 @@ import (
 	"context"
 
 	"git.stormux.org/storm/cthulhu/internal/atspi"
+	"git.stormux.org/storm/cthulhu/internal/i18n"
 	"git.stormux.org/storm/cthulhu/internal/presentation"
 	"git.stormux.org/storm/cthulhu/internal/review"
 )
@@ -78,7 +79,7 @@ func (worker *speechWorker) contextAnnouncementsFor(ancestors []atspi.Snapshot, 
 		// Article labels can contain an entire chat message. Python announces
 		// them on entry only; repeating the label on exit obscures the next one.
 		if item.Role != "article" && !contains(current, item) && enabled(presentation.ContextType(item), settings) {
-			appendMessage(item, "Leaving "+presentation.ContextLabel(item)+".", true)
+			appendMessage(item, i18n.Format("Leaving {0}.", presentation.ContextLabel(item)), true)
 		}
 	}
 	for index := len(current) - 1; index >= 0; index-- {

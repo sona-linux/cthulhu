@@ -1,10 +1,11 @@
 package presentation
 
 import (
-	"fmt"
+	"strconv"
 	"strings"
 
 	"git.stormux.org/storm/cthulhu/internal/atspi"
+	"git.stormux.org/storm/cthulhu/internal/i18n"
 	"git.stormux.org/storm/cthulhu/internal/sound"
 )
 
@@ -60,6 +61,7 @@ func DocumentLineSpeechWithOptions(line atspi.DocumentLine, options Options) Spe
 		if (roleCue || stateCue) && options.RoleSoundPresentation == "sound_only" {
 			role = ""
 		}
+		role = SpokenRole(role)
 		if reading.SpeakRoleBeforeContent {
 			appendPart(&parts, role)
 		}
@@ -72,7 +74,7 @@ func DocumentLineSpeechWithOptions(line atspi.DocumentLine, options Options) Spe
 			states = removeReplacedState(states)
 		}
 		for _, state := range states {
-			appendPart(&parts, state)
+			appendPart(&parts, SpokenState(state))
 		}
 		appendPart(&parts, controlValue(content.Snapshot))
 		for _, indicator := range TextErrorIndicators(content.Snapshot, options) {
@@ -84,7 +86,7 @@ func DocumentLineSpeechWithOptions(line atspi.DocumentLine, options Options) Spe
 		if !options.SpeakBlankLines {
 			return Speech{}
 		}
-		return Speech{Text: "blank"}
+		return Speech{Text: i18n.T("blank")}
 	}
 	return SpeechWithOptions(parts, options)
 }
@@ -117,7 +119,7 @@ func lineRole(snapshot atspi.Snapshot) string {
 	switch snapshot.Role {
 	case "heading":
 		if snapshot.HeadingLevel > 0 {
-			return fmt.Sprintf("heading level %d", snapshot.HeadingLevel)
+			return i18n.Format("heading level {0}", strconv.Itoa(snapshot.HeadingLevel))
 		}
 		return "heading"
 	case "link":
