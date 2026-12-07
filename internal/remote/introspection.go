@@ -22,6 +22,19 @@ import (
 	"github.com/godbus/dbus/v5/introspect"
 )
 
+// serviceInterface advertises SpeakingChanged only when it is emitted, so
+// clients can trust its presence.
+func serviceInterface(iface string, orca bool, handler Handler) introspect.Interface {
+	result := introspect.Interface{Name: iface, Methods: serviceMethods(orca)}
+	_, status := handler.(SpeechStatusHandler)
+	changes, ok := handler.(SpeechChangeHandler)
+	if !orca && status && ok && changes.SpeakingChanges() != nil {
+		result.Signals = []introspect.Signal{{Name: SpeakingChangedSignal,
+			Args: []introspect.Arg{{Name: "speaking", Type: "b"}}}}
+	}
+	return result
+}
+
 func serviceMethods(orca bool) []introspect.Method {
 	methods := []introspect.Method{
 		{Name: "ShowPreferences", Args: []introspect.Arg{{Name: "accepted", Type: "b", Direction: "out"}}},
@@ -42,6 +55,7 @@ func serviceMethods(orca bool) []introspect.Method {
 		introspect.Method{Name: "SpeakText", Args: []introspect.Arg{{Name: "text", Type: "s", Direction: "in"}, {Name: "interrupt", Type: "b", Direction: "in"}, {Name: "accepted", Type: "b", Direction: "out"}}},
 		introspect.Method{Name: "BrailleMessage", Args: []introspect.Arg{{Name: "text", Type: "s", Direction: "in"}, {Name: "accepted", Type: "b", Direction: "out"}}},
 		introspect.Method{Name: "CancelSpeech", Args: []introspect.Arg{{Name: "accepted", Type: "b", Direction: "out"}}},
+		introspect.Method{Name: "IsSpeaking", Args: []introspect.Arg{{Name: "speaking", Type: "b", Direction: "out"}}},
 		introspect.Method{Name: "SpeakSsml", Args: []introspect.Arg{{Name: "requestId", Type: "s", Direction: "in"}, {Name: "ssml", Type: "s", Direction: "in"}, {Name: "result", Type: "i", Direction: "out"}}},
 		introspect.Method{Name: "PresentAccessibleEvent", Args: []introspect.Arg{
 			{Name: "sourceId", Type: "s", Direction: "in"}, {Name: "eventType", Type: "s", Direction: "in"},

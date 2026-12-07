@@ -60,6 +60,24 @@ type Handler interface {
 	PresentAccessibleEvent(AccessibleEvent) bool
 }
 
+// SpeechStatusHandler is optional. IsSpeaking must not block on the backend.
+type SpeechStatusHandler interface {
+	IsSpeaking() bool
+}
+
+// SpeechChangeHandler is optional. Its channel wakes the service after
+// IsSpeaking may have changed; the service is its only consumer.
+type SpeechChangeHandler interface {
+	SpeakingChanges() <-chan struct{}
+}
+
+// SpeakingChangedSignal carries IsSpeaking whenever it changes, so clients
+// that wait for speech need not poll the bus.
+const SpeakingChangedSignal = "SpeakingChanged"
+
+// maxAuthorizedSenders bounds the sender cache; it is cleared when full.
+const maxAuthorizedSenders = 256
+
 // ControlHandler is optional so existing self-voice users keep their contract.
 // Implementations enqueue commands with their existing owners and return promptly.
 type ControlHandler interface {
@@ -77,6 +95,7 @@ type AccessibleEvent struct {
 
 type connection interface {
 	Export(any, dbus.ObjectPath, string) error
+	Emit(dbus.ObjectPath, string, ...any) error
 	RequestName(string, dbus.RequestNameFlags) (dbus.RequestNameReply, error)
 	ReleaseName(string) (dbus.ReleaseNameReply, error)
 	UnixUser(context.Context, string) (uint32, error)
@@ -116,6 +135,13 @@ type Service struct {
 	endpoint   *endpoint
 	ownedName  bool
 	bindings   []serviceBinding
+
+	// speechOrder makes SpeakingChanged and SpeakText take turns: a signal
+	// read before accepted text is sent before that call's reply, so a
+	// client never sees an older idle state after its text was accepted.
+	speechOrder  sync.Mutex
+	stopSpeaking chan struct{}
+	speakingDone chan struct{}
 }
 
 type serviceBinding struct {
@@ -169,12 +195,35 @@ func (service *Service) Start(ctx context.Context) error {
 	if err != nil {
 		return fmt.Errorf("connect to session bus: %w", err)
 	}
+	// The bus never reuses a unique connection name while it runs, so an
+	// authorized sender stays authorized; this saves a bus round trip on
+	// every later call. The cache belongs to this connection's bus.
+	var authorizedMutex sync.Mutex
+	authorized := map[dbus.Sender]bool{}
 	endpoint := newEndpoint(service.logger, service.handler, func(sender dbus.Sender) bool {
+		authorizedMutex.Lock()
+		known := authorized[sender]
+		authorizedMutex.Unlock()
+		if known {
+			return true
+		}
 		authorizeContext, cancel := context.WithTimeout(context.Background(), authorizeTimeout)
 		defer cancel()
 		uid, err := connection.UnixUser(authorizeContext, string(sender))
-		return err == nil && uid == uint32(os.Getuid())
+		if err != nil || uid != uint32(os.Getuid()) {
+			return false
+		}
+		authorizedMutex.Lock()
+		if len(authorized) >= maxAuthorizedSenders {
+			clear(authorized)
+		}
+		authorized[sender] = true
+		authorizedMutex.Unlock()
+		return true
 	})
+	if !service.orca {
+		endpoint.speechOrder = &service.speechOrder
+	}
 
 	name := BusName
 	if service.orca {
@@ -218,9 +267,51 @@ func (service *Service) Start(ctx context.Context) error {
 			}
 		}
 	}
+	if changes := service.speakingChanges(); changes != nil {
+		service.stopSpeaking = make(chan struct{})
+		service.speakingDone = make(chan struct{})
+		go service.emitSpeaking(connection, changes, service.stopSpeaking, service.speakingDone)
+	}
 	started = true
 	service.logger.Debug("remote D-Bus service ready", "name", name)
 	return nil
+}
+
+func (service *Service) speakingChanges() <-chan struct{} {
+	if service.orca {
+		return nil
+	}
+	if _, ok := service.handler.(SpeechStatusHandler); !ok {
+		return nil
+	}
+	if handler, ok := service.handler.(SpeechChangeHandler); ok {
+		return handler.SpeakingChanges()
+	}
+	return nil
+}
+
+// emitSpeaking publishes each change of IsSpeaking. Coalesced wakes still
+// end with the current state, which is all a waiting client needs.
+func (service *Service) emitSpeaking(connection connection, changes <-chan struct{}, stop, done chan struct{}) {
+	defer close(done)
+	status := service.handler.(SpeechStatusHandler)
+	emitted := false
+	for {
+		select {
+		case <-stop:
+			return
+		case <-changes:
+		}
+		service.speechOrder.Lock()
+		if speaking := status.IsSpeaking(); speaking != emitted {
+			if err := connection.Emit(ObjectPath, InterfaceName+"."+SpeakingChangedSignal, speaking); err != nil {
+				service.logger.Debug("emit speech status", "error", err)
+			} else {
+				emitted = speaking
+			}
+		}
+		service.speechOrder.Unlock()
+	}
 }
 
 func (service *Service) Stop(ctx context.Context) error {
@@ -236,9 +327,15 @@ func (service *Service) Stop(ctx context.Context) error {
 	service.endpoint = nil
 	service.ownedName = false
 	service.bindings = nil
+	stopSpeaking, speakingDone := service.stopSpeaking, service.speakingDone
+	service.stopSpeaking, service.speakingDone = nil, nil
 	service.mutex.Unlock()
 	if connection == nil {
 		return nil
+	}
+	if stopSpeaking != nil {
+		close(stopSpeaking)
+		<-speakingDone
 	}
 
 	idle := endpoint.stopAccepting()

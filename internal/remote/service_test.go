@@ -20,6 +20,7 @@ package remote
 import (
 	"context"
 	"errors"
+	"fmt"
 	"log/slog"
 	"os"
 	"strings"
@@ -91,6 +92,8 @@ type fakeConnection struct {
 	releaseReply dbus.ReleaseNameReply
 	closed       bool
 	failExport   string
+	signals      []string
+	uidCalls     int
 }
 
 func (connection *fakeConnection) Export(value any, _ dbus.ObjectPath, iface string) error {
@@ -127,6 +130,13 @@ func TestServiceExportFailureClosesOnlyItsConnection(t *testing.T) {
 	}
 }
 
+func (connection *fakeConnection) Emit(path dbus.ObjectPath, name string, values ...any) error {
+	connection.mutex.Lock()
+	defer connection.mutex.Unlock()
+	connection.signals = append(connection.signals, fmt.Sprint(path, " ", name, values))
+	return nil
+}
+
 func (connection *fakeConnection) RequestName(string, dbus.RequestNameFlags) (dbus.RequestNameReply, error) {
 	return connection.requestReply, connection.requestError
 }
@@ -136,6 +146,9 @@ func (connection *fakeConnection) ReleaseName(string) (dbus.ReleaseNameReply, er
 }
 
 func (connection *fakeConnection) UnixUser(context.Context, string) (uint32, error) {
+	connection.mutex.Lock()
+	connection.uidCalls++
+	connection.mutex.Unlock()
 	return uint32(os.Getuid()), nil
 }
 
@@ -230,7 +243,7 @@ func TestNativeSessionBusSelfVoice(t *testing.T) {
 	if err := object.Call("org.freedesktop.DBus.Introspectable.Introspect", 0).Store(&xml); err != nil {
 		t.Fatalf("Introspect: %v", err)
 	}
-	for _, method := range []string{"PresentMessage", "SpeakText", "BrailleMessage", "CancelSpeech", "SpeakSsml", "PresentAccessibleEvent"} {
+	for _, method := range []string{"PresentMessage", "SpeakText", "BrailleMessage", "CancelSpeech", "IsSpeaking", "SpeakSsml", "PresentAccessibleEvent"} {
 		if !strings.Contains(xml, `method name="`+method+`"`) {
 			t.Fatalf("introspection does not contain %s: %s", method, xml)
 		}

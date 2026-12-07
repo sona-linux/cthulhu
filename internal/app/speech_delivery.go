@@ -142,6 +142,23 @@ func (worker *speechWorker) deliver(ctx context.Context, request speechRequest) 
 		}
 		return reader.SpeakAndWait(ctx, text, nil)
 	}
+	if request.AwaitEnd {
+		text := worker.transformText(worker.lineText(request.Text, request.Line))
+		worker.recordDelivery(ctx, request, text)
+		worker.observeSpeech(ctx, request, text, false)
+		if voiced, ok := worker.speaker.(interface {
+			SpeakVoiceAndWait(context.Context, string, string, func()) error
+		}); ok {
+			return voiced.SpeakVoiceAndWait(ctx, text, "system", nil)
+		}
+		if reader, ok := worker.speaker.(interface {
+			SpeakAndWait(context.Context, string, func()) error
+		}); ok {
+			return reader.SpeakAndWait(ctx, text, nil)
+		}
+		// Without completion reports, speech counts only until acceptance.
+		return worker.speaker.Speak(ctx, text)
+	}
 	speak := worker.speaker.Speak
 	characters := false
 	kind := request.VoiceType

@@ -73,6 +73,7 @@ type speechRequest struct {
 	ExcludeFromHistory bool
 	ForceSpeech        bool // Only the speech-mode announcement bypasses the mode.
 	Confirmation       bool // Wait for speech completion before automatic output.
+	AwaitEnd           bool // Stay active through END/CANCEL so Speaking covers its audio.
 	Uninterruptible    bool // Accepted tentacle message; ordinary input cannot cancel it.
 	confirmationID     uint64
 	deliveryGeneration uint64
@@ -150,6 +151,9 @@ type speechWorker struct {
 	presentationRevision   uint64
 	uninterruptibleContext context.Context
 	uninterruptibleCancel  context.CancelFunc
+
+	speakingChanges  chan struct{} // Coalesced wake for the single status consumer.
+	reportedSpeaking bool          // Owned under mutex; the last state noted.
 }
 
 func newSpeechWorker(logger *slog.Logger, speaker Speaker) *speechWorker {
@@ -159,6 +163,8 @@ func newSpeechWorker(logger *slog.Logger, speaker Speaker) *speechWorker {
 		enabled:   true,
 		wake:      make(chan struct{}, 1),
 		interrupt: make(chan struct{}, 1),
+
+		speakingChanges: make(chan struct{}, 1),
 	}
 }
 
@@ -265,10 +271,45 @@ func (worker *speechWorker) Enqueue(request speechRequest) {
 	worker.titleInput.observe(request)
 	worker.presentationRevision++
 	worker.pending = append(worker.pending, request)
+	worker.noteSpeakingLocked()
 	worker.mutex.Unlock()
 
 	select {
 	case worker.wake <- struct{}{}:
+	default:
+	}
+}
+
+// Speaking reports whether accepted speech is pending or still being
+// delivered. Ordinary utterances leave delivery once the backend accepts
+// them; AwaitEnd requests remain active until the backend reports END or
+// CANCEL, so their audio is covered.
+func (worker *speechWorker) Speaking() bool {
+	worker.mutex.Lock()
+	defer worker.mutex.Unlock()
+	return worker.speakingLocked()
+}
+
+func (worker *speechWorker) speakingLocked() bool {
+	return worker.running && (len(worker.pending) != 0 || worker.activeDone != nil)
+}
+
+// SpeakingChanges wakes its one consumer after Speaking may have changed.
+// Wakes coalesce, so the consumer reads Speaking itself.
+func (worker *speechWorker) SpeakingChanges() <-chan struct{} {
+	return worker.speakingChanges
+}
+
+// noteSpeakingLocked follows every change to the pending queue, the active
+// delivery or running. It never blocks: a pending wake already covers it.
+func (worker *speechWorker) noteSpeakingLocked() {
+	speaking := worker.speakingLocked()
+	if speaking == worker.reportedSpeaking {
+		return
+	}
+	worker.reportedSpeaking = speaking
+	select {
+	case worker.speakingChanges <- struct{}{}:
 	default:
 	}
 }
@@ -323,6 +364,7 @@ func (worker *speechWorker) Stop(ctx context.Context) error {
 	}
 	completeSpeechRequests(worker.pending, context.Canceled)
 	worker.pending = nil
+	worker.noteSpeakingLocked()
 	cancel := worker.cancel
 	runDone := worker.runDone
 	cancelDone := worker.cancelDone
@@ -347,6 +389,7 @@ func (worker *speechWorker) run(ctx context.Context) {
 		worker.mutex.Lock()
 		worker.pending = nil
 		worker.running = false
+		worker.noteSpeakingLocked()
 		worker.mutex.Unlock()
 	}()
 
@@ -379,6 +422,7 @@ func (worker *speechWorker) run(ctx context.Context) {
 			}
 			close(worker.activeDone)
 			worker.activeDone = nil
+			worker.noteSpeakingLocked()
 			worker.mutex.Unlock()
 			if err != nil {
 				if ctx.Err() != nil {
@@ -441,5 +485,6 @@ func (worker *speechWorker) next() (speechRequest, bool) {
 	copy(worker.pending, worker.pending[1:])
 	worker.pending[len(worker.pending)-1] = speechRequest{}
 	worker.pending = worker.pending[:len(worker.pending)-1]
+	worker.noteSpeakingLocked()
 	return request, true
 }

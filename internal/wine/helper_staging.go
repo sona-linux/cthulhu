@@ -7,7 +7,9 @@ package wine
 import (
 	"bytes"
 	"crypto/sha256"
+	"errors"
 	"fmt"
+	"io/fs"
 	"os"
 	"path/filepath"
 )
@@ -54,13 +56,20 @@ func stageHelper(helper string, environment map[string]string) (string, error) {
 	return filepath.Join(stage, filepath.Base(helper)), nil
 }
 
+// optionalHelperFiles are staged when installed. Older wine-access builds
+// lack the SAPI voice engines; their helper then reports the voice unavailable.
+var optionalHelperFiles = map[string]bool{"wine-access-sapi.dll": true, "wine-access-sapi32.dll": true}
+
 func readHelperSet(helper string) (*helperSet, error) {
-	names := []string{filepath.Base(helper), filepath.Base(helper) + ".so", "wine-access-menu.dll", "wine-access-menu32.dll", "wine-access-menu-host32.exe"}
+	names := []string{filepath.Base(helper), filepath.Base(helper) + ".so", "wine-access-menu.dll", "wine-access-menu32.dll", "wine-access-menu-host32.exe", "wine-access-sapi.dll", "wine-access-sapi32.dll"}
 	set := &helperSet{}
 	digest := sha256.New()
 	for _, name := range names {
 		path := filepath.Join(filepath.Dir(helper), name)
 		data, err := os.ReadFile(path)
+		if errors.Is(err, fs.ErrNotExist) && optionalHelperFiles[name] {
+			continue
+		}
 		if err != nil {
 			return nil, fmt.Errorf("read helper set: %w", err)
 		}

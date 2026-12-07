@@ -80,6 +80,7 @@ func (worker *speechWorker) interruptLocked(reason string) {
 		"retired_generation", worker.generation)
 	completeSpeechRequests(worker.pending, context.Canceled)
 	worker.pending = nil
+	worker.noteSpeakingLocked()
 	worker.generation++
 	worker.interrupting = true
 	worker.observeCancelLocked()

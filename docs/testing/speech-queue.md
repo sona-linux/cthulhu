@@ -7,7 +7,17 @@ selection, state, notification and delayed review output. Accepted Tentacle
 speech follows the same rule when its originating focus/session retires;
 admission still rejects stale replies and Braille retains its own ownership.
 External `SpeakText` announcements also queue regardless of their interrupt
-flag; `CancelSpeech` remains an explicit stop request.
+flag; `CancelSpeech` remains an explicit stop request. Each one stays active
+until the backend reports END or CANCEL, so the D-Bus `IsSpeaking` method
+(pending or active speech, from any source) remains true while it is heard.
+The service emits `SpeakingChanged(b)` whenever that state changes, so Wine's
+helper keeps a local copy instead of polling the bus; emission and
+`SpeakText` take turns under one lock, so a client never receives an older
+idle state after its text was accepted. Authorized senders are remembered per
+unique bus name, saving a `GetConnectionUnixUser` round trip on later calls.
+Check the real-bus signal with
+`CTHULHU_NATIVE_DBUS_TEST=1 go test ./internal/remote -run TestNative` inside
+a private session bus.
 
 Run:
 
