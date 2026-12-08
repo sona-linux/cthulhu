@@ -46,3 +46,18 @@ func (adapter *Adapter) wineForegroundProcessID(procRoot string, pid int, window
 	}
 	return pid
 }
+
+// A focused menu popup can have its own X11 window while the main Wine
+// window retains native focus. Only a publisher whose main frame is already
+// correlated may use the same-bus menu exception used by native toolkits.
+// Ordinary sibling frames still require their own matching X11 attribute.
+func (adapter *Adapter) wineMenuPopupProcessID(procRoot string, pid int, popup ObjectID, menuContext bool) int {
+	client := adapter.Foreground().Client
+	if !client.Known || !foregroundMenuPopupMatches(client, adapter.foregroundWindow, popup, client.PID, menuContext) {
+		return pid
+	}
+	if adapter.matchesWinePublisher(procRoot, pid) {
+		return client.PID
+	}
+	return pid
+}

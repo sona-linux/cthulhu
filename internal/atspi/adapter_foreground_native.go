@@ -106,8 +106,9 @@ func (adapter *Adapter) matchForeground(source, window *C.AtspiAccessible, id Ob
 		if adapter.applicationProcess(window) == "mate-panel" {
 			focusedMenuItem = false
 		}
-		matched := foregroundMenuPopupMatches(state, adapter.foregroundWindow, id, pid,
-			focusedMenuItem || C.cthulhu_active_menu_window(window) != 0)
+		menuContext := focusedMenuItem || C.cthulhu_active_menu_window(window) != 0
+		menuPID := adapter.wineMenuPopupProcessID("/proc", pid, id, menuContext)
+		matched := foregroundMenuPopupMatches(state, adapter.foregroundWindow, id, menuPID, menuContext)
 		if matched {
 			return true
 		}

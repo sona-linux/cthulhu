@@ -157,3 +157,40 @@ func TestWinePublisherCacheWindowBoundaries(t *testing.T) {
 		t.Fatalf("new publisher mapped PID = %d; want 200", got)
 	}
 }
+
+func TestWinePublisherMenuPopupBoundaries(t *testing.T) {
+	main := NewObjectID(":1.10", "/main")
+	popup := NewObjectID(":1.10", "/menu")
+	for _, test := range []struct {
+		name, environment string
+		main, popup       ObjectID
+		menu, known       bool
+		accepted          bool
+	}{
+		{"focused menu", "WINE_ACCESS_BROWSER_PUBLISHER=1\x00WINEPREFIX=/prefix\x00", main, popup, true, true, true},
+		{"ordinary sibling", "WINE_ACCESS_BROWSER_PUBLISHER=1\x00WINEPREFIX=/prefix\x00", main, popup, false, true, false},
+		{"uncorrelated main", "WINE_ACCESS_BROWSER_PUBLISHER=1\x00WINEPREFIX=/prefix\x00", ObjectID{}, popup, true, true, false},
+		{"different provider", "WINE_ACCESS_BROWSER_PUBLISHER=1\x00WINEPREFIX=/prefix\x00", main, NewObjectID(":1.11", "/menu"), true, true, false},
+		{"unknown foreground", "WINE_ACCESS_BROWSER_PUBLISHER=1\x00WINEPREFIX=/prefix\x00", main, popup, true, false, false},
+		{"missing marker", "WINEPREFIX=/prefix\x00", main, popup, true, true, false},
+		{"other prefix", "WINE_ACCESS_BROWSER_PUBLISHER=1\x00WINEPREFIX=/other\x00", main, popup, true, true, false},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			root := t.TempDir()
+			writeWineProcess(t, root, 100, "/usr/bin/publisher", test.environment)
+			writeWineProcess(t, root, 200, "/usr/bin/wine", "WINEPREFIX=/prefix\x00")
+			adapter := &Adapter{foregroundWindow: test.main}
+			adapter.foreground.Store(&ForegroundState{Client: xorg.Foreground{Known: test.known, Window: 123, PID: 200}})
+			want := 100
+			if test.accepted {
+				want = 200
+			}
+			if got := adapter.wineMenuPopupProcessID(root, 100, test.popup, test.menu); got != want {
+				t.Fatalf("menu PID = %d; want %d", got, want)
+			}
+			if got := adapter.wineForegroundProcessID(root, 100, "124"); got != 100 {
+				t.Fatalf("sibling frame borrowed menu ownership: PID = %d", got)
+			}
+		})
+	}
+}

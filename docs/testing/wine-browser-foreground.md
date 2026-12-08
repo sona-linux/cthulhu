@@ -23,6 +23,13 @@ process matches neither the foreground client nor an eligible Wine publisher,
 so unrelated frames are never fetched; it then checks each remaining frame,
 including its `wine-access-x11-window` attribute.
 
+After a main frame has passed those checks, focused menu items and active
+menu popups from that same publisher bus use the normal native-toolkit menu
+exception. Their windows can differ from the X11 foreground window while
+Wine retains focus in the main frame. The publisher still needs its marker,
+same-user identity and matching prefix. Other providers, ordinary sibling
+frames and uncorrelated publishers cannot use this exception.
+
 The GLib thread caches positive and negative process matches by publisher PID
 and X11 window ID, with at most 128 entries. Like Flatpak comparisons, these
 entries last until the foreground window, client PID or known state changes.
