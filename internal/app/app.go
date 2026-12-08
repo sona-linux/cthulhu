@@ -386,7 +386,7 @@ func Run(ctx context.Context, options Options) error {
 	if options.EnableRemote {
 		services = append(services, newRemoteRuntimeServices(remoteServiceDependencies{
 			logger: logger, stopRun: stopRun, adapter: adapter, inputListener: inputListener,
-			speech: speechMessages, braille: brailleOutput, live: live,
+			speech: speechMessages, sounds: sounds, braille: brailleOutput, live: live,
 			preferences: preferences, onPreferences: options.onPreferences,
 		})...)
 	}

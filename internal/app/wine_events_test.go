@@ -17,7 +17,7 @@ import (
 
 func TestWineEventFocusBurstAndSelection(t *testing.T) {
 	var spoken []string
-	owner := newWineEventPresenter(func(message string) bool {
+	owner := newWineEventPresenter(func(_ remote.AccessibleEvent, message string) bool {
 		spoken = append(spoken, message)
 		return true
 	})
@@ -47,7 +47,7 @@ func TestWineEventFocusBurstAndSelection(t *testing.T) {
 }
 
 func TestWineEventClosedAndEmptyFiltering(t *testing.T) {
-	owner := newWineEventPresenter(func(string) bool { return true })
+	owner := newWineEventPresenter(func(remote.AccessibleEvent, string) bool { return true })
 	if owner.Present(remote.AccessibleEvent{SourceID: "source", EventType: "unknown", Name: "ignored"}) {
 		t.Fatal("unknown event accepted")
 	}
@@ -64,7 +64,7 @@ func TestWineButtonFocusLossDoesNotRepeatPreviousControl(t *testing.T) {
 	speech := &remoteSpeechQueue{}
 	braille := &remoteBrailleQueue{running: true}
 	presenter := remoteSpeech{speech: speech, braille: braille}
-	owner := newWineEventPresenter(func(message string) bool {
+	owner := newWineEventPresenter(func(_ remote.AccessibleEvent, message string) bool {
 		return presenter.presentMessage(message, "wine-accessible-event")
 	})
 	defer owner.Close()
@@ -101,7 +101,7 @@ func TestWineEditorActionsReachSpeechAndBrailleInOrder(t *testing.T) {
 	braille := &remoteBrailleQueue{running: true}
 	var log bytes.Buffer
 	presenter := remoteSpeech{speech: speech, braille: braille}
-	owner := newWineEventPresenter(func(message string) bool {
+	owner := newWineEventPresenter(func(_ remote.AccessibleEvent, message string) bool {
 		return presenter.presentMessage(message, "wine-accessible-event")
 	})
 	owner.logger = slog.New(slog.NewTextHandler(&log, &slog.HandlerOptions{Level: slog.LevelDebug}))
@@ -142,7 +142,7 @@ func TestWineEditorActionsReachSpeechAndBrailleInOrder(t *testing.T) {
 func TestWineEditorRejectsStaleAndPasswordActions(t *testing.T) {
 	var spoken []string
 	var log bytes.Buffer
-	owner := newWineEventPresenter(func(message string) bool { spoken = append(spoken, message); return true })
+	owner := newWineEventPresenter(func(_ remote.AccessibleEvent, message string) bool { spoken = append(spoken, message); return true })
 	owner.logger = slog.New(slog.NewTextHandler(&log, &slog.HandlerOptions{Level: slog.LevelDebug}))
 	defer owner.Close()
 	text := remote.AccessibleEvent{SourceID: "42:text", EventType: "text", Name: "private text"}
@@ -182,7 +182,7 @@ func TestWineEditorRejectsStaleAndPasswordActions(t *testing.T) {
 
 func TestWineFocusedNameAndStateChanges(t *testing.T) {
 	var spoken []string
-	owner := newWineEventPresenter(func(message string) bool { spoken = append(spoken, message); return true })
+	owner := newWineEventPresenter(func(_ remote.AccessibleEvent, message string) bool { spoken = append(spoken, message); return true })
 	defer owner.Close()
 	event := remote.AccessibleEvent{SourceID: "check", EventType: "focus", Name: "Option", Role: "check box", States: "not checked"}
 	owner.Present(event)
@@ -213,7 +213,7 @@ func TestWineFocusedNameAndStateChanges(t *testing.T) {
 
 func TestWineEditorFlushInvalidatesOldTimer(t *testing.T) {
 	var spoken []string
-	owner := newWineEventPresenter(func(message string) bool { spoken = append(spoken, message); return true })
+	owner := newWineEventPresenter(func(_ remote.AccessibleEvent, message string) bool { spoken = append(spoken, message); return true })
 	defer owner.Close()
 	owner.Present(remote.AccessibleEvent{SourceID: "editor", EventType: "focus", Role: "entry"})
 	owner.mu.Lock()
@@ -244,7 +244,7 @@ func TestWineEditorCharacterSpeechRouting(t *testing.T) {
 	speech := &remoteSpeechQueue{}
 	braille := &remoteBrailleQueue{running: true}
 	presenter := remoteSpeech{speech: speech, braille: braille, live: live}
-	owner := newWineEventPresenter(func(message string) bool {
+	owner := newWineEventPresenter(func(_ remote.AccessibleEvent, message string) bool {
 		return presenter.presentMessage(message, "wine-accessible-event")
 	})
 	defer owner.Close()
@@ -347,7 +347,7 @@ func TestWineEditorRawTextIsWordedByTheReader(t *testing.T) {
 
 func TestWineRawBlankLinesAreSpoken(t *testing.T) {
 	var spoken []string
-	owner := newWineEventPresenter(func(message string) bool { spoken = append(spoken, message); return true })
+	owner := newWineEventPresenter(func(_ remote.AccessibleEvent, message string) bool { spoken = append(spoken, message); return true })
 	defer owner.Close()
 	owner.Present(remote.AccessibleEvent{SourceID: "42:text", EventType: "focus", Role: "entry",
 		States: "start=0 end=0 kind=1 format=raw"})

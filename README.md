@@ -536,6 +536,24 @@ restarting the helper. Navigation, selection and deletion feedback remain
 available when typing echo is disabled. Word and sentence typing echo are not
 currently supplied by the Wine helper.
 
+Fallback Wine control events retain their roles, states and item positions
+through presentation. They use the native role/state and position sounds,
+reading preferences and translated wording, including sound-only mode with
+spoken fallback if audio is unavailable. Braille messages retain the spoken
+role/state wording when sounds replace it in speech. This is announcement
+presentation, not a new AT-SPI object or routable Braille control. Published
+Wine windows and browser documents continue through their existing AT-SPI
+paths. Application speech from NVDA, Tolk and SAPI remains application text.
+
+For menu position sounds, update Wine Access as well as Cthulhu and reopen
+Wine applications so they load the matching hooks. In Notepad++, open File,
+arrow through items and submenus, and check checked/disabled items and return
+to the editor with Escape. Compare speech-only, sound-and-speech and sound-only
+preferences; Braille should retain role/state labels. Test button and combo-box
+focus in a Wine dialog, then recheck editing and background silence. These
+physical keyboard, listening and Braille checks remain separate from automated
+event and sound-request tests.
+
 For a live check, type repeated letters, numbers, punctuation and spaces in
 Wine Notepad, change the corresponding echo settings and apply them, then
 continue typing. Disable key echo and verify that typing stays quiet while

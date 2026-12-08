@@ -21,7 +21,7 @@ type wineEventPresenter struct {
 	// mu serializes D-Bus actions with timer output and shutdown. Native
 	// objects remain in Wine; focused/protected live until the next focus event.
 	mu              sync.Mutex
-	present         func(string) bool
+	present         func(remote.AccessibleEvent, string) bool
 	windowTitle     func(string)
 	logger          *slog.Logger
 	timer           *time.Timer
@@ -43,9 +43,10 @@ type wineEventPresenter struct {
 type winePresentation struct {
 	source, window, message string
 	parts                   []string
+	event                   remote.AccessibleEvent
 }
 
-func newWineEventPresenter(present func(string) bool) *wineEventPresenter {
+func newWineEventPresenter(present func(remote.AccessibleEvent, string) bool) *wineEventPresenter {
 	return &wineEventPresenter{present: present}
 }
 
@@ -131,7 +132,7 @@ func (owner *wineEventPresenter) presentEvent(event remote.AccessibleEvent, edit
 			}
 			return editor(event)
 		}
-		return owner.present(wineEditorText(event))
+		return owner.present(event, wineEditorText(event))
 	}
 	parts := wineEventParts(event)
 	if len(parts) == 0 && (kind != "focus" || event.WindowTitle == "") {
@@ -159,7 +160,7 @@ func (owner *wineEventPresenter) presentEvent(event remote.AccessibleEvent, edit
 		return false
 	}
 	if kind == "focus" {
-		owner.pending = &winePresentation{source: event.SourceID, window: event.WindowTitle, message: message, parts: parts}
+		owner.pending = &winePresentation{source: event.SourceID, window: event.WindowTitle, message: message, parts: parts, event: event}
 		if owner.timer == nil {
 			generation := owner.timerGeneration
 			owner.timer = time.AfterFunc(50*time.Millisecond, func() { owner.flushGeneration(generation) })
@@ -171,10 +172,12 @@ func (owner *wineEventPresenter) presentEvent(event remote.AccessibleEvent, edit
 		pending.source = event.SourceID
 		pending.message = message
 		pending.parts = parts
+		pending.event = event
+		pending.event.EventType = "focus"
 		return true
 	}
 	owner.lastKey, owner.lastTime = key, time.Now()
-	return owner.present(message)
+	return owner.present(event, message)
 }
 
 func (owner *wineEventPresenter) flush() {
@@ -223,7 +226,7 @@ func (owner *wineEventPresenter) flushPending() {
 	owner.lastKey = pending.source + "\x00" + pending.message
 	owner.lastTime = time.Now()
 	if message != "" {
-		owner.present(message)
+		owner.present(pending.event, message)
 	}
 }
 

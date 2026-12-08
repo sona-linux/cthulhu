@@ -17,6 +17,7 @@ import (
 	"git.stormux.org/storm/cthulhu/internal/input"
 	"git.stormux.org/storm/cthulhu/internal/platform/xorg"
 	"git.stormux.org/storm/cthulhu/internal/preferences"
+	"git.stormux.org/storm/cthulhu/internal/remote"
 )
 
 type titleProbeSource struct{ title atspi.ForegroundTitle }
@@ -605,7 +606,7 @@ func TestWineTitlesUseSharedControllerWhileControlsStayReadable(t *testing.T) {
 	titles.state.owner.clear()
 	titles.lastTitle = ""
 	control := make(chan string, 2)
-	owner := newWineEventPresenter(func(text string) bool { control <- text; return true })
+	owner := newWineEventPresenter(func(_ remote.AccessibleEvent, text string) bool { control <- text; return true })
 	defer owner.Close()
 	connectWineWindowTitles(owner, titles.live, &fakeAdapter{})
 	owner.pending = &winePresentation{source: "control", window: "Wine game", message: "Play, button", parts: []string{"Play", "button"}}

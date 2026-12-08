@@ -29,8 +29,10 @@ import (
 )
 
 type remoteSpeech struct {
-	speech  speechEnqueuer
-	braille interface {
+	speech         speechEnqueuer
+	controlOutput  speechEnqueuer
+	soundAvailable func(string) bool
+	braille        interface {
 		EnqueueMessage(string) bool
 	}
 	wine            *wineEventPresenter

@@ -66,7 +66,7 @@ func TestNativeWineReviewPhysicalKeys(t *testing.T) {
 	live.Store(config.DefaultSettings())
 	output := &wineNativeOutput{requests: make(chan speechRequest, 256), frames: make(chan braille.Frame, 256)}
 	queue := outputQueue{speech: output, braille: output, live: live}
-	helperEvents := newWineEventPresenter(func(text string) bool {
+	helperEvents := newWineEventPresenter(func(_ remote.AccessibleEvent, text string) bool {
 		output.Enqueue(speechRequest{Text: text, Cause: "wine-accessible-event"})
 		return true
 	})

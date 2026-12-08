@@ -38,9 +38,7 @@ func TestNativeSessionBusWineEvents(t *testing.T) {
 	live := &liveSettings{}
 	live.Store(settings)
 	handler := remoteSpeech{speech: output, braille: output, live: live}
-	owner := newWineEventPresenter(func(message string) bool {
-		return handler.presentMessage(message, "wine-accessible-event")
-	})
+	owner := newWineEventPresenter(handler.presentWineControl)
 	defer owner.Close()
 	handler.wine = owner
 	service := remote.New(slog.New(slog.DiscardHandler), handler)

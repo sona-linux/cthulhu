@@ -22,7 +22,7 @@ func TestWineEditFieldsOnlyTypingAndVoices(t *testing.T) {
 	speech := &remoteSpeechQueue{}
 	braille := &remoteBrailleQueue{running: true}
 	presenter := remoteSpeech{speech: speech, braille: braille, live: live}
-	owner := newWineEventPresenter(func(string) bool { return true })
+	owner := newWineEventPresenter(func(remote.AccessibleEvent, string) bool { return true })
 	defer owner.Close()
 	presenter.wine = owner
 	for _, tc := range []struct {
@@ -64,7 +64,7 @@ func TestWineEditFieldsOnlyTypingAndVoices(t *testing.T) {
 
 func TestWineKeyEchoRequiresCurrentDesktopFocus(t *testing.T) {
 	_, _, monitor, _ := reviewFocusSetup(t)
-	owner := newWineEventPresenter(func(string) bool { return true })
+	owner := newWineEventPresenter(func(remote.AccessibleEvent, string) bool { return true })
 	defer owner.Close()
 	owner.foreground, owner.titles = monitor, monitor
 	focus := remote.AccessibleEvent{SourceID: "edit", EventType: "focus", Role: "edit", WindowTitle: monitor.title.Title.Title}
