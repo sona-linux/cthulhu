@@ -58,10 +58,19 @@ func stageHelper(helper string, environment map[string]string) (string, error) {
 
 // optionalHelperFiles are staged when installed. Older wine-access builds
 // lack the SAPI voice engines; their helper then reports the voice unavailable.
-var optionalHelperFiles = map[string]bool{"wine-access-sapi.dll": true, "wine-access-sapi32.dll": true}
+// Builds without the publisher and its workers keep every window on the
+// announcement path. The helper runs on the host and starts the native
+// publisher from its own directory, so the publisher must be staged with it.
+var optionalHelperFiles = map[string]bool{
+	"wine-access-sapi.dll":           true,
+	"wine-access-sapi32.dll":         true,
+	"wine-access-browser-publisher":  true,
+	"wine-access-browser-worker.exe": true,
+	"wine-access-window-worker.exe":  true,
+}
 
 func readHelperSet(helper string) (*helperSet, error) {
-	names := []string{filepath.Base(helper), filepath.Base(helper) + ".so", "wine-access-menu.dll", "wine-access-menu32.dll", "wine-access-menu-host32.exe", "wine-access-sapi.dll", "wine-access-sapi32.dll"}
+	names := []string{filepath.Base(helper), filepath.Base(helper) + ".so", "wine-access-menu.dll", "wine-access-menu32.dll", "wine-access-menu-host32.exe", "wine-access-sapi.dll", "wine-access-sapi32.dll", "wine-access-browser-publisher", "wine-access-browser-worker.exe", "wine-access-window-worker.exe"}
 	set := &helperSet{}
 	digest := sha256.New()
 	for _, name := range names {
