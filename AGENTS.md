@@ -52,6 +52,7 @@ feature needs its headers.
 - `go test -tags brlapi ./... -count=1`: run packaging checks.
 - `go vet ./...`: check common Go errors.
 - `golangci-lint run ./...`: run the configured lint gate (`.golangci.yml`, v2 schema; the brlapi build tag is set there; keep the linter built with a Go at least as new as the project toolchain or it reports typecheck garbage). When changing the DuckDB sink, also run `golangci-lint run --build-tags duckdb ./...`.
+- `python3 tests/check_speech.py`: build all commands with `brlapi` and `CGO_CFLAGS`/`CGO_CXXFLAGS` extended by `-Wformat -Werror`, then run required speech regressions with `GOWORK=off`. Run before submission; fix native warnings rather than suppressing them. The pre-push hook runs this against each committed tip.
 - `go run ./cmd/parityledger validate testdata/parity-ledger.csv`: validate parity records.
 - `go run ./tools/translations check`: confirm `internal/i18n/locale/cthulhu.pot` is current and catalogs are complete (needs GNU gettext); `update` regenerates it after message changes.
 - `./build/cthulhu --check-config`: validate settings; `./build/cthulhu` starts the reader.

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Run required speech regressions, or check each commit tip in a Git push."""
+"""Build with strict native warnings and check speech regressions for each push."""
 
 import json
 import os
@@ -55,7 +55,15 @@ def run_checks(sourceRoot: Path) -> None:
     # A pushed snapshot must use its pinned dependency, even when the caller
     # develops against a sibling screenreader-common workspace.
     testEnv["GOWORK"] = "off"
+    testEnv["CGO_ENABLED"] = "1"
+    for name in ("CGO_CFLAGS", "CGO_CXXFLAGS"):
+        testEnv[name] = testEnv.get(name, "-O2 -g") + " -Wformat -Werror"
     testEnv["CTHULHU_WINE_TITLE_DBUS"] = "1"
+    print("Building all commands, including Braille, with native warnings treated as errors...", flush=True)
+    with tempfile.TemporaryDirectory(prefix="cthulhu-build-check-") as directory:
+        subprocess.run(
+            ["go", "build", "-tags", "brlapi", "-o", directory + os.sep, "./cmd/..."],
+            cwd=sourceRoot, env=testEnv, check=True)
     testPattern = ("^Test.*(Title|Repeat|Interrupt|Echo)|^Test(SpeechWorker|Cancel|WineReview)|"
                    "^(" + "|".join(sorted(requiredTests)) + ")$")
     command = [
@@ -115,7 +123,7 @@ def main() -> int:
         else:
             run_checks(repoRoot)
     except (OSError, ValueError, RuntimeError, subprocess.CalledProcessError) as error:
-        print(f"Speech check blocked: {error}", file=sys.stderr)
+        print(f"Build and speech checks blocked: {error}", file=sys.stderr)
         return 1
     return 0
 

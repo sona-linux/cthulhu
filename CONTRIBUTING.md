@@ -90,9 +90,17 @@ hook file; copy it again after updating the hook. Preserve and integrate an
 existing hook rather than overwriting it. The old Python version hook and
 `.git/versionpath` are not used by this Go hook.
 
-### Speech regression push check
+### Native build and speech regression push check
 
-Run `python3 tests/check_speech.py` for speech queue, title, Wine review metadata,
+Run `python3 tests/check_speech.py` to build all commands, including the Braille
+helper, with `CGO_ENABLED=1`, the `brlapi` tag and native compiler warnings treated
+as errors (`-Werror`). It preserves existing C/C++ compiler flags and appends
+`-Wformat -Werror`, explicitly enabling format and variadic-sentinel diagnostics
+such as missing GTK terminators. `-Werror` alone does not enable those warnings.
+Fix warnings rather than suppressing them. This checks default builds; optional
+features such as DuckDB still need their separate build-tag checks.
+
+The same command checks speech queue, title, Wine review metadata,
 held-key repeat, fresh-key interruption, voice-profile persistence and defaults,
 preview restoration, and combo selection regressions. The check uses the pinned
 shared reader core with `GOWORK=off`, including when launched from a development
