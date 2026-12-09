@@ -310,7 +310,9 @@ func processEventsWithAttributes(
 				return nil
 			}
 			if !ocrSession.Observe(event) {
+				handled := time.Now()
 				eventHandler.handle(event)
+				logAccessibilityEventTiming(logger, event, handled)
 			}
 		case <-state.pending.browserButtonName.ready:
 			syncForeground()

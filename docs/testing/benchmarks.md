@@ -101,3 +101,32 @@ lines with arrows, move through links and editable fields, return from browser
 chrome, and verify fresh input interrupts old output. Check speech and physical
 Braille where available. Automated timing does not replace those checks or the
 human review required by `CONTRIBUTING.md`.
+
+## Live latency logs
+
+Benchmarks and debug logs cannot measure what a user hears. Debug logs can
+locate delays inside the reader: start it with `--debug-file <log>`, which
+turns on debug logging, then reproduce the case that feels slow. Debug logs
+contain application text; redact private content before sharing them.
+Each stage has a record:
+
+- `accessibility event timing`: one per AT-SPI event. `snapshot_duration`
+  is time spent querying the application on the AT-SPI thread, `queue_wait`
+  is time the event waited for the event loop, and `handling_duration` is
+  presentation work in the event loop.
+- `delivering accessible presentation`: one per utterance, written just
+  before it goes to the speech backend. `queue_wait` is time in the speech
+  queue until dequeue. It stays the same across chunks of one request.
+  `delivery_elapsed` is time since dequeue, including earlier chunks and any
+  playback waits within the request. `since_key_press` is time since the input
+  loop processed the most recent key press. `key_press_sequence` counts these
+  presses, including repeats. These fields show recency, not causality: unrelated
+  notifications also report the latest key, and later input can arrive before
+  earlier feedback is delivered.
+- `speech backend returned`: how long the backend took to accept the
+  utterance. With `waits_for_end` true, it includes playback.
+
+The logs do not include when audio starts playing in Speech Dispatcher or the
+synthesizer, or how long the X server took to deliver the key. Times are
+read from the monotonic clock and are unaffected by wall clock changes. These
+records exist only at the debug level; normal logging is unchanged.

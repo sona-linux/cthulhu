@@ -11,6 +11,7 @@ import "C"
 
 import (
 	"context"
+	"time"
 )
 
 func (adapter *Adapter) SetSecureInputActive(active bool) {
@@ -94,6 +95,7 @@ func (adapter *Adapter) enqueueSecureEvent(event Event, epoch uint64) {
 	if event.Type == "object:state-changed:editable" {
 		return
 	}
+	event.Captured = time.Now()
 	select {
 	case adapter.events <- event:
 	default:

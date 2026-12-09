@@ -307,7 +307,11 @@ type Event struct {
 	WindowMessage    string
 	NavigationEcho   bool
 	SnapshotDuration time.Duration
-	Type             string
+	// Captured is when the adapter queued the event for presentation. It
+	// carries the monotonic clock, so queue wait logging is not affected by
+	// wall clock changes.
+	Captured time.Time
+	Type     string
 	// NativeType retains the original AT-SPI type when an event is normalized.
 	// Presentation policies use the canonical Type.
 	NativeType string

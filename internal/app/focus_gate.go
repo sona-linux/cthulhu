@@ -20,6 +20,7 @@ package app
 import (
 	"sync"
 	"sync/atomic"
+	"time"
 
 	"git.stormux.org/storm/cthulhu/internal/input"
 	"git.stormux.org/storm/cthulhu/internal/tentacle"
@@ -150,6 +151,14 @@ func (speaker gatedSpeech) InterruptForUser() {
 		interrupt.InterruptForUser()
 	} else {
 		speaker.Interrupt()
+	}
+}
+
+// NoteKeyPress forwards key arrival times for debug latency logging. It never
+// affects speech, so it ignores the gate.
+func (speaker gatedSpeech) NoteKeyPress(at time.Time) {
+	if clock, ok := speaker.speech.(interface{ NoteKeyPress(time.Time) }); ok {
+		clock.NoteKeyPress(at)
 	}
 }
 

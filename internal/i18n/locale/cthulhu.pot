@@ -185,7 +185,7 @@ msgstr ""
 msgid "banner landmark"
 msgstr ""
 
-#: internal/app/wine_events.go:264 internal/app/wine_events.go:365 internal/presentation/document_line.go:89 internal/presentation/presentation.go:326
+#: internal/app/wine_control.go:52 internal/app/wine_events.go:267 internal/app/wine_events.go:368 internal/presentation/document_line.go:89 internal/presentation/presentation.go:326
 msgid "blank"
 msgstr ""
 
@@ -545,7 +545,7 @@ msgstr ""
 msgid "navigation landmark"
 msgstr ""
 
-#: internal/app/wine_events.go:363
+#: internal/app/wine_events.go:366
 msgid "new line"
 msgstr ""
 
@@ -697,7 +697,7 @@ msgstr ""
 msgid "slider"
 msgstr ""
 
-#: internal/app/wine_events.go:359 internal/presentation/presentation.go:273 internal/presentation/presentation.go:319
+#: internal/app/wine_events.go:362 internal/presentation/presentation.go:273 internal/presentation/presentation.go:319
 msgid "space"
 msgstr ""
 
@@ -733,7 +733,7 @@ msgstr ""
 msgid "switch"
 msgstr ""
 
-#: internal/app/wine_events.go:361 internal/presentation/presentation.go:321
+#: internal/app/wine_events.go:364 internal/presentation/presentation.go:321
 msgid "tab"
 msgstr ""
 
@@ -855,7 +855,7 @@ msgstr[1] ""
 msgid "{0} combo box {1}"
 msgstr ""
 
-#: internal/app/wine_events.go:373
+#: internal/app/wine_events.go:376
 msgid "{0} deleted"
 msgstr ""
 
@@ -903,7 +903,7 @@ msgid_plural "{0} rows"
 msgstr[0] ""
 msgstr[1] ""
 
-#: internal/app/wine_events.go:369
+#: internal/app/wine_events.go:372
 msgid "{0} selected"
 msgstr ""
 
@@ -911,7 +911,7 @@ msgstr ""
 msgid "{0} tab"
 msgstr ""
 
-#: internal/app/wine_events.go:371
+#: internal/app/wine_events.go:374
 msgid "{0} unselected"
 msgstr ""
 

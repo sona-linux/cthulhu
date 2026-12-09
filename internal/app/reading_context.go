@@ -142,13 +142,14 @@ func (worker *speechWorker) deliverContextFor(ctx context.Context, request speec
 		}
 		worker.logDelivery(ctx, delivery, message.text, -1)
 		worker.observeSpeech(ctx, delivery, message.text, false)
-		if voiced, ok := worker.speaker.(interface {
-			SpeakVoice(context.Context, string, string) error
-		}); ok {
-			if err := voiced.SpeakVoice(ctx, message.text, "system"); err != nil {
-				return err
+		if err := worker.timeSpeechBackend(ctx, delivery, false, func() error {
+			if voiced, ok := worker.speaker.(interface {
+				SpeakVoice(context.Context, string, string) error
+			}); ok {
+				return voiced.SpeakVoice(ctx, message.text, "system")
 			}
-		} else if err := worker.speaker.Speak(ctx, message.text); err != nil {
+			return worker.speaker.Speak(ctx, message.text)
+		}); err != nil {
 			return err
 		}
 	}

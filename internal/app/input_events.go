@@ -20,6 +20,7 @@ package app
 import (
 	"context"
 	"log/slog"
+	"time"
 
 	"git.stormux.org/storm/cthulhu/internal/input"
 )
@@ -43,6 +44,11 @@ func processInputEvents(
 		case event, ok := <-listener.Events():
 			if !ok {
 				return
+			}
+			if event.Pressed {
+				if clock, ok := speech.(interface{ NoteKeyPress(time.Time) }); ok {
+					clock.NoteKeyPress(time.Now())
+				}
 			}
 			if guarded, ok := speech.(gatedSpeech); ok && (guarded.gate.Locked() || guarded.gate.Suspended()) {
 				echo.Reset()
