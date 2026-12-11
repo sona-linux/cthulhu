@@ -1,17 +1,19 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # QEMU executes ARM64 userspace; native AMD64 keeps the required race coverage.
+# Emulation takes up to two hours, so pushes run this only on master as the
+# pre-release check. Use manual dispatch to check testing when needed.
 name: Cthulhu ARM64 CI
 
 'on':
   workflow_dispatch:
   push:
-    branches: [testing, master]
+    branches: [master]
 
 jobs:
   native:
     name: ARM64 build and ordinary tests (QEMU)
     runs-on: ci-arm64
-    timeout-minutes: 60
+    timeout-minutes: 120
     container:
       options: --platform=linux/arm64
     env:
