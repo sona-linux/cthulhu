@@ -110,6 +110,16 @@ it requires Python 3 and `dbus-run-session`. Required tests must pass: deleting
 or skipping a required test fails the check. It does not use the active reader,
 the desktop display, or audible speech.
 
+The separate ARM64 CI workflow runs the pinned ARM64 userspace under QEMU,
+builds every command including Braille, and runs ordinary Go, speech and Python
+tests. Its explicit `python3 tests/check_speech.py --emulated-arm64` mode requires
+an ARM64 Go toolchain and still requires every speech regression to pass. Race
+execution is unavailable in this QEMU environment because its 47-bit virtual
+address layout does not meet the pinned Go race runtime's 48-bit requirement.
+The AMD64 workflow and local push hook keep race detection enabled; lint also
+remains on AMD64. Emulated CI does not establish native ARM64 hardware, audio,
+keyboard or Braille acceptance.
+
 To enable this check for local pushes in a clone with no existing pre-push hook:
 
 ```sh

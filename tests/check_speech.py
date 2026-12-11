@@ -44,7 +44,7 @@ requiredTests = {
 }
 
 
-def run_checks(sourceRoot: Path) -> None:
+def run_checks(sourceRoot: Path, *, emulatedArm64: bool = False) -> None:
     testEnv = os.environ.copy()
     # Git exports repository paths to hooks. Tests run against the snapshot.
     for name in tuple(testEnv):
@@ -59,6 +59,13 @@ def run_checks(sourceRoot: Path) -> None:
     for name in ("CGO_CFLAGS", "CGO_CXXFLAGS"):
         testEnv[name] = testEnv.get(name, "-O2 -g") + " -Wformat -Werror"
     testEnv["CTHULHU_WINE_TITLE_DBUS"] = "1"
+    if emulatedArm64:
+        architecture = subprocess.run(["go", "env", "GOARCH"], cwd=sourceRoot,
+                                      env=testEnv, text=True, capture_output=True, check=True).stdout.strip()
+        if architecture != "arm64":
+            raise RuntimeError("--emulated-arm64 requires an ARM64 Go toolchain")
+        print("QEMU ARM64: running ordinary speech regressions; race coverage remains required on AMD64 "
+              "because this emulated environment has a 47-bit VMA.", flush=True)
     print("Building all commands, including Braille, with native warnings treated as errors...", flush=True)
     with tempfile.TemporaryDirectory(prefix="cthulhu-build-check-") as directory:
         subprocess.run(
@@ -67,8 +74,8 @@ def run_checks(sourceRoot: Path) -> None:
     testPattern = ("^Test.*(Title|Repeat|Interrupt|Echo)|^Test(SpeechWorker|Cancel|WineReview)|"
                    "^(" + "|".join(sorted(requiredTests)) + ")$")
     command = [
-        "dbus-run-session", "--", "go", "test", "-json", "-race", "-count=1",
-        "-timeout=60s", "-run", testPattern,
+        "dbus-run-session", "--", "go", "test", "-json", *([] if emulatedArm64 else ["-race"]), "-count=1",
+        "-timeout=5m" if emulatedArm64 else "-timeout=60s", "-run", testPattern,
         "./internal/app", "./internal/config", "./internal/input", "./internal/presentation", "./internal/speech", "./internal/wine",
     ]
     print("Checking speech queues, key echo, voice profiles, previews, combo feedback and key interruption...", flush=True)
@@ -118,8 +125,14 @@ def check_push(repoRoot: Path) -> None:
 def main() -> int:
     repoRoot = Path(__file__).resolve().parents[1]
     try:
-        if len(sys.argv) > 1 and sys.argv[1] == "--pre-push":
+        # Git passes the remote name and URL through hooks/pre-push. They do
+        # not change the required race checks; emulation is never a hook mode.
+        if sys.argv[1:2] == ["--pre-push"] and "--emulated-arm64" not in sys.argv[2:]:
             check_push(repoRoot)
+        elif sys.argv[1:] == ["--emulated-arm64"]:
+            run_checks(repoRoot, emulatedArm64=True)
+        elif sys.argv[1:]:
+            raise ValueError("usage: check_speech.py [--pre-push | --emulated-arm64]")
         else:
             run_checks(repoRoot)
     except (OSError, ValueError, RuntimeError, subprocess.CalledProcessError) as error:
