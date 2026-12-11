@@ -1,0 +1,54 @@
+# Dedicated acceptance branch: publishing this does not queue the full CI trial.
+name: CI cancellation acceptance
+
+'on':
+  push:
+    branches: [ci-cancellation-acceptance]
+
+jobs:
+  cancellation:
+    name: Cancel a bounded parent and child
+    runs-on: ci-cancel-amd64
+    timeout-minutes: 4
+    container:
+      options: --platform=linux/amd64
+    steps:
+      - name: Wait for server cancellation
+        shell: bash
+        run: |
+          set -euo pipefail
+          [[ ${GITHUB_REPOSITORY:?} == storm/cthulhu ]]
+          [[ ${GITHUB_SHA:?} =~ ^[0-9a-f]{40}$ ]]
+          [[ $GITHUB_SHA == "${CI_EXPECTED_SHA:?}" ]]
+          python3 -u - <<'PY'
+          import json
+          import os
+          from pathlib import Path
+          import subprocess
+          import sys
+          import time
+
+          childCode = 'import time; from pathlib import Path; Path("/tmp/ci-cancel-child").write_text("ready"); time.sleep(180)'
+          child = subprocess.Popen([sys.executable, '-c', childCode])
+          try:
+              deadline = time.monotonic() + 10
+              while not Path('/tmp/ci-cancel-child').exists():
+                  if child.poll() is not None or time.monotonic() >= deadline:
+                      raise RuntimeError('cancellation child did not become ready')
+                  time.sleep(0.05)
+              proof = {'repository': os.environ['GITHUB_REPOSITORY'], 'commit': os.environ['GITHUB_SHA'],
+                       'runId': os.environ.get('GITEA_RUN_ID') or os.environ['GITHUB_RUN_ID'],
+                       'nonce': os.environ['CI_SESSION_NONCE'], 'parentPid': os.getpid(), 'childPid': child.pid}
+              Path('/tmp/ci-cancel-ready.json').write_text(json.dumps(proof))
+              print('Cancellation payload ready; waiting for the operator to cancel this run in Gitea.', flush=True)
+              deadline = time.monotonic() + 180
+              while time.monotonic() < deadline:
+                  if child.poll() is not None:
+                      raise RuntimeError('cancellation child exited before server cancellation')
+                  time.sleep(0.5)
+              raise RuntimeError('server cancellation did not arrive within three minutes')
+          finally:
+              if child.poll() is None:
+                  child.terminate()
+                  child.wait(timeout=5)
+          PY
