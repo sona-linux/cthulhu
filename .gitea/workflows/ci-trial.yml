@@ -23,7 +23,8 @@ jobs:
       TMPDIR: /workspace/.ci/tmp
       GOCACHE: /workspace/.ci/go-build
       GOMODCACHE: /workspace/.ci/go-mod
-      GOTMPDIR: /workspace/.ci/go-tmp
+      # Go also puts testing.T.TempDir here; keep Unix socket paths short.
+      GOTMPDIR: /workspace/t
       GOWORK: 'off'
       GOENV: 'off'
       GOTOOLCHAIN: local
