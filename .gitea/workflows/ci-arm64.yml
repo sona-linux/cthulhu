@@ -12,7 +12,7 @@ name: Cthulhu ARM64 CI
 jobs:
   native:
     name: ARM64 build and ordinary tests (QEMU)
-    runs-on: ci-arm64
+    runs-on: arm64
     timeout-minutes: 120
     container:
       options: --platform=linux/arm64
@@ -30,8 +30,7 @@ jobs:
       GOENV: 'off'
       GOTOOLCHAIN: local
       GOTELEMETRY: 'off'
-      GOFLAGS: -mod=readonly -p=2
-      GOMAXPROCS: '2'
+      GOFLAGS: -mod=readonly
       CGO_ENABLED: '1'
       CGO_CFLAGS: -O2 -g -Wformat -Werror
       CGO_CXXFLAGS: -O2 -g -Wformat -Werror
@@ -44,24 +43,16 @@ jobs:
           set -euo pipefail
           [[ ${GITHUB_REPOSITORY:?} == storm/cthulhu ]]
           [[ ${GITHUB_SHA:?} =~ ^[0-9a-f]{40}$ ]]
-          [[ $GITHUB_SHA == "${CI_EXPECTED_SHA:?Run this workflow with the production dispatcher}" ]]
           [[ $(go env GOARCH) == arm64 ]]
           mkdir -p "$HOME" "$XDG_CONFIG_HOME" "$XDG_CACHE_HOME" "$XDG_RUNTIME_DIR" \
             "$TMPDIR" "$GOCACHE" "$GOMODCACHE" "$GOTMPDIR" /workspace/.ci/bin
           chmod 700 "$HOME" "$XDG_RUNTIME_DIR"
-          echo ready > /tmp/ci-live-ready
-          for ((attempt=0; attempt<60; attempt++)); do
-            [[ -f /tmp/ci-live-release ]] && break
-            sleep 1
-          done
-          [[ -f /tmp/ci-live-release ]]
           git -c init.defaultBranch=ci init .
           git remote add origin https://git.stormux.org/storm/cthulhu.git
           git fetch --no-tags --depth=1 origin "$GITHUB_SHA"
           git -c advice.detachedHead=false checkout --detach FETCH_HEAD
           [[ $(git rev-parse HEAD) == "$GITHUB_SHA" ]]
           echo "Testing Cthulhu commit $GITHUB_SHA"
-          python3 -c 'import json, os; from pathlib import Path; Path("/tmp/ci-checkout.json").write_text(json.dumps({"repository": os.environ["GITHUB_REPOSITORY"], "commit": os.environ["GITHUB_SHA"], "architecture": "arm64"}))'
           go mod download
           go mod verify
       - name: Build every command including Braille

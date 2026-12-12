@@ -1,7 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-# Publishing on testing queues the first job; the workstation runner stays stopped
-# until the operator starts its bounded trial controller.
-name: Cthulhu CI trial
+name: Cthulhu CI
 
 'on':
   workflow_dispatch:
@@ -11,7 +9,7 @@ name: Cthulhu CI trial
 jobs:
   native:
     name: AMD64 build and tests
-    runs-on: ci-trial-amd64
+    runs-on: amd64
     timeout-minutes: 20
     container:
       options: --platform=linux/amd64
@@ -29,8 +27,7 @@ jobs:
       GOENV: 'off'
       GOTOOLCHAIN: local
       GOTELEMETRY: 'off'
-      GOFLAGS: -mod=readonly -p=2
-      GOMAXPROCS: '2'
+      GOFLAGS: -mod=readonly
       CGO_ENABLED: '1'
       CGO_CFLAGS: -O2 -g -Wformat -Werror
       CGO_CXXFLAGS: -O2 -g -Wformat -Werror
@@ -43,24 +40,16 @@ jobs:
           set -euo pipefail
           [[ ${GITHUB_REPOSITORY:?} == storm/cthulhu ]]
           [[ ${GITHUB_SHA:?} =~ ^[0-9a-f]{40}$ ]]
-          [[ $GITHUB_SHA == "${CI_EXPECTED_SHA:?Run this workflow with the trial controller}" ]]
           [[ $(go env GOARCH) == amd64 ]]
           mkdir -p "$HOME" "$XDG_CONFIG_HOME" "$XDG_CACHE_HOME" "$XDG_RUNTIME_DIR" \
             "$TMPDIR" "$GOCACHE" "$GOMODCACHE" "$GOTMPDIR" /workspace/.ci/bin
           chmod 700 "$HOME" "$XDG_RUNTIME_DIR"
-          echo ready > /tmp/ci-live-ready
-          for ((attempt=0; attempt<60; attempt++)); do
-            [[ -f /tmp/ci-live-release ]] && break
-            sleep 1
-          done
-          [[ -f /tmp/ci-live-release ]]
           git -c init.defaultBranch=ci init .
           git remote add origin https://git.stormux.org/storm/cthulhu.git
           git fetch --no-tags --depth=1 origin "$GITHUB_SHA"
           git -c advice.detachedHead=false checkout --detach FETCH_HEAD
           [[ $(git rev-parse HEAD) == "$GITHUB_SHA" ]]
           echo "Testing Cthulhu commit $GITHUB_SHA"
-          python3 -c 'import json, os; from pathlib import Path; Path("/tmp/ci-checkout.json").write_text(json.dumps({"repository": os.environ["GITHUB_REPOSITORY"], "commit": os.environ["GITHUB_SHA"], "architecture": "amd64"}))'
           go mod download
           go mod verify
       - name: Build every command including Braille
@@ -72,4 +61,4 @@ jobs:
       - name: Check Python regression tests
         run: python3 -B -m unittest discover -s tests -p 'test_*.py'
       - name: Lint
-        run: golangci-lint run --concurrency=2 --timeout=5m ./...
+        run: golangci-lint run --timeout=5m ./...
