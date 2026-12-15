@@ -117,7 +117,7 @@ type Result struct {
 type request struct {
 	whereAmI          bool
 	whereAmIRevision  uint64
-	warmDocument      bool
+	warmDocumentFocus atspi.ObjectID
 	currentLine       bool
 	currentLineBrowse bool
 	documentList      *documentListRequest
@@ -133,7 +133,6 @@ type request struct {
 	readTree          *atspi.AccessibleTree
 	readFocus         atspi.ObjectID
 	documentEpoch     uint64
-	documentLoadEpoch uint64
 	queuedAt          time.Time
 	target            DocumentTarget
 	caretCommand      DocumentCaretCommand

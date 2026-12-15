@@ -48,7 +48,6 @@ func (handler *accessibilityEventHandler) handleBrowserTab(event atspi.Event, ac
 				focus = state.current.ID()
 			}
 			objectReview.SuspendDocument(focus)
-			objectReview.WarmDocument()
 		}
 		spoken := presentation.FocusSpeechWithOptions(event.Source, state.presentationOptions)
 		text := spoken.Text

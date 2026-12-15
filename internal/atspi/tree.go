@@ -86,6 +86,7 @@ type treeEntry struct {
 type AccessibleTree struct {
 	mu             sync.RWMutex
 	root           ObjectID
+	page           DocumentPage
 	nodes          map[ObjectID]treeEntry
 	nextGeneration uint64
 	documents      map[ObjectID]*documentData
@@ -112,6 +113,9 @@ func (tree *AccessibleTree) Replace(root ObjectID, nodes []TreeNode) error {
 
 	tree.mu.Lock()
 	defer tree.mu.Unlock()
+	if root != tree.root {
+		tree.page = DocumentPage{}
+	}
 	for id, entry := range next {
 		if current, ok := tree.nodes[id]; ok {
 			entry.generation = current.generation
@@ -385,6 +389,9 @@ func (tree *AccessibleTree) Invalidate(id ObjectID) int {
 	entry, ok := tree.nodes[id]
 	if !ok {
 		return 0
+	}
+	if id == tree.root {
+		tree.page = DocumentPage{}
 	}
 	tree.documents = nil
 	if entry.hasParent {

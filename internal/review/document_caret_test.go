@@ -335,7 +335,7 @@ func TestDocumentCaretNamedLinkCharacterBoundaries(t *testing.T) {
 			}
 			worker.SyncFocus(webID("/text"))
 			for index, want := range []string{"猫", " "} {
-				result, _ := worker.moveDocumentCaret(ctx, cursor, CaretNextCharacter, 0, 0)
+				result, _ := worker.moveDocumentCaret(ctx, cursor, CaretNextCharacter, 0)
 				if result.Err != nil || result.CaretErr != nil || result.DocumentCaretText != want ||
 					result.DocumentPosition.Offset != index+1 || navigator.offset != 0 || navigator.position != result.DocumentPosition.Object {
 					t.Fatalf("label offset changed native anchor or lost review progress: %+v; native offset=%d", result, navigator.offset)

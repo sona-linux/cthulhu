@@ -28,8 +28,12 @@ import (
 // Best-effort: a full queue or a focus outside web content is ignored by
 // the worker, and no result is delivered.
 func (worker *Worker) WarmDocument() {
+	focus := worker.focus()
+	if !focus.Valid() {
+		return
+	}
 	select {
-	case worker.requests <- request{documentEpoch: worker.documentEpoch.Load(), documentLoadEpoch: worker.documentLoadEpoch.Load(), warmDocument: true, queuedAt: time.Now()}:
+	case worker.requests <- request{documentEpoch: worker.documentEpoch.Load(), warmDocumentFocus: focus}:
 	default:
 	}
 }
@@ -39,7 +43,7 @@ func (worker *Worker) MoveDocumentCaret(command DocumentCaretCommand) error {
 		return ErrInvalidDirection
 	}
 	select {
-	case worker.requests <- request{documentEpoch: worker.documentEpoch.Load(), documentLoadEpoch: worker.documentLoadEpoch.Load(), caretCommand: command, queuedAt: time.Now()}:
+	case worker.requests <- request{documentEpoch: worker.documentEpoch.Load(), caretCommand: command, queuedAt: time.Now()}:
 		return nil
 	default:
 		return ErrRequestQueueFull
@@ -48,7 +52,7 @@ func (worker *Worker) MoveDocumentCaret(command DocumentCaretCommand) error {
 
 func (worker *Worker) ActivateDocumentCaret() error {
 	select {
-	case worker.requests <- request{documentEpoch: worker.documentEpoch.Load(), documentLoadEpoch: worker.documentLoadEpoch.Load(), activate: true, queuedAt: time.Now()}:
+	case worker.requests <- request{documentEpoch: worker.documentEpoch.Load(), activate: true, queuedAt: time.Now()}:
 		return nil
 	default:
 		return ErrRequestQueueFull
@@ -60,7 +64,7 @@ func (worker *Worker) ReadAll(ctx context.Context) error {
 		return errors.New("read all: nil context")
 	}
 	select {
-	case worker.requests <- request{documentEpoch: worker.documentEpoch.Load(), documentLoadEpoch: worker.documentLoadEpoch.Load(), readAll: ctx, queuedAt: time.Now()}:
+	case worker.requests <- request{documentEpoch: worker.documentEpoch.Load(), readAll: ctx, queuedAt: time.Now()}:
 		return nil
 	default:
 		return ErrRequestQueueFull
@@ -72,7 +76,7 @@ func (worker *Worker) JumpToDocumentFragment(fragment string) error {
 		return ErrInvalidDirection
 	}
 	select {
-	case worker.requests <- request{documentEpoch: worker.documentEpoch.Load(), documentLoadEpoch: worker.documentLoadEpoch.Load(), fragment: fragment, queuedAt: time.Now()}:
+	case worker.requests <- request{documentEpoch: worker.documentEpoch.Load(), fragment: fragment, queuedAt: time.Now()}:
 		return nil
 	default:
 		return ErrRequestQueueFull

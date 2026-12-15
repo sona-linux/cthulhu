@@ -37,6 +37,7 @@ BROWSER_PROOFS = {
     "fragments": ("./internal/review", "^TestNativeBrowserFragmentLines$", 30, 35, "browser-fragments.html"),
     "positions": ("./internal/atspi", "^TestNativeBrowserSetPositions$", 25, 30, "browser-positions.html"),
     "tabs": ("./internal/app", "^TestNativeBrowserTabs$", 30, 35),
+    "resume": ("./internal/app", "^TestNativeBrowserResumePosition$", 35, 40, "browser-resume.html"),
     "namedlinks": ("./internal/app", "^TestNativeBrowserNamedLinks$", 25, 30, "browser-named-links.html"),
     "linkedheadings": ("./internal/app", "^TestNativeLinkedHeadings$", 45, 50, "browser-linked-headings.html"),
     "catalog": ("./internal/atspi", "^TestNativeBrowserCatalogCapture$", 30, 35, "browser-catalog.html"),

@@ -157,6 +157,7 @@ func (cursor *DocumentCursor) MoveCaret(ctx context.Context, reader DocumentCare
 				return DocumentCaretMove{}, err
 			}
 		}
+		place.bookmarkedObject = atspi.ObjectReference{}
 		rememberTextParent(doc, place)
 		*saved = next
 	} else if err == nil {

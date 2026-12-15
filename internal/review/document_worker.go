@@ -20,6 +20,7 @@ package review
 import (
 	"context"
 	"errors"
+	"slices"
 	"time"
 
 	"git.stormux.org/storm/cthulhu/internal/atspi"
@@ -31,7 +32,7 @@ func (worker *Worker) MoveDocument(target DocumentTarget, level int, backwards b
 		return ErrInvalidDirection
 	}
 	select {
-	case worker.requests <- request{documentEpoch: worker.documentEpoch.Load(), documentLoadEpoch: worker.documentLoadEpoch.Load(), target: target, backwards: backwards, level: level, queuedAt: time.Now()}:
+	case worker.requests <- request{documentEpoch: worker.documentEpoch.Load(), target: target, backwards: backwards, level: level, queuedAt: time.Now()}:
 		return nil
 	default:
 		return ErrRequestQueueFull
@@ -55,37 +56,34 @@ const maxRetainedDocumentCursors = 4
 // cursorForTree returns the retained browse cursor for a captured tree,
 // creating and retaining one on first use. The adapter retains one tree
 // object per document root, so the pointer identifies the document.
-func (worker *Worker) cursorForTree(tree *atspi.AccessibleTree, loadEpoch uint64) (*DocumentCursor, bool, error) {
+func (worker *Worker) cursorForTree(tree *atspi.AccessibleTree) (*DocumentCursor, bool, error) {
 	if tree == nil {
 		return nil, false, errors.New("document cursor: nil tree")
 	}
-	if cursor := worker.documentCursors[tree]; cursor != nil && worker.documentCursorEpochs[tree] == loadEpoch {
+	if cursor := worker.documentCursors[tree]; cursor != nil {
 		worker.touchDocumentCursor(tree)
 		return cursor, false, nil
 	}
-	cursor, err := NewDocumentCursor(tree)
+	cursor, err := worker.newDocumentCursor(tree)
 	if err != nil {
 		return nil, false, err
 	}
-	worker.rememberDocumentCursor(cursor, loadEpoch)
+	worker.rememberDocumentCursor(cursor)
 	return cursor, true, nil
 }
 
-func (worker *Worker) rememberDocumentCursor(cursor *DocumentCursor, loadEpoch uint64) {
+func (worker *Worker) rememberDocumentCursor(cursor *DocumentCursor) {
 	if cursor == nil || cursor.tree == nil {
 		return
 	}
 	if worker.documentCursors == nil {
 		worker.documentCursors = make(map[*atspi.AccessibleTree]*DocumentCursor)
-		worker.documentCursorEpochs = make(map[*atspi.AccessibleTree]uint64)
 	}
 	worker.documentCursors[cursor.tree] = cursor
-	worker.documentCursorEpochs[cursor.tree] = loadEpoch
 	worker.touchDocumentCursor(cursor.tree)
 	for len(worker.documentCursorOrder) > maxRetainedDocumentCursors {
 		oldest := worker.documentCursorOrder[0]
 		delete(worker.documentCursors, oldest)
-		delete(worker.documentCursorEpochs, oldest)
 		worker.documentCursorOrder = worker.documentCursorOrder[1:]
 	}
 }
@@ -100,12 +98,28 @@ func (worker *Worker) touchDocumentCursor(tree *atspi.AccessibleTree) {
 	worker.documentCursorOrder = append(worker.documentCursorOrder, tree)
 }
 
+// The adapter can invalidate the tree before delivering the load event.
+// Saved document references still identify which cursor that load retired.
+func (worker *Worker) retireDocumentCursor(id atspi.ObjectID) {
+	worker.documentCursorOrder = slices.DeleteFunc(worker.documentCursorOrder, func(tree *atspi.AccessibleTree) bool {
+		cursor := worker.documentCursors[tree]
+		_, err := tree.Reference(id)
+		if err != nil && !slices.ContainsFunc(cursor.places, func(place documentPlace) bool {
+			return place.document.ID() == id
+		}) {
+			return false
+		}
+		delete(worker.documentCursors, tree)
+		return true
+	})
+}
+
 // retainedCursorsExcept lists retained cursors most recently used first.
-func (worker *Worker) retainedCursorsExcept(current *DocumentCursor, loadEpoch uint64) []*DocumentCursor {
+func (worker *Worker) retainedCursorsExcept(current *DocumentCursor) []*DocumentCursor {
 	cursors := make([]*DocumentCursor, 0, len(worker.documentCursorOrder))
 	for index := len(worker.documentCursorOrder) - 1; index >= 0; index-- {
 		tree := worker.documentCursorOrder[index]
-		if cursor := worker.documentCursors[tree]; cursor != nil && cursor != current && worker.documentCursorEpochs[tree] == loadEpoch {
+		if cursor := worker.documentCursors[tree]; cursor != nil && cursor != current {
 			cursors = append(cursors, cursor)
 		}
 	}
@@ -117,12 +131,12 @@ func (worker *Worker) retainedCursorsExcept(current *DocumentCursor, loadEpoch u
 // usually validates against its retained tree with no provider work at
 // all; a cursor whose tree changed meanwhile simply falls through to the
 // caller's capture path.
-func (worker *Worker) trialRetainedCursors(cursor **DocumentCursor, loadEpoch uint64, result *Result, move func() error) {
+func (worker *Worker) trialRetainedCursors(cursor **DocumentCursor, result *Result, move func() error) {
 	if !documentNeedsCapture(result.Err) {
 		return
 	}
 	originalCursor, originalErr := *cursor, result.Err
-	for _, retained := range worker.retainedCursorsExcept(*cursor, loadEpoch) {
+	for _, retained := range worker.retainedCursorsExcept(*cursor) {
 		*cursor = retained
 		result.Err = move()
 		if !documentNeedsCapture(result.Err) {
@@ -138,17 +152,13 @@ func (worker *Worker) trialRetainedCursors(cursor **DocumentCursor, loadEpoch ui
 // navigation key afterwards is warm. It returns the cursor to keep as the
 // active document; failures (including focus in browser chrome) keep the
 // previous cursor and stay silent.
-func (worker *Worker) warmDocument(ctx context.Context, cursor *DocumentCursor, loadEpoch uint64) *DocumentCursor {
-	focus := worker.focus()
-	if !focus.Valid() {
-		return cursor
-	}
-	candidates := worker.retainedCursorsExcept(cursor, loadEpoch)
+func (worker *Worker) warmDocument(ctx context.Context, cursor *DocumentCursor, focus atspi.ObjectID) *DocumentCursor {
+	candidates := worker.retainedCursorsExcept(cursor)
 	if cursor != nil {
 		candidates = append([]*DocumentCursor{cursor}, candidates...)
 	}
 	for _, candidate := range candidates {
-		if _, err := candidate.SyncFocus(ctx, focus); err == nil {
+		if _, _, err := candidate.syncDocumentFocus(ctx, focus, true); err == nil {
 			worker.touchDocumentCursor(candidate.tree)
 			return candidate
 		}
@@ -161,11 +171,11 @@ func (worker *Worker) warmDocument(ctx context.Context, cursor *DocumentCursor, 
 	if err != nil || tree == nil {
 		return cursor
 	}
-	warm, _, err := worker.cursorForTree(tree, loadEpoch)
+	warm, _, err := worker.cursorForTree(tree)
 	if err != nil {
 		return cursor
 	}
-	if _, err := warm.SyncFocus(ctx, focus); err != nil {
+	if _, _, err := warm.syncDocumentFocus(ctx, focus, true); err != nil {
 		return cursor
 	}
 	return warm
@@ -209,15 +219,15 @@ const maxDeadFocusDocuments = 2
 // permits trying another retained document of the same provider: a timeout or
 // failed refresh is not evidence that focus belongs elsewhere. A live focus
 // never gets here: capture keyed on it succeeds or fails with another error.
-func (worker *Worker) captureRetainedDocumentForDeadFocus(ctx context.Context, current *DocumentCursor, focus atspi.ObjectID, loadEpoch uint64) (*atspi.AccessibleTree, *DocumentCursor, time.Duration, bool) {
-	if current == nil || worker.documentCursorEpochs[current.tree] != loadEpoch {
+func (worker *Worker) captureRetainedDocumentForDeadFocus(ctx context.Context, current *DocumentCursor, focus atspi.ObjectID) (*atspi.AccessibleTree, *DocumentCursor, time.Duration, bool) {
+	if current == nil {
 		return nil, nil, 0, false
 	}
 	document, ok := current.savedDocument()
 	if !ok || document.BusName != focus.BusName || document == focus {
 		return nil, nil, 0, false
 	}
-	candidates := append([]*DocumentCursor{current}, worker.retainedCursorsExcept(current, loadEpoch)...)
+	candidates := append([]*DocumentCursor{current}, worker.retainedCursorsExcept(current)...)
 	var total time.Duration
 	tried := 0
 	for _, retained := range candidates {
@@ -244,14 +254,14 @@ func (worker *Worker) captureRetainedDocumentForDeadFocus(ctx context.Context, c
 	return nil, nil, total, false
 }
 
-func (worker *Worker) moveDocument(ctx context.Context, cursor *DocumentCursor, target DocumentTarget, level int, backwards bool, epoch, loadEpoch uint64) (Result, *DocumentCursor) {
-	return worker.moveDocumentRepeated(ctx, cursor, target, level, backwards, epoch, loadEpoch, 1)
+func (worker *Worker) moveDocument(ctx context.Context, cursor *DocumentCursor, target DocumentTarget, level int, backwards bool, epoch uint64) (Result, *DocumentCursor) {
+	return worker.moveDocumentRepeated(ctx, cursor, target, level, backwards, epoch, 1)
 }
 
 // moveDocumentRepeated executes coalesced identical keys as one batch: one
 // focus sync, one capture cycle and one native placement for the final
 // position, landing the full step count from the original position.
-func (worker *Worker) moveDocumentRepeated(ctx context.Context, cursor *DocumentCursor, target DocumentTarget, level int, backwards bool, epoch, loadEpoch uint64, repeat int) (Result, *DocumentCursor) {
+func (worker *Worker) moveDocumentRepeated(ctx context.Context, cursor *DocumentCursor, target DocumentTarget, level int, backwards bool, epoch uint64, repeat int) (Result, *DocumentCursor) {
 	result := Result{DocumentEpoch: epoch, DocumentTarget: target, DocumentBackwards: backwards, DocumentLevel: level, DocumentFocus: worker.focus()}
 	if !result.DocumentFocus.Valid() {
 		result.Err = ErrNoCurrent
@@ -298,7 +308,7 @@ func (worker *Worker) moveDocumentRepeated(ctx context.Context, cursor *Document
 		return nil
 	}
 	result.Err = move()
-	worker.trialRetainedCursors(&cursor, loadEpoch, &result, move)
+	worker.trialRetainedCursors(&cursor, &result, move)
 	if !documentNeedsCapture(result.Err) {
 		return worker.placeDocumentWithRetry(ctx, cursor, result), cursor
 	}
@@ -309,7 +319,7 @@ func (worker *Worker) moveDocumentRepeated(ctx context.Context, cursor *Document
 	tree, captureDuration, err := worker.captureDocumentForMove(ctx, cursor, result.DocumentFocus)
 	adopted := false
 	if errors.Is(err, atspi.ErrObjectNotFound) {
-		if retainedTree, retained, retainedDuration, ok := worker.captureRetainedDocumentForDeadFocus(ctx, cursor, result.DocumentFocus, loadEpoch); ok {
+		if retainedTree, retained, retainedDuration, ok := worker.captureRetainedDocumentForDeadFocus(ctx, cursor, result.DocumentFocus); ok {
 			tree, err, cursor, adopted = retainedTree, nil, retained, true
 			captureDuration += retainedDuration
 		} else {
@@ -327,7 +337,7 @@ func (worker *Worker) moveDocumentRepeated(ctx context.Context, cursor *Document
 	}
 	recovered := worker.recoverCapturedDocumentFocus(cursor, tree, &result, adopted)
 	if cursor == nil || cursor.tree != tree {
-		retained, created, _ := worker.cursorForTree(tree, loadEpoch)
+		retained, created, _ := worker.cursorForTree(tree)
 		result.DocumentDiagnostics.CursorRecreated = created
 		cursor = retained
 	}
@@ -345,7 +355,7 @@ func (worker *Worker) moveDocumentRepeated(ctx context.Context, cursor *Document
 		result.CaptureDuration += retryDuration
 		if err == nil && tree != nil && worker.CurrentDocumentResult(result) && worker.focus() == result.DocumentFocus {
 			if cursor == nil || cursor.tree != tree {
-				retained, created, _ := worker.cursorForTree(tree, loadEpoch)
+				retained, created, _ := worker.cursorForTree(tree)
 				result.DocumentDiagnostics.CursorRecreated = created
 				cursor = retained
 			}
@@ -355,7 +365,7 @@ func (worker *Worker) moveDocumentRepeated(ctx context.Context, cursor *Document
 	return worker.placeDocumentWithRetry(ctx, cursor, result), cursor
 }
 
-func (worker *Worker) jumpDocumentFragment(ctx context.Context, cursor *DocumentCursor, fragment string, epoch, loadEpoch uint64) (Result, *DocumentCursor) {
+func (worker *Worker) jumpDocumentFragment(ctx context.Context, cursor *DocumentCursor, fragment string, epoch uint64) (Result, *DocumentCursor) {
 	result := Result{DocumentEpoch: epoch, DocumentFragment: true, DocumentFocus: worker.focus()}
 	if !result.DocumentFocus.Valid() {
 		result.Err = ErrNoCurrent
@@ -374,7 +384,7 @@ func (worker *Worker) jumpDocumentFragment(ctx context.Context, cursor *Document
 		result.Err = errors.New("capture document tree: nil tree")
 		return result, cursor
 	}
-	cursor, _, err = worker.cursorForTree(tree, loadEpoch)
+	cursor, _, err = worker.cursorForTree(tree)
 	if err != nil {
 		result.Err = err
 		return result, cursor
@@ -449,8 +459,8 @@ func documentCaretNeedsRecapture(err error) bool {
 		errors.Is(err, atspi.ErrStaleSnapshot) || errors.Is(err, atspi.ErrDeadObject)
 }
 
-func (worker *Worker) moveDocumentCaret(ctx context.Context, cursor *DocumentCursor, command DocumentCaretCommand, epoch, loadEpoch uint64) (Result, *DocumentCursor) {
-	result, cursor := worker.moveDocumentCaretOnce(ctx, cursor, command, epoch, loadEpoch)
+func (worker *Worker) moveDocumentCaret(ctx context.Context, cursor *DocumentCursor, command DocumentCaretCommand, epoch uint64) (Result, *DocumentCursor) {
+	result, cursor := worker.moveDocumentCaretOnce(ctx, cursor, command, epoch)
 	if command != CaretDocumentStart && command != CaretDocumentEnd || !errors.Is(result.Err, atspi.ErrDeadObject) ||
 		!worker.CurrentDocumentResult(result) || worker.focus() != result.DocumentFocus {
 		return result, cursor
@@ -463,18 +473,18 @@ func (worker *Worker) moveDocumentCaret(ctx context.Context, cursor *DocumentCur
 		return result, cursor
 	}
 	if cursor == nil || cursor.tree != tree {
-		cursor, _, err = worker.cursorForTree(tree, loadEpoch)
+		cursor, _, err = worker.cursorForTree(tree)
 		if err != nil {
 			return result, cursor
 		}
 	}
-	retry, cursor := worker.moveDocumentCaretOnce(ctx, cursor, command, epoch, loadEpoch)
+	retry, cursor := worker.moveDocumentCaretOnce(ctx, cursor, command, epoch)
 	retry.CaptureDuration += result.CaptureDuration + captureDuration
 	retry.DocumentDiagnostics.CaptureAttempts += result.DocumentDiagnostics.CaptureAttempts + 1
 	return retry, cursor
 }
 
-func (worker *Worker) moveDocumentCaretOnce(ctx context.Context, cursor *DocumentCursor, command DocumentCaretCommand, epoch, loadEpoch uint64) (Result, *DocumentCursor) {
+func (worker *Worker) moveDocumentCaretOnce(ctx context.Context, cursor *DocumentCursor, command DocumentCaretCommand, epoch uint64) (Result, *DocumentCursor) {
 	result := Result{DocumentEpoch: epoch, DocumentCaretCommand: command, DocumentFocus: worker.focus()}
 	if !result.DocumentFocus.Valid() {
 		result.Err = ErrNoCurrent
@@ -530,7 +540,7 @@ func (worker *Worker) moveDocumentCaretOnce(ctx context.Context, cursor *Documen
 		return err
 	}
 	result.Err = move()
-	worker.trialRetainedCursors(&cursor, loadEpoch, &result, move)
+	worker.trialRetainedCursors(&cursor, &result, move)
 	if !documentNeedsCapture(result.Err) {
 		return worker.placeDocumentWithRetry(ctx, cursor, result), cursor
 	}
@@ -539,7 +549,7 @@ func (worker *Worker) moveDocumentCaretOnce(ctx context.Context, cursor *Documen
 	tree, captureDuration, err := worker.captureDocumentForMove(ctx, cursor, result.DocumentFocus)
 	adopted := false
 	if errors.Is(err, atspi.ErrObjectNotFound) {
-		if retainedTree, retained, retainedDuration, ok := worker.captureRetainedDocumentForDeadFocus(ctx, cursor, result.DocumentFocus, loadEpoch); ok {
+		if retainedTree, retained, retainedDuration, ok := worker.captureRetainedDocumentForDeadFocus(ctx, cursor, result.DocumentFocus); ok {
 			tree, err, cursor, adopted = retainedTree, nil, retained, true
 			captureDuration += retainedDuration
 		} else {
@@ -557,7 +567,7 @@ func (worker *Worker) moveDocumentCaretOnce(ctx context.Context, cursor *Documen
 	}
 	recovered := worker.recoverCapturedDocumentFocus(cursor, tree, &result, adopted)
 	if cursor == nil || cursor.tree != tree {
-		retained, created, _ := worker.cursorForTree(tree, loadEpoch)
+		retained, created, _ := worker.cursorForTree(tree)
 		result.DocumentDiagnostics.CursorRecreated = created
 		cursor = retained
 	}
@@ -579,7 +589,7 @@ func (worker *Worker) moveDocumentCaretOnce(ctx context.Context, cursor *Documen
 		return result, cursor
 	}
 	if cursor == nil || cursor.tree != tree {
-		retained, created, _ := worker.cursorForTree(tree, loadEpoch)
+		retained, created, _ := worker.cursorForTree(tree)
 		result.DocumentDiagnostics.CursorRecreated = created
 		cursor = retained
 	}
@@ -713,7 +723,6 @@ func (worker *Worker) refreshDocumentCursorWithRecovery(ctx context.Context, cur
 	if cursor != nil && len(cursor.places) > 0 {
 		saved = cursor.places[len(cursor.places)-1]
 	}
-	loadEpoch := worker.documentLoadEpoch.Load()
 	captureContext, cancel := context.WithTimeout(ctx, worker.documentCaptureTimeout)
 	defer cancel()
 	tree, err := worker.capturer.CaptureDocument(captureContext, focus)
@@ -727,7 +736,7 @@ func (worker *Worker) refreshDocumentCursorWithRecovery(ctx context.Context, cur
 		}
 		return cursor, err
 	}
-	fresh, err := NewDocumentCursor(tree)
+	fresh, err := worker.newDocumentCursor(tree)
 	if err != nil {
 		return cursor, err
 	}
@@ -751,7 +760,7 @@ func (worker *Worker) refreshDocumentCursorWithRecovery(ctx context.Context, cur
 		place := &fresh.places[len(fresh.places)-1]
 		place.object, place.offset, place.origin = target, saved.offset, saved.origin
 	}
-	worker.rememberDocumentCursor(fresh, loadEpoch)
+	worker.rememberDocumentCursor(fresh)
 	return fresh, nil
 }
 

@@ -45,32 +45,29 @@ type Worker struct {
 	flatCaptureTimeout     time.Duration
 	documentCaptureTimeout time.Duration
 
-	stateMutex    sync.Mutex
-	latestFocus   atspi.ObjectID
-	focusRevision uint64
-	flatOrigin    atspi.ObjectID
-	flatOffset    int
-	started       bool
-	cancel        context.CancelFunc
-	done          chan struct{}
+	stateMutex     sync.Mutex
+	latestFocus    atspi.ObjectID
+	focusRevision  uint64
+	documentResets map[atspi.ObjectID]struct{}
+	flatOrigin     atspi.ObjectID
+	flatOffset     int
+	started        bool
+	cancel         context.CancelFunc
+	done           chan struct{}
 
-	wakeFocus     chan struct{}
-	requests      chan request
-	results       chan Result
-	lineSequence  atomic.Uint64
-	documentEpoch atomic.Uint64
-	// documentLoadEpoch bumps only on hard document resets (page loads).
-	// A retained cursor stamped with an older load epoch must never be
-	// reused: its tree may be the previous page at reused paths.
-	documentLoadEpoch atomic.Uint64
-	documentBraille   atomic.Bool
+	wakeFocus       chan struct{}
+	requests        chan request
+	results         chan Result
+	lineSequence    atomic.Uint64
+	documentEpoch   atomic.Uint64
+	documentBraille atomic.Bool
 
 	// Retained browse cursors per captured document tree, so returning to
 	// a tab resumes its place instead of restarting cold. Owned by the
 	// run goroutine (document moves run there); no lock.
-	documentCursors      map[*atspi.AccessibleTree]*DocumentCursor
-	documentCursorEpochs map[*atspi.AccessibleTree]uint64
-	documentCursorOrder  []*atspi.AccessibleTree
+	documentCursors     map[*atspi.AccessibleTree]*DocumentCursor
+	documentCursorOrder []*atspi.AccessibleTree
+	documentBookmarks   []documentBookmark
 }
 
 // SetDocumentBrailleEnabled avoids extra native line reads while braille is off.
@@ -78,12 +75,10 @@ func (worker *Worker) SetDocumentBrailleEnabled(enabled bool) {
 	worker.documentBraille.Store(enabled)
 }
 
-// ResetDocument retires queued work and cursors for the previous page, even
-// when the provider reuses accessible paths after navigation. It is the
-// hard reset for page loads: retained cursors from before it must not be
-// reused, because a new page can reuse the same accessible paths.
-func (worker *Worker) ResetDocument(focus atspi.ObjectID) {
-	worker.resetDocument(focus, true)
+// ResetDocument retires queued work and saved positions in the document that
+// loaded. Focus can remain in browser chrome.
+func (worker *Worker) ResetDocument(document, focus atspi.ObjectID) {
+	worker.resetDocument(focus, document)
 }
 
 // SuspendDocument retires queued work for the previously selected tab
@@ -91,17 +86,20 @@ func (worker *Worker) ResetDocument(focus atspi.ObjectID) {
 // workspace) resumes each document's place. Only for focus/tab switches
 // where no page (re)loaded.
 func (worker *Worker) SuspendDocument(focus atspi.ObjectID) {
-	worker.resetDocument(focus, false)
+	worker.resetDocument(focus, atspi.ObjectID{})
 }
 
-func (worker *Worker) resetDocument(focus atspi.ObjectID, hard bool) {
+func (worker *Worker) resetDocument(focus, document atspi.ObjectID) {
 	worker.stateMutex.Lock()
 	worker.latestFocus = focus
 	worker.focusRevision++
 	worker.flatOrigin = atspi.ObjectID{}
 	worker.documentEpoch.Add(1)
-	if hard {
-		worker.documentLoadEpoch.Add(1)
+	if document.Valid() {
+		if worker.documentResets == nil {
+			worker.documentResets = make(map[atspi.ObjectID]struct{})
+		}
+		worker.documentResets[document] = struct{}{}
 	}
 	worker.stateMutex.Unlock()
 	select {
@@ -322,11 +320,16 @@ func (worker *Worker) run(ctx context.Context, done chan<- struct{}) {
 		{
 			worker.stateMutex.Lock()
 			focus, revision := worker.latestFocus, worker.focusRevision
+			epoch, resets := worker.documentEpoch.Load(), worker.documentResets
+			worker.documentResets = nil
 			worker.stateMutex.Unlock()
 			if revision != interestRevision || focus != interestFocus {
 				interestFocus, interestRevision, explicitInterest = focus, revision, implicitInterest
 			}
-			if epoch := worker.documentEpoch.Load(); epoch != documentEpoch {
+			if epoch != documentEpoch {
+				for id := range resets {
+					worker.retireDocumentCursor(id)
+				}
 				document, documentTextTree = nil, nil
 				explicitInterest = implicitInterest
 				flat, flatTree = &FlatCursor{}, nil
@@ -338,9 +341,9 @@ func (worker *Worker) run(ctx context.Context, done chan<- struct{}) {
 				request.documentList.result <- documentListReply{list, err}
 				continue
 			}
-			if request.warmDocument {
-				if request.documentEpoch == documentEpoch {
-					document = worker.warmDocument(ctx, document, request.documentLoadEpoch)
+			if request.warmDocumentFocus.Valid() {
+				if request.documentEpoch == documentEpoch && request.warmDocumentFocus == focus {
+					document = worker.warmDocument(ctx, document, focus)
 				}
 				continue
 			}
@@ -413,16 +416,16 @@ func (worker *Worker) run(ctx context.Context, done chan<- struct{}) {
 				result, documentTextTree = worker.readDocumentLine(ctx, documentTextTree, request.lineRequest, request.lineFocus, request.lineOffset)
 				result.Elapsed = time.Since(request.queuedAt)
 			} else if request.target != 0 {
-				result, document = worker.moveDocumentRepeated(ctx, document, request.target, request.level, request.backwards, request.documentEpoch, request.documentLoadEpoch, takeRepeat(request))
+				result, document = worker.moveDocumentRepeated(ctx, document, request.target, request.level, request.backwards, request.documentEpoch, takeRepeat(request))
 				result.Elapsed = time.Since(request.queuedAt)
 			} else if request.caretCommand != 0 {
-				result, document = worker.moveDocumentCaret(ctx, document, request.caretCommand, request.documentEpoch, request.documentLoadEpoch)
+				result, document = worker.moveDocumentCaret(ctx, document, request.caretCommand, request.documentEpoch)
 				result.Elapsed = time.Since(request.queuedAt)
 			} else if request.activate {
 				result, document = worker.activateDocumentCaret(ctx, document, request.documentEpoch)
 				result.Elapsed = time.Since(request.queuedAt)
 			} else if request.fragment != "" {
-				result, document = worker.jumpDocumentFragment(ctx, document, request.fragment, request.documentEpoch, request.documentLoadEpoch)
+				result, document = worker.jumpDocumentFragment(ctx, document, request.fragment, request.documentEpoch)
 				result.Elapsed = time.Since(request.queuedAt)
 			} else if request.unit != 0 {
 				result, flatTree = worker.readFlat(ctx, flat, flatTree, request.unit, request.step)
@@ -448,6 +451,10 @@ func (worker *Worker) run(ctx context.Context, done chan<- struct{}) {
 				worker.stateMutex.Unlock()
 			}
 			result.DocumentEpoch = request.documentEpoch
+			if result.Err == nil && worker.CurrentDocumentResult(result) && result.DocumentFocus == worker.focus() &&
+				(result.Moved || result.ReadAllPosition || result.DocumentNativeCaret) {
+				worker.rememberDocumentBookmark(ctx, document, result.DocumentPosition)
+			}
 			if documentCommand && worker.CurrentDocumentResult(result) &&
 				(errors.Is(result.Err, context.DeadlineExceeded) || errors.Is(result.Err, atspi.ErrProviderHung)) {
 				// Keys pressed while the provider was unavailable must not each

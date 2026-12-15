@@ -600,6 +600,26 @@ ownership before its result arrives. Native keyboard input, text selection,
 pointer presses, document loads and leaving the document release that ownership.
 An unsuccessful native caret placement does not undo a successful virtual move.
 
+Returning to a browser tab or window resumes its browse position. Browser
+history can resume it when the rebuilt accessibility tree still identifies the
+saved content. Positions are kept in memory, separately for each tab.
+
+The native regression checks tab and window switches, Back, and character
+offsets in both browser engines. It uses a private browser profile and X11
+session with `xmessage` as the other window.
+
+```sh
+GOWORK=off CTHULHU_BROWSER=/usr/bin/chromium CTHULHU_NATIVE_BROWSER_TESTS=resume python3 tests/native_browser.py
+GOWORK=off CTHULHU_FIREFOX_RESUME=1 python3 tests/native_firefox.py
+```
+
+For live verification, move partway into a line with Right, switch tabs or
+windows, return, and check that Right reads the next character. Repeat after
+navigating to another page in the same tab and using Back. Open the same URL in
+two tabs at different headings, then switch between them. Verify that Tab still
+enters native controls and that the spoken line and Braille agree after the
+return.
+
 When a page replaces a plain text child in a paragraph, heading, section or
 ordinary link, navigation can retain its offset through the same surviving
 parent and document generation. With multiple children, the replacement must

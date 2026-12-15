@@ -62,6 +62,7 @@ func (adapter *Adapter) applySecureReset() {
 		adapter.forgetDocumentWindow(id)
 	}
 	adapter.activeDocument, adapter.selectedTabWindow = ObjectID{}, ObjectID{}
+	clear(adapter.selectedBrowserTabs)
 	adapter.foregroundWindow, adapter.promptRefreshWindow = ObjectID{}, ObjectID{}
 	adapter.promptScannedWindow = ObjectID{}
 	clear(adapter.navigationEcho)

@@ -11,6 +11,7 @@ import "C"
 
 import (
 	"context"
+	"crypto/sha256"
 	"errors"
 	"fmt"
 	"time"
@@ -55,6 +56,13 @@ func (adapter *Adapter) captureDesktop(ctx context.Context, reviewFocus ObjectID
 				C.g_object_unref(C.gpointer(source))
 			}
 			return nil, err
+		}
+		if !documentText && !tree.DocumentPage().Tab.Valid() {
+			if page := adapter.nativeDocumentPage(ctx, rootID, retained[rootID]); page.Tab.Valid() {
+				tree.mu.Lock()
+				tree.page = page
+				tree.mu.Unlock()
+			}
 		}
 		adapter.clearNativeDocument()
 		adapter.nativeDocument = retained
@@ -118,6 +126,87 @@ func (adapter *Adapter) captureDesktop(ctx context.Context, reviewFocus ObjectID
 	adapter.nativeReviewBus = reviewFocus.BusName
 	trace.beginStage("result-delivery", root, "")
 	return tree, nil
+}
+
+func (adapter *Adapter) rememberSelectedBrowserTab(window, tab ObjectID) {
+	if !window.Valid() || !tab.Valid() {
+		return
+	}
+	if _, known := adapter.selectedBrowserTabs[window]; !known && len(adapter.selectedBrowserTabs) >= 32 {
+		clear(adapter.selectedBrowserTabs)
+	}
+	if adapter.selectedBrowserTabs == nil {
+		adapter.selectedBrowserTabs = make(map[ObjectID]ObjectID)
+	}
+	adapter.selectedBrowserTabs[window] = tab
+}
+
+func (adapter *Adapter) nativeDocumentPage(ctx context.Context, id ObjectID, source *C.AtspiAccessible) DocumentPage {
+	window := adapter.documentWindows[id]
+	if source == nil || window.source == nil || adapter.activeDocument != id || ctx.Err() != nil {
+		return DocumentPage{}
+	}
+	uri := C.cthulhu_document_uri(source)
+	if uri == nil {
+		return DocumentPage{}
+	}
+	defer C.g_free(C.gpointer(uri))
+	address := C.GoString(uri)
+	if address == "" {
+		return DocumentPage{}
+	}
+	tab := adapter.selectedBrowserTabs[window.id]
+	if !tab.Valid() {
+		tab = findSelectedBrowserTab(ctx, window.source)
+		adapter.rememberSelectedBrowserTab(window.id, tab)
+	}
+	if !tab.Valid() {
+		return DocumentPage{}
+	}
+	return DocumentPage{Tab: tab, URI: sha256.Sum256([]byte(address))}
+}
+
+// The reader can start after the initial tab selection. Look in browser
+// chrome to establish that first tab's identity, without descending into web
+// content. Subsequent selections arrive through the normal tab events.
+func findSelectedBrowserTab(ctx context.Context, window *C.AtspiAccessible) ObjectID {
+	const maxChromeNodes = 256
+	ctx, cancel := context.WithTimeout(ctx, 250*time.Millisecond)
+	defer cancel()
+	queue := []*C.AtspiAccessible{(*C.AtspiAccessible)(C.g_object_ref(C.gpointer(window)))}
+	defer func() {
+		for _, source := range queue {
+			C.g_object_unref(C.gpointer(source))
+		}
+	}()
+	for visited := 0; len(queue) > 0 && visited < maxChromeNodes && ctx.Err() == nil; visited++ {
+		source := queue[0]
+		queue = queue[1:]
+		role := C.atspi_accessible_get_role(source, nil)
+		if role == C.ATSPI_ROLE_PAGE_TAB {
+			states := C.atspi_accessible_get_state_set(source)
+			selected := states != nil && C.atspi_state_set_contains(states, C.ATSPI_STATE_SELECTED) != 0
+			if states != nil {
+				C.g_object_unref(C.gpointer(states))
+			}
+			tab := nativeObjectID(source)
+			C.g_object_unref(C.gpointer(source))
+			if selected {
+				return tab
+			}
+			continue
+		}
+		if role != C.ATSPI_ROLE_DOCUMENT_WEB && role != C.ATSPI_ROLE_DOCUMENT_FRAME && role != C.ATSPI_ROLE_EMBEDDED {
+			count := int(C.atspi_accessible_get_child_count(source, nil))
+			for i := 0; i < count && visited+len(queue) < maxChromeNodes && ctx.Err() == nil; i++ {
+				if child := C.atspi_accessible_get_child_at_index(source, C.gint(i), nil); child != nil {
+					queue = append(queue, child)
+				}
+			}
+		}
+		C.g_object_unref(C.gpointer(source))
+	}
+	return ObjectID{}
 }
 
 // Remember a bounded set of event sources so document capture can start at
@@ -207,6 +296,7 @@ func (adapter *Adapter) forgetDocumentWindow(document ObjectID) {
 }
 
 func (adapter *Adapter) forgetWindowDocuments(window ObjectID) {
+	delete(adapter.selectedBrowserTabs, window)
 	for _, id := range append([]ObjectID(nil), adapter.documentWindowIDs...) {
 		if adapter.documentWindows[id].id == window {
 			adapter.forgetDocumentWindow(id)

@@ -289,7 +289,12 @@ func processEventsWithAttributes(
 			if result.err != nil {
 				logger.Debug("browser mode outside web document", "reason", result.err)
 			}
+			previousMode := browser.mode
 			browser.accept(result, speech)
+			if objectReview != nil && previousMode == review.InactiveMode && browser.mode == review.BrowseMode &&
+				result.focus == objectReview.Focus() {
+				objectReview.WarmDocument()
+			}
 		case command := <-modeToggles:
 			focusGate.retireTentacleOutput()
 			if focusGate.Locked() {

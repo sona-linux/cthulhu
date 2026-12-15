@@ -183,6 +183,7 @@ type Adapter struct {
 	documentWindows            map[ObjectID]nativeDocumentWindow
 	documentWindowIDs          []ObjectID
 	selectedTabWindow          ObjectID
+	selectedBrowserTabs        map[ObjectID]ObjectID // GLib owner, by browser window
 	activeDocument             ObjectID
 	callbackHandle             cgo.Handle
 	callbackData               *C.cthulhu_callback_data

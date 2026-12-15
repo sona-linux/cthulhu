@@ -379,6 +379,7 @@ func (adapter *Adapter) enrichNativeWindowEvent(event *C.AtspiEvent, target *C.A
 		if snapshot.BrowserTab && (eventType == SelectedStateEvent && focusEvent.Detail1 != 0 && snapshot.Selected ||
 			eventType == SelectionChangedEvent && snapshot.Selected && strings.EqualFold(snapshot.ToolkitName, "Gecko")) {
 			adapter.selectedTabWindow = focusEvent.Window
+			adapter.rememberSelectedBrowserTab(focusEvent.Window, snapshot.ID())
 			adapter.activeDocument = ObjectID{}
 			adapter.deferredLiveRegions = nil
 		}

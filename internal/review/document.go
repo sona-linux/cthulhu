@@ -66,6 +66,9 @@ type documentPlace struct {
 	offset                int
 	tableCell             atspi.ObjectID
 	tableRow, tableColumn int
+	// A bookmark resolves reading position after a load. Activation needs a
+	// target selected in the current generation.
+	bookmarkedObject atspi.ObjectReference
 	// A text child can be replaced while its parent and adjacent siblings live.
 	// Generation-checked boundaries distinguish replacement from insertion.
 	textParent, textPrevious, textNext atspi.ObjectReference
@@ -96,6 +99,7 @@ type DocumentCursor struct {
 	mu            sync.Mutex
 	tree          *atspi.AccessibleTree
 	places        []documentPlace
+	bookmark      documentBookmark
 	active        atspi.ObjectReference
 	caretDocument atspi.DocumentSnapshot
 	caretRanges   []caretRange
@@ -180,6 +184,9 @@ func (cursor *DocumentCursor) ActivationTarget() (atspi.ObjectReference, error) 
 		return atspi.ObjectReference{}, ErrNoCurrent
 	}
 	place := cursor.places[len(cursor.places)-1]
+	if place.object == place.bookmarkedObject {
+		return atspi.ObjectReference{}, ErrNoDocumentAction
+	}
 	if place.document != cursor.active {
 		return atspi.ObjectReference{}, ErrNoCurrent
 	}
@@ -240,6 +247,10 @@ func (cursor *DocumentCursor) SyncFocus(ctx context.Context, focus atspi.ObjectI
 // The outcome explains whether focus synchronization retained the reading
 // position, recovered a replacement text child, or fell back to native focus.
 func (cursor *DocumentCursor) syncFocus(ctx context.Context, focus atspi.ObjectID) (DocumentPosition, string, error) {
+	return cursor.syncDocumentFocus(ctx, focus, false)
+}
+
+func (cursor *DocumentCursor) syncDocumentFocus(ctx context.Context, focus atspi.ObjectID, resume bool) (DocumentPosition, string, error) {
 	cursor.mu.Lock()
 	defer cursor.mu.Unlock()
 	// Failed ownership resolution must never leave web navigation active for
@@ -253,6 +264,12 @@ func (cursor *DocumentCursor) syncFocus(ctx context.Context, focus atspi.ObjectI
 	if err != nil {
 		return DocumentPosition{}, "document-unresolved", err
 	}
+	// A focusable child can be an explicit Tab destination. Preserve its
+	// navigation behavior even when browse mode just returned from chrome.
+	if resume && ref != doc.Context.TopLevel {
+		node, ok := doc.Node(ref.ID())
+		resume = ok && !node.Snapshot.Focusable && !node.Snapshot.Editable
+	}
 	place := documentPlace{document: doc.Context.TopLevel, object: ref, focus: ref}
 	recovery := "new-document"
 	removeIndex := -1
@@ -264,7 +281,9 @@ func (cursor *DocumentCursor) syncFocus(ctx context.Context, focus atspi.ObjectI
 			continue
 		}
 		recovery = "focus-changed"
-		if saved.focus == ref || saved.object == ref {
+		// On returning to a tab or window, the provider may focus the
+		// document root even when it previously reported a text caret.
+		if saved.focus == ref || saved.object == ref || (ref == place.document || resume) && saved.origin != NativeNavigation {
 			recovery = "saved-object-missing"
 			if _, ok := documentObject(doc, saved.object); ok {
 				recovery = "preserved"
@@ -288,6 +307,10 @@ func (cursor *DocumentCursor) syncFocus(ctx context.Context, focus atspi.ObjectI
 		removeIndex = index
 		break
 	}
+	if recovery == "new-document" && (resume || ref == place.document) &&
+		cursor.bookmark.page == cursor.tree.DocumentPage() && cursor.bookmark.restore(doc, &place) {
+		recovery = "page-bookmark"
+	}
 	placeIndex, ok := doc.Index(place.object.ID())
 	if !ok {
 		return DocumentPosition{}, "saved-object-missing", atspi.ErrStaleObject
@@ -309,6 +332,7 @@ func (cursor *DocumentCursor) syncFocus(ctx context.Context, focus atspi.ObjectI
 		cursor.places = cursor.places[1:]
 	}
 	cursor.places = append(cursor.places, place)
+	cursor.bookmark = documentBookmark{}
 	cursor.active = place.document
 	return documentPosition(doc, place), recovery, nil
 }
@@ -449,6 +473,7 @@ func (cursor *DocumentCursor) Move(ctx context.Context, target DocumentTarget, l
 		}
 		place.tableCell = atspi.ObjectID{}
 		place.object, place.origin, place.offset = doc.Nodes[targetIndex].Reference, StructuralNavigation, 0
+		place.bookmarkedObject = atspi.ObjectReference{}
 		rememberTextParent(doc, place)
 		return DocumentMoveResult{Position: documentPosition(doc, *place), Moved: true, Wrapped: wrapped}, nil
 	}

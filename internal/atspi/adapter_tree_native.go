@@ -15,7 +15,6 @@ import (
 	"fmt"
 	"runtime/cgo"
 	"strings"
-	"time"
 	"unsafe"
 )
 
@@ -487,34 +486,7 @@ func cthulhuAtspiTreeCaptureCallback(userData unsafe.Pointer) {
 func (adapter *Adapter) applyTreeInvalidation(eventType string, event *C.AtspiEvent) bool {
 	if isDocumentLifecycleEvent(eventType) {
 		clear(adapter.navigationEcho)
-		sourceID := nativeObjectID(event.source)
-		adapter.treeMutex.Lock()
-		documentTree := adapter.documentTree
-		adapter.treeMutex.Unlock()
-		replacement := false
-		if documentTree != nil {
-			root, err := documentTree.Root()
-			if err == nil && root.ID().BusName == sourceID.BusName {
-				_, err = documentTree.Reference(sourceID)
-				replacement = errors.Is(err, ErrObjectNotFound)
-			}
-		}
-		adapter.invalidateTreeEvent(eventType, 0, sourceID, ObjectID{})
-		// A replacement page can have a different accessible path from the
-		// captured document. In that case invalidating the event source is a
-		// no-op. Retire the old tree only when this is the focused document;
-		// background tabs must not displace the active browse position.
-		if replacement && len(adapter.nativeFocus) != 0 {
-			focus := adapter.nativeFocus[len(adapter.nativeFocus)-1].id
-			ctx, cancel := context.WithTimeout(context.Background(), 250*time.Millisecond)
-			active, err := adapter.nativeDocumentRoot(ctx, focus)
-			cancel()
-			if err == nil {
-				activeID := nativeObjectID(active)
-				C.g_object_unref(C.gpointer(active))
-				adapter.invalidateReplacedDocument(sourceID, activeID)
-			}
-		}
+		adapter.invalidateTreeEvent(eventType, 0, nativeObjectID(event.source), ObjectID{})
 		return false
 	}
 	childrenAdded := strings.HasPrefix(eventType, ChildrenAddedEvent)
@@ -551,23 +523,6 @@ func (adapter *Adapter) applyTreeInvalidation(eventType string, event *C.AtspiEv
 		delete(adapter.navigationEcho, sourceID)
 	}
 	return true
-}
-
-func (adapter *Adapter) invalidateReplacedDocument(sourceID, activeID ObjectID) {
-	if !sourceID.Valid() || sourceID != activeID {
-		return
-	}
-	trees := adapter.ownedTrees()
-	for _, tree := range trees {
-		root, err := tree.Root()
-		if err != nil || root.ID().BusName != sourceID.BusName {
-			continue
-		}
-		if _, err := tree.Reference(sourceID); err == nil {
-			continue
-		}
-		adapter.treeInvalidations.Add(uint64(tree.Invalidate(root.ID())))
-	}
 }
 
 func (adapter *Adapter) invalidateTreeEvent(eventType string, detail1 int, sourceID, childID ObjectID) {

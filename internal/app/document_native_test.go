@@ -846,8 +846,8 @@ func testNativeBrowserModes(t *testing.T, structuralFocus bool) {
 	keys("ctrl+w")
 	wait("Reading section, heading level 2")
 	browseReady()
-	// Page changes must reset the virtual position without a Tab/arrow nudge.
-	// Exercise both an address-bar load and activation of a real page link.
+	// Loading a page never visited in this tab must start at the top.
+	// Following its return link must then resume the earlier page.
 	keys("ctrl+l")
 	waitPrefix("Address and search bar")
 	nextFixture, err := filepath.Abs("../../tests/browser-next.html")
@@ -882,7 +882,7 @@ func testNativeBrowserModes(t *testing.T, structuralFocus bool) {
 	waitPrefix("Cthulhu Browser Probe")
 	waitLoaded("Cthulhu Browser Probe")
 	browseReady()
-	keys("h")
+	keys("shift+h")
 	wait("Browser foundation, heading level 1")
 	keys("h")
 	wait("Reading section, heading level 2")
