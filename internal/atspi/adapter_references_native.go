@@ -35,6 +35,10 @@ func (adapter *Adapter) captureDesktop(ctx context.Context, reviewFocus ObjectID
 		}
 		trace.setRoot(nativeObjectID(root), "document")
 		trace.beginStage("cache-preparation", nativeObjectID(root), "")
+		if err := prepareNativeDocumentCache(ctx, root); err != nil {
+			C.g_object_unref(C.gpointer(root))
+			return nil, err
+		}
 		adapter.rotateDocumentSlots(nativeObjectID(root))
 		adapter.treeMutex.Lock()
 		previousTree := adapter.documentTree

@@ -81,6 +81,8 @@ typedef struct {
 void cthulhu_capture_menu_checkability(AtspiAccessible *source, cthulhu_snapshot *snapshot);
 void cthulhu_note_menu_checkability(AtspiAccessible *source);
 void cthulhu_forget_menu_checkability(AtspiAccessible *source);
+gboolean cthulhu_dispatch_document_cache(AtspiAccessible *root, gint budgetMs);
+void cthulhu_document_cache_wait_expired(AtspiAccessible *root);
 
 typedef struct {
     uintptr_t callback;

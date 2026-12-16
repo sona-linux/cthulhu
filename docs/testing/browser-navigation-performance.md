@@ -77,24 +77,32 @@ The actual-reader fixture checks 76 navigation commands while page text changes,
 including forward/reverse headings, line/character/word movement and custom
 activation. It records speech protocol requests in a private X11/browser session.
 It does not establish audible output or physical keyboard/Braille behavior.
-An initial optimized run passed the entire fixture. A final-binary run completed
-all 76 navigation commands and both custom activations, then failed its final
-pointer-handoff assertion: the click at screen coordinates 0,0 produced no
-observed shared AT-SPI pointer press. The focused native pointer test passed.
-Keep this separate from the verified navigation sequence; it remains an open
-harness/delivery check. The unchanged original binary reproduced the same final
-pointer failure after completing its navigation sequence, so this failure
-predates the performance changes. Evidence is retained in
-`/tmp/cthulhu-browser-navigation-56h2cw3n` (final binary),
-`/tmp/cthulhu-browser-navigation-i2jxxobv` (original binary), and
-`/tmp/cthulhu-browser-navigation-mduikajr` (initial complete optimized pass).
+The earlier pointer-handoff failure was reproduced by the original binary too.
+The fixture now clicks inside the browser client instead of the window-manager
+corner at 0,0. It also waits for load completion, establishes a fresh heading
+focus through an address-bar round trip, and checks applied X11 browse grabs
+before starting. It no longer advances Tab repeatedly while old heading speech
+is pending. On 2026-12-16 the complete 76-command sequence, both custom
+activations and pointer handoff passed with the rebuilt reader. Evidence is in
+`/tmp/cthulhu-browser-reader-final.txt` and its printed evidence directory.
 
-The browser `modes` fixture remains an intermittent gate. During this change it
-passed in an isolated optimized run, but mixed runs failed once on page return
-and once while expecting typed chrome text. The original source passed isolated
-and tables/selection/modes comparison runs; these comparisons do not conclusively
-attribute the intermittent failures. Preserve their logs and report the open
-gate rather than describing the whole browser suite as consistently passing.
+The browser editing and mode fixtures now wait for actual focus and completed
+navigation. Mode tests also require `BrowseNavigationReleased`, which checks
+that old native grabs and any held chord are gone: a false
+`BrowseNavigationEnabled` result can mean removal is merely requested. This
+prevents the fixture from losing URL characters to old navigation grabs. A
+private X11 held-key regression checks that release readiness stays false until
+the key is released. Six consecutive fresh-browser `modes` runs passed,
+including Braille routing and selection, with evidence in
+`/tmp/cthulhu-browser-mode-repeat-{6,7,8,9,10,11}.txt`.
+
+A separate reader race rejected manual mode changes during a pending focus
+lookup as outside the document. Up to eight manual changes now wait for that
+exact focus generation and run in order after validation. Chrome still rejects
+them; a changed focus, load, cleared window or completed navigation cannot
+inherit a stale queued choice. Deterministic controller tests cover these
+boundaries. These fixes preserve the speech and Braille assertions; successful
+private runs do not establish physical display or audible acceptance.
 
 For human acceptance, use the actual reported Reddit view and a long updating
 page. Navigate headings in both directions through wrapping, read post/comment

@@ -41,6 +41,7 @@ BROWSER_PROOFS = {
     "namedlinks": ("./internal/app", "^TestNativeBrowserNamedLinks$", 25, 30, "browser-named-links.html"),
     "linkedheadings": ("./internal/app", "^TestNativeLinkedHeadings$", 45, 50, "browser-linked-headings.html"),
     "catalog": ("./internal/atspi", "^TestNativeBrowserCatalogCapture$", 30, 35, "browser-catalog.html"),
+    "catalog-benchmark": ("./internal/atspi", "^BenchmarkNativeBrowserCatalogCapture$", 90, 95, "browser-catalog.html"),
     "lines": ("./internal/atspi", "^TestNativeBrowserLogicalLines$", 25, 30, "browser-lines.html"),
     "tables": ("./internal/app", "^TestNativeBrowserTables$", 35, 40),
     "dynamic": ("./internal/app", "^TestNativeBrowserDynamicNavigation$", 40, 45),
@@ -60,7 +61,8 @@ BROWSER_PROOFS = {
 
 def selected_proofs():
     selected = {name.strip() for name in os.environ.get(
-        "CTHULHU_NATIVE_BROWSER_TESTS", ",".join(BROWSER_PROOFS)).split(",") if name.strip()}
+        "CTHULHU_NATIVE_BROWSER_TESTS", ",".join(
+            name for name in BROWSER_PROOFS if not name.endswith("-benchmark"))).split(",") if name.strip()}
     unknown = selected - BROWSER_PROOFS.keys()
     if not selected or unknown:
         raise ValueError("Select browser proofs from: " + ",".join(BROWSER_PROOFS) +
@@ -189,7 +191,9 @@ def run_browser_proof(browser, proof):
                     environment["CTHULHU_NATIVE_LINKED_HEADINGS"] = "1"
                 environment.setdefault("GOCACHE", "/tmp/cthulhu-cache")
                 package, expression, testTimeout, runTimeout = proof[:4]
-                subprocess.run(["go", "test", package, "-run", expression,
+                selection = (["-run", "^$", "-bench", expression, "-benchmem", "-benchtime=1x"]
+                             if expression.startswith("^Benchmark") else ["-run", expression])
+                subprocess.run(["go", "test", package, *selection,
                                 "-count=1", "-v", f"-timeout={testTimeout}s"],
                                env=environment, check=True, timeout=runTimeout,
                                cwd=Path(__file__).resolve().parents[1])

@@ -54,6 +54,71 @@ measure browser capture, native caret placement, input queues or audible latency
 Expand the suite when a reproduced bottleneck needs a different workload, such
 as nested documents, tables, long text or event bursts.
 
+### Native cold document capture
+
+The catalog benchmark measures a real Chromium-family provider, including native
+IPC, capture and validation of at least 4,800 objects and the final heading:
+
+```sh
+CTHULHU_NATIVE_BROWSER_TESTS=catalog-benchmark python3 tests/native_browser.py
+```
+
+Repeat that command in separate runs for comparable cold samples. The harness
+starts a fresh browser, profile, reader adapter, X server and private bus for
+each run, and uses `-benchmem -benchtime=1x -count=1`. Browser launch and adapter
+startup precede timing. Longer benchmark runs in one process retain libatspi's
+native cache and measure a different workload. These allocations include Go
+capture/validation data but exclude browser/native C allocations, speech and
+Braille output. No automatic timing threshold is imposed by the benchmark.
+
+Cold capture prepares the provider cache before copying Go cache entries.
+libatspi deliberately avoids dispatching a connection during synchronous calls
+inside a GLib callback. Without preparation, its asynchronous private-bus and
+`Cache.GetItems` replies can remain queued for the entire capture, forcing
+individual metadata calls for every descendant. Preparation dispatches the
+shared and provider D-Bus connections on the GLib owner, without recursively
+running the general GLib context. It checks cancellation between short dispatch
+batches, stops waiting after about 100 ms if caching is unavailable, and retains
+ordinary capture as the fallback. Native callbacks themselves are not preempted
+by that wait budget. A fresh native query flushes libatspi's deferred events
+before taking the incremental Go cache copy, so queued changes are included.
+
+The existing `catalog` proof uses the reader's 15-second capture deadline and
+checks all content, final-heading text, target sound geometry, renamed/inserted
+content and removal of the old final heading. The former fixed two-second test
+budget was machine dependent; record the benchmark timing separately instead
+of interpreting a successful correctness test as acceptable responsiveness.
+
+After changing this path, run `catalog`, `replaced-feed`, `tabs`, `document`,
+`tables`, `editing`, `selection` and `modes` through the browser harness, plus
+`python3 tests/native_firefox.py`. For human acceptance, rebuild and reopen the
+reported large page, read lines and headings in both directions, update page
+content, switch tabs and return from the address bar. Check interruption and
+speech/Braille output. Preserve the log and active reader until replacement is
+authorized; private fixture timing does not establish responsiveness on the
+reported page.
+
+On 2026-12-16, three fresh-browser samples per version on an Intel Core i5-1035G1
+with Go 1.27.5 compared `bbfaa51`'s capture path through a Go overlay with cache
+preparation enabled. The same new benchmark ran on both versions. Median cold
+capture fell from 19.529 seconds to 6.626 seconds (2.95 times faster), retaining
+all 4,805 objects. Median Go allocation traffic was about 47.2 MB in both cases;
+the change reduces native round trips rather than Go allocations. Raw samples
+are `/tmp/cthulhu-native-capture-before-{1,2,3}.txt` and
+`/tmp/cthulhu-native-capture-after-{1,2,3}.txt`. Initial capture still visits the
+whole document; larger pages can remain slow, and the reported page's live
+acceptance is still separate.
+
+The earlier browser-fixture failures were investigated separately and addressed
+by focus/load synchronization, waiting for native grab release, and preserving
+manual mode commands during a pending focus lookup. See
+[navigation validation](browser-navigation-performance.md) for the fixes,
+repeat-run evidence and remaining human acceptance checks. The actual-reader
+fixture reads applied browse readiness from `GetRuntimeStateSnapshot` under
+`[command_manager]`, `browse-navigation-ready`; it does not infer readiness from
+queued speech. Firefox was not installed. Review and live testing of the reported
+page, speech and physical Braille remain required before submission.
+
 Existing benchmarks also cover speech text preparation and Tentacle commands:
 
 ```sh

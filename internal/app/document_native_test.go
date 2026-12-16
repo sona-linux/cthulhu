@@ -242,6 +242,13 @@ func TestNativeBrowserEditing(t *testing.T) {
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 25*time.Second)
 	defer cancel()
+	diagnostics, err := os.CreateTemp("", "cthulhu-browser-editing-*.log")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer diagnostics.Close()
+	t.Logf("event diagnostics: %s", diagnostics.Name())
+	logger := slog.New(slog.NewJSONHandler(diagnostics, &slog.HandlerOptions{Level: slog.LevelDebug}))
 	adapter := atspi.New()
 	if err := adapter.Start(ctx); err != nil {
 		t.Fatal(err)
@@ -254,6 +261,8 @@ func TestNativeBrowserEditing(t *testing.T) {
 	defer listener.Stop(context.Background())
 	var selectedCompletion atomic.Bool
 	var browserNameChanged atomic.Bool
+	var versionLoaded atomic.Bool
+	var addressFocus atomic.Uint64
 	var latestCaret atomic.Pointer[atspi.Event]
 	observed := &browserEventProbe{Adapter: adapter, events: make(chan atspi.Event, 64)}
 	relayDone := make(chan struct{})
@@ -262,6 +271,14 @@ func TestNativeBrowserEditing(t *testing.T) {
 		for {
 			select {
 			case event := <-adapter.Events():
+				if event.Type == atspi.FocusedStateEvent && event.Detail1 == 1 &&
+					event.Source.Focused && event.Source.Editable && event.Source.Autocomplete {
+					addressFocus.Add(1)
+				}
+				if (event.Type == atspi.DocumentLoadCompleteEvent || event.Type == atspi.BusyStateEvent && event.Detail1 == 0) &&
+					atspi.IsWebDocumentRole(event.Source.Role) && strings.Contains(event.Source.Name, "Version") {
+					versionLoaded.Store(true)
+				}
 				if event.Type == atspi.AccessibleNameEvent && event.Source.Name == "Cthulhu Browser Probe updated" && event.Source.ToolkitName == "Chromium" {
 					browserNameChanged.Store(true)
 				}
@@ -283,7 +300,6 @@ func TestNativeBrowserEditing(t *testing.T) {
 	}()
 	defer func() { cancel(); <-relayDone }()
 	queue := &fakeSpeechQueue{spoken: make(chan string, 128), interrupt: make(chan struct{}, 128)}
-	logger := slog.New(slog.DiscardHandler)
 	inputDone := make(chan struct{})
 	go func() {
 		defer close(inputDone)
@@ -321,11 +337,16 @@ func TestNativeBrowserEditing(t *testing.T) {
 			}
 		}
 	}
-	keys("ctrl+l")
-	collect()
-	if !adapter.EditFieldFocused() {
-		t.Fatal("browser address bar did not enable edit-field key echo")
+	focusAddress := func() {
+		t.Helper()
+		before := addressFocus.Load()
+		keys("ctrl+l")
+		waitBrowserCondition(t, ctx, "browser address bar did not enable edit-field key echo", func() bool {
+			return addressFocus.Load() > before && adapter.EditFieldFocused()
+		})
+		collect()
 	}
+	focusAddress()
 	for _, letter := range []string{"c", "t", "h"} {
 		for len(queue.interrupt) > 0 {
 			<-queue.interrupt
@@ -409,22 +430,15 @@ func TestNativeBrowserEditing(t *testing.T) {
 
 	// Seed a typed browser URL locally, then replace it with a prefix. This
 	// exercises real selected inline completion without external networking.
-	keys("ctrl+l")
-	collect()
-	if !adapter.EditFieldFocused() {
-		t.Fatal("browser address bar did not enable edit-field key echo")
-	}
+	focusAddress()
 	if out, err := exec.CommandContext(ctx, "xdotool", "type", "--clearmodifiers", "--delay", "20", "brave://version").CombinedOutput(); err != nil {
 		t.Fatalf("type URL: %v %s", err, out)
 	}
 	collect()
 	keys("Return")
+	waitBrowserCondition(t, ctx, "browser version page did not finish loading", versionLoaded.Load)
 	collect()
-	keys("ctrl+l")
-	collect()
-	if !adapter.EditFieldFocused() {
-		t.Fatal("browser address bar did not enable edit-field key echo")
-	}
+	focusAddress()
 	selectedCompletion.Store(false)
 	for _, letter := range []string{"b", "r", "a"} {
 		keys(letter)
@@ -448,6 +462,23 @@ type browserEventProbe struct {
 }
 
 func (probe *browserEventProbe) Events() <-chan atspi.Event { return probe.events }
+
+func waitBrowserCondition(t *testing.T, ctx context.Context, description string, ready func() bool) {
+	t.Helper()
+	timer := time.NewTimer(3 * time.Second)
+	defer timer.Stop()
+	tick := time.NewTicker(5 * time.Millisecond)
+	defer tick.Stop()
+	for !ready() {
+		select {
+		case <-tick.C:
+		case <-timer.C:
+			t.Fatal(description)
+		case <-ctx.Done():
+			t.Fatal(ctx.Err())
+		}
+	}
+}
 
 type readAllProbeQueue struct {
 	*fakeSpeechQueue
@@ -677,6 +708,12 @@ func testNativeBrowserModes(t *testing.T, structuralFocus bool) {
 			}
 		}
 	}
+	chromeReady := func() {
+		t.Helper()
+		waitBrowserCondition(t, ctx, "address bar did not acquire native input", func() bool {
+			return adapter.EditFieldFocused() && commands.BrowseNavigationReleased()
+		})
+	}
 	waitLoaded := func(name string) {
 		t.Helper()
 		// A title can arrive before busy/load events retire the old browse
@@ -729,6 +766,7 @@ func testNativeBrowserModes(t *testing.T, structuralFocus bool) {
 	// Reload resets focus; Tab reaches the fixture's first focusable heading.
 	keys("ctrl+l")
 	waitPrefix("Address and search bar")
+	chromeReady()
 	fixture, err := filepath.Abs("../../tests/browser.html")
 	if err != nil {
 		t.Fatal(err)
@@ -833,6 +871,7 @@ func testNativeBrowserModes(t *testing.T, structuralFocus bool) {
 	keys("ctrl+t")
 	keys("ctrl+l")
 	waitPrefix("Address and search bar")
+	chromeReady()
 	tabFixture, err := filepath.Abs("../../tests/browser-next.html")
 	if err != nil {
 		t.Fatal(err)
@@ -850,6 +889,7 @@ func testNativeBrowserModes(t *testing.T, structuralFocus bool) {
 	// Following its return link must then resume the earlier page.
 	keys("ctrl+l")
 	waitPrefix("Address and search bar")
+	chromeReady()
 	nextFixture, err := filepath.Abs("../../tests/browser-next.html")
 	if err != nil {
 		t.Fatal(err)
@@ -952,7 +992,7 @@ func testNativeBrowserModes(t *testing.T, structuralFocus bool) {
 	wait("refreshed")
 	keys("Home")
 	wait("T")
-	routeDisplay := &brailleWorker{document: worker, logger: slog.New(slog.DiscardHandler), wake: make(chan struct{}, 1), cancel: func() {}}
+	routeDisplay := &brailleWorker{document: worker, logger: logger, wake: make(chan struct{}, 1), cancel: func() {}}
 	routeBrowse := func(frame braille.Frame, offset int) {
 		t.Helper()
 		if frame.Document == nil || len(frame.Routes) == 0 {
@@ -1060,6 +1100,7 @@ func testNativeBrowserModes(t *testing.T, structuralFocus bool) {
 	keys("ctrl+l")
 	// The chrome focus presentation is not stable across browser releases;
 	// Where Am I isn't needed to establish pass-through: typing must be heard.
+	chromeReady()
 	keys("h")
 	wait("h")
 	keys("Escape")
