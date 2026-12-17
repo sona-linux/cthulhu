@@ -495,6 +495,7 @@ func (worker *Worker) moveDocumentCaretOnce(ctx context.Context, cursor *Documen
 		result.Err = errors.New("document caret reader unavailable")
 		return result, cursor
 	}
+	live := false
 	move := func() (moveErr error) {
 		attempt := DocumentAttempt{Focus: result.DocumentFocus, Before: cursor.diagnosticState(), Stage: "focus"}
 		defer func() { result.recordDocumentAttempt(cursor, attempt, moveErr) }()
@@ -512,7 +513,15 @@ func (worker *Worker) moveDocumentCaretOnce(ctx context.Context, cursor *Documen
 		// whole navigation, not just each individual native text request.
 		navigationContext, cancel := context.WithTimeout(ctx, worker.captureTimeout)
 		defer cancel()
-		movement, err := cursor.MoveCaret(navigationContext, reader, command)
+		if live {
+			attempt.Stage = "move-live"
+		}
+		var movement DocumentCaretMove
+		if live {
+			movement, err = cursor.moveCaretLive(navigationContext, reader, command)
+		} else {
+			movement, err = cursor.MoveCaret(navigationContext, reader, command)
+		}
 		result.DocumentPosition = movement.Position
 		result.DocumentCaretText = movement.Text
 		result.DocumentCaretRawText = movement.RawText
@@ -575,6 +584,15 @@ func (worker *Worker) moveDocumentCaretOnce(ctx context.Context, cursor *Documen
 		result.DocumentFocus = worker.focus()
 	}
 	result.Err = move()
+	if !result.Moved && documentTextChurned(result.Err) &&
+		worker.CurrentDocumentResult(result) && worker.focus() == result.DocumentFocus {
+		// The tree captured a moment ago is already marked changed again: the
+		// page rewrites text faster than it can be captured. Another capture
+		// would race the same way, so read live from this fresh tree instead
+		// of telling the user their position is lost.
+		live = true
+		result.Err = move()
+	}
 	if result.Moved || !documentNeedsCapture(result.Err) ||
 		!worker.CurrentDocumentResult(result) || worker.focus() != result.DocumentFocus {
 		return worker.placeDocumentWithRetry(ctx, cursor, result), cursor
@@ -798,6 +816,12 @@ func (worker *Worker) recoverCapturedDocumentFocus(cursor *DocumentCursor, tree 
 	result.DocumentFocus = root.ID()
 	result.DocumentDiagnostics.FocusRecovered = true
 	return true
+}
+
+// documentTextChurned reports staleness of a valid tree's text, layout or
+// child order, as opposed to a dead or missing object.
+func documentTextChurned(err error) bool {
+	return errors.Is(err, atspi.ErrStaleText) || errors.Is(err, atspi.ErrStaleGeometry) || errors.Is(err, atspi.ErrIncompleteTree)
 }
 
 func documentNeedsCapture(err error) bool {

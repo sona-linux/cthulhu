@@ -80,6 +80,16 @@ type DocumentCaretMove struct {
 // It does not depend on Chromium's retained native caret. A stale captured
 // document is reported to the worker for one bounded refresh.
 func (cursor *DocumentCursor) MoveCaret(ctx context.Context, reader DocumentCaretReader, command DocumentCaretCommand) (DocumentCaretMove, error) {
+	return cursor.moveCaret(ctx, reader, command, false)
+}
+
+// moveCaretLive is the final attempt after a fresh capture was immediately
+// marked changed again. See atspi.ValidateDocumentCaretRangeLive.
+func (cursor *DocumentCursor) moveCaretLive(ctx context.Context, reader DocumentCaretReader, command DocumentCaretCommand) (DocumentCaretMove, error) {
+	return cursor.moveCaret(ctx, reader, command, true)
+}
+
+func (cursor *DocumentCursor) moveCaret(ctx context.Context, reader DocumentCaretReader, command DocumentCaretCommand, live bool) (DocumentCaretMove, error) {
 	if !command.valid() || reader == nil {
 		return DocumentCaretMove{}, ErrInvalidDirection
 	}
@@ -102,7 +112,11 @@ func (cursor *DocumentCursor) MoveCaret(ctx context.Context, reader DocumentCare
 	if !found || doc.Nodes[current].Reference != place.object {
 		return DocumentCaretMove{}, atspi.ErrStaleObject
 	}
-	if err := cursor.tree.ValidateDocumentCaretRange(ctx, doc, current, current); err != nil {
+	validateCaret := cursor.tree.ValidateDocumentCaretRange
+	if live {
+		validateCaret = cursor.tree.ValidateDocumentCaretRangeLive
+	}
+	if err := validateCaret(ctx, doc, current, current); err != nil {
 		return DocumentCaretMove{}, err
 	}
 	if command >= TableLeft {
@@ -124,13 +138,13 @@ func (cursor *DocumentCursor) MoveCaret(ctx context.Context, reader DocumentCare
 		// No captured range exists to read live, so staleness here is the
 		// only signal that text appeared after capture. Strict validation
 		// runs once and forces one recapture instead of reporting empty.
-		if err := cursor.tree.ValidateDocumentRange(ctx, doc, 0, len(doc.Nodes)-1); err != nil {
+		if err := cursor.tree.ValidateDocumentRange(ctx, doc, 0, len(doc.Nodes)-1); err != nil && !live {
 			return DocumentCaretMove{}, err
 		}
 		return DocumentCaretMove{Position: documentPosition(doc, *place)}, nil
 	}
 	var movement DocumentCaretMove
-	navigationReader := &navigationTextReader{DocumentCaretReader: reader, tree: cursor.tree, document: doc, anchor: current}
+	navigationReader := &navigationTextReader{DocumentCaretReader: reader, tree: cursor.tree, document: doc, anchor: current, live: live}
 	reader = navigationReader
 	if characters, ok := navigationReader.DocumentCaretReader.(DocumentCharacterReader); ok {
 		reader = &navigationCharacterReader{navigationTextReader: navigationReader, source: characters}
@@ -153,7 +167,7 @@ func (cursor *DocumentCursor) MoveCaret(ctx context.Context, reader DocumentCare
 		// during recovery would skip the line. Synthetic whole-object stops
 		// still need validation because they bypass the native text reader.
 		if !navigationReader.didRead(place.object) {
-			if err := cursor.tree.ValidateDocumentCaretRange(ctx, doc, current, target); err != nil {
+			if err := validateCaret(ctx, doc, current, target); err != nil {
 				return DocumentCaretMove{}, err
 			}
 		}
@@ -171,7 +185,10 @@ func (cursor *DocumentCursor) MoveCaret(ctx context.Context, reader DocumentCare
 		// precisely to catch insertions past the boundary, which tolerant
 		// validation would wave through. It runs once at the boundary, so
 		// ticking pages cannot turn it into a recapture loop.
-		if err := cursor.tree.ValidateDocumentRange(ctx, doc, current, boundary); err != nil {
+		if live {
+			// Text past the boundary is changing faster than it can be
+			// captured; the live reads above already found nothing to read.
+		} else if err := cursor.tree.ValidateDocumentRange(ctx, doc, current, boundary); err != nil {
 			return DocumentCaretMove{}, err
 		}
 	}

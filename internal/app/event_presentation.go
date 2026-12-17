@@ -135,6 +135,10 @@ func (presenter *eventPresenter) speak(event atspi.Event, capturedIntent ...inpu
 			state.typingText = event.Source.Text
 		}
 	}
+	if batchedTypingInsertion(event, intent, state.presentationOptions) {
+		logger.Debug("skipped batched typing with key echo off", "role", event.Source.Role)
+		return
+	}
 	if state.submittedTextClear(event, recentInput(inputSource)) {
 		// Focus, caret suppression and Braille were already updated by the
 		// event handler. Only omit speech for the entry's submission clear.
@@ -300,4 +304,20 @@ func presentationFallbackSpeech(event atspi.Event, options presentation.Options)
 	}
 	options.RoleSoundPresentation = "sound_and_speech"
 	return presentation.EventSpeechWithOptions(event, options)
+}
+
+// batchedTypingInsertion follows Orca: insertion right after a printable key
+// is typing. A busy provider (Chromium rendering one frame per second without
+// a display, for example) can report a second of typing as one insertion;
+// with key echo off it must stay silent like each character would. Selected
+// inline completions, live regions and terminals keep their own handling.
+func batchedTypingInsertion(event atspi.Event, intent input.Intent, options presentation.Options) bool {
+	source := event.Source
+	if event.Type != atspi.TextInsertedEvent || intent != input.TypingIntent || source.Role == "terminal" ||
+		source.LiveRegion || !source.Editable || source.ReadOnly {
+		return false
+	}
+	payload := strings.ReplaceAll(event.Payload, "\ufffc", "")
+	return utf8.RuneCountInString(payload) > 1 && source.SelectionText != payload &&
+		!presentation.KeyEchoEnabledFor(event, options)
 }

@@ -46,6 +46,7 @@ BROWSER_PROOFS = {
     "tables": ("./internal/app", "^TestNativeBrowserTables$", 35, 40),
     "dynamic": ("./internal/app", "^TestNativeBrowserDynamicNavigation$", 40, 45),
     "ticking": ("./internal/app", "^TestNativeBrowserTickingNavigation$", 40, 45),
+    "chat": ("./internal/app", "^TestNativeBrowserChatTurnRebuild$", 45, 50, "browser-chat.html"),
     "browser": ("./internal/atspi", "^TestNativeBrowser$", 45, 50),
     "live": ("./internal/atspi", "^TestNativeBrowserLiveRegion$", 30, 35),
     "document": ("./internal/app", "^TestNativeBrowserDocumentCommands$", 45, 50),

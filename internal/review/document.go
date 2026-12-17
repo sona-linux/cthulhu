@@ -88,6 +88,12 @@ type documentPlace struct {
 	parentChildRole string
 	// Bounded surviving ancestry is a navigation fallback, never an action target.
 	recoveryParents []atspi.ObjectReference
+	// replicaSteps[i] is the slot, below recoveryParents[i], on the path down
+	// to object. A page that rebuilds a whole subtree (a chat client
+	// re-rendering its latest turn) retires every reference on that path;
+	// the same slots, roles and content below the nearest survivor name the
+	// rebuilt copy of the same reading position.
+	replicaSteps []replicaStep
 }
 
 // DocumentCursor remembers at most 16 document positions in least-recently-
@@ -299,6 +305,16 @@ func (cursor *DocumentCursor) syncDocumentFocus(ctx context.Context, focus atspi
 				place = saved
 				place.focus, place.object = ref, replacement.Reference
 				place.offset = min(saved.offset, max(0, replacement.Snapshot.CharacterCount-1))
+			} else if parent, ok := nearestSurvivingParent(doc, saved); ok && !cursor.tree.ChildrenSettled(parent) {
+				// The page removed this branch and the tree has not seen what
+				// replaced it. Choosing a fallback now would restart reading at
+				// the survivor; recapture first so a rebuilt copy can be found.
+				return DocumentPosition{}, "awaiting-capture", atspi.ErrIncompleteTree
+			} else if replica, ok := replicatedDocumentNode(doc, saved); ok {
+				recovery = "replicated-subtree"
+				place = saved
+				place.focus, place.object = ref, replica.Reference
+				place.offset = min(saved.offset, max(0, replica.Snapshot.CharacterCount-1))
 			} else if parent, ok := survivingDocumentParent(doc, saved); ok {
 				recovery = "surviving-parent"
 				place.object = parent.Reference

@@ -233,6 +233,36 @@ func TestDocumentFragmentBoundaries(t *testing.T) {
 	}
 }
 
+func TestDocumentFragmentInlineCodeJoinsLine(t *testing.T) {
+	for _, display := range []string{"inline", "inline-block"} {
+		t.Run(display, func(t *testing.T) {
+			cursor, reader := fragmentCursor(t, "paragraph")
+			doc, err := cursor.tree.NavigationDocument(context.Background(), cursor.places[0].document)
+			if err != nil {
+				t.Fatal(err)
+			}
+			nodes := make([]atspi.TreeNode, 0, len(doc.Nodes))
+			for _, node := range doc.Nodes {
+				tree := atspi.TreeNode{Snapshot: node.Snapshot, Children: node.Children}
+				if node.Reference.ID() == webID("/span") {
+					tree.Snapshot.HTMLTag, tree.Snapshot.XMLRoles, tree.Snapshot.Display = "code", "code", display
+				}
+				nodes = append(nodes, tree)
+			}
+			if err := cursor.tree.Replace(webID("/doc"), nodes); err != nil {
+				t.Fatal(err)
+			}
+			if _, err := cursor.SyncFocus(context.Background(), webID("/one")); err != nil {
+				t.Fatal(err)
+			}
+			move, err := cursor.MoveCaret(context.Background(), reader, CaretDocumentStart)
+			if err != nil || move.Text != "One two." {
+				t.Fatalf("inline code split the line: %+v, %v", move, err)
+			}
+		})
+	}
+}
+
 func TestDocumentFragmentErrorsDoNotMoveCursor(t *testing.T) {
 	for _, failure := range []error{context.Canceled, atspi.ErrStaleObject} {
 		cursor, reader := fragmentCursor(t, "paragraph")

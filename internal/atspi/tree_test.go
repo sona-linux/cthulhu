@@ -406,3 +406,31 @@ func TestAccessibleTreeInvalidatedEmptyChildrenRequireRecapture(t *testing.T) {
 		t.Fatalf("recaptured child: %v %v %v", child, ok, err)
 	}
 }
+
+// A removal can arrive before the provider's insertion of a replacement.
+// The trimmed list stays readable, but the next capture must re-enumerate it.
+func TestAccessibleTreeRemovalMarksParentForReenumeration(t *testing.T) {
+	tree := testTree(t)
+	root, err := tree.Root()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !tree.ChildrenSettled(root) || tree.nativeRefresh(testID("/root")) != nil {
+		t.Fatal("fresh tree reported pending child changes")
+	}
+	tree.Invalidate(testID("/first"))
+	root, err = tree.Root()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if tree.ChildrenSettled(root) {
+		t.Fatal("trimmed parent reported a settled child list")
+	}
+	if first, ok, err := tree.FirstChild(root); err != nil || !ok || first.ID() != testID("/second") {
+		t.Fatalf("trimmed list no longer readable: %v %v %v", first, ok, err)
+	}
+	cache := tree.nativeRefresh(testID("/root"))
+	if entry := cache[testID("/root")]; !entry.childrenTrimmed {
+		t.Fatal("capture cache would reuse the trimmed child list")
+	}
+}

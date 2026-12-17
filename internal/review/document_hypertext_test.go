@@ -8,6 +8,7 @@ import (
 	"context"
 	"errors"
 	"testing"
+	"time"
 	"unicode/utf8"
 
 	"git.stormux.org/storm/cthulhu/internal/atspi"
@@ -276,5 +277,66 @@ func TestDocumentCaretLocalMoveSurvivesHypertextInsertion(t *testing.T) {
 	}
 	if _, err = cursor.MoveCaret(context.Background(), reader, CaretNextLine); !errors.Is(err, atspi.ErrStaleText) {
 		t.Fatalf("crossing changed hypertext: %v", err)
+	}
+}
+
+// churningCapturer returns a fresh tree whose hypertext paragraph is marked
+// changed again before the move can use it, like a page rewriting text on
+// every frame.
+type churningCapturer struct {
+	*fakeCapturer
+	caretTextReader
+	build    func() *atspi.AccessibleTree
+	captures int
+}
+
+func (capturer *churningCapturer) CaptureDocument(ctx context.Context, _ atspi.ObjectID) (*atspi.AccessibleTree, error) {
+	capturer.captures++
+	tree := capturer.build()
+	tree.InvalidateText(webID("/body"))
+	return tree, ctx.Err()
+}
+
+func TestDocumentCaretReadsLiveWhenRecaptureIsAlreadyStale(t *testing.T) {
+	for _, readAll := range []bool{false, true} {
+		t.Run(map[bool]string{false: "next-line", true: "read-all"}[readAll], func(t *testing.T) {
+			cursor, reader := hypertextCursor(t)
+			if _, err := cursor.SyncFocus(context.Background(), webID("/link")); err != nil {
+				t.Fatal(err)
+			}
+			cursor.tree.InvalidateText(webID("/body"))
+			capturer := &churningCapturer{caretTextReader: reader, build: func() *atspi.AccessibleTree {
+				fresh, _ := hypertextCursor(t)
+				return fresh.tree
+			}}
+			worker, _ := NewWorker(capturer, time.Second)
+			worker.SyncFocus(webID("/link"))
+			if readAll {
+				result := worker.readAll(context.Background(), cursor)
+				if result.Err != nil || len(result.ReadAllLines) == 0 {
+					t.Fatalf("read all stopped on churning text: %+v", result.Err)
+				}
+				last := result.ReadAllLines[len(result.ReadAllLines)-1].Contents[0].Text
+				if last != "Next paragraph" {
+					t.Fatalf("read all ended at %q", last)
+				}
+				return
+			}
+			settled, _ := hypertextCursor(t)
+			if _, err := settled.SyncFocus(context.Background(), webID("/link")); err != nil {
+				t.Fatal(err)
+			}
+			want, err := settled.MoveCaret(context.Background(), reader, CaretNextLine)
+			if err != nil || !want.Moved {
+				t.Fatalf("settled move: %+v %v", want, err)
+			}
+			result, _ := worker.moveDocumentCaret(context.Background(), cursor, CaretNextLine, worker.DocumentEpoch())
+			if result.Err != nil || !result.Moved || result.DocumentCaretText != want.Text {
+				t.Fatalf("churning page lost the position: text=%q moved=%v err=%v", result.DocumentCaretText, result.Moved, result.Err)
+			}
+			if capturer.captures != 1 {
+				t.Fatalf("captures = %d, want one before reading live", capturer.captures)
+			}
+		})
 	}
 }

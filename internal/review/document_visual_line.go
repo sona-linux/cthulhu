@@ -136,13 +136,17 @@ func visualLineOwners(nodes []atspi.DocumentNode) map[int]atspi.ObjectID {
 			if strings.Contains(displays[node.Parent], "grid") {
 				owner = node.Reference.ID()
 			}
-		case "section":
-			if snapshot.HTMLTag != "span" {
-				owner = node.Reference.ID()
-			}
+		}
+		// Code blocks keep their own lines. Inline code inside a sentence
+		// (chat answers are full of it) belongs to the surrounding line, as
+		// in Orca; reading "Run" and then the command separately splits one
+		// visual line in two.
+		code := snapshot.HTMLTag == "code" || strings.Contains(" "+snapshot.XMLRoles+" ", " code ")
+		if snapshot.Role == "section" && snapshot.HTMLTag != "span" && !(code && inlineDisplay(snapshot)) {
+			owner = node.Reference.ID()
 		}
 		if snapshot.Editable || wholeCaretNode(snapshot) || snapshot.Role == "password text" ||
-			snapshot.HTMLTag == "pre" || snapshot.HTMLTag == "code" || strings.Contains(" "+snapshot.XMLRoles+" ", " code ") {
+			snapshot.HTMLTag == "pre" || code && !inlineDisplay(snapshot) {
 			// Exclude the whole subtree, including static code descendants.
 			owner = atspi.ObjectID{}
 			byID[node.Reference.ID()] = owner
@@ -157,6 +161,12 @@ func visualLineOwners(nodes []atspi.DocumentNode) map[int]atspi.ObjectID {
 		owners[index] = owner
 	}
 	return owners
+}
+
+// inlineDisplay reports a provider-declared inline CSS display. An unknown
+// display keeps the conservative block treatment.
+func inlineDisplay(snapshot atspi.Snapshot) bool {
+	return strings.HasPrefix(snapshot.Display, "inline")
 }
 
 func collectVisualLine(ctx context.Context, reader DocumentCaretReader, doc atspi.DocumentSnapshot, indices []caretRange, owners map[int]atspi.ObjectID, position, offset int, left bool) ([]visualLinePart, error) {

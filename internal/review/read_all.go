@@ -172,6 +172,10 @@ func (worker *Worker) readAllMove(ctx context.Context, cursor *DocumentCursor, r
 	deadline, cancel = context.WithTimeout(ctx, worker.captureTimeout)
 	defer cancel()
 	movement, err = cursor.MoveCaret(deadline, reader, command)
+	if err != nil && documentTextChurned(err) {
+		// One busy line must not end the whole reading; see moveDocumentCaretOnce.
+		movement, err = cursor.moveCaretLive(deadline, reader, command)
+	}
 	return movement, cursor, err
 }
 
