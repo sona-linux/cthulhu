@@ -17,6 +17,7 @@ enum {
     PREFS_TENTACLE_INSTALL = 19,
     PREFS_TENTACLE_SETTINGS = 20,
     PREFS_TENTACLE_UPDATE = 21,
+    PREFS_TENTACLE_INSTALL_FILE = 22,
     PREFS_PROFILE_ADD = 30,
     PREFS_PROFILE_EDIT = 31,
     PREFS_PROFILE_REMOVE = 32,
@@ -94,6 +95,7 @@ int prefs_tentacle_selected(void);
 void prefs_tentacle_select(int row);
 void prefs_tentacle_controls(int available, int installed, int enabled, int repository);
 int prefs_tentacle_confirm(const char *message, const char *label);
+char *prefs_tentacle_choose_file(void);
 void prefs_tentacle_repositories_clear(void);
 void prefs_tentacle_repository_append(const char *label);
 int prefs_tentacle_repository_selected(void);

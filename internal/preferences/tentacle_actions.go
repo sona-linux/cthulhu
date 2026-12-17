@@ -10,7 +10,10 @@ package preferences
 import "C"
 
 import (
+	"context"
 	"errors"
+	"fmt"
+	"time"
 	"unsafe"
 
 	"git.stormux.org/storm/cthulhu/internal/tentacle"
@@ -37,6 +40,9 @@ func (page *tentaclePage) action(action int) (*tentacle.ManagementRequest, error
 			message = page.snapshot.Message
 		}
 		return nil, errors.New(message)
+	}
+	if action == C.PREFS_TENTACLE_INSTALL_FILE {
+		return page.installFile()
 	}
 	if action == C.PREFS_TENTACLE_REPOSITORY_ADD {
 		id := C.CString("tentacleRepositoryURL")
@@ -93,6 +99,9 @@ func (page *tentaclePage) updatePackage(selected *tentacleRow) (*tentacle.Manage
 		return nil, errors.New("Install this tentacle first.")
 	}
 	entry := selected.status.Entry
+	if entry.FromFile() {
+		return nil, errors.New("This tentacle was installed from a file. To update it, use Install from file with the newer package.")
+	}
 	for _, update := range page.snapshot.Updates {
 		if update.ID != entry.ID {
 			continue
@@ -128,6 +137,57 @@ func (page *tentaclePage) installPackage(selected *tentacleRow, action int) (*te
 		return nil, nil
 	}
 	return &tentacle.ManagementRequest{Action: operation, ID: entry.LocalID, URL: entry.Repository}, nil
+}
+
+// installFile reviews a package file chosen on this computer. The request
+// carries the reviewed digest, and the reader installs only those bytes.
+func (page *tentaclePage) installFile() (*tentacle.ManagementRequest, error) {
+	chosen := C.prefs_tentacle_choose_file()
+	if chosen == nil {
+		return nil, nil
+	}
+	filename := C.GoString(chosen)
+	C.g_free(C.gpointer(unsafe.Pointer(chosen)))
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
+	file, err := tentacle.InspectPackageFile(ctx, filename)
+	if err != nil {
+		return nil, fmt.Errorf("The package file cannot be installed: %w", err)
+	}
+	previous, err := fileInstallTarget(page.snapshot, file.Manifest.ID)
+	if err != nil {
+		return nil, err
+	}
+	operation, label := "file-install-enable", "Install and enable"
+	if previous != nil {
+		operation, label = "file-install", "Replace"
+	}
+	if !confirmTentaclePackage(tentacleFileConfirmation(file, filename, previous), label) {
+		return nil, nil
+	}
+	page.selectedKey = "\x00\x00" + file.Manifest.ID
+	return &tentacle.ManagementRequest{Action: operation, ID: file.Manifest.ID, Path: filename, SHA256: file.SHA256}, nil
+}
+
+// fileInstallTarget returns the copy a package file replaces, if any. A copy
+// installed from a repository must be removed first, so the two never share
+// key bindings or settings.
+func fileInstallTarget(snapshot *tentacle.Snapshot, localID string) (*tentacle.Entry, error) {
+	for _, status := range snapshot.Entries {
+		entry := status.Entry
+		if entry.LocalID != localID {
+			continue
+		}
+		if !entry.FromFile() {
+			name := entry.Name
+			if name == "" {
+				name = localID
+			}
+			return nil, fmt.Errorf("%s is already installed from %s. Remove that copy before installing it from a file.", name, tentacle.RepositoryLabel(entry.Repository))
+		}
+		return &entry, nil
+	}
+	return nil, nil
 }
 
 func confirmTentaclePackage(message, label string) bool {

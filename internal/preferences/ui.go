@@ -181,7 +181,7 @@ func Run(ctx context.Context, input io.Reader, output io.Writer) error {
 				session.profileAction(int(action))
 				continue
 			}
-			if action >= C.PREFS_TENTACLE_REPOSITORY_ADD && action <= C.PREFS_TENTACLE_UPDATE && !busy {
+			if action >= C.PREFS_TENTACLE_REPOSITORY_ADD && action <= C.PREFS_TENTACLE_INSTALL_FILE && !busy {
 				request, err := tentacles.action(int(action))
 				if err != nil {
 					status(err.Error(), true)
@@ -202,6 +202,9 @@ func Run(ctx context.Context, input io.Reader, output io.Writer) error {
 					}
 					if request.Action == "upgrade" {
 						status("Downloading and checking the tentacle update. Close preferences to cancel.", true)
+					}
+					if request.Action == "file-install" || request.Action == "file-install-enable" {
+						status("Checking and installing the tentacle package. Close preferences to cancel before it is saved.", true)
 					}
 				}
 				continue

@@ -21,6 +21,7 @@ Cthulhu is a Linux screen reader written in Go.
 - [Qt control states](docs/testing/qt-control-states.md): menu checkability, native regressions, and the Qt 5 provider limitation.
 - [Audacious GUI](docs/testing/audacious.md): isolated Qt/GTK menu and playlist checks, row-focus fixes, and live verification.
 - [Tentacle updates](docs/testing/tentacle-updates.md): package recovery, version comparison, and update verification.
+- [Tentacle file installation](docs/testing/tentacle-file-install.md): installing a package file without a repository.
 
 AI-assisted contributions are welcome. Contributors remain responsible for human review and testing before submission; see the [full policy](CONTRIBUTING.md#ai-assisted-contributions).
 
@@ -561,6 +562,26 @@ arrows, selection and Backspace still report editing feedback. Re-enable it
 and check capital/lowercase voices and password exclusion. Automated tests
 cover queued speech and Braille; audible speech and a physical Braille display
 still require live verification.
+
+## Installing a Tentacle from a file
+
+Preferences, Tentacles, Install from file installs a Tentacle package from a
+`.tar.gz` or `.tgz` file on this computer, without a repository. Use it to test
+a release before publishing it, or to install a Tentacle someone sent you. The
+file must be a release archive like those `tools/package.py` in
+cthulhu-tentacles builds: `tentacle.toml` and the program, with no links.
+
+Cthulhu checks the package the same way it checks a download, then shows the
+same permission review as a repository install. The review also says the
+package comes from a file, and ends with its SHA-256. Cthulhu installs only
+the bytes you reviewed: if the file changes before installation finishes,
+nothing is installed. Installing from a file enables the Tentacle.
+
+The table shows "Installed from file" as the source. Such a Tentacle is never
+updated automatically. Install a newer package file to replace it; this keeps
+it enabled or disabled as it was, and shows old and new permissions first. A
+Tentacle can be installed from a file or from a repository, not both: remove
+one copy before installing the other.
 
 ## Tentacle process supervision
 

@@ -62,7 +62,7 @@ func TestRemoteGrantConfirmationExplainsDirectionAndConsent(t *testing.T) {
 			}
 		}
 	}
-	if !strings.Contains(tentacleUpdateCapabilities(entry, manifest), "Current capabilities: output-observe.") {
+	if !strings.Contains(tentacleUpdateCapabilities(entry, manifest, "Repository"), "Current capabilities: output-observe.") {
 		t.Fatal("existing grants hidden")
 	}
 }
@@ -78,5 +78,42 @@ func TestAutomationPermissionIsDisclosedSeparately(t *testing.T) {
 				t.Fatal("automation permission described incorrectly", message)
 			}
 		}
+	}
+}
+
+func TestTentacleFileConfirmationNamesSourceDigestAndReplacement(t *testing.T) {
+	digest := strings.Repeat("ab", 32)
+	file := tentacle.PackageFile{Manifest: tentacle.Manifest{ID: "echo", Name: "Echo", Version: "0.2", Capabilities: []string{"presentation", "interaction"}}, SHA256: digest}
+	message := tentacleFileConfirmation(file, "/home/Username/Downloads/echo-0.2-linux-amd64.tar.gz", nil)
+	for _, want := range []string{"Install and enable Echo version 0.2 from the file echo-0.2-linux-amd64.tar.gz?", "open internal forms", "comes from a file, not a repository", "install a newer package file", "Only install packages from publishers you trust", "Package SHA-256: " + digest} {
+		if !strings.Contains(message, want) {
+			t.Fatalf("file confirmation lacks %q: %s", want, message)
+		}
+	}
+	if strings.Contains(message, "/home/Username") {
+		t.Fatal("confirmation shows the full path", message)
+	}
+	previous := tentacle.Entry{Name: "Echo", Version: "0.1", Presentation: true}
+	message = tentacleFileConfirmation(file, "/tmp/echo.tgz", &previous)
+	for _, want := range []string{"Replace Echo version 0.1 with version 0.2 from the file echo.tgz?", "Current capabilities: presentation. Package file declares: presentation, interaction."} {
+		if !strings.Contains(message, want) {
+			t.Fatalf("replacement confirmation lacks %q: %s", want, message)
+		}
+	}
+}
+
+func TestFileInstallTargetAllowsOneSource(t *testing.T) {
+	fromFile := tentacle.Entry{ID: tentacle.FilePackageID("echo"), LocalID: "echo", Name: "Echo", PackageDirectory: "/packages/package-1"}
+	fromRepository := tentacle.Entry{ID: "pkg-repository", LocalID: "echo", Name: "Echo", Repository: "https://example.org/team/tentacles", RepositoryID: "example.tentacles", PackageDirectory: "/packages/package-2"}
+	snapshot := &tentacle.Snapshot{Entries: []tentacle.EntryStatus{{Entry: fromFile}}}
+	if previous, err := fileInstallTarget(snapshot, "echo"); err != nil || previous == nil || previous.ID != fromFile.ID {
+		t.Fatal("file copy not replaced", previous, err)
+	}
+	if previous, err := fileInstallTarget(snapshot, "other"); err != nil || previous != nil {
+		t.Fatal("new tentacle treated as a replacement", previous, err)
+	}
+	snapshot.Entries = []tentacle.EntryStatus{{Entry: fromRepository}}
+	if _, err := fileInstallTarget(snapshot, "echo"); err == nil || !strings.Contains(err.Error(), "Remove that copy") {
+		t.Fatal("file copy allowed beside a repository copy", err)
 	}
 }

@@ -75,6 +75,7 @@ void prefs_init_tentacles(void) {
     g_signal_connect(prefs_widget("tentacleRepositories"), "switch-page", G_CALLBACK(repository_switched), NULL);
     const struct { const char *id; int action; } buttons[] = {
         {"tentacleNew", PREFS_TENTACLE_REPOSITORY_ADD},
+        {"tentacleInstallFile", PREFS_TENTACLE_INSTALL_FILE},
         {"tentacleRetry", PREFS_TENTACLE_RETRY},
         {"tentacleRemove", PREFS_TENTACLE_REMOVE},
         {"tentacleRefresh", PREFS_TENTACLE_REFRESH},
@@ -125,6 +126,7 @@ void prefs_tentacle_select(int row) {
 }
 void prefs_tentacle_controls(int available, int installed, int enabled, int repository) {
     gtk_widget_set_sensitive(prefs_widget("tentacleNew"), available);
+    gtk_widget_set_sensitive(prefs_widget("tentacleInstallFile"), available);
     gtk_widget_set_sensitive(prefs_widget("tentacleRepositoryURL"), available);
     gtk_widget_set_sensitive(prefs_widget("tentacleRetry"), available && installed && enabled);
     gtk_widget_set_sensitive(prefs_widget("tentacleSettings"), available && installed);
@@ -147,6 +149,25 @@ int prefs_tentacle_confirm(const char *message, const char *label) {
     int response = gtk_dialog_run(GTK_DIALOG(dialog));
     gtk_widget_destroy(dialog);
     return response == GTK_RESPONSE_ACCEPT;
+}
+// Returns a newly allocated path for g_free, or NULL when cancelled.
+char *prefs_tentacle_choose_file(void) {
+    GtkWidget *dialog = gtk_file_chooser_dialog_new("Install tentacle from file",
+        GTK_WINDOW(prefs_widget("window")), GTK_FILE_CHOOSER_ACTION_OPEN,
+        "Cancel", GTK_RESPONSE_CANCEL, "Open", GTK_RESPONSE_ACCEPT, NULL);
+    GtkFileChooser *chooser = GTK_FILE_CHOOSER(dialog);
+    gtk_file_chooser_set_local_only(chooser, TRUE);
+    gtk_file_chooser_set_select_multiple(chooser, FALSE);
+    GtkFileFilter *filter = gtk_file_filter_new();
+    gtk_file_filter_set_name(filter, "Tentacle packages (.tar.gz, .tgz)");
+    const char *patterns[] = {"*.tar.gz", "*.tgz", "*.TAR.GZ", "*.TGZ"};
+    for (unsigned i = 0; i < G_N_ELEMENTS(patterns); i++) gtk_file_filter_add_pattern(filter, patterns[i]);
+    gtk_file_chooser_add_filter(chooser, filter);
+    gtk_dialog_set_default_response(GTK_DIALOG(dialog), GTK_RESPONSE_ACCEPT);
+    char *filename = NULL;
+    if (gtk_dialog_run(GTK_DIALOG(dialog)) == GTK_RESPONSE_ACCEPT) filename = gtk_file_chooser_get_filename(chooser);
+    gtk_widget_destroy(dialog);
+    return filename;
 }
 void prefs_tentacle_repositories_clear(void) {
     updating = TRUE;

@@ -2,7 +2,14 @@
 # Authors: Storm Dragon, Angus Kola
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Tentacle management action routing with fixture responses, no downloads."""
+import hashlib
+import io
+import os
 import select
+import shutil
+import subprocess
+import tarfile
+import tempfile
 
 from native_x11 import wait_for
 
@@ -113,6 +120,109 @@ def check_page(pyatspi, process, window, nodes, named, walk, focus, key,
     snapshot["Repositories"] = []
     accept("repository-remove", url=origin)
     wait_for(lambda: table.queryTable().nRows == 0, "removed repository left rows")
+    check_install_file(pyatspi, process, window, named, walk, focus, key, press,
+                       request, send, initial, snapshot, table, status_node)
     press("Cancel")
     assert process.wait(timeout=5) == 0
-    print("PASS: repository actions, install confirmation/Cancel, enable/disable, retry, settings, remove, refresh")
+    print("PASS: repository actions, install confirmation/Cancel, enable/disable, retry, settings, remove, refresh, install from file")
+
+
+def package_file(directory):
+    """A valid release archive whose entry point is this machine's true(1)."""
+    manifest = ("format-version = 1\nid = \"filed\"\nname = \"Example file package\"\n"
+                "version = \"2.0\"\nruntime = \"native\"\nplatforms = [\"linux\"]\n"
+                "entry-point = [\"bin/filed\"]\napis = [\"commands\", \"presentation\"]\n"
+                "capabilities = [\"presentation\"]\n\n[protocol]\nmajor = 1\nminor = 0\n").encode()
+    filename = os.path.join(directory, "filed-2.0-linux.tar.gz")
+    with tarfile.open(filename, "w:gz") as archive:
+        member = tarfile.TarInfo("tentacle.toml")
+        member.size, member.mode = len(manifest), 0o644
+        archive.addfile(member, io.BytesIO(manifest))
+        program = shutil.which("true")
+        member = archive.gettarinfo(os.path.realpath(program), "bin/filed")
+        member.mode, member.uname, member.gname = 0o755, "", ""
+        with open(program, "rb") as data:
+            archive.addfile(member, data)
+    with open(filename, "rb") as data:
+        return filename, hashlib.sha256(data.read()).hexdigest()
+
+
+def check_install_file(pyatspi, process, window, named, walk, focus, key, press,
+                       request, send, initial, snapshot, table, status_node):
+    directory = tempfile.mkdtemp(prefix="cthulhu-package-test-")
+    try:
+        filename, digest = package_file(directory)
+
+        def dialog(text):
+            for app in pyatspi.Registry.getDesktop(0):
+                for node in app:
+                    if node and node.getRole() in (pyatspi.ROLE_DIALOG, pyatspi.ROLE_ALERT, pyatspi.ROLE_FILE_CHOOSER):
+                        if node.name == text or any(text in (child.name or "") for child in walk(node)):
+                            return node
+            return None
+
+        def choose():
+            press("Install from file")
+            wait_for(lambda: dialog("Install tentacle from file"), "file chooser missing")
+            # A new toplevel gets no X focus without a window manager; type the
+            # path as a user would, in the location entry Ctrl+L opens.
+            chooser_id = subprocess.check_output(["xdotool", "search", "--onlyvisible", "--name",
+                                                  "^Install tentacle from file$"], text=True).splitlines()[0]
+            subprocess.run(["xdotool", "windowfocus", "--sync", chooser_id], check=True)
+            key("ctrl+l")
+            subprocess.run(["xdotool", "type", "--clearmodifiers", filename], check=True)
+            # GTK enables Open once it has taken the typed path; activating it
+            # earlier leaves the chooser open.
+            def open_button():
+                return next((node for node in walk(dialog("Install tentacle from file"))
+                             if node.name == "Open" and node.getRole() == pyatspi.ROLE_PUSH_BUTTON
+                             and node.getState().contains(pyatspi.STATE_SENSITIVE)), None)
+            wait_for(open_button, "file chooser did not accept the typed path")
+            open_button().queryAction().doAction(0)
+            wait_for(lambda: not dialog("Install tentacle from file"), "file chooser did not close")
+
+        def answer(label):
+            review = wait_for(lambda: dialog("Package SHA-256"), "file confirmation missing")
+            message = " ".join(node.name for node in walk(review))
+            for text in ("Install and enable Example file package version 2.0 from the file filed-2.0-linux.tar.gz?",
+                         "send speech and braille messages", "comes from a file, not a repository",
+                         "Only install packages from publishers you trust", "Package SHA-256: " + digest):
+                assert text in message, message
+            button = next(node for node in walk(review)
+                          if node.name == label and node.getRole() == pyatspi.ROLE_PUSH_BUTTON)
+            focus(button)
+            key("space")
+            wait_for(lambda: not dialog("Package SHA-256"), "file confirmation did not close")
+
+        # The new button sits between Add repository and the repository tabs.
+        add_button, file_button = named("Add repository"), named("Install from file")
+        focus(add_button)
+        key("Tab")
+        wait_for(lambda: file_button.getState().contains(pyatspi.STATE_FOCUSED), "Tab did not reach Install from file")
+        key("shift+Tab")
+        wait_for(lambda: add_button.getState().contains(pyatspi.STATE_FOCUSED), "Shift+Tab did not leave Install from file")
+        choose()
+        answer("Cancel")
+        assert not select.select([process.stdout], [], [], 0.2)[0], "Cancel submitted a file installation"
+        choose()
+        answer("Install and enable")
+        value = request()["Tentacle"]
+        expected = {"Action": "file-install-enable", "ID": "filed", "URL": "", "Entry": None,
+                    "Path": filename, "SHA256": digest}
+        assert value == expected, value
+        entry = {"ID": "pkg-file", "LocalID": "filed", "Name": "Example file package", "Version": "2.0",
+                 "PackageDirectory": "/packages/package-1", "Presentation": True, "Enabled": True}
+        snapshot["Entries"] = [{"Entry": entry, "State": "active"}]
+        message = "Accepted file-install-enable"
+        send(dict(initial, Tentacles=snapshot, Message=message))
+        wait_for(lambda: status_node.name == message, "file install response missing")
+        wait_for(lambda: any(node.name == "Installed from file" for node in walk(table)),
+                 "file package source not shown")
+        focus(table)
+        key("Home")
+        press("Update")
+        wait_for(lambda: "use Install from file with the newer package" in status_node.name,
+                 "update of a file package was not explained")
+        assert not select.select([process.stdout], [], [], 0.2)[0], "Update sent a request for a file package"
+    finally:
+        shutil.rmtree(directory)

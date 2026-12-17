@@ -15,6 +15,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -281,5 +282,96 @@ func TestInstallEnableReportsActivationAndDisablesFailedStarts(t *testing.T) {
 				t.Fatalf("incorrect persisted enablement: %+v %v", disk, err)
 			}
 		})
+	}
+}
+
+func TestFilePackageInstallReplaceAndSourceConflicts(t *testing.T) {
+	repository, data := installFixture(t)
+	setInstallTransport(t, func(*http.Request) (*http.Response, error) {
+		return &http.Response{StatusCode: 200, ContentLength: int64(len(data)), Body: io.NopCloser(bytes.NewReader(data)), Header: make(http.Header)}, nil
+	})
+	filename := filepath.Join(t.TempDir(), "echo-0.1-linux.tar.gz")
+	if err := os.WriteFile(filename, data, 0644); err != nil {
+		t.Fatal(err)
+	}
+	digest := fmt.Sprintf("%x", sha256.Sum256(data))
+	registryPath := filepath.Join(t.TempDir(), "tentacles.toml")
+	owner, bindings := managedTentacleFixture(t, registryPath, false)
+	owner.fetchRepository = func(context.Context, string) (tentacle.Repository, error) { return repository, nil }
+	if err := owner.Start(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	fileInstall := func(action, sha string) error {
+		ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+		defer cancel()
+		return owner.Manage(ctx, tentacle.ManagementRequest{Action: action, ID: "echo", Path: filename, SHA256: sha})
+	}
+	if err := fileInstall("file-install-enable", digest); err != nil {
+		t.Fatal(err)
+	}
+	id := tentacle.FilePackageID("echo")
+	waitManagedState(t, owner, id, "active")
+	first := owner.Snapshot().Entries[0].Entry
+	if !first.FromFile() || !first.Enabled || first.Version != "0.1" {
+		t.Fatal("file install", first)
+	}
+	owner.Invoke(context.Background(), bindings.TentacleBindings()[0].Command)
+	waitTentacle(t, func() bool { _, err := os.Stat(first.Program[len(first.Program)-1]); return err == nil })
+
+	// Reinstalling a file replaces the copy, keeps it enabled and retires
+	// the old package directory.
+	if err := fileInstall("file-install", digest); err != nil {
+		t.Fatal(err)
+	}
+	waitManagedState(t, owner, id, "active")
+	entries := owner.Snapshot().Entries
+	if len(entries) != 1 || !entries[0].Entry.Enabled || entries[0].Entry.PackageDirectory == first.PackageDirectory {
+		t.Fatal("replacement", entries)
+	}
+	waitTentacle(t, func() bool { _, err := os.Stat(first.PackageDirectory); return os.IsNotExist(err) })
+
+	// Bytes other than the reviewed ones are never installed.
+	if err := os.WriteFile(filename, append(slices.Clone(data), 0), 0644); err != nil {
+		t.Fatal(err)
+	}
+	if err := fileInstall("file-install", digest); err == nil || !strings.Contains(err.Error(), "changed after it was reviewed") {
+		t.Fatal("changed file installed", err)
+	}
+	if err := os.WriteFile(filename, data, 0644); err != nil {
+		t.Fatal(err)
+	}
+	for _, request := range []tentacle.ManagementRequest{
+		{Action: "enable", ID: id, Path: filename},
+		{Action: "file-install", ID: "echo", Path: "echo.tar.gz", SHA256: digest},
+		{Action: "file-install", ID: "echo", Path: filename, SHA256: digest, URL: repository.URL},
+	} {
+		if err := owner.Manage(context.Background(), request); err == nil {
+			t.Fatal("malformed file request accepted", request)
+		}
+	}
+
+	// One source per tentacle when a file copy is involved.
+	if err := owner.Manage(context.Background(), tentacle.ManagementRequest{Action: "repository-add", URL: repository.URL}); err != nil {
+		t.Fatal(err)
+	}
+	if err := owner.Manage(context.Background(), tentacle.ManagementRequest{Action: "install", ID: "echo", URL: repository.URL}); err == nil || !strings.Contains(err.Error(), "installed from a file") {
+		t.Fatal("repository copy installed beside a file copy", err)
+	}
+	manageTentacle(t, owner, "remove", id, nil)
+	waitTentacle(t, func() bool { return len(owner.Snapshot().Entries) == 0 })
+	if err := owner.Manage(context.Background(), tentacle.ManagementRequest{Action: "install", ID: "echo", URL: repository.URL}); err != nil {
+		t.Fatal(err)
+	}
+	waitManagedState(t, owner, tentacle.PackageID(repository, "echo"), "disabled")
+	if err := fileInstall("file-install-enable", digest); err == nil || !strings.Contains(err.Error(), "installed from a repository") {
+		t.Fatal("file copy installed beside a repository copy", err)
+	}
+	// The lifecycle owner enforces the same rule at commit time, for a request
+	// that raced past the early checks.
+	repositoryEntry := owner.Snapshot().Entries[0].Entry
+	fileEntry := repositoryEntry
+	fileEntry.ID, fileEntry.Repository, fileEntry.RepositoryID, fileEntry.RepositoryRevision = id, "", "", ""
+	if _, err := changeTentacleEntries([]tentacle.Entry{repositoryEntry}, tentacle.ManagementRequest{Action: "add", ID: id, Entry: &fileEntry}); err == nil || !strings.Contains(err.Error(), "another source") {
+		t.Fatal("commit accepted a second source", err)
 	}
 }

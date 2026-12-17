@@ -88,6 +88,12 @@ func ValidateEntries(entries []Entry) error {
 			if err != nil || origin != entry.Repository || !metadataId(entry.RepositoryID) || !metadataId(entry.LocalID) {
 				return errors.New("invalid installed tentacle source identity")
 			}
+		} else if entry.PackageDirectory != "" {
+			// A package installed from a file keeps its manifest ID, with no
+			// repository identity.
+			if entry.RepositoryID != "" || !metadataId(entry.LocalID) {
+				return errors.New("invalid file package identity")
+			}
 		} else if entry.RepositoryID != "" || entry.LocalID != "" {
 			return errors.New("tentacle source identity requires a repository origin")
 		}
@@ -99,9 +105,15 @@ func ValidateEntries(entries []Entry) error {
 		}
 		if entry.PackageDirectory != "" {
 			relativeProgram, err := filepath.Rel(entry.PackageDirectory, entry.Program[0])
-			if entry.Repository == "" || !filepath.IsAbs(entry.PackageDirectory) ||
+			// Repository packages lock their catalog revision; file packages
+			// have none.
+			revisionValid := validRevision(entry.RepositoryRevision)
+			if entry.FromFile() {
+				revisionValid = entry.RepositoryRevision == ""
+			}
+			if !filepath.IsAbs(entry.PackageDirectory) ||
 				filepath.Clean(entry.PackageDirectory) != entry.PackageDirectory || entry.Directory != entry.PackageDirectory ||
-				!validDigest(entry.PackageSHA256) || !validRevision(entry.RepositoryRevision) ||
+				!validDigest(entry.PackageSHA256) || !revisionValid ||
 				entry.ID != PackageID(Repository{URL: entry.Repository, ID: entry.RepositoryID}, entry.LocalID) ||
 				err != nil || !packagePath(filepath.ToSlash(relativeProgram)) || packageDirectories[entry.PackageDirectory] {
 				return errors.New("invalid installed package lock")

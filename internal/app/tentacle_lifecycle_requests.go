@@ -42,7 +42,7 @@ func (owner *tentacleLifecycle) handleRequest(call tentacleManagementCall) {
 		call.result <- err
 		return
 	}
-	if call.packageFiles != nil {
+	if call.packageFiles != nil && call.repository != nil {
 		index := slices.IndexFunc(owner.repositories, func(value tentacle.Repository) bool { return value.URL == call.repository.URL })
 		if index < 0 || !reflect.DeepEqual(owner.repositories[index], *call.repository) {
 			call.result <- errors.New("Repository changed during installation; refresh and try again.")

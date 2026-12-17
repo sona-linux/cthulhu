@@ -116,9 +116,37 @@ func (runtime *tentacleRuntime) Manage(ctx context.Context, request tentacle.Man
 	if disabled {
 		return tentacle.ErrDisabled
 	}
+	fileInstall := request.Action == "file-install" || request.Action == "file-install-enable"
+	if !fileInstall && (request.Path != "" || request.SHA256 != "") {
+		return errors.New("unexpected package file in tentacle request")
+	}
 	switch request.Action {
 	case "update", "disable", "remove", "retry":
 		runtime.revokeManagedRemote(request.ID)
+	}
+	if fileInstall {
+		operation, err := fileInstallation(runtime.Snapshot(), request)
+		if err != nil {
+			return err
+		}
+		if operation == "update" {
+			// As with upgrades, replacing a package never keeps access consent.
+			runtime.revokeManagedRemote(tentacle.FilePackageID(request.ID))
+		}
+		if !runtime.beginRepositoryWork() {
+			return tentacle.ErrBusy
+		}
+		defer runtime.endRepositoryWork()
+		prepared, err := runtime.prepareManagedFile(ctx, request)
+		if err != nil {
+			return err
+		}
+		defer func() { _ = prepared.Discard() }()
+		if operation == "add" {
+			prepared.Entry.Enabled = request.Action == "file-install-enable"
+		}
+		call.packageFiles = prepared
+		call.request = tentacle.ManagementRequest{Action: operation, ID: prepared.Entry.ID, Entry: &prepared.Entry}
 	}
 	if request.Action == "install" || request.Action == "install-enable" || request.Action == "upgrade" {
 		repository, err := repositoryForInstallation(runtime.Snapshot(), request)
@@ -200,6 +228,13 @@ func changeTentacleEntries(entries []tentacle.Entry, request tentacle.Management
 	}
 	if request.Action != "add" && index < 0 {
 		return nil, errors.New("tentacle does not exist")
+	}
+	if request.Entry != nil && request.Entry.LocalID != "" {
+		for _, other := range next {
+			if other.ID != request.ID && other.LocalID == request.Entry.LocalID && (other.FromFile() || request.Entry.FromFile()) {
+				return nil, errors.New("this tentacle is already installed from another source; remove that copy first")
+			}
+		}
 	}
 	switch request.Action {
 	case "add":

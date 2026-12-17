@@ -109,7 +109,9 @@ func (page *tentaclePage) render() {
 			name = entry.ID
 		}
 		repository := tentacle.RepositoryLabel(entry.Repository)
-		if entry.Repository == "" {
+		if entry.FromFile() {
+			repository = "Installed from file"
+		} else if entry.Repository == "" {
 			repository = "Local development"
 		}
 		texts := []*C.char{C.CString(name), C.CString(row.status.State), C.CString(entry.Version), C.CString(repository), C.CString(row.status.Message), C.CString(strings.Join(row.status.Shortcuts, "; "))}
