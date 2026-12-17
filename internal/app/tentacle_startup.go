@@ -139,9 +139,10 @@ func (owner *tentacleLifecycle) startPending() {
 		keysDone := owner.runtime.startRemoteKeyboard(owner.ctx, session)
 		captureDone := owner.runtime.startRemoteCapture(owner.ctx, session)
 		brailleDone := owner.runtime.startRemoteBraille(owner.ctx, session)
+		assistantDone := owner.runtime.startAssistant(owner.ctx, session)
 		go func() {
 			defer close(done)
-			defer func() { <-speechDone; <-keysDone; <-captureDone; <-brailleDone }()
+			defer func() { <-speechDone; <-keysDone; <-captureDone; <-brailleDone; <-assistantDone }()
 			select {
 			case <-session.Revoked():
 			case <-owner.ctx.Done():

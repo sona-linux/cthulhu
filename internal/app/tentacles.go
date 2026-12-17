@@ -204,10 +204,11 @@ func (runtime *tentacleRuntime) run(ctx context.Context) error {
 			keysDone := runtime.startRemoteKeyboard(ctx, session)
 			captureDone := runtime.startRemoteCapture(ctx, session)
 			brailleDone := runtime.startRemoteBraille(ctx, session)
+			assistantDone := runtime.startAssistant(ctx, session)
 			watchers.Add(1)
 			go func() {
 				defer watchers.Done()
-				defer func() { <-speechDone; <-keysDone; <-captureDone; <-brailleDone }()
+				defer func() { <-speechDone; <-keysDone; <-captureDone; <-brailleDone; <-assistantDone }()
 				select {
 				case <-session.Revoked():
 				case <-ctx.Done():

@@ -17,7 +17,7 @@ func TestInteractionContract(t *testing.T) {
 			t.Fatalf("%s: %v", data, err)
 		}
 	}
-	for _, raw := range []string{`null`, ` null `, `{"form":null}`, `{"clipboard":null}`, `{"unknown":true}`, `{"source":"desktop","next":"send"}`, `{"source":"focus"}`, `{"next":"send"}`, `{"poll":"status"}`, `{"speech":"bad\u0000"}`, `{"uninterruptible":true}`} {
+	for _, raw := range []string{`null`, ` null `, `{"form":null}`, `{"clipboard":null}`, `{"unknown":true}`, `{"source":"screen","next":"send"}`, `{"source":"focus"}`, `{"next":"send"}`, `{"poll":"status"}`, `{"speech":"bad\u0000"}`, `{"uninterruptible":true}`} {
 		if _, err := DecodeInteraction([]byte(raw)); err == nil {
 			t.Fatal("accepted", raw)
 		}

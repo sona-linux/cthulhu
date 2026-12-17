@@ -168,6 +168,8 @@ func learnCommandDescription(command input.Command) string {
 		return "Enter or exit learn mode."
 	case input.ToggleCommandBypass:
 		return "Pass command keys to the application until pressed again or you switch applications."
+	case input.StopTentacleControl:
+		return "Stop any tentacle that is seeing the screen or using the mouse and keyboard."
 	case input.DisableTentacles:
 		return "Disable all tentacles until Cthulhu restarts."
 	case input.Quit:

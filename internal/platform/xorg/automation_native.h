@@ -12,4 +12,8 @@ void cthulhu_automation_end(CthulhuAutomation *device);
 
 unsigned long cthulhu_automation_time(unsigned long window, const char *application);
 
+// Reads the X11 foreground client and its WM_CLASS for assistant pointer
+// requests. Returns 0 when the foreground is unknown or has no class.
+int cthulhu_assistant_foreground(Foreground *result, char *application, int size);
+
 #endif

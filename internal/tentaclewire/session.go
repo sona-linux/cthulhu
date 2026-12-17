@@ -11,8 +11,14 @@ const (
 )
 
 // RemoteGrants are independent install-time permissions, never session consent.
+// screen-capture and pointer-inject belong only to the local assistant role.
 func RemoteGrants() []string {
-	return []string{"output-observe", "remote-present", "keyboard-capture", "keyboard-inject", "braille-stream", "clipboard-exchange"}
+	return []string{"output-observe", "remote-present", "keyboard-capture", "keyboard-inject", "braille-stream", "clipboard-exchange", "screen-capture", "pointer-inject"}
+}
+
+// AssistantGrants are the only grants an assistant lease may hold.
+func AssistantGrants() []string {
+	return []string{"keyboard-inject", "screen-capture", "pointer-inject"}
 }
 
 func ValidRemoteGrants(grants []string) bool {
@@ -69,21 +75,27 @@ func ValidNegotiation(minor int, apis, capabilities []string) bool {
 // SessionEvent carries lifecycle metadata and explicitly typed output. Output
 // observation still requires a reader owner and a live role-bound lease.
 type SessionEvent struct {
-	Sequence uint64             `json:"sequence"`
-	Kind     string             `json:"kind"`
-	Action   string             `json:"action,omitempty"`
-	Lease    string             `json:"lease,omitempty"`
-	Epoch    uint64             `json:"epoch"`
-	Role     string             `json:"role,omitempty"`
-	Grants   []string           `json:"grants,omitempty"`
-	Reason   string             `json:"reason,omitempty"`
-	Speech   *RemoteSpeech      `json:"speech,omitempty"`
-	Input    *RemoteCapturedKey `json:"input,omitempty"`
-	Focus    string             `json:"focus,omitempty"`
-	Braille  *RemoteBraille     `json:"braille,omitempty"`
+	Sequence uint64                  `json:"sequence"`
+	Kind     string                  `json:"kind"`
+	Action   string                  `json:"action,omitempty"`
+	Lease    string                  `json:"lease,omitempty"`
+	Epoch    uint64                  `json:"epoch"`
+	Role     string                  `json:"role,omitempty"`
+	Grants   []string                `json:"grants,omitempty"`
+	Reason   string                  `json:"reason,omitempty"`
+	Speech   *RemoteSpeech           `json:"speech,omitempty"`
+	Input    *RemoteCapturedKey      `json:"input,omitempty"`
+	Focus    string                  `json:"focus,omitempty"`
+	Braille  *RemoteBraille          `json:"braille,omitempty"`
+	Capture  *AssistantCapture       `json:"capture,omitempty"`
+	Pointer  *AssistantPointerResult `json:"pointer,omitempty"`
 }
 
-func ValidRole(role string) bool { return role == "controller" || role == "controlled" }
+// ValidRole accepts the two Remote directions and the local assistant role,
+// which lets a Tentacle observe and operate this desktop for its own user.
+func ValidRole(role string) bool {
+	return role == "controller" || role == "controlled" || role == "assistant"
+}
 
 func ValidRoleGrants(role string, grants []string) bool {
 	if !ValidRole(role) || !ValidRemoteGrants(grants) || len(grants) == 0 {
@@ -91,6 +103,9 @@ func ValidRoleGrants(role string, grants []string) bool {
 	}
 	for _, grant := range grants {
 		if role == "controller" && (grant == "output-observe" || grant == "keyboard-inject") || role == "controlled" && (grant == "remote-present" || grant == "keyboard-capture") {
+			return false
+		}
+		if role == "assistant" && !slices.Contains(AssistantGrants(), grant) || role != "assistant" && (grant == "screen-capture" || grant == "pointer-inject") {
 			return false
 		}
 	}
@@ -101,7 +116,7 @@ func ValidSessionEvent(event SessionEvent) bool {
 	if event.Sequence == 0 || event.Epoch == 0 {
 		return false
 	}
-	if event.Kind != "remote.input" && event.Input != nil || event.Kind != "remote.focus" && event.Focus != "" || event.Kind != "remote.braille" && event.Braille != nil {
+	if event.Kind != "remote.input" && event.Input != nil || event.Kind != "remote.focus" && event.Focus != "" || event.Kind != "remote.braille" && event.Braille != nil || event.Kind != "assistant.capture" && event.Capture != nil || event.Kind != "assistant.pointer" && event.Pointer != nil {
 		return false
 	}
 	switch event.Kind {
@@ -120,6 +135,10 @@ func ValidSessionEvent(event SessionEvent) bool {
 		return event.Action == "" && len(event.Lease) == 32 && event.Role == "" && len(event.Grants) == 0 && event.Speech == nil && ValidRemoteFocusEvent(event.Focus, event.Reason)
 	case "remote.output":
 		return event.Action == "" && len(event.Lease) == 32 && event.Role == "" && len(event.Grants) == 0 && event.Reason == "" && event.Speech != nil && ValidRemoteSpeech(*event.Speech)
+	case "assistant.capture":
+		return event.Action == "" && len(event.Lease) == 32 && event.Role == "" && len(event.Grants) == 0 && event.Reason == "" && event.Speech == nil && event.Capture != nil && ValidAssistantCapture(*event.Capture)
+	case "assistant.pointer":
+		return event.Action == "" && len(event.Lease) == 32 && event.Role == "" && len(event.Grants) == 0 && event.Reason == "" && event.Speech == nil && event.Pointer != nil && ValidAssistantPointerResult(*event.Pointer)
 	}
 	return false
 }

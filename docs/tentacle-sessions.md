@@ -43,6 +43,8 @@ and reader-settings grants, plus independent remote grants:
 | `keyboard-inject` | Controlled reader accepts remote key transitions. |
 | `braille-stream` | Exchange display cells and supported Braille gestures. |
 | `clipboard-exchange` | Explicit send and separately consented receive. |
+| `screen-capture` | Assistant role only: private screenshots of the desktop, window or focused object. |
+| `pointer-inject` | Assistant role only: pointer moves, clicks, drags and scrolls in the foreground window. |
 
 `commands`, `session-events` and `remote-access` are API names, not capability
 strings in 1.1. The installer checks manifest/catalog agreement and persists
@@ -59,6 +61,41 @@ or queueing; rollback never recreates consent.
 
 An install grant never creates session consent. Reader desktop services are not
 implemented by this increment, even if all grants are declared.
+
+## Assistant role
+
+The `assistant` role is local desktop access for a Tentacle that acts on the
+user's behalf, such as the Claude Tentacle. It may hold only `screen-capture`,
+`pointer-inject` and `keyboard-inject`; Remote roles cannot obtain the first
+two. The lease uses the same reader-owned consent form, epoch, heartbeat,
+expiry and revocation as Remote. Access ends when the lease closes or expires,
+when the screen locks or the reader hands off to a terminal, and on the core
+command stop Tentacle control (Cthulhu+Shift+Escape), which revokes every
+assistant lease at once. While a reader form is open, a capture returns an
+error and a pointer request ends the lease.
+
+Child calls on an assistant lease:
+
+| Method | Parameters | Result |
+| --- | --- | --- |
+| `assistant.capture` | `lease`, `epoch`, `sequence`, `source` (`desktop`, `window`, `object`) | `{}` on admission; an `assistant.capture` event follows |
+| `assistant.pointer` | `lease`, `epoch`, `sequence`, `action`, `x`, `y`, optional `to_x`, `to_y`, `steps`, `modifier` | `{}` on admission; an `assistant.pointer` event follows |
+| `remote.key` | as for Remote | typed key transitions through the input owner |
+
+Results arrive as session events whose `request` equals the call's sequence,
+so a slow capture never holds an RPC. A capture is a private PNG with mode
+0600 that the child owns and deletes; its `left` and `top` give the image
+origin in root pixels. Pointer actions are `move`, `click`, `double_click`,
+`right_click`, `drag` and `scroll`. The reader limits them to the client area
+of the foreground window and refuses them while physical keys or buttons are
+held. At most eight capture and pointer requests are admitted per lease.
+Errors in results are short generic reasons. Capture and pointer effects need
+Xorg: elsewhere a capture returns an error and a pointer request ends the
+lease.
+
+With `screen-capture`, an interaction may also request `Source` `window`,
+`desktop` or `object`. The host passes the screenshot to `Next` as a temporary
+file item, as it does for clipboard images, and removes it afterwards.
 
 ## Public SDK entry points
 

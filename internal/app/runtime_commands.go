@@ -228,6 +228,12 @@ func (worker commandRuntime) run(ctx context.Context) error {
 			case input.DisableTentacles:
 				worker.tentacles.Disable()
 				learn.present("Tentacles disabled.", "tentacles-disabled")
+			case input.StopTentacleControl:
+				if worker.tentacles.StopControl() {
+					learn.present("Tentacle control stopped.", "tentacle-control-stopped")
+				} else {
+					learn.present("No tentacle is controlling the desktop.", "tentacle-control-stopped")
+				}
 			case input.CycleSpeechMode:
 				if speechMessages != nil {
 					mode := speechMessages.cycleSpeechMode()

@@ -10,7 +10,9 @@ import threading
 from . import MAX_FRAME, ProtocolError, _encode, _fields
 
 REMOTE_GRANTS = frozenset(("output-observe", "remote-present", "keyboard-capture",
-                          "keyboard-inject", "braille-stream", "clipboard-exchange"))
+                          "keyboard-inject", "braille-stream", "clipboard-exchange", "screen-capture", "pointer-inject"))
+# The local assistant role sees and operates this desktop for its own user.
+ASSISTANT_GRANTS = frozenset(("keyboard-inject", "screen-capture", "pointer-inject"))
 BASE_APIS = frozenset(("commands", "presentation", "interaction", "reader-settings", "automation"))
 REMOTE_BRAILLE_MAX_CELLS = 4096
 # Child-to-host cells requests must fit the 8192-byte call bound: worst case
@@ -413,22 +415,26 @@ class SessionClient:
             waiter.put_nowait(value)
 
     def _event(self, event):
-        _fields(event, ("sequence", "kind", "epoch"), ("action", "lease", "role", "grants", "reason", "speech", "input", "focus", "braille"))
+        _fields(event, ("sequence", "kind", "epoch"), ("action", "lease", "role", "grants", "reason", "speech", "input", "focus", "braille", "capture", "pointer"))
         if not _positive(event["sequence"]) or not _positive(event["epoch"]):
             raise ProtocolError("Invalid event sequence")
         if (event["kind"] != "remote.input" and "input" in event
                 or event["kind"] != "remote.focus" and event.get("focus", "") != ""
-                or event["kind"] != "remote.braille" and "braille" in event):
+                or event["kind"] != "remote.braille" and "braille" in event
+                or event["kind"] != "assistant.capture" and "capture" in event
+                or event["kind"] != "assistant.pointer" and "pointer" in event):
             raise ProtocolError("Invalid session event")
         if event["kind"] == "remote.action":
             grants = event.get("grants")
             role = event.get("role")
             if ("speech" in event or not _token(event.get("action")) or event.get("lease", "") != "" or event.get("reason", "") != ""
-                    or role not in ("controller", "controlled") or not isinstance(grants, list)
+                    or role not in ("controller", "controlled", "assistant") or not isinstance(grants, list)
                     or not grants or any(not isinstance(grant, str) for grant in grants)
                     or len(set(grants)) != len(grants) or not set(grants) <= REMOTE_GRANTS
                     or role == "controller" and set(grants) & {"output-observe", "keyboard-inject"}
-                    or role == "controlled" and set(grants) & {"remote-present", "keyboard-capture"}):
+                    or role == "controlled" and set(grants) & {"remote-present", "keyboard-capture"}
+                    or role == "assistant" and not set(grants) <= ASSISTANT_GRANTS
+                    or role != "assistant" and set(grants) & {"screen-capture", "pointer-inject"}):
                 raise ProtocolError("Invalid action event")
         elif event["kind"] == "remote.revoked":
             identity = ((_token(event.get("lease")) and event.get("action", "") == "")
@@ -461,6 +467,14 @@ class SessionClient:
                     or event.get("role", "") != "" or event.get("grants", []) != []
                     or event.get("reason", "") != "" or not valid_remote_speech(event.get("speech"))):
                 raise ProtocolError("Invalid output event")
+        elif event["kind"] in ("assistant.capture", "assistant.pointer"):
+            result = event.get("capture" if event["kind"] == "assistant.capture" else "pointer")
+            if (not _token(event.get("lease")) or event.get("action", "") != ""
+                    or event.get("role", "") != "" or event.get("grants", []) != []
+                    or event.get("reason", "") != "" or "speech" in event
+                    or not isinstance(result, dict) or not _positive(result.get("request"))
+                    or not isinstance(result.get("error", ""), str)):
+                raise ProtocolError("Invalid assistant event")
         else:
             raise ProtocolError("Unknown session event")
         with self._lock:

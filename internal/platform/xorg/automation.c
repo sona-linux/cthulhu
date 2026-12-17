@@ -177,3 +177,32 @@ unsigned long cthulhu_automation_time(unsigned long window, const char *applicat
     XCloseDisplay(display);
     return timestamp;
 }
+
+int cthulhu_assistant_foreground(Foreground *result, char *application, int size) {
+    Display *display = XOpenDisplay(NULL);
+    if (!display)
+        return 0;
+    Foreground fg = read_foreground(display);
+    int ok = 0;
+    if (fg.known && fg.window && fg.width > 0 && fg.height > 0) {
+        cthulhu_x11_begin_read(display);
+        XClassHint hint = {0};
+        if (XGetClassHint(display, fg.window, &hint)) {
+            // Prefer the class: cthulhu_application_matches accepts either.
+            const char *name = hint.res_class && *hint.res_class ? hint.res_class : hint.res_name;
+            if (name && *name && strlen(name) < (size_t)size) {
+                strcpy(application, name);
+                ok = 1;
+            }
+            if (hint.res_name)
+                XFree(hint.res_name);
+            if (hint.res_class)
+                XFree(hint.res_class);
+        }
+        ok = !cthulhu_x11_end_read(display) && ok;
+    }
+    XCloseDisplay(display);
+    if (ok)
+        *result = fg;
+    return ok;
+}
