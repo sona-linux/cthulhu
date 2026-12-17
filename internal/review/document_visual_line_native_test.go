@@ -143,7 +143,7 @@ func TestNativeBrowserFragmentLines(t *testing.T) {
 	if _, err := cursor.MoveCaret(ctx, adapter, CaretNextLine); err != nil {
 		t.Fatal(err)
 	}
-	result := worker.readAll(ctx, cursor)
+	result := worker.readEntireAll(ctx, cursor)
 	if result.Err != nil || len(result.ReadAllLines) < 3 {
 		t.Fatalf("Read All: %+v", result)
 	}

@@ -158,7 +158,7 @@ func TestReadAllFragmentLinesAndRemainder(t *testing.T) {
 	capturer := &fragmentReadAllCapturer{readAllCapturer: &readAllCapturer{tree: cursor.tree}, fragmentTextReader: reader}
 	worker, _ := NewWorker(capturer, time.Second)
 	worker.SyncFocus(webID("/one"))
-	result := worker.readAll(ctx, cursor)
+	result := worker.readEntireAll(ctx, cursor)
 	if result.Err != nil || len(result.ReadAllLines) != 3 {
 		t.Fatalf("read all: %+v", result)
 	}

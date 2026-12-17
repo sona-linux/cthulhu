@@ -373,7 +373,7 @@ func (worker *Worker) run(ctx context.Context, done chan<- struct{}) {
 				}
 				continue
 			}
-			if (request.whereAmI || request.currentLine || request.brailleRoute != nil || request.nativeCaret || request.readAll != nil || request.line || request.listSelection != nil || request.target != 0 || request.caretCommand != 0 || request.activate || request.fragment != "" || request.unit != 0) && request.documentEpoch != documentEpoch {
+			if (request.whereAmI || request.currentLine || request.brailleRoute != nil || request.nativeCaret || request.readAll != nil || request.readAllNext != nil || request.line || request.listSelection != nil || request.target != 0 || request.caretCommand != 0 || request.activate || request.fragment != "" || request.unit != 0) && request.documentEpoch != documentEpoch {
 				if request.brailleRoute != nil {
 					request.brailleRoute.done <- atspi.ErrStaleObject
 				}
@@ -405,13 +405,26 @@ func (worker *Worker) run(ctx context.Context, done chan<- struct{}) {
 					continue
 				}
 				result = Result{ReadAllPosition: true, DocumentFocus: request.readFocus, DocumentPosition: *request.readPosition}
-			} else if request.readAll != nil {
+			} else if request.readAll != nil || request.readAllNext != nil {
+				readAllContext := request.readAll
+				if request.readAllNext != nil {
+					readAllContext = request.readAllNext.ctx
+					if readAllContext.Err() != nil {
+						continue
+					}
+				}
 				readContext, cancel := context.WithCancel(ctx)
-				stop := context.AfterFunc(request.readAll, cancel)
-				result = worker.readAll(readContext, document)
+				stop := context.AfterFunc(readAllContext, cancel)
+				if request.readAllNext != nil {
+					result = worker.readAllBatch(readContext, request.readAllNext)
+					result.ReadAllContinued = true
+				} else {
+					result = worker.readAll(readContext, document)
+				}
 				stop()
 				cancel()
-				result.ReadAllContext = request.readAll
+				result.ReadAllContext = readAllContext
+				worker.continueReadAll(readAllContext, &result)
 			} else if request.line {
 				result, documentTextTree = worker.readDocumentLine(ctx, documentTextTree, request.lineRequest, request.lineFocus, request.lineOffset)
 				result.Elapsed = time.Since(request.queuedAt)

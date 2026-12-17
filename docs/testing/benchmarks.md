@@ -54,6 +54,30 @@ measure browser capture, native caret placement, input queues or audible latency
 Expand the suite when a reproduced bottleneck needs a different workload, such
 as nested documents, tables, long text or event bursts.
 
+### Read All time to first line
+
+Read All reads and speaks in batches: one line, then 8, then 32 at a time, each
+fetched when speech reaches the start of the batch before it.
+`BenchmarkReadAllFirstBatch` measures, with the in-memory provider:
+
+- `first`: from a browse cursor that has not navigated by caret until the
+  first line is ready to speak. Read All builds the page's caret ranges once.
+- `first-warm`: the same after the browse cursor has navigated by caret, so
+  the ranges already exist and Read All shares them.
+- `entire`: every batch to the end of the page, the total reading work.
+
+```sh
+go test ./internal/review -run '^$' -bench '^BenchmarkReadAllFirstBatch$' -benchmem -count=6
+```
+
+On 2026-12-16, on an AMD Ryzen 9 PRO 5945 with six samples each, the mean time
+to the first line at 10,000 objects fell from 180 ms (the old code collected the
+whole page before speaking) to 13.6 ms, and to 0.018 ms from a warm cursor. At
+1,000 objects it fell from 18 ms to 1.5 ms, and 0.020 ms warm. Total reading
+work was unchanged: about 172 ms at 10,000 objects against 180 ms before. The
+benchmark performs no browser IPC. On a real page each line also costs several
+native AT-SPI calls, which batching moves out of the wait for the first word.
+
 ### Native cold document capture
 
 The catalog benchmark measures a real Chromium-family provider, including native

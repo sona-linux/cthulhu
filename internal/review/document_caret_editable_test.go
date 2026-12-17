@@ -96,7 +96,7 @@ func TestReadAllIncludesEditableDescendants(t *testing.T) {
 		t.Fatal(err)
 	}
 	worker.SyncFocus(webID("/before"))
-	result := worker.readAll(context.Background(), cursor)
+	result := worker.readEntireAll(context.Background(), cursor)
 	want := []string{"Suggested wording", "Review the code.", "Report actionable issues.", "Explain the evidence.", "Following paragraph"}
 	if result.Err != nil || len(result.ReadAllLines) != len(want) {
 		t.Fatalf("Read All: %d lines, %v; want %d", len(result.ReadAllLines), result.Err, len(want))

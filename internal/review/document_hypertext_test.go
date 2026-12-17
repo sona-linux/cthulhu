@@ -312,7 +312,7 @@ func TestDocumentCaretReadsLiveWhenRecaptureIsAlreadyStale(t *testing.T) {
 			worker, _ := NewWorker(capturer, time.Second)
 			worker.SyncFocus(webID("/link"))
 			if readAll {
-				result := worker.readAll(context.Background(), cursor)
+				result := worker.readEntireAll(context.Background(), cursor)
 				if result.Err != nil || len(result.ReadAllLines) == 0 {
 					t.Fatalf("read all stopped on churning text: %+v", result.Err)
 				}

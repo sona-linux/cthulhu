@@ -22,8 +22,13 @@ func presentReadAllResult(logger *slog.Logger, speech speechEnqueuer, result rev
 	text := ""
 	origin := speechOriginUnknown
 	var parts []readAllPart
+	// A batch carries no more once it fails. Only a failure before anything
+	// was read is reported; later, the reading simply ends at the last line.
+	more := result.ReadAllMore
 	if result.Err != nil {
-		logger.Warn("read all failed", "error", result.Err)
+		logger.Warn("read all failed", "error", result.Err, "continued", result.ReadAllContinued, "lines", len(result.ReadAllLines))
+	}
+	if result.Err != nil && !result.ReadAllContinued && len(result.ReadAllLines) == 0 {
 		text = "Could not read from current location."
 	} else {
 		origin = speechOriginLocal
@@ -53,6 +58,17 @@ func presentReadAllResult(logger *slog.Logger, speech speechEnqueuer, result rev
 				var began func()
 				if result.ReadAllProgress != nil {
 					began = func() { result.ReadAllProgress(index) }
+				}
+				if more != nil {
+					// Speech reaching this batch asks for the next one.
+					progress, next := began, more
+					began = func() {
+						if progress != nil {
+							progress()
+						}
+						next()
+					}
+					more = nil
 				}
 				values := spoken.Chunks
 				if len(values) == 0 {
@@ -88,6 +104,10 @@ func presentReadAllResult(logger *slog.Logger, speech speechEnqueuer, result rev
 	}
 	if text != "" || len(parts) != 0 {
 		speech.Enqueue(speechRequest{origin: origin, Text: text, ReadAll: parts, Role: "system", Cause: "read-all", context: result.ReadAllContext})
+	}
+	if more != nil {
+		// Nothing in this batch was spoken, so no speech will ask for more.
+		more()
 	}
 }
 

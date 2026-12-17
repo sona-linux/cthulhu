@@ -106,7 +106,9 @@ ancestry in `DocumentLine.SourceContexts`, independently of the caret object's
 presentation context. Caret-line speech checks these sources, and Say All keeps
 them when flattening fragments into a single spoken string. A password source,
 password ancestor, unknown role or failed context lookup keeps the whole line
-private; a sensitive Say All line keeps its entire batch private. Missing source
+private; a sensitive Say All line keeps its entire batch private. Say All reads
+and speaks in batches of up to 32 lines, so that is the batch the line arrived
+in, not the rest of the document. Missing source
 metadata does not prevent local reading.
 
 Object review now exports successful destination presentations only with complete

@@ -222,3 +222,60 @@ func BenchmarkDocumentLineAssembly(b *testing.B) {
 		})
 	}
 }
+
+// BenchmarkReadAllFirstBatch measures Read All from the start of a captured
+// page until its first lines are ready to speak, with an in-memory provider.
+// first-warm starts from a browse cursor that already navigated by caret;
+// entire drives every batch to the end, for total reading work.
+func BenchmarkReadAllFirstBatch(b *testing.B) {
+	for _, contentNodes := range []int{1000, 10000} {
+		tree, ids := benchmarkDocumentTree(b, contentNodes)
+		reader := caretTextReader{}
+		for index, id := range ids {
+			text := fmt.Sprintf("Café sample %d", index)
+			switch index % 20 {
+			case 0:
+				text = fmt.Sprintf("Heading %d", index/20)
+			case 1:
+				text = fmt.Sprintf("Link %d", index/20)
+			}
+			reader[id] = text
+		}
+		for _, variant := range []string{"first", "first-warm", "entire"} {
+			entire := variant == "entire"
+			b.Run(fmt.Sprintf("nodes-%d/%s", contentNodes, variant), func(b *testing.B) {
+				worker, err := NewWorker(&readAllCapturer{fakeCapturer: &fakeCapturer{}, caretTextReader: reader, tree: tree}, time.Second)
+				if err != nil {
+					b.Fatal(err)
+				}
+				worker.SyncFocus(ids[0])
+				cursor, err := NewDocumentCursor(tree)
+				if err != nil {
+					b.Fatal(err)
+				}
+				ctx := context.Background()
+				if _, err := cursor.SyncFocus(ctx, ids[0]); err != nil {
+					b.Fatal(err)
+				}
+				if variant == "first-warm" {
+					// Browse navigation has already built the caret ranges.
+					if _, err := cursor.MoveCaret(ctx, reader, CaretReadLine); err != nil {
+						b.Fatal(err)
+					}
+				}
+				b.ReportAllocs()
+				for b.Loop() {
+					var result Result
+					if entire {
+						result = worker.readEntireAll(ctx, cursor)
+					} else {
+						result = worker.readAll(ctx, cursor)
+					}
+					if result.Err != nil || len(result.ReadAllLines) == 0 || entire && len(result.ReadAllLines) < contentNodes/2 {
+						b.Fatalf("read all: lines=%d error=%v", len(result.ReadAllLines), result.Err)
+					}
+				}
+			})
+		}
+	}
+}

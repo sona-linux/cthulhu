@@ -616,6 +616,9 @@ func testNativeBrowserModes(t *testing.T, structuralFocus bool) {
 	commandDone := make(chan struct{})
 	go func() {
 		defer close(commandDone)
+		// Like BeginReadAll, each reading has its own context and ends the last.
+		readCancel := context.CancelFunc(func() {})
+		defer func() { readCancel() }()
 		for {
 			select {
 			case <-ctx.Done():
@@ -633,7 +636,10 @@ func testNativeBrowserModes(t *testing.T, structuralFocus bool) {
 				} else if unit, step := flatReviewCommand(command); unit != 0 {
 					worker.ReadFlat(unit, step)
 				} else if command == input.ReadAll {
-					worker.ReadAll(ctx)
+					readContext, cancelRead := context.WithCancel(ctx)
+					readCancel()
+					readCancel = cancelRead
+					worker.ReadAll(readContext)
 				} else if command == input.DocumentActivate {
 					worker.ActivateDocumentCaret()
 				}
@@ -902,8 +908,8 @@ func testNativeBrowserModes(t *testing.T, structuralFocus bool) {
 	waitLoaded("Cthulhu Second Page")
 	browseReady()
 	keys("KP_Add")
-	select {
-	case request := <-queue.reading:
+	{
+		request := collectNativeReadAll(t, queue.reading, nil, 5)
 		var text []string
 		for _, part := range request.ReadAll {
 			text = append(text, part.Text)
@@ -911,8 +917,6 @@ func testNativeBrowserModes(t *testing.T, structuralFocus bool) {
 		if got := strings.Join(text, "|"); got != "Fresh page heading|heading level 1|Fresh page content.|Return to browser probe|link" {
 			t.Fatalf("read all = %q, error speech = %q", got, request.Text)
 		}
-	case <-time.After(3 * time.Second):
-		t.Fatal("keypad Plus did not produce read all")
 	}
 	// Native Tab may select a link before any command captures a browse cursor.
 	keys("Tab")
@@ -1131,34 +1135,61 @@ func testNativeBrowserModes(t *testing.T, structuralFocus bool) {
 	browseReady()
 	keys("h")
 	wait("Reading section, heading level 2")
-	readAll := func() speechRequest {
+	var previous context.Context
+	readAll := func(parts int) speechRequest {
 		t.Helper()
 		keys("KP_Add")
-		select {
-		case request := <-queue.reading:
-			if len(request.ReadAll) == 0 {
-				t.Fatalf("read all failed: %q", request.Text)
+		request := collectNativeReadAll(t, queue.reading, previous, parts)
+		previous = request.context
+		for _, part := range request.ReadAll {
+			if strings.Contains(part.Text, "private-probe-value") {
+				t.Fatal("read all exposed password text")
 			}
-			for _, part := range request.ReadAll {
-				if strings.Contains(part.Text, "private-probe-value") {
-					t.Fatal("read all exposed password text")
-				}
-			}
-			return request
-		case <-time.After(3 * time.Second):
-			t.Fatal("read all did not complete")
-			return speechRequest{}
 		}
+		return request
 	}
-	reading := readAll()
+	reading := readAll(3)
 	if len(reading.ReadAll) < 3 || reading.ReadAll[2].Text != "Plain document text with Café and 猫." {
 		t.Fatal("reading sequence did not continue after the heading text and role")
 	}
 	// A real backend invokes this only upon SSIP BEGIN. Resume should use
 	// the spoken line rather than the original heading or end of the page.
 	reading.ReadAll[2].Began()
-	resumed := readAll()
+	resumed := readAll(1)
 	if resumed.ReadAll[0].Text != "Plain document text with Café and 猫." {
 		t.Fatalf("resumed from %q", resumed.ReadAll[0].Text)
 	}
+}
+
+// collectNativeReadAll joins one reading's batches until it has parts parts,
+// pulling each further batch as speech would when it reaches the last one.
+// Batches of the previous reading, which a key press has ended, are skipped.
+func collectNativeReadAll(t *testing.T, reading <-chan speechRequest, previous context.Context, parts int) speechRequest {
+	t.Helper()
+	deadline := time.After(3 * time.Second)
+	var joined speechRequest
+	for len(joined.ReadAll) < parts {
+		select {
+		case request := <-reading:
+			if request.context == previous && previous != nil {
+				continue
+			}
+			if len(request.ReadAll) == 0 {
+				t.Fatalf("read all failed: %q", request.Text)
+			}
+			if joined.context == nil {
+				joined = request
+			} else if request.context != joined.context {
+				t.Fatal("read all batch from another reading")
+			} else {
+				joined.ReadAll = append(joined.ReadAll, request.ReadAll...)
+			}
+			if len(joined.ReadAll) < parts && request.ReadAll[0].Began != nil {
+				request.ReadAll[0].Began()
+			}
+		case <-deadline:
+			t.Fatalf("read all produced %d of %d parts", len(joined.ReadAll), parts)
+		}
+	}
+	return joined
 }

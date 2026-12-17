@@ -8,6 +8,9 @@ import (
 	"context"
 	"errors"
 	"strings"
+	"sync"
+	"sync/atomic"
+	"time"
 	"unicode/utf8"
 
 	"git.stormux.org/storm/cthulhu/internal/atspi"
@@ -22,7 +25,10 @@ func (worker *Worker) readAll(ctx context.Context, cursor *DocumentCursor) Resul
 		return result
 	}
 	if cursor != nil {
-		cursor = &DocumentCursor{tree: cursor.tree, active: cursor.active, places: append([]documentPlace(nil), cursor.places...)}
+		// Share the caret range caches: they are replaced, never changed in
+		// place, and rebuilding them costs a pass over the whole page.
+		cursor = &DocumentCursor{tree: cursor.tree, active: cursor.active, places: append([]documentPlace(nil), cursor.places...),
+			caretDocument: cursor.caretDocument, caretRanges: cursor.caretRanges, caretLookup: cursor.caretLookup, lineOwners: cursor.lineOwners}
 		var saved documentPlace
 		if len(cursor.places) > 0 {
 			saved = cursor.places[len(cursor.places)-1]
@@ -77,60 +83,95 @@ func (worker *Worker) readAll(ctx context.Context, cursor *DocumentCursor) Resul
 		result.Err = errors.New("read all: document text reader unavailable")
 		return result
 	}
-	command := CaretReadLine
-	var previous DocumentPosition
-	var positions []DocumentPosition
-	epoch := worker.documentEpoch.Load()
-	result.ReadAllProgress = func(index int) {
-		if index < 0 || index >= len(positions) {
-			return
-		}
-		position := positions[index]
-		select {
-		case worker.requests <- request{documentEpoch: epoch, readPosition: &position, readTree: cursor.tree, readFocus: result.DocumentFocus}:
-		default:
-		}
+	session := &readAllSession{focus: result.DocumentFocus, epoch: worker.documentEpoch.Load(), cursor: cursor, reader: reader, command: CaretReadLine}
+	return worker.readAllBatch(ctx, session)
+}
+
+// Read All speaks while it reads. The first line returns at once; each later
+// batch is fetched when speech reaches the start of the previous one, so a
+// single batch is ever waiting ahead of the voice. The review worker serves
+// other requests between batches, and memory stays bounded however long the
+// document is.
+const (
+	readAllFirstBatchLines  = 1
+	readAllSecondBatchLines = 8
+	readAllBatchLines       = 32
+)
+
+// readAllSession continues one Read All between batches. Only the review
+// worker goroutine reads or changes it, one batch at a time; ctx is set before
+// the session is first handed to ReadAllMore and never changes afterwards.
+type readAllSession struct {
+	ctx      context.Context
+	tree     atomic.Pointer[atspi.AccessibleTree] // Latest tree; read by progress on the speech goroutine.
+	focus    atspi.ObjectID
+	epoch    uint64
+	cursor   *DocumentCursor
+	reader   DocumentCaretReader
+	command  DocumentCaretCommand
+	previous DocumentPosition
+	batches  int
+}
+
+func (session *readAllSession) batchLines() int {
+	switch session.batches {
+	case 0:
+		return readAllFirstBatchLines
+	case 1:
+		return readAllSecondBatchLines
+	default:
+		return readAllBatchLines
 	}
-	bytes := 0
-	var movement DocumentCaretMove
-	var err error
-	for {
+}
+
+// readAllBatch reads the session's next lines. A result keeps the lines read
+// before an error, so a failure late in a long page ends the reading there
+// rather than discarding what can still be spoken.
+func (worker *Worker) readAllBatch(ctx context.Context, session *readAllSession) Result {
+	result := Result{DocumentFocus: session.focus}
+	limit := session.batchLines()
+	session.batches++
+	var positions []DocumentPosition
+	done := false
+	for len(result.ReadAllLines) < limit {
 		if err := ctx.Err(); err != nil {
 			result.Err = err
-			return result
+			break
 		}
-		movement, cursor, err = worker.readAllMove(ctx, cursor, reader, command, result.DocumentFocus)
+		movement, cursor, err := worker.readAllMove(ctx, session.cursor, session.reader, session.command, session.focus)
+		session.cursor = cursor
 		if err != nil {
 			result.Err = err
-			return result
+			break
 		}
 		if !movement.Moved {
-			return result
+			done = true
+			break
 		}
-		if command == CaretNextLine && movement.Position.Object == previous.Object && movement.Position.Offset <= previous.Offset {
+		previous := session.previous
+		if session.command == CaretNextLine && movement.Position.Object == previous.Object && movement.Position.Offset <= previous.Offset {
 			result.Err = errors.New("read all: text provider did not advance")
-			return result
+			break
 		}
-		previous = movement.Position
+		session.previous = movement.Position
 		movement.Position.Snapshot.Misspelled = movement.Misspelled
 		movement.Position.Snapshot.GrammarError = movement.GrammarError
 		line := atspi.DocumentLine{Document: movement.Position.Document, Contents: []atspi.DocumentContent{{Snapshot: movement.Position.Snapshot, Text: movement.Text, RawText: movement.RawText}}}
 		if movement.Line != nil {
 			line = *movement.Line
 		}
-		owner, err := cursor.tree.DocumentContext(movement.Position.Object)
+		owner, err := session.cursor.tree.DocumentContext(movement.Position.Object)
 		if err != nil {
 			if !documentNeedsCapture(err) {
 				result.Err = err
-				return result
+				break
 			}
-			refreshed, refreshErr := worker.refreshReadAllCursor(ctx, cursor, result.DocumentFocus)
+			refreshed, refreshErr := worker.refreshReadAllCursor(ctx, session.cursor, session.focus)
 			if refreshErr != nil {
 				result.Err = refreshErr
-				return result
+				break
 			}
-			cursor = refreshed
-			owner = atspi.DocumentContext{}
+			session.cursor = refreshed
 		} else {
 			line.Context = owner.Ancestors
 			roles := map[string]bool{movement.Position.Snapshot.Role: true}
@@ -147,14 +188,57 @@ func (worker *Worker) readAll(ctx context.Context, cursor *DocumentCursor) Resul
 				}
 			}
 		}
-		bytes += len(movement.Text) + len(movement.Position.Snapshot.Name)
-		if bytes > 1<<20 || len(result.ReadAllLines) >= 32768 {
-			result.Err = errors.New("read all: document exceeds speech capture limit")
-			return result
-		}
 		result.ReadAllLines = append(result.ReadAllLines, line)
 		positions = append(positions, movement.Position)
-		command = CaretNextLine
+		session.command = CaretNextLine
+	}
+	// Progress uses the latest tree the reading has, as later batches may
+	// recapture the page; followReadAll rebinds earlier positions to it.
+	session.tree.Store(session.cursor.tree)
+	epoch, focus := session.epoch, session.focus
+	result.ReadAllProgress = func(index int) {
+		if index < 0 || index >= len(positions) {
+			return
+		}
+		position := positions[index]
+		select {
+		case worker.requests <- request{documentEpoch: epoch, readPosition: &position, readTree: session.tree.Load(), readFocus: focus}:
+		default:
+		}
+	}
+	if result.Err == nil && !done {
+		result.readAllSession = session
+	}
+	return result
+}
+
+// continueReadAll gives a batch that has more to read its ReadAllMore. The
+// call queues the next batch once, under the reading's own context, and is
+// safe from the speech goroutine. A full request queue never drops it: the
+// send waits instead, until the reading is canceled.
+func (worker *Worker) continueReadAll(readContext context.Context, result *Result) {
+	session := result.readAllSession
+	result.readAllSession = nil
+	if session == nil {
+		return
+	}
+	session.ctx = readContext
+	var once sync.Once
+	result.ReadAllMore = func() {
+		once.Do(func() {
+			next := request{documentEpoch: session.epoch, readAllNext: session, queuedAt: time.Now()}
+			select {
+			case worker.requests <- next:
+				return
+			default:
+			}
+			go func() {
+				select {
+				case worker.requests <- next:
+				case <-readContext.Done():
+				}
+			}()
+		})
 	}
 }
 

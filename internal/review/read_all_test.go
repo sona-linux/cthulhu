@@ -7,6 +7,7 @@ package review
 import (
 	"context"
 	"errors"
+	"fmt"
 	"strings"
 	"testing"
 	"time"
@@ -89,7 +90,7 @@ func TestReadAllProgressRebindsEarlierLineAfterRecapture(t *testing.T) {
 	}
 	worker, _ := NewWorker(capturer, time.Second)
 	worker.SyncFocus(webID("/text"))
-	result := worker.readAll(context.Background(), cursor)
+	result := worker.readEntireAll(context.Background(), cursor)
 	if result.Err != nil || len(result.ReadAllLines) < 2 {
 		t.Fatalf("read all after recapture: %+v", result)
 	}
@@ -118,7 +119,7 @@ func TestReadAllRetriesSecondStaleSnapshotCapture(t *testing.T) {
 	worker.SyncFocus(webID("/text"))
 	cursor := newCaretTextCursor(t, text)
 	cursor.tree.InvalidateSnapshot(webID("/text"))
-	result := worker.readAll(context.Background(), cursor)
+	result := worker.readEntireAll(context.Background(), cursor)
 	if result.Err != nil || len(result.ReadAllLines) == 0 {
 		t.Fatalf("read all after stale snapshot retry: %+v", result)
 	}
@@ -139,7 +140,7 @@ func TestReadAllRetriesStaleLineMovementWithoutSkipping(t *testing.T) {
 	}
 	worker, _ := NewWorker(capturer, time.Second)
 	worker.SyncFocus(webID("/text"))
-	result := worker.readAll(context.Background(), cursor)
+	result := worker.readEntireAll(context.Background(), cursor)
 	if result.Err != nil || len(result.ReadAllLines) < 2 {
 		t.Fatalf("read all stale line movement retry: %+v", result)
 	}
@@ -157,7 +158,7 @@ func TestReadAllContinuesWhenAncestorContextBecomesStale(t *testing.T) {
 	}
 	worker, _ := NewWorker(capturer, time.Second)
 	worker.SyncFocus(webID("/text"))
-	result := worker.readAll(context.Background(), cursor)
+	result := worker.readEntireAll(context.Background(), cursor)
 	if result.Err != nil || len(result.ReadAllLines) < 2 {
 		t.Fatalf("read all stale ancestor context: %+v", result)
 	}
@@ -175,7 +176,7 @@ func TestReadAllStartsAtUnicodeOffsetAndPreservesCursorUntilSpeech(t *testing.T)
 	reader := &readAllCapturer{caretTextReader: text, tree: cursor.tree}
 	worker, _ := NewWorker(reader, time.Second)
 	worker.SyncFocus(webID("/text"))
-	result := worker.readAll(context.Background(), cursor)
+	result := worker.readEntireAll(context.Background(), cursor)
 	if result.Err != nil {
 		t.Fatal(result.Err)
 	}
@@ -214,5 +215,107 @@ func TestReadAllCancellation(t *testing.T) {
 	result := worker.readAll(ctx, cursor)
 	if !errors.Is(result.Err, context.Canceled) || len(result.ReadAllLines) != 0 {
 		t.Fatalf("canceled read all = %+v", result)
+	}
+}
+
+// readEntireAll drives every batch of one Read All as speech would, joining
+// the lines. Progress takes an index into the joined lines.
+func (worker *Worker) readEntireAll(ctx context.Context, cursor *DocumentCursor) Result {
+	result := worker.readAll(ctx, cursor)
+	type batch struct {
+		start    int
+		progress func(int)
+	}
+	batches := []batch{{0, result.ReadAllProgress}}
+	for session := result.readAllSession; session != nil && result.Err == nil; {
+		next := worker.readAllBatch(ctx, session)
+		batches = append(batches, batch{len(result.ReadAllLines), next.ReadAllProgress})
+		result.ReadAllLines = append(result.ReadAllLines, next.ReadAllLines...)
+		result.Err = next.Err
+		session = next.readAllSession
+	}
+	result.readAllSession = nil
+	result.ReadAllProgress = func(index int) {
+		for position := len(batches) - 1; position >= 0; position-- {
+			if index >= batches[position].start && batches[position].progress != nil {
+				batches[position].progress(index - batches[position].start)
+				return
+			}
+		}
+	}
+	return result
+}
+
+func TestReadAllStreamsBatchesThroughWorker(t *testing.T) {
+	var body strings.Builder
+	for line := 1; line <= 45; line++ {
+		fmt.Fprintf(&body, "Line %d\n", line)
+	}
+	text := caretTextReader{webID("/text"): body.String(), webID("/next"): "Last"}
+	cursor := newCaretTextCursor(t, text)
+	worker, cancel := startWorker(t, &readAllCapturer{fakeCapturer: &fakeCapturer{}, caretTextReader: text, tree: cursor.tree}, time.Second)
+	defer cancel()
+	worker.SyncFocus(webID("/text"))
+	ctx, stop := context.WithCancel(context.Background())
+	defer stop()
+	if err := worker.ReadAll(ctx); err != nil {
+		t.Fatal(err)
+	}
+	var spoken []string
+	var sizes []int
+	for batch := 0; ; batch++ {
+		result := waitResult(t, worker)
+		if result.Err != nil || result.ReadAllContext != ctx || result.ReadAllContinued != (batch != 0) {
+			t.Fatalf("batch %d: err=%v continued=%v", batch, result.Err, result.ReadAllContinued)
+		}
+		sizes = append(sizes, len(result.ReadAllLines))
+		for _, line := range result.ReadAllLines {
+			spoken = append(spoken, strings.TrimSpace(line.Contents[0].Text))
+		}
+		if result.ReadAllMore == nil {
+			break
+		}
+		// Speech reaching the batch asks for more; repeated calls queue one batch.
+		result.ReadAllMore()
+		result.ReadAllMore()
+	}
+	if got := fmt.Sprint(sizes); got != "[1 8 32 5]" {
+		t.Fatalf("batch sizes = %s", got)
+	}
+	if len(spoken) != 46 || spoken[0] != "Line 1" || spoken[44] != "Line 45" || spoken[45] != "Last" {
+		t.Fatalf("read all lines = %q", spoken)
+	}
+	select {
+	case result := <-worker.Results():
+		t.Fatalf("duplicate batch after the end: %+v", result)
+	default:
+	}
+}
+
+func TestReadAllStopsBetweenBatchesWhenCanceled(t *testing.T) {
+	text := caretTextReader{webID("/text"): "First\nSecond\nThird\n", webID("/next"): "Last"}
+	cursor := newCaretTextCursor(t, text)
+	worker, cancel := startWorker(t, &readAllCapturer{fakeCapturer: &fakeCapturer{}, caretTextReader: text, tree: cursor.tree}, time.Second)
+	defer cancel()
+	worker.SyncFocus(webID("/text"))
+	ctx, stop := context.WithCancel(context.Background())
+	if err := worker.ReadAll(ctx); err != nil {
+		t.Fatal(err)
+	}
+	first := waitResult(t, worker)
+	if first.Err != nil || len(first.ReadAllLines) != 1 || first.ReadAllMore == nil {
+		t.Fatalf("first batch: %+v", first)
+	}
+	stop()
+	first.ReadAllMore()
+	// Requests are ordered, so a fresh reading's first batch is the next
+	// result only if the canceled continuation produced none.
+	fresh, stopFresh := context.WithCancel(context.Background())
+	defer stopFresh()
+	if err := worker.ReadAll(fresh); err != nil {
+		t.Fatal(err)
+	}
+	if next := waitResult(t, worker); next.ReadAllContinued || next.ReadAllContext != fresh {
+		t.Fatalf("canceled reading continued: continued=%v", next.ReadAllContinued)
 	}
 }

@@ -149,7 +149,10 @@ func (handler *eventReviewHandler) handle(result review.Result) {
 		return
 	}
 	if result.ReadAllContext != nil {
-		if objectReview.CurrentDocumentResult(result) && result.ReadAllContext.Err() == nil && result.DocumentFocus == objectReview.Focus() {
+		// Later batches continue a reading already accepted for this
+		// document, as one collected reading did when focus moved under it.
+		if objectReview.CurrentDocumentResult(result) && result.ReadAllContext.Err() == nil &&
+			(result.ReadAllContinued || result.DocumentFocus == objectReview.Focus()) {
 			presentReadAllResult(logger, speech, result, state.presentationOptions)
 		}
 		return
