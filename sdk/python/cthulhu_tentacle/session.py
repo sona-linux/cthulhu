@@ -10,7 +10,7 @@ import threading
 from . import MAX_FRAME, ProtocolError, _encode, _fields
 
 REMOTE_GRANTS = frozenset(("output-observe", "remote-present", "keyboard-capture",
-                          "keyboard-inject", "braille-stream"))
+                          "keyboard-inject", "braille-stream", "clipboard-exchange"))
 BASE_APIS = frozenset(("commands", "presentation", "interaction", "reader-settings", "automation"))
 REMOTE_BRAILLE_MAX_CELLS = 4096
 # Child-to-host cells requests must fit the 8192-byte call bound: worst case

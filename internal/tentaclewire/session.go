@@ -10,21 +10,15 @@ const (
 	SessionQueueBytes = 256 * 1024
 )
 
-// legacyClipboardGrant was grantable before any clipboard dispatch existed.
-// It is no longer in RemoteGrants, so negotiation and session role grants
-// reject it, but ValidRemoteGrants still parses it so registries persisted
-// with it load (validateSpec) instead of hard-failing; such grants are inert.
-const legacyClipboardGrant = "clipboard-exchange"
-
 // RemoteGrants are independent install-time permissions, never session consent.
 func RemoteGrants() []string {
-	return []string{"output-observe", "remote-present", "keyboard-capture", "keyboard-inject", "braille-stream"}
+	return []string{"output-observe", "remote-present", "keyboard-capture", "keyboard-inject", "braille-stream", "clipboard-exchange"}
 }
 
 func ValidRemoteGrants(grants []string) bool {
 	seen := map[string]bool{}
 	for _, grant := range grants {
-		if seen[grant] || !(slices.Contains(RemoteGrants(), grant) || grant == legacyClipboardGrant) {
+		if seen[grant] || !slices.Contains(RemoteGrants(), grant) {
 			return false
 		}
 		seen[grant] = true
@@ -96,9 +90,6 @@ func ValidRoleGrants(role string, grants []string) bool {
 		return false
 	}
 	for _, grant := range grants {
-		if grant == legacyClipboardGrant {
-			return false
-		}
 		if role == "controller" && (grant == "output-observe" || grant == "keyboard-inject") || role == "controlled" && (grant == "remote-present" || grant == "keyboard-capture") {
 			return false
 		}

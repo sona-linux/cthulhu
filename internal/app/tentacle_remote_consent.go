@@ -91,11 +91,12 @@ func remoteConsentForm(id, role string, grants []string) commonui.Form {
 	title := "Remote access for " + id + ": " + roleText + ". The relay can read session contents. Select access for this session."
 	controls := []commonui.Control{{ID: "cancel", Label: "Cancel", Kind: commonui.Button, Action: "cancel", SkipValidation: true}}
 	labels := map[string]string{
-		"output-observe":   "Share speech with the helper",
-		"remote-present":   "Hear the other computer",
-		"keyboard-capture": "Keyboard control of the other computer. F11 returns here",
-		"keyboard-inject":  "Allow the helper to type here",
-		"braille-stream":   "Braille display and routing",
+		"output-observe":     "Share speech with the helper",
+		"remote-present":     "Hear the other computer",
+		"keyboard-capture":   "Keyboard control of the other computer. F11 returns here",
+		"keyboard-inject":    "Allow the helper to type here",
+		"clipboard-exchange": "Clipboard text, transferred on request",
+		"braille-stream":     "Braille display and routing",
 	}
 	for _, grant := range grants {
 		controls = append(controls, commonui.Control{ID: grant, Label: labels[grant], Kind: commonui.CheckBox})
