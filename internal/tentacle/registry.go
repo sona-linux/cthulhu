@@ -22,6 +22,7 @@ type Entry struct {
 	Automation          bool     `toml:"automation,omitempty"`
 	SessionEvents       bool     `toml:"session-events,omitempty"`
 	RemoteGrants        []string `toml:"remote-grants,omitempty"`
+	Conflicts           []string `toml:"conflicts,omitempty"`
 	ID                  string   `toml:"id"`
 	Program             []string `toml:"program"`
 	Directory           string   `toml:"directory,omitempty"`
@@ -69,6 +70,7 @@ func CloneEntries(entries []Entry) []Entry {
 	for index := range result {
 		result[index].Program = append([]string(nil), result[index].Program...)
 		result[index].RemoteGrants = append([]string(nil), result[index].RemoteGrants...)
+		result[index].Conflicts = append([]string(nil), result[index].Conflicts...)
 	}
 	return result
 }
@@ -121,6 +123,12 @@ func ValidateEntries(entries []Entry) error {
 			packageDirectories[entry.PackageDirectory] = true
 		} else if entry.PackageSHA256 != "" || entry.RepositoryRevision != "" {
 			return errors.New("package lock requires a package directory")
+		}
+		if err := validateConflicts(entry.conflictID(), entry.Conflicts); err != nil {
+			return err
+		}
+		if entry.Enabled && len(EnabledConflicts(entries, entry)) != 0 {
+			return errors.New("conflicting tentacles cannot both be enabled")
 		}
 		seen[entry.ID] = true
 	}

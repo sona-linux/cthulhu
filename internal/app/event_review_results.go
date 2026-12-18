@@ -142,7 +142,8 @@ func (handler *eventReviewHandler) handle(result review.Result) {
 		return
 	}
 	if result.ReadAllPosition {
-		if objectReview.CurrentDocumentResult(result) && result.DocumentFocus == objectReview.Focus() {
+		if objectReview.CurrentDocumentResult(result) && result.DocumentFocus == objectReview.Focus() &&
+			(result.ReadAllContext == nil || result.ReadAllContext.Err() == nil) {
 			state.setCurrentDocument(result)
 			state.focusedID = state.current.ID()
 		}

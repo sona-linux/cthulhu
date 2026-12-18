@@ -167,6 +167,9 @@ func copyPackageFile(filename, directory string) (*os.File, string, error) {
 // validateFileManifest applies the catalog's metadata rules to a package that
 // has no catalog entry to compare against.
 func validateFileManifest(manifest Manifest) error {
+	if err := validateConflicts(manifest.ID, manifest.Conflicts); err != nil {
+		return err
+	}
 	if manifest.FormatVersion != 1 || !metadataId(manifest.ID) || !metadataText(manifest.Name, true) || !metadataText(manifest.Description, false) || !metadataText(manifest.Version, true) || len(manifest.Releases) != 0 {
 		return errors.New("Package manifest has invalid identity or display metadata.")
 	}

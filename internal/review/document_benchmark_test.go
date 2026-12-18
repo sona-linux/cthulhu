@@ -269,7 +269,7 @@ func BenchmarkReadAllFirstBatch(b *testing.B) {
 					if entire {
 						result = worker.readEntireAll(ctx, cursor)
 					} else {
-						result = worker.readAll(ctx, cursor)
+						result = worker.readAll(ctx, ctx, cursor)
 					}
 					if result.Err != nil || len(result.ReadAllLines) == 0 || entire && len(result.ReadAllLines) < contentNodes/2 {
 						b.Fatalf("read all: lines=%d error=%v", len(result.ReadAllLines), result.Err)

@@ -100,7 +100,9 @@ func (owner *tentacleLifecycle) cancelStartups() {
 
 func (owner *tentacleLifecycle) startPending() {
 	for _, entry := range owner.entries {
-		if !owner.pending[entry.ID] || owner.sessions[entry.ID] != nil {
+		if !owner.pending[entry.ID] || owner.sessions[entry.ID] != nil || slices.ContainsFunc(owner.entries, func(other tentacle.Entry) bool {
+			return owner.sessions[other.ID] != nil && tentacle.EntriesConflict(entry, other)
+		}) {
 			continue
 		}
 		owner.pending[entry.ID] = false

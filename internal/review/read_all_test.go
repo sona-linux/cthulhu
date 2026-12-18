@@ -199,7 +199,7 @@ func TestReadAllStartsAtUnicodeOffsetAndPreservesCursorUntilSpeech(t *testing.T)
 	if reader.nativePlacements != 0 {
 		t.Fatalf("read-all progress moved the native caret %d times", reader.nativePlacements)
 	}
-	resumed := worker.readAll(context.Background(), cursor)
+	resumed := worker.readAll(context.Background(), context.Background(), cursor)
 	if resumed.Err != nil || strings.TrimSpace(resumed.ReadAllLines[0].Contents[0].Text) != "Second line" {
 		t.Fatalf("resumed = %+v", resumed)
 	}
@@ -212,7 +212,7 @@ func TestReadAllCancellation(t *testing.T) {
 	worker.SyncFocus(webID("/text"))
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
-	result := worker.readAll(ctx, cursor)
+	result := worker.readAll(ctx, ctx, cursor)
 	if !errors.Is(result.Err, context.Canceled) || len(result.ReadAllLines) != 0 {
 		t.Fatalf("canceled read all = %+v", result)
 	}
@@ -221,7 +221,7 @@ func TestReadAllCancellation(t *testing.T) {
 // readEntireAll drives every batch of one Read All as speech would, joining
 // the lines. Progress takes an index into the joined lines.
 func (worker *Worker) readEntireAll(ctx context.Context, cursor *DocumentCursor) Result {
-	result := worker.readAll(ctx, cursor)
+	result := worker.readAll(ctx, ctx, cursor)
 	type batch struct {
 		start    int
 		progress func(int)
@@ -307,6 +307,7 @@ func TestReadAllStopsBetweenBatchesWhenCanceled(t *testing.T) {
 		t.Fatalf("first batch: %+v", first)
 	}
 	stop()
+	first.ReadAllProgress(0)
 	first.ReadAllMore()
 	// Requests are ordered, so a fresh reading's first batch is the next
 	// result only if the canceled continuation produced none.

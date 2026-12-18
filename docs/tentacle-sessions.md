@@ -310,3 +310,20 @@ request. The host closes the previous form, revalidates continuations and uses
 the ordinary interaction path. It does not authorize polling replies directly.
 Polling still cannot read a source or apply reader settings. Empty unchanged
 replies produce no repeated notice. See [Remote UI checks](testing/remote-ui.md).
+
+## Conflicting Tentacles
+
+A package can declare `conflicts = ["other-id"]` in its top-level
+`tentacle.toml`. IDs refer to the other Tentacle's manifest identity,
+including packages installed from a local file. The declaration works in
+both directions, so an older package may be listed without being updated.
+
+When enabling or installing an enabled package, or replacing an enabled
+package with a conflicting version, Preferences names the enabled Tentacles
+that conflict and asks whether to disable them. Cancelling leaves the
+existing state intact. Confirmation saves the new enablement and the
+conflicting disablements together, withdraws their commands and desktop
+access, and waits for their sessions to end before launching the requested
+Tentacle. A failed launch leaves the requested package disabled (or restores
+its previous version on an upgrade). The previously disabled Tentacles can
+be enabled again from Preferences.

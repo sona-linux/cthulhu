@@ -169,7 +169,7 @@ func preparePackage(ctx context.Context, root string, repository Repository, loc
 		return nil, err
 	}
 	packageManifest := contents.manifest
-	if packageManifest.FormatVersion != manifest.FormatVersion || packageManifest.ID != manifest.ID || packageManifest.Version != manifest.Version || packageManifest.Name != manifest.Name || !slices.Equal(packageManifest.Capabilities, manifest.Capabilities) {
+	if packageManifest.FormatVersion != manifest.FormatVersion || packageManifest.ID != manifest.ID || packageManifest.Version != manifest.Version || packageManifest.Name != manifest.Name || !slices.Equal(packageManifest.Capabilities, manifest.Capabilities) || !slices.Equal(packageManifest.Conflicts, manifest.Conflicts) {
 		return nil, errors.New("Package identity, version or permissions disagree with the catalog; refresh the repository.")
 	}
 	identity := Entry{ID: PackageID(repository, localID), LocalID: localID, Name: manifest.Name, Version: manifest.Version, Repository: repository.URL, RepositoryID: repository.ID,
@@ -305,6 +305,7 @@ func publishPackage(ctx context.Context, prepared *PreparedPackage, root, stage 
 		}
 	}
 	entry := identity
+	entry.Conflicts = slices.Clone(contents.manifest.Conflicts)
 	entry.ApplicationBindings = slices.Contains(contents.apis, "application-bindings")
 	entry.Automation = slices.Contains(contents.manifest.Capabilities, "automation")
 	entry.SessionEvents = contents.minor == 1

@@ -76,7 +76,7 @@ def check_page(pyatspi, process, window, nodes, named, walk, focus, key,
         assert "Example package version 1.0" in message, message
         assert "send speech and braille messages" in message, message
         assert "share local reader output with the remote controller" in message, message
-        assert "accept keyboard input from the remote controller" in message, message
+        assert "type and press keys on this computer" in message, message
         assert "Each session requires local approval" in message, message
         button = next(node for node in walk(dialog)
                       if node.name == label and node.getRole() == pyatspi.ROLE_PUSH_BUTTON)
@@ -99,6 +99,56 @@ def check_page(pyatspi, process, window, nodes, named, walk, focus, key,
     key("Home", "space")
     entry["Enabled"], status["State"] = True, "active"
     accept("enable", entry["ID"])
+    # A legacy active tentacle has no declaration; a second declares the
+    # conflict. Cancel must submit no request, and confirmation must carry
+    # the exact installed ID.
+    other = {"ID": "installed-other", "Name": "Other assistant", "LocalID": "other",
+             "Conflicts": ["echo"], "Enabled": False}
+    other_status = {"Entry": other, "State": "disabled"}
+    snapshot["Entries"].append(other_status)
+    press("Refresh status")
+    accept("list")
+    wait_for(lambda: table.queryTable().nRows == 2, "conflicting entry missing")
+
+    def conflict_dialog():
+        for app in pyatspi.Registry.getDesktop(0):
+            for node in app:
+                if node and node.getRole() in (pyatspi.ROLE_DIALOG, pyatspi.ROLE_ALERT):
+                    if any("conflicts with" in (child.name or "") for child in walk(node)):
+                        return node
+        return None
+
+    def answer_conflict(label):
+        dialog = wait_for(conflict_dialog, "conflict confirmation missing")
+        message = " ".join(node.name for node in walk(dialog))
+        assert "Other assistant" in message and "Example package" in message, message
+        button = next(node for node in walk(dialog)
+                      if node.name == label and node.getRole() == pyatspi.ROLE_PUSH_BUTTON)
+        focus(button)
+        key("space")
+        wait_for(lambda: not conflict_dialog(), "conflict confirmation did not close")
+
+    def select_other():
+        focus(table)
+        key("Home")
+        key("Down")
+        wait_for(lambda: table.queryTable().isRowSelected(1), "conflicting row was not selected")
+        key("space")
+
+    select_other()
+    answer_conflict("Cancel")
+    assert not select.select([process.stdout], [], [], 0.2)[0], "Cancel enabled a conflicting tentacle"
+    select_other()
+    answer_conflict("Disable and continue")
+    value = request()["Tentacle"]
+    assert value == {"Action": "enable", "ID": other["ID"], "URL": "", "Entry": None,
+                     "DisableConflicts": [entry["ID"]]}, value
+    # Restore the original fixture for the other independent UI checks.
+    snapshot["Entries"] = [status]
+    send(dict(initial, Tentacles=snapshot, Message="Accepted conflict switch"))
+    wait_for(lambda: status_node.name == "Accepted conflict switch", "switch response missing")
+    focus(table)
+    key("Home")
     press("Retry")
     accept("retry", entry["ID"])
     press("Settings")

@@ -137,6 +137,7 @@ type request struct {
 	readAll           context.Context
 	readAllNext       *readAllSession
 	readPosition      *DocumentPosition
+	readContext       context.Context
 	readTree          *atspi.AccessibleTree
 	readFocus         atspi.ObjectID
 	documentEpoch     uint64

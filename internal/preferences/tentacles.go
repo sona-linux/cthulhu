@@ -62,7 +62,7 @@ func tentacleRows(snapshot *tentacle.Snapshot, origin string) []tentacleRow {
 				continue
 			}
 			status := tentacle.EntryStatus{
-				Entry:   tentacle.Entry{ID: manifest.ID, LocalID: manifest.ID, Name: manifest.Name, Version: manifest.Version, Repository: repository.URL, RepositoryID: repository.ID},
+				Entry:   tentacle.Entry{ID: manifest.ID, LocalID: manifest.ID, Name: manifest.Name, Version: manifest.Version, Conflicts: manifest.Conflicts, Repository: repository.URL, RepositoryID: repository.ID},
 				State:   "Available",
 				Message: manifest.Description,
 			}

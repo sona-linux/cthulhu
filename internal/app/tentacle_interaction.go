@@ -207,7 +207,7 @@ func (runtime *tentacleRuntime) interact(ctx context.Context, command tentacleCo
 					err = errors.New("screen capture not granted")
 				} else {
 					var shot assistantShot
-					shot, err = runtime.captureForTentacle(itemCtx, value.Source)
+					shot, err = runtime.captureForTentacle(itemCtx, value.Source, "")
 					if err == nil {
 						item = tentaclewire.Item{Path: shot.path}
 						temporaryFiles = append(temporaryFiles, shot.path)

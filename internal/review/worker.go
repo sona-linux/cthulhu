@@ -404,7 +404,7 @@ func (worker *Worker) run(ctx context.Context, done chan<- struct{}) {
 				if !followed {
 					continue
 				}
-				result = Result{ReadAllPosition: true, DocumentFocus: request.readFocus, DocumentPosition: *request.readPosition}
+				result = Result{ReadAllPosition: true, ReadAllContext: request.readContext, DocumentFocus: request.readFocus, DocumentPosition: *request.readPosition}
 			} else if request.readAll != nil || request.readAllNext != nil {
 				readAllContext := request.readAll
 				if request.readAllNext != nil {
@@ -419,7 +419,7 @@ func (worker *Worker) run(ctx context.Context, done chan<- struct{}) {
 					result = worker.readAllBatch(readContext, request.readAllNext)
 					result.ReadAllContinued = true
 				} else {
-					result = worker.readAll(readContext, document)
+					result = worker.readAll(readContext, readAllContext, document)
 				}
 				stop()
 				cancel()

@@ -81,7 +81,7 @@ func (session *ocrSession) TentacleCapture(ctx context.Context, kind ocr.SourceK
 
 // captureForTentacle writes a capture as a 0600 PNG in a fresh private
 // directory. The caller owns the directory until it is handed to a child.
-func (runtime *tentacleRuntime) captureForTentacle(ctx context.Context, source string) (assistantShot, error) {
+func (runtime *tentacleRuntime) captureForTentacle(ctx context.Context, source, root string) (assistantShot, error) {
 	if runtime.ocr == nil || !tentaclewire.ValidAssistantSource(source) {
 		return assistantShot{}, ocr.ErrCapture
 	}
@@ -154,19 +154,50 @@ func (runtime *tentacleRuntime) startAssistant(ctx context.Context, session *ten
 		defer cancel()
 		stop := context.AfterFunc(session.OutputContext(), cancel)
 		defer stop()
+		// Per-lease directory retains ownership of every screenshot even
+		// when the child never receives its event or dies before deleting it.
+		var captureRoot string
+		var leaseContext context.Context
+		var leaseDone <-chan struct{}
+		cleanup := func() {
+			if captureRoot != "" {
+				_ = os.RemoveAll(captureRoot)
+				captureRoot = ""
+			}
+			leaseContext, leaseDone = nil, nil
+		}
+		defer cleanup()
 		for {
 			select {
 			case <-ctx.Done():
 				return
+			case <-leaseDone:
+				cleanup()
 			case delivery := <-requests:
-				runtime.runAssistant(ctx, session, delivery, allowed)
+				if delivery.Context != leaseContext {
+					cleanup()
+					leaseContext = delivery.Context
+					leaseDone = leaseContext.Done()
+				}
+				if delivery.Capture != nil && captureRoot == "" {
+					var err error
+					captureRoot, err = os.MkdirTemp("", "cthulhu-assistant-")
+					if err != nil {
+						_ = session.PublishAssistantCapture(delivery.Lease, tentaclewire.AssistantCapture{
+							Request: delivery.Sequence, Error: assistantFailure(err),
+						})
+						delivery.Release()
+						continue
+					}
+				}
+				runtime.runAssistant(ctx, session, delivery, allowed, captureRoot)
 			}
 		}
 	}()
 	return done
 }
 
-func (runtime *tentacleRuntime) runAssistant(ctx context.Context, session *tentacle.Session, delivery tentacle.AssistantDelivery, allowed func() bool) {
+func (runtime *tentacleRuntime) runAssistant(ctx context.Context, session *tentacle.Session, delivery tentacle.AssistantDelivery, allowed func() bool, captureRoot string) {
 	defer delivery.Release()
 	if delivery.Context == nil || delivery.Context.Err() != nil {
 		return
@@ -182,7 +213,7 @@ func (runtime *tentacleRuntime) runAssistant(ctx context.Context, session *tenta
 		if _, leaseErr := session.RemoteContext(delivery.Lease, "screen-capture"); leaseErr != nil || !allowed() {
 			err = tentacle.ErrPermission
 		} else {
-			shot, err = runtime.captureForTentacle(work, delivery.Capture.Source)
+			shot, err = runtime.captureForTentacle(work, delivery.Capture.Source, captureRoot)
 		}
 		if err != nil {
 			runtime.logger.Debug("assistant capture failed", "session", session.Identity(), "error", err)

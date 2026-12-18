@@ -18,7 +18,7 @@ import (
 
 // Assemble from a private cursor: collecting speech must not move the user's
 // browse position to the end before any of it has actually been spoken.
-func (worker *Worker) readAll(ctx context.Context, cursor *DocumentCursor) Result {
+func (worker *Worker) readAll(ctx, reading context.Context, cursor *DocumentCursor) Result {
 	result := Result{DocumentFocus: worker.focus()}
 	if !result.DocumentFocus.Valid() {
 		result.Err = ErrNoCurrent
@@ -60,14 +60,14 @@ func (worker *Worker) readAll(ctx context.Context, cursor *DocumentCursor) Resul
 				result.ReadAllLines = focusedReadAllLines(content)
 				epoch := worker.documentEpoch.Load()
 				result.ReadAllProgress = func(index int) {
-					if index < 0 || index >= len(result.ReadAllLines) || content.Text == "" {
+					if reading.Err() != nil || index < 0 || index >= len(result.ReadAllLines) || content.Text == "" {
 						return
 					}
 					part := result.ReadAllLines[index].Contents[0]
 					part.Snapshot.Text = part.Text
 					position := DocumentPosition{Offset: part.Start, Snapshot: part.Snapshot}
 					select {
-					case worker.requests <- request{documentEpoch: epoch, readPosition: &position, readFocus: result.DocumentFocus}:
+					case worker.requests <- request{documentEpoch: epoch, readPosition: &position, readFocus: result.DocumentFocus, readContext: reading}:
 					default:
 					}
 				}
@@ -83,7 +83,7 @@ func (worker *Worker) readAll(ctx context.Context, cursor *DocumentCursor) Resul
 		result.Err = errors.New("read all: document text reader unavailable")
 		return result
 	}
-	session := &readAllSession{focus: result.DocumentFocus, epoch: worker.documentEpoch.Load(), cursor: cursor, reader: reader, command: CaretReadLine}
+	session := &readAllSession{ctx: reading, focus: result.DocumentFocus, epoch: worker.documentEpoch.Load(), cursor: cursor, reader: reader, command: CaretReadLine}
 	return worker.readAllBatch(ctx, session)
 }
 
@@ -99,8 +99,8 @@ const (
 )
 
 // readAllSession continues one Read All between batches. Only the review
-// worker goroutine reads or changes it, one batch at a time; ctx is set before
-// the session is first handed to ReadAllMore and never changes afterwards.
+// worker goroutine reads or changes it, one batch at a time; ctx is the
+// lifetime of the complete reading and never changes.
 type readAllSession struct {
 	ctx      context.Context
 	tree     atomic.Pointer[atspi.AccessibleTree] // Latest tree; read by progress on the speech goroutine.
@@ -197,12 +197,12 @@ func (worker *Worker) readAllBatch(ctx context.Context, session *readAllSession)
 	session.tree.Store(session.cursor.tree)
 	epoch, focus := session.epoch, session.focus
 	result.ReadAllProgress = func(index int) {
-		if index < 0 || index >= len(positions) {
+		if session.ctx.Err() != nil || index < 0 || index >= len(positions) {
 			return
 		}
 		position := positions[index]
 		select {
-		case worker.requests <- request{documentEpoch: epoch, readPosition: &position, readTree: session.tree.Load(), readFocus: focus}:
+		case worker.requests <- request{documentEpoch: epoch, readPosition: &position, readTree: session.tree.Load(), readFocus: focus, readContext: session.ctx}:
 		default:
 		}
 	}
@@ -222,7 +222,6 @@ func (worker *Worker) continueReadAll(readContext context.Context, result *Resul
 	if session == nil {
 		return
 	}
-	session.ctx = readContext
 	var once sync.Once
 	result.ReadAllMore = func() {
 		once.Do(func() {
@@ -264,6 +263,16 @@ func (worker *Worker) readAllMove(ctx context.Context, cursor *DocumentCursor, r
 }
 
 func (worker *Worker) followReadAll(ctx context.Context, cursor *DocumentCursor, request request) (*DocumentCursor, bool) {
+	if request.readContext != nil {
+		if request.readContext.Err() != nil {
+			return cursor, false
+		}
+		work, cancel := context.WithCancel(ctx)
+		defer cancel()
+		stop := context.AfterFunc(request.readContext, cancel)
+		defer stop()
+		ctx = work
+	}
 	if !request.readPosition.Document.Valid() {
 		if setter, ok := worker.nativeCapturerFor(request.readFocus).(interface {
 			SetFocusedTextCaret(context.Context, atspi.ObjectID, int) error
@@ -297,7 +306,7 @@ func (worker *Worker) followReadAll(ctx context.Context, cursor *DocumentCursor,
 		return cursor, false
 	}
 	snapshot, err := cursor.tree.Resolve(object)
-	if err != nil || position.Offset < 0 || position.Offset > snapshot.CharacterCount {
+	if err != nil || ctx.Err() != nil || position.Offset < 0 || position.Offset > snapshot.CharacterCount {
 		return cursor, false
 	}
 	position.Document, position.Object, position.Snapshot = current.Document, object, snapshot
