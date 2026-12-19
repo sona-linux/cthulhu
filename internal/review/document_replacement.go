@@ -23,6 +23,7 @@ func rememberTextParent(doc atspi.DocumentSnapshot, place *documentPlace) {
 	place.parentChildIndex, place.parentChildCount = 0, 0
 	place.parentChildRole = ""
 	place.recoveryParents = nil
+	place.replicaSteps = nil
 	node, ok := doc.Node(place.object.ID())
 	if !ok || node.Reference != place.object {
 		return
@@ -30,6 +31,7 @@ func rememberTextParent(doc atspi.DocumentSnapshot, place *documentPlace) {
 	place.parentChildRole = node.Snapshot.Role
 	plainText := replacementTextLeaf(node)
 	firstParent := true
+	child := node
 	for parentID := node.Parent; parentID.Valid(); {
 		parent, ok := doc.Node(parentID)
 		if !ok {
@@ -67,9 +69,96 @@ func rememberTextParent(doc atspi.DocumentSnapshot, place *documentPlace) {
 		if parent.Reference == place.document || len(place.recoveryParents) == 32 {
 			break
 		}
+		// A missing slot ends the replica path; ancestors above it keep only
+		// the surviving-parent fallback.
+		step, ok := replicaSlot(parent, child)
 		place.recoveryParents = append(place.recoveryParents, parent.Reference)
+		if ok && len(place.replicaSteps) == len(place.recoveryParents)-1 {
+			place.replicaSteps = append(place.replicaSteps, step)
+		}
+		child = parent
 		parentID = parent.Parent
 	}
+}
+
+type replicaStep struct {
+	index, count int
+	role         string
+	name         string
+	characters   int
+}
+
+func replicaSlot(parent, child atspi.DocumentNode) (replicaStep, bool) {
+	for index, id := range parent.Children {
+		if id == child.Reference.ID() {
+			return replicaStep{index: index, count: len(parent.Children), role: child.Snapshot.Role,
+				name: child.Snapshot.Name, characters: child.Snapshot.CharacterCount}, true
+		}
+	}
+	return replicaStep{}, false
+}
+
+// nearestSurvivingParent is the closest saved ancestor still present in doc
+// under the same generation.
+func nearestSurvivingParent(doc atspi.DocumentSnapshot, saved documentPlace) (atspi.ObjectReference, bool) {
+	if saved.document != doc.Context.TopLevel {
+		return atspi.ObjectReference{}, false
+	}
+	for _, parent := range saved.recoveryParents {
+		if node, ok := doc.Node(parent.ID()); ok && node.Reference == parent {
+			return parent, true
+		}
+	}
+	return atspi.ObjectReference{}, false
+}
+
+// replicatedDocumentNode handles a page rebuilding a whole branch, such as a
+// chat client re-rendering its latest turn, where every reference near the
+// reading position retires at once. The one-level rules above need a
+// surviving parent or sibling, so this applies only when the nearest
+// survivor is at least two levels up. It follows the saved slots down from
+// that survivor: every level must keep its child count and role, and the
+// final object its role, non-empty name and length. Native focus, editable
+// content and password fields are never inherited. Like the other
+// replacement recoveries this is a reading position only; activation
+// refuses a place whose saved object no longer resolves.
+func replicatedDocumentNode(doc atspi.DocumentSnapshot, saved documentPlace) (atspi.DocumentNode, bool) {
+	leaf := replicaStep{}
+	if len(saved.replicaSteps) != 0 {
+		leaf = saved.replicaSteps[0]
+	}
+	if saved.document != doc.Context.TopLevel || saved.origin == NativeNavigation || leaf.name == "" {
+		return atspi.DocumentNode{}, false
+	}
+	for level, parent := range saved.recoveryParents {
+		if level >= len(saved.replicaSteps) {
+			return atspi.DocumentNode{}, false
+		}
+		node, ok := doc.Node(parent.ID())
+		if !ok || node.Reference != parent {
+			continue
+		}
+		if level == 0 {
+			return atspi.DocumentNode{}, false
+		}
+		for depth := level; depth >= 0; depth-- {
+			step := saved.replicaSteps[depth]
+			if len(node.Children) != step.count || step.index >= len(node.Children) {
+				return atspi.DocumentNode{}, false
+			}
+			next, ok := doc.Node(node.Children[step.index])
+			if !ok || next.Hidden || next.ParentEditable || next.Snapshot.Editable ||
+				next.Snapshot.Role == "password text" || next.Snapshot.Role != step.role {
+				return atspi.DocumentNode{}, false
+			}
+			node = next
+		}
+		if node.Snapshot.Name != leaf.name || node.Snapshot.CharacterCount != leaf.characters {
+			return atspi.DocumentNode{}, false
+		}
+		return node, true
+	}
+	return atspi.DocumentNode{}, false
 }
 
 // Navigation may restart within a surviving container when a page replaces

@@ -205,3 +205,26 @@ func TestSpeechManagerAuthorizationAndShutdown(t *testing.T) {
 		t.Fatalf("cancellations = %d", handler.canceled)
 	}
 }
+
+type speakingHandler struct {
+	recordingHandler
+	speaking bool
+}
+
+func (handler *speakingHandler) IsSpeaking() bool { return handler.speaking }
+
+func TestEndpointReportsSpeechStatus(t *testing.T) {
+	sender := dbus.Sender(":1.5")
+	if speaking, err := authorizedEndpoint(&recordingHandler{result: true}).IsSpeaking(sender); err != nil || speaking {
+		t.Fatalf("IsSpeaking without status = (%v, %v), want (false, nil)", speaking, err)
+	}
+	handler := &speakingHandler{speaking: true}
+	if speaking, err := authorizedEndpoint(handler).IsSpeaking(sender); err != nil || !speaking {
+		t.Fatalf("IsSpeaking = (%v, %v), want (true, nil)", speaking, err)
+	}
+	denied := newEndpoint(slog.New(slog.DiscardHandler), handler, func(dbus.Sender) bool { return false })
+	denied.startAccepting()
+	if _, err := denied.IsSpeaking(sender); err == nil {
+		t.Fatal("IsSpeaking answered an unauthorized sender")
+	}
+}

@@ -57,6 +57,14 @@ func (handler *accessibilityEventHandler) handleLifecycle(event atspi.Event) boo
 			logger.Debug("kept browser chrome focus during document lifecycle", "type", event.Type)
 			return true
 		}
+		if event.Type == atspi.BusyStateEvent && event.Detail1 == 0 && state.loadedDocument.Valid() &&
+			state.loadingDocument != event.Source.ID() && (state.loadedDocument == event.Source.ID() ||
+			state.owner.focus != event.Source.ID() && browser.document != event.Source.ID()) {
+			// Gecko can finish tearing down an earlier document after the
+			// newly focused page has already reported load-complete.
+			logger.Debug("ignored duplicate or unrelated document completion")
+			return true
+		}
 		if event.Type == atspi.BusyStateEvent && event.Detail1 == 0 &&
 			state.chromeLoadedDocument == event.Source.ID() && state.chromeLoadedWindow == eventWindow(event) &&
 			state.owner.focus.Valid() && state.owner.focus != event.Source.ID() &&
@@ -74,7 +82,7 @@ func (handler *accessibilityEventHandler) handleLifecycle(event atspi.Event) boo
 			}
 			browser.loading()
 			if objectReview != nil {
-				objectReview.ResetDocument(event.Source.ID())
+				objectReview.ResetDocument(event.Source.ID(), event.Source.ID())
 			}
 		} else {
 			state.pending.caret.clear()
@@ -94,7 +102,7 @@ func (handler *accessibilityEventHandler) handleLifecycle(event atspi.Event) boo
 			state.loadingDocument = atspi.ObjectID{}
 			browser.loaded(event.Source.ID())
 			if objectReview != nil {
-				objectReview.ResetDocument(event.Source.ID())
+				objectReview.ResetDocument(event.Source.ID(), event.Source.ID())
 				objectReview.WarmDocument()
 			}
 		}
@@ -106,6 +114,10 @@ func (handler *accessibilityEventHandler) handleLifecycle(event atspi.Event) boo
 			return true
 		}
 		alreadyAnnounced := state.loadedDocument == event.Source.ID() && state.loadingDocument != event.Source.ID()
+		if alreadyAnnounced && !event.FocusOutsideDocument.Valid() && event.DocumentFragment == "" &&
+			state.owner.focus == event.Source.ID() {
+			return true
+		}
 		state.pending.caret.clear()
 		state.documentLineFocus = atspi.ObjectID{}
 		state.documentLineRequest = 0
@@ -118,7 +130,7 @@ func (handler *accessibilityEventHandler) handleLifecycle(event atspi.Event) boo
 			state.chromeLoadedWindow = eventWindow(event)
 			browser.loaded(event.FocusOutsideDocument)
 			if objectReview != nil {
-				objectReview.ResetDocument(event.FocusOutsideDocument)
+				objectReview.ResetDocument(event.Source.ID(), event.FocusOutsideDocument)
 			}
 			logger.Debug("kept browser chrome focus during document load")
 			return true
@@ -130,7 +142,7 @@ func (handler *accessibilityEventHandler) handleLifecycle(event atspi.Event) boo
 		state.focusedID = event.Source.ID()
 		browser.loaded(event.Source.ID())
 		if objectReview != nil {
-			objectReview.ResetDocument(event.Source.ID())
+			objectReview.ResetDocument(event.Source.ID(), event.Source.ID())
 			if event.DocumentFragment != "" {
 				if err := objectReview.JumpToDocumentFragment(event.DocumentFragment); err != nil {
 					logger.Warn("queue document fragment navigation", "error", err)

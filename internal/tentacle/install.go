@@ -120,21 +120,10 @@ func preparePackage(ctx context.Context, root string, repository Repository, loc
 		return nil, fmt.Errorf("No package is available for %s/%s. Refresh the repository after a release is published.", runtime.GOOS, runtime.GOARCH)
 	}
 	release := manifest.Releases[releaseIndex]
-	if !filepath.IsAbs(root) {
-		return nil, errors.New("Package root must be absolute.")
-	}
-	if err := os.MkdirAll(root, 0700); err != nil {
-		return nil, err
-	}
-	info, err := os.Lstat(root)
-	if err != nil || !info.IsDir() || info.Mode()&os.ModeSymlink != 0 {
-		return nil, errors.New("Package root must be a directory, not a symlink.")
-	}
-	stage, err := os.MkdirTemp(root, ".staging-")
+	prepared, stage, err := newPackageStage(root)
 	if err != nil {
 		return nil, err
 	}
-	prepared := &PreparedPackage{directory: stage}
 	defer func() {
 		if resultError != nil {
 			_ = prepared.Discard()
@@ -175,12 +164,60 @@ func preparePackage(ctx context.Context, root string, repository Repository, loc
 	if _, err := archive.Seek(0, io.SeekStart); err != nil {
 		return nil, err
 	}
-	if err := extractPackage(ctx, archive, stage); err != nil {
+	contents, err := unpackPackage(ctx, archive, stage)
+	if err != nil {
 		return nil, err
+	}
+	packageManifest := contents.manifest
+	if packageManifest.FormatVersion != manifest.FormatVersion || packageManifest.ID != manifest.ID || packageManifest.Version != manifest.Version || packageManifest.Name != manifest.Name || !slices.Equal(packageManifest.Capabilities, manifest.Capabilities) || !slices.Equal(packageManifest.Conflicts, manifest.Conflicts) {
+		return nil, errors.New("Package identity, version or permissions disagree with the catalog; refresh the repository.")
+	}
+	identity := Entry{ID: PackageID(repository, localID), LocalID: localID, Name: manifest.Name, Version: manifest.Version, Repository: repository.URL, RepositoryID: repository.ID,
+		RepositoryRevision: repository.Revision, PackageSHA256: release.SHA256}
+	if err := publishPackage(ctx, prepared, root, stage, contents, identity); err != nil {
+		return nil, err
+	}
+	return prepared, nil
+}
+
+// newPackageStage makes a private staging directory under the managed root.
+// The caller discards the returned package on any later failure.
+func newPackageStage(root string) (*PreparedPackage, string, error) {
+	if !filepath.IsAbs(root) {
+		return nil, "", errors.New("Package root must be absolute.")
+	}
+	if err := os.MkdirAll(root, 0700); err != nil {
+		return nil, "", err
+	}
+	info, err := os.Lstat(root)
+	if err != nil || !info.IsDir() || info.Mode()&os.ModeSymlink != 0 {
+		return nil, "", errors.New("Package root must be a directory, not a symlink.")
+	}
+	stage, err := os.MkdirTemp(root, ".staging-")
+	if err != nil {
+		return nil, "", err
+	}
+	return &PreparedPackage{directory: stage}, stage, nil
+}
+
+// packageContents is what a checked archive declares about itself.
+type packageContents struct {
+	manifest   Manifest
+	entryPoint []string
+	apis       []string
+	minor      int
+}
+
+// unpackPackage extracts an archive into stage and checks everything that
+// decides what runs: runtime, platform, protocol, permissions and the native
+// entry point. It never runs package code.
+func unpackPackage(ctx context.Context, archive io.Reader, stage string) (packageContents, error) {
+	if err := extractPackage(ctx, archive, stage); err != nil {
+		return packageContents{}, err
 	}
 	data, err := readRegistry(filepath.Join(stage, "tentacle.toml"))
 	if err != nil || data == nil {
-		return nil, errors.New("Package must contain a regular tentacle.toml.")
+		return packageContents{}, errors.New("Package must contain a regular tentacle.toml.")
 	}
 	var packageManifest struct {
 		Manifest
@@ -194,13 +231,10 @@ func preparePackage(ctx context.Context, root string, repository Repository, loc
 		} `toml:"protocol"`
 	}
 	if err := toml.Unmarshal(data, &packageManifest); err != nil {
-		return nil, errors.New("Package manifest is invalid TOML.")
-	}
-	if packageManifest.FormatVersion != manifest.FormatVersion || packageManifest.ID != manifest.ID || packageManifest.Version != manifest.Version || packageManifest.Name != manifest.Name || !slices.Equal(packageManifest.Capabilities, manifest.Capabilities) {
-		return nil, errors.New("Package identity, version or permissions disagree with the catalog; refresh the repository.")
+		return packageContents{}, errors.New("Package manifest is invalid TOML.")
 	}
 	if packageManifest.Runtime != "native" || !slices.Contains(packageManifest.Platforms, runtime.GOOS) || packageManifest.Protocol.Major != 1 || (packageManifest.Protocol.Minor != 0 && packageManifest.Protocol.Minor != 1) {
-		return nil, errors.New("Package runtime, platform or protocol is unsupported by this reader.")
+		return packageContents{}, errors.New("Package runtime, platform or protocol is unsupported by this reader.")
 	}
 	presentation := slices.Contains(packageManifest.Capabilities, "presentation")
 	interactive := slices.Contains(packageManifest.Capabilities, "interaction")
@@ -222,18 +256,25 @@ func preparePackage(ctx context.Context, root string, repository Repository, loc
 		valid = tentaclewire.ValidNegotiation(1, packageManifest.APIs, packageManifest.Capabilities)
 	}
 	if !valid {
-		return nil, errors.New("Package requires unsupported APIs or permissions.")
+		return packageContents{}, errors.New("Package requires unsupported APIs or permissions.")
 	}
 	if len(packageManifest.EntryPoint) == 0 || len(packageManifest.EntryPoint) > 32 || !packagePath(packageManifest.EntryPoint[0]) {
-		return nil, errors.New("Package entry point must be a relative file path inside the package.")
+		return packageContents{}, errors.New("Package entry point must be a relative file path inside the package.")
 	}
 	executable := filepath.Join(stage, filepath.FromSlash(packageManifest.EntryPoint[0]))
 	if err := validateNativeProgram(executable); err != nil {
-		return nil, err
+		return packageContents{}, err
 	}
 	if err := ctx.Err(); err != nil {
-		return nil, err
+		return packageContents{}, err
 	}
+	return packageContents{manifest: packageManifest.Manifest, entryPoint: packageManifest.EntryPoint, apis: packageManifest.APIs, minor: packageManifest.Protocol.Minor}, nil
+}
+
+// publishPackage moves a checked stage to its final immutable directory and
+// fills in the launch permissions the package declared. identity supplies the
+// source, display and lock fields.
+func publishPackage(ctx context.Context, prepared *PreparedPackage, root, stage string, contents packageContents, identity Entry) error {
 	if err := filepath.WalkDir(stage, func(filename string, entry os.DirEntry, walkError error) error {
 		if walkError != nil {
 			return walkError
@@ -243,36 +284,45 @@ func preparePackage(ctx context.Context, root string, repository Repository, loc
 		}
 		return nil
 	}); err != nil {
-		return nil, err
+		return err
+	}
+	if err := ctx.Err(); err != nil {
+		return err
 	}
 	// Every installation gets a private immutable directory. Never overwrite an
 	// existing version; a crash before registry commit leaves only inert files.
 	final := filepath.Join(root, "package-"+strings.TrimPrefix(filepath.Base(stage), ".staging-"))
 	if err := os.Rename(stage, final); err != nil {
-		return nil, err
+		return err
 	}
 	prepared.directory = final
-	program := slices.Clone(packageManifest.EntryPoint)
+	program := slices.Clone(contents.entryPoint)
 	program[0] = filepath.Join(final, filepath.FromSlash(program[0]))
 	remoteGrants := []string{}
 	for _, grant := range tentaclewire.RemoteGrants() {
-		if slices.Contains(packageManifest.Capabilities, grant) {
+		if slices.Contains(contents.manifest.Capabilities, grant) {
 			remoteGrants = append(remoteGrants, grant)
 		}
 	}
-	prepared.Entry = Entry{ApplicationBindings: slices.Contains(packageManifest.APIs, "application-bindings"), Automation: slices.Contains(packageManifest.Capabilities, "automation"), SessionEvents: packageManifest.Protocol.Minor == 1, RemoteGrants: remoteGrants, ID: PackageID(repository, localID), LocalID: localID, Name: manifest.Name, Version: manifest.Version,
-		Program: program, Directory: final, Presentation: presentation, Interaction: interactive, ReaderSettings: readerSettings, Repository: repository.URL, RepositoryID: repository.ID,
-		RepositoryRevision: repository.Revision, PackageDirectory: final, PackageSHA256: release.SHA256}
+	entry := identity
+	entry.Conflicts = slices.Clone(contents.manifest.Conflicts)
+	entry.ApplicationBindings = slices.Contains(contents.apis, "application-bindings")
+	entry.Automation = slices.Contains(contents.manifest.Capabilities, "automation")
+	entry.SessionEvents = contents.minor == 1
+	entry.RemoteGrants = remoteGrants
+	entry.Program = program
+	entry.Directory, entry.PackageDirectory = final, final
+	entry.Presentation = slices.Contains(contents.manifest.Capabilities, "presentation")
+	entry.Interaction = slices.Contains(contents.manifest.Capabilities, "interaction")
+	entry.ReaderSettings = slices.Contains(contents.manifest.Capabilities, "reader-settings")
+	prepared.Entry = entry
 	if err := ValidateEntries([]Entry{prepared.Entry}); err != nil {
-		return nil, err
+		return err
 	}
 	if err := syncDirectory(final); err != nil {
-		return nil, err
+		return err
 	}
-	if err := syncDirectory(root); err != nil {
-		return nil, err
-	}
-	return prepared, nil
+	return syncDirectory(root)
 }
 
 func packagePath(filename string) bool {

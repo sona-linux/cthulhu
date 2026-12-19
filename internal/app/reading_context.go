@@ -8,6 +8,7 @@ import (
 	"context"
 
 	"git.stormux.org/storm/cthulhu/internal/atspi"
+	"git.stormux.org/storm/cthulhu/internal/i18n"
 	"git.stormux.org/storm/cthulhu/internal/presentation"
 	"git.stormux.org/storm/cthulhu/internal/review"
 )
@@ -78,7 +79,7 @@ func (worker *speechWorker) contextAnnouncementsFor(ancestors []atspi.Snapshot, 
 		// Article labels can contain an entire chat message. Python announces
 		// them on entry only; repeating the label on exit obscures the next one.
 		if item.Role != "article" && !contains(current, item) && enabled(presentation.ContextType(item), settings) {
-			appendMessage(item, "Leaving "+presentation.ContextLabel(item)+".", true)
+			appendMessage(item, i18n.Format("Leaving {0}.", presentation.ContextLabel(item)), true)
 		}
 	}
 	for index := len(current) - 1; index >= 0; index-- {
@@ -141,13 +142,14 @@ func (worker *speechWorker) deliverContextFor(ctx context.Context, request speec
 		}
 		worker.logDelivery(ctx, delivery, message.text, -1)
 		worker.observeSpeech(ctx, delivery, message.text, false)
-		if voiced, ok := worker.speaker.(interface {
-			SpeakVoice(context.Context, string, string) error
-		}); ok {
-			if err := voiced.SpeakVoice(ctx, message.text, "system"); err != nil {
-				return err
+		if err := worker.timeSpeechBackend(ctx, delivery, false, func() error {
+			if voiced, ok := worker.speaker.(interface {
+				SpeakVoice(context.Context, string, string) error
+			}); ok {
+				return voiced.SpeakVoice(ctx, message.text, "system")
 			}
-		} else if err := worker.speaker.Speak(ctx, message.text); err != nil {
+			return worker.speaker.Speak(ctx, message.text)
+		}); err != nil {
 			return err
 		}
 	}

@@ -19,10 +19,12 @@ import (
 type Interaction struct {
 	Automation *Automation `json:"automation,omitempty"`
 	Presentation
-	Form      *Form          `json:"form,omitempty"`
-	Next      string         `json:"next,omitempty"`
-	Poll      string         `json:"poll,omitempty"`
-	Source    string         `json:"source,omitempty"` // "focus" or "clipboard", supplied to Next.
+	Form *Form  `json:"form,omitempty"`
+	Next string `json:"next,omitempty"`
+	Poll string `json:"poll,omitempty"`
+	// Source is "focus" or "clipboard", or with the screen-capture grant
+	// "window", "desktop" or "object"; the item is supplied to Next.
+	Source    string         `json:"source,omitempty"`
 	Clipboard *string        `json:"clipboard,omitempty"`
 	Done      bool           `json:"done,omitempty"`
 	Reader    *ReaderRequest `json:"reader,omitempty"`
@@ -82,7 +84,7 @@ func DecodeInteraction(data []byte) (Interaction, error) {
 	if value.Clipboard != nil && (!utf8.ValidString(*value.Clipboard) || len(*value.Clipboard) > MaxPresentationBytes) {
 		return value, ErrLimit
 	}
-	if value.Source != "" && value.Source != "focus" && value.Source != "clipboard" {
+	if value.Source != "" && value.Source != "focus" && value.Source != "clipboard" && !ValidAssistantSource(value.Source) {
 		return value, ErrProtocol
 	}
 	if value.Automation != nil {

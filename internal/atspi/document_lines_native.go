@@ -116,5 +116,8 @@ func (adapter *Adapter) repairNativeCaretLine(source *C.AtspiAccessible, snapsho
 	if snapshot.BrailleLine != line.RawText || snapshot.BrailleLineStart != line.Start || snapshot.CharacterCount != count {
 		line = expandNativeDocumentText(ctx, source, *snapshot, line)
 	}
+	if snapshot.BrailleLine != line.RawText || snapshot.BrailleLineStart != line.Start {
+		snapshot.TextAttributeRuns = nativeTextAttributeRuns(text, line.Start, line.End, snapshot.TextAttributeRun)
+	}
 	snapshot.applyDocumentCaretLine(line, offset)
 }

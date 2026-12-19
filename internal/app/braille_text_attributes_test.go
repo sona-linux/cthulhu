@@ -46,6 +46,9 @@ func TestSpellingAttributesAgreeInSpeechAndBraille(t *testing.T) {
 			if test.misspelled {
 				want = "misspelled"
 			}
+			if test.value == "grammar" {
+				want = "grammar error"
+			}
 			if got := strings.Join(spokenCharacterAttributes(values, true, settings), ", "); got != want {
 				t.Errorf("speech = %q, want %q", got, want)
 			}

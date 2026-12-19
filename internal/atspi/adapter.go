@@ -115,11 +115,12 @@ var eventTypes = []string{
 
 type Adapter struct {
 	captureLogger        atomic.Pointer[slog.Logger]
-	libreOfficeHeaders   libreOfficeHeaderStore  // copied choices shared with the event loop
-	applicationProcesses map[string]string       // GLib owner; bounded provider identity cache
-	deferredLiveRegions  deferredLiveRegionStore // GLib owner; copied identities only
-	foregroundReader     *xorg.ForegroundReader  // GLib thread only
-	foregroundProcesses  map[int]bool            // GLib thread; provider PID matches for current client
+	libreOfficeHeaders   libreOfficeHeaderStore       // copied choices shared with the event loop
+	applicationProcesses map[string]string            // GLib owner; bounded provider identity cache
+	deferredLiveRegions  deferredLiveRegionStore      // GLib owner; copied identities only
+	foregroundReader     *xorg.ForegroundReader       // GLib thread only
+	foregroundProcesses  map[int]bool                 // GLib thread; provider PID matches for current client
+	foregroundPublishers map[foregroundPublisher]bool // GLib thread; Wine publisher/window matches for current client
 	foreground           atomic.Pointer[ForegroundState]
 	preferencesPID       atomic.Int64 // Owned preferences helper; zero when closed.
 	echoFocus            atomic.Pointer[echoFocus]
@@ -182,6 +183,7 @@ type Adapter struct {
 	documentWindows            map[ObjectID]nativeDocumentWindow
 	documentWindowIDs          []ObjectID
 	selectedTabWindow          ObjectID
+	selectedBrowserTabs        map[ObjectID]ObjectID // GLib owner, by browser window
 	activeDocument             ObjectID
 	callbackHandle             cgo.Handle
 	callbackData               *C.cthulhu_callback_data

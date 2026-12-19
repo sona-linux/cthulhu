@@ -122,7 +122,7 @@ func (adapter *Adapter) captureNativeEventSnapshot(event *C.AtspiEvent, target *
 		role := C.atspi_accessible_get_role(target, nil)
 		captureCaret = role != C.ATSPI_ROLE_DOCUMENT_WEB && role != C.ATSPI_ROLE_DOCUMENT_FRAME && role != C.ATSPI_ROLE_EMBEDDED
 	}
-	snapshot := snapshotFromNativeWithCaret(target, captureCaret, eventType == CaretEvent, false, adapter.captureSound.Load(), adapter.captureTextAttributes.Load())
+	snapshot := snapshotFromNativeWithCaret(target, captureCaret, eventType == CaretEvent || eventType == TextAttributesChangedEvent, false, adapter.captureSound.Load(), adapter.captureTextAttributes.Load())
 	if eventType == CaretEvent {
 		if combo := C.cthulhu_read_only_combo(target); combo != nil {
 			snapshot.ReadOnlyCombo = nativeObjectID(combo)
@@ -130,7 +130,7 @@ func (adapter *Adapter) captureNativeEventSnapshot(event *C.AtspiEvent, target *
 		}
 	}
 	if snapshot.Editable && (eventType == CaretEvent || eventType == TextInsertedEvent ||
-		eventType == TextDeletedEvent || eventType == TextSelectionChangedEvent) {
+		eventType == TextDeletedEvent || eventType == TextSelectionChangedEvent || eventType == TextAttributesChangedEvent) {
 		if editor := C.cthulhu_editable_root(target); editor != nil {
 			snapshot.EditableRoot = nativeObjectID(editor)
 			C.g_object_unref(C.gpointer(editor))
@@ -250,9 +250,16 @@ func (adapter *Adapter) captureNativeEventSnapshot(event *C.AtspiEvent, target *
 	// answering accessibility requests after its word-at-caret query; no word
 	// feedback is needed for this non-writable selection proxy.
 	if eventType == CaretEvent && snapshot.Role != "password text" && !snapshot.ReadOnlyCombo.Valid() {
-		word := C.cthulhu_capture_caret_unit(target, C.ATSPI_TEXT_GRANULARITY_WORD)
-		snapshot.CaretWord = sanitizeSnapshotField(C.GoString(word))
-		C.g_free(C.gpointer(word))
+		word := C.cthulhu_capture_caret_range(target, C.ATSPI_TEXT_GRANULARITY_WORD)
+		if word != nil {
+			snapshot.CaretWord = sanitizeSnapshotField(C.GoString(word.content))
+			snapshot.CaretWordStart, snapshot.CaretWordEnd = int(word.start_offset), int(word.end_offset)
+			C.g_free(C.gpointer(word.content))
+			C.g_free(C.gpointer(word))
+		}
+	}
+	if eventType == TextAttributesChangedEvent {
+		captureNativeProofingWord(target, &snapshot)
 	}
 	var popupFor ObjectID
 	if snapshot.Role == "list item" || snapshot.Role == "list box" || snapshot.Role == "menu item" ||
@@ -372,6 +379,7 @@ func (adapter *Adapter) enrichNativeWindowEvent(event *C.AtspiEvent, target *C.A
 		if snapshot.BrowserTab && (eventType == SelectedStateEvent && focusEvent.Detail1 != 0 && snapshot.Selected ||
 			eventType == SelectionChangedEvent && snapshot.Selected && strings.EqualFold(snapshot.ToolkitName, "Gecko")) {
 			adapter.selectedTabWindow = focusEvent.Window
+			adapter.rememberSelectedBrowserTab(focusEvent.Window, snapshot.ID())
 			adapter.activeDocument = ObjectID{}
 			adapter.deferredLiveRegions = nil
 		}

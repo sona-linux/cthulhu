@@ -10,6 +10,10 @@ import "git.stormux.org/storm/cthulhu/internal/atspi"
 // link roles. The returned copy is for speech only: braille and activation keep
 // the original objects and offsets. SourceContexts retains the privacy evidence.
 func DocumentVisualLineForSpeech(line atspi.DocumentLine) atspi.DocumentLine {
+	return DocumentVisualLineForSpeechWithOptions(line, DefaultOptions())
+}
+
+func DocumentVisualLineForSpeechWithOptions(line atspi.DocumentLine, options Options) atspi.DocumentLine {
 	result := line
 	result.Contents = nil
 	var previous atspi.ObjectID
@@ -46,19 +50,26 @@ func DocumentVisualLineForSpeech(line atspi.DocumentLine) atspi.DocumentLine {
 			last.Text += content.Separator + value
 			last.RawText = last.Text
 			last.Snapshot.Misspelled = last.Snapshot.Misspelled || content.Snapshot.Misspelled
+			last.Snapshot.GrammarError = last.Snapshot.GrammarError || content.Snapshot.GrammarError
 		} else {
 			if !semantic.Valid() {
 				// Plain spans share a text run; their container is not a role cue.
 				snapshot.Role = "static"
 			}
 			snapshot.Misspelled = content.Snapshot.Misspelled
+			snapshot.GrammarError = content.Snapshot.GrammarError
 			result.Contents = append(result.Contents, atspi.DocumentContent{Snapshot: snapshot, Text: value, RawText: value})
 		}
 		previous = semantic
 	}
 	if heading != nil {
 		heading.Name, heading.Text = "", ""
-		result.Contents = append(result.Contents, atspi.DocumentContent{Snapshot: *heading})
+		marker := atspi.DocumentContent{Snapshot: *heading}
+		if readingOptions(options).SpeakRoleBeforeContent {
+			result.Contents = append([]atspi.DocumentContent{marker}, result.Contents...)
+		} else {
+			result.Contents = append(result.Contents, marker)
+		}
 	}
 	return result
 }

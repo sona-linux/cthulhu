@@ -289,7 +289,12 @@ func processEventsWithAttributes(
 			if result.err != nil {
 				logger.Debug("browser mode outside web document", "reason", result.err)
 			}
+			previousMode := browser.mode
 			browser.accept(result, speech)
+			if objectReview != nil && previousMode == review.InactiveMode && browser.mode == review.BrowseMode &&
+				result.focus == objectReview.Focus() {
+				objectReview.WarmDocument()
+			}
 		case command := <-modeToggles:
 			focusGate.retireTentacleOutput()
 			if focusGate.Locked() {
@@ -310,7 +315,9 @@ func processEventsWithAttributes(
 				return nil
 			}
 			if !ocrSession.Observe(event) {
+				handled := time.Now()
 				eventHandler.handle(event)
+				logAccessibilityEventTiming(logger, event, handled)
 			}
 		case <-state.pending.browserButtonName.ready:
 			syncForeground()

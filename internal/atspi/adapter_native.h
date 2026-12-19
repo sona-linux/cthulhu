@@ -81,6 +81,8 @@ typedef struct {
 void cthulhu_capture_menu_checkability(AtspiAccessible *source, cthulhu_snapshot *snapshot);
 void cthulhu_note_menu_checkability(AtspiAccessible *source);
 void cthulhu_forget_menu_checkability(AtspiAccessible *source);
+gboolean cthulhu_dispatch_document_cache(AtspiAccessible *root, gint budgetMs);
+void cthulhu_document_cache_wait_expired(AtspiAccessible *root);
 
 typedef struct {
     uintptr_t callback;
@@ -109,6 +111,7 @@ gboolean cthulhu_has_set_position(const gchar *role);
 gchar *cthulhu_live_content(AtspiAccessible *source);
 gchar *cthulhu_atomic_live_content(AtspiAccessible *source);
 AtspiAccessible *cthulhu_busy_live_container(AtspiAccessible *source);
+AtspiTextRange *cthulhu_capture_caret_range(AtspiAccessible *source, AtspiTextGranularity unit);
 gchar *cthulhu_capture_caret_unit(AtspiAccessible *source, AtspiTextGranularity unit);
 AtspiTextRange *cthulhu_text_get_string_at_offset(AtspiText *text, gint offset,
                                                 AtspiTextGranularity unit, GError **error);

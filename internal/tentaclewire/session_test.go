@@ -24,7 +24,7 @@ func TestSessionNegotiationRequiresIndependentGrants(t *testing.T) {
 		{"missing prerequisite", 1, []string{"session-events", "commands", "interaction"}, []string{"interaction"}, false},
 		{"legacy capability in 1.1", 1, []string{"session-events", "commands"}, []string{"commands"}, false},
 		{"future version", 2, []string{"session-events", "commands"}, nil, false},
-		{"clipboard-exchange not grantable", 1, []string{"session-events", "commands", "remote-access"}, []string{"clipboard-exchange"}, false},
+		{"clipboard-exchange grantable", 1, []string{"session-events", "commands", "remote-access"}, []string{"clipboard-exchange"}, true},
 	}
 	for _, item := range cases {
 		t.Run(item.name, func(t *testing.T) {
@@ -35,24 +35,16 @@ func TestSessionNegotiationRequiresIndependentGrants(t *testing.T) {
 	}
 }
 
-func TestClipboardExchangeGrantIsParseToleratedButNotGrantable(t *testing.T) {
-	for _, grant := range RemoteGrants() {
-		if grant == "clipboard-exchange" {
-			t.Fatal("clipboard-exchange still in grant vocabulary")
+func TestClipboardExchangeGrantableForBothRoles(t *testing.T) {
+	// Remote 1.0 asks for clipboard-exchange as optional consent, so both
+	// roles must be able to hold it.
+	for _, role := range []string{"controller", "controlled"} {
+		if !ValidRoleGrants(role, []string{"braille-stream", "clipboard-exchange"}) {
+			t.Fatalf("clipboard-exchange not grantable for %s", role)
 		}
-	}
-	// A registry persisted before removal must still load (validateSpec).
-	if !ValidRemoteGrants([]string{"braille-stream", "clipboard-exchange"}) {
-		t.Fatal("persisted clipboard-exchange grant no longer parses")
 	}
 	if ValidRemoteGrants([]string{"clipboard-exchange", "clipboard-exchange"}) {
-		t.Fatal("duplicate legacy grant accepted")
-	}
-	// But it can no longer be granted for a session, in either role.
-	for _, role := range []string{"controller", "controlled"} {
-		if ValidRoleGrants(role, []string{"braille-stream", "clipboard-exchange"}) {
-			t.Fatalf("clipboard-exchange grantable for %s", role)
-		}
+		t.Fatal("duplicate grant accepted")
 	}
 }
 

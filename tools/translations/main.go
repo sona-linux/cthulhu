@@ -26,7 +26,7 @@ var config = catalogtool.Config{
 	SourceRoot: "internal",
 	Rules: catalogtool.Rules{
 		Calls:  []string{"i18n.T", "i18n.Format"},
-		Plural: []string{"i18n.N"},
+		Plural: []string{"i18n.N", "i18n.NFormat"},
 	},
 	// Cthulhu shows quick settings and core internal UI forms through the
 	// translator. Its emoji picker uses literal labels and its profile editor

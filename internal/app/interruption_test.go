@@ -59,7 +59,7 @@ func TestAppliedInterruptionKeysPreserveQueuedSpeechAndSayAll(t *testing.T) {
 	speech.Enqueue(speechRequest{Text: "First announcement"})
 	speech.Enqueue(speechRequest{Text: "Second announcement"})
 	generation := speech.generation
-	deliver("Up")
+	deliver("Tab")
 	deliver("a")
 	if readContext.Err() != nil || len(speech.pending) != 2 || speech.generation != generation {
 		t.Fatal("unselected keys cancelled Say All or dropped queued speech")

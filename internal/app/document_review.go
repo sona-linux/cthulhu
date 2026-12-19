@@ -282,10 +282,15 @@ func presentDocumentCaretResult(logger *slog.Logger, speech speechEnqueuer, resu
 			}
 			roles[ancestor.Role] = true
 			ancestor.Name = ""
-			line.Contents = append(line.Contents, atspi.DocumentContent{Snapshot: ancestor})
+			marker := atspi.DocumentContent{Snapshot: ancestor}
+			if options.Reading != nil && options.Reading.SpeakRoleBeforeContent {
+				line.Contents = append([]atspi.DocumentContent{marker}, line.Contents...)
+			} else {
+				line.Contents = append(line.Contents, marker)
+			}
 		}
 		if result.DocumentCaretLine != nil && result.DocumentCaretCommand != review.CaretNextWord && result.DocumentCaretCommand != review.CaretPreviousWord {
-			line = presentation.DocumentVisualLineForSpeech(*result.DocumentCaretLine)
+			line = presentation.DocumentVisualLineForSpeechWithOptions(*result.DocumentCaretLine, options)
 		}
 		spoken := presentation.DocumentLineSpeechWithOptions(line, options)
 		request.Text, request.Chunks = spoken.Text, spoken.Chunks
@@ -412,6 +417,9 @@ func presentDocumentResult(logger *slog.Logger, speech speechEnqueuer, result re
 			line := atspi.DocumentLine{Contents: []atspi.DocumentContent{
 				{Snapshot: result.DocumentPosition.Snapshot}, {Snapshot: roleOnly},
 			}}
+			if options.Reading != nil && options.Reading.SpeakRoleBeforeContent {
+				line.Contents[0], line.Contents[1] = line.Contents[1], line.Contents[0]
+			}
 			spoken = presentation.DocumentLineSpeechWithOptions(line, options)
 			text = spoken.Text
 			cues = presentation.DocumentLineSoundCues(line, options)

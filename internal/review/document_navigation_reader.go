@@ -6,6 +6,7 @@ package review
 
 import (
 	"context"
+	"errors"
 
 	"git.stormux.org/storm/cthulhu/internal/atspi"
 )
@@ -19,6 +20,15 @@ type navigationTextReader struct {
 	document    atspi.DocumentSnapshot
 	anchor      int
 	readObjects []atspi.ObjectReference
+	// live skips text-settledness checks; see moveCaretLive.
+	live bool
+}
+
+func (reader *navigationTextReader) validate(ctx context.Context, index int) error {
+	if reader.live {
+		return reader.tree.ValidateDocumentCaretRangeLive(ctx, reader.document, reader.anchor, index)
+	}
+	return reader.tree.ValidateDocumentCaretRange(ctx, reader.document, reader.anchor, index)
 }
 
 func (reader *navigationTextReader) ReadDocumentCaret(ctx context.Context, object atspi.ObjectReference, offset int, unit atspi.DocumentCaretUnit) (atspi.DocumentCaretText, error) {
@@ -26,10 +36,15 @@ func (reader *navigationTextReader) ReadDocumentCaret(ctx context.Context, objec
 	if !found || reader.document.Nodes[index].Reference != object {
 		return atspi.DocumentCaretText{}, atspi.ErrStaleObject
 	}
-	if err := reader.tree.ValidateDocumentCaretRange(ctx, reader.document, reader.anchor, index); err != nil {
+	if err := reader.validate(ctx, index); err != nil {
 		return atspi.DocumentCaretText{}, err
 	}
 	text, err := reader.DocumentCaretReader.ReadDocumentCaret(ctx, object, offset, unit)
+	if reader.live && errors.Is(err, atspi.ErrStaleText) {
+		// The provider emptied this generated text since capture. Treat it as
+		// empty so the move continues to the next readable text.
+		return atspi.DocumentCaretText{}, nil
+	}
 	if err == nil {
 		reader.readObjects = append(reader.readObjects, object)
 	}
@@ -57,7 +72,7 @@ func (reader *navigationCharacterReader) ReadDocumentCharacters(ctx context.Cont
 	if !found || reader.document.Nodes[index].Reference != object {
 		return atspi.DocumentCaretText{}, atspi.ErrStaleObject
 	}
-	if err := reader.tree.ValidateDocumentCaretRange(ctx, reader.document, reader.anchor, index); err != nil {
+	if err := reader.validate(ctx, index); err != nil {
 		return atspi.DocumentCaretText{}, err
 	}
 	return reader.source.ReadDocumentCharacters(ctx, object, offset)

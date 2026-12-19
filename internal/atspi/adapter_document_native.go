@@ -410,7 +410,9 @@ func (adapter *Adapter) readNativeDocumentCaret(ctx context.Context, position Ob
 			line.Start = offset
 		}
 		if unit != DocumentCaretBrailleLine {
-			line.Misspelled = nativeMisspelled(text, offset)
+			line.Misspelled, line.GrammarError = nativeTextErrors(text, line.Start, line.End)
+			embeddedSpelling, embeddedGrammar := TextErrorsInRange(nativeEmbeddedProofingRuns(source, line.Text, line.Start), line.Start, line.End)
+			line.Misspelled, line.GrammarError = line.Misspelled || embeddedSpelling, line.GrammarError || embeddedGrammar
 			line.Text = sanitizeSnapshotField(line.Text)
 		}
 		return line, nil
@@ -439,9 +441,12 @@ func (adapter *Adapter) readNativeDocumentCaret(ctx context.Context, position Ob
 		// erase it, preventing space speech and word delimiter detection.
 		content = documentCaretCharacter(C.GoString(rangeText.content))
 	}
+	misspelled, grammarError := nativeTextErrors(text, int(rangeText.start_offset), int(rangeText.end_offset))
+	embeddedSpelling, embeddedGrammar := TextErrorsInRange(nativeEmbeddedProofingRuns(source, C.GoString(rangeText.content), int(rangeText.start_offset)), int(rangeText.start_offset), int(rangeText.end_offset))
+	misspelled, grammarError = misspelled || embeddedSpelling, grammarError || embeddedGrammar
 	return DocumentCaretText{
 		Start: int(rangeText.start_offset), End: int(rangeText.end_offset),
-		Text: content, CharacterCount: count, Misspelled: nativeMisspelled(text, offset),
+		Text: content, CharacterCount: count, Misspelled: misspelled, GrammarError: grammarError,
 	}, nil
 }
 

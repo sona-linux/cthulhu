@@ -6,6 +6,7 @@ package review
 
 import (
 	"context"
+	"errors"
 	"testing"
 	"time"
 	"unicode/utf8"
@@ -383,6 +384,65 @@ func TestDocumentCaretDoesNotRecoverUnrelatedChildByIndex(t *testing.T) {
 			}
 			if position.Object.ID() != webID("/section") {
 				t.Fatalf("recovery = %q onto %v, want surviving container /section", recovery, position.Object.ID())
+			}
+		})
+	}
+}
+
+// A chat client can re-render its whole latest turn: the article, its heading
+// and its text all get new identities while the thread container survives.
+// The rebuilt copy of the heading is the same reading position.
+func TestDocumentCaretRecoversHeadingInRebuiltBranch(t *testing.T) {
+	ctx := context.Background()
+	generation := func(suffix, heading string) []atspi.TreeNode {
+		node := func(path, role, name string, children ...string) atspi.TreeNode {
+			snapshot := atspi.Snapshot{BusName: webID(path).BusName, Path: path, Role: role, Name: name, CharacterCount: len(name)}
+			result := atspi.TreeNode{Snapshot: snapshot}
+			for _, child := range children {
+				result.Children = append(result.Children, webID(child))
+			}
+			return result
+		}
+		return []atspi.TreeNode{
+			node("/doc", "document web", "", "/thread"),
+			node("/thread", "section", "", "/first", "/turn"+suffix),
+			node("/first", "article", "", "/reply"),
+			node("/reply", "static", "Earlier reply"),
+			node("/turn"+suffix, "article", "", "/heading"+suffix, "/body"+suffix),
+			node("/heading"+suffix, "heading", heading),
+			node("/body"+suffix, "paragraph", "Latest answer"),
+		}
+	}
+	for _, test := range []struct {
+		name, heading, want, recovery string
+	}{
+		{"identical copy", "Assistant said:", "/headingb", "replicated-subtree"},
+		{"changed heading", "Assistant is typing", "/thread", "surviving-parent"},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			tree, err := atspi.NewAccessibleTree(webID("/doc"), generation("a", "Assistant said:"))
+			if err != nil {
+				t.Fatal(err)
+			}
+			cursor, _ := NewDocumentCursor(tree)
+			if _, err := cursor.SyncFocus(ctx, webID("/doc")); err != nil {
+				t.Fatal(err)
+			}
+			if move, err := cursor.Move(ctx, DocumentHeading, 0, false); err != nil || move.Position.Object.ID() != webID("/headinga") {
+				t.Fatalf("heading navigation: %+v, %v", move, err)
+			}
+			// Removal events arrive first: the trimmed thread is not settled,
+			// so recovery waits for a capture instead of choosing a fallback.
+			tree.Invalidate(webID("/turna"))
+			if _, recovery, err := cursor.syncFocus(ctx, webID("/doc")); !errors.Is(err, atspi.ErrIncompleteTree) || recovery != "awaiting-capture" {
+				t.Fatalf("unsettled survivor: recovery=%q err=%v", recovery, err)
+			}
+			if err := tree.Replace(webID("/doc"), generation("b", test.heading)); err != nil {
+				t.Fatal(err)
+			}
+			position, recovery, err := cursor.syncFocus(ctx, webID("/doc"))
+			if err != nil || recovery != test.recovery || position.Object.ID() != webID(test.want) {
+				t.Fatalf("recovery = %q onto %v, %v; want %q onto %s", recovery, position.Object.ID(), err, test.recovery, test.want)
 			}
 		})
 	}

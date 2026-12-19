@@ -3,18 +3,21 @@ package app
 import (
 	"bytes"
 	"log/slog"
+	"os"
+	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
 	"time"
 
 	"git.stormux.org/storm/cthulhu/internal/config"
+	"git.stormux.org/storm/cthulhu/internal/i18n"
 	"git.stormux.org/storm/cthulhu/internal/remote"
 )
 
 func TestWineEventFocusBurstAndSelection(t *testing.T) {
 	var spoken []string
-	owner := newWineEventPresenter(func(message string) bool {
+	owner := newWineEventPresenter(func(_ remote.AccessibleEvent, message string) bool {
 		spoken = append(spoken, message)
 		return true
 	})
@@ -22,14 +25,14 @@ func TestWineEventFocusBurstAndSelection(t *testing.T) {
 	if !owner.Present(remote.AccessibleEvent{SourceID: "window:1", EventType: "focus", Name: "Loading", Role: "client", WindowTitle: "Game"}) {
 		t.Fatal("focus was rejected")
 	}
-	if !owner.Present(remote.AccessibleEvent{SourceID: "window:2", EventType: "focus", Name: "Play", Role: "button", Position: 2, Count: 3, WindowTitle: "Game"}) {
+	if !owner.Present(remote.AccessibleEvent{SourceID: "window:2", EventType: "focus", Name: "Play", Role: "push button", Position: 2, Count: 3, WindowTitle: "Game"}) {
 		t.Fatal("replacement focus was rejected")
 	}
 	if len(spoken) != 0 {
 		t.Fatalf("focus burst spoke early: %v", spoken)
 	}
 	owner.flush()
-	if len(spoken) != 1 || spoken[0] != "Play, button, 2 of 3, Game" {
+	if len(spoken) != 1 || spoken[0] != "Play, push button, 2 of 3, Game" {
 		t.Fatalf("focus presentation = %v", spoken)
 	}
 	if owner.Present(remote.AccessibleEvent{SourceID: "other", EventType: "value", Value: "unfocused", WindowTitle: "Game"}) {
@@ -44,7 +47,7 @@ func TestWineEventFocusBurstAndSelection(t *testing.T) {
 }
 
 func TestWineEventClosedAndEmptyFiltering(t *testing.T) {
-	owner := newWineEventPresenter(func(string) bool { return true })
+	owner := newWineEventPresenter(func(remote.AccessibleEvent, string) bool { return true })
 	if owner.Present(remote.AccessibleEvent{SourceID: "source", EventType: "unknown", Name: "ignored"}) {
 		t.Fatal("unknown event accepted")
 	}
@@ -61,7 +64,7 @@ func TestWineButtonFocusLossDoesNotRepeatPreviousControl(t *testing.T) {
 	speech := &remoteSpeechQueue{}
 	braille := &remoteBrailleQueue{running: true}
 	presenter := remoteSpeech{speech: speech, braille: braille}
-	owner := newWineEventPresenter(func(message string) bool {
+	owner := newWineEventPresenter(func(_ remote.AccessibleEvent, message string) bool {
 		return presenter.presentMessage(message, "wine-accessible-event")
 	})
 	defer owner.Close()
@@ -98,14 +101,14 @@ func TestWineEditorActionsReachSpeechAndBrailleInOrder(t *testing.T) {
 	braille := &remoteBrailleQueue{running: true}
 	var log bytes.Buffer
 	presenter := remoteSpeech{speech: speech, braille: braille}
-	owner := newWineEventPresenter(func(message string) bool {
+	owner := newWineEventPresenter(func(_ remote.AccessibleEvent, message string) bool {
 		return presenter.presentMessage(message, "wine-accessible-event")
 	})
 	owner.logger = slog.New(slog.NewTextHandler(&log, &slog.HandlerOptions{Level: slog.LevelDebug}))
 	defer owner.Close()
 	presenter.wine = owner
 	if !presenter.PresentAccessibleEvent(remote.AccessibleEvent{
-		SourceID: "42:text", EventType: "focus", Role: "edit", Value: "hello beta",
+		SourceID: "42:text", EventType: "focus", Role: "entry", Value: "hello beta",
 	}) {
 		t.Fatal("editor focus rejected")
 	}
@@ -118,7 +121,7 @@ func TestWineEditorActionsReachSpeechAndBrailleInOrder(t *testing.T) {
 		}
 	}
 	owner.flush()
-	want := []string{"edit, hello beta", "e", "l", "l", "beta", "second line", "s selected", "s unselected", "s deleted", "😀"}
+	want := []string{"entry, hello beta", "e", "l", "l", "beta", "second line", "s selected", "s unselected", "s deleted", "😀"}
 	var spoken []string
 	for _, request := range speech.requests {
 		spoken = append(spoken, request.Text)
@@ -139,7 +142,7 @@ func TestWineEditorActionsReachSpeechAndBrailleInOrder(t *testing.T) {
 func TestWineEditorRejectsStaleAndPasswordActions(t *testing.T) {
 	var spoken []string
 	var log bytes.Buffer
-	owner := newWineEventPresenter(func(message string) bool { spoken = append(spoken, message); return true })
+	owner := newWineEventPresenter(func(_ remote.AccessibleEvent, message string) bool { spoken = append(spoken, message); return true })
 	owner.logger = slog.New(slog.NewTextHandler(&log, &slog.HandlerOptions{Level: slog.LevelDebug}))
 	defer owner.Close()
 	text := remote.AccessibleEvent{SourceID: "42:text", EventType: "text", Name: "private text"}
@@ -156,8 +159,13 @@ func TestWineEditorRejectsStaleAndPasswordActions(t *testing.T) {
 		t.Fatal("password action accepted")
 	}
 	owner.flush()
-	if !slices.Equal(spoken, []string{"edit, password"}) {
+	// An older helper's description marks the field as password text.
+	if !slices.Equal(spoken, []string{"password text"}) {
 		t.Fatalf("password focus/output = %v", spoken)
+	}
+	owner.Present(remote.AccessibleEvent{SourceID: "42:text", EventType: "focus", Role: "password text", States: "password"})
+	if owner.Present(text) {
+		t.Fatal("password text action accepted")
 	}
 	owner.Present(remote.AccessibleEvent{SourceID: "42:text", EventType: "focus", Role: "edit", States: "password"})
 	if owner.Present(text) {
@@ -174,7 +182,7 @@ func TestWineEditorRejectsStaleAndPasswordActions(t *testing.T) {
 
 func TestWineFocusedNameAndStateChanges(t *testing.T) {
 	var spoken []string
-	owner := newWineEventPresenter(func(message string) bool { spoken = append(spoken, message); return true })
+	owner := newWineEventPresenter(func(_ remote.AccessibleEvent, message string) bool { spoken = append(spoken, message); return true })
 	defer owner.Close()
 	event := remote.AccessibleEvent{SourceID: "check", EventType: "focus", Name: "Option", Role: "check box", States: "not checked"}
 	owner.Present(event)
@@ -197,7 +205,7 @@ func TestWineFocusedNameAndStateChanges(t *testing.T) {
 			t.Fatalf("background %s change accepted", kind)
 		}
 	}
-	want := []string{"Renamed option, check box, checked, unavailable", "Renamed option, check box, not checked"}
+	want := []string{"Renamed option, check box, checked, grayed", "Renamed option, check box, not checked"}
 	if !slices.Equal(spoken, want) {
 		t.Fatalf("spoken=%v want=%v", spoken, want)
 	}
@@ -205,9 +213,9 @@ func TestWineFocusedNameAndStateChanges(t *testing.T) {
 
 func TestWineEditorFlushInvalidatesOldTimer(t *testing.T) {
 	var spoken []string
-	owner := newWineEventPresenter(func(message string) bool { spoken = append(spoken, message); return true })
+	owner := newWineEventPresenter(func(_ remote.AccessibleEvent, message string) bool { spoken = append(spoken, message); return true })
 	defer owner.Close()
-	owner.Present(remote.AccessibleEvent{SourceID: "editor", EventType: "focus", Role: "edit"})
+	owner.Present(remote.AccessibleEvent{SourceID: "editor", EventType: "focus", Role: "entry"})
 	owner.mu.Lock()
 	oldGeneration := owner.timerGeneration
 	owner.timer.Stop()
@@ -219,11 +227,11 @@ func TestWineEditorFlushInvalidatesOldTimer(t *testing.T) {
 	owner.mu.Unlock()
 	// Model a timer that fired before Stop but was waiting for delivery.
 	owner.flushGeneration(oldGeneration)
-	if !slices.Equal(spoken, []string{"edit", "a"}) {
+	if !slices.Equal(spoken, []string{"entry", "a"}) {
 		t.Fatalf("stale timer delivered new focus: %v", spoken)
 	}
 	owner.flush()
-	if !slices.Equal(spoken, []string{"edit", "a", "File"}) {
+	if !slices.Equal(spoken, []string{"entry", "a", "File"}) {
 		t.Fatalf("menu focus lost: %v", spoken)
 	}
 }
@@ -236,7 +244,7 @@ func TestWineEditorCharacterSpeechRouting(t *testing.T) {
 	speech := &remoteSpeechQueue{}
 	braille := &remoteBrailleQueue{running: true}
 	presenter := remoteSpeech{speech: speech, braille: braille, live: live}
-	owner := newWineEventPresenter(func(message string) bool {
+	owner := newWineEventPresenter(func(_ remote.AccessibleEvent, message string) bool {
 		return presenter.presentMessage(message, "wine-accessible-event")
 	})
 	defer owner.Close()
@@ -283,5 +291,94 @@ func TestWineEditorCharacterSpeechRouting(t *testing.T) {
 	presenter.PresentAccessibleEvent(remote.AccessibleEvent{SourceID: "edit", EventType: "text", Name: "A", States: "kind=8"})
 	if speech.requests[len(speech.requests)-1].CustomEcho {
 		t.Fatal("disabled custom character echo voice was used")
+	}
+}
+
+func TestWineEventPartsUseNativeStateWording(t *testing.T) {
+	for _, tc := range []struct {
+		event remote.AccessibleEvent
+		want  []string
+	}{
+		{remote.AccessibleEvent{Name: "Fast", Role: "radio button", States: "checked"}, []string{"Fast", "radio button", "selected"}},
+		{remote.AccessibleEvent{Name: "Slow", Role: "radio button", States: "not checked"}, []string{"Slow", "radio button", "not selected"}},
+		{remote.AccessibleEvent{Name: "Sync", Role: "check box", States: "half checked, unavailable"}, []string{"Sync", "check box", "partially checked", "grayed"}},
+		{remote.AccessibleEvent{Name: "PIN", Role: "password text", States: "password"}, []string{"PIN", "password text"}},
+		{remote.AccessibleEvent{Name: "Log", Role: "entry", Value: "line", States: "read only, start=0 end=0 kind=1"}, []string{"Log", "entry", "line", "read only"}},
+		{remote.AccessibleEvent{Name: "Maps", Role: "list box", Value: "First", States: "selected", Position: 1, Count: 3}, []string{"Maps", "list box", "First", "selected", "1 of 3"}},
+		{remote.AccessibleEvent{Name: "Gauge", Role: "custom gauge"}, []string{"Gauge", "custom gauge"}},
+		// Roles from helpers older than the AT-SPI role names.
+		{remote.AccessibleEvent{Name: "Output", Role: "read only edit"}, []string{"Output", "entry", "read only"}},
+		{remote.AccessibleEvent{Name: "OK", Role: "button"}, []string{"OK", "push button"}},
+		{remote.AccessibleEvent{Name: "File", Role: "submenu"}, []string{"File", "menu"}},
+		{remote.AccessibleEvent{Name: "Hint", Role: "static text"}, []string{"Hint", "label"}},
+		{remote.AccessibleEvent{Name: "Window", Role: "client"}, []string{"Window"}},
+	} {
+		if got := wineEventParts(tc.event); !slices.Equal(got, tc.want) {
+			t.Errorf("wineEventParts(%+v) = %v, want %v", tc.event, got, tc.want)
+		}
+	}
+}
+
+func TestWineEditorRawTextIsWordedByTheReader(t *testing.T) {
+	raw := func(name, kind string) remote.AccessibleEvent {
+		return remote.AccessibleEvent{Name: name, States: "start=0 end=1 kind=" + kind + " format=raw"}
+	}
+	for _, tc := range []struct {
+		event remote.AccessibleEvent
+		want  string
+	}{
+		{raw(" ", "5"), "space"}, {raw("\t", "8"), "tab"}, {raw("\n", "7"), "new line"},
+		{raw("", "5"), "blank"}, {raw("s", "2"), "s selected"}, {raw("s", "3"), "s unselected"},
+		{raw("\n", "4"), "new line deleted"}, {raw("alpha beta", "5"), "alpha beta"},
+		// Raw text that merely looks like a label is document text.
+		{raw("blank", "5"), "blank"}, {raw("is selected", "2"), "is selected selected"},
+		// Older helpers word the text themselves and send no marker.
+		{remote.AccessibleEvent{Name: "s selected", States: "start=0 end=1 kind=2"}, "s selected"},
+		{remote.AccessibleEvent{Name: "space", States: "start=0 end=1 kind=8"}, "space"},
+	} {
+		if got := wineEditorText(tc.event); got != tc.want {
+			t.Errorf("wineEditorText(%q, %q) = %q, want %q", tc.event.Name, tc.event.States, got, tc.want)
+		}
+	}
+	if !wineTypingEchoEnabled("\t", config.DefaultSettings()) || !wineTypingEchoEnabled(" ", config.DefaultSettings()) {
+		t.Fatal("raw typed whitespace rejected")
+	}
+}
+
+func TestWineRawBlankLinesAreSpoken(t *testing.T) {
+	var spoken []string
+	owner := newWineEventPresenter(func(_ remote.AccessibleEvent, message string) bool { spoken = append(spoken, message); return true })
+	defer owner.Close()
+	owner.Present(remote.AccessibleEvent{SourceID: "42:text", EventType: "focus", Role: "entry",
+		States: "start=0 end=0 kind=1 format=raw"})
+	if !owner.Present(remote.AccessibleEvent{SourceID: "42:text", EventType: "text", States: "start=0 end=0 kind=5 format=raw"}) {
+		t.Fatal("raw blank line rejected")
+	}
+	if owner.Present(remote.AccessibleEvent{SourceID: "42:text", EventType: "text", States: "start=0 end=0 kind=5"}) {
+		t.Fatal("empty text from an older helper accepted")
+	}
+	if !slices.Equal(spoken, []string{"entry, blank", "blank"}) {
+		t.Fatalf("spoken = %v", spoken)
+	}
+}
+
+func TestWineEditorWordingIsTranslated(t *testing.T) {
+	root := t.TempDir()
+	dir := filepath.Join(root, "xx", "LC_MESSAGES")
+	if err := os.MkdirAll(dir, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	po := "msgid \"{0} selected\"\nmsgstr \"{0} sélectionné\"\n\nmsgid \"new line\"\nmsgstr \"nouvelle ligne\"\n\nmsgid \"blank\"\nmsgstr \"vide\"\n"
+	if err := os.WriteFile(filepath.Join(dir, i18n.Domain+".po"), []byte(po), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	previous := i18n.Use(i18n.New(root, "xx"))
+	t.Cleanup(func() { i18n.Use(previous) })
+	states := "start=0 end=1 kind=2 format=raw"
+	if got := wineEditorText(remote.AccessibleEvent{Name: "\n", States: states}); got != "nouvelle ligne sélectionné" {
+		t.Fatal(got)
+	}
+	if got := wineEditorText(remote.AccessibleEvent{Name: "", States: "kind=5 format=raw"}); got != "vide" {
+		t.Fatal(got)
 	}
 }

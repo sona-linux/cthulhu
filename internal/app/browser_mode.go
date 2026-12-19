@@ -63,6 +63,8 @@ type browserModeController struct {
 	mode               review.DocumentMode
 	ready              bool
 	resolving          bool
+	pendingModes       []input.Command
+	pendingModeEpoch   uint64
 	// browsing mirrors mode == BrowseMode for readers on other goroutines,
 	// such as touch navigation.
 	browsing atomic.Bool
@@ -186,6 +188,7 @@ func (browser *browserModeController) clear() {
 	browser.navigationFocus = atspi.ObjectID{}
 	browser.generation++
 	browser.resolving = false
+	browser.pendingModes = nil
 	browser.ready = false
 	browser.setMode(review.InactiveMode)
 	browser.state = review.DocumentModeState{}
@@ -234,6 +237,7 @@ func (browser *browserModeController) accept(result browserModeResult, speech sp
 		browser.ready = false
 		browser.setMode(review.InactiveMode)
 		browser.keys.SetBrowseNavigation(false)
+		browser.applyPendingModes(result.generation, speech)
 		return
 	}
 	if result.owner.TopLevel.ID() != browser.document {
@@ -253,6 +257,7 @@ func (browser *browserModeController) accept(result browserModeResult, speech sp
 	modeInput.Origin = result.origin
 	mode := browser.state.Update(modeInput, browser.modeSettings())
 	browser.set(mode, speech, false)
+	browser.applyPendingModes(result.generation, speech)
 }
 func gamepadPopupDocument(process string, owner atspi.DocumentContext) bool {
 	document := owner.TopLevel.ID()
@@ -305,12 +310,50 @@ func (browser *browserModeController) set(mode review.DocumentMode, speech speec
 	speech.Enqueue(speechRequest{Text: text, Role: "system", Sound: []sound.Cue{{Name: cue}}, Cause: "document-mode", Append: !manual, ResetContext: mode != review.BrowseMode})
 }
 func (browser *browserModeController) toggle(speech speechEnqueuer) {
+	if browser.deferMode(input.ToggleDocumentMode) {
+		return
+	}
 	if !browser.ready || browser.mode == review.InactiveMode {
 		speech.Enqueue(speechRequest{Text: "Not in web document content.", Role: "system", Cause: "document-mode"})
 		return
 	}
 	delete(browser.stickyModes, browser.document.BusName)
 	browser.set(browser.state.Toggle(), speech, true)
+}
+
+// A native focus gain temporarily retires readiness while its owner is
+// resolved. Preserve manual input for that exact generation rather than
+// announcing a false outside-document result or applying it to a later focus.
+func (browser *browserModeController) deferMode(command input.Command) bool {
+	if browser.ready || !browser.resolving || !browser.focus.Valid() {
+		return false
+	}
+	if browser.pendingModeEpoch != browser.generation {
+		browser.pendingModes = nil
+		browser.pendingModeEpoch = browser.generation
+	}
+	if len(browser.pendingModes) < cap(browser.toggles) {
+		browser.pendingModes = append(browser.pendingModes, command)
+	}
+	return true
+}
+
+func (browser *browserModeController) applyPendingModes(generation uint64, speech speechEnqueuer) {
+	pending := browser.pendingModes
+	browser.pendingModes = nil
+	if browser.pendingModeEpoch != generation {
+		return
+	}
+	for _, command := range pending {
+		switch command {
+		case input.StickyFocusMode:
+			browser.sticky(review.FocusMode, speech)
+		case input.StickyBrowseMode:
+			browser.sticky(review.BrowseMode, speech)
+		default:
+			browser.toggle(speech)
+		}
+	}
 }
 
 // Until table layout/PDF/action semantics are resolved, ambiguous widgets stay
@@ -336,6 +379,8 @@ func (browser *browserModeController) navigated(position review.DocumentPosition
 	browser.focus = position.Snapshot.ID()
 	browser.origin = position.Origin
 	browser.generation++
+	browser.resolving = false
+	browser.pendingModes = nil
 	browser.navigationFocus = focus
 	browser.navigation = position.Snapshot.ID()
 	browser.navigationDocument = position.Document.ID()
@@ -398,6 +443,7 @@ func (browser *browserModeController) loaded(focus atspi.ObjectID) {
 // event loop. A later busy:false, load-stopped, or load-complete can resolve
 // the current document again.
 func (browser *browserModeController) loading() {
+	browser.pendingModes = nil
 	browser.mutex.Lock()
 	browser.generation++
 	browser.resolving = false
@@ -502,6 +548,13 @@ func (browser *browserModeController) suppressNavigationEcho(event atspi.Event) 
 }
 
 func (browser *browserModeController) sticky(mode review.DocumentMode, speech speechEnqueuer) {
+	command := input.StickyFocusMode
+	if mode == review.BrowseMode {
+		command = input.StickyBrowseMode
+	}
+	if browser.deferMode(command) {
+		return
+	}
 	if !browser.ready || browser.mode == review.InactiveMode {
 		speech.Enqueue(speechRequest{Text: "Not in web document content.", Role: "system", Cause: "document-mode"})
 		return

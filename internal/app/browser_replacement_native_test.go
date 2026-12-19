@@ -163,20 +163,16 @@ document.addEventListener('keydown', event => {
 		if err := worker.ReadAll(ctx); err != nil {
 			t.Fatal(err)
 		}
-		select {
-		case result := <-worker.Results():
-			if result.Err != nil || len(result.ReadAllLines) != 1 {
-				t.Fatalf("Read All after generated-link replacement: err=%v lines=%d", result.Err, len(result.ReadAllLines))
-			}
-			var text strings.Builder
-			for _, part := range result.ReadAllLines[0].Contents {
-				text.WriteString(part.RawText)
-			}
-			if got, want := text.String(), "↺ by Publisher some hours ago. Article continues"; got != want {
-				t.Fatalf("Read All after generated-link replacement: %q, want %q", got, want)
-			}
-		case <-ctx.Done():
-			t.Fatal(ctx.Err())
+		lines := readEntireNativeReadAll(ctx, t, worker)
+		if len(lines) != 1 {
+			t.Fatalf("Read All after generated-link replacement: lines=%d", len(lines))
+		}
+		var text strings.Builder
+		for _, part := range lines[0].Contents {
+			text.WriteString(part.RawText)
+		}
+		if got, want := text.String(), "↺ by Publisher some hours ago. Article continues"; got != want {
+			t.Fatalf("Read All after generated-link replacement: %q, want %q", got, want)
 		}
 		return
 	}
@@ -213,18 +209,36 @@ document.addEventListener('keydown', event => {
 	if err := worker.ReadAll(ctx); err != nil {
 		t.Fatal(err)
 	}
-	select {
-	case result := <-worker.Results():
-		if result.Err != nil || len(result.ReadAllLines) != 2 {
-			t.Fatalf("Read All after replacement: err=%v lines=%d", result.Err, len(result.ReadAllLines))
+	lines := readEntireNativeReadAll(ctx, t, worker)
+	if len(lines) != 2 {
+		t.Fatalf("Read All after replacement: lines=%d", len(lines))
+	}
+	for index, want := range []string{attribution, after} {
+		if got := lines[index].Contents[0].Text; got != want {
+			dumpGeneratedTree()
+			t.Fatalf("Read All line %d: %q, want %q", index, got, want)
 		}
-		for index, want := range []string{attribution, after} {
-			if got := result.ReadAllLines[index].Contents[0].Text; got != want {
-				dumpGeneratedTree()
-				t.Fatalf("Read All line %d: %q, want %q", index, got, want)
+	}
+}
+
+// readEntireNativeReadAll pulls every batch of the queued Read All in turn.
+func readEntireNativeReadAll(ctx context.Context, t *testing.T, worker *review.Worker) []atspi.DocumentLine {
+	t.Helper()
+	var lines []atspi.DocumentLine
+	for {
+		select {
+		case result := <-worker.Results():
+			if result.Err != nil {
+				t.Fatalf("Read All after %d lines: %v", len(lines), result.Err)
 			}
+			lines = append(lines, result.ReadAllLines...)
+			if result.ReadAllMore == nil {
+				return lines
+			}
+			result.ReadAllMore()
+		case <-ctx.Done():
+			t.Fatal(ctx.Err())
+			return nil
 		}
-	case <-ctx.Done():
-		t.Fatal(ctx.Err())
 	}
 }

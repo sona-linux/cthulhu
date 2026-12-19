@@ -105,6 +105,14 @@ func (listener *CommandListener) BrowseNavigationEnabled() bool {
 	return !listener.bypass.Load() && !listener.ocrApplied.Load() && !listener.secure.Load() && listener.browse.Load() && listener.browseApplied.Load() && listener.commandsApplied.Load()
 }
 
+// BrowseNavigationReleased waits for the X11 owner to remove browse grabs and
+// release any active chord. A false Enabled result alone can still describe a
+// pending transition whose old native grabs would consume application typing.
+func (listener *CommandListener) BrowseNavigationReleased() bool {
+	return !listener.browse.Load() && !listener.grabActive.Load() &&
+		(!listener.commandsApplied.Load() || !listener.browseApplied.Load())
+}
+
 func (listener *CommandListener) CommandGrabsEnabled() bool {
 	return (listener.commandsEnabled.Load() && !listener.secure.Load()) && listener.commandsApplied.Load()
 }

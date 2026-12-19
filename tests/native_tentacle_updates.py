@@ -54,7 +54,7 @@ def check_page(pyatspi, process, window, named, walk, focus, key, request, send,
     assert "version 1.0 to version 1.1" in message, message
     assert "Current capabilities: presentation, remote-present." in message, message
     assert "Repository declares: presentation, interaction, output-observe, keyboard-inject." in message, message
-    assert "accept keyboard input from the remote controller" in message, message
+    assert "type and press keys on this computer" in message, message
     assert "Each session requires local approval" in message, message
     cancel = next(node for node in walk(dialog) if node.name == "Cancel")
     focus(cancel)

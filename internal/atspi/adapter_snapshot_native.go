@@ -81,9 +81,16 @@ func snapshotFromNativeWithOptions(source *C.AtspiAccessible, text, caretCharact
 			}
 			snapshot.TextAttributeRun = nativeTextAttributeRun(text, snapshot.BrailleCaret)
 			snapshot.Misspelled = TextAttributesMisspelled(snapshot.TextAttributeRun.Values)
-			if len(captureAttributes) != 0 && captureAttributes[0] {
+			snapshot.GrammarError = TextAttributesGrammarError(snapshot.TextAttributeRun.Values)
+			// Spelling/grammar line feedback needs runs even without Braille.
+			// Terminals have no proofing metadata; retain their optional capture.
+			if snapshot.Role != "terminal" || len(captureAttributes) != 0 && captureAttributes[0] {
 				start := snapshot.BrailleLineStart
 				snapshot.TextAttributeRuns = nativeTextAttributeRuns(text, start, start+len([]rune(snapshot.BrailleLine)), snapshot.TextAttributeRun)
+				snapshot.TextAttributeRuns = append(snapshot.TextAttributeRuns, nativeEmbeddedProofingRuns(source, snapshot.BrailleLine, start)...)
+				if !caretCharacter {
+					snapshot.Misspelled, snapshot.GrammarError = TextErrorsInRange(snapshot.TextAttributeRuns, start, start+len([]rune(snapshot.BrailleLine)))
+				}
 			}
 			if C.atspi_text_get_n_selections(text, nil) > 0 {
 				if selection := C.atspi_text_get_selection(text, 0, nil); selection != nil {

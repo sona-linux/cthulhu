@@ -1,12 +1,14 @@
-# Reading settings descriptions
+# Reading settings and speech flow
 
 Build a separate test binary and run the focused checks:
 
 ```sh
 go build -o /tmp/cthulhu-reading-descriptions ./cmd/cthulhu
-go test ./internal/preferences ./internal/presentation -count=1
-go test ./internal/app -run 'GUITable|GUIListTable|Context|PauseChunks' -count=1
+go test ./internal/config ./internal/preferences ./internal/presentation -count=1
+go test ./internal/app -run 'GUITable|GUIListTable|Context|PauseChunks|SpeechFlow' -count=1
 CTHULHU_BINARY=/tmp/cthulhu-reading-descriptions CTHULHU_PREFS_READING_ONLY=1 /usr/bin/python3 tests/native_preferences.py
+CTHULHU_NATIVE_BROWSER_TESTS=namedlinks,linkedheadings,document python3 tests/native_browser.py
+CTHULHU_FIREFOX_LINKED=1 python3 tests/native_firefox.py
 ```
 
 The native check uses private Xvfb, D-Bus and AT-SPI services. It checks all
@@ -46,6 +48,20 @@ session:
    pause breaks enabled, confirm the mnemonic follows as a separate chunk.
    Disable pause breaks and confirm the announcement is combined. Restore the
    preferred setting.
+10. Enable **Speak element types first** and disable **Break
+    speech into chunks between pauses**. Apply, close and reopen preferences.
+    Confirm both choices persist. On a web page with adjacent links, use line
+    navigation and Say All: expect "link Home link Packages" with no extra pause
+    between a link's type and name. Also test Tab navigation, structural link
+    navigation, words inside links, headings containing links, buttons and
+    checkboxes in a settings dialog. State, description and mnemonic information
+    should remain available, and punctuation within names must be preserved.
+11. Exercise all four combinations of these two settings. Confirm the role
+    order and pauses change independently. Test an application override and
+    Cancel after changing a draft. Restore the original choices and confirm the
+    old reading flow returns. Check that Only speak displayed text still omits
+    roles and that available sound-only role cues still replace spoken types.
+    Confirm physical Braille content and routing retain their existing behavior.
 
 Automated checks do not establish audible speech, physical keyboard or Braille
 acceptance, or behavior of the installed reader.

@@ -31,6 +31,7 @@ func (adapter *Adapter) refreshForeground() {
 	state := ForegroundState{Client: value, Epoch: previous.Epoch}
 	if value.Window != previous.Client.Window || value.PID != previous.Client.PID || value.Known != previous.Client.Known {
 		clear(adapter.foregroundProcesses)
+		clear(adapter.foregroundPublishers)
 	}
 	if value.Known != previous.Client.Known || value.Window != previous.Client.Window {
 		state.Epoch++
@@ -82,7 +83,7 @@ func (adapter *Adapter) matchForeground(source, window *C.AtspiAccessible, id Ob
 	if check != nil {
 		check.AccessiblePID = pid
 	}
-	pid = adapter.foregroundProcessID(pid)
+	pid = adapter.foregroundWindowProcessID(window, pid)
 	// Desktop panel menus can grab the keyboard while X11 still names the
 	// previous application. Orca accepts their active, showing menu window.
 	// Keep the correlated X11 owner so dismissal can return to that client.
@@ -105,8 +106,9 @@ func (adapter *Adapter) matchForeground(source, window *C.AtspiAccessible, id Ob
 		if adapter.applicationProcess(window) == "mate-panel" {
 			focusedMenuItem = false
 		}
-		matched := foregroundMenuPopupMatches(state, adapter.foregroundWindow, id, pid,
-			focusedMenuItem || C.cthulhu_active_menu_window(window) != 0)
+		menuContext := focusedMenuItem || C.cthulhu_active_menu_window(window) != 0
+		menuPID := adapter.wineMenuPopupProcessID("/proc", pid, id, menuContext)
+		matched := foregroundMenuPopupMatches(state, adapter.foregroundWindow, id, menuPID, menuContext)
 		if matched {
 			return true
 		}
@@ -337,7 +339,10 @@ func (adapter *Adapter) recoverForeground() {
 			continue
 		}
 		pid := int(C.atspi_accessible_get_process_id(application, nil))
-		if adapter.foregroundProcessID(pid) != state.Client.PID {
+		// Skip unrelated applications before fetching their frames over D-Bus.
+		// A Wine publisher passes here on process identity alone; each frame
+		// below must still carry the foreground X11 window ID.
+		if adapter.foregroundProcessID(pid) != state.Client.PID && !adapter.matchesWinePublisher("/proc", pid) {
 			C.g_object_unref(C.gpointer(application))
 			continue
 		}
@@ -345,6 +350,10 @@ func (adapter *Adapter) recoverForeground() {
 		for j := 0; j < windows; j++ {
 			window := C.atspi_accessible_get_child_at_index(application, C.gint(j), nil)
 			if window == nil {
+				continue
+			}
+			if adapter.foregroundWindowProcessID(window, pid) != state.Client.PID {
+				C.g_object_unref(C.gpointer(window))
 				continue
 			}
 			if state.Epoch == adapter.Foreground().Epoch && adapter.matchesForeground(window, window, nativeObjectID(window)) {

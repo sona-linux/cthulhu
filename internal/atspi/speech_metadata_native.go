@@ -35,9 +35,8 @@ func nativeMnemonic(source *C.AtspiAccessible) string {
 	return sanitizeSnapshotField(parts[0])
 }
 
-func nativeMisspelled(text *C.AtspiText, offset int) bool {
-	run := nativeTextAttributeRun(text, offset)
-	return TextAttributesMisspelled(run.Values)
+func nativeTextErrors(text *C.AtspiText, start, end int) (bool, bool) {
+	return TextErrorsInRange(nativeTextAttributeRuns(text, start, end, TextAttributeRun{}), start, end)
 }
 
 func nativeTextAttributeRun(text *C.AtspiText, offset int) TextAttributeRun {
@@ -80,6 +79,15 @@ func nativeTextAttributeRuns(text *C.AtspiText, start, end int, caret TextAttrib
 		}
 		runs = append(runs, run)
 		offset = run.End
+	}
+	if caret.End > caret.Start && caret.End > start && caret.Start < end {
+		covered := false
+		for _, run := range runs {
+			covered = covered || run.Start == caret.Start && run.End == caret.End
+		}
+		if !covered {
+			runs = append(runs, caret)
+		}
 	}
 	return runs
 }
@@ -148,4 +156,88 @@ func nativeSpeechContext(source *C.AtspiAccessible) ([]Snapshot, []Snapshot) {
 		C.g_object_unref(C.gpointer(current))
 	}
 	return result, brailleContext
+}
+
+// Spell checkers often publish their result after a delimiter was typed. Like
+// Orca, inspect the preceding word when the caret's word is empty/whitespace.
+// This runs only on the GLib owner and retains no native references.
+func captureNativeProofingWord(source *C.AtspiAccessible, snapshot *Snapshot) {
+	snapshot.Misspelled, snapshot.GrammarError = false, false
+	if snapshot.Role == "password text" || !snapshot.Editable || snapshot.ReadOnly || !snapshot.TextCaretKnown {
+		return
+	}
+	text := C.atspi_accessible_get_text_iface(source)
+	if text == nil {
+		return
+	}
+	defer C.g_object_unref(C.gpointer(text))
+	offset := snapshot.BrailleCaret
+	for attempt := 0; attempt < 2 && offset >= 0; attempt++ {
+		var nativeErr *C.GError
+		word := C.cthulhu_text_get_string_at_offset(text, C.gint(offset), C.ATSPI_TEXT_GRANULARITY_WORD, &nativeErr)
+		if nativeErr != nil {
+			C.g_error_free(nativeErr)
+			if word != nil {
+				C.g_boxed_free(C.atspi_text_range_get_type(), C.gpointer(word))
+			}
+			return
+		}
+		if word == nil {
+			return
+		}
+		value, start, end := C.GoString(word.content), int(word.start_offset), int(word.end_offset)
+		C.g_boxed_free(C.atspi_text_range_get_type(), C.gpointer(word))
+		if strings.TrimSpace(value) == "" || end <= start {
+			if start >= 0 && start <= offset {
+				offset = start - 1
+			} else {
+				offset--
+			}
+			continue
+		}
+		snapshot.CaretWord, snapshot.CaretWordStart, snapshot.CaretWordEnd = sanitizeSnapshotField(value), start, end
+		spelling, grammar := nativeTextErrors(text, start, end)
+		embeddedSpelling, embeddedGrammar := TextErrorsInRange(snapshot.TextAttributeRuns, start, end)
+		spelling, grammar = spelling || embeddedSpelling, grammar || embeddedGrammar
+		snapshot.Misspelled, snapshot.GrammarError = spelling, grammar
+		return
+	}
+}
+
+// An editable browser line can contain embedded objects whose proofing runs
+// live on the child Text interface. Map just their error metadata to the native
+// placeholder offset. Text, caret offsets and Braille mappings stay unchanged.
+// The expansion budget bounds traversal and excludes password children.
+func nativeEmbeddedProofingRuns(source *C.AtspiAccessible, content string, start int) []TextAttributeRun {
+	if start < 0 || !strings.ContainsRune(content, '\ufffc') {
+		return nil
+	}
+	budget := embeddedTextBudget{nodes: 32, characters: maxSnapshotFieldLength,
+		deadline: time.Now().Add(60 * time.Millisecond), captureErrors: true}
+	var runs []TextAttributeRun
+	for index, char := range []rune(content) {
+		if char != '\ufffc' {
+			continue
+		}
+		if budget.nodes <= 0 || time.Now().After(budget.deadline) {
+			break
+		}
+		budget.nodes--
+		budget.misspelled, budget.grammarError = false, false
+		_ = expandNativeEmbeddedChild(source, start+index, 1, &budget)
+		invalid := ""
+		if budget.misspelled {
+			invalid = "spelling"
+		}
+		if budget.grammarError {
+			if invalid != "" {
+				invalid += ","
+			}
+			invalid += "grammar"
+		}
+		if invalid != "" {
+			runs = append(runs, TextAttributeRun{Start: start + index, End: start + index + 1, Values: map[string]string{"invalid": invalid}})
+		}
+	}
+	return runs
 }

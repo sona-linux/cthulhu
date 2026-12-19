@@ -178,7 +178,7 @@ func moveCaretObjectLine(ctx context.Context, reader DocumentCaretReader, doc at
 			place.object = node.Reference
 			place.offset = nextOffset
 			place.origin = CaretNavigation
-			return DocumentCaretMove{Position: documentPosition(doc, *place), Text: spoken, RawText: piece.RawText, Misspelled: piece.Misspelled, Moved: true, Start: piece.Start, End: piece.End}, nil
+			return DocumentCaretMove{Position: documentPosition(doc, *place), Text: spoken, RawText: piece.RawText, Misspelled: piece.Misspelled, GrammarError: piece.GrammarError, Moved: true, Start: piece.Start, End: piece.End}, nil
 		}
 		if backwards {
 			position--

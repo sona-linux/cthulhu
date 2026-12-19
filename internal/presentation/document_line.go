@@ -1,10 +1,11 @@
 package presentation
 
 import (
-	"fmt"
+	"strconv"
 	"strings"
 
 	"git.stormux.org/storm/cthulhu/internal/atspi"
+	"git.stormux.org/storm/cthulhu/internal/i18n"
 	"git.stormux.org/storm/cthulhu/internal/sound"
 )
 
@@ -42,12 +43,13 @@ func DocumentLineSpeechWithOptions(line atspi.DocumentLine, options Options) Spe
 		if text == "" {
 			text = strings.TrimSpace(content.Snapshot.Name)
 		}
-		appendPart(&parts, text)
 		if reading.OnlySpeakDisplayedText {
+			appendPart(&parts, text)
 			continue
 		}
 		id := content.Snapshot.ID()
 		if seen[id] {
+			appendPart(&parts, text)
 			continue
 		}
 		_, roleCue := roleSoundCue(content.Snapshot, options)
@@ -56,7 +58,15 @@ func DocumentLineSpeechWithOptions(line atspi.DocumentLine, options Options) Spe
 		if options.SpeechVerbosityLevel == 0 && (role == "icon" || role == "canvas") {
 			role = ""
 		}
-		if role != "" && !((roleCue || stateCue) && options.RoleSoundPresentation == "sound_only") {
+		if (roleCue || stateCue) && options.RoleSoundPresentation == "sound_only" {
+			role = ""
+		}
+		role = SpokenRole(role)
+		if reading.SpeakRoleBeforeContent {
+			appendPart(&parts, role)
+		}
+		appendPart(&parts, text)
+		if !reading.SpeakRoleBeforeContent {
 			appendPart(&parts, role)
 		}
 		states := controlStates(content.Snapshot)
@@ -64,11 +74,11 @@ func DocumentLineSpeechWithOptions(line atspi.DocumentLine, options Options) Spe
 			states = removeReplacedState(states)
 		}
 		for _, state := range states {
-			appendPart(&parts, state)
+			appendPart(&parts, SpokenState(state))
 		}
 		appendPart(&parts, controlValue(content.Snapshot))
-		if reading.SpeakMisspelledIndicator && content.Snapshot.Misspelled {
-			appendPart(&parts, "misspelled")
+		for _, indicator := range TextErrorIndicators(content.Snapshot, options) {
+			appendPart(&parts, indicator)
 		}
 		seen[id] = true
 	}
@@ -76,7 +86,7 @@ func DocumentLineSpeechWithOptions(line atspi.DocumentLine, options Options) Spe
 		if !options.SpeakBlankLines {
 			return Speech{}
 		}
-		return Speech{Text: "blank"}
+		return Speech{Text: i18n.T("blank")}
 	}
 	return SpeechWithOptions(parts, options)
 }
@@ -109,7 +119,7 @@ func lineRole(snapshot atspi.Snapshot) string {
 	switch snapshot.Role {
 	case "heading":
 		if snapshot.HeadingLevel > 0 {
-			return fmt.Sprintf("heading level %d", snapshot.HeadingLevel)
+			return i18n.Format("heading level {0}", strconv.Itoa(snapshot.HeadingLevel))
 		}
 		return "heading"
 	case "link":

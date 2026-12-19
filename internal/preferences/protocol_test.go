@@ -84,7 +84,7 @@ func TestReadingValuesRoundTrip(t *testing.T) {
 		!values.SpeakDescription || values.Reading.ReadFullRowInSpreadSheet ||
 		!values.EnableSpeech || !values.Reading.EnablePauseBreaks ||
 		values.Reading.SpeakNumbersAsDigits || values.Reading.SpeakMultiCaseStringsAsWords ||
-		values.Reading.EnableIndentation || values.Reading.PhoneticCharacterHints {
+		values.Reading.EnableIndentation || values.Reading.PhoneticCharacterHints || values.Reading.SpeakRoleBeforeContent {
 		t.Fatalf("default reading values = %+v", values)
 	}
 
@@ -93,6 +93,7 @@ func TestReadingValuesRoundTrip(t *testing.T) {
 	values.SpeechVerbosityLevel = 0
 	values.Reading.OnlySpeakDisplayedText = true
 	values.Reading.EnablePauseBreaks = false
+	values.Reading.SpeakRoleBeforeContent = true
 	values.Reading.SpeakNumbersAsDigits = true
 	values.Reading.SpeakMultiCaseStringsAsWords = true
 	values.Reading.EnableIndentation = true

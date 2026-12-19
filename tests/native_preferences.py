@@ -95,7 +95,7 @@ def inside():
     responses = ResponseReader(process.stdout)
     initial = {"Values": {"Rate": 50, "Pitch": 5, "Volume": 5,
                           "SpeechHistoryLimit": 50,
-                          "Reading": {"AutomaticallyReadTitleChanges": True,
+                          "Reading": {"AutomaticallyReadTitleChanges": True, "EnablePauseBreaks": True,
                                       "I3Modes": True, "I3Workspaces": True, "I3WindowStates": True,
                                       "I3Urgency": True, "I3Marks": True, "I3WorkspaceMoves": True},
                           "KeyboardLayout": 1, "CthulhuModifierKeys": ["Insert", "KP_Insert"],
@@ -236,7 +236,7 @@ def inside():
             tabs = next(node for node in nodes if node.getRole() == pyatspi.ROLE_PAGE_TAB_LIST)
             assert tabs.querySelection().selectChild(2), "cannot select Speech tab"
             allKeys = named("All keys interrupt")
-            commonKeys = named("Control, Enter, Space, and Escape")
+            commonKeys = named("Control, Enter, Space, Escape, and arrow keys")
             customKeys = named("Define interruption keys")
             recordButton = named("Record interruption keys")
             summary = named("Defined interruption keys")
@@ -1156,6 +1156,27 @@ def inside():
             wait_for(lambda: not any(node.getState().contains(pyatspi.STATE_FOCUSED) for node in walk(readingTree)), "Tab did not leave reading settings")
             key("shift+Tab")
             wait_for(lambda: any(node.getState().contains(pyatspi.STATE_FOCUSED) for node in walk(readingTree)), "Shift+Tab did not return to reading settings")
+            flowRows = {}
+            for field, label, before, after in (
+                    ("SpeakRoleBeforeContent", "Speak element types first", "unchecked", "checked"),
+                    ("EnablePauseBreaks", "Break speech into chunks between pauses", "checked", "unchecked")):
+                row = next(row for row in range(readingTable.nRows)
+                           if readingTable.getAccessibleAt(row, 1).name == label)
+                flowRows[field] = (row, after)
+                cell = readingTable.getAccessibleAt(row, 0)
+                assert cell.name == before, (label, cell.name)
+                focus(readingTree); key("ctrl+Home", "Left", "Left")
+                key(*(["Down"] * row))
+                wait_for(lambda row=row: readingTable.isRowSelected(row), label + " row not selected")
+                key("Right")
+                wait_for(lambda row=row: readingTable.getAccessibleAt(row, 1).getState().contains(pyatspi.STATE_FOCUSED),
+                         label + " label not focused")
+                key("Right")
+                description = readingTable.getAccessibleAt(row, 2)
+                wait_for(lambda: description.getState().contains(pyatspi.STATE_FOCUSED), label + " description not focused")
+                assert "smoother speech" in description.name, description.name
+                key("space")
+                wait_for(lambda cell=cell, after=after: cell.name == after, label + " did not toggle from description")
             focus(named("Apply")); key("space")
             applied = request()
             assert applied["Values"]["Reading"]["OnlySpeakDisplayedText"] != wasChecked, applied
@@ -1164,6 +1185,8 @@ def inside():
             assert not applied["Values"]["Reading"]["AutomaticallyReadTitleChanges"], applied
             assert applied["Values"]["Reading"]["AutomaticallyReadClipboardChanges"], applied
             assert applied["Values"]["Reading"]["PhoneticCharacterHints"], applied
+            assert applied["Values"]["Reading"]["SpeakRoleBeforeContent"], applied
+            assert not applied["Values"]["Reading"]["EnablePauseBreaks"], applied
             assert applied["Values"]["Reading"]["SayAllContextList"], applied
             assert applied["Values"]["Reading"]["PresentTooltips"], applied
             assert applied["Values"]["Reading"]["EnableMouseReview"], applied
@@ -1175,12 +1198,19 @@ def inside():
                 assert readingTable.getAccessibleAt(row, 0).name == "unchecked"
             assert readingTable.getAccessibleAt(clipboardRow, 0).name == "checked"
             assert readingTable.getAccessibleAt(hintRow, 0).name == "checked"
+            for row, expected in flowRows.values():
+                assert readingTable.getAccessibleAt(row, 0).name == expected
             assert readingTable.getAccessibleAt(next(row for row in range(readingTable.nRows)
                    if readingTable.getAccessibleAt(row, 1).name == "Announce lists in Say All"), 0).name == "checked"
             assert readingTable.getAccessibleAt(next(row for row in range(readingTable.nRows)
                    if readingTable.getAccessibleAt(row, 1).name == "Present tooltips"), 0).name == "checked"
             assert readingTable.getAccessibleAt(next(row for row in range(readingTable.nRows)
                    if readingTable.getAccessibleAt(row, 1).name == "Speak object under mouse"), 0).name == "checked"
+            # Discard a changed speech-flow draft after the successful Apply.
+            row, _ = flowRows["SpeakRoleBeforeContent"]
+            cell = readingTable.getAccessibleAt(row, 0)
+            focus(cell); key("space")
+            wait_for(lambda: cell.name == "unchecked", "speech flow draft did not change")
             focus(named("Cancel")); key("space")
             assert process.wait(timeout=5) == 0
             assert responses.read_remaining() == "", "Cancel submitted reading changes"

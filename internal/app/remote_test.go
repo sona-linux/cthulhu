@@ -138,3 +138,31 @@ func TestRemoteSpeechCancellationAndUnavailableBraille(t *testing.T) {
 		t.Fatal("remote speech succeeded without a speech worker")
 	}
 }
+
+type statusSpeechQueue struct {
+	remoteSpeechQueue
+	speaking bool
+}
+
+func (queue *statusSpeechQueue) Speaking() bool { return queue.speaking }
+
+func TestRemoteSpeakTextAwaitsEndAndReportsSpeaking(t *testing.T) {
+	queue := &statusSpeechQueue{}
+	presenter := remoteSpeech{speech: queue}
+	if presenter.IsSpeaking() {
+		t.Fatal("idle speech reported speaking")
+	}
+	if !presenter.SpeakText("Game text", false) {
+		t.Fatal("SpeakText rejected available speech")
+	}
+	if len(queue.requests) != 1 || !queue.requests[0].AwaitEnd {
+		t.Fatalf("request = %+v, want AwaitEnd", queue.requests)
+	}
+	queue.speaking = true
+	if !presenter.IsSpeaking() {
+		t.Fatal("IsSpeaking did not follow the speech owner")
+	}
+	if (remoteSpeech{speech: &remoteSpeechQueue{}}).IsSpeaking() || (remoteSpeech{}).IsSpeaking() {
+		t.Fatal("speech without status reported speaking")
+	}
+}

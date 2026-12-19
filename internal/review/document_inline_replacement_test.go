@@ -150,7 +150,7 @@ func TestReadAllAfterInlineReplacementRecovery(t *testing.T) {
 	}
 	worker, _ := NewWorker(&readAllCapturer{tree: cursor.tree, caretTextReader: reader}, time.Second)
 	worker.SyncFocus(webID("/paragraph"))
-	result := worker.readAll(context.Background(), cursor)
+	result := worker.readEntireAll(context.Background(), cursor)
 	if result.Err != nil || len(result.ReadAllLines) != 2 {
 		t.Fatalf("Read All after inline replacement: %+v", result)
 	}
@@ -177,7 +177,7 @@ func TestReadAllRecoveryRejectsReplacedDocument(t *testing.T) {
 				}
 				return
 			}
-			result := worker.readAll(context.Background(), cursor)
+			result := worker.readEntireAll(context.Background(), cursor)
 			if result.Err == nil || len(result.ReadAllLines) != 0 {
 				t.Fatal("Read All inherited the position in a replacement document")
 			}

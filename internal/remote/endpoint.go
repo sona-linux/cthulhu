@@ -31,6 +31,8 @@ type endpoint struct {
 	logger    *slog.Logger
 	handler   Handler
 	authorize func(dbus.Sender) bool
+	// Shared with the service's SpeakingChanged emitter; nil when unused.
+	speechOrder *sync.Mutex
 
 	mutex     sync.Mutex
 	accepting bool
@@ -174,7 +176,13 @@ func (endpoint *endpoint) SpeakText(sender dbus.Sender, text string, interrupt b
 		endpoint.logResponse("SpeakText", false)
 		return false, nil
 	}
+	if endpoint.speechOrder != nil {
+		endpoint.speechOrder.Lock()
+	}
 	accepted := endpoint.handler.SpeakText(text, interrupt)
+	if endpoint.speechOrder != nil {
+		endpoint.speechOrder.Unlock()
+	}
 	endpoint.logResponse("SpeakText", accepted)
 	return accepted, nil
 }
@@ -203,6 +211,19 @@ func (endpoint *endpoint) CancelSpeech(sender dbus.Sender) (bool, *dbus.Error) {
 	accepted := endpoint.handler.CancelSpeech()
 	endpoint.logResponse("CancelSpeech", accepted)
 	return accepted, nil
+}
+
+// IsSpeaking lets Wine speak-and-wait callers poll for completion. A handler
+// without speech status reports false rather than holding callers forever.
+func (endpoint *endpoint) IsSpeaking(sender dbus.Sender) (bool, *dbus.Error) {
+	if err := endpoint.begin(sender, "IsSpeaking"); err != nil {
+		return false, err
+	}
+	defer endpoint.end()
+	if handler, ok := endpoint.handler.(SpeechStatusHandler); ok {
+		return handler.IsSpeaking(), nil
+	}
+	return false, nil
 }
 
 func (endpoint *endpoint) SpeakSsml(sender dbus.Sender, requestID, ssml string) (int32, *dbus.Error) {

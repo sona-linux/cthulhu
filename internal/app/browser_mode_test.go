@@ -41,6 +41,88 @@ func TestBrowserModeClearsNativeButtonFocus(t *testing.T) {
 	}
 }
 
+func TestBrowserModeDefersManualChangesUntilFocusResolves(t *testing.T) {
+	for _, failed := range []bool{false, true} {
+		t.Run(map[bool]string{false: "document", true: "chrome"}[failed], func(t *testing.T) {
+			keys := &modeKeys{}
+			browser := newBrowserModeController(nil, keys, nil)
+			queue := &fakeSpeechQueue{spoken: make(chan string, 16)}
+			owner := modeContext(t, "heading", false)
+			focus := owner.Ancestors[0].ID()
+			browser.follow(focus)
+			browser.toggle(queue)
+			browser.sticky(review.FocusMode, queue)
+			browser.sticky(review.BrowseMode, queue)
+			if len(queue.spoken) != 0 || keys.enabled {
+				t.Fatal("unresolved focus changed mode or announced an outside-document error")
+			}
+			result := browserModeResult{focus: focus, generation: browser.generation, owner: owner}
+			if failed {
+				result.err = atspi.ErrNotInDocument
+			}
+			browser.accept(result, queue)
+			if failed {
+				if keys.enabled || len(browser.stickyModes) != 0 || len(queue.spoken) != 3 {
+					t.Fatal("chrome accepted pending document shortcuts")
+				}
+				return
+			}
+			if !keys.enabled || browser.state.Sticky() != review.BrowseMode {
+				t.Fatal("pending manual choices were not applied in order")
+			}
+			for _, want := range []string{"Focus mode", "Focus mode is sticky.", "Browse mode is sticky."} {
+				if got := <-queue.spoken; got != want {
+					t.Fatalf("pending feedback = %q, want %q", got, want)
+				}
+			}
+		})
+	}
+}
+
+func TestBrowserModeDoesNotCarryPendingChangesAcrossFocusOrLoad(t *testing.T) {
+	for _, retire := range []string{"focus", "clear", "loading"} {
+		t.Run(retire, func(t *testing.T) {
+			keys := &modeKeys{}
+			browser := newBrowserModeController(nil, keys, nil)
+			queue := &fakeSpeechQueue{spoken: make(chan string, 16)}
+			owner := modeContext(t, "heading", false)
+			focus := owner.Ancestors[0].ID()
+			browser.follow(focus)
+			browser.sticky(review.FocusMode, queue)
+			switch retire {
+			case "clear":
+				browser.clear()
+			case "loading":
+				browser.loading()
+			}
+			next := atspi.NewObjectID(focus.BusName, "/other-heading")
+			browser.follow(next)
+			browser.accept(browserModeResult{focus: next, generation: browser.generation, owner: owner}, queue)
+			if !keys.enabled || browser.state.Sticky() != review.InactiveMode || len(queue.spoken) != 0 {
+				t.Fatal("departed focus applied a pending mode to its replacement")
+			}
+		})
+	}
+}
+
+func TestBrowserModeNavigationSupersedesPendingFocusLookup(t *testing.T) {
+	keys := &modeKeys{}
+	browser := newBrowserModeController(nil, keys, nil)
+	queue := &fakeSpeechQueue{spoken: make(chan string, 16)}
+	owner := modeContext(t, "heading", false)
+	focus := owner.Ancestors[0].ID()
+	browser.follow(focus)
+	browser.toggle(queue)
+	browser.navigated(review.DocumentPosition{Document: owner.TopLevel, Snapshot: owner.Ancestors[0]}, focus)
+	browser.sticky(review.FocusMode, queue)
+	if browser.resolving || len(browser.pendingModes) != 0 || browser.mode != review.FocusMode || keys.enabled {
+		t.Fatal("completed navigation left a manual mode command waiting on an obsolete focus lookup")
+	}
+	if got := <-queue.spoken; got != "Focus mode is sticky." {
+		t.Fatalf("navigation mode feedback = %q", got)
+	}
+}
+
 type modeSoundQueue struct {
 	speech *fakeSpeechQueue
 	sounds chan sound.Cue

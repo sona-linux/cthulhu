@@ -182,7 +182,7 @@ func TestI3UsesSpeechFIFOInterruptionAndDisablePolicy(t *testing.T) {
 
 func TestI3KeyboardInterruptsWorkspaceAndQueuedTitle(t *testing.T) {
 	for _, suspended := range []bool{false, true} {
-		for _, key := range []string{"Control_L", "Shift_L", "a"} {
+		for _, key := range []string{"Control_L", "Tab", "a"} {
 			name := "application/" + key
 			if suspended {
 				name = "handoff/" + key
@@ -240,7 +240,8 @@ func TestI3HandoffInterruptionRespectsSettingsAndGates(t *testing.T) {
 		keys                      []string
 		locked, ui, release, stop bool
 	}{
-		{name: "all", mode: input.InterruptAllKeys, key: "Shift_L", stop: true},
+		{name: "all", mode: input.InterruptAllKeys, key: "a", stop: true},
+		{name: "all shift", mode: input.InterruptAllKeys, key: "Shift_L"},
 		{name: "common shift", mode: input.InterruptCommonKeys, key: "Shift_L"},
 		{name: "common control", mode: input.InterruptCommonKeys, key: "Control_L", stop: true},
 		{name: "custom unselected", mode: input.InterruptCustomKeys, keys: []string{"F8"}, key: "Control_L"},

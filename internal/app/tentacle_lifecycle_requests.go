@@ -42,7 +42,7 @@ func (owner *tentacleLifecycle) handleRequest(call tentacleManagementCall) {
 		call.result <- err
 		return
 	}
-	if call.packageFiles != nil {
+	if call.packageFiles != nil && call.repository != nil {
 		index := slices.IndexFunc(owner.repositories, func(value tentacle.Repository) bool { return value.URL == call.repository.URL })
 		if index < 0 || !reflect.DeepEqual(owner.repositories[index], *call.repository) {
 			call.result <- errors.New("Repository changed during installation; refresh and try again.")
@@ -55,6 +55,12 @@ func (owner *tentacleLifecycle) handleRequest(call tentacleManagementCall) {
 	}
 	if startup, exists := owner.startups[call.request.ID]; exists && startup.previous != nil {
 		owner.failStartup(call.request.ID, "Tentacle update was cancelled by another operation.")
+	}
+	for _, conflict := range call.request.DisableConflicts {
+		if _, starting := owner.startups[conflict]; starting {
+			call.result <- tentacle.ErrBusy
+			return
+		}
 	}
 	next, err := changeTentacleEntries(owner.entries, call.request)
 	if err == nil && call.request.Action != "retry" && reflect.DeepEqual(next, owner.entries) {
@@ -97,6 +103,14 @@ func (owner *tentacleLifecycle) handleRequest(call tentacleManagementCall) {
 					continue
 				}
 				owner.removedPackages[entry.PackageDirectory] = tentacleRetiredPackage{entry: entry, session: owner.sessions[id]}
+			}
+		}
+		for _, conflict := range call.request.DisableConflicts {
+			owner.revoke(conflict)
+			delete(owner.pending, conflict)
+			delete(owner.problems, conflict)
+			if owner.current != nil && owner.current.TentacleID() == conflict {
+				owner.current, owner.ready = nil, nil
 			}
 		}
 		owner.revoke(id)

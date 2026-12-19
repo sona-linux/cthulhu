@@ -86,6 +86,37 @@ func TestContainerHelperPublishesImmutableCompleteSets(t *testing.T) {
 	if again, err := stageHelper(helper, environment); err != nil || again != repaired {
 		t.Fatalf("later launch = %q, %v; want repaired %q", again, err, repaired)
 	}
+	// The SAPI engines are staged when installed; older sets lack them.
+	for _, name := range []string{"wine-access-sapi.dll", "wine-access-sapi32.dll"} {
+		writeHelperFile(t, filepath.Join(filepath.Dir(helper), name), name)
+	}
+	withVoice, err := stageHelper(helper, environment)
+	if err != nil || withVoice == repaired {
+		t.Fatalf("set with SAPI engines = %q, %v", withVoice, err)
+	}
+	for _, name := range []string{"wine-access-sapi.dll", "wine-access-sapi32.dll"} {
+		if data, err := os.ReadFile(filepath.Join(filepath.Dir(withVoice), name)); err != nil || string(data) != name {
+			t.Fatalf("SAPI engine %s not staged: %v", name, err)
+		}
+	}
+	// The helper runs on the host and starts the native publisher and its
+	// workers from its own directory; they are staged when installed.
+	publisherFiles := []string{"wine-access-browser-publisher", "wine-access-browser-worker.exe", "wine-access-window-worker.exe"}
+	for _, name := range publisherFiles {
+		writeHelperFile(t, filepath.Join(filepath.Dir(helper), name), name)
+	}
+	withPublisher, err := stageHelper(helper, environment)
+	if err != nil || withPublisher == withVoice {
+		t.Fatalf("set with publisher = %q, %v", withPublisher, err)
+	}
+	for _, name := range publisherFiles {
+		if data, err := os.ReadFile(filepath.Join(filepath.Dir(withPublisher), name)); err != nil || string(data) != name {
+			t.Fatalf("publisher file %s not staged: %v", name, err)
+		}
+	}
+	if info, err := os.Stat(filepath.Join(filepath.Dir(withPublisher), "wine-access-browser-publisher")); err != nil || info.Mode().Perm()&0100 == 0 {
+		t.Fatalf("staged publisher is not executable: %v", err)
+	}
 	if err := os.Remove(helper + ".so"); err != nil {
 		t.Fatal(err)
 	}

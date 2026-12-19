@@ -22,13 +22,16 @@ func TestWineEditFieldsOnlyTypingAndVoices(t *testing.T) {
 	speech := &remoteSpeechQueue{}
 	braille := &remoteBrailleQueue{running: true}
 	presenter := remoteSpeech{speech: speech, braille: braille, live: live}
-	owner := newWineEventPresenter(func(string) bool { return true })
+	owner := newWineEventPresenter(func(remote.AccessibleEvent, string) bool { return true })
 	defer owner.Close()
 	presenter.wine = owner
 	for _, tc := range []struct {
 		role, states, description string
 		want                      bool
 	}{
+		{"entry", "", "", true}, {"entry", "read only", "", false}, {"password text", "password", "", false},
+		{"push button", "", "", false}, {"label", "", "", false},
+		// Roles from older helpers; their "text" was Wine's static text role.
 		{"edit", "", "", true}, {"read only edit", "", "", false}, {"edit", "read only", "", false},
 		{"button", "", "", false}, {"text", "", "", false}, {"edit", "", "password", false},
 	} {
@@ -61,7 +64,7 @@ func TestWineEditFieldsOnlyTypingAndVoices(t *testing.T) {
 
 func TestWineKeyEchoRequiresCurrentDesktopFocus(t *testing.T) {
 	_, _, monitor, _ := reviewFocusSetup(t)
-	owner := newWineEventPresenter(func(string) bool { return true })
+	owner := newWineEventPresenter(func(remote.AccessibleEvent, string) bool { return true })
 	defer owner.Close()
 	owner.foreground, owner.titles = monitor, monitor
 	focus := remote.AccessibleEvent{SourceID: "edit", EventType: "focus", Role: "edit", WindowTitle: monitor.title.Title.Title}

@@ -73,11 +73,16 @@ type treeEntry struct {
 	geometryInvalid     bool
 	childrenInvalid     bool
 	childrenUnavailable bool
-	snapshot            Snapshot
-	children            []ObjectID
-	parent              ObjectID
-	hasParent           bool
-	generation          uint64
+	// childrenTrimmed records that a removed child was cut from children.
+	// The remaining order is still valid for navigation, but the provider may
+	// already hold a replacement whose insertion event has not arrived, so the
+	// next capture re-enumerates this parent instead of reusing the list.
+	childrenTrimmed bool
+	snapshot        Snapshot
+	children        []ObjectID
+	parent          ObjectID
+	hasParent       bool
+	generation      uint64
 }
 
 // AccessibleTree owns a validated accessibility tree. It contains no native
@@ -86,6 +91,7 @@ type treeEntry struct {
 type AccessibleTree struct {
 	mu             sync.RWMutex
 	root           ObjectID
+	page           DocumentPage
 	nodes          map[ObjectID]treeEntry
 	nextGeneration uint64
 	documents      map[ObjectID]*documentData
@@ -112,6 +118,9 @@ func (tree *AccessibleTree) Replace(root ObjectID, nodes []TreeNode) error {
 
 	tree.mu.Lock()
 	defer tree.mu.Unlock()
+	if root != tree.root {
+		tree.page = DocumentPage{}
+	}
 	for id, entry := range next {
 		if current, ok := tree.nodes[id]; ok {
 			entry.generation = current.generation
@@ -132,6 +141,16 @@ func (tree *AccessibleTree) Replace(root ObjectID, nodes []TreeNode) error {
 	tree.revision++
 	tree.documents = nil
 	return nil
+}
+
+// ChildrenSettled reports whether reference's child list reflects every
+// structural event received since capture. A trimmed or changed list can omit
+// a replacement the provider already exposes.
+func (tree *AccessibleTree) ChildrenSettled(reference ObjectReference) bool {
+	tree.mu.RLock()
+	defer tree.mu.RUnlock()
+	entry, err := tree.resolveLocked(reference)
+	return err == nil && !entry.childrenInvalid && !entry.childrenTrimmed
 }
 
 func (tree *AccessibleTree) Root() (ObjectReference, error) {
@@ -222,7 +241,7 @@ func (tree *AccessibleTree) nativeRefresh(root ObjectID) map[ObjectID]treeEntry 
 	dirty := false
 	nodes := make(map[ObjectID]treeEntry, len(tree.nodes))
 	for id, entry := range tree.nodes {
-		dirty = dirty || entry.snapshotInvalid || entry.childrenInvalid || entry.textInvalid || entry.geometryInvalid
+		dirty = dirty || entry.snapshotInvalid || entry.childrenInvalid || entry.textInvalid || entry.geometryInvalid || entry.childrenTrimmed
 		entry.children = append([]ObjectID(nil), entry.children...)
 		entry.text.Ranges = append([]TextRange(nil), entry.text.Ranges...)
 		nodes[id] = entry
@@ -386,12 +405,16 @@ func (tree *AccessibleTree) Invalidate(id ObjectID) int {
 	if !ok {
 		return 0
 	}
+	if id == tree.root {
+		tree.page = DocumentPage{}
+	}
 	tree.documents = nil
 	if entry.hasParent {
 		parent := tree.nodes[entry.parent]
 		for index, childID := range parent.children {
 			if childID == id {
 				parent.children = append(parent.children[:index:index], parent.children[index+1:]...)
+				parent.childrenTrimmed = true
 				tree.nodes[entry.parent] = parent
 				tree.revision++
 				break

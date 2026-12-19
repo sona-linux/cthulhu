@@ -17,8 +17,16 @@ msgstr ""
 msgid "Activation unavailable."
 msgstr ""
 
+#: internal/preferences/reading.go:22
+msgid "Announces the element type first, for example, link Home instead of Home link. Applies to focused elements, browser reading and Say All. Turn off pause breaks for smoother speech."
+msgstr ""
+
 #: internal/app/touch.go:135
 msgid "Blank"
+msgstr ""
+
+#: internal/preferences/reading.go:23
+msgid "Break speech into chunks between pauses"
 msgstr ""
 
 #: screenreader-common/internalui
@@ -53,6 +61,10 @@ msgstr ""
 msgid "Invalid text"
 msgstr ""
 
+#: internal/app/reading_context.go:82
+msgid "Leaving {0}."
+msgstr ""
+
 #: internal/app/object_activate.go:59
 msgid "No action available."
 msgstr ""
@@ -73,6 +85,18 @@ msgstr ""
 msgid "Only single-line text is accepted"
 msgstr ""
 
+#: internal/presentation/reading.go:45
+msgid "Press Alt+Down to open the list."
+msgstr ""
+
+#: internal/presentation/reading.go:39
+msgid "Press Space to activate."
+msgstr ""
+
+#: internal/presentation/reading.go:41
+msgid "Press Space to toggle."
+msgstr ""
+
 #: screenreader-common/quicksettings/menu.go
 msgid "Quick menu not available"
 msgstr ""
@@ -89,6 +113,14 @@ msgstr ""
 msgid "Selected all"
 msgstr ""
 
+#: internal/preferences/reading.go:24
+msgid "Separates parts of an announcement with pauses, such as between a control's name, type and state. Turn off for smoother speech. Punctuation in the original text is preserved."
+msgstr ""
+
+#: internal/preferences/reading.go:21
+msgid "Speak element types first"
+msgstr ""
+
 #: screenreader-common/internalui
 msgid "Text limit reached"
 msgstr ""
@@ -97,16 +129,684 @@ msgstr ""
 msgid "Touch screen needs input group access. Add your user to the input group and log in again."
 msgstr ""
 
+#: internal/presentation/reading.go:50
+msgid "Type to enter text."
+msgstr ""
+
+#: internal/presentation/reading.go:47
+msgid "Use arrow keys to change the value."
+msgstr ""
+
+#: internal/presentation/reading.go:53
+msgid "Use arrow keys to move between items."
+msgstr ""
+
+#: internal/presentation/reading.go:43
+msgid "Use arrow keys to select an option."
+msgstr ""
+
 #: internal/app/touch.go:160
 msgid "Window"
 msgstr ""
 
-#: screenreader-common/internalui screenreader-common/quicksettings/menu.go
+#: internal/presentation/spoken_names.go:23
+msgid "accelerator label"
+msgstr ""
+
+#: internal/presentation/spoken_names.go:25
+msgid "alert"
+msgstr ""
+
+#: internal/presentation/spoken_names.go:27
+msgid "animation"
+msgstr ""
+
+#: internal/presentation/spoken_names.go:29
+msgid "application"
+msgstr ""
+
+#: internal/presentation/spoken_names.go:31
+msgid "arrow"
+msgstr ""
+
+#: internal/presentation/spoken_names.go:33
+msgid "article"
+msgstr ""
+
+#: internal/presentation/spoken_names.go:35
+msgid "audio"
+msgstr ""
+
+#: internal/presentation/spoken_names.go:37
+msgid "autocomplete"
+msgstr ""
+
+#: internal/presentation/spoken_names.go:350
+msgid "banner landmark"
+msgstr ""
+
+#: internal/app/wine_control.go:52 internal/app/wine_events.go:267 internal/app/wine_events.go:368 internal/presentation/document_line.go:89 internal/presentation/presentation.go:326
+msgid "blank"
+msgstr ""
+
+#: internal/presentation/spoken_names.go:39
+msgid "block quote"
+msgstr ""
+
+#: internal/presentation/spoken_names.go:295
+msgid "busy"
+msgstr ""
+
+#: internal/presentation/spoken_names.go:41
+msgid "button"
+msgstr ""
+
+#: internal/presentation/spoken_names.go:43
+msgid "calendar"
+msgstr ""
+
+#: internal/presentation/spoken_names.go:45
+msgid "canvas"
+msgstr ""
+
+#: internal/presentation/spoken_names.go:47
+msgid "caption"
+msgstr ""
+
+#: internal/presentation/spoken_names.go:49
+msgid "chart"
+msgstr ""
+
+#: internal/presentation/spoken_names.go:51
+msgid "check box"
+msgstr ""
+
+#: internal/presentation/spoken_names.go:53
+msgid "check menu item"
+msgstr ""
+
+#: internal/presentation/spoken_names.go:297 screenreader-common/internalui screenreader-common/quicksettings/menu.go
 msgid "checked"
+msgstr ""
+
+#: internal/presentation/spoken_names.go:299
+msgid "collapsed"
+msgstr ""
+
+#: internal/presentation/spoken_names.go:55
+msgid "color chooser"
+msgstr ""
+
+#: internal/presentation/spoken_names.go:57
+msgid "column header"
+msgstr ""
+
+#: internal/presentation/spoken_names.go:59
+msgid "combo box"
+msgstr ""
+
+#: internal/presentation/spoken_names.go:61
+msgid "comment"
+msgstr ""
+
+#: internal/presentation/spoken_names.go:352
+msgid "complementary landmark"
+msgstr ""
+
+#: internal/presentation/spoken_names.go:63
+msgid "content deletion"
+msgstr ""
+
+#: internal/presentation/spoken_names.go:65
+msgid "content insertion"
+msgstr ""
+
+#: internal/presentation/spoken_names.go:354
+msgid "contentinfo landmark"
+msgstr ""
+
+#: internal/presentation/spoken_names.go:67
+msgid "date editor"
 msgstr ""
 
 #: screenreader-common/quicksettings/menu.go
 msgid "default"
+msgstr ""
+
+#: internal/presentation/spoken_names.go:69
+msgid "definition"
+msgstr ""
+
+#: internal/presentation/spoken_names.go:71
+msgid "description list"
+msgstr ""
+
+#: internal/presentation/spoken_names.go:73
+msgid "description term"
+msgstr ""
+
+#: internal/presentation/spoken_names.go:75
+msgid "description value"
+msgstr ""
+
+#: internal/presentation/spoken_names.go:77
+msgid "desktop frame"
+msgstr ""
+
+#: internal/presentation/spoken_names.go:79
+msgid "desktop icon"
+msgstr ""
+
+#: internal/presentation/spoken_names.go:81
+msgid "dial"
+msgstr ""
+
+#: internal/presentation/spoken_names.go:83
+msgid "dialog"
+msgstr ""
+
+#: internal/presentation/spoken_names.go:85
+msgid "directory pane"
+msgstr ""
+
+#: internal/presentation/spoken_names.go:87
+msgid "document email"
+msgstr ""
+
+#: internal/presentation/spoken_names.go:89
+msgid "document frame"
+msgstr ""
+
+#: internal/presentation/spoken_names.go:91
+msgid "document presentation"
+msgstr ""
+
+#: internal/presentation/spoken_names.go:93
+msgid "document spreadsheet"
+msgstr ""
+
+#: internal/presentation/spoken_names.go:95
+msgid "document text"
+msgstr ""
+
+#: internal/presentation/spoken_names.go:97
+msgid "document web"
+msgstr ""
+
+#: internal/presentation/spoken_names.go:99
+msgid "drawing area"
+msgstr ""
+
+#: internal/presentation/spoken_names.go:301
+msgid "editable"
+msgstr ""
+
+#: internal/presentation/spoken_names.go:101
+msgid "editbar"
+msgstr ""
+
+#: internal/presentation/spoken_names.go:103
+msgid "embedded"
+msgstr ""
+
+#: internal/presentation/spoken_names.go:105
+msgid "entry"
+msgstr ""
+
+#: internal/presentation/spoken_names.go:303
+msgid "expanded"
+msgstr ""
+
+#: internal/presentation/spoken_names.go:107
+msgid "file chooser"
+msgstr ""
+
+#: internal/presentation/spoken_names.go:109
+msgid "filler"
+msgstr ""
+
+#: internal/presentation/spoken_names.go:111
+msgid "focus traversable"
+msgstr ""
+
+#: internal/presentation/spoken_names.go:113
+msgid "font chooser"
+msgstr ""
+
+#: internal/presentation/spoken_names.go:115
+msgid "footer"
+msgstr ""
+
+#: internal/presentation/spoken_names.go:117
+msgid "footnote"
+msgstr ""
+
+#: internal/presentation/spoken_names.go:119
+msgid "form"
+msgstr ""
+
+#: internal/presentation/spoken_names.go:356
+msgid "form landmark"
+msgstr ""
+
+#: internal/presentation/spoken_names.go:121
+msgid "frame"
+msgstr ""
+
+#: internal/presentation/spoken_names.go:123
+msgid "glass pane"
+msgstr ""
+
+#: internal/app/character_attributes.go:161 internal/presentation/text_errors.go:31
+msgid "grammar error"
+msgstr ""
+
+#: internal/presentation/spoken_names.go:305
+msgid "grayed"
+msgstr ""
+
+#: internal/presentation/spoken_names.go:125
+msgid "grouping"
+msgstr ""
+
+#: internal/presentation/presentation.go:183
+msgid "has formula"
+msgstr ""
+
+#: internal/presentation/spoken_names.go:307
+msgid "has popup"
+msgstr ""
+
+#: internal/presentation/spoken_names.go:127
+msgid "header"
+msgstr ""
+
+#: internal/presentation/spoken_names.go:129
+msgid "heading"
+msgstr ""
+
+#: internal/presentation/document_line.go:122 internal/presentation/presentation.go:96
+msgid "heading level {0}"
+msgstr ""
+
+#: internal/presentation/spoken_names.go:131
+msgid "html container"
+msgstr ""
+
+#: internal/presentation/spoken_names.go:133
+msgid "icon"
+msgstr ""
+
+#: internal/presentation/spoken_names.go:135
+msgid "image"
+msgstr ""
+
+#: internal/presentation/spoken_names.go:137
+msgid "image map"
+msgstr ""
+
+#: internal/presentation/spoken_names.go:139
+msgid "info bar"
+msgstr ""
+
+#: internal/presentation/spoken_names.go:141
+msgid "input method window"
+msgstr ""
+
+#: internal/presentation/spoken_names.go:143
+msgid "internal frame"
+msgstr ""
+
+#: internal/presentation/spoken_names.go:309
+msgid "invalid entry"
+msgstr ""
+
+#: internal/presentation/spoken_names.go:145
+msgid "label"
+msgstr ""
+
+#: internal/presentation/spoken_names.go:147
+msgid "landmark"
+msgstr ""
+
+#: internal/presentation/spoken_names.go:149
+msgid "layered pane"
+msgstr ""
+
+#: internal/presentation/spoken_names.go:151
+msgid "level bar"
+msgstr ""
+
+#: internal/presentation/spoken_names.go:153
+msgid "link"
+msgstr ""
+
+#: internal/presentation/spoken_names.go:155
+msgid "list"
+msgstr ""
+
+#: internal/presentation/spoken_names.go:157
+msgid "list box"
+msgstr ""
+
+#: internal/presentation/spoken_names.go:159
+msgid "list item"
+msgstr ""
+
+#: internal/presentation/spoken_names.go:161
+msgid "log"
+msgstr ""
+
+#: internal/presentation/spoken_names.go:358
+msgid "main landmark"
+msgstr ""
+
+#: internal/presentation/spoken_names.go:163
+msgid "mark"
+msgstr ""
+
+#: internal/presentation/spoken_names.go:165
+msgid "marquee"
+msgstr ""
+
+#: internal/presentation/spoken_names.go:167
+msgid "math"
+msgstr ""
+
+#: internal/presentation/spoken_names.go:169
+msgid "math fraction"
+msgstr ""
+
+#: internal/presentation/spoken_names.go:171
+msgid "math root"
+msgstr ""
+
+#: internal/presentation/spoken_names.go:173
+msgid "menu"
+msgstr ""
+
+#: internal/presentation/spoken_names.go:175
+msgid "menu bar"
+msgstr ""
+
+#: internal/presentation/spoken_names.go:177
+msgid "menu item"
+msgstr ""
+
+#: internal/app/character_attributes.go:158 internal/presentation/text_errors.go:27
+msgid "misspelled"
+msgstr ""
+
+#: internal/presentation/spoken_names.go:311
+msgid "multi-select"
+msgstr ""
+
+#: internal/presentation/spoken_names.go:360
+msgid "navigation landmark"
+msgstr ""
+
+#: internal/app/wine_events.go:366
+msgid "new line"
+msgstr ""
+
+#: internal/presentation/presentation.go:323
+msgid "no break space"
+msgstr ""
+
+#: internal/presentation/spoken_names.go:313
+msgid "not checked"
+msgstr ""
+
+#: internal/presentation/spoken_names.go:315
+msgid "not pressed"
+msgstr ""
+
+#: internal/presentation/spoken_names.go:317
+msgid "not selected"
+msgstr ""
+
+#: internal/presentation/spoken_names.go:179
+msgid "notification"
+msgstr ""
+
+#: internal/presentation/spoken_names.go:319
+msgid "off"
+msgstr ""
+
+#: internal/presentation/spoken_names.go:321
+msgid "on"
+msgstr ""
+
+#: internal/presentation/spoken_names.go:181
+msgid "option pane"
+msgstr ""
+
+#: internal/presentation/spoken_names.go:183
+msgid "page"
+msgstr ""
+
+#: internal/presentation/spoken_names.go:185
+msgid "page tab"
+msgstr ""
+
+#: internal/presentation/spoken_names.go:187
+msgid "page tab list"
+msgstr ""
+
+#: internal/presentation/spoken_names.go:189
+msgid "panel"
+msgstr ""
+
+#: internal/presentation/spoken_names.go:191
+msgid "paragraph"
+msgstr ""
+
+#: internal/presentation/spoken_names.go:323
+msgid "partially checked"
+msgstr ""
+
+#: internal/presentation/spoken_names.go:193
+msgid "password text"
+msgstr ""
+
+#: internal/presentation/spoken_names.go:195
+msgid "popup menu"
+msgstr ""
+
+#: internal/presentation/spoken_names.go:325
+msgid "pressed"
+msgstr ""
+
+#: internal/presentation/spoken_names.go:197
+msgid "progress bar"
+msgstr ""
+
+#: internal/presentation/spoken_names.go:199
+msgid "push button"
+msgstr ""
+
+#: internal/presentation/spoken_names.go:201
+msgid "push button menu"
+msgstr ""
+
+#: internal/presentation/spoken_names.go:203
+msgid "radio button"
+msgstr ""
+
+#: internal/presentation/spoken_names.go:205
+msgid "radio menu item"
+msgstr ""
+
+#: internal/presentation/spoken_names.go:207
+msgid "rating"
+msgstr ""
+
+#: internal/presentation/spoken_names.go:327
+msgid "read only"
+msgstr ""
+
+#: internal/presentation/spoken_names.go:209
+msgid "redundant object"
+msgstr ""
+
+#: internal/presentation/spoken_names.go:362
+msgid "region landmark"
+msgstr ""
+
+#: internal/presentation/spoken_names.go:329
+msgid "required"
+msgstr ""
+
+#: internal/presentation/spoken_names.go:211
+msgid "root pane"
+msgstr ""
+
+#: internal/presentation/spoken_names.go:213
+msgid "row header"
+msgstr ""
+
+#: internal/presentation/spoken_names.go:215
+msgid "ruler"
+msgstr ""
+
+#: internal/presentation/spoken_names.go:217
+msgid "scroll bar"
+msgstr ""
+
+#: internal/presentation/spoken_names.go:219
+msgid "scroll pane"
+msgstr ""
+
+#: internal/presentation/spoken_names.go:364
+msgid "search landmark"
+msgstr ""
+
+#: internal/presentation/spoken_names.go:221
+msgid "section"
+msgstr ""
+
+#: internal/presentation/spoken_names.go:331
+msgid "selected"
+msgstr ""
+
+#: internal/presentation/spoken_names.go:223
+msgid "separator"
+msgstr ""
+
+#: internal/presentation/spoken_names.go:225
+msgid "slider"
+msgstr ""
+
+#: internal/app/wine_events.go:362 internal/presentation/presentation.go:273 internal/presentation/presentation.go:319
+msgid "space"
+msgstr ""
+
+#: internal/presentation/spoken_names.go:227
+msgid "spin button"
+msgstr ""
+
+#: internal/presentation/spoken_names.go:229
+msgid "split pane"
+msgstr ""
+
+#: internal/presentation/spoken_names.go:231
+msgid "static"
+msgstr ""
+
+#: internal/presentation/spoken_names.go:233
+msgid "status bar"
+msgstr ""
+
+#: internal/presentation/spoken_names.go:235
+msgid "subscript"
+msgstr ""
+
+#: internal/presentation/spoken_names.go:237
+msgid "suggestion"
+msgstr ""
+
+#: internal/presentation/spoken_names.go:239
+msgid "superscript"
+msgstr ""
+
+#: internal/presentation/spoken_names.go:241
+msgid "switch"
+msgstr ""
+
+#: internal/app/wine_events.go:364 internal/presentation/presentation.go:321
+msgid "tab"
+msgstr ""
+
+#: internal/presentation/spoken_names.go:243
+msgid "table"
+msgstr ""
+
+#: internal/presentation/spoken_names.go:245
+msgid "table cell"
+msgstr ""
+
+#: internal/presentation/spoken_names.go:247
+msgid "table column header"
+msgstr ""
+
+#: internal/presentation/spoken_names.go:249
+msgid "table row"
+msgstr ""
+
+#: internal/presentation/spoken_names.go:251
+msgid "table row header"
+msgstr ""
+
+#: internal/presentation/presentation.go:120
+msgid "table with {0} {1}"
+msgstr ""
+
+#: internal/presentation/spoken_names.go:253
+msgid "tearoff menu item"
+msgstr ""
+
+#: internal/presentation/spoken_names.go:255
+msgid "terminal"
+msgstr ""
+
+#: internal/presentation/spoken_names.go:257
+msgid "text"
+msgstr ""
+
+#: internal/presentation/spoken_names.go:259
+msgid "text frame"
+msgstr ""
+
+#: internal/presentation/spoken_names.go:261
+msgid "timer"
+msgstr ""
+
+#: internal/presentation/spoken_names.go:263
+msgid "title bar"
+msgstr ""
+
+#: internal/presentation/spoken_names.go:265
+msgid "toggle button"
+msgstr ""
+
+#: internal/presentation/spoken_names.go:267
+msgid "tool bar"
+msgstr ""
+
+#: internal/presentation/spoken_names.go:269
+msgid "tool tip"
+msgstr ""
+
+#: internal/presentation/spoken_names.go:271
+msgid "tree"
+msgstr ""
+
+#: internal/presentation/spoken_names.go:273
+msgid "tree item"
+msgstr ""
+
+#: internal/presentation/spoken_names.go:275
+msgid "tree table"
 msgstr ""
 
 #: screenreader-common/internalui
@@ -117,6 +817,26 @@ msgstr ""
 msgid "unchecked"
 msgstr ""
 
+#: internal/presentation/spoken_names.go:277
+msgid "unknown"
+msgstr ""
+
+#: internal/presentation/spoken_names.go:279
+msgid "video"
+msgstr ""
+
+#: internal/presentation/spoken_names.go:281
+msgid "viewport"
+msgstr ""
+
+#: internal/presentation/spoken_names.go:283
+msgid "visited link"
+msgstr ""
+
+#: internal/presentation/spoken_names.go:285
+msgid "window"
+msgstr ""
+
 #: screenreader-common/internalui
 msgid "{0} button"
 msgstr ""
@@ -125,8 +845,18 @@ msgstr ""
 msgid "{0} characters"
 msgstr ""
 
+#: internal/presentation/presentation.go:118
+msgid "{0} column"
+msgid_plural "{0} columns"
+msgstr[0] ""
+msgstr[1] ""
+
 #: screenreader-common/internalui
 msgid "{0} combo box {1}"
+msgstr ""
+
+#: internal/app/wine_events.go:376
+msgid "{0} deleted"
 msgstr ""
 
 #: screenreader-common/internalui
@@ -145,12 +875,48 @@ msgstr ""
 msgid "{0} is required"
 msgstr ""
 
+#: internal/presentation/spoken_names.go:375
+msgid "{0} item"
+msgid_plural "{0} items"
+msgstr[0] ""
+msgstr[1] ""
+
+#: internal/presentation/spoken_names.go:366
+msgid "{0} landmark"
+msgstr ""
+
 #: screenreader-common/quicksettings/menu.go
 msgid "{0} not available"
 msgstr ""
 
+#: internal/presentation/spoken_names.go:371
+msgid "{0} of {1}"
+msgstr ""
+
+#: internal/presentation/control_values.go:88
+msgid "{0} percent"
+msgstr ""
+
+#: internal/presentation/presentation.go:117
+msgid "{0} row"
+msgid_plural "{0} rows"
+msgstr[0] ""
+msgstr[1] ""
+
+#: internal/app/wine_events.go:372
+msgid "{0} selected"
+msgstr ""
+
 #: screenreader-common/internalui
 msgid "{0} tab"
+msgstr ""
+
+#: internal/app/wine_events.go:374
+msgid "{0} unselected"
+msgstr ""
+
+#: internal/presentation/reading.go:169 internal/presentation/reading.go:180
+msgid "{0} {1}"
 msgstr ""
 
 #: screenreader-common/internalui

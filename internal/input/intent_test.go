@@ -187,3 +187,36 @@ func TestPlainCharacterArrowsExcludeOtherNavigation(t *testing.T) {
 		}
 	}
 }
+
+func TestRecentPlainEnterSurvivesLaterKeysButNotEditing(t *testing.T) {
+	press := func(tracker *IntentTracker, names ...string) {
+		for _, name := range names {
+			tracker.Observe(NewKeyEvent(0, true, name))
+		}
+	}
+	for _, test := range []struct {
+		name  string
+		after []string
+		want  bool
+	}{
+		{"typing after Enter", []string{"a", "b"}, true},
+		{"arrow after Enter", []string{"Down"}, true},
+		{"BackSpace after Enter", []string{"BackSpace"}, false},
+		{"Delete after Enter", []string{"Delete"}, false},
+		{"undo after Enter", []string{"Control_L", "z"}, false},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			tracker := &IntentTracker{}
+			press(tracker, "Return")
+			press(tracker, test.after...)
+			if got := tracker.RecentInput().RecentPlainEnter; got != test.want {
+				t.Fatalf("RecentPlainEnter = %v, want %v", got, test.want)
+			}
+		})
+	}
+	tracker := &IntentTracker{}
+	press(tracker, "Shift_L", "Return")
+	if tracker.RecentInput().RecentPlainEnter {
+		t.Fatal("Shift+Enter counted as a plain submission")
+	}
+}

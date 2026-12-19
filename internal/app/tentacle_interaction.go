@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"time"
 
 	"git.stormux.org/storm/cthulhu/internal/atspi"
@@ -193,9 +194,26 @@ func (runtime *tentacleRuntime) interact(ctx context.Context, command tentacleCo
 				submission.Activated, submission.Values = "", nil
 			}
 		} else {
-			itemCtx, stopItem := context.WithTimeout(ctx, time.Second)
+			itemTimeout := time.Second
+			if tentaclewire.ValidAssistantSource(value.Source) {
+				itemTimeout = 4 * time.Second
+			}
+			itemCtx, stopItem := context.WithTimeout(ctx, itemTimeout)
 			var item tentaclewire.Item
-			if value.Source == "focus" {
+			if tentaclewire.ValidAssistantSource(value.Source) {
+				// The user invoked this command, which is the consent for one
+				// capture; the installed grant decides whether it is possible.
+				if !slices.Contains(command.session.RemoteGrants(), "screen-capture") {
+					err = errors.New("screen capture not granted")
+				} else {
+					var shot assistantShot
+					shot, err = runtime.captureForTentacle(itemCtx, value.Source, "")
+					if err == nil {
+						item = tentaclewire.Item{Path: shot.path}
+						temporaryFiles = append(temporaryFiles, shot.path)
+					}
+				}
+			} else if value.Source == "focus" {
 				if runtime.focusedItem == nil {
 					err = errors.New("focused item unavailable")
 				} else {

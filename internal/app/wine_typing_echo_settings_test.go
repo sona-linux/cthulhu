@@ -18,7 +18,7 @@ func TestWineTypingEchoUsesLiveSettings(t *testing.T) {
 	speech := &remoteSpeechQueue{}
 	braille := &remoteBrailleQueue{running: true}
 	presenter := remoteSpeech{speech: speech, braille: braille, live: live}
-	owner := newWineEventPresenter(func(message string) bool {
+	owner := newWineEventPresenter(func(_ remote.AccessibleEvent, message string) bool {
 		return presenter.presentMessage(message, "wine-accessible-event")
 	})
 	defer owner.Close()

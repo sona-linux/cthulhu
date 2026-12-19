@@ -1,0 +1,27 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Cthulhu Browser Probe</title>
+<h1>Proofing fixture</h1>
+<div id="editor" role="textbox" aria-label="Proofing editor" contenteditable="true" spellcheck="false">Correct <span aria-invalid="spelling">mispelled</span> normal <span aria-invalid="grammar">they is</span> end.</div>
+<textarea id="native" aria-label="Native spelling editor" spellcheck="true" lang="en-US">Correct qzxqzx</textarea>
+<script>
+document.addEventListener('keydown', event => {
+    if (event.key === 'F10') {
+        event.preventDefault();
+        const field = document.getElementById('native');
+        field.focus();
+        field.setSelectionRange(field.value.length, field.value.length);
+    }
+    if (event.key === 'F9') {
+        event.preventDefault();
+        const editor = document.getElementById('editor');
+        editor.focus();
+        const range = document.createRange();
+        range.setStart(editor.firstChild, 0);
+        range.collapse(true);
+        const selection = window.getSelection();
+        selection.removeAllRanges();
+        selection.addRange(range);
+    }
+});
+</script>

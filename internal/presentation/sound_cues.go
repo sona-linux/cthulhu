@@ -86,11 +86,11 @@ func SoundCues(snapshot atspi.Snapshot, options Options) []sound.Cue {
 	if cue, ok := positionSoundCue(snapshot, options); ok {
 		cues = append(cues, cue)
 	}
-	return cues
+	return append(cues, TextErrorSoundCues(snapshot, options)...)
 }
 
 func positionSoundCue(snapshot atspi.Snapshot, options Options) (sound.Cue, bool) {
-	if !options.EnableSound || !options.PlaySoundForPositionInSet || options.RoleSoundPresentation == "speech_only" ||
+	if options.TextErrorSoundsOnly || !options.EnableSound || !options.PlaySoundForPositionInSet || options.RoleSoundPresentation == "speech_only" ||
 		snapshot.Defunct || snapshot.SetSize <= 1 || snapshot.PositionInSet < 1 || snapshot.PositionInSet > snapshot.SetSize {
 		return sound.Cue{}, false
 	}
@@ -105,6 +105,9 @@ func positionSoundCue(snapshot atspi.Snapshot, options Options) (sound.Cue, bool
 // EventSoundCues avoids replaying a role cue for an event which presents only
 // a changed state. Focus and other object presentation still include both.
 func EventSoundCues(event atspi.Event, options Options) []sound.Cue {
+	if event.Type == atspi.TextAttributesChangedEvent {
+		return TextErrorSoundCues(event.Source, options)
+	}
 	if event.Type == "object:state-changed:focused" {
 		return SoundCues(event.Source, options)
 	}
@@ -121,7 +124,7 @@ func EventSoundCues(event atspi.Event, options Options) []sound.Cue {
 }
 
 func roleSoundCue(snapshot atspi.Snapshot, options Options) (sound.Cue, bool) {
-	if !options.EnableSound || !options.PlaySoundForRole || options.RoleSoundPresentation == "speech_only" {
+	if options.TextErrorSoundsOnly || !options.EnableSound || !options.PlaySoundForRole || options.RoleSoundPresentation == "speech_only" {
 		return sound.Cue{}, false
 	}
 	name := map[string]string{
@@ -143,7 +146,7 @@ func roleSoundCue(snapshot atspi.Snapshot, options Options) (sound.Cue, bool) {
 }
 
 func stateSoundCue(snapshot atspi.Snapshot, options Options) (sound.Cue, bool) {
-	if !options.EnableSound || !options.PlaySoundForState || options.RoleSoundPresentation == "speech_only" {
+	if options.TextErrorSoundsOnly || !options.EnableSound || !options.PlaySoundForState || options.RoleSoundPresentation == "speech_only" {
 		return sound.Cue{}, false
 	}
 	name := ""

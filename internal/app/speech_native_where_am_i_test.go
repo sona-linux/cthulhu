@@ -95,7 +95,7 @@ func TestRemoteNativeWhereAmIRetiresCapture(t *testing.T) {
 			case "focus":
 				handler.objectReview.SyncFocus(atspi.NewObjectID(result.DocumentFocus.BusName, "/other"))
 			case "epoch":
-				handler.objectReview.ResetDocument(result.DocumentFocus)
+				handler.objectReview.ResetDocument(result.DocumentFocus, result.DocumentFocus)
 			case "lock":
 				handler.focusGate.SetLocked(true, nil, nil, nil, nil, &brailleWorker{})
 			case "handoff":

@@ -307,7 +307,7 @@ func normalizedPan(pan float64) float64 {
 var namedCues = []string{
 	"start", "stop", "button", "checkbox_checked", "checkbox_mixed", "checkbox_unchecked",
 	"autocomplete", "combobox", "link", "link_visited", "radiobutton_checked", "radiobutton_unchecked",
-	"togglebutton_checked", "togglebutton_unchecked", "switch_on", "switch_off", "browse_mode", "focus_mode",
+	"togglebutton_checked", "togglebutton_unchecked", "switch_on", "switch_off", "browse_mode", "focus_mode", "misspelled",
 }
 
 func cueAvailability(theme string) map[string]bool {

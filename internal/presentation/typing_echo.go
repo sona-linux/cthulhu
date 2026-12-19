@@ -121,6 +121,12 @@ func firstRune(value string) rune {
 }
 
 // Edit-fields-only changes typing echo, not pasted text or application output.
+// KeyEchoEnabledFor reports whether typed text in event's source is echoed,
+// honoring the edit-fields-only setting.
+func KeyEchoEnabledFor(event atspi.Event, options Options) bool {
+	return insertionEchoOptions(event, options).EnableKeyEcho
+}
+
 func insertionEchoOptions(event atspi.Event, options Options) Options {
 	if options.KeyEchoInEditFieldsOnly && !atspi.IsEchoEditField(event.Source) {
 		options.EnableKeyEcho = false

@@ -1,44 +1,42 @@
 #!/usr/bin/env python3
-"""Move X input focus into a child of the current test client window."""
+"""Focus a child window and acknowledge real Tab/Escape delivery to it."""
 
-import ctypes
+import select
 import sys
+
+from Xlib import X, XK, display
 
 
 def main() -> None:
-    parent = int(sys.argv[1])
-    x11 = ctypes.CDLL("libX11.so.6")
-    x11.XOpenDisplay.argtypes = [ctypes.c_char_p]
-    x11.XOpenDisplay.restype = ctypes.c_void_p
-    x11.XCreateSimpleWindow.argtypes = [
-        ctypes.c_void_p, ctypes.c_ulong, ctypes.c_int, ctypes.c_int,
-        ctypes.c_uint, ctypes.c_uint, ctypes.c_uint,
-        ctypes.c_ulong, ctypes.c_ulong,
-    ]
-    x11.XCreateSimpleWindow.restype = ctypes.c_ulong
-    x11.XMapWindow.argtypes = [ctypes.c_void_p, ctypes.c_ulong]
-    x11.XSetInputFocus.argtypes = [
-        ctypes.c_void_p, ctypes.c_ulong, ctypes.c_int, ctypes.c_ulong,
-    ]
-    x11.XSync.argtypes = [ctypes.c_void_p, ctypes.c_int]
-    x11.XCloseDisplay.argtypes = [ctypes.c_void_p]
-
-    display = x11.XOpenDisplay(None)
-    if not display:
-        raise RuntimeError("X11 display unavailable")
+    connection = display.Display()
+    parent = connection.create_resource_object("window", int(sys.argv[1]))
+    child = parent.create_window(
+        0, 0, 1, 1, 0, X.CopyFromParent,
+        X.InputOutput, X.CopyFromParent,
+        event_mask=X.KeyPressMask | X.KeyReleaseMask,
+    )
+    names = {connection.keysym_to_keycode(XK.string_to_keysym(name)): name
+             for name in ("Tab", "Escape")}
     try:
-        child = x11.XCreateSimpleWindow(display, parent, 0, 0, 1, 1, 0, 0, 0)
-        if not child:
-            raise RuntimeError("could not create child window")
-        x11.XMapWindow(display, child)
-        x11.XSetInputFocus(display, child, 2, 0)  # RevertToParent, CurrentTime
-        x11.XSync(display, 0)
-        print(child, flush=True)
-        sys.stdin.readline()
-        x11.XSetInputFocus(display, parent, 2, 0)
-        x11.XSync(display, 0)
+        child.map()
+        child.set_input_focus(X.RevertToParent, X.CurrentTime)
+        connection.sync()
+        # The event mask is installed before readiness is published.
+        print(child.id, flush=True)
+        while True:
+            while connection.pending_events():
+                event = connection.next_event()
+                if event.type == X.KeyPress and event.detail in names:
+                    print(names[event.detail], flush=True)
+            ready, _, _ = select.select([sys.stdin, connection], [], [])
+            if sys.stdin in ready:
+                sys.stdin.readline()
+                break
     finally:
-        x11.XCloseDisplay(display)
+        parent.set_input_focus(X.RevertToParent, X.CurrentTime)
+        child.destroy()
+        connection.sync()
+        connection.close()
 
 
 if __name__ == "__main__":

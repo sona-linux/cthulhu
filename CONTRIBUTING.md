@@ -90,9 +90,17 @@ hook file; copy it again after updating the hook. Preserve and integrate an
 existing hook rather than overwriting it. The old Python version hook and
 `.git/versionpath` are not used by this Go hook.
 
-### Speech regression push check
+### Native build and speech regression push check
 
-Run `python3 tests/check_speech.py` for speech queue, title, Wine review metadata,
+Run `python3 tests/check_speech.py` to build all commands, including the Braille
+helper, with `CGO_ENABLED=1`, the `brlapi` tag and native compiler warnings treated
+as errors (`-Werror`). It preserves existing C/C++ compiler flags and appends
+`-Wformat -Werror`, explicitly enabling format and variadic-sentinel diagnostics
+such as missing GTK terminators. `-Werror` alone does not enable those warnings.
+Fix warnings rather than suppressing them. This checks default builds; optional
+features such as DuckDB still need their separate build-tag checks.
+
+The same command checks speech queue, title, Wine review metadata,
 held-key repeat, fresh-key interruption, voice-profile persistence and defaults,
 preview restoration, and combo selection regressions. The check uses the pinned
 shared reader core with `GOWORK=off`, including when launched from a development
@@ -101,6 +109,16 @@ build dependencies above;
 it requires Python 3 and `dbus-run-session`. Required tests must pass: deleting
 or skipping a required test fails the check. It does not use the active reader,
 the desktop display, or audible speech.
+
+The separate ARM64 CI workflow runs the pinned ARM64 userspace under QEMU,
+builds every command including Braille, and runs ordinary Go, speech and Python
+tests. Its explicit `python3 tests/check_speech.py --emulated-arm64` mode requires
+an ARM64 Go toolchain and still requires every speech regression to pass. Race
+execution is unavailable in this QEMU environment because its 47-bit virtual
+address layout does not meet the pinned Go race runtime's 48-bit requirement.
+The AMD64 workflow and local push hook keep race detection enabled; lint also
+remains on AMD64. Emulated CI does not establish native ARM64 hardware, audio,
+keyboard or Braille acceptance.
 
 To enable this check for local pushes in a clone with no existing pre-push hook:
 

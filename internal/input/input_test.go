@@ -9,8 +9,9 @@ func TestShouldInterruptSpeechOnKeyPress(t *testing.T) {
 		want  bool
 	}{
 		{name: "left control press", event: Event{Keycode: 37, Pressed: true}, want: true},
-		{name: "left shift press", event: Event{Keycode: 50, Pressed: true}, want: true},
-		{name: "right shift press", event: Event{Keycode: 62, Pressed: true}, want: true},
+		{name: "left shift press", event: NewKeyEvent(50, true, "Shift_L"), want: false},
+		{name: "right shift press", event: NewKeyEvent(62, true, "Shift_R"), want: false},
+		{name: "unnamed key press", event: Event{Keycode: 50, Pressed: true}, want: true},
 		{name: "left control release", event: Event{Keycode: 37, Pressed: false}, want: false},
 		{name: "letter press", event: Event{Keycode: 38, Pressed: true}, want: true},
 		{name: "up press at table boundary", event: NewKeyEvent(111, true, "Up"), want: true},
@@ -19,7 +20,7 @@ func TestShouldInterruptSpeechOnKeyPress(t *testing.T) {
 
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
-			if got := (InterruptionSettings{Mode: InterruptAllKeys}).ShouldInterrupt(test.event); got != test.want {
+			if got := ShouldInterrupt(InterruptionSettings{Mode: InterruptAllKeys}, test.event); got != test.want {
 				t.Fatalf("ShouldInterruptSpeech() = %v, want %v", got, test.want)
 			}
 		})

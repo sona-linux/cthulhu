@@ -142,14 +142,18 @@ func (handler *eventReviewHandler) handle(result review.Result) {
 		return
 	}
 	if result.ReadAllPosition {
-		if objectReview.CurrentDocumentResult(result) && result.DocumentFocus == objectReview.Focus() {
+		if objectReview.CurrentDocumentResult(result) && result.DocumentFocus == objectReview.Focus() &&
+			(result.ReadAllContext == nil || result.ReadAllContext.Err() == nil) {
 			state.setCurrentDocument(result)
 			state.focusedID = state.current.ID()
 		}
 		return
 	}
 	if result.ReadAllContext != nil {
-		if objectReview.CurrentDocumentResult(result) && result.ReadAllContext.Err() == nil && result.DocumentFocus == objectReview.Focus() {
+		// Later batches continue a reading already accepted for this
+		// document, as one collected reading did when focus moved under it.
+		if objectReview.CurrentDocumentResult(result) && result.ReadAllContext.Err() == nil &&
+			(result.ReadAllContinued || result.DocumentFocus == objectReview.Focus()) {
 			presentReadAllResult(logger, speech, result, state.presentationOptions)
 		}
 		return

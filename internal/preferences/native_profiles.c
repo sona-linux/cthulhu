@@ -59,7 +59,7 @@ static void profile_response(GtkDialog *dialog, int response, gpointer data) {
 void prefs_profile_begin(void) {
     profileResponse = 0;
     profileDialog = gtk_dialog_new_with_buttons("Voice Profile", GTK_WINDOW(prefs_widget("window")),
-        GTK_DIALOG_MODAL | GTK_DIALOG_DESTROY_WITH_PARENT, NULL);
+        GTK_DIALOG_MODAL | GTK_DIALOG_DESTROY_WITH_PARENT, NULL, NULL);
     gtk_window_set_default_size(GTK_WINDOW(profileDialog), 480, -1);
     g_signal_connect(profileDialog, "response", G_CALLBACK(profile_response), NULL);
     profileGrid = gtk_grid_new();

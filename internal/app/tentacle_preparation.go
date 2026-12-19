@@ -8,6 +8,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"path/filepath"
 	"slices"
 	"time"
 
@@ -52,6 +53,11 @@ func repositoryForInstallation(snapshot tentacle.Snapshot, request tentacle.Mana
 	if request.Action != "upgrade" && installed {
 		return tentacle.Repository{}, errors.New("tentacle is already installed")
 	}
+	if request.Action != "upgrade" && slices.ContainsFunc(snapshot.Entries, func(value tentacle.EntryStatus) bool {
+		return value.Entry.FromFile() && value.Entry.LocalID == request.ID
+	}) {
+		return tentacle.Repository{}, errors.New("this tentacle is already installed from a file; remove that copy before installing it from a repository")
+	}
 	if request.Action == "upgrade" {
 		for _, status := range snapshot.Entries {
 			if status.Entry.ID != id {
@@ -87,6 +93,42 @@ func (runtime *tentacleRuntime) prepareManagedPackage(ctx context.Context, repos
 	prepareCtx, cancel := context.WithTimeout(ctx, 45*time.Second)
 	stop := context.AfterFunc(runtime.lifecycleContext, cancel)
 	prepared, err := prepare(prepareCtx, tentacle.PackageRoot(runtime.registry.Path), repository, id)
+	stop()
+	cancel()
+	return prepared, err
+}
+
+// fileInstallation checks a file-install request against the current state
+// and returns the registry operation: add, or update to replace an earlier
+// copy installed from a file.
+func fileInstallation(snapshot tentacle.Snapshot, request tentacle.ManagementRequest) (string, error) {
+	if request.Entry != nil || request.URL != "" {
+		return "", errors.New("unexpected repository or entry in package file request")
+	}
+	if snapshot.Suppressed || snapshot.Message != "" {
+		return "", tentacle.ErrUnavailable
+	}
+	if !filepath.IsAbs(request.Path) || request.ID == "" || request.SHA256 == "" {
+		return "", errors.New("package file request needs a full path, its reviewed ID and digest")
+	}
+	operation := "add"
+	for _, status := range snapshot.Entries {
+		entry := status.Entry
+		if entry.LocalID != request.ID {
+			continue
+		}
+		if !entry.FromFile() {
+			return "", errors.New("this tentacle is already installed from a repository; remove that copy before installing it from a file")
+		}
+		operation = "update"
+	}
+	return operation, nil
+}
+
+func (runtime *tentacleRuntime) prepareManagedFile(ctx context.Context, request tentacle.ManagementRequest) (*tentacle.PreparedPackage, error) {
+	prepareCtx, cancel := context.WithTimeout(ctx, 45*time.Second)
+	stop := context.AfterFunc(runtime.lifecycleContext, cancel)
+	prepared, err := tentacle.PrepareFilePackage(prepareCtx, tentacle.PackageRoot(runtime.registry.Path), request.Path, request.ID, request.SHA256)
 	stop()
 	cancel()
 	return prepared, err

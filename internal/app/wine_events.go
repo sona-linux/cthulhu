@@ -1,7 +1,6 @@
 package app
 
 import (
-	"fmt"
 	"log/slog"
 	"slices"
 	"strings"
@@ -11,6 +10,7 @@ import (
 
 	"git.stormux.org/storm/cthulhu/internal/atspi"
 	"git.stormux.org/storm/cthulhu/internal/config"
+	"git.stormux.org/storm/cthulhu/internal/i18n"
 	"git.stormux.org/storm/cthulhu/internal/presentation"
 	"git.stormux.org/storm/cthulhu/internal/remote"
 )
@@ -21,7 +21,7 @@ type wineEventPresenter struct {
 	// mu serializes D-Bus actions with timer output and shutdown. Native
 	// objects remain in Wine; focused/protected live until the next focus event.
 	mu              sync.Mutex
-	present         func(string) bool
+	present         func(remote.AccessibleEvent, string) bool
 	windowTitle     func(string)
 	logger          *slog.Logger
 	timer           *time.Timer
@@ -43,17 +43,19 @@ type wineEventPresenter struct {
 type winePresentation struct {
 	source, window, message string
 	parts                   []string
+	event                   remote.AccessibleEvent
 }
 
-func newWineEventPresenter(present func(string) bool) *wineEventPresenter {
+func newWineEventPresenter(present func(remote.AccessibleEvent, string) bool) *wineEventPresenter {
 	return &wineEventPresenter{present: present}
 }
 
 // wineTypingEchoEnabled applies the native insertion policy to the helper's
 // character labels. Navigation and deletion do not pass through this filter.
 func wineTypingEchoEnabled(text string, settings config.Settings) bool {
+	// Current helpers send the typed character; older ones sent labels.
 	switch text {
-	case "tab", "new line":
+	case "\t", "\n", "\r\n", "\r", "tab", "new line":
 		return settings.EnableKeyEcho && settings.EnableActionKeys
 	case "space":
 		text = " "
@@ -85,7 +87,7 @@ func (owner *wineEventPresenter) presentEvent(event remote.AccessibleEvent, edit
 		if owner.foreground != nil {
 			owner.echoEpoch = owner.foreground.Foreground().Epoch
 		}
-		owner.protected = event.Description == "password" || slices.Contains(strings.Split(event.States, ", "), "password")
+		owner.protected = wineProtected(event)
 	} else if kind != "value" && kind != "selection" && kind != "text" && kind != "name" && kind != "state" {
 		return false
 	} else if event.SourceID != owner.focused {
@@ -103,13 +105,14 @@ func (owner *wineEventPresenter) presentEvent(event remote.AccessibleEvent, edit
 		} else if slices.Contains(strings.Split(event.States, ", "), "read only") {
 			owner.editable = false
 		}
-		owner.protected = slices.Contains(strings.Split(event.States, ", "), "password") || event.Description == "password"
+		owner.protected = wineProtected(event)
 	}
 	if owner.protected && event.SourceID == owner.focused {
 		event.Value = ""
 	}
 	if kind == "text" {
-		if owner.protected || event.Name == "" {
+		// A raw empty name is a blank line, which is presented as such.
+		if owner.protected || event.Name == "" && !wineEditorRaw(event.States) {
 			return false
 		}
 		// Establish the queued focus before the action. Neither focus merging
@@ -123,37 +126,15 @@ func (owner *wineEventPresenter) presentEvent(event remote.AccessibleEvent, edit
 		// uppercase and custom typing voices after focus/password filtering.
 		if editor != nil {
 			if owner.editable {
-				event.Role = "edit"
+				event.Role = "entry"
 			} else {
 				event.Role = ""
 			}
 			return editor(event)
 		}
-		return owner.present(event.Name)
+		return owner.present(event, wineEditorText(event))
 	}
-	role := event.Role
-	if strings.EqualFold(role, "client") {
-		role = ""
-	}
-	parts := make([]string, 0, 5)
-	for _, part := range []string{event.Name, role, event.Value, event.Description} {
-		if part != "" {
-			parts = append(parts, part)
-		}
-	}
-	// Only the helper's normalized MSAA states are presentation data. Editor
-	// offsets/action kinds in this same field stay in debug diagnostics.
-	for _, state := range strings.Split(event.States, ", ") {
-		switch state {
-		case "checked", "not checked", "half checked", "selected", "pressed", "expanded", "collapsed", "unavailable", "read only", "password", "busy":
-			if !slices.Contains(parts, state) {
-				parts = append(parts, state)
-			}
-		}
-	}
-	if event.Position > 0 && event.Count > 0 {
-		parts = append(parts, fmt.Sprintf("%d of %d", event.Position, event.Count))
-	}
+	parts := wineEventParts(event)
 	if len(parts) == 0 && (kind != "focus" || event.WindowTitle == "") {
 		return false
 	}
@@ -179,7 +160,7 @@ func (owner *wineEventPresenter) presentEvent(event remote.AccessibleEvent, edit
 		return false
 	}
 	if kind == "focus" {
-		owner.pending = &winePresentation{source: event.SourceID, window: event.WindowTitle, message: message, parts: parts}
+		owner.pending = &winePresentation{source: event.SourceID, window: event.WindowTitle, message: message, parts: parts, event: event}
 		if owner.timer == nil {
 			generation := owner.timerGeneration
 			owner.timer = time.AfterFunc(50*time.Millisecond, func() { owner.flushGeneration(generation) })
@@ -191,10 +172,12 @@ func (owner *wineEventPresenter) presentEvent(event remote.AccessibleEvent, edit
 		pending.source = event.SourceID
 		pending.message = message
 		pending.parts = parts
+		pending.event = event
+		pending.event.EventType = "focus"
 		return true
 	}
 	owner.lastKey, owner.lastTime = key, time.Now()
-	return owner.present(message)
+	return owner.present(event, message)
 }
 
 func (owner *wineEventPresenter) flush() {
@@ -243,7 +226,7 @@ func (owner *wineEventPresenter) flushPending() {
 	owner.lastKey = pending.source + "\x00" + pending.message
 	owner.lastTime = time.Now()
 	if message != "" {
-		owner.present(message)
+		owner.present(pending.event, message)
 	}
 }
 
@@ -256,4 +239,141 @@ func (owner *wineEventPresenter) Close() {
 		owner.timer.Stop()
 		owner.timer = nil
 	}
+}
+
+// wineLegacyRoles maps roles from helpers older than its AT-SPI role names.
+var wineLegacyRoles = map[string]string{
+	"edit": "entry", "read only edit": "entry", "button": "push button",
+	"list": "list box", "static text": "label", "submenu": "menu",
+}
+
+// wineEventParts builds the spoken fields of a helper event. Roles and states
+// are identifiers, spoken in native controls' translated wording; names,
+// values and an application's own role text are spoken as received.
+func wineEventParts(event remote.AccessibleEvent) []string {
+	role := event.Role
+	if strings.EqualFold(role, "client") {
+		role = ""
+	}
+	labels := strings.Split(event.States, ", ")
+	if role == "read only edit" {
+		labels = append(labels, "read only")
+	}
+	if mapped, ok := wineLegacyRoles[role]; ok {
+		role = mapped
+	}
+	value := event.Value
+	if value == "" && wineEditorRaw(event.States) && wineEditorKind(event.States) == wineEditorFocus {
+		value = i18n.T("blank")
+	}
+	description := event.Description
+	if wineProtected(event) && (role == "entry" || role == "password text") {
+		// Older helpers mark a password field by description or state.
+		role = "password text"
+		if description == "password" {
+			description = ""
+		}
+	}
+	parts := make([]string, 0, 6)
+	for _, part := range []string{event.Name, presentation.SpokenRole(role), value, description} {
+		if part != "" {
+			parts = append(parts, part)
+		}
+	}
+	// Only the helper's normalized MSAA states are presentation data. Editor
+	// offsets/action kinds in this same field stay in debug diagnostics.
+	for _, label := range labels {
+		state := wineSpokenState(role, label)
+		if state == "" {
+			continue
+		}
+		if text := presentation.SpokenState(state); !slices.Contains(parts, text) {
+			parts = append(parts, text)
+		}
+	}
+	if event.Position > 0 && event.Count > 0 {
+		parts = append(parts, presentation.PositionText(int(event.Position), int(event.Count)))
+	}
+	return parts
+}
+
+// wineSpokenState maps a helper state label to the state native controls
+// present, or "" when it is not presented.
+func wineSpokenState(role, label string) string {
+	switch label {
+	case "checked", "not checked":
+		if role == "radio button" || role == "radio menu item" {
+			if label == "checked" {
+				return "selected"
+			}
+			return "not selected"
+		}
+		return label
+	case "half checked":
+		return "partially checked"
+	case "unavailable":
+		return "grayed"
+	case "password":
+		if role == "password text" {
+			return ""
+		}
+		return label
+	case "selected", "pressed", "expanded", "collapsed", "read only", "busy":
+		return label
+	}
+	return ""
+}
+
+// Editor action kinds the helper sends as "kind=N" in the states field.
+const (
+	wineEditorFocus      = "1"
+	wineEditorSelected   = "2"
+	wineEditorUnselected = "3"
+	wineEditorDeleted    = "4"
+)
+
+// wineEditorKind returns the editor action kind from the states field, or "".
+func wineEditorKind(states string) string {
+	for _, field := range strings.Fields(states) {
+		if kind, ok := strings.CutPrefix(field, "kind="); ok {
+			return kind
+		}
+	}
+	return ""
+}
+
+// wineEditorRaw reports the helper's marker for raw editor text. Older
+// helpers sent the text already worded in English, without the marker.
+func wineEditorRaw(states string) bool {
+	return slices.Contains(strings.Fields(states), "format=raw")
+}
+
+// wineEditorText words an editor action in the reader's language. The
+// helper sends the raw text: whitespace and an empty line are named here,
+// and selection and deletion are worded from the action kind. Text from
+// older helpers passes through unchanged.
+func wineEditorText(event remote.AccessibleEvent) string {
+	if !wineEditorRaw(event.States) {
+		return event.Name
+	}
+	text := event.Name
+	switch text {
+	case " ":
+		text = i18n.T("space")
+	case "\t":
+		text = i18n.T("tab")
+	case "\n", "\r\n", "\r":
+		text = i18n.T("new line")
+	case "":
+		text = i18n.T("blank")
+	}
+	switch wineEditorKind(event.States) {
+	case wineEditorSelected:
+		return i18n.Format("{0} selected", text)
+	case wineEditorUnselected:
+		return i18n.Format("{0} unselected", text)
+	case wineEditorDeleted:
+		return i18n.Format("{0} deleted", text)
+	}
+	return text
 }

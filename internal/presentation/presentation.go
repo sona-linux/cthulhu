@@ -18,13 +18,14 @@
 package presentation
 
 import (
-	"fmt"
+	"strconv"
 	"strings"
 	"unicode"
 	"unicode/utf8"
 
 	"git.stormux.org/storm/cthulhu/internal/atspi"
 	"git.stormux.org/storm/cthulhu/internal/config"
+	"git.stormux.org/storm/cthulhu/internal/i18n"
 )
 
 type Options struct {
@@ -35,6 +36,7 @@ type Options struct {
 	RoleSoundPresentation   string
 	SpatializeObjectSounds  bool
 	SoundCueAvailable       func(string) bool
+	TextErrorSoundsOnly     bool // Continuous reading retains spoken control semantics.
 	SpeakDescription        bool
 	ReadFullRowInGUITable   bool
 	SpeechVerbosityLevel    int
@@ -91,7 +93,7 @@ func FocusSpeechWithOptions(snapshot atspi.Snapshot, options Options) Speech {
 		role = "autocomplete"
 	}
 	if role == "heading" && snapshot.HeadingLevel > 0 {
-		role = fmt.Sprintf("heading level %d", snapshot.HeadingLevel)
+		role = i18n.Format("heading level {0}", strconv.Itoa(snapshot.HeadingLevel))
 	}
 	if role == "link" && snapshot.Visited {
 		role = "visited link"
@@ -112,15 +114,10 @@ func FocusSpeechWithOptions(snapshot atspi.Snapshot, options Options) Speech {
 		if options.SpeechVerbosityLevel == 0 {
 			role = "table"
 		} else {
-			rowWord, columnWord := "rows", "columns"
-			if snapshot.TableRowCount == 1 {
-				rowWord = "row"
-			}
-			if snapshot.TableColumnCount == 1 {
-				columnWord = "column"
-			}
-			role = fmt.Sprintf("table with %d %s %d %s", snapshot.TableRowCount, rowWord,
-				snapshot.TableColumnCount, columnWord)
+			rows := i18n.NFormat("{0} row", "{0} rows", snapshot.TableRowCount, strconv.Itoa(snapshot.TableRowCount))
+			columns := i18n.NFormat("{0} column", "{0} columns", snapshot.TableColumnCount,
+				strconv.Itoa(snapshot.TableColumnCount))
+			role = i18n.Format("table with {0} {1}", rows, columns)
 		}
 	}
 	if options.SpeechVerbosityLevel == 0 && (role == "icon" || role == "canvas") {
@@ -139,6 +136,8 @@ func FocusSpeechWithOptions(snapshot atspi.Snapshot, options Options) Speech {
 			role = itemCountText(snapshot.ChildCount)
 		}
 	}
+	// Composite role text above is already translated; SpokenRole keeps it.
+	role = SpokenRole(role)
 	fields := []string{}
 	if snapshot.Role == "radio button" && snapshot.RadioGroupName != snapshot.Name {
 		fields = append(fields, snapshot.RadioGroupName)
@@ -148,12 +147,16 @@ func FocusSpeechWithOptions(snapshot atspi.Snapshot, options Options) Speech {
 			TableHeaderText(snapshot.TableRowHeaders, "row header", options.SpeechVerbosityLevel),
 			TableHeaderText(snapshot.TableColumnHeaders, "column header", options.SpeechVerbosityLevel))
 	}
-	fields = append(fields, snapshot.Name, role)
+	if reading.SpeakRoleBeforeContent {
+		fields = append(fields, role, snapshot.Name)
+	} else {
+		fields = append(fields, snapshot.Name, role)
+	}
 	states := controlStates(snapshot)
 	if options.RoleSoundPresentation == "sound_only" && replaceState {
 		states = removeReplacedState(states)
 	}
-	fields = append(fields, states...)
+	fields = append(fields, SpokenStates(states)...)
 	fields = append(fields, controlValue(snapshot))
 	if options.SpeakDescription {
 		fields = append(fields, snapshot.Description)
@@ -164,10 +167,10 @@ func FocusSpeechWithOptions(snapshot atspi.Snapshot, options Options) Speech {
 		fields = append(fields, snapshot.Text)
 	}
 	if snapshot.Autocomplete && snapshot.SelectionEnd > snapshot.SelectionStart {
-		fields = append(fields, "selected")
+		fields = append(fields, SpokenState("selected"))
 	}
 	if reading.EnablePositionSpeaking && snapshot.PositionInSet > 0 && snapshot.SetSize >= snapshot.PositionInSet {
-		fields = append(fields, fmt.Sprintf("%d of %d", snapshot.PositionInSet, snapshot.SetSize))
+		fields = append(fields, PositionText(snapshot.PositionInSet, snapshot.SetSize))
 	}
 	if reading.EnableMnemonicSpeaking && snapshot.Mnemonic != "" {
 		fields = append(fields, spokenMnemonic(snapshot.Mnemonic))
@@ -175,11 +178,9 @@ func FocusSpeechWithOptions(snapshot atspi.Snapshot, options Options) Speech {
 	if reading.EnableTutorialMessages {
 		fields = append(fields, controlTutorial(snapshot))
 	}
-	if reading.SpeakMisspelledIndicator && snapshot.Misspelled {
-		fields = append(fields, "misspelled")
-	}
+	fields = append(fields, TextErrorIndicators(snapshot, options)...)
 	if LibreOfficeCellFormula(snapshot) != "" {
-		fields = append(fields, "has formula")
+		fields = append(fields, i18n.T("has formula"))
 	}
 	for _, part := range fields {
 		if part != "" && !contains(parts, part) {
@@ -252,6 +253,8 @@ func EventSpeechWithOptions(event atspi.Event, options Options) Speech {
 			return Speech{Text: strings.TrimSpace(event.Source.Name)}
 		}
 		return Speech{}
+	case atspi.TextAttributesChangedEvent:
+		return SpeechWithOptions(TextErrorIndicators(event.Source, options), options)
 	case atspi.CaretEvent:
 		if event.Source.CaretCharacter != "" {
 			return Speech{Text: caretCharacterText(event.Source.CaretCharacter)}
@@ -267,7 +270,7 @@ func EventSpeechWithOptions(event atspi.Event, options Options) Speech {
 			return Speech{}
 		}
 		if event.Payload == " " {
-			return Speech{Text: "space"}
+			return Speech{Text: i18n.T("space")}
 		}
 		return Speech{Text: event.Payload}
 	case atspi.TextDeletedEvent:
@@ -290,7 +293,7 @@ func EventSpeechWithOptions(event atspi.Event, options Options) Speech {
 		if readingOptions(options).OnlySpeakDisplayedText {
 			return Speech{}
 		}
-		text := stateChangeText(event.Source, event.Type)
+		text := SpokenState(stateChangeText(event.Source, event.Type))
 		if options.RoleSoundPresentation == "sound_only" && isReplaceableStateEvent(event.Type) {
 			if _, replaced := stateSoundCue(event.Source, options); replaced {
 				return Speech{}
@@ -313,14 +316,14 @@ func isReplaceableStateEvent(eventType string) bool {
 func caretCharacterText(character string) string {
 	switch character {
 	case " ":
-		return "space"
+		return i18n.T("space")
 	case "\t":
-		return "tab"
+		return i18n.T("tab")
 	case "\u00a0":
-		return "no break space"
+		return i18n.T("no break space")
 	}
 	if unicode.IsSpace(firstRune(character)) {
-		return "blank"
+		return i18n.T("blank")
 	}
 	return character
 }

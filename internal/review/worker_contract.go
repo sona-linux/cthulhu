@@ -52,13 +52,19 @@ func (worker *Worker) nativeCapturerFor(id atspi.ObjectID) TreeCapturer {
 // Result describes one requested navigation step. A boundary has Moved false
 // and no error; Position remains the current object in that case.
 type Result struct {
-	WhereAmI             bool
-	WhereAmIRevision     uint64
-	CurrentLine          bool
-	CurrentLineBrowse    bool
-	ReadAllContext       context.Context
-	ReadAllLines         []atspi.DocumentLine
-	ReadAllProgress      func(int)
+	WhereAmI          bool
+	WhereAmIRevision  uint64
+	CurrentLine       bool
+	CurrentLineBrowse bool
+	ReadAllContext    context.Context
+	ReadAllLines      []atspi.DocumentLine
+	ReadAllProgress   func(int)
+	// ReadAllMore, when set, queues the next batch of this Read All. Call it
+	// when speech reaches the batch, so one batch is ever read ahead.
+	ReadAllMore func()
+	// ReadAllContinued marks every batch after the first of one Read All.
+	ReadAllContinued     bool
+	readAllSession       *readAllSession
 	ReadAllPosition      bool
 	DocumentEpoch        uint64
 	DocumentDiagnostics  DocumentDiagnostics
@@ -117,7 +123,7 @@ type Result struct {
 type request struct {
 	whereAmI          bool
 	whereAmIRevision  uint64
-	warmDocument      bool
+	warmDocumentFocus atspi.ObjectID
 	currentLine       bool
 	currentLineBrowse bool
 	documentList      *documentListRequest
@@ -129,11 +135,12 @@ type request struct {
 	nativeCaretFocus  atspi.ObjectID
 	nativeCaretOffset int
 	readAll           context.Context
+	readAllNext       *readAllSession
 	readPosition      *DocumentPosition
+	readContext       context.Context
 	readTree          *atspi.AccessibleTree
 	readFocus         atspi.ObjectID
 	documentEpoch     uint64
-	documentLoadEpoch uint64
 	queuedAt          time.Time
 	target            DocumentTarget
 	caretCommand      DocumentCaretCommand

@@ -22,6 +22,7 @@ type Entry struct {
 	Automation          bool     `toml:"automation,omitempty"`
 	SessionEvents       bool     `toml:"session-events,omitempty"`
 	RemoteGrants        []string `toml:"remote-grants,omitempty"`
+	Conflicts           []string `toml:"conflicts,omitempty"`
 	ID                  string   `toml:"id"`
 	Program             []string `toml:"program"`
 	Directory           string   `toml:"directory,omitempty"`
@@ -69,6 +70,7 @@ func CloneEntries(entries []Entry) []Entry {
 	for index := range result {
 		result[index].Program = append([]string(nil), result[index].Program...)
 		result[index].RemoteGrants = append([]string(nil), result[index].RemoteGrants...)
+		result[index].Conflicts = append([]string(nil), result[index].Conflicts...)
 	}
 	return result
 }
@@ -88,6 +90,12 @@ func ValidateEntries(entries []Entry) error {
 			if err != nil || origin != entry.Repository || !metadataId(entry.RepositoryID) || !metadataId(entry.LocalID) {
 				return errors.New("invalid installed tentacle source identity")
 			}
+		} else if entry.PackageDirectory != "" {
+			// A package installed from a file keeps its manifest ID, with no
+			// repository identity.
+			if entry.RepositoryID != "" || !metadataId(entry.LocalID) {
+				return errors.New("invalid file package identity")
+			}
 		} else if entry.RepositoryID != "" || entry.LocalID != "" {
 			return errors.New("tentacle source identity requires a repository origin")
 		}
@@ -99,9 +107,15 @@ func ValidateEntries(entries []Entry) error {
 		}
 		if entry.PackageDirectory != "" {
 			relativeProgram, err := filepath.Rel(entry.PackageDirectory, entry.Program[0])
-			if entry.Repository == "" || !filepath.IsAbs(entry.PackageDirectory) ||
+			// Repository packages lock their catalog revision; file packages
+			// have none.
+			revisionValid := validRevision(entry.RepositoryRevision)
+			if entry.FromFile() {
+				revisionValid = entry.RepositoryRevision == ""
+			}
+			if !filepath.IsAbs(entry.PackageDirectory) ||
 				filepath.Clean(entry.PackageDirectory) != entry.PackageDirectory || entry.Directory != entry.PackageDirectory ||
-				!validDigest(entry.PackageSHA256) || !validRevision(entry.RepositoryRevision) ||
+				!validDigest(entry.PackageSHA256) || !revisionValid ||
 				entry.ID != PackageID(Repository{URL: entry.Repository, ID: entry.RepositoryID}, entry.LocalID) ||
 				err != nil || !packagePath(filepath.ToSlash(relativeProgram)) || packageDirectories[entry.PackageDirectory] {
 				return errors.New("invalid installed package lock")
@@ -109,6 +123,12 @@ func ValidateEntries(entries []Entry) error {
 			packageDirectories[entry.PackageDirectory] = true
 		} else if entry.PackageSHA256 != "" || entry.RepositoryRevision != "" {
 			return errors.New("package lock requires a package directory")
+		}
+		if err := validateConflicts(entry.conflictID(), entry.Conflicts); err != nil {
+			return err
+		}
+		if entry.Enabled && len(EnabledConflicts(entries, entry)) != 0 {
+			return errors.New("conflicting tentacles cannot both be enabled")
 		}
 		seen[entry.ID] = true
 	}

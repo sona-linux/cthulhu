@@ -36,7 +36,9 @@ type remoteServiceDependencies struct {
 	stopRun       context.CancelFunc
 	adapter       Adapter
 	inputListener InputListener
+	commands      commandListener
 	speech        *speechWorker
+	sounds        soundService
 	braille       *brailleWorker
 	live          *liveSettings
 	preferences   *preferencesWorker
@@ -72,14 +74,19 @@ func newRemoteRuntimeServices(deps remoteServiceDependencies) []lifecycle.Servic
 		if deps.inputListener != nil {
 			snapshot += "\n[input_event_manager]\noverflow: " + strconv.FormatUint(deps.inputListener.Overflow(), 10)
 		}
+		if keys, ok := deps.commands.(interface{ BrowseNavigationEnabled() bool }); ok {
+			snapshot += "\n[command_manager]\nbrowse-navigation-ready: " + strconv.FormatBool(keys.BrowseNavigationEnabled())
+		}
 		return snapshot
 	}
 	if deps.speech != nil {
 		remoteHandler.speech = deps.speech
+		remoteHandler.controlOutput = outputQueue{speech: deps.speech, sounds: deps.sounds}
+		if deps.sounds != nil {
+			remoteHandler.soundAvailable = deps.sounds.Available
+		}
 	}
-	wineEvents := newWineEventPresenter(func(message string) bool {
-		return remoteHandler.presentMessage(message, "wine-accessible-event")
-	})
+	wineEvents := newWineEventPresenter(remoteHandler.presentWineControl)
 	wineEvents.logger = deps.logger
 	wineEvents.foreground, _ = deps.adapter.(foregroundMonitor)
 	wineEvents.titles, _ = deps.adapter.(windowTitleSource)

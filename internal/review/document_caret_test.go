@@ -335,7 +335,7 @@ func TestDocumentCaretNamedLinkCharacterBoundaries(t *testing.T) {
 			}
 			worker.SyncFocus(webID("/text"))
 			for index, want := range []string{"猫", " "} {
-				result, _ := worker.moveDocumentCaret(ctx, cursor, CaretNextCharacter, 0, 0)
+				result, _ := worker.moveDocumentCaret(ctx, cursor, CaretNextCharacter, 0)
 				if result.Err != nil || result.CaretErr != nil || result.DocumentCaretText != want ||
 					result.DocumentPosition.Offset != index+1 || navigator.offset != 0 || navigator.position != result.DocumentPosition.Object {
 					t.Fatalf("label offset changed native anchor or lost review progress: %+v; native offset=%d", result, navigator.offset)
@@ -665,5 +665,24 @@ func TestDocumentCaretEmptyRangesReportInsertedText(t *testing.T) {
 	move, err := cursor.MoveCaret(ctx, reader, CaretNextLine)
 	if !errors.Is(err, atspi.ErrStaleText) || move.Moved {
 		t.Fatalf("empty document after insertion = %+v, %v; want stale text error for recapture", move, err)
+	}
+}
+
+type proofingCaretReader struct{ caretTextReader }
+
+func (reader proofingCaretReader) ReadDocumentCaret(ctx context.Context, ref atspi.ObjectReference, offset int, unit atspi.DocumentCaretUnit) (atspi.DocumentCaretText, error) {
+	text, err := reader.caretTextReader.ReadDocumentCaret(ctx, ref, offset, unit)
+	text.Misspelled, text.GrammarError = true, true
+	return text, err
+}
+
+func TestDocumentCaretPropagatesProofingMetadata(t *testing.T) {
+	text := caretTextReader{webID("/text"): "Correct incorrect\nNext line"}
+	for _, command := range []DocumentCaretCommand{CaretNextCharacter, CaretNextWord, CaretReadLine, CaretNextLine} {
+		cursor := newCaretTextCursor(t, text)
+		move, err := cursor.MoveCaret(context.Background(), proofingCaretReader{text}, command)
+		if err != nil || !move.Moved || !move.Misspelled || !move.GrammarError {
+			t.Fatalf("%v: %+v %v", command, move, err)
+		}
 	}
 }

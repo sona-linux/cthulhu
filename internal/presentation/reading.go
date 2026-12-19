@@ -5,11 +5,11 @@
 package presentation
 
 import (
-	"fmt"
 	"strings"
 
 	"git.stormux.org/storm/cthulhu/internal/atspi"
 	"git.stormux.org/storm/cthulhu/internal/config"
+	"git.stormux.org/storm/cthulhu/internal/i18n"
 )
 
 func readingOptions(options Options) config.ReadingSettings {
@@ -36,21 +36,21 @@ func displayedFocusText(snapshot atspi.Snapshot) string {
 func controlTutorial(snapshot atspi.Snapshot) string {
 	switch snapshot.Role {
 	case "push button", "button":
-		return "Press Space to activate."
+		return i18n.T("Press Space to activate.")
 	case "check box", "toggle button":
-		return "Press Space to toggle."
+		return i18n.T("Press Space to toggle.")
 	case "radio button":
-		return "Use arrow keys to select an option."
+		return i18n.T("Use arrow keys to select an option.")
 	case "combo box":
-		return "Press Alt+Down to open the list."
+		return i18n.T("Press Alt+Down to open the list.")
 	case "slider", "spin button":
-		return "Use arrow keys to change the value."
+		return i18n.T("Use arrow keys to change the value.")
 	case "entry", "text":
 		if snapshot.Editable && !snapshot.ReadOnly {
-			return "Type to enter text."
+			return i18n.T("Type to enter text.")
 		}
 	case "list", "list box", "tree", "tree table":
-		return "Use arrow keys to move between items."
+		return i18n.T("Use arrow keys to move between items.")
 	}
 	return ""
 }
@@ -160,20 +160,15 @@ func ContextLabel(snapshot atspi.Snapshot) string {
 	if role == "blockquote" {
 		role = "block quote"
 	}
-	if role == "landmark" && snapshot.XMLRoles != "" {
-		role = strings.Fields(snapshot.XMLRoles)[0] + " landmark"
+	if roles := strings.Fields(snapshot.XMLRoles); role == "landmark" && len(roles) > 0 {
+		role = spokenLandmark(roles[0])
+	} else {
+		role = SpokenRole(role)
 	}
 	if snapshot.Name != "" {
-		return snapshot.Name + " " + role
+		return i18n.Format("{0} {1}", snapshot.Name, role)
 	}
 	return role
-}
-
-func itemCountText(count int) string {
-	if count == 1 {
-		return "1 item"
-	}
-	return fmt.Sprintf("%d items", count)
 }
 
 // TableHeaderText preserves the provider's header label and adds the role
@@ -182,7 +177,7 @@ func TableHeaderText(label, role string, verbosity int) string {
 	if label == "" || verbosity == 0 {
 		return label
 	}
-	return label + " " + role
+	return i18n.Format("{0} {1}", label, SpokenRole(role))
 }
 
 // ContextCountLabel adds provider-backed list size to a new context entry.

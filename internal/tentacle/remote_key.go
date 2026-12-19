@@ -46,7 +46,7 @@ func (session *Session) remoteKeyLocked(params json.RawMessage) (any, *RPCError)
 	}
 	lease := tentaclewire.RemoteLease{Lease: request.Lease, Epoch: request.Epoch}
 	access := session.remoteAccessLocked(lease, "keyboard-inject")
-	if access == nil || access.role != "controlled" || request.Sequence <= access.sequence {
+	if access == nil || access.role != "controlled" && access.role != "assistant" || request.Sequence <= access.sequence {
 		return nil, &RPCError{Code: -32001, Message: "Session permission denied"}
 	}
 	if session.remoteKeys == nil {

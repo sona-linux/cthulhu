@@ -356,7 +356,7 @@ func testEchoSpeaker(t *testing.T, wrapped bool) {
 		queue := &remoteSpeechQueue{}
 		braille := &remoteBrailleQueue{running: true}
 		presenter := remoteSpeech{speech: queue, braille: braille, live: live}
-		owner := newWineEventPresenter(func(message string) bool {
+		owner := newWineEventPresenter(func(_ remote.AccessibleEvent, message string) bool {
 			return presenter.presentMessage(message, "wine-accessible-event")
 		})
 		presenter.wine = owner

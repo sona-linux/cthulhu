@@ -105,6 +105,7 @@ type writableReading struct {
 	AutomaticallyReadTitleChanges     *bool   `toml:"automatically-read-title-changes,omitempty"`
 	PhoneticCharacterHints            *bool   `toml:"phonetic-character-hints,omitempty"`
 	EnablePauseBreaks                 *bool   `toml:"enable-pause-breaks,omitempty"`
+	SpeakRoleBeforeContent            *bool   `toml:"speak-role-before-content,omitempty"`
 	SpeakNumbersAsDigits              *bool   `toml:"speak-numbers-as-digits,omitempty"`
 	SpeakMultiCaseStringsAsWords      *bool   `toml:"speak-multicase-strings-as-words,omitempty"`
 	EnableIndentation                 *bool   `toml:"enable-indentation,omitempty"`

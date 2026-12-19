@@ -15,7 +15,6 @@ import (
 	"fmt"
 	"runtime/cgo"
 	"strings"
-	"time"
 	"unsafe"
 )
 
@@ -82,6 +81,57 @@ func admitNativeChild(scheduled map[ObjectID]struct{}, childID ObjectID) bool {
 type nativeTreeCache struct {
 	nodes   map[ObjectID]treeEntry
 	sources map[ObjectID]*C.AtspiAccessible
+	// staleParents, when non-nil, collects parents whose reused child list
+	// named a child that turned out to be dead. Their replacements were never
+	// enumerated, so the caller recaptures them (see captureNativeTreeFresh).
+	staleParents map[ObjectID]struct{}
+}
+
+// captureNativeTreeFresh is captureNativeTree for incremental captures. A page
+// that replaces a subtree can retire the old children before the provider's
+// children-changed event for their parent reaches us. Reusing that parent's
+// child list would silently drop the replacements: a chat client re-rendering
+// its latest turn then loses the whole turn. Repeat the capture once from the
+// first pass's fresh entries, re-enumerating only those parents. Every other
+// node is reused from memory, so the second pass costs no provider queries
+// beyond the changed parents and their new descendants.
+func captureNativeTreeFresh(ctx context.Context, root *C.AtspiAccessible, reviewBusName string, document, documentText bool, retained map[ObjectID]*C.AtspiAccessible, cache nativeTreeCache) (ObjectID, []TreeNode, map[ObjectID]*C.AtspiAccessible, error) {
+	if cache.nodes == nil {
+		rootID, nodes, err := captureNativeTree(ctx, root, reviewBusName, document, documentText, retained, cache)
+		return rootID, nodes, retained, err
+	}
+	cache.staleParents = make(map[ObjectID]struct{})
+	C.g_object_ref(C.gpointer(root))
+	rootID, nodes, err := captureNativeTree(ctx, root, reviewBusName, document, documentText, retained, cache)
+	if err != nil || len(cache.staleParents) == 0 {
+		C.g_object_unref(C.gpointer(root))
+		return rootID, nodes, retained, err
+	}
+	entries, validateErr := validateTree(rootID, nodes)
+	if validateErr != nil {
+		C.g_object_unref(C.gpointer(root))
+		return rootID, nodes, retained, nil
+	}
+	for id := range cache.staleParents {
+		if entry, ok := entries[id]; ok {
+			// Hypertext offsets of the parent change with its children.
+			entry.childrenInvalid, entry.snapshotInvalid = true, true
+			entries[id] = entry
+		}
+	}
+	second := make(map[ObjectID]*C.AtspiAccessible, len(retained))
+	rootID, refreshed, err := captureNativeTree(ctx, root, reviewBusName, document, documentText, second,
+		nativeTreeCache{nodes: entries, sources: retained})
+	for _, source := range retained {
+		C.g_object_unref(C.gpointer(source))
+	}
+	if err != nil {
+		for _, source := range second {
+			C.g_object_unref(C.gpointer(source))
+		}
+		return ObjectID{}, nil, nil, err
+	}
+	return rootID, refreshed, second, nil
 }
 
 // captureNativeTree copies the desktop or, when reviewBusName is set, just the
@@ -107,6 +157,8 @@ func captureNativeTree(ctx context.Context, root *C.AtspiAccessible, reviewBusNa
 	textBytes := 0
 	scheduled := map[ObjectID]struct{}{rootID: {}}
 	nodes := make([]TreeNode, 0, 128)
+	// Parallel to nodes: whether that node's child list was reused.
+	reusedChildren := make([]bool, 0, 128)
 	// Embedded frames can belong to another AT-SPI process. Application names
 	// are stable within one bus, including during flat review of a large page.
 	applicationNames := make(map[string]string)
@@ -127,7 +179,7 @@ func captureNativeTree(ctx context.Context, root *C.AtspiAccessible, reviewBusNa
 		pending = pending[:last]
 		sourceID := nativeObjectID(source)
 		cached, known := cache.nodes[sourceID]
-		refresh := !known || cached.snapshotInvalid || cached.textInvalid || cached.geometryInvalid || cached.childrenInvalid || cached.childrenUnavailable
+		refresh := !known || cached.snapshotInvalid || cached.textInvalid || cached.geometryInvalid || cached.childrenInvalid || cached.childrenUnavailable || cached.childrenTrimmed
 		snapshot := cached.snapshot
 		trace.beginStage("snapshot", sourceID, snapshot.Role)
 		if refresh {
@@ -173,6 +225,9 @@ func captureNativeTree(ctx context.Context, root *C.AtspiAccessible, reviewBusNa
 						nodes[item.parentIndex].Children = append(children[:index], children[index+1:]...)
 						break
 					}
+				}
+				if cache.staleParents != nil && reusedChildren[item.parentIndex] {
+					cache.staleParents[nodes[item.parentIndex].Snapshot.ID()] = struct{}{}
 				}
 				C.g_object_unref(C.gpointer(source))
 				continue
@@ -249,7 +304,7 @@ func captureNativeTree(ctx context.Context, root *C.AtspiAccessible, reviewBusNa
 			(geometry.Visible && geometry.Showing) || snapshot.Role == "application" || snapshot.Role == "desktop frame"
 		// A visibility change can reveal children omitted by an earlier review
 		// capture, even when the provider emits no children-changed event.
-		cachedChildren := known && !cached.childrenInvalid && !cached.childrenUnavailable && (!reviewOnly || !cached.geometryInvalid)
+		cachedChildren := known && !cached.childrenInvalid && !cached.childrenUnavailable && !cached.childrenTrimmed && (!reviewOnly || !cached.geometryInvalid)
 		if document && snapshot.Role == "internal frame" {
 			// Chromium can replace a sibling iframe document without an
 			// invalidation for its retained frame object. Refresh this boundary
@@ -393,6 +448,7 @@ func captureNativeTree(ctx context.Context, root *C.AtspiAccessible, reviewBusNa
 			snapshot.TextChildren = nativeTextChildren(ctx, source, snapshot.CharacterCount, children)
 		}
 		nodes = append(nodes, TreeNode{Snapshot: snapshot, Children: children, Geometry: geometry, Text: text, ChildrenUnavailable: childrenUnavailable})
+		reusedChildren = append(reusedChildren, cachedChildren && captureChildren && !tableViewport)
 		trace.progress(snapshot.Role, len(nodes), len(pending), textBytes)
 		C.g_object_unref(C.gpointer(source))
 	}
@@ -487,34 +543,7 @@ func cthulhuAtspiTreeCaptureCallback(userData unsafe.Pointer) {
 func (adapter *Adapter) applyTreeInvalidation(eventType string, event *C.AtspiEvent) bool {
 	if isDocumentLifecycleEvent(eventType) {
 		clear(adapter.navigationEcho)
-		sourceID := nativeObjectID(event.source)
-		adapter.treeMutex.Lock()
-		documentTree := adapter.documentTree
-		adapter.treeMutex.Unlock()
-		replacement := false
-		if documentTree != nil {
-			root, err := documentTree.Root()
-			if err == nil && root.ID().BusName == sourceID.BusName {
-				_, err = documentTree.Reference(sourceID)
-				replacement = errors.Is(err, ErrObjectNotFound)
-			}
-		}
-		adapter.invalidateTreeEvent(eventType, 0, sourceID, ObjectID{})
-		// A replacement page can have a different accessible path from the
-		// captured document. In that case invalidating the event source is a
-		// no-op. Retire the old tree only when this is the focused document;
-		// background tabs must not displace the active browse position.
-		if replacement && len(adapter.nativeFocus) != 0 {
-			focus := adapter.nativeFocus[len(adapter.nativeFocus)-1].id
-			ctx, cancel := context.WithTimeout(context.Background(), 250*time.Millisecond)
-			active, err := adapter.nativeDocumentRoot(ctx, focus)
-			cancel()
-			if err == nil {
-				activeID := nativeObjectID(active)
-				C.g_object_unref(C.gpointer(active))
-				adapter.invalidateReplacedDocument(sourceID, activeID)
-			}
-		}
+		adapter.invalidateTreeEvent(eventType, 0, nativeObjectID(event.source), ObjectID{})
 		return false
 	}
 	childrenAdded := strings.HasPrefix(eventType, ChildrenAddedEvent)
@@ -522,7 +551,7 @@ func (adapter *Adapter) applyTreeInvalidation(eventType string, event *C.AtspiEv
 	textChanged := strings.HasPrefix(eventType, TextInsertedEvent) || strings.HasPrefix(eventType, TextDeletedEvent) || eventType == TextBoundsChangedEvent || eventType == TextAttributesChangedEvent || eventType == CaretEvent
 	if textChanged {
 		adapter.invalidateTreeEvent(eventType, int(C.cthulhu_event_detail1(event)), nativeObjectID(event.source), ObjectID{})
-		return eventType == TextBoundsChangedEvent || eventType == TextAttributesChangedEvent
+		return eventType == TextBoundsChangedEvent
 	}
 	geometryChanged := eventType == BoundsChangedEvent || eventType == VisibleStateEvent || eventType == ShowingStateEvent
 	semanticChanged := semanticSnapshotChanged(eventType)
@@ -551,23 +580,6 @@ func (adapter *Adapter) applyTreeInvalidation(eventType string, event *C.AtspiEv
 		delete(adapter.navigationEcho, sourceID)
 	}
 	return true
-}
-
-func (adapter *Adapter) invalidateReplacedDocument(sourceID, activeID ObjectID) {
-	if !sourceID.Valid() || sourceID != activeID {
-		return
-	}
-	trees := adapter.ownedTrees()
-	for _, tree := range trees {
-		root, err := tree.Root()
-		if err != nil || root.ID().BusName != sourceID.BusName {
-			continue
-		}
-		if _, err := tree.Reference(sourceID); err == nil {
-			continue
-		}
-		adapter.treeInvalidations.Add(uint64(tree.Invalidate(root.ID())))
-	}
 }
 
 func (adapter *Adapter) invalidateTreeEvent(eventType string, detail1 int, sourceID, childID ObjectID) {

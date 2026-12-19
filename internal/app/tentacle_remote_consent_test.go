@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"errors"
 	"os"
+	"slices"
 	"testing"
 	"time"
 
@@ -77,7 +78,7 @@ func consentRuntimeFixture(t *testing.T) (*tentacleRuntime, *tentacle.Session, *
 	if err := manager.UseRemotePolicy(policy); err != nil {
 		t.Fatal(err)
 	}
-	session, err := manager.Start(t.Context(), tentacle.Spec{ID: "consent-probe", Program: []string{executable, "-test.run=^TestRemoteManagementPeer$", "--", "remote-management-peer"}, SessionEvents: true, RemoteGrants: []string{"output-observe", "braille-stream"}})
+	session, err := manager.Start(t.Context(), tentacle.Spec{ID: "consent-probe", Program: []string{executable, "-test.run=^TestRemoteManagementPeer$", "--", "remote-management-peer"}, SessionEvents: true, RemoteGrants: []string{"output-observe", "braille-stream", "clipboard-exchange"}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -230,7 +231,7 @@ func TestRemoteOptionalGrantsRespectInstallationAndLocalSelection(t *testing.T) 
 	}
 	completed := make(chan result, 1)
 	go func() {
-		action, err := runtime.authorizeRemoteRequest(t.Context(), session, tentaclewire.RemoteRequest{Role: "controlled", Grants: []string{"output-observe"}, OptionalGrants: []string{"braille-stream", "keyboard-inject"}})
+		action, err := runtime.authorizeRemoteRequest(t.Context(), session, tentaclewire.RemoteRequest{Role: "controlled", Grants: []string{"output-observe"}, OptionalGrants: []string{"braille-stream", "clipboard-exchange", "keyboard-inject"}})
 		completed <- result{action, err}
 	}()
 	request := nextRemoteForm(t, forms)
@@ -243,13 +244,13 @@ func TestRemoteOptionalGrantsRespectInstallationAndLocalSelection(t *testing.T) 
 			}
 		}
 	}
-	if !offered["output-observe"] || !offered["braille-stream"] || offered["keyboard-inject"] {
+	if !offered["output-observe"] || !offered["braille-stream"] || !offered["clipboard-exchange"] || offered["keyboard-inject"] {
 		t.Fatal("uninstalled access offered", offered)
 	}
-	request.reply <- consentReply("output-observe", "keyboard-inject")
+	request.reply <- consentReply("output-observe", "clipboard-exchange", "keyboard-inject")
 	select {
 	case value := <-completed:
-		if value.err != nil || len(value.action.Grants) != 1 || value.action.Grants[0] != "output-observe" {
+		if value.err != nil || !slices.Equal(value.action.Grants, []string{"output-observe", "clipboard-exchange"}) {
 			t.Fatal("unselected or uninstalled grant authorized", value)
 		}
 	case <-time.After(time.Second):

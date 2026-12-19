@@ -34,6 +34,7 @@ type Snapshot struct {
 	TextAttributeRuns []TextAttributeRun
 	Mnemonic          string
 	Misspelled        bool
+	GrammarError      bool
 	SpeechContext     []Snapshot // Bounded copied ancestor metadata, without native handles.
 	BrailleContext    []Snapshot // Nearest ancestor first, including window/application.
 	Spreadsheet       bool
@@ -76,8 +77,9 @@ type Snapshot struct {
 	SelectionStart, SelectionEnd int
 	SelectionText                string
 	CompletionPrefixCharacter    string
-	// CaretWord is captured only for caret movement, not tree traversal.
-	CaretWord string
+	// CaretWord is captured for caret/proofing events, not tree traversal.
+	CaretWord                    string
+	CaretWordStart, CaretWordEnd int
 	// StatesKnown reports whether native capture returned a state set.
 	// A missing set must not be interpreted as known non-focusable content.
 	Visible, Showing bool
@@ -305,7 +307,11 @@ type Event struct {
 	WindowMessage    string
 	NavigationEcho   bool
 	SnapshotDuration time.Duration
-	Type             string
+	// Captured is when the adapter queued the event for presentation. It
+	// carries the monotonic clock, so queue wait logging is not affected by
+	// wall clock changes.
+	Captured time.Time
+	Type     string
 	// NativeType retains the original AT-SPI type when an event is normalized.
 	// Presentation policies use the canonical Type.
 	NativeType string

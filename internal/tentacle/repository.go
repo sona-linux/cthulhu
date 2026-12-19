@@ -42,6 +42,7 @@ type Manifest struct {
 	Version       string    `toml:"version"`
 	Releases      []Release `toml:"releases,omitempty"`
 	Capabilities  []string  `toml:"capabilities,omitempty"`
+	Conflicts     []string  `toml:"conflicts,omitempty"`
 }
 
 type Release struct {
@@ -82,6 +83,7 @@ func CloneRepositories(repositories []Repository) []Repository {
 		for item := range result[index].Tentacles {
 			result[index].Tentacles[item].Releases = slices.Clone(result[index].Tentacles[item].Releases)
 			result[index].Tentacles[item].Capabilities = slices.Clone(result[index].Tentacles[item].Capabilities)
+			result[index].Tentacles[item].Conflicts = slices.Clone(result[index].Tentacles[item].Conflicts)
 		}
 	}
 	return result
@@ -128,6 +130,9 @@ func ValidateRepositories(repositories []Repository) error {
 			}
 			if manifest.FormatVersion != 1 || !metadataId(manifest.ID) || ids[manifest.ID] || !metadataText(manifest.Name, true) || !metadataText(manifest.Description, false) || !metadataText(manifest.Version, true) {
 				return errors.New("invalid or duplicate tentacle manifest metadata")
+			}
+			if err := validateConflicts(manifest.ID, manifest.Conflicts); err != nil {
+				return err
 			}
 			ids[manifest.ID] = true
 			if len(manifest.Capabilities) > 16 {

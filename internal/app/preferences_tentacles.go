@@ -34,7 +34,7 @@ func (worker *preferencesWorker) manageTentacle(ctx context.Context, request pre
 		return response
 	}
 	timeout := 6 * time.Second
-	if strings.HasPrefix(request.Tentacle.Action, "repository-") || strings.HasPrefix(request.Tentacle.Action, "install") || request.Tentacle.Action == "upgrade" {
+	if strings.HasPrefix(request.Tentacle.Action, "repository-") || strings.HasPrefix(request.Tentacle.Action, "install") || strings.HasPrefix(request.Tentacle.Action, "file-install") || request.Tentacle.Action == "upgrade" {
 		timeout = 50 * time.Second
 	}
 	ctx, cancel := context.WithTimeout(ctx, timeout)
@@ -59,6 +59,10 @@ func (worker *preferencesWorker) manageTentacle(ctx context.Context, request pre
 			response.Message = "Tentacle installed and saved. Enable it when you are ready."
 		case "install-enable":
 			response.Message = "Tentacle installed and active."
+		case "file-install":
+			response.Message = "Tentacle package from the file installed. Its status is shown in the table."
+		case "file-install-enable":
+			response.Message = "Tentacle installed from the file and active."
 		case "repository-add":
 			response.Message = "Repository added. Its tentacles are listed in the table."
 		case "repository-refresh":

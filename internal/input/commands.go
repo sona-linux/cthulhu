@@ -110,6 +110,7 @@ const (
 	DocumentActivate                Command = "document-activate"
 	ReadAll                         Command = "read-all"
 	DisableTentacles                Command = "disable-tentacles"
+	StopTentacleControl             Command = "stop-tentacle-control"
 	Quit                            Command = "quit"
 	Preferences                     Command = "preferences"
 	ApplicationPreferences          Command = "application-preferences"
@@ -235,6 +236,7 @@ func DefaultCommandBindings(layout KeyboardLayout) CommandBindings {
 		{Symbol: 'k', Modifiers: controlModifier | 1, CthulhuModifier: true}:        DocumentPreviousLink,
 		{Symbol: 'q', CthulhuModifier: true}:                                        Quit,
 		{Symbol: 'q', Modifiers: 5, CthulhuModifier: true}:                          DisableTentacles,
+		{Symbol: 0xff1b, Modifiers: 1, CthulhuModifier: true}:                       StopTentacleControl,
 		{Symbol: 'n', CthulhuModifier: true}:                                        PresentLastNotification,
 		{Symbol: 'n', Modifiers: controlModifier, CthulhuModifier: true}:            ShowNotificationList,
 		{Symbol: ' ', CthulhuModifier: true}:                                        Preferences,

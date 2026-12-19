@@ -200,7 +200,7 @@ func TestDocumentCaptureTreeIsIndependentAndInvalidated(t *testing.T) {
 	}
 }
 
-func TestReplacementDocumentRetiresOnlyActiveApplicationTree(t *testing.T) {
+func TestDocumentLoadInvalidatesOnlyItsOwnTree(t *testing.T) {
 	adapter := New()
 	adapter.documentTree = testTree(t)
 	old, err := adapter.documentTree.Reference(testID("/first"))
@@ -208,17 +208,21 @@ func TestReplacementDocumentRetiresOnlyActiveApplicationTree(t *testing.T) {
 		t.Fatal(err)
 	}
 	replacement := testID("/replacement")
+	other, err := NewAccessibleTree(replacement, []TreeNode{{Snapshot: Snapshot{BusName: replacement.BusName, Path: replacement.Path, Role: "document web"}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	otherRoot, err := other.Root()
+	if err != nil {
+		t.Fatal(err)
+	}
+	adapter.stashDocumentLocked(replacement, stashedDocument{tree: other})
 	adapter.invalidateTreeEvent(DocumentLoadCompleteEvent, 0, replacement, ObjectID{})
 	if _, err := adapter.documentTree.Resolve(old); err != nil {
-		t.Fatalf("unknown load source unexpectedly retired tree: %v", err)
+		t.Fatalf("loading another tab retired the current tree: %v", err)
 	}
-	adapter.invalidateReplacedDocument(replacement, testID("/background"))
-	if _, err := adapter.documentTree.Resolve(old); err != nil {
-		t.Fatalf("inactive document retired tree: %v", err)
-	}
-	adapter.invalidateReplacedDocument(replacement, replacement)
-	if _, err := adapter.documentTree.Resolve(old); !errors.Is(err, ErrStaleObject) {
-		t.Fatalf("active replacement left old document available: %v", err)
+	if _, err := other.Resolve(otherRoot); !errors.Is(err, ErrStaleObject) {
+		t.Fatalf("loaded tab kept the old document generation: %v", err)
 	}
 }
 

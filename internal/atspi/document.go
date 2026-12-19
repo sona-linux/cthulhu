@@ -39,6 +39,20 @@ type DocumentContext struct {
 	Ancestors []Snapshot
 }
 
+// DocumentPage identifies a page within its native browser tab for restoring
+// a reading position after the browser creates a new accessibility tree.
+// The digest keeps the page URI out of retained reading state.
+type DocumentPage struct {
+	Tab ObjectID
+	URI [32]byte
+}
+
+func (tree *AccessibleTree) DocumentPage() DocumentPage {
+	tree.mu.RLock()
+	defer tree.mu.RUnlock()
+	return tree.page
+}
+
 // IsWebDocumentRole follows the shared Python web script's document roles.
 // Generic text/spreadsheet documents must not enable browser key handling.
 func IsWebDocumentRole(role string) bool {

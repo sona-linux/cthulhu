@@ -9,6 +9,7 @@ import (
 	"strings"
 	"unicode"
 
+	"git.stormux.org/storm/cthulhu/internal/atspi"
 	"git.stormux.org/storm/cthulhu/internal/config"
 	"git.stormux.org/storm/cthulhu/internal/presentation"
 	"git.stormux.org/storm/cthulhu/internal/review"
@@ -21,14 +22,19 @@ func presentReadAllResult(logger *slog.Logger, speech speechEnqueuer, result rev
 	text := ""
 	origin := speechOriginUnknown
 	var parts []readAllPart
+	// A batch carries no more once it fails. Only a failure before anything
+	// was read is reported; later, the reading simply ends at the last line.
+	more := result.ReadAllMore
 	if result.Err != nil {
-		logger.Warn("read all failed", "error", result.Err)
+		logger.Warn("read all failed", "error", result.Err, "continued", result.ReadAllContinued, "lines", len(result.ReadAllLines))
+	}
+	if result.Err != nil && !result.ReadAllContinued && len(result.ReadAllLines) == 0 {
 		text = "Could not read from current location."
 	} else {
 		origin = speechOriginLocal
 		// Keep semantic roles audible in continuous reading, without firing all
 		// the page's sound cues before the speech has reached those objects.
-		options.RoleSoundPresentation = "sound_and_speech"
+		options.TextErrorSoundsOnly = true
 		// Python reads each cell once in Say All rather than expanding every
 		// cell into the same complete row.
 		reading := config.DefaultSettings().Reading
@@ -40,7 +46,7 @@ func presentReadAllResult(logger *slog.Logger, speech speechEnqueuer, result rev
 		options.ReadFullRowInGUITable = false
 		for index, line := range result.ReadAllLines {
 			if len(line.Contents) > 1 && len(line.SourceContexts) == len(line.Contents) {
-				line = presentation.DocumentVisualLineForSpeech(line)
+				line = presentation.DocumentVisualLineForSpeechWithOptions(line, options)
 			}
 			if spoken := presentation.DocumentLineSpeechWithOptions(line, options); spoken.Text != "" {
 				// One request owns the original observation ticket. Conservatively
@@ -53,6 +59,17 @@ func presentReadAllResult(logger *slog.Logger, speech speechEnqueuer, result rev
 				if result.ReadAllProgress != nil {
 					began = func() { result.ReadAllProgress(index) }
 				}
+				if more != nil {
+					// Speech reaching this batch asks for the next one.
+					progress, next := began, more
+					began = func() {
+						if progress != nil {
+							progress()
+						}
+						next()
+					}
+					more = nil
+				}
 				values := spoken.Chunks
 				if len(values) == 0 {
 					values = []string{spoken.Text}
@@ -61,6 +78,20 @@ func presentReadAllResult(logger *slog.Logger, speech speechEnqueuer, result rev
 				for _, value := range values {
 					chunks = append(chunks, readAllLineParts(value, began, options.SayAllStyle)...)
 					began = nil
+				}
+				// Queue only the proofing cue, at this line's last speech part,
+				// rather than playing sounds for unread lines up front.
+				cues := presentation.DocumentLineSoundCues(line, options)
+				if len(cues) != 0 {
+					last := &chunks[len(chunks)-1]
+					last.Sound = cues
+					last.FallbackText = last.Text
+					if options.RoleSoundPresentation == "sound_only" {
+						marker := atspi.Snapshot{Misspelled: true}
+						fallback := options
+						fallback.RoleSoundPresentation = "sound_and_speech"
+						last.FallbackText = presentation.SpeechWithOptions(append([]string{last.Text}, presentation.TextErrorIndicators(marker, fallback)...), fallback).Text
+					}
 				}
 				chunks[0].Line = documentSpeechLine(line)
 				for index := range chunks {
@@ -73,6 +104,10 @@ func presentReadAllResult(logger *slog.Logger, speech speechEnqueuer, result rev
 	}
 	if text != "" || len(parts) != 0 {
 		speech.Enqueue(speechRequest{origin: origin, Text: text, ReadAll: parts, Role: "system", Cause: "read-all", context: result.ReadAllContext})
+	}
+	if more != nil {
+		// Nothing in this batch was spoken, so no speech will ask for more.
+		more()
 	}
 }
 

@@ -29,8 +29,10 @@ import (
 )
 
 type remoteSpeech struct {
-	speech  speechEnqueuer
-	braille interface {
+	speech         speechEnqueuer
+	controlOutput  speechEnqueuer
+	soundAvailable func(string) bool
+	braille        interface {
 		EnqueueMessage(string) bool
 	}
 	wine            *wineEventPresenter
@@ -103,7 +105,8 @@ func (presenter remoteSpeech) presentWineEditor(event remote.AccessibleEvent) bo
 	if inserted && (settings.KeyEchoInEditFieldsOnly && !wineEchoEditField(event) || !wineTypingEchoEnabled(event.Name, settings)) {
 		return false
 	}
-	character := inserted || utf8.RuneCountInString(event.Name) == 1
+	text := wineEditorText(event)
+	character := inserted || utf8.RuneCountInString(text) == 1
 	custom := false
 	if character && presenter.live != nil && (inserted || slices.Contains(kinds, "kind=7")) {
 		kind := "character"
@@ -113,7 +116,7 @@ func (presenter remoteSpeech) presentWineEditor(event remote.AccessibleEvent) bo
 		custom = customEcho(settings, kind)
 	}
 	return presenter.presentRequest(speechRequest{
-		Text: event.Name, Role: "system", Cause: "wine-accessible-event", Append: true,
+		Text: text, Role: "system", Cause: "wine-accessible-event", Append: true,
 		Character: character, CustomEcho: custom,
 		PhoneticHint: slices.Contains(kinds, "kind=5"),
 	})
@@ -136,18 +139,36 @@ func (presenter remoteSpeech) presentRequest(request speechRequest) bool {
 
 // The protocol's interrupt flag does not establish user input. External
 // announcements obey the same queue policy as accessibility events; callers
-// requesting an explicit stop can use CancelSpeech.
+// requesting an explicit stop can use CancelSpeech. Delivery waits for the
+// backend's END so IsSpeaking stays true while the text is heard, which
+// lets SAPI and controller clients speak and wait.
 func (presenter remoteSpeech) SpeakText(text string, _ bool) bool {
 	if presenter.speech == nil || text == "" {
 		return false
 	}
 	presenter.speech.Enqueue(speechRequest{
-		Text:   text,
-		Role:   "system",
-		Cause:  "remote-speak-text",
-		Append: true,
+		Text:     text,
+		Role:     "system",
+		Cause:    "remote-speak-text",
+		Append:   true,
+		AwaitEnd: true,
 	})
 	return true
+}
+
+// IsSpeaking reports the whole reader's speech, as NVDA's controller does,
+// not only text a particular client sent.
+func (presenter remoteSpeech) IsSpeaking() bool {
+	status, ok := presenter.speech.(interface{ Speaking() bool })
+	return ok && status.Speaking()
+}
+
+// SpeakingChanges is nil when the speech owner cannot report changes.
+func (presenter remoteSpeech) SpeakingChanges() <-chan struct{} {
+	if status, ok := presenter.speech.(interface{ SpeakingChanges() <-chan struct{} }); ok {
+		return status.SpeakingChanges()
+	}
+	return nil
 }
 
 func (presenter remoteSpeech) BrailleMessage(text string) bool {

@@ -11,6 +11,7 @@ Cthulhu is a Linux screen reader written in Go.
 - [Graphical terminals](docs/testing/graphical-terminals.md): repaint coalescing, editing feedback, title animation, and verification.
 - [Messaging support](docs/testing/messaging.md): Pidgin and Mumble message review/copy shortcuts, application boundaries, and verification.
 - [Flatpak foreground accessibility](docs/testing/flatpak-foreground.md): process identity and proxy matching, tests, and live acceptance.
+- [Wine browser foreground ownership](docs/testing/wine-browser-foreground.md): publisher identity, per-window matching, tests, and live acceptance.
 - [Background event filtering](docs/testing/background-events.md): early foreground checks, notification exceptions, and performance verification.
 - [Browser Find](docs/testing/browser-find.md): native Ctrl+F focus, typing, window ownership and verification.
 - [Browse-key focus routing](docs/testing/browser-focus-routing.md): native window transitions, stale foreground metadata, and key-delivery verification.
@@ -20,6 +21,7 @@ Cthulhu is a Linux screen reader written in Go.
 - [Qt control states](docs/testing/qt-control-states.md): menu checkability, native regressions, and the Qt 5 provider limitation.
 - [Audacious GUI](docs/testing/audacious.md): isolated Qt/GTK menu and playlist checks, row-focus fixes, and live verification.
 - [Tentacle updates](docs/testing/tentacle-updates.md): package recovery, version comparison, and update verification.
+- [Tentacle file installation](docs/testing/tentacle-file-install.md): installing a package file without a repository.
 
 AI-assisted contributions are welcome. Contributors remain responsible for human review and testing before submission; see the [full policy](CONTRIBUTING.md#ai-assisted-contributions).
 
@@ -152,6 +154,15 @@ inheritance, including automatic Uppercase pitch. Apply saves the changes;
 Cancel restores the last applied voice. See
 [speech preferences verification](docs/testing/speech-preferences.md).
 
+For smoother reading with element types first, open **Preferences → Speech →
+Reading settings**, enable **Speak element types first**, and
+disable **Break speech into chunks between pauses**. For example, a row of web
+links becomes "link Home link Packages link Forums". The two choices are
+independent and apply to focused controls, browser reading and Say All.
+Punctuation in application text is preserved. Apply saves the choices, including
+application-specific preferences. Existing profiles keep Cthulhu's current
+name-first reading and pause breaks by default.
+
 ## Speech interruption
 
 Incoming announcements queue in order. Focus, selection, state changes,
@@ -161,8 +172,12 @@ or reader command stops earlier speech and clears its pending announcements.
 Delayed copies of the key that started a command preserve that command's response.
 
 The Speech tab in Preferences offers **All keys interrupt**, **Control, Enter,
-Space, and Escape**, and **Define interruption keys**. The second choice includes
-both Control keys and the keypad Enter key. These choices apply immediately
+Space, Escape, and arrow keys**, and **Define interruption keys**. All keys
+leaves out Shift, Alt, Super, Meta and AltGr pressed by themselves, so typing a
+capital letter does not cut off speech; Control still interrupts. The second
+choice includes both Control keys, the keypad Enter key and the four arrow keys.
+Fenrir offers the same choices with the same keys; both readers share them
+through screenreader-common. These choices apply immediately
 after Apply and are saved with the profile. Key echo remains independent;
 reader commands and explicit stop requests still interrupt speech in every mode.
 
@@ -228,6 +243,15 @@ the emoji at the current input focus, including terminals and browser fields,
 without using the clipboard. Browse mode blocks typing. Checked copies the
 emoji without typing it. The choice is remembered for the current reader
 session. Escape cancels.
+
+## Spelling and grammar errors
+
+Cthulhu reports spelling and grammar markers supplied by the application.
+Enable **Report spelling and grammar errors** in Reading preferences. The default
+sound theme includes Fenrir's misspelling cue. With state sounds enabled,
+**Sound only** plays that cue without saying "misspelled"; missing or disabled
+cues retain speech. Grammar errors are spoken as "grammar error".
+See [spelling and grammar verification](docs/testing/text-errors.md).
 
 ## Key echo
 
@@ -513,6 +537,24 @@ restarting the helper. Navigation, selection and deletion feedback remain
 available when typing echo is disabled. Word and sentence typing echo are not
 currently supplied by the Wine helper.
 
+Fallback Wine control events retain their roles, states and item positions
+through presentation. They use the native role/state and position sounds,
+reading preferences and translated wording, including sound-only mode with
+spoken fallback if audio is unavailable. Braille messages retain the spoken
+role/state wording when sounds replace it in speech. This is announcement
+presentation, not a new AT-SPI object or routable Braille control. Published
+Wine windows and browser documents continue through their existing AT-SPI
+paths. Application speech from NVDA, Tolk and SAPI remains application text.
+
+For menu position sounds, update Wine Access as well as Cthulhu and reopen
+Wine applications so they load the matching hooks. In Notepad++, open File,
+arrow through items and submenus, and check checked/disabled items and return
+to the editor with Escape. Compare speech-only, sound-and-speech and sound-only
+preferences; Braille should retain role/state labels. Test button and combo-box
+focus in a Wine dialog, then recheck editing and background silence. These
+physical keyboard, listening and Braille checks remain separate from automated
+event and sound-request tests.
+
 For a live check, type repeated letters, numbers, punctuation and spaces in
 Wine Notepad, change the corresponding echo settings and apply them, then
 continue typing. Disable key echo and verify that typing stays quiet while
@@ -520,6 +562,26 @@ arrows, selection and Backspace still report editing feedback. Re-enable it
 and check capital/lowercase voices and password exclusion. Automated tests
 cover queued speech and Braille; audible speech and a physical Braille display
 still require live verification.
+
+## Installing a Tentacle from a file
+
+Preferences, Tentacles, Install from file installs a Tentacle package from a
+`.tar.gz` or `.tgz` file on this computer, without a repository. Use it to test
+a release before publishing it, or to install a Tentacle someone sent you. The
+file must be a release archive like those `tools/package.py` in
+cthulhu-tentacles builds: `tentacle.toml` and the program, with no links.
+
+Cthulhu checks the package the same way it checks a download, then shows the
+same permission review as a repository install. The review also says the
+package comes from a file, and ends with its SHA-256. Cthulhu installs only
+the bytes you reviewed: if the file changes before installation finishes,
+nothing is installed. Installing from a file enables the Tentacle.
+
+The table shows "Installed from file" as the source. Such a Tentacle is never
+updated automatically. Install a newer package file to replace it; this keeps
+it enabled or disabled as it was, and shows old and new permissions first. A
+Tentacle can be installed from a file or from a repository, not both: remove
+one copy before installing the other.
 
 ## Tentacle process supervision
 
@@ -558,6 +620,26 @@ the browser reports delayed native caret events. Each reader command takes
 ownership before its result arrives. Native keyboard input, text selection,
 pointer presses, document loads and leaving the document release that ownership.
 An unsuccessful native caret placement does not undo a successful virtual move.
+
+Returning to a browser tab or window resumes its browse position. Browser
+history can resume it when the rebuilt accessibility tree still identifies the
+saved content. Positions are kept in memory, separately for each tab.
+
+The native regression checks tab and window switches, Back, and character
+offsets in both browser engines. It uses a private browser profile and X11
+session with `xmessage` as the other window.
+
+```sh
+GOWORK=off CTHULHU_BROWSER=/usr/bin/chromium CTHULHU_NATIVE_BROWSER_TESTS=resume python3 tests/native_browser.py
+GOWORK=off CTHULHU_FIREFOX_RESUME=1 python3 tests/native_firefox.py
+```
+
+For live verification, move partway into a line with Right, switch tabs or
+windows, return, and check that Right reads the next character. Repeat after
+navigating to another page in the same tab and using Back. Open the same URL in
+two tabs at different headings, then switch between them. Verify that Tab still
+enters native controls and that the spoken line and Braille agree after the
+return.
 
 When a page replaces a plain text child in a paragraph, heading, section or
 ordinary link, navigation can retain its offset through the same surviving
@@ -695,7 +777,7 @@ drive the same synthesizer at the same time. DECtalk USB finds a single
 connected device itself and needs libusb 1.0 at runtime, which is loaded only
 when DECtalk USB is selected.
 
-Standalone builds pin `screenreader-common v0.9.0`, which supplies the shared
+Standalone builds pin `screenreader-common v0.10.0`, which supplies the shared
 profile model and editor. A sibling Go workspace can use local common-module
 changes during development.
 See [profile verification](docs/testing/voice-profiles.md).

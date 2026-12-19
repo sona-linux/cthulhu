@@ -22,12 +22,12 @@ func serviceBindings(endpoint *endpoint, orca bool, handler Handler) []serviceBi
 		{path, iface, mainEndpoint},
 		{path, "org.freedesktop.DBus.Introspectable", introspect.NewIntrospectable(&introspect.Node{
 			Name:       string(path),
-			Interfaces: []introspect.Interface{{Name: iface, Methods: serviceMethods(orca)}},
+			Interfaces: []introspect.Interface{serviceInterface(iface, orca, handler)},
 		})},
 	}
 	if !orca {
 		registrations[1].value = introspect.NewIntrospectable(&introspect.Node{
-			Name: string(path), Interfaces: []introspect.Interface{{Name: iface, Methods: serviceMethods(false)}},
+			Name: string(path), Interfaces: []introspect.Interface{serviceInterface(iface, false, handler)},
 			Children: []introspect.Node{{Name: "SpeechManager"}},
 		})
 		registrations = append(registrations, serviceBinding{SpeechManagerPath, SpeechManagerInterface, &speechManagerEndpoint{endpoint: endpoint}})
@@ -75,7 +75,7 @@ func serviceBindings(endpoint *endpoint, orca bool, handler Handler) []serviceBi
 			}
 			children = append(children, introspect.Node{Name: spec.name})
 		}
-		root := &introspect.Node{Name: string(path), Interfaces: []introspect.Interface{{Name: iface, Methods: serviceMethods(orca)}}, Children: children}
+		root := &introspect.Node{Name: string(path), Interfaces: []introspect.Interface{serviceInterface(iface, orca, handler)}, Children: children}
 		registrations[1].value = introspect.NewIntrospectable(root)
 		if orca {
 			registrations[0].value = &orcaServiceEndpoint{endpoint: endpoint, modules: sortedModuleNames()}

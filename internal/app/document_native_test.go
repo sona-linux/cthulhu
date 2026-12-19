@@ -242,6 +242,13 @@ func TestNativeBrowserEditing(t *testing.T) {
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 25*time.Second)
 	defer cancel()
+	diagnostics, err := os.CreateTemp("", "cthulhu-browser-editing-*.log")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer diagnostics.Close()
+	t.Logf("event diagnostics: %s", diagnostics.Name())
+	logger := slog.New(slog.NewJSONHandler(diagnostics, &slog.HandlerOptions{Level: slog.LevelDebug}))
 	adapter := atspi.New()
 	if err := adapter.Start(ctx); err != nil {
 		t.Fatal(err)
@@ -254,6 +261,8 @@ func TestNativeBrowserEditing(t *testing.T) {
 	defer listener.Stop(context.Background())
 	var selectedCompletion atomic.Bool
 	var browserNameChanged atomic.Bool
+	var versionLoaded atomic.Bool
+	var addressFocus atomic.Uint64
 	var latestCaret atomic.Pointer[atspi.Event]
 	observed := &browserEventProbe{Adapter: adapter, events: make(chan atspi.Event, 64)}
 	relayDone := make(chan struct{})
@@ -262,6 +271,14 @@ func TestNativeBrowserEditing(t *testing.T) {
 		for {
 			select {
 			case event := <-adapter.Events():
+				if event.Type == atspi.FocusedStateEvent && event.Detail1 == 1 &&
+					event.Source.Focused && event.Source.Editable && event.Source.Autocomplete {
+					addressFocus.Add(1)
+				}
+				if (event.Type == atspi.DocumentLoadCompleteEvent || event.Type == atspi.BusyStateEvent && event.Detail1 == 0) &&
+					atspi.IsWebDocumentRole(event.Source.Role) && strings.Contains(event.Source.Name, "Version") {
+					versionLoaded.Store(true)
+				}
 				if event.Type == atspi.AccessibleNameEvent && event.Source.Name == "Cthulhu Browser Probe updated" && event.Source.ToolkitName == "Chromium" {
 					browserNameChanged.Store(true)
 				}
@@ -283,7 +300,6 @@ func TestNativeBrowserEditing(t *testing.T) {
 	}()
 	defer func() { cancel(); <-relayDone }()
 	queue := &fakeSpeechQueue{spoken: make(chan string, 128), interrupt: make(chan struct{}, 128)}
-	logger := slog.New(slog.DiscardHandler)
 	inputDone := make(chan struct{})
 	go func() {
 		defer close(inputDone)
@@ -321,11 +337,16 @@ func TestNativeBrowserEditing(t *testing.T) {
 			}
 		}
 	}
-	keys("ctrl+l")
-	collect()
-	if !adapter.EditFieldFocused() {
-		t.Fatal("browser address bar did not enable edit-field key echo")
+	focusAddress := func() {
+		t.Helper()
+		before := addressFocus.Load()
+		keys("ctrl+l")
+		waitBrowserCondition(t, ctx, "browser address bar did not enable edit-field key echo", func() bool {
+			return addressFocus.Load() > before && adapter.EditFieldFocused()
+		})
+		collect()
 	}
+	focusAddress()
 	for _, letter := range []string{"c", "t", "h"} {
 		for len(queue.interrupt) > 0 {
 			<-queue.interrupt
@@ -409,22 +430,15 @@ func TestNativeBrowserEditing(t *testing.T) {
 
 	// Seed a typed browser URL locally, then replace it with a prefix. This
 	// exercises real selected inline completion without external networking.
-	keys("ctrl+l")
-	collect()
-	if !adapter.EditFieldFocused() {
-		t.Fatal("browser address bar did not enable edit-field key echo")
-	}
+	focusAddress()
 	if out, err := exec.CommandContext(ctx, "xdotool", "type", "--clearmodifiers", "--delay", "20", "brave://version").CombinedOutput(); err != nil {
 		t.Fatalf("type URL: %v %s", err, out)
 	}
 	collect()
 	keys("Return")
+	waitBrowserCondition(t, ctx, "browser version page did not finish loading", versionLoaded.Load)
 	collect()
-	keys("ctrl+l")
-	collect()
-	if !adapter.EditFieldFocused() {
-		t.Fatal("browser address bar did not enable edit-field key echo")
-	}
+	focusAddress()
 	selectedCompletion.Store(false)
 	for _, letter := range []string{"b", "r", "a"} {
 		keys(letter)
@@ -448,6 +462,23 @@ type browserEventProbe struct {
 }
 
 func (probe *browserEventProbe) Events() <-chan atspi.Event { return probe.events }
+
+func waitBrowserCondition(t *testing.T, ctx context.Context, description string, ready func() bool) {
+	t.Helper()
+	timer := time.NewTimer(3 * time.Second)
+	defer timer.Stop()
+	tick := time.NewTicker(5 * time.Millisecond)
+	defer tick.Stop()
+	for !ready() {
+		select {
+		case <-tick.C:
+		case <-timer.C:
+			t.Fatal(description)
+		case <-ctx.Done():
+			t.Fatal(ctx.Err())
+		}
+	}
+}
 
 type readAllProbeQueue struct {
 	*fakeSpeechQueue
@@ -585,6 +616,9 @@ func testNativeBrowserModes(t *testing.T, structuralFocus bool) {
 	commandDone := make(chan struct{})
 	go func() {
 		defer close(commandDone)
+		// Like BeginReadAll, each reading has its own context and ends the last.
+		readCancel := context.CancelFunc(func() {})
+		defer func() { readCancel() }()
 		for {
 			select {
 			case <-ctx.Done():
@@ -602,7 +636,10 @@ func testNativeBrowserModes(t *testing.T, structuralFocus bool) {
 				} else if unit, step := flatReviewCommand(command); unit != 0 {
 					worker.ReadFlat(unit, step)
 				} else if command == input.ReadAll {
-					worker.ReadAll(ctx)
+					readContext, cancelRead := context.WithCancel(ctx)
+					readCancel()
+					readCancel = cancelRead
+					worker.ReadAll(readContext)
 				} else if command == input.DocumentActivate {
 					worker.ActivateDocumentCaret()
 				}
@@ -677,6 +714,12 @@ func testNativeBrowserModes(t *testing.T, structuralFocus bool) {
 			}
 		}
 	}
+	chromeReady := func() {
+		t.Helper()
+		waitBrowserCondition(t, ctx, "address bar did not acquire native input", func() bool {
+			return adapter.EditFieldFocused() && commands.BrowseNavigationReleased()
+		})
+	}
 	waitLoaded := func(name string) {
 		t.Helper()
 		// A title can arrive before busy/load events retire the old browse
@@ -729,6 +772,7 @@ func testNativeBrowserModes(t *testing.T, structuralFocus bool) {
 	// Reload resets focus; Tab reaches the fixture's first focusable heading.
 	keys("ctrl+l")
 	waitPrefix("Address and search bar")
+	chromeReady()
 	fixture, err := filepath.Abs("../../tests/browser.html")
 	if err != nil {
 		t.Fatal(err)
@@ -833,6 +877,7 @@ func testNativeBrowserModes(t *testing.T, structuralFocus bool) {
 	keys("ctrl+t")
 	keys("ctrl+l")
 	waitPrefix("Address and search bar")
+	chromeReady()
 	tabFixture, err := filepath.Abs("../../tests/browser-next.html")
 	if err != nil {
 		t.Fatal(err)
@@ -846,10 +891,11 @@ func testNativeBrowserModes(t *testing.T, structuralFocus bool) {
 	keys("ctrl+w")
 	wait("Reading section, heading level 2")
 	browseReady()
-	// Page changes must reset the virtual position without a Tab/arrow nudge.
-	// Exercise both an address-bar load and activation of a real page link.
+	// Loading a page never visited in this tab must start at the top.
+	// Following its return link must then resume the earlier page.
 	keys("ctrl+l")
 	waitPrefix("Address and search bar")
+	chromeReady()
 	nextFixture, err := filepath.Abs("../../tests/browser-next.html")
 	if err != nil {
 		t.Fatal(err)
@@ -862,8 +908,8 @@ func testNativeBrowserModes(t *testing.T, structuralFocus bool) {
 	waitLoaded("Cthulhu Second Page")
 	browseReady()
 	keys("KP_Add")
-	select {
-	case request := <-queue.reading:
+	{
+		request := collectNativeReadAll(t, queue.reading, nil, 5)
 		var text []string
 		for _, part := range request.ReadAll {
 			text = append(text, part.Text)
@@ -871,8 +917,6 @@ func testNativeBrowserModes(t *testing.T, structuralFocus bool) {
 		if got := strings.Join(text, "|"); got != "Fresh page heading|heading level 1|Fresh page content.|Return to browser probe|link" {
 			t.Fatalf("read all = %q, error speech = %q", got, request.Text)
 		}
-	case <-time.After(3 * time.Second):
-		t.Fatal("keypad Plus did not produce read all")
 	}
 	// Native Tab may select a link before any command captures a browse cursor.
 	keys("Tab")
@@ -882,7 +926,7 @@ func testNativeBrowserModes(t *testing.T, structuralFocus bool) {
 	waitPrefix("Cthulhu Browser Probe")
 	waitLoaded("Cthulhu Browser Probe")
 	browseReady()
-	keys("h")
+	keys("shift+h")
 	wait("Browser foundation, heading level 1")
 	keys("h")
 	wait("Reading section, heading level 2")
@@ -952,7 +996,7 @@ func testNativeBrowserModes(t *testing.T, structuralFocus bool) {
 	wait("refreshed")
 	keys("Home")
 	wait("T")
-	routeDisplay := &brailleWorker{document: worker, logger: slog.New(slog.DiscardHandler), wake: make(chan struct{}, 1), cancel: func() {}}
+	routeDisplay := &brailleWorker{document: worker, logger: logger, wake: make(chan struct{}, 1), cancel: func() {}}
 	routeBrowse := func(frame braille.Frame, offset int) {
 		t.Helper()
 		if frame.Document == nil || len(frame.Routes) == 0 {
@@ -1060,6 +1104,7 @@ func testNativeBrowserModes(t *testing.T, structuralFocus bool) {
 	keys("ctrl+l")
 	// The chrome focus presentation is not stable across browser releases;
 	// Where Am I isn't needed to establish pass-through: typing must be heard.
+	chromeReady()
 	keys("h")
 	wait("h")
 	keys("Escape")
@@ -1090,34 +1135,61 @@ func testNativeBrowserModes(t *testing.T, structuralFocus bool) {
 	browseReady()
 	keys("h")
 	wait("Reading section, heading level 2")
-	readAll := func() speechRequest {
+	var previous context.Context
+	readAll := func(parts int) speechRequest {
 		t.Helper()
 		keys("KP_Add")
-		select {
-		case request := <-queue.reading:
-			if len(request.ReadAll) == 0 {
-				t.Fatalf("read all failed: %q", request.Text)
+		request := collectNativeReadAll(t, queue.reading, previous, parts)
+		previous = request.context
+		for _, part := range request.ReadAll {
+			if strings.Contains(part.Text, "private-probe-value") {
+				t.Fatal("read all exposed password text")
 			}
-			for _, part := range request.ReadAll {
-				if strings.Contains(part.Text, "private-probe-value") {
-					t.Fatal("read all exposed password text")
-				}
-			}
-			return request
-		case <-time.After(3 * time.Second):
-			t.Fatal("read all did not complete")
-			return speechRequest{}
 		}
+		return request
 	}
-	reading := readAll()
+	reading := readAll(3)
 	if len(reading.ReadAll) < 3 || reading.ReadAll[2].Text != "Plain document text with Café and 猫." {
 		t.Fatal("reading sequence did not continue after the heading text and role")
 	}
 	// A real backend invokes this only upon SSIP BEGIN. Resume should use
 	// the spoken line rather than the original heading or end of the page.
 	reading.ReadAll[2].Began()
-	resumed := readAll()
+	resumed := readAll(1)
 	if resumed.ReadAll[0].Text != "Plain document text with Café and 猫." {
 		t.Fatalf("resumed from %q", resumed.ReadAll[0].Text)
 	}
+}
+
+// collectNativeReadAll joins one reading's batches until it has parts parts,
+// pulling each further batch as speech would when it reaches the last one.
+// Batches of the previous reading, which a key press has ended, are skipped.
+func collectNativeReadAll(t *testing.T, reading <-chan speechRequest, previous context.Context, parts int) speechRequest {
+	t.Helper()
+	deadline := time.After(3 * time.Second)
+	var joined speechRequest
+	for len(joined.ReadAll) < parts {
+		select {
+		case request := <-reading:
+			if request.context == previous && previous != nil {
+				continue
+			}
+			if len(request.ReadAll) == 0 {
+				t.Fatalf("read all failed: %q", request.Text)
+			}
+			if joined.context == nil {
+				joined = request
+			} else if request.context != joined.context {
+				t.Fatal("read all batch from another reading")
+			} else {
+				joined.ReadAll = append(joined.ReadAll, request.ReadAll...)
+			}
+			if len(joined.ReadAll) < parts && request.ReadAll[0].Began != nil {
+				request.ReadAll[0].Began()
+			}
+		case <-deadline:
+			t.Fatalf("read all produced %d of %d parts", len(joined.ReadAll), parts)
+		}
+	}
+	return joined
 }
