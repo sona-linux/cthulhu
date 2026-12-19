@@ -22,21 +22,42 @@ import (
 
 const managedKey = "CTHULHU_WINE_ACCESS_MANAGED"
 
+// defaultHelperReadyTimeout bounds how long a launched helper may run
+// without publishing its ready record before the launch counts as failed.
+// Wine runs the helper through a launcher process that can outlive the
+// helper itself (for example when the helper exits early against the
+// desktop singleton), so launcher liveness alone never proves the
+// controller endpoint exists. The bound stays generous because a loader
+// can legitimately wait minutes for a prefix update to finish.
+const defaultHelperReadyTimeout = 3 * time.Minute
+
+// helperGoneGrace bounds how long a ready launch may have no helper
+// main process in /proc before the launch counts as failed. It only
+// has to ride out scan races while the wineserver spawns the main
+// process, so it stays short.
+const helperGoneGrace = 10 * time.Second
+
 type prefix struct {
 	path, loader string
 	environment  map[string]string
 	programs     map[string]bool
+	// helperRunning reports that discovery saw the helper's main
+	// process (not just its start.exe launcher) for this prefix.
+	helperRunning bool
 }
 
 type process struct {
-	cmd            *exec.Cmd
-	done           chan struct{}
-	started        time.Time
-	seen           time.Time
-	failures       int
-	next           time.Time
-	stopping       atomic.Bool
-	controllerOnly bool
+	cmd      *exec.Cmd
+	done     chan struct{}
+	started  time.Time
+	seen     time.Time
+	failures int
+	next     time.Time
+	// helperMissingSince is when discovery first stopped seeing the
+	// ready launch's helper main process. Poll goroutine only.
+	helperMissingSince time.Time
+	stopping           atomic.Bool
+	controllerOnly     bool
 	// launchedHelper and exclusions describe the most recent launch and
 	// are written only by the poll goroutine. The ready fields are written
 	// by the stderr copier for the launch generation that armed them
@@ -75,6 +96,9 @@ type Manager struct {
 	// Later spawns of such a binary go wholesale directly.
 	unconfirmedMu sync.Mutex
 	unconfirmed   map[string]bool
+	// readyTimeout overrides defaultHelperReadyTimeout when positive.
+	// Tests shorten it; zero selects the default.
+	readyTimeout time.Duration
 }
 
 func (manager *Manager) helperUnconfirmed() bool {
@@ -194,7 +218,7 @@ func (manager *Manager) poll(active map[string]*process) {
 	// spawn in this poll use this snapshot, so a value applied between
 	// polls governs the next poll and spawn without a reader restart.
 	settings := manager.currentSettings()
-	discovered := discover(manager.procRoot, uint32(os.Getuid()))
+	discovered := discover(manager.procRoot, uint32(os.Getuid()), manager.helper)
 	for path, source := range discovered {
 		child := active[path]
 		if child == nil {
@@ -215,6 +239,26 @@ func (manager *Manager) poll(active map[string]*process) {
 			default:
 				if manager.restartRunningHelper(child, source, settings) {
 					stop(child)
+				} else if manager.readyTimedOut(child, now) {
+					manager.logger.Warn("Wine accessibility helper never became ready; restarting it",
+						"wine_prefix", source.path)
+					stop(child)
+					child.failures++
+					child.next = now.Add(backoff(child.failures))
+				} else if helperGone(child, source, now) {
+					manager.logger.Warn("Wine accessibility helper process exited while its launcher remained; restarting it",
+						"wine_prefix", source.path)
+					stop(child)
+					// A launch that became ready counts like a natural
+					// exit (see the done case above): only a short run
+					// is a failure, so repeated session replacements
+					// after long service do not ratchet the backoff.
+					if now.Sub(child.started) < 10*time.Second {
+						child.failures++
+					} else {
+						child.failures = 0
+					}
+					child.next = now.Add(backoff(child.failures))
 				} else {
 					continue
 				}
@@ -263,6 +307,41 @@ func (manager *Manager) restartRunningHelper(child *process, source prefix, sett
 		}
 	}
 	return false
+}
+
+// readyTimedOut reports whether a running launch has gone too long
+// without its ready record. The record is the only proof the helper
+// main process (not just its Wine launcher) started and served at
+// least once; it says nothing about whether it still serves (see
+// helperGone).
+func (manager *Manager) readyTimedOut(child *process, now time.Time) bool {
+	if child.readySeen.Load() {
+		return false
+	}
+	timeout := manager.readyTimeout
+	if timeout <= 0 {
+		timeout = defaultHelperReadyTimeout
+	}
+	return now.Sub(child.started) >= timeout
+}
+
+// helperGone reports whether a ready launch's helper main process has
+// vanished from /proc while its start.exe launcher remains. The main
+// process is spawned by the prefix's wineserver and exits with that
+// session (for example when Proton replaces the session as a game
+// starts), but the launcher can hang indefinitely afterward, so a
+// published ready record only proves the helper served once, never
+// that it still does.
+func helperGone(child *process, source prefix, now time.Time) bool {
+	if !child.readySeen.Load() || source.helperRunning {
+		child.helperMissingSince = time.Time{}
+		return false
+	}
+	if child.helperMissingSince.IsZero() {
+		child.helperMissingSince = now
+		return false
+	}
+	return now.Sub(child.helperMissingSince) >= helperGoneGrace
 }
 
 func backoff(failures int) time.Duration {
@@ -322,6 +401,7 @@ func (manager *Manager) launch(child *process, source prefix, now time.Time, set
 		return err
 	}
 	child.cmd, child.done, child.started = cmd, make(chan struct{}), now
+	child.helperMissingSince = time.Time{}
 	child.stopping.Store(false)
 	child.controllerOnly = controllerOnly
 	child.launchedHelper = helper
@@ -412,8 +492,9 @@ func stop(child *process) {
 	child.cmd = nil
 }
 
-func discover(root string, uid uint32) map[string]prefix {
+func discover(root string, uid uint32, helper string) map[string]prefix {
 	result := make(map[string]prefix)
+	helpers := make(map[string]bool)
 	entries, err := os.ReadDir(root)
 	if err != nil {
 		return result
@@ -453,22 +534,67 @@ func discover(root string, uid uint32) map[string]prefix {
 				environment[key] = value
 			}
 		}
-		if environment[managedKey] == "1" {
-			continue
-		}
 		path := identity.Prefix(environment)
 		if path == "" {
+			continue
+		}
+		if environment[managedKey] == "1" {
+			if helperMainProcess(string(commandLine), helper) {
+				helpers[path] = true
+			}
 			continue
 		}
 		loader := wineLoader(exe, environment["WINELOADER"])
 		programs := map[string]bool{programName(string(commandLine)): true}
 		if previous, ok := result[path]; ok {
 			previous.programs[programName(string(commandLine))] = true
+			// A pressure-vessel process describes the session the
+			// helper must join: its wineserver spawns the helper
+			// main process and cannot see the host /usr, which is
+			// what selects helper staging. Its loader and
+			// environment therefore replace a host process's,
+			// however early the host process was discovered.
+			if _, container := environment["PRESSURE_VESSEL_RUNTIME"]; container {
+				if _, previousContainer := previous.environment["PRESSURE_VESSEL_RUNTIME"]; !previousContainer {
+					previous.loader, previous.environment = loader, environment
+					result[path] = previous
+				}
+			}
 			continue
 		}
 		result[path] = prefix{path: path, loader: loader, environment: environment, programs: programs}
 	}
+	for path := range helpers {
+		if found, ok := result[path]; ok {
+			found.helperRunning = true
+			result[path] = found
+		}
+	}
 	return result
+}
+
+// helperMainProcess reports whether a managed process is the helper's
+// main process rather than session services it runs beside (the
+// 32-bit menu host, explorer). The wineserver spawns the main process
+// under the staged or installed helper's program name; its start.exe
+// launcher never reaches discovery because applicationProcess
+// excludes it. The standard and legacy names are always recognized
+// (a previous generation's main process may still be the one
+// serving), plus the configured helper's basename for sets installed
+// under a custom name via CTHULHU_WINE_ACCESS_HELPER.
+func helperMainProcess(commandLine, helper string) bool {
+	name := programName(commandLine)
+	if strings.HasSuffix(name, "wine-access.exe") ||
+		strings.HasSuffix(name, "wine-access.exe.so") {
+		return true
+	}
+	if helper == "" {
+		return false
+	}
+	// The main process runs under the helper basename or its .so
+	// sidecar form (see readHelperSet for the set's naming).
+	base := strings.ToLower(filepath.Base(helper))
+	return name == base || name == base+".so"
 }
 
 // Wine services use the same Unix loader as applications and can outlive them.

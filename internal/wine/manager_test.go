@@ -48,7 +48,7 @@ func TestDiscoverWinePrefixesAndExcludeManagedHelper(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(procRoot, "104", "cmdline"), []byte("C:\\windows\\system32\\winedevice.exe\x00"), 0600); err != nil {
 		t.Fatal(err)
 	}
-	got := discover(procRoot, uint32(os.Getuid()))
+	got := discover(procRoot, uint32(os.Getuid()), "")
 	if len(got) != 1 {
 		t.Fatalf("prefixes = %+v, want one unmanaged Wine prefix", got)
 	}
@@ -95,7 +95,7 @@ func TestDiscoverDefaultWinePrefix(t *testing.T) {
 			if err := os.WriteFile(filepath.Join(proc, "environ"), []byte(environment), 0600); err != nil {
 				t.Fatal(err)
 			}
-			got := discover(root, uint32(os.Getuid()))
+			got := discover(root, uint32(os.Getuid()), "")
 			if test.want == "" {
 				if len(got) != 0 {
 					t.Fatalf("prefixes = %+v, want none", got)
@@ -275,7 +275,7 @@ func TestDiscoverSteamCompatPrefix(t *testing.T) {
 		"STEAM_COMPAT_DATA_PATH=" + root, "WINELOADER=" + loader, ""}, "\x00")), 0600); err != nil {
 		t.Fatal(err)
 	}
-	got := discover(root, uint32(os.Getuid()))
+	got := discover(root, uint32(os.Getuid()), "")
 	selected := got[filepath.Join(root, "pfx")]
 	if selected.loader != loader {
 		t.Fatalf("Steam loader = %q, want %q", selected.loader, loader)
@@ -398,5 +398,272 @@ func TestUnconfirmedHelperMemorySpansStagedAndUnstagedLaunches(t *testing.T) {
 	}
 	if !unstaged.controllerOnly {
 		t.Fatal("unconfirmed memory did not carry from staged to unstaged launch")
+	}
+}
+
+// A Wine launcher process can outlive the helper main process it
+// started (for example when the helper exits against the desktop
+// singleton). Liveness of that launcher must not count as a running
+// helper: a launch that never publishes its ready record is stopped,
+// backed off, and relaunched, while a ready launch is left alone.
+func TestManagerRestartsHelperThatNeverBecomesReady(t *testing.T) {
+	t.Setenv("WINE_ACCESS_NO_DIALOG_READER", "")
+	root := t.TempDir()
+	procRoot := filepath.Join(root, "proc")
+	loader := filepath.Join(root, "wine")
+	writeHelperFile(t, loader, "loader")
+	base := filepath.Join(procRoot, "101")
+	writeHelperFile(t, filepath.Join(base, "cmdline"), "launcher.exe\x00")
+	writeHelperFile(t, filepath.Join(base, "environ"), "WINEPREFIX="+root+"\x00")
+	if err := os.Symlink(loader, filepath.Join(base, "exe")); err != nil {
+		t.Fatal(err)
+	}
+	helper := filepath.Join(root, "helper")
+	writeHelperFile(t, helper, "#!/bin/sh\nexec sleep 30\n")
+
+	manager := New(nil)
+	manager.helper, manager.procRoot = helper, procRoot
+	manager.readyTimeout = time.Minute
+	active := map[string]*process{}
+	defer func() {
+		for _, child := range active {
+			stop(child)
+		}
+	}()
+
+	manager.poll(active)
+	child := active[root]
+	if child == nil || child.cmd == nil {
+		t.Fatal("helper did not start")
+	}
+	firstPID := child.cmd.Process.Pid
+
+	// Still inside the ready window: the launch is left alone.
+	manager.poll(active)
+	if child.cmd == nil || child.cmd.Process.Pid != firstPID {
+		t.Fatal("helper restarted before its ready timeout")
+	}
+
+	// Past the window with no ready record: the launch is stopped and
+	// backed off instead of trusted for the prefix's lifetime.
+	child.started = time.Now().Add(-2 * time.Minute)
+	manager.poll(active)
+	if child.cmd != nil {
+		t.Fatal("unready helper was not stopped after its ready timeout")
+	}
+	if child.failures != 1 || !child.next.After(time.Now()) {
+		t.Fatalf("unready helper retry state = failures %d, next %v", child.failures, child.next)
+	}
+
+	// After the backoff the prefix gets a fresh launch.
+	child.next = time.Time{}
+	manager.poll(active)
+	if child.cmd == nil || child.cmd.Process.Pid == firstPID {
+		t.Fatal("unready helper was not relaunched after its backoff")
+	}
+	secondPID := child.cmd.Process.Pid
+
+	// A launch that published its ready record is never timed out.
+	child.readySeen.Store(true)
+	child.started = time.Now().Add(-time.Hour)
+	manager.poll(active)
+	if child.cmd == nil || child.cmd.Process.Pid != secondPID {
+		t.Fatal("ready helper was restarted by the ready timeout")
+	}
+}
+
+// A ready helper's main process is spawned by the prefix's
+// wineserver and exits with that session, while its start.exe
+// launcher can hang forever. The manager must not trust the ready
+// record for the prefix's lifetime: when discovery stops seeing the
+// main process, the launch is stopped, backed off, and relaunched,
+// and a launch whose main process discovery sees is left alone.
+func TestManagerRestartsHelperWhoseMainProcessExited(t *testing.T) {
+	t.Setenv("WINE_ACCESS_NO_DIALOG_READER", "")
+	root := t.TempDir()
+	procRoot := filepath.Join(root, "proc")
+	loader := filepath.Join(root, "wine")
+	writeHelperFile(t, loader, "loader")
+	base := filepath.Join(procRoot, "101")
+	writeHelperFile(t, filepath.Join(base, "cmdline"), "launcher.exe\x00")
+	writeHelperFile(t, filepath.Join(base, "environ"), "WINEPREFIX="+root+"\x00")
+	if err := os.Symlink(loader, filepath.Join(base, "exe")); err != nil {
+		t.Fatal(err)
+	}
+	helper := filepath.Join(root, "helper")
+	writeHelperFile(t, helper, "#!/bin/sh\nexec sleep 30\n")
+
+	manager := New(nil)
+	manager.helper, manager.procRoot = helper, procRoot
+	active := map[string]*process{}
+	defer func() {
+		for _, child := range active {
+			stop(child)
+		}
+	}()
+
+	manager.poll(active)
+	child := active[root]
+	if child == nil || child.cmd == nil {
+		t.Fatal("helper did not start")
+	}
+	firstPID := child.cmd.Process.Pid
+	child.readySeen.Store(true)
+
+	// The first poll that misses the main process only starts the
+	// grace window; the launch is left alone.
+	manager.poll(active)
+	if child.cmd == nil || child.cmd.Process.Pid != firstPID {
+		t.Fatal("ready helper restarted on the first missed discovery")
+	}
+
+	// Missing past the grace window: stopped and backed off.
+	child.helperMissingSince = time.Now().Add(-helperGoneGrace - time.Second)
+	manager.poll(active)
+	if child.cmd != nil {
+		t.Fatal("helper whose main process exited was not stopped")
+	}
+	if child.failures != 1 || !child.next.After(time.Now()) {
+		t.Fatalf("exited helper retry state = failures %d, next %v", child.failures, child.next)
+	}
+
+	// Discovery now sees a helper main process for the prefix.
+	main := filepath.Join(procRoot, "102")
+	writeHelperFile(t, filepath.Join(main, "cmdline"), "Z:\\usr\\libexec\\wine-access\\wine-access.exe.so\x00")
+	writeHelperFile(t, filepath.Join(main, "environ"), "WINEPREFIX="+root+"\x00"+managedKey+"=1\x00")
+	if err := os.Symlink(loader, filepath.Join(main, "exe")); err != nil {
+		t.Fatal(err)
+	}
+	if !discover(procRoot, uint32(os.Getuid()), "")[root].helperRunning {
+		t.Fatal("discovery did not report the helper main process")
+	}
+
+	// After the backoff the prefix gets a fresh launch, and a ready
+	// launch whose main process is present is never restarted.
+	child.next = time.Time{}
+	manager.poll(active)
+	if child.cmd == nil || child.cmd.Process.Pid == firstPID {
+		t.Fatal("exited helper was not relaunched after its backoff")
+	}
+	secondPID := child.cmd.Process.Pid
+	child.readySeen.Store(true)
+	child.helperMissingSince = time.Now().Add(-time.Hour)
+	manager.poll(active)
+	if child.cmd == nil || child.cmd.Process.Pid != secondPID {
+		t.Fatal("helper with a running main process was restarted")
+	}
+
+	// The main process disappears again: the cleared grace re-arms, so
+	// the first missed poll does not restart, and a launch that
+	// served for a long run before losing its main process does not
+	// ratchet the failure count.
+	if err := os.RemoveAll(main); err != nil {
+		t.Fatal(err)
+	}
+	manager.poll(active)
+	if child.cmd == nil || child.cmd.Process.Pid != secondPID {
+		t.Fatal("helper restarted without a fresh grace after its main process disappeared again")
+	}
+	child.helperMissingSince = time.Now().Add(-helperGoneGrace - time.Second)
+	child.started = time.Now().Add(-time.Hour)
+	manager.poll(active)
+	if child.cmd != nil {
+		t.Fatal("helper whose main process disappeared again was not stopped")
+	}
+	if child.failures != 0 || !child.next.After(time.Now()) {
+		t.Fatalf("long-serving helper retry state = failures %d, next %v, want reset failures",
+			child.failures, child.next)
+	}
+}
+
+// The helper must join the pressure-vessel session of a Steam game:
+// that session's wineserver spawns the helper main process and
+// cannot see the host /usr, which is what selects helper staging. A
+// host process for the same prefix (such as a mod launcher) is
+// usually discovered first, so the container process's loader and
+// environment must replace the host process's, while programs from
+// both still merge.
+func TestDiscoverPrefersPressureVesselSource(t *testing.T) {
+	type discoveredProcess struct {
+		pid, program, display, loader string
+		container                     bool
+	}
+	for _, test := range []struct {
+		name                        string
+		processes                   []discoveredProcess
+		wantDisplay, wantLoaderName string
+	}{
+		{name: "host discovered first", wantDisplay: ":2", wantLoaderName: "container-wine", processes: []discoveredProcess{
+			{pid: "101", program: "modlauncher.exe", display: ":1", loader: "host-wine"},
+			{pid: "102", program: "game.exe", display: ":2", loader: "container-wine", container: true},
+		}},
+		{name: "container discovered first", wantDisplay: ":2", wantLoaderName: "container-wine", processes: []discoveredProcess{
+			{pid: "101", program: "game.exe", display: ":2", loader: "container-wine", container: true},
+			{pid: "102", program: "modlauncher.exe", display: ":1", loader: "host-wine"},
+		}},
+		{name: "first of two containers stays", wantDisplay: ":2", wantLoaderName: "container-wine", processes: []discoveredProcess{
+			{pid: "101", program: "game.exe", display: ":2", loader: "container-wine", container: true},
+			{pid: "102", program: "othergame.exe", display: ":3", loader: "other-wine", container: true},
+		}},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			root := t.TempDir()
+			procRoot := filepath.Join(root, "proc")
+			exe := filepath.Join(root, "wine")
+			writeHelperFile(t, exe, "loader")
+			for _, process := range test.processes {
+				loader := filepath.Join(root, process.loader)
+				writeHelperFile(t, loader, "loader")
+				environment := "WINEPREFIX=" + root + "\x00WINELOADER=" + loader + "\x00DISPLAY=" + process.display + "\x00"
+				if process.container {
+					environment += "PRESSURE_VESSEL_RUNTIME=runtime\x00"
+				}
+				base := filepath.Join(procRoot, process.pid)
+				writeHelperFile(t, filepath.Join(base, "cmdline"), process.program+"\x00")
+				writeHelperFile(t, filepath.Join(base, "environ"), environment)
+				if err := os.Symlink(exe, filepath.Join(base, "exe")); err != nil {
+					t.Fatal(err)
+				}
+			}
+
+			selected := discover(procRoot, uint32(os.Getuid()), "")[root]
+			if want := filepath.Join(root, test.wantLoaderName); selected.loader != want ||
+				selected.environment["DISPLAY"] != test.wantDisplay {
+				t.Fatalf("source = loader %q, DISPLAY %q, want %q and %q",
+					selected.loader, selected.environment["DISPLAY"], want, test.wantDisplay)
+			}
+			for _, process := range test.processes {
+				if !selected.programs[process.program] {
+					t.Fatalf("programs = %v, want %q merged in", selected.programs, process.program)
+				}
+			}
+		})
+	}
+}
+
+// The helper main process runs under the standard, legacy, or
+// configured-custom program name (and the .so sidecar form); the
+// session services around it must never be mistaken for it.
+func TestHelperMainProcessNames(t *testing.T) {
+	const standard = "/usr/libexec/wine-access/wine-access.exe"
+	for _, test := range []struct {
+		name, commandLine, helper string
+		want                      bool
+	}{
+		{name: "installed main", commandLine: "Z:\\usr\\libexec\\wine-access\\wine-access.exe.so\x00", helper: standard, want: true},
+		{name: "installed name", commandLine: "wine-access.exe\x00", helper: standard, want: true},
+		{name: "legacy main", commandLine: "Z:\\home\\user\\.local\\libexec\\cthulhu\\wine\\cthulhu-wine-access.exe.so\x00", helper: "", want: true},
+		{name: "legacy name", commandLine: "cthulhu-wine-access.exe\x00", helper: "", want: true},
+		{name: "menu host", commandLine: "Z:\\usr\\libexec\\wine-access\\wine-access-menu-host32.exe\x00", helper: standard},
+		{name: "start launcher", commandLine: "start.exe\x00/exec\x00Z:\\usr\\libexec\\wine-access\\wine-access.exe.so\x00", helper: standard},
+		{name: "explorer", commandLine: "C:\\windows\\system32\\explorer.exe\x00/desktop\x00", helper: standard},
+		{name: "custom main", commandLine: "Z:\\opt\\custom\\myreader.exe.so\x00", helper: "/opt/custom/myreader.exe", want: true},
+		{name: "custom name", commandLine: "myreader.exe\x00", helper: "/opt/custom/myreader.exe", want: true},
+		{name: "custom without configured helper", commandLine: "myreader.exe.so\x00", helper: ""},
+		{name: "unrelated", commandLine: "game.exe\x00", helper: standard},
+	} {
+		if got := helperMainProcess(test.commandLine, test.helper); got != test.want {
+			t.Errorf("%s: helperMainProcess = %v, want %v", test.name, got, test.want)
+		}
 	}
 }
