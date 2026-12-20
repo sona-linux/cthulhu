@@ -26,6 +26,7 @@ import (
 	"time"
 
 	"git.stormux.org/storm/cthulhu/internal/atspi"
+	"git.stormux.org/storm/cthulhu/internal/input"
 )
 
 const (
@@ -48,6 +49,7 @@ type Worker struct {
 	stateMutex     sync.Mutex
 	latestFocus    atspi.ObjectID
 	focusRevision  uint64
+	focusChangedAt time.Time
 	documentResets map[atspi.ObjectID]struct{}
 	flatOrigin     atspi.ObjectID
 	flatOffset     int
@@ -62,13 +64,41 @@ type Worker struct {
 	documentEpoch   atomic.Uint64
 	documentBraille atomic.Bool
 
+	// inputClock reports the input server timestamp of the newest key press
+	// observed. It is set before Start and read when focus is handed off.
+	inputClock func() input.Activity
+	// lastCommandInput is the key press time of the newest stamped document
+	// command. handoffInput is the newest key press time that preceded a
+	// focus handoff the reader treats as real; a command stamped with an
+	// older time belongs to the previous owner. Zero means none.
+	lastCommandInput atomic.Uint32
+	handoffInput     atomic.Uint32
+	// speculative is the warm-up capture in flight, guarded by stateMutex.
+	speculative *speculativeCapture
+	// lastDocumentDemand records the last successfully queued interactive
+	// document request in the current generation, guarded by stateMutex.
+	lastDocumentDemand time.Time
+	// documentReplacementWait bounds a command whose document root died while
+	// it waits for the browser to report the replacement document.
+	documentReplacementWait time.Duration
+	// speculativeCutoff bounds a warm-up capture no command is waiting for.
+	speculativeCutoff time.Duration
+
 	// Retained browse cursors per captured document tree, so returning to
 	// a tab resumes its place instead of restarting cold. Owned by the
 	// run goroutine (document moves run there); no lock.
 	documentCursors     map[*atspi.AccessibleTree]*DocumentCursor
 	documentCursorOrder []*atspi.AccessibleTree
 	documentBookmarks   []documentBookmark
+	// activeCommandInput is the input stamp of the document command the run
+	// goroutine is executing, zero for unstamped work. Owned by run.
+	activeCommandInput uint32
 }
+
+// ErrSuperseded reports a document command retired because its owner changed
+// before it completed: the page it targeted was replaced, or the user moved
+// focus with later input. Its result must not be presented.
+var ErrSuperseded = errors.New("document command superseded by a newer owner")
 
 // SetDocumentBrailleEnabled avoids extra native line reads while braille is off.
 func (worker *Worker) SetDocumentBrailleEnabled(enabled bool) {
@@ -93,8 +123,11 @@ func (worker *Worker) resetDocument(focus, document atspi.ObjectID) {
 	worker.stateMutex.Lock()
 	worker.latestFocus = focus
 	worker.focusRevision++
+	worker.focusChangedAt = time.Now()
 	worker.flatOrigin = atspi.ObjectID{}
 	worker.documentEpoch.Add(1)
+	worker.lastDocumentDemand = time.Time{}
+	worker.cancelSpeculativeLocked()
 	if document.Valid() {
 		if worker.documentResets == nil {
 			worker.documentResets = make(map[atspi.ObjectID]struct{})
@@ -108,8 +141,53 @@ func (worker *Worker) resetDocument(focus, document atspi.ObjectID) {
 	}
 }
 
+// CurrentDocumentResult reports whether a result still belongs to the current
+// document generation and, for a command stamped with its input, whether no
+// focus handoff caused by later input has superseded it.
 func (worker *Worker) CurrentDocumentResult(result Result) bool {
-	return result.DocumentEpoch == worker.documentEpoch.Load()
+	return result.DocumentEpoch == worker.documentEpoch.Load() && !worker.commandSuperseded(result.commandInput)
+}
+
+// CommandInput identifies the key press that issued a document command by
+// its input server timestamp, as delivered with the command. The zero value
+// issues an unstamped command, which no focus handoff retires; touch
+// gestures and other synthetic commands use it.
+type CommandInput struct{ Time uint32 }
+
+// SetInputClock supplies observed key press timestamps in the same time base
+// as command timestamps. Call it before Start. Without it no stamped
+// command is retired based on a newer key press.
+func (worker *Worker) SetInputClock(clock func() input.Activity) error {
+	worker.stateMutex.Lock()
+	defer worker.stateMutex.Unlock()
+	if worker.started {
+		return errors.New("cannot change input clock after start")
+	}
+	worker.inputClock = clock
+	return nil
+}
+
+// inputBefore orders two input server timestamps across wraparound. Unknown
+// times have no order.
+func inputBefore(earlier, later uint32) bool {
+	return earlier != 0 && later != 0 && int32(earlier-later) < 0
+}
+
+// stampCommand records the newest document command's key press time.
+func (worker *Worker) stampCommand(input CommandInput) uint32 {
+	for {
+		last := worker.lastCommandInput.Load()
+		if input.Time == 0 || last != 0 && !inputBefore(last, input.Time) ||
+			worker.lastCommandInput.CompareAndSwap(last, input.Time) {
+			return input.Time
+		}
+	}
+}
+
+// commandSuperseded reports a stamped command issued before the key press
+// behind the newest focus handoff.
+func (worker *Worker) commandSuperseded(input uint32) bool {
+	return inputBefore(input, worker.handoffInput.Load())
 }
 
 func (worker *Worker) DocumentEpoch() uint64 { return worker.documentEpoch.Load() }
@@ -122,13 +200,15 @@ func NewWorker(capturer TreeCapturer, captureTimeout time.Duration) (*Worker, er
 		return nil, errors.New("create object review worker: capture timeout must be positive")
 	}
 	return &Worker{
-		capturer:               capturer,
-		captureTimeout:         captureTimeout,
-		flatCaptureTimeout:     captureTimeout,
-		documentCaptureTimeout: captureTimeout,
-		wakeFocus:              make(chan struct{}, 1),
-		requests:               make(chan request, requestCapacity),
-		results:                make(chan Result, resultCapacity),
+		capturer:                capturer,
+		captureTimeout:          captureTimeout,
+		flatCaptureTimeout:      captureTimeout,
+		documentCaptureTimeout:  captureTimeout,
+		documentReplacementWait: defaultDocumentReplacementWait,
+		speculativeCutoff:       defaultSpeculativeCaptureCutoff,
+		wakeFocus:               make(chan struct{}, 1),
+		requests:                make(chan request, requestCapacity),
+		results:                 make(chan Result, resultCapacity),
 	}, nil
 }
 
@@ -215,6 +295,7 @@ func (worker *Worker) SyncFocus(focus atspi.ObjectID) {
 	worker.stateMutex.Lock()
 	if worker.latestFocus != focus {
 		worker.focusRevision++
+		worker.focusChangedAt = time.Now()
 		worker.flatOrigin = atspi.ObjectID{}
 	}
 	worker.latestFocus = focus
@@ -225,15 +306,76 @@ func (worker *Worker) SyncFocus(focus atspi.ObjectID) {
 	}
 }
 
+// HandOffFocus records a native focus change the reader presents as real,
+// such as Tab, a click, or a page moving focus into a dialog. Like SyncFocus
+// it follows the newest identity. In addition, document commands issued
+// before the input that caused the change are retired, so a late result can
+// neither override the new focus nor act on a control the user left, even if
+// focus has since returned to it. A change observed while the newest input
+// is itself a queued reader command is attributed to earlier input or to the
+// page, so it keeps that command, as SyncFocus does. Placement echoes and
+// caret following use SyncFocus.
+func (worker *Worker) HandOffFocus(focus atspi.ObjectID) {
+	if !focus.Valid() {
+		return
+	}
+	worker.stateMutex.Lock()
+	if worker.latestFocus != focus {
+		worker.focusRevision++
+		worker.focusChangedAt = time.Now()
+		worker.flatOrigin = atspi.ObjectID{}
+		worker.cancelSpeculativeLocked()
+		// The newest key press the input listener has seen preceded this
+		// focus. If it issued the newest command, the focus came from earlier
+		// input or from the page. A listener that lags the command delivery
+		// reports an older press, which retires only older commands.
+		if worker.inputClock != nil {
+			activity := worker.inputClock()
+			latest := activity.LastPress
+			if latest == worker.lastCommandInput.Load() {
+				// A subsequent reader key can reach both listeners before
+				// Tab's focus event. Preserve the earlier traversal boundary.
+				latest = activity.LastTabPress
+			}
+			if latest != 0 && latest != worker.lastCommandInput.Load() {
+				if handoff := worker.handoffInput.Load(); handoff == 0 || inputBefore(handoff, latest) {
+					worker.handoffInput.Store(latest)
+				}
+			}
+		}
+	}
+	worker.latestFocus = focus
+	worker.stateMutex.Unlock()
+	select {
+	case worker.wakeFocus <- struct{}{}:
+	default:
+	}
+}
+
+// documentOwner identifies the document generation and focus a command
+// started under. Any change means the browser reported a different owner.
+type documentOwner struct {
+	epoch          uint64
+	focusChangedAt time.Time
+}
+
+func (worker *Worker) currentDocumentOwner() documentOwner {
+	worker.stateMutex.Lock()
+	defer worker.stateMutex.Unlock()
+	return documentOwner{epoch: worker.documentEpoch.Load(), focusChangedAt: worker.focusChangedAt}
+}
+
 // Recover a removed browse cursor only while it is still the current focus.
 func (worker *Worker) recoverDocumentFocus(oldFocus, newFocus atspi.ObjectID, epoch uint64) bool {
 	worker.stateMutex.Lock()
 	defer worker.stateMutex.Unlock()
-	if worker.latestFocus != oldFocus || worker.documentEpoch.Load() != epoch {
+	if worker.latestFocus != oldFocus || worker.documentEpoch.Load() != epoch || worker.commandSuperseded(worker.activeCommandInput) {
 		return false
 	}
 	worker.latestFocus = newFocus
 	worker.focusRevision++
+	// This is a rebind inside the captured document. Only browser-reported
+	// focus changes can end a wait for a replacement page.
 	return true
 }
 
@@ -243,8 +385,11 @@ func (worker *Worker) ClearFocus() {
 	worker.stateMutex.Lock()
 	worker.latestFocus = atspi.ObjectID{}
 	worker.focusRevision++
+	worker.focusChangedAt = time.Now()
 	worker.flatOrigin = atspi.ObjectID{}
 	worker.documentEpoch.Add(1)
+	worker.lastDocumentDemand = time.Time{}
+	worker.cancelSpeculativeLocked()
 	worker.stateMutex.Unlock()
 	select {
 	case worker.wakeFocus <- struct{}{}:
@@ -285,7 +430,7 @@ func (worker *Worker) run(ctx context.Context, done chan<- struct{}) {
 		for {
 			select {
 			case next := <-worker.requests:
-				if sameDocumentRepeat(first, next) {
+				if sameDocumentRepeat(first, next) && !worker.documentRepeatCrossesHandoff(first, next) {
 					repeat++
 					continue
 				}
@@ -343,7 +488,7 @@ func (worker *Worker) run(ctx context.Context, done chan<- struct{}) {
 			}
 			if request.warmDocumentFocus.Valid() {
 				if request.documentEpoch == documentEpoch && request.warmDocumentFocus == focus {
-					document = worker.warmDocument(ctx, document, focus)
+					document = worker.warmDocument(ctx, document, focus, documentEpoch, request.queuedAt)
 				}
 				continue
 			}
@@ -379,10 +524,16 @@ func (worker *Worker) run(ctx context.Context, done chan<- struct{}) {
 				}
 				continue
 			}
+			if worker.commandSuperseded(request.inputTime) {
+				// Focus was handed off by input after this command. Its owner
+				// is gone even if the same object regained focus since.
+				continue
+			}
 			documentCommand := request.listSelection != nil || request.target != 0 || request.caretCommand != 0 || request.activate || request.fragment != ""
 			if documentCommand && request.queuedAt.Before(failedDocumentBefore) {
 				continue
 			}
+			worker.activeCommandInput = request.inputTime
 			var result Result
 			if request.whereAmI {
 				result = worker.readWhereAmI(ctx, request)
@@ -463,10 +614,17 @@ func (worker *Worker) run(ctx context.Context, done chan<- struct{}) {
 				interestFocus, interestRevision = worker.latestFocus, worker.focusRevision
 				worker.stateMutex.Unlock()
 			}
+			worker.activeCommandInput = 0
 			result.DocumentEpoch = request.documentEpoch
+			result.commandInput = request.inputTime
 			if result.Err == nil && worker.CurrentDocumentResult(result) && result.DocumentFocus == worker.focus() &&
 				(result.Moved || result.ReadAllPosition || result.DocumentNativeCaret) {
 				worker.rememberDocumentBookmark(ctx, document, result.DocumentPosition)
+			}
+			if documentCommand && result.retiredBefore.After(failedDocumentBefore) {
+				// Commands queued against the retired root must never fall
+				// through to its replacement, even without a load event.
+				failedDocumentBefore = result.retiredBefore
 			}
 			if documentCommand && worker.CurrentDocumentResult(result) &&
 				(errors.Is(result.Err, context.DeadlineExceeded) || errors.Is(result.Err, atspi.ErrProviderHung)) {

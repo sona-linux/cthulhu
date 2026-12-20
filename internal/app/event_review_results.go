@@ -6,6 +6,7 @@
 package app
 
 import (
+	"errors"
 	"log/slog"
 	"slices"
 
@@ -158,7 +159,21 @@ func (handler *eventReviewHandler) handle(result review.Result) {
 		}
 		return
 	}
-	if (result.DocumentLine || result.DocumentTarget != 0 || result.DocumentCaretCommand != 0 || result.DocumentActivate || result.DocumentFragment) && !objectReview.CurrentDocumentResult(result) {
+	documentCommand := result.DocumentTarget != 0 || result.DocumentCaretCommand != 0 || result.DocumentActivate || result.DocumentFragment
+	if (result.DocumentLine || documentCommand) && !objectReview.CurrentDocumentResult(result) {
+		if documentCommand {
+			logger.Debug("discarded document result for a previous owner", "document_epoch", result.DocumentEpoch,
+				"current_epoch", objectReview.DocumentEpoch(), "outcome", result.DocumentDiagnostics.Outcome,
+				"error", result.Err, "elapsed", result.Elapsed)
+		}
+		return
+	}
+	if documentCommand && errors.Is(result.Err, review.ErrSuperseded) {
+		// The page was replaced or focus moved while the command waited. The
+		// new owner presents itself; a lost-location message would be false.
+		logger.Debug("discarded superseded document command", "elapsed", result.Elapsed,
+			"outcome", result.DocumentDiagnostics.Outcome,
+			"capture_duration", result.CaptureDuration, "capture_reason", result.CaptureReason)
 		return
 	}
 	if result.DocumentFragment && (!result.Moved || result.Err != nil) {
@@ -171,7 +186,10 @@ func (handler *eventReviewHandler) handle(result review.Result) {
 		if browser == nil || !browser.acceptsDocumentResult(result) {
 			return
 		}
-		if result.Err != nil {
+		if errors.Is(result.Err, atspi.ErrDocumentRetired) {
+			presentDocumentResult(logger, speech, result, state.presentationOptions)
+			browser.documentRetired()
+		} else if result.Err != nil {
 			logger.Debug("document activation failed", "error", result.Err)
 		} else {
 			logger.Debug("document activation completed", "elapsed", result.Elapsed)
@@ -223,6 +241,12 @@ func (handler *eventReviewHandler) handle(result review.Result) {
 		} else {
 			presentDocumentResult(logger, speech, result, state.presentationOptions)
 		}
+		if browser != nil && errors.Is(result.Err, atspi.ErrDocumentRetired) {
+			// The document root is defunct and nothing replaced it in time.
+			// Its browse keys have no page to act on: return them to the
+			// browser until the next focus or caret event resolves a document.
+			browser.documentRetired()
+		}
 		// The virtual move is authoritative. Native placement can fail when
 		// a page replaces its text after we read it; that must not leave the
 		// browser controller or Braille at the previous virtual position.
@@ -250,7 +274,7 @@ func (handler *eventReviewHandler) handle(result review.Result) {
 			}
 			if browser != nil {
 				objectReview.SetFlatOrigin(state.current.ID(), result.DocumentPosition.Offset)
-				browser.navigated(result.DocumentPosition, objectReview.Focus())
+				browser.navigated(result.DocumentPosition, objectReview.Focus(), result.DocumentCaretContext...)
 				browser.navigationMode(result, speech)
 			}
 		}

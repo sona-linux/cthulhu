@@ -7,6 +7,7 @@ package app
 import (
 	"context"
 	"errors"
+	"slices"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -57,14 +58,23 @@ type browserModeController struct {
 	navigation         atspi.ObjectID
 	navigationDocument atspi.ObjectID
 	navigationFocus    atspi.ObjectID
-	navigationInput    input.Activity
-	commandAt          time.Time
-	state              review.DocumentModeState
-	mode               review.DocumentMode
-	ready              bool
-	resolving          bool
-	pendingModes       []input.Command
-	pendingModeEpoch   uint64
+	// navigationAncestors are the captured ancestors of the last navigation
+	// target, used as positive evidence when an event comes from a dialog.
+	navigationAncestors []atspi.ObjectID
+	navigationInput     input.Activity
+	// navigationPress is the key press time of the reader command that armed
+	// navigation echo handling, or zero when the command carried none.
+	navigationPress uint32
+	// handledTabPress records the latest Tab whose native focus was followed
+	// or whose key was consumed as a reader command.
+	handledTabPress  uint32
+	commandAt        time.Time
+	state            review.DocumentModeState
+	mode             review.DocumentMode
+	ready            bool
+	resolving        bool
+	pendingModes     []input.Command
+	pendingModeEpoch uint64
 	// browsing mirrors mode == BrowseMode for readers on other goroutines,
 	// such as touch navigation.
 	browsing atomic.Bool
@@ -186,6 +196,7 @@ func (browser *browserModeController) clear() {
 	browser.navigation = atspi.ObjectID{}
 	browser.navigationDocument = atspi.ObjectID{}
 	browser.navigationFocus = atspi.ObjectID{}
+	browser.handledTabPress = browser.RecentInput().LastTabPress
 	browser.generation++
 	browser.resolving = false
 	browser.pendingModes = nil
@@ -205,12 +216,19 @@ func (browser *browserModeController) nativeButtonFocus(focused bool) {
 
 func (browser *browserModeController) followWithOrigin(focus atspi.ObjectID, origin review.NavigationOrigin) {
 	browser.mutex.Lock()
+	if origin == review.NativeNavigation {
+		browser.handledTabPress = browser.RecentInput().LastTabPress
+	}
 	if focus.Valid() && focus == browser.focus && (browser.ready || browser.resolving) && (origin == browser.origin || browser.ready && browser.mode == review.BrowseMode) {
 		browser.mutex.Unlock()
 		return
 	}
 	browser.focus = focus
 	browser.navigationFocus = atspi.ObjectID{}
+	browser.navigation = atspi.ObjectID{}
+	browser.navigationDocument = atspi.ObjectID{}
+	browser.navigationAncestors = browser.navigationAncestors[:0]
+	browser.navigationPress = 0
 	browser.origin = origin
 	browser.generation++
 	browser.resolving = true
@@ -225,12 +243,15 @@ func (browser *browserModeController) followWithOrigin(focus atspi.ObjectID, ori
 	default:
 	}
 }
-func (browser *browserModeController) accept(result browserModeResult, speech speechEnqueuer) {
+
+// accept applies a context resolution if it is still current. It reports
+// whether the result resolved the current focus inside a document.
+func (browser *browserModeController) accept(result browserModeResult, speech speechEnqueuer) bool {
 	browser.mutex.Lock()
 	current := result.focus == browser.focus && result.generation == browser.generation
 	browser.mutex.Unlock()
 	if !current {
-		return
+		return false
 	}
 	browser.resolving = false
 	if result.err != nil {
@@ -238,7 +259,7 @@ func (browser *browserModeController) accept(result browserModeResult, speech sp
 		browser.setMode(review.InactiveMode)
 		browser.keys.SetBrowseNavigation(false)
 		browser.applyPendingModes(result.generation, speech)
-		return
+		return false
 	}
 	if result.owner.TopLevel.ID() != browser.document {
 		browser.mutex.Lock()
@@ -252,12 +273,16 @@ func (browser *browserModeController) accept(result browserModeResult, speech sp
 			browser.state.SetSticky(review.FocusMode)
 		}
 	}
+	browser.mutex.Lock()
+	browser.rememberNavigationAncestorsLocked(result.owner.Ancestors)
+	browser.mutex.Unlock()
 	browser.ready = true
 	modeInput := runtimeModeInput(result.owner)
 	modeInput.Origin = result.origin
 	mode := browser.state.Update(modeInput, browser.modeSettings())
 	browser.set(mode, speech, false)
 	browser.applyPendingModes(result.generation, speech)
+	return true
 }
 func gamepadPopupDocument(process string, owner atspi.DocumentContext) bool {
 	document := owner.TopLevel.ID()
@@ -374,8 +399,9 @@ func runtimeModeInput(owner atspi.DocumentContext) review.ModeInput {
 	return result
 }
 
-func (browser *browserModeController) navigated(position review.DocumentPosition, focus atspi.ObjectID) {
+func (browser *browserModeController) navigated(position review.DocumentPosition, focus atspi.ObjectID, ancestors ...atspi.Snapshot) {
 	browser.mutex.Lock()
+	browser.rememberNavigationAncestorsLocked(ancestors)
 	browser.focus = position.Snapshot.ID()
 	browser.origin = position.Origin
 	browser.generation++
@@ -453,6 +479,7 @@ func (browser *browserModeController) loading() {
 	browser.navigation = atspi.ObjectID{}
 	browser.navigationDocument = atspi.ObjectID{}
 	browser.navigationFocus = atspi.ObjectID{}
+	browser.handledTabPress = browser.RecentInput().LastTabPress
 	browser.setMode(review.InactiveMode)
 	browser.state = review.DocumentModeState{}
 	browser.invalidateCaptureContextLocked()
@@ -460,10 +487,26 @@ func (browser *browserModeController) loading() {
 	browser.keys.SetBrowseNavigation(false)
 }
 
-func (browser *browserModeController) observeCommand(command input.Command) {
+// documentRetired releases document ownership after a command found the
+// document root defunct with no replacement reported. Unlike a load, nothing
+// will complete: the browse keys go back to the browser, and the next focus
+// or caret event resolves whatever document replaced it.
+func (browser *browserModeController) documentRetired() {
+	browser.loading()
+}
+
+// observeCommand arms navigation echo handling for a reader command. pressed
+// is the command's key press time from the input server, or zero if unknown.
+func (browser *browserModeController) observeCommand(command input.Command, pressed ...uint32) {
 	target, _, _ := documentReviewCommand(command)
 	browser.mutex.Lock()
 	browser.commandAt = time.Now()
+	activity := browser.RecentInput()
+	if activity.LastTabPress != 0 && (browser.navigationPress == activity.LastTabPress ||
+		len(pressed) > 0 && pressed[0] == activity.LastTabPress) {
+		// Custom bindings can consume Tab as a reader command.
+		browser.handledTabPress = activity.LastTabPress
+	}
 	if target != 0 || documentCaretCommand(command) != 0 {
 		// Reader commands continue virtual navigation. Native events from a
 		// previous placement remain echoes while the next request is pending.
@@ -473,7 +516,11 @@ func (browser *browserModeController) observeCommand(command input.Command) {
 			browser.navigation = browser.focus
 			browser.navigationDocument = browser.document
 		}
-		browser.navigationInput = browser.RecentInput()
+		browser.navigationInput = activity
+		browser.navigationPress = 0
+		if len(pressed) > 0 {
+			browser.navigationPress = pressed[0]
+		}
 	} else {
 		browser.navigation = atspi.ObjectID{}
 		browser.navigationDocument = atspi.ObjectID{}
@@ -515,7 +562,8 @@ func (browser *browserModeController) suppressNavigationEcho(event atspi.Event) 
 	if keys, ok := browser.keys.(commandGrabState); ok {
 		grabActive = keys.CommandGrabActive()
 	}
-	if activity.InputSequence != browser.navigationInput.InputSequence && !grabActive {
+	if isFocusGainEvent(event) && browser.pendingTabFocusLocked(activity) ||
+		newerInputThanNavigation(activity, browser.navigationInput, browser.navigationPress) && !grabActive {
 		browser.navigation = atspi.ObjectID{}
 		browser.navigationDocument = atspi.ObjectID{}
 	}
@@ -535,6 +583,11 @@ func (browser *browserModeController) suppressNavigationEcho(event atspi.Event) 
 	if target.Valid() && event.Source.ID() == target {
 		return true
 	}
+	if document.Valid() && (eventInOtherDocument(event, document) || browser.eventInForeignDialog(event)) {
+		// Focus may arrive on a child of a replacement document or a
+		// dialog opened by the page. Neither is a placement echo.
+		return false
+	}
 	// Chromium commonly reports the caret or focus on a newly-created child
 	// of the structural target rather than on the target itself. The child can
 	// have an identity which was not present in the captured tree, so ancestry
@@ -545,6 +598,100 @@ func (browser *browserModeController) suppressNavigationEcho(event atspi.Event) 
 	// presentation and from moving the independent document cursor to an
 	// uncaptured identity.
 	return document.Valid() && event.Source.ID().BusName == document.BusName
+}
+
+// newerInputThanNavigation reports a key pressed after the reader command
+// that armed navigation echo handling. The input listener and the command
+// listener deliver the same press separately, so the count of presses seen
+// when the command arrives may not include the command's own key yet. When
+// both carry input server times, order by time: only a press after the
+// command's own ends its echoes. Otherwise compare the counts as before.
+func newerInputThanNavigation(activity, navigation input.Activity, pressed uint32) bool {
+	if pressed != 0 && activity.LastPress != 0 {
+		return int32(activity.LastPress-pressed) > 0
+	}
+	return activity.InputSequence != navigation.InputSequence
+}
+
+// pendingTabFocus reports a native traversal press whose focus has not
+// yet been followed, even when the next reader key has already arrived.
+func (browser *browserModeController) pendingTabFocus(activity input.Activity) bool {
+	browser.mutex.Lock()
+	defer browser.mutex.Unlock()
+	return browser.pendingTabFocusLocked(activity)
+}
+
+func (browser *browserModeController) pendingTabFocusLocked(activity input.Activity) bool {
+	return activity.LastTabPress != 0 && activity.LastTabPress != browser.handledTabPress &&
+		activity.LastTabPress != browser.navigationPress
+}
+
+// maxNavigationAncestors bounds the retained ancestry of a navigation target.
+const maxNavigationAncestors = 64
+
+// rememberNavigationAncestorsLocked retains a bounded ancestry for the
+// current focus or virtual navigation target. The caller holds mutex.
+func (browser *browserModeController) rememberNavigationAncestorsLocked(ancestors []atspi.Snapshot) {
+	browser.navigationAncestors = browser.navigationAncestors[:0]
+	for _, ancestor := range ancestors {
+		if len(browser.navigationAncestors) == maxNavigationAncestors {
+			break
+		}
+		browser.navigationAncestors = append(browser.navigationAncestors, ancestor.ID())
+	}
+}
+
+// eventInOtherDocument requires positive ancestry evidence of a different
+// top-level document. An incomplete ancestor walk may have stopped inside
+// an iframe, so only a complete walk to a window or application proves
+// that a containing document is absent.
+func eventInOtherDocument(event atspi.Event, document atspi.ObjectID) bool {
+	if !document.Valid() || event.Source.ID() == document {
+		return false
+	}
+	foundDocument := atspi.IsWebDocumentRole(event.Source.Role)
+	for _, ancestor := range event.Source.BrailleContext {
+		if ancestor.ID() == document {
+			return false
+		}
+		if atspi.IsWebDocumentRole(ancestor.Role) {
+			foundDocument = true
+		}
+		if ancestor.Role == "frame" || ancestor.Role == "window" || ancestor.Role == "application" {
+			return foundDocument
+		}
+	}
+	return false
+}
+
+// eventInForeignDialog reports positive evidence that an event's source lies
+// inside a dialog that does not contain the last navigation target: the
+// event's own bounded ancestry, captured with it on the GLib owner, reaches a
+// dialog before the web document. Missing or truncated ancestry proves
+// nothing and leaves echo handling unchanged.
+func (browser *browserModeController) eventInForeignDialog(event atspi.Event) bool {
+	dialog := atspi.ObjectID{}
+	if webDialogRole(event.Source.Role) {
+		dialog = event.Source.ID()
+	}
+	for _, ancestor := range event.Source.BrailleContext {
+		if dialog.Valid() || atspi.IsWebDocumentRole(ancestor.Role) || ancestor.Role == "frame" || ancestor.Role == "application" {
+			break
+		}
+		if webDialogRole(ancestor.Role) {
+			dialog = ancestor.ID()
+		}
+	}
+	if !dialog.Valid() {
+		return false
+	}
+	browser.mutex.Lock()
+	defer browser.mutex.Unlock()
+	return dialog != browser.navigation && !slices.Contains(browser.navigationAncestors, dialog)
+}
+
+func webDialogRole(role string) bool {
+	return role == "dialog" || role == "alert"
 }
 
 func (browser *browserModeController) sticky(mode review.DocumentMode, speech speechEnqueuer) {

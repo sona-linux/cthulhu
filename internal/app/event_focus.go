@@ -94,7 +94,13 @@ func (handler *accessibilityEventHandler) acceptFocusedEvent(event atspi.Event, 
 		state.focusedID = focusID
 		state.selection.reset(event.Source)
 		if objectReview != nil {
-			objectReview.SyncFocus(event.Source.ID())
+			if isFocusGainEvent(event) {
+				// Echo filters already ran: this focus is presented as real, so
+				// document commands issued before the input behind it retire.
+				objectReview.HandOffFocus(event.Source.ID())
+			} else {
+				objectReview.SyncFocus(event.Source.ID())
+			}
 		}
 	} else if isManagedDescendantEvent(event.Type) {
 		containerID := atspi.NewObjectID(event.Source.BusName, event.OriginPath)

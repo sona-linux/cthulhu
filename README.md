@@ -620,6 +620,24 @@ the browser reports delayed native caret events. Each reader command takes
 ownership before its result arrives. Native keyboard input, text selection,
 pointer presses, document loads and leaving the document release that ownership.
 An unsuccessful native caret placement does not undo a successful virtual move.
+When key press timestamps are available, Cthulhu uses them to order browse
+commands against native focus changes. A later Tab that moves native focus
+can retire an earlier command, even if focus has returned to the same control
+or another browse command has already been issued. Focus that moves
+into a dialog the page opens during navigation is presented, not treated as an
+echo of the reader's own caret placement.
+
+If navigation destroys the old document's root before the browser reports
+focus on its replacement, a waiting browse command allows up to 100 ms for
+that focus. If it arrives, the command is dropped silently and the
+new page announces itself; an old key never acts on the new page. If nothing
+replaces the old document, "Could not find current location." is spoken once
+and the browse keys return to the browser until a new document is focused or
+its caret moves.
+
+After a page loads, Cthulhu prepares it in the background so the first key is
+fast. That preparation stops after three seconds unless a key is waiting for
+it, and it never marks a slow but working page as not responding.
 
 Returning to a browser tab or window resumes its browse position. Browser
 history can resume it when the rebuilt accessibility tree still identifies the
@@ -645,7 +663,9 @@ When a page replaces a plain text child in a paragraph, heading, section or
 ordinary link, navigation can retain its offset through the same surviving
 parent and document generation. With multiple children, the replacement must
 remain between the same generation-checked adjacent siblings (or the same
-start/end boundary).
+start/end boundary). Text placed directly in the page, outside any block, is
+recovered the same way, but only between surviving siblings: its index among
+the page's top-level children is never used.
 This prevents repeatedly restarting a paragraph when an inline text object is
 recreated. No text-label matching is used to guess a replacement.
 This includes CSS-generated link prefixes such as `::before`, which browsers

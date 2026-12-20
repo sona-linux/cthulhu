@@ -350,9 +350,13 @@ func captureNativeTree(ctx context.Context, root *C.AtspiAccessible, reviewBusNa
 			childCount = int(C.atspi_accessible_get_child_count(source, &childCountError))
 		}
 		if childCountError != nil {
-			err := fmt.Errorf("%w (bus %q path %q role %q captured_nodes %d)",
-				nativeError("query AT-SPI child count", childCountError), snapshot.BusName, snapshot.Path, snapshot.Role, len(nodes))
+			countErr := nativeError("query AT-SPI child count", childCountError)
 			C.g_error_free(childCountError)
+			if document && item.parentIndex < 0 && documentObjectMissing(rootID, countErr) {
+				countErr = fmt.Errorf("%w: %w", ErrDeadObject, countErr)
+			}
+			err := fmt.Errorf("%w (bus %q path %q role %q captured_nodes %d)", countErr,
+				snapshot.BusName, snapshot.Path, snapshot.Role, len(nodes))
 			if !reviewOnly || item.parentIndex < 0 || ctx.Err() != nil {
 				C.g_object_unref(C.gpointer(source))
 				releasePending()

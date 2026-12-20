@@ -21,6 +21,7 @@ import (
 	"context"
 	"log/slog"
 
+	"git.stormux.org/storm/cthulhu/internal/input"
 	"git.stormux.org/storm/cthulhu/internal/lifecycle"
 	"git.stormux.org/storm/cthulhu/internal/review"
 )
@@ -41,6 +42,11 @@ func newRuntimeReviewServices(logger *slog.Logger, commands commandListener, ada
 		return nil, nil, nil, err
 	}
 	if err := objectReview.SetDocumentCaptureTimeout(documentCaptureTimeout); err != nil {
+		return nil, nil, nil, err
+	}
+	// Commands and focus handoffs are ordered by key press time, so a late
+	// result cannot override focus the user moved after the command.
+	if err := objectReview.SetInputClock(func() input.Activity { return recentInput(inputListener) }); err != nil {
 		return nil, nil, nil, err
 	}
 	services := []lifecycle.Service{{Name: "object review", Start: objectReview.Start, Stop: objectReview.Stop}}

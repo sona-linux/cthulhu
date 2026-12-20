@@ -290,7 +290,15 @@ func processEventsWithAttributes(
 				logger.Debug("browser mode outside web document", "reason", result.err)
 			}
 			previousMode := browser.mode
-			browser.accept(result, speech)
+			resolved := browser.accept(result, speech)
+			if objectReview != nil && resolved && result.origin == review.CaretNavigation && objectReview.Focus() != result.focus {
+				// Caret events arriving before readiness are not synced to
+				// review, such as the first caret on a page that replaced a
+				// defunct document. Review must follow the document the
+				// browser just resolved, or its next key starts from the
+				// retired one.
+				objectReview.SyncFocus(result.focus)
+			}
 			if objectReview != nil && previousMode == review.InactiveMode && browser.mode == review.BrowseMode &&
 				result.focus == objectReview.Focus() {
 				objectReview.WarmDocument()

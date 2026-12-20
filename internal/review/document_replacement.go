@@ -42,7 +42,8 @@ func rememberTextParent(doc atspi.DocumentSnapshot, place *documentPlace) {
 			rememberChildSlot(doc, place, parent, &place.parent, &place.parentPrevious, &place.parentNext,
 				&place.parentChildIndex, &place.parentChildCount)
 		}
-		if len(place.recoveryParents) == 0 && plainText && replacementTextParent(parent) {
+		if len(place.recoveryParents) == 0 && plainText &&
+			(replacementTextParent(parent) || documentRootTextParent(parent, place.document)) {
 			place.textParent = parent.Reference
 			for childIndex, id := range parent.Children {
 				if id != place.object.ID() {
@@ -190,7 +191,8 @@ func replacementTextNode(doc atspi.DocumentSnapshot, saved documentPlace) (atspi
 		byID[node.Reference.ID()] = node
 	}
 	for _, parent := range doc.Nodes {
-		if parent.Reference != saved.textParent || !replacementTextParent(parent) {
+		rootParent := documentRootTextParent(parent, saved.document)
+		if parent.Reference != saved.textParent || !replacementTextParent(parent) && !rootParent {
 			continue
 		}
 		for index, id := range parent.Children {
@@ -210,9 +212,19 @@ func replacementTextNode(doc atspi.DocumentSnapshot, saved documentPlace) (atspi
 				next = sibling.Reference
 			}
 			child := byID[id]
+			// Directly under the document root, only a surviving neighbor
+			// proves the slot; a lone child of the page proves nothing.
+			if rootParent && !saved.textPrevious.Valid() && !saved.textNext.Valid() {
+				continue
+			}
 			if previous == saved.textPrevious && next == saved.textNext && child != nil && replacementTextLeaf(*child) {
 				return *child, "replaced-text-child", true
 			}
+		}
+		if rootParent {
+			// The page's top-level children are the whole page: an index
+			// there identifies nothing, so the recreation path is excluded.
+			return atspi.DocumentNode{}, "", false
 		}
 		// Every sibling reference retired together: the page recreated the
 		// parent's children in place. Same child count and index under the
@@ -363,6 +375,15 @@ func replacementTextParent(node atspi.DocumentNode) bool {
 	}
 	return !node.Snapshot.Focusable && !node.Snapshot.SupportsClick &&
 		(node.Snapshot.Role == "paragraph" || node.Snapshot.Role == "heading" || node.Snapshot.Role == "section")
+}
+
+// documentRootTextParent reports a document root that can anchor the
+// replacement of a plain text child through its surviving sibling boundaries.
+// Chromium exposes text outside any element block, such as text directly in
+// the body, as children of the document itself.
+func documentRootTextParent(node atspi.DocumentNode, document atspi.ObjectReference) bool {
+	return node.Reference == document && len(node.Children) != 0 && !node.Hidden &&
+		!node.ParentEditable && !node.Snapshot.Editable
 }
 
 func replacementTextLeaf(node atspi.DocumentNode) bool {

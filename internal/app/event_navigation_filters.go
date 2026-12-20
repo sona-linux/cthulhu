@@ -66,9 +66,12 @@ func (handler *accessibilityEventHandler) filterNavigationAndNames(event atspi.E
 		logger.Debug("skipped structural navigation echo", "type", event.Type, "role", event.Source.Role)
 		return true
 	}
+	otherDocument := browser != nil && eventInOtherDocument(event, browser.document)
+	foreignDialog := browser != nil && browser.eventInForeignDialog(event)
+	pendingTabFocus := browser != nil && isFocusGainEvent(event) && browser.pendingTabFocus(browser.RecentInput())
 	retainBrowseCaret := browser != nil && browser.ready && browser.mode == review.BrowseMode &&
 		event.Type != atspi.WindowActivatedEvent && !isMenuRole(event.Source.Role) &&
-		isFocusEvent(event.Type) && !event.Source.Editable &&
+		isFocusEvent(event.Type) && !event.Source.Editable && !foreignDialog && !otherDocument && !pendingTabFocus &&
 		(!atspi.IsWebDocumentRole(event.Source.Role) || event.Source.ID() == browser.document) &&
 		(atspi.IsWebDocumentRole(event.Source.Role) || !event.Source.Focusable ||
 			intent == input.LineIntent || intent == input.WordIntent || intent == input.CharacterIntent)
@@ -81,6 +84,9 @@ func (handler *accessibilityEventHandler) filterNavigationAndNames(event atspi.E
 		return true
 	}
 	if browser != nil && isFocusEvent(event.Type) && !ownedAutocompletePopup(event) {
+		if isFocusGainEvent(event) && browser.document.Valid() && (otherDocument || foreignDialog) && handler.objectReview != nil {
+			handler.objectReview.SuspendDocument(event.Source.ID())
+		}
 		browser.nativeButtonFocus(isFocusGainEvent(event) && (event.Source.Role == "button" || event.Source.Role == "push button" || event.Source.Role == "toggle button"))
 		browser.focusProcess = event.Source.ApplicationProcess
 		browser.follow(event.Source.ID())

@@ -10,6 +10,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -43,6 +44,9 @@ func TestNativeBrowserResumePosition(t *testing.T) {
 	defer commands.Stop(context.Background())
 	worker, err := review.NewWorker(adapter, 2*time.Second)
 	if err != nil {
+		t.Fatal(err)
+	}
+	if err := worker.SetInputClock(listener.RecentInput); err != nil {
 		t.Fatal(err)
 	}
 	if err := worker.Start(ctx); err != nil {
@@ -79,11 +83,14 @@ func TestNativeBrowserResumePosition(t *testing.T) {
 			case <-ctx.Done():
 				return
 			case event := <-commands.Commands():
-				browser.observeCommand(event.Command)
+				// Mirror the runtime: key press times order commands against
+				// native input delivered by the separate input listener.
+				browser.observeCommand(event.Command, event.Timestamp)
+				input := review.CommandInput{Time: event.Timestamp}
 				if command := documentCaretCommand(event.Command); command != 0 {
-					_ = worker.MoveDocumentCaret(command)
+					_ = worker.MoveDocumentCaretFrom(input, command)
 				} else if target, level, backwards := documentReviewCommand(event.Command); target != 0 {
-					_ = worker.MoveDocument(target, level, backwards)
+					_ = worker.MoveDocumentFrom(input, target, level, backwards)
 				}
 			}
 		}
@@ -145,7 +152,21 @@ func TestNativeBrowserResumePosition(t *testing.T) {
 	}
 	openBravo := func() {
 		t.Helper()
-		xdo("mousemove", "--window", xdo("getwindowfocus"), "85", "380", "click", "1")
+		// The fixture's link is fixed at 8 to 218 by 230 to 390 pixels in
+		// the page. Browser chrome differs in height between browsers and
+		// profiles, so click relative to the page's own screen bounds; a
+		// point relative to the window corner can miss the link entirely.
+		browser.mutex.Lock()
+		document := browser.document
+		browser.mutex.Unlock()
+		geometry, err := adapter.CaptureOCRGeometry(ctx, document, nil)
+		if err == nil && geometry.ScreenBounds.Dx() > 218 && geometry.ScreenBounds.Dy() > 300 {
+			x, y := geometry.ScreenBounds.Min.X+85, geometry.ScreenBounds.Min.Y+300
+			xdo("mousemove", "--sync", strconv.Itoa(x), strconv.Itoa(y), "click", "1")
+		} else {
+			t.Logf("page geometry unavailable (%v, %v); clicking relative to the window", err, geometry.ScreenBounds)
+			xdo("mousemove", "--window", xdo("getwindowfocus"), "85", "380", "click", "1")
+		}
 		waitPage("Bravo")
 	}
 	heading := func(chord, want string) {

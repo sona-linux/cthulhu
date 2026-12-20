@@ -310,6 +310,11 @@ func (cursor *DocumentCursor) syncDocumentFocus(ctx context.Context, focus atspi
 				// replaced it. Choosing a fallback now would restart reading at
 				// the survivor; recapture first so a rebuilt copy can be found.
 				return DocumentPosition{}, "awaiting-capture", atspi.ErrIncompleteTree
+			} else if saved.textParent.Valid() && saved.textParent == saved.document && !cursor.tree.ChildrenSettled(saved.textParent) {
+				// Text directly in the page has the root as its only surviving
+				// parent. Recapture before giving up on its sibling boundaries,
+				// or reading would restart at the top of the page.
+				return DocumentPosition{}, "awaiting-capture", atspi.ErrIncompleteTree
 			} else if replica, ok := replicatedDocumentNode(doc, saved); ok {
 				recovery = "replicated-subtree"
 				place = saved

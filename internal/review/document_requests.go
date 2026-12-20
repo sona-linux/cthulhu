@@ -28,55 +28,66 @@ import (
 // Best-effort: a full queue or a focus outside web content is ignored by
 // the worker, and no result is delivered.
 func (worker *Worker) WarmDocument() {
-	focus := worker.focus()
+	worker.stateMutex.Lock()
+	defer worker.stateMutex.Unlock()
+	focus := worker.latestFocus
 	if !focus.Valid() {
 		return
 	}
 	select {
-	case worker.requests <- request{documentEpoch: worker.documentEpoch.Load(), warmDocumentFocus: focus}:
+	case worker.requests <- request{documentEpoch: worker.documentEpoch.Load(), warmDocumentFocus: focus, queuedAt: time.Now()}:
 	default:
 	}
 }
 
 func (worker *Worker) MoveDocumentCaret(command DocumentCaretCommand) error {
+	return worker.MoveDocumentCaretFrom(CommandInput{}, command)
+}
+
+// MoveDocumentCaretFrom queues a caret move issued by the given key press.
+func (worker *Worker) MoveDocumentCaretFrom(input CommandInput, command DocumentCaretCommand) error {
 	if !command.valid() {
 		return ErrInvalidDirection
 	}
-	select {
-	case worker.requests <- request{documentEpoch: worker.documentEpoch.Load(), caretCommand: command, queuedAt: time.Now()}:
-		return nil
-	default:
-		return ErrRequestQueueFull
-	}
+	return worker.queueDocumentRequest(request{inputTime: input.Time, caretCommand: command})
 }
 
 func (worker *Worker) ActivateDocumentCaret() error {
-	select {
-	case worker.requests <- request{documentEpoch: worker.documentEpoch.Load(), activate: true, queuedAt: time.Now()}:
-		return nil
-	default:
-		return ErrRequestQueueFull
-	}
+	return worker.ActivateDocumentCaretFrom(CommandInput{})
+}
+
+// ActivateDocumentCaretFrom queues activation issued by the given key press.
+func (worker *Worker) ActivateDocumentCaretFrom(input CommandInput) error {
+	return worker.queueDocumentRequest(request{inputTime: input.Time, activate: true})
 }
 
 func (worker *Worker) ReadAll(ctx context.Context) error {
 	if ctx == nil {
 		return errors.New("read all: nil context")
 	}
-	select {
-	case worker.requests <- request{documentEpoch: worker.documentEpoch.Load(), readAll: ctx, queuedAt: time.Now()}:
-		return nil
-	default:
-		return ErrRequestQueueFull
-	}
+	return worker.queueDocumentRequest(request{readAll: ctx})
 }
 
 func (worker *Worker) JumpToDocumentFragment(fragment string) error {
 	if fragment == "" {
 		return ErrInvalidDirection
 	}
+	return worker.queueDocumentRequest(request{fragment: fragment})
+}
+
+// queueDocumentRequest records demand only when an interactive request was
+// accepted. Serializing this with warm-up startup covers commands queued
+// before the speculative capture even begins.
+func (worker *Worker) queueDocumentRequest(queued request) error {
+	worker.stateMutex.Lock()
+	defer worker.stateMutex.Unlock()
+	queued.documentEpoch = worker.documentEpoch.Load()
+	queued.queuedAt = time.Now()
+	queued.inputTime = worker.stampCommand(CommandInput{Time: queued.inputTime})
 	select {
-	case worker.requests <- request{documentEpoch: worker.documentEpoch.Load(), fragment: fragment, queuedAt: time.Now()}:
+	case worker.requests <- queued:
+		worker.lastDocumentDemand = queued.queuedAt
+		worker.demandDocumentLocked(queued.documentEpoch)
 		return nil
 	default:
 		return ErrRequestQueueFull
