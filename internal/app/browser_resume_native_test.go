@@ -152,21 +152,37 @@ func TestNativeBrowserResumePosition(t *testing.T) {
 	}
 	openBravo := func() {
 		t.Helper()
-		// The fixture's link is fixed at 8 to 218 by 230 to 390 pixels in
-		// the page. Browser chrome differs in height between browsers and
-		// profiles, so click relative to the page's own screen bounds; a
-		// point relative to the window corner can miss the link entirely.
-		browser.mutex.Lock()
-		document := browser.document
-		browser.mutex.Unlock()
-		geometry, err := adapter.CaptureOCRGeometry(ctx, document, nil)
-		if err == nil && geometry.ScreenBounds.Dx() > 218 && geometry.ScreenBounds.Dy() > 300 {
-			x, y := geometry.ScreenBounds.Min.X+85, geometry.ScreenBounds.Min.Y+300
-			xdo("mousemove", "--sync", strconv.Itoa(x), strconv.Itoa(y), "click", "1")
-		} else {
-			t.Logf("page geometry unavailable (%v, %v); clicking relative to the window", err, geometry.ScreenBounds)
-			xdo("mousemove", "--window", xdo("getwindowfocus"), "85", "380", "click", "1")
+		// Resolve the actual link's screen bounds. Document viewport offsets
+		// differ across providers and can change after history restoration.
+		tree, err := adapter.CaptureDocument(ctx, worker.Focus())
+		if err != nil {
+			t.Fatalf("capture current document for Bravo link: %v", err)
 		}
+		root, err := tree.Root()
+		if err != nil {
+			t.Fatal(err)
+		}
+		doc, err := tree.NavigationDocument(ctx, root)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var link atspi.ObjectID
+		for _, node := range doc.Nodes {
+			if node.Snapshot.Role == "link" && node.Snapshot.ElementID == "new-tab" {
+				link = node.Reference.ID()
+				break
+			}
+		}
+		if !link.Valid() {
+			t.Fatal("Bravo link missing from the current document")
+		}
+		geometry, err := adapter.CaptureOCRGeometry(ctx, link, nil)
+		if err != nil || geometry.ScreenBounds.Empty() {
+			t.Fatalf("Bravo link geometry: %v, %v", geometry.ScreenBounds, err)
+		}
+		bounds := geometry.ScreenBounds
+		x, y := bounds.Min.X+bounds.Dx()/2, bounds.Min.Y+bounds.Dy()/2
+		xdo("mousemove", "--sync", strconv.Itoa(x), strconv.Itoa(y), "click", "1")
 		waitPage("Bravo")
 	}
 	heading := func(chord, want string) {

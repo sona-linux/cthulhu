@@ -675,13 +675,36 @@ a replacement link.
 Read All uses navigation recovery too, and stops if the document generation
 changes. Text that disappears during a native read requires a refresh rather
 than silently losing that part of the line.
-When a larger subtree disappears, navigation can restart within its nearest
-surviving noninteractive container. Ambiguous children, editable controls and
-replaced parents do not inherit the old offset. Removing a native focus anchor
-does not reset a still-valid virtual reading position elsewhere in that document.
+When a larger subtree disappears, such as a post removed from a feed, reading
+continues from the gap it left between its last verified neighbors: Down and
+the next heading start at the following item, Up and the previous heading at
+the preceding one. Content inserted into the gap is read in order. A post that
+is rebuilt with the same structure and text stays the same reading position,
+even when another post is inserted above it, as long as it is the only item
+between the same neighbors. If the neighbors have been reordered, or none of
+them survives, navigation restarts within the nearest surviving
+noninteractive container. Ambiguous children, editable controls and replaced
+parents do not inherit the old offset, and none of this ever selects an
+activation target until the user navigates to it. At the end of the document,
+Down stops and Up reads the last surviving line. Removing a native focus anchor does not reset a still-valid
+virtual reading position elsewhere in that document.
+
+Caret navigation refreshes unknown child lists before crossing a container,
+for example a feed whose posts were all replaced. It also checks the live
+order around visited branches in ARIA feeds, since browsers can reorder
+posts without sending a structural event. On rapidly changing pages,
+movement reads live text and can use the surviving captured child order after
+a bounded refresh.
+
 Verify repeated native replacements, forward/reverse lines and subsequent
 Read All with
 `CTHULHU_NATIVE_BROWSER_TESTS=replacement,generatedlinks python3 tests/native_browser.py`.
+The discussion page proof
+(`CTHULHU_NATIVE_BROWSER_TESTS=discussion python3 tests/native_browser.py`)
+rebuilds, inserts, removes, reorders and replaces posts and Reply buttons
+while reading, checks the options dialog, and loads more posts. Run it in
+Firefox with `CTHULHU_FIREFOX_DISCUSSION=1 python3 tests/native_firefox.py`.
+Its page keys are listed at the top of `tests/browser-discussion.html`.
 
 Explicitly named links retain their complete accessible label when reading by
 line. Left/Right, Ctrl+Left/Right, and Home/End review that label by character,

@@ -6,6 +6,7 @@ package review
 
 import (
 	"context"
+	"crypto/sha256"
 	"errors"
 	"testing"
 	"time"
@@ -417,7 +418,10 @@ func TestDocumentCaretRecoversHeadingInRebuiltBranch(t *testing.T) {
 		name, heading, want, recovery string
 	}{
 		{"identical copy", "Assistant said:", "/headingb", "replicated-subtree"},
-		{"changed heading", "Assistant is typing", "/thread", "surviving-parent"},
+		// A changed copy is not the same position, but the earlier reply is
+		// still a verified boundary: reading continues in the gap before the
+		// rebuilt turn instead of restarting the thread.
+		{"changed heading", "Assistant is typing", "/turnb", "removed-gap"},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			tree, err := atspi.NewAccessibleTree(webID("/doc"), generation("a", "Assistant said:"))
@@ -443,6 +447,197 @@ func TestDocumentCaretRecoversHeadingInRebuiltBranch(t *testing.T) {
 			position, recovery, err := cursor.syncFocus(ctx, webID("/doc"))
 			if err != nil || recovery != test.recovery || position.Object.ID() != webID(test.want) {
 				t.Fatalf("recovery = %q onto %v, %v; want %q onto %s", recovery, position.Object.ID(), err, test.recovery, test.want)
+			}
+		})
+	}
+}
+
+// A feed can remove the post being read. Reading must continue from the gap
+// it left: forward at the next surviving post, backward at the previous one,
+// never restarting the feed or stepping one item too far.
+func TestDocumentRecoveryContinuesFromRemovedItemGap(t *testing.T) {
+	ctx := context.Background()
+	reader := caretTextReader{webID("/start"): "Feed start", webID("/more"): "Load more"}
+	for _, post := range []string{"a", "b", "c", "x"} {
+		reader[webID("/title"+post)] = "Title " + post
+		reader[webID("/body"+post)] = "Body " + post
+		reader[webID("/titlenew"+post)] = "Title " + post
+		reader[webID("/bodynew"+post)] = "Body " + post
+	}
+	node := func(path, role string, children ...string) atspi.TreeNode {
+		result := atspi.TreeNode{Snapshot: atspi.Snapshot{BusName: webID(path).BusName, Path: path, Role: role,
+			Name: reader[webID(path)], CharacterCount: len(reader[webID(path)])}}
+		for _, child := range children {
+			result.Children = append(result.Children, webID(child))
+		}
+		result.Snapshot.SupportsClick = role == "push button"
+		return result
+	}
+	// page builds the document with the given posts in order. A post named
+	// "new" plus a letter is a rebuilt copy with new identities.
+	page := func(posts ...string) []atspi.TreeNode {
+		feed := make([]string, 0, len(posts))
+		for _, post := range posts {
+			feed = append(feed, "/post"+post)
+		}
+		nodes := []atspi.TreeNode{node("/doc", "document web", "/start", "/feed", "/more"), node("/start", "static"),
+			node("/feed", "section", feed...), node("/more", "push button")}
+		for _, post := range posts {
+			nodes = append(nodes, node("/post"+post, "article", "/heading"+post, "/paragraph"+post),
+				node("/heading"+post, "heading", "/title"+post), node("/title"+post, "static"),
+				node("/paragraph"+post, "paragraph", "/body"+post), node("/body"+post, "static"))
+		}
+		return nodes
+	}
+	start := func(t *testing.T, landOn string) (*atspi.AccessibleTree, *DocumentCursor) {
+		t.Helper()
+		tree, err := atspi.NewAccessibleTree(webID("/doc"), page("a", "b", "c"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		cursor, _ := NewDocumentCursor(tree)
+		if _, err := cursor.SyncFocus(ctx, webID("/doc")); err != nil {
+			t.Fatal(err)
+		}
+		for range 10 {
+			move, err := cursor.MoveCaret(ctx, reader, CaretNextLine)
+			if err != nil || !move.Moved {
+				t.Fatalf("reading toward %s: %+v, %v", landOn, move, err)
+			}
+			if move.Text == landOn {
+				return tree, cursor
+			}
+		}
+		t.Fatalf("never reached %q", landOn)
+		return nil, nil
+	}
+	for _, test := range []struct {
+		name, landOn string
+		posts        []string
+		recovery     string
+		anchor       string
+		down, up     string
+		heading      string
+		headingBack  string
+	}{
+		{name: "removed", landOn: "Body b", posts: []string{"a", "c"}, recovery: "removed-gap", anchor: "/postc",
+			down: "Title c", up: "Body a", heading: "/headingc", headingBack: "/headinga"},
+		{name: "removed first", landOn: "Body a", posts: []string{"b", "c"}, recovery: "removed-gap", anchor: "/postb",
+			down: "Title b", up: "Feed start", heading: "/headingb", headingBack: "/headingc"},
+		{name: "removed first with insertion", landOn: "Body a", posts: []string{"x", "b", "c"}, recovery: "removed-gap", anchor: "/postb",
+			down: "Title x", up: "Body x", heading: "/headingx", headingBack: "/headingx"},
+		{name: "removed last", landOn: "Body c", posts: []string{"a", "b"}, recovery: "removed-gap", anchor: "/more",
+			down: "Load more", up: "Body b", heading: "/headinga", headingBack: "/headingb"},
+		// New content in the gap is read in order from either side.
+		{name: "replaced by another post", landOn: "Title b", posts: []string{"a", "x", "c"}, recovery: "removed-gap", anchor: "/postc",
+			down: "Title x", up: "Body x", heading: "/headingx", headingBack: "/headingx"},
+		// A rebuilt copy is still the same position when a post is inserted
+		// above it: it is the only child between the same neighbors.
+		{name: "rebuilt below an insertion", landOn: "Body b", posts: []string{"x", "a", "newb", "c"}, recovery: "replicated-subtree",
+			anchor: "/bodynewb", down: "Title c", up: "Title b", heading: "/headingc", headingBack: "/headingnewb"},
+		// Reordered neighbors prove nothing about where the gap is.
+		{name: "removed then reordered", landOn: "Body b", posts: []string{"c", "a"}, recovery: "surviving-parent", anchor: "/feed"},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			for _, check := range []string{"down", "up", "heading", "heading back"} {
+				if test.down == "" && check != "down" {
+					continue
+				}
+				tree, cursor := start(t, test.landOn)
+				if err := tree.Replace(webID("/doc"), page(test.posts...)); err != nil {
+					t.Fatal(err)
+				}
+				position, recovery, err := cursor.syncFocus(ctx, webID("/doc"))
+				if err != nil || recovery != test.recovery || position.Object.ID() != webID(test.anchor) {
+					t.Fatalf("recovery = %q onto %v, %v; want %q onto %s", recovery, position.Object.ID(), err, test.recovery, test.anchor)
+				}
+				if test.recovery == "removed-gap" {
+					// Repeated focus synchronization (including an activation key)
+					// must not turn the gap anchor into a selected control.
+					if _, err := cursor.syncActionFocus(ctx, webID("/doc")); err == nil {
+						t.Fatal("activation accepted a recovered gap")
+					}
+					if _, err := cursor.SyncFocus(ctx, webID("/doc")); err != nil {
+						t.Fatal(err)
+					}
+					if _, err := cursor.ActivationTarget(); err != ErrNoDocumentAction {
+						t.Fatalf("gap action = %v, want %v", err, ErrNoDocumentAction)
+					}
+				}
+				if test.down == "" {
+					continue
+				}
+				switch check {
+				case "down", "up":
+					command, want := CaretNextLine, test.down
+					if check == "up" {
+						command, want = CaretPreviousLine, test.up
+					}
+					move, err := cursor.MoveCaret(ctx, reader, command)
+					got := move.Text
+					if move.Position.Snapshot.Role == "push button" {
+						got = move.Position.Snapshot.Name
+						if target, err := cursor.ActivationTarget(); err != nil || target.ID() != move.Position.Object.ID() {
+							t.Fatalf("action on explicitly navigated button = %v, %v", target, err)
+						}
+					}
+					if err != nil || !move.Moved || got != want {
+						t.Fatalf("%s from the gap = %q moved=%v err=%v, want %q", check, got, move.Moved, err, want)
+					}
+				default:
+					want := test.heading
+					if check == "heading back" {
+						want = test.headingBack
+					}
+					move, err := cursor.Move(ctx, DocumentHeading, 0, check == "heading back")
+					if err != nil || !move.Moved || move.Position.Object.ID() != webID(want) {
+						t.Fatalf("%s from the gap = %v moved=%v err=%v, want %s", check, move.Position.Object.ID(), move.Moved, err, want)
+					}
+				}
+			}
+		})
+	}
+}
+
+func TestDocumentReplicaUnnamedTextRequiresDigest(t *testing.T) {
+	ctx := context.Background()
+	page := func(suffix, content string) []atspi.TreeNode {
+		node := func(path, role string, children ...string) atspi.TreeNode {
+			n := atspi.TreeNode{Snapshot: atspi.Snapshot{BusName: webID(path).BusName, Path: path, Role: role}}
+			for _, child := range children {
+				n.Children = append(n.Children, webID(child))
+			}
+			return n
+		}
+		leaf := node("/body"+suffix, "paragraph")
+		leaf.Snapshot.CharacterCount = len(content)
+		leaf.Snapshot.DocumentTextDigest = sha256.Sum256([]byte(content))
+		return []atspi.TreeNode{node("/doc", "document web", "/before", "/post"+suffix, "/after"), node("/before", "paragraph"),
+			node("/post"+suffix, "article", "/body"+suffix), leaf, node("/after", "paragraph")}
+	}
+	for _, test := range []struct{ content, recovery, target string }{
+		{"Same text", "replicated-subtree", "/bodyb"},
+		{"New words", "removed-gap", "/after"},
+	} {
+		t.Run(test.recovery, func(t *testing.T) {
+			tree, err := atspi.NewAccessibleTree(webID("/doc"), page("a", "Same text"))
+			if err != nil {
+				t.Fatal(err)
+			}
+			cursor, _ := NewDocumentCursor(tree)
+			if _, err := cursor.SyncFocus(ctx, webID("/doc")); err != nil {
+				t.Fatal(err)
+			}
+			reader := caretTextReader{webID("/bodya"): "Same text"}
+			if move, err := cursor.MoveCaret(ctx, reader, CaretNextLine); err != nil || !move.Moved || move.Text != "Same text" {
+				t.Fatalf("initial read = %+v, %v", move, err)
+			}
+			if err := tree.Replace(webID("/doc"), page("b", test.content)); err != nil {
+				t.Fatal(err)
+			}
+			position, recovery, err := cursor.syncFocus(ctx, webID("/doc"))
+			if err != nil || recovery != test.recovery || position.Object.ID() != webID(test.target) {
+				t.Fatalf("recovery = %q, %v, %v; want %q at %s", recovery, position.Object.ID(), err, test.recovery, test.target)
 			}
 		})
 	}

@@ -312,8 +312,9 @@ func (worker *Worker) moveDocumentRepeated(ctx context.Context, cursor *Document
 			return err
 		}
 		attempt.Stage = "move"
+		validator, _ := worker.nativeCapturerFor(result.DocumentFocus).(documentBranchOrderValidator)
 		for completedSteps[cursor] < repeat {
-			move, err := cursor.Move(ctx, target, level, backwards)
+			move, err := cursor.move(ctx, target, level, backwards, validator)
 			if err != nil {
 				// A capture-worthy failure after some steps must surface
 				// so the recapture below can resume the remaining ones;
@@ -775,6 +776,9 @@ func (cursor *DocumentCursor) syncActionFocus(ctx context.Context, focus atspi.O
 	if len(cursor.places) > 0 {
 		saved := cursor.places[len(cursor.places)-1]
 		if saved.focus.ID() == focus || saved.object.ID() == focus {
+			if saved.readingOnly {
+				return DocumentPosition{}, ErrNoDocumentAction
+			}
 			if _, err := cursor.tree.Resolve(saved.object); err != nil {
 				return DocumentPosition{}, err
 			}
@@ -837,6 +841,7 @@ func (worker *Worker) refreshDocumentCursorWithRecovery(ctx context.Context, cur
 		}
 		place := &fresh.places[len(fresh.places)-1]
 		place.object, place.offset, place.origin = target, saved.offset, saved.origin
+		place.readingOnly = saved.readingOnly
 	}
 	worker.rememberDocumentCursor(fresh)
 	return fresh, nil

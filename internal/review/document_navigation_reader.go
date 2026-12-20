@@ -7,6 +7,7 @@ package review
 import (
 	"context"
 	"errors"
+	"strings"
 
 	"git.stormux.org/storm/cthulhu/internal/atspi"
 )
@@ -20,11 +21,15 @@ type navigationTextReader struct {
 	document    atspi.DocumentSnapshot
 	anchor      int
 	readObjects []atspi.ObjectReference
+	order       documentBranchOrderCheck
 	// live skips text-settledness checks; see moveCaretLive.
 	live bool
 }
 
 func (reader *navigationTextReader) validate(ctx context.Context, index int) error {
+	if err := reader.order.validate(ctx, reader.document, index); err != nil {
+		return err
+	}
 	if reader.live {
 		return reader.tree.ValidateDocumentCaretRangeLive(ctx, reader.document, reader.anchor, index)
 	}
@@ -76,4 +81,41 @@ func (reader *navigationCharacterReader) ReadDocumentCharacters(ctx context.Cont
 		return atspi.DocumentCaretText{}, err
 	}
 	return reader.source.ReadDocumentCharacters(ctx, object, offset)
+}
+
+// Feed articles can be moved without an AT-SPI structural event. Check the
+// provider's order around each branch visited by this command, once per
+// branch. Ordinary document navigation keeps its event-driven cache.
+type documentBranchOrderValidator interface {
+	ValidateDocumentBranchOrder(context.Context, atspi.ObjectReference, atspi.ObjectReference) error
+}
+
+type documentBranchOrderCheck struct {
+	validator documentBranchOrderValidator
+	checked   map[atspi.ObjectReference]bool
+}
+
+func newDocumentBranchOrderCheck(validator documentBranchOrderValidator) documentBranchOrderCheck {
+	return documentBranchOrderCheck{validator: validator, checked: make(map[atspi.ObjectReference]bool)}
+}
+
+func (check documentBranchOrderCheck) validate(ctx context.Context, doc atspi.DocumentSnapshot, index int) error {
+	if check.validator == nil {
+		return nil
+	}
+	child := doc.Nodes[index]
+	for child.Parent.Valid() {
+		parent, ok := doc.Node(child.Parent)
+		if !ok {
+			break
+		}
+		if (parent.Snapshot.Role == "feed" || strings.Contains(" "+parent.Snapshot.XMLRoles+" ", " feed ")) && !check.checked[child.Reference] {
+			if err := check.validator.ValidateDocumentBranchOrder(ctx, parent.Reference, child.Reference); err != nil {
+				return err
+			}
+			check.checked[child.Reference] = true
+		}
+		child = parent
+	}
+	return nil
 }

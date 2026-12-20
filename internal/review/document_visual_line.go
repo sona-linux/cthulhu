@@ -54,7 +54,7 @@ func moveCaretLine(ctx context.Context, source DocumentCaretReader, tree *atspi.
 	// Move beyond the entire current line, even when character/word movement
 	// left the cursor in a middle fragment or structural navigation chose its
 	// heading container. The object-local mover still handles empty controls.
-	if command == CaretNextLine || command == CaretPreviousLine {
+	if (command == CaretNextLine || command == CaretPreviousLine) && !place.atEndGap() {
 		position := lookup.containing(indices, current, place.offset)
 		if place.origin == StructuralNavigation && lookup.after[current] < len(indices) && (position < 0 || lookup.after[current] < position) {
 			position = lookup.after[current]

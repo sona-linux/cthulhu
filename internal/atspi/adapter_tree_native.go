@@ -450,6 +450,9 @@ func captureNativeTree(ctx context.Context, root *C.AtspiAccessible, reviewBusNa
 		}
 		if document && refresh {
 			snapshot.TextChildren = nativeTextChildren(ctx, source, snapshot.CharacterCount, children)
+			if len(children) == 0 {
+				captureUnnamedDocumentText(ctx, source, &snapshot)
+			}
 		}
 		nodes = append(nodes, TreeNode{Snapshot: snapshot, Children: children, Geometry: geometry, Text: text, ChildrenUnavailable: childrenUnavailable})
 		reusedChildren = append(reusedChildren, cachedChildren && captureChildren && !tableViewport)
@@ -526,6 +529,9 @@ func cthulhuAtspiTreeCaptureCallback(userData unsafe.Pointer) {
 	} else if request.contextOnly {
 		owner, err := adapter.nativeDocumentContext(request.ctx, request.reviewFocus)
 		request.result <- treeCaptureResult{owner: owner, err: err}
+	} else if request.orderParent.Valid() {
+		err := adapter.validateNativeDocumentBranchOrder(request.ctx, request.orderParent, request.position)
+		request.result <- treeCaptureResult{err: err}
 	} else if request.caretObject.Valid() {
 		caret, err := adapter.readNativeDocumentCaret(request.ctx, request.caretObject, request.caretOffset, request.caretUnit)
 		request.result <- treeCaptureResult{caret: caret, err: err}

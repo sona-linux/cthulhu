@@ -119,9 +119,15 @@ func (cursor *DocumentCursor) moveCaret(ctx context.Context, reader DocumentCare
 	if err := validateCaret(ctx, doc, current, current); err != nil {
 		return DocumentCaretMove{}, err
 	}
+	validator, _ := reader.(documentBranchOrderValidator)
+	order := newDocumentBranchOrderCheck(validator)
+	if err := order.validate(ctx, doc, current); err != nil {
+		return DocumentCaretMove{}, err
+	}
 	if command >= TableLeft {
 		movement, err := cursor.moveTable(ctx, doc, place, command)
 		if err == nil && movement.Moved {
+			next.confirmPosition(doc)
 			*saved = next
 		}
 		return movement, err
@@ -143,8 +149,34 @@ func (cursor *DocumentCursor) moveCaret(ctx context.Context, reader DocumentCare
 		}
 		return DocumentCaretMove{Position: documentPosition(doc, *place)}, nil
 	}
+	if place.atEndGap() {
+		switch command {
+		case CaretNextLine, CaretNextWord, CaretNextCharacter, CaretReadLine:
+			if err := validateCaret(ctx, doc, current, len(doc.Nodes)-1); err != nil {
+				return DocumentCaretMove{}, err
+			}
+			return DocumentCaretMove{Position: documentPosition(doc, *saved)}, nil
+		case CaretPreviousWord, CaretPreviousCharacter:
+			last := indices[len(indices)-1]
+			current = last.index
+			place.offset, place.origin = last.end, CaretNavigation
+		}
+	} else if command == CaretNextLine || command == CaretNextWord || command == CaretNextCharacter || command == CaretReadLine {
+		// From the gap a removed object left, read the first text after
+		// its earlier neighbor rather than step past the later one.
+		if start, ok := gapForwardBoundary(doc, *place); ok {
+			place.object, place.offset, place.origin = doc.Nodes[start].Reference, 0, CaretNavigation
+			if positions := cursor.caretLookup.objects[start]; len(positions) > 0 {
+				place.offset = indices[positions[len(positions)-1]].end
+			}
+			current = start
+			if command == CaretReadLine {
+				command = CaretNextLine
+			}
+		}
+	}
 	var movement DocumentCaretMove
-	navigationReader := &navigationTextReader{DocumentCaretReader: reader, tree: cursor.tree, document: doc, anchor: current, live: live}
+	navigationReader := &navigationTextReader{DocumentCaretReader: reader, tree: cursor.tree, document: doc, anchor: current, live: live, order: order}
 	reader = navigationReader
 	if characters, ok := navigationReader.DocumentCaretReader.(DocumentCharacterReader); ok {
 		reader = &navigationCharacterReader{navigationTextReader: navigationReader, source: characters}
@@ -167,14 +199,16 @@ func (cursor *DocumentCursor) moveCaret(ctx context.Context, reader DocumentCare
 		// during recovery would skip the line. Synthetic whole-object stops
 		// still need validation because they bypass the native text reader.
 		if !navigationReader.didRead(place.object) {
-			if err := validateCaret(ctx, doc, current, target); err != nil {
+			if err := navigationReader.validate(ctx, target); err != nil {
 				return DocumentCaretMove{}, err
 			}
 		}
-		place.bookmarkedObject = atspi.ObjectReference{}
-		rememberTextParent(doc, place)
+		place.confirmPosition(doc)
 		*saved = next
 	} else if err == nil {
+		if saved.gapAnchor.Valid() {
+			movement.Position = documentPosition(doc, *saved)
+		}
 		// Reaching a boundary must not silently skip newly readable text in a
 		// dirty object which had no caret range in the captured view.
 		boundary := len(doc.Nodes) - 1

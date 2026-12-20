@@ -13,6 +13,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"time"
 	"unicode/utf8"
 	"unsafe"
@@ -158,6 +159,81 @@ func (adapter *Adapter) captureNativeDocumentSoundGeometry(ctx context.Context, 
 		return [2]SoundGeometry{}, err
 	}
 	return geometry, nil
+}
+
+// ValidateDocumentBranchOrder checks a child's slot and adjacent siblings
+// against the provider. Some browsers reorder live feed articles without
+// emitting children-changed; cached identity alone then gives the wrong order.
+func (adapter *Adapter) ValidateDocumentBranchOrder(ctx context.Context, parent, child ObjectReference) error {
+	if !parent.Valid() || !child.Valid() {
+		return ErrStaleObject
+	}
+	_, err := adapter.documentOperation(ctx, treeCaptureRequest{orderParent: parent, position: child})
+	return err
+}
+
+func (adapter *Adapter) validateNativeDocumentBranchOrder(ctx context.Context, parent, child ObjectReference) error {
+	adapter.treeMutex.Lock()
+	tree := adapter.documentTree
+	adapter.treeMutex.Unlock()
+	if tree == nil {
+		return ErrStaleObject
+	}
+	tree.mu.RLock()
+	entry, err := tree.resolveLocked(parent)
+	if err == nil {
+		_, err = tree.resolveLocked(child)
+	}
+	children := append([]ObjectID(nil), entry.children...)
+	tree.mu.RUnlock()
+	if err != nil {
+		return err
+	}
+	index := slices.Index(children, child.ID())
+	source := adapter.nativeDocument[parent.ID()]
+	if index < 0 || source == nil {
+		return ErrStaleObject
+	}
+	if entry.childrenInvalid || entry.childrenTrimmed {
+		return ErrIncompleteTree
+	}
+	changed := func() error {
+		adapter.treeInvalidations.Add(uint64(tree.MarkChildrenChanged(parent.ID())))
+		return ErrIncompleteTree
+	}
+	// libatspi can retain the same old order even when its children are all
+	// live. Clear only the child cache before querying the provider.
+	source.cached_properties &^= C.ATSPI_CACHE_CHILDREN
+	var nativeErr *C.GError
+	count := int(C.atspi_accessible_get_child_count(source, &nativeErr))
+	if nativeErr != nil {
+		err := adapter.documentObjectError(parent.ID(), nativeError("query document child count", nativeErr))
+		C.g_error_free(nativeErr)
+		return err
+	}
+	if count != len(children) {
+		return changed()
+	}
+	for slot := max(0, index-1); slot <= min(count-1, index+1); slot++ {
+		if err := ctx.Err(); err != nil {
+			return err
+		}
+		nativeChild := C.atspi_accessible_get_child_at_index(source, C.gint(slot), &nativeErr)
+		id := ObjectID{}
+		if nativeChild != nil {
+			id = nativeObjectID(nativeChild)
+			C.g_object_unref(C.gpointer(nativeChild))
+		}
+		if nativeErr != nil {
+			err := adapter.documentObjectError(parent.ID(), nativeError("query document child", nativeErr))
+			C.g_error_free(nativeErr)
+			return err
+		}
+		if id != children[slot] {
+			return changed()
+		}
+	}
+	return ctx.Err()
 }
 
 // SetDocumentCaretPosition also places the browser caret at the virtual browse

@@ -66,9 +66,9 @@ type documentPlace struct {
 	offset                int
 	tableCell             atspi.ObjectID
 	tableRow, tableColumn int
-	// A bookmark resolves reading position after a load. Activation needs a
-	// target selected in the current generation.
-	bookmarkedObject atspi.ObjectReference
+	// A recovered reading position must be explicitly visited before it can
+	// be used for activation.
+	readingOnly bool
 	// A text child can be replaced while its parent and adjacent siblings live.
 	// Generation-checked boundaries distinguish replacement from insertion.
 	textParent, textPrevious, textNext atspi.ObjectReference
@@ -94,13 +94,27 @@ type documentPlace struct {
 	// the same slots, roles and content below the nearest survivor name the
 	// rebuilt copy of the same reading position.
 	replicaSteps []replicaStep
+	// recoveryNeighbors[i] are the generation-checked siblings, under
+	// recoveryParents[i], of the child on the path down to object. When that
+	// child is removed they bound the gap it left.
+	recoveryNeighbors []recoveryNeighbors
+	// gapAnchor is set when the saved object was removed and the place was
+	// recovered in the gap between its last verified neighbors. The place
+	// sits just before gapAnchor (the later neighbor, or the first object
+	// after the earlier one), so a backward move reads what preceded the
+	// removed object. gapAfter is the earlier neighbor when verified: a
+	// forward move starts after its subtree, so it reads what followed.
+	// At the start of a container gapAfter is the container itself; at the
+	// end of the document both references identify the final surviving branch.
+	// Both apply only while the place has not moved from gapAnchor.
+	gapAfter, gapAnchor atspi.ObjectReference
 }
 
 // DocumentCursor remembers at most 16 document positions in least-recently-
 // used order. Leaving a document suspends navigation without losing its place;
 // invalidated/reused identities cannot inherit it. The caller owns the tree's
-// capture/recapture lifecycle. Methods serialize cursor state and do no native
-// work, key handling, focus changes, or speech.
+// capture/recapture lifecycle. Methods serialize cursor state and can use
+// bounded provider reads, but do no native placement, key handling or speech.
 type DocumentCursor struct {
 	mu            sync.Mutex
 	tree          *atspi.AccessibleTree
@@ -190,7 +204,7 @@ func (cursor *DocumentCursor) ActivationTarget() (atspi.ObjectReference, error) 
 		return atspi.ObjectReference{}, ErrNoCurrent
 	}
 	place := cursor.places[len(cursor.places)-1]
-	if place.object == place.bookmarkedObject {
+	if place.readingOnly {
 		return atspi.ObjectReference{}, ErrNoDocumentAction
 	}
 	if place.document != cursor.active {
@@ -291,7 +305,8 @@ func (cursor *DocumentCursor) syncDocumentFocus(ctx context.Context, focus atspi
 		// document root even when it previously reported a text caret.
 		if saved.focus == ref || saved.object == ref || (ref == place.document || resume) && saved.origin != NativeNavigation {
 			recovery = "saved-object-missing"
-			if _, ok := documentObject(doc, saved.object); ok {
+			place.readingOnly = true
+			if _, ok := documentObject(doc, saved.object); ok && !saved.gapAnchor.Valid() {
 				recovery = "preserved"
 				place = saved
 				place.focus = ref
@@ -299,11 +314,14 @@ func (cursor *DocumentCursor) syncDocumentFocus(ctx context.Context, focus atspi
 				recovery = kind
 				place = saved
 				place.focus, place.object = ref, replacement.Reference
+				place.gapAfter, place.gapAnchor = atspi.ObjectReference{}, atspi.ObjectReference{}
 				place.offset = min(saved.offset, max(0, replacement.Snapshot.CharacterCount-1))
 			} else if replacement, kind, ok := replacementChildNode(doc, saved); ok {
 				recovery = kind
 				place = saved
 				place.focus, place.object = ref, replacement.Reference
+				place.readingOnly = true
+				place.gapAfter, place.gapAnchor = atspi.ObjectReference{}, atspi.ObjectReference{}
 				place.offset = min(saved.offset, max(0, replacement.Snapshot.CharacterCount-1))
 			} else if parent, ok := nearestSurvivingParent(doc, saved); ok && !cursor.tree.ChildrenSettled(parent) {
 				// The page removed this branch and the tree has not seen what
@@ -319,10 +337,23 @@ func (cursor *DocumentCursor) syncDocumentFocus(ctx context.Context, focus atspi
 				recovery = "replicated-subtree"
 				place = saved
 				place.focus, place.object = ref, replica.Reference
+				place.readingOnly = true
+				place.gapAfter, place.gapAnchor = atspi.ObjectReference{}, atspi.ObjectReference{}
 				place.offset = min(saved.offset, max(0, replica.Snapshot.CharacterCount-1))
+			} else if after, anchor, ok := removedObjectGap(doc, saved); ok {
+				// The saved object is gone without a replacement. Restarting
+				// at its surviving parent would read the whole branch again;
+				// continue from the gap it left instead.
+				recovery = "removed-gap"
+				place = saved
+				place.focus, place.object, place.offset, place.origin = ref, anchor.Reference, 0, CaretNavigation
+				place.tableCell = atspi.ObjectID{}
+				place.gapAfter, place.gapAnchor = after, anchor.Reference
+				place.readingOnly = true
 			} else if parent, ok := survivingDocumentParent(doc, saved); ok {
 				recovery = "surviving-parent"
 				place.object = parent.Reference
+				place.readingOnly = true
 			}
 		}
 		removeIndex = index
@@ -348,7 +379,9 @@ func (cursor *DocumentCursor) syncDocumentFocus(ctx context.Context, focus atspi
 	if removeIndex >= 0 {
 		cursor.places = append(cursor.places[:removeIndex], cursor.places[removeIndex+1:]...)
 	}
-	rememberTextParent(doc, &place)
+	if !place.gapAnchor.Valid() {
+		rememberTextParent(doc, &place)
+	}
 	if len(cursor.places) == 16 {
 		cursor.places = cursor.places[1:]
 	}
@@ -414,6 +447,7 @@ func (cursor *DocumentCursor) JumpToFragment(ctx context.Context, fragment strin
 		return DocumentPosition{}, false, nil
 	}
 	place.object, place.offset, place.origin = target.Reference, 0, CaretNavigation
+	place.confirmPosition(doc)
 	return documentPosition(doc, *place), true, nil
 }
 
@@ -451,6 +485,10 @@ const (
 // not yet the full Python structural-navigation policy or a native caret/focus
 // operation.
 func (cursor *DocumentCursor) Move(ctx context.Context, target DocumentTarget, level int, backwards bool) (DocumentMoveResult, error) {
+	return cursor.move(ctx, target, level, backwards, nil)
+}
+
+func (cursor *DocumentCursor) move(ctx context.Context, target DocumentTarget, level int, backwards bool, validator documentBranchOrderValidator) (DocumentMoveResult, error) {
 	cursor.mu.Lock()
 	defer cursor.mu.Unlock()
 	if !validDocumentTarget(target) || level < 0 || level > 6 || target != DocumentHeading && level != 0 {
@@ -476,6 +514,10 @@ func (cursor *DocumentCursor) Move(ctx context.Context, target DocumentTarget, l
 	if err := cursor.tree.ValidateDocumentOrder(ctx, doc, index); err != nil {
 		return DocumentMoveResult{}, err
 	}
+	order := newDocumentBranchOrderCheck(validator)
+	if err := order.validate(ctx, doc, index); err != nil {
+		return DocumentMoveResult{}, err
+	}
 	// Anchor at the nearest matching ancestor without rebuilding parent maps.
 	for parent := place.object.ID(); parent.Valid(); {
 		candidate, ok := doc.Node(parent)
@@ -489,14 +531,25 @@ func (cursor *DocumentCursor) Move(ctx context.Context, target DocumentTarget, l
 		parent = candidate.Parent
 	}
 	commit := func(targetIndex int, wrapped bool) (DocumentMoveResult, error) {
+		if err := order.validate(ctx, doc, targetIndex); err != nil {
+			return DocumentMoveResult{}, err
+		}
 		if err := cursor.tree.ValidateDocumentRange(ctx, doc, targetIndex, doc.SubtreeEnd(targetIndex)); err != nil {
 			return DocumentMoveResult{}, err
 		}
 		place.tableCell = atspi.ObjectID{}
 		place.object, place.origin, place.offset = doc.Nodes[targetIndex].Reference, StructuralNavigation, 0
-		place.bookmarkedObject = atspi.ObjectReference{}
-		rememberTextParent(doc, place)
+		place.confirmPosition(doc)
 		return DocumentMoveResult{Position: documentPosition(doc, *place), Moved: true, Wrapped: wrapped}, nil
+	}
+	if backwards && place.atEndGap() {
+		index = len(doc.Nodes)
+	} else if !backwards {
+		// From the gap a removed object left, the next match may be the
+		// object right after the gap.
+		if start, ok := gapForwardBoundary(doc, *place); ok {
+			index = start
+		}
 	}
 	step := 1
 	if backwards {
@@ -505,13 +558,16 @@ func (cursor *DocumentCursor) Move(ctx context.Context, target DocumentTarget, l
 	// Validate every traversed node, including nonmatches and hidden nodes: a
 	// dirty candidate must be refreshed before it can be skipped safely.
 	for i := index + step; i >= 0 && i < len(doc.Nodes); i += step {
-		if err := cursor.tree.ValidateDocumentRange(ctx, doc, i-step, i); err != nil {
+		if err := cursor.tree.ValidateDocumentRange(ctx, doc, min(i-step, len(doc.Nodes)-1), i); err != nil {
 			return DocumentMoveResult{}, err
 		}
 		node := doc.Nodes[i]
 		if !node.Hidden && documentTargetMatches(target, node, level) {
 			return commit(i, false)
 		}
+	}
+	if backwards && place.atEndGap() {
+		return DocumentMoveResult{Position: documentPosition(doc, *place)}, nil
 	}
 	start, end := 0, index
 	if backwards {
@@ -656,11 +712,11 @@ func documentPosition(doc atspi.DocumentSnapshot, place documentPlace) DocumentP
 			position.LinkedHeading = &link.Snapshot
 		}
 	}
-	// Unnamed clickables often expose their readable label only in static
-	// descendants. Name the returned snapshot copy from those descendants
+	// Unnamed clickables and headings can expose their readable label only
+	// in descendants. Name the returned snapshot copy from those descendants
 	// so a structural landing speaks more than the bare role; the captured
 	// tree and caret navigation into the descendants are unchanged.
-	if place.origin == StructuralNavigation && snapshot.SupportsClick && !snapshot.Editable &&
+	if place.origin == StructuralNavigation && (snapshot.SupportsClick || snapshot.Role == "heading") && !snapshot.Editable &&
 		snapshot.Role != "password text" && !atspi.IsWebDocumentRole(snapshot.Role) &&
 		strings.TrimSpace(snapshot.Name) == "" && strings.TrimSpace(snapshot.Text) == "" {
 		if index, ok := doc.Index(place.object.ID()); ok {

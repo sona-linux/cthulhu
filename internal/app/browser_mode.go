@@ -548,58 +548,6 @@ func (browser *browserModeController) recentConsumedCommand() bool {
 	return !browser.commandAt.IsZero() && time.Since(browser.commandAt) <= 100*time.Millisecond
 }
 
-func (browser *browserModeController) suppressNavigationEcho(event atspi.Event) bool {
-	if event.Type == atspi.WindowActivatedEvent || isMenuRole(event.Source.Role) ||
-		event.Source.Editable || event.FocusOutsideDocument.Valid() {
-		return false
-	}
-	browser.mutex.Lock()
-	activity := browser.RecentInput()
-	// Like Orca, preserve the virtual position while the last input was a
-	// reader navigation command. Intent expires; input identity does not.
-	// An active passive grab also covers the short interval before dispatch.
-	grabActive := false
-	if keys, ok := browser.keys.(commandGrabState); ok {
-		grabActive = keys.CommandGrabActive()
-	}
-	if isFocusGainEvent(event) && browser.pendingTabFocusLocked(activity) ||
-		newerInputThanNavigation(activity, browser.navigationInput, browser.navigationPress) && !grabActive {
-		browser.navigation = atspi.ObjectID{}
-		browser.navigationDocument = atspi.ObjectID{}
-	}
-	target, document := browser.navigation, browser.navigationDocument
-	browser.mutex.Unlock()
-	if document.Valid() && event.Type == atspi.AccessibleNameEvent && !event.Source.LiveRegion &&
-		event.Source.Role != "button" && event.Source.Role != "push button" && event.Source.Role != "toggle button" &&
-		event.Source.ID().BusName == document.BusName {
-		return true
-	}
-	if event.Type != atspi.CaretEvent && !isFocusEvent(event.Type) {
-		return false
-	}
-	if atspi.IsWebDocumentRole(event.Source.Role) && event.Source.ID() != document {
-		return false
-	}
-	if target.Valid() && event.Source.ID() == target {
-		return true
-	}
-	if document.Valid() && (eventInOtherDocument(event, document) || browser.eventInForeignDialog(event)) {
-		// Focus may arrive on a child of a replacement document or a
-		// dialog opened by the page. Neither is a placement echo.
-		return false
-	}
-	// Chromium commonly reports the caret or focus on a newly-created child
-	// of the structural target rather than on the target itself. The child can
-	// have an identity which was not present in the captured tree, so ancestry
-	// cannot be resolved reliably here. Navigation suppression is already
-	// bounded by the next native input sequence; within that bound, treat
-	// focus/caret events from the target's browser application as echoes. This
-	// prevents a child static/link announcement from replacing the structural
-	// presentation and from moving the independent document cursor to an
-	// uncaptured identity.
-	return document.Valid() && event.Source.ID().BusName == document.BusName
-}
-
 // newerInputThanNavigation reports a key pressed after the reader command
 // that armed navigation echo handling. The input listener and the command
 // listener deliver the same press separately, so the count of presses seen
@@ -670,6 +618,13 @@ func eventInOtherDocument(event atspi.Event, document atspi.ObjectID) bool {
 // dialog before the web document. Missing or truncated ancestry proves
 // nothing and leaves echo handling unchanged.
 func (browser *browserModeController) eventInForeignDialog(event atspi.Event) bool {
+	browser.mutex.Lock()
+	defer browser.mutex.Unlock()
+	return browser.eventInForeignDialogLocked(event)
+}
+
+// eventInForeignDialogLocked is eventInForeignDialog with mutex held.
+func (browser *browserModeController) eventInForeignDialogLocked(event atspi.Event) bool {
 	dialog := atspi.ObjectID{}
 	if webDialogRole(event.Source.Role) {
 		dialog = event.Source.ID()
@@ -685,8 +640,6 @@ func (browser *browserModeController) eventInForeignDialog(event atspi.Event) bo
 	if !dialog.Valid() {
 		return false
 	}
-	browser.mutex.Lock()
-	defer browser.mutex.Unlock()
 	return dialog != browser.navigation && !slices.Contains(browser.navigationAncestors, dialog)
 }
 

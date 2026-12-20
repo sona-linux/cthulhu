@@ -6,6 +6,12 @@ package review
 
 import "git.stormux.org/storm/cthulhu/internal/atspi"
 
+func (place *documentPlace) confirmPosition(doc atspi.DocumentSnapshot) {
+	place.readingOnly = false
+	place.gapAfter, place.gapAnchor = atspi.ObjectReference{}, atspi.ObjectReference{}
+	rememberTextParent(doc, place)
+}
+
 // Orca recovers removed caret contexts from the surviving parent. Here the
 // bounded case is one plain text leaf between the same adjacent siblings.
 // Retain its parent and two generation-checked boundary references. When a
@@ -24,8 +30,9 @@ func rememberTextParent(doc atspi.DocumentSnapshot, place *documentPlace) {
 	place.parentChildRole = ""
 	place.recoveryParents = nil
 	place.replicaSteps = nil
+	place.recoveryNeighbors = nil
 	node, ok := doc.Node(place.object.ID())
-	if !ok || node.Reference != place.object {
+	if !ok || node.Reference != place.object || node.ParentEditable || node.Snapshot.Editable || node.Snapshot.Role == "password text" {
 		return
 	}
 	place.parentChildRole = node.Snapshot.Role
@@ -67,19 +74,145 @@ func rememberTextParent(doc atspi.DocumentSnapshot, place *documentPlace) {
 				break
 			}
 		}
-		if parent.Reference == place.document || len(place.recoveryParents) == 32 {
+		if len(place.recoveryParents) == 32 {
 			break
 		}
 		// A missing slot ends the replica path; ancestors above it keep only
 		// the surviving-parent fallback.
 		step, ok := replicaSlot(parent, child)
 		place.recoveryParents = append(place.recoveryParents, parent.Reference)
+		place.recoveryNeighbors = append(place.recoveryNeighbors, slotNeighbors(doc, parent, step, ok))
 		if ok && len(place.replicaSteps) == len(place.recoveryParents)-1 {
 			place.replicaSteps = append(place.replicaSteps, step)
+		}
+		if parent.Reference == place.document {
+			break
 		}
 		child = parent
 		parentID = parent.Parent
 	}
+}
+
+// recoveryNeighbors are the generation-checked siblings of one child on the
+// saved path, either of which may be missing.
+type recoveryNeighbors struct {
+	previous, next atspi.ObjectReference
+}
+
+func slotNeighbors(doc atspi.DocumentSnapshot, parent atspi.DocumentNode, step replicaStep, found bool) recoveryNeighbors {
+	neighbors := recoveryNeighbors{}
+	if !found {
+		return neighbors
+	}
+	if step.index > 0 {
+		if sibling, ok := doc.Node(parent.Children[step.index-1]); ok {
+			neighbors.previous = sibling.Reference
+		}
+	}
+	if step.index+1 < len(parent.Children) {
+		if sibling, ok := doc.Node(parent.Children[step.index+1]); ok {
+			neighbors.next = sibling.Reference
+		}
+	}
+	return neighbors
+}
+
+// gapNeighbor resolves a saved neighbor that is still a visible child of
+// the same surviving parent, under the same generation.
+func gapNeighbor(doc atspi.DocumentSnapshot, neighbor atspi.ObjectReference, parent atspi.ObjectID) (int, bool) {
+	if !neighbor.Valid() {
+		return 0, false
+	}
+	index, found := doc.Index(neighbor.ID())
+	if !found || doc.Nodes[index].Reference != neighbor || doc.Nodes[index].Parent != parent || doc.Nodes[index].Hidden {
+		return 0, false
+	}
+	return index, true
+}
+
+// removedObjectGap recovers a reading position whose object was removed
+// with no replacement found: a post deleted from a feed, say. The gap it
+// left lies between the last verified neighbors of the removed child under
+// the nearest surviving ancestor. It returns the earlier neighbor, when
+// verified, and the object the gap ends at. Neighbors whose order changed
+// are ambiguous; the caller then keeps the surviving-parent fallback. A gap
+// at the end of the document uses the earlier neighbor as both references. Like the other recoveries this
+// is a reading position only, never an action target.
+func removedObjectGap(doc atspi.DocumentSnapshot, saved documentPlace) (atspi.ObjectReference, atspi.DocumentNode, bool) {
+	if saved.document != doc.Context.TopLevel || saved.origin == NativeNavigation {
+		return atspi.ObjectReference{}, atspi.DocumentNode{}, false
+	}
+	for level, parent := range saved.recoveryParents {
+		survivor, found := doc.Node(parent.ID())
+		if !found || survivor.Reference != parent {
+			continue
+		}
+		if level >= len(saved.recoveryNeighbors) || survivor.Hidden || survivor.ParentEditable ||
+			survivor.Snapshot.Editable || parent != saved.document && (survivor.Snapshot.Focusable || survivor.Snapshot.SupportsClick) {
+			break
+		}
+		neighbors := saved.recoveryNeighbors[level]
+		previous, hasPrevious := gapNeighbor(doc, neighbors.previous, parent.ID())
+		next, hasNext := gapNeighbor(doc, neighbors.next, parent.ID())
+		switch {
+		case hasPrevious && hasNext && previous < next:
+			return doc.Nodes[previous].Reference, doc.Nodes[next], true
+		case hasPrevious && hasNext:
+			// Reordered: neither side is a proven boundary any more.
+		case hasNext:
+			if level < len(saved.replicaSteps) && saved.replicaSteps[level].index == 0 {
+				return survivor.Reference, doc.Nodes[next], true
+			}
+			return atspi.ObjectReference{}, doc.Nodes[next], true
+		case hasPrevious:
+			end := doc.SubtreeEnd(previous) + 1
+			if end == len(doc.Nodes) {
+				return doc.Nodes[previous].Reference, doc.Nodes[previous], true
+			}
+			if !doc.Nodes[end].Hidden {
+				return doc.Nodes[previous].Reference, doc.Nodes[end], true
+			}
+		}
+		break
+	}
+	return atspi.ObjectReference{}, atspi.DocumentNode{}, false
+}
+
+func (place documentPlace) atEndGap() bool {
+	return place.gapAnchor.Valid() && place.gapAnchor == place.object && place.gapAnchor == place.gapAfter
+}
+
+// gapForwardBoundary is the node a forward move starts after when the place
+// still sits in the gap a removed object left: the end of the earlier
+// neighbor's subtree, or the node just before the gap's anchor. Text
+// inserted into the gap since then is read, not skipped.
+func gapForwardBoundary(doc atspi.DocumentSnapshot, place documentPlace) (int, bool) {
+	if !place.gapAnchor.Valid() || place.gapAnchor != place.object || place.offset != 0 {
+		return 0, false
+	}
+	anchor, found := doc.Index(place.gapAnchor.ID())
+	if !found || doc.Nodes[anchor].Reference != place.gapAnchor {
+		return 0, false
+	}
+	if place.atEndGap() {
+		return doc.SubtreeEnd(anchor), true
+	}
+	start := anchor - 1
+	if place.gapAfter.Valid() {
+		previous, found := doc.Index(place.gapAfter.ID())
+		if !found || doc.Nodes[previous].Reference != place.gapAfter {
+			return 0, false
+		}
+		if doc.Nodes[anchor].Parent == place.gapAfter.ID() {
+			start = previous
+		} else {
+			start = doc.SubtreeEnd(previous)
+		}
+	}
+	if start < 0 || start >= anchor {
+		return 0, false
+	}
+	return start, true
 }
 
 type replicaStep struct {
@@ -87,13 +220,14 @@ type replicaStep struct {
 	role         string
 	name         string
 	characters   int
+	textDigest   [32]byte
 }
 
 func replicaSlot(parent, child atspi.DocumentNode) (replicaStep, bool) {
 	for index, id := range parent.Children {
 		if id == child.Reference.ID() {
 			return replicaStep{index: index, count: len(parent.Children), role: child.Snapshot.Role,
-				name: child.Snapshot.Name, characters: child.Snapshot.CharacterCount}, true
+				name: child.Snapshot.Name, characters: child.Snapshot.CharacterCount, textDigest: child.Snapshot.DocumentTextDigest}, true
 		}
 	}
 	return replicaStep{}, false
@@ -119,7 +253,7 @@ func nearestSurvivingParent(doc atspi.DocumentSnapshot, saved documentPlace) (at
 // surviving parent or sibling, so this applies only when the nearest
 // survivor is at least two levels up. It follows the saved slots down from
 // that survivor: every level must keep its child count and role, and the
-// final object its role, non-empty name and length. Native focus, editable
+// final object its role, length and either its name or bounded text digest. Native focus, editable
 // content and password fields are never inherited. Like the other
 // replacement recoveries this is a reading position only; activation
 // refuses a place whose saved object no longer resolves.
@@ -128,7 +262,7 @@ func replicatedDocumentNode(doc atspi.DocumentSnapshot, saved documentPlace) (at
 	if len(saved.replicaSteps) != 0 {
 		leaf = saved.replicaSteps[0]
 	}
-	if saved.document != doc.Context.TopLevel || saved.origin == NativeNavigation || leaf.name == "" {
+	if saved.document != doc.Context.TopLevel || saved.origin == NativeNavigation || leaf.name == "" && leaf.textDigest == ([32]byte{}) {
 		return atspi.DocumentNode{}, false
 	}
 	for level, parent := range saved.recoveryParents {
@@ -139,27 +273,77 @@ func replicatedDocumentNode(doc atspi.DocumentSnapshot, saved documentPlace) (at
 		if !ok || node.Reference != parent {
 			continue
 		}
-		if level == 0 {
+		if level == 0 || parent == saved.document && replicaBetweenNeighbors(doc, node, saved, level) < 0 {
 			return atspi.DocumentNode{}, false
 		}
 		for depth := level; depth >= 0; depth-- {
 			step := saved.replicaSteps[depth]
-			if len(node.Children) != step.count || step.index >= len(node.Children) {
+			index := step.index
+			if depth == level {
+				// Surviving sibling boundaries take precedence over the old
+				// index even if simultaneous insertions and removals left the
+				// child count unchanged.
+				neighbors := saved.recoveryNeighbors[level]
+				_, hasPrevious := gapNeighbor(doc, neighbors.previous, node.Reference.ID())
+				_, hasNext := gapNeighbor(doc, neighbors.next, node.Reference.ID())
+				if hasPrevious && hasNext {
+					index = replicaBetweenNeighbors(doc, node, saved, level)
+				} else if hasPrevious || hasNext {
+					// A single surviving boundary is sufficient only for the
+					// original edge slot, whose other boundary was the edge.
+					if len(node.Children) != step.count || step.index >= len(node.Children) ||
+						hasPrevious && (neighbors.next.Valid() || step.index == 0 || node.Children[step.index-1] != neighbors.previous.ID()) ||
+						hasNext && (neighbors.previous.Valid() || step.index+1 >= len(node.Children) || node.Children[step.index+1] != neighbors.next.ID()) {
+						return atspi.DocumentNode{}, false
+					}
+				} else if len(node.Children) != step.count {
+					return atspi.DocumentNode{}, false
+				}
+			} else if len(node.Children) != step.count {
 				return atspi.DocumentNode{}, false
 			}
-			next, ok := doc.Node(node.Children[step.index])
+			if index < 0 || index >= len(node.Children) {
+				return atspi.DocumentNode{}, false
+			}
+			next, ok := doc.Node(node.Children[index])
 			if !ok || next.Hidden || next.ParentEditable || next.Snapshot.Editable ||
 				next.Snapshot.Role == "password text" || next.Snapshot.Role != step.role {
 				return atspi.DocumentNode{}, false
 			}
 			node = next
 		}
-		if node.Snapshot.Name != leaf.name || node.Snapshot.CharacterCount != leaf.characters {
+		if node.Snapshot.Name != leaf.name || node.Snapshot.CharacterCount != leaf.characters ||
+			leaf.name == "" && node.Snapshot.DocumentTextDigest != leaf.textDigest {
 			return atspi.DocumentNode{}, false
 		}
 		return node, true
 	}
 	return atspi.DocumentNode{}, false
+}
+
+// replicaBetweenNeighbors finds the single child of parent that lies between
+// the saved neighbors of the path child at level, both of which must still
+// be its children under the same generation. It returns -1 otherwise.
+func replicaBetweenNeighbors(doc atspi.DocumentSnapshot, parent atspi.DocumentNode, saved documentPlace, level int) int {
+	if level >= len(saved.recoveryNeighbors) {
+		return -1
+	}
+	neighbors := saved.recoveryNeighbors[level]
+	if !neighbors.previous.Valid() || !neighbors.next.Valid() {
+		return -1
+	}
+	for index := 1; index+1 < len(parent.Children); index++ {
+		if parent.Children[index-1] != neighbors.previous.ID() || parent.Children[index+1] != neighbors.next.ID() {
+			continue
+		}
+		previous, previousOK := doc.Node(neighbors.previous.ID())
+		next, nextOK := doc.Node(neighbors.next.ID())
+		if previousOK && nextOK && previous.Reference == neighbors.previous && next.Reference == neighbors.next {
+			return index
+		}
+		return -1
+	}
+	return -1
 }
 
 // Navigation may restart within a surviving container when a page replaces

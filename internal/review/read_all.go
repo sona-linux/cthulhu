@@ -309,9 +309,14 @@ func (worker *Worker) followReadAll(ctx context.Context, cursor *DocumentCursor,
 	if err != nil || ctx.Err() != nil || position.Offset < 0 || position.Offset > snapshot.CharacterCount {
 		return cursor, false
 	}
+	doc, err := cursor.tree.NavigationDocument(ctx, object)
+	if err != nil {
+		return cursor, false
+	}
 	position.Document, position.Object, position.Snapshot = current.Document, object, snapshot
 	place := &cursor.places[len(cursor.places)-1]
 	place.object, place.offset, place.origin = object, position.Offset, CaretNavigation
+	place.confirmPosition(doc)
 	return cursor, true
 }
 

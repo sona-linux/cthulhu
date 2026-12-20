@@ -461,6 +461,7 @@ func (tree *AccessibleTree) InvalidateChildren(parentID ObjectID) int {
 	pending := append([]ObjectID(nil), parent.children...)
 	parent.children = nil
 	parent.childrenInvalid = true
+	parent.childrenTrimmed = parent.childrenTrimmed || len(pending) > 0
 	tree.nodes[parentID] = parent
 	tree.revision++
 	removed := 0
