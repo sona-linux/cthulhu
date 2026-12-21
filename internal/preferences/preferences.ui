@@ -294,9 +294,8 @@
 
             <child><object class="GtkBox" id="tentacles_page"><property name="orientation">vertical</property><property name="border-width">12</property><property name="spacing">8</property>
               <child><object class="GtkLabel"><property name="label">Tentacle management changes take effect immediately.</property><property name="wrap">True</property><property name="xalign">0</property></object></child>
+              <child><object class="GtkCheckButton" id="tentacleAutomaticChecks"><property name="label">Check for tentacle updates automatically</property><property name="can-focus">True</property></object></child>
               <child><object class="GtkBox"><property name="spacing">8</property>
-                <child><object class="GtkLabel"><property name="label">Repository _URL</property><property name="use-underline">True</property><property name="mnemonic-widget">tentacleRepositoryURL</property></object></child>
-                <child><object class="GtkEntry" id="tentacleRepositoryURL"><property name="can-focus">True</property><property name="hexpand">True</property></object></child>
                 <child><object class="GtkButton" id="tentacleNew"><property name="label">Add repository</property><property name="can-focus">True</property></object></child>
                 <child><object class="GtkButton" id="tentacleInstallFile"><property name="label">Install from file</property><property name="can-focus">True</property></object></child>
               </object></child>
@@ -308,12 +307,11 @@
               </object></child>
               <child><object class="GtkButtonBox"><property name="layout-style">start</property><property name="spacing">6</property>
                 <child><object class="GtkButton" id="tentacleInstall"><property name="label">Install</property><property name="can-focus">True</property></object></child>
-                <child><object class="GtkButton" id="tentacleUpdate"><property name="label">Update</property><property name="can-focus">True</property></object></child>
+                <child><object class="GtkButton" id="tentacleUpdateAll"><property name="label">Update all</property><property name="can-focus">True</property></object></child>
                 <child><object class="GtkButton" id="tentacleSettings"><property name="label">Settings</property><property name="can-focus">True</property></object></child>
                 <child><object class="GtkButton" id="tentacleRetry"><property name="label">Retry</property><property name="can-focus">True</property></object></child>
                 <child><object class="GtkButton" id="tentacleRemove"><property name="label">Remove tentacle</property><property name="can-focus">True</property></object></child>
-                <child><object class="GtkButton" id="tentacleRefresh"><property name="label">Refresh status</property><property name="can-focus">True</property></object></child>
-                <child><object class="GtkButton" id="tentacleRepositoryRefresh"><property name="label">Refresh repository</property><property name="can-focus">True</property></object></child>
+                <child><object class="GtkButton" id="tentacleCheckUpdates"><property name="label">Check for updates</property><property name="can-focus">True</property></object></child>
                 <child><object class="GtkButton" id="tentacleRepositoryRemove"><property name="label">Remove repository</property><property name="can-focus">True</property></object></child>
               </object></child>
             </object></child>

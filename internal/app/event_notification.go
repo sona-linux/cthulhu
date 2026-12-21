@@ -56,9 +56,20 @@ func (announcer *notificationAnnouncer) Announce(entry notification.Entry) {
 	if announcer.live != nil && !announcer.live.Load().Reading.MessagesAreDetailed && entry.Summary != "" {
 		message = entry.Summary
 	}
+	cause := "mako-notification"
+	if entry.Source == notification.SourceCthulhu {
+		cause = "cthulhu-notification"
+	}
 	announcer.speech.Enqueue(speechRequest{
-		Text: message, Role: "system", Cause: "mako-notification",
+		Text: message, Role: "system", Cause: cause,
 	})
+}
+
+// AnnounceInternal posts a reader notification: it is spoken, flashed in
+// Braille and kept in the notification list, but never sent to the desktop
+// notification daemon, so it works without one.
+func (announcer *notificationAnnouncer) AnnounceInternal(message string, actions map[string]string) {
+	announcer.Announce(notification.Entry{Message: message, Source: notification.SourceCthulhu, Actions: actions})
 }
 
 func notificationEvent(event atspi.Event) (string, []string, bool, bool) {

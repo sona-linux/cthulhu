@@ -29,6 +29,7 @@ import (
 	"git.stormux.org/storm/cthulhu/internal/input"
 	"git.stormux.org/storm/cthulhu/internal/lifecycle"
 	"git.stormux.org/storm/cthulhu/internal/logging"
+	"git.stormux.org/storm/cthulhu/internal/notification"
 	"git.stormux.org/storm/cthulhu/internal/platform/session"
 	"git.stormux.org/storm/cthulhu/internal/platform/wayland"
 	"git.stormux.org/storm/cthulhu/internal/platform/xorg"
@@ -302,6 +303,7 @@ func Run(ctx context.Context, options Options) error {
 			tentacles.registry = &tentacle.Registry{Path: options.TentacleRegistry}
 			tentacles.requests = make(chan tentacleManagementCall, 16)
 			tentacles.snapshot.Message = "Loading tentacle configuration."
+			tentacles.updates = newTentacleUpdates(options.TentacleRegistry)
 		}
 		tentacles.application, _ = commands.(tentacleApplication)
 		tentacles.automation, _ = commands.(tentacleAutomation)
@@ -366,7 +368,19 @@ func Run(ctx context.Context, options Options) error {
 	}
 	services = append(services, lifecycle.Service{Name: "preferences", Start: preferences.Start, Stop: preferences.Stop})
 
-	notifications, onNotificationList, notificationServices := newNotificationRuntime(logger, speechOutput, brailleOutput, live, options.onNotificationList)
+	notifications, announcer, onNotificationList, notificationServices := newNotificationRuntime(logger, speechOutput, brailleOutput, live, options.onNotificationList)
+	notifications.SetLocalActions(func(_ notification.Entry, action string) bool {
+		if action != openTentacleUpdatesAction || tentacles == nil {
+			return false
+		}
+		ocrSession.Retire()
+		return preferences.OpenTentacles()
+	})
+	if tentacles != nil && tentacles.registry != nil {
+		updateAnnouncer := tentacleUpdateAnnouncer{gate: focusGate, post: announcer.AnnounceInternal, poll: 5 * time.Second}
+		tentacles.updates.waitToAnnounce = updateAnnouncer.wait
+		tentacles.updates.announce = updateAnnouncer.announce
+	}
 	options.onNotificationList = onNotificationList
 	services = append(services, notificationServices...)
 	if history != nil && (options.onSpeechHistory == nil || options.onSpeechMonitor == nil) {

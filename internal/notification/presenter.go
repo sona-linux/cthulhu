@@ -37,6 +37,10 @@ const (
 	ListCloseButton        = "Close"
 )
 
+// SourceCthulhu marks notifications the reader posts itself. They never go
+// to the desktop notification daemon, and their actions run locally.
+const SourceCthulhu = "cthulhu"
+
 type Entry struct {
 	ID               string
 	Message          string
@@ -76,10 +80,15 @@ type LiveMetadata struct {
 	DesktopEntry string
 }
 
+// LocalActions runs an action of a reader notification. It reports whether
+// the action ran.
+type LocalActions func(entry Entry, actionKey string) bool
+
 type Presenter struct {
 	mutex sync.Mutex
 	now   func() time.Time
 	mako  MakoController
+	local LocalActions
 
 	entries      []Entry
 	currentIndex int
@@ -97,6 +106,13 @@ func (presenter *Presenter) SetMakoController(controller MakoController) {
 	presenter.mutex.Lock()
 	defer presenter.mutex.Unlock()
 	presenter.mako = controller
+}
+
+// SetLocalActions sets the handler for actions of reader notifications.
+func (presenter *Presenter) SetLocalActions(actions LocalActions) {
+	presenter.mutex.Lock()
+	defer presenter.mutex.Unlock()
+	presenter.local = actions
 }
 
 func (presenter *Presenter) Save(message string, options ...SaveOptions) Entry {
@@ -233,6 +249,9 @@ func (presenter *Presenter) MarkSourceUnavailable(source string) {
 }
 
 func (presenter *Presenter) CanControlEntry(entry Entry) bool {
+	if entry.Source == SourceCthulhu {
+		return true
+	}
 	presenter.mutex.Lock()
 	controller := presenter.mako
 	presenter.mutex.Unlock()
@@ -249,6 +268,12 @@ func (presenter *Presenter) ActionsForEntry(entry Entry) map[string]string {
 }
 
 func (presenter *Presenter) DismissEntry(entry Entry) ([]string, bool) {
+	if entry.Source == SourceCthulhu {
+		if !presenter.Remove(entry) {
+			return []string{MessageUnavailable}, false
+		}
+		return []string{MessageDismissed}, true
+	}
 	if !presenter.CanControlEntry(entry) {
 		return []string{MessageUnavailable}, false
 	}
@@ -264,6 +289,15 @@ func (presenter *Presenter) DismissEntry(entry Entry) ([]string, bool) {
 }
 
 func (presenter *Presenter) InvokeActionEntry(entry Entry, actionKey string) ([]string, bool) {
+	if entry.Source == SourceCthulhu {
+		presenter.mutex.Lock()
+		local := presenter.local
+		presenter.mutex.Unlock()
+		if _, exists := entry.Actions[actionKey]; !exists || local == nil || !local(entry, actionKey) {
+			return []string{MessageUnavailable}, false
+		}
+		return []string{MessageActionInvoked}, true
+	}
 	if !presenter.CanControlEntry(entry) {
 		return []string{MessageUnavailable}, false
 	}

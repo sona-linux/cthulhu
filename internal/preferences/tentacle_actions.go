@@ -14,10 +14,12 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 	"unsafe"
 
+	"git.stormux.org/storm/cthulhu/internal/i18n"
 	"git.stormux.org/storm/cthulhu/internal/tentacle"
 )
 
@@ -33,9 +35,6 @@ func (page *tentaclePage) action(action int) (*tentacle.ManagementRequest, error
 		page.render()
 		return nil, nil
 	}
-	if action == C.PREFS_TENTACLE_REFRESH {
-		return &tentacle.ManagementRequest{Action: "list"}, nil
-	}
 	if page.snapshot == nil || page.snapshot.Suppressed || page.snapshot.Message != "" {
 		message := "Tentacle management is unavailable for this run."
 		if page.snapshot != nil && page.snapshot.Message != "" {
@@ -43,35 +42,40 @@ func (page *tentaclePage) action(action int) (*tentacle.ManagementRequest, error
 		}
 		return nil, errors.New(message)
 	}
+	if action == C.PREFS_TENTACLE_CHECK_UPDATES {
+		return &tentacle.ManagementRequest{Action: "check-updates"}, nil
+	}
+	if action == C.PREFS_TENTACLE_AUTOMATIC_CHECKS {
+		id := C.CString("tentacleAutomaticChecks")
+		enabled := C.prefs_check_get(id) != 0
+		C.free(unsafe.Pointer(id))
+		if enabled {
+			return &tentacle.ManagementRequest{Action: "automatic-checks-on"}, nil
+		}
+		return &tentacle.ManagementRequest{Action: "automatic-checks-off"}, nil
+	}
+	if action == C.PREFS_TENTACLE_UPDATE_ALL {
+		return page.updateAll()
+	}
 	if action == C.PREFS_TENTACLE_INSTALL_FILE {
 		return page.installFile()
 	}
 	if action == C.PREFS_TENTACLE_REPOSITORY_ADD {
-		id := C.CString("tentacleRepositoryURL")
-		origin, err := tentacle.RepositoryURL(C.GoString(C.prefs_entry_get(id)))
-		C.free(unsafe.Pointer(id))
-		if err != nil {
-			return nil, err
-		}
-		return &tentacle.ManagementRequest{Action: "repository-add", URL: origin}, nil
+		return page.addRepository()
 	}
-	if action == C.PREFS_TENTACLE_REPOSITORY_REMOVE || action == C.PREFS_TENTACLE_REPOSITORY_REFRESH {
+	if action == C.PREFS_TENTACLE_REPOSITORY_REMOVE {
 		origin := page.origin()
 		if origin == "" {
 			return nil, errors.New("Select a repository tab first.")
 		}
-		operation := "repository-remove"
-		if action == C.PREFS_TENTACLE_REPOSITORY_REFRESH {
-			operation = "repository-refresh"
-		}
-		return &tentacle.ManagementRequest{Action: operation, URL: origin}, nil
+		return &tentacle.ManagementRequest{Action: "repository-remove", URL: origin}, nil
 	}
 	selected := page.selected()
 	if selected == nil {
 		return nil, errors.New("Select a tentacle first.")
 	}
 	page.selectedKey = selected.key
-	if action == C.PREFS_TENTACLE_UPDATE {
+	if action == C.PREFS_TENTACLE_INSTALL && selected.installed {
 		return page.updatePackage(selected)
 	}
 	if !selected.installed {
@@ -114,15 +118,15 @@ func (page *tentaclePage) updatePackage(selected *tentacleRow) (*tentacle.Manage
 		if update.ID != entry.ID {
 			continue
 		}
-		manifest := findTentacleManifest(page.snapshot, update.RepositoryURL, update.RepositoryID, update.LocalID)
+		manifest, revision := findTentacleManifest(page.snapshot, update.RepositoryURL, update.RepositoryID, update.LocalID)
 		if manifest == nil {
-			return nil, errors.New("Updated package manifest is unavailable; refresh the repository before upgrading.")
+			return nil, errors.New(i18n.T("The update is no longer listed by its repository. Use Check for updates and try again."))
 		}
 		message := tentacleUpdateConfirmation(entry, update, *manifest)
 		if !confirmTentaclePackage(message, "Update") {
 			return nil, nil
 		}
-		request := &tentacle.ManagementRequest{Action: "upgrade", ID: update.LocalID, URL: update.RepositoryURL}
+		request := &tentacle.ManagementRequest{Action: "upgrade", ID: update.LocalID, URL: update.RepositoryURL, ReviewedRevision: revision}
 		if entry.Enabled {
 			entry.Conflicts = manifest.Conflicts
 			if !page.confirmConflicts(request, entry) {
@@ -131,7 +135,67 @@ func (page *tentaclePage) updatePackage(selected *tentacleRow) (*tentacle.Manage
 		}
 		return request, nil
 	}
-	return nil, errors.New("No newer version is available for the selected tentacle. Refresh its repository to check again.")
+	return nil, errors.New(i18n.T("This tentacle is up to date. Use Check for updates to look for a newer version."))
+}
+
+// updateAll reviews every repository update: one confirmation for the set,
+// and another only for an update that needs new permissions or brings new
+// conflicts. Packages installed from a file are left to the user.
+func (page *tentaclePage) updateAll() (*tentacle.ManagementRequest, error) {
+	type candidate struct {
+		entry    tentacle.Entry
+		update   tentacle.AvailableUpdate
+		manifest tentacle.Manifest
+		revision string
+	}
+	var candidates []candidate
+	var lines []string
+	for _, update := range page.snapshot.Updates {
+		index := slices.IndexFunc(page.snapshot.Entries, func(status tentacle.EntryStatus) bool { return status.Entry.ID == update.ID })
+		if index < 0 || page.snapshot.Entries[index].Entry.FromFile() {
+			continue
+		}
+		manifest, revision := findTentacleManifest(page.snapshot, update.RepositoryURL, update.RepositoryID, update.LocalID)
+		if manifest == nil {
+			continue
+		}
+		candidates = append(candidates, candidate{entry: page.snapshot.Entries[index].Entry, update: update, manifest: *manifest, revision: revision})
+		lines = append(lines, i18n.Format("{0}, version {1} to {2}", update.Name, update.InstalledVersion, update.AvailableVersion))
+	}
+	if len(candidates) == 0 {
+		return nil, errors.New(i18n.T("No tentacle updates are available."))
+	}
+	message := i18n.NFormat("Update {0} tentacle?", "Update {0} tentacles?", len(candidates), strconv.Itoa(len(candidates))) + "\n\n" + strings.Join(lines, "\n") + "\n\n" +
+		i18n.T("Only update packages from publishers you trust. Tentacles run with your account's access.")
+	if !confirmTentacles(message, i18n.T("Update all"), i18n.T("Update all tentacles")) {
+		return nil, nil
+	}
+	var requests []tentacle.ManagementRequest
+	entries := page.installedEntries()
+	for _, item := range candidates {
+		capabilities, conflicts := tentacle.NewUpdatePermissions(item.entry, item.manifest)
+		if (len(capabilities) != 0 || len(conflicts) != 0) && !confirmTentaclePackage(tentacleUpdateConfirmation(item.entry, item.update, item.manifest), "Update") {
+			continue
+		}
+		request := tentacle.ManagementRequest{Action: "upgrade", ID: item.update.LocalID, URL: item.update.RepositoryURL, ReviewedRevision: item.revision}
+		index := slices.IndexFunc(entries, func(entry tentacle.Entry) bool { return entry.ID == item.entry.ID })
+		entry := entries[index]
+		entry.Conflicts = item.manifest.Conflicts
+		if entry.Enabled && !confirmTentacleConflicts(&request, entry, entries) {
+			continue
+		}
+		entries[index] = entry
+		for index := range entries {
+			if slices.Contains(request.DisableConflicts, entries[index].ID) {
+				entries[index].Enabled = false
+			}
+		}
+		requests = append(requests, request)
+	}
+	if len(requests) == 0 {
+		return nil, errors.New(i18n.T("No tentacle updates were selected."))
+	}
+	return &tentacle.ManagementRequest{Action: "upgrade-all", Upgrades: requests}, nil
 }
 
 func (page *tentaclePage) installPackage(selected *tentacleRow, action int) (*tentacle.ManagementRequest, error) {
@@ -139,9 +203,9 @@ func (page *tentaclePage) installPackage(selected *tentacleRow, action int) (*te
 		return nil, errors.New("Install this tentacle first.")
 	}
 	entry := selected.status.Entry
-	manifest := findTentacleManifest(page.snapshot, entry.Repository, entry.RepositoryID, entry.LocalID)
+	manifest, revision := findTentacleManifest(page.snapshot, entry.Repository, entry.RepositoryID, entry.LocalID)
 	if manifest == nil || len(manifest.Releases) == 0 {
-		return nil, errors.New("No package has been published for this tentacle. Refresh the repository after a release is published.")
+		return nil, errors.New(i18n.T("No package has been published for this tentacle. Use Check for updates after a release is published."))
 	}
 	operation, label := "install", "Install"
 	if action == C.PREFS_TENTACLE_TOGGLE {
@@ -151,7 +215,7 @@ func (page *tentaclePage) installPackage(selected *tentacleRow, action int) (*te
 	if !confirmTentaclePackage(message, label) {
 		return nil, nil
 	}
-	request := &tentacle.ManagementRequest{Action: operation, ID: entry.LocalID, URL: entry.Repository}
+	request := &tentacle.ManagementRequest{Action: operation, ID: entry.LocalID, URL: entry.Repository, ReviewedRevision: revision}
 	if operation == "install-enable" {
 		entry.ID = tentacle.PackageID(tentacle.Repository{URL: entry.Repository, ID: entry.RepositoryID}, entry.LocalID)
 		entry.Conflicts = manifest.Conflicts
@@ -160,6 +224,31 @@ func (page *tentaclePage) installPackage(selected *tentacleRow, action int) (*te
 		}
 	}
 	return request, nil
+}
+
+// addRepository asks for a repository URL. The dialog has closed before the
+// request is sent. The typed text is kept until an add succeeds, so a
+// mistake can be corrected when the dialog opens again.
+func (page *tentaclePage) addRepository() (*tentacle.ManagementRequest, error) {
+	texts := []string{i18n.T("Add repository"), i18n.T("Repository _URL"), i18n.T("Repository URL"), i18n.T("Add"), i18n.T("Cancel"), page.repositoryText}
+	values := make([]*C.char, len(texts))
+	for index, text := range texts {
+		values[index] = C.CString(text)
+	}
+	chosen := C.prefs_tentacle_repository_url(values[0], values[1], values[2], values[3], values[4], values[5])
+	for _, value := range values {
+		C.free(unsafe.Pointer(value))
+	}
+	if chosen == nil {
+		return nil, nil
+	}
+	page.repositoryText = C.GoString(chosen)
+	C.g_free(C.gpointer(unsafe.Pointer(chosen)))
+	origin, err := tentacle.RepositoryURL(page.repositoryText)
+	if err != nil {
+		return nil, err
+	}
+	return &tentacle.ManagementRequest{Action: "repository-add", URL: origin}, nil
 }
 
 // installFile reviews a package file chosen on this computer. The request
@@ -221,33 +310,46 @@ func fileInstallTarget(snapshot *tentacle.Snapshot, localID string) (*tentacle.E
 }
 
 func confirmTentaclePackage(message, label string) bool {
-	text, button := C.CString(message), C.CString(label)
+	return confirmTentacles(message, label, label+" tentacle")
+}
+
+func confirmTentacles(message, label, title string) bool {
+	text, button, heading := C.CString(message), C.CString(label), C.CString(title)
 	defer C.free(unsafe.Pointer(text))
 	defer C.free(unsafe.Pointer(button))
-	return C.prefs_tentacle_confirm(text, button) != 0
+	defer C.free(unsafe.Pointer(heading))
+	return C.prefs_tentacle_confirm(text, button, heading) != 0
 }
 
 // Snapshot repositories have unique identities and local package IDs.
-func findTentacleManifest(snapshot *tentacle.Snapshot, origin, repositoryID, localID string) *tentacle.Manifest {
+func findTentacleManifest(snapshot *tentacle.Snapshot, origin, repositoryID, localID string) (*tentacle.Manifest, string) {
 	for _, repository := range snapshot.Repositories {
 		if repository.URL != origin || repository.ID != repositoryID {
 			continue
 		}
 		for index := range repository.Tentacles {
 			if repository.Tentacles[index].ID == localID {
-				return &repository.Tentacles[index]
+				return &repository.Tentacles[index], repository.Revision
 			}
 		}
 	}
-	return nil
+	return nil, ""
 }
 
 // The registry owner checks the exact set again at commit time.
-func (page *tentaclePage) confirmConflicts(request *tentacle.ManagementRequest, target tentacle.Entry) bool {
+func (page *tentaclePage) installedEntries() []tentacle.Entry {
 	entries := make([]tentacle.Entry, 0, len(page.snapshot.Entries))
 	for _, status := range page.snapshot.Entries {
 		entries = append(entries, status.Entry)
 	}
+	return entries
+}
+
+func (page *tentaclePage) confirmConflicts(request *tentacle.ManagementRequest, target tentacle.Entry) bool {
+	return confirmTentacleConflicts(request, target, page.installedEntries())
+}
+
+func confirmTentacleConflicts(request *tentacle.ManagementRequest, target tentacle.Entry, entries []tentacle.Entry) bool {
 	conflicts := tentacle.EnabledConflicts(entries, target)
 	if len(conflicts) == 0 {
 		return true

@@ -125,6 +125,7 @@ func (owner *tentacleLifecycle) setSnapshot() {
 	owner.runtime.mutex.Lock()
 	owner.runtime.snapshot = result
 	owner.runtime.mutex.Unlock()
+	owner.runtime.signalTentacleChange()
 }
 
 func (owner *tentacleLifecycle) shutdown() {

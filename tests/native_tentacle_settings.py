@@ -1,4 +1,6 @@
 """Focused private GTK/AT-SPI checks for Tentacle settings and shortcut labels."""
+import json
+
 from native_x11 import wait_for
 
 
@@ -18,7 +20,8 @@ def check_page(pyatspi, window, nodes, named, walk, focus, key, request, send, i
     wait_for(lambda: settings.getState().contains(pyatspi.STATE_SENSITIVE), "Settings is disabled")
     focus(settings)
     key("Tab")
-    wait_for(lambda: named("Retry").getState().contains(pyatspi.STATE_FOCUSED), "Tab trapped after Settings")
+    # Retry is skipped: it is only offered for a failed tentacle.
+    wait_for(lambda: named("Remove tentacle").getState().contains(pyatspi.STATE_FOCUSED), "Tab trapped after Settings")
     key("shift+Tab")
     wait_for(lambda: settings.getState().contains(pyatspi.STATE_FOCUSED), "Shift+Tab did not return to Settings")
     key("Return")
@@ -33,15 +36,15 @@ def check_page(pyatspi, window, nodes, named, walk, focus, key, request, send, i
     assert request()["Tentacle"]["Action"] == "settings"
     send({"Accepted": True})
     wait_for(lambda: settings.getState().contains(pyatspi.STATE_FOCUSED), "settings response moved focus")
-    # A following refresh response must retain the selected tentacle and controls.
-    focus(named("Refresh status"))
-    key("Return")
-    assert request()["Tentacle"]["Action"] == "list"
-    send({"Accepted": True, "Tentacles": initial["Tentacles"], "Message": "Tentacle status."})
-    wait_for(lambda: status.name == "Tentacle status.", "refresh response missing")
+    # A pushed status change must retain the selected tentacle and controls.
+    changed = json.loads(json.dumps(initial["Tentacles"]))
+    changed["Entries"][0]["Message"] = "Pushed status."
+    send({"TentaclesOnly": True, "Tentacles": changed})
+    wait_for(lambda: any(n.name == "Pushed status." for n in walk(tree)), "pushed status missing")
+    wait_for(lambda: settings.getState().contains(pyatspi.STATE_FOCUSED), "pushed status moved focus")
     focus(settings)
     key("Return")
     assert request()["Tentacle"]["ID"] == "probe"
     send({"Accepted": False, "Message": "No settings for this tentacle."})
     wait_for(lambda: status.name == "No settings for this tentacle.", "status missing")
-    print("PASS: Settings request, no-settings status, shortcut label, Tab/Shift+Tab and selected-row retention", flush=True)
+    print("PASS: Settings request, no-settings status, shortcut label, Tab/Shift+Tab and selected-row retention after pushed status", flush=True)

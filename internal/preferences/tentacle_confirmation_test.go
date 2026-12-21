@@ -14,12 +14,14 @@ import (
 func TestTentacleUpdateConfirmationDescribesPermissionChanges(t *testing.T) {
 	entry := tentacle.Entry{Presentation: true}
 	update := tentacle.AvailableUpdate{Name: "Example", InstalledVersion: "1.0", AvailableVersion: "1.1"}
-	manifest := tentacle.Manifest{Capabilities: []string{"presentation", "interaction", "reader-settings"}}
+	manifest := tentacle.Manifest{Capabilities: []string{"presentation", "interaction", "reader-settings"}, Conflicts: []string{"other"}}
 	message := tentacleUpdateConfirmation(entry, update, manifest)
 	for _, want := range []string{
 		"Update Example from version 1.0 to version 1.1?",
 		"Current capabilities: presentation.",
 		"Repository declares: presentation, interaction, reader-settings.",
+		"read the focused item and clipboard when invoked",
+		"New conflicts declared by this update: other.",
 		"Changes take effect immediately.",
 	} {
 		if !strings.Contains(message, want) {

@@ -42,45 +42,48 @@ type tentacleCommand struct {
 // native publication; mutex protects dispatch snapshots and immediate disable.
 // Only explicitly granted presentation commands reach the core output owner.
 type tentacleRuntime struct {
-	application        tentacleApplication
-	feedback           func(context.Context) error
-	automation         tentacleAutomation
-	ocr                *ocrSession
-	remotePolicy       *tentacle.RemotePolicy
-	remoteInput        *remoteinput.Supervisor // Retained for the reader lifetime.
-	remoteInputHelper  string                  // Private fixture seam; production uses the reader's directory.
-	remoteInputChecked bool
-	virtualBraille     func() (virtualBraille, error) // Private fixture seam.
-	readerSettings     *preferencesWorker
-	extensionChanges   chan struct{}
-	forms              tentacleForms
-	focusedItem        func(context.Context) (tentaclewire.Item, error)
-	interactionSlots   chan struct{}
-	registry           *tentacle.Registry
-	requests           chan tentacleManagementCall
-	snapshot           tentacle.Snapshot
-	guardianProgram    []string // Private fixture seam; production uses this executable.
-	output             *tentacleOutput
-	logger             *slog.Logger
-	input              tentacleInput
-	path, parent       string
-	newManager         func() (*tentacle.Manager, error)                                                             // private fixture seam
-	fetchRepository    func(context.Context, string) (tentacle.Repository, error)                                    // private fixture seam
-	preparePackage     func(context.Context, string, tentacle.Repository, string) (*tentacle.PreparedPackage, error) // private fixture seam
-	repositoryBusy     bool
-	mutex              sync.Mutex
-	commands           map[input.Command]tentacleCommand
-	sessions           []*tentacle.Session
-	disabled           bool
-	cancel             context.CancelFunc
-	readerContext      context.Context
-	lifecycleContext   context.Context
-	done               chan struct{}
-	failures           chan error
-	announcements      chan string
-	stopError          error
-	results            sync.WaitGroup
-	resultSlots        chan struct{}
+	application          tentacleApplication
+	feedback             func(context.Context) error
+	automation           tentacleAutomation
+	ocr                  *ocrSession
+	remotePolicy         *tentacle.RemotePolicy
+	remoteInput          *remoteinput.Supervisor // Retained for the reader lifetime.
+	remoteInputHelper    string                  // Private fixture seam; production uses the reader's directory.
+	remoteInputChecked   bool
+	virtualBraille       func() (virtualBraille, error) // Private fixture seam.
+	readerSettings       *preferencesWorker
+	extensionChanges     chan struct{}
+	forms                tentacleForms
+	focusedItem          func(context.Context) (tentaclewire.Item, error)
+	interactionSlots     chan struct{}
+	registry             *tentacle.Registry
+	requests             chan tentacleManagementCall
+	snapshot             tentacle.Snapshot
+	guardianProgram      []string // Private fixture seam; production uses this executable.
+	output               *tentacleOutput
+	logger               *slog.Logger
+	input                tentacleInput
+	path, parent         string
+	newManager           func() (*tentacle.Manager, error)                                                             // private fixture seam
+	fetchRepository      func(context.Context, string) (tentacle.Repository, error)                                    // private fixture seam
+	preparePackage       func(context.Context, string, tentacle.Repository, string) (*tentacle.PreparedPackage, error) // private fixture seam
+	repositoryBusy       bool
+	repositoryRelease    chan struct{}      // Closed when the repository reservation ends.
+	repositoryBackground context.CancelFunc // Set while an update check holds the reservation.
+	updates              tentacleUpdates
+	mutex                sync.Mutex
+	commands             map[input.Command]tentacleCommand
+	sessions             []*tentacle.Session
+	disabled             bool
+	cancel               context.CancelFunc
+	readerContext        context.Context
+	lifecycleContext     context.Context
+	done                 chan struct{}
+	failures             chan error
+	announcements        chan string
+	stopError            error
+	results              sync.WaitGroup
+	resultSlots          chan struct{}
 }
 
 func newTentacleRuntime(logger *slog.Logger, commands commandListener, path, parent string) *tentacleRuntime {
@@ -98,6 +101,18 @@ func (runtime *tentacleRuntime) Start(ctx context.Context) error {
 	runtime.done = make(chan struct{})
 	go func() {
 		defer close(runtime.done)
+		// The checker stops with the lifecycle context and is joined before
+		// done closes, so Stop never returns while a check is running.
+		var checks sync.WaitGroup
+		defer checks.Wait()
+		defer runtime.cancel()
+		if runtime.registry != nil && runtime.updates.checkNow != nil {
+			checks.Add(1)
+			go func() {
+				defer checks.Done()
+				runtime.runUpdateChecks(ctx)
+			}()
+		}
 		run := runtime.run
 		if runtime.registry != nil {
 			run = runtime.runManaged

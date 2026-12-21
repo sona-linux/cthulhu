@@ -54,7 +54,7 @@ func TestRemoteLeaseRevokedBeforeFailedUpdatePreparation(t *testing.T) {
 			t.Error(err)
 		}
 	}()
-	repository := tentacle.Repository{URL: "https://example.org/tentacles", ID: "example.source", Tentacles: []tentacle.Manifest{{ID: "probe", Version: "2.0"}}}
+	repository := tentacle.Repository{URL: "https://example.org/tentacles", ID: "example.source", Revision: "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa", Tentacles: []tentacle.Manifest{{ID: "probe", Version: "2.0"}}}
 	id := tentacle.PackageID(repository, "probe")
 	session, err := manager.Start(t.Context(), tentacle.Spec{ID: id, Program: []string{executable, "-test.run=^TestRemoteManagementPeer$", "--", "remote-management-peer"}, SessionEvents: true, RemoteGrants: []string{"output-observe"}})
 	if err != nil {
@@ -99,7 +99,7 @@ func TestRemoteLeaseRevokedBeforeFailedUpdatePreparation(t *testing.T) {
 		}
 		return nil, failure
 	}
-	if err := owner.Manage(t.Context(), tentacle.ManagementRequest{Action: "upgrade", URL: repository.URL, ID: "probe"}); !errors.Is(err, failure) {
+	if err := owner.Manage(t.Context(), tentacle.ManagementRequest{Action: "upgrade", URL: repository.URL, ID: "probe", ReviewedRevision: repository.Revision}); !errors.Is(err, failure) {
 		t.Fatal("wrong update result", err)
 	}
 	if !called || delivery.Err() == nil {

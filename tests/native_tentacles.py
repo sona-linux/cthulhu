@@ -20,7 +20,7 @@ def check_page(pyatspi, process, window, nodes, named, walk, focus, key,
                if node.name == "Tentacles" and node.getRole() == pyatspi.ROLE_PAGE_TAB)
     assert tab.parent.querySelection().selectChild(tab.getIndexInParent())
     origin = "https://example.org/tentacles"
-    repository = {"URL": origin, "ID": "example.source", "Name": "Example",
+    repository = {"URL": origin, "ID": "example.source", "Name": "Example", "Revision": "a" * 40,
                   "Tentacles": [{"ID": "echo", "Name": "Example package", "Version": "1.0",
                                  "Capabilities": ["presentation", "output-observe", "keyboard-inject"], "Releases": [{}]}]}
     snapshot = {"Entries": [], "Repositories": [repository]}
@@ -37,7 +37,10 @@ def check_page(pyatspi, process, window, nodes, named, walk, focus, key,
 
     def accept(action, package_id="", url=""):
         value = request()["Tentacle"]
-        assert value == {"Action": action, "ID": package_id, "URL": url, "Entry": None}, value
+        expected = {"Action": action, "ID": package_id, "URL": url, "Entry": None}
+        if action in ("install", "install-enable", "upgrade"):
+            expected["ReviewedRevision"] = repository["Revision"]
+        assert value == expected, value
         message = "Accepted " + action
         if action == "settings":
             # Successful settings replies intentionally leave the status alone.
@@ -49,15 +52,17 @@ def check_page(pyatspi, process, window, nodes, named, walk, focus, key,
                      "settings response was not rendered")
         else:
             wait_for(lambda: status_node.name == message, action + " response missing")
-        wait_for(lambda: named("Refresh status").getState().contains(pyatspi.STATE_SENSITIVE),
+        wait_for(lambda: named("Check for updates").getState().contains(pyatspi.STATE_SENSITIVE),
                  action + " left preferences busy")
 
-    url_entry = next(node for node in walk(window)
-                     if node.name == "Repository URL" and
-                     node.getState().contains(pyatspi.STATE_EDITABLE))
-    url_entry.queryEditableText().setTextContents(origin)
-    press("Add repository")
+    # The page has no URL field; Add repository asks in a modal dialog.
+    assert not any(node.name == "Repository URL" for node in walk(window)), "URL field left on the page"
+    check_add_repository(pyatspi, process, window, walk, named, key, press, status_node, origin)
     accept("repository-add", url=origin)
+    add_dialog = open_add_repository(pyatspi, walk, press)
+    assert add_dialog[1].queryText().getText(0, -1) == "", "accepted URL was kept"
+    add_dialog[2]("Cancel")
+    assert not select.select([process.stdout], [], [], 0.2)[0], "Cancel submitted a repository"
     wait_for(lambda: table.queryTable().nRows == 1, "catalog row missing")
     focus(table)
     key("Home")
@@ -106,8 +111,8 @@ def check_page(pyatspi, process, window, nodes, named, walk, focus, key,
              "Conflicts": ["echo"], "Enabled": False}
     other_status = {"Entry": other, "State": "disabled"}
     snapshot["Entries"].append(other_status)
-    press("Refresh status")
-    accept("list")
+    # Status changes arrive without a refresh button.
+    send({"TentaclesOnly": True, "Tentacles": snapshot})
     wait_for(lambda: table.queryTable().nRows == 2, "conflicting entry missing")
 
     def conflict_dialog():
@@ -149,7 +154,12 @@ def check_page(pyatspi, process, window, nodes, named, walk, focus, key,
     wait_for(lambda: status_node.name == "Accepted conflict switch", "switch response missing")
     focus(table)
     key("Home")
+    # Retry is offered only for a tentacle that failed.
+    assert not named("Retry").getState().contains(pyatspi.STATE_SENSITIVE), "Retry offered for an active tentacle"
+    status["State"] = "failed"
+    send({"TentaclesOnly": True, "Tentacles": snapshot})
     press("Retry")
+    status["State"] = "active"
     accept("retry", entry["ID"])
     press("Settings")
     accept("settings", entry["ID"])
@@ -160,12 +170,22 @@ def check_page(pyatspi, process, window, nodes, named, walk, focus, key,
     press("Remove tentacle")
     snapshot["Entries"] = []
     accept("remove", entry["ID"])
-    press("Refresh status")
-    accept("list")
     repositories = named("Tentacle repositories")
     assert repositories.querySelection().selectChild(1), "repository tab missing"
-    press("Refresh repository")
-    accept("repository-refresh", url=origin)
+    wait_for(lambda: repositories.querySelection().getSelectedChild(0).name != "All",
+             "repository did not become selected")
+    focus(table)
+    snapshot["RepositoryErrors"] = {origin: "fixture connection failed"}
+    send({"TentaclesOnly": True, "Tentacles": snapshot})
+    wait_for(lambda: status_node.name == "The last update check of this repository failed: fixture connection failed",
+             "background failure did not update the selected repository status")
+    assert "(update check failed)" in repositories.querySelection().getSelectedChild(0).name
+    assert table.getState().contains(pyatspi.STATE_FOCUSED), "background failure stole keyboard focus"
+    snapshot["RepositoryErrors"] = {}
+    send({"TentaclesOnly": True, "Tentacles": snapshot})
+    wait_for(lambda: status_node.name == "", "recovered repository retained its stale error")
+    press("Check for updates")
+    accept("check-updates")
     press("Remove repository")
     snapshot["Repositories"] = []
     accept("repository-remove", url=origin)
@@ -174,7 +194,78 @@ def check_page(pyatspi, process, window, nodes, named, walk, focus, key,
                        request, send, initial, snapshot, table, status_node)
     press("Cancel")
     assert process.wait(timeout=5) == 0
-    print("PASS: repository actions, install confirmation/Cancel, enable/disable, retry, settings, remove, refresh, install from file")
+    print("PASS: Add repository dialog (Cancel, Tab order, invalid URL kept, Enter, accepted URL cleared), repository actions, install confirmation/Cancel, enable/disable, pushed status, retry after failure, settings, remove, check for updates, install from file")
+
+
+def add_repository_dialog(pyatspi, walk):
+    for app in pyatspi.Registry.getDesktop(0):
+        for node in app:
+            if node and node.getRole() == pyatspi.ROLE_DIALOG and node.name == "Add repository":
+                return node
+    return None
+
+
+def open_add_repository(pyatspi, walk, press):
+    """Opens the dialog and returns it, its URL field and a button presser."""
+    press("Add repository")
+    dialog = wait_for(lambda: add_repository_dialog(pyatspi, walk), "Add repository dialog missing")
+    # A new toplevel gets no X focus without a window manager.
+    dialog_id = subprocess.check_output(["xdotool", "search", "--onlyvisible", "--name",
+                                         "^Add repository$"], text=True).splitlines()[0]
+    subprocess.run(["xdotool", "windowfocus", "--sync", dialog_id], check=True)
+    entry = next(node for node in walk(dialog)
+                 if node.name == "Repository URL" and node.getRole() == pyatspi.ROLE_TEXT)
+    wait_for(lambda: entry.getState().contains(pyatspi.STATE_FOCUSED), "URL field did not take focus")
+
+    def activate(label):
+        button = next(node for node in walk(dialog)
+                      if node.name == label and node.getRole() == pyatspi.ROLE_PUSH_BUTTON)
+        button.queryAction().doAction(0)
+        wait_for(lambda: not add_repository_dialog(pyatspi, walk), "Add repository dialog did not close")
+    return dialog, entry, activate
+
+
+def check_add_repository(pyatspi, process, window, walk, named, key, press, status_node, origin):
+    """Cancel, Tab order, an invalid URL kept for correction, then Add."""
+    dialog, entry, activate = open_add_repository(pyatspi, walk, press)
+    buttons = {node.name: node for node in walk(dialog) if node.getRole() == pyatspi.ROLE_PUSH_BUTTON}
+    assert set(buttons) == {"Add", "Cancel"}, sorted(buttons)
+    labels = [node for node in walk(dialog) if node.getRole() == pyatspi.ROLE_LABEL and node.name == "Repository URL"]
+    assert labels, "URL field label missing"
+    relations = [relation for relation in entry.getRelationSet()
+                 if relation.getRelationType() == pyatspi.RELATION_LABELLED_BY]
+    assert relations, "URL field is not linked to its label"
+
+    def focused(node, text):
+        wait_for(lambda: node.getState().contains(pyatspi.STATE_FOCUSED), text)
+    for step, target in (("Tab", "Cancel"), ("Tab", "Add"), ("shift+Tab", "Cancel")):
+        key(step)
+        focused(buttons[target], step + " did not reach " + target)
+    key("shift+Tab")
+    focused(entry, "Shift+Tab did not return to the URL field")
+    entry.queryEditableText().setTextContents("https://example.org/cancelled")
+    activate("Cancel")
+    assert not select.select([process.stdout], [], [], 0.2)[0], "Cancel submitted a repository"
+    # Without a window manager the main window must be given X focus back;
+    # GTK then restores its focus widget, which must be Add repository.
+    window_id = subprocess.check_output(["xdotool", "search", "--onlyvisible", "--name",
+                                         "^" + window.name + "$"], text=True).splitlines()[0]
+    subprocess.run(["xdotool", "windowfocus", "--sync", window_id], check=True)
+    add_button = named("Add repository")
+    wait_for(lambda: add_button.getState().contains(pyatspi.STATE_FOCUSED), "focus did not return to Add repository")
+    # Enter in the field presses Add, the default button.
+    dialog, entry, activate = open_add_repository(pyatspi, walk, press)
+    assert entry.queryText().getText(0, -1) == "", "cancelled URL was kept"
+    invalid = "http://example.org/tentacles"
+    entry.queryEditableText().setTextContents(invalid)
+    key("Return")
+    wait_for(lambda: not add_repository_dialog(pyatspi, walk), "Enter did not press Add")
+    wait_for(lambda: status_node.name.startswith("Use an HTTPS Git repository URL"), "invalid URL not reported")
+    assert not select.select([process.stdout], [], [], 0.2)[0], "invalid URL was submitted"
+    dialog, entry, activate = open_add_repository(pyatspi, walk, press)
+    assert entry.queryText().getText(0, -1) == invalid, "invalid URL was not kept for correction"
+    entry.queryEditableText().setTextContents(origin)
+    activate("Add")
 
 
 def package_file(directory):
@@ -270,9 +361,9 @@ def check_install_file(pyatspi, process, window, named, walk, focus, key, press,
                  "file package source not shown")
         focus(table)
         key("Home")
-        press("Update")
-        wait_for(lambda: "use Install from file with the newer package" in status_node.name,
-                 "update of a file package was not explained")
-        assert not select.select([process.stdout], [], [], 0.2)[0], "Update sent a request for a file package"
+        # A file package has no repository update to offer.
+        update = next(node for node in walk(window)
+                      if node.name == "Update" and node.getRole() == pyatspi.ROLE_PUSH_BUTTON)
+        assert not update.getState().contains(pyatspi.STATE_SENSITIVE), "Update offered for a file package"
     finally:
         shutil.rmtree(directory)

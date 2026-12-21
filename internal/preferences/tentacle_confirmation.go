@@ -10,25 +10,13 @@ import (
 	"slices"
 	"strings"
 
+	"git.stormux.org/storm/cthulhu/internal/i18n"
 	"git.stormux.org/storm/cthulhu/internal/tentacle"
 )
 
 // source names who declares the new capabilities, such as Repository.
 func tentacleUpdateCapabilities(entry tentacle.Entry, manifest tentacle.Manifest, source string) string {
-	var previous []string
-	if entry.Presentation {
-		previous = append(previous, "presentation")
-	}
-	if entry.Interaction {
-		previous = append(previous, "interaction")
-	}
-	if entry.ReaderSettings {
-		previous = append(previous, "reader-settings")
-	}
-	if entry.Automation {
-		previous = append(previous, "automation")
-	}
-	previous = append(previous, entry.RemoteGrants...)
+	previous := tentacle.EntryCapabilities(entry)
 	if len(previous) == 0 {
 		previous = append(previous, "none")
 	}
@@ -75,7 +63,11 @@ func tentacleFileConfirmation(file tentacle.PackageFile, filename string, previo
 }
 
 func tentacleUpdateConfirmation(entry tentacle.Entry, update tentacle.AvailableUpdate, manifest tentacle.Manifest) string {
-	permissions := tentacleUpdateCapabilities(entry, manifest, "Repository") + remotePermissions(manifest.Capabilities) + automationPermissions(manifest.Capabilities)
+	permissions := tentacleUpdateCapabilities(entry, manifest, "Repository") + " " + tentaclePermissions(manifest.Capabilities)
+	_, conflicts := tentacle.NewUpdatePermissions(entry, manifest)
+	if len(conflicts) != 0 {
+		permissions += "\n\n" + i18n.Format("New conflicts declared by this update: {0}.", strings.Join(conflicts, ", "))
+	}
 	return fmt.Sprintf("Update %s from version %s to version %s?\n\n%s\n\nOnly update packages from publishers you trust. Tentacles run with your account's access.\n\nChanges take effect immediately.", update.Name, update.InstalledVersion, update.AvailableVersion, permissions)
 }
 

@@ -10,13 +10,13 @@ enum {
     PREFS_TENTACLE_REPOSITORY_REMOVE = 12,
     PREFS_TENTACLE_RETRY = 13,
     PREFS_TENTACLE_REMOVE = 14,
-    PREFS_TENTACLE_REFRESH = 15,
+    PREFS_TENTACLE_CHECK_UPDATES = 15,
     PREFS_TENTACLE_SELECT = 16,
     PREFS_TENTACLE_REPOSITORY_SELECT = 17,
-    PREFS_TENTACLE_REPOSITORY_REFRESH = 18,
+    PREFS_TENTACLE_AUTOMATIC_CHECKS = 18,
     PREFS_TENTACLE_INSTALL = 19,
     PREFS_TENTACLE_SETTINGS = 20,
-    PREFS_TENTACLE_UPDATE = 21,
+    PREFS_TENTACLE_UPDATE_ALL = 21,
     PREFS_TENTACLE_INSTALL_FILE = 22,
     PREFS_PROFILE_ADD = 30,
     PREFS_PROFILE_EDIT = 31,
@@ -91,11 +91,17 @@ int prefs_text_attribute_enabled(int row, int column);
 
 void prefs_tentacles_clear(void);
 void prefs_tentacle_append(int enabled, const char *name, const char *state, const char *version, const char *repository, const char *message, const char *shortcuts);
+void prefs_tentacle_set_row(int row, int enabled, const char *name, const char *state, const char *version, const char *repository, const char *message, const char *shortcuts);
+int prefs_tentacle_rows(void);
 int prefs_tentacle_selected(void);
 void prefs_tentacle_select(int row);
-void prefs_tentacle_controls(int available, int installed, int enabled, int repository);
-int prefs_tentacle_confirm(const char *message, const char *label);
+void prefs_tentacle_controls(int available, int installed, int failed, int repository, const char *installLabel, int installSensitive, int updateAll, int automatic);
+void prefs_tentacle_repository_label(int page, const char *label);
+void prefs_tentacle_show_page(void);
+int prefs_tentacle_page_visible(void);
+int prefs_tentacle_confirm(const char *message, const char *label, const char *title);
 char *prefs_tentacle_choose_file(void);
+char *prefs_tentacle_repository_url(const char *title, const char *label, const char *name, const char *add, const char *cancel, const char *initial);
 void prefs_tentacle_repositories_clear(void);
 void prefs_tentacle_repository_append(const char *label);
 int prefs_tentacle_repository_selected(void);

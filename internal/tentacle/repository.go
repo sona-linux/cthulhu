@@ -12,6 +12,7 @@ import (
 	"os"
 	"os/exec"
 	"path"
+	"runtime"
 	"slices"
 	"strings"
 	"syscall"
@@ -50,6 +51,16 @@ type Release struct {
 	Architecture string `toml:"architecture"`
 	URL          string `toml:"url"`
 	SHA256       string `toml:"sha256"`
+}
+
+// PlatformRelease returns the package published for the current reader.
+func (manifest Manifest) PlatformRelease() (Release, bool) {
+	for _, release := range manifest.Releases {
+		if release.Platform == runtime.GOOS && release.Architecture == runtime.GOARCH {
+			return release, true
+		}
+	}
+	return Release{}, false
 }
 
 func RepositoryURL(text string) (string, error) {
