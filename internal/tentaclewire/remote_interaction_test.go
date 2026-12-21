@@ -76,3 +76,22 @@ func TestRemoteOptionalGrantsValidation(t *testing.T) {
 		}
 	}
 }
+
+func TestAssistantResumeInteractionValidation(t *testing.T) {
+	lease := &RemoteLease{Lease: strings.Repeat("a", 32), Epoch: 1}
+	for _, request := range []struct {
+		remote RemoteRequest
+		valid  bool
+	}{
+		{RemoteRequest{Role: "assistant", Resume: lease}, true},
+		{RemoteRequest{Role: "controlled", Resume: lease}, false},
+		{RemoteRequest{Role: "assistant", Resume: lease, Grants: []string{"screen-capture"}}, false},
+		{RemoteRequest{Role: "assistant", Resume: lease, OptionalGrants: []string{"keyboard-inject"}}, false},
+		{RemoteRequest{Role: "assistant", Resume: &RemoteLease{Lease: "short", Epoch: 1}}, false},
+	} {
+		data, _ := json.Marshal(Interaction{Remote: &request.remote, Next: "approved"})
+		if _, err := DecodeInteraction(data); (err == nil) != request.valid {
+			t.Fatalf("resume request %+v: %v", request.remote, err)
+		}
+	}
+}

@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"git.stormux.org/storm/cthulhu/internal/atspi"
+	"git.stormux.org/storm/cthulhu/internal/tentacle"
 	"git.stormux.org/storm/cthulhu/internal/tentaclewire"
 )
 
@@ -51,7 +52,7 @@ func (runtime *tentacleRuntime) interact(ctx context.Context, command tentacleCo
 	var approvedEpoch uint64
 	defer func() {
 		if approvedEpoch != 0 {
-			command.session.RevokeRemoteEpoch(approvedEpoch)
+			command.session.RevokeRemoteInteractionEpoch(approvedEpoch)
 		}
 		if len(command.session.RemoteGrants()) != 0 && cleanupNext != "" && command.session.OutputContext().Err() == nil {
 			cleanupCtx, stopCleanup := context.WithTimeout(context.Background(), 2*time.Second)
@@ -65,7 +66,10 @@ func (runtime *tentacleRuntime) interact(ctx context.Context, command tentacleCo
 			_ = os.RemoveAll(filepath.Dir(path))
 		}
 	}()
+	localSubmission := false
 	for transitions := 0; transitions < 1024 && ctx.Err() == nil; transitions++ {
+		canResume := localSubmission
+		localSubmission = false
 		value, err := tentaclewire.DecodeInteraction(raw)
 		if err != nil || !runtime.validContinuation(command, value.Next) || !runtime.validContinuation(command, value.Poll) {
 			command.session.Disable()
@@ -105,7 +109,13 @@ func (runtime *tentacleRuntime) interact(ctx context.Context, command tentacleCo
 		}
 		cleanupNext = value.Next
 		if value.Remote != nil {
-			action, approvalErr := runtime.authorizeRemoteRequest(ctx, command.session, *value.Remote)
+			var action tentaclewire.SessionEvent
+			var approvalErr error
+			if value.Remote.Resume != nil && !canResume {
+				approvalErr = tentacle.ErrPermission
+			} else {
+				action, approvalErr = runtime.authorizeRemoteRequest(ctx, command.session, *value.Remote)
+			}
 			submission := tentaclewire.Submission{}
 			if approvalErr != nil {
 				submission.Cancelled = true
@@ -119,6 +129,9 @@ func (runtime *tentacleRuntime) interact(ctx context.Context, command tentacleCo
 				cleanupNext = ""
 			}
 			if err != nil || approvalErr != nil {
+				if value.Remote.Resume != nil && approvalErr != nil && ctx.Err() == nil {
+					runtime.report("Desktop access ended before the task was finished.")
+				}
 				return
 			}
 			continue
@@ -193,6 +206,9 @@ func (runtime *tentacleRuntime) interact(ctx context.Context, command tentacleCo
 			if submission.Cancelled {
 				submission.Activated, submission.Values = "", nil
 			}
+			// A paused assistant can resume only as the immediate result of
+			// submitting a local form, never from a poll or direct command.
+			localSubmission = !submission.Cancelled && len(command.session.RemoteGrants()) != 0
 		} else {
 			itemTimeout := time.Second
 			if tentaclewire.ValidAssistantSource(value.Source) {

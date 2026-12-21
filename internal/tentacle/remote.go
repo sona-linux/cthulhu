@@ -128,11 +128,24 @@ func (session *Session) RevokeRemote() {
 	session.revokeRemoteLocked("local", true)
 }
 
-// RevokeRemoteEpoch retires only the action/lease owned by a completed core
-// interaction. Closing an old workflow cannot revoke a replacement approval.
+// RevokeRemoteEpoch retires only the live action/lease of the specified epoch.
+// Effect owners may retire their cancelled lease after an assistant pauses.
 func (session *Session) RevokeRemoteEpoch(epoch uint64) {
 	session.mutex.Lock()
 	defer session.mutex.Unlock()
+	if session.remote != nil && session.remote.epoch == epoch {
+		session.revokeRemoteLocked("local", true)
+	}
+}
+
+// RevokeRemoteInteractionEpoch also discards consent paused before the reader
+// handed the lease off to a background task.
+func (session *Session) RevokeRemoteInteractionEpoch(epoch uint64) {
+	session.mutex.Lock()
+	defer session.mutex.Unlock()
+	if session.pausedAssistant != nil && session.pausedAssistant.lease.Epoch == epoch {
+		session.clearAssistantConsentLocked("local", true)
+	}
 	if session.remote != nil && session.remote.epoch == epoch {
 		session.revokeRemoteLocked("local", true)
 	}
@@ -172,6 +185,7 @@ func (session *Session) releaseRemoteOwner() {
 }
 
 func (session *Session) revokeRemoteLocked(reason string, notify bool) {
+	session.clearAssistantConsentLocked(reason, notify)
 	if session.remoteApproval != nil {
 		session.remoteApproval.cancel()
 		session.remoteApproval = nil
@@ -323,6 +337,15 @@ func (session *Session) remoteCallLocked(method string, params json.RawMessage) 
 		return session.remoteBrailleLocked(params)
 	case "assistant.capture", "assistant.pointer":
 		return session.assistantLocked(method, params)
+	case "assistant.pause":
+		var request tentaclewire.RemoteOperation
+		if decodeStrict(params, &request) != nil || len(request.Lease) != 32 || request.Epoch == 0 || request.Sequence == 0 {
+			return nil, invalid
+		}
+		if !session.pauseAssistantLocked(request) {
+			return nil, denied
+		}
+		return struct{}{}, nil
 	case "remote.open":
 		var request tentaclewire.RemoteOpen
 		if decodeStrict(params, &request) != nil || len(request.Action) != 32 || request.Epoch == 0 || !tentaclewire.ValidRoleGrants(request.Role, request.Grants) {
@@ -351,6 +374,14 @@ func (session *Session) remoteCallLocked(method string, params json.RawMessage) 
 			return nil, invalid
 		}
 		access := session.remote
+		if method == "remote.close" && session.pausedAssistant != nil && session.pausedAssistant.lease.Epoch == request.Epoch {
+			paused := session.pausedAssistant
+			if paused.lease.Lease != request.Lease || request.Sequence <= paused.sequence {
+				return nil, denied
+			}
+			session.clearAssistantConsentLocked("closed", true)
+			return struct{}{}, nil
+		}
 		// Closing an already retired epoch has no effect on a newer lease.
 		if method == "remote.close" && request.Epoch <= session.remoteEpoch && (access == nil || access.epoch != request.Epoch) {
 			return struct{}{}, nil
