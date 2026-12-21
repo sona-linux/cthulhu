@@ -13,10 +13,21 @@ controls using the window's snapshot. Received times and action availability
 refresh on reopening or a host response to an operation. The host still checks
 live availability before invoking an action or dismissing a notification.
 This does not add action support for other notification providers.
+Mako requests suppress D-Bus service activation. If a notification daemon
+starts later, Cthulhu checks for Mako support when its bus name gains an owner.
 
 The local Orca notification presenter also populates its GTK model when opening
 the dialog rather than rebuilding it on every selection. Cthulhu deliberately
 uses one column instead of Orca's separate message and time columns.
+
+The helper sleeps in GLib's poll through `internal/glibwake`, like the speech
+history and preferences helpers. It used to run GTK only on a 10 ms ticker, so
+every synchronous AT-SPI query Cthulhu made while presenting the list or a row
+waited for the next tick. In a private session one `GetExtents` round trip
+measured 10.3 ms before and 0.15 ms after (median of 200), and
+`TestNativeNotificationListOutput`, which drives the real event handling
+through opening, five arrow keys and Escape, took 7.0 s before and 0.21 s after
+in two runs each.
 
 ## Automated checks
 
@@ -30,8 +41,9 @@ The native harness uses private Xvfb and D-Bus. It checks all 55 history rows
 in both directions, accessible cell identity, absence of navigation IPC,
 multiline message rendering, Copy, Dismiss, Clear and action buttons. It also
 records Cthulhu's speech requests and Braille frames during Up/Down/Home/End
-navigation and checks Escape. It does not replace the desktop reader or prove
-physical keyboard, audible speech or physical Braille behavior.
+navigation and checks Escape immediately after a selection change. It does not
+replace the desktop reader or prove physical keyboard, audible speech or
+physical Braille behavior.
 
 For GTK selection-update measurements, run in a private session:
 
