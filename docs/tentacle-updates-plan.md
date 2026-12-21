@@ -265,9 +265,12 @@ Where the build differs from the plan, or adds detail:
   for correction (`tentaclePage.repositoryText`), and a successful add clears
   it. Without a window manager the GTK harness has to give the main window X
   focus back before checking that focus returned to Add repository.
-- The tentacles harness prints one `gtk_widget_event` Gtk-CRITICAL during the
-  Install from file step. That step is unchanged by phase 4, and the critical
-  does not come from the Add repository dialog.
+- The Install from file harness previously triggered a GTK 3
+  `WIDGET_REALIZED_FOR_EVENT` assertion. The native trace identified key
+  releases from Ctrl+L reaching the internal GtkFileChooserEntry while its
+  reveal animation still left the entry unrealized. The harness now waits for
+  the location entry to have visible, editable focus before releasing the
+  shortcut, and can be checked with `G_DEBUG=fatal-criticals`.
 
 The original phase 4, a repositories dialog, was dropped. Adding a
 repository downloads its catalog through the reader. The Preferences window

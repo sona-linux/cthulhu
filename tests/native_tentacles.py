@@ -310,7 +310,22 @@ def check_install_file(pyatspi, process, window, named, walk, focus, key, press,
             chooser_id = subprocess.check_output(["xdotool", "search", "--onlyvisible", "--name",
                                                   "^Install tentacle from file$"], text=True).splitlines()[0]
             subprocess.run(["xdotool", "windowfocus", "--sync", chooser_id], check=True)
-            key("ctrl+l")
+            # Ctrl+L selects the location entry while GTK is still revealing
+            # it. Sending the releases before it is mapped triggers GTK's
+            # WIDGET_REALIZED_FOR_EVENT assertion. Wait for the editable entry
+            # to actually take visible focus before releasing the keys.
+            subprocess.run(["xdotool", "keydown", "Control_L", "keydown", "l"], check=True)
+            try:
+                def location_focused():
+                    for node in walk(dialog("Install tentacle from file")):
+                        state = node.getState()
+                        if all(state.contains(value) for value in
+                               (pyatspi.STATE_FOCUSED, pyatspi.STATE_SHOWING, pyatspi.STATE_EDITABLE)):
+                            return node
+                    return None
+                wait_for(location_focused, "file chooser location entry did not receive visible focus")
+            finally:
+                subprocess.run(["xdotool", "keyup", "l", "keyup", "Control_L"], check=True)
             subprocess.run(["xdotool", "type", "--clearmodifiers", filename], check=True)
             # GTK enables Open once it has taken the typed path; activating it
             # earlier leaves the chooser open.
