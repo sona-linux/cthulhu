@@ -14,6 +14,7 @@ func DocumentVisualLineForSpeech(line atspi.DocumentLine) atspi.DocumentLine {
 }
 
 func DocumentVisualLineForSpeechWithOptions(line atspi.DocumentLine, options Options) atspi.DocumentLine {
+	reading := readingOptions(options)
 	result := line
 	result.Contents = nil
 	var previous atspi.ObjectID
@@ -41,6 +42,12 @@ func DocumentVisualLineForSpeechWithOptions(line atspi.DocumentLine, options Opt
 				snapshot, semantic = ancestor, ancestor.ID()
 			}
 		}
+		// Retain an item with a popup hint as its own run, so that
+		// coalescing plain spans cannot lose it or attach it to other text.
+		// Headings are presented through the separate heading marker below.
+		if !semantic.Valid() && !reading.OnlySpeakDisplayedText && snapshot.Role != "heading" && presentsPopupState(snapshot) {
+			semantic = snapshot.ID()
+		}
 		value := content.RawText
 		if value == "" {
 			value = content.Text
@@ -55,6 +62,7 @@ func DocumentVisualLineForSpeechWithOptions(line atspi.DocumentLine, options Opt
 			if !semantic.Valid() {
 				// Plain spans share a text run; their container is not a role cue.
 				snapshot.Role = "static"
+				snapshot.HasPopup = false
 			}
 			snapshot.Misspelled = content.Snapshot.Misspelled
 			snapshot.GrammarError = content.Snapshot.GrammarError
@@ -65,7 +73,7 @@ func DocumentVisualLineForSpeechWithOptions(line atspi.DocumentLine, options Opt
 	if heading != nil {
 		heading.Name, heading.Text = "", ""
 		marker := atspi.DocumentContent{Snapshot: *heading}
-		if readingOptions(options).SpeakRoleBeforeContent {
+		if reading.SpeakRoleBeforeContent {
 			result.Contents = append([]atspi.DocumentContent{marker}, result.Contents...)
 		} else {
 			result.Contents = append(result.Contents, marker)

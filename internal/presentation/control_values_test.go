@@ -21,6 +21,7 @@ import (
 	"testing"
 
 	"git.stormux.org/storm/cthulhu/internal/atspi"
+	"git.stormux.org/storm/cthulhu/internal/config"
 )
 
 func TestFocusTextPresentsControlStates(t *testing.T) {
@@ -217,17 +218,40 @@ func TestSliderFocusUsesCurrentValueInsteadOfStaleText(t *testing.T) {
 }
 
 func TestPopupControlPresentation(t *testing.T) {
-	for _, role := range []string{"button", "push button", "toggle button", "link", "combo box", "text"} {
+	for _, tc := range []struct {
+		role      string
+		announced bool
+	}{
+		{"button", true}, {"push button", true}, {"toggle button", true}, {"link", true},
+		{"list item", true}, {"tree item", true}, {"table cell", true}, {"icon", true},
+		{"combo box", false}, {"text", false}, {"entry", false}, {"password text", false},
+		{"menu", false}, {"popup menu", false}, {"menu bar", false}, {"menu item", false},
+		{"check menu item", false}, {"radio menu item", false}, {"push button menu", false},
+		{"autocomplete", false},
+	} {
+		role := tc.role
 		t.Run(role, func(t *testing.T) {
 			plain := atspi.Snapshot{Name: "Options", Role: role}
 			popup := plain
 			popup.HasPopup = true
 			want := FocusText(plain)
-			if role == "button" || role == "push button" || role == "toggle button" || role == "link" {
+			if tc.announced {
 				want += ", has popup"
 			}
 			if got := FocusText(popup); got != want {
 				t.Fatalf("popup focus = %q, want %q", got, want)
+			}
+			options := DefaultOptions()
+			options.SpeechVerbosityLevel = 0
+			if got, want := FocusTextWithOptions(popup, options), FocusTextWithOptions(plain, options); got != want {
+				t.Errorf("brief popup focus = %q, want %q", got, want)
+			}
+			reading := config.DefaultSettings().Reading
+			reading.OnlySpeakDisplayedText = true
+			options = DefaultOptions()
+			options.Reading = &reading
+			if got := FocusTextWithOptions(popup, options); got != plain.Name {
+				t.Errorf("displayed-only popup focus = %q", got)
 			}
 		})
 	}

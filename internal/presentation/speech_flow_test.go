@@ -18,6 +18,7 @@ func TestSpeechFlowControlOrderAndPausesAreIndependent(t *testing.T) {
 		for _, pauses := range []bool{false, true} {
 			reading := config.DefaultSettings().Reading
 			reading.SpeakRoleBeforeContent, reading.EnablePauseBreaks = before, pauses
+			reading.EnablePositionSpeaking = true
 			options := DefaultOptions()
 			options.Reading = &reading
 			for _, test := range []struct {
@@ -27,6 +28,7 @@ func TestSpeechFlowControlOrderAndPausesAreIndependent(t *testing.T) {
 				{atspi.Snapshot{Name: "Home", Role: "link", Visited: true}, []string{"Home", "visited link"}},
 				{atspi.Snapshot{Name: "Save, draft.", Role: "button", Description: "Save document"}, []string{"Save, draft.", "button", "Save document"}},
 				{atspi.Snapshot{Name: "Updates", Role: "check box", Checked: true}, []string{"Updates", "check box", "checked"}},
+				{atspi.Snapshot{Name: "Documents", Role: "list item", Selected: true, HasPopup: true, Description: "Shared files", PositionInSet: 2, SetSize: 5}, []string{"Documents", "list item", "selected", "Shared files", "2 of 5", "has popup"}},
 				{atspi.Snapshot{Name: "Overview", Role: "heading", HeadingLevel: 2}, []string{"Overview", "heading level 2"}},
 			} {
 				want := append([]string(nil), test.parts...)

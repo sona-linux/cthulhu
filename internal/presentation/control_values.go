@@ -131,12 +131,6 @@ func controlStates(snapshot atspi.Snapshot) []string {
 			states = append(states, "collapsed")
 		}
 	}
-	if snapshot.HasPopup {
-		switch snapshot.Role {
-		case "button", "push button", "toggle button", "link":
-			states = append(states, "has popup")
-		}
-	}
 	if snapshot.Selected && presentsSelectedState(snapshot.Role) {
 		states = append(states, "selected")
 	}
@@ -156,6 +150,22 @@ func controlStates(snapshot atspi.Snapshot) []string {
 		states = append(states, "grayed")
 	}
 	return states
+}
+
+// presentsPopupState identifies controls for which the popup hint is useful.
+// Menus and combo boxes already imply a popup, and text entry controls can
+// expose the state for autocompletion lists.
+func presentsPopupState(snapshot atspi.Snapshot) bool {
+	if !snapshot.HasPopup {
+		return false
+	}
+	switch snapshot.ControlRole() {
+	case "combo box", "menu", "popup menu", "menu bar", "menu item", "check menu item", "radio menu item",
+		"push button menu", "text", "entry", "password text", "autocomplete":
+		return false
+	default:
+		return true
+	}
 }
 
 func presentsSelectedState(role string) bool {
