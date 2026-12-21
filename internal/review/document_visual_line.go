@@ -125,6 +125,7 @@ func visualLineOwners(nodes []atspi.DocumentNode) map[int]atspi.ObjectID {
 	owners := make(map[int]atspi.ObjectID, len(nodes))
 	byID := make(map[atspi.ObjectID]atspi.ObjectID, len(nodes))
 	displays := make(map[atspi.ObjectID]string, len(nodes))
+	expanded := expandedCaretContainers(nodes)
 	for index, node := range nodes {
 		owner := byID[node.Parent]
 		snapshot := node.Snapshot
@@ -145,8 +146,18 @@ func visualLineOwners(nodes []atspi.DocumentNode) map[int]atspi.ObjectID {
 		if snapshot.Role == "section" && snapshot.HTMLTag != "span" && !(code && inlineDisplay(snapshot)) {
 			owner = node.Reference.ID()
 		}
-		if snapshot.Editable || wholeCaretNode(snapshot) || snapshot.Role == "password text" ||
-			snapshot.HTMLTag == "pre" || code && !inlineDisplay(snapshot) {
+		codeBlock := snapshot.HTMLTag == "pre" || code && !inlineDisplay(snapshot)
+		if parent, known := byID[node.Parent]; expanded[node.Reference.ID()] && !codeBlock && !(known && !parent.Valid()) {
+			// A named clickable that holds links or fields (a social media
+			// post, for example) is one stop for its label, but its contents
+			// are read as ordinary text. Keep the label out of every line and
+			// bound its contents as a block, so a mention link inside a post
+			// joins the rest of its sentence instead of being read in pieces.
+			byID[node.Reference.ID()] = node.Reference.ID()
+			owners[index] = atspi.ObjectID{}
+			continue
+		}
+		if snapshot.Editable || wholeCaretNode(snapshot) || snapshot.Role == "password text" || codeBlock {
 			// Exclude the whole subtree, including static code descendants.
 			owner = atspi.ObjectID{}
 			byID[node.Reference.ID()] = owner

@@ -174,6 +174,22 @@ func TestNativeBrowserFragmentLines(t *testing.T) {
 	if strings.Join(editableLines, "|") != "Review the code.|Report actionable issues.|After the suggestion." {
 		t.Fatalf("Read All skipped or duplicated embedded editor text: %q", editableLines)
 	}
+	const postLabel = "Author, @Username Here is a sample post, 9h"
+	const postText = "@Username Here is a sample post."
+	// Read All must retain the label as one stop and assemble the same lines
+	// as arrow navigation, including the mention's separate text objects.
+	if len(result.ReadAllLines) < 4 {
+		t.Fatal("Read All did not reach the post")
+	}
+	postLines := result.ReadAllLines[len(result.ReadAllLines)-4:]
+	if postLines[0].Contents[0].Snapshot.Name != postLabel || visualLineTestText(postLines[0]) != "" {
+		t.Fatalf("Read All post label: %+v", postLines[0])
+	}
+	for index, want := range []string{"Author 9h", postText, "After the post."} {
+		if got := visualLineTestText(postLines[index+1]); got != want {
+			t.Fatalf("Read All post line %d: %q, want %q", index+1, got, want)
+		}
+	}
 	// Fragmented headings must also hand Down to following content as a unit.
 	if _, err := cursor.MoveCaret(ctx, adapter, CaretDocumentStart); err != nil {
 		t.Fatal(err)
@@ -225,10 +241,24 @@ func TestNativeBrowserFragmentLines(t *testing.T) {
 		{CaretNextLine, "East West"},
 		{CaretNextLine, "• North"}, {CaretNextLine, "• South"},
 		{CaretNextLine, "Separate heading"}, {CaretNextLine, "Final paragraph."},
+		// A focusable, clickable, labelled post keeps its label as one stop
+		// and its contents as ordinary lines; a mention made of "@" and a
+		// name joins the sentence it starts.
+		{CaretNextLine, "Clickable post"}, {CaretNextLine, ""},
+		{CaretNextLine, "Author 9h"},
+		{CaretNextLine, postText},
+		{CaretNextLine, "After the post."},
+		{CaretPreviousLine, postText},
+		{CaretPreviousLine, "Author 9h"},
+		{CaretPreviousLine, ""},
+		{CaretPreviousLine, "Clickable post"},
 	} {
 		movement, err := cursor.MoveCaret(ctx, adapter, step.command)
-		if err != nil || strings.TrimSpace(movement.Text) != step.want {
+		if err != nil || !movement.Moved || strings.TrimSpace(movement.Text) != step.want {
 			t.Fatalf("grouping %s: %q, %v; want %q", step.command, movement.Text, err, step.want)
+		}
+		if step.want == "" && (movement.Position.Snapshot.Name != postLabel || !wholeCaretNode(movement.Position.Snapshot)) {
+			t.Fatalf("grouping %s: expected labelled post, got %+v", step.command, movement.Position.Snapshot)
 		}
 	}
 

@@ -325,9 +325,13 @@ func visualLineTestText(line atspi.DocumentLine) string {
 	var text strings.Builder
 	for _, part := range line.Contents {
 		text.WriteString(part.Separator)
-		text.WriteString(part.Text)
+		value := part.RawText
+		if value == "" {
+			value = part.Text
+		}
+		text.WriteString(value)
 	}
-	return text.String()
+	return strings.Join(strings.Fields(text.String()), " ")
 }
 
 func TestDocumentSameRowLinksAndListItems(t *testing.T) {

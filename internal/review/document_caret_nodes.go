@@ -46,19 +46,22 @@ func passiveCaretTooltip(snapshot atspi.Snapshot) bool {
 	return snapshot.Role == "tool tip" && !snapshot.Focusable && !snapshot.Editable
 }
 
-// caretNodeIndices preserves provider order and treats whole controls as one
-// stop. MoveCaret holds the document cursor lock while using these indices.
-func caretNodeIndices(nodes []atspi.DocumentNode, object atspi.ObjectReference) ([]int, int, map[atspi.ObjectID]bool) {
-	// Container text normally embeds its child text. Whole controls are one
-	// caret stop even when their label is a child or they have no text interface.
-	// Python's web _treatObjectAsWhole makes the same distinction.
-	indices := make([]int, 0, len(nodes))
-	current := -1
-	skipped := make(map[atspi.ObjectID]bool)
-	protected := make(map[atspi.ObjectID]bool, len(nodes))
-	// Named custom clickables can contain independent controls, including
-	// disabled entries. Keep the container's label as a stop without pruning
-	// those controls. Ordinary labels and semantic controls remain atomic.
+// expandedCaretContainers finds named custom clickables that contain
+// independent controls, including disabled entries. The container's label is
+// a stop, but its controls and text are not pruned. Ordinary labels and
+// semantic controls remain atomic.
+func expandedCaretContainers(nodes []atspi.DocumentNode) map[atspi.ObjectID]bool {
+	// Most pages have no named custom clickables; skip the map work then.
+	candidates := false
+	for _, node := range nodes {
+		if wholeCaretNode(node.Snapshot) && !wholeCaretControl(node.Snapshot) {
+			candidates = true
+			break
+		}
+	}
+	if !candidates {
+		return nil
+	}
 	controls := make(map[atspi.ObjectID]bool)
 	for index := len(nodes) - 1; index >= 0; index-- {
 		node := nodes[index]
@@ -75,6 +78,20 @@ func caretNodeIndices(nodes []atspi.DocumentNode, object atspi.ObjectReference) 
 			expanded[node.Reference.ID()] = true
 		}
 	}
+	return expanded
+}
+
+// caretNodeIndices preserves provider order and treats whole controls as one
+// stop. MoveCaret holds the document cursor lock while using these indices.
+func caretNodeIndices(nodes []atspi.DocumentNode, object atspi.ObjectReference) ([]int, int, map[atspi.ObjectID]bool) {
+	// Container text normally embeds its child text. Whole controls are one
+	// caret stop even when their label is a child or they have no text interface.
+	// Python's web _treatObjectAsWhole makes the same distinction.
+	indices := make([]int, 0, len(nodes))
+	current := -1
+	skipped := make(map[atspi.ObjectID]bool)
+	protected := make(map[atspi.ObjectID]bool, len(nodes))
+	expanded := expandedCaretContainers(nodes)
 	var skipChildren func([]atspi.ObjectID)
 	children := make(map[atspi.ObjectID][]atspi.ObjectID, len(nodes))
 	for _, node := range nodes {

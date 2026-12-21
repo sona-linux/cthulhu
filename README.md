@@ -628,7 +628,7 @@ into a dialog the page opens during navigation is presented, not treated as an
 echo of the reader's own caret placement.
 
 If navigation destroys the old document's root before the browser reports
-focus on its replacement, a waiting browse command allows up to 100 ms for
+focus on its replacement, a waiting browse command allows up to 500 ms for
 that focus. If it arrives, the command is dropped silently and the
 new page announces itself; an old key never acts on the new page. If nothing
 replaces the old document, "Could not find current location." is spoken once
@@ -710,6 +710,13 @@ Explicitly named links retain their complete accessible label when reading by
 line. Left/Right, Ctrl+Left/Right, and Home/End review that label by character,
 word, or boundary, including links with no native text or only a numeric badge.
 The label's review position remains separate from the browser's text caret.
+
+A clickable element with its own label that contains links or fields, such as
+a social media post, is one stop for that label, and its contents are then
+read as ordinary lines. A mention such as "@name" at the start of a sentence is
+read with the rest of its line, not as separate "@", name and sentence lines.
+The fragments proof checks this in Chromium
+(`CTHULHU_NATIVE_BROWSER_TESTS=fragments python3 tests/native_browser.py`).
 
 Browse arrows, word navigation and Read All skip non-focusable, non-editable
 tooltips and their contents. This avoids repeatedly entering a tooltip that

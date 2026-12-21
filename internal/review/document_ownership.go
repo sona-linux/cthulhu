@@ -15,9 +15,12 @@ import (
 
 // defaultDocumentReplacementWait bounds how long a command whose document root
 // died waits for the browser to report a replacement before it fails. Brave
-// has been observed to focus the new document about 15 ms after the old root
-// died. Successful commands never wait.
-const defaultDocumentReplacementWait = 100 * time.Millisecond
+// has been observed to focus the new document 15 ms after the old root died,
+// and 340 ms after it during a challenge page's redirect. Over a day of
+// browsing, a page's title change preceded focus on its new document by more
+// than 100 ms in 13 of 43 navigations and by more than 500 ms in 2. The wait
+// ends as soon as the owner changes. Successful commands never wait.
+const defaultDocumentReplacementWait = 500 * time.Millisecond
 
 // defaultSpeculativeCaptureCutoff bounds a warm-up capture nobody is waiting
 // for, so a slow provider cannot keep the worker busy before any key arrives.
