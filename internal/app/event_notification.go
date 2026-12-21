@@ -63,6 +63,21 @@ func (announcer *notificationAnnouncer) Announce(entry notification.Entry) {
 
 func notificationEvent(event atspi.Event) (string, []string, bool, bool) {
 	applicationName := strings.ToLower(event.Source.ApplicationName)
+	if applicationName == "i38-tray" && strings.EqualFold(event.Source.Role, "notification") {
+		// GTK emits showing and window:create for the same popup, including
+		// on replacement. The create event survives the native focus filter
+		// even when the popup never takes focus.
+		if event.Type == atspi.ShowingStateEvent {
+			return "", nil, true, false
+		}
+		if event.Type == atspi.WindowCreateEvent {
+			message := notification.MessageNotification
+			if content := notificationContent(event.Source); content != "" {
+				message += " " + content
+			}
+			return message, []string{message}, true, true
+		}
+	}
 	if event.Type == atspi.WindowCreateEvent {
 		switch applicationName {
 		case "notification-daemon", "mate-notification-daemon", "xfce4-notifyd":
