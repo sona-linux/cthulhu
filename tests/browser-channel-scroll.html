@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><title>Cthulhu Browser Probe</title>
+<label>Channel scroll start <input autofocus></label>
+<div id="channels" style="height:120px;overflow:auto;width:300px">
+  <div id="items" role="list"></div>
+</div>
+<button>New mentions</button>
+<p id="status" aria-label="Initial channels"></p>
+<script>
+const channels = document.getElementById('channels');
+const items = document.getElementById('items');
+function appendChannels(start, end) {
+  for (let i = start; i < end; i++) {
+    const link = document.createElement('a');
+    link.href = '#channel-' + i;
+    link.setAttribute('aria-label', 'Channel ' + i);
+    link.style.cssText = 'display:block;height:30px';
+    link.innerHTML = '<div><span aria-hidden="true">#</span><span>Channel ' + i + '</span></div>';
+    items.append(link);
+  }
+}
+appendChannels(0, 12);
+channels.addEventListener('scroll', () => {
+  if (items.children.length === 12 && channels.scrollTop > 0) {
+    appendChannels(12, 24);
+    document.getElementById('status').setAttribute('aria-label', 'Later channels loaded');
+  }
+});
+</script>
+</html>

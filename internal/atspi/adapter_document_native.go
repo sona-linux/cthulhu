@@ -162,8 +162,8 @@ func (adapter *Adapter) captureNativeDocumentSoundGeometry(ctx context.Context, 
 }
 
 // ValidateDocumentBranchOrder checks a child's slot and adjacent siblings
-// against the provider. Some browsers reorder live feed articles without
-// emitting children-changed; cached identity alone then gives the wrong order.
+// against the provider. Browsers can reorder feed articles or append scrolled
+// list entries without children-changed; cached identity cannot prove order.
 func (adapter *Adapter) ValidateDocumentBranchOrder(ctx context.Context, parent, child ObjectReference) error {
 	if !parent.Valid() || !child.Valid() {
 		return ErrStaleObject
