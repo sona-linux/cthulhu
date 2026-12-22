@@ -636,7 +636,10 @@ func (adapter *Adapter) setNativeDocumentPosition(ctx context.Context, position 
 	for _, id := range echoIDs {
 		adapter.navigationEcho[id] = 15
 	}
-	text := C.atspi_accessible_get_text_iface(source)
+	var text *C.AtspiText
+	if documentTargetSetsCaret(snapshot) {
+		text = C.atspi_accessible_get_text_iface(source)
+	}
 	component := C.atspi_accessible_get_component_iface(source)
 	if component != nil {
 		if documentTargetGrabsFocus(tree, position, snapshot) {
@@ -729,11 +732,18 @@ func documentPositionMatchesRetainedFocus(tree *AccessibleTree, position ObjectR
 	return nil
 }
 
+// Disabled controls remain browse stops, but placing their native text caret
+// can make Chromium focus the document instead and reset virtual navigation.
+// Scroll them as whole objects while keeping their review offsets virtual.
+func documentTargetSetsCaret(snapshot Snapshot) bool {
+	return !snapshot.SensitiveKnown || snapshot.Sensitive
+}
+
 // Python's web grabFocusWhenSettingCaret avoids moving native focus onto
 // ordinary headings and entries. Focusing a heading inside a disclosure can
 // focus its button and close the disclosure while the browse caret moves.
 func documentTargetGrabsFocus(tree *AccessibleTree, position ObjectReference, snapshot Snapshot) bool {
-	if !snapshot.Focusable || snapshot.Editable || snapshot.Role == "entry" {
+	if !documentTargetSetsCaret(snapshot) || !snapshot.Focusable || snapshot.Editable || snapshot.Role == "entry" {
 		return false
 	}
 	if snapshot.Role != "heading" && snapshot.Role != "image" {
