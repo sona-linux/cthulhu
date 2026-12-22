@@ -45,6 +45,7 @@ func (owner *commandOwner) handleKey(key C.CommandKey) bool {
 		!owner.router.IsModifier(uint32(key.symbol)) && owner.globalBindings[input.CommandChord{Symbol: uint32(key.symbol), Modifiers: uint16(key.modifiers)}] == "" {
 		owner.passThrough = true
 	}
+	repeated := owner.held[int(key.code)]
 	if key.pressed != 0 {
 		owner.held[int(key.code)] = true
 	} else {
@@ -54,7 +55,7 @@ func (owner *commandOwner) handleKey(key C.CommandKey) bool {
 	if owner.remote != nil {
 		owner.handleRemoteKey(key)
 	} else if owner.uiSession != 0 {
-		if !owner.handleInternalKey(key) {
+		if !owner.handleInternalKey(key, repeated) {
 			return false
 		}
 	} else if owner.learnMode {

@@ -45,12 +45,20 @@ msgstr ""
 msgid "Break speech into chunks between pauses"
 msgstr ""
 
-#: internal/preferences/tentacle_actions.go:233
+#: internal/preferences/tentacle_actions.go:233 screenreader-common/internalui
 msgid "Cancel"
+msgstr ""
+
+#: screenreader-common/internalui
+msgid "Cancelled"
 msgstr ""
 
 #: internal/preferences/ui.go:244
 msgid "Checking repositories for tentacle updates."
+msgstr ""
+
+#: screenreader-common/internalui
+msgid "Choose a file first"
 msgstr ""
 
 #: screenreader-common/internalui
@@ -94,11 +102,35 @@ msgid "End of text"
 msgstr ""
 
 #: screenreader-common/internalui
+msgid "File name or path"
+msgstr ""
+
+#: screenreader-common/internalui
+msgid "File not found"
+msgstr ""
+
+#: screenreader-common/internalui
+msgid "Files"
+msgstr ""
+
+#: screenreader-common/internalui
+msgid "Folder is empty"
+msgstr ""
+
+#: screenreader-common/internalui
+msgid "Folder unavailable"
+msgstr ""
+
+#: screenreader-common/internalui
 msgid "Hidden character"
 msgstr ""
 
 #: screenreader-common/internalui
 msgid "Inserted {0}"
+msgstr ""
+
+#: screenreader-common/internalui
+msgid "Inserted {0} lines"
 msgstr ""
 
 #: internal/preferences/tentacles.go:113
@@ -129,6 +161,10 @@ msgstr ""
 msgid "No package has been published for this tentacle. Use Check for updates after a release is published."
 msgstr ""
 
+#: screenreader-common/internalui
+msgid "No parent folder"
+msgstr ""
+
 #: internal/preferences/tentacle_actions.go:166
 msgid "No tentacle updates are available."
 msgstr ""
@@ -153,8 +189,16 @@ msgstr ""
 msgid "Only update packages from publishers you trust. Tentacles run with your account's access."
 msgstr ""
 
+#: screenreader-common/internalui
+msgid "Open"
+msgstr ""
+
 #: internal/app/tentacle_updates.go:398
 msgid "Open tentacle updates"
+msgstr ""
+
+#: screenreader-common/internalui
+msgid "Parent folder"
 msgstr ""
 
 #: internal/presentation/reading.go:45
@@ -197,6 +241,10 @@ msgstr ""
 msgid "Separates parts of an announcement with pauses, such as between a control's name, type and state. Turn off for smoother speech. Punctuation in the original text is preserved."
 msgstr ""
 
+#: screenreader-common/internalui
+msgid "Show hidden files"
+msgstr ""
+
 #: internal/preferences/reading.go:21
 msgid "Speak element types first"
 msgstr ""
@@ -229,6 +277,10 @@ msgstr ""
 
 #: internal/app/touch.go:375
 msgid "Touch screen needs input group access. Add your user to the input group and log in again."
+msgstr ""
+
+#: screenreader-common/internalui
+msgid "Type a file name first"
 msgstr ""
 
 #: internal/presentation/reading.go:50
@@ -309,7 +361,7 @@ msgstr ""
 msgid "banner landmark"
 msgstr ""
 
-#: internal/app/wine_control.go:52 internal/app/wine_events.go:267 internal/app/wine_events.go:368 internal/presentation/document_line.go:102 internal/presentation/presentation.go:329
+#: internal/app/wine_control.go:52 internal/app/wine_events.go:267 internal/app/wine_events.go:368 internal/presentation/document_line.go:102 internal/presentation/presentation.go:329 screenreader-common/internalui
 msgid "blank"
 msgstr ""
 
@@ -673,8 +725,16 @@ msgstr ""
 msgid "new line"
 msgstr ""
 
+#: screenreader-common/internalui
+msgid "newline"
+msgstr ""
+
 #: internal/presentation/presentation.go:326
 msgid "no break space"
+msgstr ""
+
+#: screenreader-common/internalui
+msgid "none chosen"
 msgstr ""
 
 #: internal/presentation/spoken_names.go:313
@@ -857,7 +917,7 @@ msgstr ""
 msgid "switch"
 msgstr ""
 
-#: internal/app/wine_events.go:364 internal/presentation/presentation.go:324
+#: internal/app/wine_events.go:364 internal/presentation/presentation.go:324 screenreader-common/internalui
 msgid "tab"
 msgstr ""
 
@@ -998,6 +1058,10 @@ msgstr[0] ""
 msgstr[1] ""
 
 #: screenreader-common/internalui
+msgid "{0} file {1}"
+msgstr ""
+
+#: screenreader-common/internalui
 msgid "{0} grid. {1}"
 msgstr ""
 
@@ -1017,6 +1081,10 @@ msgstr[1] ""
 
 #: internal/presentation/spoken_names.go:366
 msgid "{0} landmark"
+msgstr ""
+
+#: screenreader-common/internalui
+msgid "{0} multiline entry {1}"
 msgstr ""
 
 #: screenreader-common/quicksettings/menu.go
@@ -1070,11 +1138,27 @@ msgid "{0} {1}"
 msgstr ""
 
 #: screenreader-common/internalui
+msgid "{0}, 1 item"
+msgstr ""
+
+#: screenreader-common/internalui
 msgid "{0}, button"
 msgstr ""
 
 #: screenreader-common/internalui
 msgid "{0}, edit: {1}"
+msgstr ""
+
+#: screenreader-common/internalui
+msgid "{0}, file: {1}"
+msgstr ""
+
+#: screenreader-common/internalui
+msgid "{0}, folder"
+msgstr ""
+
+#: screenreader-common/internalui
+msgid "{0}, multiline edit: {1}"
 msgstr ""
 
 #: screenreader-common/internalui
@@ -1106,6 +1190,10 @@ msgid "{0}, {1}"
 msgstr ""
 
 #: screenreader-common/internalui
+msgid "{0}, {1} items"
+msgstr ""
+
+#: screenreader-common/internalui
 msgid "{0}. row {1}, column {2}"
 msgstr ""
 
@@ -1114,7 +1202,15 @@ msgid "{0}. row {1}, column {2}. {3} of {4}"
 msgstr ""
 
 #: screenreader-common/internalui
+msgid "{0}. {1}"
+msgstr ""
+
+#: screenreader-common/internalui
 msgid "{0}. {1} of {2}"
+msgstr ""
+
+#: screenreader-common/internalui
+msgid "{0}: choose a file"
 msgstr ""
 
 #: screenreader-common/internalui

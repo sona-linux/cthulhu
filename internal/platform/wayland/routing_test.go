@@ -396,3 +396,24 @@ func TestInternalUIKeyRoutingAndEscapeDismiss(t *testing.T) {
 		t.Fatal("Escape did not dismiss the UI session")
 	}
 }
+
+func TestNestedUIEscapeRetainsCaptureAndIgnoresRepeat(t *testing.T) {
+	owner := testOwner(t, input.DesktopKeyboardLayout, "Insert")
+	owner.uiSession = 7
+	owner.uiNested = true
+	owner.keyboard.uiSession.Store(7)
+	sendKey(t, owner, 0xff1b, 9, 0, false)
+	event := nextCommand(t, owner.keyboard, input.InternalUIKey)
+	if event.UISession != 7 || event.Chord.Symbol != 0xff1b || owner.uiSession != 7 {
+		t.Fatalf("nested Escape: %+v", event)
+	}
+	sendKey(t, owner, 0xff1b, 9, 0, false)
+	if len(owner.keyboard.commands) != 0 {
+		t.Fatal("held Escape dismissed another level")
+	}
+	sendKey(t, owner, 0xff1b, 9, 0, true)
+	sendKey(t, owner, 'a', 38, 0, false)
+	if event := nextCommand(t, owner.keyboard, input.InternalUIKey); event.UISession != 7 || event.Text != "a" {
+		t.Fatalf("parent key after Escape: %+v", event)
+	}
+}

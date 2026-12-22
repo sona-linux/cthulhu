@@ -145,6 +145,21 @@ func TestNativeInternalUICapturesAndReleases(t *testing.T) {
 	if err := listener.EndInternalUI(ctx, second); err != nil {
 		t.Fatal(err)
 	}
+	nested, err := listener.BeginNestedUI(ctx, false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	key("Escape")
+	if event := want(input.InternalUIKey); event.UISession != nested || listener.InternalUISession() != nested {
+		t.Fatal("nested Escape revoked capture")
+	}
+	key("z")
+	if event := want(input.InternalUIKey); event.UISession != nested {
+		t.Fatal("parent form did not retain keys after Escape")
+	}
+	if err := listener.EndInternalUI(ctx, nested); err != nil {
+		t.Fatal(err)
+	}
 	third, err := listener.BeginInternalUI(ctx)
 	if err != nil {
 		t.Fatal(err)

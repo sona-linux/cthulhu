@@ -35,6 +35,7 @@ type commandOwner struct {
 	ocrReview, dismissOCR         bool
 	ocrPending                    bool
 	uiSession                     uint64
+	uiNested                      bool
 	remote                        *remoteCaptureOwner
 	uiWindow, uiFocus             C.Window
 	lastLocks, lastFocusMatch     C.int
