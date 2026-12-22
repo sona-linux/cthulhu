@@ -28,6 +28,7 @@ type uiUpdate struct {
 	closeSession uint64
 	result       chan uiReply
 	localOnly    bool
+	nested       bool
 }
 
 func (listener *CommandListener) InternalUISession() uint64  { return listener.uiSession.Load() }
@@ -37,14 +38,20 @@ func (listener *CommandListener) InternalUIEchoActive() bool { return listener.u
 // BeginInternalUI acknowledges exclusive capture without changing X input
 // focus. EndInternalUI waits for physical releases, and cannot close a newer UI.
 func (listener *CommandListener) BeginInternalUI(ctx context.Context) (uint64, error) {
-	return listener.updateInternalUi(ctx, 0, false)
+	return listener.updateInternalUi(ctx, 0, false, false)
 }
 
 // BeginLocalUI admits only device-backed XI2 events and excludes XTEST. This
 // is a core API, never a Tentacle-controlled form flag. It fails on unsupported
 // servers; ordinary forms keep their existing input path.
 func (listener *CommandListener) BeginLocalUI(ctx context.Context) (uint64, error) {
-	return listener.updateInternalUi(ctx, 0, true)
+	return listener.updateInternalUi(ctx, 0, true, false)
+}
+
+// BeginNestedUI keeps Escape in the captured session until its form handles
+// it. A local-only form still uses device-backed authorization.
+func (listener *CommandListener) BeginNestedUI(ctx context.Context, localOnly bool) (uint64, error) {
+	return listener.updateInternalUi(ctx, 0, localOnly, true)
 }
 func (listener *CommandListener) EndInternalUI(ctx context.Context, session uint64) error {
 	if session == 0 {
@@ -59,17 +66,17 @@ func (listener *CommandListener) EndInternalUI(ctx context.Context, session uint
 			break
 		}
 	}
-	_, err := listener.updateInternalUi(ctx, session, false)
+	_, err := listener.updateInternalUi(ctx, session, false, false)
 	return err
 }
-func (listener *CommandListener) updateInternalUi(ctx context.Context, closeSession uint64, localOnly bool) (uint64, error) {
+func (listener *CommandListener) updateInternalUi(ctx context.Context, closeSession uint64, localOnly, nested bool) (uint64, error) {
 	listener.mutex.Lock()
 	done := listener.done
 	listener.mutex.Unlock()
 	if done == nil {
 		return 0, errors.New("command listener is not running")
 	}
-	update := uiUpdate{ctx: ctx, closeSession: closeSession, result: make(chan uiReply, 1), localOnly: localOnly}
+	update := uiUpdate{ctx: ctx, closeSession: closeSession, result: make(chan uiReply, 1), localOnly: localOnly, nested: nested}
 	select {
 	case listener.uiUpdates <- update:
 	case <-ctx.Done():
@@ -85,7 +92,7 @@ func (listener *CommandListener) updateInternalUi(ctx context.Context, closeSess
 	}
 }
 
-func (owner *commandOwner) beginInternalUiMode(localOnly bool) (uint64, error) {
+func (owner *commandOwner) beginInternalUiMode(localOnly, nested bool) (uint64, error) {
 	if !owner.commandGrabsAllowed() || owner.learnMode || owner.ocrReview || owner.uiSession != 0 || owner.remote != nil {
 		return 0, errors.New("internal UI input unavailable")
 	}
@@ -105,6 +112,7 @@ func (owner *commandOwner) beginInternalUiMode(localOnly bool) (uint64, error) {
 		return 0, fmt.Errorf("internal keyboard capture failed: %d", int(status))
 	}
 	owner.uiSession = owner.listener.uiSequence.Add(1)
+	owner.uiNested = nested
 	owner.listener.uiSession.Store(owner.uiSession)
 	owner.listener.uiEcho.Store(true)
 	owner.listener.grabActive.Store(true)
@@ -112,11 +120,12 @@ func (owner *commandOwner) beginInternalUiMode(localOnly bool) (uint64, error) {
 }
 
 func (owner *commandOwner) beginInternalUi() (uint64, error) {
-	return owner.beginInternalUiMode(false)
+	return owner.beginInternalUiMode(false, false)
 }
 
 func (owner *commandOwner) dismissInternalUi() {
 	owner.uiSession = 0
+	owner.uiNested = false
 	owner.listener.uiSession.Store(0)
 	C.reset_internal_compose(owner.device)
 	if len(owner.held) == 0 {
@@ -155,7 +164,7 @@ func (owner *commandOwner) syncInternalUi() bool {
 						owner.dismissInternalUi()
 					}
 				} else {
-					result.session, result.err = owner.beginInternalUiMode(update.localOnly)
+					result.session, result.err = owner.beginInternalUiMode(update.localOnly, update.nested)
 				}
 			}
 			update.result <- result
@@ -165,7 +174,7 @@ func (owner *commandOwner) syncInternalUi() bool {
 	return true
 }
 
-func (owner *commandOwner) handleInternalKey(key C.CommandKey) bool {
+func (owner *commandOwner) handleInternalKey(key C.CommandKey, repeated bool) bool {
 	owner.bound = true
 	owner.router.Handle(uint32(key.symbol), uint16(key.code), uint16(key.modifiers), key.pressed != 0)
 	if key.pressed == 0 {
@@ -183,8 +192,11 @@ func (owner *commandOwner) handleInternalKey(key C.CommandKey) bool {
 	if chord.CthulhuModifier && uint32(key.symbol) != 0xff1b {
 		return true
 	}
+	if key.symbol == 0xff1b && repeated {
+		return true
+	}
 	event := input.CommandEvent{Command: input.InternalUIKey, UISession: owner.uiSession, Timestamp: uint32(key.timestamp), Chord: chord, Text: C.GoString(&key.text[0])}
-	if uint32(key.symbol) == 0xff1b {
+	if uint32(key.symbol) == 0xff1b && !owner.uiNested {
 		owner.dismissInternalUi()
 	}
 	if !owner.listener.enqueueSecureCommand(event) {

@@ -108,7 +108,7 @@ func testRepositoryPackageInstall(t *testing.T, contained bool) {
 	if err := owner.Manage(context.Background(), tentacle.ManagementRequest{Action: "repository-add", URL: repository.URL}); err != nil {
 		t.Fatal(err)
 	}
-	if err := owner.Manage(context.Background(), tentacle.ManagementRequest{Action: "install", ID: "echo", URL: repository.URL}); err != nil {
+	if err := owner.Manage(context.Background(), tentacle.ManagementRequest{Action: "install", ID: "echo", URL: repository.URL, ReviewedRevision: repository.Revision}); err != nil {
 		t.Fatal(err)
 	}
 	id := tentacle.PackageID(repository, "echo")
@@ -117,7 +117,7 @@ func testRepositoryPackageInstall(t *testing.T, contained bool) {
 	if entry.Enabled || downloads != 1 {
 		t.Fatal(entry, downloads)
 	}
-	if err := owner.Manage(context.Background(), tentacle.ManagementRequest{Action: "install-enable", ID: "echo", URL: repository.URL}); err == nil {
+	if err := owner.Manage(context.Background(), tentacle.ManagementRequest{Action: "install-enable", ID: "echo", URL: repository.URL, ReviewedRevision: repository.Revision}); err == nil {
 		t.Fatal("duplicate install accepted")
 	}
 	manageTentacle(t, owner, "enable", id, nil)
@@ -201,7 +201,7 @@ func TestRepositoryPackageInstallFailureCancellationAndChangedCatalog(t *testing
 				}
 				return &http.Response{StatusCode: 200, Body: io.NopCloser(bytes.NewReader(data)), Header: make(http.Header)}, nil
 			})
-			if err := owner.Manage(ctx, tentacle.ManagementRequest{Action: "install-enable", ID: "echo", URL: repository.URL}); err == nil {
+			if err := owner.Manage(ctx, tentacle.ManagementRequest{Action: "install-enable", ID: "echo", URL: repository.URL, ReviewedRevision: repository.Revision}); err == nil {
 				t.Fatal("failed installation accepted")
 			}
 			if len(owner.Snapshot().Entries) != 0 {
@@ -254,7 +254,7 @@ func TestInstallEnableReportsActivationAndDisablesFailedStarts(t *testing.T) {
 			}
 			worker := newPreferencesWorker(owner.logger, config.DefaultSettings(), nil)
 			worker.tentacles = owner
-			response := worker.manageTentacle(context.Background(), preferences.Request{Tentacle: &tentacle.ManagementRequest{Action: "install-enable", URL: repository.URL, ID: "echo"}})
+			response := worker.manageTentacle(context.Background(), preferences.Request{Tentacle: &tentacle.ManagementRequest{Action: "install-enable", URL: repository.URL, ID: "echo", ReviewedRevision: repository.Revision}})
 			if response.Accepted != (problem == "none") {
 				t.Fatalf("unexpected installation response: %+v", response)
 			}
@@ -354,12 +354,12 @@ func TestFilePackageInstallReplaceAndSourceConflicts(t *testing.T) {
 	if err := owner.Manage(context.Background(), tentacle.ManagementRequest{Action: "repository-add", URL: repository.URL}); err != nil {
 		t.Fatal(err)
 	}
-	if err := owner.Manage(context.Background(), tentacle.ManagementRequest{Action: "install", ID: "echo", URL: repository.URL}); err == nil || !strings.Contains(err.Error(), "installed from a file") {
+	if err := owner.Manage(context.Background(), tentacle.ManagementRequest{Action: "install", ID: "echo", URL: repository.URL, ReviewedRevision: repository.Revision}); err == nil || !strings.Contains(err.Error(), "installed from a file") {
 		t.Fatal("repository copy installed beside a file copy", err)
 	}
 	manageTentacle(t, owner, "remove", id, nil)
 	waitTentacle(t, func() bool { return len(owner.Snapshot().Entries) == 0 })
-	if err := owner.Manage(context.Background(), tentacle.ManagementRequest{Action: "install", ID: "echo", URL: repository.URL}); err != nil {
+	if err := owner.Manage(context.Background(), tentacle.ManagementRequest{Action: "install", ID: "echo", URL: repository.URL, ReviewedRevision: repository.Revision}); err != nil {
 		t.Fatal(err)
 	}
 	waitManagedState(t, owner, tentacle.PackageID(repository, "echo"), "disabled")

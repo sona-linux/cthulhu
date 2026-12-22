@@ -1566,7 +1566,7 @@ func (capturer *failedDocumentCapturer) CaptureDocument(ctx context.Context, foc
 }
 
 func TestDeadFocusRecoveryDoesNotLeaveFailedCurrentDocument(t *testing.T) {
-	for _, failure := range []error{context.DeadlineExceeded, atspi.ErrStaleObject, atspi.ErrIncompleteTree, nil} {
+	for _, failure := range []error{context.DeadlineExceeded, atspi.ErrStaleObject, atspi.ErrIncompleteTree, atspi.ErrDocumentRetired, nil} {
 		t.Run(fmt.Sprint(failure), func(t *testing.T) {
 			ctx := context.Background()
 			tree := retainedDocumentTree(t, "/doc", "/first")
@@ -1587,7 +1587,7 @@ func TestDeadFocusRecoveryDoesNotLeaveFailedCurrentDocument(t *testing.T) {
 			worker.rememberDocumentCursor(otherCursor)
 			worker.rememberDocumentCursor(cursor)
 			worker.SyncFocus(webID("/spinner"))
-			if _, _, _, ok := worker.captureRetainedDocumentForDeadFocus(ctx, cursor, webID("/spinner")); ok {
+			if _, _, _, err := worker.captureRetainedDocumentForDeadFocus(ctx, cursor, webID("/spinner")); err == nil {
 				t.Fatal("failed current document adopted another document")
 			}
 			if len(capturer.captures) != 1 || capturer.captures[0] != webID("/doc") || worker.focus() != webID("/spinner") {
@@ -1612,7 +1612,7 @@ func TestDeadFocusRecoveryStaysOnProviderBus(t *testing.T) {
 	}
 	worker.rememberDocumentCursor(cursorB)
 	other := atspi.NewObjectID(":9.9", "/spinner")
-	if _, _, _, ok := worker.captureRetainedDocumentForDeadFocus(context.Background(), cursorB, other); ok {
+	if _, _, _, err := worker.captureRetainedDocumentForDeadFocus(context.Background(), cursorB, other); err == nil {
 		t.Fatal("dead focus adopted another provider's document")
 	}
 	if len(capturer.captures) != 0 {

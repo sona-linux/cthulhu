@@ -113,13 +113,10 @@ func preparePackage(ctx context.Context, root string, repository Repository, loc
 		return nil, errors.New("Tentacle is no longer listed in this repository.")
 	}
 	manifest := repository.Tentacles[index]
-	releaseIndex := slices.IndexFunc(manifest.Releases, func(value Release) bool {
-		return value.Platform == runtime.GOOS && value.Architecture == runtime.GOARCH
-	})
-	if releaseIndex < 0 {
-		return nil, fmt.Errorf("No package is available for %s/%s. Refresh the repository after a release is published.", runtime.GOOS, runtime.GOARCH)
+	release, found := manifest.PlatformRelease()
+	if !found {
+		return nil, fmt.Errorf("No package is available for %s/%s. Use Check for updates after a release is published.", runtime.GOOS, runtime.GOARCH)
 	}
-	release := manifest.Releases[releaseIndex]
 	prepared, stage, err := newPackageStage(root)
 	if err != nil {
 		return nil, err
@@ -170,7 +167,7 @@ func preparePackage(ctx context.Context, root string, repository Repository, loc
 	}
 	packageManifest := contents.manifest
 	if packageManifest.FormatVersion != manifest.FormatVersion || packageManifest.ID != manifest.ID || packageManifest.Version != manifest.Version || packageManifest.Name != manifest.Name || !slices.Equal(packageManifest.Capabilities, manifest.Capabilities) || !slices.Equal(packageManifest.Conflicts, manifest.Conflicts) {
-		return nil, errors.New("Package identity, version or permissions disagree with the catalog; refresh the repository.")
+		return nil, errors.New("Package identity, version or permissions disagree with the catalog; use Check for updates and try again.")
 	}
 	identity := Entry{ID: PackageID(repository, localID), LocalID: localID, Name: manifest.Name, Version: manifest.Version, Repository: repository.URL, RepositoryID: repository.ID,
 		RepositoryRevision: repository.Revision, PackageSHA256: release.SHA256}

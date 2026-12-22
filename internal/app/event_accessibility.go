@@ -70,6 +70,11 @@ func (handler *accessibilityEventHandler) handle(event atspi.Event) {
 		state.pending.clear()
 		if browser != nil {
 			browser.pointerInput()
+			if browser.document.Valid() && handler.objectReview != nil {
+				// A button press hands navigation back to the application
+				// even when its native focus stays on the same object.
+				handler.objectReview.SuspendDocument(handler.objectReview.Focus())
+			}
 		}
 		logger.Debug("released virtual caret for pointer input")
 		return

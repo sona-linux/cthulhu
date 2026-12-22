@@ -56,13 +56,39 @@ func (announcer *notificationAnnouncer) Announce(entry notification.Entry) {
 	if announcer.live != nil && !announcer.live.Load().Reading.MessagesAreDetailed && entry.Summary != "" {
 		message = entry.Summary
 	}
+	cause := "mako-notification"
+	if entry.Source == notification.SourceCthulhu {
+		cause = "cthulhu-notification"
+	}
 	announcer.speech.Enqueue(speechRequest{
-		Text: message, Role: "system", Cause: "mako-notification",
+		Text: message, Role: "system", Cause: cause,
 	})
+}
+
+// AnnounceInternal posts a reader notification: it is spoken, flashed in
+// Braille and kept in the notification list, but never sent to the desktop
+// notification daemon, so it works without one.
+func (announcer *notificationAnnouncer) AnnounceInternal(message string, actions map[string]string) {
+	announcer.Announce(notification.Entry{Message: message, Source: notification.SourceCthulhu, Actions: actions})
 }
 
 func notificationEvent(event atspi.Event) (string, []string, bool, bool) {
 	applicationName := strings.ToLower(event.Source.ApplicationName)
+	if applicationName == "i38-tray" && strings.EqualFold(event.Source.Role, "notification") {
+		// GTK emits showing and window:create for the same popup, including
+		// on replacement. The create event survives the native focus filter
+		// even when the popup never takes focus.
+		if event.Type == atspi.ShowingStateEvent {
+			return "", nil, true, false
+		}
+		if event.Type == atspi.WindowCreateEvent {
+			message := notification.MessageNotification
+			if content := notificationContent(event.Source); content != "" {
+				message += " " + content
+			}
+			return message, []string{message}, true, true
+		}
+	}
 	if event.Type == atspi.WindowCreateEvent {
 		switch applicationName {
 		case "notification-daemon", "mate-notification-daemon", "xfce4-notifyd":

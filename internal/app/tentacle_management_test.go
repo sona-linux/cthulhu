@@ -22,6 +22,10 @@ func managedTentacleFixture(t *testing.T, path string, contained bool) (*tentacl
 	runtime := newTentacleRuntime(slog.New(slog.DiscardHandler), bindings, "", "auto")
 	runtime.registry = &tentacle.Registry{Path: path}
 	runtime.requests = make(chan tentacleManagementCall, 16)
+	// Update state is available, but the scheduler stays off unless a test
+	// sets checkNow before Start.
+	runtime.updates = newTentacleUpdates(path)
+	runtime.updates.checkNow = nil
 	if contained {
 		executable, err := os.Executable()
 		if err != nil {

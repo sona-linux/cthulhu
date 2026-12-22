@@ -32,11 +32,19 @@ func (owner *tentacleLifecycle) handleRequest(call tentacleManagementCall) {
 	}
 	if strings.HasPrefix(call.request.Action, "repository-") {
 		next, err := changeTentacleRepositories(owner.repositories, call.request, call.repository)
+		if err == nil && call.request.Action == "repository-refresh" && reflect.DeepEqual(next, owner.repositories) {
+			// Update checks usually find nothing new; leave the registry untouched.
+			call.result <- nil
+			return
+		}
 		if err == nil {
 			err = owner.runtime.registry.SaveState(owner.entries, next)
 		}
 		if err == nil || errors.Is(err, tentacle.ErrRegistrySync) {
 			owner.repositories = next
+			owner.runtime.mutex.Lock()
+			delete(owner.runtime.updates.errors, call.request.URL)
+			owner.runtime.mutex.Unlock()
 			owner.setSnapshot()
 		}
 		call.result <- err
@@ -45,7 +53,7 @@ func (owner *tentacleLifecycle) handleRequest(call tentacleManagementCall) {
 	if call.packageFiles != nil && call.repository != nil {
 		index := slices.IndexFunc(owner.repositories, func(value tentacle.Repository) bool { return value.URL == call.repository.URL })
 		if index < 0 || !reflect.DeepEqual(owner.repositories[index], *call.repository) {
-			call.result <- errors.New("Repository changed during installation; refresh and try again.")
+			call.result <- errors.New("Repository changed during installation; try again.")
 			return
 		}
 	}

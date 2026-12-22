@@ -249,7 +249,7 @@ func (runtime *tentacleRuntime) runAssistant(ctx context.Context, session *tenta
 	_ = session.PublishAssistantPointer(delivery.Lease, result)
 }
 
-// StopControl revokes every assistant desktop lease. It is the core emergency
+// StopControl revokes active and paused assistant access. It is the core emergency
 // stop and needs no cooperation from the child. Remote leases keep their own
 // disconnect workflow.
 func (runtime *tentacleRuntime) StopControl() bool {

@@ -33,9 +33,13 @@ func (adapter *Adapter) documentTextBecameEmpty(object ObjectID) error {
 // libatspi forwards Chromium's missing-object response as an untyped GError.
 // Match the queried path exactly; a timeout or unsupported caret is not proof
 // that the virtual reading position has disappeared.
+func documentObjectMissing(object ObjectID, err error) bool {
+	return err != nil && object.Valid() && strings.HasSuffix(strings.TrimSpace(err.Error()),
+		"could not be processed as object "+object.Path+" does not exist")
+}
+
 func (adapter *Adapter) documentObjectError(object ObjectID, err error) error {
-	if err == nil || !object.Valid() || !strings.HasSuffix(strings.TrimSpace(err.Error()),
-		"could not be processed as object "+object.Path+" does not exist") {
+	if !documentObjectMissing(object, err) {
 		return err
 	}
 	for _, tree := range adapter.ownedTrees() {

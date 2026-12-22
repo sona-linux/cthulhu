@@ -21,6 +21,8 @@ import (
 	"strings"
 	"time"
 	"unsafe"
+
+	"git.stormux.org/storm/cthulhu/internal/glibwake"
 )
 
 // Run owns all GTK calls on one OS thread. The parent supplies a private pipe;
@@ -30,9 +32,15 @@ func Run(ctx context.Context, input io.Reader, output io.Writer) error {
 	defer runtime.UnlockOSThread()
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
+	loop, err := glibwake.New(ctx)
+	if err != nil {
+		return err
+	}
+	defer loop.Close()
 	updates := make(chan Response, 1)
 	errorsIn := make(chan error, 1)
 	go func() {
+		defer loop.Wake()
 		scanner := bufio.NewScanner(input)
 		scanner.Buffer(make([]byte, 4096), 1024*1024)
 		for scanner.Scan() {
@@ -43,6 +51,7 @@ func Run(ctx context.Context, input io.Reader, output io.Writer) error {
 			}
 			select {
 			case updates <- response:
+				loop.Wake()
 			case <-ctx.Done():
 				return
 			}
@@ -68,60 +77,74 @@ func Run(ctx context.Context, input io.Reader, output io.Writer) error {
 
 	current := initial
 	encoder := json.NewEncoder(output)
-	ticker := time.NewTicker(10 * time.Millisecond)
-	defer ticker.Stop()
+	// The screen reader's AT-SPI queries are served by GTK's main context.
+	// Sleep in GLib's poll rather than on a ticker so each synchronous query
+	// is answered when it arrives; a 10 ms ticker added a full tick to every
+	// query the reader made while presenting a row.
 	for {
-		select {
-		case <-ctx.Done():
-			return ctx.Err()
-		case err := <-errorsIn:
-			if errors.Is(err, io.EOF) {
-				return nil
+		// After an update, run one non-blocking iteration so state it
+		// changed is observed below even if it queued no GLib work.
+		timeout := time.Duration(-1)
+		for drained := false; !drained; {
+			select {
+			case <-ctx.Done():
+				return ctx.Err()
+			case err := <-errorsIn:
+				if errors.Is(err, io.EOF) {
+					return nil
+				}
+				return err
+			case response := <-updates:
+				timeout = 0
+				if response.Close {
+					return nil
+				}
+				if response.Present {
+					C.notification_list_present()
+					continue
+				}
+				current = response
+				apply(response)
+			default:
+				drained = true
 			}
+		}
+		if err := loop.Wait(timeout); err != nil {
 			return err
-		case response := <-updates:
-			if response.Close {
-				return nil
+		}
+		// Wait already dispatched the main context. Handle its action before
+		// dispatching more input, so a selection change cannot mask a button
+		// press or Escape in the same batch of pending GTK events.
+		switch C.notification_list_action() {
+		case 1:
+			if C.notification_list_copy() != 0 {
+				if err := encoder.Encode(Request{Copy: true, Selection: C.GoString(C.notification_list_selected_id())}); err != nil {
+					return err
+				}
 			}
-			if response.Present {
-				C.notification_list_present()
-				continue
+		case 2:
+			selection := C.GoString(C.notification_list_selected_id())
+			row := int(C.notification_list_selected_row())
+			if err := encoder.Encode(Request{Dismiss: true, Selection: selection, Row: &row}); err != nil {
+				return err
 			}
-			current = response
-			apply(response)
-		case <-ticker.C:
-			C.notification_list_iterate()
-			switch C.notification_list_action() {
-			case 1:
-				if C.notification_list_copy() != 0 {
-					if err := encoder.Encode(Request{Copy: true, Selection: C.GoString(C.notification_list_selected_id())}); err != nil {
-						return err
-					}
-				}
-			case 2:
-				selection := C.GoString(C.notification_list_selected_id())
-				row := int(C.notification_list_selected_row())
-				if err := encoder.Encode(Request{Dismiss: true, Selection: selection, Row: &row}); err != nil {
-					return err
-				}
-			case 3:
-				if err := encoder.Encode(Request{Clear: true}); err != nil {
-					return err
-				}
-			case 4:
-				return nil
-			case 5:
-				selection := C.GoString(C.notification_list_selected_id())
-				// Navigation is local: keep the GTK rows and cursor intact and
-				// avoid a daemon refresh and pipe round trip for every arrow.
-				updateSelection(current, selection)
-			case 6:
-				action := C.GoString(C.notification_list_selected_action())
-				selection := C.GoString(C.notification_list_selected_id())
-				row := int(C.notification_list_selected_row())
-				if err := encoder.Encode(Request{Action: action, Selection: selection, Row: &row}); err != nil {
-					return err
-				}
+		case 3:
+			if err := encoder.Encode(Request{Clear: true}); err != nil {
+				return err
+			}
+		case 4:
+			return nil
+		case 5:
+			selection := C.GoString(C.notification_list_selected_id())
+			// Navigation is local: keep the GTK rows and cursor intact and
+			// avoid a daemon refresh and pipe round trip for every arrow.
+			updateSelection(current, selection)
+		case 6:
+			action := C.GoString(C.notification_list_selected_action())
+			selection := C.GoString(C.notification_list_selected_id())
+			row := int(C.notification_list_selected_row())
+			if err := encoder.Encode(Request{Action: action, Selection: selection, Row: &row}); err != nil {
+				return err
 			}
 		}
 	}

@@ -9,7 +9,11 @@ package atspi
 */
 import "C"
 
-import "context"
+import (
+	"context"
+	"crypto/sha256"
+	"unicode/utf8"
+)
 
 // Capture only single-character embedded children. Chromium's ordinary text
 // descendants share their parent's offset domain and need no extra ranges.
@@ -73,4 +77,47 @@ func nativeTextChildren(ctx context.Context, source *C.AtspiAccessible, count in
 		previous = start
 	}
 	return result
+}
+
+// Firefox exposes ordinary paragraphs with a Text interface and no accessible
+// name. A bounded digest gives subtree recovery positive content evidence.
+// Larger leaves remain eligible for the ordinary neighbor fallback.
+func captureUnnamedDocumentText(ctx context.Context, source *C.AtspiAccessible, snapshot *Snapshot) {
+	if snapshot.Name != "" || snapshot.Editable || snapshot.CharacterCount <= 0 ||
+		snapshot.CharacterCount > maxSnapshotFieldLength || ctx.Err() != nil {
+		return
+	}
+	switch snapshot.Role {
+	case "paragraph", "static", "text", "heading":
+	default:
+		return
+	}
+	text := C.atspi_accessible_get_text_iface(source)
+	if text == nil {
+		return
+	}
+	defer C.g_object_unref(C.gpointer(text))
+	var nativeErr *C.GError
+	value := C.atspi_text_get_text(text, 0, C.gint(snapshot.CharacterCount), &nativeErr)
+	if nativeErr != nil {
+		C.g_error_free(nativeErr)
+	}
+	if value == nil {
+		return
+	}
+	defer C.g_free(C.gpointer(value))
+	if nativeErr != nil || ctx.Err() != nil {
+		return
+	}
+	content := C.GoString(value)
+	if !utf8.ValidString(content) || utf8.RuneCountInString(content) != snapshot.CharacterCount {
+		return
+	}
+	snapshot.DocumentTextDigest = sha256.Sum256([]byte(content))
+	// Gecko headings can expose their complete visible text directly while
+	// reporting an empty accessible name and no static children. Retain
+	// that bounded label for structural navigation and the heading list.
+	if snapshot.Role == "heading" {
+		snapshot.Text = sanitizeSnapshotField(content)
+	}
 }

@@ -163,6 +163,7 @@ def inside():
     if os.environ.get("CTHULHU_PREFS_TENTACLE_UPDATES_ONLY") == "1":
         from native_tentacle_updates import update_snapshot
         initial["Tentacles"] = update_snapshot()
+        initial["Page"] = "tentacles"
     if os.environ.get("CTHULHU_PREFS_TENTACLE_SETTINGS_ONLY") == "1":
         initial["Tentacles"] = {"Entries": [{"Entry": {"ID": "probe", "Name": "Settings probe", "Enabled": True},
                                             "State": "active", "Shortcuts": ["Desktop: Cthulhu+Ctrl+Shift+W (Probe menu)"]}], "Suppressed": False}

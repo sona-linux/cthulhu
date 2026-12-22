@@ -29,7 +29,7 @@ import (
 // newNotificationRuntime constructs notification services in their original
 // registration order. The caller appends them before speech history and remote
 // services, preserving reverse-order shutdown.
-func newNotificationRuntime(logger *slog.Logger, speech speechEnqueuer, braille *brailleWorker, live *liveSettings, onList func()) (*notification.Presenter, func(), []lifecycle.Service) {
+func newNotificationRuntime(logger *slog.Logger, speech speechEnqueuer, braille *brailleWorker, live *liveSettings, onList func()) (*notification.Presenter, *notificationAnnouncer, func(), []lifecycle.Service) {
 	presenter := notification.NewPresenter()
 	announcer := &notificationAnnouncer{presenter: presenter, speech: speech, braille: braille, live: live}
 	var services []lifecycle.Service
@@ -53,5 +53,5 @@ func newNotificationRuntime(logger *slog.Logger, speech speechEnqueuer, braille 
 			Name: "notification list", Start: list.Start, Stop: list.Stop,
 		})
 	}
-	return presenter, onList, services
+	return presenter, announcer, onList, services
 }

@@ -93,7 +93,7 @@ func TestNativeBrowserFind(t *testing.T) {
 			case <-ctx.Done():
 				return
 			case event := <-commands.Commands():
-				browser.observeCommand(event.Command)
+				browser.observeCommand(event.Command, event.Timestamp)
 				if command := documentCaretCommand(event.Command); command != 0 {
 					worker.MoveDocumentCaret(command)
 				} else if target, level, backwards := documentReviewCommand(event.Command); target != 0 {

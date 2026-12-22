@@ -17,8 +17,28 @@ msgstr ""
 msgid "Activation unavailable."
 msgstr ""
 
+#: internal/preferences/tentacle_actions.go:233
+msgid "Add"
+msgstr ""
+
+#: internal/preferences/tentacle_actions.go:233
+msgid "Add repository"
+msgstr ""
+
+#: screenreader-common/internalui
+msgid "All files"
+msgstr ""
+
+#: internal/app/preferences_tentacles.go:115
+msgid "All tentacles are up to date."
+msgstr ""
+
 #: internal/preferences/reading.go:22
 msgid "Announces the element type first, for example, link Home instead of Home link. Applies to focused elements, browser reading and Say All. Turn off pause breaks for smoother speech."
+msgstr ""
+
+#: internal/app/preferences_tentacles.go:130
+msgid "Automatic tentacle update checks are off."
 msgstr ""
 
 #: internal/app/touch.go:135
@@ -29,12 +49,42 @@ msgstr ""
 msgid "Break speech into chunks between pauses"
 msgstr ""
 
+#: internal/preferences/tentacle_actions.go:233 screenreader-common/internalui
+msgid "Cancel"
+msgstr ""
+
+#: screenreader-common/internalui
+msgid "Cancelled"
+msgstr ""
+
+#: internal/preferences/ui.go:244
+msgid "Checking repositories for tentacle updates."
+msgstr ""
+
+#: screenreader-common/internalui
+msgid "Choose a file first"
+msgstr ""
+
 #: screenreader-common/internalui
 msgid "Copy and cut are unavailable for password fields"
 msgstr ""
 
 #: internal/app/object_activate.go:69
 msgid "Could not activate."
+msgstr ""
+
+#: internal/app/preferences_tentacles.go:105
+msgid "Could not check for tentacle updates: {0}"
+msgstr ""
+
+#: internal/app/preferences_tentacles.go:112
+msgid "Could not check {0} repository."
+msgid_plural "Could not check {0} repositories."
+msgstr[0] ""
+msgstr[1] ""
+
+#: internal/app/preferences_tentacles.go:128
+msgid "Cthulhu will check for tentacle updates automatically."
 msgstr ""
 
 #: screenreader-common/internalui
@@ -45,8 +95,38 @@ msgstr ""
 msgid "Desktop"
 msgstr ""
 
+#: internal/preferences/ui.go:241
+msgid "Downloading and installing {0} tentacle update. Close preferences to cancel."
+msgid_plural "Downloading and installing {0} tentacle updates. Close preferences to cancel."
+msgstr[0] ""
+msgstr[1] ""
+
 #: screenreader-common/internalui
 msgid "End of text"
+msgstr ""
+
+#: screenreader-common/internalui
+msgid "File name or path"
+msgstr ""
+
+#: screenreader-common/internalui
+msgid "File not found"
+msgstr ""
+
+#: screenreader-common/internalui
+msgid "Files"
+msgstr ""
+
+#: screenreader-common/internalui
+msgid "Files of type"
+msgstr ""
+
+#: screenreader-common/internalui
+msgid "Folder is empty"
+msgstr ""
+
+#: screenreader-common/internalui
+msgid "Folder unavailable"
 msgstr ""
 
 #: screenreader-common/internalui
@@ -58,6 +138,14 @@ msgid "Inserted {0}"
 msgstr ""
 
 #: screenreader-common/internalui
+msgid "Inserted {0} lines"
+msgstr ""
+
+#: internal/preferences/tentacles.go:113
+msgid "Install"
+msgstr ""
+
+#: screenreader-common/internalui
 msgid "Invalid text"
 msgstr ""
 
@@ -65,12 +153,36 @@ msgstr ""
 msgid "Leaving {0}."
 msgstr ""
 
+#: internal/preferences/tentacle_confirmation.go:69
+msgid "New conflicts declared by this update: {0}."
+msgstr ""
+
 #: internal/app/object_activate.go:59
 msgid "No action available."
 msgstr ""
 
 #: screenreader-common/internalui
+msgid "No files of this type"
+msgstr ""
+
+#: screenreader-common/internalui
 msgid "No matches"
+msgstr ""
+
+#: internal/preferences/tentacle_actions.go:208
+msgid "No package has been published for this tentacle. Use Check for updates after a release is published."
+msgstr ""
+
+#: screenreader-common/internalui
+msgid "No parent folder"
+msgstr ""
+
+#: internal/preferences/tentacle_actions.go:166
+msgid "No tentacle updates are available."
+msgstr ""
+
+#: internal/app/preferences_tentacles.go:135 internal/preferences/tentacle_actions.go:196
+msgid "No tentacle updates were selected."
 msgstr ""
 
 #: internal/app/touch.go:489
@@ -83,6 +195,22 @@ msgstr ""
 
 #: screenreader-common/internalui
 msgid "Only single-line text is accepted"
+msgstr ""
+
+#: internal/preferences/tentacle_actions.go:169
+msgid "Only update packages from publishers you trust. Tentacles run with your account's access."
+msgstr ""
+
+#: screenreader-common/internalui
+msgid "Open"
+msgstr ""
+
+#: internal/app/tentacle_updates.go:398
+msgid "Open tentacle updates"
+msgstr ""
+
+#: screenreader-common/internalui
+msgid "Parent folder"
 msgstr ""
 
 #: internal/presentation/reading.go:45
@@ -101,6 +229,14 @@ msgstr ""
 msgid "Quick menu not available"
 msgstr ""
 
+#: internal/preferences/tentacle_actions.go:233
+msgid "Repository URL"
+msgstr ""
+
+#: internal/preferences/tentacle_actions.go:233
+msgid "Repository _URL"
+msgstr ""
+
 #: screenreader-common/internalui
 msgid "Search cleared"
 msgstr ""
@@ -117,21 +253,77 @@ msgstr ""
 msgid "Separates parts of an announcement with pauses, such as between a control's name, type and state. Turn off for smoother speech. Punctuation in the original text is preserved."
 msgstr ""
 
+#: screenreader-common/internalui
+msgid "Show hidden files"
+msgstr ""
+
 #: internal/preferences/reading.go:21
 msgid "Speak element types first"
 msgstr ""
 
+#: internal/app/tentacle_updates.go:369
+msgid "Tentacle update available: {0}."
+msgid_plural "Tentacle updates available: {0}."
+msgstr[0] ""
+msgstr[1] ""
+
 #: screenreader-common/internalui
 msgid "Text limit reached"
+msgstr ""
+
+#: internal/preferences/tentacles.go:222
+msgid "The last update check of this repository failed: {0}"
+msgstr ""
+
+#: internal/app/internal_ui.go:467 internal/app/tentacle_interaction.go:210
+msgid "The text is too long to send. Shorten it and try again."
+msgstr ""
+
+#: internal/app/preferences_tentacles.go:125
+msgid "The update check setting is used for this session, but it could not be saved: {0}"
+msgstr ""
+
+#: internal/preferences/tentacle_actions.go:123
+msgid "The update is no longer listed by its repository. Use Check for updates and try again."
+msgstr ""
+
+#: internal/preferences/tentacle_actions.go:138
+msgid "This tentacle is up to date. Use Check for updates to look for a newer version."
 msgstr ""
 
 #: internal/app/touch.go:375
 msgid "Touch screen needs input group access. Add your user to the input group and log in again."
 msgstr ""
 
+#: screenreader-common/internalui
+msgid "Type a file name first"
+msgstr ""
+
 #: internal/presentation/reading.go:50
 msgid "Type to enter text."
 msgstr ""
+
+#: internal/preferences/tentacles.go:120
+msgid "Update"
+msgstr ""
+
+#: internal/preferences/tentacle_actions.go:170
+msgid "Update all"
+msgstr ""
+
+#: internal/preferences/tentacle_actions.go:170
+msgid "Update all tentacles"
+msgstr ""
+
+#: internal/preferences/tentacles.go:118
+msgid "Update to {0}"
+msgstr ""
+
+#: internal/preferences/tentacle_actions.go:168
+msgid "Update {0} tentacle?"
+msgid_plural "Update {0} tentacles?"
+msgstr[0] ""
+msgstr[1] ""
 
 #: internal/presentation/reading.go:47
 msgid "Use arrow keys to change the value."
@@ -185,7 +377,7 @@ msgstr ""
 msgid "banner landmark"
 msgstr ""
 
-#: internal/app/wine_control.go:52 internal/app/wine_events.go:267 internal/app/wine_events.go:368 internal/presentation/document_line.go:89 internal/presentation/presentation.go:326
+#: internal/app/wine_control.go:52 internal/app/wine_events.go:267 internal/app/wine_events.go:368 internal/presentation/document_line.go:102 internal/presentation/presentation.go:329 screenreader-common/internalui
 msgid "blank"
 msgstr ""
 
@@ -425,7 +617,7 @@ msgstr ""
 msgid "heading"
 msgstr ""
 
-#: internal/presentation/document_line.go:122 internal/presentation/presentation.go:96
+#: internal/presentation/document_line.go:135 internal/presentation/presentation.go:96
 msgid "heading level {0}"
 msgstr ""
 
@@ -549,8 +741,16 @@ msgstr ""
 msgid "new line"
 msgstr ""
 
-#: internal/presentation/presentation.go:323
+#: screenreader-common/internalui
+msgid "newline"
+msgstr ""
+
+#: internal/presentation/presentation.go:326
 msgid "no break space"
+msgstr ""
+
+#: screenreader-common/internalui
+msgid "none chosen"
 msgstr ""
 
 #: internal/presentation/spoken_names.go:313
@@ -697,7 +897,7 @@ msgstr ""
 msgid "slider"
 msgstr ""
 
-#: internal/app/wine_events.go:362 internal/presentation/presentation.go:273 internal/presentation/presentation.go:319
+#: internal/app/wine_events.go:362 internal/presentation/presentation.go:276 internal/presentation/presentation.go:322
 msgid "space"
 msgstr ""
 
@@ -733,7 +933,7 @@ msgstr ""
 msgid "switch"
 msgstr ""
 
-#: internal/app/wine_events.go:364 internal/presentation/presentation.go:321
+#: internal/app/wine_events.go:364 internal/presentation/presentation.go:324 screenreader-common/internalui
 msgid "tab"
 msgstr ""
 
@@ -837,6 +1037,10 @@ msgstr ""
 msgid "window"
 msgstr ""
 
+#: internal/preferences/tentacles.go:209
+msgid "{0} (update check failed)"
+msgstr ""
+
 #: screenreader-common/internalui
 msgid "{0} button"
 msgstr ""
@@ -863,6 +1067,16 @@ msgstr ""
 msgid "{0} entry {1}"
 msgstr ""
 
+#: internal/app/preferences_tentacles.go:151
+msgid "{0} failed: {1}"
+msgid_plural "{0} failed: {1}"
+msgstr[0] ""
+msgstr[1] ""
+
+#: screenreader-common/internalui
+msgid "{0} file {1}"
+msgstr ""
+
 #: screenreader-common/internalui
 msgid "{0} grid. {1}"
 msgstr ""
@@ -883,6 +1097,10 @@ msgstr[1] ""
 
 #: internal/presentation/spoken_names.go:366
 msgid "{0} landmark"
+msgstr ""
+
+#: screenreader-common/internalui
+msgid "{0} multiline entry {1}"
 msgstr ""
 
 #: screenreader-common/quicksettings/menu.go
@@ -911,12 +1129,32 @@ msgstr ""
 msgid "{0} tab"
 msgstr ""
 
+#: internal/app/preferences_tentacles.go:109
+msgid "{0} tentacle update available."
+msgid_plural "{0} tentacle updates available."
+msgstr[0] ""
+msgstr[1] ""
+
+#: internal/app/preferences_tentacles.go:143
+msgid "{0} tentacle updated."
+msgid_plural "{0} tentacles updated."
+msgstr[0] ""
+msgstr[1] ""
+
+#: internal/app/tentacle_updates.go:363
+msgid "{0} tentacle updates available."
+msgstr ""
+
 #: internal/app/wine_events.go:374
 msgid "{0} unselected"
 msgstr ""
 
-#: internal/presentation/reading.go:169 internal/presentation/reading.go:180
+#: internal/app/tentacle_updates.go:367 internal/presentation/reading.go:169 internal/presentation/reading.go:180
 msgid "{0} {1}"
+msgstr ""
+
+#: screenreader-common/internalui
+msgid "{0}, 1 item"
 msgstr ""
 
 #: screenreader-common/internalui
@@ -925,6 +1163,18 @@ msgstr ""
 
 #: screenreader-common/internalui
 msgid "{0}, edit: {1}"
+msgstr ""
+
+#: screenreader-common/internalui
+msgid "{0}, file: {1}"
+msgstr ""
+
+#: screenreader-common/internalui
+msgid "{0}, folder"
+msgstr ""
+
+#: screenreader-common/internalui
+msgid "{0}, multiline edit: {1}"
 msgstr ""
 
 #: screenreader-common/internalui
@@ -939,6 +1189,26 @@ msgstr ""
 msgid "{0}, selected"
 msgstr ""
 
+#: internal/preferences/tentacles.go:148
+msgid "{0}, update available"
+msgstr ""
+
+#: internal/preferences/tentacles.go:149
+msgid "{0}, update {1} available"
+msgstr ""
+
+#: internal/preferences/tentacle_actions.go:163
+msgid "{0}, version {1} to {2}"
+msgstr ""
+
+#: internal/app/preferences_tentacles.go:149
+msgid "{0}, {1}"
+msgstr ""
+
+#: screenreader-common/internalui
+msgid "{0}, {1} items"
+msgstr ""
+
 #: screenreader-common/internalui
 msgid "{0}. row {1}, column {2}"
 msgstr ""
@@ -948,7 +1218,15 @@ msgid "{0}. row {1}, column {2}. {3} of {4}"
 msgstr ""
 
 #: screenreader-common/internalui
+msgid "{0}. {1}"
+msgstr ""
+
+#: screenreader-common/internalui
 msgid "{0}. {1} of {2}"
+msgstr ""
+
+#: screenreader-common/internalui
+msgid "{0}: choose a file"
 msgstr ""
 
 #: screenreader-common/internalui

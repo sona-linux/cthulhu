@@ -144,7 +144,7 @@ copied:
 			t.Fatal("entry copy did not complete")
 		}
 	}
-	clipboardText, err := readInternalClipboard(ctx)
+	clipboardText, err := readInternalClipboard(ctx, 32768)
 	if err != nil || clipboardText != "aB!" {
 		t.Fatalf("copied text = %q, %v", clipboardText, err)
 	}
@@ -194,7 +194,7 @@ secretOpened:
 	case <-ctx.Done():
 		t.Fatal("secret form did not submit")
 	}
-	if clipboard, err := readInternalClipboard(ctx); err != nil || clipboard != "aB!" {
+	if clipboard, err := readInternalClipboard(ctx, 32768); err != nil || clipboard != "aB!" {
 		t.Fatal("secret copy/cut changed the clipboard")
 	}
 	allowedSecretSpeech := map[string]bool{
@@ -249,7 +249,7 @@ secretOpened:
 	if text != "q🐐" {
 		t.Fatalf("emoji insertion: %q", text)
 	}
-	if clipboard, err := readInternalClipboard(ctx); err != nil || clipboard != "aB!" {
+	if clipboard, err := readInternalClipboard(ctx, 32768); err != nil || clipboard != "aB!" {
 		t.Fatalf("clipboard changed with copying off: %q %v", clipboard, err)
 	}
 	// The next invocation remembers copying off and replaces a selection with a
@@ -262,7 +262,7 @@ secretOpened:
 	if text != "🧑‍🚀" {
 		t.Fatalf("emoji selection replacement: %q", text)
 	}
-	if clipboard, err := readInternalClipboard(ctx); err != nil || clipboard != "aB!" {
+	if clipboard, err := readInternalClipboard(ctx, 32768); err != nil || clipboard != "aB!" {
 		t.Fatalf("clipboard choice not remembered: %q %v", clipboard, err)
 	}
 	// A cancelled picker has no application or clipboard side effects.

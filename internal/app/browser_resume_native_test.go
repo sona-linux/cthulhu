@@ -10,6 +10,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -43,6 +44,9 @@ func TestNativeBrowserResumePosition(t *testing.T) {
 	defer commands.Stop(context.Background())
 	worker, err := review.NewWorker(adapter, 2*time.Second)
 	if err != nil {
+		t.Fatal(err)
+	}
+	if err := worker.SetInputClock(listener.RecentInput); err != nil {
 		t.Fatal(err)
 	}
 	if err := worker.Start(ctx); err != nil {
@@ -79,11 +83,14 @@ func TestNativeBrowserResumePosition(t *testing.T) {
 			case <-ctx.Done():
 				return
 			case event := <-commands.Commands():
-				browser.observeCommand(event.Command)
+				// Mirror the runtime: key press times order commands against
+				// native input delivered by the separate input listener.
+				browser.observeCommand(event.Command, event.Timestamp)
+				input := review.CommandInput{Time: event.Timestamp}
 				if command := documentCaretCommand(event.Command); command != 0 {
-					_ = worker.MoveDocumentCaret(command)
+					_ = worker.MoveDocumentCaretFrom(input, command)
 				} else if target, level, backwards := documentReviewCommand(event.Command); target != 0 {
-					_ = worker.MoveDocument(target, level, backwards)
+					_ = worker.MoveDocumentFrom(input, target, level, backwards)
 				}
 			}
 		}
@@ -145,7 +152,37 @@ func TestNativeBrowserResumePosition(t *testing.T) {
 	}
 	openBravo := func() {
 		t.Helper()
-		xdo("mousemove", "--window", xdo("getwindowfocus"), "85", "380", "click", "1")
+		// Resolve the actual link's screen bounds. Document viewport offsets
+		// differ across providers and can change after history restoration.
+		tree, err := adapter.CaptureDocument(ctx, worker.Focus())
+		if err != nil {
+			t.Fatalf("capture current document for Bravo link: %v", err)
+		}
+		root, err := tree.Root()
+		if err != nil {
+			t.Fatal(err)
+		}
+		doc, err := tree.NavigationDocument(ctx, root)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var link atspi.ObjectID
+		for _, node := range doc.Nodes {
+			if node.Snapshot.Role == "link" && node.Snapshot.ElementID == "new-tab" {
+				link = node.Reference.ID()
+				break
+			}
+		}
+		if !link.Valid() {
+			t.Fatal("Bravo link missing from the current document")
+		}
+		geometry, err := adapter.CaptureOCRGeometry(ctx, link, nil)
+		if err != nil || geometry.ScreenBounds.Empty() {
+			t.Fatalf("Bravo link geometry: %v, %v", geometry.ScreenBounds, err)
+		}
+		bounds := geometry.ScreenBounds
+		x, y := bounds.Min.X+bounds.Dx()/2, bounds.Min.Y+bounds.Dy()/2
+		xdo("mousemove", "--sync", strconv.Itoa(x), strconv.Itoa(y), "click", "1")
 		waitPage("Bravo")
 	}
 	heading := func(chord, want string) {

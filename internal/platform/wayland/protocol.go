@@ -65,6 +65,7 @@ type keyboardOwner struct {
 	captured      map[uint16]bool
 	learning      bool
 	uiSession     uint64
+	uiNested      bool
 	grabbed       bool
 	grabKnown     bool
 	// grabUnsupported latches when the compositor reports the exclusive
@@ -372,7 +373,7 @@ func (owner *keyboardOwner) loop(ctx context.Context, queue *signalQueue) error 
 							reply.err = owner.configure(update.ctx, owner.configuration, owner.requestedPolicy())
 						}
 					} else {
-						reply.session, reply.err = owner.beginInternalUi(update.ctx)
+						reply.session, reply.err = owner.beginInternalUi(update.ctx, update.nested)
 					}
 				}
 				update.result <- reply

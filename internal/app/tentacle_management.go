@@ -61,6 +61,7 @@ func (runtime *tentacleRuntime) Snapshot() tentacle.Snapshot {
 		}
 	}
 	result.Suppressed = runtime.disabled
+	runtime.updateSnapshotFields(&result)
 	return result
 }
 
@@ -84,7 +85,7 @@ func (runtime *tentacleRuntime) OpenSettings(ctx context.Context, id string) err
 		return errors.New("Enable this tentacle before opening its settings.")
 	}
 	if runtime.snapshot.Entries[index].State != "active" {
-		return errors.New("Tentacle settings are unavailable until the tentacle is active. Refresh status or retry.")
+		return errors.New("Tentacle settings are unavailable until the tentacle is active. Wait for it to start, or retry.")
 	}
 	for key, command := range runtime.commands {
 		if command.entryID == id && command.settings {
@@ -127,6 +128,23 @@ func (runtime *tentacleRuntime) Manage(ctx context.Context, request tentacle.Man
 	case "update", "disable", "remove", "retry":
 		runtime.revokeManagedRemote(request.ID)
 	}
+	if request.Action == "repository-remove" {
+		// Removing a source must still invalidate an in-flight installation.
+		// Cancel only background work; the lifecycle owner checks the catalog
+		// again before committing any package.
+		runtime.mutex.Lock()
+		cancel := runtime.repositoryBackground
+		runtime.mutex.Unlock()
+		if cancel != nil {
+			cancel()
+		}
+	}
+	if fileInstall || request.Action == "install" || request.Action == "install-enable" || request.Action == "upgrade" || request.Action == "repository-add" || request.Action == "repository-refresh" {
+		if err := runtime.beginRepositoryWork(ctx); err != nil {
+			return err
+		}
+		defer runtime.endRepositoryWork()
+	}
 	if fileInstall {
 		operation, err := fileInstallation(runtime.Snapshot(), request)
 		if err != nil {
@@ -136,10 +154,6 @@ func (runtime *tentacleRuntime) Manage(ctx context.Context, request tentacle.Man
 			// As with upgrades, replacing a package never keeps access consent.
 			runtime.revokeManagedRemote(tentacle.FilePackageID(request.ID))
 		}
-		if !runtime.beginRepositoryWork() {
-			return tentacle.ErrBusy
-		}
-		defer runtime.endRepositoryWork()
 		prepared, err := runtime.prepareManagedFile(ctx, request)
 		if err != nil {
 			return err
@@ -161,10 +175,6 @@ func (runtime *tentacleRuntime) Manage(ctx context.Context, request tentacle.Man
 			// update. Rolling back the package must never restore access consent.
 			runtime.revokeManagedRemote(tentacle.PackageID(repository, request.ID))
 		}
-		if !runtime.beginRepositoryWork() {
-			return tentacle.ErrBusy
-		}
-		defer runtime.endRepositoryWork()
 		prepared, err := runtime.prepareManagedPackage(ctx, repository, request.ID)
 		if err != nil {
 			return err
@@ -188,10 +198,6 @@ func (runtime *tentacleRuntime) Manage(ctx context.Context, request tentacle.Man
 		if err != nil {
 			return err
 		}
-		if !runtime.beginRepositoryWork() {
-			return tentacle.ErrBusy
-		}
-		defer runtime.endRepositoryWork()
 		request.URL, call.request.URL = origin, origin
 		repository, err := runtime.fetchManagedRepository(ctx, origin)
 		if err != nil {
@@ -213,6 +219,9 @@ func (runtime *tentacleRuntime) Manage(ctx context.Context, request tentacle.Man
 	// package files remain owned until the registry decision is known.
 	select {
 	case err := <-call.result:
+		if request.Action == "remove" && (err == nil || errors.Is(err, tentacle.ErrRegistrySync)) {
+			runtime.markAnnounced(nil)
+		}
 		return err
 	case <-runtime.done:
 		return tentacle.ErrUnavailable
@@ -273,7 +282,7 @@ func changeTentacleEntries(entries []tentacle.Entry, request tentacle.Management
 	approved := slices.Clone(request.DisableConflicts)
 	slices.Sort(approved)
 	if !slices.Equal(conflicts, approved) {
-		return nil, errors.New("Tentacle conflicts changed or need confirmation; refresh and try again.")
+		return nil, errors.New("Tentacle conflicts changed or need confirmation; try again.")
 	}
 	for index := range next {
 		if slices.Contains(conflicts, next[index].ID) {

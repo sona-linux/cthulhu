@@ -62,25 +62,25 @@ func (handler *accessibilityEventHandler) filterNavigationAndNames(event atspi.E
 		logger.Debug("skipped name change outside focused object", "role", event.Source.Role)
 		return true
 	}
-	if browser != nil && browser.suppressNavigationEcho(event) {
-		logger.Debug("skipped structural navigation echo", "type", event.Type, "role", event.Source.Role)
-		return true
-	}
-	retainBrowseCaret := browser != nil && browser.ready && browser.mode == review.BrowseMode &&
-		event.Type != atspi.WindowActivatedEvent && !isMenuRole(event.Source.Role) &&
-		isFocusEvent(event.Type) && !event.Source.Editable &&
-		(!atspi.IsWebDocumentRole(event.Source.Role) || event.Source.ID() == browser.document) &&
-		(atspi.IsWebDocumentRole(event.Source.Role) || !event.Source.Focusable ||
-			intent == input.LineIntent || intent == input.WordIntent || intent == input.CharacterIntent)
-	if retainBrowseCaret {
-		// Chromium can re-emit its retained DOM focus after native caret
-		// movement. Python keeps the independent browse caret in this case;
-		// following the delayed focus would briefly release the browse grabs
-		// and reset structural navigation to the old focused object.
-		logger.Debug("skipped retained browser focus during caret navigation", "role", event.Source.Role)
-		return true
+	otherDocument, foreignDialog := false, false
+	if browser != nil {
+		// One decision covers both placement echoes and the browser's
+		// retained DOM focus; see decideNavigationEvent.
+		facts := browser.navigationEventFacts(event, intent)
+		switch decideNavigationEvent(facts) {
+		case navigationEchoEvent:
+			logger.Debug("skipped structural navigation echo", "type", event.Type, "role", event.Source.Role)
+			return true
+		case retainedBrowseFocusEvent:
+			logger.Debug("skipped retained browser focus during caret navigation", "role", event.Source.Role)
+			return true
+		}
+		otherDocument, foreignDialog = facts.inOtherDocument, facts.inForeignDialog
 	}
 	if browser != nil && isFocusEvent(event.Type) && !ownedAutocompletePopup(event) {
+		if isFocusGainEvent(event) && browser.document.Valid() && (otherDocument || foreignDialog) && handler.objectReview != nil {
+			handler.objectReview.SuspendDocument(event.Source.ID())
+		}
 		browser.nativeButtonFocus(isFocusGainEvent(event) && (event.Source.Role == "button" || event.Source.Role == "push button" || event.Source.Role == "toggle button"))
 		browser.focusProcess = event.Source.ApplicationProcess
 		browser.follow(event.Source.ID())

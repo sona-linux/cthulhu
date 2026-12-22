@@ -222,7 +222,7 @@ func (worker commandRuntime) run(ctx context.Context) error {
 				continue
 			}
 			if browser != nil {
-				browser.observeCommand(command)
+				browser.observeCommand(command, event.Timestamp)
 			}
 			switch command {
 			case input.DisableTentacles:
@@ -336,7 +336,7 @@ func (worker commandRuntime) run(ctx context.Context) error {
 				go activateObjectOfInterest(ctx, logger, objectReview, worker.actionSource, speechOutput, focusGate)
 			case input.DocumentActivate:
 				if objectReview != nil {
-					if err := objectReview.ActivateDocumentCaret(); err != nil {
+					if err := objectReview.ActivateDocumentCaretFrom(review.CommandInput{Time: event.Timestamp}); err != nil {
 						logger.Warn("queue document activation", "error", err)
 					}
 				}
@@ -353,11 +353,11 @@ func (worker commandRuntime) run(ctx context.Context) error {
 					default:
 					}
 				} else if target, level, backwards := documentReviewCommand(command); target != 0 {
-					if err := objectReview.MoveDocument(target, level, backwards); err != nil {
+					if err := objectReview.MoveDocumentFrom(review.CommandInput{Time: event.Timestamp}, target, level, backwards); err != nil {
 						logger.Warn("queue document navigation", "error", err)
 					}
 				} else if caretCommand := documentCaretCommand(command); caretCommand != 0 {
-					if err := objectReview.MoveDocumentCaret(caretCommand); err != nil {
+					if err := objectReview.MoveDocumentCaretFrom(review.CommandInput{Time: event.Timestamp}, caretCommand); err != nil {
 						logger.Warn("queue document caret navigation", "error", err)
 					}
 				} else if unit, step := flatReviewCommand(command); unit != 0 {

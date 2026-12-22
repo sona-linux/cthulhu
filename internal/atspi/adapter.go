@@ -242,6 +242,7 @@ type treeCaptureRequest struct {
 	documentText      bool
 	contextOnly       bool
 	position          ObjectReference
+	orderParent       ObjectReference
 	caretObject       ObjectReference
 	caretOffset       int
 	caretUnit         DocumentCaretUnit

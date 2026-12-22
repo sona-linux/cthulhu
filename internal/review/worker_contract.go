@@ -63,10 +63,16 @@ type Result struct {
 	// when speech reaches the batch, so one batch is ever read ahead.
 	ReadAllMore func()
 	// ReadAllContinued marks every batch after the first of one Read All.
-	ReadAllContinued     bool
-	readAllSession       *readAllSession
-	ReadAllPosition      bool
-	DocumentEpoch        uint64
+	ReadAllContinued bool
+	readAllSession   *readAllSession
+	ReadAllPosition  bool
+	DocumentEpoch    uint64
+	// commandInput is the key press time that issued a stamped document
+	// command, zero otherwise. CurrentDocumentResult compares it with the
+	// newest focus handoff.
+	commandInput uint32
+	// Retire queued commands issued before the old document was lost.
+	retiredBefore        time.Time
 	DocumentDiagnostics  DocumentDiagnostics
 	Elapsed              time.Duration
 	CaptureDuration      time.Duration
@@ -141,6 +147,7 @@ type request struct {
 	readTree          *atspi.AccessibleTree
 	readFocus         atspi.ObjectID
 	documentEpoch     uint64
+	inputTime         uint32
 	queuedAt          time.Time
 	target            DocumentTarget
 	caretCommand      DocumentCaretCommand

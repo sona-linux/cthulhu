@@ -22,19 +22,22 @@ func moveCaretObjectLine(ctx context.Context, reader DocumentCaretReader, doc at
 	}
 	position, same := lookup.position(indices, current, place.offset)
 	backwards := command == CaretPreviousLine || command == CaretDocumentEnd
+	fromEndGap := command == CaretPreviousLine && place.atEndGap()
 	if command == CaretDocumentStart {
 		position = 0
-	} else if command == CaretDocumentEnd {
+	} else if command == CaretDocumentEnd || fromEndGap {
 		position = len(indices) - 1
+	}
+	if fromEndGap {
+		same = false
 	}
 	offset := place.offset
 	if !same || command == CaretDocumentStart {
 		offset = 0
 	}
-	if command == CaretDocumentEnd {
+	if command == CaretDocumentEnd || fromEndGap {
 		offset = indices[position].end - 1
-	}
-	if backwards && command != CaretDocumentEnd && !same {
+	} else if backwards && !same {
 		position--
 		if position < 0 {
 			return DocumentCaretMove{Position: documentPosition(doc, *place)}, nil
@@ -77,7 +80,7 @@ func moveCaretObjectLine(ctx context.Context, reader DocumentCaretReader, doc at
 			return DocumentCaretMove{Position: documentPosition(doc, *place), Text: character.Text, Moved: true, Start: character.Start, End: character.End}, nil
 		}
 		if node.Snapshot.CharacterCount == 0 || wholeCaretNode(node.Snapshot) {
-			if (command == CaretNextLine || command == CaretPreviousLine) && node.Reference == place.object {
+			if (command == CaretNextLine || command == CaretPreviousLine) && node.Reference == place.object && !fromEndGap {
 				if backwards {
 					position--
 					if position >= 0 {
@@ -107,7 +110,7 @@ func moveCaretObjectLine(ctx context.Context, reader DocumentCaretReader, doc at
 		if readErr != nil && !errors.Is(readErr, atspi.ErrNoDocumentCaret) {
 			return DocumentCaretMove{}, readErr
 		}
-		if readErr == nil && piece.End > piece.Start && strings.TrimSpace(piece.Text) != "\ufffc" {
+		if readErr == nil && piece.End > piece.Start && readableCaretLine(node, piece) {
 			nextOffset := offset
 			sameCurrent := position == initialPosition && same ||
 				place.origin == StructuralNavigation && position == initialPosition && indices[position].index >= current
@@ -154,7 +157,7 @@ func moveCaretObjectLine(ctx context.Context, reader DocumentCaretReader, doc at
 			case CaretDocumentStart:
 				nextOffset = piece.Start
 			}
-			if piece.End <= piece.Start || strings.TrimSpace(piece.Text) == "\ufffc" {
+			if piece.End <= piece.Start || !readableCaretLine(node, piece) {
 				// An embedded-object placeholder is a container, not spoken text.
 				if backwards {
 					position--
@@ -191,4 +194,23 @@ func moveCaretObjectLine(ctx context.Context, reader DocumentCaretReader, doc at
 		}
 	}
 	return DocumentCaretMove{Position: documentPosition(doc, *place)}, nil
+}
+
+// A hypertext container can expose layout whitespace between embedded controls
+// (for example Firefox exposes newlines between an article's paragraphs).
+// Those ranges must not become standalone stops using the container's name.
+func readableCaretLine(node atspi.DocumentNode, piece atspi.DocumentCaretText) bool {
+	text := strings.TrimSpace(piece.Text)
+	if text == "\ufffc" {
+		return false
+	}
+	if text == "" && len(node.Snapshot.TextChildren) != 0 && !node.Snapshot.Editable {
+		switch node.Snapshot.Role {
+		case "paragraph", "heading", "static", "text":
+			return true
+		default:
+			return node.Snapshot.HTMLTag == "pre" || node.Snapshot.HTMLTag == "code"
+		}
+	}
+	return true
 }

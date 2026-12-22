@@ -7,6 +7,7 @@ package review
 import (
 	"context"
 	"errors"
+	"strings"
 
 	"git.stormux.org/storm/cthulhu/internal/atspi"
 )
@@ -20,11 +21,18 @@ type navigationTextReader struct {
 	document    atspi.DocumentSnapshot
 	anchor      int
 	readObjects []atspi.ObjectReference
+	order       documentBranchOrderCheck
 	// live skips text-settledness checks; see moveCaretLive.
 	live bool
 }
 
 func (reader *navigationTextReader) validate(ctx context.Context, index int) error {
+	if err := reader.order.validateExit(ctx, reader.document, reader.anchor, index); err != nil {
+		return err
+	}
+	if err := reader.order.validate(ctx, reader.document, index); err != nil {
+		return err
+	}
 	if reader.live {
 		return reader.tree.ValidateDocumentCaretRangeLive(ctx, reader.document, reader.anchor, index)
 	}
@@ -76,4 +84,68 @@ func (reader *navigationCharacterReader) ReadDocumentCharacters(ctx context.Cont
 		return atspi.DocumentCaretText{}, err
 	}
 	return reader.source.ReadDocumentCharacters(ctx, object, offset)
+}
+
+// Feed articles can be moved without an AT-SPI structural event. Check the
+// provider's order around each feed branch visited by this command, once per
+// branch. Lists and trees are also checked when navigation leaves their subtree.
+type documentBranchOrderValidator interface {
+	ValidateDocumentBranchOrder(context.Context, atspi.ObjectReference, atspi.ObjectReference) error
+}
+
+type documentBranchOrderCheck struct {
+	validator documentBranchOrderValidator
+	checked   map[atspi.ObjectReference]bool
+}
+
+func newDocumentBranchOrderCheck(validator documentBranchOrderValidator) documentBranchOrderCheck {
+	return documentBranchOrderCheck{validator: validator, checked: make(map[atspi.ObjectReference]bool)}
+}
+
+// A scroller can load siblings without a structural event. Before leaving a
+// captured list or tree, confirm its child count and the starting child's neighbors
+// with the provider. Local moves retain the cache; each exited branch is
+// checked at most once per command, through the existing bounded native probe.
+// A destination of -1 means navigation exhausted the captured document.
+func (check documentBranchOrderCheck) validateExit(ctx context.Context, doc atspi.DocumentSnapshot, from, to int) error {
+	if check.validator == nil || from == to {
+		return nil
+	}
+	child := doc.Nodes[from]
+	for child.Parent.Valid() {
+		parentIndex, ok := doc.Index(child.Parent)
+		if !ok || to >= parentIndex && to <= doc.SubtreeEnd(parentIndex) {
+			break
+		}
+		parent := doc.Nodes[parentIndex]
+		if (parent.Snapshot.Role == "list" || parent.Snapshot.Role == "tree") && !check.checked[child.Reference] {
+			if err := check.validator.ValidateDocumentBranchOrder(ctx, parent.Reference, child.Reference); err != nil {
+				return err
+			}
+			check.checked[child.Reference] = true
+		}
+		child = parent
+	}
+	return nil
+}
+
+func (check documentBranchOrderCheck) validate(ctx context.Context, doc atspi.DocumentSnapshot, index int) error {
+	if check.validator == nil {
+		return nil
+	}
+	child := doc.Nodes[index]
+	for child.Parent.Valid() {
+		parent, ok := doc.Node(child.Parent)
+		if !ok {
+			break
+		}
+		if (parent.Snapshot.Role == "feed" || strings.Contains(" "+parent.Snapshot.XMLRoles+" ", " feed ")) && !check.checked[child.Reference] {
+			if err := check.validator.ValidateDocumentBranchOrder(ctx, parent.Reference, child.Reference); err != nil {
+				return err
+			}
+			check.checked[child.Reference] = true
+		}
+		child = parent
+	}
+	return nil
 }

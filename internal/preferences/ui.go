@@ -18,11 +18,13 @@ import (
 	"errors"
 	"io"
 	"runtime"
+	"strconv"
 	"time"
 	"unsafe"
 
 	"git.stormux.org/storm/cthulhu/internal/config"
 	"git.stormux.org/storm/cthulhu/internal/glibwake"
+	"git.stormux.org/storm/cthulhu/internal/i18n"
 	"git.stormux.org/storm/cthulhu/internal/tentacle"
 )
 
@@ -81,6 +83,9 @@ func Run(ctx context.Context, input io.Reader, output io.Writer) error {
 	}
 	tentacles := &tentaclePage{}
 	tentacles.populate(initial.Tentacles)
+	if initial.Page == "tentacles" {
+		C.prefs_tentacle_show_page()
+	}
 	var tentaclePending *tentacle.ManagementRequest
 	C.prefs_voice_changed()
 	C.prefs_echo_preview(nil)
@@ -94,7 +99,18 @@ func Run(ctx context.Context, input io.Reader, output io.Writer) error {
 	// GLib's poll and answers each one as soon as it arrives. After a
 	// response, one non-blocking iteration observes any state it changed.
 	waitTimeout := time.Duration(-1)
+	tentaclesVisible := false
 	for {
+		visible := C.prefs_tentacle_page_visible() != 0
+		if visible && !tentaclesVisible {
+			tentacles.showRepositoryNotice()
+			if snapshot := tentacles.snapshot; snapshot != nil && snapshot.AutomaticChecks && !snapshot.Suppressed && time.Since(snapshot.LastCheck) >= tentacle.UpdateCheckStaleAfter {
+				if err := encoder.Encode(Request{Tentacle: &tentacle.ManagementRequest{Action: "check-stale"}}); err != nil {
+					return err
+				}
+			}
+		}
+		tentaclesVisible = visible
 		select {
 		case <-ctx.Done():
 			return ctx.Err()
@@ -108,7 +124,20 @@ func Run(ctx context.Context, input io.Reader, output io.Writer) error {
 				}
 				continue
 			}
+			if response.TentaclesOnly {
+				// A pending management response brings its own snapshot.
+				if tentaclePending == nil && response.Tentacles != nil {
+					tentacles.populate(response.Tentacles)
+					if C.prefs_tentacle_page_visible() != 0 {
+						tentacles.showRepositoryNotice()
+					}
+				}
+				continue
+			}
 			if response.Present {
+				if response.Page == "tentacles" {
+					C.prefs_tentacle_show_page()
+				}
 				C.prefs_present()
 				continue
 			}
@@ -138,10 +167,12 @@ func Run(ctx context.Context, input io.Reader, output io.Writer) error {
 						tentacles.accepted(tentaclePending)
 					}
 				}
+				quiet := quietTentacleAction(tentaclePending.Action)
 				tentaclePending, busy = nil, false
 				C.prefs_busy(0, boolean(canSave))
 				if !settingsOpened {
-					status(response.Message, true)
+					// The update check checkbox keeps focus; its result is only shown.
+					status(response.Message, !quiet)
 				}
 				continue
 			}
@@ -187,6 +218,9 @@ func Run(ctx context.Context, input io.Reader, output io.Writer) error {
 					status(err.Error(), true)
 					continue
 				}
+				if action == C.PREFS_TENTACLE_REPOSITORY_SELECT {
+					tentacles.showRepositoryNotice()
+				}
 				if request != nil {
 					if err := encoder.Encode(Request{Tentacle: request}); err != nil {
 						return err
@@ -194,7 +228,7 @@ func Run(ctx context.Context, input io.Reader, output io.Writer) error {
 					tentaclePending, busy = request, true
 					// Keep the focused Settings button enabled while the internal
 					// form takes keyboard ownership without moving native focus.
-					if request.Action != "settings" {
+					if request.Action != "settings" && !quietTentacleAction(request.Action) {
 						C.prefs_busy(1, boolean(canSave))
 					}
 					if request.Action == "install" || request.Action == "install-enable" {
@@ -202,6 +236,12 @@ func Run(ctx context.Context, input io.Reader, output io.Writer) error {
 					}
 					if request.Action == "upgrade" {
 						status("Downloading and checking the tentacle update. Close preferences to cancel.", true)
+					}
+					if request.Action == "upgrade-all" {
+						status(i18n.NFormat("Downloading and installing {0} tentacle update. Close preferences to cancel.", "Downloading and installing {0} tentacle updates. Close preferences to cancel.", len(request.Upgrades), strconv.Itoa(len(request.Upgrades))), true)
+					}
+					if request.Action == "check-updates" {
+						status(i18n.T("Checking repositories for tentacle updates."), true)
 					}
 					if request.Action == "file-install" || request.Action == "file-install-enable" {
 						status("Checking and installing the tentacle package. Close preferences to cancel before it is saved.", true)
@@ -280,4 +320,10 @@ func Run(ctx context.Context, input io.Reader, output io.Writer) error {
 			previewDirty = false
 		}
 	}
+}
+
+// quietTentacleAction reports requests that keep keyboard focus where it is,
+// such as turning automatic update checks on or off.
+func quietTentacleAction(action string) bool {
+	return action == "automatic-checks-on" || action == "automatic-checks-off"
 }

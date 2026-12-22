@@ -186,6 +186,32 @@ This addition requires the matching updated reader; protocol 1.1 by itself does
 not imply that an older reader accepts the new interaction field. Remote still
 has no release manifest advertising a minimum supported reader version.
 
+### Continuing an assistant task
+
+An assistant can call `assistant.pause` with its current lease, epoch and next
+operation sequence when it needs an answer from the user. This ends the live
+lease, cancels queued and in-flight desktop operations, and stops its heartbeat
+lifetime. The reader retains the selected grants in memory, bound to that
+process session and the original lock/handoff policy lifetime. The paused lease
+cannot authorize effects, heartbeats or other assistant operations. `remote.close`
+can discard the paused consent, as can the reader's stop-control command, a new
+consent request, lock, handoff, update, disable or process exit.
+
+The response to a successful local form submission can request a continuation:
+
+```json
+{"remote":{"role":"assistant","resume":{"lease":"0123456789abcdef0123456789abcdef","epoch":1}},"next":"approved"}
+```
+
+The reader checks the paused lease and original policy, consumes the remembered
+consent, and issues a fresh `remote.action` with exactly the previously selected
+grants. The new action must be opened normally and follows the ordinary
+heartbeat and background-lease rules. The resume request cannot contain grants
+or optional grants, be returned directly from a command or a poll, or resume a
+different session. Each pause must be resumed at most once. Older readers reject
+`assistant.pause` as unsupported, so assistants can fall back to the ordinary
+consent form.
+
 ## Framing, ownership and limits
 
 Frames remain UTF-8 newline-delimited JSON-RPC 2.0, at most 64 KiB excluding LF.
@@ -238,6 +264,7 @@ Child calls:
 | `remote.open` | `action`, `epoch`, `role`, `grants` | `lease`, `epoch` |
 | `remote.heartbeat` | `lease`, `epoch`, `sequence` | `{}` |
 | `remote.close` | `lease`, `epoch`, `sequence` | `{}` |
+| `assistant.pause` | `lease`, `epoch`, `sequence` | `{}` after retiring live assistant access |
 | `remote.present` | `lease`, `epoch`, `sequence`, typed `speech` | `{}` after mailbox admission; unavailable without reader owner |
 | `remote.key` | `lease`, `epoch`, `sequence`, typed `key` | `{}` after mailbox admission; controlled `keyboard-inject` only; unavailable without reader input owner |
 

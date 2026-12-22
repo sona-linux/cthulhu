@@ -58,11 +58,21 @@ type Element = tentaclewire.Element
 type ListItem = tentaclewire.FormItem
 type Value = tentaclewire.Value
 
+// FileFilter suggests a file type for a File control; see Element.Filters.
+type FileFilter = tentaclewire.FileFilter
+
+// MaxClipboardBytes bounds the text of an explicit interaction clipboard write.
+const MaxClipboardBytes = tentaclewire.MaxClipboardBytes
+
+// Editor and File need a reader that knows them; older readers reject the
+// whole form, so a Tentacle should tell the user to update Cthulhu.
 const (
 	List     = tentaclewire.List
 	Entry    = tentaclewire.Entry
 	CheckBox = tentaclewire.CheckBox
 	Button   = tentaclewire.Button
+	Editor   = tentaclewire.Editor
+	File     = tentaclewire.File
 )
 
 // Handlers may run concurrently. Cancellation applies to the entire session;
@@ -154,7 +164,9 @@ func serve(input io.ReadCloser, output io.WriteCloser, commands []Command, exten
 		}
 		settings = settings || command.Settings
 		handlers[command.ID] = command.Handle
-		readerCommands[command.ID] = command.Reader
+		// Form submissions can carry an editor's text, so interactive
+		// commands get the larger reader limit.
+		readerCommands[command.ID] = command.Reader || command.Interaction
 	}
 	writeReply := func(id string, value any, failed bool, release func()) error {
 		reply := map[string]any{"jsonrpc": "2.0", "id": id, "result": value}

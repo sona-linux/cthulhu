@@ -340,3 +340,37 @@ func TestDocumentCaretReadsLiveWhenRecaptureIsAlreadyStale(t *testing.T) {
 		})
 	}
 }
+
+func TestDocumentCaretSkipsHypertextLayoutWhitespace(t *testing.T) {
+	ctx := context.Background()
+	reader := caretTextReader{webID("/article"): "\ufffc\n\ufffc", webID("/first"): "First paragraph", webID("/second"): "Second paragraph"}
+	node := func(path, role string, children ...string) atspi.TreeNode {
+		n := atspi.TreeNode{Snapshot: atspi.Snapshot{BusName: webID(path).BusName, Path: path, Role: role,
+			CharacterCount: utf8.RuneCountInString(reader[webID(path)])}}
+		for _, child := range children {
+			n.Children = append(n.Children, webID(child))
+		}
+		return n
+	}
+	article := node("/article", "article", "/first", "/second")
+	article.Snapshot.Name = "Article title"
+	article.Snapshot.TextChildren = []atspi.TextChild{{Offset: 0, Child: webID("/first")}, {Offset: 2, Child: webID("/second")}}
+	tree, err := atspi.NewAccessibleTree(webID("/doc"), []atspi.TreeNode{node("/doc", "document web", "/article"), article,
+		node("/first", "paragraph"), node("/second", "paragraph")})
+	if err != nil {
+		t.Fatal(err)
+	}
+	cursor, _ := NewDocumentCursor(tree)
+	if _, err := cursor.SyncFocus(ctx, webID("/doc")); err != nil {
+		t.Fatal(err)
+	}
+	for _, step := range []struct {
+		command DocumentCaretCommand
+		want    string
+	}{{CaretDocumentStart, "First paragraph"}, {CaretNextLine, "Second paragraph"}, {CaretPreviousLine, "First paragraph"}} {
+		move, err := cursor.MoveCaret(ctx, reader, step.command)
+		if err != nil || !move.Moved || move.Text != step.want {
+			t.Fatalf("%s = %q, moved=%v, err=%v, want %q", step.command, move.Text, move.Moved, err, step.want)
+		}
+	}
+}

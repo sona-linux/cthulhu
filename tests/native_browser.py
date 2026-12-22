@@ -12,6 +12,8 @@ from native_test_session import run_private_session
 
 
 BROWSER_PROOFS = {
+    "channel-scroll": ("./internal/review", "^TestNativeBrowserChannelScroll$", 25, 30, "browser-channel-scroll.html"),
+    "channel-scroll-end": ("./internal/review", "^TestNativeBrowserChannelScrollEnd$", 25, 30, "browser-channel-scroll.html"),
     "text-errors": ("./internal/atspi", "^TestNativeBrowserTextErrors$", 30, 35, "browser-text-errors.html"),
     "focus-routing": ("./internal/platform/xorg", "^TestNativeBrowseFocusRouting$", 20, 25),
     "find": ("./internal/app", "^TestNativeBrowserFind$", 35, 40, "browser-find.html"),
@@ -47,6 +49,7 @@ BROWSER_PROOFS = {
     "dynamic": ("./internal/app", "^TestNativeBrowserDynamicNavigation$", 40, 45),
     "ticking": ("./internal/app", "^TestNativeBrowserTickingNavigation$", 40, 45),
     "chat": ("./internal/app", "^TestNativeBrowserChatTurnRebuild$", 45, 50, "browser-chat.html"),
+    "discussion": ("./internal/app", "^TestNativeBrowserDiscussion$", 70, 75, "browser-discussion.html"),
     "browser": ("./internal/atspi", "^TestNativeBrowser$", 45, 50),
     "live": ("./internal/atspi", "^TestNativeBrowserLiveRegion$", 30, 35),
     "document": ("./internal/app", "^TestNativeBrowserDocumentCommands$", 45, 50),

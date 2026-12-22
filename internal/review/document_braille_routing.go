@@ -103,7 +103,7 @@ func (worker *Worker) routeDocumentBraille(ctx context.Context, cursor *Document
 	place := &cursor.places[len(cursor.places)-1]
 	place.object, place.offset, place.origin = node.Reference, caretOffset, CaretNavigation
 	place.tableCell = atspi.ObjectID{}
-	rememberTextParent(doc, place)
+	place.confirmPosition(doc)
 	snapshot, err := cursor.tree.Resolve(node.Reference)
 	result.DocumentPosition = DocumentPosition{Document: owner.TopLevel, Object: node.Reference, Snapshot: snapshot, Offset: caretOffset, Origin: CaretNavigation}
 	cursor.mu.Unlock()

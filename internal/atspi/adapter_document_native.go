@@ -13,6 +13,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"time"
 	"unicode/utf8"
 	"unsafe"
@@ -158,6 +159,81 @@ func (adapter *Adapter) captureNativeDocumentSoundGeometry(ctx context.Context, 
 		return [2]SoundGeometry{}, err
 	}
 	return geometry, nil
+}
+
+// ValidateDocumentBranchOrder checks a child's slot and adjacent siblings
+// against the provider. Browsers can reorder feed articles or append scrolled
+// list entries without children-changed; cached identity cannot prove order.
+func (adapter *Adapter) ValidateDocumentBranchOrder(ctx context.Context, parent, child ObjectReference) error {
+	if !parent.Valid() || !child.Valid() {
+		return ErrStaleObject
+	}
+	_, err := adapter.documentOperation(ctx, treeCaptureRequest{orderParent: parent, position: child})
+	return err
+}
+
+func (adapter *Adapter) validateNativeDocumentBranchOrder(ctx context.Context, parent, child ObjectReference) error {
+	adapter.treeMutex.Lock()
+	tree := adapter.documentTree
+	adapter.treeMutex.Unlock()
+	if tree == nil {
+		return ErrStaleObject
+	}
+	tree.mu.RLock()
+	entry, err := tree.resolveLocked(parent)
+	if err == nil {
+		_, err = tree.resolveLocked(child)
+	}
+	children := append([]ObjectID(nil), entry.children...)
+	tree.mu.RUnlock()
+	if err != nil {
+		return err
+	}
+	index := slices.Index(children, child.ID())
+	source := adapter.nativeDocument[parent.ID()]
+	if index < 0 || source == nil {
+		return ErrStaleObject
+	}
+	if entry.childrenInvalid || entry.childrenTrimmed {
+		return ErrIncompleteTree
+	}
+	changed := func() error {
+		adapter.treeInvalidations.Add(uint64(tree.MarkChildrenChanged(parent.ID())))
+		return ErrIncompleteTree
+	}
+	// libatspi can retain the same old order even when its children are all
+	// live. Clear only the child cache before querying the provider.
+	source.cached_properties &^= C.ATSPI_CACHE_CHILDREN
+	var nativeErr *C.GError
+	count := int(C.atspi_accessible_get_child_count(source, &nativeErr))
+	if nativeErr != nil {
+		err := adapter.documentObjectError(parent.ID(), nativeError("query document child count", nativeErr))
+		C.g_error_free(nativeErr)
+		return err
+	}
+	if count != len(children) {
+		return changed()
+	}
+	for slot := max(0, index-1); slot <= min(count-1, index+1); slot++ {
+		if err := ctx.Err(); err != nil {
+			return err
+		}
+		nativeChild := C.atspi_accessible_get_child_at_index(source, C.gint(slot), &nativeErr)
+		id := ObjectID{}
+		if nativeChild != nil {
+			id = nativeObjectID(nativeChild)
+			C.g_object_unref(C.gpointer(nativeChild))
+		}
+		if nativeErr != nil {
+			err := adapter.documentObjectError(parent.ID(), nativeError("query document child", nativeErr))
+			C.g_error_free(nativeErr)
+			return err
+		}
+		if id != children[slot] {
+			return changed()
+		}
+	}
+	return ctx.Err()
 }
 
 // SetDocumentCaretPosition also places the browser caret at the virtual browse
@@ -560,7 +636,10 @@ func (adapter *Adapter) setNativeDocumentPosition(ctx context.Context, position 
 	for _, id := range echoIDs {
 		adapter.navigationEcho[id] = 15
 	}
-	text := C.atspi_accessible_get_text_iface(source)
+	var text *C.AtspiText
+	if documentTargetSetsCaret(snapshot) {
+		text = C.atspi_accessible_get_text_iface(source)
+	}
 	component := C.atspi_accessible_get_component_iface(source)
 	if component != nil {
 		if documentTargetGrabsFocus(tree, position, snapshot) {
@@ -653,11 +732,18 @@ func documentPositionMatchesRetainedFocus(tree *AccessibleTree, position ObjectR
 	return nil
 }
 
+// Disabled controls remain browse stops, but placing their native text caret
+// can make Chromium focus the document instead and reset virtual navigation.
+// Scroll them as whole objects while keeping their review offsets virtual.
+func documentTargetSetsCaret(snapshot Snapshot) bool {
+	return !snapshot.SensitiveKnown || snapshot.Sensitive
+}
+
 // Python's web grabFocusWhenSettingCaret avoids moving native focus onto
 // ordinary headings and entries. Focusing a heading inside a disclosure can
 // focus its button and close the disclosure while the browse caret moves.
 func documentTargetGrabsFocus(tree *AccessibleTree, position ObjectReference, snapshot Snapshot) bool {
-	if !snapshot.Focusable || snapshot.Editable || snapshot.Role == "entry" {
+	if !documentTargetSetsCaret(snapshot) || !snapshot.Focusable || snapshot.Editable || snapshot.Role == "entry" {
 		return false
 	}
 	if snapshot.Role != "heading" && snapshot.Role != "image" {

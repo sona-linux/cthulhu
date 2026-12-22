@@ -69,7 +69,10 @@ type Snapshot struct {
 	TableRowText                        string
 	GUITable                            bool
 	CharacterCount                      int
-	EmbeddedObjectCount                 int
+	// DocumentTextDigest identifies bounded unnamed, noneditable text leaves
+	// for reading-position recovery without retaining the actual text.
+	DocumentTextDigest  [32]byte
+	EmbeddedObjectCount int
 	// TextChildren maps embedded-object characters to native child offsets.
 	// Captured for hypertext containers; nil leaves ordinary leaf traversal.
 	TextChildren []TextChild

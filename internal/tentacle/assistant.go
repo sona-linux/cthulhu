@@ -6,10 +6,82 @@ package tentacle
 import (
 	"context"
 	"encoding/json"
+	"slices"
 	"sync"
 
 	"git.stormux.org/storm/cthulhu/internal/tentaclewire"
 )
+
+// assistantConsent retains only the selected grants while the user answers a
+// question. The previous lease and all of its effect contexts have ended.
+// Session.mutex owns this record.
+type assistantConsent struct {
+	lease      tentaclewire.RemoteLease
+	sequence   uint64
+	grants     []string
+	lifetime   context.Context
+	stopPolicy func() bool
+}
+
+func (session *Session) pauseAssistantLocked(request tentaclewire.RemoteOperation) bool {
+	lease := tentaclewire.RemoteLease{Lease: request.Lease, Epoch: request.Epoch}
+	access := session.remoteLeaseLocked(lease)
+	policy := session.manager.remotePolicy
+	if policy == nil || access == nil || access.role != "assistant" || request.Sequence <= access.sequence {
+		return false
+	}
+	policy.mutex.Lock()
+	defer policy.mutex.Unlock()
+	if !policy.available || access.ctx.Err() != nil {
+		return false
+	}
+	paused := &assistantConsent{lease: lease, sequence: request.Sequence, grants: slices.Clone(access.grants), lifetime: policy.ctx}
+	session.revokeRemoteLocked("closed", false)
+	session.pausedAssistant = paused
+	paused.stopPolicy = context.AfterFunc(paused.lifetime, func() {
+		session.mutex.Lock()
+		defer session.mutex.Unlock()
+		if session.pausedAssistant == paused {
+			session.clearAssistantConsentLocked("local", true)
+		}
+	})
+	session.log("tentacle assistant paused", "epoch", lease.Epoch)
+	return true
+}
+
+func (session *Session) clearAssistantConsentLocked(reason string, notify bool) {
+	paused := session.pausedAssistant
+	if paused == nil {
+		return
+	}
+	session.pausedAssistant = nil
+	paused.stopPolicy()
+	if notify {
+		event := tentaclewire.SessionEvent{Kind: "remote.revoked", Lease: paused.lease.Lease, Epoch: paused.lease.Epoch, Reason: reason}
+		if !session.remoteEventLocked(&event) {
+			session.failLocked(ErrLimit)
+		}
+	}
+}
+
+// ResumeAssistant is used by the reader after a local form submission. The
+// paused lease identifies one single-use consent record, never active access.
+func (session *Session) ResumeAssistant(lease tentaclewire.RemoteLease) (tentaclewire.SessionEvent, error) {
+	session.mutex.Lock()
+	defer session.mutex.Unlock()
+	paused := session.pausedAssistant
+	policy := session.manager.remotePolicy
+	if policy == nil || paused == nil || paused.lease != lease || session.state != Active || session.ctx.Err() != nil {
+		return tentaclewire.SessionEvent{}, ErrPermission
+	}
+	policy.mutex.Lock()
+	defer policy.mutex.Unlock()
+	if !policy.available || paused.lifetime != policy.ctx || paused.lifetime.Err() != nil {
+		return tentaclewire.SessionEvent{}, ErrPermission
+	}
+	session.clearAssistantConsentLocked("closed", false)
+	return session.authorizeRemoteLocked("assistant", paused.grants, paused.lifetime)
+}
 
 // AssistantDelivery is admitted assistant work, not evidence of an effect.
 // The reader owner must recheck the lease grant and focus/lock policy right
@@ -131,12 +203,12 @@ func (session *Session) PublishAssistantPointer(lease tentaclewire.RemoteLease, 
 	return nil
 }
 
-// RevokeAssistant ends the current lease when it belongs to the assistant
-// role, leaving Remote leases alone. It reports whether one was revoked.
+// RevokeAssistant ends active or paused assistant access, leaving Remote
+// leases alone. It reports whether access was revoked.
 func (session *Session) RevokeAssistant() bool {
 	session.mutex.Lock()
 	defer session.mutex.Unlock()
-	if session.remote == nil || session.remote.role != "assistant" {
+	if session.pausedAssistant == nil && (session.remote == nil || session.remote.role != "assistant") {
 		return false
 	}
 	session.revokeRemoteLocked("local", true)

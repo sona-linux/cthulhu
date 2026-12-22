@@ -39,7 +39,7 @@ For live acceptance, keep a way back to the installed reader:
 4. Install again and choose Install and enable. Expect "Installed from file"
    in the table, and the Tentacle's shortcut to work.
 5. Install the same file again. Expect a Replace review with current and new
-   capabilities; the Tentacle stays enabled. Update on that row must say to
-   use Install from file.
+   capabilities; the Tentacle stays enabled. The Update button on that row
+   must be unavailable, and Update all must skip it.
 6. With a repository copy of the same Tentacle installed, expect a file
    install to be refused until that copy is removed, and the reverse.

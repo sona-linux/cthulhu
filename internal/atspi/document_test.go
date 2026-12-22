@@ -43,6 +43,28 @@ func documentTestNodes() []TreeNode {
 	}
 }
 
+func TestDocumentTargetCaretPolicyForDisabledFields(t *testing.T) {
+	for _, test := range []struct {
+		name                       string
+		known, sensitive, editable bool
+		want                       bool
+	}{
+		{"disabled editable entry", true, false, true, false},
+		{"disabled read only entry", true, false, false, false},
+		{"enabled editable entry", true, true, true, true},
+		{"enabled read only entry", true, true, false, true},
+		{"unknown sensitivity", false, false, false, true},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			snapshot := NewSnapshot("/entry", "Answer", "entry", "", "")
+			snapshot.SensitiveKnown, snapshot.Sensitive, snapshot.Editable = test.known, test.sensitive, test.editable
+			if got := documentTargetSetsCaret(snapshot); got != test.want {
+				t.Fatalf("native caret placement = %t, want %t", got, test.want)
+			}
+		})
+	}
+}
+
 func TestDocumentTargetFocusPolicyForHeadings(t *testing.T) {
 	nodes := []TreeNode{
 		testNode("/doc", "/doc", testID("/ordinary"), testID("/linked"), testID("/button"), testID("/entry"), testID("/image"), testID("/imageLink")),
@@ -55,12 +77,16 @@ func TestDocumentTargetFocusPolicyForHeadings(t *testing.T) {
 		testNode("/image", "/image"),
 		testNode("/imageLink", "/imageLink", testID("/linkedImage")),
 		testNode("/linkedImage", "/linkedImage"),
+		testNode("/disabledButton", "/disabledButton"),
 	}
 	nodes[0].Snapshot.Role = "document web"
 	for i, role := range map[int]string{1: "heading", 2: "static", 3: "heading", 4: "link", 5: "button", 6: "entry", 7: "image", 8: "link", 9: "image"} {
 		nodes[i].Snapshot.Role = role
 		nodes[i].Snapshot.Focusable = true
 	}
+	nodes[0].Children = append(nodes[0].Children, testID("/disabledButton"))
+	nodes[10].Snapshot.Role = "button"
+	nodes[10].Snapshot.Focusable, nodes[10].Snapshot.SensitiveKnown = true, true
 	tree, err := NewAccessibleTree(testID("/doc"), nodes)
 	if err != nil {
 		t.Fatal(err)
@@ -75,6 +101,7 @@ func TestDocumentTargetFocusPolicyForHeadings(t *testing.T) {
 		{"/entry", false},
 		{"/image", false},
 		{"/linkedImage", true},
+		{"/disabledButton", false},
 	} {
 		ref, err := tree.Reference(testID(tc.path))
 		if err != nil {

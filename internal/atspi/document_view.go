@@ -109,10 +109,13 @@ func (tree *AccessibleTree) ValidateDocumentRange(ctx context.Context, document 
 
 // ValidateDocumentCaretRange is ValidateDocumentRange for caret movement,
 // whose text and line bounds are read live from the provider during the
-// move. Text, geometry, and child-order staleness along the path therefore
-// does not force a recapture first; on constantly ticking pages some
-// traversed counter is always mid-update, and strict validation could
-// never commit a move no matter how often it recaptured. Endpoints remain
+// move. Text and geometry staleness along the path therefore does not force
+// a recapture first; on constantly ticking pages some traversed counter is
+// always mid-update. Child-order staleness is tolerated on endpoints with intact child lists and
+// on containers that hold the starting point, but not on an object the move
+// enters or steps over: its unknown children could hold text the move would
+// skip. ValidateDocumentCaretRangeLive tolerates order changes when the old
+// child list is still available. Endpoints remain
 // generation-checked, and structural navigation keeps strict validation.
 func (tree *AccessibleTree) ValidateDocumentCaretRange(ctx context.Context, document DocumentSnapshot, from, to int) error {
 	tree.mu.RLock()
@@ -171,6 +174,17 @@ func (tree *AccessibleTree) validateDocumentPathLocked(ctx context.Context, docu
 		}
 		if err := documentEntryErrorTolerating(entry, tolerateText); err != nil {
 			return err
+		}
+		crossed := index != from && index != to
+		lostChildren := entry.childrenTrimmed && len(entry.children) == 0 && index < max(from, to)
+		if tolerateText && entry.childrenInvalid && (crossed && (requireOrder || len(entry.children) == 0) || lostChildren) {
+			// A caret move may step over text that changed, but never over
+			// a container whose children are unknown: a feed whose posts were
+			// all replaced has none in this view, and crossing it would skip
+			// every post. The live fallback, which runs only after a fresh
+			// capture is already changed again, tolerates unsettled order only
+			// when the captured child list still exists.
+			return fmt.Errorf("%w: children of %s %s changed", ErrIncompleteTree, entry.snapshot.Role, entry.snapshot.Path)
 		}
 		if err := tree.validateDocumentRowLocked(document, node.Reference.ID(), tolerateText); err != nil {
 			return err

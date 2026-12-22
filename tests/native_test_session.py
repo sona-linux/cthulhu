@@ -39,7 +39,7 @@ def run_private_session(command, *, env, **kwargs):
                 runtime.cleanup()
                 break
             except OSError as error:
-                if error.errno not in (errno.ENOTCONN, errno.EBUSY) or time.monotonic() >= deadline:
+                if error.errno not in (errno.ENOTCONN, errno.ECONNABORTED, errno.EBUSY) or time.monotonic() >= deadline:
                     raise
                 time.sleep(0.05)
 

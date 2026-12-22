@@ -182,6 +182,9 @@ func FocusSpeechWithOptions(snapshot atspi.Snapshot, options Options) Speech {
 	if LibreOfficeCellFormula(snapshot) != "" {
 		fields = append(fields, i18n.T("has formula"))
 	}
+	if options.SpeechVerbosityLevel != 0 && presentsPopupState(snapshot) {
+		fields = append(fields, SpokenState("has popup"))
+	}
 	for _, part := range fields {
 		if part != "" && !contains(parts, part) {
 			parts = append(parts, part)

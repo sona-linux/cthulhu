@@ -153,6 +153,9 @@ func AvailableUpdates(snapshot Snapshot) []AvailableUpdate {
 				if manifest.ID != entry.LocalID {
 					continue
 				}
+				if _, found := manifest.PlatformRelease(); !found {
+					continue
+				}
 				newer, err := IsNewerVersion(manifest.Version, entry.Version)
 				if err != nil || !newer {
 					continue

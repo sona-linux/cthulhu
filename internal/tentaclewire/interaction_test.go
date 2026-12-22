@@ -28,8 +28,13 @@ func TestInteractionContract(t *testing.T) {
 			t.Fatal("accepted", string(data))
 		}
 	}
-	copy := strings.Repeat("x", MaxPresentationBytes+1)
+	copy := strings.Repeat("x", MaxClipboardBytes)
 	data, _ := json.Marshal(Interaction{Clipboard: &copy})
+	if _, err := DecodeInteraction(data); err != nil {
+		t.Fatal("rejected a large clipboard write", err)
+	}
+	copy += "x"
+	data, _ = json.Marshal(Interaction{Clipboard: &copy})
 	if _, err := DecodeInteraction(data); err == nil {
 		t.Fatal("accepted oversized clipboard write")
 	}

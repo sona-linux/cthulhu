@@ -53,36 +53,37 @@ type Session struct {
 	outputContext context.Context
 	revokeOutput  context.CancelFunc
 
-	mutex          sync.Mutex
-	manager        *Manager
-	spec           Spec
-	identity       string
-	ctx            context.Context
-	cancel         context.CancelFunc
-	state          State
-	failure        error
-	extensions     tentaclewire.Extensions
-	commands       []Command
-	bindings       []BindingStatus
-	sequence       uint64
-	pending        map[string]*pendingCall
-	outbound       chan outgoing
-	ready          chan struct{}
-	done           chan struct{}
-	stop           chan struct{}
-	revoked        chan struct{}
-	callbacks      sync.WaitGroup
-	queuedBytes    int
-	childSequence  uint64
-	eventSequence  uint64
-	remoteEpoch    uint64
-	remote         *remoteAccess
-	remoteApproval *RemoteApproval
-	remoteSpeech   chan RemoteSpeechDelivery
-	remoteKeys     chan RemoteKeyDelivery
-	remoteCapture  chan RemoteFocusDelivery
-	remoteBraille  chan RemoteBrailleDelivery
-	assistant      chan AssistantDelivery
+	mutex           sync.Mutex
+	manager         *Manager
+	spec            Spec
+	identity        string
+	ctx             context.Context
+	cancel          context.CancelFunc
+	state           State
+	failure         error
+	extensions      tentaclewire.Extensions
+	commands        []Command
+	bindings        []BindingStatus
+	sequence        uint64
+	pending         map[string]*pendingCall
+	outbound        chan outgoing
+	ready           chan struct{}
+	done            chan struct{}
+	stop            chan struct{}
+	revoked         chan struct{}
+	callbacks       sync.WaitGroup
+	queuedBytes     int
+	childSequence   uint64
+	eventSequence   uint64
+	remoteEpoch     uint64
+	remote          *remoteAccess
+	remoteApproval  *RemoteApproval
+	pausedAssistant *assistantConsent
+	remoteSpeech    chan RemoteSpeechDelivery
+	remoteKeys      chan RemoteKeyDelivery
+	remoteCapture   chan RemoteFocusDelivery
+	remoteBraille   chan RemoteBrailleDelivery
+	assistant       chan AssistantDelivery
 }
 
 func (session *Session) Ready() <-chan struct{} { return session.ready }
@@ -170,7 +171,9 @@ func (session *Session) Invoke(ctx context.Context, command string, arguments js
 	for _, registered := range session.commands {
 		if registered.ID == command {
 			known = true
-			if registered.Reader {
+			// Interactive commands receive form submissions, which can carry
+			// an editor's text.
+			if registered.Reader || registered.Interaction {
 				limit = MaxReaderArgumentBytes
 			}
 		}

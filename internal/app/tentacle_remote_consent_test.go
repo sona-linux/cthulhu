@@ -57,7 +57,7 @@ func (forms *consentTestForms) open(request consentFormRequest) (<-chan internal
 	return output, nil
 }
 
-func consentRuntimeFixture(t *testing.T) (*tentacleRuntime, *tentacle.Session, *consentTestForms, *focusGate) {
+func consentRuntimeFixture(t *testing.T, configure ...func(*tentacle.Spec)) (*tentacleRuntime, *tentacle.Session, *consentTestForms, *focusGate) {
 	t.Helper()
 	executable, err := os.Executable()
 	if err != nil {
@@ -78,7 +78,11 @@ func consentRuntimeFixture(t *testing.T) (*tentacleRuntime, *tentacle.Session, *
 	if err := manager.UseRemotePolicy(policy); err != nil {
 		t.Fatal(err)
 	}
-	session, err := manager.Start(t.Context(), tentacle.Spec{ID: "consent-probe", Program: []string{executable, "-test.run=^TestRemoteManagementPeer$", "--", "remote-management-peer"}, SessionEvents: true, RemoteGrants: []string{"output-observe", "braille-stream", "clipboard-exchange"}})
+	spec := tentacle.Spec{ID: "consent-probe", Program: []string{executable, "-test.run=^TestRemoteManagementPeer$", "--", "remote-management-peer"}, SessionEvents: true, RemoteGrants: []string{"output-observe", "braille-stream", "clipboard-exchange"}}
+	for _, edit := range configure {
+		edit(&spec)
+	}
+	session, err := manager.Start(t.Context(), spec)
 	if err != nil {
 		t.Fatal(err)
 	}

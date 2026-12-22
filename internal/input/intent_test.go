@@ -220,3 +220,30 @@ func TestRecentPlainEnterSurvivesLaterKeysButNotEditing(t *testing.T) {
 		t.Fatal("Shift+Enter counted as a plain submission")
 	}
 }
+
+// LastPress orders native keys against separately delivered commands. It
+// follows presses only, ignores untimed presses, and outlives intent expiry.
+func TestIntentRecordsNewestPressTime(t *testing.T) {
+	tracker := &IntentTracker{}
+	press := NewKeyEvent(0, true, "Tab")
+	press.Timestamp = 5000
+	tracker.Observe(press)
+	release := NewKeyEvent(0, false, "Tab")
+	release.Timestamp = 5040
+	tracker.Observe(release)
+	untimed := NewKeyEvent(0, true, "h")
+	tracker.Observe(untimed)
+	if got := tracker.RecentInput().LastPress; got != 5000 {
+		t.Fatalf("newest press time = %d, want 5000", got)
+	}
+	tracker.at = time.Now().Add(-2 * time.Second)
+	if got := tracker.RecentInput().LastPress; got != 5000 {
+		t.Fatalf("expired activity lost the press time: %d", got)
+	}
+	press = NewKeyEvent(0, true, "h")
+	press.Timestamp = 5100
+	tracker.Observe(press)
+	if activity := tracker.RecentInput(); activity.LastPress != 5100 || activity.LastTabPress != 5000 {
+		t.Fatalf("reader input lost traversal boundary: %+v", activity)
+	}
+}

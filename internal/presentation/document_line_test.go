@@ -4,6 +4,7 @@ import (
 	"testing"
 
 	"git.stormux.org/storm/cthulhu/internal/atspi"
+	"git.stormux.org/storm/cthulhu/internal/config"
 )
 
 func TestDocumentLineText(t *testing.T) {
@@ -88,8 +89,29 @@ func TestDocumentLineSoundPolicy(t *testing.T) {
 }
 
 func TestDocumentLinePopupCue(t *testing.T) {
-	line := atspi.DocumentLine{Contents: []atspi.DocumentContent{{Snapshot: atspi.Snapshot{Role: "button", HasPopup: true}, Text: "Options"}}}
-	if got := DocumentLineText(line); got != "Options, button, has popup" {
-		t.Fatalf("popup line = %q", got)
+	item := atspi.Snapshot{BusName: ":1.42", Path: "/item", Role: "list item", Selected: true, HasPopup: true}
+	line := atspi.DocumentLine{Contents: []atspi.DocumentContent{
+		{Snapshot: item, Text: "Shared"}, {Snapshot: item, Text: "files"},
+		{Snapshot: atspi.Snapshot{BusName: ":1.42", Path: "/slider", Role: "slider", ValueText: "75", HasPopup: true}, Text: "Volume"},
+		{Snapshot: atspi.Snapshot{BusName: ":1.42", Path: "/combo", Role: "combo box", HasPopup: true}, Text: "Format"},
+	}}
+	options := DefaultOptions()
+	if got := DocumentLineTextWithOptions(line, options); got != "Shared, selected, files, has popup, Volume, slider, 75, has popup, Format, combo box" {
+		t.Errorf("verbose popup line = %q", got)
+	}
+	options.SpeechVerbosityLevel = 0
+	if got := DocumentLineTextWithOptions(line, options); got != "Shared, selected, files, Volume, slider, 75, Format, combo box" {
+		t.Errorf("brief popup line = %q", got)
+	}
+	reading := config.DefaultSettings().Reading
+	reading.SpeakRoleBeforeContent, reading.EnablePauseBreaks = true, false
+	options = DefaultOptions()
+	options.Reading = &reading
+	if got := DocumentLineTextWithOptions(line, options); got != "Shared selected files has popup slider Volume 75 has popup combo box Format" {
+		t.Errorf("element-first popup line = %q", got)
+	}
+	reading.OnlySpeakDisplayedText = true
+	if got := DocumentLineTextWithOptions(line, options); got != "Shared files Volume Format" {
+		t.Errorf("displayed-only popup line = %q", got)
 	}
 }

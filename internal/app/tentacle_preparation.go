@@ -17,19 +17,62 @@ import (
 
 // Preparation runs on the caller's worker. Its busy reservation remains owned
 // by Manage through the lifecycle reply, including rollback after cancellation.
-func (runtime *tentacleRuntime) beginRepositoryWork() bool {
+// A background update check gives way: it is cancelled, and the user's work
+// starts once the check has released the reservation.
+func (runtime *tentacleRuntime) beginRepositoryWork(ctx context.Context) error {
+	for {
+		if err := ctx.Err(); err != nil {
+			return err
+		}
+		runtime.mutex.Lock()
+		if !runtime.repositoryBusy {
+			runtime.repositoryBusy = true
+			runtime.repositoryRelease = make(chan struct{})
+			runtime.repositoryBackground = nil
+			runtime.mutex.Unlock()
+			return nil
+		}
+		cancel, release := runtime.repositoryBackground, runtime.repositoryRelease
+		runtime.mutex.Unlock()
+		if cancel == nil {
+			return tentacle.ErrBusy
+		}
+		cancel()
+		timer := time.NewTimer(5 * time.Second)
+		select {
+		case <-release:
+			timer.Stop()
+		case <-ctx.Done():
+			timer.Stop()
+			return ctx.Err()
+		case <-timer.C:
+			return tentacle.ErrBusy
+		}
+	}
+}
+
+// beginBackgroundRepositoryWork reserves repository work for an update check
+// only when nothing else holds it. cancel ends the check for a user request.
+func (runtime *tentacleRuntime) beginBackgroundRepositoryWork(cancel context.CancelFunc) bool {
 	runtime.mutex.Lock()
 	defer runtime.mutex.Unlock()
-	if runtime.repositoryBusy {
+	if runtime.repositoryBusy || runtime.disabled || !runtime.updates.state.AutomaticChecks {
 		return false
 	}
 	runtime.repositoryBusy = true
+	runtime.repositoryRelease = make(chan struct{})
+	runtime.repositoryBackground = cancel
 	return true
 }
 
 func (runtime *tentacleRuntime) endRepositoryWork() {
 	runtime.mutex.Lock()
 	runtime.repositoryBusy = false
+	runtime.repositoryBackground = nil
+	if runtime.repositoryRelease != nil {
+		close(runtime.repositoryRelease)
+		runtime.repositoryRelease = nil
+	}
 	runtime.mutex.Unlock()
 }
 
@@ -45,6 +88,9 @@ func repositoryForInstallation(snapshot tentacle.Snapshot, request tentacle.Mana
 		return tentacle.Repository{}, errors.New("repository is not configured")
 	}
 	repository := snapshot.Repositories[index]
+	if request.ReviewedRevision == "" || request.ReviewedRevision != repository.Revision {
+		return tentacle.Repository{}, errors.New("Repository catalog changed; review the package again before installing or updating.")
+	}
 	id := tentacle.PackageID(repository, request.ID)
 	installed := slices.ContainsFunc(snapshot.Entries, func(value tentacle.EntryStatus) bool { return value.Entry.ID == id })
 	if request.Action == "upgrade" && !installed {
@@ -135,13 +181,17 @@ func (runtime *tentacleRuntime) prepareManagedFile(ctx context.Context, request 
 }
 
 func (runtime *tentacleRuntime) fetchManagedRepository(ctx context.Context, origin string) (tentacle.Repository, error) {
+	return runtime.fetchManagedRepositoryWithin(ctx, origin, 45*time.Second)
+}
+
+func (runtime *tentacleRuntime) fetchManagedRepositoryWithin(ctx context.Context, origin string, limit time.Duration) (tentacle.Repository, error) {
 	fetch := runtime.fetchRepository
 	if fetch == nil {
 		fetch = tentacle.FetchRepository
 	}
 	// Fetch on the Preferences worker, leaving lifecycle and native input
 	// free to disable, revoke, and process failures while the network waits.
-	fetchCtx, cancel := context.WithTimeout(ctx, 45*time.Second)
+	fetchCtx, cancel := context.WithTimeout(ctx, limit)
 	stop := context.AfterFunc(runtime.lifecycleContext, cancel)
 	repository, err := fetch(fetchCtx, origin)
 	stop()

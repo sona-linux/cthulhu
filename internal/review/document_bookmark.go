@@ -28,9 +28,13 @@ type bookmarkSignature struct {
 }
 
 func signatureForBookmark(snapshot atspi.Snapshot) bookmarkSignature {
+	name := sha256.Sum256([]byte(snapshot.Name))
+	if snapshot.Name == "" && snapshot.DocumentTextDigest != ([32]byte{}) {
+		name = snapshot.DocumentTextDigest
+	}
 	return bookmarkSignature{
 		role: snapshot.Role, tag: snapshot.HTMLTag, elementID: snapshot.ElementID,
-		name: sha256.Sum256([]byte(snapshot.Name)), characters: snapshot.CharacterCount,
+		name: name, characters: snapshot.CharacterCount,
 	}
 }
 
@@ -88,6 +92,6 @@ func (bookmark documentBookmark) restore(doc atspi.DocumentSnapshot, place *docu
 		return false
 	}
 	place.object, place.offset, place.origin = node.Reference, bookmark.offset, bookmark.origin
-	place.bookmarkedObject = node.Reference
+	place.readingOnly = true
 	return true
 }

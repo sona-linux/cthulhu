@@ -90,7 +90,7 @@ func remoteConsentForm(id, role string, grants []string) commonui.Form {
 	}
 	title := "Remote access for " + id + ": " + roleText + ". The relay can read session contents. Select access for this session."
 	if role == "assistant" {
-		title = "Desktop access for " + id + ": let it see the screen and use the mouse and keyboard in the active window until the task ends. It may send screen images to its online service. Cthulhu+Shift+Escape stops it at any time. Select access for this session."
+		title = "Desktop access for " + id + ": let it see the screen and use the mouse and keyboard in the active window until the task ends. Access pauses while it waits for your answer and resumes when you answer. It may send screen images to its online service. Cthulhu+Shift+Escape stops it at any time. Select access for this task."
 	}
 	controls := []commonui.Control{{ID: "cancel", Label: "Cancel", Kind: commonui.Button, Action: "cancel", SkipValidation: true}}
 	labels := map[string]string{
@@ -120,6 +120,18 @@ func remoteConsentForm(id, role string, grants []string) commonui.Form {
 func (runtime *tentacleRuntime) authorizeRemoteRequest(ctx context.Context, target *tentacle.Session, request tentaclewire.RemoteRequest) (tentaclewire.SessionEvent, error) {
 	if target == nil || !tentaclewire.ValidRemoteRequest(request) {
 		return tentaclewire.SessionEvent{}, tentacle.ErrPermission
+	}
+	if request.Resume != nil {
+		if runtime == nil || runtime.remotePolicy == nil || ctx.Err() != nil {
+			return tentaclewire.SessionEvent{}, tentacle.ErrPermission
+		}
+		runtime.mutex.Lock()
+		current := !runtime.disabled && slices.Contains(runtime.sessions, target)
+		runtime.mutex.Unlock()
+		if !current {
+			return tentaclewire.SessionEvent{}, tentacle.ErrUnavailable
+		}
+		return target.ResumeAssistant(*request.Resume)
 	}
 	grants := slices.Clone(request.Grants)
 	installed := target.RemoteGrants()

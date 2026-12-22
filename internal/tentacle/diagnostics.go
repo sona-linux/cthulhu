@@ -52,7 +52,7 @@ func diagnosticError(err error) string {
 
 func diagnosticOperation(method string) string {
 	switch method {
-	case "remote.open", "remote.close", "remote.heartbeat", "remote.present", "remote.key", "remote.focus", "remote.braille":
+	case "remote.open", "remote.close", "remote.heartbeat", "remote.present", "remote.key", "remote.focus", "remote.braille", "assistant.pause":
 		return method
 	default:
 		return "other"

@@ -11,6 +11,11 @@ import (
 	"unicode/utf8"
 )
 
+// MaxClipboardBytes bounds an explicit clipboard write. Multiline form
+// messages can exceed the speech/Braille limit, while the frame still limits
+// their encoded JSON size.
+const MaxClipboardBytes = 48 * 1024
+
 // Interaction is an opt-in command result. The host runs forms outside the
 // bounded RPC deadline and invokes Next with the submitted values. Poll is a
 // registered command sampled once per second while the form remains open.
@@ -34,12 +39,13 @@ type Interaction struct {
 	RemoteBackground *RemoteLease `json:"remote_background,omitempty"`
 }
 
-// RemoteRequest asks the reader to show its own local consent form. It never
-// grants access by itself and can target only the requesting process session.
+// RemoteRequest asks the reader for local consent or to resume an approved
+// assistant task. It can target only the requesting process session.
 type RemoteRequest struct {
-	Role           string   `json:"role"`
-	Grants         []string `json:"grants"`
-	OptionalGrants []string `json:"optional_grants,omitempty"`
+	Role           string       `json:"role"`
+	Grants         []string     `json:"grants,omitempty"`
+	OptionalGrants []string     `json:"optional_grants,omitempty"`
+	Resume         *RemoteLease `json:"resume,omitempty"`
 }
 
 type Submission struct {
@@ -81,7 +87,7 @@ func DecodeInteraction(data []byte) (Interaction, error) {
 	} else if value.Uninterruptible {
 		return value, ErrProtocol
 	}
-	if value.Clipboard != nil && (!utf8.ValidString(*value.Clipboard) || len(*value.Clipboard) > MaxPresentationBytes) {
+	if value.Clipboard != nil && (!utf8.ValidString(*value.Clipboard) || len(*value.Clipboard) > MaxClipboardBytes) {
 		return value, ErrLimit
 	}
 	if value.Source != "" && value.Source != "focus" && value.Source != "clipboard" && !ValidAssistantSource(value.Source) {
@@ -143,6 +149,10 @@ func validFormText(text string) bool {
 
 // Optional grants are offered only when installed; none is approved implicitly.
 func ValidRemoteRequest(request RemoteRequest) bool {
+	if request.Resume != nil {
+		return request.Role == "assistant" && len(request.Grants) == 0 && len(request.OptionalGrants) == 0 &&
+			len(request.Resume.Lease) == 32 && request.Resume.Epoch != 0
+	}
 	combined := slices.Concat(request.Grants, request.OptionalGrants)
 	return ValidRoleGrants(request.Role, request.Grants) && ValidRoleGrants(request.Role, combined)
 }

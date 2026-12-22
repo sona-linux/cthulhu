@@ -620,6 +620,24 @@ the browser reports delayed native caret events. Each reader command takes
 ownership before its result arrives. Native keyboard input, text selection,
 pointer presses, document loads and leaving the document release that ownership.
 An unsuccessful native caret placement does not undo a successful virtual move.
+When key press timestamps are available, Cthulhu uses them to order browse
+commands against native focus changes. A later Tab that moves native focus
+can retire an earlier command, even if focus has returned to the same control
+or another browse command has already been issued. Focus that moves
+into a dialog the page opens during navigation is presented, not treated as an
+echo of the reader's own caret placement.
+
+If navigation destroys the old document's root before the browser reports
+focus on its replacement, a waiting browse command allows up to 500 ms for
+that focus. If it arrives, the command is dropped silently and the
+new page announces itself; an old key never acts on the new page. If nothing
+replaces the old document, "Could not find current location." is spoken once
+and the browse keys return to the browser until a new document is focused or
+its caret moves.
+
+After a page loads, Cthulhu prepares it in the background so the first key is
+fast. That preparation stops after three seconds unless a key is waiting for
+it, and it never marks a slow but working page as not responding.
 
 Returning to a browser tab or window resumes its browse position. Browser
 history can resume it when the rebuilt accessibility tree still identifies the
@@ -645,7 +663,9 @@ When a page replaces a plain text child in a paragraph, heading, section or
 ordinary link, navigation can retain its offset through the same surviving
 parent and document generation. With multiple children, the replacement must
 remain between the same generation-checked adjacent siblings (or the same
-start/end boundary).
+start/end boundary). Text placed directly in the page, outside any block, is
+recovered the same way, but only between surviving siblings: its index among
+the page's top-level children is never used.
 This prevents repeatedly restarting a paragraph when an inline text object is
 recreated. No text-label matching is used to guess a replacement.
 This includes CSS-generated link prefixes such as `::before`, which browsers
@@ -655,18 +675,48 @@ a replacement link.
 Read All uses navigation recovery too, and stops if the document generation
 changes. Text that disappears during a native read requires a refresh rather
 than silently losing that part of the line.
-When a larger subtree disappears, navigation can restart within its nearest
-surviving noninteractive container. Ambiguous children, editable controls and
-replaced parents do not inherit the old offset. Removing a native focus anchor
-does not reset a still-valid virtual reading position elsewhere in that document.
+When a larger subtree disappears, such as a post removed from a feed, reading
+continues from the gap it left between its last verified neighbors: Down and
+the next heading start at the following item, Up and the previous heading at
+the preceding one. Content inserted into the gap is read in order. A post that
+is rebuilt with the same structure and text stays the same reading position,
+even when another post is inserted above it, as long as it is the only item
+between the same neighbors. If the neighbors have been reordered, or none of
+them survives, navigation restarts within the nearest surviving
+noninteractive container. Ambiguous children, editable controls and replaced
+parents do not inherit the old offset, and none of this ever selects an
+activation target until the user navigates to it. At the end of the document,
+Down stops and Up reads the last surviving line. Removing a native focus anchor does not reset a still-valid
+virtual reading position elsewhere in that document.
+
+Caret navigation refreshes unknown child lists before crossing a container,
+for example a feed whose posts were all replaced. It also checks the live
+order around visited branches in ARIA feeds, since browsers can reorder
+posts without sending a structural event. On rapidly changing pages,
+movement reads live text and can use the surviving captured child order after
+a bounded refresh.
+
 Verify repeated native replacements, forward/reverse lines and subsequent
 Read All with
 `CTHULHU_NATIVE_BROWSER_TESTS=replacement,generatedlinks python3 tests/native_browser.py`.
+The discussion page proof
+(`CTHULHU_NATIVE_BROWSER_TESTS=discussion python3 tests/native_browser.py`)
+rebuilds, inserts, removes, reorders and replaces posts and Reply buttons
+while reading, checks the options dialog, and loads more posts. Run it in
+Firefox with `CTHULHU_FIREFOX_DISCUSSION=1 python3 tests/native_firefox.py`.
+Its page keys are listed at the top of `tests/browser-discussion.html`.
 
 Explicitly named links retain their complete accessible label when reading by
 line. Left/Right, Ctrl+Left/Right, and Home/End review that label by character,
 word, or boundary, including links with no native text or only a numeric badge.
 The label's review position remains separate from the browser's text caret.
+
+A clickable element with its own label that contains links or fields, such as
+a social media post, is one stop for that label, and its contents are then
+read as ordinary lines. A mention such as "@name" at the start of a sentence is
+read with the rest of its line, not as separate "@", name and sentence lines.
+The fragments proof checks this in Chromium
+(`CTHULHU_NATIVE_BROWSER_TESTS=fragments python3 tests/native_browser.py`).
 
 Browse arrows, word navigation and Read All skip non-focusable, non-editable
 tooltips and their contents. This avoids repeatedly entering a tooltip that
@@ -777,7 +827,7 @@ drive the same synthesizer at the same time. DECtalk USB finds a single
 connected device itself and needs libusb 1.0 at runtime, which is loaded only
 when DECtalk USB is selected.
 
-Standalone builds pin `screenreader-common v0.10.0`, which supplies the shared
+Standalone builds pin `screenreader-common v0.12.0`, which supplies the shared
 profile model and editor. A sibling Go workspace can use local common-module
 changes during development.
 See [profile verification](docs/testing/voice-profiles.md).

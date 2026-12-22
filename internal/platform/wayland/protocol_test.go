@@ -552,6 +552,30 @@ func TestNativeBypassAndInternalUIGrabLifecycle(t *testing.T) {
 	if keyboard.InternalUIActive() || keyboard.InternalUISession() != 0 {
 		t.Fatal("internal UI session survived end")
 	}
+	if _, err := keyboard.BeginNestedUI(ctx, true); err == nil {
+		t.Fatal("local-only nested capture was admitted without device provenance")
+	}
+	nested, err := keyboard.BeginNestedUI(ctx, false)
+	if err != nil || nested == 0 {
+		t.Fatalf("begin nested UI: session %d, %v", nested, err)
+	}
+	waitSnapshot(t, monitor, func(state MonitorSnapshot) bool { return state.grabbed })
+	monitor.key(t, 0xff1b, 9, 0, false)
+	event = awaitCommand(t, keyboard, input.InternalUIKey)
+	if event.UISession != nested || event.Chord.Symbol != 0xff1b || keyboard.InternalUISession() != nested {
+		t.Fatalf("nested UI Escape = %+v", event)
+	}
+	monitor.key(t, 0xff1b, 9, 0, true)
+	monitor.key(t, 'a', 38, 0, false)
+	event = awaitCommand(t, keyboard, input.InternalUIKey)
+	if event.UISession != nested || event.Text != "a" {
+		t.Fatalf("nested UI key after Escape = %+v", event)
+	}
+	monitor.key(t, 'a', 38, 0, true)
+	if err := keyboard.EndInternalUI(ctx, nested); err != nil {
+		t.Fatal(err)
+	}
+	waitSnapshot(t, monitor, func(state MonitorSnapshot) bool { return !state.grabbed })
 }
 
 func TestNativeInternalUISecureTransitionRevokesSession(t *testing.T) {

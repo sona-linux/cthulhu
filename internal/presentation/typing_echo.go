@@ -134,6 +134,13 @@ func insertionEchoOptions(event atspi.Event, options Options) Options {
 	return options
 }
 
+// TypedCharacterEchoes reports whether one typed character is spoken, by the
+// same key and character echo rules as application text fields. Reader forms
+// use it for their own entries.
+func TypedCharacterEchoes(r rune, options Options) bool {
+	return shouldEchoInsertion(string(r), options)
+}
+
 func shouldEchoInsertion(text string, options Options) bool {
 	if text == "" {
 		return false

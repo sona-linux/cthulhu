@@ -26,8 +26,16 @@ func (adapter *Adapter) captureDesktop(ctx context.Context, reviewFocus ObjectID
 			// A removed focus may still belong to a retained capture. Recover
 			// through that document's root, never through another tab's focus
 			// history merely because it shares the application's bus.
-			if owner := adapter.retainedDocumentRoot(reviewFocus); owner.Valid() && owner != reviewFocus {
-				root, err = adapter.nativeDocumentRoot(ctx, owner)
+			if owner := adapter.retainedDocumentRoot(reviewFocus); owner.Valid() {
+				if owner != reviewFocus {
+					root, err = adapter.nativeDocumentRoot(ctx, owner)
+				}
+				if errors.Is(err, ErrStaleObject) {
+					// nativeDocumentRoot reports ErrStaleObject only for a
+					// defunct or conclusively missing source. The retained root itself is gone, so
+					// recapturing it cannot help; only a replacement can.
+					err = fmt.Errorf("%w: bus %q path %q", ErrDocumentRetired, owner.BusName, owner.Path)
+				}
 			}
 		}
 		if err != nil {
@@ -36,6 +44,9 @@ func (adapter *Adapter) captureDesktop(ctx context.Context, reviewFocus ObjectID
 		trace.setRoot(nativeObjectID(root), "document")
 		trace.beginStage("cache-preparation", nativeObjectID(root), "")
 		if err := prepareNativeDocumentCache(ctx, root); err != nil {
+			if documentObjectMissing(nativeObjectID(root), err) {
+				err = fmt.Errorf("%w: %w", ErrDocumentRetired, err)
+			}
 			C.g_object_unref(C.gpointer(root))
 			return nil, err
 		}
@@ -51,6 +62,11 @@ func (adapter *Adapter) captureDesktop(ctx context.Context, reviewFocus ObjectID
 		// Retain this bounded capture for narrow OCR geometry queries too.
 		retained := make(map[ObjectID]*C.AtspiAccessible)
 		rootID, nodes, retained, err := captureNativeTreeFresh(ctx, root, "", true, documentText, retained, cache)
+		if errors.Is(err, ErrDeadObject) {
+			// A document capture drops dead descendants and fails only when
+			// the root itself died during the walk, as on navigation.
+			err = fmt.Errorf("%w: %w", ErrDocumentRetired, err)
+		}
 		var tree *AccessibleTree
 		if err == nil {
 			tree, err = adapter.installCapturedTree(rootID, nodes, true, documentText)
@@ -466,6 +482,9 @@ func (adapter *Adapter) nativeDocumentRoot(ctx context.Context, focus ObjectID) 
 		if nativeErr != nil {
 			err := nativeError("query document ancestor role", nativeErr)
 			C.g_error_free(nativeErr)
+			if id == focus && documentObjectMissing(id, err) {
+				return nil, fmt.Errorf("%w: %w", ErrStaleObject, err)
+			}
 			return nil, err
 		}
 		if role == C.ATSPI_ROLE_DOCUMENT_WEB || role == C.ATSPI_ROLE_DOCUMENT_FRAME || role == C.ATSPI_ROLE_EMBEDDED {
@@ -484,6 +503,9 @@ func (adapter *Adapter) nativeDocumentRoot(ctx context.Context, focus ObjectID) 
 			}
 			err := nativeError("query document ancestor", nativeErr)
 			C.g_error_free(nativeErr)
+			if id == focus && documentObjectMissing(id, err) {
+				return nil, fmt.Errorf("%w: %w", ErrStaleObject, err)
+			}
 			return nil, err
 		}
 		C.g_object_unref(C.gpointer(source))

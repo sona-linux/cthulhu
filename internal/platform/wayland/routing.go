@@ -271,6 +271,9 @@ func (owner *keyboardOwner) handleKey(key keyEvent) error {
 		return nil
 	}
 	if owner.uiSession != 0 {
+		if !key.released && repeated && symbol == 0xff1b {
+			return nil
+		}
 		return owner.handleUiKey(key, symbol, chord, timestamp)
 	}
 	if !key.released && !repeated && owner.learning {
@@ -309,7 +312,7 @@ func (owner *keyboardOwner) handleKey(key keyEvent) error {
 			// instead of reporting a command from before the lock.
 			generation := owner.generation
 			keyboard.secureMutex.Unlock()
-			session, err := owner.beginInternalUi(owner.ctx)
+			session, err := owner.beginInternalUi(owner.ctx, false)
 			keyboard.secureMutex.Lock()
 			if err == nil {
 				if generation != keyboard.secureGeneration.Load() {

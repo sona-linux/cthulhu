@@ -13,6 +13,8 @@ import (
 	"time"
 
 	"git.stormux.org/storm/cthulhu/internal/atspi"
+	"git.stormux.org/storm/cthulhu/internal/i18n"
+	"git.stormux.org/storm/cthulhu/internal/tentacle"
 	"git.stormux.org/storm/cthulhu/internal/tentaclewire"
 )
 
@@ -51,7 +53,7 @@ func (runtime *tentacleRuntime) interact(ctx context.Context, command tentacleCo
 	var approvedEpoch uint64
 	defer func() {
 		if approvedEpoch != 0 {
-			command.session.RevokeRemoteEpoch(approvedEpoch)
+			command.session.RevokeRemoteInteractionEpoch(approvedEpoch)
 		}
 		if len(command.session.RemoteGrants()) != 0 && cleanupNext != "" && command.session.OutputContext().Err() == nil {
 			cleanupCtx, stopCleanup := context.WithTimeout(context.Background(), 2*time.Second)
@@ -65,7 +67,10 @@ func (runtime *tentacleRuntime) interact(ctx context.Context, command tentacleCo
 			_ = os.RemoveAll(filepath.Dir(path))
 		}
 	}()
+	localSubmission := false
 	for transitions := 0; transitions < 1024 && ctx.Err() == nil; transitions++ {
+		canResume := localSubmission
+		localSubmission = false
 		value, err := tentaclewire.DecodeInteraction(raw)
 		if err != nil || !runtime.validContinuation(command, value.Next) || !runtime.validContinuation(command, value.Poll) {
 			command.session.Disable()
@@ -105,7 +110,13 @@ func (runtime *tentacleRuntime) interact(ctx context.Context, command tentacleCo
 		}
 		cleanupNext = value.Next
 		if value.Remote != nil {
-			action, approvalErr := runtime.authorizeRemoteRequest(ctx, command.session, *value.Remote)
+			var action tentaclewire.SessionEvent
+			var approvalErr error
+			if value.Remote.Resume != nil && !canResume {
+				approvalErr = tentacle.ErrPermission
+			} else {
+				action, approvalErr = runtime.authorizeRemoteRequest(ctx, command.session, *value.Remote)
+			}
 			submission := tentaclewire.Submission{}
 			if approvalErr != nil {
 				submission.Cancelled = true
@@ -119,6 +130,9 @@ func (runtime *tentacleRuntime) interact(ctx context.Context, command tentacleCo
 				cleanupNext = ""
 			}
 			if err != nil || approvalErr != nil {
+				if value.Remote.Resume != nil && approvalErr != nil && ctx.Err() == nil {
+					runtime.report("Desktop access ended before the task was finished.")
+				}
 				return
 			}
 			continue
@@ -190,9 +204,18 @@ func (runtime *tentacleRuntime) interact(ctx context.Context, command tentacleCo
 				continue
 			}
 			submission = tentaclewire.Submission{Activated: reply.Activated, Values: tentaclewire.SubmissionValues(reply.Controls), Cancelled: reply.Cancelled || reply.Err != nil}
+			if !submission.Cancelled && !fitsTentacleArguments(submission) {
+				// Editor text that encodes past the argument limit would fail
+				// silently in Invoke; say why and cancel instead.
+				runtime.report(i18n.T("The text is too long to send. Shorten it and try again."))
+				submission.Cancelled = true
+			}
 			if submission.Cancelled {
 				submission.Activated, submission.Values = "", nil
 			}
+			// A paused assistant can resume only as the immediate result of
+			// submitting a local form, never from a poll or direct command.
+			localSubmission = !submission.Cancelled && len(command.session.RemoteGrants()) != 0
 		} else {
 			itemTimeout := time.Second
 			if tentaclewire.ValidAssistantSource(value.Source) {
@@ -274,6 +297,14 @@ func (runtime *tentacleRuntime) validContinuation(command tentacleCommand, id st
 	}
 	return false
 }
+
+// fitsTentacleArguments reports whether a form submission fits the argument
+// limit of an interactive continuation.
+func fitsTentacleArguments(submission tentaclewire.Submission) bool {
+	data, err := json.Marshal(submission)
+	return err == nil && len(data) <= tentacle.MaxReaderArgumentBytes
+}
+
 func (runtime *tentacleRuntime) callInteraction(ctx context.Context, command tentacleCommand, id string, arguments any) (json.RawMessage, error) {
 	data, err := json.Marshal(arguments)
 	if err != nil {

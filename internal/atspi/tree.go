@@ -35,6 +35,11 @@ var (
 	ErrObjectNotFound = errors.New("accessible object not found")
 	ErrStaleObject    = errors.New("stale accessible object")
 	ErrStaleSnapshot  = errors.New("accessible semantics require recapture")
+	// ErrDocumentRetired reports that the document a capture had to start
+	// from is itself defunct. No capture of that document can succeed again;
+	// only a replacement document can. It matches ErrStaleObject for callers
+	// that only distinguish staleness.
+	ErrDocumentRetired = fmt.Errorf("%w: document root is defunct", ErrStaleObject)
 )
 
 // TreeNode is an owned, immutable accessible snapshot and the identities of
@@ -456,6 +461,7 @@ func (tree *AccessibleTree) InvalidateChildren(parentID ObjectID) int {
 	pending := append([]ObjectID(nil), parent.children...)
 	parent.children = nil
 	parent.childrenInvalid = true
+	parent.childrenTrimmed = parent.childrenTrimmed || len(pending) > 0
 	tree.nodes[parentID] = parent
 	tree.revision++
 	removed := 0
