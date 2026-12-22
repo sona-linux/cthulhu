@@ -50,6 +50,7 @@ type internalUINotice struct {
 type internalUIRequest struct {
 	localOnly bool
 	nested    bool
+	tentacle  bool
 	ctx       context.Context
 	session   *commonui.Session
 	result    chan internalUIResult
@@ -96,7 +97,11 @@ func (ui *internalUI) openTentacleForm(ctx context.Context, form tentaclewire.Fo
 	if err != nil {
 		return nil, err
 	}
-	return ui.openSession(ctx, session, localOnly, false)
+	nested := false
+	for _, element := range form.Elements {
+		nested = nested || element.Kind == tentaclewire.File
+	}
+	return ui.openSession(ctx, session, localOnly, nested, true)
 }
 
 // OpenUI runs a core form with translated toolkit and form text. localOnly
@@ -112,7 +117,7 @@ func (ui *internalUI) OpenUI(ctx context.Context, form commonui.Form, localOnly 
 			nested = nested || control.Kind == commonui.File
 		}
 	}
-	return ui.openSession(ctx, session, localOnly, nested)
+	return ui.openSession(ctx, session, localOnly, nested, false)
 }
 
 func newCoreSession(form commonui.Form) (*commonui.Session, error) {
@@ -126,8 +131,8 @@ func opening(session *commonui.Session) commonui.Result {
 	return output
 }
 
-func (ui *internalUI) openSession(ctx context.Context, session *commonui.Session, localOnly, nested bool) (<-chan internalUIResult, error) {
-	request := internalUIRequest{ctx: ctx, session: session, result: make(chan internalUIResult, 1), ready: make(chan error, 1), localOnly: localOnly, nested: nested}
+func (ui *internalUI) openSession(ctx context.Context, session *commonui.Session, localOnly, nested, tentacle bool) (<-chan internalUIResult, error) {
+	request := internalUIRequest{ctx: ctx, session: session, result: make(chan internalUIResult, 1), ready: make(chan error, 1), localOnly: localOnly, nested: nested, tentacle: tentacle}
 	select {
 	case <-ctx.Done():
 		return nil, ctx.Err()
@@ -197,6 +202,7 @@ func (ui *internalUI) run(ctx context.Context) {
 	copyEmoji := false
 	var result chan internalUIResult
 	var requestDone <-chan struct{}
+	var tentacleForm bool
 	finish := func(reply internalUIResult) error {
 		if emojiActive && session != nil {
 			if checked, ok := emoji.CopyChecked(session); ok {
@@ -227,6 +233,7 @@ func (ui *internalUI) run(ctx context.Context) {
 			close(result)
 		}
 		session, sessionID, result, requestDone = nil, 0, nil, nil
+		tentacleForm = false
 		target = atspi.ActionTarget{}
 		documentList = review.DocumentListSnapshot{}
 		return closeErr
@@ -282,6 +289,7 @@ func (ui *internalUI) run(ctx context.Context) {
 				continue
 			}
 			session, result, requestDone = request.session, request.result, request.ctx.Done()
+			tentacleForm = request.tentacle
 			ui.present(opening(session))
 			request.ready <- nil
 		case event := <-ui.events:
@@ -454,9 +462,15 @@ func (ui *internalUI) run(ctx context.Context) {
 					}
 					continue
 				}
+				controls := session.Values()
+				if tentacleForm && !fitsTentacleArguments(tentaclewire.Submission{Activated: effect.Action, Values: tentaclewire.SubmissionValues(controls)}) {
+					message := i18n.T("The text is too long to send. Shorten it and try again.")
+					ui.present(commonui.Result{Speech: message, Braille: message, Cursor: -1})
+					continue
+				}
 				actionTarget := target
 				selectedList := documentList
-				closeErr := finish(internalUIResult{Activated: effect.Action, Controls: session.Values()})
+				closeErr := finish(internalUIResult{Activated: effect.Action, Controls: controls})
 				if len(selectedList.Entries) > 0 && closeErr == nil && !ui.gate.Locked() && !ui.gate.Suspended() {
 					index, err := strconv.Atoi(effect.Action)
 					if err == nil {

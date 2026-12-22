@@ -171,7 +171,9 @@ func (session *Session) Invoke(ctx context.Context, command string, arguments js
 	for _, registered := range session.commands {
 		if registered.ID == command {
 			known = true
-			if registered.Reader {
+			// Interactive commands receive form submissions, which can carry
+			// an editor's text.
+			if registered.Reader || registered.Interaction {
 				limit = MaxReaderArgumentBytes
 			}
 		}

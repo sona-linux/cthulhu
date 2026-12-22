@@ -11,6 +11,11 @@ import (
 	"unicode/utf8"
 )
 
+// MaxClipboardBytes bounds an explicit clipboard write. Multiline form
+// messages can exceed the speech/Braille limit, while the frame still limits
+// their encoded JSON size.
+const MaxClipboardBytes = 48 * 1024
+
 // Interaction is an opt-in command result. The host runs forms outside the
 // bounded RPC deadline and invokes Next with the submitted values. Poll is a
 // registered command sampled once per second while the form remains open.
@@ -82,7 +87,7 @@ func DecodeInteraction(data []byte) (Interaction, error) {
 	} else if value.Uninterruptible {
 		return value, ErrProtocol
 	}
-	if value.Clipboard != nil && (!utf8.ValidString(*value.Clipboard) || len(*value.Clipboard) > MaxPresentationBytes) {
+	if value.Clipboard != nil && (!utf8.ValidString(*value.Clipboard) || len(*value.Clipboard) > MaxClipboardBytes) {
 		return value, ErrLimit
 	}
 	if value.Source != "" && value.Source != "focus" && value.Source != "clipboard" && !ValidAssistantSource(value.Source) {

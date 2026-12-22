@@ -296,6 +296,12 @@ func TestSDKSecretFormConformance(t *testing.T) {
 			if result.Err != nil || string(result.Value) != "true" {
 				t.Fatal("SDK did not deliver the secret to the continuation")
 			}
+			// An editor's text can exceed the ordinary 16 KiB argument limit;
+			// interactive continuations accept up to the reader limit.
+			large := json.RawMessage(`{"activated":"send","values":{"key":{"text":"` + strings.Repeat("x", 24*1024) + `"}}}`)
+			if result = invoke(value.Next, large); result.Err != nil || string(result.Value) != "false" {
+				t.Fatal("interactive continuation rejected a large submission", result.Err)
+			}
 		})
 	}
 }

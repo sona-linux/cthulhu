@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"git.stormux.org/storm/cthulhu/internal/atspi"
+	"git.stormux.org/storm/cthulhu/internal/i18n"
 	"git.stormux.org/storm/cthulhu/internal/tentacle"
 	"git.stormux.org/storm/cthulhu/internal/tentaclewire"
 )
@@ -203,6 +204,12 @@ func (runtime *tentacleRuntime) interact(ctx context.Context, command tentacleCo
 				continue
 			}
 			submission = tentaclewire.Submission{Activated: reply.Activated, Values: tentaclewire.SubmissionValues(reply.Controls), Cancelled: reply.Cancelled || reply.Err != nil}
+			if !submission.Cancelled && !fitsTentacleArguments(submission) {
+				// Editor text that encodes past the argument limit would fail
+				// silently in Invoke; say why and cancel instead.
+				runtime.report(i18n.T("The text is too long to send. Shorten it and try again."))
+				submission.Cancelled = true
+			}
 			if submission.Cancelled {
 				submission.Activated, submission.Values = "", nil
 			}
@@ -290,6 +297,14 @@ func (runtime *tentacleRuntime) validContinuation(command tentacleCommand, id st
 	}
 	return false
 }
+
+// fitsTentacleArguments reports whether a form submission fits the argument
+// limit of an interactive continuation.
+func fitsTentacleArguments(submission tentaclewire.Submission) bool {
+	data, err := json.Marshal(submission)
+	return err == nil && len(data) <= tentacle.MaxReaderArgumentBytes
+}
+
 func (runtime *tentacleRuntime) callInteraction(ctx context.Context, command tentacleCommand, id string, arguments any) (json.RawMessage, error) {
 	data, err := json.Marshal(arguments)
 	if err != nil {

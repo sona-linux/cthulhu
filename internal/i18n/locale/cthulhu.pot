@@ -25,6 +25,10 @@ msgstr ""
 msgid "Add repository"
 msgstr ""
 
+#: screenreader-common/internalui
+msgid "All files"
+msgstr ""
+
 #: internal/app/preferences_tentacles.go:115
 msgid "All tentacles are up to date."
 msgstr ""
@@ -114,6 +118,10 @@ msgid "Files"
 msgstr ""
 
 #: screenreader-common/internalui
+msgid "Files of type"
+msgstr ""
+
+#: screenreader-common/internalui
 msgid "Folder is empty"
 msgstr ""
 
@@ -151,6 +159,10 @@ msgstr ""
 
 #: internal/app/object_activate.go:59
 msgid "No action available."
+msgstr ""
+
+#: screenreader-common/internalui
+msgid "No files of this type"
 msgstr ""
 
 #: screenreader-common/internalui
@@ -261,6 +273,10 @@ msgstr ""
 
 #: internal/preferences/tentacles.go:222
 msgid "The last update check of this repository failed: {0}"
+msgstr ""
+
+#: internal/app/internal_ui.go:467 internal/app/tentacle_interaction.go:210
+msgid "The text is too long to send. Shorten it and try again."
 msgstr ""
 
 #: internal/app/preferences_tentacles.go:125

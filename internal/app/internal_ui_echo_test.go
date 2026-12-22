@@ -5,7 +5,6 @@ package app
 
 import (
 	"context"
-	"errors"
 	"os"
 	"path/filepath"
 	"strings"
@@ -15,6 +14,7 @@ import (
 
 	"git.stormux.org/storm/cthulhu/internal/input"
 	"git.stormux.org/storm/cthulhu/internal/presentation"
+	"git.stormux.org/storm/cthulhu/internal/tentaclewire"
 	commonui "git.stormux.org/storm/screenreader-common/internalui"
 )
 
@@ -36,14 +36,70 @@ func TestTypingEchoFollowsKeyEchoSettings(t *testing.T) {
 type nestedUITestKeys struct {
 	uiTestKeys
 	nested atomic.Bool
+	local  atomic.Bool
 }
 
 func (keys *nestedUITestKeys) BeginNestedUI(ctx context.Context, localOnly bool) (uint64, error) {
-	if localOnly {
-		return 0, errors.New("local approval input unavailable")
-	}
+	keys.local.Store(localOnly)
 	keys.nested.Store(true)
 	return keys.BeginInternalUI(ctx)
+}
+
+func TestTentacleFileBrowserKeepsLocalCapture(t *testing.T) {
+	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
+	defer cancel()
+	keys := &nestedUITestKeys{}
+	output := &ocrTestOutput{speech: make(chan speechRequest, 16)}
+	ui := &internalUI{keys: keys, speech: output, gate: &focusGate{}, events: make(chan input.CommandEvent, 16), requests: make(chan internalUIRequest, 1), done: make(chan struct{})}
+	go ui.run(ctx)
+	defer func() { cancel(); <-ui.done }()
+	form := tentaclewire.Form{Title: "Attach", Elements: []tentaclewire.Element{
+		{ID: "file", Label: "File", Kind: tentaclewire.File, Text: t.TempDir()},
+		{ID: "message", Label: "Message", Kind: tentaclewire.Editor, Text: strings.Repeat("<", 9000)},
+		{ID: "send", Label: "Send", Kind: tentaclewire.Button},
+	}}
+	result, err := ui.OpenLocal(ctx, form)
+	if err != nil || !keys.nested.Load() || !keys.local.Load() {
+		t.Fatalf("local nested capture: %v", err)
+	}
+	key := func(symbol uint32, modifiers uint16, text string) {
+		ui.Handle(input.CommandEvent{Command: input.InternalUIKey, UISession: 1, Chord: input.CommandChord{Symbol: symbol, Modifiers: modifiers}, Text: text})
+	}
+	waitSpeech := func(want string) {
+		t.Helper()
+		for {
+			select {
+			case got := <-output.speech:
+				if strings.Contains(got.Text, want) {
+					return
+				}
+			case <-ctx.Done():
+				t.Fatalf("missing speech %q", want)
+			}
+		}
+	}
+	key(0xff0d, 0, "")
+	waitSpeech("choose a file")
+	key(0xff1b, 0, "")
+	waitSpeech("Cancelled")
+	key(0xff09, 0, "")
+	key(0xff0d, 4, "")
+	waitSpeech("The text is too long to send")
+	if keys.InternalUISession() != 1 {
+		t.Fatal("oversized submission dismissed the form")
+	}
+	key('a', 4, "a")
+	key(0xff08, 0, "")
+	key('x', 0, "x")
+	key(0xff0d, 4, "")
+	select {
+	case got := <-result:
+		if got.Err != nil || got.Cancelled || got.Activated != "message" || got.Controls["form.message"].Text != "x" {
+			t.Fatal("corrected draft did not submit")
+		}
+	case <-ctx.Done():
+		t.Fatal("corrected form did not submit")
+	}
 }
 
 func TestInternalUINestedFileBrowserEscape(t *testing.T) {
