@@ -13,6 +13,7 @@ from native_test_session import run_private_session
 
 BROWSER_PROOFS = {
     "channel-scroll": ("./internal/review", "^TestNativeBrowserChannelScroll$", 25, 30, "browser-channel-scroll.html"),
+    "channel-scroll-end": ("./internal/review", "^TestNativeBrowserChannelScrollEnd$", 25, 30, "browser-channel-scroll.html"),
     "text-errors": ("./internal/atspi", "^TestNativeBrowserTextErrors$", 30, 35, "browser-text-errors.html"),
     "focus-routing": ("./internal/platform/xorg", "^TestNativeBrowseFocusRouting$", 20, 25),
     "find": ("./internal/app", "^TestNativeBrowserFind$", 35, 40, "browser-find.html"),

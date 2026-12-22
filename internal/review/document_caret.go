@@ -152,6 +152,9 @@ func (cursor *DocumentCursor) moveCaret(ctx context.Context, reader DocumentCare
 	if place.atEndGap() {
 		switch command {
 		case CaretNextLine, CaretNextWord, CaretNextCharacter, CaretReadLine:
+			if err := order.validateExit(ctx, doc, current, -1); err != nil {
+				return DocumentCaretMove{}, err
+			}
 			if err := validateCaret(ctx, doc, current, len(doc.Nodes)-1); err != nil {
 				return DocumentCaretMove{}, err
 			}
@@ -208,6 +211,14 @@ func (cursor *DocumentCursor) moveCaret(ctx context.Context, reader DocumentCare
 	} else if err == nil {
 		if saved.gapAnchor.Valid() {
 			movement.Position = documentPosition(doc, *saved)
+		}
+		// A directional move can exhaust the captured list without reaching
+		// another readable object. Check the provider before reporting a boundary.
+		switch command {
+		case CaretNextLine, CaretPreviousLine, CaretNextWord, CaretPreviousWord, CaretNextCharacter, CaretPreviousCharacter, CaretReadLine:
+			if err := order.validateExit(ctx, doc, current, -1); err != nil {
+				return DocumentCaretMove{}, err
+			}
 		}
 		// Reaching a boundary must not silently skip newly readable text in a
 		// dirty object which had no caret range in the captured view.

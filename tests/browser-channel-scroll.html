@@ -1,14 +1,21 @@
 <!doctype html>
 <html lang="en"><meta charset="utf-8"><title>Cthulhu Browser Probe</title>
 <label>Channel scroll start <input autofocus></label>
+<p id="status" aria-label="Initial channels"></p>
 <div id="channels" style="height:120px;overflow:auto;width:300px">
   <div id="items" role="list"></div>
 </div>
-<button>New mentions</button>
-<p id="status" aria-label="Initial channels"></p>
+<button id="mentions">New mentions</button>
 <script>
 const channels = document.getElementById('channels');
 const items = document.getElementById('items');
+document.addEventListener('keydown', (event) => {
+  if (event.key === 'F9') {
+    event.preventDefault();
+    document.getElementById('mentions')?.remove();
+    document.getElementById('status').setAttribute('aria-label', 'End layout ready');
+  }
+});
 function appendChannels(start, end) {
   for (let i = start; i < end; i++) {
     const link = document.createElement('a');

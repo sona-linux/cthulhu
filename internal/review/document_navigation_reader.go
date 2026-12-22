@@ -106,6 +106,7 @@ func newDocumentBranchOrderCheck(validator documentBranchOrderValidator) documen
 // captured list or tree, confirm its child count and the starting child's neighbors
 // with the provider. Local moves retain the cache; each exited branch is
 // checked at most once per command, through the existing bounded native probe.
+// A destination of -1 means navigation exhausted the captured document.
 func (check documentBranchOrderCheck) validateExit(ctx context.Context, doc atspi.DocumentSnapshot, from, to int) error {
 	if check.validator == nil || from == to {
 		return nil

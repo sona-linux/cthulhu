@@ -15,7 +15,26 @@ import (
 	"git.stormux.org/storm/cthulhu/internal/atspi"
 )
 
+type channelScrollReader struct {
+	*atspi.Adapter
+	checks int
+}
+
+func (reader *channelScrollReader) ValidateDocumentBranchOrder(ctx context.Context, parent, child atspi.ObjectReference) error {
+	reader.checks++
+	return reader.Adapter.ValidateDocumentBranchOrder(ctx, parent, child)
+}
+
 func TestNativeBrowserChannelScroll(t *testing.T) {
+	testNativeBrowserChannelScroll(t, false)
+}
+
+func TestNativeBrowserChannelScrollEnd(t *testing.T) {
+	testNativeBrowserChannelScroll(t, true)
+}
+
+func testNativeBrowserChannelScroll(t *testing.T, atEnd bool) {
+	t.Helper()
 	if os.Getenv("CTHULHU_NATIVE_BROWSER") != "1" {
 		t.Skip("requires private browser session")
 	}
@@ -38,6 +57,22 @@ func TestNativeBrowserChannelScroll(t *testing.T) {
 			}
 		case <-ctx.Done():
 			t.Fatal("first channel did not receive focus")
+		}
+	}
+	if atEnd {
+		if out, err := exec.CommandContext(ctx, "xdotool", "key", "F9").CombinedOutput(); err != nil {
+			t.Fatalf("remove following control: %v %s", err, out)
+		}
+		for {
+			select {
+			case event := <-adapter.Events():
+				if event.Type != atspi.AccessibleNameEvent || event.Source.Name != "End layout ready" {
+					continue
+				}
+			case <-ctx.Done():
+				t.Fatal("end-of-document list layout did not become ready")
+			}
+			break
 		}
 	}
 	tree, err := adapter.CaptureDocument(ctx, focus)
@@ -74,8 +109,9 @@ func TestNativeBrowserChannelScroll(t *testing.T) {
 			if event.Type != atspi.AccessibleNameEvent || event.Source.Name != "Later channels loaded" {
 				continue
 			}
-			if move, err := cursor.MoveCaret(ctx, adapter, CaretNextLine); !errors.Is(err, atspi.ErrIncompleteTree) {
-				t.Fatalf("leaving scrolled list would skip newly loaded channels: target=%q, %v", move.Position.Snapshot.Name, err)
+			reader := &channelScrollReader{Adapter: adapter}
+			if move, err := cursor.MoveCaret(ctx, reader, CaretNextLine); !errors.Is(err, atspi.ErrIncompleteTree) || reader.checks != 1 {
+				t.Fatalf("leaving scrolled list would skip newly loaded channels: target=%q, probes=%d, %v", move.Position.Snapshot.Name, reader.checks, err)
 			}
 			refreshed, err := adapter.CaptureDocument(ctx, target.ID())
 			if err != nil {
@@ -93,6 +129,18 @@ func TestNativeBrowserChannelScroll(t *testing.T) {
 				if err != nil || !move.Moved || move.Position.Snapshot.Role != "link" || move.Position.Snapshot.Name != fmt.Sprintf("Channel %d", channel) {
 					t.Fatalf("newly loaded channel %d: target=%q, %v", channel, move.Position.Snapshot.Name, err)
 				}
+			}
+			move, err := freshCursor.MoveCaret(ctx, adapter, CaretNextLine)
+			if atEnd {
+				if err != nil || move.Moved {
+					t.Fatalf("stable end of list: moved=%t, %v", move.Moved, err)
+				}
+				move, err = freshCursor.MoveCaret(ctx, adapter, CaretPreviousLine)
+				if err != nil || !move.Moved || move.Position.Snapshot.Name != "Channel 22" {
+					t.Fatalf("reverse from end of list: target=%q, %v", move.Position.Snapshot.Name, err)
+				}
+			} else if err != nil || !move.Moved || move.Position.Snapshot.Name != "New mentions" {
+				t.Fatalf("following control after all channels: target=%q, %v", move.Position.Snapshot.Name, err)
 			}
 			return
 		case <-ctx.Done():
