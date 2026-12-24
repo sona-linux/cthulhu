@@ -48,9 +48,12 @@ func (adapter *Adapter) filterNativeBackgroundEvent(event *C.AtspiEvent, eventTy
 	// An embedded GTK applet has its own provider bus but belongs to the
 	// socket host's window. Resolve that ancestry before the cross-bus fast
 	// rejection; the host still has to pass normal X11 foreground checks.
+	// Wine virtual desktops also allow a newly active frame to belong to
+	// another publisher with the same X11 client. Check that frame below.
 	windowID := nativeObjectID(window)
 	if adapter.foregroundWindow.Valid() && origin.BusName != adapter.foregroundWindow.BusName &&
-		windowID.BusName != adapter.foregroundWindow.BusName && adapter.applicationProcess(event.source) != "mate-panel" {
+		windowID.BusName != adapter.foregroundWindow.BusName && adapter.applicationProcess(event.source) != "mate-panel" &&
+		!adapter.matchesWinePublisher("/proc", int(C.atspi_accessible_get_process_id(window, nil))) {
 		return true
 	}
 	focusedMenuItem := false
