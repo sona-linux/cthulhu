@@ -27,6 +27,9 @@ func TestDecideNavigationEvent(t *testing.T) {
 	live := snapshot("/status", "section")
 	live.LiveRegion = true
 	otherDocument := snapshot("/other-doc", "document web")
+	frame := snapshot("/iframe", "internal frame")
+	chatDocument := snapshot("/chat", "document web")
+	chatDocument.BrailleContext = []atspi.Snapshot{frame, document}
 	menu := snapshot("/menu", "menu item")
 	echoing := navigationEventFacts{ready: true, browsing: true, document: document.ID(),
 		navigationTarget: target.ID(), navigationDocument: document.ID()}
@@ -61,6 +64,13 @@ func TestDecideNavigationEvent(t *testing.T) {
 		{"focus in a replacement document", echoing, atspi.FocusEvent, child,
 			func(facts *navigationEventFacts) { facts.inOtherNavigationDocument, facts.inOtherDocument = true, true }, presentNavigationEvent},
 		{"another document root", echoing, atspi.FocusEvent, otherDocument, nil, presentNavigationEvent},
+		{"embedded document focus during navigation", echoing, atspi.FocusEvent, chatDocument, nil, navigationEchoEvent},
+		{"embedded document caret during navigation", echoing, atspi.CaretEvent, chatDocument, nil, navigationEchoEvent},
+		{"retained focus on the embedded document", browsing, atspi.FocusedStateEvent, chatDocument, nil, retainedBrowseFocusEvent},
+		{"Tab into the embedded document", echoing, atspi.FocusEvent, chatDocument,
+			func(facts *navigationEventFacts) { facts.pendingTabFocus = true }, presentNavigationEvent},
+		{"embedded document in focus mode", navigationEventFacts{ready: true, document: document.ID()},
+			atspi.FocusEvent, chatDocument, nil, presentNavigationEvent},
 		{"retained focus on passive text", browsing, atspi.FocusEvent, child, nil, retainedBrowseFocusEvent},
 		{"retained focus on the document", browsing, atspi.FocusedStateEvent, document, nil, retainedBrowseFocusEvent},
 		{"focus on a control without caret intent", browsing, atspi.FocusEvent, button, nil, presentNavigationEvent},

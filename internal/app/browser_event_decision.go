@@ -5,6 +5,8 @@
 package app
 
 import (
+	"slices"
+
 	"git.stormux.org/storm/cthulhu/internal/atspi"
 	"git.stormux.org/storm/cthulhu/internal/input"
 	"git.stormux.org/storm/cthulhu/internal/review"
@@ -77,7 +79,7 @@ func decideNavigationEvent(facts navigationEventFacts) navigationEventDecision {
 		sourceID.BusName == document.BusName {
 		return navigationEchoEvent
 	}
-	if (facts.eventType == atspi.CaretEvent || focus) && (!webDocument || sourceID == document) {
+	if (facts.eventType == atspi.CaretEvent || focus) && (!webDocument || documentContainsSource(document, source)) {
 		switch {
 		case facts.navigationTarget.Valid() && sourceID == facts.navigationTarget:
 			return navigationEchoEvent
@@ -94,7 +96,7 @@ func decideNavigationEvent(facts navigationEventFacts) navigationEventDecision {
 		}
 	}
 	if facts.ready && facts.browsing && focus &&
-		(!webDocument || sourceID == facts.document) &&
+		(!webDocument || documentContainsSource(facts.document, source)) &&
 		(webDocument || !source.Focusable ||
 			facts.intent == input.LineIntent || facts.intent == input.WordIntent || facts.intent == input.CharacterIntent) {
 		// Chromium can re-emit its retained DOM focus after native caret
@@ -103,6 +105,15 @@ func decideNavigationEvent(facts navigationEventFacts) navigationEventDecision {
 		return retainedBrowseFocusEvent
 	}
 	return presentNavigationEvent
+}
+
+// Chromium can focus an embedded document container when browse navigation
+// places the native caret inside an iframe. Its ancestor chain identifies it
+// as part of the current page. A matching bus alone could be another tab.
+func documentContainsSource(document atspi.ObjectID, source atspi.Snapshot) bool {
+	return document.Valid() && (source.ID() == document || slices.ContainsFunc(source.BrailleContext, func(ancestor atspi.Snapshot) bool {
+		return ancestor.ID() == document
+	}))
 }
 
 // navigationEventFacts gathers the facts for one event. Like the echo check

@@ -627,6 +627,10 @@ or another browse command has already been issued. Focus that moves
 into a dialog the page opens during navigation is presented, not treated as an
 echo of the reader's own caret placement.
 
+In an embedded chat, Up and Down can continue from the current message when
+the browser reports focus on the chat document itself. Tab and Shift+Tab
+still follow native focus into and out of the chat controls.
+
 If navigation destroys the old document's root before the browser reports
 focus on its replacement, a waiting browse command allows up to 500 ms for
 that focus. If it arrives, the command is dropped silently and the

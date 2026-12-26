@@ -22,6 +22,7 @@ def run_inside():
     find = os.environ.get("CTHULHU_FIREFOX_FIND") == "1"
     resume = os.environ.get("CTHULHU_FIREFOX_RESUME") == "1"
     discussion = os.environ.get("CTHULHU_FIREFOX_DISCUSSION") == "1"
+    embeddedChat = os.environ.get("CTHULHU_FIREFOX_EMBEDDED_CHAT") == "1"
     page = Path(__file__).with_name("browser-linked-headings.html") if linked else PAGE
     if find:
         page = Path(__file__).with_name("browser-find.html")
@@ -29,6 +30,8 @@ def run_inside():
         page = Path(__file__).with_name("browser-resume.html")
     if discussion:
         page = Path(__file__).with_name("browser-discussion.html")
+    if embeddedChat:
+        page = Path(__file__).with_name("browser-embedded-chat.html")
     if textErrors:
         page = Path(__file__).with_name("browser-text-errors.html")
     browser = os.environ.get("CTHULHU_FIREFOX") or shutil.which("firefox")
@@ -59,7 +62,7 @@ def run_inside():
                     windowName = "Cthulhu Firefox Baseline"
                     if textErrors:
                         windowName = "Cthulhu Browser Probe"
-                    elif find or resume or discussion:
+                    elif find or resume or discussion or embeddedChat:
                         windowName = "Cthulhu Browser Probe"
                     elif linked:
                         windowName = "Cthulhu Linked Headings Probe"
@@ -79,6 +82,13 @@ def run_inside():
                 if textErrors:
                     subprocess.run(
                         ["go", "test", "./internal/atspi", "-run", "^TestNativeBrowserTextErrors$",
+                         "-count=1", "-v", "-timeout=30s"],
+                        cwd=ROOT, env=environment, check=True, timeout=35,
+                    )
+                    return
+                if embeddedChat:
+                    subprocess.run(
+                        ["go", "test", "./internal/app", "-run", "^TestNativeBrowserEmbeddedChat$",
                          "-count=1", "-v", "-timeout=30s"],
                         cwd=ROOT, env=environment, check=True, timeout=35,
                     )
