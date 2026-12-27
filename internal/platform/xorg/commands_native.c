@@ -444,6 +444,8 @@ static void grab_command_keys(CommandDevice *device) {
         if (!code) continue;
         for (unsigned int mask=0;mask<256;mask++) {
             if ((mask & ~device->ignoredModifierMask) != binding.modifiers) continue;
+            // NumLock keeps keypad slash and star for typing.
+            if ((binding.symbol==XK_KP_Divide || binding.symbol==XK_KP_Multiply) && (mask & device->numlockMask)) continue;
             // Non-numeric keypad navigation has a different meaning with NumLock.
             if (binding.symbol>=XK_KP_Home && binding.symbol<=XK_KP_Delete && (mask & device->numlockMask)) continue;
             XGrabKey(device->display,code,mask,binding.window ? binding.window : device->root,False,GrabModeAsync,GrabModeSync);
@@ -737,6 +739,7 @@ int next_command_key(CommandDevice *device, CommandKey *key) {
         }
     }
     key->timestamp=event.xkey.time;
+    key->rootX=event.xkey.x_root; key->rootY=event.xkey.y_root; key->sameScreen=event.xkey.same_screen;
     return 1;
 }
 void release_command_keyboard(CommandDevice *device) {

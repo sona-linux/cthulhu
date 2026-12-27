@@ -29,7 +29,7 @@ typedef struct {
     Window applicationGrabWindow;
     int applicationBindingsBlocked;
 } CommandDevice;
-typedef struct { int pressed, code, symbol, remoteSymbol, textSymbol, modifiers, locks; unsigned long timestamp; char text[64]; } CommandKey;
+typedef struct { int pressed, code, symbol, remoteSymbol, textSymbol, modifiers, locks, rootX, rootY, sameScreen; unsigned long timestamp; char text[64]; } CommandKey;
 typedef struct {
     int known, pid, x, y, width, height, outerX, outerY, outerWidth, outerHeight;
     int frameX, frameY, frameWidth, frameHeight;
@@ -48,6 +48,7 @@ Foreground read_foreground(Display *display);
 int cthulhu_xres_client_pids_supported(Display *display);
 int cthulhu_xres_client_pid(Display *display, Window window);
 PointerPosition cthulhu_read_pointer(Display *display);
+int cthulhu_pointer_click(unsigned long foreground, unsigned long target, int x, int y, int button);
 // Caller holds the X11 read guard; optional Steam metadata shares the same
 // active-window and WM_CLASS reads as the XTerm match.
 int cthulhu_focus_metadata_unchecked(Display *display, SteamFocusSample *steam);

@@ -138,6 +138,23 @@ func TestBrowseCaseLocksAndFocusedButton(t *testing.T) {
 
 // Compositors emit the shifted keysym for Shift+digit (US layout: Shift+3 is
 // numbersign), while bindings name the unshifted digit plus the Shift bit.
+func TestKeypadOperatorsTypeWithNumLock(t *testing.T) {
+	bindings := keyboardConfiguration{layout: input.DesktopKeyboardLayout}
+	_, grabs, _ := makeGrabs(bindings, keyboardPolicy{enabled: true})
+	plain := 0
+	for _, grab := range grabs {
+		if input.KeypadOperator(grab.Symbol) {
+			if grab.Modifiers&16 != 0 {
+				t.Fatalf("Num Lock grab: %+v", grab)
+			}
+			plain++
+		}
+	}
+	if plain == 0 {
+		t.Fatal("keypad operators are not grabbed without Num Lock")
+	}
+}
+
 func TestShiftPairsFromKeymapLayouts(t *testing.T) {
 	us := buildShiftPairs("us")
 	for shifted, base := range map[uint32]uint32{'!': '1', '@': '2', '#': '3', '$': '4', '%': '5', '^': '6', ':': ';', '?': '/'} {

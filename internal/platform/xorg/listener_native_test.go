@@ -721,6 +721,8 @@ func TestNativeDispatchBeforeRelease(t *testing.T) {
 				cases = append(cases, bindingCase{[]string{"KP_Add"}, input.ReadAll}, bindingCase{[]string{"Insert", "equal"}, input.PresentCellFormula})
 				cases = append(cases, bindingCase{[]string{"KP_Enter"}, input.WhereAmI}, bindingCase{[]string{"KP_Up"}, input.ReviewCurrentLine})
 				cases = append(cases, bindingCase{[]string{"Insert", "KP_Enter"}, input.PresentWindowTitle})
+				cases = append(cases, bindingCase{[]string{"KP_Divide"}, input.PointerLeftClick}, bindingCase{[]string{"KP_Multiply"}, input.PointerRightClick},
+					bindingCase{[]string{"Insert", "KP_Divide"}, input.PointerMoveToItem})
 				cases = append(cases,
 					bindingCase{[]string{"KP_Down"}, input.ReviewCurrentCharacter},
 					bindingCase{[]string{"KP_Down"}, input.ReviewPhoneticCharacter},
@@ -731,6 +733,8 @@ func TestNativeDispatchBeforeRelease(t *testing.T) {
 				cases = append(cases, bindingCase{[]string{"Insert", "semicolon"}, input.ReadAll})
 				cases = append(cases, bindingCase{[]string{"Insert", "Return"}, input.WhereAmI}, bindingCase{[]string{"Insert", "i"}, input.ReviewCurrentLine})
 				cases = append(cases, bindingCase{[]string{"Insert", "slash"}, input.PresentWindowTitle})
+				cases = append(cases, bindingCase{[]string{"Insert", "7"}, input.PointerLeftClick}, bindingCase{[]string{"Insert", "8"}, input.PointerRightClick},
+					bindingCase{[]string{"Insert", "9"}, input.PointerMoveToItem})
 				cases = append(cases,
 					bindingCase{[]string{"Insert", "comma"}, input.ReviewCurrentCharacter},
 					bindingCase{[]string{"Insert", "comma"}, input.ReviewPhoneticCharacter},

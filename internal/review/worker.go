@@ -493,7 +493,12 @@ func (worker *Worker) run(ctx context.Context, done chan<- struct{}) {
 				continue
 			}
 			if request.interest != nil {
+				if request.interest.pinned && request.interest.focusRevision != interestRevision {
+					request.interest.result <- interestReply{err: ErrNoCurrent}
+					continue
+				}
 				interest, err := resolveInterest(request.interest.ctx, interestFocus, explicitInterest, cursor, flat, flatTree, document)
+				interest.Focus = interestFocus
 				worker.stateMutex.Lock()
 				currentFocus, currentRevision := worker.latestFocus, worker.focusRevision
 				worker.stateMutex.Unlock()

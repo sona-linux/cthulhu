@@ -12,6 +12,7 @@ from Xlib import X, Xatom, display
 
 
 def main():
+    label = sys.argv[1]
     window = Gtk.Window(title='OCR geometry fixture')
     window.set_decorated(False)
     window.set_default_size(300, 200)
@@ -21,7 +22,7 @@ def main():
     painted = Gtk.DrawingArea()
     painted.set_size_request(80, 50)
     painted.set_can_focus(True)
-    painted.get_accessible().set_name('Painted target')
+    painted.get_accessible().set_name('Painted target ' + label)
 
     def draw(_widget, context):
         context.set_source_rgb(0.2, 0.4, 0.6)
@@ -32,8 +33,12 @@ def main():
     fixed.put(painted, 10, 15)
     password = Gtk.Entry()
     password.set_visibility(False)
-    password.get_accessible().set_name('Protected target')
+    password.get_accessible().set_name('Protected target ' + label)
     fixed.put(password, 10, 90)
+    link = Gtk.Entry()
+    link.set_text('one two three')
+    link.get_accessible().set_name('Character target ' + label)
+    fixed.put(link, 10, 140)
     window.show_all()
     painted.grab_focus()
     Gdk.Display.get_default().sync()

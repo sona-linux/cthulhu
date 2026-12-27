@@ -9,6 +9,7 @@ import "C"
 import (
 	"errors"
 	"fmt"
+	"image"
 
 	"git.stormux.org/storm/cthulhu/internal/input"
 )
@@ -142,7 +143,10 @@ func (owner *commandOwner) handleRoutedKey(key C.CommandKey) bool {
 				uiSession = 0
 			}
 		}
-		if owner.workerContext.Err() == nil && !owner.listener.enqueueSecureCommand(input.CommandEvent{UISession: uiSession, Command: command, Timestamp: uint32(key.timestamp), Chord: owner.router.Chord(uint32(key.symbol), uint16(key.modifiers)), LearnModeStarted: command == input.ToggleLearnMode}) {
+		event := input.CommandEvent{UISession: uiSession, Command: command, Timestamp: uint32(key.timestamp),
+			Chord: owner.router.Chord(uint32(key.symbol), uint16(key.modifiers)), LearnModeStarted: command == input.ToggleLearnMode,
+			Pointer: image.Pt(int(key.rootX), int(key.rootY)), PointerKnown: key.sameScreen != 0, Keycode: uint8(key.code)}
+		if owner.workerContext.Err() == nil && !owner.listener.enqueueSecureCommand(event) {
 			owner.listener.failures <- errors.New("X11 command queue overflow")
 			return false
 		}

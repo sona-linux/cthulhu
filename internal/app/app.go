@@ -22,6 +22,7 @@ import (
 	"errors"
 	"log/slog"
 	"math/rand/v2"
+	"slices"
 	"time"
 
 	"git.stormux.org/storm/cthulhu/internal/atspi"
@@ -265,14 +266,39 @@ func Run(ctx context.Context, options Options) error {
 	}
 	// Touch gestures enter the same command dispatch as keyboard commands.
 	touchCommands := make(chan input.CommandEvent, 8)
+	mouseIntent := &pointerIntent{}
+	var mouseEnabled func() bool
 	if pointAdapter, ok := adapter.(pointReviewAdapter); ok {
 		touchInput := &touchActivity{}
+		if listener, ok := inputListener.(interface{ SetPointerObserver(func(input.Event)) }); ok {
+			mouseEnabled = func() bool { return live.Load().Reading.EnableMouseReview && !focusGate.Locked() }
+			listener.SetPointerObserver(func(event input.Event) {
+				current := live.Load()
+				if !current.Reading.EnableMouseReview || focusGate.Locked() {
+					mouseIntent.reset()
+					return
+				}
+				if !event.Motion || !touchInput.recent(touchQuietsMouseReview) {
+					if !event.Motion && slices.Contains(current.CthulhuModifierKeys, event.Name) {
+						event.Kind = input.KeyModifier
+					}
+					mouseIntent.observe(event)
+				}
+			})
+		}
 		services = append(services, mouseReviewService(logger, pointAdapter,
-			gatedSpeech{speech: speechOutput, gate: focusGate}, brailleOutput, live, focusGate, touchInput))
+			gatedSpeech{speech: speechOutput, gate: focusGate}, brailleOutput, live, focusGate, touchInput, mouseIntent))
 		services = append(services, touchService(logger, pointAdapter,
 			gatedSpeech{speech: speechOutput, gate: focusGate}, brailleOutput, live, focusGate, touchInput,
 			objectReview, touchCommands, browser.Browsing))
 	}
+	pointer := newPointerCommands(logger, commands, adapter, objectReview, focusGate, mouseIntent, func(text string) {
+		gatedSpeech{speech: speechOutput, gate: focusGate}.Enqueue(speechRequest{Text: text, Role: "system", Cause: "pointer-command"})
+		brailleOutput.EnqueueMessage(text)
+	})
+	pointer.mouseEnabled = mouseEnabled
+	pointer.wine = wineReview
+	services = append(services, pointer.service())
 	if speechMessages != nil {
 		speechMessages.capitalization = func() (bool, bool) {
 			settings := live.Load()
@@ -436,7 +462,7 @@ func Run(ctx context.Context, options Options) error {
 		onPreferences: options.onPreferences, onSpeechHistory: options.onSpeechHistory,
 		onSpeechMonitor: options.onSpeechMonitor, onNotificationList: options.onNotificationList,
 		tentacles: tentacles, ocr: ocrSession, objectReview: objectReview, notifications: notifications, stopRun: stopRun,
-		touchCommands: touchCommands,
+		touchCommands: touchCommands, pointer: pointer,
 	}
 	commandWorker.actionSource, _ = adapter.(accessibleActionSource)
 	workers := startRuntimeWorkers(ctx, commandWorker, inputListener, settings, backends.copyChanges, brailleOutput)

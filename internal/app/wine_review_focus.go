@@ -35,23 +35,11 @@ func wineReviewBoundsMatch(bounds atspi.Rectangle, client xorg.Foreground) bool 
 		(int64(bounds.X) == int64(client.OuterX) && int64(bounds.Y) == int64(client.OuterY) && int64(bounds.Width) == int64(client.OuterWidth) && int64(bounds.Height) == int64(client.OuterHeight)))
 }
 func (c *wineReviewFocusController) eligible(notice wine.ReviewFocusNotice, fg atspi.ForegroundState, title atspi.ForegroundTitle) bool {
-	metadata := title.Title
-	if !fg.Client.Known || fg.Client.Window == 0 || title.Epoch != fg.Epoch || metadata.Window != fg.Client.Window || !metadata.Wine || !metadata.Focused || !equivalentWindowTitles(metadata.Title, notice.Title) {
+	if title.Epoch != fg.Epoch {
 		return false
 	}
-	if metadata.TitleWindow == metadata.Window {
-		return wineReviewBoundsMatch(notice.Bounds, fg.Client)
-	}
-	if metadata.TitleWindow == 0 || metadata.Client.Window != metadata.TitleWindow {
-		return false
-	}
-	if wineReviewBoundsMatch(notice.Bounds, metadata.Client) {
-		return true
-	}
-	// Wine's virtual desktop uses desktop-local screen coordinates. Corroborate
-	// a translated rectangle against the actual focused X11 child, not a title.
-	return int64(notice.Bounds.X)+int64(fg.Client.X) == int64(metadata.Client.X) && int64(notice.Bounds.Y)+int64(fg.Client.Y) == int64(metadata.Client.Y) &&
-		int64(notice.Bounds.Width) == int64(metadata.Client.Width) && int64(notice.Bounds.Height) == int64(metadata.Client.Height) && notice.Bounds.Valid()
+	_, _, ok := wineReviewWindow(notice, fg.Client, title.Title)
+	return ok
 }
 func (c *wineReviewFocusController) changed() {
 	if c == nil || c.registry == nil || c.worker == nil || c.foreground == nil || c.titles == nil || c.gate.Locked() {

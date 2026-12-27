@@ -55,6 +55,7 @@ type commandRuntime struct {
 	attributeRequests  chan<- struct{}
 	objectReview       *review.Worker
 	ocr                *ocrSession
+	pointer            *pointerCommands
 	notifications      *notification.Presenter
 	stopRun            context.CancelFunc
 	// touchCommands carries touch gestures; they are dispatched exactly like
@@ -223,6 +224,9 @@ func (worker commandRuntime) run(ctx context.Context) error {
 			}
 			if browser != nil {
 				browser.observeCommand(command, event.Timestamp)
+			}
+			if worker.pointer.Handle(ctx, event) {
+				continue
 			}
 			switch command {
 			case input.DisableTentacles:

@@ -371,6 +371,33 @@ the last spoken message. Numpad 8 (laptop: Cthulhu+I) continues to read the
 independent flat-review line.
 See [current-line verification](docs/testing/current-line.md) for checks.
 
+## Click with the mouse from the keyboard
+
+These commands work on the current item: the flat review or object review
+position if you are reviewing, otherwise the browse cursor or focus.
+
+- Left click: **Numpad Slash**, or **Cthulhu+7** in the laptop layout. Press it
+  twice quickly for a double click.
+- Right click: **Numpad Star**, or **Cthulhu+8** in the laptop layout.
+- Move the mouse pointer to the item without clicking: **Cthulhu+Numpad Slash**,
+  or **Cthulhu+9** in the laptop layout.
+
+Cthulhu announces the click, names the item when available, and leaves the
+pointer there. The click happens
+when you release the keys, because many menus cannot open while a shortcut is
+held. With Num Lock on, Numpad Slash and Numpad Star type normally.
+
+When mouse review is on and you moved the mouse after your last key press, the
+click commands click where the mouse is instead.
+
+If an item has no usable screen position, left click uses the item's own default
+action and says "Activated without the mouse". Mouse clicks need Xorg. On Wayland
+left click always uses the default action, and the other two are unavailable.
+On Xorg, Wine controls exposed by Wine Access can be clicked in ordinary
+windows and Wine virtual desktops. For Wine flat review through the helper's
+separate review protocol, text clicks use the bounds of the reviewed line.
+See [mouse command verification](docs/testing/mouse-commands.md) for checks.
+
 ## Read the current window title
 
 Press **Cthulhu+Numpad Enter** in the desktop keyboard layout, or

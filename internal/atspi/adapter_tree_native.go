@@ -505,6 +505,9 @@ func cthulhuAtspiTreeCaptureCallback(userData unsafe.Pointer) {
 	} else if request.ocrGeometry {
 		geometry, err := adapter.nativeOCRGeometry(request.ctx, request.reviewFocus, request.ocrZone)
 		request.result <- treeCaptureResult{ocr: geometry, err: err}
+	} else if request.pointerTarget {
+		target, err := adapter.nativePointerTarget(request.ctx, request.reviewFocus, request.ocrZone, request.positionOffset)
+		request.result <- treeCaptureResult{pointer: target, err: err}
 	} else if request.pointReview {
 		point, err := adapter.nativeReviewAtPoint(request.ctx, request.pointX, request.pointY, request.pointPID)
 		request.result <- treeCaptureResult{point: point, err: err}

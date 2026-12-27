@@ -182,6 +182,9 @@ func makeGrabs(configuration keyboardConfiguration, policy keyboardPolicy) ([]ui
 			continue
 		}
 		for _, locks := range []uint32{0, 2, 16, 18} {
+			if locks&16 != 0 && input.KeypadOperator(chord.Symbol) {
+				continue
+			}
 			mask := uint32(chord.Modifiers) | locks
 			unique[keyGrab{chord.Symbol, mask}] = true
 			// Implementations differ in whether a shifted/capitalized keysym is

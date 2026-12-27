@@ -62,10 +62,18 @@ func TestNativeWineReviewPhysicalKeys(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer worker.Stop(context.Background())
+	pointer := newPointerCommands(logger, commands, adapter, worker, gate, &pointerIntent{}, nil)
+	pointer.wine = registry
 	live := &liveSettings{wineReview: registry}
 	live.Store(config.DefaultSettings())
 	output := &wineNativeOutput{requests: make(chan speechRequest, 256), frames: make(chan braille.Frame, 256)}
 	queue := outputQueue{speech: output, braille: output, live: live}
+	pointer.say = func(text string) { output.Enqueue(speechRequest{Text: text, Cause: "pointer-command"}) }
+	pointerService := pointer.service()
+	if err := pointerService.Start(ctx); err != nil {
+		t.Fatal(err)
+	}
+	defer pointerService.Stop(context.Background())
 	helperEvents := newWineEventPresenter(func(_ remote.AccessibleEvent, text string) bool {
 		output.Enqueue(speechRequest{Text: text, Cause: "wine-accessible-event"})
 		return true
@@ -81,7 +89,7 @@ func TestNativeWineReviewPhysicalKeys(t *testing.T) {
 		eventDone <- processEventsWithAttributes(ctx, logger, queue, adapter, nil, nil, worker, 0, live, nil, gate, nil, nil)
 	}()
 	go func() {
-		commandDone <- (commandRuntime{logger: logger, commands: commands, focusChanges: commands.FocusChanges(), focusGate: gate, speechOutput: queue, objectReview: worker, live: live, stopRun: cancel}).run(ctx)
+		commandDone <- (commandRuntime{logger: logger, commands: commands, focusChanges: commands.FocusChanges(), focusGate: gate, speechOutput: queue, objectReview: worker, live: live, stopRun: cancel, pointer: pointer}).run(ctx)
 	}()
 	defer func() {
 		cancel()
@@ -215,6 +223,34 @@ func TestNativeWineReviewPhysicalKeys(t *testing.T) {
 	}
 	check([]uint32{0xff97}, "alpha beta", false)
 	check([]uint32{0xff9a}, "second line", false)
+	interest, err := worker.ObjectOfInterest(ctx)
+	if err != nil || !interest.HasZone {
+		t.Fatalf("Wine flat review target: %+v %v", interest, err)
+	}
+	send(map[string]any{"action": "keys", "symbols": []uint32{0xff63, 0xffaf}})
+pointerResult:
+	for {
+		select {
+		case request := <-output.requests:
+			if request.Cause != "pointer-command" {
+				continue
+			}
+			if !strings.HasPrefix(request.Text, "Mouse moved") {
+				t.Fatalf("Wine flat review pointer result: %q", request.Text)
+			}
+			reader := xorg.OpenPointerReader()
+			position := reader.Read()
+			reader.Close()
+			x, y := int32(position.X), int32(position.Y)
+			zone := interest.Zone
+			if !position.Known || x < zone.X || x >= zone.X+zone.Width || y < zone.Y || y >= zone.Y+zone.Height {
+				t.Fatalf("Wine flat review pointer %+v outside %+v", position, zone)
+			}
+			break pointerResult
+		case <-time.After(4 * time.Second):
+			t.Fatal("Wine flat review pointer command did not finish")
+		}
+	}
 	check([]uint32{0xff95}, "alpha beta", false)
 	check([]uint32{0xff9d}, "alpha ", false)
 	check([]uint32{0xff9d}, "alpha ", true)

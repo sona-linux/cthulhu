@@ -33,19 +33,11 @@ func (adapter *Adapter) CaptureOCRGeometry(ctx context.Context, object ObjectID,
 }
 
 func (adapter *Adapter) nativeOCRGeometry(ctx context.Context, object ObjectID, zone *Rectangle) (OCRGeometry, error) {
-	var source *C.AtspiAccessible
-	for _, item := range adapter.nativeFocus {
-		if item.id == object {
-			source = item.source
-			break
-		}
-	}
-	if source == nil {
-		source = adapter.nativeReview[object]
-	}
-	if source == nil {
-		source = adapter.nativeDocument[object]
-	}
+	return adapter.nativeObjectScreenGeometry(ctx, object, zone, false)
+}
+
+func (adapter *Adapter) nativeObjectScreenGeometry(ctx context.Context, object ObjectID, zone *Rectangle, pointer bool) (OCRGeometry, error) {
+	source := adapter.retainedSource(object)
 	if source == nil {
 		return OCRGeometry{}, ErrObjectNotFound
 	}
@@ -97,7 +89,27 @@ func (adapter *Adapter) nativeOCRGeometry(ctx context.Context, object ObjectID, 
 		return OCRGeometry{}, ErrOCRGeometry
 	}
 	defer C.g_object_unref(C.gpointer(window))
-	if adapter.foregroundWindowProcessID(window, int(C.atspi_accessible_get_process_id(window, nil))) != before.Client.PID || (adapter.foregroundWindow.Valid() && adapter.foregroundWindow != nativeObjectID(window)) {
+	pid := int(C.atspi_accessible_get_process_id(window, nil))
+	var ownerPID int
+	var nested bool
+	if pointer {
+		ownerPID, nested = adapter.foregroundWindowCorrelation(window, pid)
+	} else {
+		ownerPID = adapter.foregroundWindowProcessID(window, pid)
+	}
+	if ownerPID != before.Client.PID {
+		return OCRGeometry{}, ErrOCRGeometry
+	}
+	windowID := before.Client.Window
+	if nested {
+		if !adapter.matchesForeground(source, window, nativeObjectID(window)) {
+			return OCRGeometry{}, ErrOCRGeometry
+		}
+		windowID = nativeWineFrameWindow(window)
+		if windowID == 0 || windowID == before.Client.Window {
+			return OCRGeometry{}, ErrOCRGeometry
+		}
+	} else if adapter.foregroundWindow.Valid() && adapter.foregroundWindow != nativeObjectID(window) {
 		return OCRGeometry{}, ErrOCRGeometry
 	}
 	states := C.atspi_accessible_get_state_set(window)
@@ -128,7 +140,18 @@ func (adapter *Adapter) nativeOCRGeometry(ctx context.Context, object ObjectID, 
 		}
 		bounds = clipped
 	}
-	screen, err := ocrScreenBounds(bounds, windowGeometry.Bounds, before.Client)
+	screenClient := before.Client
+	if windowID != screenClient.Window {
+		if !nestedWindowMatches(screenClient, windowGeometry.Bounds) {
+			return OCRGeometry{}, ErrOCRGeometry
+		}
+		// Wine publishes the embedded frame in physical X11 root coordinates.
+		w := windowGeometry.Bounds
+		screenClient.Window = windowID
+		screenClient.X, screenClient.Y, screenClient.Width, screenClient.Height = int(w.X), int(w.Y), int(w.Width), int(w.Height)
+		screenClient.OuterWidth, screenClient.OuterHeight = 0, 0
+	}
+	screen, err := ocrScreenBounds(bounds, windowGeometry.Bounds, screenClient)
 	adapter.refreshForeground()
 	if err := ctx.Err(); err != nil {
 		return OCRGeometry{}, err
@@ -139,7 +162,8 @@ func (adapter *Adapter) nativeOCRGeometry(ctx context.Context, object ObjectID, 
 	if err != nil {
 		return OCRGeometry{}, err
 	}
-	return OCRGeometry{Object: object, ProviderBounds: bounds, WindowBounds: windowGeometry.Bounds, ScreenBounds: screen, Foreground: before}, nil
+	return OCRGeometry{Object: object, ProviderBounds: bounds, WindowBounds: windowGeometry.Bounds,
+		ScreenBounds: screen, Foreground: before, screenClient: screenClient}, nil
 }
 
 func isWindowRole(role C.AtspiRole) bool {

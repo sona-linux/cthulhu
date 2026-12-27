@@ -13,6 +13,10 @@ msgstr ""
 msgid "1 character"
 msgstr ""
 
+#: internal/app/pointer_commands.go:197
+msgid "Activated without the mouse."
+msgstr ""
+
 #: internal/app/object_activate.go:45
 msgid "Activation unavailable."
 msgstr ""
@@ -57,6 +61,10 @@ msgstr ""
 msgid "Cancelled"
 msgstr ""
 
+#: internal/app/pointer_commands.go:174
+msgid "Cancelled because a key was held down."
+msgstr ""
+
 #: internal/preferences/ui.go:244
 msgid "Checking repositories for tentacle updates."
 msgstr ""
@@ -65,11 +73,19 @@ msgstr ""
 msgid "Choose a file first"
 msgstr ""
 
+#: internal/app/pointer_commands.go:307
+msgid "Clicked"
+msgstr ""
+
+#: internal/app/pointer_commands.go:309
+msgid "Clicked {0}"
+msgstr ""
+
 #: screenreader-common/internalui
 msgid "Copy and cut are unavailable for password fields"
 msgstr ""
 
-#: internal/app/object_activate.go:69
+#: internal/app/object_activate.go:82
 msgid "Could not activate."
 msgstr ""
 
@@ -153,16 +169,32 @@ msgstr ""
 msgid "Leaving {0}."
 msgstr ""
 
+#: internal/app/pointer_commands.go:155
+msgid "Mouse control is not available in this session."
+msgstr ""
+
+#: internal/app/pointer_commands.go:315
+msgid "Mouse moved"
+msgstr ""
+
+#: internal/app/pointer_commands.go:317
+msgid "Mouse moved to {0}"
+msgstr ""
+
 #: internal/preferences/tentacle_confirmation.go:69
 msgid "New conflicts declared by this update: {0}."
 msgstr ""
 
-#: internal/app/object_activate.go:59
+#: internal/app/object_activate.go:54 internal/app/object_activate.go:72
 msgid "No action available."
 msgstr ""
 
 #: screenreader-common/internalui
 msgid "No files of this type"
+msgstr ""
+
+#: internal/app/pointer_commands.go:168
+msgid "No item to use the mouse on."
 msgstr ""
 
 #: screenreader-common/internalui
@@ -237,6 +269,14 @@ msgstr ""
 msgid "Repository _URL"
 msgstr ""
 
+#: internal/app/pointer_commands.go:311
+msgid "Right clicked"
+msgstr ""
+
+#: internal/app/pointer_commands.go:313
+msgid "Right clicked {0}"
+msgstr ""
+
 #: screenreader-common/internalui
 msgid "Search cleared"
 msgstr ""
@@ -271,8 +311,16 @@ msgstr[1] ""
 msgid "Text limit reached"
 msgstr ""
 
+#: internal/app/pointer_commands.go:193
+msgid "The click may not have finished."
+msgstr ""
+
 #: internal/preferences/tentacles.go:222
 msgid "The last update check of this repository failed: {0}"
+msgstr ""
+
+#: internal/app/pointer_commands.go:201 internal/app/pointer_commands.go:219 internal/app/pointer_commands.go:226
+msgid "The mouse cannot reach this item."
 msgstr ""
 
 #: internal/app/internal_ui.go:467 internal/app/tentacle_interaction.go:210

@@ -208,6 +208,7 @@ type treeCaptureResult struct {
 	actions       ActionSet
 	point         PointReview
 	ocr           OCRGeometry
+	pointer       PointerTarget
 	attributes    CharacterAttributes
 	content       DocumentContent
 	tree          *AccessibleTree
@@ -230,6 +231,7 @@ type treeCaptureRequest struct {
 	pointX, pointY    int
 	pointPID          int
 	ocrGeometry       bool
+	pointerTarget     bool
 	ocrZone           *Rectangle
 	readFocusedText   bool
 	readFocusedLine   bool

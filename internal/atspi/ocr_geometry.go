@@ -22,6 +22,7 @@ type OCRGeometry struct {
 	ProviderBounds, WindowBounds Rectangle
 	ScreenBounds                 image.Rectangle
 	Foreground                   ForegroundState
+	screenClient                 xorg.Foreground
 }
 
 // Match the source's own fresh top-level window, allowing the same proportional

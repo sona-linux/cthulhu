@@ -79,7 +79,8 @@ func TestFlatInterestUsesZoneAndDoesNotRecapture(t *testing.T) {
 	ctx, cancelQuery := context.WithTimeout(context.Background(), time.Second)
 	defer cancelQuery()
 	got, err := worker.ObjectOfInterest(ctx)
-	if err != nil || got.Object != objectID("/a") || !got.HasZone || got.Zone != position.Bounds {
+	if err != nil || got.Object != objectID("/a") || !got.HasZone || got.Zone != position.Bounds ||
+		got.HasCharacter != position.HasOffset || got.Character != position.Offset {
 		t.Fatalf("zone: %+v %v", got, err)
 	}
 	tree.InvalidateGeometry(objectID("/a"))
@@ -90,6 +91,25 @@ func TestFlatInterestUsesZoneAndDoesNotRecapture(t *testing.T) {
 	case <-capturer.calls:
 		t.Fatal("interest recaptured a tree")
 	default:
+	}
+}
+
+func TestQueuedInterestRejectsNewFocus(t *testing.T) {
+	capturer := &fakeCapturer{calls: make(chan captureCall, 1)}
+	worker, cancel := startWorker(t, capturer, time.Second)
+	defer cancel()
+	defer worker.Stop(context.Background())
+	worker.SyncFocus(objectID("/first"))
+	worker.Move(NextSibling)
+	call := <-capturer.calls
+
+	ctx, stop := context.WithTimeout(t.Context(), time.Second)
+	defer stop()
+	resolve := worker.QueueInterest(ctx)
+	worker.SyncFocus(objectID("/grandchild"))
+	call.result <- captureResult{tree: newTree(t)}
+	if interest, err := resolve(); !errors.Is(err, ErrNoCurrent) {
+		t.Fatalf("queued interest after a focus change: %+v %v", interest, err)
 	}
 }
 

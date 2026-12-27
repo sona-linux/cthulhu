@@ -12,6 +12,7 @@ import (
 	"image/color"
 	"os"
 	"os/exec"
+	"strconv"
 	"testing"
 	"time"
 
@@ -37,7 +38,8 @@ func TestNativeOCRProviderGeometry(t *testing.T) {
 		t.Run("scale"+scale, func(t *testing.T) {
 			ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
 			defer cancel()
-			fixture := exec.CommandContext(ctx, "/usr/bin/python3", "-u", "../../tests/ocr_geometry_fixture.py")
+			label := strconv.FormatInt(time.Now().UnixNano(), 10)
+			fixture := exec.CommandContext(ctx, "/usr/bin/python3", "-u", "../../tests/ocr_geometry_fixture.py", label)
 			fixture.Env = append(os.Environ(), "GDK_SCALE="+scale, "NO_AT_BRIDGE=0", "GTK_MODULES=gail:atk-bridge")
 			stdin, err := fixture.StdinPipe()
 			if err != nil {
@@ -79,24 +81,43 @@ func TestNativeOCRProviderGeometry(t *testing.T) {
 				return read()
 			}
 			var tree *AccessibleTree
-			var ref ObjectReference
-			for !ref.Valid() {
+			paintedName, protectedName, characterName := "Painted target "+label, "Protected target "+label, "Character target "+label
+			var paintedID, protectedID, characterID ObjectID
+			for {
 				tree, err = adapter.CaptureDesktop(ctx)
 				if err != nil {
 					t.Fatal(err)
 				}
-				ref = findNamedReference(t, tree, "Painted target")
-				if !ref.Valid() {
-					select {
-					case <-ctx.Done():
-						t.Fatal(ctx.Err())
-					case <-time.After(10 * time.Millisecond):
+				// Copy the three identities together. GTK can still deliver
+				// load-time invalidations while the test captures pixels.
+				tree.mu.RLock()
+				for id, entry := range tree.nodes {
+					if entry.snapshotInvalid {
+						continue
+					}
+					switch entry.snapshot.Name {
+					case paintedName:
+						paintedID = id
+					case protectedName:
+						protectedID = id
+					case characterName:
+						characterID = id
 					}
 				}
+				tree.mu.RUnlock()
+				if paintedID.Valid() && protectedID.Valid() && characterID.Valid() {
+					break
+				}
+				select {
+				case <-ctx.Done():
+					t.Fatalf("fixture targets unavailable: %v", ctx.Err())
+				case <-time.After(10 * time.Millisecond):
+				}
 			}
-			geometry, err := adapter.CaptureOCRGeometry(ctx, ref.ID(), nil)
+			geometry, err := adapter.CaptureOCRGeometry(ctx, paintedID, nil)
 			expected := image.Rect(initial.Target[0], initial.Target[1], initial.Target[2], initial.Target[3])
 			if err != nil || geometry.ScreenBounds != expected || geometry.Foreground.Client.Window != initial.Window {
+				ref, _ := tree.Reference(paintedID)
 				provider, _ := tree.Geometry(ref)
 				t.Fatalf("geometry=%+v err=%v want=%v provider=%+v foreground=%+v", geometry, err, expected, provider, adapter.Foreground())
 			}
@@ -112,28 +133,36 @@ func TestNativeOCRProviderGeometry(t *testing.T) {
 			zone := geometry.ProviderBounds
 			zone.Width /= 2
 			zone.Height /= 2
-			part, err := adapter.CaptureOCRGeometry(ctx, ref.ID(), &zone)
+			part, err := adapter.CaptureOCRGeometry(ctx, paintedID, &zone)
 			if err != nil || part.ScreenBounds.Dx() != expected.Dx()/2 || part.ScreenBounds.Dy() != expected.Dy()/2 {
 				t.Fatalf("zone: %+v %v", part, err)
 			}
 			invalid := zone
 			invalid.X -= 10
-			if _, err = adapter.CaptureOCRGeometry(ctx, ref.ID(), &invalid); err == nil {
+			if _, err = adapter.CaptureOCRGeometry(ctx, paintedID, &invalid); err == nil {
 				t.Fatal("outside zone accepted")
 			}
 			after := action("state")
 			if after.Focus != initial.Focus {
 				t.Fatal("geometry/capture stole focus")
 			}
-			protected := findNamedReference(t, tree, "Protected target")
-			if !protected.Valid() {
-				t.Fatal("protected entry missing")
-			}
-			if _, err = adapter.CaptureOCRGeometry(ctx, protected.ID(), nil); err != nil {
+			if _, err = adapter.CaptureOCRGeometry(ctx, protectedID, nil); err != nil {
 				t.Fatalf("masked password capture geometry unavailable: %v", err)
 			}
+			first, err := adapter.CapturePointerTarget(ctx, characterID, nil, 0)
+			if err != nil || first.Name != characterName || first.Foreground.Client.Window != initial.Window {
+				t.Fatalf("first character: %+v %v", first, err)
+			}
+			later, err := adapter.CapturePointerTarget(ctx, characterID, nil, 8)
+			if err != nil || later.ScreenBounds.Min.X <= first.ScreenBounds.Min.X || later.ScreenBounds.Dx() > 40*first.ScreenBounds.Dy()/10 {
+				t.Fatalf("later character: %+v after %+v, %v", later, first, err)
+			}
+			painted, err := adapter.CapturePointerTarget(ctx, paintedID, nil, -1)
+			if err != nil || painted.ScreenBounds != expected {
+				t.Fatalf("object without text: %+v %v", painted, err)
+			}
 			action("hide")
-			if _, err = adapter.CaptureOCRGeometry(ctx, ref.ID(), nil); err == nil {
+			if _, err = adapter.CaptureOCRGeometry(ctx, paintedID, nil); err == nil {
 				t.Fatal("hidden source accepted")
 			}
 		})

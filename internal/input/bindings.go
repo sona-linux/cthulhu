@@ -40,6 +40,17 @@ func CloneBindingOverrides(overrides []BindingOverride) []BindingOverride {
 	return copy
 }
 
+// yieldsDefault reports commands added after users could assign their keys. An
+// explicit assignment takes such a default instead of conflicting with it.
+func yieldsDefault(command Command) bool {
+	switch command {
+	case PointerLeftClick, PointerRightClick, PointerMoveToItem:
+		return true
+	}
+	_, _, chat := MessageCommandIndex(command)
+	return chat
+}
+
 func bindingDefaults(layout KeyboardLayout, scope string) CommandBindings {
 	global := DefaultCommandBindings(layout)
 	if scope == "global" {
@@ -80,6 +91,12 @@ func CommandLabel(command Command) string {
 		return "Use the current column as Calc row headers"
 	case ClearRowHeadersColumn:
 		return "Clear Calc row headers"
+	case PointerLeftClick:
+		return "Left click the current item"
+	case PointerRightClick:
+		return "Right click the current item"
+	case PointerMoveToItem:
+		return "Move the mouse pointer to the current item"
 	case OCRObject:
 		return "Recognize object of interest"
 	case OCRWindow:
@@ -108,16 +125,16 @@ func ResolveCommandBindings(layout KeyboardLayout, browse bool, overrides []Bind
 		if override.Layout != layout {
 			continue
 		}
-		// Chat defaults fill unassigned keys. An explicit assignment must
+		// Chat and mouse defaults fill unassigned keys. An explicit assignment must
 		// keep working when the reader gains a new default shortcut. Do
 		// this before inserting any overrides so two explicit assignments
-		// still conflict, including overrides of the chat commands.
+		// still conflict, including overrides of these commands.
 		for _, key := range override.Keys {
 			chord, err := ParseCommandChord(key)
 			if err != nil {
 				return nil, err
 			}
-			if _, _, chatDefault := MessageCommandIndex(global[chord]); chatDefault {
+			if yieldsDefault(global[chord]) {
 				delete(global, chord)
 			}
 		}
@@ -234,7 +251,7 @@ func BindingRows(layout KeyboardLayout, overrides []BindingOverride) []BindingRo
 					break
 				}
 			}
-			if _, _, chat := MessageCommandIndex(command); chat {
+			if yieldsDefault(command) {
 				keys = nil
 				for chord, bound := range effective {
 					if bound == command {

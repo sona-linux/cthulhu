@@ -9,7 +9,20 @@ package atspi
 */
 import "C"
 
-import "unsafe"
+import (
+	"strconv"
+	"unsafe"
+)
+
+func nativeWineFrameWindow(window *C.AtspiAccessible) uint64 {
+	attributes := C.atspi_accessible_get_attributes(window, nil)
+	if attributes == nil {
+		return 0
+	}
+	defer C.g_hash_table_unref(attributes)
+	id, _ := strconv.ParseUint(wineX11Attribute(attributes, "wine-access-x11-window"), 10, 32)
+	return id
+}
 
 func (adapter *Adapter) foregroundWindowProcessID(window *C.AtspiAccessible, pid int) int {
 	mapped, nested := adapter.foregroundWindowCorrelation(window, pid)
