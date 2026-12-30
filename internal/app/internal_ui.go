@@ -168,7 +168,7 @@ func (ui *internalUI) Notice(ctx context.Context, value tentaclewire.Presentatio
 }
 func (ui *internalUI) Handle(event input.CommandEvent) bool {
 	_, browserList := input.LookupDocumentList(event.Command)
-	if ui == nil || !browserList && event.Command != input.ShowActions && event.Command != input.EmojiMenu && event.Command != input.InternalUIKey && event.Command != input.InternalUIDismiss {
+	if ui == nil || !browserList && event.Command != input.ShowElementList && event.Command != input.ShowActions && event.Command != input.EmojiMenu && event.Command != input.InternalUIKey && event.Command != input.InternalUIDismiss {
 		return false
 	}
 	select {
@@ -205,6 +205,8 @@ func (ui *internalUI) run(ctx context.Context) {
 	var sessionID uint64
 	var target atspi.ActionTarget
 	var documentList review.DocumentListSnapshot
+	var elements *elementList
+	elementKind := 0 // Reopen with the last kind chosen this session.
 	var emojiActive bool
 	// The UI worker owns this session preference; it resets on reader restart.
 	copyEmoji := false
@@ -218,6 +220,7 @@ func (ui *internalUI) run(ctx context.Context) {
 			}
 		}
 		emojiActive = false
+		elements = nil
 		if session != nil {
 			session.Close()
 		}
@@ -328,6 +331,32 @@ func (ui *internalUI) run(ctx context.Context) {
 				ui.present(opening(session))
 				continue
 			}
+			if event.Command == input.ShowElementList {
+				if sessionID != 0 {
+					continue
+				}
+				lookupCtx, cancel := context.WithTimeout(ctx, 3*time.Second)
+				var err error
+				sessionID, err = ui.keys.BeginInternalUI(lookupCtx)
+				if err == nil {
+					elements, session, err = ui.openElementList(lookupCtx, elementKind)
+				}
+				cancel()
+				if sessionID == 0 || ui.keys.InternalUISession() != sessionID {
+					_ = finish(internalUIResult{Cancelled: true})
+					continue
+				}
+				if err != nil {
+					_ = finish(internalUIResult{Err: err})
+					ui.browserListMessage(elementListFailure(err))
+					continue
+				}
+				documentList = elements.list
+				output := session.Presentation()
+				output.Speech = i18n.T("Element list") + ". " + elements.summary(session)
+				ui.present(output)
+				continue
+			}
 			if event.Command == input.EmojiMenu {
 				if sessionID != 0 {
 					continue
@@ -410,6 +439,12 @@ func (ui *internalUI) run(ctx context.Context) {
 				session.SetEcho(typingEcho(presentationSettingsFromConfig(ui.live.Load(), true)))
 			}
 			effect := session.Handle(key)
+			if elements != nil && !effect.Cancelled && effect.Action == "" && !effect.Paste {
+				lookupCtx, cancel := context.WithTimeout(ctx, 3*time.Second)
+				effect = ui.updateElementList(lookupCtx, elements, session, effect)
+				cancel()
+				documentList, elementKind = elements.list, elements.kind
+			}
 			if emojiActive {
 				emoji.SyncCopy(session)
 			}
@@ -435,6 +470,9 @@ func (ui *internalUI) run(ctx context.Context) {
 				}
 				if err == nil {
 					effect = session.Insert(text)
+					if elements != nil {
+						effect = ui.updateElementList(ctx, elements, session, effect)
+					}
 				} else {
 					effect = commonui.Result{Speech: "Clipboard text unavailable", Braille: "Clipboard text unavailable", Cursor: -1}
 				}
@@ -456,6 +494,11 @@ func (ui *internalUI) run(ctx context.Context) {
 				}
 				effect = session.Presentation()
 				effect.Speech = message
+			}
+			if elements != nil && effect.Action == elementFilterAction {
+				if effect.Action = elements.selected(session); effect.Action == "" {
+					effect.Speech = i18n.T("No matches")
+				}
 			}
 			if effect.Action != "" {
 				if emojiActive {

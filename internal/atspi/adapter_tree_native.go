@@ -532,6 +532,12 @@ func cthulhuAtspiTreeCaptureCallback(userData unsafe.Pointer) {
 	} else if request.advanceLive {
 		politeness, err := adapter.advanceNativeLiveRegion(request.ctx, request.reviewFocus)
 		request.result <- treeCaptureResult{politeness: politeness, err: err}
+	} else if request.readSelection {
+		text, err := adapter.readNativeSelectedText(request.ctx, request.reviewFocus)
+		request.result <- treeCaptureResult{text: text, err: err}
+	} else if request.readLink {
+		address, err := adapter.readNativeLinkAddress(request.ctx, request.reviewFocus, request.positionOffset)
+		request.result <- treeCaptureResult{text: address, err: err}
 	} else if request.contextOnly {
 		owner, err := adapter.nativeDocumentContext(request.ctx, request.reviewFocus)
 		request.result <- treeCaptureResult{owner: owner, err: err}

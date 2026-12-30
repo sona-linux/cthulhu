@@ -486,6 +486,13 @@ func (worker *Worker) run(ctx context.Context, done chan<- struct{}) {
 				request.documentList.result <- documentListReply{list, err}
 				continue
 			}
+			if request.windowText != nil {
+				var text WindowText
+				var err error
+				text, flatTree, err = worker.readWindowText(ctx, flat, flatTree, request.windowText)
+				request.windowText.result <- windowTextReply{text, err}
+				continue
+			}
 			if request.warmDocumentFocus.Valid() {
 				if request.documentEpoch == documentEpoch && request.warmDocumentFocus == focus {
 					document = worker.warmDocument(ctx, document, focus, documentEpoch, request.queuedAt)

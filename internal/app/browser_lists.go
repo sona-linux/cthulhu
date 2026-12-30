@@ -63,6 +63,21 @@ func (ui *internalUI) browserList(ctx context.Context, binding input.DocumentLis
 	if len(list.Entries) > maxBrowserListItems {
 		return nil, list, errors.New("too many list items")
 	}
+	items := browserListItems(list)
+	title := browserListTitle(binding, len(items))
+	session, err := newCoreSession(browserListForm(title, items, list.Selected))
+	return session, list, err
+}
+
+func browserListTitle(binding input.DocumentListBinding, count int) string {
+	if count == 1 {
+		return binding.Title + ": 1 item found"
+	}
+	return fmt.Sprintf("%s: %d items found", binding.Title, count)
+}
+
+// browserListItems labels each entry; its choice ID is the entry's index.
+func browserListItems(list review.DocumentListSnapshot) []commonui.Choice {
 	items := make([]commonui.Choice, 0, len(list.Entries))
 	for index, position := range list.Entries {
 		snapshot := position.Snapshot
@@ -97,12 +112,7 @@ func (ui *internalUI) browserList(ctx context.Context, binding input.DocumentLis
 		}
 		items = append(items, commonui.Choice{ID: strconv.Itoa(index), Label: label, Literal: true})
 	}
-	title := fmt.Sprintf("%s: %d items found", binding.Title, len(items))
-	if len(items) == 1 {
-		title = binding.Title + ": 1 item found"
-	}
-	session, err := newCoreSession(browserListForm(title, items, list.Selected))
-	return session, list, err
+	return items
 }
 
 // browserListForm is a single list whose selected row follows the reading

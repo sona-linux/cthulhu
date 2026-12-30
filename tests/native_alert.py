@@ -45,6 +45,11 @@ def inside():
             ["go", "test", "./internal/atspi", "-run", "^TestNativeGTKRadioGroupName$", "-count=1", "-timeout=20s"],
             cwd=Path(__file__).resolve().parents[1], env=environment, check=True, timeout=25,
         )
+        environment["CTHULHU_NATIVE_WINDOW_TEXT"] = "1"
+        subprocess.run(
+            ["go", "test", "./internal/review", "-run", "^TestNativeGTKWindowStatusBarAndSelection$", "-count=1", "-timeout=20s"],
+            cwd=Path(__file__).resolve().parents[1], env=environment, check=True, timeout=25,
+        )
     finally:
         fixture.terminate()
         fixture.wait(timeout=3)

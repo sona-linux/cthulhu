@@ -28,6 +28,11 @@ const (
 	ToggleLiveRegions               Command = "toggle-live-regions"
 	CycleLivePoliteness             Command = "cycle-live-region-politeness"
 	ToggleSingleLetters             Command = "toggle-single-letter-navigation"
+	ReadSelectedText                Command = "read-selected-text"
+	ReadWindow                      Command = "read-window"
+	ReadStatusBar                   Command = "read-status-bar"
+	ReadLinkAddress                 Command = "read-link-address"
+	ShowElementList                 Command = "show-element-list"
 	ToggleSpeechMonitor             Command = "toggle-speech-monitor"
 	CycleSpeechMode                 Command = "cycle-speech-mode"
 	CycleProgressBarOutput          Command = "cycle-progress-bar-output"
@@ -109,6 +114,8 @@ const (
 	DocumentCaretLineEnd            Command = "document-caret-line-end"
 	DocumentCaretDocumentStart      Command = "document-caret-document-start"
 	DocumentCaretDocumentEnd        Command = "document-caret-document-end"
+	DocumentContainerStart          Command = "document-container-start"
+	DocumentContainerEnd            Command = "document-container-end"
 	DocumentTableLeft               Command = "document-table-left"
 	DocumentTableRight              Command = "document-table-right"
 	DocumentTableUp                 Command = "document-table-up"
@@ -250,6 +257,12 @@ func DefaultCommandBindings(layout KeyboardLayout) CommandBindings {
 		{Symbol: 'z', Modifiers: 1, CthulhuModifier: true}:                          ToggleSingleLetters,
 		{Symbol: 'r', CthulhuModifier: true}:                                        RepeatSpeech,
 		{Symbol: 'l', Modifiers: 1, CthulhuModifier: true}:                          ToggleLiveRegions,
+		{Symbol: 's', Modifiers: 1, CthulhuModifier: true}:                          ReadSelectedText,
+		{Symbol: 'w', CthulhuModifier: true}:                                        ReadWindow,
+		{Symbol: 0xff57, CthulhuModifier: true}:                                     ReadStatusBar, // End
+		{Symbol: 'b', CthulhuModifier: true}:                                        ReadStatusBar,
+		{Symbol: 'k', Modifiers: 1, CthulhuModifier: true}:                          ReadLinkAddress,
+		{Symbol: 'e', CthulhuModifier: true}:                                        ShowElementList,
 		{Symbol: 'h', Modifiers: 1, CthulhuModifier: true}:                          DocumentPreviousHeading,
 		{Symbol: 'k', CthulhuModifier: true, Modifiers: controlModifier}:            DocumentNextLink,
 		{Symbol: 'k', Modifiers: controlModifier | 1, CthulhuModifier: true}:        DocumentPreviousLink,
@@ -461,6 +474,8 @@ func BrowseCommandBindings(layout KeyboardLayout) CommandBindings {
 		{Symbol: 0xff57, Modifiers: controlModifier}:         DocumentCaretDocumentEnd,
 		{Symbol: returnKeySymbol}:                            DocumentActivate,
 		{Symbol: '\\'}:                                       CycleLivePoliteness,
+		{Symbol: ','}:                                        DocumentContainerEnd,
+		{Symbol: ',', Modifiers: 1}:                          DocumentContainerStart,
 	}
 	for chord, command := range caretBindings {
 		bindings[chord] = command

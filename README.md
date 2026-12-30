@@ -230,6 +230,32 @@ In browse mode, **backslash** changes how the live region at the cursor
 interrupts: off, polite (waits for current speech) or assertive (interrupts).
 That choice lasts until the page closes or reloads.
 
+## Read selected text, the window, the status bar and link addresses
+
+These commands work in both keyboard layouts and can be changed in Preferences.
+Pressing Cthulhu+R twice afterwards copies what was read.
+
+- **Cthulhu+Shift+S** reads the selected text. Selected password text is never
+  read.
+- **Cthulhu+W** reads the window title and all the text shown in the window,
+  from top to bottom. The review position does not move.
+- **Cthulhu+End** or **Cthulhu+B** reads the status bar of the window. Status
+  messages inside a web page are not a status bar.
+- **Cthulhu+Shift+K** reads the address of the link at the cursor.
+
+## Element list and containers
+
+**Cthulhu+E** on a web page opens the element list. It shows links first. Use
+arrows to choose an item and Enter to move there. Tab goes to **Filter**: type
+any part of a name to shorten the list, then press Enter to move to the chosen
+match. Tab again goes to **Element type**, which changes between links, headings,
+form fields, buttons, landmarks and the other element types. The type is
+remembered until Cthulhu closes. Escape closes the list without moving.
+
+In browse mode, **comma** moves past the end of the list, table, form, landmark
+or other container at the cursor. **Shift+comma** moves to its start. Containers
+inside other containers are left one at a time.
+
 ## Pass command keys to an application
 
 **Cthulhu+Z** toggles command bypass in either keyboard layout, on Xorg

@@ -698,7 +698,7 @@ func (worker *Worker) placeDocumentCaret(ctx context.Context, cursor *DocumentCu
 	result.CaretErr = navigator.SetDocumentCaretPosition(deadline, result.DocumentPosition.Object, result.DocumentFocus, nativeOffset)
 	if result.CaretErr == nil && worker.CurrentDocumentResult(result) {
 		switch result.DocumentCaretCommand {
-		case CaretNextLine, CaretPreviousLine, CaretNextWord, CaretPreviousWord, CaretDocumentStart, CaretDocumentEnd:
+		case CaretNextLine, CaretPreviousLine, CaretNextWord, CaretPreviousWord, CaretDocumentStart, CaretDocumentEnd, CaretContainerStart, CaretContainerEnd:
 			result = worker.refreshDocumentSoundGeometry(deadline, cursor, result)
 		}
 	}

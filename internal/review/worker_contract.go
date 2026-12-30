@@ -133,6 +133,7 @@ type request struct {
 	currentLine       bool
 	currentLineBrowse bool
 	documentList      *documentListRequest
+	windowText        *windowTextRequest
 	listSelection     *documentListSelection
 	brailleRoute      *documentBrailleRequest
 	interest          *interestRequest

@@ -132,4 +132,21 @@ func TestNativeBrowserLists(t *testing.T) {
 	if keys.InternalUISession() != 0 {
 		t.Fatal("empty list retained keyboard capture")
 	}
+	key("Insert+e")
+	wait("Element list. Links: 302 items found. Second link")
+	key("Tab")
+	wait("Filter, edit: ")
+	for _, step := range []struct{ key, want string }{{"2", "2. "}, {"9", "9. "}, {"9", "9. 1 item"}} {
+		key(step.key)
+		wait(step.want)
+	}
+	key("Return")
+	select {
+	case result := <-worker.Results():
+		if result.Err != nil || !result.Moved || result.DocumentPosition.Snapshot.Name != "Extra link 299" {
+			t.Fatalf("filtered selection: %+v", result)
+		}
+	case <-ctx.Done():
+		t.Fatal("filtered selection did not reach review worker")
+	}
 }

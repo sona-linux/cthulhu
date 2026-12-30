@@ -53,6 +53,10 @@ msgstr ""
 msgid "Break speech into chunks between pauses"
 msgstr ""
 
+#: internal/app/element_list.go:181
+msgid "Browser list unavailable"
+msgstr ""
+
 #: internal/preferences/tentacle_actions.go:233 screenreader-common/internalui
 msgid "Cancel"
 msgstr ""
@@ -103,6 +107,14 @@ msgid_plural "Could not check {0} repositories."
 msgstr[0] ""
 msgstr[1] ""
 
+#: internal/app/reader_text_commands.go:61
+msgid "Could not read the selected text."
+msgstr ""
+
+#: internal/app/reader_text_commands.go:132 internal/app/reader_text_commands.go:93
+msgid "Could not read the window."
+msgstr ""
+
 #: internal/app/preferences_tentacles.go:128
 msgid "Cthulhu will check for tentacle updates automatically."
 msgstr ""
@@ -120,6 +132,14 @@ msgid "Downloading and installing {0} tentacle update. Close preferences to canc
 msgid_plural "Downloading and installing {0} tentacle updates. Close preferences to cancel."
 msgstr[0] ""
 msgstr[1] ""
+
+#: internal/app/element_list.go:66 internal/app/internal_ui.go:356
+msgid "Element list"
+msgstr ""
+
+#: internal/app/element_list.go:70
+msgid "Element type"
+msgstr ""
 
 #: screenreader-common/internalui
 msgid "End of text"
@@ -143,6 +163,10 @@ msgstr ""
 
 #: screenreader-common/internalui
 msgid "Files of type"
+msgstr ""
+
+#: internal/app/element_list.go:69
+msgid "Filter"
 msgstr ""
 
 #: screenreader-common/internalui
@@ -171,6 +195,10 @@ msgstr ""
 
 #: screenreader-common/internalui
 msgid "Invalid text"
+msgstr ""
+
+#: internal/app/element_list.go:68
+msgid "Items"
 msgstr ""
 
 #: internal/app/reading_context.go:82
@@ -217,7 +245,7 @@ msgstr ""
 msgid "No item to use the mouse on."
 msgstr ""
 
-#: screenreader-common/internalui
+#: internal/app/internal_ui.go:500 screenreader-common/internalui
 msgid "No matches"
 msgstr ""
 
@@ -229,6 +257,10 @@ msgstr ""
 msgid "No parent folder"
 msgstr ""
 
+#: internal/app/reader_text_commands.go:43
+msgid "No selected text."
+msgstr ""
+
 #: internal/preferences/tentacle_actions.go:166
 msgid "No tentacle updates are available."
 msgstr ""
@@ -237,12 +269,28 @@ msgstr ""
 msgid "No tentacle updates were selected."
 msgstr ""
 
+#: internal/app/reader_text_commands.go:128
+msgid "No visible content."
+msgstr ""
+
 #: internal/app/touch.go:489
 msgid "Not available"
 msgstr ""
 
+#: internal/app/document_review.go:211
+msgid "Not in a container."
+msgstr ""
+
 #: internal/app/reader_commands.go:62 internal/app/reader_commands.go:80
 msgid "Not in a live region."
+msgstr ""
+
+#: internal/app/element_list.go:179
+msgid "Not in web document content."
+msgstr ""
+
+#: internal/app/reader_text_commands.go:68
+msgid "Not on a link."
 msgstr ""
 
 #: internal/app/reader_commands.go:34 internal/app/reader_commands.go:40
@@ -341,6 +389,10 @@ msgstr ""
 msgid "Speak element types first"
 msgstr ""
 
+#: internal/app/reader_text_commands.go:95
+msgid "Status bar not found."
+msgstr ""
+
 #: internal/app/tentacle_updates.go:369
 msgid "Tentacle update available: {0}."
 msgid_plural "Tentacle updates available: {0}."
@@ -363,7 +415,11 @@ msgstr ""
 msgid "The mouse cannot reach this item."
 msgstr ""
 
-#: internal/app/internal_ui.go:475 internal/app/tentacle_interaction.go:210
+#: internal/app/reader_text_commands.go:124
+msgid "The status bar is empty."
+msgstr ""
+
+#: internal/app/internal_ui.go:518 internal/app/tentacle_interaction.go:210
 msgid "The text is too long to send. Shorten it and try again."
 msgstr ""
 
@@ -373,6 +429,10 @@ msgstr ""
 
 #: internal/preferences/tentacle_actions.go:123
 msgid "The update is no longer listed by its repository. Use Check for updates and try again."
+msgstr ""
+
+#: internal/app/reader_text_commands.go:84
+msgid "This link has no address."
 msgstr ""
 
 #: internal/preferences/tentacle_actions.go:138
@@ -1177,7 +1237,7 @@ msgstr ""
 msgid "{0} is required"
 msgstr ""
 
-#: internal/presentation/spoken_names.go:375
+#: internal/app/element_list.go:162 internal/presentation/spoken_names.go:375
 msgid "{0} item"
 msgid_plural "{0} items"
 msgstr[0] ""

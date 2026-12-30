@@ -471,6 +471,7 @@ func Run(ctx context.Context, options Options) error {
 		touchCommands: touchCommands, pointer: pointer, copyText: writeClipboardText,
 	}
 	commandWorker.liveRegions, _ = adapter.(liveRegionSource)
+	commandWorker.textSource, _ = adapter.(textCommandSource)
 	commandWorker.actionSource, _ = adapter.(accessibleActionSource)
 	workers := startRuntimeWorkers(ctx, commandWorker, inputListener, settings, backends.copyChanges, brailleOutput)
 	var eventInput any = inputListener

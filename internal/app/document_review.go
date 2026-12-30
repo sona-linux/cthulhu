@@ -25,6 +25,7 @@ import (
 	"strings"
 
 	"git.stormux.org/storm/cthulhu/internal/atspi"
+	"git.stormux.org/storm/cthulhu/internal/i18n"
 	"git.stormux.org/storm/cthulhu/internal/input"
 	"git.stormux.org/storm/cthulhu/internal/presentation"
 	"git.stormux.org/storm/cthulhu/internal/review"
@@ -180,6 +181,10 @@ func documentCaretCommand(command input.Command) review.DocumentCaretCommand {
 		return review.CaretDocumentStart
 	case input.DocumentCaretDocumentEnd:
 		return review.CaretDocumentEnd
+	case input.DocumentContainerStart:
+		return review.CaretContainerStart
+	case input.DocumentContainerEnd:
+		return review.CaretContainerEnd
 	}
 	return 0
 }
@@ -201,6 +206,10 @@ func presentDocumentCaretResult(logger *slog.Logger, speech speechEnqueuer, resu
 			"caret_sync_error", result.CaretErr,
 			"braille_line_available", result.DocumentBrailleLine != nil || result.DocumentCaretLine != nil,
 			"braille_read_error", result.DocumentBrailleErr)
+	}
+	if errors.Is(result.Err, review.ErrNotInContainer) {
+		speech.Enqueue(speechRequest{Text: i18n.T("Not in a container."), Role: "system", Cause: "document-caret"})
+		return
 	}
 	if result.Err != nil {
 		logger.Warn("document caret navigation failed", "error", result.Err)
@@ -267,6 +276,7 @@ func presentDocumentCaretResult(logger *slog.Logger, speech speechEnqueuer, resu
 	case review.CaretNextCharacter, review.CaretPreviousCharacter, review.CaretLineStart, review.CaretLineEnd:
 		request.Character = true
 	case review.CaretNextLine, review.CaretPreviousLine, review.CaretDocumentStart, review.CaretDocumentEnd,
+		review.CaretContainerStart, review.CaretContainerEnd,
 		review.CaretNextWord, review.CaretPreviousWord:
 		line := atspi.DocumentLine{Contents: []atspi.DocumentContent{{Snapshot: result.DocumentPosition.Snapshot, Text: text, RawText: result.DocumentCaretRawText}}}
 		if result.DocumentCaretCommand != review.CaretNextWord && result.DocumentCaretCommand != review.CaretPreviousWord {

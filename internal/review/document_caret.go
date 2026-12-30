@@ -26,6 +26,8 @@ const (
 	CaretDocumentStart
 	CaretDocumentEnd
 	CaretReadLine
+	CaretContainerStart
+	CaretContainerEnd
 	TableLeft
 	TableRight
 	TableUp
@@ -41,8 +43,8 @@ func (command DocumentCaretCommand) valid() bool {
 func (command DocumentCaretCommand) String() string {
 	names := [...]string{"invalid", "next-character", "previous-character",
 		"next-word", "previous-word", "next-line", "previous-line", "line-start",
-		"line-end", "document-start", "document-end", "read-line", "table-left",
-		"table-right", "table-up", "table-down", "table-first", "table-last"}
+		"line-end", "document-start", "document-end", "read-line", "container-start",
+		"container-end", "table-left", "table-right", "table-up", "table-down", "table-first", "table-last"}
 	if !command.valid() {
 		return names[0]
 	}
@@ -149,7 +151,23 @@ func (cursor *DocumentCursor) moveCaret(ctx context.Context, reader DocumentCare
 		}
 		return DocumentCaretMove{Position: documentPosition(doc, *place)}, nil
 	}
-	if place.atEndGap() {
+	// from is where line reading starts; current stays the position left behind,
+	// which stale checks must still cover.
+	from := current
+	if command == CaretContainerStart || command == CaretContainerEnd {
+		position, last, ok := containerBoundary(doc, indices, current, command)
+		if !ok {
+			return DocumentCaretMove{Position: documentPosition(doc, *saved)}, ErrNotInContainer
+		}
+		if last {
+			command = CaretDocumentEnd
+		} else {
+			target := indices[position]
+			from = target.index
+			place.object, place.offset, place.origin = doc.Nodes[target.index].Reference, target.start, CaretNavigation
+			place.gapAfter, place.gapAnchor = atspi.ObjectReference{}, atspi.ObjectReference{}
+		}
+	} else if place.atEndGap() {
 		switch command {
 		case CaretNextLine, CaretNextWord, CaretNextCharacter, CaretReadLine:
 			if err := order.validateExit(ctx, doc, current, -1); err != nil {
@@ -161,7 +179,7 @@ func (cursor *DocumentCursor) moveCaret(ctx context.Context, reader DocumentCare
 			return DocumentCaretMove{Position: documentPosition(doc, *saved)}, nil
 		case CaretPreviousWord, CaretPreviousCharacter:
 			last := indices[len(indices)-1]
-			current = last.index
+			current, from = last.index, last.index
 			place.offset, place.origin = last.end, CaretNavigation
 		}
 	} else if command == CaretNextLine || command == CaretNextWord || command == CaretNextCharacter || command == CaretReadLine {
@@ -172,7 +190,7 @@ func (cursor *DocumentCursor) moveCaret(ctx context.Context, reader DocumentCare
 			if positions := cursor.caretLookup.objects[start]; len(positions) > 0 {
 				place.offset = indices[positions[len(positions)-1]].end
 			}
-			current = start
+			current, from = start, start
 			if command == CaretReadLine {
 				command = CaretNextLine
 			}
@@ -190,7 +208,11 @@ func (cursor *DocumentCursor) moveCaret(ctx context.Context, reader DocumentCare
 			command == CaretPreviousWord || command == CaretPreviousCharacter,
 			command == CaretNextWord || command == CaretPreviousWord)
 	default:
-		movement, err = moveCaretLine(ctx, reader, cursor.tree, doc, place, indices, cursor.caretLookup, current, command, cursor.lineOwners)
+		movement, err = moveCaretLine(ctx, reader, cursor.tree, doc, place, indices, cursor.caretLookup, from, command, cursor.lineOwners)
+		if err == nil && !movement.Moved && command == CaretContainerEnd {
+			// Nothing readable follows the container.
+			movement, err = moveCaretLine(ctx, reader, cursor.tree, doc, place, indices, cursor.caretLookup, from, CaretDocumentEnd, cursor.lineOwners)
+		}
 	}
 	if err == nil && movement.Moved {
 		target, found := doc.Index(place.object.ID())

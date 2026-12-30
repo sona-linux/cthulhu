@@ -194,6 +194,10 @@ func learnCommandDescription(command input.Command) string {
 		return "Read the current line. Press twice to spell it, or three times for phonetics."
 	case input.RepeatSpeech:
 		return "Repeat the last thing spoken. Press twice to copy it."
+	case input.DocumentContainerStart:
+		return "Move to the start of the current list, table, landmark or other container."
+	case input.DocumentContainerEnd:
+		return "Move past the end of the current list, table, landmark or other container."
 	case input.PresentWindowTitle:
 		return "Read the current window title."
 	case input.PresentCellFormula:

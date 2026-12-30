@@ -63,6 +63,7 @@ type commandRuntime struct {
 	touchCommands <-chan input.CommandEvent
 	copyText      func(context.Context, string) error
 	liveRegions   liveRegionSource
+	textSource    textCommandSource
 }
 
 // mergeTouchCommands forwards keyboard and touch commands into one channel
@@ -209,7 +210,7 @@ func (worker commandRuntime) run(ctx context.Context) error {
 				continue
 			}
 			_, browserList := input.LookupDocumentList(command)
-			if worker.internalUI != nil && (browserList || command == input.ShowActions || command == input.EmojiMenu || command == input.InternalUIKey || command == input.InternalUIDismiss) {
+			if worker.internalUI != nil && (browserList || command == input.ShowElementList || command == input.ShowActions || command == input.EmojiMenu || command == input.InternalUIKey || command == input.InternalUIDismiss) {
 				stopRun()
 				return errors.New("internal UI event queue overflow")
 			}
@@ -290,6 +291,18 @@ func (worker commandRuntime) run(ctx context.Context) error {
 				go copyLastSpeech(ctx, logger, speechOutput, speechMessages.lastSpoken(), worker.copyText)
 			case input.CycleLivePoliteness:
 				go cycleLivePoliteness(ctx, logger, objectReview, worker.liveRegions, speechOutput)
+			case input.ReadSelectedText:
+				if objectReview != nil {
+					go readSelectedText(ctx, logger, objectReview, worker.textSource, speechOutput)
+				}
+			case input.ReadLinkAddress:
+				if objectReview != nil {
+					go readLinkAddress(ctx, logger, objectReview, worker.textSource, speechOutput)
+				}
+			case input.ReadWindow, input.ReadStatusBar:
+				if objectReview != nil {
+					go readWindowText(ctx, logger, objectReview, command == input.ReadStatusBar, speechOutput)
+				}
 			case input.ToggleSpeechMonitor:
 				if onSpeechMonitor != nil {
 					onSpeechMonitor()

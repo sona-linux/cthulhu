@@ -45,7 +45,9 @@ func CloneBindingOverrides(overrides []BindingOverride) []BindingOverride {
 func yieldsDefault(command Command) bool {
 	switch command {
 	case PointerLeftClick, PointerRightClick, PointerMoveToItem,
-		RepeatSpeech, ToggleLiveRegions, CycleLivePoliteness, ToggleSingleLetters:
+		RepeatSpeech, ToggleLiveRegions, CycleLivePoliteness, ToggleSingleLetters,
+		ReadSelectedText, ReadWindow, ReadStatusBar, ReadLinkAddress, ShowElementList,
+		DocumentContainerStart, DocumentContainerEnd:
 		return true
 	}
 	_, _, chat := MessageCommandIndex(command)
@@ -90,6 +92,20 @@ func CommandLabel(command Command) string {
 		return "Change how the current live region interrupts"
 	case ToggleSingleLetters:
 		return "Turn single letter navigation on or off"
+	case ReadSelectedText:
+		return "Read the selected text"
+	case ReadWindow:
+		return "Read the current window"
+	case ReadStatusBar:
+		return "Read the status bar"
+	case ReadLinkAddress:
+		return "Read the address of the current link"
+	case ShowElementList:
+		return "List links, headings and other page elements"
+	case DocumentContainerStart:
+		return "Move to the start of the current container"
+	case DocumentContainerEnd:
+		return "Move past the end of the current container"
 	case PresentWindowTitle:
 		return "Read the current window title"
 	case PresentCellFormula:

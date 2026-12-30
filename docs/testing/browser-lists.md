@@ -32,6 +32,10 @@ Orca. Assign them a browser shortcut in Preferences. Annotation lists include
 content insertions, content deletions and marks. Separators and live regions
 have no list command in Orca.
 
+**Cthulhu+E** opens one list for every element type, with a filter that matches
+any part of a name and a choice of element type. It works in browse and focus
+mode, and the type is remembered for the session.
+
 The list opens with the current item selected when it matches the filter.
 Use arrows, Home, End, Page Up and Page Down to select an item, or type the
 beginning of its name. Enter closes the list and moves the reading position
@@ -56,7 +60,7 @@ Automated checks:
 
 ```sh
 go test ./internal/input ./internal/review ./internal/app -count=1
-CTHULHU_NATIVE_BROWSER_TESTS=lists,keys,document,modes,editing python3 tests/native_browser.py
+CTHULHU_NATIVE_BROWSER_TESTS=lists,containers,text-commands,keys,document,modes,editing python3 tests/native_browser.py
 python3 tests/native_internal_ui.py
 ```
 

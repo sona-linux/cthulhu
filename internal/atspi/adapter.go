@@ -212,6 +212,7 @@ type treeCaptureResult struct {
 	pointer       PointerTarget
 	attributes    CharacterAttributes
 	politeness    string
+	text          string
 	content       DocumentContent
 	tree          *AccessibleTree
 	owner         DocumentContext
@@ -239,6 +240,8 @@ type treeCaptureRequest struct {
 	readFocusedLine   bool
 	readAttributes    bool
 	advanceLive       bool
+	readSelection     bool
+	readLink          bool
 	setFocusedCaret   bool
 	brailleRoute      *BrailleRoute
 	ctx               context.Context

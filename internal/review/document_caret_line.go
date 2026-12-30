@@ -154,7 +154,7 @@ func moveCaretObjectLine(ctx context.Context, reader DocumentCaretReader, doc at
 				nextOffset = piece.Start
 			case CaretLineEnd, CaretDocumentEnd:
 				nextOffset = max(piece.Start, piece.End-1)
-			case CaretDocumentStart:
+			case CaretDocumentStart, CaretContainerStart, CaretContainerEnd:
 				nextOffset = piece.Start
 			}
 			if piece.End <= piece.Start || !readableCaretLine(node, piece) {

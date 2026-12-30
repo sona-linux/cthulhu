@@ -26,6 +26,8 @@ BROWSER_PROOFS = {
     "disabled-fields": ("./internal/app", "^TestNativeBrowserDisabledFieldsRemainReadable$", 40, 70, "browser-disabled-fields.html"),
     "live-atomic": ("./internal/atspi", "^TestNativeBrowserAtomicLiveRegion$", 30, 35, "browser-live.html"),
     "live-override": ("./internal/atspi", "^TestNativeBrowserLiveRegionOverride$", 30, 35, "browser-live.html"),
+    "text-commands": ("./internal/atspi", "^TestNativeBrowserSelectedTextAndLinks$", 30, 35, "browser-text-commands.html"),
+    "containers": ("./internal/app", "^TestNativeBrowserContainersAndWindow$", 35, 40, "browser-text-commands.html"),
     "replaced-feed": ("./internal/atspi", "^TestNativeBrowserMissingFeedRefreshesWholeBranch$", 30, 35, "browser-replaced-feed.html"),
     "nested-document": ("./internal/app", "^TestNativeBrowserNestedDocumentHeadings$", 40, 45),
     "reveal": ("./internal/app", "^TestNativeBrowserRevealedHeadings$", 60, 65),

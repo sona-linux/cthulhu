@@ -84,7 +84,7 @@ func moveCaretLine(ctx context.Context, source DocumentCaretReader, tree *atspi.
 	nextIndex, _ := doc.Index(next.object.ID())
 	position := lookup.containing(indices, nextIndex, next.offset)
 	if position >= 0 {
-		parts, err := collectVisualLine(ctx, reader, doc, indices, owners, position, next.offset, command != CaretReadLine)
+		parts, err := collectVisualLine(ctx, reader, doc, indices, owners, position, next.offset, command != CaretReadLine && command != CaretContainerStart && command != CaretContainerEnd)
 		if err != nil {
 			return DocumentCaretMove{}, err
 		}
