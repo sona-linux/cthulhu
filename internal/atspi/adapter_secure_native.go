@@ -58,6 +58,7 @@ func (adapter *Adapter) applySecureReset() {
 		C.g_object_unref(C.gpointer(focus.source))
 	}
 	adapter.nativeFocus = nil
+	adapter.resetSpelling()
 	for id := range adapter.documentWindows {
 		adapter.forgetDocumentWindow(id)
 	}

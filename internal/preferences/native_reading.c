@@ -50,6 +50,8 @@ static const struct { const char *id; const char *label; const char *description
      "Uses color names when reporting text colors, instead of their numeric color values."},
     {"speak_misspelled_indicator", "Report spelling and grammar errors",
      "Reports spelling and grammar errors marked by the application. Misspellings use the selected sound and speech presentation."},
+    {"spell_misspelled_word", "", ""}, /* Translated labels are set from Go. */
+    {"speak_misspelled_sentence", "", ""},
     {"speak_context_blockquote", "Announce block quotes during navigation",
      "Announces when you enter or leave a block quote in browser browse mode."},
     {"speak_context_list", "Announce lists during navigation",

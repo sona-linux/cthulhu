@@ -123,6 +123,8 @@ type writableReading struct {
 	EnableMouseReview                 *bool   `toml:"enable-mouse-review,omitempty"`
 	EnableTouchScreen                 *bool   `toml:"enable-touch-screen,omitempty"`
 	SpeakMisspelledIndicator          *bool   `toml:"speak-misspelled-indicator,omitempty"`
+	SpellMisspelledWord               *bool   `toml:"spell-misspelled-word,omitempty"`
+	SpeakMisspelledSentence           *bool   `toml:"speak-misspelled-sentence,omitempty"`
 	SpeakContextBlockquote            *bool   `toml:"speak-context-blockquote,omitempty"`
 	SpeakContextList                  *bool   `toml:"speak-context-list,omitempty"`
 	SpeakContextTable                 *bool   `toml:"speak-context-table,omitempty"`

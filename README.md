@@ -298,6 +298,14 @@ sound theme includes Fenrir's misspelling cue. With state sounds enabled,
 cues retain speech. Grammar errors are spoken as "grammar error".
 See [spelling and grammar verification](docs/testing/text-errors.md).
 
+In the spelling dialogs of Pluma, gedit, LibreOffice and Thunderbird, Cthulhu
+says "Misspelled word" and the word, spells it, then says the first suggestion,
+each time the dialog stops at a word. It also says when the check has finished.
+Under Speech → Reading settings, **Spell the word in spelling dialogs** is on by
+default. **Read the sentence in spelling dialogs** is off by default and adds the
+sentence containing the word; Thunderbird does not make the sentence available.
+See [spelling dialogs](docs/testing/spelling-dialogs.md).
+
 ## Key echo
 
 The Key Echo preferences page offers three radio choices: Disable key echo,

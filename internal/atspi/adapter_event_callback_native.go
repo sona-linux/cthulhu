@@ -581,6 +581,10 @@ func dispatchNativeEvent(event *C.AtspiEvent, userData unsafe.Pointer, deferredS
 		C.cthulhu_defer_selection(adapter.callbackData, event, C.uint64_t(secureEpoch))
 		return
 	}
+	if spelling := adapter.spellingEvent(event, eventType); spelling != nil {
+		// Follow the event itself, which can announce the dialog.
+		defer adapter.enqueueSecureEvent(*spelling, secureEpoch)
+	}
 	if tab := addedSelectedBrowserTab(event, eventType); tab != nil {
 		defer C.g_object_unref(C.gpointer(tab))
 		returnedTarget = tab

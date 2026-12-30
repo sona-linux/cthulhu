@@ -217,6 +217,10 @@ msgstr ""
 msgid "Live region set to polite."
 msgstr ""
 
+#: internal/app/event_spelling.go:89
+msgid "Misspelled word: {0}"
+msgstr ""
+
 #: internal/app/pointer_commands.go:155
 msgid "Mouse control is not available in this session."
 msgstr ""
@@ -259,6 +263,10 @@ msgstr ""
 
 #: internal/app/reader_text_commands.go:43
 msgid "No selected text."
+msgstr ""
+
+#: internal/app/event_spelling.go:93
+msgid "No suggestions."
 msgstr ""
 
 #: internal/preferences/tentacle_actions.go:166
@@ -337,6 +345,14 @@ msgstr ""
 msgid "Quick menu not available"
 msgstr ""
 
+#: internal/preferences/reading.go:27
+msgid "Read the sentence in spelling dialogs"
+msgstr ""
+
+#: internal/preferences/reading.go:28
+msgid "Reads the sentence containing the misspelled word, after the suggestion. Thunderbird does not make the sentence available."
+msgstr ""
+
 #: internal/preferences/tentacle_actions.go:233
 msgid "Repository URL"
 msgstr ""
@@ -365,6 +381,10 @@ msgstr ""
 msgid "Selected all"
 msgstr ""
 
+#: internal/app/event_spelling.go:100
+msgid "Sentence: {0}"
+msgstr ""
+
 #: internal/preferences/reading.go:24
 msgid "Separates parts of an announcement with pauses, such as between a control's name, type and state. Turn off for smoother speech. Punctuation in the original text is preserved."
 msgstr ""
@@ -387,6 +407,14 @@ msgstr ""
 
 #: internal/preferences/reading.go:21
 msgid "Speak element types first"
+msgstr ""
+
+#: internal/preferences/reading.go:25
+msgid "Spell the word in spelling dialogs"
+msgstr ""
+
+#: internal/preferences/reading.go:26
+msgid "Spells the misspelled word letter by letter after saying it, each time a spelling dialog stops at a word."
 msgstr ""
 
 #: internal/app/reader_text_commands.go:95

@@ -107,6 +107,8 @@ func TestReadingValuesRoundTrip(t *testing.T) {
 	values.Reading.PresentTooltips = true
 	values.Reading.EnableMouseReview = true
 	values.Reading.SpeakMisspelledIndicator = false
+	values.Reading.SpellMisspelledWord = false
+	values.Reading.SpeakMisspelledSentence = true
 	values.Reading.SpeakContextBlockquote = false
 	values.Reading.SpeakContextList = false
 	values.Reading.SpeakContextTable = false

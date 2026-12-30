@@ -50,8 +50,11 @@ func (worker *speechWorker) deliver(ctx context.Context, request speechRequest) 
 		request.Context = nil
 		parts := request.Spelling
 		voices := request.SpellingVoices
+		words := request.SpellingWords
+		character := request.Character
 		request.Spelling = nil
 		request.SpellingVoices = nil
+		request.SpellingWords = nil
 		request.Append = true
 		for index, part := range parts {
 			worker.mutex.Lock()
@@ -61,6 +64,8 @@ func (worker *speechWorker) deliver(ctx context.Context, request speechRequest) 
 				return context.Canceled
 			}
 			request.Text = part
+			request.continuesChunk = index > 0
+			request.Character = character && !(index < len(words) && words[index])
 			request.VoiceType = ""
 			if index < len(voices) {
 				request.VoiceType = voices[index]
@@ -265,7 +270,7 @@ func (worker *speechWorker) deliver(ctx context.Context, request speechRequest) 
 		}
 		part := request
 		part.Append = request.Append || index > 0
-		part.continuesChunk = index > 0
+		part.continuesChunk = request.continuesChunk || index > 0
 		worker.recordDelivery(ctx, part, text)
 		worker.observeSpeech(ctx, part, text, characters && utf8.RuneCountInString(text) == 1 && !strings.ContainsAny(text, "\r\n\x00"))
 		err := worker.timeSpeechBackend(ctx, part, waitsForEnd, func() error { return speak(ctx, text) })

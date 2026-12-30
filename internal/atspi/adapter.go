@@ -179,6 +179,7 @@ type Adapter struct {
 	navigationCaretOffset      int
 	navigationSelectionOffsets map[int]bool
 	nativeFocus                []nativeFocusReference // owned only by the GLib thread
+	spelling                   spellingState          // owned only by the GLib thread
 	mouseApplication           *C.AtspiAccessible     // GLib owner; released on shutdown
 	mouseApplicationPID        int
 	documentWindows            map[ObjectID]nativeDocumentWindow

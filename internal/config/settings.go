@@ -64,6 +64,8 @@ type ReadingSettings struct {
 	EnableMouseReview                 bool
 	EnableTouchScreen                 bool
 	SpeakMisspelledIndicator          bool
+	SpellMisspelledWord               bool
+	SpeakMisspelledSentence           bool
 	SpeakContextBlockquote            bool
 	SpeakContextList                  bool
 	SpeakContextTable                 bool

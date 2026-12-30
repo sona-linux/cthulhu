@@ -319,7 +319,9 @@ type Event struct {
 	WindowDescription string
 	// WindowMessage is a simple frame prompt recovered when its first button
 	// takes focus after activation arrived before the label was available.
-	WindowMessage    string
+	WindowMessage string
+	// Spelling is set only on a SpellingErrorEvent.
+	Spelling         *SpellingError
 	NavigationEcho   bool
 	SnapshotDuration time.Duration
 	// Captured is when the adapter queued the event for presentation. It

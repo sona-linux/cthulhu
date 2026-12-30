@@ -181,6 +181,9 @@ func (handler *accessibilityEventHandler) handle(event atspi.Event) {
 	if handler.handleLifecycle(event) {
 		return
 	}
+	if !ignored && handler.handleSpelling(event) {
+		return
+	}
 	if state.staleTableRowFocus(event) {
 		logger.Debug("skipped stale table row focus", "type", event.Type, "role", event.Source.Role)
 		return

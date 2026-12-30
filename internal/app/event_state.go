@@ -46,6 +46,7 @@ type eventForegroundState struct {
 
 type eventFocusState struct {
 	libreOfficeSelection libreOfficeSelectionState
+	spelling             spellingPresentation
 	current              atspi.Snapshot
 	currentRevision      uint64
 	currentSpeech        currentSpeechSource
@@ -137,6 +138,7 @@ func (state *eventLoopState) ownedAutocompletePopup(event atspi.Event) bool {
 // clearOwnedFocus retires only the state cleared by the former event-loop
 // closure. Session presentation history and chrome load verification survive.
 func (state *eventLoopState) clearOwnedFocus(brailleOutput brailleFrameEnqueuer, browser *browserModeController, objectReview *review.Worker, speech speechEnqueuer) {
+	state.spelling = spellingPresentation{}
 	state.clearObjectFocus(brailleOutput, browser, objectReview)
 }
 

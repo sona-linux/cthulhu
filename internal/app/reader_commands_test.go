@@ -27,6 +27,7 @@ func TestLastSpokenKeepsWholeUtteranceWithoutPrivateText(t *testing.T) {
 		{speechRequest{Text: "r", Cause: "key-echo"}, "First Second"},
 		{speechRequest{Text: "First Second", Cause: "repeat-speech", ExcludeFromHistory: true}, "First Second"},
 		{speechRequest{Text: "Third", Role: "label"}, "Third"},
+		{speechRequest{Spelling: []string{"Word: ab", "a", "b", "Next"}, SpellingWords: []bool{true, false, false, true}, Character: true}, "Word: ab a b Next"},
 		{speechRequest{Text: "First Second", Role: "label"}, "First Second"},
 	} {
 		if err := worker.deliver(context.Background(), step.request); err != nil {

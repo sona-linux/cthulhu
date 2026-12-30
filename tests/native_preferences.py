@@ -95,7 +95,7 @@ def inside():
     responses = ResponseReader(process.stdout)
     initial = {"Values": {"Rate": 50, "Pitch": 5, "Volume": 5,
                           "SpeechHistoryLimit": 50,
-                          "Reading": {"AutomaticallyReadTitleChanges": True, "EnablePauseBreaks": True,
+                          "Reading": {"AutomaticallyReadTitleChanges": True, "EnablePauseBreaks": True, "SpellMisspelledWord": True,
                                       "I3Modes": True, "I3Workspaces": True, "I3WindowStates": True,
                                       "I3Urgency": True, "I3Marks": True, "I3WorkspaceMoves": True},
                           "KeyboardLayout": 1, "CthulhuModifierKeys": ["Insert", "KP_Insert"],
@@ -1158,9 +1158,14 @@ def inside():
             key("shift+Tab")
             wait_for(lambda: any(node.getState().contains(pyatspi.STATE_FOCUSED) for node in walk(readingTree)), "Shift+Tab did not return to reading settings")
             flowRows = {}
-            for field, label, before, after in (
-                    ("SpeakRoleBeforeContent", "Speak element types first", "unchecked", "checked"),
-                    ("EnablePauseBreaks", "Break speech into chunks between pauses", "checked", "unchecked")):
+            for field, label, before, after, phrase in (
+                    ("SpeakRoleBeforeContent", "Speak element types first", "unchecked", "checked", "smoother speech"),
+                    ("EnablePauseBreaks", "Break speech into chunks between pauses", "checked", "unchecked",
+                     "smoother speech"),
+                    ("SpellMisspelledWord", "Spell the word in spelling dialogs", "checked", "unchecked",
+                     "letter by letter"),
+                    ("SpeakMisspelledSentence", "Read the sentence in spelling dialogs", "unchecked", "checked",
+                     "containing the misspelled word")):
                 row = next(row for row in range(readingTable.nRows)
                            if readingTable.getAccessibleAt(row, 1).name == label)
                 flowRows[field] = (row, after)
@@ -1175,7 +1180,7 @@ def inside():
                 key("Right")
                 description = readingTable.getAccessibleAt(row, 2)
                 wait_for(lambda: description.getState().contains(pyatspi.STATE_FOCUSED), label + " description not focused")
-                assert "smoother speech" in description.name, description.name
+                assert phrase in description.name, description.name
                 key("space")
                 wait_for(lambda cell=cell, after=after: cell.name == after, label + " did not toggle from description")
             focus(named("Apply")); key("space")
@@ -1188,6 +1193,8 @@ def inside():
             assert applied["Values"]["Reading"]["PhoneticCharacterHints"], applied
             assert applied["Values"]["Reading"]["SpeakRoleBeforeContent"], applied
             assert not applied["Values"]["Reading"]["EnablePauseBreaks"], applied
+            assert not applied["Values"]["Reading"]["SpellMisspelledWord"], applied
+            assert applied["Values"]["Reading"]["SpeakMisspelledSentence"], applied
             assert applied["Values"]["Reading"]["SayAllContextList"], applied
             assert applied["Values"]["Reading"]["PresentTooltips"], applied
             assert applied["Values"]["Reading"]["EnableMouseReview"], applied

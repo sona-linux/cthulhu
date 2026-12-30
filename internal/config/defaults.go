@@ -60,6 +60,7 @@ func DefaultSettings() Settings {
 			MessagesAreDetailed:           true,
 			UseColorNames:                 true,
 			SpeakMisspelledIndicator:      true,
+			SpellMisspelledWord:           true,
 			SpeakContextBlockquote:        true,
 			SpeakContextList:              true,
 			SpeakContextTable:             true,

@@ -60,6 +60,7 @@ type speechRequest struct {
 	ResetContext       bool     // Silently discard browse context outside browse mode.
 	Spelling           []string // One cancellable queue item, with separate letter utterances.
 	SpellingVoices     []string
+	SpellingWords      []bool // Parts of Spelling spoken as words among the letters.
 	Sound              []sound.Cue
 	Chunks             []string // Presentation pause boundaries; one cancellable queue item.
 	FallbackChunks     []string
