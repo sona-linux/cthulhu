@@ -91,6 +91,11 @@ func TestNativeLinkedHeadings(t *testing.T) {
 		}
 		defer worker.Stop(context.Background())
 		for _, name := range []string{"Ordinary heading", "Before Linked image title after"} {
+			// The reader always keeps reading events. Unread ones from the
+			// earlier steps can fill the queue, which then drops the new caret.
+			for len(adapter.Events()) != 0 {
+				<-adapter.Events()
+			}
 			if err := worker.MoveDocument(review.DocumentHeading, 4, false); err != nil {
 				t.Fatal(err)
 			}

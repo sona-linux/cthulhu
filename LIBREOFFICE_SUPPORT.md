@@ -118,6 +118,14 @@ References inspected: Orca commit `cd58a88ed` (2026-10-14),
 
 See [table cells](docs/testing/table-cells.md) for the design and checks.
 
+## Menu updates
+
+LibreOffice reports a state change on every menu item when a window opens.
+The adapter drops these for menu items which never held focus, before asking
+LibreOffice for their details. Capturing each one held back cell focus by
+several seconds after opening a second workbook. `tests/native_libreoffice.py`
+covers it by moving between cells right after the window opens.
+
 ## Selection slice
 
 - Shift+Arrow selection growth and shrinkage announce selected/unselected

@@ -53,6 +53,13 @@ func (tree *AccessibleTree) DocumentPage() DocumentPage {
 	return tree.page
 }
 
+// SetDocumentPage records the tab and address the tree was captured from.
+func (tree *AccessibleTree) SetDocumentPage(page DocumentPage) {
+	tree.mu.Lock()
+	defer tree.mu.Unlock()
+	tree.page = page
+}
+
 // IsWebDocumentRole follows the shared Python web script's document roles.
 // Generic text/spreadsheet documents must not enable browser key handling.
 func IsWebDocumentRole(role string) bool {

@@ -75,6 +75,7 @@ type preferencesWorker struct {
 	geometry                soundGeometryCaptureConfigurer
 	preferencesProcess      interface{ SetPreferencesProcess(int) }
 	textAttributes          textAttributeCaptureConfigurer
+	backgroundProgress      backgroundProgressConfigurer
 	bindings                interface {
 		SetKeyBindings(context.Context, []input.BindingOverride) error
 	}

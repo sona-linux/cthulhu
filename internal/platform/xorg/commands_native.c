@@ -771,7 +771,9 @@ int next_command_key(CommandDevice *device, CommandKey *key) {
 }
 void release_command_keyboard(CommandDevice *device) {
     release_local_keyboard(device);
-    XUngrabKeyboard(device->display,CurrentTime); XFlush(device->display); device->active=0;
+    // Wait for the server: text typed next travels on another connection, and
+    // its first key would otherwise still reach this grab.
+    XUngrabKeyboard(device->display,CurrentTime); XSync(device->display,False); device->active=0;
 }
 int discard_pending_key_events(CommandDevice *device, CommandKey *keys, int capacity) {
     // Pull every event the server has already generated under the grab into

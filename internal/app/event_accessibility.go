@@ -233,6 +233,11 @@ func (handler *accessibilityEventHandler) handle(event atspi.Event) {
 		logger.Debug("skipped caret outside focused editor", "role", event.Source.Role)
 		return
 	}
+	if (event.Type == atspi.CaretEvent || isTextChangeEvent(event.Type)) && !state.focusedID.Valid() && fillsUnfocusedField(event.Source) {
+		// A new window sets up its fields before any control has focus.
+		logger.Debug("skipped field setup before focus", "type", event.Type, "role", event.Source.Role)
+		return
+	}
 	if isTextChangeEvent(event.Type) && event.Source.Editable &&
 		event.Source.Role != "terminal" && !event.Source.LiveRegion && state.focusedID.Path != "" &&
 		!belongsToFocusedEditor(event.Source, state.focusedID) && event.Source.ID() != state.managedDescendantID {

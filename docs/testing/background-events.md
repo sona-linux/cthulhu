@@ -25,6 +25,9 @@ Same-provider autocomplete relations and tooltip candidates
 continue through the existing event-loop ownership checks; they do not acquire
 focus merely by passing the early filter.
 
+Progress bar values from other windows pass only while background progress
+reporting is turned on. `python3 tests/native_progress.py` covers this.
+
 When notification metadata or a detached document's containing window is
 unknown, the adapter retains the existing validation path. The optimization
 does not introduce an X11 ownership requirement for native Wayland sessions.

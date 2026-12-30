@@ -158,6 +158,9 @@ func (cursor *DocumentCursor) moveCaret(ctx context.Context, reader DocumentCare
 		}
 		return DocumentCaretMove{Position: documentPosition(doc, *place)}, nil
 	}
+	if index, ok := returnedTextChild(doc, place, indices, cursor.caretLookup, current); ok {
+		current = index
+	}
 	// from is where line reading starts; current stays the position left behind,
 	// which stale checks must still cover.
 	from := current

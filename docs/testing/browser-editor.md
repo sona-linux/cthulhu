@@ -47,3 +47,14 @@ After rebuilding and restarting the logging reader through its usual launcher:
 
 Private test results do not establish audible speech or physical Braille
 acceptance on the original ChatGPT page. That acceptance remains pending.
+
+## Pages which fill in their own text
+
+An edit is followed by a caret event which must not be spoken again. Pages also
+change text in a focused editor themselves, often without moving the caret.
+`textChangeCaret` in `internal/app/event_caret.go` therefore covers only the
+change's own caret event, not the user's next arrow key.
+
+```sh
+CTHULHU_BINARY=/tmp/cthulhu-editor python3 tests/native_page_text_caret.py
+```

@@ -74,8 +74,16 @@ ready:
 	var rawDowns, rawUps, classicPairs int
 	var lastUpStamp uint32
 	var normalized []input.RemoteRepeatTransition
-	timer := time.NewTimer(time.Second)
+	// The release can arrive late on a busy machine. Once it has, a short
+	// quiet time shows that nothing follows it.
+	const quiet = 300 * time.Millisecond
+	timer := time.NewTimer(time.Hour)
 	defer timer.Stop()
+	released := func(transitions []input.RemoteRepeatTransition) {
+		if len(transitions) != 0 && !transitions[len(transitions)-1].Pressed {
+			timer.Reset(quiet)
+		}
+	}
 	flush := time.NewTimer(time.Hour)
 	defer flush.Stop()
 	armFlush := func() {
@@ -104,9 +112,12 @@ collect:
 				t.Fatal(err)
 			}
 			normalized = append(normalized, got...)
+			released(got)
 			armFlush()
 		case now := <-flush.C:
-			normalized = append(normalized, normalizer.Flush(now)...)
+			got := normalizer.Flush(now)
+			normalized = append(normalized, got...)
+			released(got)
 			armFlush()
 		case <-timer.C:
 			break collect

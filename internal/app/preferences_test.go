@@ -159,6 +159,27 @@ func TestPreferencesApplySoundSettingsLiveAndPersisted(t *testing.T) {
 	}
 }
 
+func TestPreferencesApplyBackgroundProgress(t *testing.T) {
+	settings := config.DefaultSettings()
+	settings.Path = filepath.Join(t.TempDir(), "settings.toml")
+	adapter := &fakeAdapter{}
+	worker := newPreferencesWorker(slog.New(slog.DiscardHandler), settings, nil)
+	worker.backgroundProgress = adapter
+	for _, step := range []struct {
+		mode         string
+		report, want bool
+	}{{"both", true, true}, {"off", true, false}, {"speak", true, true}, {"speak", false, false}} {
+		values := preferences.FromSettings(settings)
+		values.ProgressBar.OutputMode, values.ProgressBar.ReportBackground = step.mode, step.report
+		if response := worker.apply(context.Background(), preferences.Request{Values: values}); !response.Accepted {
+			t.Fatalf("%+v: apply = %+v", step, response)
+		}
+		if adapter.backgroundProgress != step.want {
+			t.Errorf("%+v: background progress = %t", step, adapter.backgroundProgress)
+		}
+	}
+}
+
 func TestCaptureSoundGeometryRequiresSpatializedObjectSounds(t *testing.T) {
 	settings := config.DefaultSettings()
 	settings.EnableSound = true

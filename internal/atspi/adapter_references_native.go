@@ -79,9 +79,7 @@ func (adapter *Adapter) captureDesktop(ctx context.Context, reviewFocus ObjectID
 		}
 		if !documentText && !tree.DocumentPage().Tab.Valid() {
 			if page := adapter.nativeDocumentPage(ctx, rootID, retained[rootID]); page.Tab.Valid() {
-				tree.mu.Lock()
-				tree.page = page
-				tree.mu.Unlock()
+				tree.SetDocumentPage(page)
 			}
 		}
 		adapter.clearNativeDocument()
@@ -159,6 +157,41 @@ func (adapter *Adapter) rememberSelectedBrowserTab(window, tab ObjectID) {
 		adapter.selectedBrowserTabs = make(map[ObjectID]ObjectID)
 	}
 	adapter.selectedBrowserTabs[window] = tab
+}
+
+// maxDocumentPageTries bounds the search for a page's tab. Applications with
+// web content but no tabs would otherwise repeat it on every command.
+const maxDocumentPageTries = 3
+
+// completeDocumentPage finds the tab and address of a page captured before the
+// browser had reported them. Without them its reading position is not
+// remembered for a return through history.
+func (adapter *Adapter) completeDocumentPage(ctx context.Context) {
+	adapter.treeMutex.Lock()
+	tree := adapter.documentTree
+	adapter.treeMutex.Unlock()
+	if tree == nil || tree.DocumentPage().Tab.Valid() {
+		return
+	}
+	if adapter.pageSearch.tree != tree {
+		adapter.pageSearch = documentPageSearch{tree: tree}
+	}
+	if adapter.pageSearch.tries == maxDocumentPageTries {
+		return
+	}
+	adapter.pageSearch.tries++
+	root, err := tree.Root()
+	if err != nil {
+		return
+	}
+	if page := adapter.nativeDocumentPage(ctx, root.ID(), adapter.nativeDocument[root.ID()]); page.Tab.Valid() {
+		tree.SetDocumentPage(page)
+	}
+}
+
+type documentPageSearch struct {
+	tree  *AccessibleTree
+	tries int
 }
 
 func (adapter *Adapter) nativeDocumentPage(ctx context.Context, id ObjectID, source *C.AtspiAccessible) DocumentPage {

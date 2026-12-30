@@ -59,12 +59,16 @@ type DocumentMoveResult struct {
 var ErrNoDocumentAction = errors.New("current document item has no activation target")
 
 type documentPlace struct {
-	document              atspi.ObjectReference
-	object                atspi.ObjectReference
-	focus                 atspi.ObjectReference
-	origin                NavigationOrigin
-	offset                int
-	tableCell             atspi.ObjectID
+	document  atspi.ObjectReference
+	object    atspi.ObjectReference
+	focus     atspi.ObjectReference
+	origin    NavigationOrigin
+	offset    int
+	tableCell atspi.ObjectID
+	// readText is the childless object whose own text the caret last read. A
+	// page replacing its content can briefly show a paragraph without its
+	// text child; see returnedTextChild.
+	readText              atspi.ObjectReference
 	tableRow, tableColumn int
 	// A recovered reading position must be explicitly visited before it can
 	// be used for activation.
@@ -116,10 +120,13 @@ type documentPlace struct {
 // capture/recapture lifecycle. Methods serialize cursor state and can use
 // bounded provider reads, but do no native placement, key handling or speech.
 type DocumentCursor struct {
-	mu            sync.Mutex
-	tree          *atspi.AccessibleTree
-	places        []documentPlace
-	bookmark      documentBookmark
+	mu       sync.Mutex
+	tree     *atspi.AccessibleTree
+	places   []documentPlace
+	bookmark documentBookmark
+	// awaitText asks for a recapture when text is only partly captured. The
+	// caller clears it once no recapture can follow.
+	awaitText     bool
 	active        atspi.ObjectReference
 	caretDocument atspi.DocumentSnapshot
 	caretRanges   []caretRange
@@ -328,6 +335,10 @@ func (cursor *DocumentCursor) syncDocumentFocus(ctx context.Context, focus atspi
 				// replaced it. Choosing a fallback now would restart reading at
 				// the survivor; recapture first so a rebuilt copy can be found.
 				return DocumentPosition{}, "awaiting-capture", atspi.ErrIncompleteTree
+			} else if cursor.awaitText && partialTextParent(doc, saved) {
+				// Captured halfway through the page replacing this text.
+				cursor.tree.MarkChildrenChanged(saved.textParent.ID())
+				return DocumentPosition{}, "awaiting-capture", atspi.ErrIncompleteTree
 			} else if saved.textParent.Valid() && saved.textParent == saved.document && !cursor.tree.ChildrenSettled(saved.textParent) {
 				// Text directly in the page has the root as its only surviving
 				// parent. Recapture before giving up on its sibling boundaries,
@@ -354,14 +365,20 @@ func (cursor *DocumentCursor) syncDocumentFocus(ctx context.Context, focus atspi
 				recovery = "surviving-parent"
 				place.object = parent.Reference
 				place.readingOnly = true
+				if saved.textParent == parent.Reference && plainTextContainer(parent) {
+					place.readText = parent.Reference
+				}
 			}
 		}
 		removeIndex = index
 		break
 	}
-	if recovery == "new-document" && (resume || ref == place.document) &&
+	// A page reached through history can still be filling in when it first
+	// takes focus. Keep its bookmark until it fits or the user has moved.
+	unread := place.object == place.document && place.origin == NativeNavigation
+	if (recovery == "new-document" || recovery == "preserved" && unread) && (resume || ref == place.document) &&
 		cursor.bookmark.page == cursor.tree.DocumentPage() && cursor.bookmark.restore(doc, &place) {
-		recovery = "page-bookmark"
+		recovery, unread = "page-bookmark", false
 	}
 	placeIndex, ok := doc.Index(place.object.ID())
 	if !ok {
@@ -386,7 +403,9 @@ func (cursor *DocumentCursor) syncDocumentFocus(ctx context.Context, focus atspi
 		cursor.places = cursor.places[1:]
 	}
 	cursor.places = append(cursor.places, place)
-	cursor.bookmark = documentBookmark{}
+	if !unread {
+		cursor.bookmark = documentBookmark{}
+	}
 	cursor.active = place.document
 	return documentPosition(doc, place), recovery, nil
 }

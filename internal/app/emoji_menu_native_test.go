@@ -101,15 +101,18 @@ func TestNativeBrowserEmoji(t *testing.T) {
 		// Read back from the start, independently of the insertion's caret placement.
 		key("ctrl+Home")
 		var text string
+		var lastErr error
 		for {
 			content, err := adapter.ReadFocusedText(ctx, current.ID(), -1)
-			text = content.Text
+			if ctx.Err() == nil {
+				text, lastErr = content.Text, err
+			}
 			want := "🧑‍🚀"
 			if err == nil && text == want {
 				break
 			}
 			if ctx.Err() != nil {
-				t.Fatalf("%s replacement: %q %v", name, text, err)
+				t.Fatalf("%s replacement: %q %v", name, text, lastErr)
 			}
 			time.Sleep(10 * time.Millisecond)
 		}

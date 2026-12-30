@@ -199,6 +199,8 @@ func captureNativeTree(ctx context.Context, root *C.AtspiAccessible, reviewBusNa
 				// Refresh states on entry to visual capture, while preserving
 				// cached children and interfaces for slow native providers.
 				source.cached_properties &^= C.ATSPI_CACHE_STATES
+			} else {
+				refreshMissingControlName(source)
 			}
 			// Navigation refreshes sound geometry only for the announced target,
 			// after scrolling. Capturing it for every descendant repeats native
@@ -558,6 +560,9 @@ func cthulhuAtspiTreeCaptureCallback(userData unsafe.Pointer) {
 		request.result <- treeCaptureResult{soundGeometry: geometry, err: err}
 	} else if request.position.Valid() {
 		err := adapter.setNativeDocumentPosition(request.ctx, request.position, request.reviewFocus, request.positionOffset, request.usePositionOffset)
+		if err == nil {
+			adapter.completeDocumentPage(request.ctx)
+		}
 		request.result <- treeCaptureResult{err: err}
 	} else {
 		tree, err := adapter.captureDesktop(request.ctx, request.reviewFocus, request.document, request.documentText)
@@ -567,7 +572,7 @@ func cthulhuAtspiTreeCaptureCallback(userData unsafe.Pointer) {
 
 func (adapter *Adapter) applyTreeInvalidation(eventType string, event *C.AtspiEvent) bool {
 	if isDocumentLifecycleEvent(eventType) {
-		clear(adapter.navigationEcho)
+		adapter.clearNavigationEcho()
 		adapter.invalidateTreeEvent(eventType, 0, nativeObjectID(event.source), ObjectID{})
 		return false
 	}
@@ -605,6 +610,26 @@ func (adapter *Adapter) applyTreeInvalidation(eventType string, event *C.AtspiEv
 		delete(adapter.navigationEcho, sourceID)
 	}
 	return true
+}
+
+// refreshMissingControlName forgets an empty cached name on a new control whose
+// name comes from its contents. Firefox can publish such a control before its
+// text and send no name change afterwards, which left the control nameless.
+func refreshMissingControlName(source *C.AtspiAccessible) {
+	switch C.atspi_accessible_get_role(source, nil) {
+	case C.ATSPI_ROLE_PUSH_BUTTON, C.ATSPI_ROLE_TOGGLE_BUTTON, C.ATSPI_ROLE_LINK, C.ATSPI_ROLE_HEADING,
+		C.ATSPI_ROLE_CHECK_BOX, C.ATSPI_ROLE_RADIO_BUTTON, C.ATSPI_ROLE_MENU_ITEM, C.ATSPI_ROLE_PAGE_TAB:
+		refreshMissingName(source)
+	}
+}
+
+// refreshMissingName forgets an empty cached name so that the next read asks
+// the application. It suits single objects, such as one gaining focus: in a
+// whole document, each nameless object would cost a request.
+func refreshMissingName(source *C.AtspiAccessible) {
+	if source.name == nil || *source.name == 0 {
+		source.cached_properties &^= C.ATSPI_CACHE_NAME
+	}
 }
 
 func (adapter *Adapter) invalidateTreeEvent(eventType string, detail1 int, sourceID, childID ObjectID) {

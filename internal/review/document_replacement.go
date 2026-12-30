@@ -9,7 +9,47 @@ import "git.stormux.org/storm/cthulhu/internal/atspi"
 func (place *documentPlace) confirmPosition(doc atspi.DocumentSnapshot) {
 	place.readingOnly = false
 	place.gapAfter, place.gapAnchor = atspi.ObjectReference{}, atspi.ObjectReference{}
+	place.readText = atspi.ObjectReference{}
+	if node, ok := doc.Node(place.object.ID()); ok && place.origin == CaretNavigation && plainTextContainer(node) {
+		place.readText = place.object
+	}
 	rememberTextParent(doc, place)
+}
+
+// plainTextContainer reports a paragraph-like object captured while its text
+// child was missing, so its own text was the only text to read.
+func plainTextContainer(node atspi.DocumentNode) bool {
+	switch node.Snapshot.Role {
+	case "paragraph", "heading", "section":
+		return len(node.Children) == 0 && !node.Hidden && !node.ParentEditable && !node.Snapshot.Editable &&
+			node.Snapshot.CharacterCount > 0
+	}
+	return false
+}
+
+// returnedTextChild finds the same reading position after a paragraph read as
+// plain text gets its text children back. Without it, those children look
+// like the next line and the current line is read again.
+func returnedTextChild(doc atspi.DocumentSnapshot, place *documentPlace, ranges []caretRange, lookup *caretRangeLookup, current int) (int, bool) {
+	if place.origin != CaretNavigation || !place.readText.Valid() || place.readText != place.object || len(lookup.objects[current]) != 0 {
+		return current, false
+	}
+	end, offset, found := doc.SubtreeEnd(current), place.offset, false
+	for position := lookup.after[current]; position < len(ranges); position++ {
+		item := ranges[position]
+		if item.index <= current || item.index > end || !replacementTextLeaf(doc.Nodes[item.index]) {
+			break
+		}
+		// The parent's offsets run through its text children in order.
+		count := item.end - item.start
+		place.object, place.offset = doc.Nodes[item.index].Reference, item.start+min(offset, count)
+		current, found = item.index, true
+		if offset < count {
+			break
+		}
+		offset -= count
+	}
+	return current, found
 }
 
 // Orca recovers removed caret contexts from the surviving parent. Here the
@@ -434,6 +474,34 @@ func replacementTextNode(doc atspi.DocumentSnapshot, saved documentPlace) (atspi
 		return atspi.DocumentNode{}, "", false
 	}
 	return atspi.DocumentNode{}, "", false
+}
+
+// partialTextParent reports a surviving text parent captured while the page was
+// replacing its text: it lost children, and those left hold less text than it
+// reports. Falling back to such a parent would read it again from its start.
+func partialTextParent(doc atspi.DocumentSnapshot, saved documentPlace) bool {
+	if saved.origin != CaretNavigation || !saved.textParent.Valid() || saved.textParent == saved.document {
+		return false
+	}
+	parent, ok := doc.Node(saved.textParent.ID())
+	if !ok || parent.Reference != saved.textParent || len(parent.Children) >= saved.textChildCount {
+		return false
+	}
+	characters := 0
+	for _, id := range parent.Children {
+		child, ok := doc.Node(id)
+		if !ok || !replacementTextLeaf(child) {
+			return false
+		}
+		characters += child.Snapshot.CharacterCount
+	}
+	return characters < parent.Snapshot.CharacterCount
+}
+
+func (cursor *DocumentCursor) setAwaitText(enabled bool) {
+	cursor.mu.Lock()
+	defer cursor.mu.Unlock()
+	cursor.awaitText = enabled
 }
 
 // rememberChildSlot records a child's slot under its immediate parent:

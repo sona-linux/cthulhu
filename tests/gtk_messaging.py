@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Private transcript provider matching legacy Pidgin's accessible hierarchy."""
 import ctypes
+import gc
 import os
 import sys
 
@@ -39,7 +40,7 @@ pendingInput = ""
 
 
 def receive_command(source, condition):
-    global pendingInput
+    global pendingInput, transcript
     content = os.read(sys.stdin.fileno(), 4096)
     if not content:
         Gtk.main_quit()
@@ -57,8 +58,17 @@ def receive_command(source, condition):
             editor.set_text("Typed input")
         elif command == "barrier":
             marker.set_text("Messaging barrier")
+        elif command == "moved":
+            marker.set_text("Transcript moved")
+        elif command == "move":
+            # Detaching a conversation takes it out of one parent into another.
+            scroll.remove(transcript)
+            scroll.add(transcript)
         elif command == "destroy":
             transcript.destroy()
+            # GTK reports the object as gone only once nothing holds it.
+            transcript = None
+            gc.collect()
         elif command == "quit":
             Gtk.main_quit()
             return False

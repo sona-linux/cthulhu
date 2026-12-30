@@ -161,6 +161,23 @@ def inside(directory):
         return [json.loads(line) for line in log.read_text().splitlines() if line.endswith("}")]
     def wait_record(message, start=0, **fields):
         return wait_for(lambda: next((r for r in records()[start:] if r.get("message") == message and all(r.get(k) == v for k,v in fields.items())), None), message + " " + str(fields))
+    def wait_browser(start, other=None):
+        # A window still being resized can be recognized through its page's
+        # focus event instead of its activation. Both announce it. Windows
+        # from the earlier fixtures can still be announced after start.
+        def owner():
+            received = {}
+            for row in records()[start:]:
+                if row.get("message") == "received accessibility event":
+                    received = row
+                elif row.get("message") == "activated accessible window" or (
+                        row.get("message") == "queued accessible presentation" and received.get("focused")):
+                    path = received.get("window_path")
+                    browser_event = any(name in received.get("application", "").lower() for name in ("brave", "chrom"))
+                    if browser_event and path and path != other:
+                        return path
+            return None
+        return wait_for(owner, "browser window not recognized")
     def key(*keys): run("xdotool", "key", "--clearmodifiers", *keys)
     def activate(xid): run("xdotool", "windowactivate", "--sync", xid)
     def find(title):
@@ -224,7 +241,11 @@ def inside(directory):
         key("F6")
         sibling = find("Ownership sibling")
         wait_record("queued accessible presentation", start, role="text")
-        owned = wait_record("activated accessible window", start)
+        # The first window's own activation can still arrive after start. The
+        # sibling is the one active when its text entry was announced.
+        rows = records()[start:]
+        entry = next(i for i, r in enumerate(rows) if r.get("message") == "queued accessible presentation" and r.get("role") == "text")
+        owned = [r for r in rows[:entry] if r.get("message") == "activated accessible window"][-1]
         expected_window = owned["window_path"]
         for xid in (windows[0], sibling, windows[0]):
             start = len(records())
@@ -289,12 +310,12 @@ def inside(directory):
         processes.append(subprocess.Popen(browser_args + [Path(__file__).with_name("browser.html").resolve().as_uri()], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL))
         first_browser = find("Cthulhu Browser Probe.*")
         activate(first_browser)
-        wait_record("activated accessible window", start)
+        first_path = wait_browser(start)
         start = len(records())
         subprocess.run(browser_args + [Path(__file__).with_name("browser-next.html").resolve().as_uri()], check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         second_browser = find("Cthulhu Second Page.*")
         activate(second_browser)
-        expected_browser = wait_record("activated accessible window", start)["window_path"]
+        expected_browser = wait_browser(start, other=first_path)
         for xid in (first_browser, second_browser):
             run("i3-msg", f"[id={xid}] floating enable, border pixel 0, resize set 600 700, move position 100 100")
         wait_for(lambda: geometry(first_browser) == geometry(second_browser), "identical browser geometry")

@@ -66,7 +66,7 @@ func (adapter *Adapter) applySecureReset() {
 	clear(adapter.selectedBrowserTabs)
 	adapter.foregroundWindow, adapter.promptRefreshWindow = ObjectID{}, ObjectID{}
 	adapter.promptScannedWindow = ObjectID{}
-	clear(adapter.navigationEcho)
+	adapter.clearNavigationEcho()
 	adapter.tableEcho = tableEcho{}
 	adapter.clearNativeTable()
 }

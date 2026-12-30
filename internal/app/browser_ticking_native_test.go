@@ -37,7 +37,9 @@ func TestNativeBrowserTickingNavigation(t *testing.T) {
 <p>Final paragraph</p>
 <script>
 "use strict";
-let tick = 0;
+// Three digits throughout. A number growing between two keys shifts the text
+// before the caret, which is not what this page checks.
+let tick = 10;
 const rebuilt = document.getElementById("rebuilt");
 function render() {
   tick++;

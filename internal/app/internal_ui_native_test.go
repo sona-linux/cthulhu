@@ -114,7 +114,11 @@ func TestNativeInternalUIActionsAndEntry(t *testing.T) {
 			break
 		}
 		if ctx.Err() != nil {
-			t.Fatal("accessible click not performed")
+			var spoken []string
+			for len(output.speech) != 0 {
+				spoken = append(spoken, (<-output.speech).Text)
+			}
+			t.Fatalf("accessible click not performed; spoken: %q", spoken)
 		}
 		time.Sleep(10 * time.Millisecond)
 	}
@@ -241,14 +245,25 @@ secretOpened:
 			}
 		}
 	}
+	// The application handles typed text after the reader reports it sent.
+	waitText := func(what, want string) {
+		t.Helper()
+		for {
+			_, text = read()
+			if text == want {
+				return
+			}
+			if ctx.Err() != nil {
+				t.Fatalf("%s: %q, want %q", what, text, want)
+			}
+			time.Sleep(10 * time.Millisecond)
+		}
+	}
 	key("Insert+ctrl+e")
 	waitSpeech("Emoji Menu. All tab")
 	key("Tab", "g", "o", "a", "t", "Return")
 	waitSpeech("Inserted Goat")
-	_, text = read()
-	if text != "q🐐" {
-		t.Fatalf("emoji insertion: %q", text)
-	}
+	waitText("emoji insertion", "q🐐")
 	if clipboard, err := readInternalClipboard(ctx, 32768); err != nil || clipboard != "aB!" {
 		t.Fatalf("clipboard changed with copying off: %q %v", clipboard, err)
 	}
@@ -258,10 +273,7 @@ secretOpened:
 	waitSpeech("Emoji Menu. All tab")
 	key("Tab", "a", "s", "t", "r", "o", "n", "a", "u", "t", "Return")
 	waitSpeech("Inserted Astronaut")
-	_, text = read()
-	if text != "🧑‍🚀" {
-		t.Fatalf("emoji selection replacement: %q", text)
-	}
+	waitText("emoji selection replacement", "🧑‍🚀")
 	if clipboard, err := readInternalClipboard(ctx, 32768); err != nil || clipboard != "aB!" {
 		t.Fatalf("clipboard choice not remembered: %q %v", clipboard, err)
 	}

@@ -324,6 +324,9 @@ func (worker *preferencesWorker) commitSettings(next config.Settings) {
 	if worker.textAttributes != nil {
 		worker.textAttributes.SetCaptureTextAttributes(captureTextAttributes(next))
 	}
+	if worker.backgroundProgress != nil {
+		worker.backgroundProgress.SetReportBackgroundProgress(reportBackgroundProgress(next))
+	}
 	if worker.live != nil {
 		worker.live.Store(worker.effectiveSettings(next))
 	}

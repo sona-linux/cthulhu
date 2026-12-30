@@ -40,8 +40,5 @@ xdotool and Xvfb. Name programs to run only those: `gtk`, `writer`, `calc`,
 clicking, typing in the reached cell, browse mode, Calc selections, and a window
 manager which holds one of the keys.
 
-Chromium can stay silent for the first caret movement after a page loads: the
-page's own text events are taken for typing. This is not specific to tables.
-
 Qt tables, Wayland grabs, audible speech and a physical Braille display need a
 live check.

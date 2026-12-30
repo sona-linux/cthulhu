@@ -108,10 +108,13 @@ func (handler *accessibilityEventHandler) handleCaret(event atspi.Event, activit
 				return true
 			}
 		}
-		if event.Source.Path != "" && event.Source.Path == state.suppressNextCaretPath {
-			state.suppressNextCaretPath = ""
-			logger.Debug("skipped caret event already covered by text change", "type", event.Type, "role", event.Source.Role)
-			return true
+		if event.Source.Path != "" && event.Source.Path == state.textChangeCaret.path {
+			covered := state.textChangeCaret.covers(event.Source, activity, intent)
+			state.textChangeCaret = textChangeCaret{}
+			if covered {
+				logger.Debug("skipped caret event already covered by text change", "type", event.Type, "role", event.Source.Role)
+				return true
+			}
 		}
 		// Keep a short coalescing window for selection/focus events without
 		// adding the terminal focus delay to every caret movement.
@@ -119,4 +122,40 @@ func (handler *accessibilityEventHandler) handleCaret(event atspi.Event, activit
 		return true
 	}
 	return false
+}
+
+// textChangeCaret expects the caret event which follows a text change, so an
+// edit is not spoken twice. Pages also fill in their own text, and may never
+// move the caret: that must not hide the user's next arrow key.
+type textChangeCaret struct {
+	path     string
+	sequence uint64
+	// offset is where the caret already was when an edit was reported, or -1.
+	offset int
+	edited bool
+}
+
+func newTextChangeCaret(source atspi.Snapshot, activity input.Activity) textChangeCaret {
+	return textChangeCaret{path: source.Path, sequence: activity.InputSequence, offset: knownCaretOffset(source),
+		edited: activity.Intent == input.TypingIntent || activity.Intent == input.DeleteIntent ||
+			activity.Clipboard == input.CutAction || activity.Clipboard == input.PasteAction}
+}
+
+func knownCaretOffset(source atspi.Snapshot) int {
+	if !source.TextCaretKnown {
+		return -1
+	}
+	return source.BrailleCaret
+}
+
+// covers reports whether a caret event only repeats the text change. A caret
+// key pressed since then moves the caret itself, except that a quick typist's
+// edit can still be reported behind it, at the offset it left.
+func (change textChangeCaret) covers(source atspi.Snapshot, activity input.Activity, intent input.Intent) bool {
+	if activity.InputSequence == change.sequence ||
+		intent != input.CharacterIntent && intent != input.WordIntent && intent != input.LineIntent {
+		return true
+	}
+	offset := knownCaretOffset(source)
+	return change.edited && (offset < 0 || change.offset < 0 || offset == change.offset)
 }

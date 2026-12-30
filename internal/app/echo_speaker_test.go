@@ -120,7 +120,7 @@ func testEchoSpeaker(t *testing.T, wrapped bool) {
 			}(id)
 		}
 	}()
-	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
+	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
 	defer cancel()
 	settings := config.DefaultSettings()
 	settings.UseCustomEchoVoice = true

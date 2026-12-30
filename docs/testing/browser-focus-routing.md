@@ -74,3 +74,45 @@ return to browse navigation. Check Ctrl+F typing, browser menus, and native
 buttons. Repeat with the physical keyboard and normal window manager; confirm
 spoken output and Braille separately. No running reader is replaced by the
 automated checks.
+
+## Caret echoes
+
+Each browse command also places the browser's own caret, and the browser
+reports that back later. `matchNavigationEcho` in
+`internal/atspi/document_caret_echo.go` recognizes these reports, so they are
+not taken for the user moving the caret.
+
+- The four placements before the current one are remembered for one second. A
+  quick second key would otherwise let a late report pull the reading position
+  back.
+- Focus in another window, or on the page itself, does not end the wait.
+  Firefox reports both between a placement and its echo.
+- Any other caret or focus event, and any click, ends it.
+
+Two related ordering rules:
+
+- Firefox can report a page's focus before the tab which brought it.
+  `focusedPageForTab` then names the tab and leaves browse mode on.
+- A page can take focus before its tab or content is known. Its saved reading
+  position is kept until it fits or the user moves, and the tab is looked up
+  again after the first commands.
+
+`CTHULHU_FIREFOX_RESUME=1 python3 tests/native_firefox.py` covers all of these.
+Run several at once: the order of events depends on load.
+
+## Focus after a window change or restart
+
+When a window becomes active, `recoverForeground` announces its focus if the
+application sends no focus event. Only a focus or activation event cancels
+this. A background change, such as a tab being renamed, can identify the window
+first; it used to cancel the announcement, so the reader said nothing about the
+page after a restart. `python3 tests/native_ownership.py` covers it.
+
+## Controls named by their contents
+
+Firefox can publish a button, link or tab before its text, and send no name
+change afterwards. The empty name then stayed in the AT-SPI cache, and Tab said
+only "button" each time. An empty name is now read again when the control gains
+focus and when a page is captured. `CTHULHU_FIREFOX_EMBEDDED_CHAT=1` (focus) and
+`CTHULHU_FIREFOX_DISCUSSION=1` (browse mode) with `python3
+tests/native_firefox.py` cover it, best with several running at once.

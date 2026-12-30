@@ -132,7 +132,12 @@ func TestNativeBrowserResumePosition(t *testing.T) {
 		t.Helper()
 		deadline := time.NewTimer(5 * time.Second)
 		defer deadline.Stop()
-		for commands.BrowseNavigationEnabled() != enabled {
+		// A page change can turn the key grabs off and on again at once. Wait
+		// for a steady state, still far quicker than anyone can press a key.
+		for steady := 0; steady < 10; steady++ {
+			if commands.BrowseNavigationEnabled() != enabled {
+				steady = -1
+			}
 			select {
 			case <-deadline.C:
 				t.Fatalf("browse navigation did not reach %t (focus=%v)", enabled, worker.Focus())
@@ -217,7 +222,22 @@ func TestNativeBrowserResumePosition(t *testing.T) {
 	// Click in the already loaded fixture to establish native document focus.
 	// F8 navigates within the tab without moving the saved reading position.
 	xdo("mousemove", "500", "300", "click", "1")
-	waitPage("Alpha")
+	waitForSpeech(func(request speechRequest) bool {
+		return strings.Contains(request.Text, "Resume page Alpha")
+	}, "window or document Alpha")
+	waitBrowse(true)
+	// The page was already open, so either name can be spoken before the
+	// click takes effect. Wait for quiet: a caret moved by the click would
+	// cancel the next command.
+	for quiet := false; !quiet; {
+		select {
+		case <-output.speech:
+		case <-time.After(500 * time.Millisecond):
+			quiet = true
+		case <-ctx.Done():
+			t.Fatal(ctx.Err())
+		}
+	}
 	key("ctrl+Home")
 	waitForSpeech(func(request speechRequest) bool {
 		return request.Cause == "document-caret" && strings.Contains(request.Text, "Section Alpha one")

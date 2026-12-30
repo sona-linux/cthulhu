@@ -118,6 +118,7 @@ type Adapter struct {
 	libreOfficeHeaders   libreOfficeHeaderStore       // copied choices shared with the event loop
 	applicationProcesses map[string]string            // GLib owner; bounded provider identity cache
 	liveOverrides        liveOverrideStore            // GLib owner; politeness chosen by the user
+	chatTranscripts      chatTranscriptStore          // GLib owner; objects which supplied chat messages
 	deferredLiveRegions  deferredLiveRegionStore      // GLib owner; copied identities only
 	foregroundReader     *xorg.ForegroundReader       // GLib thread only
 	foregroundProcesses  map[int]bool                 // GLib thread; provider PID matches for current client
@@ -151,6 +152,7 @@ type Adapter struct {
 	secureResync             atomic.Bool
 	captureSound             atomic.Bool
 	captureTextAttributes    atomic.Bool
+	backgroundProgress       atomic.Bool
 	running                  atomic.Bool
 	ready                    atomic.Bool
 	loopDone                 chan struct{}
@@ -180,6 +182,8 @@ type Adapter struct {
 	navigationEcho             map[ObjectID]uint8
 	navigationCaretOffset      int
 	navigationSelectionOffsets map[int]bool
+	earlierNavigationEchoes    []earlierNavigationEcho
+	pageSearch                 documentPageSearch
 	nativeFocus                []nativeFocusReference // owned only by the GLib thread
 	spelling                   spellingState          // owned only by the GLib thread
 	mouseApplication           *C.AtspiAccessible     // GLib owner; released on shutdown
@@ -329,6 +333,13 @@ func (adapter *Adapter) SetCaptureSoundGeometry(enabled bool) {
 // Disabled by default to avoid extra provider queries on ordinary focus events.
 func (adapter *Adapter) SetCaptureTextAttributes(enabled bool) {
 	adapter.captureTextAttributes.Store(enabled)
+}
+
+// SetReportBackgroundProgress lets progress bar updates from windows without
+// focus past the background event filter. Disabled by default: capturing
+// updates which are never presented would only slow down other events.
+func (adapter *Adapter) SetReportBackgroundProgress(enabled bool) {
+	adapter.backgroundProgress.Store(enabled)
 }
 
 func (adapter *Adapter) Events() <-chan Event {

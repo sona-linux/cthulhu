@@ -642,7 +642,7 @@ func TestNativeActiveWindowIsXTerm(t *testing.T) {
 	}()
 	var window string
 	for window == "" {
-		output, err := exec.CommandContext(ctx, "xdotool", "search", "--name", "^Cthulhu XTerm Match$").Output()
+		output, err := exec.CommandContext(ctx, "xdotool", "search", "--onlyvisible", "--name", "^Cthulhu XTerm Match$").Output()
 		if err == nil {
 			window = strings.TrimSpace(string(output))
 		}

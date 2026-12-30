@@ -79,20 +79,24 @@ type eventInputState struct {
 	lastAutocompletePopupItem atspi.ObjectID
 	focusCaretID              atspi.ObjectID
 	focusCaretSequence        uint64
-	suppressNextCaretPath     string
-	selectionCaretID          atspi.ObjectID
-	selectionCaretSequence    uint64
-	selectionCaretAt          time.Time
-	autocompleteTyping        autocompleteEcho
-	autocompleteAvailable     autocompleteAvailability
-	typingPath                string
-	typingText                string
-	selection                 textSelection
-	documentSelection         textSelection
-	lastClipboardSequence     uint64
-	lastPasteSequence         uint64
-	lastPasteID               atspi.ObjectID
-	lastPasteAt               time.Time
+	// focusedPage is the last web page to take focus, and pageSequence the
+	// input behind the change to it.
+	focusedPage            atspi.ObjectID
+	pageSequence           uint64
+	textChangeCaret        textChangeCaret
+	selectionCaretID       atspi.ObjectID
+	selectionCaretSequence uint64
+	selectionCaretAt       time.Time
+	autocompleteTyping     autocompleteEcho
+	autocompleteAvailable  autocompleteAvailability
+	typingPath             string
+	typingText             string
+	selection              textSelection
+	documentSelection      textSelection
+	lastClipboardSequence  uint64
+	lastPasteSequence      uint64
+	lastPasteID            atspi.ObjectID
+	lastPasteAt            time.Time
 }
 
 type eventPresentationState struct {
@@ -179,7 +183,7 @@ func (state *eventLoopState) clearObjectFocus(brailleOutput brailleFrameEnqueuer
 	state.lastAnnouncement, state.lastAnnouncementBus, state.lastAnnouncementAt = "", "", time.Time{}
 	state.comboHistory = comboPresentation{}
 	state.echoPreview = echoPreviewPresentation{}
-	state.typingPath, state.typingText, state.suppressNextCaretPath = "", "", ""
+	state.typingPath, state.typingText, state.textChangeCaret = "", "", textChangeCaret{}
 	state.lastAutocompletePopupItem = atspi.ObjectID{}
 	state.autocompleteTyping = autocompleteEcho{}
 	state.autocompleteAvailable = autocompleteAvailability{}

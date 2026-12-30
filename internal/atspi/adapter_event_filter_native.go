@@ -29,6 +29,11 @@ func (adapter *Adapter) filterNativeBackgroundEvent(event *C.AtspiEvent, eventTy
 	if !foreground.Client.Known || webNotification {
 		return false
 	}
+	if adapter.backgroundProgress.Load() && (eventType == ValueChangedEvent || eventType == AccessibleValueEvent) &&
+		C.atspi_accessible_get_role(event.source, nil) == C.ATSPI_ROLE_PROGRESS_BAR {
+		// The user asked to hear progress from windows without focus.
+		return false
+	}
 	// This reads libatspi's cached role/application name only. Missing metadata
 	// takes the established path so a newly published alert is not lost.
 	if C.cthulhu_may_be_background_notification(event.source) != 0 {
@@ -114,4 +119,25 @@ func (adapter *Adapter) matchSteamOverlayFocus(window *C.AtspiAccessible) bool {
 	iconified := C.atspi_state_set_contains(states, C.ATSPI_STATE_ICONIFIED) != 0
 	C.g_object_unref(C.gpointer(states))
 	return steamOverlayFocusMatches(adapter.Foreground().Client, process, pid, true, showing, iconified)
+}
+
+// unfocusedMenuItemState reports a state change on a menu item which never
+// held focus. Only the focused object's state is presented, and the captured
+// trees were already refreshed. LibreOffice updates every menu item when a
+// window opens; capturing each one held back the user's own focus events for
+// several seconds.
+func (adapter *Adapter) unfocusedMenuItemState(event *C.AtspiEvent, eventType string, origin ObjectID) bool {
+	if eventType != "object:state-changed:sensitive" && eventType != "object:state-changed:checked" {
+		return false
+	}
+	for _, item := range adapter.nativeFocus {
+		if item.id == origin {
+			return false
+		}
+	}
+	switch C.atspi_accessible_get_role(event.source, nil) {
+	case C.ATSPI_ROLE_MENU_ITEM, C.ATSPI_ROLE_CHECK_MENU_ITEM, C.ATSPI_ROLE_RADIO_MENU_ITEM, C.ATSPI_ROLE_INVALID:
+		return true
+	}
+	return false
 }

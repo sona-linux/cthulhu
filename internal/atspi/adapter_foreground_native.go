@@ -145,7 +145,6 @@ func (adapter *Adapter) matchForeground(source, window *C.AtspiAccessible, id Ob
 	// by its launched PID; require X11 to confirm that process is foreground.
 	if preferencesForegroundMatches(state, pid, adapter.preferencesPID.Load()) {
 		adapter.foregroundWindow = id
-		adapter.foregroundRecovery = 0
 		return true
 	}
 	rectangle, ok := accessibleScreenExtents(window)
@@ -204,7 +203,6 @@ func (adapter *Adapter) matchForeground(source, window *C.AtspiAccessible, id Ob
 		adapter.forgetWindowDocuments(adapter.foregroundWindow)
 	}
 	adapter.foregroundWindow = id
-	adapter.foregroundRecovery = 0
 	return true
 }
 
@@ -334,7 +332,9 @@ func (adapter *Adapter) replacesForegroundWindow(window *C.AtspiAccessible, id O
 
 // Recovery runs only at foreground transitions, off the event consumer. It
 // handles returning from an empty workspace when a toolkit retains focus and
-// emits no new focused-child event. Searches and retries are bounded.
+// emits no new focused-child event. Searches and retries are bounded. Only an
+// event which announces focus makes it unnecessary: a tab name changing in the
+// background can identify the window too, but says nothing about focus.
 func (adapter *Adapter) recoverForeground() {
 	secureEpoch := adapter.secureEpoch.Load()
 	state := adapter.Foreground()
@@ -375,6 +375,7 @@ func (adapter *Adapter) recoverForeground() {
 				continue
 			}
 			if state.Epoch == adapter.Foreground().Epoch && adapter.matchesForeground(window, window, nativeObjectID(window)) {
+				adapter.foregroundRecovery = 0
 				target := adapter.libreOfficeFrameTarget(window)
 				officeFrame := target != nil
 				if target == nil {

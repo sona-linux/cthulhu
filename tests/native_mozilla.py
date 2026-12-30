@@ -8,6 +8,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
 
 sys.dont_write_bytecode = True
 from native_echo_preview import PreviewSpeechServer
@@ -140,13 +141,19 @@ enabled = false
         processes.append(subprocess.Popen(args, env=dict(os.environ, MOZ_ACCESSIBILITY_ENABLED="1"),
                          stdout=subprocess.DEVNULL, stderr=(directory / "application.log").open("w")))
         document = wait_for(find_document, "fixture document missing", timeout=25)
-        window = subprocess.check_output(["xdotool", "search", "--onlyvisible", "--name", TITLE],
-                                         text=True).splitlines()[0]
+        # The page can be accessible before the window carries its title.
+        window = wait_for(lambda: subprocess.run(["xdotool", "search", "--onlyvisible", "--name", TITLE],
+                                                 capture_output=True, text=True).stdout.splitlines(),
+                          "fixture window missing")[0]
         subprocess.run(["xdotool", "windowactivate", "--sync", window], check=True)
         assert document.queryComponent().grabFocus(), "document refused focus"
         wait_for(lambda: document.getState().contains(pyatspi.STATE_FOCUSED), "document not focused")
         wait_for(lambda: server.snapshot() and server.snapshot()[-1]["finished"],
                  "initial focus presentation did not settle")
+        # Browse mode takes the keys once the reader has read the page.
+        wait_for(lambda: any('"document capture timing"' in line and '"error":null' in line
+                             for line in logPath.read_text().splitlines()), "page not captured")
+        time.sleep(0.2)
         check("ctrl+Home", CONTENT[0])
         for text in CONTENT[1:]:
             check("Down", text)

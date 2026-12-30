@@ -74,6 +74,9 @@ func (handler *accessibilityEventHandler) acceptFocusedEvent(event atspi.Event, 
 		if isFocusGainEvent(event) {
 			state.focusCaretID = focusID
 			state.focusCaretSequence = activity.Sequence
+			if atspi.IsWebDocumentRole(event.Source.Role) && focusID != state.focusedPage {
+				state.focusedPage, state.pageSequence = focusID, activity.Sequence
+			}
 		} else {
 			state.focusCaretID = atspi.ObjectID{}
 		}
@@ -162,7 +165,7 @@ func (handler *accessibilityEventHandler) acceptFocusedEvent(event atspi.Event, 
 			return true
 		}
 		if !event.Source.LiveRegion {
-			state.suppressNextCaretPath = event.Source.Path
+			state.textChangeCaret = newTextChangeCaret(event.Source, activity)
 		}
 	}
 	if event.Type == atspi.CaretEvent && browser != nil && browser.ready && !event.Source.Editable {

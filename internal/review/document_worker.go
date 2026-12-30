@@ -531,6 +531,10 @@ func (worker *Worker) moveDocumentCaret(ctx context.Context, cursor *DocumentCur
 	return retry, cursor
 }
 
+// maxCaretCaptures bounds the captures one caret command makes while a page
+// keeps replacing what it read.
+const maxCaretCaptures = 2
+
 func (worker *Worker) moveDocumentCaretOnce(ctx context.Context, cursor *DocumentCursor, command DocumentCaretCommand, epoch uint64) (result Result, nextCursor *DocumentCursor) {
 	owner := worker.currentDocumentOwner()
 	result = Result{DocumentEpoch: epoch, commandInput: worker.activeCommandInput, DocumentCaretCommand: command, DocumentFocus: worker.focus()}
@@ -554,7 +558,9 @@ func (worker *Worker) moveDocumentCaretOnce(ctx context.Context, cursor *Documen
 			return ErrNoCurrent
 		}
 		savedPositions.remember(cursor)
+		cursor.setAwaitText(result.DocumentDiagnostics.CaptureAttempts < maxCaretCaptures)
 		_, recovery, err := cursor.syncFocus(ctx, result.DocumentFocus)
+		cursor.setAwaitText(false)
 		attempt.Recovery, attempt.Synced = recovery, cursor.diagnosticState()
 		if err != nil {
 			return err

@@ -630,6 +630,7 @@ func (adapter *Adapter) setNativeDocumentPosition(ctx context.Context, position 
 		return err
 	}
 	echoIDs = append(echoIDs, documentCaretEchoAncestors(tree, position)...)
+	adapter.keepNavigationEcho(time.Now())
 	adapter.navigationCaretOffset = offset
 	adapter.navigationSelectionOffsets = nil
 	adapter.navigationEcho = make(map[ObjectID]uint8, len(echoIDs))

@@ -83,6 +83,10 @@ type textAttributeCaptureConfigurer interface {
 	SetCaptureTextAttributes(bool)
 }
 
+type backgroundProgressConfigurer interface {
+	SetReportBackgroundProgress(bool)
+}
+
 func randomString(messages []string) string {
 	if len(messages) == 0 {
 		return ""
@@ -220,6 +224,9 @@ func Run(ctx context.Context, options Options) error {
 	}
 	if configurer, ok := adapter.(textAttributeCaptureConfigurer); ok {
 		configurer.SetCaptureTextAttributes(captureTextAttributes(settings))
+	}
+	if configurer, ok := adapter.(backgroundProgressConfigurer); ok {
+		configurer.SetReportBackgroundProgress(reportBackgroundProgress(settings))
 	}
 	backends, err := newRuntimeBackends(&options, settings, logger, adapter)
 	if err != nil {
@@ -377,6 +384,9 @@ func Run(ctx context.Context, options Options) error {
 	}
 	if configurer, ok := adapter.(textAttributeCaptureConfigurer); ok {
 		preferences.textAttributes = configurer
+	}
+	if configurer, ok := adapter.(backgroundProgressConfigurer); ok {
+		preferences.backgroundProgress = configurer
 	}
 	preferences.socket = options.SpeechSocket
 	if options.onPreferences == nil {

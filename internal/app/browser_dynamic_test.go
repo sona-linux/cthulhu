@@ -33,8 +33,8 @@ func TestNativeBrowserDynamicNavigation(t *testing.T) {
 <p>After control</p>
 <svg role="img" aria-label="Avatar" width="16" height="16"><circle cx="8" cy="8" r="8"/></svg>
 <button aria-label="Add content" onfocus="const p = document.createElement('p'); p.textContent = 'New content'; document.body.appendChild(p); this.setAttribute('aria-label', 'Add content done')">Add content</button>`
-	// A large document must remain navigable without exhausting the live
-	// two-second first-capture budget before any browse position exists.
+	// A large document must remain navigable within the reader's own limit for
+	// a first capture, before any browse position exists.
 	for i := 0; i < 1000; i++ {
 		page += fmt.Sprintf("<p>Unrelated paragraph %d</p>", i)
 	}
@@ -76,6 +76,9 @@ func TestNativeBrowserDynamicNavigation(t *testing.T) {
 		t.Fatal(err)
 	}
 	if err := worker.SetFlatCaptureTimeout(10 * time.Second); err != nil {
+		t.Fatal(err)
+	}
+	if err := worker.SetDocumentCaptureTimeout(documentCaptureTimeout); err != nil {
 		t.Fatal(err)
 	}
 	if err := worker.Start(ctx); err != nil {

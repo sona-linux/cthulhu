@@ -109,7 +109,7 @@ func (handler *accessibilityEventHandler) acceptFocusOwnership(event atspi.Event
 		if event.Type == atspi.CaretEvent && event.Source.Editable && event.Source.ID() == state.focusedID {
 			// Read All moved the caret here. This is the caret event that a
 			// text change was waiting for, so the next one is the user's.
-			state.suppressNextCaretPath = ""
+			state.textChangeCaret = textChangeCaret{}
 			state.setCurrent(event.Source)
 		}
 		return true

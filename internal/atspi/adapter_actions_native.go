@@ -25,6 +25,16 @@ type ActionSet struct {
 	Actions []AccessibleAction
 }
 
+// currentFor reports whether an action chosen for an earlier target may still
+// run. Toolkits report the window itself, then the control, as focused when a
+// reader form gives the keyboard back. Neither means focus went elsewhere.
+func (target ActionTarget) currentFor(chosen ActionTarget) bool {
+	if target.Focus == target.Window || target.Focus == target.Object {
+		target.Focus = chosen.Focus
+	}
+	return target == chosen
+}
+
 func (adapter *Adapter) AccessibleActions(ctx context.Context, object ObjectID) (ActionSet, error) {
 	result, err := adapter.documentOperation(ctx, treeCaptureRequest{listActions: true, reviewFocus: object})
 	return result.actions, err
@@ -93,7 +103,7 @@ func (adapter *Adapter) nativeActions(ctx context.Context, object ObjectID, expe
 	if err != nil {
 		return ActionSet{}, err
 	}
-	if expected != nil && target != *expected {
+	if expected != nil && !target.currentFor(*expected) {
 		return ActionSet{}, ErrStaleObject
 	}
 	action := C.atspi_accessible_get_action_iface(source)
@@ -129,7 +139,7 @@ func (adapter *Adapter) nativeActions(ctx context.Context, object ObjectID, expe
 			}
 			// Recheck ownership immediately before the external side effect.
 			_, current, checkErr := adapter.nativeActionSource(object)
-			if checkErr != nil || current != target {
+			if checkErr != nil || !current.currentFor(*expected) {
 				return ActionSet{}, ErrStaleObject
 			}
 			if C.atspi_action_do_action(action, C.gint(index), &nativeErr) == 0 {

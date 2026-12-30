@@ -118,8 +118,7 @@ BROWSER = [
     ("Insert+alt+r", "Person, Years, Row 1.", None),
     # The editor's caret follows, and typing lands there.
     ("Tab", "Editor", None),
-    ("Down", "", None),
-    # Chromium can stay silent for the first caret move after a page loads.
+    ("Down", "One", None),
     ("alt+shift+Right", "Two Row 1, column 2.", None),
     ("alt+shift+Down", "Four Row 2, column 2.", None),
     ("x", "x", None),

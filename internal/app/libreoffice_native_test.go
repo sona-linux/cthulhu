@@ -91,6 +91,27 @@ func TestNativeLibreOfficeCalc(t *testing.T) {
 			}
 		}
 	}
+	// LibreOffice shows a window well before it handles keys there. Wait until
+	// the window is announced and no more startup focus changes follow.
+	waitOpened := func(part string) {
+		t.Helper()
+		timeout := time.NewTimer(15 * time.Second)
+		defer timeout.Stop()
+		var quiet <-chan time.Time
+		for {
+			select {
+			case got := <-speech.spoken:
+				t.Logf("Calc opening speech: %q", got)
+				if quiet != nil || strings.Contains(got+",", part) {
+					quiet = time.After(1500 * time.Millisecond)
+				}
+			case <-quiet:
+				return
+			case <-timeout.C:
+				t.Fatalf("Calc window did not settle: %q", part)
+			}
+		}
+	}
 	waitFrame := func(suffix string) {
 		t.Helper()
 		timeout := time.NewTimer(5 * time.Second)
@@ -327,6 +348,7 @@ func TestNativeLibreOfficeCalc(t *testing.T) {
 		t.Fatal("second private workbook window missing")
 	}
 	activate(secondWindow)
+	waitOpened("LibreOffice Calc")
 	press("ctrl+F6", "ctrl+Page_Down", "ctrl+Home", "Down")
 	waitSpeech("blank, A2")
 	commands <- input.WhereAmI
@@ -373,6 +395,7 @@ func TestNativeLibreOfficeCalc(t *testing.T) {
 		t.Fatal("private Find and Replace dialog window missing")
 	}
 	activate(dialogWindow)
+	waitOpened("text,") // Its focused field, not the dialog's description.
 	press("x")
 	waitSpeech("x")
 	press("Escape")
