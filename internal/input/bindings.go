@@ -47,7 +47,8 @@ func yieldsDefault(command Command) bool {
 	case PointerLeftClick, PointerRightClick, PointerMoveToItem,
 		RepeatSpeech, ToggleLiveRegions, CycleLivePoliteness, ToggleSingleLetters,
 		ReadSelectedText, ReadWindow, ReadStatusBar, ReadLinkAddress, ShowElementList,
-		DocumentContainerStart, DocumentContainerEnd:
+		DocumentContainerStart, DocumentContainerEnd,
+		TableRowStart, TableRowEnd, TableColumnTop, TableColumnBottom, ReadTableRow, ReadTableColumn:
 		return true
 	}
 	_, _, chat := MessageCommandIndex(command)
@@ -102,6 +103,30 @@ func CommandLabel(command Command) string {
 		return "Read the address of the current link"
 	case ShowElementList:
 		return "List links, headings and other page elements"
+	case DocumentTableLeft:
+		return "Move one table cell left"
+	case DocumentTableRight:
+		return "Move one table cell right"
+	case DocumentTableUp:
+		return "Move one table cell up"
+	case DocumentTableDown:
+		return "Move one table cell down"
+	case DocumentTableFirst:
+		return "Move to the first cell of the table"
+	case DocumentTableLast:
+		return "Move to the last cell of the table"
+	case TableRowStart:
+		return "Move to the first cell of the row"
+	case TableRowEnd:
+		return "Move to the last cell of the row"
+	case TableColumnTop:
+		return "Move to the top cell of the column"
+	case TableColumnBottom:
+		return "Move to the bottom cell of the column"
+	case ReadTableRow:
+		return "Read the current table row"
+	case ReadTableColumn:
+		return "Read the current table column"
 	case DocumentContainerStart:
 		return "Move to the start of the current container"
 	case DocumentContainerEnd:

@@ -535,6 +535,9 @@ func cthulhuAtspiTreeCaptureCallback(userData unsafe.Pointer) {
 	} else if request.readSelection {
 		text, err := adapter.readNativeSelectedText(request.ctx, request.reviewFocus)
 		request.result <- treeCaptureResult{text: text, err: err}
+	} else if request.readTable != 0 {
+		table, err := adapter.readNativeTable(request.ctx, request.reviewFocus, request.tableRevision, request.readTable)
+		request.result <- treeCaptureResult{table: table, err: err}
 	} else if request.readLink {
 		address, err := adapter.readNativeLinkAddress(request.ctx, request.reviewFocus, request.positionOffset)
 		request.result <- treeCaptureResult{text: address, err: err}

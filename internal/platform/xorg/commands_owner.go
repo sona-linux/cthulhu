@@ -65,6 +65,7 @@ func (listener *CommandListener) Start(ctx context.Context) error {
 		}
 		defer C.close_commands(device)
 		defer listener.browseApplied.Store(false)
+		defer listener.tableApplied.Store(0)
 		defer listener.ocrApplied.Store(false)
 		defer listener.commandsApplied.Store(false)
 		defer listener.bypassApplied.Store(false)

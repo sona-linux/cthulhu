@@ -507,7 +507,7 @@ func (browser *browserModeController) observeCommand(command input.Command, pres
 		// Custom bindings can consume Tab as a reader command.
 		browser.handledTabPress = activity.LastTabPress
 	}
-	if target != 0 || documentCaretCommand(command) != 0 {
+	if target != 0 || documentCaretCommand(command) != 0 && (tableMoves[command] == 0 || browser.Browsing()) {
 		// Reader commands continue virtual navigation. Native events from a
 		// previous placement remain echoes while the next request is pending.
 		// Activation or native input may have cleared the previous protection;

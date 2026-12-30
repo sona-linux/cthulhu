@@ -122,6 +122,12 @@ const (
 	DocumentTableDown               Command = "document-table-down"
 	DocumentTableFirst              Command = "document-table-first"
 	DocumentTableLast               Command = "document-table-last"
+	TableRowStart                   Command = "table-row-start"
+	TableRowEnd                     Command = "table-row-end"
+	TableColumnTop                  Command = "table-column-top"
+	TableColumnBottom               Command = "table-column-bottom"
+	ReadTableRow                    Command = "read-table-row"
+	ReadTableColumn                 Command = "read-table-column"
 	DocumentActivate                Command = "document-activate"
 	ReadAll                         Command = "read-all"
 	DisableTentacles                Command = "disable-tentacles"
@@ -282,6 +288,12 @@ func DefaultCommandBindings(layout KeyboardLayout) CommandBindings {
 		{Symbol: rightKeySymbol, Modifiers: controlModifier, CthulhuModifier: true}: SelectNextSpeechCategory,
 		{Symbol: leftKeySymbol, Modifiers: altModifier, CthulhuModifier: true}:      ObjectPreviousSibling,
 		{Symbol: rightKeySymbol, Modifiers: altModifier, CthulhuModifier: true}:     ObjectNextSibling,
+		{Symbol: leftKeySymbol, Modifiers: altModifier | 1, CthulhuModifier: true}:  TableRowStart,
+		{Symbol: rightKeySymbol, Modifiers: altModifier | 1, CthulhuModifier: true}: TableRowEnd,
+		{Symbol: upKeySymbol, Modifiers: altModifier | 1, CthulhuModifier: true}:    TableColumnTop,
+		{Symbol: downKeySymbol, Modifiers: altModifier | 1, CthulhuModifier: true}:  TableColumnBottom,
+		{Symbol: 'r', Modifiers: altModifier, CthulhuModifier: true}:                ReadTableRow,
+		{Symbol: 'c', Modifiers: altModifier, CthulhuModifier: true}:                ReadTableColumn,
 	}
 	for index := 0; index < 12; index++ {
 		bindings[CommandChord{Symbol: 0xffbe + uint32(index), CthulhuModifier: true}] = MessageCommand(index, false)

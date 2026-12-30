@@ -149,6 +149,7 @@ func (handler *accessibilityEventHandler) acceptFocusedEvent(event atspi.Event, 
 		(isTextChangeEvent(event.Type) || event.Type == atspi.CaretEvent || event.Type == atspi.TextSelectionChangedEvent) {
 		state.setCurrent(event.Source)
 	}
+	state.observeTableCaret(event)
 	if isFocusEvent(event.Type) || isManagedDescendantEvent(event.Type) ||
 		event.Type == atspi.AccessibleNameEvent && presentsReusedRow(event.Source) &&
 			event.Source.ID() == state.managedDescendantID ||

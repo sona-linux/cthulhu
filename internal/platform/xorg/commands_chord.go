@@ -34,6 +34,12 @@ func isCapsLockToggle(keys []C.CommandKey) bool {
 	return caps && shift
 }
 
+// tableKey reports a cell movement press still requested for the current table.
+func (owner *commandOwner) tableKey(key C.CommandKey) bool {
+	return owner.listener.table.Load() != 0 && owner.device.table != 0 &&
+		input.TableCellCommand(owner.contextBindings()[input.CommandChord{Symbol: uint32(key.symbol), Modifiers: uint16(key.modifiers)}])
+}
+
 func (owner *commandOwner) handleKey(key C.CommandKey) bool {
 	if owner.applicationActive && len(owner.held) == 0 && key.pressed != 0 && !owner.learnMode && owner.uiSession == 0 && owner.remote == nil {
 		owner.router.ReplaceBindings(owner.contextBindings())
@@ -43,7 +49,7 @@ func (owner *commandOwner) handleKey(key C.CommandKey) bool {
 	// event. Replay a stale browse-only press against the requested
 	// policy, including custom symbols outside the default key list.
 	if !owner.learnMode && owner.uiSession == 0 && owner.remote == nil && len(owner.held) == 0 && key.pressed != 0 && !owner.listener.browse.Load() && !owner.ocrReview &&
-		!owner.router.IsModifier(uint32(key.symbol)) && owner.globalBindings[input.CommandChord{Symbol: uint32(key.symbol), Modifiers: uint16(key.modifiers)}] == "" {
+		!owner.router.IsModifier(uint32(key.symbol)) && !owner.tableKey(key) && owner.globalBindings[input.CommandChord{Symbol: uint32(key.symbol), Modifiers: uint16(key.modifiers)}] == "" {
 		owner.passThrough = true
 	}
 	repeated := owner.held[int(key.code)]

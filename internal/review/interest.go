@@ -32,6 +32,7 @@ const (
 	implicitInterest interestMode = iota
 	objectInterest
 	flatInterest
+	tableInterest
 )
 
 type interestReply struct {

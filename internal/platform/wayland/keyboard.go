@@ -53,6 +53,7 @@ type Keyboard struct {
 	secureGeneration atomic.Uint64
 	enabled          atomic.Bool
 	browse           atomic.Bool
+	table            atomic.Bool
 	bypass           atomic.Bool
 	nativeButton     atomic.Bool
 	applied          atomic.Bool
@@ -163,6 +164,14 @@ func (keyboard *Keyboard) SetBrowseNavigation(enabled bool) {
 	keyboard.notify()
 }
 
+// SetTableNavigation takes the cell movement keys while focus is in a table
+// outside browse mode. Zero gives them back.
+func (keyboard *Keyboard) SetTableNavigation(window uint64) {
+	if keyboard.table.Swap(window != 0) != (window != 0) {
+		keyboard.notify()
+	}
+}
+
 // SetCommandBypass drops every key grab except the bypass shortcut after
 // held keys release. Watched keys still report monitoring and echo; the
 // shared interface has no key synthesis, so reader-modifier chords other
@@ -186,6 +195,7 @@ func (keyboard *Keyboard) SetSecureInputActive(active bool) {
 	keyboard.intent.Reset()
 	if active {
 		keyboard.browse.Store(false)
+		keyboard.table.Store(false)
 	}
 	for {
 		select {

@@ -101,7 +101,7 @@ func (owner *keyboardOwner) requestedPolicy() keyboardPolicy {
 			}
 		}
 	}
-	return keyboardPolicy{enabled: keyboard.enabled.Load(), browse: keyboard.browse.Load(), button: keyboard.nativeButton.Load(), secure: keyboard.secure.Load(), learn: owner.learning, bypass: keyboard.bypass.Load(), ui: owner.uiSession != 0}
+	return keyboardPolicy{enabled: keyboard.enabled.Load(), browse: keyboard.browse.Load(), table: keyboard.table.Load(), button: keyboard.nativeButton.Load(), secure: keyboard.secure.Load(), learn: owner.learning, bypass: keyboard.bypass.Load(), ui: owner.uiSession != 0}
 }
 
 func (owner *keyboardOwner) retireSecureGeneration() {

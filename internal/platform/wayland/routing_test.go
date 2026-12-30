@@ -6,6 +6,7 @@ package wayland
 
 import (
 	"context"
+	"slices"
 	"testing"
 	"time"
 
@@ -95,6 +96,28 @@ func TestTypingIntentModifiersRepeatsAndHighKeycodes(t *testing.T) {
 	sendKey(t, owner, 'x', 293, 0, false) // Must never alias physical Control at 37.
 	if len(owner.keyboard.events) != 0 || owner.keyboard.overflow.Load() != 1 {
 		t.Fatal("wide keycode was truncated")
+	}
+}
+
+func TestTableKeysOutsideBrowseMode(t *testing.T) {
+	configuration := keyboardConfiguration{layout: input.DesktopKeyboardLayout, modifiers: []string{"Insert"}}
+	right := keyGrab{0xff53, 9}
+	for _, test := range []struct {
+		policy keyboardPolicy
+		want   bool
+	}{
+		{keyboardPolicy{enabled: true}, false},
+		{keyboardPolicy{enabled: true, table: true}, true},
+		{keyboardPolicy{enabled: true, table: true, secure: true}, false},
+		{keyboardPolicy{enabled: true, table: true, bypass: true}, false},
+	} {
+		_, grabs, bindings := makeGrabs(configuration, test.policy)
+		if slices.Contains(grabs, right) != test.want {
+			t.Errorf("%+v: table key taken %v", test.policy, !test.want)
+		}
+		if bindings[input.CommandChord{Symbol: 'h'}] != "" {
+			t.Errorf("%+v: takes a letter", test.policy)
+		}
 	}
 }
 

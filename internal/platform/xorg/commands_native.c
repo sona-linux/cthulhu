@@ -21,8 +21,12 @@ static int grab_error;
 static int installing_application_keys, application_grab_error;
 static Window optional_application_windows[2];
 static int (*previous_error_handler)(Display *, XErrorEvent *);
+static int installing_table_keys;
 static int command_error(Display *display, XErrorEvent *event) {
     if (display == error_display) {
+        // A window manager may already own Alt+Shift+arrows. Leave it those
+        // keys: entering a table must never cost the reader its other grabs.
+        if (installing_table_keys && event->error_code==BadAccess) return 0;
         if (installing_application_keys && (event->error_code==BadAccess || event->error_code==BadWindow)) {
             application_grab_error=event->error_code; return 0;
         }
@@ -421,6 +425,18 @@ static unsigned int scroll_lock_modifiers(Display *display) {
     XFreeModifiermap(mapping);
     return mask;
 }
+static void grab_binding(CommandDevice *device, NativeBinding binding) {
+    int code=XKeysymToKeycode(device->display,binding.symbol);
+    if (!code) return;
+    for (unsigned int mask=0;mask<256;mask++) {
+        if ((mask & ~device->ignoredModifierMask) != binding.modifiers) continue;
+        // NumLock keeps keypad slash and star for typing.
+        if ((binding.symbol==XK_KP_Divide || binding.symbol==XK_KP_Multiply) && (mask & device->numlockMask)) continue;
+        // Non-numeric keypad navigation has a different meaning with NumLock.
+        if (binding.symbol>=XK_KP_Home && binding.symbol<=XK_KP_Delete && (mask & device->numlockMask)) continue;
+        XGrabKey(device->display,code,mask,binding.window ? binding.window : device->root,False,GrabModeAsync,GrabModeSync);
+    }
+}
 static void grab_command_keys(CommandDevice *device) {
     // Modifier-first chords must be observed even before the command key is
     // known. Lock modifiers are transparent; NumLock preserves keypad typing.
@@ -440,19 +456,19 @@ static void grab_command_keys(CommandDevice *device) {
         NativeBinding binding=device->bindings[j];
         if (!!binding.window != client_phase) continue;
         if (binding.browseOnly && !device->browse && !(device->probeBindings && binding.probe)) continue;
-        int code=XKeysymToKeycode(device->display,binding.symbol);
-        if (!code) continue;
-        for (unsigned int mask=0;mask<256;mask++) {
-            if ((mask & ~device->ignoredModifierMask) != binding.modifiers) continue;
-            // NumLock keeps keypad slash and star for typing.
-            if ((binding.symbol==XK_KP_Divide || binding.symbol==XK_KP_Multiply) && (mask & device->numlockMask)) continue;
-            // Non-numeric keypad navigation has a different meaning with NumLock.
-            if (binding.symbol>=XK_KP_Home && binding.symbol<=XK_KP_Delete && (mask & device->numlockMask)) continue;
-            XGrabKey(device->display,code,mask,binding.window ? binding.window : device->root,False,GrabModeAsync,GrabModeSync);
-        }
+        grab_binding(device,binding);
     }
         if (device->applicationGrabWindow && !device->applicationBindingsBlocked) XSync(device->display,False);
         installing_application_keys=0;
+    }
+    if (device->table && !device->browse) {
+        // Finish every required request before tolerating conflicts.
+        XSync(device->display,False);
+        installing_table_keys=1;
+        for (int j=0;j<device->bindingCount;j++)
+            if (device->bindings[j].table) grab_binding(device,device->bindings[j]);
+        XSync(device->display,False);
+        installing_table_keys=0;
     }
 }
 int set_command_keys(CommandDevice *device, int enabled) {
@@ -546,6 +562,17 @@ int configure_command_bindings(CommandDevice *device, NativeBinding *bindings, i
         XSync(device->display,False);
     }
     return 0;
+}
+int set_table_keys(CommandDevice *device, int enabled) {
+    int previous=device->table;
+    device->table=enabled;
+    int error=set_command_keys(device,device->commands);
+    if (error) {
+        device->table=previous;
+        set_command_keys(device,1);
+    }
+    device->browseWindow=read_foreground(device->display).window;
+    return error;
 }
 int set_browse_keys(CommandDevice *device, int enabled) {
     int previous=device->browse;
@@ -672,7 +699,7 @@ int next_command_key(CommandDevice *device, CommandKey *key) {
     if (!device->active && event.type==KeyPress) {
         KeySym symbol=XLookupKeysym(&event.xkey,0);
         unsigned int modifiers=event.xkey.state & ~device->ignoredModifierMask;
-        int browseOnly=0, activate=0;
+        int browseOnly=0, activate=0, table=0;
         for (int i=0;i<device->bindingCount;i++) {
             NativeBinding binding=device->bindings[i];
             if (binding.symbol==symbol && binding.modifiers==modifiers) {
@@ -682,12 +709,12 @@ int next_command_key(CommandDevice *device, CommandKey *key) {
                         XAllowEvents(device->display,ReplayKeyboard,event.xkey.time); XFlush(device->display); return 0;
                     }
                 }
-                browseOnly=binding.browseOnly; activate=binding.activate; break;
+                browseOnly=binding.browseOnly; activate=binding.activate; table=binding.table; break;
             }
         }
         if (browseOnly) {
             Foreground foreground=read_foreground(device->display);
-            if (!device->browse || !foreground.known || foreground.window==0 ||
+            if ((!device->browse && !(table && device->table)) || !foreground.known || foreground.window==0 ||
                 foreground.window!=device->browseWindow || !cthulhu_browse_focus_matches(device)) {
                 XAllowEvents(device->display,ReplayKeyboard,event.xkey.time); XFlush(device->display); return 0;
             }

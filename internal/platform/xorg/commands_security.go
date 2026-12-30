@@ -11,6 +11,7 @@ func (listener *CommandListener) SetSecureInputActive(active bool) {
 	listener.secure.Store(active)
 	if active {
 		listener.browse.Store(false)
+		listener.table.Store(0)
 		listener.nativeButtonFocus.Store(false)
 	}
 	for {

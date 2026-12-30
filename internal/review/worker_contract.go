@@ -56,6 +56,7 @@ type Result struct {
 	WhereAmIRevision  uint64
 	CurrentLine       bool
 	CurrentLineBrowse bool
+	Table             *TableResult
 	ReadAllContext    context.Context
 	ReadAllLines      []atspi.DocumentLine
 	ReadAllProgress   func(int)
@@ -137,6 +138,7 @@ type request struct {
 	listSelection     *documentListSelection
 	brailleRoute      *documentBrailleRequest
 	interest          *interestRequest
+	table             atspi.TableMove
 	reviewObject      atspi.ObjectID
 	nativeCaret       bool
 	nativeCaretFocus  atspi.ObjectID

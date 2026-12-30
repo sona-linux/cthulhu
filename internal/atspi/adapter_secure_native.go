@@ -67,6 +67,8 @@ func (adapter *Adapter) applySecureReset() {
 	adapter.foregroundWindow, adapter.promptRefreshWindow = ObjectID{}, ObjectID{}
 	adapter.promptScannedWindow = ObjectID{}
 	clear(adapter.navigationEcho)
+	adapter.tableEcho = tableEcho{}
+	adapter.clearNativeTable()
 }
 
 // Lock transitions cancel captures already in progress as well as later ones.

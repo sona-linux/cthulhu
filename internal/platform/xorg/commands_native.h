@@ -3,7 +3,7 @@
 
 #include <X11/Xlib.h>
 
-typedef struct { unsigned long symbol; unsigned int modifiers; int browseOnly, activate, probe; Window window; char application[128]; } NativeBinding;
+typedef struct { unsigned long symbol; unsigned int modifiers; int browseOnly, activate, probe, table; Window window; char application[128]; } NativeBinding;
 typedef struct {
     NativeBinding *bindings;
     int bindingCount, probeBindings;
@@ -24,6 +24,7 @@ typedef struct {
 	int localKeyboard, xiOpcode;
 	unsigned char localHeld[256];
     int browse;
+    int table; // Focus is in a table outside browse mode.
     int nativeButtonFocus;
     Window browseWindow;
     Window applicationGrabWindow;
@@ -59,6 +60,7 @@ int cthulhu_x11_end_read(Display *display);
 int set_command_keys(CommandDevice *device, int enabled);
 int configure_command_bindings(CommandDevice *device, NativeBinding *bindings, int count, unsigned int extraModifierMask, int insertCode, int keypadCode, int capsCode);
 int set_browse_keys(CommandDevice *device, int enabled);
+int set_table_keys(CommandDevice *device, int enabled);
 CommandDevice *open_commands(int useInsert, int useKeypad, int useCaps, int *error);
 int command_lock_state(CommandDevice *device);
 void toggle_command_caps_lock(CommandDevice *device);

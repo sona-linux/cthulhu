@@ -236,12 +236,39 @@ These commands work in both keyboard layouts and can be changed in Preferences.
 Pressing Cthulhu+R twice afterwards copies what was read.
 
 - **Cthulhu+Shift+S** reads the selected text. Selected password text is never
-  read.
+  read. In LibreOffice Calc it reads the selected cells, then says which cells
+  they are. More than 64 cells, and whole rows, columns or sheets, are only
+  described.
 - **Cthulhu+W** reads the window title and all the text shown in the window,
   from top to bottom. The review position does not move.
 - **Cthulhu+End** or **Cthulhu+B** reads the status bar of the window. Status
   messages inside a web page are not a status bar.
 - **Cthulhu+Shift+K** reads the address of the link at the cursor.
+
+## Tables
+
+These keys work in browse mode, and in any table that has focus: web tables in
+focus mode, tables in LibreOffice Writer, and lists with columns in ordinary
+programs.
+
+- **Alt+Shift+arrows** move one cell. **Alt+Shift+Home** and **Alt+Shift+End**
+  move to the first and last cell of the table.
+- **Cthulhu+Alt+Shift+Left** and **Right** move to the first and last cell of the
+  row. **Cthulhu+Alt+Shift+Up** and **Down** move to the top and bottom of the
+  column.
+- **Cthulhu+Alt+R** reads the row, and **Cthulhu+Alt+C** reads the column.
+
+In a document you can edit, the cursor moves with you, so you can type in the
+cell you reach. In other programs only the reading position moves: the selected
+row stays selected, and clicking uses the cell you reached.
+
+In LibreOffice Calc, use the plain arrow keys to move between cells. Cthulhu
+leaves Calc's Alt+Shift keys alone. Reading a row or column in Calc reads the
+filled cells around the cursor, up to the first blank on each side.
+
+Outside tables, Alt+Shift+arrows belong to the program. If your window manager
+already uses one of these keys, it keeps that key and the others still work. You
+can choose different keys in Preferences.
 
 ## Element list and containers
 

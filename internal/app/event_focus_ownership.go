@@ -101,6 +101,10 @@ func (handler *accessibilityEventHandler) acceptFocusOwnership(event atspi.Event
 		logger.Debug("skipped event during focus handoff", "type", event.Type, "role", event.Source.Role)
 		return true
 	}
+	if event.TableEcho || state.repeatsTableFocus(event) {
+		handler.adoptTableEcho(event)
+		return true
+	}
 	if event.NavigationEcho {
 		if event.Type == atspi.CaretEvent && event.Source.Editable && event.Source.ID() == state.focusedID {
 			// Read All moved the caret here. This is the caret event that a

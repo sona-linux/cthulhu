@@ -321,8 +321,11 @@ type Event struct {
 	// takes focus after activation arrived before the label was available.
 	WindowMessage string
 	// Spelling is set only on a SpellingErrorEvent.
-	Spelling         *SpellingError
-	NavigationEcho   bool
+	Spelling       *SpellingError
+	NavigationEcho bool
+	// TableEcho marks focus and caret events caused by a table command, whose
+	// cell has already been presented.
+	TableEcho        bool
 	SnapshotDuration time.Duration
 	// Captured is when the adapter queued the event for presentation. It
 	// carries the monotonic clock, so queue wait logging is not affected by

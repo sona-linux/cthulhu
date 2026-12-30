@@ -77,6 +77,9 @@ func (adapter *Adapter) readNativeSelectedText(ctx context.Context, focus Object
 		return "", err
 	}
 	if text == "" {
+		if cells := adapter.selectedSheetCells(ctx, source); cells != nil {
+			return "", cells
+		}
 		return "", ErrNoSelection
 	}
 	return text, nil

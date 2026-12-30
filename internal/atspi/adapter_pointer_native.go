@@ -86,7 +86,13 @@ func (adapter *Adapter) retainedSource(object ObjectID) *C.AtspiAccessible {
 	if source := adapter.nativeReview[object]; source != nil {
 		return source
 	}
-	return adapter.nativeDocument[object]
+	if source := adapter.nativeDocument[object]; source != nil {
+		return source
+	}
+	if adapter.nativeTable.cell == object {
+		return adapter.nativeTable.source
+	}
+	return nil
 }
 
 // nativePointerCharacter reads only a rectangle, never text, so it is safe for

@@ -50,6 +50,9 @@ func (adapter *Adapter) nativeActionSource(object ObjectID) (*C.AtspiAccessible,
 	if source == nil {
 		source = adapter.nativeDocument[object]
 	}
+	if source == nil && adapter.nativeTable.cell == object {
+		source = adapter.nativeTable.source
+	}
 	if source == nil {
 		return nil, ActionTarget{}, ErrObjectNotFound
 	}

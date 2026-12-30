@@ -686,6 +686,7 @@ func dispatchNativeEvent(event *C.AtspiEvent, userData unsafe.Pointer, deferredS
 	} else if eventType == CaretEvent || eventType == FocusEvent || eventType == FocusedStateEvent {
 		clear(adapter.navigationEcho)
 	}
+	focusEvent.TableEcho = adapter.tableEcho.matches(focusEvent, time.Now())
 	focusEvent.OriginPath = sanitizeSnapshotField(C.GoString(C.cthulhu_accessible_path(event.source)))
 	if eventType == ActiveDescendantEvent && inlineMenuID.Valid() {
 		focusEvent.OriginPath = inlineMenuID.Path

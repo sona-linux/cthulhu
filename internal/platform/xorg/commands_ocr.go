@@ -87,6 +87,10 @@ func (owner *commandOwner) contextBindings() input.CommandBindings {
 		}
 		return input.ApplicationBindings(input.OCRCommandBindings(global), owner.layout, overrides)
 	}
+	if owner.device.browse == 0 && owner.device.table != 0 {
+		bindings, _ := input.ResolveTableBindings(owner.layout, overrides)
+		return bindings
+	}
 	return resolvedBindings(owner.layout, owner.device.browse != 0, overrides)
 }
 

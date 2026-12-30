@@ -381,6 +381,13 @@ func (worker commandRuntime) run(ctx context.Context) error {
 					if err := objectReview.MoveDocumentFrom(review.CommandInput{Time: event.Timestamp}, target, level, backwards); err != nil {
 						logger.Warn("queue document navigation", "error", err)
 					}
+				} else if move := tableMoves[command]; move != 0 && !browser.Browsing() {
+					if objectReview == nil {
+						continue
+					}
+					if err := objectReview.ReadTableFrom(review.CommandInput{Time: event.Timestamp}, move); err != nil {
+						logger.Warn("queue table command", "error", err)
+					}
 				} else if caretCommand := documentCaretCommand(command); caretCommand != 0 {
 					if err := objectReview.MoveDocumentCaretFrom(review.CommandInput{Time: event.Timestamp}, caretCommand); err != nil {
 						logger.Warn("queue document caret navigation", "error", err)

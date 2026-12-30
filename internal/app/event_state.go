@@ -41,6 +41,9 @@ type eventLoopState struct {
 type eventForegroundState struct {
 	owner           windowOwner
 	foregroundState atspi.ForegroundState
+	tableCommandAt  time.Time // when a table command last spoke
+	tableCaret      atspi.Snapshot
+	tableCaretFocus atspi.ObjectID // the editor tableCaret belongs to
 	lastOverflow    uint64
 }
 

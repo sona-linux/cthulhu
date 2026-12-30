@@ -225,12 +225,15 @@ func configureNativeBindingsWithOCR(device *C.CommandDevice, layout input.Keyboa
 		}
 		if global[chord] == "" || ocrReview {
 			value.browseOnly = 1
+			if input.TableCellCommand(command) {
+				value.table = 1
+			}
 		}
 		if customizedBrowse[chord] && !ocrReview {
 			value.probe = 1
 		}
 		if applications[chord] != "" {
-			value.browseOnly = 0
+			value.browseOnly, value.table = 0, 0
 			value.window = C.Window(context.window)
 		}
 		if command == input.DocumentActivate {

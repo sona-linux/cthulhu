@@ -15,6 +15,8 @@ type CommandListener struct {
 	ocrPending             atomic.Bool
 	browse                 atomic.Bool
 	browseApplied          atomic.Bool
+	table                  atomic.Uint64
+	tableApplied           atomic.Uint64
 	bypass                 atomic.Bool
 	bypassApplied          atomic.Bool
 	applicationUnavailable atomic.Bool
@@ -86,6 +88,17 @@ func NewCommands(modifiers []string, layout input.KeyboardLayout) *CommandListen
 // SetBrowseNavigation publishes policy; the X11 owner changes grabs between
 // complete chords, preserving every key release during a mode transition.
 func (listener *CommandListener) SetBrowseNavigation(enabled bool) { listener.browse.Store(enabled) }
+
+// SetTableNavigation takes the cell movement keys while focus is in a table
+// outside browse mode. Zero gives them back. Another value names the window
+// holding the table, so moving between windows re-anchors the keys. Keys that
+// another program already holds are left alone.
+func (listener *CommandListener) SetTableNavigation(window uint64) { listener.table.Store(window) }
+
+// TableNavigationApplied reports the last value whose grabs reached X11.
+func (listener *CommandListener) TableNavigationApplied() uint64 {
+	return listener.tableApplied.Load()
+}
 
 // SetCommandBypass retains only the bypass shortcut after held keys release.
 func (listener *CommandListener) SetCommandBypass(enabled bool) { listener.bypass.Store(enabled) }

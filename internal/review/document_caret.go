@@ -34,17 +34,24 @@ const (
 	TableDown
 	TableFirst
 	TableLast
+	TableRowStart
+	TableRowEnd
+	TableColumnTop
+	TableColumnBottom
+	TableReadRow
+	TableReadColumn
 )
 
 func (command DocumentCaretCommand) valid() bool {
-	return command >= CaretNextCharacter && command <= TableLast
+	return command >= CaretNextCharacter && command <= TableReadColumn
 }
 
 func (command DocumentCaretCommand) String() string {
 	names := [...]string{"invalid", "next-character", "previous-character",
 		"next-word", "previous-word", "next-line", "previous-line", "line-start",
 		"line-end", "document-start", "document-end", "read-line", "container-start",
-		"container-end", "table-left", "table-right", "table-up", "table-down", "table-first", "table-last"}
+		"container-end", "table-left", "table-right", "table-up", "table-down", "table-first", "table-last",
+		"table-row-start", "table-row-end", "table-column-top", "table-column-bottom", "table-read-row", "table-read-column"}
 	if !command.valid() {
 		return names[0]
 	}

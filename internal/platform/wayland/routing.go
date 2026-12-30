@@ -23,7 +23,7 @@ import (
 )
 
 type keyGrab struct{ Symbol, Modifiers uint32 }
-type keyboardPolicy struct{ enabled, browse, button, secure, learn, bypass, ui bool }
+type keyboardPolicy struct{ enabled, browse, table, button, secure, learn, bypass, ui bool }
 
 func modifierSymbols(names []string) ([]uint32, error) {
 	var symbols []uint32
@@ -162,6 +162,9 @@ func normalizeSymbol(symbol uint32) uint32 {
 
 func makeGrabs(configuration keyboardConfiguration, policy keyboardPolicy) ([]uint32, []keyGrab, input.CommandBindings) {
 	bindings, _ := input.ResolveCommandBindings(configuration.layout, policy.browse, configuration.bindings)
+	if policy.table && !policy.browse {
+		bindings, _ = input.ResolveTableBindings(configuration.layout, configuration.bindings)
+	}
 	if policy.button {
 		for chord, command := range bindings {
 			if command == input.DocumentActivate && !chord.CthulhuModifier {

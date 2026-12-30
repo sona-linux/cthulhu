@@ -90,6 +90,7 @@ func (adapter *Adapter) Start(ctx context.Context) error {
 		adapter.clearNativeDocument()
 		adapter.deferredLiveRegions = nil
 		adapter.clearNativeReview()
+		adapter.clearNativeTable()
 		adapter.clearMouseApplication()
 	}()
 

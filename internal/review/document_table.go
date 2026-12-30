@@ -6,10 +6,12 @@ package review
 
 import (
 	"context"
-	"fmt"
+	"sort"
+	"strconv"
 	"strings"
 
 	"git.stormux.org/storm/cthulhu/internal/atspi"
+	"git.stormux.org/storm/cthulhu/internal/i18n"
 )
 
 // moveTable uses provider coordinates, never child order as a rectangular grid.
@@ -21,7 +23,7 @@ func (cursor *DocumentCursor) moveTable(ctx context.Context, doc atspi.DocumentS
 		return DocumentCaretMove{Position: documentPosition(doc, *place), Text: text}, nil
 	}
 	if !found {
-		return message("Not in a table.")
+		return message(i18n.T("Not in a table."))
 	}
 	table := doc.Nodes[tableIndex]
 	tableEnd := doc.SubtreeEnd(tableIndex)
@@ -39,7 +41,7 @@ func (cursor *DocumentCursor) moveTable(ctx context.Context, doc atspi.DocumentS
 		}
 		role := node.Snapshot.Role
 		if (role == "table cell" || role == "row header" || role == "column header") && !node.Snapshot.TablePositionKnown {
-			return message("Table coordinates unavailable.")
+			return message(i18n.T("Table coordinates unavailable."))
 		}
 		if node.Snapshot.TablePositionKnown {
 			current = node
@@ -49,7 +51,7 @@ func (cursor *DocumentCursor) moveTable(ctx context.Context, doc atspi.DocumentS
 	}
 	rows, columns := table.Snapshot.TableRowCount, table.Snapshot.TableColumnCount
 	if rows <= 0 || columns <= 0 {
-		return message("Table coordinates unavailable.")
+		return message(i18n.T("Table coordinates unavailable."))
 	}
 	row, col := current.Snapshot.TableRowIndex, current.Snapshot.TableColumnIndex
 	if current.Reference.Valid() && place.tableCell == current.Reference.ID() {
@@ -88,21 +90,35 @@ func (cursor *DocumentCursor) moveTable(ctx context.Context, doc atspi.DocumentS
 			cells = append(cells, node)
 		}
 	}
+	if command == TableReadRow || command == TableReadColumn {
+		return message(tableLineText(cells, row, col, command == TableReadColumn))
+	}
+	if command >= TableRowStart && command <= TableColumnBottom {
+		target, boundary := tableEdge(cells, row, col, command)
+		if !target.Reference.Valid() || target.Reference == current.Reference {
+			return message(boundary)
+		}
+		if command == TableRowStart || command == TableRowEnd {
+			col = target.Snapshot.TableColumnIndex
+		} else {
+			row = target.Snapshot.TableRowIndex
+		}
+	}
 	for attempts := 0; attempts <= len(cells)+1; attempts++ {
 		if err := ctx.Err(); err != nil {
 			return DocumentCaretMove{}, err
 		}
 		if col < 0 {
-			return message("Beginning of row.")
+			return message(i18n.T("Beginning of row."))
 		}
 		if col >= columns {
-			return message("End of row.")
+			return message(i18n.T("End of row."))
 		}
 		if row < 0 {
-			return message("Top of column.")
+			return message(i18n.T("Top of column."))
 		}
 		if row >= rows {
-			return message("Bottom of column.")
+			return message(i18n.T("Bottom of column."))
 		}
 		var target atspi.DocumentNode
 		for _, node := range cells {
@@ -116,7 +132,7 @@ func (cursor *DocumentCursor) moveTable(ctx context.Context, doc atspi.DocumentS
 			target, row, col = nextAvailableTableCell(cells, current, row, col, dr, dc)
 		}
 		if !target.Reference.Valid() {
-			return message("Table cell unavailable.")
+			return message(i18n.T("Table cell unavailable."))
 		}
 		s := target.Snapshot
 		if target.Reference == current.Reference && (dr != 0 || dc != 0) {
@@ -145,21 +161,15 @@ func (cursor *DocumentCursor) moveTable(ctx context.Context, doc atspi.DocumentS
 			columnHeader = s.TableColumnHeaders
 			parts = append(parts, columnHeader)
 		}
-		label := strings.TrimSpace(s.Name)
+		label := tableCellLabel(s)
 		prefix := strings.Join(parts, " ")
 		prefixCount := len(parts)
-		if label == "" {
-			label = strings.TrimSpace(strings.ReplaceAll(s.Text, "\ufffc", ""))
-		}
-		if label == "" {
-			label = "blank"
-		}
-		parts = append(parts, label, fmt.Sprintf("Row %d, column %d.", s.TableRowIndex+1, s.TableColumnIndex+1))
+		parts = append(parts, label, i18n.Format("Row {0}, column {1}.", strconv.Itoa(s.TableRowIndex+1), strconv.Itoa(s.TableColumnIndex+1)))
 		if s.TableRowSpan > 1 {
-			parts = append(parts, fmt.Sprintf("Spans %d rows.", s.TableRowSpan))
+			parts = append(parts, i18n.Format("Spans {0} rows.", strconv.Itoa(s.TableRowSpan)))
 		}
 		if s.TableColumnSpan > 1 {
-			parts = append(parts, fmt.Sprintf("Spans %d columns.", s.TableColumnSpan))
+			parts = append(parts, i18n.Format("Spans {0} columns.", strconv.Itoa(s.TableColumnSpan)))
 		}
 		suffix := strings.Join(parts[prefixCount+1:], " ")
 		place.object, place.offset, place.origin = target.Reference, 0, StructuralNavigation
@@ -167,7 +177,68 @@ func (cursor *DocumentCursor) moveTable(ctx context.Context, doc atspi.DocumentS
 		return DocumentCaretMove{Position: documentPosition(doc, *place), Text: strings.Join(parts, " "), TablePrefix: prefix, TableSuffix: suffix,
 			TableRowHeader: rowHeader, TableColumnHeader: columnHeader, Moved: true}, nil
 	}
-	return message("Table cell unavailable.")
+	return message(i18n.T("Table cell unavailable."))
+}
+
+func tableCellLabel(snapshot atspi.Snapshot) string {
+	label := strings.TrimSpace(snapshot.Name)
+	if label == "" {
+		label = strings.TrimSpace(strings.ReplaceAll(snapshot.Text, "\ufffc", ""))
+	}
+	if label == "" {
+		label = i18n.T("blank")
+	}
+	return label
+}
+
+// tableEdge finds the outermost real cell of the current row or column. A
+// spanning cell belongs to every row and column it covers.
+func tableEdge(cells []atspi.DocumentNode, row, col int, command DocumentCaretCommand) (atspi.DocumentNode, string) {
+	line := tableLine(cells, row, col, command == TableColumnTop || command == TableColumnBottom)
+	boundary := map[DocumentCaretCommand]string{TableRowStart: i18n.T("Beginning of row."), TableRowEnd: i18n.T("End of row."),
+		TableColumnTop: i18n.T("Top of column."), TableColumnBottom: i18n.T("Bottom of column.")}[command]
+	if len(line) == 0 {
+		return atspi.DocumentNode{}, boundary
+	}
+	if command == TableRowStart || command == TableColumnTop {
+		return line[0], boundary
+	}
+	return line[len(line)-1], boundary
+}
+
+// tableLine returns the cells covering one row or column, in reading order.
+func tableLine(cells []atspi.DocumentNode, row, col int, vertical bool) []atspi.DocumentNode {
+	var line []atspi.DocumentNode
+	for _, node := range cells {
+		s := node.Snapshot
+		if vertical && col >= s.TableColumnIndex && col < s.TableColumnIndex+max(1, s.TableColumnSpan) ||
+			!vertical && row >= s.TableRowIndex && row < s.TableRowIndex+max(1, s.TableRowSpan) {
+			line = append(line, node)
+		}
+	}
+	sort.SliceStable(line, func(a, b int) bool {
+		if vertical {
+			return line[a].Snapshot.TableRowIndex < line[b].Snapshot.TableRowIndex
+		}
+		return line[a].Snapshot.TableColumnIndex < line[b].Snapshot.TableColumnIndex
+	})
+	return line
+}
+
+func tableLineText(cells []atspi.DocumentNode, row, col int, vertical bool) string {
+	line := tableLine(cells, row, col, vertical)
+	if len(line) == 0 {
+		return i18n.T("Table cell unavailable.")
+	}
+	labels := make([]string, 0, len(line))
+	for _, node := range line {
+		labels = append(labels, tableCellLabel(node.Snapshot))
+	}
+	position := i18n.Format("Row {0}.", strconv.Itoa(row+1))
+	if vertical {
+		position = i18n.Format("Column {0}.", strconv.Itoa(col+1))
+	}
+	return strings.Join(labels, ", ") + ". " + position
 }
 
 // Use the immutable document index and avoid rebuilding whole-page parent maps.

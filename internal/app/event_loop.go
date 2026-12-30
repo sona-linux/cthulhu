@@ -245,7 +245,12 @@ func processEventsWithAttributes(
 	if focusGate != nil {
 		lockChanges = focusGate.lockChanges
 	}
+	var tableKeys tableKeyOwner
+	if browser != nil {
+		tableKeys, _ = browser.keys.(tableKeyOwner)
+	}
 	for {
+		reviewHandler.syncTable(tableKeys)
 		select {
 		case <-ctx.Done():
 			return nil

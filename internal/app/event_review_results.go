@@ -32,6 +32,7 @@ type eventReviewHandler struct {
 	speak          func(atspi.Event, ...input.Intent)
 	wineReview     *wineReviewFocusController
 	calcHeaders    libreOfficeHeaderConfigurer
+	tableWindow    uint64 // last window published to the key listener
 }
 
 func (handler *eventReviewHandler) whereAmI() {
@@ -120,6 +121,11 @@ func (handler *eventReviewHandler) handle(result review.Result) {
 	syncForeground := handler.syncForeground
 	speak := handler.speak
 	if focusGate.Locked() {
+		return
+	}
+	if result.Table != nil {
+		syncForeground()
+		handler.presentTable(result)
 		return
 	}
 	if result.DocumentNativeCaret {

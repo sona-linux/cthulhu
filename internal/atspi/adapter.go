@@ -174,6 +174,8 @@ type Adapter struct {
 	nativeDocument             map[ObjectID]*C.AtspiAccessible
 	documentLineCache          map[ObjectID]DocumentCaretText // GLib owner; at most 64 bounded text objects
 	nativeReview               map[ObjectID]*C.AtspiAccessible
+	nativeTable                nativeTableCursor
+	tableEcho                  tableEcho // owned only by the GLib thread
 	nativeReviewBus            string
 	navigationEcho             map[ObjectID]uint8
 	navigationCaretOffset      int
@@ -205,6 +207,7 @@ type nativeDocumentWindow struct {
 }
 
 type treeCaptureResult struct {
+	table         TableCell
 	soundGeometry [2]SoundGeometry
 	item          TransferItem
 	actions       ActionSet
@@ -243,6 +246,8 @@ type treeCaptureRequest struct {
 	advanceLive       bool
 	readSelection     bool
 	readLink          bool
+	readTable         TableMove
+	tableRevision     uint64
 	setFocusedCaret   bool
 	brailleRoute      *BrailleRoute
 	ctx               context.Context

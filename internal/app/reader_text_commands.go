@@ -56,12 +56,31 @@ func readSelectedText(ctx context.Context, logger *slog.Logger, worker textRevie
 			speech.Enqueue(speechRequest{Text: strings.Join(lines, " "), Chunks: lines, Role: "text", Cause: "selected-text"})
 			return
 		}
+		var cells *atspi.SelectedCellsError
+		if errors.As(err, &cells) {
+			lines := selectedCellLines(*cells)
+			speech.Enqueue(speechRequest{Text: strings.Join(lines, " "), Chunks: lines, Role: "text", Cause: "selected-text"})
+			return
+		}
 		if !errors.Is(err, atspi.ErrNoSelection) {
 			logger.Debug("selected text unavailable", "error", err)
 			message = i18n.T("Could not read the selected text.")
 		}
 	}
 	speech.Enqueue(speechRequest{Text: message, Role: "system", Cause: "selected-text"})
+}
+
+// selectedCellLines speaks the filled cells, then which cells are selected. A
+// selection too large to read has only the second part.
+func selectedCellLines(cells atspi.SelectedCellsError) []string {
+	var lines []string
+	for _, text := range cells.Texts {
+		lines = append(lines, text+",")
+	}
+	if len(lines) == 0 && cells.Selection.Kind == "cells" && cells.Selection.Complete {
+		lines = append(lines, i18n.T("blank")+",")
+	}
+	return append(lines, presentation.LibreOfficeSelectionText(cells.Selection, "selected"))
 }
 
 func readLinkAddress(ctx context.Context, logger *slog.Logger, worker textReviewer, source textCommandSource, speech speechEnqueuer) {

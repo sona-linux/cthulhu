@@ -334,6 +334,21 @@ func (owner *commandOwner) syncGrabs() bool {
 		owner.router.ReplaceBindings(owner.contextBindings())
 		owner.listener.browseApplied.Store(enabled)
 	}
+	if !owner.ocrReview && len(owner.held) == 0 && owner.device.commands != 0 {
+		requested := owner.listener.table.Load()
+		if requested != owner.listener.tableApplied.Load() {
+			value := C.int(0)
+			if requested != 0 {
+				value = 1
+			}
+			if err := C.set_table_keys(owner.device, value); err != 0 {
+				owner.listener.failures <- fmt.Errorf("change X11 table grabs: native error %d", int(err))
+				return false
+			}
+			owner.router.ReplaceBindings(owner.contextBindings())
+			owner.listener.tableApplied.Store(requested)
+		}
+	}
 	owner.device.nativeButtonFocus = 0
 	if owner.listener.nativeButtonFocus.Load() && !owner.ocrReview {
 		owner.device.nativeButtonFocus = 1

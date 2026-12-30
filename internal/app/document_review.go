@@ -160,6 +160,18 @@ func documentCaretCommand(command input.Command) review.DocumentCaretCommand {
 		return review.TableFirst
 	case input.DocumentTableLast:
 		return review.TableLast
+	case input.TableRowStart:
+		return review.TableRowStart
+	case input.TableRowEnd:
+		return review.TableRowEnd
+	case input.TableColumnTop:
+		return review.TableColumnTop
+	case input.TableColumnBottom:
+		return review.TableColumnBottom
+	case input.ReadTableRow:
+		return review.TableReadRow
+	case input.ReadTableColumn:
+		return review.TableReadColumn
 
 	case input.DocumentCaretNextCharacter:
 		return review.CaretNextCharacter
@@ -240,7 +252,7 @@ func presentDocumentCaretResult(logger *slog.Logger, speech speechEnqueuer, resu
 	if len(request.Context) > 0 && request.Context[0].ID() == result.DocumentPosition.Snapshot.ID() {
 		request.Context = request.Context[1:]
 	}
-	if result.DocumentCaretCommand >= review.TableLeft && result.DocumentCaretCommand <= review.TableLast {
+	if result.DocumentCaretCommand >= review.TableLeft && result.DocumentCaretCommand <= review.TableReadColumn {
 		snapshot := result.DocumentPosition.Snapshot
 		prefix := result.DocumentTablePrefix
 		if result.Moved && options.SpeechVerbosityLevel != 0 && prefix != "" &&
@@ -257,7 +269,8 @@ func presentDocumentCaretResult(logger *slog.Logger, speech speechEnqueuer, resu
 		if result.Moved && options.Reading != nil && options.Reading.OnlySpeakDisplayedText {
 			request.Text = snapshot.Name
 		}
-		vertical := result.DocumentCaretCommand != review.TableLeft && result.DocumentCaretCommand != review.TableRight
+		vertical := result.DocumentCaretCommand != review.TableLeft && result.DocumentCaretCommand != review.TableRight &&
+			result.DocumentCaretCommand != review.TableRowStart && result.DocumentCaretCommand != review.TableRowEnd
 		if result.Moved && vertical && snapshot.TableRowText != "" && presentation.FullRowEnabled(snapshot, options) {
 			if options.Reading != nil && options.Reading.OnlySpeakDisplayedText {
 				request.Text = snapshot.TableRowText

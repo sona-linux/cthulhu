@@ -49,6 +49,8 @@ type Worker struct {
 	stateMutex     sync.Mutex
 	latestFocus    atspi.ObjectID
 	focusRevision  uint64
+	tableFocus     atspi.ObjectID // guarded by stateMutex
+	tableRevision  uint64
 	focusChangedAt time.Time
 	documentResets map[atspi.ObjectID]struct{}
 	flatOrigin     atspi.ObjectID
@@ -420,6 +422,7 @@ func (worker *Worker) run(ctx context.Context, done chan<- struct{}) {
 	var interestFocus atspi.ObjectID
 	var interestRevision uint64
 	explicitInterest := implicitInterest
+	var tableCell atspi.ObjectID // The cell behind tableInterest.
 	flat := &FlatCursor{}
 	var flatTree *atspi.AccessibleTree
 	// held is the first non-identical request found while coalescing
@@ -504,7 +507,10 @@ func (worker *Worker) run(ctx context.Context, done chan<- struct{}) {
 					request.interest.result <- interestReply{err: ErrNoCurrent}
 					continue
 				}
-				interest, err := resolveInterest(request.interest.ctx, interestFocus, explicitInterest, cursor, flat, flatTree, document)
+				interest, err := Interest{Object: tableCell, Offset: -1}, request.interest.ctx.Err()
+				if explicitInterest != tableInterest {
+					interest, err = resolveInterest(request.interest.ctx, interestFocus, explicitInterest, cursor, flat, flatTree, document)
+				}
 				interest.Focus = interestFocus
 				worker.stateMutex.Lock()
 				currentFocus, currentRevision := worker.latestFocus, worker.focusRevision
@@ -547,7 +553,9 @@ func (worker *Worker) run(ctx context.Context, done chan<- struct{}) {
 			}
 			worker.activeCommandInput = request.inputTime
 			var result Result
-			if request.whereAmI {
+			if request.table != 0 {
+				result = worker.readTable(ctx, request)
+			} else if request.whereAmI {
 				result = worker.readWhereAmI(ctx, request)
 			} else if request.currentLine {
 				result = worker.readCurrentLine(ctx, document, request.currentLineBrowse)
@@ -612,7 +620,11 @@ func (worker *Worker) run(ctx context.Context, done chan<- struct{}) {
 				result = movement.Result
 			}
 			if result.Err == nil {
-				if request.unit != 0 {
+				if request.table != 0 {
+					if result.Table.Moved {
+						explicitInterest, tableCell = tableInterest, result.Table.Cell.ID()
+					}
+				} else if request.unit != 0 {
 					explicitInterest = flatInterest
 				} else if request.direction != 0 {
 					explicitInterest = objectInterest

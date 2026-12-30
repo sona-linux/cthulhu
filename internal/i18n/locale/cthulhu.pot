@@ -45,8 +45,16 @@ msgstr ""
 msgid "Automatic tentacle update checks are off."
 msgstr ""
 
+#: internal/app/table_commands.go:218 internal/review/document_table.go:112 internal/review/document_table.go:198
+msgid "Beginning of row."
+msgstr ""
+
 #: internal/app/touch.go:135
 msgid "Blank"
+msgstr ""
+
+#: internal/app/table_commands.go:224 internal/review/document_table.go:121 internal/review/document_table.go:199
+msgid "Bottom of column."
 msgstr ""
 
 #: internal/preferences/reading.go:23
@@ -85,6 +93,10 @@ msgstr ""
 msgid "Clicked {0}"
 msgstr ""
 
+#: internal/app/table_commands.go:206 internal/review/document_table.go:239
+msgid "Column {0}."
+msgstr ""
+
 #: internal/app/reader_commands.go:42
 msgid "Copied last speech to clipboard."
 msgstr ""
@@ -107,11 +119,11 @@ msgid_plural "Could not check {0} repositories."
 msgstr[0] ""
 msgstr[1] ""
 
-#: internal/app/reader_text_commands.go:61
+#: internal/app/reader_text_commands.go:67
 msgid "Could not read the selected text."
 msgstr ""
 
-#: internal/app/reader_text_commands.go:132 internal/app/reader_text_commands.go:93
+#: internal/app/reader_text_commands.go:112 internal/app/reader_text_commands.go:151
 msgid "Could not read the window."
 msgstr ""
 
@@ -139,6 +151,10 @@ msgstr ""
 
 #: internal/app/element_list.go:70
 msgid "Element type"
+msgstr ""
+
+#: internal/app/table_commands.go:220 internal/review/document_table.go:115 internal/review/document_table.go:198
+msgid "End of row."
 msgstr ""
 
 #: screenreader-common/internalui
@@ -221,6 +237,10 @@ msgstr ""
 msgid "Misspelled word: {0}"
 msgstr ""
 
+#: internal/app/table_commands.go:210
+msgid "More cells not read."
+msgstr ""
+
 #: internal/app/pointer_commands.go:155
 msgid "Mouse control is not available in this session."
 msgstr ""
@@ -277,7 +297,7 @@ msgstr ""
 msgid "No tentacle updates were selected."
 msgstr ""
 
-#: internal/app/reader_text_commands.go:128
+#: internal/app/reader_text_commands.go:147
 msgid "No visible content."
 msgstr ""
 
@@ -285,7 +305,7 @@ msgstr ""
 msgid "Not available"
 msgstr ""
 
-#: internal/app/document_review.go:211
+#: internal/app/document_review.go:223
 msgid "Not in a container."
 msgstr ""
 
@@ -293,11 +313,15 @@ msgstr ""
 msgid "Not in a live region."
 msgstr ""
 
+#: internal/app/table_commands.go:161 internal/review/document_table.go:26
+msgid "Not in a table."
+msgstr ""
+
 #: internal/app/element_list.go:179
 msgid "Not in web document content."
 msgstr ""
 
-#: internal/app/reader_text_commands.go:68
+#: internal/app/reader_text_commands.go:87
 msgid "Not on a link."
 msgstr ""
 
@@ -369,6 +393,14 @@ msgstr ""
 msgid "Right clicked {0}"
 msgstr ""
 
+#: internal/app/table_commands.go:150 internal/review/document_table.go:167
+msgid "Row {0}, column {1}."
+msgstr ""
+
+#: internal/app/table_commands.go:200 internal/review/document_table.go:237
+msgid "Row {0}."
+msgstr ""
+
 #: screenreader-common/internalui
 msgid "Search cleared"
 msgstr ""
@@ -405,6 +437,14 @@ msgstr ""
 msgid "Single letter navigation on"
 msgstr ""
 
+#: internal/app/table_commands.go:186 internal/review/document_table.go:172
+msgid "Spans {0} columns."
+msgstr ""
+
+#: internal/app/table_commands.go:183 internal/review/document_table.go:169
+msgid "Spans {0} rows."
+msgstr ""
+
 #: internal/preferences/reading.go:21
 msgid "Speak element types first"
 msgstr ""
@@ -417,8 +457,16 @@ msgstr ""
 msgid "Spells the misspelled word letter by letter after saying it, each time a spelling dialog stops at a word."
 msgstr ""
 
-#: internal/app/reader_text_commands.go:95
+#: internal/app/reader_text_commands.go:114
 msgid "Status bar not found."
+msgstr ""
+
+#: internal/app/table_commands.go:163 internal/review/document_table.go:135 internal/review/document_table.go:180 internal/review/document_table.go:231
+msgid "Table cell unavailable."
+msgstr ""
+
+#: internal/review/document_table.go:44 internal/review/document_table.go:54
+msgid "Table coordinates unavailable."
 msgstr ""
 
 #: internal/app/tentacle_updates.go:369
@@ -443,7 +491,7 @@ msgstr ""
 msgid "The mouse cannot reach this item."
 msgstr ""
 
-#: internal/app/reader_text_commands.go:124
+#: internal/app/reader_text_commands.go:143
 msgid "The status bar is empty."
 msgstr ""
 
@@ -459,12 +507,16 @@ msgstr ""
 msgid "The update is no longer listed by its repository. Use Check for updates and try again."
 msgstr ""
 
-#: internal/app/reader_text_commands.go:84
+#: internal/app/reader_text_commands.go:103
 msgid "This link has no address."
 msgstr ""
 
 #: internal/preferences/tentacle_actions.go:138
 msgid "This tentacle is up to date. Use Check for updates to look for a newer version."
+msgstr ""
+
+#: internal/app/table_commands.go:222 internal/review/document_table.go:118 internal/review/document_table.go:199
+msgid "Top of column."
 msgstr ""
 
 #: internal/app/touch.go:375
@@ -513,6 +565,10 @@ msgstr ""
 msgid "Use arrow keys to select an option."
 msgstr ""
 
+#: internal/app/table_commands.go:159
+msgid "Use the arrow keys to move between cells."
+msgstr ""
+
 #: internal/app/touch.go:160
 msgid "Window"
 msgstr ""
@@ -553,7 +609,7 @@ msgstr ""
 msgid "banner landmark"
 msgstr ""
 
-#: internal/app/wine_control.go:52 internal/app/wine_events.go:267 internal/app/wine_events.go:368 internal/presentation/document_line.go:102 internal/presentation/presentation.go:338 screenreader-common/internalui
+#: internal/app/reader_text_commands.go:81 internal/app/table_commands.go:141 internal/app/table_commands.go:198 internal/app/wine_control.go:52 internal/app/wine_events.go:267 internal/app/wine_events.go:368 internal/presentation/document_line.go:102 internal/presentation/presentation.go:338 internal/review/document_table.go:189 screenreader-common/internalui
 msgid "blank"
 msgstr ""
 

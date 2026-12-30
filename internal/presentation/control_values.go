@@ -88,6 +88,11 @@ func controlValue(snapshot atspi.Snapshot) string {
 	return i18n.Format("{0} percent", strconv.FormatFloat(percentage, 'f', 0, 64))
 }
 
+// SpokenControlStates returns the translated states of a control.
+func SpokenControlStates(snapshot atspi.Snapshot) []string {
+	return SpokenStates(controlStates(snapshot))
+}
+
 func controlStates(snapshot atspi.Snapshot) []string {
 	var states []string
 	role := snapshot.ControlRole()

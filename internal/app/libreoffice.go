@@ -5,6 +5,8 @@
 package app
 
 import (
+	"slices"
+
 	"git.stormux.org/storm/cthulhu/internal/atspi"
 	"git.stormux.org/storm/cthulhu/internal/braille"
 	"git.stormux.org/storm/cthulhu/internal/config"
@@ -33,6 +35,10 @@ func prepareLibreOfficeEvent(event atspi.Event, current atspi.Snapshot, owner wi
 				return result
 			}
 		}
+	}
+	if isFocusEvent(event.Type) && isFocusGainEvent(event) && event.Type != atspi.WindowActivatedEvent && writerFocusRepeated(event.Source, current) {
+		result.suppress = true
+		return result
 	}
 	if context != nil && context.InSpreadsheet && context.Cell && event.Source.Role == "table cell" &&
 		event.Type == atspi.ActiveDescendantEvent &&
@@ -77,6 +83,23 @@ func prepareLibreOfficeEvent(event atspi.Event, current atspi.Snapshot, owner wi
 		result.suppress = true
 	}
 	return result
+}
+
+// writerFocusRepeated reports Writer restating the focus the reader already
+// follows. Taking a reader key briefly deactivates the window, after which
+// Writer claims focus for the same paragraph and then for its root pane.
+// Leaving the document clears or replaces the current object, so returning to
+// it is still presented.
+func writerFocusRepeated(source, current atspi.Snapshot) bool {
+	if current.Role != "paragraph" && current.Role != "heading" || current.LibreOffice != nil && current.LibreOffice.InSpreadsheet {
+		return false
+	}
+	if source.ID() == current.ID() {
+		return source.Text == current.Text
+	}
+	return source.Role == "root pane" && slices.ContainsFunc(current.BrailleContext, func(ancestor atspi.Snapshot) bool {
+		return ancestor.ID() == source.ID()
+	})
 }
 
 func libreOfficeBrailleFrame(snapshot atspi.Snapshot, options config.BrailleOptions) (braille.Frame, bool) {
