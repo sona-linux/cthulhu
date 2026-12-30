@@ -91,8 +91,9 @@ func controlValue(snapshot atspi.Snapshot) string {
 func controlStates(snapshot atspi.Snapshot) []string {
 	var states []string
 	role := snapshot.ControlRole()
-	if role == "tree item" && snapshot.Checkable {
-		// aria-checked tree items (checkbox trees) report their checked state.
+	if snapshot.Checkable && (role == "tree item" || role == "list item" || role == "table cell") {
+		// Items with a check box (aria-checked trees, installers' component
+		// lists) report their checked state.
 		role = "check box"
 	}
 	switch role {
