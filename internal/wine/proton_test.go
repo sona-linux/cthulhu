@@ -101,7 +101,7 @@ func TestContainerHelperPublishesImmutableCompleteSets(t *testing.T) {
 	}
 	// The helper runs on the host and starts the native publisher and its
 	// workers from its own directory; they are staged when installed.
-	publisherFiles := []string{"wine-access-browser-publisher", "wine-access-browser-worker.exe", "wine-access-window-worker.exe"}
+	publisherFiles := []string{"wine-access-browser-publisher", "wine-access-browser-worker.exe", "wine-access-window-worker.exe", "wine-access-uia.dll", "wine-access-uia32.dll"}
 	for _, name := range publisherFiles {
 		writeHelperFile(t, filepath.Join(filepath.Dir(helper), name), name)
 	}
