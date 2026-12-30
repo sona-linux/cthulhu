@@ -899,7 +899,12 @@ func TestNativeKeyboardSurvivesGrabFailureDuringLearnExitAndSecureEntry(t *testi
 		}
 		monitor.key(t, 'h', 43, 0, true)
 		monitor.key(t, 0xff63, 118, 0, true)
-		waitSnapshot(t, monitor, func(state MonitorSnapshot) bool { return state.grabbed })
+		// Read the live state: queued snapshots still hold the grab from
+		// an earlier learn session.
+		waitFor(t, func() bool {
+			grabbed, _, _, _ := monitor.grabState()
+			return grabbed
+		}, "learn mode did not take the exclusive grab")
 	}
 
 	// Learn exit: the ungrab is applied by the compositor but its
@@ -989,6 +994,10 @@ func TestNativeKeyboardDegradesWhenExclusiveGrabUnsupported(t *testing.T) {
 	case err := <-keyboard.Failures():
 		t.Fatalf("unsupported grab terminated the backend: %v", err)
 	default:
+	}
+	// Input monitoring reports Shift from the ShowActions chord.
+	if press, release := awaitInput(t, keyboard, "Shift_L"), awaitInput(t, keyboard, "Shift_L"); !press.Pressed || release.Pressed {
+		t.Fatalf("Shift transitions = %+v, %+v", press, release)
 	}
 	monitor.key(t, 'q', 24, 0, false)
 	monitor.key(t, 'q', 24, 0, true)

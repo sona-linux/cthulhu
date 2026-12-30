@@ -655,6 +655,13 @@ func TestNativeActiveWindowIsXTerm(t *testing.T) {
 	if err := exec.CommandContext(ctx, "xdotool", "windowfocus", window).Run(); err != nil {
 		t.Fatal(err)
 	}
+	// The private display has no window manager to publish the active window.
+	publish := "import sys; from Xlib import Xatom, display; d = display.Display(); " +
+		"d.screen().root.change_property(d.intern_atom('_NET_ACTIVE_WINDOW'), Xatom.WINDOW, 32, [int(sys.argv[1])]); d.sync()"
+	if output, err := exec.CommandContext(ctx, "/usr/bin/python3", "-c", publish, window).CombinedOutput(); err != nil {
+		t.Fatalf("publish active window: %v %s", err, output)
+	}
+	defer func() { _ = exec.Command("xprop", "-root", "-remove", "_NET_ACTIVE_WINDOW").Run() }()
 	for !ActiveWindowIsXTerm() {
 		select {
 		case <-ctx.Done():
@@ -897,7 +904,6 @@ func TestNativeCustomBindingsUpdateAndRelease(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer probeInput.Close()
 	probeOutput, err := probe.StdoutPipe()
 	if err != nil {
 		t.Fatal(err)
@@ -906,7 +912,9 @@ func TestNativeCustomBindingsUpdateAndRelease(t *testing.T) {
 	if err := probe.Start(); err != nil {
 		t.Fatal(err)
 	}
-	defer func() { _ = probe.Process.Kill(); _ = probe.Wait() }()
+	// End of input lets the fixture restore the active window property. Killing
+	// it would leave a dead window active for later tests on this display.
+	defer func() { _ = probeInput.Close(); _ = probe.Wait() }()
 	var ready routingReply
 	if err := json.NewDecoder(probeOutput).Decode(&ready); err != nil {
 		t.Fatal(err)
