@@ -73,11 +73,11 @@ msgstr ""
 msgid "Choose a file first"
 msgstr ""
 
-#: internal/app/pointer_commands.go:307
+#: internal/app/pointer_commands.go:311
 msgid "Clicked"
 msgstr ""
 
-#: internal/app/pointer_commands.go:309
+#: internal/app/pointer_commands.go:313
 msgid "Clicked {0}"
 msgstr ""
 
@@ -193,11 +193,11 @@ msgstr ""
 msgid "Mouse control is not available in this session."
 msgstr ""
 
-#: internal/app/pointer_commands.go:315
+#: internal/app/pointer_commands.go:319
 msgid "Mouse moved"
 msgstr ""
 
-#: internal/app/pointer_commands.go:317
+#: internal/app/pointer_commands.go:321
 msgid "Mouse moved to {0}"
 msgstr ""
 
@@ -297,11 +297,11 @@ msgstr ""
 msgid "Repository _URL"
 msgstr ""
 
-#: internal/app/pointer_commands.go:311
+#: internal/app/pointer_commands.go:315
 msgid "Right clicked"
 msgstr ""
 
-#: internal/app/pointer_commands.go:313
+#: internal/app/pointer_commands.go:317
 msgid "Right clicked {0}"
 msgstr ""
 
@@ -363,7 +363,7 @@ msgstr ""
 msgid "The mouse cannot reach this item."
 msgstr ""
 
-#: internal/app/internal_ui.go:467 internal/app/tentacle_interaction.go:210
+#: internal/app/internal_ui.go:475 internal/app/tentacle_interaction.go:210
 msgid "The text is too long to send. Shorten it and try again."
 msgstr ""
 

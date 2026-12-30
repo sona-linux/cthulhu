@@ -624,7 +624,7 @@ func TestNativeInternalUISecureTransitionRevokesSession(t *testing.T) {
 	}
 }
 
-func TestNativeInternalUIEndWaitsForHeldKeyRelease(t *testing.T) {
+func TestNativeInternalUIOpensAndClosesUnderHeldKey(t *testing.T) {
 	monitor := startMonitor(t)
 	keyboard := startKeyboard(t, monitor)
 	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
@@ -637,33 +637,32 @@ func TestNativeInternalUIEndWaitsForHeldKeyRelease(t *testing.T) {
 	monitor.key(t, 0xff0d, 36, 0, false)
 	awaitCommand(t, keyboard, input.InternalUIKey)
 
-	closed := make(chan error, 1)
-	go func() { closed <- keyboard.EndInternalUI(ctx, session) }()
-	waitFor(t, func() bool { return !keyboard.InternalUIActive() }, "session identity was not revoked promptly")
+	if err := keyboard.EndInternalUI(ctx, session); err != nil || keyboard.InternalUIActive() {
+		t.Fatalf("close waited for the held key: %v", err)
+	}
 	if grabbed, _, _, _ := monitor.grabState(); !grabbed {
 		t.Fatal("keyboard was ungrabbed while Enter was held")
 	}
 	if !keyboard.InternalUIEchoActive() {
 		t.Fatal("UI echo suppression ended before held key release")
 	}
-	select {
-	case err := <-closed:
-		t.Fatalf("EndInternalUI returned before held key release: %v", err)
-	default:
+	// The next form opens under the same key without receiving its repeats.
+	next, err := keyboard.BeginInternalUI(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	monitor.key(t, 0xff0d, 36, 0, false)
+	monitor.key(t, 'z', 52, 0, false)
+	if event := awaitCommand(t, keyboard, input.InternalUIKey); event.UISession != next || event.Text != "z" {
+		t.Fatalf("held key repeated into the next form: %+v", event)
+	}
+	monitor.key(t, 'z', 52, 0, true)
+	if err := keyboard.EndInternalUI(ctx, next); err != nil {
+		t.Fatal(err)
 	}
 	monitor.key(t, 0xff0d, 36, 0, true)
-	select {
-	case err := <-closed:
-		if err != nil {
-			t.Fatal(err)
-		}
-	case <-time.After(3 * time.Second):
-		t.Fatal("EndInternalUI did not return after key release")
-	}
 	waitSnapshot(t, monitor, func(state MonitorSnapshot) bool { return !state.grabbed })
-	if keyboard.InternalUIEchoActive() {
-		t.Fatal("UI echo suppression survived ungrab")
-	}
+	waitFor(t, func() bool { return !keyboard.InternalUIEchoActive() }, "UI echo suppression survived ungrab")
 }
 
 func TestNativeInternalUIRepeatsKeys(t *testing.T) {

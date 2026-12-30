@@ -191,6 +191,14 @@ func (ui *internalUI) present(output commonui.Result) {
 	}
 }
 
+// keysReleased waits until a closed form's last key has been released, so an
+// application can open a menu or receive synthesized keys. Speech and changes
+// inside the reader must not use it.
+func (ui *internalUI) keysReleased(ctx context.Context) bool {
+	keys, ok := ui.keys.(interface{ InternalUIEchoActive() bool })
+	return !ok || waitForRelease(ctx, keys.InternalUIEchoActive)
+}
+
 func (ui *internalUI) run(ctx context.Context) {
 	defer close(ui.done)
 	var session *commonui.Session
@@ -480,7 +488,7 @@ func (ui *internalUI) run(ctx context.Context) {
 						ui.browserListMessage("Browser item unavailable")
 					}
 				}
-				if actionTarget.Object.Valid() && closeErr == nil {
+				if actionTarget.Object.Valid() && closeErr == nil && ui.keysReleased(ctx) {
 					actionCtx, cancel := context.WithTimeout(ctx, 2*time.Second)
 					err := ui.actions.PerformAccessibleAction(actionCtx, actionTarget, effect.Action)
 					cancel()

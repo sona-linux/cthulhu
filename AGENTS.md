@@ -4,6 +4,10 @@
 
 Cthulhu must never depend on a specific Linux init system or service manager. This applies to the reader, Tentacles, process supervision, installation, packaging, and required tests. Do not require systemd, `systemd-run`, `systemctl`, or a systemd user manager. Use init-independent Linux interfaces and detect the capabilities actually available. Cthulhu and its Tentacles must work on non-systemd distributions, including Artix.
 
+## CRITICAL: Act on Key Down
+
+Commands act and speak when a key goes down, not when it comes up. Waiting for release makes the reader feel slow even when it is fast. Act on key up only when there is no other way, or when the feature itself is about the release, such as a modifier tapped alone. If a side effect must wait for held keys, such as a mouse click, typing into an application, or replacing keyboard grabs, speak on key down and let only that side effect wait. Say why in a comment wherever code waits for a release.
+
 ## Before Starting a Fix or Feature
 
 Inspect `git status --short --branch`, confirm the intended branch and upstream, and complete `git pull --ff-only` before starting implementation. If local and upstream commits have diverged, resolve that divergence with a normal merge before proceeding; never discard local work to make the pull succeed. If a merge or rebase is already in progress, finish it first. Preserve uncommitted changes and diagnostic files; do not automatically stash, reset, or clean them.

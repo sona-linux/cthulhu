@@ -123,26 +123,78 @@ func TestNativeInternalUICapturesAndReleases(t *testing.T) {
 		t.Fatal(err)
 	}
 	want(input.InternalUIKey)
-	closed := make(chan error, 1)
-	go func() { closed <- listener.EndInternalUI(ctx, second) }()
-	for listener.InternalUISession() != 0 {
-		if ctx.Err() != nil {
-			t.Fatal("held-key close did not revoke UI")
-		}
-		time.Sleep(time.Millisecond)
+	// Closing never waits for the held key, but its chord stays captured.
+	if err := listener.EndInternalUI(ctx, second); err != nil {
+		t.Fatal(err)
 	}
-	select {
-	case <-closed:
-		t.Fatal("close acknowledged before physical release")
-	default:
+	if listener.InternalUISession() != 0 || !listener.InternalUIEchoActive() {
+		t.Fatal("held-key close kept the form or gave up the held key")
 	}
+	// The next form can open under the same held key, whose repeats and release
+	// belong to the previous one. Local approval still refuses inherited keys.
+	followup, err := listener.BeginInternalUI(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := exec.CommandContext(ctx, "xdotool", "keydown", "Return").Run(); err != nil {
+		t.Fatal(err)
+	}
+	key("z")
+	if event := want(input.InternalUIKey); event.UISession != followup || event.Text != "z" {
+		t.Fatalf("held key repeated into the next form: %+v", event)
+	}
+	if err := listener.EndInternalUI(ctx, followup); err != nil {
+		t.Fatal(err)
+	}
+	refused, cancelRefused := context.WithTimeout(ctx, 60*time.Millisecond)
+	if _, err := listener.BeginLocalUI(refused); err == nil {
+		t.Fatal("local form opened with a key held")
+	}
+	cancelRefused()
 	if err := exec.CommandContext(ctx, "xdotool", "keyup", "Return").Run(); err != nil {
 		t.Fatal(err)
 	}
-	if err := <-closed; err != nil {
+	for listener.InternalUIEchoActive() {
+		if ctx.Err() != nil {
+			t.Fatal("release did not end the closed form's capture")
+		}
+		time.Sleep(time.Millisecond)
+	}
+	// A command's form opens while its whole shortcut is still held.
+	if err := exec.CommandContext(ctx, "xdotool", "keydown", "Insert", "t").Run(); err != nil {
 		t.Fatal(err)
 	}
-	if err := listener.EndInternalUI(ctx, second); err != nil {
+	want(input.PresentTime)
+	held, err := listener.BeginInternalUI(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := exec.CommandContext(ctx, "xdotool", "keyup", "Insert", "keydown", "t", "keyup", "t").Run(); err != nil {
+		t.Fatal(err)
+	}
+	key("z")
+	if event := want(input.InternalUIKey); event.UISession != held || event.Text != "z" {
+		t.Fatalf("opening shortcut reached the form: %+v", event)
+	}
+	if err := listener.EndInternalUI(ctx, held); err != nil {
+		t.Fatal(err)
+	}
+	// An unfinished shortcut is not the reader's yet, so the form waits.
+	if err := exec.CommandContext(ctx, "xdotool", "keydown", "Insert").Run(); err != nil {
+		t.Fatal(err)
+	}
+	for !listener.CommandGrabActive() {
+		if ctx.Err() != nil {
+			t.Fatal("modifier was not captured")
+		}
+		time.Sleep(time.Millisecond)
+	}
+	waiting, cancelWaiting := context.WithTimeout(ctx, 60*time.Millisecond)
+	if _, err := listener.BeginInternalUI(waiting); err == nil {
+		t.Fatal("form took over an unfinished shortcut")
+	}
+	cancelWaiting()
+	if err := exec.CommandContext(ctx, "xdotool", "keyup", "Insert").Run(); err != nil {
 		t.Fatal(err)
 	}
 	nested, err := listener.BeginNestedUI(ctx, false)

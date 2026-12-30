@@ -63,6 +63,7 @@ type keyboardOwner struct {
 	router        *input.CommandRouter
 	held          map[uint16]uint32
 	captured      map[uint16]bool
+	uiOpening     map[uint16]bool // Keys already held when the form opened.
 	learning      bool
 	uiSession     uint64
 	uiNested      bool
@@ -347,8 +348,7 @@ func (owner *keyboardOwner) loop(ctx context.Context, queue *signalQueue) error 
 				owner.noteSyncFailure(ctx, err)
 			}
 		}
-		// A close request revokes the session identity promptly, even if
-		// its acknowledgement must wait for held keys. The held==0 policy
+		// A close request revokes the session identity promptly. The held==0 policy
 		// sync below retains the compositor grab until those releases
 		// arrive, mirroring the Escape path and the Xorg owner.
 		if owner.uiSession != 0 && keyboard.uiClose.Load() >= owner.uiSession {
@@ -359,8 +359,12 @@ func (owner *keyboardOwner) loop(ctx context.Context, queue *signalQueue) error 
 		// configure this tick may adopt its policy and thereby lose
 		// the pending Watch/Unwatch retry.
 		secureTransitionPending := policy.secure != owner.policy.secure
-		if !stopping && !secureTransitionPending && len(owner.held) == 0 {
-			if pendingUI != nil {
+		// A form may open or close while the reader still owns the held
+		// shortcut. Other changes wait for its release.
+		released := len(owner.held) == 0
+		uiReady := pendingUI != nil && (released || pendingUI.closeSession != 0 || len(owner.captured) != 0)
+		if !stopping && !secureTransitionPending && (released || uiReady) {
+			if uiReady {
 				update := pendingUI
 				pendingUI = nil
 				reply := uiReply{err: update.ctx.Err()}
@@ -369,7 +373,7 @@ func (owner *keyboardOwner) loop(ctx context.Context, queue *signalQueue) error 
 						if update.closeSession == owner.uiSession {
 							owner.dismissInternalUi()
 						}
-						if owner.policy.ui {
+						if released && owner.policy.ui {
 							reply.err = owner.configure(update.ctx, owner.configuration, owner.requestedPolicy())
 						}
 					} else {

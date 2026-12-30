@@ -18,27 +18,29 @@ import (
 )
 
 // SetOCRReview acknowledges a transactional context change only after every
-// held chord has released. It belongs on a session worker, not the command
+// held chord has released, as clicks and automation after review require. It belongs on a session worker, not the command
 // consumer. Failure retains the old context. Secure/terminal policy still wins.
 // The session must dismiss on real focus changes and ordinary XRecord input.
 func (listener *CommandListener) SetOCRReview(ctx context.Context, enabled bool) error {
-	return listener.setOcrContext(ctx, enabled, false, 0)
+	return listener.setOcrContext(ctx, listener.bindingUpdates, enabled, false, 0)
 }
 
 // SetOCRPending owns Escape only; recognition never claims document navigation.
 func (listener *CommandListener) SetOCRPending(ctx context.Context, enabled bool) error {
-	return listener.setOcrContext(ctx, enabled, enabled, 0)
+	return listener.setOcrContext(ctx, listener.bindingUpdates, enabled, enabled, 0)
 }
 
 // SetOCRContext admits a live session only in its expected foreground client.
+// It applies at once, so recognition and its speech never wait for the user to
+// release the shortcut that started them.
 func (listener *CommandListener) SetOCRContext(ctx context.Context, foreground uint64, pending bool) error {
 	if foreground == 0 {
 		return errors.New("OCR foreground unavailable")
 	}
-	return listener.setOcrContext(ctx, true, pending, foreground)
+	return listener.setOcrContext(ctx, listener.ocrEntries, true, pending, foreground)
 }
 
-func (listener *CommandListener) setOcrContext(ctx context.Context, enabled, pending bool, foreground uint64) error {
+func (listener *CommandListener) setOcrContext(ctx context.Context, updates chan<- bindingUpdate, enabled, pending bool, foreground uint64) error {
 	if err := ctx.Err(); err != nil {
 		return err
 	}
@@ -50,7 +52,7 @@ func (listener *CommandListener) setOcrContext(ctx context.Context, enabled, pen
 	}
 	update := bindingUpdate{ctx: ctx, ocrReview: &enabled, ocrPending: &pending, ocrForeground: foreground, result: make(chan error, 1)}
 	select {
-	case listener.bindingUpdates <- update:
+	case updates <- update:
 	case <-ctx.Done():
 		return ctx.Err()
 	case <-done:

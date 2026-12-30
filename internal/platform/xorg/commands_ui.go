@@ -36,7 +36,8 @@ func (listener *CommandListener) InternalUIActive() bool     { return listener.u
 func (listener *CommandListener) InternalUIEchoActive() bool { return listener.uiEcho.Load() }
 
 // BeginInternalUI acknowledges exclusive capture without changing X input
-// focus. EndInternalUI waits for physical releases, and cannot close a newer UI.
+// focus. It does not wait for the shortcut that asked for the form to be
+// released. EndInternalUI cannot close a newer UI.
 func (listener *CommandListener) BeginInternalUI(ctx context.Context) (uint64, error) {
 	return listener.updateInternalUi(ctx, 0, false, false)
 }
@@ -53,11 +54,15 @@ func (listener *CommandListener) BeginLocalUI(ctx context.Context) (uint64, erro
 func (listener *CommandListener) BeginNestedUI(ctx context.Context, localOnly bool) (uint64, error) {
 	return listener.updateInternalUi(ctx, 0, localOnly, true)
 }
+
+// EndInternalUI acknowledges as soon as the form stops receiving keys. A chord
+// still held stays captured until its release; InternalUIEchoActive reports
+// when the keyboard is back with the application.
 func (listener *CommandListener) EndInternalUI(ctx context.Context, session uint64) error {
 	if session == 0 {
 		return errors.New("missing internal UI session")
 	}
-	// Revoke promptly even when the acknowledgement must wait for a held key.
+	// Revoke promptly, without waiting for the owner to take the update.
 	if session > listener.uiSequence.Load() {
 		return errors.New("unknown internal UI session")
 	}
@@ -113,6 +118,10 @@ func (owner *commandOwner) beginInternalUiMode(localOnly, nested bool) (uint64, 
 	}
 	owner.uiSession = owner.listener.uiSequence.Add(1)
 	owner.uiNested = nested
+	owner.uiOpening = make(map[int]bool, len(owner.held))
+	for code := range owner.held {
+		owner.uiOpening[code] = true
+	}
 	owner.listener.uiSession.Store(owner.uiSession)
 	owner.listener.uiEcho.Store(true)
 	owner.listener.grabActive.Store(true)
@@ -154,30 +163,50 @@ func (owner *commandOwner) syncInternalUi() bool {
 			}
 		}
 	}
-	if len(owner.held) == 0 {
+	if owner.uiPending == nil {
 		select {
 		case update := <-owner.listener.uiUpdates:
-			result := uiReply{err: update.ctx.Err()}
-			if result.err == nil {
-				if update.closeSession != 0 {
-					if update.closeSession == owner.uiSession {
-						owner.dismissInternalUi()
-					}
-				} else {
-					result.session, result.err = owner.beginInternalUiMode(update.localOnly, update.nested)
-				}
-			}
-			update.result <- result
+			owner.uiPending = &update
 		default:
+			return true
 		}
 	}
+	update := *owner.uiPending
+	result := uiReply{err: update.ctx.Err()}
+	switch {
+	case result.err != nil:
+	case update.closeSession != 0:
+		if update.closeSession == owner.uiSession {
+			owner.dismissInternalUi()
+			owner.bound = len(owner.held) != 0
+		}
+	case !owner.canBeginUi(update.localOnly):
+		return true // Retry after the held keys change.
+	default:
+		result.session, result.err = owner.beginInternalUiMode(update.localOnly, update.nested)
+	}
+	owner.uiPending = nil
+	update.result <- result
 	return true
+}
+
+// canBeginUi admits a form while the reader still owns the shortcut that asked
+// for it, since those releases never reach an application. An unfinished or
+// replayed chord belongs to the application, and a local-only form must not
+// inherit any held key.
+func (owner *commandOwner) canBeginUi(localOnly bool) bool {
+	return len(owner.held) == 0 || !localOnly && owner.bound && !owner.passThrough
 }
 
 func (owner *commandOwner) handleInternalKey(key C.CommandKey, repeated bool) bool {
 	owner.bound = true
 	owner.router.Handle(uint32(key.symbol), uint16(key.code), uint16(key.modifiers), key.pressed != 0)
 	if key.pressed == 0 {
+		delete(owner.uiOpening, int(key.code))
+		return true
+	}
+	// Repeats of the shortcut that opened the form are not form input.
+	if owner.uiOpening[int(key.code)] {
 		return true
 	}
 	symbol := uint32(key.symbol)

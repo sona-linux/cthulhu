@@ -238,6 +238,42 @@ func TestNativeOCRReviewInput(t *testing.T) {
 				noLeak()
 				clear()
 			}
+			// Recognition and its result apply while the shortcut is still held.
+			if err = listener.SetOCRReview(ctx, false); err != nil {
+				t.Fatal(err)
+			}
+			ready(listener.BrowseNavigationEnabled)
+			key("keydown", "Insert", "t")
+			command(input.PresentTime)
+			for _, pending := range []bool{true, false} {
+				if err = listener.SetOCRContext(ctx, windows["window"], pending); err != nil {
+					t.Fatal(err)
+				}
+				if listener.OCRReviewEnabled() == pending || !listener.CommandGrabActive() {
+					t.Fatalf("held entry: review=%v held=%v", listener.OCRReviewEnabled(), listener.CommandGrabActive())
+				}
+			}
+			key("keyup", "t", "Insert")
+			noLeak()
+			clear()
+			key("key", "Down")
+			command(input.OCRNextLine)
+			noLeak()
+			clear()
+			// A result that arrives under a lone modifier keeps that modifier working.
+			if err = listener.SetOCRReview(ctx, false); err != nil {
+				t.Fatal(err)
+			}
+			key("keydown", "Insert")
+			ready(listener.CommandGrabActive)
+			if err = listener.SetOCRContext(ctx, windows["window"], false); err != nil {
+				t.Fatal(err)
+			}
+			key("key", "t")
+			command(input.PresentTime)
+			key("keyup", "Insert")
+			noLeak()
+			clear()
 			// Alt+Tab remains available to the application/window manager.
 			key("key", "alt+Tab")
 			got := snapshot()

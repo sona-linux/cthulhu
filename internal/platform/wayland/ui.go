@@ -32,8 +32,8 @@ func (keyboard *Keyboard) InternalUIActive() bool    { return keyboard.uiSession
 func (keyboard *Keyboard) InternalUIEchoActive() bool { return keyboard.uiEcho.Load() }
 
 // BeginInternalUI acknowledges exclusive capture through the shared
-// interface's GrabKeyboard. EndInternalUI waits for physical releases,
-// and cannot close a newer UI. There is deliberately no BeginLocalUI:
+// interface's GrabKeyboard, even while the shortcut that asked for the form
+// is still held. EndInternalUI cannot close a newer UI. There is deliberately no BeginLocalUI:
 // the protocol cannot distinguish device-backed from synthesized keys,
 // so local approval input stays unavailable on this backend.
 func (keyboard *Keyboard) BeginInternalUI(ctx context.Context) (uint64, error) {
@@ -49,11 +49,14 @@ func (keyboard *Keyboard) BeginNestedUI(ctx context.Context, localOnly bool) (ui
 	return keyboard.updateInternalUi(ctx, 0, true)
 }
 
+// EndInternalUI acknowledges as soon as the form stops receiving keys. Held
+// keys keep the compositor grab until their release; InternalUIEchoActive
+// reports when it ends.
 func (keyboard *Keyboard) EndInternalUI(ctx context.Context, session uint64) error {
 	if session == 0 {
 		return errors.New("missing internal UI session")
 	}
-	// Revoke promptly even when the acknowledgement must wait for a held key.
+	// Revoke promptly, without waiting for the owner to take the update.
 	if session > keyboard.uiSequence.Load() {
 		return errors.New("unknown internal UI session")
 	}
@@ -105,6 +108,10 @@ func (owner *keyboardOwner) beginInternalUi(ctx context.Context, nested bool) (u
 	}
 	owner.uiSession = owner.keyboard.uiSequence.Add(1)
 	owner.uiNested = nested
+	owner.uiOpening = make(map[uint16]bool, len(owner.held))
+	for code := range owner.held {
+		owner.uiOpening[code] = true
+	}
 	owner.keyboard.uiSession.Store(owner.uiSession)
 	return owner.uiSession, nil
 }
@@ -123,6 +130,11 @@ func (owner *keyboardOwner) dismissInternalUi() {
 // Escape; nested forms decide whether to close the child or the session.
 func (owner *keyboardOwner) handleUiKey(key keyEvent, symbol uint32, chord input.CommandChord, timestamp uint32) error {
 	if key.released {
+		delete(owner.uiOpening, key.code)
+		return nil
+	}
+	// Repeats of the shortcut that opened the form are not form input.
+	if owner.uiOpening[key.code] {
 		return nil
 	}
 	if owner.router.IsModifier(key.symbol) {

@@ -276,7 +276,11 @@ func (pointer *pointerCommands) useItem(ctx context.Context, interest review.Int
 }
 
 func (pointer *pointerCommands) waitForRelease(ctx context.Context) bool {
-	if pointer.grab == nil || !pointer.grab.CommandGrabActive() {
+	return pointer.grab == nil || waitForRelease(ctx, pointer.grab.CommandGrabActive)
+}
+
+func waitForRelease(ctx context.Context, held func() bool) bool {
+	if !held() {
 		return true
 	}
 	deadline := time.NewTimer(pointerReleaseTimeout)
@@ -290,7 +294,7 @@ func (pointer *pointerCommands) waitForRelease(ctx context.Context) bool {
 		case <-deadline.C:
 			return false
 		case <-ticker.C:
-			if !pointer.grab.CommandGrabActive() {
+			if !held() {
 				return true
 			}
 		}

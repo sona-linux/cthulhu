@@ -29,6 +29,7 @@ type CommandListener struct {
 	uiSequence             atomic.Uint64
 	uiClose                atomic.Uint64
 	uiEcho                 atomic.Bool
+	ocrEntries             chan bindingUpdate // OCR sessions, admitted while keys are held.
 	uiUpdates              chan uiUpdate
 	remoteUpdates          chan remoteCaptureUpdate
 	remoteSession          atomic.Uint64
@@ -71,6 +72,7 @@ func NewCommands(modifiers []string, layout input.KeyboardLayout) *CommandListen
 	return &CommandListener{
 		modifiers:      append([]string(nil), modifiers...),
 		bindingUpdates: make(chan bindingUpdate),
+		ocrEntries:     make(chan bindingUpdate),
 		uiUpdates:      make(chan uiUpdate),
 		remoteUpdates:  make(chan remoteCaptureUpdate),
 		layout:         layout,
