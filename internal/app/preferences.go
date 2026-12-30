@@ -78,6 +78,8 @@ type preferencesWorker struct {
 	bindings                interface {
 		SetKeyBindings(context.Context, []input.BindingOverride) error
 	}
+	letterChange        *letterChange // Pending single letter bindings; nil when settled.
+	lettersOffApplied   bool          // What the input backend last accepted.
 	braille             brailleSettingsUpdater
 	documentReview      *review.Worker
 	socket              string
@@ -119,6 +121,7 @@ func (worker *preferencesWorker) Start(ctx context.Context) error {
 	ctx, worker.cancel = context.WithCancel(ctx)
 	go func() {
 		defer close(worker.done)
+		defer worker.retireLetterChange()
 		for {
 			select {
 			case <-ctx.Done():

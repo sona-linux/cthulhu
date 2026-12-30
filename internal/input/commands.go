@@ -23,6 +23,11 @@ const (
 	SpellCurrentLine                Command = "spell-current-line"
 	PhoneticCurrentLine             Command = "phonetic-current-line"
 	ShowSpeechHistory               Command = "show-speech-history"
+	RepeatSpeech                    Command = "repeat-speech"
+	CopyLastSpeech                  Command = "copy-last-speech"
+	ToggleLiveRegions               Command = "toggle-live-regions"
+	CycleLivePoliteness             Command = "cycle-live-region-politeness"
+	ToggleSingleLetters             Command = "toggle-single-letter-navigation"
 	ToggleSpeechMonitor             Command = "toggle-speech-monitor"
 	CycleSpeechMode                 Command = "cycle-speech-mode"
 	CycleProgressBarOutput          Command = "cycle-progress-bar-output"
@@ -242,6 +247,9 @@ func DefaultCommandBindings(layout KeyboardLayout) CommandBindings {
 		{Symbol: 'a', CthulhuModifier: true}:                                        ToggleDocumentMode,
 		{Symbol: 'h', CthulhuModifier: true}:                                        ToggleLearnMode,
 		{Symbol: 'z', CthulhuModifier: true}:                                        ToggleCommandBypass,
+		{Symbol: 'z', Modifiers: 1, CthulhuModifier: true}:                          ToggleSingleLetters,
+		{Symbol: 'r', CthulhuModifier: true}:                                        RepeatSpeech,
+		{Symbol: 'l', Modifiers: 1, CthulhuModifier: true}:                          ToggleLiveRegions,
 		{Symbol: 'h', Modifiers: 1, CthulhuModifier: true}:                          DocumentPreviousHeading,
 		{Symbol: 'k', CthulhuModifier: true, Modifiers: controlModifier}:            DocumentNextLink,
 		{Symbol: 'k', Modifiers: controlModifier | 1, CthulhuModifier: true}:        DocumentPreviousLink,
@@ -452,6 +460,7 @@ func BrowseCommandBindings(layout KeyboardLayout) CommandBindings {
 		{Symbol: 0xff50, Modifiers: controlModifier}:         DocumentCaretDocumentStart,
 		{Symbol: 0xff57, Modifiers: controlModifier}:         DocumentCaretDocumentEnd,
 		{Symbol: returnKeySymbol}:                            DocumentActivate,
+		{Symbol: '\\'}:                                       CycleLivePoliteness,
 	}
 	for chord, command := range caretBindings {
 		bindings[chord] = command

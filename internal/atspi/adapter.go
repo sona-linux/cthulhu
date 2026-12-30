@@ -117,6 +117,7 @@ type Adapter struct {
 	captureLogger        atomic.Pointer[slog.Logger]
 	libreOfficeHeaders   libreOfficeHeaderStore       // copied choices shared with the event loop
 	applicationProcesses map[string]string            // GLib owner; bounded provider identity cache
+	liveOverrides        liveOverrideStore            // GLib owner; politeness chosen by the user
 	deferredLiveRegions  deferredLiveRegionStore      // GLib owner; copied identities only
 	foregroundReader     *xorg.ForegroundReader       // GLib thread only
 	foregroundProcesses  map[int]bool                 // GLib thread; provider PID matches for current client
@@ -210,6 +211,7 @@ type treeCaptureResult struct {
 	ocr           OCRGeometry
 	pointer       PointerTarget
 	attributes    CharacterAttributes
+	politeness    string
 	content       DocumentContent
 	tree          *AccessibleTree
 	owner         DocumentContext
@@ -236,6 +238,7 @@ type treeCaptureRequest struct {
 	readFocusedText   bool
 	readFocusedLine   bool
 	readAttributes    bool
+	advanceLive       bool
 	setFocusedCaret   bool
 	brailleRoute      *BrailleRoute
 	ctx               context.Context

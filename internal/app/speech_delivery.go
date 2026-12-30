@@ -101,6 +101,7 @@ func (worker *speechWorker) deliver(ctx context.Context, request speechRequest) 
 			worker.observeSpeech(ctx, delivery, text, false)
 			if worker.history != nil && !request.ExcludeFromHistory && request.Cause != "speech-history" {
 				worker.history.add(text, request.Role)
+				worker.history.spoke(text, request)
 			}
 			err := worker.timeSpeechBackend(ctx, delivery, true, func() error {
 				if voiced, ok := worker.speaker.(interface {
@@ -264,6 +265,7 @@ func (worker *speechWorker) deliver(ctx context.Context, request speechRequest) 
 		}
 		part := request
 		part.Append = request.Append || index > 0
+		part.continuesChunk = index > 0
 		worker.recordDelivery(ctx, part, text)
 		worker.observeSpeech(ctx, part, text, characters && utf8.RuneCountInString(text) == 1 && !strings.ContainsAny(text, "\r\n\x00"))
 		err := worker.timeSpeechBackend(ctx, part, waitsForEnd, func() error { return speak(ctx, text) })
@@ -278,6 +280,7 @@ func (worker *speechWorker) recordDelivery(ctx context.Context, request speechRe
 	worker.logDelivery(ctx, request, text, -1)
 	if worker.history != nil && !request.ExcludeFromHistory && request.Cause != "speech-history" {
 		worker.history.add(text, request.Role)
+		worker.history.spoke(text, request)
 	}
 }
 

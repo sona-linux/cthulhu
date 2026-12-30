@@ -74,6 +74,7 @@ func readingChecks(values *Values) []struct {
 		{"messages_are_detailed", &values.Reading.MessagesAreDetailed},
 		{"use_color_names", &values.Reading.UseColorNames},
 		{"present_tooltips", &values.Reading.PresentTooltips},
+		{"present_live_regions", &values.Reading.PresentLiveRegions},
 		{"enable_mouse_review", &values.Reading.EnableMouseReview},
 		{"enable_touch_screen", &values.Reading.EnableTouchScreen},
 		{"speak_misspelled_indicator", &values.Reading.SpeakMisspelledIndicator},

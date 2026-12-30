@@ -82,7 +82,11 @@ func (presenter *learnModePresenter) key(event input.CommandEvent) {
 	presenter.present(name, "learn-key")
 	settings := presenter.live.Load()
 	browse := presenter.browse != nil && presenter.browse.BrowseNavigationEnabled()
-	bindings, err := input.ResolveCommandBindings(input.KeyboardLayout(settings.KeyboardLayout), browse, settings.KeyBindings)
+	overrides := settings.KeyBindings
+	if presenter.live != nil && presenter.live.singleLettersOff.Load() {
+		overrides = input.WithoutSingleLetters(input.KeyboardLayout(settings.KeyboardLayout), overrides)
+	}
+	bindings, err := input.ResolveCommandBindings(input.KeyboardLayout(settings.KeyboardLayout), browse, overrides)
 	if err == nil {
 		if command := bindings[event.Chord]; command != "" {
 			presenter.present(learnCommandDescription(command), "learn-command")
@@ -188,6 +192,8 @@ func learnCommandDescription(command input.Command) string {
 		return "Speak details of the current item."
 	case input.PresentCurrentLine:
 		return "Read the current line. Press twice to spell it, or three times for phonetics."
+	case input.RepeatSpeech:
+		return "Repeat the last thing spoken. Press twice to copy it."
 	case input.PresentWindowTitle:
 		return "Read the current window title."
 	case input.PresentCellFormula:

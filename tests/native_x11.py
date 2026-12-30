@@ -256,6 +256,7 @@ def run_inside(directory):
                     (
                         'import pathlib, sys, tty\n'
                         'tty.setcbreak(sys.stdin)\n'
+                        f"pathlib.Path({str(root / 'xterm-ready')!r}).touch()\n"
                         "while sys.stdin.read(1) != 'q':\n"
                         '    pass\n'
                         f"pathlib.Path({str(root / 'xterm-key.log')!r}).write_text('q')\n"
@@ -287,6 +288,8 @@ def run_inside(directory):
                 lambda: 'suspended for XTerm focus handoff' in log.read_text(),
                 'XTerm focus did not suspend Cthulhu',
             )
+            # A key sent before the child reads single characters is lost.
+            wait_for((root / 'xterm-ready').exists, 'XTerm key-recording child did not start')
             subprocess.run(['xdotool', 'keydown', 'Insert', 'key', 'q', 'keyup', 'Insert'], check=True)
             xterm_key = root / 'xterm-key.log'
             wait_for(lambda: xterm_key.exists(), 'Insert+Q did not reach the focused XTerm')

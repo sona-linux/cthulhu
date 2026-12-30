@@ -212,6 +212,24 @@ application choices override the global value. Sticky browse mode still keeps
 browse mode, and sticky focus mode still keeps focus mode. Use Cthulhu+A to
 switch back to browse mode when finished interacting.
 
+## Repeat speech, single letters and live regions
+
+**Cthulhu+R** repeats the last thing spoken. Press it twice quickly to copy
+that text to the clipboard. Passwords and key echo are never repeated.
+
+**Cthulhu+Shift+Z** turns single letter navigation off or on for the session.
+While it is off, letters, numbers and punctuation go to the web page, so sites
+with their own letter shortcuts work. Browse mode stays on: arrows, Enter and
+every Cthulhu command still work. Cthulhu+Z is different: it passes all command
+keys to the application.
+
+**Cthulhu+Shift+L** turns live region announcements on or off. Live regions are
+parts of a web page that update by themselves, such as chat messages. Save
+speech settings to keep the change, or use Announce live regions in preferences.
+In browse mode, **backslash** changes how the live region at the cursor
+interrupts: off, polite (waits for current speech) or assertive (interrupts).
+That choice lasts until the page closes or reloads.
+
 ## Pass command keys to an application
 
 **Cthulhu+Z** toggles command bypass in either keyboard layout, on Xorg

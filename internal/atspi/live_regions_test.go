@@ -37,3 +37,33 @@ func TestDeferredLiveRegionLifetime(t *testing.T) {
 		t.Fatal("document retirement retained old entries or removed another document")
 	}
 }
+
+func TestLiveOverridesFollowRegionAndDocument(t *testing.T) {
+	var store liveOverrideStore
+	document := testID("/document")
+	region := func(index int) ObjectID { return testID(fmt.Sprintf("/region/%d", index)) }
+	store.set(liveOverride{region(1), document, "off"})
+	store.set(liveOverride{region(1), document, "polite"})
+	if got, chosen := store.lookup(region(1)); !chosen || got != "polite" || len(store) != 1 {
+		t.Fatalf("override = %q, %v, %v", got, chosen, store)
+	}
+	store.forget(document)
+	if _, chosen := store.lookup(region(1)); chosen {
+		t.Fatal("override survived its page")
+	}
+	for index := range 40 {
+		store.set(liveOverride{region(index), document, "off"})
+	}
+	if _, oldest := store.lookup(region(0)); oldest || len(store) != 32 {
+		t.Fatalf("store holds %d overrides", len(store))
+	}
+	store.forget(region(39))
+	if _, chosen := store.lookup(region(39)); chosen {
+		t.Fatal("override survived its region")
+	}
+	for from, want := range map[string]string{"off": "polite", "polite": "assertive", "assertive": "off"} {
+		if got := nextLivePoliteness(from); got != want {
+			t.Errorf("after %s = %s", from, got)
+		}
+	}
+}

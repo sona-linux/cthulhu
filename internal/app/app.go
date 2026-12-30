@@ -468,8 +468,9 @@ func Run(ctx context.Context, options Options) error {
 		onPreferences: options.onPreferences, onSpeechHistory: options.onSpeechHistory,
 		onSpeechMonitor: options.onSpeechMonitor, onNotificationList: options.onNotificationList,
 		tentacles: tentacles, ocr: ocrSession, objectReview: objectReview, notifications: notifications, stopRun: stopRun,
-		touchCommands: touchCommands, pointer: pointer,
+		touchCommands: touchCommands, pointer: pointer, copyText: writeClipboardText,
 	}
+	commandWorker.liveRegions, _ = adapter.(liveRegionSource)
 	commandWorker.actionSource, _ = adapter.(accessibleActionSource)
 	workers := startRuntimeWorkers(ctx, commandWorker, inputListener, settings, backends.copyChanges, brailleOutput)
 	var eventInput any = inputListener

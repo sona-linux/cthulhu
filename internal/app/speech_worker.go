@@ -68,6 +68,7 @@ type speechRequest struct {
 	Role               string
 	Cause              string
 	Append             bool
+	continuesChunk     bool // A later chunk of the same utterance.
 	ClipboardTimestamp uint32
 	BypassFocusGate    bool
 	ExcludeFromHistory bool

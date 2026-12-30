@@ -44,7 +44,8 @@ func CloneBindingOverrides(overrides []BindingOverride) []BindingOverride {
 // explicit assignment takes such a default instead of conflicting with it.
 func yieldsDefault(command Command) bool {
 	switch command {
-	case PointerLeftClick, PointerRightClick, PointerMoveToItem:
+	case PointerLeftClick, PointerRightClick, PointerMoveToItem,
+		RepeatSpeech, ToggleLiveRegions, CycleLivePoliteness, ToggleSingleLetters:
 		return true
 	}
 	_, _, chat := MessageCommandIndex(command)
@@ -79,6 +80,16 @@ func CommandLabel(command Command) string {
 		return "Toggle passing command keys to the application"
 	case PresentCurrentLine:
 		return "Read the current line"
+	case RepeatSpeech:
+		return "Repeat the last thing spoken"
+	case CopyLastSpeech:
+		return "Copy the last thing spoken"
+	case ToggleLiveRegions:
+		return "Turn live region announcements on or off"
+	case CycleLivePoliteness:
+		return "Change how the current live region interrupts"
+	case ToggleSingleLetters:
+		return "Turn single letter navigation on or off"
 	case PresentWindowTitle:
 		return "Read the current window title"
 	case PresentCellFormula:
@@ -137,6 +148,9 @@ func ResolveCommandBindings(layout KeyboardLayout, browse bool, overrides []Bind
 			if yieldsDefault(global[chord]) {
 				delete(global, chord)
 			}
+			if yieldsDefault(document[chord]) {
+				delete(document, chord)
+			}
 		}
 		bindings := global
 		if override.Scope == "browse" {
@@ -189,6 +203,11 @@ func ValidateBindingOverrides(overrides []BindingOverride) error {
 		return fmt.Errorf("too many key binding overrides")
 	}
 	seen := make(map[string]bool)
+	type scopedCommand struct {
+		scope   string
+		command Command
+	}
+	known := make(map[KeyboardLayout]map[scopedCommand]bool)
 	for _, override := range overrides {
 		if override.Layout != DesktopKeyboardLayout && override.Layout != LaptopKeyboardLayout {
 			return fmt.Errorf("invalid binding layout")
@@ -196,11 +215,13 @@ func ValidateBindingOverrides(overrides []BindingOverride) error {
 		if override.Scope != "global" && override.Scope != "browse" {
 			return fmt.Errorf("invalid binding scope")
 		}
-		known := false
-		for _, row := range BindingRows(override.Layout, nil) {
-			known = known || row.Scope == override.Scope && row.Command == override.Command
+		if known[override.Layout] == nil {
+			known[override.Layout] = make(map[scopedCommand]bool)
+			for _, row := range BindingRows(override.Layout, nil) {
+				known[override.Layout][scopedCommand{row.Scope, row.Command}] = true
+			}
 		}
-		if !known {
+		if !known[override.Layout][scopedCommand{override.Scope, override.Command}] {
 			return fmt.Errorf("unknown %s command %q", override.Scope, override.Command)
 		}
 		id := fmt.Sprintf("%d/%s/%s", override.Layout, override.Scope, override.Command)
@@ -236,7 +257,7 @@ func BindingRows(layout KeyboardLayout, overrides []BindingOverride) []BindingRo
 			}
 		}
 		if scope == "global" {
-			for _, command := range []Command{PresentCellFormula, SetColumnHeadersRow, ClearColumnHeadersRow, SetRowHeadersColumn, ClearRowHeadersColumn, PresentDate, StickyFocusMode, StickyBrowseMode, PresentPreviousNotification, PresentNextNotification, OCRObject, OCRWindow, OCRDesktop, OCRClipboard} {
+			for _, command := range []Command{PresentCellFormula, SetColumnHeadersRow, ClearColumnHeadersRow, SetRowHeadersColumn, ClearRowHeadersColumn, PresentDate, StickyFocusMode, StickyBrowseMode, PresentPreviousNotification, PresentNextNotification, OCRObject, OCRWindow, OCRDesktop, OCRClipboard, CopyLastSpeech} {
 				if _, exists := groups[command]; !exists {
 					groups[command] = nil
 				}

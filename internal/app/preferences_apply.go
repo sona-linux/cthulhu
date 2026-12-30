@@ -234,7 +234,24 @@ func (worker *preferencesWorker) applyRuntime(ctx context.Context, next config.S
 	return nil
 }
 
+// applyKeyboard also carries any pending single letter change, which must not
+// land after it with older bindings.
 func (worker *preferencesWorker) applyKeyboard(ctx context.Context, settings config.Settings, keyboardChanged bool) error {
+	worker.retireLetterChange()
+	lettersOff := worker.live != nil && worker.live.singleLettersOff.Load()
+	err := worker.setKeyboard(ctx, settings, keyboardChanged, lettersOff)
+	if err == nil {
+		worker.lettersOffApplied = lettersOff
+	} else if lettersOff != worker.lettersOffApplied {
+		worker.changeLetters(worker.settings, lettersOff)
+	}
+	return err
+}
+
+func (worker *preferencesWorker) setKeyboard(ctx context.Context, settings config.Settings, keyboardChanged, lettersOff bool) error {
+	if lettersOff {
+		settings.KeyBindings = input.WithoutSingleLetters(input.KeyboardLayout(settings.KeyboardLayout), settings.KeyBindings)
+	}
 	if updater, ok := worker.bindings.(interface {
 		SetKeyboardConfiguration(context.Context, input.KeyboardLayout, []string, []input.BindingOverride) error
 	}); ok {

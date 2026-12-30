@@ -6,6 +6,7 @@ package atspi
 
 import (
 	"context"
+	"errors"
 	"os"
 	"os/exec"
 	"strings"
@@ -115,4 +116,99 @@ quietLoop:
 		}
 	}
 
+}
+
+func TestNativeBrowserLiveRegionOverride(t *testing.T) {
+	if os.Getenv("CTHULHU_NATIVE_BROWSER") != "1" {
+		t.Skip("requires private browser session")
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 25*time.Second)
+	defer cancel()
+	adapter := New()
+	if err := adapter.Start(ctx); err != nil {
+		t.Fatal(err)
+	}
+	defer func() {
+		stop, cancel := context.WithTimeout(context.Background(), 3*time.Second)
+		defer cancel()
+		if err := adapter.Stop(stop); err != nil {
+			t.Error(err)
+		}
+	}()
+	window, err := exec.CommandContext(ctx, "xdotool", "search", "--onlyvisible", "--name", "Cthulhu Browser Probe").Output()
+	if err != nil || len(strings.Fields(string(window))) == 0 {
+		t.Fatalf("browser window: %s: %v", window, err)
+	}
+	if out, err := exec.CommandContext(ctx, "xdotool", "windowfocus", strings.Fields(string(window))[0]).CombinedOutput(); err != nil {
+		t.Fatalf("focus: %s: %v", out, err)
+	}
+	var focus ObjectID
+	// update presses a key and returns the politeness reported with its text.
+	update := func(key, marker string) string {
+		t.Helper()
+		if out, err := exec.CommandContext(ctx, "xdotool", "key", key).CombinedOutput(); err != nil {
+			t.Fatalf("trigger: %s: %v", out, err)
+		}
+		for {
+			select {
+			case event := <-adapter.Events():
+				if event.Source.Name == "Start live region probe" {
+					focus = event.Source.ID()
+				}
+				if event.Source.LiveRegion && (strings.Contains(event.Source.Text, marker) || strings.Contains(event.Payload, marker)) {
+					return event.Source.LivePoliteness
+				}
+			case <-ctx.Done():
+				t.Fatalf("live update %q missing", marker)
+			}
+		}
+	}
+	if got := update("F9", "Completed"); got != "polite" {
+		t.Fatalf("page politeness = %q", got)
+	}
+	if !focus.Valid() {
+		t.Fatal("focused button was not reported")
+	}
+	tree, err := adapter.CaptureDocument(ctx, focus)
+	if err != nil {
+		t.Fatal(err)
+	}
+	reference, err := tree.Reference(focus)
+	if err != nil {
+		t.Fatal(err)
+	}
+	document, err := tree.Document(ctx, reference)
+	if err != nil {
+		t.Fatal(err)
+	}
+	find := func(text string) ObjectID {
+		t.Helper()
+		for index := len(document.Nodes) - 1; index >= 0; index-- {
+			node := document.Nodes[index]
+			if strings.Contains(node.Snapshot.Name+node.Snapshot.Text, text) {
+				return node.Reference.ID()
+			}
+		}
+		t.Fatalf("missing %q", text)
+		return ObjectID{}
+	}
+	outside, account := find("Start live region probe"), find("Account status:")
+	if _, err := adapter.AdvanceLiveRegion(ctx, outside); !errors.Is(err, ErrNotLiveRegion) {
+		t.Fatalf("outside a live region: %v", err)
+	}
+	// The updated text is a different child of the same region.
+	if got, err := adapter.AdvanceLiveRegion(ctx, account); err != nil || got != "assertive" {
+		t.Fatalf("first change = %q, %v", got, err)
+	}
+	if got := update("F10", "Verified"); got != "assertive" {
+		t.Fatalf("changed region politeness = %q", got)
+	}
+	if got := update("F11", "Inner update"); got != "polite" {
+		t.Fatalf("unrelated region politeness = %q", got)
+	}
+	for _, want := range []string{"off", "polite", "assertive"} {
+		if got, err := adapter.AdvanceLiveRegion(ctx, account); err != nil || got != want {
+			t.Fatalf("change = %q, %v; want %q", got, err, want)
+		}
+	}
 }

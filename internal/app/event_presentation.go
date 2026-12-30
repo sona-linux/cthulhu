@@ -221,7 +221,7 @@ func (presenter *eventPresenter) speak(event atspi.Event, capturedIntent ...inpu
 		event.Source.Path != "" && event.Source.Path == state.lastSpokenPath && text == state.lastSpokenText && cueKey == state.lastSound {
 		return
 	}
-	if event.Source.LiveRegion && event.Source.LivePoliteness == "off" {
+	if event.Source.LiveRegion && (event.Source.LivePoliteness == "off" || live != nil && !settings.Reading.PresentLiveRegions) {
 		return
 	}
 	if event.Source.LiveRegion && text != "" && text == state.lastLiveText && time.Since(state.lastLiveAt) < 300*time.Millisecond {

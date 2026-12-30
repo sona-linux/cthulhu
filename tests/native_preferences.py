@@ -1454,7 +1454,8 @@ def inside():
         wait_for(lambda: background.getState().contains(pyatspi.STATE_FOCUSED),
                  "progress mode trapped Tab")
         key("space")
-        assert background.getState().contains(pyatspi.STATE_CHECKED)
+        wait_for(lambda: background.getState().contains(pyatspi.STATE_CHECKED),
+                 "Space did not check background progress reporting")
         for old_name in ("Beep progress bar updates", "Progress bar updates apply to", "Play sound for value",
                          "Progress bar beep frequency in seconds", "Progress bar update frequency in seconds",
                          "Speak progress bar updates", "Braille progress bar updates"):

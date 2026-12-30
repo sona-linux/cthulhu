@@ -70,6 +70,8 @@ static const struct { const char *id; const char *label; const char *description
      "Reads the whole row when navigating rows in a spreadsheet. Moving between columns reads individual cells."},
     {"present_tooltips", "Present tooltips",
      "Reads tooltip text when the application displays it."},
+    {"present_live_regions", "Announce live regions",
+     "Reads parts of a web page that update by themselves, such as chat messages and status text. Cthulhu+Shift+L changes this for the session."},
     {"enable_mouse_review", "Speak object under mouse",
      "Reads the object under the mouse pointer as you move the mouse."},
     {"enable_touch_screen", "Use the touch screen with gestures",

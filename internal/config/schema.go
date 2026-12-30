@@ -119,6 +119,7 @@ type writableReading struct {
 	MessagesAreDetailed               *bool   `toml:"messages-are-detailed,omitempty"`
 	UseColorNames                     *bool   `toml:"use-color-names,omitempty"`
 	PresentTooltips                   *bool   `toml:"present-tooltips,omitempty"`
+	PresentLiveRegions                *bool   `toml:"present-live-regions,omitempty"`
 	EnableMouseReview                 *bool   `toml:"enable-mouse-review,omitempty"`
 	EnableTouchScreen                 *bool   `toml:"enable-touch-screen,omitempty"`
 	SpeakMisspelledIndicator          *bool   `toml:"speak-misspelled-indicator,omitempty"`

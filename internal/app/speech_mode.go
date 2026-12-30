@@ -80,6 +80,7 @@ func (worker *speechWorker) logModeDelivery(ctx context.Context, request speechR
 	}
 	if worker.history != nil && !request.ExcludeFromHistory && request.Cause != "speech-history" {
 		worker.history.add(text, request.Role)
+		worker.history.spoke(text, request)
 	}
 	if request.Role == "password text" {
 		text = "[REDACTED]"

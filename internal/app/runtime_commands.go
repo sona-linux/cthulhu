@@ -61,6 +61,8 @@ type commandRuntime struct {
 	// touchCommands carries touch gestures; they are dispatched exactly like
 	// keyboard commands.
 	touchCommands <-chan input.CommandEvent
+	copyText      func(context.Context, string) error
+	liveRegions   liveRegionSource
 }
 
 // mergeTouchCommands forwards keyboard and touch commands into one channel
@@ -254,7 +256,7 @@ func (worker commandRuntime) run(ctx context.Context) error {
 					default:
 					}
 				}
-			case input.SelectPreviousSpeechSetting, input.SelectNextSpeechSetting, input.DecreaseSpeechSetting, input.IncreaseSpeechSetting, input.SelectPreviousSpeechCategory, input.SelectNextSpeechCategory, input.SaveSpeechSettings, input.CycleProgressBarOutput, input.ToggleTouchScreen:
+			case input.SelectPreviousSpeechSetting, input.SelectNextSpeechSetting, input.DecreaseSpeechSetting, input.IncreaseSpeechSetting, input.SelectPreviousSpeechCategory, input.SelectNextSpeechCategory, input.SaveSpeechSettings, input.CycleProgressBarOutput, input.ToggleTouchScreen, input.ToggleLiveRegions, input.ToggleSingleLetters:
 				logger.Debug("speech setting command received", "command", command)
 				preferences.SpeechCommand(command)
 			case input.Preferences:
@@ -282,6 +284,12 @@ func (worker commandRuntime) run(ctx context.Context) error {
 				if onSpeechHistory != nil {
 					onSpeechHistory()
 				}
+			case input.RepeatSpeech:
+				repeatSpeech(speechOutput, speechMessages.lastSpoken())
+			case input.CopyLastSpeech:
+				go copyLastSpeech(ctx, logger, speechOutput, speechMessages.lastSpoken(), worker.copyText)
+			case input.CycleLivePoliteness:
+				go cycleLivePoliteness(ctx, logger, objectReview, worker.liveRegions, speechOutput)
 			case input.ToggleSpeechMonitor:
 				if onSpeechMonitor != nil {
 					onSpeechMonitor()

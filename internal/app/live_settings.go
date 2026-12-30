@@ -18,6 +18,7 @@ type liveSettings struct {
 	globalWine           atomic.Pointer[config.WineSettings]
 	preferencesPID       atomic.Int64 // Owned by the preferences window lifetime; zero when closed.
 	application          atomic.Pointer[string]
+	singleLettersOff     atomic.Bool                     // Session only; browse letters go to the page.
 	ignored              atomic.Pointer[map[string]bool] // Immutable set of ignored applications.
 	requestedApplication atomic.Pointer[string]
 	clipboardChanges     chan struct{}

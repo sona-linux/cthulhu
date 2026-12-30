@@ -81,6 +81,10 @@ msgstr ""
 msgid "Clicked {0}"
 msgstr ""
 
+#: internal/app/reader_commands.go:42
+msgid "Copied last speech to clipboard."
+msgstr ""
+
 #: screenreader-common/internalui
 msgid "Copy and cut are unavailable for password fields"
 msgstr ""
@@ -119,6 +123,10 @@ msgstr[1] ""
 
 #: screenreader-common/internalui
 msgid "End of text"
+msgstr ""
+
+#: internal/app/reader_commands.go:46 internal/app/reader_commands.go:49
+msgid "Error accessing clipboard"
 msgstr ""
 
 #: screenreader-common/internalui
@@ -167,6 +175,18 @@ msgstr ""
 
 #: internal/app/reading_context.go:82
 msgid "Leaving {0}."
+msgstr ""
+
+#: internal/app/reader_commands.go:84
+msgid "Live region set to assertive."
+msgstr ""
+
+#: internal/app/reader_commands.go:86
+msgid "Live region set to off."
+msgstr ""
+
+#: internal/app/reader_commands.go:82
+msgid "Live region set to polite."
 msgstr ""
 
 #: internal/app/pointer_commands.go:155
@@ -219,6 +239,14 @@ msgstr ""
 
 #: internal/app/touch.go:489
 msgid "Not available"
+msgstr ""
+
+#: internal/app/reader_commands.go:62 internal/app/reader_commands.go:80
+msgid "Not in a live region."
+msgstr ""
+
+#: internal/app/reader_commands.go:34 internal/app/reader_commands.go:40
+msgid "Nothing has been spoken yet."
 msgstr ""
 
 #: internal/app/touch_navigation.go:282
@@ -295,6 +323,18 @@ msgstr ""
 
 #: screenreader-common/internalui
 msgid "Show hidden files"
+msgstr ""
+
+#: internal/app/reader_commands.go:102 internal/app/reader_commands.go:136
+msgid "Single letter navigation cannot be changed."
+msgstr ""
+
+#: internal/app/reader_commands.go:110
+msgid "Single letter navigation off"
+msgstr ""
+
+#: internal/app/reader_commands.go:112
+msgid "Single letter navigation on"
 msgstr ""
 
 #: internal/preferences/reading.go:21

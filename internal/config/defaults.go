@@ -46,6 +46,7 @@ func DefaultSettings() Settings {
 			I3Marks:                       true,
 			I3WorkspaceMoves:              true,
 			AutomaticallyReadTitleChanges: true,
+			PresentLiveRegions:            true,
 			EnablePauseBreaks:             true,
 			SpeakNumbersAsDigits:          false,
 			SpeakMultiCaseStringsAsWords:  false,

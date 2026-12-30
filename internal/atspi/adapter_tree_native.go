@@ -529,6 +529,9 @@ func cthulhuAtspiTreeCaptureCallback(userData unsafe.Pointer) {
 	} else if request.readAttributes {
 		attributes, err := adapter.readNativeCharacterAttributes(request.ctx, request.reviewFocus)
 		request.result <- treeCaptureResult{attributes: attributes, err: err}
+	} else if request.advanceLive {
+		politeness, err := adapter.advanceNativeLiveRegion(request.ctx, request.reviewFocus)
+		request.result <- treeCaptureResult{politeness: politeness, err: err}
 	} else if request.contextOnly {
 		owner, err := adapter.nativeDocumentContext(request.ctx, request.reviewFocus)
 		request.result <- treeCaptureResult{owner: owner, err: err}

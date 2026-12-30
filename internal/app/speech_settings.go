@@ -48,6 +48,14 @@ func (worker *preferencesWorker) handleSpeechCommand(ctx context.Context, comman
 		worker.cycleProgressOutput()
 		return
 	}
+	if command == input.ToggleLiveRegions {
+		worker.toggleQuickSetting(ctx, "reading.live-regions", "Live regions")
+		return
+	}
+	if command == input.ToggleSingleLetters {
+		worker.toggleSingleLetters()
+		return
+	}
 	if command == input.ToggleTouchScreen {
 		worker.toggleQuickSetting(ctx, "reading.touch-screen", "Touch screen")
 		return
@@ -142,6 +150,7 @@ var quickReadingToggles = []quickToggle{
 	{"reading.only-displayed-text", "Only speak displayed text", func(s *config.Settings) *bool { return &s.Reading.OnlySpeakDisplayedText }},
 	{"reading.misspelled-indicator", "Report spelling and grammar errors", func(s *config.Settings) *bool { return &s.Reading.SpeakMisspelledIndicator }},
 	{"reading.color-names", "Use color names", func(s *config.Settings) *bool { return &s.Reading.UseColorNames }},
+	{"reading.live-regions", "Live regions", func(s *config.Settings) *bool { return &s.Reading.PresentLiveRegions }},
 	{"reading.tooltips", "Present tooltips", func(s *config.Settings) *bool { return &s.Reading.PresentTooltips }},
 	{"reading.mouse-review", "Mouse review", func(s *config.Settings) *bool { return &s.Reading.EnableMouseReview }},
 	{"reading.touch-screen", "Touch screen", func(s *config.Settings) *bool { return &s.Reading.EnableTouchScreen }},

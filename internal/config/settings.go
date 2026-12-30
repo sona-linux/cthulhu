@@ -60,6 +60,7 @@ type ReadingSettings struct {
 	MessagesAreDetailed               bool
 	UseColorNames                     bool
 	PresentTooltips                   bool
+	PresentLiveRegions                bool
 	EnableMouseReview                 bool
 	EnableTouchScreen                 bool
 	SpeakMisspelledIndicator          bool

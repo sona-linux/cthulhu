@@ -98,6 +98,30 @@ gchar *cthulhu_atomic_live_content(AtspiAccessible *source) {
     return NULL;
 }
 
+// The region is the nearest object with its own live attribute. Providers which
+// publish only the inherited value are resolved to its outermost holder.
+AtspiAccessible *cthulhu_live_region_root(AtspiAccessible *source) {
+    AtspiAccessible *current = g_object_ref(source);
+    AtspiAccessible *region = NULL;
+    for (guint depth = 0; current != NULL && depth < 64; depth++) {
+        gchar *inherited = cthulhu_live_attribute(current, "container-live");
+        gboolean inside = inherited != NULL && *inherited != '\0';
+        g_free(inherited);
+        if (!inside) break;
+        if (region != NULL) g_object_unref(region);
+        region = g_object_ref(current);
+        gchar *own = cthulhu_live_attribute(current, "live");
+        gboolean boundary = own != NULL && *own != '\0';
+        g_free(own);
+        if (boundary) break;
+        AtspiAccessible *parent = atspi_accessible_get_parent(current, NULL);
+        g_object_unref(current);
+        current = parent;
+    }
+    if (current != NULL) g_object_unref(current);
+    return region;
+}
+
 AtspiAccessible *cthulhu_busy_live_container(AtspiAccessible *source) {
     AtspiAccessible *current = g_object_ref(source);
     for (guint depth = 0; current != NULL && depth < 64; depth++) {

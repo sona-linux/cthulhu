@@ -9,6 +9,8 @@ package atspi
 */
 import "C"
 
+import "context"
+
 type nativeLiveProperties struct {
 	politeness   string
 	atomic, busy bool
@@ -63,4 +65,54 @@ func (adapter *Adapter) prepareLiveRegion(event *C.AtspiEvent, eventType string,
 		}
 	}
 	return false, eventType == BusyStateEvent
+}
+
+// AdvanceLiveRegion moves the region holding an object from off to polite, then
+// assertive, then off, and returns the new value.
+func (adapter *Adapter) AdvanceLiveRegion(ctx context.Context, object ObjectID) (string, error) {
+	result, err := adapter.documentOperation(ctx, treeCaptureRequest{advanceLive: true, reviewFocus: object})
+	return result.politeness, err
+}
+
+func (adapter *Adapter) advanceNativeLiveRegion(ctx context.Context, object ObjectID) (string, error) {
+	if err := ctx.Err(); err != nil {
+		return "", err
+	}
+	source, _, err := adapter.nativeActionSource(object)
+	if err != nil {
+		return "", err
+	}
+	document := C.cthulhu_document_ancestor(source)
+	if document == nil {
+		return "", ErrNotLiveRegion
+	}
+	defer C.g_object_unref(C.gpointer(document))
+	region := C.cthulhu_live_region_root(source)
+	if region == nil {
+		return "", ErrNotLiveRegion
+	}
+	defer C.g_object_unref(C.gpointer(region))
+	current, chosen := adapter.liveOverrides.lookup(nativeObjectID(region))
+	if !chosen {
+		current = captureLiveProperties(region).politeness
+	}
+	next := nextLivePoliteness(current)
+	adapter.liveOverrides.set(liveOverride{nativeObjectID(region), nativeObjectID(document), next})
+	return next, nil
+}
+
+// overrideLiveRegion walks to the region only after the user changed one.
+func (adapter *Adapter) overrideLiveRegion(source *C.AtspiAccessible, properties nativeLiveProperties) nativeLiveProperties {
+	if len(adapter.liveOverrides) == 0 || properties.politeness == "" {
+		return properties
+	}
+	region := C.cthulhu_live_region_root(source)
+	if region == nil {
+		return properties
+	}
+	defer C.g_object_unref(C.gpointer(region))
+	if politeness, chosen := adapter.liveOverrides.lookup(nativeObjectID(region)); chosen {
+		properties.politeness = politeness
+	}
+	return properties
 }
