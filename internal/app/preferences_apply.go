@@ -68,6 +68,9 @@ func (worker *preferencesWorker) applyNext(ctx context.Context, next config.Sett
 	if worker.editingActive {
 		scopeApp = worker.editApp
 	}
+	if scopeApp == "" {
+		next.IgnoreApplication = false
+	}
 	if err := config.Validate(next); err != nil {
 		return worker.response("Settings were not applied: "+err.Error(), false)
 	}
@@ -91,6 +94,9 @@ func (worker *preferencesWorker) applyNext(ctx context.Context, next config.Sett
 	}
 	if scopeApp != "" {
 		worker.appSettings[scopeApp] = next
+		if worker.live != nil {
+			worker.live.setIgnoredApplication(scopeApp, next.IgnoreApplication)
+		}
 	} else {
 		oldGlobal := worker.globalSettings
 		for application, settings := range worker.appSettings {

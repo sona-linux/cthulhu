@@ -219,6 +219,7 @@ func processEventsWithAttributes(
 		if focusGate != nil && foreground != nil {
 			focusGate.bypass.observeForeground(state.foregroundState.Client)
 		}
+		titles.syncIgnoredApplication()
 		if wineReview != nil {
 			wineReview.foregroundChanged()
 		}

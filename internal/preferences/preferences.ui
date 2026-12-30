@@ -56,6 +56,7 @@
                 <property name="orientation">vertical</property>
                 <property name="border-width">12</property>
                 <property name="spacing">8</property>
+                <child><object class="GtkCheckButton" id="ignoreApplicationCheckButton"><property name="label">_Ignore this application</property><property name="use-underline">True</property><property name="can-focus">True</property><property name="tooltip-text">While this application has focus, Cthulhu does not read it, and every key goes to the application.</property></object></child>
                 <child><object class="GtkFrame"><property name="label">Keyboard Layout</property><child>
                   <object class="GtkBox" id="keyboard_layout_controls"><property name="border-width">8</property><property name="spacing">12</property>
                     <child><object class="GtkRadioButton" id="generalDesktopButton"><property name="label">_Desktop</property><property name="use-underline">True</property><property name="can-focus">True</property></object></child>

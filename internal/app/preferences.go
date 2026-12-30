@@ -96,6 +96,7 @@ type preferencesWorker struct {
 // settings are cached separately and never pass through here, so focus
 // changes cannot change the governing Wine list.
 func (worker *preferencesWorker) setGlobalSettings(settings config.Settings) {
+	settings.IgnoreApplication = false
 	worker.globalSettings = settings
 	if worker.live != nil {
 		worker.live.StoreGlobalWine(settings.Wine)

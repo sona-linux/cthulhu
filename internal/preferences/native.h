@@ -25,6 +25,7 @@ enum {
 };
 int prefs_init(const char *xml);
 void prefs_set_application(const char *name);
+void prefs_set_global(void);
 void prefs_iterate(void);
 int prefs_action(void);
 int prefs_voice_changed(void);

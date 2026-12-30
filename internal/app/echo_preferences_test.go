@@ -32,6 +32,8 @@ func TestEveryEchoPreferenceRoundTrips(t *testing.T) {
 			value.Field(i).SetBool(!value.Field(i).Bool())
 		}
 	}
+	// Global settings never keep the application-only ignore choice.
+	values.IgnoreApplication = false
 	rate, pitch, volume := 100.0, 10.0, 10.0
 	values.EchoVoice = config.Voice{Rate: &rate, AveragePitch: &pitch, Gain: &volume, Family: &config.VoiceFamily{Name: "Test Voice", Lang: "en", Variant: "test"}}
 	values.EchoSpeechServer = "test-module"

@@ -18,6 +18,8 @@ import (
 type Values struct {
 	VoiceProfiles                         voiceprofiles.Collection
 	StructuralNavigationTriggersFocusMode bool
+	// IgnoreApplication is offered only in application preferences.
+	IgnoreApplication bool
 
 	// Wine is global-only: it is edited only in global preferences, and
 	// application preferences carry the base values through unchanged.

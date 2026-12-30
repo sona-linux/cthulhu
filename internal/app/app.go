@@ -353,6 +353,12 @@ func Run(ctx context.Context, options Options) error {
 	// Publish the startup active/global profile's Wine values; later global
 	// applies republish them through the preferences worker.
 	live.StoreGlobalWine(savedSettings.Wine)
+	// Settings without a path came from no file, so no application is ignored.
+	if savedSettings.Path != "" {
+		if err := loadIgnoredApplications(live, savedSettings.Path); err != nil {
+			logger.Warn("load ignored applications", "error", err)
+		}
+	}
 	live.onApplication = preferences.SetApplication
 	preferences.bindings, _ = commands.(interface {
 		SetKeyBindings(context.Context, []input.BindingOverride) error

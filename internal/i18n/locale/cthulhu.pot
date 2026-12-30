@@ -65,7 +65,7 @@ msgstr ""
 msgid "Cancelled because a key was held down."
 msgstr ""
 
-#: internal/preferences/ui.go:244
+#: internal/preferences/ui.go:246
 msgid "Checking repositories for tentacle updates."
 msgstr ""
 
@@ -111,7 +111,7 @@ msgstr ""
 msgid "Desktop"
 msgstr ""
 
-#: internal/preferences/ui.go:241
+#: internal/preferences/ui.go:243
 msgid "Downloading and installing {0} tentacle update. Close preferences to cancel."
 msgid_plural "Downloading and installing {0} tentacle updates. Close preferences to cancel."
 msgstr[0] ""

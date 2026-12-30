@@ -1,7 +1,9 @@
 package config
 
 import (
+	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -49,5 +51,55 @@ func TestApplicationSettingsPersistWithoutChangingGlobalProfile(t *testing.T) {
 	appLoaded, found, err = reopened.LoadForApplication("Example Editor")
 	if err != nil || !found || appLoaded.TimeFormat != "12-hour" || appLoaded.DateFormat != "numbers-mdy" {
 		t.Fatalf("application after global save = %+v, found %t, %v", appLoaded, found, err)
+	}
+}
+
+func TestOnlyApplicationProfilesCanBeIgnored(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "settings.toml")
+	store, err := NewStore(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if ignored, err := store.IgnoredApplications(); err != nil || len(ignored) != 0 {
+		t.Fatalf("missing file: ignored %v, error %v", ignored, err)
+	}
+	settings := DefaultSettings()
+	settings.IgnoreApplication = true
+	if err := store.Save(settings); err != nil {
+		t.Fatal(err)
+	}
+	if err := store.SaveForApplication("Example Game", settings); err != nil {
+		t.Fatal(err)
+	}
+	if err := store.SaveForApplication("Example Editor", DefaultSettings()); err != nil {
+		t.Fatal(err)
+	}
+	global, err := store.Load()
+	if err != nil || global.IgnoreApplication {
+		t.Fatalf("global ignore = %v, error %v", global.IgnoreApplication, err)
+	}
+	for application, want := range map[string]bool{"Example Game": true, "Example Editor": false, "Unsaved": false} {
+		loaded, _, err := store.LoadForApplication(application)
+		if err != nil || loaded.IgnoreApplication != want {
+			t.Errorf("%s: ignore = %v, error %v", application, loaded.IgnoreApplication, err)
+		}
+	}
+	if ignored, err := store.IgnoredApplications(); err != nil || len(ignored) != 1 || ignored[0] != "Example Game" {
+		t.Fatalf("ignored %v, error %v", ignored, err)
+	}
+	// A hand-edited global profile must not silence the whole reader.
+	contents, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	edited := strings.Replace(string(contents), "[profiles.default]\n", "[profiles.default]\nignore = true\n", 1)
+	if edited == string(contents) {
+		t.Fatal("fixture did not find the global profile")
+	}
+	if err := os.WriteFile(path, []byte(edited), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if global, err = store.Load(); err != nil || global.IgnoreApplication {
+		t.Fatalf("edited global ignore = %v, error %v", global.IgnoreApplication, err)
 	}
 }

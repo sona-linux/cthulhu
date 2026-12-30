@@ -41,6 +41,9 @@ func formatIndex(options []datetime.Option, value string) int {
 }
 
 func (session *uiSession) setGeneralValues(values Values) {
+	if session.application {
+		setCheck("ignoreApplicationCheckButton", values.IgnoreApplication)
+	}
 	setCheck("structuralNavigationFocusCheckButton", values.StructuralNavigationTriggersFocusMode)
 	session.progressBar = values.ProgressBar
 	session.setKeyBindings(values)
@@ -52,6 +55,9 @@ func (session *uiSession) setGeneralValues(values Values) {
 }
 
 func (session *uiSession) getGeneralValues(values *Values) error {
+	if session.application {
+		values.IgnoreApplication = getCheck("ignoreApplicationCheckButton")
+	}
 	values.StructuralNavigationTriggersFocusMode = getCheck("structuralNavigationFocusCheckButton")
 	values.KeyBindings = input.CloneBindingOverrides(session.bindingDraft)
 	values.KeyboardLayout = 1

@@ -130,6 +130,9 @@ type Settings struct {
 	VoiceProfiles                         voiceprofiles.Collection
 	Wine                                  WineSettings
 	StructuralNavigationTriggersFocusMode bool
+	// IgnoreApplication hands an application its keys and silence while it has
+	// focus. Only application profiles can set it; the global value is false.
+	IgnoreApplication bool
 
 	OCR                       OCRSettings
 	ProgressBar               ProgressBarSettings

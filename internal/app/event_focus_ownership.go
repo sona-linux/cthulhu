@@ -64,27 +64,41 @@ func (handler *accessibilityEventHandler) acceptFocusOwnership(event atspi.Event
 			logger.Debug("skipped focus outside active window", "type", event.Type, "application", event.Source.ApplicationName, "bus", event.Window.BusName, "window_path", event.Window.Path, "focus_path", event.Source.Path)
 			return true
 		}
-		if isXTermFocus(event) {
+		terminal, ignored := isXTermFocus(event), handler.titles.ignoresFocus(event)
+		if terminal || ignored {
 			state.brailleSnapshot = atspi.Snapshot{}
 			if brailleOutput != nil {
 				brailleOutput.EnqueueFrame(braille.Frame{Cursor: -1})
 			}
 			state.pending.clear()
-			focusGate.SetSuspended(true)
+			// Set the handoff that applies before clearing the other, so the
+			// reader does not resume between them.
+			if terminal {
+				focusGate.SetSuspended(true)
+				focusGate.SetIgnored(ignored)
+			} else {
+				focusGate.SetIgnored(true)
+				focusGate.SetSuspended(false)
+			}
 			state.focusedID = event.Source.ID()
 			state.setCurrent(event.Source)
 			if objectReview != nil {
 				objectReview.SyncFocus(event.Source.ID())
 			}
-			logger.Info("suspended for XTerm focus handoff")
+			if terminal {
+				logger.Info("suspended for XTerm focus handoff")
+			} else {
+				logger.Info("suspended for ignored application")
+			}
 			return true
 		}
 		if !notification {
 			focusGate.SetSuspended(false)
+			focusGate.SetIgnored(false)
 		}
 	}
 	if focusGate.Suspended() && !notification {
-		logger.Debug("skipped event during XTerm focus handoff", "type", event.Type, "role", event.Source.Role)
+		logger.Debug("skipped event during focus handoff", "type", event.Type, "role", event.Source.Role)
 		return true
 	}
 	if event.NavigationEcho {

@@ -43,6 +43,7 @@ type writableWine struct {
 }
 
 type writableProfile struct {
+	Ignore       *bool                `toml:"ignore,omitempty"` // Application profiles only.
 	Wine         writableWine         `toml:"wine"`
 	OCR          writableOCR          `toml:"ocr"`
 	ProgressBar  writableProgressBar  `toml:"progress-bar"`

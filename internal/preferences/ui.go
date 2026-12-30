@@ -71,9 +71,11 @@ func Run(ctx context.Context, input io.Reader, output io.Writer) error {
 		name := C.CString(initial.Application)
 		C.prefs_set_application(name)
 		C.free(unsafe.Pointer(name))
+	} else {
+		C.prefs_set_global()
 	}
 	session := &uiSession{catalog: initial.Catalog, speechDefaults: initial.SpeechDefaults, soundThemes: []string{"default", "none"},
-		wineEditable: initial.Application == ""}
+		wineEditable: initial.Application == "", application: initial.Application != ""}
 	if session.wineEditable {
 		C.prefs_profiles_init()
 	}

@@ -289,6 +289,9 @@ int prefs_init(const char *xml) {
     gtk_widget_grab_focus(prefs_widget("notebook"));
     return 1;
 }
+// Ignoring belongs to one application. Remove the control from global
+// preferences instead of hiding it, so it leaves the AT-SPI tree and Tab order.
+void prefs_set_global(void) { gtk_widget_destroy(prefs_widget("ignoreApplicationCheckButton")); }
 void prefs_set_application(const char *name) {
     if (!name || !name[0]) return;
     // Hiding a notebook child leaves its tab in the AT-SPI tree. Remove the
