@@ -32,7 +32,7 @@ func TestProtonLoaderBypassesProxy(t *testing.T) {
 	writeHelperFile(t, preloader, "preloader")
 	writeHelperFile(t, proxy, "#!/bin/sh\n# PROTONTRICKS_STEAM_RUNTIME\n")
 	for _, configured := range []string{"", proxy, loader} {
-		if got := wineLoader(preloader, configured); got != loader {
+		if got := wineLoader("", preloader, configured); got != loader {
 			t.Fatalf("loader = %q, want %q", got, loader)
 		}
 	}
@@ -259,7 +259,7 @@ func TestDiscoverMixedPrefixKeepsOrdinaryProgramsReadable(t *testing.T) {
 	// --no-dialog-reader was never passed.
 	makeProcess("102", "Game.exe")
 	makeProcess("103", "notepad.exe")
-	discovered := discover(procRoot, uint32(os.Getuid()))
+	discovered := discover(procRoot, uint32(os.Getuid()), "")
 	if len(discovered[root].programs) != 3 {
 		t.Fatalf("programs = %v", discovered[root].programs)
 	}

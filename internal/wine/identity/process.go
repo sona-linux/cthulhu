@@ -26,6 +26,19 @@ func IsLoader(executable string) bool {
 // Prefix resolves Wine's prefix from the launching process's environment.
 // Missing or relative paths cannot establish a session identity.
 func Prefix(environment map[string]string) string {
+	path := SandboxPrefix(environment)
+	if path == "" {
+		return ""
+	}
+	if resolved, err := filepath.EvalSymlinks(path); err == nil {
+		path = resolved
+	}
+	return path
+}
+
+// SandboxPrefix is Prefix for a program whose paths are inside a sandbox.
+// Links are left alone: on the host they would lead somewhere else.
+func SandboxPrefix(environment map[string]string) string {
 	path := environment["WINEPREFIX"]
 	if path == "" && environment["STEAM_COMPAT_DATA_PATH"] != "" {
 		path = filepath.Join(environment["STEAM_COMPAT_DATA_PATH"], "pfx")
@@ -33,17 +46,10 @@ func Prefix(environment map[string]string) string {
 	if path == "" && filepath.IsAbs(environment["HOME"]) {
 		path = filepath.Join(environment["HOME"], ".wine")
 	}
-	if path == "" {
-		return ""
-	}
-	path = filepath.Clean(path)
-	if resolved, err := filepath.EvalSymlinks(path); err == nil {
-		path = resolved
-	}
 	if !filepath.IsAbs(path) {
 		return ""
 	}
-	return path
+	return filepath.Clean(path)
 }
 
 // BrowserPublisherMatches ties an explicitly marked publisher to a Wine
