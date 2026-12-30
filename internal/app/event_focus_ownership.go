@@ -88,6 +88,12 @@ func (handler *accessibilityEventHandler) acceptFocusOwnership(event atspi.Event
 		return true
 	}
 	if event.NavigationEcho {
+		if event.Type == atspi.CaretEvent && event.Source.Editable && event.Source.ID() == state.focusedID {
+			// Read All moved the caret here. This is the caret event that a
+			// text change was waiting for, so the next one is the user's.
+			state.suppressNextCaretPath = ""
+			state.setCurrent(event.Source)
+		}
 		return true
 	}
 	// The native adapter already filters focused-state losses. Keep the

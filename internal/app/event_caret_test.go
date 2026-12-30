@@ -319,3 +319,17 @@ func TestCaretEventRequestsCharacterVoice(t *testing.T) {
 		t.Fatal("caret speech missing")
 	}
 }
+
+func TestReadAllCaretEchoDoesNotHideNextCaretMove(t *testing.T) {
+	entry := atspi.Snapshot{BusName: ":1.2", Path: "/entry", Role: "text", Editable: true, CharacterCount: 40}
+	state := &eventLoopState{focusedID: entry.ID(), suppressNextCaretPath: entry.Path}
+	handler := &accessibilityEventHandler{state: state, logger: slog.New(slog.DiscardHandler), focusGate: &focusGate{}}
+	echo := atspi.NewEvent(atspi.CaretEvent, entry)
+	echo.NavigationEcho = true
+	if !handler.acceptFocusOwnership(echo, false) {
+		t.Fatal("the reader's own caret move was not consumed")
+	}
+	if state.suppressNextCaretPath != "" || state.current.CharacterCount != 40 {
+		t.Fatalf("after the echo: marker %q, characters %d", state.suppressNextCaretPath, state.current.CharacterCount)
+	}
+}

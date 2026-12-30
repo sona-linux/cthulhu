@@ -1173,6 +1173,12 @@ msgstr[1] ""
 msgid "{0} selected"
 msgstr ""
 
+#: internal/app/text_selection.go:99
+msgid "{0} selection"
+msgid_plural "{0} selections"
+msgstr[0] ""
+msgstr[1] ""
+
 #: screenreader-common/internalui
 msgid "{0} tab"
 msgstr ""

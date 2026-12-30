@@ -102,7 +102,7 @@ func TestNativeBrowserEmoji(t *testing.T) {
 		key("ctrl+Home")
 		var text string
 		for {
-			content, err := adapter.ReadFocusedText(ctx, current.ID())
+			content, err := adapter.ReadFocusedText(ctx, current.ID(), -1)
 			text = content.Text
 			want := "🧑‍🚀"
 			if err == nil && text == want {

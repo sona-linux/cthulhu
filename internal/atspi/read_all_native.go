@@ -13,10 +13,18 @@ import "C"
 import (
 	"context"
 	"errors"
+	"strings"
+	"unicode/utf8"
 )
 
-func (adapter *Adapter) ReadFocusedText(ctx context.Context, focus ObjectID) (DocumentContent, error) {
-	result, err := adapter.documentOperation(ctx, treeCaptureRequest{reviewFocus: focus, readFocusedText: true})
+// focusedTextBatch bounds the characters of one ReadFocusedText answer.
+const focusedTextBatch = 16 << 10
+
+// ReadFocusedText reads whole lines of the focused text from an offset, or
+// from the caret when it is negative. The snapshot's CharacterCount tells
+// whether more text follows the content's End.
+func (adapter *Adapter) ReadFocusedText(ctx context.Context, focus ObjectID, from int) (DocumentContent, error) {
+	result, err := adapter.documentOperation(ctx, treeCaptureRequest{reviewFocus: focus, readFocusedText: true, positionOffset: from})
 	return result.content, err
 }
 
@@ -42,6 +50,7 @@ func (adapter *Adapter) setNativeFocusedTextCaret(ctx context.Context, focus Obj
 	}
 	defer C.g_object_unref(C.gpointer(text))
 	adapter.navigationEcho = map[ObjectID]uint8{focus: 7}
+	adapter.navigationCaretOffset, adapter.navigationSelectionOffsets = offset, nil
 	var nativeErr *C.GError
 	placed := C.atspi_text_set_caret_offset(text, C.gint(offset), &nativeErr)
 	if nativeErr != nil {
@@ -56,7 +65,7 @@ func (adapter *Adapter) setNativeFocusedTextCaret(ctx context.Context, focus Obj
 	return nil
 }
 
-func (adapter *Adapter) readNativeFocusedText(ctx context.Context, focus ObjectID) (DocumentContent, error) {
+func (adapter *Adapter) readNativeFocusedText(ctx context.Context, focus ObjectID, from int) (DocumentContent, error) {
 	if err := ctx.Err(); err != nil {
 		return DocumentContent{}, err
 	}
@@ -88,7 +97,9 @@ func (adapter *Adapter) readNativeFocusedText(ctx context.Context, focus ObjectI
 		return DocumentContent{}, err
 	}
 	offset = max(0, offset)
-	if snapshot.Role == "terminal" && count > 0 {
+	if from >= 0 {
+		offset = from
+	} else if snapshot.Role == "terminal" && count > 0 {
 		terminal := nativeReviewText{text: text, terminal: true}
 		terminalCount, err := terminal.count(ctx)
 		if err != nil {
@@ -109,14 +120,13 @@ func (adapter *Adapter) readNativeFocusedText(ctx context.Context, focus ObjectI
 			offset = line.Start
 		}
 	}
-	if count-offset > 1<<20 {
-		return DocumentContent{}, errors.New("read all: text exceeds speech capture limit")
-	}
+	content.Snapshot.CharacterCount = count
 	if offset >= count {
 		content.Snapshot.Name, content.Snapshot.Text = "", ""
 		return content, nil
 	}
-	value := C.atspi_text_get_text(text, C.gint(offset), C.gint(count), &nativeErr)
+	end := min(count, offset+focusedTextBatch)
+	value := C.atspi_text_get_text(text, C.gint(offset), C.gint(end), &nativeErr)
 	if value != nil {
 		defer C.g_free(C.gpointer(value))
 	}
@@ -125,6 +135,15 @@ func (adapter *Adapter) readNativeFocusedText(ctx context.Context, focus ObjectI
 		C.g_error_free(nativeErr)
 		return DocumentContent{}, err
 	}
-	content.Start, content.End, content.Text = offset, count, C.GoString(value)
+	content.Start, content.End, content.Text = offset, end, C.GoString(value)
+	if strings.Trim(content.Text, "\ufffc \n") == "" && strings.Contains(content.Text, "\ufffc") {
+		// Only embedded objects, as in a table row: its name says them.
+		content.Start, content.End, content.Text = 0, 0, ""
+		return content, ctx.Err()
+	}
+	if end < count {
+		content.Text = wholeLines(content.Text)
+		content.End = offset + utf8.RuneCountInString(content.Text)
+	}
 	return content, ctx.Err()
 }

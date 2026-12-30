@@ -211,3 +211,50 @@ func TestClipboardFeedbackRequiresEditableMutation(t *testing.T) {
 	case <-time.After(30 * time.Millisecond):
 	}
 }
+
+// columnSnapshot is an editor with a rectangle selected; ranges are its lines.
+func columnSnapshot(ranges ...atspi.TextSelection) atspi.Snapshot {
+	snapshot := atspi.Snapshot{BusName: ":1.7", Path: "/entry"}
+	if len(ranges) != 0 {
+		last := ranges[len(ranges)-1]
+		snapshot.SelectionStart, snapshot.SelectionEnd, snapshot.SelectionText = last.Start, last.End, last.Text
+	}
+	if len(ranges) > 1 {
+		snapshot.SelectionCount, snapshot.Selections = len(ranges), ranges
+	}
+	return snapshot
+}
+
+func TestTextSelectionSeveralRanges(t *testing.T) {
+	first, second := atspi.TextSelection{Start: 0, End: 2, Text: "11"}, atspi.TextSelection{Start: 8, End: 10, Text: "22"}
+	wideFirst, wideSecond := atspi.TextSelection{Start: 0, End: 3, Text: "11a"}, atspi.TextSelection{Start: 8, End: 11, Text: "22b"}
+	many := columnSnapshot(first)
+	many.SelectionCount = 60
+	more := many
+	more.SelectionCount = 61
+	for _, test := range []struct {
+		name          string
+		before, after atspi.Snapshot
+		want          string
+	}{
+		{"a line joins", columnSnapshot(first), columnSnapshot(first, second), "22 selected"},
+		{"a line leaves", columnSnapshot(first, second), columnSnapshot(first), "22 unselected"},
+		{"a wider rectangle", columnSnapshot(first, second), columnSnapshot(wideFirst, wideSecond), "a b selected"},
+		{"a narrower rectangle", columnSnapshot(wideFirst, wideSecond), columnSnapshot(first, second), "a b unselected"},
+		{"unchanged", columnSnapshot(first, second), columnSnapshot(first, second), ""},
+		{"removed", columnSnapshot(first, second), columnSnapshot(), "selection removed"},
+		{"replaced by all the text", columnSnapshot(first, second), columnSnapshot(atspi.TextSelection{Start: 0, End: 10, Text: "11 one\nx22"}), "one x selected"},
+		{"too many to read", many, more, "61 selections"},
+		{"too many, unchanged", many, many, ""},
+		{"few again after too many", many, columnSnapshot(first, second), "2 selections"},
+		{"removed after too many", many, columnSnapshot(), "selection removed"},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			var selection textSelection
+			selection.reset(test.before)
+			if got := selection.changed(test.after); got != test.want {
+				t.Fatalf("got %q, want %q", got, test.want)
+			}
+		})
+	}
+}

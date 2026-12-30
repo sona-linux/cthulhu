@@ -524,7 +524,7 @@ func cthulhuAtspiTreeCaptureCallback(userData unsafe.Pointer) {
 		content, err := adapter.readNativeFocusedLine(request.ctx, request.reviewFocus)
 		request.result <- treeCaptureResult{content: content, err: err}
 	} else if request.readFocusedText {
-		content, err := adapter.readNativeFocusedText(request.ctx, request.reviewFocus)
+		content, err := adapter.readNativeFocusedText(request.ctx, request.reviewFocus, request.positionOffset)
 		request.result <- treeCaptureResult{content: content, err: err}
 	} else if request.readAttributes {
 		attributes, err := adapter.readNativeCharacterAttributes(request.ctx, request.reviewFocus)

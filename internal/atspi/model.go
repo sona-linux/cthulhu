@@ -29,6 +29,12 @@ import (
 
 const maxSnapshotFieldLength = 4096
 
+// TextSelection is one selected range of a text object, in characters.
+type TextSelection struct {
+	Start, End int
+	Text       string
+}
+
 type Snapshot struct {
 	TextAttributeRun  TextAttributeRun
 	TextAttributeRuns []TextAttributeRun
@@ -80,7 +86,12 @@ type Snapshot struct {
 	// Selection offsets are captured for text-bearing focused events.
 	SelectionStart, SelectionEnd int
 	SelectionText                string
-	CompletionPrefixCharacter    string
+	// SelectionCount is above one for an editor with several selections, such
+	// as a rectangle of columns. The fields above then describe the main one,
+	// and Selections holds them all unless there are too many to read.
+	SelectionCount            int
+	Selections                []TextSelection
+	CompletionPrefixCharacter string
 	// CaretWord is captured for caret/proofing events, not tree traversal.
 	CaretWord                    string
 	CaretWordStart, CaretWordEnd int

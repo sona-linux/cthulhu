@@ -12,6 +12,7 @@ import "C"
 import (
 	"context"
 	"fmt"
+	"slices"
 	"strings"
 	"unicode/utf8"
 )
@@ -92,7 +93,13 @@ func snapshotFromNativeWithOptions(source *C.AtspiAccessible, text, caretCharact
 					snapshot.Misspelled, snapshot.GrammarError = TextErrorsInRange(snapshot.TextAttributeRuns, start, start+len([]rune(snapshot.BrailleLine)))
 				}
 			}
-			if C.atspi_text_get_n_selections(text, nil) > 0 {
+			if count := int(C.atspi_text_get_n_selections(text, nil)); count > 0 {
+				if count > 1 && snapshot.Role != "password text" {
+					snapshot.SelectionCount = count
+					if count <= maxTextSelections {
+						snapshot.Selections = nativeTextSelections(text, count)
+					}
+				}
 				if selection := C.atspi_text_get_selection(text, 0, nil); selection != nil {
 					snapshot.SelectionStart, snapshot.SelectionEnd = int(selection.start_offset), int(selection.end_offset)
 					if snapshot.Role != "password text" && snapshot.SelectionEnd > snapshot.SelectionStart {
@@ -207,4 +214,34 @@ func nativeObjectID(source *C.AtspiAccessible) ObjectID {
 		C.GoString(C.cthulhu_accessible_bus_name(source)),
 		C.GoString(C.cthulhu_accessible_path(source)),
 	)
+}
+
+// maxTextSelections bounds the ranges read during an event; each one costs
+// two accessibility requests.
+const maxTextSelections = 50
+
+func nativeTextSelections(text *C.AtspiText, count int) []TextSelection {
+	selections := make([]TextSelection, 0, count)
+	remaining := maxSnapshotFieldLength
+	for index := range count {
+		selection := C.atspi_text_get_selection(text, C.gint(index), nil)
+		if selection == nil {
+			break
+		}
+		start, end := int(selection.start_offset), int(selection.end_offset)
+		C.g_free(C.gpointer(selection))
+		if start < 0 || end <= start {
+			continue
+		}
+		item := TextSelection{Start: start, End: end}
+		if length := min(end-start, remaining); length > 0 {
+			selected := C.atspi_text_get_text(text, C.gint(start), C.gint(start+length), nil)
+			item.Text = strings.ToValidUTF8(C.GoString(selected), "�")
+			C.g_free(C.gpointer(selected))
+			remaining -= length
+		}
+		selections = append(selections, item)
+	}
+	slices.SortFunc(selections, func(a, b TextSelection) int { return a.Start - b.Start })
+	return selections
 }

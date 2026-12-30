@@ -49,31 +49,11 @@ func (worker *Worker) readAll(ctx, reading context.Context, cursor *DocumentCurs
 		cursor, result.Err = worker.refreshReadAllCursor(ctx, cursor, result.DocumentFocus)
 	}
 	if errors.Is(result.Err, atspi.ErrNotInDocument) {
-		if reader, ok := worker.nativeCapturerFor(result.DocumentFocus).(interface {
-			ReadFocusedText(context.Context, atspi.ObjectID) (atspi.DocumentContent, error)
-		}); ok {
-			deadline, cancel := context.WithTimeout(ctx, worker.captureTimeout)
-			defer cancel()
-			var content atspi.DocumentContent
-			content, result.Err = reader.ReadFocusedText(deadline, result.DocumentFocus)
-			if result.Err == nil {
-				result.ReadAllLines = focusedReadAllLines(content)
-				epoch := worker.documentEpoch.Load()
-				result.ReadAllProgress = func(index int) {
-					if reading.Err() != nil || index < 0 || index >= len(result.ReadAllLines) || content.Text == "" {
-						return
-					}
-					part := result.ReadAllLines[index].Contents[0]
-					part.Snapshot.Text = part.Text
-					position := DocumentPosition{Offset: part.Start, Snapshot: part.Snapshot}
-					select {
-					case worker.requests <- request{documentEpoch: epoch, readPosition: &position, readFocus: result.DocumentFocus, readContext: reading}:
-					default:
-					}
-				}
-			}
+		reader, ok := worker.nativeCapturerFor(result.DocumentFocus).(focusedTextReader)
+		if !ok {
+			return result
 		}
-		return result
+		return worker.readFocusedBatch(ctx, &readAllSession{ctx: reading, focus: result.DocumentFocus, epoch: worker.documentEpoch.Load(), text: reader, textOffset: -1})
 	}
 	if result.Err != nil {
 		return result
@@ -111,6 +91,49 @@ type readAllSession struct {
 	command  DocumentCaretCommand
 	previous DocumentPosition
 	batches  int
+	// Text outside documents is read by offset instead of with the cursor.
+	text       focusedTextReader
+	textOffset int
+}
+
+type focusedTextReader interface {
+	ReadFocusedText(ctx context.Context, focus atspi.ObjectID, from int) (atspi.DocumentContent, error)
+}
+
+// readFocusedBatch reads the next lines of the focused text control. The
+// control may publish more of a long text as its caret follows the reading.
+func (worker *Worker) readFocusedBatch(ctx context.Context, session *readAllSession) Result {
+	result := Result{DocumentFocus: session.focus}
+	first := session.batches == 0
+	session.batches++
+	deadline, cancel := context.WithTimeout(ctx, worker.captureTimeout)
+	defer cancel()
+	content, err := session.text.ReadFocusedText(deadline, session.focus, session.textOffset)
+	if err != nil {
+		result.Err = err
+		return result
+	}
+	if content.Text == "" && !first {
+		return result
+	}
+	result.ReadAllLines = focusedReadAllLines(content)
+	result.ReadAllProgress = func(index int) {
+		if session.ctx.Err() != nil || index < 0 || index >= len(result.ReadAllLines) || content.Text == "" {
+			return
+		}
+		part := result.ReadAllLines[index].Contents[0]
+		part.Snapshot.Text = part.Text
+		position := DocumentPosition{Offset: part.Start, Snapshot: part.Snapshot}
+		select {
+		case worker.requests <- request{documentEpoch: session.epoch, readPosition: &position, readFocus: session.focus, readContext: session.ctx}:
+		default:
+		}
+	}
+	if content.Text != "" && content.End < content.Snapshot.CharacterCount {
+		session.textOffset = content.End
+		result.readAllSession = session
+	}
+	return result
 }
 
 func (session *readAllSession) batchLines() int {
@@ -128,6 +151,9 @@ func (session *readAllSession) batchLines() int {
 // before an error, so a failure late in a long page ends the reading there
 // rather than discarding what can still be spoken.
 func (worker *Worker) readAllBatch(ctx context.Context, session *readAllSession) Result {
+	if session.text != nil {
+		return worker.readFocusedBatch(ctx, session)
+	}
 	result := Result{DocumentFocus: session.focus}
 	limit := session.batchLines()
 	session.batches++
@@ -323,6 +349,10 @@ func (worker *Worker) followReadAll(ctx context.Context, cursor *DocumentCursor,
 func focusedReadAllLines(content atspi.DocumentContent) []atspi.DocumentLine {
 	if content.Text == "" {
 		return []atspi.DocumentLine{{Contents: []atspi.DocumentContent{content}}}
+	}
+	if content.Snapshot.Role == "entry" && (content.Start > 0 || content.End < content.Snapshot.CharacterCount || strings.Contains(strings.TrimSpace(content.Text), "\n")) {
+		// The lines of a text box are its text, not one entry after another.
+		content.Snapshot.Role = "text"
 	}
 	var lines []atspi.DocumentLine
 	offset := content.Start

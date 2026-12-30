@@ -320,3 +320,55 @@ func TestReadAllStopsBetweenBatchesWhenCanceled(t *testing.T) {
 		t.Fatalf("canceled reading continued: continued=%v", next.ReadAllContinued)
 	}
 }
+
+type focusedTextCapturer struct {
+	*fakeCapturer
+	tree *atspi.AccessibleTree
+	text []rune
+	size int
+}
+
+func (capturer *focusedTextCapturer) CaptureDocument(ctx context.Context, _ atspi.ObjectID) (*atspi.AccessibleTree, error) {
+	return capturer.tree, ctx.Err()
+}
+
+func (capturer *focusedTextCapturer) ReadFocusedText(_ context.Context, _ atspi.ObjectID, from int) (atspi.DocumentContent, error) {
+	from = max(from, 0)
+	end := min(len(capturer.text), from+capturer.size)
+	return atspi.DocumentContent{Snapshot: atspi.Snapshot{Role: "entry", CharacterCount: len(capturer.text)},
+		Start: from, End: end, Text: string(capturer.text[from:end])}, nil
+}
+
+func TestReadAllFocusedTextStreamsBatches(t *testing.T) {
+	tree, _ := webCursor(t)
+	capturer := &focusedTextCapturer{fakeCapturer: &fakeCapturer{}, tree: tree, text: []rune("ä1\nä2\nä3\nä4\nä5\n"), size: 6}
+	worker, cancel := startWorker(t, capturer, time.Second)
+	defer cancel()
+	worker.SyncFocus(webID("/chrome"))
+	ctx, stop := context.WithCancel(context.Background())
+	defer stop()
+	if err := worker.ReadAll(ctx); err != nil {
+		t.Fatal(err)
+	}
+	var spoken []string
+	for batch := 0; ; batch++ {
+		result := waitResult(t, worker)
+		if result.Err != nil || result.ReadAllContinued != (batch != 0) {
+			t.Fatalf("batch %d: %+v", batch, result)
+		}
+		for _, line := range result.ReadAllLines {
+			part := line.Contents[0]
+			if part.Start != 3*len(spoken) || part.Snapshot.Role != "text" {
+				t.Fatalf("line %d starts at %d with role %q", len(spoken), part.Start, part.Snapshot.Role)
+			}
+			spoken = append(spoken, strings.TrimSpace(part.Text))
+		}
+		if result.ReadAllMore == nil {
+			break
+		}
+		result.ReadAllMore()
+	}
+	if got := strings.Join(spoken, " "); got != "ä1 ä2 ä3 ä4 ä5" {
+		t.Fatalf("read all lines = %q", got)
+	}
+}
