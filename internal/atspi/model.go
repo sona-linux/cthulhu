@@ -33,6 +33,7 @@ type Snapshot struct {
 	TextAttributeRun  TextAttributeRun
 	TextAttributeRuns []TextAttributeRun
 	Mnemonic          string
+	Accelerator       string
 	Misspelled        bool
 	GrammarError      bool
 	SpeechContext     []Snapshot // Bounded copied ancestor metadata, without native handles.

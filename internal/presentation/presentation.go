@@ -172,6 +172,9 @@ func FocusSpeechWithOptions(snapshot atspi.Snapshot, options Options) Speech {
 	if reading.EnablePositionSpeaking && snapshot.PositionInSet > 0 && snapshot.SetSize >= snapshot.PositionInSet {
 		fields = append(fields, PositionText(snapshot.PositionInSet, snapshot.SetSize))
 	}
+	if strings.HasSuffix(snapshot.Role, "menu item") {
+		fields = append(fields, spokenAccelerator(snapshot.Accelerator))
+	}
 	if reading.EnableMnemonicSpeaking && snapshot.Mnemonic != "" {
 		fields = append(fields, spokenMnemonic(snapshot.Mnemonic))
 	}
@@ -197,6 +200,12 @@ func spokenMnemonic(value string) string {
 	value = strings.ReplaceAll(value, "<", "")
 	value = strings.ReplaceAll(value, ">", " ")
 	return strings.Join(strings.Fields(value), " ")
+}
+
+// spokenAccelerator reads "<Primary>n" as "Control n". Toolkits that already
+// give readable text, such as "Ctrl+N", keep it.
+func spokenAccelerator(value string) string {
+	return spokenMnemonic(strings.ReplaceAll(value, "<Primary>", "<Control>"))
 }
 
 func removeReplacedState(states []string) []string {

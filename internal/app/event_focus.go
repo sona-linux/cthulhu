@@ -44,12 +44,12 @@ func (handler *accessibilityEventHandler) acceptFocusedEvent(event atspi.Event, 
 	browser := handler.browser
 	brailleOutput := handler.brailleOutput
 	live := handler.live
-	// Native state-only captures omit mnemonic lookup. Preserve the owned
-	// value so GTK's following focus event compares against the same metadata
+	// Native state-only captures omit key binding lookup. Preserve the owned
+	// values so GTK's following focus event compares against the same metadata
 	// and does not replay the just-announced state sound and label.
 	if isStateChangeEvent(event.Type) && event.Source.ID() == state.current.ID() &&
-		event.Source.Role == state.current.Role && event.Source.Mnemonic == "" {
-		event.Source.Mnemonic = state.current.Mnemonic
+		event.Source.Role == state.current.Role && event.Source.Mnemonic == "" && event.Source.Accelerator == "" {
+		event.Source.Mnemonic, event.Source.Accelerator = state.current.Mnemonic, state.current.Accelerator
 	}
 	// Compare with the owned focus snapshot, not the last speech request:
 	// a state/value update can intervene between two toolkit focus events.

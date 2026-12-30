@@ -67,7 +67,7 @@ func snapshotFromNativeWithOptions(source *C.AtspiAccessible, text, caretCharact
 	if text && snapshot.Role != "password text" {
 		switch snapshot.Role {
 		case "button", "push button", "check box", "radio button", "toggle button", "menu item", "check menu item", "radio menu item":
-			snapshot.Mnemonic = nativeMnemonic(source)
+			snapshot.Mnemonic, snapshot.Accelerator = nativeKeyBindings(source)
 		}
 	}
 	if snapshot.TextCaretKnown {

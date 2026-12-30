@@ -15,24 +15,20 @@ import (
 	"unsafe"
 )
 
-func nativeMnemonic(source *C.AtspiAccessible) string {
+// nativeKeyBindings returns the mnemonic and the accelerator of an object's
+// first action.
+func nativeKeyBindings(source *C.AtspiAccessible) (mnemonic, accelerator string) {
 	action := C.atspi_accessible_get_action_iface(source)
 	if action == nil {
-		return ""
+		return "", ""
 	}
 	defer C.g_object_unref(C.gpointer(action))
 	if C.atspi_action_get_n_actions(action, nil) <= 0 {
-		return ""
+		return "", ""
 	}
 	binding := C.atspi_action_get_key_binding(action, 0, nil)
 	defer C.g_free(C.gpointer(binding))
-	parts := strings.Split(C.GoString(binding), ";")
-	if len(parts) == 0 {
-		return ""
-	}
-	// AT-SPI's first field is the mnemonic. Empty mnemonic fields must not
-	// turn an unrelated accelerator into a fabricated mnemonic.
-	return sanitizeSnapshotField(parts[0])
+	return splitKeyBinding(C.GoString(binding))
 }
 
 func nativeTextErrors(text *C.AtspiText, start, end int) (bool, bool) {
