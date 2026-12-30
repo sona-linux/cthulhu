@@ -154,3 +154,25 @@ func TestScratchpadImplicitFloatingSuppressed(t *testing.T) {
 		t.Fatal(got)
 	}
 }
+
+func TestFloatingWhileOpeningSuppressed(t *testing.T) {
+	n := testWindow()
+	var s state
+	s.baseline(testRoot(n, 2, "A"), nil)
+	// i3 reports "floating" with "user_on" before "new" for a dialog.
+	popup := node{ID: 11, Window: 101, Name: "Dialog", Floating: "user_on"}
+	root := testRoot(popup, 2, "A")
+	for _, change := range []string{"floating", "new", "focus"} {
+		if got := applyTest(t, &s, windowEvent, change, popup, root); len(got) != 0 {
+			t.Fatal(change, got)
+		}
+	}
+	popup.Floating = "user_off"
+	if got := applyTest(t, &s, windowEvent, "floating", popup, root); len(got) != 1 || got[0].Enabled {
+		t.Fatal(got)
+	}
+	popup.Floating = "user_on"
+	if got := applyTest(t, &s, windowEvent, "floating", popup, root); len(got) != 1 || !got[0].Enabled {
+		t.Fatal(got)
+	}
+}

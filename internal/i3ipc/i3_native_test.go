@@ -252,6 +252,45 @@ func TestNativeI3Events(t *testing.T) {
 			t.Fatal(e)
 		}
 	}
+	// i3 floats a dialog as it opens; that is silent, but floating it
+	// afterwards on request is not.
+	dialog := exec.Command("python3", "-c", `import gi
+gi.require_version("Gtk", "3.0")
+from gi.repository import Gtk
+Gtk.Dialog(title="i3 dialog fixture").show_all()
+Gtk.main()`)
+	if err := dialog.Start(); err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = dialog.Process.Kill(); _ = dialog.Wait() }()
+	var popup node
+	var findDialog func(node)
+	findDialog = func(n node) {
+		if n.Name == "i3 dialog fixture" && n.Window != 0 {
+			popup = n
+		}
+		for _, list := range [][]node{n.Nodes, n.FloatingNodes} {
+			for _, child := range list {
+				findDialog(child)
+			}
+		}
+	}
+	for until := time.Now().Add(6 * time.Second); popup.ID == 0 && time.Now().Before(until); time.Sleep(20 * time.Millisecond) {
+		findDialog(getTree())
+	}
+	if popup.Floating != "auto_on" {
+		t.Fatalf("dialog fixture floating state %q", popup.Floating)
+	}
+	quiet()
+	popupTarget := fmt.Sprintf("[con_id=%d] ", popup.ID)
+	for _, enabled := range []bool{false, true} {
+		command(popupTarget + map[bool]string{true: "floating enable", false: "floating disable"}[enabled])
+		if e := expect(Floating, ""); e.Enabled != enabled {
+			t.Fatal(e)
+		}
+	}
+	command(popupTarget + `kill`)
+	quiet()
 	command(target + `mark "a & mark"`)
 	expect(MarkAdded, "a & mark")
 	command(target + `unmark "a & mark"`)

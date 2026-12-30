@@ -191,6 +191,11 @@ func (s *state) apply(m message, queryTree func() (node, error)) ([]Event, error
 		if s.locations[n.ID].id == 0 || n.Scratchpad != "" && n.Scratchpad != "none" {
 			return nil, nil
 		}
+		// i3 floats popups, dialogs and windows matched by a rule before it
+		// reports them as new. Nothing changed that the user asked for.
+		if !known && n.Window != 0 {
+			return nil, nil
+		}
 		switch n.Floating {
 		case "auto_on", "user_on", "auto_off", "user_off":
 			base.Kind, base.Enabled = Floating, strings.HasSuffix(n.Floating, "_on")
