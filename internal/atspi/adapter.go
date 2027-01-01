@@ -140,6 +140,8 @@ type Adapter struct {
 
 	events                   chan Event
 	treeRequests             chan treeCaptureRequest
+	documentRead             *documentRead // GLib owner; batched reading ahead of a document walk
+	singleReads              bool          // tests only: compare batches with separate requests
 	overflow                 atomic.Uint64
 	treeInvalidations        atomic.Uint64
 	backgroundEventsFiltered atomic.Uint64 // rejected before native target/snapshot queries

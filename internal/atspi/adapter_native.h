@@ -84,6 +84,36 @@ void cthulhu_forget_menu_checkability(AtspiAccessible *source);
 gboolean cthulhu_dispatch_document_cache(AtspiAccessible *root, gint budgetMs);
 void cthulhu_document_cache_wait_expired(AtspiAccessible *root);
 
+// Longer texts are read completely to count their embedded objects.
+enum { CTHULHU_EMBEDDED_COUNT_MINIMUM = 75 };
+gboolean cthulhu_has_document_metrics(const gchar *role);
+gboolean cthulhu_is_document_cell(const gchar *role);
+
+// Answers read for many objects at once; see adapter_answers.c.
+gboolean cthulhu_answers_begin(void);
+void cthulhu_answers_end(void);
+gboolean cthulhu_answered(AtspiAccessible *source);
+gboolean cthulhu_answer_forget(AtspiAccessible *source);
+// Children already in hand, without asking; the count is -1 when unknown.
+gint cthulhu_known_child_count(AtspiAccessible *source);
+AtspiAccessible *cthulhu_known_child(AtspiAccessible *source, gint index);
+gboolean cthulhu_ask_objects(AtspiAccessible **sources, guint count, gint timeoutMs);
+GHashTable *cthulhu_object_attributes(AtspiAccessible *source, GError **error);
+gint cthulhu_object_child_count(AtspiAccessible *source, GError **error);
+AtspiAccessible *cthulhu_object_child(AtspiAccessible *source, gint index, GError **error);
+gint cthulhu_object_character_count(AtspiAccessible *source, AtspiText *text, GError **error);
+gchar *cthulhu_object_contents(AtspiAccessible *source, AtspiText *text, gint count, GError **error);
+const gchar *cthulhu_answer_contents(AtspiAccessible *source, gint count);
+gint cthulhu_object_action_count(AtspiAccessible *source, AtspiAction *action, GError **error);
+gchar *cthulhu_object_action_name(AtspiAccessible *source, AtspiAction *action, gint index, GError **error);
+void cthulhu_object_cell_span(AtspiAccessible *source, AtspiTableCell *cell, gint *row, gint *column,
+                              gint *rowSpan, gint *columnSpan, GError **error);
+// The array releases its headers when freed.
+GPtrArray *cthulhu_object_cell_headers(AtspiAccessible *source, AtspiTableCell *cell, gboolean rows);
+gint cthulhu_answer_link_count(AtspiAccessible *source);
+gboolean cthulhu_answer_link_at(AtspiAccessible *source, gint index, gint *start, gint *end,
+                                const gchar **busName, const gchar **path);
+
 typedef struct {
     uintptr_t callback;
     GMutex mutex;
@@ -163,6 +193,7 @@ AtspiAccessible *cthulhu_read_only_combo(AtspiAccessible *source);
 AtspiEventListenerCB cthulhu_event_callback_pointer(void);
 gboolean cthulhu_request_event_loop_quit(void);
 gboolean cthulhu_request_tree_capture(gpointer userData);
+gboolean cthulhu_request_document_read(gpointer userData);
 cthulhu_callback_data *cthulhu_callback_data_new(uintptr_t callback);
 uintptr_t cthulhu_callback_value(const cthulhu_callback_data *data);
 void cthulhu_callback_data_free(cthulhu_callback_data *data);

@@ -478,6 +478,7 @@ func dispatchNativeEvent(event *C.AtspiEvent, userData unsafe.Pointer, deferredS
 	}
 	eventType := canonicalObjectChangeEventType(nativeEventType)
 	originID := nativeObjectID(event.source)
+	adapter.forgetAnswers(eventType, event.source)
 	adapter.retireEchoFocus(eventType, int(C.cthulhu_event_detail1(event)), originID)
 	// Retired GTK cells can emit hundreds of obsolete focus/selection claims
 	// during a rebuild. Leave lifecycle retirement on its established path,

@@ -83,7 +83,7 @@ void cthulhu_capture_set_position(AtspiAccessible *source, GHashTable *attribute
     if (sourceRole == ATSPI_ROLE_PAGE_TAB && parentRole != ATSPI_ROLE_PAGE_TAB_LIST) goto cleanup;
     if (cthulhu_menu_item(sourceRole) && parentRole != ATSPI_ROLE_MENU && parentRole != ATSPI_ROLE_MENU_BAR)
         goto cleanup;
-    gint count = atspi_accessible_get_child_count(parent, &error);
+    gint count = cthulhu_object_child_count(parent, &error);
     if (error != NULL) goto cleanup;
     if (count <= 0) goto cleanup;
     gint index = atspi_accessible_get_index_in_parent(source, &error);

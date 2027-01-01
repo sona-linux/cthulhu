@@ -17,7 +17,8 @@ import (
 	"time"
 )
 
-func (adapter *Adapter) captureDesktop(ctx context.Context, reviewFocus ObjectID, document, documentText bool) (*AccessibleTree, error) {
+func (adapter *Adapter) captureDesktop(request treeCaptureRequest) (*AccessibleTree, error) {
+	ctx, reviewFocus, document, documentText := request.ctx, request.reviewFocus, request.document, request.documentText
 	if document {
 		trace := captureDiagnosticsFrom(ctx)
 		trace.beginStage("root-selection", reviewFocus, "")
@@ -58,6 +59,10 @@ func (adapter *Adapter) captureDesktop(ctx context.Context, reviewFocus ObjectID
 		if !documentText && previousTree != nil {
 			cache.nodes = previousTree.nativeRefresh(nativeObjectID(root))
 			cache.sources = adapter.nativeDocument
+		}
+		if !documentText && !adapter.readDocumentObjects(request, root, cache) {
+			C.g_object_unref(C.gpointer(root))
+			return nil, errDocumentReadPending
 		}
 		// Retain this bounded capture for narrow OCR geometry queries too.
 		retained := make(map[ObjectID]*C.AtspiAccessible)
@@ -476,6 +481,10 @@ func (adapter *Adapter) nativeDocumentRoot(ctx context.Context, focus ObjectID) 
 	}
 	if source == nil {
 		source = adapter.retainedDocumentSource(focus)
+	}
+	if read := adapter.documentRead; source == nil && read != nil && read.request.reviewFocus == focus {
+		// Tabbing during a long read can push its focus out of the history.
+		source = (*C.AtspiAccessible)(C.g_object_ref(C.gpointer(read.source)))
 	}
 	if source == nil {
 		return nil, fmt.Errorf("%w: document focus bus %q path %q", ErrObjectNotFound, focus.BusName, focus.Path)

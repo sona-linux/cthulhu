@@ -6,6 +6,7 @@
 
 extern void cthulhuAtspiEventCallback(AtspiEvent *event, void *userData);
 extern void cthulhuAtspiTreeCaptureCallback(void *userData);
+extern void cthulhuAtspiDocumentReadCallback(void *userData);
 extern void cthulhuAtspiForegroundCallback(void *userData);
 static gboolean foreground_tick(gpointer data) { cthulhuAtspiForegroundCallback(data); return G_SOURCE_CONTINUE; }
 guint start_foreground_timer(gpointer data) { return g_timeout_add(50, foreground_tick, data); }
@@ -928,6 +929,12 @@ static gboolean cthulhu_capture_tree_callback(gpointer userData) {
     return G_SOURCE_REMOVE;
 }
 
+static gboolean cthulhu_document_read_callback(gpointer userData) {
+    cthulhu_pending_capture *capture = userData;
+    cthulhuAtspiDocumentReadCallback(capture->owner);
+    return G_SOURCE_REMOVE;
+}
+
 static void cthulhu_capture_destroy(gpointer userData) {
     cthulhu_pending_capture *capture = userData;
     g_mutex_lock(&capture->owner->mutex);
@@ -937,8 +944,7 @@ static void cthulhu_capture_destroy(gpointer userData) {
     g_free(capture);
 }
 
-gboolean cthulhu_request_tree_capture(gpointer userData) {
-    cthulhu_callback_data *data = userData;
+static gboolean cthulhu_schedule_capture(cthulhu_callback_data *data, GSourceFunc callback, gint priority) {
     GSource *source = g_idle_source_new();
     if (source == NULL) {
         return FALSE;
@@ -946,8 +952,8 @@ gboolean cthulhu_request_tree_capture(gpointer userData) {
     cthulhu_pending_capture *capture = g_new0(cthulhu_pending_capture, 1);
     capture->owner = data;
     capture->source = source;
-    g_source_set_priority(source, G_PRIORITY_HIGH);
-    g_source_set_callback(source, cthulhu_capture_tree_callback, capture, cthulhu_capture_destroy);
+    g_source_set_priority(source, priority);
+    g_source_set_callback(source, callback, capture, cthulhu_capture_destroy);
     g_mutex_lock(&data->mutex);
     data->captures = g_list_prepend(data->captures, capture);
     guint source_id = g_source_attach(source, g_main_context_default());
@@ -956,6 +962,15 @@ gboolean cthulhu_request_tree_capture(gpointer userData) {
     return source_id != 0;
 }
 
+gboolean cthulhu_request_tree_capture(gpointer userData) {
+    return cthulhu_schedule_capture(userData, cthulhu_capture_tree_callback, G_PRIORITY_HIGH);
+}
+
+// libatspi queues incoming events at idle priority. Share turns with them, so
+// that focus is still reported while a large page is being read.
+gboolean cthulhu_request_document_read(gpointer userData) {
+    return cthulhu_schedule_capture(userData, cthulhu_document_read_callback, G_PRIORITY_DEFAULT_IDLE);
+}
 
 
 cthulhu_callback_data *cthulhu_callback_data_new(uintptr_t callback) {

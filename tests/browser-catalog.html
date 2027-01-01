@@ -6,12 +6,14 @@
 <main id="catalog"></main>
 <script>
 const catalog = document.getElementById('catalog');
-for (let index = 0; index < 600; index++) {
+const cards = Number(new URLSearchParams(location.search).get('cards')) || 600;
+for (let index = 0; index < cards; index++) {
   const card = document.createElement('article');
   card.innerHTML = `<h2>Movie ${index}</h2><a href="#movie-${index}">Watch movie ${index}</a><p>Catalog description ${index}</p><button>Details ${index}</button>`;
   catalog.appendChild(card);
 }
 document.addEventListener('keydown', event => {
+  if (event.key === 'F8') location.search = '?cards=1800';
   if (event.key === 'F9') {
     catalog.firstElementChild.querySelector('h2').textContent = 'Updated movie';
     catalog.lastElementChild.remove();

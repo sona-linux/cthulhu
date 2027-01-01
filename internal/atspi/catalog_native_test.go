@@ -107,6 +107,48 @@ func startNativeCatalog(t testing.TB) (*Adapter, context.Context, ObjectID) {
 // Further iterations retain libatspi's cache and measure warm native capture.
 func BenchmarkNativeBrowserCatalogCapture(b *testing.B) {
 	adapter, ctx, focus := startNativeCatalog(b)
+	benchmarkCatalog(ctx, b, adapter, focus, 4800, "Movie 599")
+}
+
+// A page opened while the reader runs is not in the cache libatspi fills when
+// it first meets the browser, so every object has to be asked for.
+func BenchmarkNativeBrowserLateCatalogCapture(b *testing.B) {
+	adapter, ctx, focus := startLateNativeCatalog(b)
+	benchmarkCatalog(ctx, b, adapter, focus, 14400, "Movie 1799")
+}
+
+// startLateNativeCatalog replaces the catalog with a larger one and returns
+// its focus once the page is quiet.
+func startLateNativeCatalog(t testing.TB) (*Adapter, context.Context, ObjectID) {
+	t.Helper()
+	adapter, ctx, old := startNativeCatalog(t)
+	if _, err := adapter.CaptureDocument(ctx, old); err != nil {
+		t.Fatal(err)
+	}
+	pressNativeKey(ctx, t, "F8")
+	focus := old
+	quiet := time.NewTimer(20 * time.Second)
+	for waiting := true; waiting; {
+		select {
+		case event := <-adapter.Events():
+			if event.Type == FocusedStateEvent && event.Detail1 == 1 && event.Source.Name == "Choose language" && event.Source.ID() != old {
+				focus = event.Source.ID()
+			}
+			if focus != old {
+				quiet.Reset(1500 * time.Millisecond)
+			}
+		case <-quiet.C:
+			waiting = false
+		}
+	}
+	if focus == old {
+		t.Fatal("large page never took focus")
+	}
+	return adapter, ctx, focus
+}
+
+func benchmarkCatalog(ctx context.Context, b *testing.B, adapter *Adapter, focus ObjectID, minimum int, lastHeading string) {
+	b.Helper()
 	b.ReportAllocs()
 	b.ResetTimer()
 	for range b.N {
@@ -124,12 +166,12 @@ func BenchmarkNativeBrowserCatalogCapture(b *testing.B) {
 			b.Fatal(err)
 		}
 		document, err := tree.Document(ctx, root)
-		if err != nil || len(document.Nodes) < 4800 {
+		if err != nil || len(document.Nodes) < minimum {
 			b.Fatalf("catalog capture: %d nodes, %v", len(document.Nodes), err)
 		}
 		found := false
 		for _, node := range document.Nodes {
-			if node.Snapshot.Name == "Movie 599" && node.Snapshot.Role == "heading" {
+			if node.Snapshot.Name == lastHeading && node.Snapshot.Role == "heading" {
 				found = true
 			}
 		}

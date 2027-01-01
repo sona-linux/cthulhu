@@ -5,7 +5,7 @@
 package atspi
 
 /*
-#include <atspi/atspi.h>
+#include "adapter_native.h"
 */
 import "C"
 
@@ -23,6 +23,14 @@ import (
 func nativeTextChildren(ctx context.Context, source *C.AtspiAccessible, count int, children []ObjectID) []TextChild {
 	if count <= 0 || len(children) == 0 {
 		return nil
+	}
+	if links := int(C.cthulhu_answer_link_count(source)); links >= 0 {
+		if links != len(children) {
+			return nil
+		}
+		if result, ok := answeredTextChildren(source, count, children); ok {
+			return result
+		}
 	}
 	hypertext := C.atspi_accessible_get_hypertext_iface(source)
 	if hypertext == nil {
@@ -79,6 +87,38 @@ func nativeTextChildren(ctx context.Context, source *C.AtspiAccessible, count in
 	return result
 }
 
+// answeredTextChildren applies the same checks to links read in a batch. It
+// reports false when they are incomplete and have to be read individually.
+func answeredTextChildren(source *C.AtspiAccessible, count int, children []ObjectID) ([]TextChild, bool) {
+	native := C.cthulhu_answer_contents(source, C.gint(count))
+	if native == nil {
+		return nil, false
+	}
+	contents := []rune(C.GoString(native))
+	known := make(map[ObjectID]bool, len(children))
+	for _, child := range children {
+		known[child] = true
+	}
+	result := make([]TextChild, 0, len(children))
+	previous := -1
+	for index := range children {
+		var start, end C.gint
+		var busName, path *C.gchar
+		if C.cthulhu_answer_link_at(source, C.gint(index), &start, &end, &busName, &path) == 0 {
+			return nil, false
+		}
+		offset, id := int(start), NewObjectID(C.GoString(busName), C.GoString(path))
+		if offset <= previous || int(end) != offset+1 || offset >= len(contents) ||
+			contents[offset] != '\ufffc' || !known[id] {
+			return nil, true
+		}
+		delete(known, id)
+		result = append(result, TextChild{Offset: offset, Child: id})
+		previous = offset
+	}
+	return result, true
+}
+
 // Firefox exposes ordinary paragraphs with a Text interface and no accessible
 // name. A bounded digest gives subtree recovery positive content evidence.
 // Larger leaves remain eligible for the ordinary neighbor fallback.
@@ -98,7 +138,7 @@ func captureUnnamedDocumentText(ctx context.Context, source *C.AtspiAccessible, 
 	}
 	defer C.g_object_unref(C.gpointer(text))
 	var nativeErr *C.GError
-	value := C.atspi_text_get_text(text, 0, C.gint(snapshot.CharacterCount), &nativeErr)
+	value := C.cthulhu_object_contents(source, text, C.gint(snapshot.CharacterCount), &nativeErr)
 	if nativeErr != nil {
 		C.g_error_free(nativeErr)
 	}

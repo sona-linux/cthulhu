@@ -107,13 +107,54 @@ ordinary capture as the fallback. Native callbacks themselves are not preempted
 by that wait budget. A fresh native query flushes libatspi's deferred events
 before taking the incremental Go cache copy, so queued changes are included.
 
+A page opened after the reader has met the browser is not in that cache, so each
+of its objects used to cost about 14 separate requests, each waiting for its
+reply, in one GLib callback that handled no events until the page was finished.
+`late-catalog-benchmark` measures that case: F8 reloads the fixture with 1,800
+cards, and the capture of 14,405 objects is timed once the page is quiet.
+
+Before the walk, `document_read_native.go` now reads the page level by level, up
+to 64 objects at a time, with all their requests in flight together
+(`adapter_answers.c`). The walk then uses those answers, and asks the provider
+itself for anything missing. Reading returns to the GLib loop after 50 ms at
+first and then every 10 ms, so focus and other events are handled meanwhile. The
+turns run at idle priority because libatspi queues incoming events there; at a
+higher priority, events wait until the whole page is read. One batch is never
+interrupted, so a turn can last longer. An object which changes
+during the read loses its answers and is read again. Keys still wait for the
+capture if they need the document.
+
+Batches store states and interfaces in libatspi's cache through three functions
+which libatspi exports but does not document. They are looked up at run time; if
+one is missing, or `ATSPI_NO_CACHE` is set, every object is read one request at a
+time as before. Check `late-catalog-benchmark` after a libatspi update: a return
+to the old time means that the lookup failed.
+
+On 2027-01-01, on an AMD Ryzen 9 PRO 5945 with Go 1.27.5, libatspi 2.62.2 and
+Brave 1.101.68, three alternating fresh-browser samples per version against
+`f2a292b` gave these medians:
+
+- page opened while the reader runs, 14,405 objects: 10.03 s before, 2.64 s after
+- page open when the reader starts, 4,805 objects: 1.86 s before, 0.59 s after
+
+Nearly all of the remaining time is the browser answering requests.
+
+`batched-capture` and `batched-capture-controls` read a page one request at a
+time, reload it, read it in batches, and require both trees to match.
+`capture-events` checks that focus is reported promptly while a page opened
+after the reader started is being read, and
+that a page changing at that moment is captured correctly. `capture-interrupted`
+abandons reads halfway, then captures the page, then stops the adapter with a
+read unfinished.
+
 The existing `catalog` proof uses the reader's 15-second capture deadline and
 checks all content, final-heading text, target sound geometry, renamed/inserted
 content and removal of the old final heading. The former fixed two-second test
 budget was machine dependent; record the benchmark timing separately instead
 of interpreting a successful correctness test as acceptable responsiveness.
 
-After changing this path, run `catalog`, `replaced-feed`, `tabs`, `document`,
+After changing this path, run `catalog`, `batched-capture`,
+`batched-capture-controls`, `capture-events`, `capture-interrupted`, `replaced-feed`, `tabs`, `document`,
 `tables`, `editing`, `selection` and `modes` through the browser harness, plus
 `python3 tests/native_firefox.py`. For human acceptance, rebuild and reopen the
 reported large page, read lines and headings in both directions, update page

@@ -212,6 +212,10 @@ func (adapter *Adapter) releaseNativeCallbacks() error {
 	err := adapter.deregisterEvents()
 	C.cthulhu_callback_data_free(adapter.callbackData)
 	adapter.callbackData = nil
+	if read := adapter.documentRead; read != nil {
+		adapter.endDocumentRead()
+		read.request.result <- treeCaptureResult{err: errors.New("AT-SPI adapter stopped")}
+	}
 	if adapter.callbackHandle != 0 {
 		adapter.callbackHandle.Delete()
 		adapter.callbackHandle = 0

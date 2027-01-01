@@ -179,7 +179,7 @@ func captureNativeTree(ctx context.Context, root *C.AtspiAccessible, reviewBusNa
 		pending = pending[:last]
 		sourceID := nativeObjectID(source)
 		cached, known := cache.nodes[sourceID]
-		refresh := !known || cached.snapshotInvalid || cached.textInvalid || cached.geometryInvalid || cached.childrenInvalid || cached.childrenUnavailable || cached.childrenTrimmed
+		refresh := !known || cached.needsNativeRead()
 		snapshot := cached.snapshot
 		trace.beginStage("snapshot", sourceID, snapshot.Role)
 		if refresh {
@@ -191,7 +191,9 @@ func captureNativeTree(ctx context.Context, root *C.AtspiAccessible, reviewBusNa
 			// request even for a cached leaf, which can fail on a busy provider.
 			// Known dirty entries still need a fresh provider snapshot. Preserve
 			// the existing full refresh for desktop/object capture.
-			if known || (!document && !reviewOnly) {
+			if document && C.cthulhu_answered(source) != 0 {
+				// Just read with its neighbors, after clearing a changed entry.
+			} else if known || (!document && !reviewOnly) {
 				C.atspi_accessible_clear_cache_single(source)
 			} else if reviewOnly {
 				// A browse scroll can leave SHOWING cached from the previous
@@ -313,7 +315,9 @@ func captureNativeTree(ctx context.Context, root *C.AtspiAccessible, reviewBusNa
 			// on recapture so a successful header action cannot leave the old
 			// content document pinned in either our cache or libatspi's cache.
 			cachedChildren = false
-			C.atspi_accessible_clear_cache_single(source)
+			if C.cthulhu_answered(source) == 0 {
+				C.atspi_accessible_clear_cache_single(source)
+			}
 		}
 		childrenUnavailable := false
 		for _, id := range cached.children {
@@ -349,7 +353,7 @@ func captureNativeTree(ctx context.Context, root *C.AtspiAccessible, reviewBusNa
 		} else if !cachedChildren {
 			// Snapshot refresh above already cleared dirty entries. Clearing
 			// again discards the state and interface data just fetched.
-			childCount = int(C.atspi_accessible_get_child_count(source, &childCountError))
+			childCount = int(C.cthulhu_object_child_count(source, &childCountError))
 		}
 		if childCountError != nil {
 			countErr := nativeError("query AT-SPI child count", childCountError)
@@ -397,7 +401,7 @@ func captureNativeTree(ctx context.Context, root *C.AtspiAccessible, reviewBusNa
 			} else if cachedChildren {
 				child = (*C.AtspiAccessible)(C.g_object_ref(C.gpointer(cache.sources[cached.children[index]])))
 			} else {
-				child = C.atspi_accessible_get_child_at_index(source, C.gint(index), &childError)
+				child = C.cthulhu_object_child(source, C.gint(index), &childError)
 			}
 			if childError != nil {
 				err := nativeError("query AT-SPI child", childError)
@@ -464,17 +468,24 @@ func captureNativeTree(ctx context.Context, root *C.AtspiAccessible, reviewBusNa
 	return rootID, nodes, nil
 }
 
-//export cthulhuAtspiTreeCaptureCallback
-func cthulhuAtspiTreeCaptureCallback(userData unsafe.Pointer) {
+func adapterFromCallback(userData unsafe.Pointer) *Adapter {
 	if userData == nil {
-		return
+		return nil
 	}
 	callbackHandle := cgo.Handle(C.cthulhu_callback_value((*C.cthulhu_callback_data)(userData)))
-	adapter, ok := callbackHandle.Value().(*Adapter)
-	if !ok {
+	adapter, _ := callbackHandle.Value().(*Adapter)
+	return adapter
+}
+
+//export cthulhuAtspiTreeCaptureCallback
+func cthulhuAtspiTreeCaptureCallback(userData unsafe.Pointer) {
+	adapter := adapterFromCallback(userData)
+	if adapter == nil {
 		return
 	}
 	request := <-adapter.treeRequests
+	// Callers wait for each other, so an unfinished read was given up.
+	adapter.endDocumentRead()
 	captureDiagnosticsFrom(request.ctx).beginStage("callback-setup", request.reviewFocus, "")
 	adapter.applySecureReset()
 	// A deferred selection waits on a DEFAULT_IDLE source, which repeated
@@ -565,8 +576,7 @@ func cthulhuAtspiTreeCaptureCallback(userData unsafe.Pointer) {
 		}
 		request.result <- treeCaptureResult{err: err}
 	} else {
-		tree, err := adapter.captureDesktop(request.ctx, request.reviewFocus, request.document, request.documentText)
-		request.result <- treeCaptureResult{tree: tree, err: err}
+		adapter.captureRequestedTree(request)
 	}
 }
 
