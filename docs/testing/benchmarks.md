@@ -143,10 +143,12 @@ fixture reads applied browse readiness from `GetRuntimeStateSnapshot` under
 queued speech. Firefox was not installed. Review and live testing of the reported
 page, speech and physical Braille remain required before submission.
 
-Existing benchmarks also cover speech text preparation and Tentacle commands:
+Existing benchmarks also cover speech text preparation, in `screenreader-common`,
+and Tentacle commands. Run the first from a `screenreader-common` checkout and the
+second here:
 
 ```sh
-go test ./internal/speech -run '^$' -bench '^BenchmarkNormalizeSpeakText$' -benchmem -count=10
+go test ./speechdispatcher -run '^$' -bench '^BenchmarkNormalizeSpeakText$' -benchmem -count=10
 go test ./internal/tentacle -run '^$' -bench '^BenchmarkCommandRoundTrip$' -benchmem -count=10
 ```
 

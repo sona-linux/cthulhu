@@ -1,17 +1,12 @@
-# Quarantined Remote destination-key prerequisite
+# Remote destination-key target
 
-The reader has a destination-key ledger and an unconnected Xorg backend.
+The Remote input helper uses a destination-key ledger and an Xorg backend.
 `internal/input/remote_key_ledger.go` owns at most 32 native destination codes;
 `internal/platform/xorg/remote_keys.go` resolves and applies the supported
-logical keys on a dedicated X connection. The [source-built helper](remote-input-helper.md)
-and private fixtures construct this target; no reader owner launches that helper
-or attaches `remote.key`. The Remote
-command still discards relay keyboard traffic and offers no keyboard grant.
-
-This is a native prerequisite, not a usable input service. It must remain
-quarantined until production helper supervision, input provenance and physical
-collision handling are established. The source helper now demonstrates
-responsive-server EOF/watchdog cleanup in private process tests.
+logical keys on a dedicated X connection. The [input helper](remote-input-helper.md)
+owns this target, and the reader starts that helper for approved sessions; see
+[production attachment](../tentacle-remote-keyboard.md#production-attachment-2026-11-06).
+Input provenance and physical key collisions are not handled.
 
 ## Ownership and cleanup
 
@@ -39,9 +34,8 @@ The native wrapper closes its connection only after successful ledger cleanup.
 Failed cleanup leaves the connection and pending identities available for retry.
 Opening replacement input must wait for confirmed old cleanup; a new consent
 epoch does not make an old native release harmless. Closing an XTEST connection
-or killing this process does not release held keys. The earlier
-[Python feasibility harness](remote-input-feasibility.md) demonstrates that
-limitation. The ledger alone has no EOF/watchdog mechanism; the separate Go
+or killing this process does not release held keys. The
+Python harness `tests/native_remote_input.py` demonstrates that limitation. The ledger alone has no EOF/watchdog mechanism; the separate Go
 helper now supplies that process-lifetime owner. Helper death and blocked-server
 recovery remain unresolved.
 

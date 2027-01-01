@@ -1,4 +1,6 @@
-# Experimental Remote keyboard IPC prerequisite
+# Remote keyboard IPC
+
+Remote 1.0 was released on 2026-11-07 as an experimental version for live testing.
 
 The protocol 1.1 host recognizes `remote.key`, with public Go types and matching
 Python validation. A bounded incoming-key mailbox is attached in production
@@ -112,21 +114,18 @@ concurrent idempotent release, overflow and retirement/replacement. The external
 bridge verifies that every canonical mapper result satisfies the public SDK
 contract. None of these tests injects a desktop key.
 
-An unconnected [destination-key prerequisite](testing/remote-key-target.md) now
-retains native codes through layout changes and uncertain effects, with a
-quarantined Xorg resolver/backend. It is not attached to this mailbox and supplies
-no physical collision guarantee. A subsequent [source-built helper](testing/remote-input-helper.md)
-now supplies private process-lifetime/EOF/watchdog cleanup. A quarantined
-reader-side Supervisor now launches it with serialized heartbeats and an
-original-epoch cleanup/process-exit barrier; unconfirmed retirement blocks
-replacement. The quarantined `app.run_remote_keyboard` worker now joins this
-supervisor to the authenticated mailbox with a required policy callback; see
+The [destination-key target](testing/remote-key-target.md) retains native codes through layout changes and uncertain effects, with a
+Xorg resolver/backend, and supplies no physical collision guarantee. The
+[input helper](testing/remote-input-helper.md) supplies private
+process-lifetime/EOF/watchdog cleanup. A reader-side Supervisor launches it with
+serialized heartbeats and an original-epoch cleanup/process-exit barrier;
+unconfirmed retirement blocks replacement. A worker joins this supervisor to the
+authenticated mailbox with a required policy callback; see
 [its lifecycle and native evidence](testing/remote-input-helper.md#quarantined-leasemailbox-worker).
-`startRemoteKeyboard` is now its production caller; see below.
+`startRemoteKeyboard` is its production caller; see below. Controller capture is
+described in [its own document](tentacle-remote-capture.md).
 
-No capture event API, production Xorg input owner or supervised helper attachment,
-core escape/bypass integration or installed Remote keyboard command is
-provided. Physical-source approval, physical collision/recovery, audible speech,
+Physical-source approval, physical collision/recovery, audible speech,
 Braille and real NVDA/Orca interoperability remain unverified. Private IPC and
 relay checks close no live release gate.
 

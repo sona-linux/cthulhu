@@ -1,14 +1,12 @@
-# Source-built Remote input helper prerequisite
+# Remote input helper
 
-`cmd/cthulhu-input-helper` now runs the quarantined Xorg destination target in
-its own process. `internal/remoteinput` supplies bounded private IPC, a separate
+`cmd/cthulhu-input-helper` runs the Xorg destination target in its own process. `internal/remoteinput` supplies bounded private IPC, a separate
 EOF lifeline, and a three-second heartbeat watchdog. The helper owns its X
 connection and stored destination-key ledger on one locked OS thread.
 
-At this increment, no production reader owner launched this helper or attached `remote.key`. (Superseded 2026-11-06: see [production attachment](../tentacle-remote-keyboard.md#production-attachment-2026-11-06).)
-Remote's UI still offers experimental speech only and discards keyboard traffic.
-The ordinary build/install script still builds the reader and Braille helper;
-this additional executable is source-built by the private test harness only.
+The reader starts it for sessions with approved keyboard control; see
+[production attachment](../tentacle-remote-keyboard.md#production-attachment-2026-11-06).
+`build-cthulhu.sh` and the Arch packages build and install it beside the reader.
 It has no manifest, catalog entry or service-manager dependency.
 
 ## Descriptors and process lifetime
@@ -162,15 +160,14 @@ The native harness additionally launches the actual helper through this
 Supervisor: both explicit and lease-context cancellation release owned Shift
 and Control on a separate X connection before fresh-helper admission.
 
-This launcher is callable only as a quarantined prerequisite. Production reader
-startup does not construct it, the mailbox has no production native owner, and
-the normal build/install script still does not install the input helper. No native
-delivery-time policy or physical collision safety is implied. (Superseded 2026-11-06: see [production attachment](../tentacle-remote-keyboard.md#production-attachment-2026-11-06).)
+The launcher itself applies no delivery-time policy and gives no physical
+collision safety. The reader's policy is described under
+[production attachment](../tentacle-remote-keyboard.md#production-attachment-2026-11-06).
 
 ### Quarantined lease/mailbox worker
 
-`internal/app.run_remote_keyboard` now joins an explicitly enabled reader key
-mailbox to a retained Supervisor. At this increment it had no production caller. (Superseded 2026-11-06: see [production attachment](../tentacle-remote-keyboard.md#production-attachment-2026-11-06).) One worker owns
+`internal/app.runRemoteKeyboard` now joins an explicitly enabled reader key
+mailbox to a retained Supervisor. One worker owns
 one session's mailbox and serially sends its transitions; it creates no extra
 key queue. Host queued/in-flight budgets remain reserved until helper operation
 completion or the full cleanup barrier, including uncertain effects.

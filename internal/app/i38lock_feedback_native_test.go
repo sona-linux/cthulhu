@@ -168,8 +168,10 @@ int main(void) {
 		case <-ctx.Done():
 			t.Fatal("presentation did not complete")
 		}
-		if got := presenter.interrupts.Load(); got != 0 {
-			t.Fatalf("feedback %d interrupts=%d", index, got)
+		// The locker interrupts once before each message, so fast typing never
+		// builds up a queue of old feedback.
+		if got := presenter.interrupts.Load(); got != int32(index+1) {
+			t.Fatalf("feedback %d interrupts=%d want=%d", index, got, index+1)
 		}
 		if got := display.current().Text; got != message {
 			t.Fatalf("braille feedback=%q want=%q", got, message)

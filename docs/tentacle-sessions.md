@@ -5,18 +5,14 @@ with local Remote prerequisite changes, and Tentacles
 `bc305993b8ad5c2374c8fc2c8b886c9cd6697b52`. Both branches were synchronized before
 this increment. These are base revisions, not commits containing the new work.
 
-This increment supplies negotiation, bounded bidirectional IPC, lifecycle events,
-install grants, and an inert remote lease service. It does **not** supply desktop
-remote control. A later [reader authorization increment](tentacle-remote-authorization.md)
-adds the core consent procedure, sensitive XI2 forms and lock/handoff policy.
-The external source-built Remote command now requests that consent through a
-typed interaction; physical-keyboard approval remains unverified. There is no
-production keyboard, clipboard or Braille session service. Subsequent speech
-integration supplies limited observation and isolated incoming software speech;
-the [keyboard IPC prerequisite](tentacle-remote-keyboard.md) adds a typed mailbox
-without a native input owner. The unrestricted `Session.AuthorizeRemote` hook is
-limited to development managers; reader managers require a core approval ticket.
-Packaging Remote itself remains premature.
+The protocol supplies negotiation, bounded bidirectional IPC, lifecycle events,
+install grants and remote leases. The reader owns consent and the services behind
+each grant: [authorization](tentacle-remote-authorization.md),
+[speech](tentacle-remote-speech.md), [keyboard](tentacle-remote-keyboard.md),
+[controller capture](tentacle-remote-capture.md) and
+[Braille](tentacle-remote-braille.md). Remote 1.0 was released on 2026-11-07 as an experimental version for live testing.
+The unrestricted `Session.AuthorizeRemote` hook is limited to development
+managers; reader managers require a core approval ticket.
 
 ## Negotiation and installation
 
@@ -59,8 +55,7 @@ before update download/preparation, so failed preparation cannot preserve a leas
 Disable/remove/retry/local-update requests also revoke access before persistence
 or queueing; rollback never recreates consent.
 
-An install grant never creates session consent. Reader desktop services are not
-implemented by this increment, even if all grants are declared.
+An install grant never creates session consent.
 
 ## Assistant role
 
@@ -237,11 +232,11 @@ The process supervisor still enforces cleanup for a child ignoring cancellation.
 
 Typed speech IPC now extends this transport; see
 [the speech contract](tentacle-remote-speech.md). It uses the same ordered event
-queue for exported speech and a separate 64-item incoming mailbox. Limited
-production speech observation and isolated incoming software speech are connected.
-The [keyboard IPC prerequisite](tentacle-remote-keyboard.md) adds `remote.key`
-and a separate bounded mailbox, unavailable without a reader input owner.
-Production keyboard/Braille/clipboard effects remain unsupported.
+queue for exported speech and a separate 64-item incoming mailbox.
+[Keyboard IPC](tentacle-remote-keyboard.md) adds `remote.key`,
+[controller capture](tentacle-remote-capture.md) adds `remote.focus`, and
+[Braille IPC](tentacle-remote-braille.md) adds `remote.braille`. Each has its own
+bounded mailbox and is unavailable without a reader owner.
 
 ## Implemented lifecycle operations
 
@@ -289,11 +284,11 @@ matching lease with that grant. Close, expiry, process failure, disable and pare
 cancellation invalidate buffered work. Future effect owners must also enforce
 origin, focus and ordinary output policy at delivery; the reader's policy now
 cancels these contexts on its existing lock/handoff transitions. A context alone
-does not implement all effect-owner policies. No production effects currently use it.
+does not implement all effect-owner policies.
 
 Errors are generic and contain no parameters: `-32001` permission denied,
 `-32602` invalid parameters, `-32601` unsupported operation, `-32603` unavailable.
-State/focus/key/Braille/clipboard methods deliberately return
+Unknown methods, and typed methods without an attached reader owner, return
 unsupported-operation errors. Speech mailbox overflow returns `-32002` and
 revokes its lease. Malformed envelopes, replayed IDs or frame/queue
 violations terminate the process session instead of attempting recovery.
@@ -326,7 +321,7 @@ harnesses. Tests use a separately built binary selected by `CTHULHU_BINARY`,
 private Xvfb and private D-Bus; they do not replace the running reader.
 
 The external source command now exposes connection UI for disposable-session
-acceptance; see [its procedure](../../cthulhu-tentacles/remote/command.md).
+acceptance; see [its procedure](https://git.stormux.org/storm/cthulhu-tentacles/src/branch/master/remote/command.md).
 Physical-source approval, physical keyboard recovery,
 audible speech, physical Braille, real NVDA/Orca sessions and installed Remote
 package behavior remain unverified. Human diff review and relevant live acceptance

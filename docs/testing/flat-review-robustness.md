@@ -61,7 +61,7 @@ alone would not reproduce that behavior.
 | Diagnostics | Capture timings include `text_issues` counts for viewport, character, range, tree-byte, query-budget, and provider failures. Partial presentation logs omission counts. | These fields contain no accessible text or names. A wholly limited window retains its existing spoken text-limit message. |
 
 The line-based discovery, long-line retrieval, explicit partial recovery, and
-parent anchoring above are implemented in the current working tree. Capture
+parent anchoring above are implemented. Capture
 budgets, provider-call chunking, cancellation, foreground ownership, and stale
 result rejection remain in force. Remaining failures need an application,
 triggering command, build revision, and fresh failure/timing record before

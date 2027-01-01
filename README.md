@@ -2,6 +2,8 @@
 
 Cthulhu is a Linux screen reader written in Go.
 
+- [Everyday commands](#everyday-commands): the main keys in both keyboard layouts.
+- [Documentation index](docs/README.md): every design and verification document.
 - [Repository Guidelines](AGENTS.md): layout, commands, and working safeguards.
 - [Contributing](CONTRIBUTING.md): development, accessibility verification, licensing, and the AI-assisted contribution policy.
 - [LibreOffice support](LIBREOFFICE_SUPPORT.md): integration boundaries, initial Calc behavior, remaining work, and verification.
@@ -75,8 +77,42 @@ the script's options without checking dependencies or accessing the network.
 Keep all three executables together when installing or using a custom launch
 script. `cthulhu-input-helper` receives remote keyboard input on Xorg. Without
 it, Cthulhu can control another computer, but cannot accept its keyboard input.
-The October 2026 release predates this helper and incoming Remote keyboard
-support; packaging that release cannot enable the newer feature.
+
+## Everyday commands
+
+The Cthulhu key is Insert or keypad 0 in the desktop layout and Caps Lock in the
+laptop layout. Keypad keys work with Num Lock off. All keys can be changed in
+Preferences.
+
+| Action | Desktop | Laptop |
+| --- | --- | --- |
+| Previous / current / next line | Numpad 7 / 8 / 9 | Cthulhu+U / I / O |
+| Previous / current / next word | Numpad 4 / 5 / 6 | Cthulhu+J / K / L |
+| Previous / current / next character | Numpad 1 / 2 / 3 | Cthulhu+M / Comma / Period |
+| Top / bottom of the window | Cthulhu+Numpad 7 / 9 | Cthulhu+Control+U / O |
+| Read all | Numpad Plus | Cthulhu+Semicolon |
+| Where am I | Numpad Enter | Cthulhu+Enter |
+| Read the window's text by OCR | Cthulhu+O | Cthulhu+Shift+O |
+
+These are the same in both layouts:
+
+- **Cthulhu+H**: learn mode. Press any key to hear what it does.
+- **Cthulhu+Space**: Preferences. Add Shift or Control for the current
+  application's preferences.
+- **Cthulhu+A**: switch between browse and focus mode. Press it twice to stay in
+  focus mode, or three times to stay in browse mode.
+- **Cthulhu+Shift+A**: actions for the current item.
+- **Cthulhu+T**: the time. Press it twice for the date.
+- **Cthulhu+F**: font and formatting at the cursor.
+- **Cthulhu+N**: the last notification. **Cthulhu+Control+N** lists them.
+- **Cthulhu+Control+H**: speech history.
+- **Cthulhu+Shift+C**: read the clipboard.
+- **Cthulhu+S**: switch between speech, beeps and off.
+- **Cthulhu+Control+Arrows**: Up and Down move to the parent and first child
+  object. Left and Right belong to quick settings.
+- **Cthulhu+Q**: quit.
+
+The sections below describe the other commands.
 
 ## Start with the laptop keyboard layout
 
@@ -478,6 +514,25 @@ windows and Wine virtual desktops. For Wine flat review through the helper's
 separate review protocol, text clicks use the bounds of the reviewed line.
 See [mouse command verification](docs/testing/mouse-commands.md) for checks.
 
+## Read text in a window by OCR
+
+Press **Cthulhu+O**, or **Cthulhu+Shift+O** in the laptop layout, to recognize
+the text shown in the current window. This helps with games, pictures and programs
+without accessibility support. It needs `tesseract` and data for your language.
+
+The result opens as text you can review:
+
+- Arrows, Control+arrows, Home, End, Page Up and Page Down move through it. Add
+  Shift to select. Control+A selects everything and Control+C copies the selection.
+- **Enter** or **Space** clicks the word at the cursor.
+- **Cthulhu+F5** scans again.
+- **Escape** closes the result. Tab closes it and goes to the program.
+
+Commands for one object, the whole desktop and an image on the clipboard have no
+keys by default; assign them in Preferences. The OCR page in Preferences sets the
+language, layout, image adjustments, automatic refresh, copying and reading.
+See [OCR verification](docs/testing/ocr.md).
+
 ## Read the current window title
 
 Press **Cthulhu+Numpad Enter** in the desktop keyboard layout, or
@@ -620,19 +675,19 @@ Wine/application stderr is ignored. Capture does not log accessible control
 contents or change speech delivery; output already present in debug speech
 logs can still contain private text. Review debug logs before sharing them.
 
-The standalone helper currently installs under the compatible name
-`~/.local/libexec/cthulhu/wine/cthulhu-wine-access.exe`. Its complete installation
-contains the launcher, `cthulhu-wine-access.exe.so`, `wine-access-menu.dll`,
-`wine-access-menu32.dll`, and `wine-access-menu-host32.exe`. The 32-bit host
-supplies native menu and editor feedback for applications such as MUSHclient.
+The helper installs in `/usr/libexec/wine-access`, or in
+`~/.local/libexec/wine-access` when installed by an ordinary user. See the
+[Wine Access README](https://git.stormux.org/storm/wine-access) for the complete
+list of files. A copy in the home directory is used instead of the system one.
 
-Older Python Cthulhu builds can overwrite the helper launcher and sidecar in
-that same directory while leaving the standalone hook files behind. The old
-helper can still run and connect to Cthulhu without providing the standalone
-menu and editor hooks. If Wine reading disappears after installing an older
-Cthulhu build, rebuild and reinstall the separate `wine-access` project, then
-reload Cthulhu from the same desktop session. If a Wine application already
-loaded a previous hook DLL, save its work and restart it to load the replacement.
+Python Cthulhu installed an older helper as
+`~/.local/libexec/cthulhu/wine/cthulhu-wine-access.exe`. Cthulhu still uses that
+copy when it exists and `~/.local/libexec/wine-access` does not, even if a newer
+helper is installed in `/usr`. It can run and connect without supplying menu and
+editor feedback. If Wine reading is incomplete, check for that old directory,
+remove it, and reload Cthulhu from the same desktop session. If a Wine application
+already loaded a previous hook DLL, save its work and restart it to load the
+replacement.
 See [local installation and reload](CONTRIBUTING.md#local-installation-and-reload)
 for the Go reader commands.
 
@@ -895,13 +950,14 @@ commands, then verify Tab, selection, editable fields and browser chrome.
 
 ## Localization
 
-Cthulhu selects its interface language from `LANGUAGE`, `LC_ALL`,
-`LC_MESSAGES` or `LANG`. Translations are bundled from
-[internal/i18n/locale](internal/i18n/locale); missing translations fall back
-to English. Translation support is new: so far the template holds the shared
-internal UI and quick-settings messages, and Cthulhu's own messages are being
-wrapped in stages. To add a language or update a catalog, see the
-[translation guide](https://git.stormux.org/storm/screenreader-common/src/branch/master/TRANSLATIONS.md), shared with Fenrir.
+Cthulhu selects its interface language from `LANGUAGE`, `LC_ALL`, `LC_MESSAGES`
+or `LANG`. Translations are bundled from
+[internal/i18n/locale](internal/i18n/locale); missing translations fall back to
+English. No translations are included yet. The template holds the shared menus
+and part of Cthulhu's own messages; the rest are being added in stages. To add a
+language or update a catalog, see the [translation
+guide](https://git.stormux.org/storm/screenreader-common/src/branch/master/TRANSLATIONS.md),
+shared with Fenrir.
 
 ## Primary voice profiles
 
@@ -938,7 +994,7 @@ drive the same synthesizer at the same time. DECtalk USB finds a single
 connected device itself and needs libusb 1.0 at runtime, which is loaded only
 when DECtalk USB is selected.
 
-Standalone builds pin `screenreader-common v0.12.0`, which supplies the shared
-profile model and editor. A sibling Go workspace can use local common-module
-changes during development.
-See [profile verification](docs/testing/voice-profiles.md).
+`screenreader-common` supplies the shared profile model and editor; `go.mod`
+pins the version used for standalone builds. A sibling Go workspace can use
+local common-module changes during development. See [profile
+verification](docs/testing/voice-profiles.md).

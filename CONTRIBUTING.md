@@ -29,7 +29,7 @@ Keep each change to one complete behavior. Describe the reproduction, expected r
 
 State the Xorg impact. Regressions in Xorg input, focus, event ordering, browser handling, or lifecycle block the change. Wayland support is welcome: use capability checks and graceful degradation, and restrict only features that cannot work correctly. Missing Wayland support alone should not block startup or a contribution preserving Xorg behavior.
 
-Record changed behavior and remaining acceptance gaps in the contribution description; update `testdata/parity-ledger.csv` when relevant. The old Cthulhu-Go migration plan and documentation index are absent here; avoid references to those missing files. Keep durable guidance focused on working rules rather than dated progress reports.
+Record changed behavior and remaining acceptance gaps in the contribution description. List new documents in [the documentation index](docs/README.md). Keep durable guidance focused on working rules rather than dated progress reports.
 
 ## Development and Architecture
 
@@ -43,7 +43,6 @@ go test -tags brlapi ./... -count=1
 go vet ./...
 golangci-lint run ./...
 go build ./cmd/...
-go run ./cmd/parityledger validate testdata/parity-ledger.csv
 ```
 
 The build script selects or bootstraps Go without changing the system
@@ -229,6 +228,22 @@ python3 tests/test_native_test_session.py -v
 The second command checks environment and cleanup boundaries and activates a
 real AT-SPI bus against disposable canary sockets, without contacting the
 desktop display or accessibility bus.
+
+Some checks need another project or program, so no harness runs them. Run them
+when changing the code they cover:
+
+```sh
+# Screen locker messages; needs an i38lock checkout
+dbus-run-session -- env CTHULHU_NATIVE_DBUS_TEST=1 CTHULHU_I38LOCK_SOURCE=/path/to/i38lock go test ./internal/app -run '^TestNativeI38lockFeedback$' -count=1 -v
+# Remote with its real program, built in cthulhu-tentacles
+CTHULHU_REMOTE_BINARY=/path/to/remote go test ./internal/app -run '^TestRemoteConnection' -count=1 -v
+# A packaged Tentacle through the real host; needs built cthulhu-tentacles packages
+CTHULHU_TENTACLE_RELEASE_ROOT=/path/to/cthulhu-tentacles go test ./internal/tentacle -run '^TestBuiltHelloWorldPackageThroughHost$' -count=1 -v
+# NVDA-compatible socket on a local port
+CTHULHU_LIVE_SOCKET_TEST=1 go test ./internal/nvda2cthulhu -count=1 -v
+```
+
+[OCR](docs/testing/ocr.md) lists its own commands.
 
 Automated and private native tests establish different facts from installed-binary behavior, physical keyboard input, audible speech, and physical Braille. Report which checks actually ran and which remain pending. Rebuild the tested binary before live checks, preserve fresh logs before restarting, and obtain authorization before replacing an active reader.
 

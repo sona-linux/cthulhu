@@ -48,9 +48,7 @@ pages, including page-value validation. Generic reader settings storage is not
 a credential store. Malformed flags (including null, non-booleans, duplicate
 keys and case variants) fail validation. Omitting `secret` preserves ordinary
 entry behavior. Older readers reject the unknown property rather than treating
-the control as a normal entry. There is no protocol 1.1 negotiation or minimum
-reader-version gate in this increment; Remote remains unpackageable until those
-interfaces exist. Never retry a rejected secret form as an ordinary entry.
+the control as a normal entry. Never retry a rejected secret form as an ordinary entry.
 
 ## Verification
 
