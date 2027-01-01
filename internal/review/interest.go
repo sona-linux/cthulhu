@@ -80,12 +80,11 @@ func (worker *Worker) requestInterest(ctx context.Context, pinned bool) func() (
 	}
 	query := &interestRequest{ctx: ctx, result: make(chan interestReply, 1), focusRevision: revision, pinned: pinned}
 	if pinned {
-		select {
-		case worker.requests <- request{interest: query}:
-		default:
+		if worker.enqueue(request{interest: query}) != nil {
 			return failure(ErrNoCurrent)
 		}
 	} else {
+		worker.keepQueuedCaret()
 		select {
 		case worker.requests <- request{interest: query}:
 		case <-ctx.Done():

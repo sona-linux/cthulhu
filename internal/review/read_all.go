@@ -124,10 +124,7 @@ func (worker *Worker) readFocusedBatch(ctx context.Context, session *readAllSess
 		part := result.ReadAllLines[index].Contents[0]
 		part.Snapshot.Text = part.Text
 		position := DocumentPosition{Offset: part.Start, Snapshot: part.Snapshot}
-		select {
-		case worker.requests <- request{documentEpoch: session.epoch, readPosition: &position, readFocus: session.focus, readContext: session.ctx}:
-		default:
-		}
+		_ = worker.enqueue(request{documentEpoch: session.epoch, readPosition: &position, readFocus: session.focus, readContext: session.ctx})
 	}
 	if content.Text != "" && content.End < content.Snapshot.CharacterCount {
 		session.textOffset = content.End
@@ -227,10 +224,7 @@ func (worker *Worker) readAllBatch(ctx context.Context, session *readAllSession)
 			return
 		}
 		position := positions[index]
-		select {
-		case worker.requests <- request{documentEpoch: epoch, readPosition: &position, readTree: session.tree.Load(), readFocus: focus, readContext: session.ctx}:
-		default:
-		}
+		_ = worker.enqueue(request{documentEpoch: epoch, readPosition: &position, readTree: session.tree.Load(), readFocus: focus, readContext: session.ctx})
 	}
 	if result.Err == nil && !done {
 		result.readAllSession = session
@@ -252,10 +246,8 @@ func (worker *Worker) continueReadAll(readContext context.Context, result *Resul
 	result.ReadAllMore = func() {
 		once.Do(func() {
 			next := request{documentEpoch: session.epoch, readAllNext: session, queuedAt: time.Now()}
-			select {
-			case worker.requests <- next:
+			if worker.enqueue(next) == nil {
 				return
-			default:
 			}
 			go func() {
 				select {

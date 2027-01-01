@@ -34,10 +34,7 @@ func (worker *Worker) WarmDocument() {
 	if !focus.Valid() {
 		return
 	}
-	select {
-	case worker.requests <- request{documentEpoch: worker.documentEpoch.Load(), warmDocumentFocus: focus, queuedAt: time.Now()}:
-	default:
-	}
+	_ = worker.enqueue(request{documentEpoch: worker.documentEpoch.Load(), warmDocumentFocus: focus, queuedAt: time.Now()})
 }
 
 func (worker *Worker) MoveDocumentCaret(command DocumentCaretCommand) error {
@@ -84,12 +81,10 @@ func (worker *Worker) queueDocumentRequest(queued request) error {
 	queued.documentEpoch = worker.documentEpoch.Load()
 	queued.queuedAt = time.Now()
 	queued.inputTime = worker.stampCommand(CommandInput{Time: queued.inputTime})
-	select {
-	case worker.requests <- queued:
-		worker.lastDocumentDemand = queued.queuedAt
-		worker.demandDocumentLocked(queued.documentEpoch)
-		return nil
-	default:
-		return ErrRequestQueueFull
+	if err := worker.enqueue(queued); err != nil {
+		return err
 	}
+	worker.lastDocumentDemand = queued.queuedAt
+	worker.demandDocumentLocked(queued.documentEpoch)
+	return nil
 }

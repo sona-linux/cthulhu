@@ -22,10 +22,8 @@ func (worker *Worker) RouteDocumentBraille(ctx context.Context, epoch uint64, fo
 		return err
 	}
 	route := &documentBrailleRequest{ctx: ctx, focus: focus, document: document, target: target, line: line, start: start, offset: offset, done: make(chan error, 1)}
-	select {
-	case worker.requests <- request{brailleRoute: route, documentEpoch: epoch, queuedAt: time.Now()}:
-	default:
-		return ErrRequestQueueFull
+	if err := worker.enqueue(request{brailleRoute: route, documentEpoch: epoch, queuedAt: time.Now()}); err != nil {
+		return err
 	}
 	select {
 	case err := <-route.done:

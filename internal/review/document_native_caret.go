@@ -88,17 +88,81 @@ func nativeCaretNode(ctx context.Context, reader DocumentCaretReader, doc atspi.
 	return node, offset, nil
 }
 
+// queuedCaret is a native caret waiting in the queue, guarded by queueMutex.
+type queuedCaret struct {
+	epoch  uint64
+	focus  atspi.ObjectID
+	offset int
+}
+
 // Use the navigation FIFO so a subsequent intercepted arrow sees the native
 // selection endpoint, even if capturing the document is still in progress.
+// Browsers can report many positions meanwhile, and only the newest matters.
+// It replaces one still waiting, unless another request was queued after that.
 func (worker *Worker) SyncDocumentCaret(focus atspi.ObjectID, offset int) error {
 	if !focus.Valid() || offset < 0 {
 		return atspi.ErrNoDocumentCaret
 	}
-	select {
-	case worker.requests <- request{documentEpoch: worker.documentEpoch.Load(), nativeCaret: true, nativeCaretFocus: focus, nativeCaretOffset: offset}:
+	newest := queuedCaret{epoch: worker.documentEpoch.Load(), focus: focus, offset: offset}
+	worker.queueMutex.Lock()
+	if worker.queuedCaret != nil {
+		*worker.queuedCaret = newest
+		worker.queueMutex.Unlock()
 		return nil
-	default:
-		return ErrRequestQueueFull
+	}
+	worker.queueMutex.Unlock()
+	return worker.enqueue(request{nativeCaret: true, queuedCaret: &newest})
+}
+
+// keepQueuedCaret stops a newer position from replacing the one in the queue.
+// Requests which wait for room in the queue call it first.
+func (worker *Worker) keepQueuedCaret() {
+	worker.queueMutex.Lock()
+	worker.queuedCaret = nil
+	worker.queueMutex.Unlock()
+}
+
+// takeNativeCaret fills in the newest position of a request leaving the queue.
+func (worker *Worker) takeNativeCaret(taken *request) {
+	if taken.queuedCaret == nil {
+		return
+	}
+	worker.queueMutex.Lock()
+	defer worker.queueMutex.Unlock()
+	if worker.queuedCaret == taken.queuedCaret {
+		worker.queuedCaret = nil
+	}
+	taken.documentEpoch, taken.nativeCaretFocus, taken.nativeCaretOffset =
+		taken.queuedCaret.epoch, taken.queuedCaret.focus, taken.queuedCaret.offset
+}
+
+// captureForCaret captures the document under its own budget. Only a page
+// load, tab switch or lost window ends it early: focus moving within the page
+// does not, because the next command needs the same capture.
+func (worker *Worker) captureForCaret(ctx context.Context, cursor *DocumentCursor, focus atspi.ObjectID, epoch uint64) (*DocumentCursor, error) {
+	ctx, cancel := context.WithCancel(ctx)
+	defer cancel()
+	worker.stateMutex.Lock()
+	if worker.documentEpoch.Load() != epoch {
+		worker.stateMutex.Unlock()
+		return cursor, atspi.ErrStaleObject
+	}
+	worker.cancelCaretCapture = cancel
+	worker.stateMutex.Unlock()
+	defer func() {
+		worker.stateMutex.Lock()
+		worker.cancelCaretCapture = nil
+		worker.stateMutex.Unlock()
+	}()
+	return worker.refreshDocumentCursor(ctx, cursor, focus)
+}
+
+// cancelCaretCaptureLocked ends the capture for a caret in a previous page or
+// tab. The caller holds stateMutex.
+func (worker *Worker) cancelCaretCaptureLocked() {
+	if worker.cancelCaretCapture != nil {
+		worker.cancelCaretCapture()
+		worker.cancelCaretCapture = nil
 	}
 }
 
@@ -113,20 +177,23 @@ func (worker *Worker) syncDocumentCaret(ctx context.Context, cursor *DocumentCur
 		result.Err = atspi.ErrNoDocumentCaret
 		return result, cursor
 	}
-	ctx, cancel := context.WithTimeout(ctx, worker.captureTimeout)
-	defer cancel()
+	place := func(cursor *DocumentCursor) error {
+		readContext, cancel := context.WithTimeout(ctx, worker.captureTimeout)
+		defer cancel()
+		return cursor.syncNativeCaret(readContext, reader, request.nativeCaretFocus, request.nativeCaretOffset)
+	}
 	if cursor == nil {
-		cursor, result.Err = worker.refreshDocumentCursor(ctx, nil, request.nativeCaretFocus)
+		cursor, result.Err = worker.captureForCaret(ctx, nil, request.nativeCaretFocus, request.documentEpoch)
 		if result.Err != nil {
 			return result, cursor
 		}
 	}
-	result.Err = cursor.syncNativeCaret(ctx, reader, request.nativeCaretFocus, request.nativeCaretOffset)
+	result.Err = place(cursor)
 	if documentNeedsCapture(result.Err) {
-		fresh, captureErr := worker.refreshDocumentCursor(ctx, cursor, request.nativeCaretFocus)
+		fresh, captureErr := worker.captureForCaret(ctx, cursor, request.nativeCaretFocus, request.documentEpoch)
 		if captureErr == nil && worker.focus() == request.nativeCaretFocus {
 			cursor = fresh
-			result.Err = cursor.syncNativeCaret(ctx, reader, request.nativeCaretFocus, request.nativeCaretOffset)
+			result.Err = place(cursor)
 		} else if captureErr != nil {
 			result.Err = captureErr
 		}

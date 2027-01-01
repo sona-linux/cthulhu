@@ -62,6 +62,7 @@ func (worker *Worker) ListDocument(ctx context.Context, target DocumentTarget, l
 		return DocumentListSnapshot{}, ErrNoCurrent
 	}
 	query := &documentListRequest{ctx: ctx, target: target, level: level, result: make(chan documentListReply, 1)}
+	worker.keepQueuedCaret()
 	select {
 	case worker.requests <- request{documentList: query}:
 	case <-ctx.Done():
@@ -83,12 +84,7 @@ func (worker *Worker) SelectDocumentList(list DocumentListSnapshot, index int) e
 	if index < 0 || index >= len(list.Entries) || list.tree == nil {
 		return ErrInvalidDirection
 	}
-	select {
-	case worker.requests <- request{documentEpoch: list.epoch, listSelection: &documentListSelection{list: list, index: index}, queuedAt: time.Now()}:
-		return nil
-	default:
-		return ErrRequestQueueFull
-	}
+	return worker.enqueue(request{documentEpoch: list.epoch, listSelection: &documentListSelection{list: list, index: index}, queuedAt: time.Now()})
 }
 
 func (worker *Worker) listDocument(ctx context.Context, cursor *DocumentCursor, query *documentListRequest) (DocumentListSnapshot, error) {

@@ -65,12 +65,7 @@ func (worker *Worker) ReadFlatWithSpeech(unit FlatUnit, step int, style FlatSpee
 	if style > FlatPhonetic || (style != FlatSpeak && (step != 0 || (unit != Word && unit != Character))) {
 		return ErrInvalidDirection
 	}
-	select {
-	case worker.requests <- request{documentEpoch: worker.documentEpoch.Load(), unit: unit, step: step, flatSpeech: style}:
-		return nil
-	default:
-		return ErrRequestQueueFull
-	}
+	return worker.enqueue(request{documentEpoch: worker.documentEpoch.Load(), unit: unit, step: step, flatSpeech: style})
 }
 
 func (worker *Worker) readFlat(ctx context.Context, cursor *FlatCursor, tree *atspi.AccessibleTree, unit FlatUnit, step int) (Result, *atspi.AccessibleTree) {

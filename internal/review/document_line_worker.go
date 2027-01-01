@@ -34,12 +34,10 @@ func (worker *Worker) ReadDocumentLine(focus atspi.ObjectID, offset int) (uint64
 	if sequence == 0 {
 		sequence = worker.lineSequence.Add(1)
 	}
-	select {
-	case worker.requests <- request{documentEpoch: worker.documentEpoch.Load(), line: true, lineRequest: sequence, lineFocus: focus, lineOffset: offset, queuedAt: time.Now()}:
-		return sequence, nil
-	default:
-		return 0, ErrRequestQueueFull
+	if err := worker.enqueue(request{documentEpoch: worker.documentEpoch.Load(), line: true, lineRequest: sequence, lineFocus: focus, lineOffset: offset, queuedAt: time.Now()}); err != nil {
+		return 0, err
 	}
+	return sequence, nil
 }
 
 func (worker *Worker) readDocumentLine(ctx context.Context, tree *atspi.AccessibleTree, request uint64, focus atspi.ObjectID, offset int) (Result, *atspi.AccessibleTree) {

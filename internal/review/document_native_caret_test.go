@@ -7,6 +7,8 @@ package review
 import (
 	"context"
 	"errors"
+	"fmt"
+	"slices"
 	"testing"
 	"time"
 	"unicode/utf8"
@@ -128,5 +130,123 @@ func TestWorkerNativeCaretHandoffPrecedesNextArrow(t *testing.T) {
 	stale, _ := worker.syncDocumentCaret(context.Background(), cursor, request{nativeCaretFocus: webID("/text"), nativeCaretOffset: 2})
 	if !errors.Is(stale.Err, atspi.ErrStaleObject) {
 		t.Fatalf("stale sync = %+v", stale)
+	}
+}
+
+// A loading page can report the same caret many times while the worker is
+// still capturing. The jump to the address's fragment follows them.
+func TestNativeCaretBurstLeavesRoomForFragment(t *testing.T) {
+	text := caretTextReader{webID("/a"): "Alpha"}
+	capturer := newTurnoverCapturer(text)
+	capturer.set(webID("/a"), caretDocument(t, "/doc", text, "/a"), nil)
+	capturer.block = make(chan struct{})
+	worker, cancel := clockedWorker(t, capturer, &inputClock{})
+	defer cancel()
+	worker.SyncFocus(webID("/a"))
+	for offset := range 4 * requestCapacity {
+		if err := worker.SyncDocumentCaret(webID("/a"), offset%5); err != nil {
+			t.Fatalf("caret %d: %v", offset, err)
+		}
+		if offset == 0 {
+			<-capturer.captured
+		}
+	}
+	if err := worker.SyncDocumentCaret(webID("/a"), 3); err != nil {
+		t.Fatal(err)
+	}
+	if err := worker.JumpToDocumentFragment("post"); err != nil {
+		t.Fatalf("fragment after a caret burst: %v", err)
+	}
+	close(capturer.block)
+	first, newest, fragment := waitResult(t, worker), waitResult(t, worker), waitResult(t, worker)
+	if first.Err != nil || !first.DocumentNativeCaret || first.DocumentPosition.Offset != 0 {
+		t.Fatalf("caret already being read = %+v", first)
+	}
+	if newest.Err != nil || !newest.DocumentNativeCaret || newest.DocumentPosition.Offset != 3 {
+		t.Fatalf("newest caret = %+v", newest)
+	}
+	if !fragment.DocumentFragment {
+		t.Fatalf("result after the carets = %+v", fragment)
+	}
+}
+
+// A command queued between two carets starts from the first of them.
+func TestNativeCaretStaysBehindEarlierCommand(t *testing.T) {
+	worker, err := NewWorker(&fakeCapturer{}, time.Second)
+	if err != nil {
+		t.Fatal(err)
+	}
+	queue := func(err error) {
+		t.Helper()
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	queue(worker.SyncDocumentCaret(webID("/a"), 1))
+	queue(worker.MoveDocumentCaret(CaretNextCharacter))
+	queue(worker.SyncDocumentCaret(webID("/a"), 4))
+	queue(worker.SyncDocumentCaret(webID("/b"), 5))
+	queue(worker.ReadCurrentLine(true, FlatSpeak))
+	queue(worker.SyncDocumentCaret(webID("/b"), 6))
+	var got []string
+	for range len(worker.requests) {
+		next := <-worker.requests
+		worker.takeNativeCaret(&next)
+		switch {
+		case next.nativeCaret:
+			got = append(got, fmt.Sprintf("%s:%d", next.nativeCaretFocus.Path, next.nativeCaretOffset))
+		case next.currentLine:
+			got = append(got, "line")
+		default:
+			got = append(got, "move")
+		}
+	}
+	want := []string{webID("/a").Path + ":1", "move", webID("/b").Path + ":5", "line", webID("/b").Path + ":6"}
+	if !slices.Equal(got, want) {
+		t.Fatalf("queue = %v, want %v", got, want)
+	}
+	// Once taken, a position is no longer replaced.
+	queue(worker.SyncDocumentCaret(webID("/b"), 7))
+	if len(worker.requests) != 1 {
+		t.Fatalf("caret after an empty queue left %d requests", len(worker.requests))
+	}
+}
+
+// Reading the page for a caret is worth its full budget, because later
+// commands need the same capture. It ends at once when the page is replaced.
+func TestNativeCaretCaptureLastsUntilDocumentReset(t *testing.T) {
+	text := caretTextReader{webID("/a"): "Alpha"}
+	capturer := newTurnoverCapturer(text)
+	capturer.set(webID("/a"), caretDocument(t, "/doc", text, "/a"), nil)
+	capturer.block = make(chan struct{})
+	worker, err := NewWorker(capturer, 20*time.Millisecond)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := worker.SetDocumentCaptureTimeout(10 * time.Second); err != nil {
+		t.Fatal(err)
+	}
+	if err := worker.Start(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	worker.SyncFocus(webID("/a"))
+	if err := worker.SyncDocumentCaret(webID("/a"), 2); err != nil {
+		t.Fatal(err)
+	}
+	<-capturer.captured
+	select {
+	case err := <-capturer.blockedErr:
+		t.Fatalf("capture ended with the short native deadline: %v", err)
+	case <-time.After(100 * time.Millisecond):
+	}
+	worker.ResetDocument(webID("/doc"), webID("/a"))
+	select {
+	case err := <-capturer.blockedErr:
+		// A deadline would mark the browser as not responding.
+		if !errors.Is(err, context.Canceled) {
+			t.Fatalf("replaced page ended the capture with %v", err)
+		}
+	case <-time.After(2 * time.Second):
+		t.Fatal("caret capture outlived its page")
 	}
 }

@@ -85,6 +85,15 @@ type Worker struct {
 	documentReplacementWait time.Duration
 	// speculativeCutoff bounds a warm-up capture no command is waiting for.
 	speculativeCutoff time.Duration
+	// cancelCaretCapture ends the capture for a native caret, guarded by
+	// stateMutex. Nil when none is running.
+	cancelCaretCapture context.CancelFunc
+
+	// queuedCaret is the native caret at the end of the queue, so a newer
+	// position can replace it there. queueMutex can be taken with stateMutex
+	// held, never the other way around.
+	queueMutex  sync.Mutex
+	queuedCaret *queuedCaret
 
 	// Retained browse cursors per captured document tree, so returning to
 	// a tab resumes its place instead of restarting cold. Owned by the
@@ -130,6 +139,7 @@ func (worker *Worker) resetDocument(focus, document atspi.ObjectID) {
 	worker.documentEpoch.Add(1)
 	worker.lastDocumentDemand = time.Time{}
 	worker.cancelSpeculativeLocked()
+	worker.cancelCaretCaptureLocked()
 	if document.Valid() {
 		if worker.documentResets == nil {
 			worker.documentResets = make(map[atspi.ObjectID]struct{})
@@ -392,10 +402,24 @@ func (worker *Worker) ClearFocus() {
 	worker.documentEpoch.Add(1)
 	worker.lastDocumentDemand = time.Time{}
 	worker.cancelSpeculativeLocked()
+	worker.cancelCaretCaptureLocked()
 	worker.stateMutex.Unlock()
 	select {
 	case worker.wakeFocus <- struct{}{}:
 	default:
+	}
+}
+
+// enqueue adds a request without waiting for room.
+func (worker *Worker) enqueue(queued request) error {
+	worker.queueMutex.Lock()
+	defer worker.queueMutex.Unlock()
+	select {
+	case worker.requests <- queued:
+		worker.queuedCaret = queued.queuedCaret
+		return nil
+	default:
+		return ErrRequestQueueFull
 	}
 }
 
@@ -404,12 +428,7 @@ func (worker *Worker) Move(direction Direction) error {
 	if direction < Parent || direction > PreviousItem {
 		return fmt.Errorf("%w: %d", ErrInvalidDirection, direction)
 	}
-	select {
-	case worker.requests <- request{direction: direction}:
-		return nil
-	default:
-		return ErrRequestQueueFull
-	}
+	return worker.enqueue(request{direction: direction})
 }
 
 func (worker *Worker) run(ctx context.Context, done chan<- struct{}) {
@@ -465,6 +484,7 @@ func (worker *Worker) run(ctx context.Context, done chan<- struct{}) {
 			case request = <-worker.requests:
 			}
 		}
+		worker.takeNativeCaret(&request)
 		{
 			worker.stateMutex.Lock()
 			focus, revision := worker.latestFocus, worker.focusRevision

@@ -143,6 +143,7 @@ type request struct {
 	nativeCaret       bool
 	nativeCaretFocus  atspi.ObjectID
 	nativeCaretOffset int
+	queuedCaret       *queuedCaret
 	readAll           context.Context
 	readAllNext       *readAllSession
 	readPosition      *DocumentPosition

@@ -56,6 +56,7 @@ func (worker *Worker) requestWindowText(ctx context.Context, statusBar bool) (Wi
 		return WindowText{}, ErrNoCurrent
 	}
 	query := &windowTextRequest{ctx: ctx, statusBar: statusBar, result: make(chan windowTextReply, 1)}
+	worker.keepQueuedCaret()
 	select {
 	case worker.requests <- request{windowText: query}:
 	case <-ctx.Done():

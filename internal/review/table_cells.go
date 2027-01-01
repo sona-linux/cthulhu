@@ -57,12 +57,7 @@ func (worker *Worker) ReadTableFrom(input CommandInput, move atspi.TableMove) er
 	}
 	// Like every stamped command, it belongs to the focus at the key press.
 	query := request{table: move, inputTime: worker.stampCommand(input), documentEpoch: worker.DocumentEpoch()}
-	select {
-	case worker.requests <- query:
-		return nil
-	default:
-		return ErrRequestQueueFull
-	}
+	return worker.enqueue(query)
 }
 
 func (worker *Worker) readTable(ctx context.Context, request request) Result {
