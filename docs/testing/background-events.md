@@ -103,10 +103,43 @@ Non-GTK controls, browser tabs, menus and multiple-selection target resolution
 keep their existing behavior. Lock epochs reject a deferred event from before
 a lock transition; reset and shutdown release the pending event and idle source.
 
+A GTK list which clears and refills itself while shown, as FastSMRW 0.6.0 does
+for every new post, selects each remaining row in turn. Every row is a new
+object which is already gone when its event arrives, so the check for known-dead
+targets cannot recognize it. Two claims name such a row: its own `selected`
+event, and the list's `active-descendant-changed` event when the list has focus.
+While a selection is pending, a claim about a row whose role was never read is
+held behind it, and only the newest of each kind is delivered. A further
+selection event from the pending table merges before any query, because delivery
+checks it in full. `defunct` events do not read the X11 active window, unless the
+focused object itself is dying; the 50 ms foreground timer still follows it.
+
+libatspi can dispatch newer events while a capture waits for an answer. Events
+which arrive while a pending selection is delivered wait, in order, until that
+delivery and the event which caused it are finished. Otherwise a slow selection
+capture could restore a table row after focus had already left the table.
+`defunct` events never wait: libatspi also sends one when the last reference to
+an object is dropped, so a stored copy would produce the next one without end.
+
 ```sh
 python3 tests/native_test_session.py env XDG_SESSION_TYPE=x11 CTHULHU_NATIVE_TABLE_REFRESH=1 go test -race ./internal/atspi -run '^TestNativeGUITableRefresh$' -count=1 -v -timeout=40s
 python3 tests/native_atspi.py --table-only
 ```
+
+`TestNativeTimelineRefresh` covers the clear and refill with 800 rows, both with
+the list focused and with another control focused, as when switching timelines.
+`CTHULHU_TIMELINE_ROUNDS` sets the number of rounds, to look for growth over
+time. It logs how long the reader is busy; only the number of captured events
+can fail it. On 2027-01-01 a focused refresh went from about 4.5 s to 0.3 s, and
+one without focus from 0.35 s to 0.1 s.
+
+```sh
+python3 tests/native_test_session.py env XDG_SESSION_TYPE=x11 CTHULHU_NATIVE_TIMELINE_REFRESH=1 go test ./internal/atspi -run '^TestNativeTimelineRefresh$' -count=1 -v -timeout=100s
+CTHULHU_BINARY=/tmp/cthulhu-background-events python3 tests/native_timeline.py
+```
+
+`native_timeline.py` runs the whole reader through 30 such refreshes and fails if
+it stops answering.
 
 The refresh fixture uses GTK's actual accessibility connection to emit every
 obsolete claim, bypassing the ATK bridge's own producer-side compression. It

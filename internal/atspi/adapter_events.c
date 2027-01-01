@@ -4,7 +4,6 @@
 
 #include "adapter_native.h"
 
-extern void cthulhuAtspiEventCallback(AtspiEvent *event, void *userData);
 extern void cthulhuAtspiTreeCaptureCallback(void *userData);
 extern void cthulhuAtspiDocumentReadCallback(void *userData);
 extern void cthulhuAtspiForegroundCallback(void *userData);
@@ -890,10 +889,9 @@ AtspiAccessible *cthulhu_document_ancestor(AtspiAccessible *source) {
 }
 
 static void cthulhu_event_callback(AtspiEvent *event, void *userData) {
-    cthulhuAtspiEventCallback(event, userData);
     // libatspi passes each listener an owned boxed copy. Go retains only
     // copied metadata and explicitly referenced accessibles.
-    if (event != NULL) g_boxed_free(ATSPI_TYPE_EVENT, event);
+    if (event != NULL) cthulhu_deliver_event(userData, event);
 }
 
 AtspiEventListenerCB cthulhu_event_callback_pointer(void) {

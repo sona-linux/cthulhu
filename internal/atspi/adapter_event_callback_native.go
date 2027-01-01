@@ -505,7 +505,22 @@ func dispatchNativeEvent(event *C.AtspiEvent, userData unsafe.Pointer, deferredS
 	}
 
 	adapter.applySecureReset()
+	// The pending event is checked in full when it is delivered, so a repeat
+	// from the same table needs no queries of its own.
+	if !deferredSelection && eventType == SelectionChangedEvent &&
+		C.cthulhu_merge_selection(adapter.callbackData, event, C.uint64_t(secureEpoch)) != 0 {
+		return
+	}
 	gtkSelection := eventType == SelectionChangedEvent && C.cthulhu_gtk_table(event.source, 0) != 0
+	if !deferredSelection && (eventType == SelectedStateEvent || eventType == ActiveDescendantEvent) {
+		activeDescendant := C.gboolean(0)
+		if eventType == ActiveDescendantEvent {
+			activeDescendant = 1
+		}
+		if C.cthulhu_hold_claim(adapter.callbackData, event, activeDescendant) != 0 {
+			return
+		}
+	}
 	// Structural events which only invalidate caches do not need a captured
 	// selection between every removed row. A structural event that survives
 	// invalidation below still flushes before its ordinary presentation path.
@@ -517,7 +532,11 @@ func dispatchNativeEvent(event *C.AtspiEvent, userData unsafe.Pointer, deferredS
 			C.cthulhu_flush_selection(adapter.callbackData)
 		}
 	}
-	adapter.refreshForeground()
+	// Reading the active window costs X11 requests, and a list refresh sends
+	// several defunct events per row. Only a dying focused object uses it.
+	if eventType != DefunctStateEvent || adapter.nativeFocusIs(originID) {
+		adapter.refreshForeground()
+	}
 	if isDocumentLifecycleEvent(eventType) || eventType == DefunctStateEvent && C.cthulhu_event_detail1(event) != 0 {
 		adapter.deferredLiveRegions.take(originID)
 		adapter.deferredLiveRegions.forgetDocument(originID)
