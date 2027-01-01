@@ -254,3 +254,54 @@ func TestDocumentLineWaitsForLayout(t *testing.T) {
 		}
 	}
 }
+
+// scrollingReader scrolls the page after some reads, as a browser does a moment
+// after the cursor moved.
+type scrollingReader struct {
+	flowReader
+	reads, after *int
+	every        bool
+}
+
+func (reader scrollingReader) ReadDocumentCaret(ctx context.Context, reference atspi.ObjectReference, offset int, unit atspi.DocumentCaretUnit) (atspi.DocumentCaretText, error) {
+	text, err := reader.flowReader.ReadDocumentCaret(ctx, reference, offset, unit)
+	*reader.reads++
+	if text.Bounds.Valid() && *reader.reads > *reader.after {
+		text.Bounds.Y += 57
+		if reader.every {
+			text.Bounds.Y += int32(*reader.reads) * 20
+		}
+	}
+	return text, err
+}
+
+func TestDocumentLineWhilePageScrolls(t *testing.T) {
+	start := strings.Repeat("long text ", 11)
+	pieces := func() []flowPiece {
+		return []flowPiece{{block: "a", rows: []string{start, "with words and "}}, {block: "a", display: "inline", rows: []string{"a link"}},
+			{block: "a", display: "inline", rows: []string{"-based thing ", "and the rest of it"}}, {block: "b", rows: []string{"Next"}}}
+	}
+	want := []string{"and the rest of it", "with words and a link-based thing", strings.TrimSpace(start)}
+	for after := range 30 {
+		cursor, reader := flowCursor(t, pieces())
+		if _, err := cursor.MoveCaret(t.Context(), reader, CaretDocumentEnd); err != nil {
+			t.Fatal(err)
+		}
+		for _, line := range want {
+			reads := 0
+			move, err := cursor.MoveCaret(t.Context(), scrollingReader{reader, &reads, &after, false}, CaretPreviousLine)
+			if err != nil || move.Text != line {
+				t.Fatalf("scrolled after %d reads: %q, %v; want %q", after, move.Text, err, line)
+			}
+		}
+	}
+	// A page that never stops must not hold up reading.
+	cursor, reader := flowCursor(t, pieces())
+	if _, err := cursor.MoveCaret(t.Context(), reader, CaretDocumentEnd); err != nil {
+		t.Fatal(err)
+	}
+	reads, after := 0, 0
+	if move, err := cursor.MoveCaret(t.Context(), scrollingReader{reader, &reads, &after, true}, CaretPreviousLine); err != nil || !move.Moved {
+		t.Fatalf("endless scrolling: %+v, %v", move, err)
+	}
+}

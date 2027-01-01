@@ -622,20 +622,23 @@ func (adapter *Adapter) applyTreeInvalidation(eventType string, event *C.AtspiEv
 	return true
 }
 
-// refreshMissingControlName forgets an empty cached name on a new control whose
-// name comes from its contents. Firefox can publish such a control before its
-// text and send no name change afterwards, which left the control nameless.
+// refreshMissingControlName forgets an empty cached name on a new object that
+// normally has one. Firefox can publish an object before its name, when the
+// reader first meets it while a page loads, and send no name change afterwards.
+// That left controls nameless, and browse mode skipped pictures altogether.
+// Batched reading does this for every object; here each costs a request.
 func refreshMissingControlName(source *C.AtspiAccessible) {
 	switch C.atspi_accessible_get_role(source, nil) {
 	case C.ATSPI_ROLE_PUSH_BUTTON, C.ATSPI_ROLE_TOGGLE_BUTTON, C.ATSPI_ROLE_LINK, C.ATSPI_ROLE_HEADING,
-		C.ATSPI_ROLE_CHECK_BOX, C.ATSPI_ROLE_RADIO_BUTTON, C.ATSPI_ROLE_MENU_ITEM, C.ATSPI_ROLE_PAGE_TAB:
+		C.ATSPI_ROLE_CHECK_BOX, C.ATSPI_ROLE_RADIO_BUTTON, C.ATSPI_ROLE_MENU_ITEM, C.ATSPI_ROLE_PAGE_TAB,
+		C.ATSPI_ROLE_IMAGE, C.ATSPI_ROLE_DOCUMENT_WEB:
 		refreshMissingName(source)
 	}
 }
 
 // refreshMissingName forgets an empty cached name so that the next read asks
-// the application. It suits single objects, such as one gaining focus: in a
-// whole document, each nameless object would cost a request.
+// the application. It suits batches and single objects, such as one gaining
+// focus: read one by one, each nameless object would cost a request.
 func refreshMissingName(source *C.AtspiAccessible) {
 	if source.name == nil || *source.name == 0 {
 		source.cached_properties &^= C.ATSPI_CACHE_NAME

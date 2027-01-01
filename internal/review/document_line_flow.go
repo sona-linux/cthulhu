@@ -24,6 +24,8 @@ const (
 	smallImageHeight = 64
 	// How long to wait for a browser to lay out text it has not placed yet.
 	layoutDelay = 20 * time.Millisecond
+	// How often to read a line in all while the page keeps scrolling.
+	steadyAttempts = 5
 )
 
 // lineLayout holds what the captured page says about how its text flows. It is
@@ -182,7 +184,7 @@ func (reader *visualLineReader) native(ctx context.Context, position, offset int
 		return lineRow{}, ctx.Err()
 	case <-time.After(layoutDelay):
 	}
-	clear(reader.cache)
+	reader.forget()
 	text, err = readCaretRange(ctx, reader, reader.doc, reader.ranges[position], offset, atspi.DocumentCaretLine)
 	return lineRow{DocumentCaretText: text}, err
 }

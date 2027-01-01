@@ -40,6 +40,10 @@ that cannot be clicked read on the line of the text before them in their block,
 or else the text after them. Other images and all controls keep their own stop.
 These rules need the block's CSS display; without it, and in editors, lines keep
 the rows of the screen. Lines of code still end at their own line breaks.
+A browser scrolls some time after the cursor moves, so rows of one line can be
+measured before and after that. They then look like different rows, and part of
+the line was skipped, mostly when reading up. After reading a line, its first row
+is measured again; if it moved, the line is read again, up to five times in all.
 This is a focused improvement, not full parity with Orca's layout policy.
 
 The move owns temporary assembled lines; the retained cursor, activation and

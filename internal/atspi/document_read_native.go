@@ -110,9 +110,8 @@ func (read *documentRead) turn(limit time.Duration) bool {
 		batch := read.pending[:min(len(read.pending), documentReadBatch)]
 		read.pending = read.pending[len(batch):]
 		for _, source := range batch {
-			if source.cached_properties&C.ATSPI_CACHE_ROLE != 0 {
-				refreshMissingControlName(source)
-			}
+			// A name costs little when read together with the attributes.
+			refreshMissingName(source)
 		}
 		answering := C.cthulhu_ask_objects(&batch[0], C.guint(len(batch)), C.gint(documentReplyTimeout.Milliseconds())) != 0
 		for _, source := range batch {

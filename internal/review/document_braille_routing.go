@@ -121,7 +121,12 @@ func (worker *Worker) routeDocumentBraille(ctx context.Context, cursor *Document
 			}
 		}
 		if position >= 0 {
-			parts, err := collectVisualLine(deadline, newVisualLineReader(reader, doc, indices, newLineLayout(doc.Nodes, indices)), position, caretOffset, true)
+			var parts []visualLinePart
+			lines := newVisualLineReader(reader, doc, indices, newLineLayout(doc.Nodes, indices))
+			err := lines.steady(deadline, func() (err error) {
+				parts, err = collectVisualLine(deadline, lines, position, caretOffset, true)
+				return err
+			})
 			if err == nil && (len(parts) > 1 || len(parts) == 1 && parts[0].cut) {
 				line, _, _ := assembleVisualLine(cursor.tree, doc, parts)
 				result.DocumentCaretLine = &line

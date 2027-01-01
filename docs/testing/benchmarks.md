@@ -121,7 +121,9 @@ first and then every 10 ms, so focus and other events are handled meanwhile. The
 turns run at idle priority because libatspi queues incoming events there; at a
 higher priority, events wait until the whole page is read. One batch is never
 interrupted, so a turn can last longer. An object which changes
-during the read loses its answers and is read again. Keys still wait for the
+during the read loses its answers and is read again. Empty cached names are asked
+for again too: Firefox can publish an object before its name and send no change
+afterwards, which made browse mode skip pictures on a newly loaded page. Keys still wait for the
 capture if they need the document.
 
 Batches store states and interfaces in libatspi's cache through three functions

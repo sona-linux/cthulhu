@@ -10,6 +10,7 @@ import (
 	"math"
 	"slices"
 	"strings"
+	"time"
 	"unicode"
 	"unicode/utf8"
 
@@ -34,6 +35,10 @@ type visualLineReader struct {
 	layout *lineLayout
 	cache  map[visualLineKey]atspi.DocumentCaretText
 	waited bool
+	// first is the first displayed row read, which tells whether the page
+	// scrolled since. rowsRead counts all of them.
+	first    visualLineKey
+	rowsRead int
 }
 
 func newVisualLineReader(source DocumentCaretReader, doc atspi.DocumentSnapshot, ranges []caretRange, layout *lineLayout) *visualLineReader {
@@ -57,12 +62,63 @@ func (reader *visualLineReader) ReadDocumentCaret(ctx context.Context, object at
 	text, err := reader.DocumentCaretReader.ReadDocumentCaret(ctx, object, offset, unit)
 	if err == nil {
 		reader.cache[key] = text
+		if unit == atspi.DocumentCaretLine && text.Bounds.Valid() {
+			if reader.rowsRead == 0 {
+				reader.first = key
+			}
+			reader.rowsRead++
+		}
 	}
 	return text, err
 }
 
+// forget drops everything read, for reading it again.
+func (reader *visualLineReader) forget() {
+	clear(reader.cache)
+	reader.first, reader.rowsRead = visualLineKey{}, 0
+}
+
+// steady runs a reading of a line, and runs it again if the page scrolled
+// meanwhile. A browser scrolls some time after the cursor moved. Rows measured
+// before and after that do not line up, so part of a line would be skipped.
+func (reader *visualLineReader) steady(ctx context.Context, read func() error) error {
+	for attempt := 1; ; attempt++ {
+		err := read()
+		if err != nil || attempt == steadyAttempts || !reader.scrolled(ctx) {
+			return err
+		}
+		select {
+		case <-ctx.Done():
+			return nil
+		case <-time.After(layoutDelay):
+		}
+		reader.forget()
+	}
+}
+
+// scrolled reports whether the first row read has moved on the screen since.
+func (reader *visualLineReader) scrolled(ctx context.Context) bool {
+	if reader.rowsRead < 2 {
+		return false
+	}
+	before, found := reader.cache[reader.first]
+	now, err := reader.DocumentCaretReader.ReadDocumentCaret(ctx, reader.first.object, reader.first.offset, reader.first.unit)
+	return found && err == nil && now.Bounds != before.Bounds
+}
+
 func moveCaretLine(ctx context.Context, source DocumentCaretReader, tree *atspi.AccessibleTree, doc atspi.DocumentSnapshot, place *documentPlace, indices []caretRange, lookup *caretRangeLookup, current int, command DocumentCaretCommand, layout *lineLayout) (DocumentCaretMove, error) {
 	reader := newVisualLineReader(source, doc, indices, layout)
+	start := *place
+	var movement DocumentCaretMove
+	err := reader.steady(ctx, func() (err error) {
+		*place = start
+		movement, err = moveCaretVisualLine(ctx, reader, tree, doc, place, indices, lookup, current, command)
+		return err
+	})
+	return movement, err
+}
+
+func moveCaretVisualLine(ctx context.Context, reader *visualLineReader, tree *atspi.AccessibleTree, doc atspi.DocumentSnapshot, place *documentPlace, indices []caretRange, lookup *caretRangeLookup, current int, command DocumentCaretCommand) (DocumentCaretMove, error) {
 	next := *place
 	// Move beyond the entire current line, even when character/word movement
 	// left the cursor in a middle fragment or structural navigation chose its

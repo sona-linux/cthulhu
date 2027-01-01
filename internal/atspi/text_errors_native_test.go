@@ -6,6 +6,7 @@ package atspi
 
 import (
 	"context"
+	"errors"
 	"os"
 	"os/exec"
 	"testing"
@@ -37,30 +38,14 @@ func TestNativeBrowserTextErrors(t *testing.T) {
 			if os.Getenv("CTHULHU_NATIVE_FIREFOX") != "1" && (!event.Source.Misspelled || !event.Source.GrammarError) {
 				t.Fatal("embedded editor proofing metadata missing", event.Source.TextAttributeRuns)
 			}
-			tree, err := adapter.CaptureDocument(ctx, event.Source.ID())
+			spelling, grammar, err := readProofing(ctx, t, adapter, event.Source.ID())
+			for errors.Is(err, ErrStaleSnapshot) || errors.Is(err, ErrIncompleteTree) || errors.Is(err, ErrStaleText) {
+				// Focus can still be changing the editor. The reader captures
+				// again in that case too.
+				spelling, grammar, err = readProofing(ctx, t, adapter, event.Source.ID())
+			}
 			if err != nil {
 				t.Fatal(err)
-			}
-			ref, err := tree.Reference(event.Source.ID())
-			if err != nil {
-				t.Fatal(err)
-			}
-			document, err := tree.Document(ctx, ref)
-			if err != nil {
-				t.Fatal(err)
-			}
-			spelling, grammar := false, false
-			for _, node := range document.Nodes {
-				if node.Snapshot.CharacterCount == 0 {
-					continue
-				}
-				line, err := adapter.ReadDocumentCaret(ctx, node.Reference, 0, DocumentCaretLine)
-				if err != nil {
-					t.Fatal(err)
-				}
-				t.Logf("role=%s text=%q spelling=%v grammar=%v", node.Snapshot.Role, line.Text, line.Misspelled, line.GrammarError)
-				spelling = spelling || line.Misspelled
-				grammar = grammar || line.GrammarError
 			}
 			// This Firefox build does not export ARIA proofing spans as text
 			// attributes. Its real dictionary check below is the native proof.
@@ -99,4 +84,33 @@ spellingProbe:
 			return
 		}
 	}
+}
+
+func readProofing(ctx context.Context, t *testing.T, adapter *Adapter, focus ObjectID) (spelling, grammar bool, err error) {
+	t.Helper()
+	tree, err := adapter.CaptureDocument(ctx, focus)
+	if err != nil {
+		return false, false, err
+	}
+	ref, err := tree.Reference(focus)
+	if err != nil {
+		return false, false, err
+	}
+	document, err := tree.Document(ctx, ref)
+	if err != nil {
+		return false, false, err
+	}
+	for _, node := range document.Nodes {
+		if node.Snapshot.CharacterCount == 0 {
+			continue
+		}
+		line, err := adapter.ReadDocumentCaret(ctx, node.Reference, 0, DocumentCaretLine)
+		if err != nil {
+			return false, false, err
+		}
+		t.Logf("role=%s text=%q spelling=%v grammar=%v", node.Snapshot.Role, line.Text, line.Misspelled, line.GrammarError)
+		spelling = spelling || line.Misspelled
+		grammar = grammar || line.GrammarError
+	}
+	return spelling, grammar, nil
 }
