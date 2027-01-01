@@ -52,3 +52,15 @@ func TestVisualLineSpeechRetainsPopupItems(t *testing.T) {
 		t.Errorf("brief visual line = %q", got)
 	}
 }
+
+func TestVisualLineSpeechKeepsImageRoles(t *testing.T) {
+	words := atspi.Snapshot{BusName: ":1.999", Path: "/words", Role: "static"}
+	image := atspi.Snapshot{BusName: ":1.999", Path: "/image", Role: "image", Name: "Deprecated"}
+	more := atspi.Snapshot{BusName: ":1.999", Path: "/more", Role: "static"}
+	line := DocumentVisualLineForSpeech(atspi.DocumentLine{Contents: []atspi.DocumentContent{
+		{Snapshot: words, RawText: "frame"}, {Snapshot: image, RawText: "Deprecated", Separator: " "}, {Snapshot: more, RawText: "since 2014", Separator: " "},
+	}})
+	if got, want := DocumentLineSpeechWithOptions(line, DefaultOptions()).Text, "frame, Deprecated, image, since 2014"; got != want {
+		t.Fatalf("speech %q, want %q", got, want)
+	}
+}

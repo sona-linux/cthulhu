@@ -372,6 +372,13 @@ func (adapter *Adapter) ReadDocumentCharacters(ctx context.Context, position Obj
 	return adapter.ReadDocumentCaret(ctx, position, offset, DocumentCaretCharacters)
 }
 
+// ReadDocumentBounds returns where an object of the captured document is now,
+// on screen or scrolled away from it.
+func (adapter *Adapter) ReadDocumentBounds(ctx context.Context, position ObjectReference) (Rectangle, error) {
+	text, err := adapter.ReadDocumentCaret(ctx, position, 0, DocumentCaretObject)
+	return text.Bounds, err
+}
+
 func (adapter *Adapter) readNativeDocumentCaret(ctx context.Context, position ObjectReference, offset int, unit DocumentCaretUnit) (DocumentCaretText, error) {
 	if err := ctx.Err(); err != nil {
 		return DocumentCaretText{}, err
@@ -392,6 +399,9 @@ func (adapter *Adapter) readNativeDocumentCaret(ctx context.Context, position Ob
 	source := adapter.nativeDocument[position.ID()]
 	if source == nil {
 		return DocumentCaretText{}, ErrStaleObject
+	}
+	if unit == DocumentCaretObject {
+		return adapter.nativeDocumentBounds(position, source)
 	}
 	text := C.atspi_accessible_get_text_iface(source)
 	if text == nil {
@@ -798,3 +808,26 @@ func documentPositionMatchesFocus(tree *AccessibleTree, position ObjectReference
 }
 
 // Foreground returns owned metadata without native calls from a consumer.
+
+func (adapter *Adapter) nativeDocumentBounds(position ObjectReference, source *C.AtspiAccessible) (DocumentCaretText, error) {
+	component := C.atspi_accessible_get_component_iface(source)
+	if component == nil {
+		return DocumentCaretText{}, ErrNoDocumentCaret
+	}
+	defer C.g_object_unref(C.gpointer(component))
+	var nativeErr *C.GError
+	bounds := C.atspi_component_get_extents(component, C.ATSPI_COORD_TYPE_SCREEN, &nativeErr)
+	if nativeErr != nil {
+		err := adapter.documentObjectError(position.ID(), nativeError("get document object bounds", nativeErr))
+		C.g_error_free(nativeErr)
+		if bounds != nil {
+			C.g_free(C.gpointer(bounds))
+		}
+		return DocumentCaretText{}, err
+	}
+	if bounds == nil {
+		return DocumentCaretText{}, ErrNoDocumentCaret
+	}
+	defer C.g_free(C.gpointer(bounds))
+	return DocumentCaretText{Bounds: Rectangle{X: int32(bounds.x), Y: int32(bounds.y), Width: int32(bounds.width), Height: int32(bounds.height)}}, nil
+}

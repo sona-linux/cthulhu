@@ -52,7 +52,7 @@ func (worker *Worker) readDocumentBraille(ctx context.Context, result Result) Re
 			content := &copyLine.Contents[index]
 			content.Snapshot.SelectionStart, content.Snapshot.SelectionEnd = 0, 0
 			selected := line
-			if content.Snapshot.ID() != result.DocumentPosition.Object.ID() {
+			if content.Snapshot.ID() != result.DocumentPosition.Object.ID() || content.Start < line.Start || content.Start >= line.End {
 				if !content.Reference.Valid() {
 					continue
 				}

@@ -28,7 +28,7 @@ func (worker *Worker) readAll(ctx, reading context.Context, cursor *DocumentCurs
 		// Share the caret range caches: they are replaced, never changed in
 		// place, and rebuilding them costs a pass over the whole page.
 		cursor = &DocumentCursor{tree: cursor.tree, active: cursor.active, places: append([]documentPlace(nil), cursor.places...),
-			caretDocument: cursor.caretDocument, caretRanges: cursor.caretRanges, caretLookup: cursor.caretLookup, lineOwners: cursor.lineOwners}
+			caretDocument: cursor.caretDocument, caretRanges: cursor.caretRanges, caretLookup: cursor.caretLookup, lineLayout: cursor.lineLayout}
 		var saved documentPlace
 		if len(cursor.places) > 0 {
 			saved = cursor.places[len(cursor.places)-1]

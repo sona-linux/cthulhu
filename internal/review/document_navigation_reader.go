@@ -59,6 +59,23 @@ func (reader *navigationTextReader) ReadDocumentCaret(ctx context.Context, objec
 	return text, err
 }
 
+// ReadDocumentBounds checks an object like a text read does. Providers without
+// bounds report no caret, which leaves the object out of lines of text.
+func (reader *navigationTextReader) ReadDocumentBounds(ctx context.Context, object atspi.ObjectReference) (atspi.Rectangle, error) {
+	source, ok := reader.DocumentCaretReader.(DocumentBoundsReader)
+	if !ok {
+		return atspi.Rectangle{}, atspi.ErrNoDocumentCaret
+	}
+	index, found := reader.document.Index(object.ID())
+	if !found || reader.document.Nodes[index].Reference != object {
+		return atspi.Rectangle{}, atspi.ErrStaleObject
+	}
+	if err := reader.validate(ctx, index); err != nil {
+		return atspi.Rectangle{}, err
+	}
+	return source.ReadDocumentBounds(ctx, object)
+}
+
 func (reader *navigationTextReader) didRead(object atspi.ObjectReference) bool {
 	for _, read := range reader.readObjects {
 		if read == object {

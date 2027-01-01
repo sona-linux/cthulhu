@@ -15,7 +15,7 @@ import (
 
 // moveCaretLine handles line and document boundaries under the cursor lock
 // held by MoveCaret. Text-unit movement has its separate traversal helper.
-func moveCaretObjectLine(ctx context.Context, reader DocumentCaretReader, doc atspi.DocumentSnapshot, place *documentPlace, indices []caretRange, lookup *caretRangeLookup, current int, command DocumentCaretCommand) (DocumentCaretMove, error) {
+func moveCaretObjectLine(ctx context.Context, reader *visualLineReader, doc atspi.DocumentSnapshot, place *documentPlace, indices []caretRange, lookup *caretRangeLookup, current int, command DocumentCaretCommand) (DocumentCaretMove, error) {
 	unit := atspi.DocumentCaretLine
 	if command == CaretReadLine {
 		unit = atspi.DocumentCaretLineRemainder
@@ -55,6 +55,7 @@ func moveCaretObjectLine(ctx context.Context, reader DocumentCaretReader, doc at
 	if place.origin == StructuralNavigation {
 		structuralEnd = doc.SubtreeEnd(current)
 	}
+	advanced := false
 	for attempts := 0; attempts < len(indices)+1; attempts++ {
 		if position < 0 || position >= len(indices) {
 			return DocumentCaretMove{Position: documentPosition(doc, *place)}, nil
@@ -106,20 +107,20 @@ func moveCaretObjectLine(ctx context.Context, reader DocumentCaretReader, doc at
 		if offset >= indices[position].end {
 			offset = indices[position].end - 1
 		}
-		piece, readErr := readCaretRange(ctx, reader, doc, indices[position], offset, unit)
+		piece, readErr := reader.read(ctx, position, offset, unit)
 		if readErr != nil && !errors.Is(readErr, atspi.ErrNoDocumentCaret) {
 			return DocumentCaretMove{}, readErr
 		}
 		if readErr == nil && piece.End > piece.Start && readableCaretLine(node, piece) {
 			nextOffset := offset
-			sameCurrent := position == initialPosition && same ||
-				place.origin == StructuralNavigation && position == initialPosition && indices[position].index >= current
+			sameCurrent := !advanced && (position == initialPosition && same ||
+				place.origin == StructuralNavigation && position == initialPosition && indices[position].index >= current)
 			switch command {
 			case CaretNextLine:
 				if sameCurrent {
 					nextOffset = piece.End
 					if nextOffset < piece.CharacterCount {
-						piece, readErr = readCaretRange(ctx, reader, doc, indices[position], nextOffset, unit)
+						piece, readErr = reader.read(ctx, position, nextOffset, unit)
 						if readErr != nil {
 							return DocumentCaretMove{}, readErr
 						}
@@ -136,7 +137,7 @@ func moveCaretObjectLine(ctx context.Context, reader DocumentCaretReader, doc at
 			case CaretPreviousLine:
 				if sameCurrent {
 					if piece.Start > indices[position].start {
-						piece, readErr = readCaretRange(ctx, reader, doc, indices[position], piece.Start-1, unit)
+						piece, readErr = reader.read(ctx, position, piece.Start-1, unit)
 						if readErr != nil {
 							return DocumentCaretMove{}, readErr
 						}
@@ -157,7 +158,18 @@ func moveCaretObjectLine(ctx context.Context, reader DocumentCaretReader, doc at
 			case CaretDocumentStart, CaretContainerStart, CaretContainerEnd:
 				nextOffset = piece.Start
 			}
-			if piece.End <= piece.Start || !readableCaretLine(node, piece) {
+			rowEnd := false
+			if (command == CaretNextLine || command == CaretPreviousLine) && piece.End > piece.Start {
+				if rowEnd, readErr = closesCaretRow(ctx, reader, doc, indices, position, piece); readErr != nil {
+					return DocumentCaretMove{}, readErr
+				}
+			}
+			if rowEnd || piece.End <= piece.Start || !readableCaretLine(node, piece) {
+				if next, ok := blankCaretNeighbor(indices[position], piece, backwards); ok {
+					offset, advanced = next, true
+					attempts--
+					continue
+				}
 				// An embedded-object placeholder is a container, not spoken text.
 				if backwards {
 					position--
@@ -183,6 +195,11 @@ func moveCaretObjectLine(ctx context.Context, reader DocumentCaretReader, doc at
 			place.origin = CaretNavigation
 			return DocumentCaretMove{Position: documentPosition(doc, *place), Text: spoken, RawText: piece.RawText, Misspelled: piece.Misspelled, GrammarError: piece.GrammarError, Moved: true, Start: piece.Start, End: piece.End}, nil
 		}
+		if next, ok := blankCaretNeighbor(indices[position], piece, backwards); ok && readErr == nil {
+			offset, advanced = next, true
+			attempts--
+			continue
+		}
 		if backwards {
 			position--
 			if position >= 0 {
@@ -194,6 +211,87 @@ func moveCaretObjectLine(ctx context.Context, reader DocumentCaretReader, doc at
 		}
 	}
 	return DocumentCaretMove{Position: documentPosition(doc, *place)}, nil
+}
+
+// blankCaretNeighbor returns the offset of the next line in the same range after
+// a skipped blank one, so the text beside it is not skipped as well. It always
+// moves on within the range, so a caller's loop ends.
+func blankCaretNeighbor(item caretRange, piece atspi.DocumentCaretText, backwards bool) (int, bool) {
+	if piece.End <= piece.Start || strings.TrimSpace(piece.Text) != "" || piece.Start < item.start || piece.End > item.end {
+		return 0, false
+	}
+	if backwards {
+		return piece.Start - 1, piece.Start > item.start
+	}
+	return piece.End, piece.End < item.end
+}
+
+// closesCaretRow reports whether blank text only ends a row that has other
+// content, like a line break after words, and so is no row of its own. Editors
+// and a blank table cell keep their stops.
+func closesCaretRow(ctx context.Context, reader DocumentCaretReader, doc atspi.DocumentSnapshot, indices []caretRange, position int, piece atspi.DocumentCaretText) (bool, error) {
+	item := indices[position]
+	if strings.TrimSpace(piece.Text) != "" || position == 0 || piece.Start != item.start {
+		return false, nil
+	}
+	cell, editable := caretCell(doc, item.index)
+	if editable {
+		return false, nil
+	}
+	if item.start > 0 {
+		// Firefox keeps the break in the text of the block, after an embedded
+		// object. The whole line then usually starts before this range.
+		line, err := readCaretText(ctx, reader, doc.Nodes[item.index], piece.Start, atspi.DocumentCaretLine)
+		if err != nil && !errors.Is(err, atspi.ErrNoDocumentCaret) {
+			return false, err
+		}
+		if err == nil && line.Start < item.start {
+			return true, nil
+		}
+	} else if doc.Nodes[item.index].Snapshot.Role != "static" {
+		return false, nil
+	}
+	newline := strings.ContainsAny(piece.RawText+piece.Text, "\r\n")
+	if !piece.Bounds.Valid() && !newline {
+		// A collapsed space where a line wraps is not displayed at all.
+		return piece.RawText != "", nil
+	}
+	// Chromium makes the break an object at the end of its row.
+	previous := indices[position-1]
+	if before, _ := caretCell(doc, previous.index); before != cell {
+		return false, nil
+	}
+	line, err := readCaretText(ctx, reader, doc.Nodes[previous.index], max(previous.start, previous.end-1), atspi.DocumentCaretLine)
+	if errors.Is(err, atspi.ErrNoDocumentCaret) {
+		return false, nil
+	}
+	if err != nil {
+		return false, err
+	}
+	if !piece.Bounds.Valid() {
+		// Breaks between the parts of highlighted code have no position.
+		return strings.TrimSpace(line.Text) != "" && !strings.HasSuffix(line.RawText, "\n"), nil
+	}
+	return besideRow(piece.Bounds, line.Bounds), nil
+}
+
+// caretCell returns the table cell around a node and whether the node is editable.
+func caretCell(doc atspi.DocumentSnapshot, index int) (atspi.ObjectID, bool) {
+	for known := true; known; index, known = doc.Index(doc.Nodes[index].Parent) {
+		snapshot := doc.Nodes[index].Snapshot
+		if snapshot.Editable {
+			return atspi.ObjectID{}, true
+		}
+		switch snapshot.Role {
+		case "table cell", "row header", "column header":
+			return doc.Nodes[index].Reference.ID(), false
+		}
+		// Browsers do not give the cells of a layout table a cell role.
+		if snapshot.HTMLTag == "td" || snapshot.HTMLTag == "th" {
+			return doc.Nodes[index].Reference.ID(), false
+		}
+	}
+	return atspi.ObjectID{}, false
 }
 
 // A hypertext container can expose layout whitespace between embedded controls

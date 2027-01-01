@@ -7,7 +7,9 @@ package review
 import (
 	"context"
 	"errors"
+	"fmt"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -220,9 +222,6 @@ func TestDocumentFragmentBoundaries(t *testing.T) {
 			cursor, reader := fragmentCursor(t, boundary)
 			move, err := cursor.MoveCaret(context.Background(), reader, CaretDocumentStart)
 			want := "One two."
-			if boundary == "pre" || boundary == "code" || boundary == "entry" {
-				want = "One "
-			}
 			if boundary == "entry" {
 				want = ""
 			}
@@ -384,5 +383,180 @@ func TestDocumentGridListItemsStaySeparate(t *testing.T) {
 	move, err := cursor.MoveCaret(t.Context(), reader, CaretDocumentStart)
 	if err != nil || strings.TrimSpace(move.Text) != "One" {
 		t.Fatalf("grid boundary: %+v, %v", move, err)
+	}
+}
+
+func TestDocumentListMarkersJoinTheirBlock(t *testing.T) {
+	for _, test := range []struct {
+		name, marker, tag, block, blockTag, want string
+	}{
+		{"paragraph", "\u2022 ", "::marker", "paragraph", "p", "\u2022 two."},
+		{"block", "1. ", "::marker", "section", "div", "1. two."},
+		{"heading", "\u2022 ", "::marker", "heading", "h2", "\u2022 two."},
+		{"written bullet", "\u2022", "", "paragraph", "p", "\u2022 two."},
+		{"written number", "12)", "", "paragraph", "p", "12) two."},
+		{"label", "One", "", "paragraph", "p", "One"},
+		{"year", "2026", "", "paragraph", "p", "2026"},
+		{"code", "\u2022 ", "::marker", "section", "pre", "\u2022"},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			cursor, reader := fragmentCursor(t, "list item")
+			reader.caretTextReader[webID("/one")] = test.marker
+			// Large text beside a marker has another center.
+			reader.bounds[webID("/two")] = atspi.Rectangle{X: 40, Y: 2, Width: 30, Height: 37}
+			reader.bounds[webID("/three")] = atspi.Rectangle{X: 40, Y: 45, Width: 30, Height: 18}
+			reader.bounds[webID("/four")] = atspi.Rectangle{X: 80, Y: 45, Width: 30, Height: 18}
+			doc, err := cursor.tree.Document(t.Context(), cursor.places[0].object)
+			if err != nil {
+				t.Fatal(err)
+			}
+			var nodes []atspi.TreeNode
+			for _, node := range doc.Nodes {
+				switch node.Reference.ID() {
+				case webID("/one"):
+					node.Snapshot.Name, node.Snapshot.HTMLTag = strings.TrimSpace(test.marker), test.tag
+					node.Snapshot.CharacterCount = utf8.RuneCountInString(test.marker)
+				case webID("/span"):
+					node.Snapshot.Role, node.Snapshot.HTMLTag = test.block, test.blockTag
+				}
+				nodes = append(nodes, atspi.TreeNode{Snapshot: node.Snapshot, Children: node.Children})
+			}
+			if err := cursor.tree.Replace(webID("/doc"), nodes); err != nil {
+				t.Fatal(err)
+			}
+			steps := []struct {
+				command DocumentCaretCommand
+				want    string
+			}{{CaretDocumentStart, test.want}, {CaretNextLine, "two."}, {CaretNextLine, "Three four."}, {CaretPreviousLine, "two."}}
+			if strings.HasSuffix(test.want, "two.") {
+				steps[1], steps[3] = steps[2], steps[0]
+				steps[3].command = CaretPreviousLine
+				steps = append(steps[:2], steps[3])
+			}
+			for _, step := range steps {
+				move, err := cursor.MoveCaret(t.Context(), reader, step.command)
+				if err != nil || strings.TrimSpace(move.Text) != step.want {
+					t.Fatalf("%s: %q, %v; want %q", step.command, move.Text, err, step.want)
+				}
+			}
+		})
+	}
+}
+
+func TestDocumentLineBreaksEndTheirRow(t *testing.T) {
+	for _, test := range []struct {
+		name, text string
+		x, y       int32
+		positioned bool
+		cell, edit bool
+		stop       bool
+	}{
+		{name: "after text", text: "\n", x: 70, y: 10, positioned: true},
+		{name: "blank row", text: "\n", x: 0, y: 28, positioned: true, stop: true},
+		{name: "collapsed space", text: " "},
+		{name: "code without positions", text: "\n"},
+		{name: "blank cell", text: "\n", x: 70, y: 10, positioned: true, cell: true, stop: true},
+		{name: "editor", text: "\n", x: 70, y: 10, positioned: true, edit: true, stop: true},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			cursor, reader := fragmentCursor(t, "paragraph")
+			reader.caretTextReader[webID("/two")] = test.text
+			reader.bounds[webID("/two")] = atspi.Rectangle{}
+			if test.positioned {
+				reader.bounds[webID("/two")] = atspi.Rectangle{X: test.x, Y: test.y, Width: 1, Height: 18}
+			}
+			reader.bounds[webID("/three")] = atspi.Rectangle{X: 0, Y: 50, Width: 30, Height: 18}
+			reader.bounds[webID("/four")] = atspi.Rectangle{X: 40, Y: 50, Width: 30, Height: 18}
+			doc, err := cursor.tree.Document(t.Context(), cursor.places[0].object)
+			if err != nil {
+				t.Fatal(err)
+			}
+			var nodes []atspi.TreeNode
+			for _, node := range doc.Nodes {
+				switch node.Reference.ID() {
+				case webID("/two"):
+					node.Snapshot.CharacterCount = utf8.RuneCountInString(test.text)
+				case webID("/span"):
+					if test.cell {
+						node.Snapshot.Role = "table cell"
+					}
+					node.Snapshot.Editable = test.edit
+				}
+				nodes = append(nodes, atspi.TreeNode{Snapshot: node.Snapshot, Children: node.Children})
+			}
+			if err := cursor.tree.Replace(webID("/doc"), nodes); err != nil {
+				t.Fatal(err)
+			}
+			want := []string{"One", "Three four."}
+			if test.stop {
+				want = []string{"One", "", "Three four."}
+			}
+			command := CaretDocumentStart
+			for range 2 {
+				for _, line := range want {
+					move, err := cursor.MoveCaret(t.Context(), reader, command)
+					if err != nil || !move.Moved || strings.TrimSpace(move.Text) != line {
+						t.Fatalf("%s: %+v, %v; want %q of %q", command, move, err, line, want)
+					}
+					if command == CaretDocumentStart {
+						command = CaretNextLine
+					}
+				}
+				// Back up over the same rows.
+				slices.Reverse(want)
+				want, command = want[1:], CaretPreviousLine
+			}
+		})
+	}
+}
+
+func TestDocumentInlineSectionsJoinTheirSentence(t *testing.T) {
+	for _, test := range []struct {
+		tag, display string
+		clickable    bool
+		want         string
+	}{
+		{"b", "inline", false, "One two."}, {"cite", "inline", false, "One two."}, {"div", "inline-block", false, "One two."},
+		{"div", "block", false, "One"}, {"div", "", false, "One"}, {"pre", "block", false, "One"},
+		{"a", "inline", true, "One"}, {"code", "inline", true, "One two."},
+	} {
+		t.Run(fmt.Sprintf("%s %s clickable %v", test.tag, test.display, test.clickable), func(t *testing.T) {
+			cursor, reader := fragmentCursor(t, "paragraph")
+			doc, err := cursor.tree.Document(t.Context(), cursor.places[0].object)
+			if err != nil {
+				t.Fatal(err)
+			}
+			var nodes []atspi.TreeNode
+			for _, node := range doc.Nodes {
+				if node.Reference.ID() == webID("/span") {
+					node.Snapshot.HTMLTag, node.Snapshot.Display = test.tag, test.display
+					node.Snapshot.SupportsClick = test.clickable
+				}
+				nodes = append(nodes, atspi.TreeNode{Snapshot: node.Snapshot, Children: node.Children})
+			}
+			if err := cursor.tree.Replace(webID("/doc"), nodes); err != nil {
+				t.Fatal(err)
+			}
+			move, err := cursor.MoveCaret(t.Context(), reader, CaretDocumentStart)
+			if err != nil || strings.TrimSpace(move.Text) != test.want {
+				t.Fatalf("%+v, %v; want %q", move, err, test.want)
+			}
+		})
+	}
+}
+
+func TestVisualLineSpaceBeforePunctuation(t *testing.T) {
+	for _, test := range []struct {
+		left, right string
+		want        bool
+	}{
+		{"report", ".", false}, {"report", ". Next", false}, {"Hello", "),", false},
+		{"edit", ".profile", true}, {"Label", "Value", true}, {"Time", ":30", true}, {"One ", "two", false},
+	} {
+		first := atspi.DocumentCaretText{Text: test.left, Bounds: atspi.Rectangle{X: 0, Width: 30, Height: 18}}
+		second := atspi.DocumentCaretText{Text: test.right, Bounds: atspi.Rectangle{X: 40, Width: 30, Height: 18}}
+		if got := visualLineSpace(first, second); got != test.want {
+			t.Errorf("%q then %q: space %v, want %v", test.left, test.right, got, test.want)
+		}
 	}
 }

@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>Cthulhu Browser Probe: list markers</title>
+<style>
+.narrow { width: 1ch; }
+.narrow span { display: inline-block; white-space: nowrap; }
+.row { display: flex; gap: 8px; }
+.plain { list-style: none; padding: 0; }
+</style>
+<body>
+<h1 tabindex="0">Discussion start</h1>
+<ul><li>Plain item</li><li><p>Paragraph item</p></li><li><div>Block item</div></li></ul>
+<ol><li><p>Numbered item</p><p>Second paragraph</p></li><li><div><p>Nested block</p></div></li></ol>
+<ul><li><p class="narrow"><span>Wrapped item </span><span>second row</span></p></li></ul>
+<ul><li><p>Outer item</p><ul><li><p>Inner item</p></li></ul></li></ul>
+<ul><li><p><a href="#end">Linked item</a> with text</p></li><li><p><strong>Bold item</strong> with text</p></li></ul>
+<ul class="plain"><li class="row"><span>•</span><p style="margin:0">Written bullet</p></li></ul>
+<ul class="plain"><li class="row"><span>Label</span><p style="margin:0">Value</p></li></ul>
+<ul><li><h1>Heading item</h1></li><li><pre>Code item</pre></li></ul>
+<p id="end">After the lists.</p>
+</body>
+</html>

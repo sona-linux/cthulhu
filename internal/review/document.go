@@ -131,7 +131,7 @@ type DocumentCursor struct {
 	caretDocument atspi.DocumentSnapshot
 	caretRanges   []caretRange
 	caretLookup   *caretRangeLookup
-	lineOwners    map[int]atspi.ObjectID
+	lineLayout    *lineLayout
 }
 
 // rebindPlace keeps the selected target after a semantic refresh retires its

@@ -66,6 +66,11 @@ type DocumentCharacterReader interface {
 	ReadDocumentCharacters(context.Context, atspi.ObjectReference, int) (atspi.DocumentCaretText, error)
 }
 
+// DocumentBoundsReader reports where an object of the document is now.
+type DocumentBoundsReader interface {
+	ReadDocumentBounds(context.Context, atspi.ObjectReference) (atspi.Rectangle, error)
+}
+
 type DocumentCaretMove struct {
 	Position     DocumentPosition
 	Text         string
@@ -146,7 +151,7 @@ func (cursor *DocumentCursor) moveCaret(ctx context.Context, reader DocumentCare
 		cursor.caretDocument = doc
 		cursor.caretRanges = caretNodeRanges(doc.Nodes)
 		cursor.caretLookup = newCaretRangeLookup(cursor.caretRanges, len(doc.Nodes))
-		cursor.lineOwners = visualLineOwners(doc.Nodes)
+		cursor.lineLayout = newLineLayout(doc.Nodes, cursor.caretRanges)
 	}
 	indices := cursor.caretRanges
 	if len(indices) == 0 {
@@ -218,10 +223,10 @@ func (cursor *DocumentCursor) moveCaret(ctx context.Context, reader DocumentCare
 			command == CaretPreviousWord || command == CaretPreviousCharacter,
 			command == CaretNextWord || command == CaretPreviousWord)
 	default:
-		movement, err = moveCaretLine(ctx, reader, cursor.tree, doc, place, indices, cursor.caretLookup, from, command, cursor.lineOwners)
+		movement, err = moveCaretLine(ctx, reader, cursor.tree, doc, place, indices, cursor.caretLookup, from, command, cursor.lineLayout)
 		if err == nil && !movement.Moved && command == CaretContainerEnd {
 			// Nothing readable follows the container.
-			movement, err = moveCaretLine(ctx, reader, cursor.tree, doc, place, indices, cursor.caretLookup, from, CaretDocumentEnd, cursor.lineOwners)
+			movement, err = moveCaretLine(ctx, reader, cursor.tree, doc, place, indices, cursor.caretLookup, from, CaretDocumentEnd, cursor.lineLayout)
 		}
 	}
 	if err == nil && movement.Moved {

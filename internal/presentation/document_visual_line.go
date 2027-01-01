@@ -48,6 +48,10 @@ func DocumentVisualLineForSpeechWithOptions(line atspi.DocumentLine, options Opt
 		if !semantic.Valid() && !reading.OnlySpeakDisplayedText && snapshot.Role != "heading" && presentsPopupState(snapshot) {
 			semantic = snapshot.ID()
 		}
+		// An image keeps its role instead of reading like the words beside it.
+		if !semantic.Valid() && snapshot.Role == "image" {
+			semantic = snapshot.ID()
+		}
 		value := content.RawText
 		if value == "" {
 			value = content.Text

@@ -74,16 +74,14 @@ func TestNativeBrowserFragmentLines(t *testing.T) {
 		want    string
 	}{
 		{CaretDocumentStart, "Fragmented response"},
-		{CaretNextLine, "One two three."},
-		{CaretNextLine, "Four five six."},
-		{CaretPreviousLine, "One two three."},
+		{CaretNextLine, "One two three. Four five six."}, // Short text reads as one line even if it wraps.
+		{CaretNextLine, "Next paragraph."},
+		{CaretPreviousLine, "One two three. Four five six."},
 		{CaretLineEnd, "."},
-		{CaretNextLine, "Four five six."},
 		{CaretNextLine, "Next paragraph."},
 		{CaretNextLine, "Before ordinary link after."},
 		{CaretNextLine, "Split heading"},
 		{CaretNextLine, "Code first"},
-		{CaretNextLine, ""}, // Preserve the provider's separate preformatted newline.
 		{CaretNextLine, "Code second"},
 		{CaretNextLine, "Member rank"},
 		{CaretNextLine, "Join Date"}, // Skip the five separate decorative stars.
@@ -147,7 +145,7 @@ func TestNativeBrowserFragmentLines(t *testing.T) {
 	if result.Err != nil || len(result.ReadAllLines) < 3 {
 		t.Fatalf("Read All: %+v", result)
 	}
-	for index, want := range []string{"One two three.", "Four five six.", "Next paragraph."} {
+	for index, want := range []string{"One two three. Four five six.", "Next paragraph."} {
 		if got := visualLineTestText(result.ReadAllLines[index]); got != want {
 			t.Fatalf("Read All line %d: %q, want %q", index, got, want)
 		}
