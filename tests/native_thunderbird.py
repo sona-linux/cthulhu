@@ -220,14 +220,26 @@ enabled = true
         check("received attachment menu", lambda: key("shift+F10"), "menu", "menu")
         check("attachment open menu item", lambda: key("Down"), "Open", "menu item", "Open")
         check("attachment save menu item", lambda: key("Down"), "Save As", "menu item", "Save As")
+        offset = len(server.snapshot())
         check("open attachment save dialog", lambda: key("Return"), "Save Attachment")
         key("ctrl+l")
         location = expect_focus("text")
+        wait_for(lambda: any(row["text"] == "text" for row in server.snapshot()[offset:])
+                 and server.snapshot()[-1]["finished"], "save attachment location not announced")
         savedAttachment = directory / "saved-attachment.txt"
-        key("ctrl+a")
-        type_text(str(savedAttachment))
-        wait_for(lambda: str(savedAttachment) in location.queryText().getText(0, -1),
-                 "save attachment location missing")
+        def location_set():
+            # Typing the path makes GTK complete it, and a crowded /tmp can
+            # stall the dialog for longer than this test runs.
+            try:
+                if location.queryText().getText(0, -1) == str(savedAttachment):
+                    return True
+                location.queryEditableText().setTextContents(str(savedAttachment))
+            except GLib.Error:
+                pass
+            return False
+        wait_for(location_set, "save attachment location missing")
+        wait_for(lambda: any(str(savedAttachment) in row["text"] for row in server.snapshot()[offset:])
+                 and server.snapshot()[-1]["finished"], "location change did not settle")
         check("save received attachment", lambda: key("Return"), "test-attachment",
               "list item", "test-attachment", selected=True)
         wait_for(savedAttachment.exists, "attachment was not saved")
@@ -273,13 +285,14 @@ enabled = true
         check("commit recipient", lambda: key("Tab"), "recipient@example.invalid", "entry", "To")
         subject = check("recipient to subject", lambda: key("Tab"), "Subject", "entry", "Subject")
         offset = len(server.snapshot())
-        type_text("Draft subject")
+        # On its own: each later key interrupts the echo before it.
+        check("subject character echo", lambda: type_text("D"), "D", exact=True)
+        type_text("raft subject")
         wait_for(lambda: subject.queryText().getText(0, -1) == "Draft subject", "subject typing missing")
         # Let the title coalescer and SSIP recorder drain after the last key.
         # The check must include the final title, not just the typing interval.
         time.sleep(0.4)
         rows = server.snapshot()[offset:]
-        assert any(row["text"] == "D" for row in rows), ("subject character echo missing", rows)
         assert not any(row["text"].startswith("Write:") for row in rows), ("subject title echo", rows)
         report.append({"action": "subject typing without title echo", "speech": rows})
         print("PASS: subject typing without title echo", flush=True)

@@ -12,6 +12,7 @@ import (
 	"os"
 	"os/exec"
 	"path"
+	"runtime"
 	"slices"
 	"strings"
 	"syscall"
@@ -42,6 +43,7 @@ type Manifest struct {
 	Version       string    `toml:"version"`
 	Releases      []Release `toml:"releases,omitempty"`
 	Capabilities  []string  `toml:"capabilities,omitempty"`
+	Conflicts     []string  `toml:"conflicts,omitempty"`
 }
 
 type Release struct {
@@ -49,6 +51,16 @@ type Release struct {
 	Architecture string `toml:"architecture"`
 	URL          string `toml:"url"`
 	SHA256       string `toml:"sha256"`
+}
+
+// PlatformRelease returns the package published for the current reader.
+func (manifest Manifest) PlatformRelease() (Release, bool) {
+	for _, release := range manifest.Releases {
+		if release.Platform == runtime.GOOS && release.Architecture == runtime.GOARCH {
+			return release, true
+		}
+	}
+	return Release{}, false
 }
 
 func RepositoryURL(text string) (string, error) {
@@ -82,6 +94,7 @@ func CloneRepositories(repositories []Repository) []Repository {
 		for item := range result[index].Tentacles {
 			result[index].Tentacles[item].Releases = slices.Clone(result[index].Tentacles[item].Releases)
 			result[index].Tentacles[item].Capabilities = slices.Clone(result[index].Tentacles[item].Capabilities)
+			result[index].Tentacles[item].Conflicts = slices.Clone(result[index].Tentacles[item].Conflicts)
 		}
 	}
 	return result
@@ -128,6 +141,9 @@ func ValidateRepositories(repositories []Repository) error {
 			}
 			if manifest.FormatVersion != 1 || !metadataId(manifest.ID) || ids[manifest.ID] || !metadataText(manifest.Name, true) || !metadataText(manifest.Description, false) || !metadataText(manifest.Version, true) {
 				return errors.New("invalid or duplicate tentacle manifest metadata")
+			}
+			if err := validateConflicts(manifest.ID, manifest.Conflicts); err != nil {
+				return err
 			}
 			ids[manifest.ID] = true
 			if len(manifest.Capabilities) > 16 {

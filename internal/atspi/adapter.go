@@ -117,6 +117,8 @@ type Adapter struct {
 	captureLogger        atomic.Pointer[slog.Logger]
 	libreOfficeHeaders   libreOfficeHeaderStore       // copied choices shared with the event loop
 	applicationProcesses map[string]string            // GLib owner; bounded provider identity cache
+	liveOverrides        liveOverrideStore            // GLib owner; politeness chosen by the user
+	chatTranscripts      chatTranscriptStore          // GLib owner; objects which supplied chat messages
 	deferredLiveRegions  deferredLiveRegionStore      // GLib owner; copied identities only
 	foregroundReader     *xorg.ForegroundReader       // GLib thread only
 	foregroundProcesses  map[int]bool                 // GLib thread; provider PID matches for current client
@@ -138,6 +140,8 @@ type Adapter struct {
 
 	events                   chan Event
 	treeRequests             chan treeCaptureRequest
+	documentRead             *documentRead // GLib owner; batched reading ahead of a document walk
+	singleReads              bool          // tests only: compare batches with separate requests
 	overflow                 atomic.Uint64
 	treeInvalidations        atomic.Uint64
 	backgroundEventsFiltered atomic.Uint64 // rejected before native target/snapshot queries
@@ -150,6 +154,7 @@ type Adapter struct {
 	secureResync             atomic.Bool
 	captureSound             atomic.Bool
 	captureTextAttributes    atomic.Bool
+	backgroundProgress       atomic.Bool
 	running                  atomic.Bool
 	ready                    atomic.Bool
 	loopDone                 chan struct{}
@@ -173,16 +178,22 @@ type Adapter struct {
 	nativeDocument             map[ObjectID]*C.AtspiAccessible
 	documentLineCache          map[ObjectID]DocumentCaretText // GLib owner; at most 64 bounded text objects
 	nativeReview               map[ObjectID]*C.AtspiAccessible
+	nativeTable                nativeTableCursor
+	tableEcho                  tableEcho // owned only by the GLib thread
 	nativeReviewBus            string
 	navigationEcho             map[ObjectID]uint8
 	navigationCaretOffset      int
 	navigationSelectionOffsets map[int]bool
+	earlierNavigationEchoes    []earlierNavigationEcho
+	pageSearch                 documentPageSearch
 	nativeFocus                []nativeFocusReference // owned only by the GLib thread
+	spelling                   spellingState          // owned only by the GLib thread
 	mouseApplication           *C.AtspiAccessible     // GLib owner; released on shutdown
 	mouseApplicationPID        int
 	documentWindows            map[ObjectID]nativeDocumentWindow
 	documentWindowIDs          []ObjectID
 	selectedTabWindow          ObjectID
+	selectedBrowserTabs        map[ObjectID]ObjectID // GLib owner, by browser window
 	activeDocument             ObjectID
 	callbackHandle             cgo.Handle
 	callbackData               *C.cthulhu_callback_data
@@ -202,12 +213,16 @@ type nativeDocumentWindow struct {
 }
 
 type treeCaptureResult struct {
+	table         TableCell
 	soundGeometry [2]SoundGeometry
 	item          TransferItem
 	actions       ActionSet
 	point         PointReview
 	ocr           OCRGeometry
+	pointer       PointerTarget
 	attributes    CharacterAttributes
+	politeness    string
+	text          string
 	content       DocumentContent
 	tree          *AccessibleTree
 	owner         DocumentContext
@@ -229,10 +244,16 @@ type treeCaptureRequest struct {
 	pointX, pointY    int
 	pointPID          int
 	ocrGeometry       bool
+	pointerTarget     bool
 	ocrZone           *Rectangle
 	readFocusedText   bool
 	readFocusedLine   bool
 	readAttributes    bool
+	advanceLive       bool
+	readSelection     bool
+	readLink          bool
+	readTable         TableMove
+	tableRevision     uint64
 	setFocusedCaret   bool
 	brailleRoute      *BrailleRoute
 	ctx               context.Context
@@ -241,6 +262,7 @@ type treeCaptureRequest struct {
 	documentText      bool
 	contextOnly       bool
 	position          ObjectReference
+	orderParent       ObjectReference
 	caretObject       ObjectReference
 	caretOffset       int
 	caretUnit         DocumentCaretUnit
@@ -313,6 +335,13 @@ func (adapter *Adapter) SetCaptureSoundGeometry(enabled bool) {
 // Disabled by default to avoid extra provider queries on ordinary focus events.
 func (adapter *Adapter) SetCaptureTextAttributes(enabled bool) {
 	adapter.captureTextAttributes.Store(enabled)
+}
+
+// SetReportBackgroundProgress lets progress bar updates from windows without
+// focus past the background event filter. Disabled by default: capturing
+// updates which are never presented would only slow down other events.
+func (adapter *Adapter) SetReportBackgroundProgress(enabled bool) {
+	adapter.backgroundProgress.Store(enabled)
 }
 
 func (adapter *Adapter) Events() <-chan Event {

@@ -15,13 +15,8 @@ func (worker *Worker) ReadCurrentLine(browse bool, style FlatSpeech) error {
 	if style > FlatPhonetic {
 		return ErrInvalidDirection
 	}
-	select {
-	case worker.requests <- request{currentLine: true, currentLineBrowse: browse, flatSpeech: style,
-		documentEpoch: worker.documentEpoch.Load(), queuedAt: time.Now()}:
-		return nil
-	default:
-		return ErrRequestQueueFull
-	}
+	return worker.enqueue(request{currentLine: true, currentLineBrowse: browse, flatSpeech: style,
+		documentEpoch: worker.documentEpoch.Load(), queuedAt: time.Now()})
 }
 
 func (worker *Worker) readCurrentLine(ctx context.Context, cursor *DocumentCursor, browse bool) Result {

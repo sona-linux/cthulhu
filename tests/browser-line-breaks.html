@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>Cthulhu Browser Probe: line breaks</title>
+<style>
+.padded { padding-right: 12px; }
+.narrow { width: 1ch; }
+.narrow span { white-space: nowrap; }
+</style>
+<body>
+<h1 tabindex="0">Discussion start</h1>
+<p>A <b>bold phrase</b>, <i>slanted words</i> and <cite>a <a class="padded" href="#end">cited link</a>.</cite></p>
+<p>First row<br>second row</p>
+<p>Before the gap<br><br>after the gap</p>
+<p><strong>Bold row</strong><br><a href="#end">Linked row</a><br>plain row</p>
+<p><button>Press</button><br>after the button</p>
+<div><p>Inner paragraph</p><br>after the block</div>
+<p><br></p>
+<ul><li>Item row<br>second item row</li></ul>
+<p>Trailing break<br></p>
+<pre>Code one
+
+Code two</pre>
+<pre><code><span><span>Coded</span> first</span>
+    <span>coded</span> <b>second</b>
+
+<span>coded last</span></code></pre>
+<table><tr><td>Full</td><td><br></td></tr></table>
+<p class="narrow"><span>Wrapped words</span> <span>next words</span></p>
+<p id="end">End of page.</p>
+</body>
+</html>

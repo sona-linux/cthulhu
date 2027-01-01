@@ -24,8 +24,11 @@ const managedKey = "CTHULHU_WINE_ACCESS_MANAGED"
 
 type prefix struct {
 	path, loader string
-	environment  map[string]string
-	programs     map[string]bool
+	// sandboxPID is a process in the program's sandbox, such as Flatpak's,
+	// or zero. path and loader are then paths inside it.
+	sandboxPID  int
+	environment map[string]string
+	programs    map[string]bool
 }
 
 type process struct {
@@ -194,7 +197,7 @@ func (manager *Manager) poll(active map[string]*process) {
 	// spawn in this poll use this snapshot, so a value applied between
 	// polls governs the next poll and spawn without a reader restart.
 	settings := manager.currentSettings()
-	discovered := discover(manager.procRoot, uint32(os.Getuid()))
+	discovered := discover(manager.procRoot, uint32(os.Getuid()), os.Getenv("DISPLAY"))
 	for path, source := range discovered {
 		child := active[path]
 		if child == nil {
@@ -273,14 +276,21 @@ func backoff(failures int) time.Duration {
 }
 
 func (manager *Manager) launch(child *process, source prefix, now time.Time, settings Settings) error {
-	helper, err := stageHelper(manager.helper, source.environment)
-	if err != nil {
-		return err
+	helper := manager.helper
+	if source.sandboxPID == 0 {
+		staged, err := stageHelper(manager.helper, source.environment)
+		if err != nil {
+			return err
+		}
+		helper = staged
 	}
 	controllerOnly := child.controllerOnly || wholesaleControllerOnly(settings) ||
 		manager.helperUnconfirmed()
 	arguments := helperArguments(controllerOnly, settings)
 	cmd := exec.Command(helper, arguments...)
+	if source.sandboxPID != 0 {
+		cmd = sandboxCommand(helper, source.sandboxPID, arguments)
+	}
 	diagnostics := newHelperDiagnostics()
 	generation := child.generation.Add(1)
 	child.readySeen.Store(false)
@@ -308,7 +318,12 @@ func (manager *Manager) launch(child *process, source prefix, now time.Time, set
 	// Hooks need the application's display, but D-Bus requests go to this
 	// reader's session. Applications launched from another session bus must
 	// not redirect the helper away from the service supervising it.
+	// The sandbox launcher takes the display from the program itself and
+	// needs this reader's own runtime directory.
 	for _, key := range []string{"DISPLAY", "WAYLAND_DISPLAY", "XAUTHORITY", "XDG_RUNTIME_DIR", "WINEESYNC", "WINEFSYNC"} {
+		if source.sandboxPID != 0 && !strings.HasPrefix(key, "WINE") {
+			continue
+		}
 		if value := source.environment[key]; value != "" {
 			environment = append(environment, key+"="+value)
 		}
@@ -340,7 +355,7 @@ func (manager *Manager) launch(child *process, source prefix, now time.Time, set
 	logger.Info("Wine accessibility helper started",
 		"programs", mirroredStringList(programs), "extra", mirroredStringList(arguments))
 	logger.Debug("Wine accessibility helper launch configuration", "executable", cmd.Path,
-		"wine_loader", source.loader, "wine_prefix", source.path)
+		"wine_loader", source.loader, "wine_prefix", source.path, "sandbox_pid", source.sandboxPID)
 	go diagnostics.logRecords(logger)
 	go manager.wait(cmd, child, diagnostics, logger)
 	return nil
@@ -412,14 +427,17 @@ func stop(child *process) {
 	child.cmd = nil
 }
 
-func discover(root string, uid uint32) map[string]prefix {
+// discover finds the Wine programs to serve. Programs on a display other than
+// the reader's, such as a virtual one for tests, belong to another session.
+func discover(root string, uid uint32, display string) map[string]prefix {
 	result := make(map[string]prefix)
 	entries, err := os.ReadDir(root)
 	if err != nil {
 		return result
 	}
 	for _, entry := range entries {
-		if _, err := strconv.Atoi(entry.Name()); err != nil {
+		pid, err := strconv.Atoi(entry.Name())
+		if err != nil {
 			continue
 		}
 		base := filepath.Join(root, entry.Name())
@@ -456,17 +474,29 @@ func discover(root string, uid uint32) map[string]prefix {
 		if environment[managedKey] == "1" {
 			continue
 		}
+		namespace, files := sandbox(root, entry.Name())
+		if !sameDisplay(files, environment["DISPLAY"], display) {
+			continue
+		}
 		path := identity.Prefix(environment)
+		if files != "" {
+			path = identity.SandboxPrefix(environment)
+		}
 		if path == "" {
 			continue
 		}
-		loader := wineLoader(exe, environment["WINELOADER"])
+		loader := wineLoader(files, exe, environment["WINELOADER"])
+		key, sandboxPID := path, 0
+		if files != "" {
+			// The same path is another prefix in every sandbox.
+			key, sandboxPID = path+" in "+namespace, pid
+		}
 		programs := map[string]bool{programName(string(commandLine)): true}
-		if previous, ok := result[path]; ok {
+		if previous, ok := result[key]; ok {
 			previous.programs[programName(string(commandLine))] = true
 			continue
 		}
-		result[path] = prefix{path: path, loader: loader, environment: environment, programs: programs}
+		result[key] = prefix{path: path, loader: loader, sandboxPID: sandboxPID, environment: environment, programs: programs}
 	}
 	return result
 }

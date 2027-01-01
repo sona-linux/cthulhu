@@ -23,7 +23,7 @@ import (
 )
 
 type keyGrab struct{ Symbol, Modifiers uint32 }
-type keyboardPolicy struct{ enabled, browse, button, secure, learn, bypass, ui bool }
+type keyboardPolicy struct{ enabled, browse, table, button, secure, learn, bypass, ui bool }
 
 func modifierSymbols(names []string) ([]uint32, error) {
 	var symbols []uint32
@@ -162,6 +162,9 @@ func normalizeSymbol(symbol uint32) uint32 {
 
 func makeGrabs(configuration keyboardConfiguration, policy keyboardPolicy) ([]uint32, []keyGrab, input.CommandBindings) {
 	bindings, _ := input.ResolveCommandBindings(configuration.layout, policy.browse, configuration.bindings)
+	if policy.table && !policy.browse {
+		bindings, _ = input.ResolveTableBindings(configuration.layout, configuration.bindings)
+	}
 	if policy.button {
 		for chord, command := range bindings {
 			if command == input.DocumentActivate && !chord.CthulhuModifier {
@@ -182,6 +185,9 @@ func makeGrabs(configuration keyboardConfiguration, policy keyboardPolicy) ([]ui
 			continue
 		}
 		for _, locks := range []uint32{0, 2, 16, 18} {
+			if locks&16 != 0 && input.KeypadOperator(chord.Symbol) {
+				continue
+			}
 			mask := uint32(chord.Modifiers) | locks
 			unique[keyGrab{chord.Symbol, mask}] = true
 			// Implementations differ in whether a shifted/capitalized keysym is
@@ -271,6 +277,9 @@ func (owner *keyboardOwner) handleKey(key keyEvent) error {
 		return nil
 	}
 	if owner.uiSession != 0 {
+		if !key.released && repeated && symbol == 0xff1b {
+			return nil
+		}
 		return owner.handleUiKey(key, symbol, chord, timestamp)
 	}
 	if !key.released && !repeated && owner.learning {
@@ -309,7 +318,7 @@ func (owner *keyboardOwner) handleKey(key keyEvent) error {
 			// instead of reporting a command from before the lock.
 			generation := owner.generation
 			keyboard.secureMutex.Unlock()
-			session, err := owner.beginInternalUi(owner.ctx)
+			session, err := owner.beginInternalUi(owner.ctx, false)
 			keyboard.secureMutex.Lock()
 			if err == nil {
 				if generation != keyboard.secureGeneration.Load() {

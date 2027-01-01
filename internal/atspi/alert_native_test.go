@@ -108,11 +108,13 @@ func TestNativeYADQuestionMessage(t *testing.T) {
 				if event.Source.Text == question {
 					return
 				}
+				// The prompt was not ready yet, so the button's focus carries it.
 				if output, err := exec.CommandContext(ctx, "xdotool", "key", "--clearmodifiers", "Tab").CombinedOutput(); err != nil {
 					t.Fatalf("focus YAD button: %v: %s", err, output)
 				}
 			}
-			if (event.Type == FocusEvent || event.Type == FocusedStateEvent && event.Detail1 == 1) &&
+			// Activation resolves to the button when it already has focus.
+			if (event.Type == WindowActivatedEvent || event.Type == FocusEvent || event.Type == FocusedStateEvent && event.Detail1 == 1) &&
 				event.Source.Role == "button" && event.WindowMessage == question {
 				if !event.Window.Valid() || event.Window == event.Source.ID() {
 					t.Fatalf("YAD button ownership = %#v, source = %#v", event.Window, event.Source.ID())
@@ -240,11 +242,18 @@ func TestNativeYADPowerListMessage(t *testing.T) {
 	if output, err := exec.CommandContext(ctx, "xdotool", "windowfocus", strings.Split(window, "\n")[0]).CombinedOutput(); err != nil {
 		t.Fatalf("focus I38 list: %v: %s", err, output)
 	}
+	var seen []string
 	for {
 		select {
 		case <-ctx.Done():
-			t.Fatal("I38 power prompt was not captured")
+			t.Fatalf("I38 power prompt was not captured; events: %q", seen)
 		case event := <-adapter.Events():
+			seen = append(seen, event.Type+" "+event.Source.Role+" "+event.Source.Text+" "+event.WindowMessage)
+			// Activation can arrive before the list has focus. The frame then
+			// carries the prompt, and the list's focus event only its row.
+			if event.Type == WindowActivatedEvent && event.Source.Role == "frame" && event.Source.Name == "I38" && event.Source.Text == "Power options" {
+				return
+			}
 			if event.Source.ApplicationName == "yad" && (event.Source.Role == "tree table" || event.Source.Role == "table cell") &&
 				(event.Type == WindowActivatedEvent || event.Type == FocusedStateEvent && event.Detail1 == 1) &&
 				event.WindowMessage == "Power options" {

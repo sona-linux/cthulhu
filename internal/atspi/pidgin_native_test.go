@@ -94,6 +94,17 @@ func TestNativePidginTranscriptCapture(t *testing.T) {
 							t.Fatalf("captured %d messages, %d typing statuses", messages, typing)
 						}
 						if processName == "pidgin" {
+							// Startup can retire earlier copies of the transcript.
+							// Only the one destroyed here counts.
+							retired = false
+							fmt.Fprintln(input, "move\nmoved")
+						}
+					}
+					if event.Type == TextInsertedEvent && event.Payload == "Transcript moved" {
+						if processName == "pidgin" {
+							if retired {
+								t.Fatal("moving a transcript retired it")
+							}
 							fmt.Fprintln(input, "destroy")
 						}
 					}

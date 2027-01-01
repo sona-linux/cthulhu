@@ -19,6 +19,7 @@ type speechHistory struct {
 	limit   int
 	paused  bool
 	monitor chan string
+	last    string // Latest utterance, for the repeat and copy commands.
 }
 
 func newSpeechHistory(limit int) *speechHistory {
@@ -72,6 +73,26 @@ func (h *speechHistory) add(text, role string) {
 		clear(h.items[h.limit:])
 		h.items = h.items[:h.limit]
 	}
+}
+
+// spoke keeps the latest utterance whole when it is delivered in chunks.
+func (h *speechHistory) spoke(text string, request speechRequest) {
+	text = strings.TrimSpace(text)
+	if text == "" || request.Role == "password text" || request.Cause == "key-echo" {
+		return
+	}
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	if request.continuesChunk && h.last != "" {
+		text = h.last + " " + text
+	}
+	h.last = text
+}
+
+func (h *speechHistory) lastSpoken() string {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	return h.last
 }
 
 func (h *speechHistory) snapshot() []string {

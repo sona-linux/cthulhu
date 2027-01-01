@@ -72,7 +72,7 @@ func TestDocumentListRejectsChangedTargetsAndOwnership(t *testing.T) {
 			case "focus changed":
 				worker.SyncFocus(webID("/chrome"))
 			case "document reloaded":
-				worker.ResetDocument(webID("/doc"))
+				worker.ResetDocument(webID("/doc"), webID("/doc"))
 			}
 			result, _ := worker.selectDocumentList(ctx, cursor, &documentListSelection{list: list, index: 0})
 			if result.Err == nil || result.Moved {

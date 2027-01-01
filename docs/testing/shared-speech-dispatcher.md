@@ -1,7 +1,7 @@
 # Shared Speech Dispatcher acceptance
 
-Both readers pin `screenreader-common` v0.9.0, which supplies the shared
-`speechdispatcher` package. Standalone builds use the published module;
+Both readers use the `speechdispatcher` package from `screenreader-common`.
+Standalone builds use the published version pinned in `go.mod`;
 the sibling Go workspace can also be used for local development.
 
 Automated coverage includes two-channel recovery, restored voice/numeric settings

@@ -202,3 +202,19 @@ review. With a fresh debug log:
    `document-caret` lines, location losses, recaptures per 100 commands.
 5. Report audible speech and physical Braille separately from the automated
    results above.
+
+## Paragraphs captured between two texts
+
+A page replacing text removes the old text child before adding the new one, so
+a capture can show a paragraph with text and no child. The caret then reads the
+paragraph itself. When the child returns, `returnedTextChild` in
+`internal/review/document_replacement.go` moves the caret into it at the same
+offset. Without this, Down read the current line again as the next one.
+
+A capture can also hold only some of the new children. When their text is
+shorter than the paragraph reports, `partialTextParent` asks for one more
+capture instead of restarting the paragraph.
+
+Known limit: while the paragraph is read as plain text, the caret is only an
+offset. If text before it grows between two keys, Down can read a line twice.
+`tests/native_browser_navigation.py` covers it with text changing every 80 ms.

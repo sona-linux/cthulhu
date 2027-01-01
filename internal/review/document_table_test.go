@@ -61,6 +61,14 @@ func TestTableNavigationSpansHeadersAndBoundaries(t *testing.T) {
 		{TableDown, "/e", "Bottom of column.", false},
 		{TableFirst, "/a", "A", true},
 		{TableLeft, "/a", "Beginning of row.", false},
+		{TableRowStart, "/a", "Beginning of row.", false},
+		{TableRowEnd, "/b", "Second B Row 1, column 2.", true},
+		{TableRowEnd, "/b", "End of row.", false},
+		{TableReadRow, "/b", "A, B. Row 1.", false},
+		{TableReadColumn, "/b", "B, Merged, blank. Column 2.", false},
+		{TableColumnBottom, "/e", "blank Row 3, column 2.", true},
+		{TableRowStart, "/d", "D Row 3, column 1.", true},
+		{TableColumnTop, "/a", "A Row 1, column 1.", true},
 	} {
 		got, err := cursor.MoveCaret(context.Background(), caretTextReader{}, step.command)
 		if err != nil || got.Moved != step.moved || got.Position.Object.ID() != webID(step.path) || !strings.Contains(got.Text, step.text) {

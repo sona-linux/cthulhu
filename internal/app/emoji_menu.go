@@ -23,6 +23,12 @@ func (ui *internalUI) selectEmoji(ctx context.Context, id, label string, copyChe
 	if ctx.Err() != nil || ui.gate.Locked() || ui.gate.Suspended() {
 		return
 	}
+	insertable := !copyChecked && ui.emojiInsertionAllowed()
+	// Typing reaches the application only once the menu's keys are released.
+	released := !insertable || ui.keysReleased(ctx)
+	if ctx.Err() != nil || ui.gate.Locked() || ui.gate.Suspended() {
+		return
+	}
 	actionCtx, cancel := context.WithTimeout(ctx, 2*time.Second)
 	defer cancel()
 	var message string
@@ -31,11 +37,11 @@ func (ui *internalUI) selectEmoji(ctx context.Context, id, label string, copyChe
 		if ui.emojiCopier != nil && ui.emojiCopier.Copy(actionCtx, id) == nil {
 			message = "Copied " + label + " to clipboard"
 		}
-	} else if !ui.emojiInsertionAllowed() {
+	} else if !insertable {
 		message = "Emoji insertion unavailable in browse mode"
 	} else {
 		message = "Emoji insertion unavailable"
-		if ui.emojiSource != nil && ui.emojiSource.TypeText(actionCtx, id) == nil {
+		if released && ui.emojiSource != nil && ui.emojiSource.TypeText(actionCtx, id) == nil {
 			message = "Inserted " + label
 		}
 	}

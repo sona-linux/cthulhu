@@ -20,6 +20,7 @@ package app
 import (
 	"sync"
 	"sync/atomic"
+	"time"
 
 	"git.stormux.org/storm/cthulhu/internal/input"
 	"git.stormux.org/storm/cthulhu/internal/tentacle"
@@ -37,7 +38,9 @@ type focusGate struct {
 	ocr         *ocrSession
 	mutex       sync.Mutex
 	speech      speechEnqueuer
-	suspended   atomic.Bool
+	suspended   atomic.Bool // terminal or ignored; read without the mutex.
+	terminal    bool        // XTerm owns the keyboard; guarded by mutex.
+	ignored     bool        // An ignored application has focus; guarded by mutex.
 	secure      atomic.Bool
 	lockChanges chan struct{}
 	commands    commandGrabController
@@ -57,16 +60,43 @@ func newFocusGate(commands commandListener) *focusGate {
 	return gate
 }
 
+// SetSuspended records the XTerm handoff. It reports whether the reader as a
+// whole was suspended or resumed; an ignored application keeps it suspended.
 func (gate *focusGate) SetSuspended(suspended bool) bool {
+	return gate.setHandoff(suspended, func() { gate.terminal = suspended })
+}
+
+// SetIgnored records focus in an application the user chose to ignore. It is
+// separate from XTerm, whose native monitor would otherwise resume the reader.
+func (gate *focusGate) SetIgnored(ignored bool) bool {
+	return gate.setHandoff(ignored, func() { gate.ignored = ignored })
+}
+
+func (gate *focusGate) Ignored() bool {
 	if gate == nil {
 		return false
 	}
-	if suspended {
+	gate.mutex.Lock()
+	defer gate.mutex.Unlock()
+	return gate.ignored
+}
+
+func (gate *focusGate) setHandoff(starting bool, record func()) bool {
+	if gate == nil {
+		return false
+	}
+	if starting {
 		gate.ocr.Retire()
 	}
 	gate.mutex.Lock()
 	defer gate.mutex.Unlock()
+	record()
+	suspended := gate.terminal || gate.ignored
 	if !gate.suspended.CompareAndSwap(!suspended, suspended) {
+		if gate.ignored && gate.commands != nil {
+			// The native monitor restores grabs itself when XTerm loses focus.
+			gate.commands.SetCommandGrabs(false)
+		}
 		return false
 	}
 	gate.retireTentacleOutput()
@@ -150,6 +180,14 @@ func (speaker gatedSpeech) InterruptForUser() {
 		interrupt.InterruptForUser()
 	} else {
 		speaker.Interrupt()
+	}
+}
+
+// NoteKeyPress forwards key arrival times for debug latency logging. It never
+// affects speech, so it ignores the gate.
+func (speaker gatedSpeech) NoteKeyPress(at time.Time) {
+	if clock, ok := speaker.speech.(interface{ NoteKeyPress(time.Time) }); ok {
+		clock.NoteKeyPress(at)
 	}
 }
 

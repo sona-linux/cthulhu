@@ -13,12 +13,14 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"git.stormux.org/storm/cthulhu/internal/atspi"
 	"git.stormux.org/storm/cthulhu/internal/braille"
 	"git.stormux.org/storm/cthulhu/internal/emoji"
 	"git.stormux.org/storm/cthulhu/internal/i18n"
 	"git.stormux.org/storm/cthulhu/internal/input"
+	"git.stormux.org/storm/cthulhu/internal/presentation"
 	"git.stormux.org/storm/cthulhu/internal/review"
 	"git.stormux.org/storm/cthulhu/internal/tentaclewire"
 )
@@ -47,6 +49,8 @@ type internalUINotice struct {
 }
 type internalUIRequest struct {
 	localOnly bool
+	nested    bool
+	tentacle  bool
 	ctx       context.Context
 	session   *commonui.Session
 	result    chan internalUIResult
@@ -68,6 +72,7 @@ type internalUI struct {
 	speech   speechEnqueuer
 	braille  *brailleWorker
 	gate     *focusGate
+	live     *liveSettings // Typing echo settings for entries; nil echoes everything.
 	notices  chan internalUINotice
 	events   chan input.CommandEvent
 	requests chan internalUIRequest
@@ -92,7 +97,11 @@ func (ui *internalUI) openTentacleForm(ctx context.Context, form tentaclewire.Fo
 	if err != nil {
 		return nil, err
 	}
-	return ui.openSession(ctx, session, localOnly)
+	nested := false
+	for _, element := range form.Elements {
+		nested = nested || element.Kind == tentaclewire.File
+	}
+	return ui.openSession(ctx, session, localOnly, nested, true)
 }
 
 // OpenUI runs a core form with translated toolkit and form text. localOnly
@@ -102,7 +111,13 @@ func (ui *internalUI) OpenUI(ctx context.Context, form commonui.Form, localOnly 
 	if err != nil {
 		return nil, err
 	}
-	return ui.openSession(ctx, session, localOnly)
+	nested := false
+	for _, tab := range form.Tabs {
+		for _, control := range tab.Controls {
+			nested = nested || control.Kind == commonui.File
+		}
+	}
+	return ui.openSession(ctx, session, localOnly, nested, false)
 }
 
 func newCoreSession(form commonui.Form) (*commonui.Session, error) {
@@ -116,8 +131,8 @@ func opening(session *commonui.Session) commonui.Result {
 	return output
 }
 
-func (ui *internalUI) openSession(ctx context.Context, session *commonui.Session, localOnly bool) (<-chan internalUIResult, error) {
-	request := internalUIRequest{ctx: ctx, session: session, result: make(chan internalUIResult, 1), ready: make(chan error, 1), localOnly: localOnly}
+func (ui *internalUI) openSession(ctx context.Context, session *commonui.Session, localOnly, nested, tentacle bool) (<-chan internalUIResult, error) {
+	request := internalUIRequest{ctx: ctx, session: session, result: make(chan internalUIResult, 1), ready: make(chan error, 1), localOnly: localOnly, nested: nested, tentacle: tentacle}
 	select {
 	case <-ctx.Done():
 		return nil, ctx.Err()
@@ -153,7 +168,7 @@ func (ui *internalUI) Notice(ctx context.Context, value tentaclewire.Presentatio
 }
 func (ui *internalUI) Handle(event input.CommandEvent) bool {
 	_, browserList := input.LookupDocumentList(event.Command)
-	if ui == nil || !browserList && event.Command != input.ShowActions && event.Command != input.EmojiMenu && event.Command != input.InternalUIKey && event.Command != input.InternalUIDismiss {
+	if ui == nil || !browserList && event.Command != input.ShowElementList && event.Command != input.ShowActions && event.Command != input.EmojiMenu && event.Command != input.InternalUIKey && event.Command != input.InternalUIDismiss {
 		return false
 	}
 	select {
@@ -176,17 +191,28 @@ func (ui *internalUI) present(output commonui.Result) {
 	}
 }
 
+// keysReleased waits until a closed form's last key has been released, so an
+// application can open a menu or receive synthesized keys. Speech and changes
+// inside the reader must not use it.
+func (ui *internalUI) keysReleased(ctx context.Context) bool {
+	keys, ok := ui.keys.(interface{ InternalUIEchoActive() bool })
+	return !ok || waitForRelease(ctx, keys.InternalUIEchoActive)
+}
+
 func (ui *internalUI) run(ctx context.Context) {
 	defer close(ui.done)
 	var session *commonui.Session
 	var sessionID uint64
 	var target atspi.ActionTarget
 	var documentList review.DocumentListSnapshot
+	var elements *elementList
+	elementKind := 0 // Reopen with the last kind chosen this session.
 	var emojiActive bool
 	// The UI worker owns this session preference; it resets on reader restart.
 	copyEmoji := false
 	var result chan internalUIResult
 	var requestDone <-chan struct{}
+	var tentacleForm bool
 	finish := func(reply internalUIResult) error {
 		if emojiActive && session != nil {
 			if checked, ok := emoji.CopyChecked(session); ok {
@@ -194,6 +220,7 @@ func (ui *internalUI) run(ctx context.Context) {
 			}
 		}
 		emojiActive = false
+		elements = nil
 		if session != nil {
 			session.Close()
 		}
@@ -217,6 +244,7 @@ func (ui *internalUI) run(ctx context.Context) {
 			close(result)
 		}
 		session, sessionID, result, requestDone = nil, 0, nil, nil
+		tentacleForm = false
 		target = atspi.ActionTarget{}
 		documentList = review.DocumentListSnapshot{}
 		return closeErr
@@ -247,7 +275,15 @@ func (ui *internalUI) run(ctx context.Context) {
 				continue
 			}
 			var err error
-			if request.localOnly {
+			if request.nested {
+				if keys, ok := ui.keys.(interface {
+					BeginNestedUI(context.Context, bool) (uint64, error)
+				}); ok {
+					sessionID, err = keys.BeginNestedUI(request.ctx, request.localOnly)
+				} else {
+					err = errors.New("nested internal UI input unavailable")
+				}
+			} else if request.localOnly {
 				if keys, ok := ui.keys.(interface {
 					BeginLocalUI(context.Context) (uint64, error)
 				}); ok {
@@ -264,6 +300,7 @@ func (ui *internalUI) run(ctx context.Context) {
 				continue
 			}
 			session, result, requestDone = request.session, request.result, request.ctx.Done()
+			tentacleForm = request.tentacle
 			ui.present(opening(session))
 			request.ready <- nil
 		case event := <-ui.events:
@@ -292,6 +329,32 @@ func (ui *internalUI) run(ctx context.Context) {
 					continue
 				}
 				ui.present(opening(session))
+				continue
+			}
+			if event.Command == input.ShowElementList {
+				if sessionID != 0 {
+					continue
+				}
+				lookupCtx, cancel := context.WithTimeout(ctx, 3*time.Second)
+				var err error
+				sessionID, err = ui.keys.BeginInternalUI(lookupCtx)
+				if err == nil {
+					elements, session, err = ui.openElementList(lookupCtx, elementKind)
+				}
+				cancel()
+				if sessionID == 0 || ui.keys.InternalUISession() != sessionID {
+					_ = finish(internalUIResult{Cancelled: true})
+					continue
+				}
+				if err != nil {
+					_ = finish(internalUIResult{Err: err})
+					ui.browserListMessage(elementListFailure(err))
+					continue
+				}
+				documentList = elements.list
+				output := session.Presentation()
+				output.Speech = i18n.T("Element list") + ". " + elements.summary(session)
+				ui.present(output)
 				continue
 			}
 			if event.Command == input.EmojiMenu {
@@ -372,7 +435,16 @@ func (ui *internalUI) run(ctx context.Context) {
 			if emojiActive {
 				copyEmoji, _ = emoji.CopyChecked(session)
 			}
+			if ui.live != nil {
+				session.SetEcho(typingEcho(presentationSettingsFromConfig(ui.live.Load(), true)))
+			}
 			effect := session.Handle(key)
+			if elements != nil && !effect.Cancelled && effect.Action == "" && !effect.Paste {
+				lookupCtx, cancel := context.WithTimeout(ctx, 3*time.Second)
+				effect = ui.updateElementList(lookupCtx, elements, session, effect)
+				cancel()
+				documentList, elementKind = elements.list, elements.kind
+			}
 			if emojiActive {
 				emoji.SyncCopy(session)
 			}
@@ -385,8 +457,12 @@ func (ui *internalUI) run(ctx context.Context) {
 				continue
 			}
 			if effect.Paste {
+				control, _ := session.FocusedControl()
+				// Preserve the entry clipboard bound and allow larger editors to
+				// receive their configured Unicode capacity.
+				maxBytes := max(32768, int64(control.MaxLength)*utf8.UTFMax)
 				clipboardCtx, cancel := context.WithTimeout(ctx, time.Second)
-				text, err := readInternalClipboard(clipboardCtx)
+				text, err := readInternalClipboard(clipboardCtx, maxBytes)
 				cancel()
 				if ui.keys.InternalUISession() != sessionID {
 					_ = finish(internalUIResult{Cancelled: true})
@@ -394,6 +470,9 @@ func (ui *internalUI) run(ctx context.Context) {
 				}
 				if err == nil {
 					effect = session.Insert(text)
+					if elements != nil {
+						effect = ui.updateElementList(ctx, elements, session, effect)
+					}
 				} else {
 					effect = commonui.Result{Speech: "Clipboard text unavailable", Braille: "Clipboard text unavailable", Cursor: -1}
 				}
@@ -416,6 +495,11 @@ func (ui *internalUI) run(ctx context.Context) {
 				effect = session.Presentation()
 				effect.Speech = message
 			}
+			if elements != nil && effect.Action == elementFilterAction {
+				if effect.Action = elements.selected(session); effect.Action == "" {
+					effect.Speech = i18n.T("No matches")
+				}
+			}
 			if effect.Action != "" {
 				if emojiActive {
 					id, label, selected := emoji.Selection(session)
@@ -429,9 +513,15 @@ func (ui *internalUI) run(ctx context.Context) {
 					}
 					continue
 				}
+				controls := session.Values()
+				if tentacleForm && !fitsTentacleArguments(tentaclewire.Submission{Activated: effect.Action, Values: tentaclewire.SubmissionValues(controls)}) {
+					message := i18n.T("The text is too long to send. Shorten it and try again.")
+					ui.present(commonui.Result{Speech: message, Braille: message, Cursor: -1})
+					continue
+				}
 				actionTarget := target
 				selectedList := documentList
-				closeErr := finish(internalUIResult{Activated: effect.Action, Controls: session.Values()})
+				closeErr := finish(internalUIResult{Activated: effect.Action, Controls: controls})
 				if len(selectedList.Entries) > 0 && closeErr == nil && !ui.gate.Locked() && !ui.gate.Suspended() {
 					index, err := strconv.Atoi(effect.Action)
 					if err == nil {
@@ -441,7 +531,7 @@ func (ui *internalUI) run(ctx context.Context) {
 						ui.browserListMessage("Browser item unavailable")
 					}
 				}
-				if actionTarget.Object.Valid() && closeErr == nil {
+				if actionTarget.Object.Valid() && closeErr == nil && ui.keysReleased(ctx) {
 					actionCtx, cancel := context.WithTimeout(ctx, 2*time.Second)
 					err := ui.actions.PerformAccessibleAction(actionCtx, actionTarget, effect.Action)
 					cancel()
@@ -506,7 +596,7 @@ func actionsForm(actions []atspi.AccessibleAction) commonui.Form {
 	}}}}
 }
 
-func readInternalClipboard(ctx context.Context) (string, error) {
+func readInternalClipboard(ctx context.Context, maxBytes int64) (string, error) {
 	command := exec.CommandContext(ctx, "xclip", "-selection", "clipboard", "-out")
 	output, err := command.StdoutPipe()
 	if err != nil {
@@ -515,8 +605,8 @@ func readInternalClipboard(ctx context.Context) (string, error) {
 	if err = command.Start(); err != nil {
 		return "", err
 	}
-	data, readErr := io.ReadAll(io.LimitReader(output, 32769))
-	if len(data) > 32768 || readErr != nil {
+	data, readErr := io.ReadAll(io.LimitReader(output, maxBytes+1))
+	if int64(len(data)) > maxBytes || readErr != nil {
 		_ = command.Process.Kill()
 		_ = command.Wait()
 		return "", errors.New("clipboard text too large")
@@ -525,4 +615,15 @@ func readInternalClipboard(ctx context.Context) (string, error) {
 		return "", err
 	}
 	return string(data), nil
+}
+
+// typingEcho applies Cthulhu's key, character, word and sentence echo
+// settings to reader form entries. Key echo off silences typed text there,
+// as it does in application text fields.
+func typingEcho(options presentation.Options) commonui.Echo {
+	echo := commonui.Echo{Word: options.EnableKeyEcho && options.EnableEchoByWord, Sentence: options.EnableKeyEcho && options.EnableEchoBySentence}
+	if options.EnableKeyEcho && (options.EnableEchoByCharacter || options.EnableAlphabeticKeys || options.EnableNumericKeys || options.EnablePunctuationKeys || options.EnableSpace || options.EnableDiacriticalKeys) {
+		echo.Character = func(r rune) bool { return presentation.TypedCharacterEchoes(r, options) }
+	}
+	return echo
 }

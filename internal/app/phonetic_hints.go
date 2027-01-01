@@ -63,6 +63,7 @@ func (worker *speechWorker) deliverPhoneticHint(ctx context.Context, request spe
 		Text: phoneticLetter(letter), VoiceType: "default", Role: request.Role, Cause: "phonetic-character-hint", Append: true,
 		Window: request.Window, ExcludeFromHistory: request.ExcludeFromHistory,
 		deliveryGeneration: request.deliveryGeneration,
+		enqueuedAt:         request.enqueuedAt, dequeuedAt: request.dequeuedAt,
 	}
 	return true, worker.deliver(hintContext, hint)
 }

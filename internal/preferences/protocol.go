@@ -18,6 +18,8 @@ import (
 type Values struct {
 	VoiceProfiles                         voiceprofiles.Collection
 	StructuralNavigationTriggersFocusMode bool
+	// IgnoreApplication is offered only in application preferences.
+	IgnoreApplication bool
 
 	// Wine is global-only: it is edited only in global preferences, and
 	// application preferences carry the base values through unchanged.
@@ -125,9 +127,13 @@ type Request struct {
 }
 
 type Response struct {
-	ExtensionPages    []ExtensionPage    `json:",omitempty"`
-	ExtensionsOnly    bool               `json:",omitempty"`
-	Tentacles         *tentacle.Snapshot `json:",omitempty"`
+	ExtensionPages []ExtensionPage    `json:",omitempty"`
+	ExtensionsOnly bool               `json:",omitempty"`
+	Tentacles      *tentacle.Snapshot `json:",omitempty"`
+	// TentaclesOnly carries a tentacle status change for an open window.
+	TentaclesOnly bool `json:",omitempty"`
+	// Page names the page to show, such as tentacles.
+	Page              string `json:",omitempty"`
 	ChooseApplication bool
 	Catalog           speech.Catalog
 	SpeechDefaults    speech.Settings

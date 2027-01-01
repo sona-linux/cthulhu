@@ -15,7 +15,9 @@ The Reading settings table provides six choices, all enabled by default:
 - Announce i3 workspaces: “Workspace {name}” on focus, including empty workspaces
   and focused-workspace renames.
 - Announce i3 window states: fullscreen on/off, global fullscreen on, and
-  floating on/off. Background changes include the window title or class.
+  floating on/off. Windows that i3 floats as they open, such as popups,
+  dialogs and those matched by a `for_window` rule, are silent. Background
+  changes include the window title or class.
 - Announce i3 urgent windows: the window and workspace when available. Aggregate
   workspace urgency does not produce a second message.
 - Announce i3 marks: additions and removals compared with the previously
@@ -103,7 +105,8 @@ Use an expendable window and named workspaces for move and mark checks.
    still occur normally, with no new i3 window introduction.
 5. In the expendable window, use existing bindings to enable/disable fullscreen
    and floating. Expect “Fullscreen on/off” and “Floating on/off”, with braille
-   flashes and no extra focus change. Add and remove a temporary mark with
+   flashes and no extra focus change. Open a dialog that i3 floats by itself;
+   expect no “Floating on”. Add and remove a temporary mark with
    `i3-msg 'mark "cthulhu test"'` and `i3-msg 'unmark "cthulhu test"'`.
    Expect “Mark added: cthulhu test” and “Mark removed: cthulhu test”.
 6. Move the expendable window to a different workspace using your usual binding.

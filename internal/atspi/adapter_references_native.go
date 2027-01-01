@@ -11,12 +11,14 @@ import "C"
 
 import (
 	"context"
+	"crypto/sha256"
 	"errors"
 	"fmt"
 	"time"
 )
 
-func (adapter *Adapter) captureDesktop(ctx context.Context, reviewFocus ObjectID, document, documentText bool) (*AccessibleTree, error) {
+func (adapter *Adapter) captureDesktop(request treeCaptureRequest) (*AccessibleTree, error) {
+	ctx, reviewFocus, document, documentText := request.ctx, request.reviewFocus, request.document, request.documentText
 	if document {
 		trace := captureDiagnosticsFrom(ctx)
 		trace.beginStage("root-selection", reviewFocus, "")
@@ -25,8 +27,16 @@ func (adapter *Adapter) captureDesktop(ctx context.Context, reviewFocus ObjectID
 			// A removed focus may still belong to a retained capture. Recover
 			// through that document's root, never through another tab's focus
 			// history merely because it shares the application's bus.
-			if owner := adapter.retainedDocumentRoot(reviewFocus); owner.Valid() && owner != reviewFocus {
-				root, err = adapter.nativeDocumentRoot(ctx, owner)
+			if owner := adapter.retainedDocumentRoot(reviewFocus); owner.Valid() {
+				if owner != reviewFocus {
+					root, err = adapter.nativeDocumentRoot(ctx, owner)
+				}
+				if errors.Is(err, ErrStaleObject) {
+					// nativeDocumentRoot reports ErrStaleObject only for a
+					// defunct or conclusively missing source. The retained root itself is gone, so
+					// recapturing it cannot help; only a replacement can.
+					err = fmt.Errorf("%w: bus %q path %q", ErrDocumentRetired, owner.BusName, owner.Path)
+				}
 			}
 		}
 		if err != nil {
@@ -34,6 +44,13 @@ func (adapter *Adapter) captureDesktop(ctx context.Context, reviewFocus ObjectID
 		}
 		trace.setRoot(nativeObjectID(root), "document")
 		trace.beginStage("cache-preparation", nativeObjectID(root), "")
+		if err := prepareNativeDocumentCache(ctx, root); err != nil {
+			if documentObjectMissing(nativeObjectID(root), err) {
+				err = fmt.Errorf("%w: %w", ErrDocumentRetired, err)
+			}
+			C.g_object_unref(C.gpointer(root))
+			return nil, err
+		}
 		adapter.rotateDocumentSlots(nativeObjectID(root))
 		adapter.treeMutex.Lock()
 		previousTree := adapter.documentTree
@@ -43,9 +60,18 @@ func (adapter *Adapter) captureDesktop(ctx context.Context, reviewFocus ObjectID
 			cache.nodes = previousTree.nativeRefresh(nativeObjectID(root))
 			cache.sources = adapter.nativeDocument
 		}
+		if !documentText && !adapter.readDocumentObjects(request, root, cache) {
+			C.g_object_unref(C.gpointer(root))
+			return nil, errDocumentReadPending
+		}
 		// Retain this bounded capture for narrow OCR geometry queries too.
 		retained := make(map[ObjectID]*C.AtspiAccessible)
-		rootID, nodes, err := captureNativeTree(ctx, root, "", true, documentText, retained, cache)
+		rootID, nodes, retained, err := captureNativeTreeFresh(ctx, root, "", true, documentText, retained, cache)
+		if errors.Is(err, ErrDeadObject) {
+			// A document capture drops dead descendants and fails only when
+			// the root itself died during the walk, as on navigation.
+			err = fmt.Errorf("%w: %w", ErrDocumentRetired, err)
+		}
 		var tree *AccessibleTree
 		if err == nil {
 			tree, err = adapter.installCapturedTree(rootID, nodes, true, documentText)
@@ -55,6 +81,11 @@ func (adapter *Adapter) captureDesktop(ctx context.Context, reviewFocus ObjectID
 				C.g_object_unref(C.gpointer(source))
 			}
 			return nil, err
+		}
+		if !documentText && !tree.DocumentPage().Tab.Valid() {
+			if page := adapter.nativeDocumentPage(ctx, rootID, retained[rootID]); page.Tab.Valid() {
+				tree.SetDocumentPage(page)
+			}
 		}
 		adapter.clearNativeDocument()
 		adapter.nativeDocument = retained
@@ -97,7 +128,7 @@ func (adapter *Adapter) captureDesktop(ctx context.Context, reviewFocus ObjectID
 			}
 		}
 	}
-	root, nodes, err := captureNativeTree(ctx, rootSource, reviewFocus.BusName, document, documentText, retained, cache)
+	root, nodes, retained, err := captureNativeTreeFresh(ctx, rootSource, reviewFocus.BusName, document, documentText, retained, cache)
 	if err != nil {
 		for _, source := range retained {
 			C.g_object_unref(C.gpointer(source))
@@ -118,6 +149,122 @@ func (adapter *Adapter) captureDesktop(ctx context.Context, reviewFocus ObjectID
 	adapter.nativeReviewBus = reviewFocus.BusName
 	trace.beginStage("result-delivery", root, "")
 	return tree, nil
+}
+
+func (adapter *Adapter) rememberSelectedBrowserTab(window, tab ObjectID) {
+	if !window.Valid() || !tab.Valid() {
+		return
+	}
+	if _, known := adapter.selectedBrowserTabs[window]; !known && len(adapter.selectedBrowserTabs) >= 32 {
+		clear(adapter.selectedBrowserTabs)
+	}
+	if adapter.selectedBrowserTabs == nil {
+		adapter.selectedBrowserTabs = make(map[ObjectID]ObjectID)
+	}
+	adapter.selectedBrowserTabs[window] = tab
+}
+
+// maxDocumentPageTries bounds the search for a page's tab. Applications with
+// web content but no tabs would otherwise repeat it on every command.
+const maxDocumentPageTries = 3
+
+// completeDocumentPage finds the tab and address of a page captured before the
+// browser had reported them. Without them its reading position is not
+// remembered for a return through history.
+func (adapter *Adapter) completeDocumentPage(ctx context.Context) {
+	adapter.treeMutex.Lock()
+	tree := adapter.documentTree
+	adapter.treeMutex.Unlock()
+	if tree == nil || tree.DocumentPage().Tab.Valid() {
+		return
+	}
+	if adapter.pageSearch.tree != tree {
+		adapter.pageSearch = documentPageSearch{tree: tree}
+	}
+	if adapter.pageSearch.tries == maxDocumentPageTries {
+		return
+	}
+	adapter.pageSearch.tries++
+	root, err := tree.Root()
+	if err != nil {
+		return
+	}
+	if page := adapter.nativeDocumentPage(ctx, root.ID(), adapter.nativeDocument[root.ID()]); page.Tab.Valid() {
+		tree.SetDocumentPage(page)
+	}
+}
+
+type documentPageSearch struct {
+	tree  *AccessibleTree
+	tries int
+}
+
+func (adapter *Adapter) nativeDocumentPage(ctx context.Context, id ObjectID, source *C.AtspiAccessible) DocumentPage {
+	window := adapter.documentWindows[id]
+	if source == nil || window.source == nil || adapter.activeDocument != id || ctx.Err() != nil {
+		return DocumentPage{}
+	}
+	uri := C.cthulhu_document_uri(source)
+	if uri == nil {
+		return DocumentPage{}
+	}
+	defer C.g_free(C.gpointer(uri))
+	address := C.GoString(uri)
+	if address == "" {
+		return DocumentPage{}
+	}
+	tab := adapter.selectedBrowserTabs[window.id]
+	if !tab.Valid() {
+		tab = findSelectedBrowserTab(ctx, window.source)
+		adapter.rememberSelectedBrowserTab(window.id, tab)
+	}
+	if !tab.Valid() {
+		return DocumentPage{}
+	}
+	return DocumentPage{Tab: tab, URI: sha256.Sum256([]byte(address))}
+}
+
+// The reader can start after the initial tab selection. Look in browser
+// chrome to establish that first tab's identity, without descending into web
+// content. Subsequent selections arrive through the normal tab events.
+func findSelectedBrowserTab(ctx context.Context, window *C.AtspiAccessible) ObjectID {
+	const maxChromeNodes = 256
+	ctx, cancel := context.WithTimeout(ctx, 250*time.Millisecond)
+	defer cancel()
+	queue := []*C.AtspiAccessible{(*C.AtspiAccessible)(C.g_object_ref(C.gpointer(window)))}
+	defer func() {
+		for _, source := range queue {
+			C.g_object_unref(C.gpointer(source))
+		}
+	}()
+	for visited := 0; len(queue) > 0 && visited < maxChromeNodes && ctx.Err() == nil; visited++ {
+		source := queue[0]
+		queue = queue[1:]
+		role := C.atspi_accessible_get_role(source, nil)
+		if role == C.ATSPI_ROLE_PAGE_TAB {
+			states := C.atspi_accessible_get_state_set(source)
+			selected := states != nil && C.atspi_state_set_contains(states, C.ATSPI_STATE_SELECTED) != 0
+			if states != nil {
+				C.g_object_unref(C.gpointer(states))
+			}
+			tab := nativeObjectID(source)
+			C.g_object_unref(C.gpointer(source))
+			if selected {
+				return tab
+			}
+			continue
+		}
+		if role != C.ATSPI_ROLE_DOCUMENT_WEB && role != C.ATSPI_ROLE_DOCUMENT_FRAME && role != C.ATSPI_ROLE_EMBEDDED {
+			count := int(C.atspi_accessible_get_child_count(source, nil))
+			for i := 0; i < count && visited+len(queue) < maxChromeNodes && ctx.Err() == nil; i++ {
+				if child := C.atspi_accessible_get_child_at_index(source, C.gint(i), nil); child != nil {
+					queue = append(queue, child)
+				}
+			}
+		}
+		C.g_object_unref(C.gpointer(source))
+	}
+	return ObjectID{}
 }
 
 // Remember a bounded set of event sources so document capture can start at
@@ -207,6 +354,7 @@ func (adapter *Adapter) forgetDocumentWindow(document ObjectID) {
 }
 
 func (adapter *Adapter) forgetWindowDocuments(window ObjectID) {
+	delete(adapter.selectedBrowserTabs, window)
 	for _, id := range append([]ObjectID(nil), adapter.documentWindowIDs...) {
 		if adapter.documentWindows[id].id == window {
 			adapter.forgetDocumentWindow(id)
@@ -334,6 +482,10 @@ func (adapter *Adapter) nativeDocumentRoot(ctx context.Context, focus ObjectID) 
 	if source == nil {
 		source = adapter.retainedDocumentSource(focus)
 	}
+	if read := adapter.documentRead; source == nil && read != nil && read.request.reviewFocus == focus {
+		// Tabbing during a long read can push its focus out of the history.
+		source = (*C.AtspiAccessible)(C.g_object_ref(C.gpointer(read.source)))
+	}
 	if source == nil {
 		return nil, fmt.Errorf("%w: document focus bus %q path %q", ErrObjectNotFound, focus.BusName, focus.Path)
 	}
@@ -372,6 +524,9 @@ func (adapter *Adapter) nativeDocumentRoot(ctx context.Context, focus ObjectID) 
 		if nativeErr != nil {
 			err := nativeError("query document ancestor role", nativeErr)
 			C.g_error_free(nativeErr)
+			if id == focus && documentObjectMissing(id, err) {
+				return nil, fmt.Errorf("%w: %w", ErrStaleObject, err)
+			}
 			return nil, err
 		}
 		if role == C.ATSPI_ROLE_DOCUMENT_WEB || role == C.ATSPI_ROLE_DOCUMENT_FRAME || role == C.ATSPI_ROLE_EMBEDDED {
@@ -390,6 +545,9 @@ func (adapter *Adapter) nativeDocumentRoot(ctx context.Context, focus ObjectID) 
 			}
 			err := nativeError("query document ancestor", nativeErr)
 			C.g_error_free(nativeErr)
+			if id == focus && documentObjectMissing(id, err) {
+				return nil, fmt.Errorf("%w: %w", ErrStaleObject, err)
+			}
 			return nil, err
 		}
 		C.g_object_unref(C.gpointer(source))

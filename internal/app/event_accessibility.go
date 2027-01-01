@@ -70,6 +70,11 @@ func (handler *accessibilityEventHandler) handle(event atspi.Event) {
 		state.pending.clear()
 		if browser != nil {
 			browser.pointerInput()
+			if browser.document.Valid() && handler.objectReview != nil {
+				// A button press hands navigation back to the application
+				// even when its native focus stays on the same object.
+				handler.objectReview.SuspendDocument(handler.objectReview.Focus())
+			}
 		}
 		logger.Debug("released virtual caret for pointer input")
 		return
@@ -111,6 +116,12 @@ func (handler *accessibilityEventHandler) handle(event atspi.Event) {
 			"selection_start", event.Source.SelectionStart,
 			"selection_end", event.Source.SelectionEnd)
 	}
+	// An ignored application gets no exceptions: not announcements, alerts,
+	// chat messages or background progress, whether or not it has focus.
+	ignored := live.ignoresSource(event.Source)
+	if ignored && event.Type == atspi.AnnouncementEvent {
+		return
+	}
 	if event.Type == atspi.AnnouncementEvent {
 		// Announcements are explicit requests to speak from providers that
 		// may never own focus or the foreground window. Present them before
@@ -122,20 +133,20 @@ func (handler *accessibilityEventHandler) handle(event atspi.Event) {
 	if handler.handleWindowSwitcher(event) {
 		return
 	}
-	if handler.messaging.handle(event) {
+	if !ignored && handler.messaging.handle(event) {
 		return
 	}
-	notification := eventBypassesXTermHandoff(event)
+	notification := !ignored && eventBypassesXTermHandoff(event)
 	if handler.wineReview != nil && handler.wineReview.owns(state.current.ID()) && !notification {
 		return
 	}
 	ownedTooltip := event.Type == atspi.ShowingStateEvent && event.Source.Role == "tool tip" &&
 		state.owner.applicationBus != "" && state.owner.applicationBus == event.Source.BusName &&
 		event.Foreground.Epoch == state.foregroundState.Epoch
-	if webScripts.handle(event) {
+	if !ignored && webScripts.handle(event) {
 		return
 	}
-	if handler.handleProgressBar(event) {
+	if !ignored && handler.handleProgressBar(event) {
 		return
 	}
 	ending := event.Type == atspi.DefunctStateEvent || event.Type == atspi.WindowDestroyedEvent || event.Type == atspi.WindowDeactivatedEvent
@@ -170,8 +181,14 @@ func (handler *accessibilityEventHandler) handle(event atspi.Event) {
 	if handler.handleLifecycle(event) {
 		return
 	}
+	if !ignored && handler.handleSpelling(event) {
+		return
+	}
 	if state.staleTableRowFocus(event) {
 		logger.Debug("skipped stale table row focus", "type", event.Type, "role", event.Source.Role)
+		return
+	}
+	if ignored && !isFocusGainEvent(event) {
 		return
 	}
 	consumed := handler.acceptFocusOwnership(event, notification)
@@ -214,6 +231,11 @@ func (handler *accessibilityEventHandler) handle(event atspi.Event) {
 	if event.Type == atspi.CaretEvent && (event.Source.EditableRoot.Valid() || event.Source.Role == "password text") && state.focusedID.Valid() &&
 		!belongsToFocusedEditor(event.Source, state.focusedID) {
 		logger.Debug("skipped caret outside focused editor", "role", event.Source.Role)
+		return
+	}
+	if (event.Type == atspi.CaretEvent || isTextChangeEvent(event.Type)) && !state.focusedID.Valid() && fillsUnfocusedField(event.Source) {
+		// A new window sets up its fields before any control has focus.
+		logger.Debug("skipped field setup before focus", "type", event.Type, "role", event.Source.Role)
 		return
 	}
 	if isTextChangeEvent(event.Type) && event.Source.Editable &&

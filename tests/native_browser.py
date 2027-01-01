@@ -12,6 +12,8 @@ from native_test_session import run_private_session
 
 
 BROWSER_PROOFS = {
+    "channel-scroll": ("./internal/review", "^TestNativeBrowserChannelScroll$", 25, 30, "browser-channel-scroll.html"),
+    "channel-scroll-end": ("./internal/review", "^TestNativeBrowserChannelScrollEnd$", 25, 30, "browser-channel-scroll.html"),
     "text-errors": ("./internal/atspi", "^TestNativeBrowserTextErrors$", 30, 35, "browser-text-errors.html"),
     "focus-routing": ("./internal/platform/xorg", "^TestNativeBrowseFocusRouting$", 20, 25),
     "find": ("./internal/app", "^TestNativeBrowserFind$", 35, 40, "browser-find.html"),
@@ -23,6 +25,9 @@ BROWSER_PROOFS = {
     "structural-focus": ("./internal/app", "^TestNativeBrowserStructuralFocus$", 45, 50),
     "disabled-fields": ("./internal/app", "^TestNativeBrowserDisabledFieldsRemainReadable$", 40, 70, "browser-disabled-fields.html"),
     "live-atomic": ("./internal/atspi", "^TestNativeBrowserAtomicLiveRegion$", 30, 35, "browser-live.html"),
+    "live-override": ("./internal/atspi", "^TestNativeBrowserLiveRegionOverride$", 30, 35, "browser-live.html"),
+    "text-commands": ("./internal/atspi", "^TestNativeBrowserSelectedTextAndLinks$", 30, 35, "browser-text-commands.html"),
+    "containers": ("./internal/app", "^TestNativeBrowserContainersAndWindow$", 35, 40, "browser-text-commands.html"),
     "replaced-feed": ("./internal/atspi", "^TestNativeBrowserMissingFeedRefreshesWholeBranch$", 30, 35, "browser-replaced-feed.html"),
     "nested-document": ("./internal/app", "^TestNativeBrowserNestedDocumentHeadings$", 40, 45),
     "reveal": ("./internal/app", "^TestNativeBrowserRevealedHeadings$", 60, 65),
@@ -32,18 +37,31 @@ BROWSER_PROOFS = {
     "tooltips": ("./internal/app", "^TestNativeBrowserTooltipNavigation$", 30, 35),
     "menu": ("./internal/app", "^TestNativeBrowserMenuControls$", 30, 35),
     "lists": ("./internal/app", "^TestNativeBrowserLists$", 35, 40, "browser-lists.html"),
+    "text-flow": ("./internal/app", "^TestNativeBrowserTextFlow$", 35, 40, "browser-text-flow.html"),
+    "line-breaks": ("./internal/app", "^TestNativeBrowserLineBreaks$", 35, 40, "browser-line-breaks.html"),
+    "list-markers": ("./internal/app", "^TestNativeBrowserListMarkers$", 35, 40, "browser-list-markers.html"),
     "pointer": ("./internal/atspi", "^TestNativePointerInput$", 15, 20),
     "progress": ("./internal/app", "^TestNativeBrowserProgress$", 30, 35, "browser-progress.html"),
     "fragments": ("./internal/review", "^TestNativeBrowserFragmentLines$", 30, 35, "browser-fragments.html"),
     "positions": ("./internal/atspi", "^TestNativeBrowserSetPositions$", 25, 30, "browser-positions.html"),
     "tabs": ("./internal/app", "^TestNativeBrowserTabs$", 30, 35),
+    "resume": ("./internal/app", "^TestNativeBrowserResumePosition$", 35, 40, "browser-resume.html"),
     "namedlinks": ("./internal/app", "^TestNativeBrowserNamedLinks$", 25, 30, "browser-named-links.html"),
     "linkedheadings": ("./internal/app", "^TestNativeLinkedHeadings$", 45, 50, "browser-linked-headings.html"),
     "catalog": ("./internal/atspi", "^TestNativeBrowserCatalogCapture$", 30, 35, "browser-catalog.html"),
+    "catalog-benchmark": ("./internal/atspi", "^BenchmarkNativeBrowserCatalogCapture$", 90, 95, "browser-catalog.html"),
+    "late-catalog-benchmark": ("./internal/atspi", "^BenchmarkNativeBrowserLateCatalogCapture$", 90, 95, "browser-catalog.html"),
+    "batched-capture": ("./internal/atspi", "^TestNativeBrowserBatchedCapture$", 55, 60, "browser-text-flow.html"),
+    "batched-capture-controls": ("./internal/atspi", "^TestNativeBrowserBatchedCapture$", 55, 60),
+    "capture-events": ("./internal/atspi", "^TestNativeBrowserCaptureYieldsToEvents$", 55, 60, "browser-catalog.html"),
+    "capture-interrupted": ("./internal/atspi", "^TestNativeBrowserInterruptedCapture$", 55, 60, "browser-catalog.html"),
     "lines": ("./internal/atspi", "^TestNativeBrowserLogicalLines$", 25, 30, "browser-lines.html"),
     "tables": ("./internal/app", "^TestNativeBrowserTables$", 35, 40),
     "dynamic": ("./internal/app", "^TestNativeBrowserDynamicNavigation$", 40, 45),
     "ticking": ("./internal/app", "^TestNativeBrowserTickingNavigation$", 40, 45),
+    "chat": ("./internal/app", "^TestNativeBrowserChatTurnRebuild$", 45, 50, "browser-chat.html"),
+    "embedded-chat": ("./internal/app", "^TestNativeBrowserEmbeddedChat$", 30, 35, "browser-embedded-chat.html"),
+    "discussion": ("./internal/app", "^TestNativeBrowserDiscussion$", 70, 75, "browser-discussion.html"),
     "browser": ("./internal/atspi", "^TestNativeBrowser$", 45, 50),
     "live": ("./internal/atspi", "^TestNativeBrowserLiveRegion$", 30, 35),
     "document": ("./internal/app", "^TestNativeBrowserDocumentCommands$", 45, 50),
@@ -59,7 +77,8 @@ BROWSER_PROOFS = {
 
 def selected_proofs():
     selected = {name.strip() for name in os.environ.get(
-        "CTHULHU_NATIVE_BROWSER_TESTS", ",".join(BROWSER_PROOFS)).split(",") if name.strip()}
+        "CTHULHU_NATIVE_BROWSER_TESTS", ",".join(
+            name for name in BROWSER_PROOFS if not name.endswith("-benchmark"))).split(",") if name.strip()}
     unknown = selected - BROWSER_PROOFS.keys()
     if not selected or unknown:
         raise ValueError("Select browser proofs from: " + ",".join(BROWSER_PROOFS) +
@@ -188,7 +207,9 @@ def run_browser_proof(browser, proof):
                     environment["CTHULHU_NATIVE_LINKED_HEADINGS"] = "1"
                 environment.setdefault("GOCACHE", "/tmp/cthulhu-cache")
                 package, expression, testTimeout, runTimeout = proof[:4]
-                subprocess.run(["go", "test", package, "-run", expression,
+                selection = (["-run", "^$", "-bench", expression, "-benchmem", "-benchtime=1x"]
+                             if expression.startswith("^Benchmark") else ["-run", expression])
+                subprocess.run(["go", "test", package, *selection,
                                 "-count=1", "-v", f"-timeout={testTimeout}s"],
                                env=environment, check=True, timeout=runTimeout,
                                cwd=Path(__file__).resolve().parents[1])

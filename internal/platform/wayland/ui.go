@@ -20,6 +20,7 @@ type uiUpdate struct {
 	ctx          context.Context
 	closeSession uint64
 	result       chan uiReply
+	nested       bool
 }
 
 func (keyboard *Keyboard) InternalUISession() uint64 { return keyboard.uiSession.Load() }
@@ -31,19 +32,31 @@ func (keyboard *Keyboard) InternalUIActive() bool    { return keyboard.uiSession
 func (keyboard *Keyboard) InternalUIEchoActive() bool { return keyboard.uiEcho.Load() }
 
 // BeginInternalUI acknowledges exclusive capture through the shared
-// interface's GrabKeyboard. EndInternalUI waits for physical releases,
-// and cannot close a newer UI. There is deliberately no BeginLocalUI:
+// interface's GrabKeyboard, even while the shortcut that asked for the form
+// is still held. EndInternalUI cannot close a newer UI. There is deliberately no BeginLocalUI:
 // the protocol cannot distinguish device-backed from synthesized keys,
 // so local approval input stays unavailable on this backend.
 func (keyboard *Keyboard) BeginInternalUI(ctx context.Context) (uint64, error) {
-	return keyboard.updateInternalUi(ctx, 0)
+	return keyboard.updateInternalUi(ctx, 0, false)
 }
 
+// BeginNestedUI leaves Escape handling to the form. The compositor protocol
+// cannot authorize device-only input, including for nested forms.
+func (keyboard *Keyboard) BeginNestedUI(ctx context.Context, localOnly bool) (uint64, error) {
+	if localOnly {
+		return 0, errors.New("local approval input unavailable")
+	}
+	return keyboard.updateInternalUi(ctx, 0, true)
+}
+
+// EndInternalUI acknowledges as soon as the form stops receiving keys. Held
+// keys keep the compositor grab until their release; InternalUIEchoActive
+// reports when it ends.
 func (keyboard *Keyboard) EndInternalUI(ctx context.Context, session uint64) error {
 	if session == 0 {
 		return errors.New("missing internal UI session")
 	}
-	// Revoke promptly even when the acknowledgement must wait for a held key.
+	// Revoke promptly, without waiting for the owner to take the update.
 	if session > keyboard.uiSequence.Load() {
 		return errors.New("unknown internal UI session")
 	}
@@ -52,18 +65,18 @@ func (keyboard *Keyboard) EndInternalUI(ctx context.Context, session uint64) err
 			break
 		}
 	}
-	_, err := keyboard.updateInternalUi(ctx, session)
+	_, err := keyboard.updateInternalUi(ctx, session, false)
 	return err
 }
 
-func (keyboard *Keyboard) updateInternalUi(ctx context.Context, closeSession uint64) (uint64, error) {
+func (keyboard *Keyboard) updateInternalUi(ctx context.Context, closeSession uint64, nested bool) (uint64, error) {
 	keyboard.mutex.Lock()
 	done := keyboard.done
 	keyboard.mutex.Unlock()
 	if done == nil {
 		return 0, errors.New("Wayland keyboard is not running")
 	}
-	update := uiUpdate{ctx: ctx, closeSession: closeSession, result: make(chan uiReply, 1)}
+	update := uiUpdate{ctx: ctx, closeSession: closeSession, result: make(chan uiReply, 1), nested: nested}
 	select {
 	case keyboard.uiUpdates <- update:
 	case <-ctx.Done():
@@ -81,7 +94,7 @@ func (keyboard *Keyboard) updateInternalUi(ctx context.Context, closeSession uin
 
 // beginInternalUi runs on the owner goroutine. The compositor grab is
 // applied before the session is acknowledged, mirroring the Xorg owner.
-func (owner *keyboardOwner) beginInternalUi(ctx context.Context) (uint64, error) {
+func (owner *keyboardOwner) beginInternalUi(ctx context.Context, nested bool) (uint64, error) {
 	// Without a compositor exclusive grab an internal UI could not
 	// capture keys away from applications; fail like any other
 	// unavailable capture (ShowActions then degrades to session zero).
@@ -94,6 +107,11 @@ func (owner *keyboardOwner) beginInternalUi(ctx context.Context) (uint64, error)
 		return 0, err
 	}
 	owner.uiSession = owner.keyboard.uiSequence.Add(1)
+	owner.uiNested = nested
+	owner.uiOpening = make(map[uint16]bool, len(owner.held))
+	for code := range owner.held {
+		owner.uiOpening[code] = true
+	}
 	owner.keyboard.uiSession.Store(owner.uiSession)
 	return owner.uiSession, nil
 }
@@ -103,14 +121,20 @@ func (owner *keyboardOwner) beginInternalUi(ctx context.Context) (uint64, error)
 // generations retire held state outside handleKey.
 func (owner *keyboardOwner) dismissInternalUi() {
 	owner.uiSession = 0
+	owner.uiNested = false
 	owner.keyboard.uiSession.Store(0)
 }
 
 // handleUiKey consumes one key for the active session. Reader modifiers
-// and their chords never become field contents; Escape reports the key
-// and dismisses the session, matching the Xorg owner.
+// and their chords never become field contents. Ordinary forms dismiss on
+// Escape; nested forms decide whether to close the child or the session.
 func (owner *keyboardOwner) handleUiKey(key keyEvent, symbol uint32, chord input.CommandChord, timestamp uint32) error {
 	if key.released {
+		delete(owner.uiOpening, key.code)
+		return nil
+	}
+	// Repeats of the shortcut that opened the form are not form input.
+	if owner.uiOpening[key.code] {
 		return nil
 	}
 	if owner.router.IsModifier(key.symbol) {
@@ -126,7 +150,7 @@ func (owner *keyboardOwner) handleUiKey(key keyEvent, symbol uint32, chord input
 		Chord:     chord,
 		Text:      keyText(key, symbol),
 	}
-	if symbol == 0xff1b {
+	if symbol == 0xff1b && !owner.uiNested {
 		owner.dismissInternalUi()
 	}
 	select {

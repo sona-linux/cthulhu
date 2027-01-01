@@ -10,7 +10,9 @@ window = root.create_window(20, 20, 240, 140, 0, screen.root_depth,
     event_mask=X.ButtonPressMask | X.ButtonReleaseMask | X.KeyPressMask | X.KeyReleaseMask)
 window.set_wm_class("example-app", "example-app")
 window.map()
-root.change_property(connection.intern_atom("_NET_ACTIVE_WINDOW"), Xatom.WINDOW, 32, [window.id])
+activeAtom = connection.intern_atom("_NET_ACTIVE_WINDOW")
+oldActive = root.get_full_property(activeAtom, X.AnyPropertyType)
+root.change_property(activeAtom, Xatom.WINDOW, 32, [window.id])
 window.set_input_focus(X.RevertToParent, X.CurrentTime)
 connection.sync()
 print(json.dumps({"window": window.id}), flush=True)
@@ -20,14 +22,14 @@ for line in sys.stdin:
             X.InputOutput, X.CopyFromParent, event_mask=X.KeyPressMask | X.KeyReleaseMask)
         other.set_wm_class("other", "other")
         other.map()
-        root.change_property(connection.intern_atom("_NET_ACTIVE_WINDOW"), Xatom.WINDOW, 32, [other.id])
+        root.change_property(activeAtom, Xatom.WINDOW, 32, [other.id])
         other.set_input_focus(X.RevertToParent, X.CurrentTime)
         connection.sync()
         print(json.dumps({"focused": other.id}), flush=True)
         continue
     if line.strip() == "destroy":
         window.destroy()
-        root.change_property(connection.intern_atom("_NET_ACTIVE_WINDOW"), Xatom.WINDOW, 32, [0])
+        root.change_property(activeAtom, Xatom.WINDOW, 32, [0])
         root.set_input_focus(X.RevertToParent, X.CurrentTime)
         connection.sync()
         print(json.dumps({"destroyed": True}), flush=True)
@@ -70,4 +72,10 @@ for line in sys.stdin:
             keys.append({"symbol": connection.keycode_to_keysym(event.detail, 0), "pressed": event.type == X.KeyPress})
     pointer = root.query_pointer()
     print(json.dumps({"events": events, "keys": keys, "mask": pointer.mask, "pointer": [pointer.root_x, pointer.root_y]}), flush=True)
+# A stale active window misroutes keys and focus in later tests on this display.
+if oldActive is None:
+    root.delete_property(activeAtom)
+else:
+    root.change_property(activeAtom, oldActive.property_type, oldActive.format, oldActive.value)
+connection.sync()
 connection.close()

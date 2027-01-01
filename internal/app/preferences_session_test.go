@@ -73,6 +73,12 @@ func TestPreferencesSessionRestoresPreviewAfterRejectedApplyAndReopen(t *testing
 	if response := readResponse(); !response.Present || response.Close {
 		t.Fatalf("reopen did not raise the existing window: %+v", response)
 	}
+	if !worker.OpenTentacles() {
+		t.Fatal("tentacle notification action was not queued")
+	}
+	if response := readResponse(); !response.Present || response.Page != "tentacles" || response.Close {
+		t.Fatalf("tentacle action did not open the page in the existing window: %+v", response)
+	}
 	values.Punctuation = 99
 	select {
 	case requests <- preferences.Request{Values: values}:

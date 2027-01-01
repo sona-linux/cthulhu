@@ -121,3 +121,35 @@ func TestRelativeTimeUsesReferenceRounding(t *testing.T) {
 		}
 	}
 }
+
+func TestReaderNotificationsRunLocalActionsAndDismiss(t *testing.T) {
+	presenter := NewPresenter()
+	var invoked []string
+	presenter.SetLocalActions(func(entry Entry, action string) bool {
+		invoked = append(invoked, entry.Message+"|"+action)
+		return true
+	})
+	entry := presenter.Save("Tentacle update available: Weather 1.2.", SaveOptions{Source: SourceCthulhu, Actions: map[string]string{"open": "Open tentacle updates"}})
+	if !presenter.CanControlEntry(entry) {
+		t.Fatal("reader notification cannot be controlled without a notification daemon")
+	}
+	if actions := presenter.ActionsForEntry(entry); actions["open"] != "Open tentacle updates" {
+		t.Fatalf("actions = %v", actions)
+	}
+	if messages, ok := presenter.InvokeActionEntry(entry, "missing"); ok || messages[0] != MessageUnavailable {
+		t.Fatalf("unknown action = %v %v", messages, ok)
+	}
+	if messages, ok := presenter.InvokeActionEntry(entry, "open"); !ok || messages[0] != MessageActionInvoked {
+		t.Fatalf("action = %v %v", messages, ok)
+	}
+	if len(invoked) != 1 || invoked[0] != "Tentacle update available: Weather 1.2.|open" {
+		t.Fatalf("invoked = %v", invoked)
+	}
+	if messages, ok := presenter.DismissEntry(entry); !ok || messages[0] != MessageDismissed || len(presenter.Entries()) != 0 {
+		t.Fatalf("dismiss = %v %v, entries %d", messages, ok, len(presenter.Entries()))
+	}
+	// Generic entries without a daemon stay uncontrollable.
+	if presenter.CanControlEntry(presenter.Save("Desktop message")) {
+		t.Fatal("generic entry became controllable")
+	}
+}

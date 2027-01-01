@@ -319,3 +319,52 @@ func TestCaretEventRequestsCharacterVoice(t *testing.T) {
 		t.Fatal("caret speech missing")
 	}
 }
+
+func TestReadAllCaretEchoDoesNotHideNextCaretMove(t *testing.T) {
+	entry := atspi.Snapshot{BusName: ":1.2", Path: "/entry", Role: "text", Editable: true, CharacterCount: 40}
+	state := &eventLoopState{focusedID: entry.ID(), textChangeCaret: textChangeCaret{path: entry.Path}}
+	handler := &accessibilityEventHandler{state: state, logger: slog.New(slog.DiscardHandler), focusGate: &focusGate{}}
+	echo := atspi.NewEvent(atspi.CaretEvent, entry)
+	echo.NavigationEcho = true
+	if !handler.acceptFocusOwnership(echo, false) {
+		t.Fatal("the reader's own caret move was not consumed")
+	}
+	if state.textChangeCaret.path != "" || state.current.CharacterCount != 40 {
+		t.Fatalf("after the echo: marker %q, characters %d", state.textChangeCaret.path, state.current.CharacterCount)
+	}
+}
+
+func TestTextChangeHidesOnlyItsOwnCaretEvent(t *testing.T) {
+	at := func(offset int) atspi.Snapshot {
+		return atspi.Snapshot{BusName: ":1.2", Path: "/paragraph", Role: "paragraph", Editable: true, TextCaretKnown: true, BrailleCaret: offset}
+	}
+	typed := input.Activity{InputSequence: 4, Sequence: 4, Intent: input.TypingIntent}
+	idle := input.Activity{InputSequence: 4}
+	arrow := input.Activity{InputSequence: 5, Sequence: 5, Intent: input.CharacterIntent}
+	for _, test := range []struct {
+		name                string
+		changed, moved      input.Activity
+		changedAt, caretAt  int
+		withoutCaretOffsets bool
+		covered             bool
+	}{
+		{name: "typed letter", changed: typed, moved: typed, changedAt: 3, caretAt: 3, covered: true},
+		{name: "next letter typed first", changed: typed, moved: input.Activity{InputSequence: 5, Sequence: 5, Intent: input.TypingIntent}, changedAt: 3, caretAt: 3, covered: true},
+		{name: "arrow pressed before the letter's caret", changed: typed, moved: arrow, changedAt: 3, caretAt: 3, covered: true},
+		{name: "same without offsets", changed: typed, moved: arrow, withoutCaretOffsets: true, covered: true},
+		{name: "arrow after a letter with no caret event", changed: typed, moved: arrow, changedAt: 3, caretAt: 2},
+		{name: "page text without a key", changed: idle, moved: idle, changedAt: 0, caretAt: 0, covered: true},
+		{name: "first arrow after page text", changed: idle, moved: arrow, changedAt: 0, caretAt: 1},
+		{name: "first arrow to the same offset", changed: idle, moved: arrow, changedAt: 0, caretAt: 0},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			before, after := at(test.changedAt), at(test.caretAt)
+			if test.withoutCaretOffsets {
+				before.TextCaretKnown, after.TextCaretKnown = false, false
+			}
+			if got := newTextChangeCaret(before, test.changed).covers(after, test.moved, test.moved.Intent); got != test.covered {
+				t.Fatalf("covered = %t, want %t", got, test.covered)
+			}
+		})
+	}
+}

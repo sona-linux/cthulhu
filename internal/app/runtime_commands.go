@@ -55,11 +55,15 @@ type commandRuntime struct {
 	attributeRequests  chan<- struct{}
 	objectReview       *review.Worker
 	ocr                *ocrSession
+	pointer            *pointerCommands
 	notifications      *notification.Presenter
 	stopRun            context.CancelFunc
 	// touchCommands carries touch gestures; they are dispatched exactly like
 	// keyboard commands.
 	touchCommands <-chan input.CommandEvent
+	copyText      func(context.Context, string) error
+	liveRegions   liveRegionSource
+	textSource    textCommandSource
 }
 
 // mergeTouchCommands forwards keyboard and touch commands into one channel
@@ -206,7 +210,7 @@ func (worker commandRuntime) run(ctx context.Context) error {
 				continue
 			}
 			_, browserList := input.LookupDocumentList(command)
-			if worker.internalUI != nil && (browserList || command == input.ShowActions || command == input.EmojiMenu || command == input.InternalUIKey || command == input.InternalUIDismiss) {
+			if worker.internalUI != nil && (browserList || command == input.ShowElementList || command == input.ShowActions || command == input.EmojiMenu || command == input.InternalUIKey || command == input.InternalUIDismiss) {
 				stopRun()
 				return errors.New("internal UI event queue overflow")
 			}
@@ -222,12 +226,21 @@ func (worker commandRuntime) run(ctx context.Context) error {
 				continue
 			}
 			if browser != nil {
-				browser.observeCommand(command)
+				browser.observeCommand(command, event.Timestamp)
+			}
+			if worker.pointer.Handle(ctx, event) {
+				continue
 			}
 			switch command {
 			case input.DisableTentacles:
 				worker.tentacles.Disable()
 				learn.present("Tentacles disabled.", "tentacles-disabled")
+			case input.StopTentacleControl:
+				if worker.tentacles.StopControl() {
+					learn.present("Tentacle control stopped.", "tentacle-control-stopped")
+				} else {
+					learn.present("No tentacle is controlling the desktop.", "tentacle-control-stopped")
+				}
 			case input.CycleSpeechMode:
 				if speechMessages != nil {
 					mode := speechMessages.cycleSpeechMode()
@@ -244,7 +257,7 @@ func (worker commandRuntime) run(ctx context.Context) error {
 					default:
 					}
 				}
-			case input.SelectPreviousSpeechSetting, input.SelectNextSpeechSetting, input.DecreaseSpeechSetting, input.IncreaseSpeechSetting, input.SelectPreviousSpeechCategory, input.SelectNextSpeechCategory, input.SaveSpeechSettings, input.CycleProgressBarOutput, input.ToggleTouchScreen:
+			case input.SelectPreviousSpeechSetting, input.SelectNextSpeechSetting, input.DecreaseSpeechSetting, input.IncreaseSpeechSetting, input.SelectPreviousSpeechCategory, input.SelectNextSpeechCategory, input.SaveSpeechSettings, input.CycleProgressBarOutput, input.ToggleTouchScreen, input.ToggleLiveRegions, input.ToggleSingleLetters:
 				logger.Debug("speech setting command received", "command", command)
 				preferences.SpeechCommand(command)
 			case input.Preferences:
@@ -271,6 +284,24 @@ func (worker commandRuntime) run(ctx context.Context) error {
 			case input.ShowSpeechHistory:
 				if onSpeechHistory != nil {
 					onSpeechHistory()
+				}
+			case input.RepeatSpeech:
+				repeatSpeech(speechOutput, speechMessages.lastSpoken())
+			case input.CopyLastSpeech:
+				go copyLastSpeech(ctx, logger, speechOutput, speechMessages.lastSpoken(), worker.copyText)
+			case input.CycleLivePoliteness:
+				go cycleLivePoliteness(ctx, logger, objectReview, worker.liveRegions, speechOutput)
+			case input.ReadSelectedText:
+				if objectReview != nil {
+					go readSelectedText(ctx, logger, objectReview, worker.textSource, speechOutput)
+				}
+			case input.ReadLinkAddress:
+				if objectReview != nil {
+					go readLinkAddress(ctx, logger, objectReview, worker.textSource, speechOutput)
+				}
+			case input.ReadWindow, input.ReadStatusBar:
+				if objectReview != nil {
+					go readWindowText(ctx, logger, objectReview, command == input.ReadStatusBar, speechOutput)
 				}
 			case input.ToggleSpeechMonitor:
 				if onSpeechMonitor != nil {
@@ -330,7 +361,7 @@ func (worker commandRuntime) run(ctx context.Context) error {
 				go activateObjectOfInterest(ctx, logger, objectReview, worker.actionSource, speechOutput, focusGate)
 			case input.DocumentActivate:
 				if objectReview != nil {
-					if err := objectReview.ActivateDocumentCaret(); err != nil {
+					if err := objectReview.ActivateDocumentCaretFrom(review.CommandInput{Time: event.Timestamp}); err != nil {
 						logger.Warn("queue document activation", "error", err)
 					}
 				}
@@ -347,11 +378,18 @@ func (worker commandRuntime) run(ctx context.Context) error {
 					default:
 					}
 				} else if target, level, backwards := documentReviewCommand(command); target != 0 {
-					if err := objectReview.MoveDocument(target, level, backwards); err != nil {
+					if err := objectReview.MoveDocumentFrom(review.CommandInput{Time: event.Timestamp}, target, level, backwards); err != nil {
 						logger.Warn("queue document navigation", "error", err)
 					}
+				} else if move := tableMoves[command]; move != 0 && !browser.Browsing() {
+					if objectReview == nil {
+						continue
+					}
+					if err := objectReview.ReadTableFrom(review.CommandInput{Time: event.Timestamp}, move); err != nil {
+						logger.Warn("queue table command", "error", err)
+					}
 				} else if caretCommand := documentCaretCommand(command); caretCommand != 0 {
-					if err := objectReview.MoveDocumentCaret(caretCommand); err != nil {
+					if err := objectReview.MoveDocumentCaretFrom(review.CommandInput{Time: event.Timestamp}, caretCommand); err != nil {
 						logger.Warn("queue document caret navigation", "error", err)
 					}
 				} else if unit, step := flatReviewCommand(command); unit != 0 {

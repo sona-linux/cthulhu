@@ -5,18 +5,14 @@ with local Remote prerequisite changes, and Tentacles
 `bc305993b8ad5c2374c8fc2c8b886c9cd6697b52`. Both branches were synchronized before
 this increment. These are base revisions, not commits containing the new work.
 
-This increment supplies negotiation, bounded bidirectional IPC, lifecycle events,
-install grants, and an inert remote lease service. It does **not** supply desktop
-remote control. A later [reader authorization increment](tentacle-remote-authorization.md)
-adds the core consent procedure, sensitive XI2 forms and lock/handoff policy.
-The external source-built Remote command now requests that consent through a
-typed interaction; physical-keyboard approval remains unverified. There is no
-production keyboard, clipboard or Braille session service. Subsequent speech
-integration supplies limited observation and isolated incoming software speech;
-the [keyboard IPC prerequisite](tentacle-remote-keyboard.md) adds a typed mailbox
-without a native input owner. The unrestricted `Session.AuthorizeRemote` hook is
-limited to development managers; reader managers require a core approval ticket.
-Packaging Remote itself remains premature.
+The protocol supplies negotiation, bounded bidirectional IPC, lifecycle events,
+install grants and remote leases. The reader owns consent and the services behind
+each grant: [authorization](tentacle-remote-authorization.md),
+[speech](tentacle-remote-speech.md), [keyboard](tentacle-remote-keyboard.md),
+[controller capture](tentacle-remote-capture.md) and
+[Braille](tentacle-remote-braille.md). Remote 1.0 was released on 2026-11-07 as an experimental version for live testing.
+The unrestricted `Session.AuthorizeRemote` hook is limited to development
+managers; reader managers require a core approval ticket.
 
 ## Negotiation and installation
 
@@ -42,6 +38,9 @@ and reader-settings grants, plus independent remote grants:
 | `keyboard-capture` | Controller consumes and forwards its local keyboard. |
 | `keyboard-inject` | Controlled reader accepts remote key transitions. |
 | `braille-stream` | Exchange display cells and supported Braille gestures. |
+| `clipboard-exchange` | Explicit send and separately consented receive. |
+| `screen-capture` | Assistant role only: private screenshots of the desktop, window or focused object. |
+| `pointer-inject` | Assistant role only: pointer moves, clicks, drags and scrolls in the foreground window. |
 
 `commands`, `session-events` and `remote-access` are API names, not capability
 strings in 1.1. The installer checks manifest/catalog agreement and persists
@@ -56,8 +55,42 @@ before update download/preparation, so failed preparation cannot preserve a leas
 Disable/remove/retry/local-update requests also revoke access before persistence
 or queueing; rollback never recreates consent.
 
-An install grant never creates session consent. Reader desktop services are not
-implemented by this increment, even if all grants are declared.
+An install grant never creates session consent.
+
+## Assistant role
+
+The `assistant` role is local desktop access for a Tentacle that acts on the
+user's behalf, such as the Claude Tentacle. It may hold only `screen-capture`,
+`pointer-inject` and `keyboard-inject`; Remote roles cannot obtain the first
+two. The lease uses the same reader-owned consent form, epoch, heartbeat,
+expiry and revocation as Remote. Access ends when the lease closes or expires,
+when the screen locks or the reader hands off to a terminal, and on the core
+command stop Tentacle control (Cthulhu+Shift+Escape), which revokes every
+assistant lease at once. While a reader form is open, a capture returns an
+error and a pointer request ends the lease.
+
+Child calls on an assistant lease:
+
+| Method | Parameters | Result |
+| --- | --- | --- |
+| `assistant.capture` | `lease`, `epoch`, `sequence`, `source` (`desktop`, `window`, `object`) | `{}` on admission; an `assistant.capture` event follows |
+| `assistant.pointer` | `lease`, `epoch`, `sequence`, `action`, `x`, `y`, optional `to_x`, `to_y`, `steps`, `modifier` | `{}` on admission; an `assistant.pointer` event follows |
+| `remote.key` | as for Remote | typed key transitions through the input owner |
+
+Results arrive as session events whose `request` equals the call's sequence,
+so a slow capture never holds an RPC. A capture is a private PNG with mode
+0600 that the child owns and deletes; its `left` and `top` give the image
+origin in root pixels. Pointer actions are `move`, `click`, `double_click`,
+`right_click`, `drag` and `scroll`. The reader limits them to the client area
+of the foreground window and refuses them while physical keys or buttons are
+held. At most eight capture and pointer requests are admitted per lease.
+Errors in results are short generic reasons. Capture and pointer effects need
+Xorg: elsewhere a capture returns an error and a pointer request ends the
+lease.
+
+With `screen-capture`, an interaction may also request `Source` `window`,
+`desktop` or `object`. The host passes the screenshot to `Next` as a temporary
+file item, as it does for clipboard images, and removes it afterwards.
 
 ## Public SDK entry points
 
@@ -148,6 +181,32 @@ This addition requires the matching updated reader; protocol 1.1 by itself does
 not imply that an older reader accepts the new interaction field. Remote still
 has no release manifest advertising a minimum supported reader version.
 
+### Continuing an assistant task
+
+An assistant can call `assistant.pause` with its current lease, epoch and next
+operation sequence when it needs an answer from the user. This ends the live
+lease, cancels queued and in-flight desktop operations, and stops its heartbeat
+lifetime. The reader retains the selected grants in memory, bound to that
+process session and the original lock/handoff policy lifetime. The paused lease
+cannot authorize effects, heartbeats or other assistant operations. `remote.close`
+can discard the paused consent, as can the reader's stop-control command, a new
+consent request, lock, handoff, update, disable or process exit.
+
+The response to a successful local form submission can request a continuation:
+
+```json
+{"remote":{"role":"assistant","resume":{"lease":"0123456789abcdef0123456789abcdef","epoch":1}},"next":"approved"}
+```
+
+The reader checks the paused lease and original policy, consumes the remembered
+consent, and issues a fresh `remote.action` with exactly the previously selected
+grants. The new action must be opened normally and follows the ordinary
+heartbeat and background-lease rules. The resume request cannot contain grants
+or optional grants, be returned directly from a command or a poll, or resume a
+different session. Each pause must be resumed at most once. Older readers reject
+`assistant.pause` as unsupported, so assistants can fall back to the ordinary
+consent form.
+
 ## Framing, ownership and limits
 
 Frames remain UTF-8 newline-delimited JSON-RPC 2.0, at most 64 KiB excluding LF.
@@ -173,11 +232,11 @@ The process supervisor still enforces cleanup for a child ignoring cancellation.
 
 Typed speech IPC now extends this transport; see
 [the speech contract](tentacle-remote-speech.md). It uses the same ordered event
-queue for exported speech and a separate 64-item incoming mailbox. Limited
-production speech observation and isolated incoming software speech are connected.
-The [keyboard IPC prerequisite](tentacle-remote-keyboard.md) adds `remote.key`
-and a separate bounded mailbox, unavailable without a reader input owner.
-Production keyboard/Braille/clipboard effects remain unsupported.
+queue for exported speech and a separate 64-item incoming mailbox.
+[Keyboard IPC](tentacle-remote-keyboard.md) adds `remote.key`,
+[controller capture](tentacle-remote-capture.md) adds `remote.focus`, and
+[Braille IPC](tentacle-remote-braille.md) adds `remote.braille`. Each has its own
+bounded mailbox and is unavailable without a reader owner.
 
 ## Implemented lifecycle operations
 
@@ -200,6 +259,7 @@ Child calls:
 | `remote.open` | `action`, `epoch`, `role`, `grants` | `lease`, `epoch` |
 | `remote.heartbeat` | `lease`, `epoch`, `sequence` | `{}` |
 | `remote.close` | `lease`, `epoch`, `sequence` | `{}` |
+| `assistant.pause` | `lease`, `epoch`, `sequence` | `{}` after retiring live assistant access |
 | `remote.present` | `lease`, `epoch`, `sequence`, typed `speech` | `{}` after mailbox admission; unavailable without reader owner |
 | `remote.key` | `lease`, `epoch`, `sequence`, typed `key` | `{}` after mailbox admission; controlled `keyboard-inject` only; unavailable without reader input owner |
 
@@ -224,11 +284,11 @@ matching lease with that grant. Close, expiry, process failure, disable and pare
 cancellation invalidate buffered work. Future effect owners must also enforce
 origin, focus and ordinary output policy at delivery; the reader's policy now
 cancels these contexts on its existing lock/handoff transitions. A context alone
-does not implement all effect-owner policies. No production effects currently use it.
+does not implement all effect-owner policies.
 
 Errors are generic and contain no parameters: `-32001` permission denied,
 `-32602` invalid parameters, `-32601` unsupported operation, `-32603` unavailable.
-State/focus/key/Braille/clipboard methods deliberately return
+Unknown methods, and typed methods without an attached reader owner, return
 unsupported-operation errors. Speech mailbox overflow returns `-32002` and
 revokes its lease. Malformed envelopes, replayed IDs or frame/queue
 violations terminate the process session instead of attempting recovery.
@@ -261,7 +321,7 @@ harnesses. Tests use a separately built binary selected by `CTHULHU_BINARY`,
 private Xvfb and private D-Bus; they do not replace the running reader.
 
 The external source command now exposes connection UI for disposable-session
-acceptance; see [its procedure](../../cthulhu-tentacles/remote/command.md).
+acceptance; see [its procedure](https://git.stormux.org/storm/cthulhu-tentacles/src/branch/master/remote/command.md).
 Physical-source approval, physical keyboard recovery,
 audible speech, physical Braille, real NVDA/Orca sessions and installed Remote
 package behavior remain unverified. Human diff review and relevant live acceptance
@@ -272,3 +332,20 @@ request. The host closes the previous form, revalidates continuations and uses
 the ordinary interaction path. It does not authorize polling replies directly.
 Polling still cannot read a source or apply reader settings. Empty unchanged
 replies produce no repeated notice. See [Remote UI checks](testing/remote-ui.md).
+
+## Conflicting Tentacles
+
+A package can declare `conflicts = ["other-id"]` in its top-level
+`tentacle.toml`. IDs refer to the other Tentacle's manifest identity,
+including packages installed from a local file. The declaration works in
+both directions, so an older package may be listed without being updated.
+
+When enabling or installing an enabled package, or replacing an enabled
+package with a conflicting version, Preferences names the enabled Tentacles
+that conflict and asks whether to disable them. Cancelling leaves the
+existing state intact. Confirmation saves the new enablement and the
+conflicting disablements together, withdraws their commands and desktop
+access, and waits for their sessions to end before launching the requested
+Tentacle. A failed launch leaves the requested package disabled (or restores
+its previous version on an upgrade). The previously disabled Tentacles can
+be enabled again from Preferences.

@@ -7,6 +7,12 @@ masks editing output and disallows copy/cut; successful submissions still carry
 plaintext values to the continuation. Never log or present those values. Secret
 entries cannot be used in persistent preference pages; older hosts reject them.
 
+Forms may also use multiline editors (kind=5) and file controls (kind=6). A file
+control's "filters" list suggests types, such as {"label": "PDF documents",
+"patterns": ["*.pdf"]}; the reader's browser always adds "All files". Neither
+works on preference pages, and older readers reject the whole form. Interactive
+commands accept arguments up to 48 KiB, so an editor's text fits.
+
 Protocol 1.1 interactive commands can request a reader-owned consent dialog with
 {"remote": {"role": "controller", "grants": ["remote-present"]}, "next": "approved"}.
 The request may include "optional_grants" for installed, role-valid services
@@ -267,7 +273,8 @@ def serve(commands, inputStream=None, outputStream=None, extensions=None, sessio
                 if (not active or not requestId or not isinstance(params["command"], str)
                         or params["command"] not in handlers
                         or len(_encode(params["arguments"])) > (48 if next(
-                            command.reader for command in commands if command.id == params["command"]) else 16) * 1024):
+                            command.reader or command.interaction
+                            for command in commands if command.id == params["command"]) else 16) * 1024):
                     raise ProtocolError("Invalid invocation")
                 workers = [worker for worker in workers if worker.is_alive()]
                 if not slots.acquire(blocking=False):

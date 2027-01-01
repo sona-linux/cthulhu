@@ -29,10 +29,17 @@ import (
 
 const maxSnapshotFieldLength = 4096
 
+// TextSelection is one selected range of a text object, in characters.
+type TextSelection struct {
+	Start, End int
+	Text       string
+}
+
 type Snapshot struct {
 	TextAttributeRun  TextAttributeRun
 	TextAttributeRuns []TextAttributeRun
 	Mnemonic          string
+	Accelerator       string
 	Misspelled        bool
 	GrammarError      bool
 	SpeechContext     []Snapshot // Bounded copied ancestor metadata, without native handles.
@@ -69,14 +76,22 @@ type Snapshot struct {
 	TableRowText                        string
 	GUITable                            bool
 	CharacterCount                      int
-	EmbeddedObjectCount                 int
+	// DocumentTextDigest identifies bounded unnamed, noneditable text leaves
+	// for reading-position recovery without retaining the actual text.
+	DocumentTextDigest  [32]byte
+	EmbeddedObjectCount int
 	// TextChildren maps embedded-object characters to native child offsets.
 	// Captured for hypertext containers; nil leaves ordinary leaf traversal.
 	TextChildren []TextChild
 	// Selection offsets are captured for text-bearing focused events.
 	SelectionStart, SelectionEnd int
 	SelectionText                string
-	CompletionPrefixCharacter    string
+	// SelectionCount is above one for an editor with several selections, such
+	// as a rectangle of columns. The fields above then describe the main one,
+	// and Selections holds them all unless there are too many to read.
+	SelectionCount            int
+	Selections                []TextSelection
+	CompletionPrefixCharacter string
 	// CaretWord is captured for caret/proofing events, not tree traversal.
 	CaretWord                    string
 	CaretWordStart, CaretWordEnd int
@@ -304,10 +319,19 @@ type Event struct {
 	WindowDescription string
 	// WindowMessage is a simple frame prompt recovered when its first button
 	// takes focus after activation arrived before the label was available.
-	WindowMessage    string
-	NavigationEcho   bool
+	WindowMessage string
+	// Spelling is set only on a SpellingErrorEvent.
+	Spelling       *SpellingError
+	NavigationEcho bool
+	// TableEcho marks focus and caret events caused by a table command, whose
+	// cell has already been presented.
+	TableEcho        bool
 	SnapshotDuration time.Duration
-	Type             string
+	// Captured is when the adapter queued the event for presentation. It
+	// carries the monotonic clock, so queue wait logging is not affected by
+	// wall clock changes.
+	Captured time.Time
+	Type     string
 	// NativeType retains the original AT-SPI type when an event is normalized.
 	// Presentation policies use the canonical Type.
 	NativeType string

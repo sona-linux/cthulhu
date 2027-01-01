@@ -9,14 +9,11 @@ done checklist for closure after judging the core implementation
 and basic live behavior sufficient for this stage's purpose. See
 the maintainer closure amendment under the scope contract.
 
-Execution is split into separately reviewed phases: Phase 0, the
+Execution was split into separately reviewed phases: Phase 0, the
 already-committed native-exclusion foundation; Phase 1, ready
 record, spawn evidence, and mixed-prefix semantics; Phase 2, live
 Wine settings; Phase 3, the Wine preferences tab; and Phase 4, live
-verification and final results. Branch assignments, activation
-rules, fresh-session startup text, and handoff reporting live in
-[wine-proton-phases.md](wine-proton-phases.md). That ledger is
-operational only; this contract remains normative if they differ.
+verification and final results.
 
 ## Established facts (verified live, 2026-11-01)
 
@@ -392,10 +389,11 @@ maintainer and other reviewers before this phase closes.
   change, the restarted helper adopted it with no reader restart
   (dialogs and fresh instances of the newly listed program were
   gated), and reopening preferences to remove the entry completed
-  the round trip. The pre-attached edit-subclass caveat recorded
-  at Phase 3 acceptance applies to the already-running instance
-  in that test and is deferred as recorded in the phase ledger;
-  it does not affect this round trip's result.
+  the round trip. It does not cover a program that was already
+  running when it was listed: an editor the helper had already
+  attached to stayed readable, because the attachment lasts until
+  the program exits. The maintainer deferred this on 2026-11-01.
+  List a program before starting it for full protection.
 - Physical Braille, preliminary observations, 2026-11-02 —
   **in progress, with one open failure.** In Wine Notepad
   (`~/.wine`), Braille follows movement, and reading by character,

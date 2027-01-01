@@ -32,7 +32,7 @@ func TestProtonLoaderBypassesProxy(t *testing.T) {
 	writeHelperFile(t, preloader, "preloader")
 	writeHelperFile(t, proxy, "#!/bin/sh\n# PROTONTRICKS_STEAM_RUNTIME\n")
 	for _, configured := range []string{"", proxy, loader} {
-		if got := wineLoader(preloader, configured); got != loader {
+		if got := wineLoader("", preloader, configured); got != loader {
 			t.Fatalf("loader = %q, want %q", got, loader)
 		}
 	}
@@ -101,7 +101,7 @@ func TestContainerHelperPublishesImmutableCompleteSets(t *testing.T) {
 	}
 	// The helper runs on the host and starts the native publisher and its
 	// workers from its own directory; they are staged when installed.
-	publisherFiles := []string{"wine-access-browser-publisher", "wine-access-browser-worker.exe", "wine-access-window-worker.exe"}
+	publisherFiles := []string{"wine-access-browser-publisher", "wine-access-browser-worker.exe", "wine-access-window-worker.exe", "wine-access-uia.dll", "wine-access-uia32.dll"}
 	for _, name := range publisherFiles {
 		writeHelperFile(t, filepath.Join(filepath.Dir(helper), name), name)
 	}
@@ -259,7 +259,7 @@ func TestDiscoverMixedPrefixKeepsOrdinaryProgramsReadable(t *testing.T) {
 	// --no-dialog-reader was never passed.
 	makeProcess("102", "Game.exe")
 	makeProcess("103", "notepad.exe")
-	discovered := discover(procRoot, uint32(os.Getuid()))
+	discovered := discover(procRoot, uint32(os.Getuid()), "")
 	if len(discovered[root].programs) != 3 {
 		t.Fatalf("programs = %v", discovered[root].programs)
 	}

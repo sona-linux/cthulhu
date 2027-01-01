@@ -40,7 +40,7 @@ func moveCaretText(ctx context.Context, reader DocumentCaretReader, doc atspi.Do
 		}
 		node := doc.Nodes[indices[position].index]
 		if caretTextCount(node.Snapshot) == 0 || wholeCaretNode(node.Snapshot) && namedLinkLabel(node.Snapshot) == "" {
-			if node.Reference != place.object {
+			if node.Reference != place.object || place.atEndGap() {
 				place.object, place.offset, place.origin = node.Reference, 0, CaretNavigation
 				return DocumentCaretMove{Position: documentPosition(doc, *place), Moved: true}, nil
 			}

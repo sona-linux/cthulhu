@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><title>Cthulhu Browser Probe</title>
+<!-- A chat thread shaped like common assistant clients: visually hidden turn
+     headings, rich answers with inline code, a status region that keeps
+     changing, and a latest exchange that is rebuilt as new nodes every second,
+     after which the page focuses the new heading. All content is made up. -->
+<style>
+.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
+  overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; }
+</style>
+<body>
+<main>
+<div id="thread">
+<article><h5 class="sr-only">You said:</h5><div><div>How do I check my keys?</div></div>
+<div><button>Copy</button><button>Edit message</button></div></article>
+<article><h6 class="sr-only">Assistant said:</h6><div><div>
+<p>The <strong>good news</strong> is that you probably do not need new keys.</p>
+<h2>Current state</h2>
+<p>Run <code>sample-tool --version</code> to check the installed version of the client.</p>
+<ul><li>First <a href="#first">point</a></li><li>Second point</li></ul>
+</div></div>
+<div><button>Copy message</button><button aria-haspopup="menu">More actions</button></div></article>
+<article id="latest-question"><h5 class="sr-only">You said:</h5><div><div>Mine is listed as an older key type.</div></div></article>
+<article id="latest-answer"><h6 class="sr-only">Assistant said:</h6><div><span>Thought for a few seconds</span><div>
+<p>Not necessarily. <strong>Older</strong> keys are still <em>fine</em> for most uses.</p>
+<p>Second paragraph with a <a href="#second">link</a> inside it.</p>
+</div></div>
+<div><button>Copy message</button><button>Sources</button></div></article>
+</div>
+<h4 class="sr-only">Latest response</h4>
+</main>
+<div class="sr-only" role="status" id="status"></div>
+<form><div contenteditable="true" role="textbox" aria-label="Message composer" aria-multiline="true"><p>Draft</p></div></form>
+<script>
+"use strict";
+let tick = 0;
+setInterval(() => {
+  tick++;
+  document.getElementById("status").textContent = tick % 2 ? "Response complete" : "";
+}, 400);
+setInterval(() => {
+  for (const id of ["latest-question", "latest-answer"]) {
+    const old = document.getElementById(id);
+    const copy = old.cloneNode(true);
+    copy.querySelector("h5, h6").tabIndex = -1;
+    old.replaceWith(copy);
+  }
+  const active = document.activeElement;
+  if (active === document.body || active.closest("article")) {
+    document.querySelector("#latest-answer h6").focus();
+  }
+}, 1000);
+</script>
+</body></html>

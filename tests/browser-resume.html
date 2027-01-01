@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>Cthulhu Browser Probe Resume page Alpha</title>
+<h1></h1><p>First paragraph.</p>
+<h2></h2><p>Second paragraph.</p>
+<h2></h2><p>Third paragraph.</p>
+<a id="new-tab" href="?page=bravo" target="_blank"
+   style="position:fixed;left:8px;top:230px;width:210px;height:160px">Open Bravo in another tab</a>
+<script>
+  const pages = new Map([["bravo", "Bravo"], ["charlie", "Charlie"]]);
+  const page = pages.get(new URLSearchParams(location.search).get("page")) || "Alpha";
+  document.title = "Cthulhu Browser Probe Resume page " + page;
+  document.querySelectorAll("h1, h2").forEach((heading, index) => {
+    heading.textContent = "Section " + page + " " + ["one", "two", "three"][index];
+  });
+  // A pointer click opens the native tab without selecting a new browse
+  // position in the document we are leaving.
+  document.getElementById("new-tab").addEventListener("mousedown", event => event.preventDefault());
+  document.addEventListener("keydown", event => {
+    if (event.key === "F8") {
+      event.preventDefault();
+      location.assign("?page=charlie");
+    }
+  });
+</script>
+</html>

@@ -8,7 +8,6 @@ void notification_list_set_actions(int can_control, char **action_keys,
                                    char **action_labels, int action_count);
 void notification_list_show(void);
 void notification_list_present(void);
-void notification_list_iterate(void);
 int notification_list_action(void);
 int notification_list_selected(void);
 int notification_list_selected_row(void);

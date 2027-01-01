@@ -15,6 +15,8 @@ type CommandListener struct {
 	ocrPending             atomic.Bool
 	browse                 atomic.Bool
 	browseApplied          atomic.Bool
+	table                  atomic.Uint64
+	tableApplied           atomic.Uint64
 	bypass                 atomic.Bool
 	bypassApplied          atomic.Bool
 	applicationUnavailable atomic.Bool
@@ -29,6 +31,7 @@ type CommandListener struct {
 	uiSequence             atomic.Uint64
 	uiClose                atomic.Uint64
 	uiEcho                 atomic.Bool
+	ocrEntries             chan bindingUpdate // OCR sessions, admitted while keys are held.
 	uiUpdates              chan uiUpdate
 	remoteUpdates          chan remoteCaptureUpdate
 	remoteSession          atomic.Uint64
@@ -71,6 +74,7 @@ func NewCommands(modifiers []string, layout input.KeyboardLayout) *CommandListen
 	return &CommandListener{
 		modifiers:      append([]string(nil), modifiers...),
 		bindingUpdates: make(chan bindingUpdate),
+		ocrEntries:     make(chan bindingUpdate),
 		uiUpdates:      make(chan uiUpdate),
 		remoteUpdates:  make(chan remoteCaptureUpdate),
 		layout:         layout,
@@ -84,6 +88,17 @@ func NewCommands(modifiers []string, layout input.KeyboardLayout) *CommandListen
 // SetBrowseNavigation publishes policy; the X11 owner changes grabs between
 // complete chords, preserving every key release during a mode transition.
 func (listener *CommandListener) SetBrowseNavigation(enabled bool) { listener.browse.Store(enabled) }
+
+// SetTableNavigation takes the cell movement keys while focus is in a table
+// outside browse mode. Zero gives them back. Another value names the window
+// holding the table, so moving between windows re-anchors the keys. Keys that
+// another program already holds are left alone.
+func (listener *CommandListener) SetTableNavigation(window uint64) { listener.table.Store(window) }
+
+// TableNavigationApplied reports the last value whose grabs reached X11.
+func (listener *CommandListener) TableNavigationApplied() uint64 {
+	return listener.tableApplied.Load()
+}
 
 // SetCommandBypass retains only the bypass shortcut after held keys release.
 func (listener *CommandListener) SetCommandBypass(enabled bool) { listener.bypass.Store(enabled) }
@@ -103,6 +118,14 @@ func (listener *CommandListener) SetCommandGrabs(enabled bool) {
 // BrowseNavigationEnabled reports whether requested browse grabs have reached X11.
 func (listener *CommandListener) BrowseNavigationEnabled() bool {
 	return !listener.bypass.Load() && !listener.ocrApplied.Load() && !listener.secure.Load() && listener.browse.Load() && listener.browseApplied.Load() && listener.commandsApplied.Load()
+}
+
+// BrowseNavigationReleased waits for the X11 owner to remove browse grabs and
+// release any active chord. A false Enabled result alone can still describe a
+// pending transition whose old native grabs would consume application typing.
+func (listener *CommandListener) BrowseNavigationReleased() bool {
+	return !listener.browse.Load() && !listener.grabActive.Load() &&
+		(!listener.commandsApplied.Load() || !listener.browseApplied.Load())
 }
 
 func (listener *CommandListener) CommandGrabsEnabled() bool {

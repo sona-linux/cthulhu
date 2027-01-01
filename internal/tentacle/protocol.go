@@ -17,7 +17,7 @@ import (
 
 const (
 	MaxFrameBytes          = tentaclewire.MaxFrameBytes // Excludes the mandatory newline.
-	MaxReaderArgumentBytes = 48 * 1024
+	MaxReaderArgumentBytes = 48 * 1024                  // Reader and interactive commands.
 	MaxArgumentBytes       = 16 * 1024
 	MaxCommands            = 32
 	MaxDiagnosticBytes     = 64 * 1024 // Lifetime stderr budget; only structured diagnostics are logged.

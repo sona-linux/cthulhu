@@ -22,10 +22,8 @@ func (worker *Worker) RouteDocumentBraille(ctx context.Context, epoch uint64, fo
 		return err
 	}
 	route := &documentBrailleRequest{ctx: ctx, focus: focus, document: document, target: target, line: line, start: start, offset: offset, done: make(chan error, 1)}
-	select {
-	case worker.requests <- request{brailleRoute: route, documentEpoch: epoch, queuedAt: time.Now()}:
-	default:
-		return ErrRequestQueueFull
+	if err := worker.enqueue(request{brailleRoute: route, documentEpoch: epoch, queuedAt: time.Now()}); err != nil {
+		return err
 	}
 	select {
 	case err := <-route.done:
@@ -103,7 +101,7 @@ func (worker *Worker) routeDocumentBraille(ctx context.Context, cursor *Document
 	place := &cursor.places[len(cursor.places)-1]
 	place.object, place.offset, place.origin = node.Reference, caretOffset, CaretNavigation
 	place.tableCell = atspi.ObjectID{}
-	rememberTextParent(doc, place)
+	place.confirmPosition(doc)
 	snapshot, err := cursor.tree.Resolve(node.Reference)
 	result.DocumentPosition = DocumentPosition{Document: owner.TopLevel, Object: node.Reference, Snapshot: snapshot, Offset: caretOffset, Origin: CaretNavigation}
 	cursor.mu.Unlock()
@@ -123,8 +121,13 @@ func (worker *Worker) routeDocumentBraille(ctx context.Context, cursor *Document
 			}
 		}
 		if position >= 0 {
-			parts, err := collectVisualLine(deadline, reader, doc, indices, visualLineOwners(doc.Nodes), position, caretOffset, true)
-			if err == nil && len(parts) > 1 {
+			var parts []visualLinePart
+			lines := newVisualLineReader(reader, doc, indices, newLineLayout(doc.Nodes, indices))
+			err := lines.steady(deadline, func() (err error) {
+				parts, err = collectVisualLine(deadline, lines, position, caretOffset, true)
+				return err
+			})
+			if err == nil && (len(parts) > 1 || len(parts) == 1 && parts[0].cut) {
 				line, _, _ := assembleVisualLine(cursor.tree, doc, parts)
 				result.DocumentCaretLine = &line
 			}

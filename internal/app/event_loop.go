@@ -219,6 +219,7 @@ func processEventsWithAttributes(
 		if focusGate != nil && foreground != nil {
 			focusGate.bypass.observeForeground(state.foregroundState.Client)
 		}
+		titles.syncIgnoredApplication()
 		if wineReview != nil {
 			wineReview.foregroundChanged()
 		}
@@ -244,7 +245,12 @@ func processEventsWithAttributes(
 	if focusGate != nil {
 		lockChanges = focusGate.lockChanges
 	}
+	var tableKeys tableKeyOwner
+	if browser != nil {
+		tableKeys, _ = browser.keys.(tableKeyOwner)
+	}
 	for {
+		reviewHandler.syncTable(tableKeys)
 		select {
 		case <-ctx.Done():
 			return nil
@@ -289,7 +295,20 @@ func processEventsWithAttributes(
 			if result.err != nil {
 				logger.Debug("browser mode outside web document", "reason", result.err)
 			}
-			browser.accept(result, speech)
+			previousMode := browser.mode
+			resolved := browser.accept(result, speech)
+			if objectReview != nil && resolved && result.origin == review.CaretNavigation && objectReview.Focus() != result.focus {
+				// Caret events arriving before readiness are not synced to
+				// review, such as the first caret on a page that replaced a
+				// defunct document. Review must follow the document the
+				// browser just resolved, or its next key starts from the
+				// retired one.
+				objectReview.SyncFocus(result.focus)
+			}
+			if objectReview != nil && previousMode == review.InactiveMode && browser.mode == review.BrowseMode &&
+				result.focus == objectReview.Focus() {
+				objectReview.WarmDocument()
+			}
 		case command := <-modeToggles:
 			focusGate.retireTentacleOutput()
 			if focusGate.Locked() {
@@ -310,7 +329,9 @@ func processEventsWithAttributes(
 				return nil
 			}
 			if !ocrSession.Observe(event) {
+				handled := time.Now()
 				eventHandler.handle(event)
+				logAccessibilityEventTiming(logger, event, handled)
 			}
 		case <-state.pending.browserButtonName.ready:
 			syncForeground()

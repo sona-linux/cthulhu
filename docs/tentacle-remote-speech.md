@@ -1,4 +1,8 @@
-# Remote speech transport prerequisite
+# Remote speech transport
+
+Remote 1.0 was released on 2026-11-07 as an experimental version for live testing.
+This document describes the speech contract and records how it was built and
+checked; "pending" below refers to the time of writing.
 
 Typed speech IPC now includes an explicit reader-owned incoming mailbox and
 limited production observation of accessibility-event and document-reading speech. The
@@ -106,7 +110,9 @@ ancestry in `DocumentLine.SourceContexts`, independently of the caret object's
 presentation context. Caret-line speech checks these sources, and Say All keeps
 them when flattening fragments into a single spoken string. A password source,
 password ancestor, unknown role or failed context lookup keeps the whole line
-private; a sensitive Say All line keeps its entire batch private. Missing source
+private; a sensitive Say All line keeps its entire batch private. Say All reads
+and speaks in batches of up to 32 lines, so that is the batch the line arrived
+in, not the rest of the document. Missing source
 metadata does not prevent local reading.
 
 Object review now exports successful destination presentations only with complete
@@ -530,7 +536,7 @@ context invalidation, pronunciation, repeated-letter character spelling, phoneti
 spelling and blank lines. The source-command/private-relay fixture exports an
 ordinary report and rejects a private joined neighbor. No full reader suite,
 native desktop, hardware or audible acceptance was performed for this increment.
-See [the live test steps](../../cthulhu-tentacles/remote/command.md#physical-keyboard-acceptance-still-pending).
+See [the live test steps](https://git.stormux.org/storm/cthulhu-tentacles/src/branch/master/remote/command.md#physical-keyboard-acceptance-still-pending).
 
 The object/flat-review increment passed complete AT-SPI/review race suites,
 focused application reading/speech/Remote race regressions, affected-package vet,
@@ -555,7 +561,7 @@ fixture verifies ordinary exports, private exclusion and separate role boundarie
 The full application race suite timed out after 180 seconds in package-upgrade
 tests; it is not a pass. The source-command race run needed approval for local
 fixture sockets; its approved rerun passed. No native desktop, hardware or audible
-checks were performed. See the [live Where Am I steps](../../cthulhu-tentacles/remote/command.md#physical-keyboard-acceptance-still-pending).
+checks were performed. See the [live Where Am I steps](https://git.stormux.org/storm/cthulhu-tentacles/src/branch/master/remote/command.md#physical-keyboard-acceptance-still-pending).
 
 The reading-context increment reproduced missing ordinary export before the
 implementation. Focused application Remote, speech, reading, context-settings,
@@ -566,7 +572,7 @@ vet, a separate reader build and Tentacles `make check` passed. The relay fixtur
 now supplies reading settings and verifies ordinary context entry/exit output
 while private labels and their cached exits stay local. No full reader suite,
 native desktop, hardware or audible acceptance was performed. See the
-[live context steps](../../cthulhu-tentacles/remote/command.md#physical-keyboard-acceptance-still-pending).
+[live context steps](https://git.stormux.org/storm/cthulhu-tentacles/src/branch/master/remote/command.md#physical-keyboard-acceptance-still-pending).
 
 Next: verify real Speech Dispatcher scheduling and audible local/remote
 arbitration. Physical input capture/release and ordinary reading while connected

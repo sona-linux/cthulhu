@@ -65,17 +65,30 @@ func (worker *Worker) ReadFlatWithSpeech(unit FlatUnit, step int, style FlatSpee
 	if style > FlatPhonetic || (style != FlatSpeak && (step != 0 || (unit != Word && unit != Character))) {
 		return ErrInvalidDirection
 	}
-	select {
-	case worker.requests <- request{documentEpoch: worker.documentEpoch.Load(), unit: unit, step: step, flatSpeech: style}:
-		return nil
-	default:
-		return ErrRequestQueueFull
-	}
+	return worker.enqueue(request{documentEpoch: worker.documentEpoch.Load(), unit: unit, step: step, flatSpeech: style})
 }
 
 func (worker *Worker) readFlat(ctx context.Context, cursor *FlatCursor, tree *atspi.AccessibleTree, unit FlatUnit, step int) (Result, *atspi.AccessibleTree) {
+	result, tree := worker.refreshFlat(ctx, cursor, tree)
+	result.FlatUnit, result.FlatStep = unit, step
+	if result.Err != nil {
+		return result, tree
+	}
+	result.FlatPosition, result.Moved, result.Err = cursor.Read(unit, step)
+	result.FlatCompleteness = cursor.completeness
+	if result.Err == nil && cursor.completeness.Incomplete() && !cursor.warnedIncomplete {
+		result.FlatWarning = true
+		cursor.warnedIncomplete = true
+	}
+	return result, tree
+}
+
+// refreshFlat brings the cursor up to date with the current window, capturing
+// it when needed, and starts it at the browse caret. The result carries only
+// the focus, capture details and error.
+func (worker *Worker) refreshFlat(ctx context.Context, cursor *FlatCursor, tree *atspi.AccessibleTree) (Result, *atspi.AccessibleTree) {
 	focus := worker.focus()
-	result := Result{FlatUnit: unit, FlatStep: step, FlatFocus: focus}
+	result := Result{FlatFocus: focus}
 	if !focus.Valid() {
 		result.Err = ErrNoCurrent
 		return result, tree
@@ -128,12 +141,6 @@ func (worker *Worker) readFlat(ctx context.Context, cursor *FlatCursor, tree *at
 			}
 		}
 		cursor.started = true
-	}
-	result.FlatPosition, result.Moved, result.Err = cursor.Read(unit, step)
-	result.FlatCompleteness = cursor.completeness
-	if result.Err == nil && cursor.completeness.Incomplete() && !cursor.warnedIncomplete {
-		result.FlatWarning = true
-		cursor.warnedIncomplete = true
 	}
 	return result, tree
 }

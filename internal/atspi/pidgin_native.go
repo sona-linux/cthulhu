@@ -25,6 +25,7 @@ static gboolean pidgin_typing_attributes(AtspiText *text, gint offset,
 import "C"
 
 import (
+	"slices"
 	"strconv"
 	"time"
 
@@ -112,4 +113,46 @@ func (adapter *Adapter) pidginMessage(event *C.AtspiEvent) *messaging.Message {
 		return nil
 	}
 	return message
+}
+
+// removedTranscript returns the known transcript which a child removal has
+// destroyed. A transcript that only moved, such as to another window, is not
+// defunct. libatspi also reports an application that does not answer as
+// defunct, so the object must answer or be reported missing.
+func (adapter *Adapter) removedTranscript(event *C.AtspiEvent) ObjectID {
+	child := C.cthulhu_event_active_descendant(event)
+	if child == nil {
+		return ObjectID{}
+	}
+	id := nativeObjectID(child)
+	if !slices.Contains(adapter.chatTranscripts, id) {
+		return ObjectID{}
+	}
+	child.cached_properties &^= C.ATSPI_CACHE_STATES | C.ATSPI_CACHE_ROLE
+	states := C.atspi_accessible_get_state_set(child)
+	if states == nil {
+		return ObjectID{}
+	}
+	defunct := C.atspi_state_set_contains(states, C.ATSPI_STATE_DEFUNCT) != 0
+	C.g_object_unref(C.gpointer(states))
+	if !defunct {
+		return ObjectID{}
+	}
+	var queryError *C.GError
+	C.atspi_accessible_get_role(child, &queryError)
+	if queryError != nil {
+		defer C.g_error_free(queryError)
+		if !documentObjectMissing(id, nativeError("check removed transcript", queryError)) {
+			return ObjectID{}
+		}
+	}
+	return id
+}
+
+func (adapter *Adapter) retireTranscript(transcript ObjectID, secureEpoch uint64) {
+	adapter.chatTranscripts.forget(transcript)
+	retired := NewEvent(DefunctStateEvent, Snapshot{BusName: transcript.BusName, Path: transcript.Path,
+		ApplicationProcess: adapter.applicationProcesses[transcript.BusName], Defunct: true})
+	retired.Detail1 = 1
+	adapter.enqueueSecureEvent(retired, secureEpoch)
 }

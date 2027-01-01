@@ -22,6 +22,10 @@ func managedTentacleFixture(t *testing.T, path string, contained bool) (*tentacl
 	runtime := newTentacleRuntime(slog.New(slog.DiscardHandler), bindings, "", "auto")
 	runtime.registry = &tentacle.Registry{Path: path}
 	runtime.requests = make(chan tentacleManagementCall, 16)
+	// Update state is available, but the scheduler stays off unless a test
+	// sets checkNow before Start.
+	runtime.updates = newTentacleUpdates(path)
+	runtime.updates.checkNow = nil
 	if contained {
 		executable, err := os.Executable()
 		if err != nil {
@@ -423,6 +427,53 @@ func TestUpdatePreservesEnabledState(t *testing.T) {
 		}
 		if len(next) != 1 || next[0].Enabled != enabled || next[0].Version != "0.1.4" {
 			t.Fatalf("enabled=%v: unexpected result: %+v", enabled, next)
+		}
+	}
+}
+
+func TestManagedTentacleConflictConfirmationSwitchesActiveSession(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "tentacles.toml")
+	runtime, bindings := managedTentacleFixture(t, path, false)
+	if err := runtime.Start(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	// The older tentacle has no declaration. Either direction still conflicts.
+	first := probeEntry(t, "claude", "called")
+	second := probeEntry(t, "codex", "called")
+	second.Conflicts = []string{"claude"}
+	manageTentacle(t, runtime, "add", first.ID, &first)
+	manageTentacle(t, runtime, "add", second.ID, &second)
+	manageTentacle(t, runtime, "enable", first.ID, nil)
+	original := bindings.TentacleBindings()[0].Command
+	if err := runtime.Manage(t.Context(), tentacle.ManagementRequest{Action: "enable", ID: second.ID}); err == nil {
+		t.Fatal("unconfirmed conflict was accepted")
+	}
+	waitManagedState(t, runtime, first.ID, "active")
+	waitManagedState(t, runtime, second.ID, "disabled")
+	if bindings.TentacleBindings()[0].Command != original {
+		t.Fatal("declining the switch disturbed the active tentacle")
+	}
+	for _, pair := range [][2]string{{second.ID, first.ID}, {first.ID, second.ID}} {
+		ctx, cancel := context.WithTimeout(t.Context(), 8*time.Second)
+		err := runtime.Manage(ctx, tentacle.ManagementRequest{Action: "enable", ID: pair[0], DisableConflicts: []string{pair[1]}})
+		cancel()
+		if err != nil {
+			t.Fatal(err)
+		}
+		waitManagedState(t, runtime, pair[0], "active")
+		waitManagedState(t, runtime, pair[1], "disabled")
+		if got := bindings.TentacleBindings(); len(got) != 1 {
+			t.Fatalf("expected one set of keyboard shortcuts, got %v", got)
+		}
+		registry := &tentacle.Registry{Path: path}
+		entries, err := registry.Load()
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, entry := range entries {
+			if entry.Enabled != (entry.ID == pair[0]) {
+				t.Fatalf("wrong saved enablement: %+v", entries)
+			}
 		}
 	}
 }

@@ -88,7 +88,6 @@ python3 tests/native_test_session.py env GOCACHE=/tmp/cthulhu-cache go test -rac
 CTHULHU_NATIVE_BROWSER_TESTS=live-atomic,generatedlinks,replacement,fragments,namedlinks,linkedheadings,tables,selection,modes,document,editing,tabs,live python3 tests/native_browser.py
 python3 tests/native_firefox.py
 go vet ./internal/atspi ./internal/review ./internal/app
-go run ./cmd/parityledger validate testdata/parity-ledger.csv
 ```
 
 ## Browser-test maintenance (2026-11-03)

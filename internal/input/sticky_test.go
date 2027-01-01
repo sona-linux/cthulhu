@@ -41,7 +41,7 @@ func TestStickyPressesSurviveBrowseBindings(t *testing.T) {
 
 func TestTableBindingsOnlyInBrowse(t *testing.T) {
 	for chord, command := range BrowseCommandBindings(DesktopKeyboardLayout) {
-		if chord.Modifiers != 9 {
+		if chord.Modifiers != 9 || chord.CthulhuModifier {
 			continue
 		}
 		if DefaultCommandBindings(DesktopKeyboardLayout)[chord] != "" {

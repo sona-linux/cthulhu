@@ -5,10 +5,12 @@
 package app
 
 import (
+	"strconv"
 	"strings"
 	"unicode/utf8"
 
 	"git.stormux.org/storm/cthulhu/internal/atspi"
+	"git.stormux.org/storm/cthulhu/internal/i18n"
 )
 
 // textSelection tracks only the focused text object. Its cached content is
@@ -17,6 +19,8 @@ type textSelection struct {
 	id         atspi.ObjectID
 	start, end int
 	text       string
+	count      int                   // above one when there are several ranges
+	ranges     []atspi.TextSelection // all of them, unless there are too many
 }
 
 const selectionFragmentLimit = 120
@@ -26,6 +30,52 @@ func (selection *textSelection) reset(snapshot atspi.Snapshot) {
 	selection.id = snapshot.ID()
 	selection.start, selection.end = snapshot.SelectionStart, snapshot.SelectionEnd
 	selection.text = snapshot.SelectionText
+	selection.count, selection.ranges = snapshot.SelectionCount, snapshot.Selections
+}
+
+// selectionRanges returns every selected range, in text order.
+func selectionRanges(ranges []atspi.TextSelection, start, end int, text string) []atspi.TextSelection {
+	if len(ranges) != 0 || end <= start {
+		return ranges
+	}
+	return []atspi.TextSelection{{Start: start, End: end, Text: text}}
+}
+
+// selectionDifference returns the text of the parts of ranges outside others.
+// Both are in text order and do not overlap.
+func selectionDifference(ranges, others []atspi.TextSelection) []string {
+	var parts []string
+	for _, item := range ranges {
+		position := item.Start
+		for _, other := range others {
+			if other.End <= position || other.Start >= item.End {
+				continue
+			}
+			if other.Start > position {
+				parts = append(parts, selectionSlice(item.Text, position-item.Start, other.Start-item.Start))
+			}
+			position = min(other.End, item.End)
+		}
+		if position < item.End {
+			parts = append(parts, selectionSlice(item.Text, position-item.Start, item.End-item.Start))
+		}
+	}
+	return parts
+}
+
+// changedRanges describes a change that involves several selected ranges.
+func changedRanges(before, after []atspi.TextSelection, fragmentLimit int) string {
+	if len(after) == 0 {
+		return "selection removed"
+	}
+	var changes []string
+	if parts := selectionDifference(before, after); len(parts) != 0 {
+		changes = append(changes, selectionFragment(strings.Join(parts, " "), "unselected", fragmentLimit))
+	}
+	if parts := selectionDifference(after, before); len(parts) != 0 {
+		changes = append(changes, selectionFragment(strings.Join(parts, " "), "selected", fragmentLimit))
+	}
+	return strings.Join(changes, ", ")
 }
 
 func (selection *textSelection) changed(snapshot atspi.Snapshot) string {
@@ -39,7 +89,19 @@ func (selection *textSelection) changedWithLimit(snapshot atspi.Snapshot, fragme
 		return ""
 	}
 	oldStart, oldEnd, oldText := selection.start, selection.end, selection.text
+	oldCount, oldRanges := selection.count, selection.ranges
 	selection.reset(snapshot)
+	if snapshot.SelectionCount > 1 && (len(snapshot.Selections) == 0 || oldCount > 1 && len(oldRanges) == 0) {
+		// Too many to compare: their number is the useful part.
+		if snapshot.SelectionCount == oldCount {
+			return ""
+		}
+		return i18n.NFormat("{0} selection", "{0} selections", snapshot.SelectionCount, strconv.Itoa(snapshot.SelectionCount))
+	}
+	if len(oldRanges) != 0 || len(snapshot.Selections) != 0 {
+		return changedRanges(selectionRanges(oldRanges, oldStart, oldEnd, oldText),
+			selectionRanges(snapshot.Selections, start, end, snapshot.SelectionText), fragmentLimit)
+	}
 	if start == oldStart && end == oldEnd && oldText == snapshot.SelectionText {
 		return ""
 	}

@@ -177,16 +177,54 @@ def inside():
         key("Return")
         selected = json.loads(process.stdout.readline())
         assert selected["Application"] == "game.exe", selected
+        applicationValues = {"KeyboardLayout": 1, "CthulhuModifierKeys": ["KP_Insert"],
+                             "TimeFormat": "24-hour", "DateFormat": "numbers-mdy",
+                             "SpeechHistoryLimit": 50, "Punctuation": 1,
+                             "RaisePitchForCapitals": True}
         send(process, {"Application": "game.exe", "CanSave": True, "Accepted": True,
-                       "Values": {"KeyboardLayout": 1, "CthulhuModifierKeys": ["KP_Insert"],
-                                  "TimeFormat": "24-hour", "DateFormat": "numbers-mdy",
-                                  "SpeechHistoryLimit": 50, "Punctuation": 1,
-                                  "RaisePitchForCapitals": True}})
+                       "Values": applicationValues})
         wait_for(lambda: find_window("Cthulhu Preferences for game.exe"), "chosen application preferences missing")
         focus_window("Cthulhu Preferences for game.exe")
         key("Escape")
         assert process.wait(timeout=5) == 0
         assert process.stdout.read() == "", "Escape submitted preferences"
+
+        def preferences(application):
+            process = launch([binary, "--preferences-ui"])
+            values = dict(applicationValues, IgnoreApplication=False)
+            send(process, {"Application": application, "CanSave": True, "Accepted": True, "Values": values})
+            title = "Cthulhu Preferences" + (" for " + application if application else "")
+            window = wait_for(lambda: find_window(title), title + " missing")
+            boxes = [node for node in walk(window) if node.name == "Ignore this application"]
+            focus_window(title)
+            return process, window, boxes
+
+        def focused(node):
+            return node.getState().contains(pyatspi.STATE_FOCUSED)
+
+        process, window, boxes = preferences("game.exe")
+        assert len(boxes) == 1 and boxes[0].getRole() == pyatspi.ROLE_CHECK_BOX, boxes
+        assert not boxes[0].getState().contains(pyatspi.STATE_CHECKED)
+        # The notebook tab has focus first; the check box follows it.
+        key("Tab")
+        wait_for(lambda: focused(boxes[0]), "Tab did not reach the ignore check box")
+        key("Tab")
+        wait_for(lambda: not focused(boxes[0]), "Tab trapped on the ignore check box")
+        key("shift+Tab")
+        wait_for(lambda: focused(boxes[0]), "Shift+Tab did not return to the ignore check box")
+        key("space")
+        wait_for(lambda: boxes[0].getState().contains(pyatspi.STATE_CHECKED), "Space did not check the ignore check box")
+        key("alt+a")
+        applied = json.loads(process.stdout.readline())
+        assert applied["Values"]["IgnoreApplication"] is True, applied
+        process.stdin.close()
+        process.terminate()
+        process.wait(timeout=5)
+        process, window, boxes = preferences("")
+        assert not boxes, "global preferences offer to ignore an application"
+        key("Escape")
+        assert process.wait(timeout=5) == 0
+        print("PASS: ignore check box name, role, Tab/Shift+Tab, Space, Apply; absent from global preferences", flush=True)
         print("PASS: AT-SPI/X11/Wine application identities, deduplication, Tab/Shift+Tab, Escape cancels, Enter opens selected preferences", flush=True)
     finally:
         for process in children:

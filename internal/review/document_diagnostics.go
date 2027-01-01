@@ -13,7 +13,21 @@ type DocumentDiagnostics struct {
 	CaptureAttempts int               `json:"capture_attempts"`
 	CursorRecreated bool              `json:"cursor_recreated"`
 	FocusRecovered  bool              `json:"focus_recovered"`
+	// Outcome names why a command ended without its ordinary result, such
+	// as a document root that died or an owner that changed meanwhile.
+	Outcome string `json:"outcome,omitempty"`
 }
+
+const (
+	// outcomeReplaced: the document root died and the browser reported a
+	// replacement while the command waited; the command was retired.
+	outcomeReplaced = "superseded-by-replacement"
+	// outcomeRetired: the document root died and nothing replaced it in time.
+	outcomeRetired = "document-retired"
+	// outcomeOwnerChanged: focus left the captured document, or later input
+	// handed focus off, while the command was capturing.
+	outcomeOwnerChanged = "superseded-after-capture"
+)
 
 type DocumentAttempt struct {
 	Focus    atspi.ObjectID `json:"focus"`

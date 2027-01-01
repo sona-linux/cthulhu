@@ -91,7 +91,8 @@ func brailleDocumentFrame(result review.Result, options config.BrailleOptions, c
 			}
 			// A placeholder fragment stands for child objects presented
 			// as their own contents; drop it instead of duplicating them.
-			native := !strings.ContainsRune(raw, '\ufffc')
+			// An image's name is no native text to route to either.
+			native := !strings.ContainsRune(raw, '\ufffc') && content.Snapshot.Role != "image"
 			if !native {
 				strippedObjects = true
 				raw = stripEmbeddedObjects(raw)

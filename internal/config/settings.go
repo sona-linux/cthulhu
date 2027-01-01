@@ -60,9 +60,12 @@ type ReadingSettings struct {
 	MessagesAreDetailed               bool
 	UseColorNames                     bool
 	PresentTooltips                   bool
+	PresentLiveRegions                bool
 	EnableMouseReview                 bool
 	EnableTouchScreen                 bool
 	SpeakMisspelledIndicator          bool
+	SpellMisspelledWord               bool
+	SpeakMisspelledSentence           bool
 	SpeakContextBlockquote            bool
 	SpeakContextList                  bool
 	SpeakContextTable                 bool
@@ -130,6 +133,9 @@ type Settings struct {
 	VoiceProfiles                         voiceprofiles.Collection
 	Wine                                  WineSettings
 	StructuralNavigationTriggersFocusMode bool
+	// IgnoreApplication hands an application its keys and silence while it has
+	// focus. Only application profiles can set it; the global value is false.
+	IgnoreApplication bool
 
 	OCR                       OCRSettings
 	ProgressBar               ProgressBarSettings

@@ -25,6 +25,7 @@ import (
 	"strings"
 
 	"git.stormux.org/storm/cthulhu/internal/atspi"
+	"git.stormux.org/storm/cthulhu/internal/i18n"
 	"git.stormux.org/storm/cthulhu/internal/input"
 	"git.stormux.org/storm/cthulhu/internal/presentation"
 	"git.stormux.org/storm/cthulhu/internal/review"
@@ -159,6 +160,18 @@ func documentCaretCommand(command input.Command) review.DocumentCaretCommand {
 		return review.TableFirst
 	case input.DocumentTableLast:
 		return review.TableLast
+	case input.TableRowStart:
+		return review.TableRowStart
+	case input.TableRowEnd:
+		return review.TableRowEnd
+	case input.TableColumnTop:
+		return review.TableColumnTop
+	case input.TableColumnBottom:
+		return review.TableColumnBottom
+	case input.ReadTableRow:
+		return review.TableReadRow
+	case input.ReadTableColumn:
+		return review.TableReadColumn
 
 	case input.DocumentCaretNextCharacter:
 		return review.CaretNextCharacter
@@ -180,6 +193,10 @@ func documentCaretCommand(command input.Command) review.DocumentCaretCommand {
 		return review.CaretDocumentStart
 	case input.DocumentCaretDocumentEnd:
 		return review.CaretDocumentEnd
+	case input.DocumentContainerStart:
+		return review.CaretContainerStart
+	case input.DocumentContainerEnd:
+		return review.CaretContainerEnd
 	}
 	return 0
 }
@@ -201,6 +218,10 @@ func presentDocumentCaretResult(logger *slog.Logger, speech speechEnqueuer, resu
 			"caret_sync_error", result.CaretErr,
 			"braille_line_available", result.DocumentBrailleLine != nil || result.DocumentCaretLine != nil,
 			"braille_read_error", result.DocumentBrailleErr)
+	}
+	if errors.Is(result.Err, review.ErrNotInContainer) {
+		speech.Enqueue(speechRequest{Text: i18n.T("Not in a container."), Role: "system", Cause: "document-caret"})
+		return
 	}
 	if result.Err != nil {
 		logger.Warn("document caret navigation failed", "error", result.Err)
@@ -231,7 +252,7 @@ func presentDocumentCaretResult(logger *slog.Logger, speech speechEnqueuer, resu
 	if len(request.Context) > 0 && request.Context[0].ID() == result.DocumentPosition.Snapshot.ID() {
 		request.Context = request.Context[1:]
 	}
-	if result.DocumentCaretCommand >= review.TableLeft && result.DocumentCaretCommand <= review.TableLast {
+	if result.DocumentCaretCommand >= review.TableLeft && result.DocumentCaretCommand <= review.TableReadColumn {
 		snapshot := result.DocumentPosition.Snapshot
 		prefix := result.DocumentTablePrefix
 		if result.Moved && options.SpeechVerbosityLevel != 0 && prefix != "" &&
@@ -248,7 +269,8 @@ func presentDocumentCaretResult(logger *slog.Logger, speech speechEnqueuer, resu
 		if result.Moved && options.Reading != nil && options.Reading.OnlySpeakDisplayedText {
 			request.Text = snapshot.Name
 		}
-		vertical := result.DocumentCaretCommand != review.TableLeft && result.DocumentCaretCommand != review.TableRight
+		vertical := result.DocumentCaretCommand != review.TableLeft && result.DocumentCaretCommand != review.TableRight &&
+			result.DocumentCaretCommand != review.TableRowStart && result.DocumentCaretCommand != review.TableRowEnd
 		if result.Moved && vertical && snapshot.TableRowText != "" && presentation.FullRowEnabled(snapshot, options) {
 			if options.Reading != nil && options.Reading.OnlySpeakDisplayedText {
 				request.Text = snapshot.TableRowText
@@ -267,6 +289,7 @@ func presentDocumentCaretResult(logger *slog.Logger, speech speechEnqueuer, resu
 	case review.CaretNextCharacter, review.CaretPreviousCharacter, review.CaretLineStart, review.CaretLineEnd:
 		request.Character = true
 	case review.CaretNextLine, review.CaretPreviousLine, review.CaretDocumentStart, review.CaretDocumentEnd,
+		review.CaretContainerStart, review.CaretContainerEnd,
 		review.CaretNextWord, review.CaretPreviousWord:
 		line := atspi.DocumentLine{Contents: []atspi.DocumentContent{{Snapshot: result.DocumentPosition.Snapshot, Text: text, RawText: result.DocumentCaretRawText}}}
 		if result.DocumentCaretCommand != review.CaretNextWord && result.DocumentCaretCommand != review.CaretPreviousWord {

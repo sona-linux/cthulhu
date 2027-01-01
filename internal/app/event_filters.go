@@ -74,6 +74,20 @@ func belongsToFocusedEditor(source atspi.Snapshot, focus atspi.ObjectID) bool {
 		source.BusName == focus.BusName)
 }
 
+// fillsUnfocusedField reports a text field which certainly has no focus. Parts
+// of a larger editor are excluded: their editor holds focus for them.
+func fillsUnfocusedField(source atspi.Snapshot) bool {
+	if !source.StatesKnown || source.Focused || source.LiveRegion ||
+		source.EditableRoot.Valid() && source.EditableRoot != source.ID() {
+		return false
+	}
+	switch source.Role {
+	case "text", "entry", "password text", "spin button":
+		return true
+	}
+	return false
+}
+
 func isTextChangeEvent(eventType string) bool {
 	return eventType == atspi.TextInsertedEvent || eventType == atspi.TextDeletedEvent
 }

@@ -1,0 +1,234 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><title>Cthulhu Browser Probe</title>
+<!-- A discussion page shaped like common forum and social sites: a feed of
+     posts with linked headings, scores that change, identical Reply buttons,
+     nested replies behind a disclosure, a reply editor, a dialog and a Load
+     more button. All content is made up.
+
+     Tests drive each change with a page key and wait for the status label,
+     which is renamed "Fixture step N: action | ..." when the change is done.
+     The step number only grows, even across resets.
+
+       F2         reset the feed, counts and dialog to the initial state
+       Shift+F2   report the current state without changing anything
+       Ctrl+F2    start or stop the score ticker
+       F8         rebuild the Beta post as new objects with the same content
+       Shift+F8   insert a new post above Alpha
+       Ctrl+F8    rebuild Beta and insert a new post above Alpha together
+       F9         remove the Beta post entirely
+       Shift+F9   replace Beta's Reply button with an identical new one
+       Ctrl+F9    swap the Alpha and Gamma posts
+
+     The report after the bar counts Reply activations per post, whether the
+     dialog is open and what has keyboard focus, so tests can assert that a
+     command activated nothing. -->
+<style>
+form[hidden], [role="dialog"][hidden] { display: none; }
+</style>
+<body>
+<h1 tabindex="0">Discussion start</h1>
+<main>
+<div id="feed" role="feed" aria-busy="false" aria-label="Posts"></div>
+<button id="load-more" type="button">Load more</button>
+</main>
+<template id="initial">
+<article id="alpha" data-post="alpha" aria-labelledby="alpha-title">
+<h2 id="alpha-title"><a href="#alpha">Alpha post title</a></h2>
+<p>Alpha body first sentence.</p>
+<p><span class="score">12</span> points</p>
+<button type="button" class="reply">Reply</button>
+<form hidden><textarea aria-label="Reply text"></textarea><button type="button" class="cancel">Cancel</button></form>
+</article>
+<article id="beta" data-post="beta" aria-labelledby="beta-title">
+<h2 id="beta-title"><a href="#beta">Beta post title</a></h2>
+<p>Beta body first sentence.</p>
+<p>Beta body second sentence.</p>
+<p><span class="score">7</span> points</p>
+<button type="button" class="reply">Reply</button>
+<form hidden><textarea aria-label="Reply text"></textarea><button type="button" class="cancel">Cancel</button></form>
+<button type="button" class="disclosure" aria-expanded="true" aria-controls="beta-replies">Hide replies</button>
+<div id="beta-replies">
+<article data-post="beta-one"><h3>Reply from Member One</h3><p>First nested reply text.</p><button type="button" class="reply">Reply</button>
+<form hidden><textarea aria-label="Reply text"></textarea><button type="button" class="cancel">Cancel</button></form></article>
+<article data-post="beta-two"><h3>Reply from Member Two</h3><p>Second nested reply text.</p><button type="button" class="reply">Reply</button>
+<form hidden><textarea aria-label="Reply text"></textarea><button type="button" class="cancel">Cancel</button></form></article>
+</div>
+</article>
+<article id="gamma" data-post="gamma" aria-labelledby="gamma-title">
+<h2 id="gamma-title"><a href="#gamma">Gamma post title</a></h2>
+<p>Gamma body first sentence.</p>
+<p><span class="score">3</span> points</p>
+<button type="button" class="reply">Reply</button>
+<form hidden><textarea aria-label="Reply text"></textarea><button type="button" class="cancel">Cancel</button></form>
+<button type="button" class="options" aria-haspopup="dialog">More options</button>
+</article>
+</template>
+<div role="dialog" id="options-dialog" aria-modal="true" aria-labelledby="options-title" hidden>
+<h2 id="options-title">Post options</h2>
+<p>Options for this post.</p>
+<button type="button" class="close-dialog">Close options</button>
+</div>
+<div id="status" aria-label="Fixture ready"></div>
+<script>
+"use strict";
+const names = ["Delta", "Epsilon", "Zeta", "Eta", "Theta", "Iota"];
+const replies = {};
+let step = 0, inserted = 0, loaded = 0, ticker = 0, opener = null;
+
+function post(name) {
+  const id = name.toLowerCase().replace(/\s+/g, "-");
+  const article = document.createElement("article");
+  article.id = id;
+  article.dataset.post = id;
+  article.setAttribute("aria-labelledby", id + "-title");
+  article.innerHTML = `<h2 id="${id}-title"><a href="#${id}">${name} post title</a></h2>` +
+    `<p>${name} body first sentence.</p><p><span class="score">1</span> points</p>` +
+    `<button type="button" class="reply">Reply</button>` +
+    `<form hidden><textarea aria-label="Reply text"></textarea><button type="button" class="cancel">Cancel</button></form>`;
+  return article;
+}
+
+function focusDescription() {
+  const active = document.activeElement;
+  if (!active || active === document.body) return "page";
+  const owner = active.closest("[data-post]");
+  return (active.getAttribute("aria-label") || active.textContent.trim() || active.tagName.toLowerCase()) +
+    (owner ? " in " + owner.dataset.post : "");
+}
+
+function report(action) {
+  const counts = Object.keys(replies).sort().map(key => key + "=" + replies[key]).join(" ") || "none";
+  const dialog = document.getElementById("options-dialog").hidden ? "closed" : "open";
+  document.getElementById("status").setAttribute("aria-label",
+    `Fixture step ${++step}: ${action} | replies ${counts} | dialog ${dialog} | focus ${focusDescription()}`);
+}
+
+function reset() {
+  const feed = document.getElementById("feed");
+  feed.replaceChildren(document.getElementById("initial").content.cloneNode(true));
+  for (const key of Object.keys(replies)) delete replies[key];
+  inserted = 0;
+  loaded = 0;
+  opener = null;
+  if (ticker) clearInterval(ticker);
+  ticker = 0;
+  document.getElementById("options-dialog").hidden = true;
+}
+
+function rebuildBeta() {
+  const beta = document.getElementById("beta");
+  if (beta) beta.replaceWith(beta.cloneNode(true));
+}
+
+function insertAbove() {
+  inserted++;
+  document.getElementById("feed").prepend(post("Inserted " + inserted));
+}
+
+function tick() {
+  for (const score of document.querySelectorAll(".score")) {
+    score.textContent = String(Number(score.textContent) + 1);
+  }
+}
+
+const actions = {
+  "F2": () => { reset(); return "reset"; },
+  "Shift+F2": () => "report",
+  "Ctrl+F2": () => {
+    if (ticker) {
+      clearInterval(ticker);
+      ticker = 0;
+      return "ticker stopped";
+    }
+    let first = true;
+    ticker = setInterval(() => {
+      tick();
+      if (first) {
+        first = false;
+        report("scores ticked");
+      }
+    }, 300);
+    return "ticker started";
+  },
+  "F8": () => { rebuildBeta(); return "rebuilt beta"; },
+  "Shift+F8": () => { insertAbove(); return "inserted above"; },
+  "Ctrl+F8": () => { rebuildBeta(); insertAbove(); return "rebuilt beta and inserted above"; },
+  "F9": () => { document.getElementById("beta")?.remove(); return "removed beta"; },
+  "Shift+F9": () => {
+    const old = document.querySelector("#beta > .reply");
+    old?.replaceWith(old.cloneNode(true));
+    return "replaced beta reply";
+  },
+  "Ctrl+F9": () => {
+    const alpha = document.getElementById("alpha"), gamma = document.getElementById("gamma");
+    const marker = document.createComment("swap");
+    alpha.replaceWith(marker);
+    gamma.replaceWith(alpha);
+    marker.replaceWith(gamma);
+    return "swapped alpha and gamma";
+  },
+};
+
+document.addEventListener("keydown", event => {
+  const key = (event.ctrlKey ? "Ctrl+" : "") + (event.shiftKey ? "Shift+" : "") + event.key;
+  const action = actions[key];
+  if (action) {
+    event.preventDefault();
+    report(action());
+    return;
+  }
+  if (event.key === "Escape" && !document.getElementById("options-dialog").hidden) {
+    event.preventDefault();
+    closeDialog();
+  }
+});
+
+function closeDialog() {
+  document.getElementById("options-dialog").hidden = true;
+  if (opener && opener.isConnected) opener.focus();
+  opener = null;
+  report("closed dialog");
+}
+
+document.addEventListener("click", event => {
+  const button = event.target.closest("button");
+  if (!button) return;
+  const owner = button.closest("[data-post]");
+  if (button.classList.contains("reply") && owner) {
+    replies[owner.dataset.post] = (replies[owner.dataset.post] || 0) + 1;
+    const form = button.nextElementSibling;
+    form.hidden = false;
+    form.querySelector("textarea").focus();
+    report("reply " + owner.dataset.post);
+  } else if (button.classList.contains("cancel") && owner) {
+    button.closest("form").hidden = true;
+    owner.querySelector(".reply").focus();
+    report("cancel " + owner.dataset.post);
+  } else if (button.classList.contains("disclosure")) {
+    const expanded = button.getAttribute("aria-expanded") === "true";
+    button.setAttribute("aria-expanded", String(!expanded));
+    button.textContent = expanded ? "Show replies" : "Hide replies";
+    document.getElementById(button.getAttribute("aria-controls")).hidden = expanded;
+    report(expanded ? "collapsed replies" : "expanded replies");
+  } else if (button.classList.contains("options")) {
+    opener = button;
+    const dialog = document.getElementById("options-dialog");
+    dialog.hidden = false;
+    dialog.querySelector(".close-dialog").focus();
+    report("opened dialog");
+  } else if (button.classList.contains("close-dialog")) {
+    closeDialog();
+  } else if (button.id === "load-more") {
+    const feed = document.getElementById("feed");
+    feed.setAttribute("aria-busy", "true");
+    for (let count = 0; count < 2 && loaded < names.length; count++) {
+      feed.append(post(names[loaded++]));
+    }
+    feed.setAttribute("aria-busy", "false");
+    report("loaded more");
+  }
+});
+
+reset();
+</script>
+</body></html>

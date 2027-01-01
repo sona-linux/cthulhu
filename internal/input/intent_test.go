@@ -187,3 +187,63 @@ func TestPlainCharacterArrowsExcludeOtherNavigation(t *testing.T) {
 		}
 	}
 }
+
+func TestRecentPlainEnterSurvivesLaterKeysButNotEditing(t *testing.T) {
+	press := func(tracker *IntentTracker, names ...string) {
+		for _, name := range names {
+			tracker.Observe(NewKeyEvent(0, true, name))
+		}
+	}
+	for _, test := range []struct {
+		name  string
+		after []string
+		want  bool
+	}{
+		{"typing after Enter", []string{"a", "b"}, true},
+		{"arrow after Enter", []string{"Down"}, true},
+		{"BackSpace after Enter", []string{"BackSpace"}, false},
+		{"Delete after Enter", []string{"Delete"}, false},
+		{"undo after Enter", []string{"Control_L", "z"}, false},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			tracker := &IntentTracker{}
+			press(tracker, "Return")
+			press(tracker, test.after...)
+			if got := tracker.RecentInput().RecentPlainEnter; got != test.want {
+				t.Fatalf("RecentPlainEnter = %v, want %v", got, test.want)
+			}
+		})
+	}
+	tracker := &IntentTracker{}
+	press(tracker, "Shift_L", "Return")
+	if tracker.RecentInput().RecentPlainEnter {
+		t.Fatal("Shift+Enter counted as a plain submission")
+	}
+}
+
+// LastPress orders native keys against separately delivered commands. It
+// follows presses only, ignores untimed presses, and outlives intent expiry.
+func TestIntentRecordsNewestPressTime(t *testing.T) {
+	tracker := &IntentTracker{}
+	press := NewKeyEvent(0, true, "Tab")
+	press.Timestamp = 5000
+	tracker.Observe(press)
+	release := NewKeyEvent(0, false, "Tab")
+	release.Timestamp = 5040
+	tracker.Observe(release)
+	untimed := NewKeyEvent(0, true, "h")
+	tracker.Observe(untimed)
+	if got := tracker.RecentInput().LastPress; got != 5000 {
+		t.Fatalf("newest press time = %d, want 5000", got)
+	}
+	tracker.at = time.Now().Add(-2 * time.Second)
+	if got := tracker.RecentInput().LastPress; got != 5000 {
+		t.Fatalf("expired activity lost the press time: %d", got)
+	}
+	press = NewKeyEvent(0, true, "h")
+	press.Timestamp = 5100
+	tracker.Observe(press)
+	if activity := tracker.RecentInput(); activity.LastPress != 5100 || activity.LastTabPress != 5000 {
+		t.Fatalf("reader input lost traversal boundary: %+v", activity)
+	}
+}

@@ -60,6 +60,7 @@ type speechRequest struct {
 	ResetContext       bool     // Silently discard browse context outside browse mode.
 	Spelling           []string // One cancellable queue item, with separate letter utterances.
 	SpellingVoices     []string
+	SpellingWords      []bool // Parts of Spelling spoken as words among the letters.
 	Sound              []sound.Cue
 	Chunks             []string // Presentation pause boundaries; one cancellable queue item.
 	FallbackChunks     []string
@@ -68,6 +69,7 @@ type speechRequest struct {
 	Role               string
 	Cause              string
 	Append             bool
+	continuesChunk     bool // A later chunk of the same utterance.
 	ClipboardTimestamp uint32
 	BypassFocusGate    bool
 	ExcludeFromHistory bool
@@ -77,6 +79,8 @@ type speechRequest struct {
 	Uninterruptible    bool // Accepted tentacle message; ordinary input cannot cancel it.
 	confirmationID     uint64
 	deliveryGeneration uint64
+	enqueuedAt         time.Time // Set on admission; only for debug timing.
+	dequeuedAt         time.Time // Set once when removed from the speech queue.
 	context            context.Context
 	cancel             context.CancelFunc
 	result             chan error
@@ -154,6 +158,8 @@ type speechWorker struct {
 
 	speakingChanges  chan struct{} // Coalesced wake for the single status consumer.
 	reportedSpeaking bool          // Owned under mutex; the last state noted.
+
+	keyPresses keyPressClock // Own lock; debug timing only.
 }
 
 func newSpeechWorker(logger *slog.Logger, speaker Speaker) *speechWorker {
@@ -269,6 +275,7 @@ func (worker *speechWorker) Enqueue(request speechRequest) {
 		worker.handoffSpeech = true
 	}
 	worker.titleInput.observe(request)
+	request.enqueuedAt = time.Now()
 	worker.presentationRevision++
 	worker.pending = append(worker.pending, request)
 	worker.noteSpeakingLocked()
@@ -478,6 +485,7 @@ func (worker *speechWorker) next() (speechRequest, bool) {
 	}
 	worker.activeDone = make(chan struct{})
 	request := worker.pending[0]
+	request.dequeuedAt = time.Now()
 	if request.Uninterruptible {
 		worker.uninterruptibleContext, worker.uninterruptibleCancel = request.context, request.cancel
 	}

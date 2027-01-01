@@ -118,6 +118,24 @@ func (store *Store) LoadForApplication(application string) (Settings, bool, erro
 	return global, found, nil
 }
 
+// IgnoredApplications lists the applications whose own profile ignores them.
+// A missing file has none.
+func (store *Store) IgnoredApplications() ([]string, error) {
+	store.ioMu.Lock()
+	defer store.ioMu.Unlock()
+	document, _, err := store.documentForSave()
+	if err != nil {
+		return nil, err
+	}
+	var ignored []string
+	for _, application := range sortedKeys(document.Applications) {
+		if value := document.Profiles[document.Applications[application]].Ignore; value != nil && *value {
+			ignored = append(ignored, application)
+		}
+	}
+	return ignored, nil
+}
+
 // SaveForApplication creates or updates a dedicated profile without changing
 // the global profile or other application mappings.
 func (store *Store) SaveForApplication(application string, settings Settings) error {
@@ -162,6 +180,9 @@ func (store *Store) save(settings Settings, application string) error {
 			document.Applications = make(map[string]string)
 		}
 		document.Applications[application] = profileName
+	}
+	if application == "" {
+		settings.IgnoreApplication = false
 	}
 	profile := profileFromSettings(settings)
 	if application != "" {

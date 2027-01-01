@@ -88,11 +88,17 @@ func controlValue(snapshot atspi.Snapshot) string {
 	return i18n.Format("{0} percent", strconv.FormatFloat(percentage, 'f', 0, 64))
 }
 
+// SpokenControlStates returns the translated states of a control.
+func SpokenControlStates(snapshot atspi.Snapshot) []string {
+	return SpokenStates(controlStates(snapshot))
+}
+
 func controlStates(snapshot atspi.Snapshot) []string {
 	var states []string
 	role := snapshot.ControlRole()
-	if role == "tree item" && snapshot.Checkable {
-		// aria-checked tree items (checkbox trees) report their checked state.
+	if snapshot.Checkable && (role == "tree item" || role == "list item" || role == "table cell") {
+		// Items with a check box (aria-checked trees, installers' component
+		// lists) report their checked state.
 		role = "check box"
 	}
 	switch role {
@@ -131,12 +137,6 @@ func controlStates(snapshot atspi.Snapshot) []string {
 			states = append(states, "collapsed")
 		}
 	}
-	if snapshot.HasPopup {
-		switch snapshot.Role {
-		case "button", "push button", "toggle button", "link":
-			states = append(states, "has popup")
-		}
-	}
 	if snapshot.Selected && presentsSelectedState(snapshot.Role) {
 		states = append(states, "selected")
 	}
@@ -156,6 +156,22 @@ func controlStates(snapshot atspi.Snapshot) []string {
 		states = append(states, "grayed")
 	}
 	return states
+}
+
+// presentsPopupState identifies controls for which the popup hint is useful.
+// Menus and combo boxes already imply a popup, and text entry controls can
+// expose the state for autocompletion lists.
+func presentsPopupState(snapshot atspi.Snapshot) bool {
+	if !snapshot.HasPopup {
+		return false
+	}
+	switch snapshot.ControlRole() {
+	case "combo box", "menu", "popup menu", "menu bar", "menu item", "check menu item", "radio menu item",
+		"push button menu", "text", "entry", "password text", "autocomplete":
+		return false
+	default:
+		return true
+	}
 }
 
 func presentsSelectedState(role string) bool {

@@ -148,7 +148,7 @@ func TestFlatReviewResultUsesNativeFocusAndRejectsOldPage(t *testing.T) {
 	if !flatReviewResultCurrent(worker, result) {
 		t.Fatal("flat result from native document focus was discarded")
 	}
-	worker.ResetDocument(document)
+	worker.ResetDocument(document, document)
 	if flatReviewResultCurrent(worker, result) {
 		t.Fatal("flat result from the previous page was accepted")
 	}

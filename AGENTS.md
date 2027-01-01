@@ -4,6 +4,10 @@
 
 Cthulhu must never depend on a specific Linux init system or service manager. This applies to the reader, Tentacles, process supervision, installation, packaging, and required tests. Do not require systemd, `systemd-run`, `systemctl`, or a systemd user manager. Use init-independent Linux interfaces and detect the capabilities actually available. Cthulhu and its Tentacles must work on non-systemd distributions, including Artix.
 
+## CRITICAL: Act on Key Down
+
+Commands act and speak when a key goes down, not when it comes up. Waiting for release makes the reader feel slow even when it is fast. Act on key up only when there is no other way, or when the feature itself is about the release, such as a modifier tapped alone. If a side effect must wait for held keys, such as a mouse click, typing into an application, or replacing keyboard grabs, speak on key down and let only that side effect wait. Say why in a comment wherever code waits for a release.
+
 ## Before Starting a Fix or Feature
 
 Inspect `git status --short --branch`, confirm the intended branch and upstream, and complete `git pull --ff-only` before starting implementation. If local and upstream commits have diverged, resolve that divergence with a normal merge before proceeding; never discard local work to make the pull succeed. If a merge or rebase is already in progress, finish it first. Preserve uncommitted changes and diagnostic files; do not automatically stash, reset, or clean them.
@@ -14,7 +18,7 @@ After synchronization, check whether the reported issue still exists and inspect
 
 ## Project Structure & Module Organization
 
-Cthulhu is a Go Linux screen reader. `cmd/` contains executables; `internal/` owns reader subsystems. Embedded audio lives in `assets/sounds/`, Tentacle libraries in `sdk/`, native harnesses in `tests/`, and parity records in `testdata/`. Go tests sit beside implementation files. Arch packaging lives in `distro-packages/Arch-Linux/cthulhu-git/`.
+Cthulhu is a Go Linux screen reader. `cmd/` contains executables; `internal/` owns reader subsystems. Embedded audio lives in `assets/sounds/`, Tentacle libraries in `sdk/`, and native harnesses in `tests/`. Design and verification documents are listed in `docs/README.md`; add new ones there. Go tests sit beside implementation files. Arch packaging lives in `distro-packages/Arch-Linux/cthulhu-git/`.
 
 Touch screen support lives in `internal/touch` (gesture recognizer), `internal/platform/evdev` (direct touch screen input with `EVIOCGRAB`; needs the `input` group), `internal/platform/xorg/touch*` (window lookup and activation clicks) and `internal/app/touch.go` (service). Read [touch support](docs/touch-support.md) for its design, status, test procedure and running log before changing it, and update that file when touch behavior changes.
 
@@ -52,7 +56,7 @@ feature needs its headers.
 - `go test -tags brlapi ./... -count=1`: run packaging checks.
 - `go vet ./...`: check common Go errors.
 - `golangci-lint run ./...`: run the configured lint gate (`.golangci.yml`, v2 schema; the brlapi build tag is set there; keep the linter built with a Go at least as new as the project toolchain or it reports typecheck garbage). When changing the DuckDB sink, also run `golangci-lint run --build-tags duckdb ./...`.
-- `go run ./cmd/parityledger validate testdata/parity-ledger.csv`: validate parity records.
+- `python3 tests/check_speech.py`: build all commands with `brlapi` and `CGO_CFLAGS`/`CGO_CXXFLAGS` extended by `-Wformat -Werror`, then run required speech regressions with `GOWORK=off`. Run before submission; fix native warnings rather than suppressing them. The pre-push hook runs this against each committed tip.
 - `go run ./tools/translations check`: confirm `internal/i18n/locale/cthulhu.pot` is current and catalogs are complete (needs GNU gettext); `update` regenerates it after message changes.
 - `./build/cthulhu --check-config`: validate settings; `./build/cthulhu` starts the reader.
 
@@ -75,6 +79,10 @@ Expose GUI controls through accessibility APIs. Keep outer preferences combo wid
 ## Testing Guidelines
 
 Use Go's `testing` package, `*_test.go`, and `TestBehavior` functions. Start with the affected package. Use deterministic synchronization and generic fixtures. Native checks need their relevant harness, such as `python3 tests/native_atspi.py`. Specify a 24-bit Xvfb screen for Qt fixtures: Slint's `xvfb-run` defaults to 8-bit, which can crash Qt text-cursor painting. No numeric coverage target is configured. Report automated, installed-binary, physical-input, audible-speech, and Braille-display checks separately.
+
+Keep tests, native harnesses, and fixtures current with each behavior change. Add regression coverage for fixes and new behavior where existing tests do not exercise them. Review affected expectations against the intended behavior, including plausible regressions, and run the relevant existing and updated tests before committing. Verify that required native tests actually ran.
+
+Keep translations current in the same change. Wrap new or changed translatable messages with the appropriate `i18n` functions, preserving complete messages, placeholders, and deliberate speech/Braille wording. Run `GOWORK=off go run ./tools/translations check` before committing. Use `GOWORK=off go run ./tools/translations update` when message IDs or source references change, review the generated template and any affected catalogs, and repeat the check. Include necessary catalog updates with the code and report any translations still needing review. Preserve application-provided text and accessible names as supplied by the application.
 
 For performance work, run the relevant `BenchmarkBehavior` functions before and after changes using repeated runs and allocation reporting. Add or expand representative benchmarks when investigating a new bottleneck; keep fixture construction outside timed loops and check that the intended work actually happens. Preserve announcement content, ordering, interruption, focus, and Braille behavior. Benchmark timing alone does not establish a bug or live responsiveness, and noisy timing changes must not become automatic pass/fail thresholds. See [benchmark procedures](docs/testing/benchmarks.md) for commands and measurement limits. Plain `go test` does not run benchmarks.
 

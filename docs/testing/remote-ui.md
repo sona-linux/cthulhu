@@ -1,10 +1,10 @@
-# Remote 0.1.1 UI and interaction host
+# Remote UI and interaction host
 
 The matching Tentacle uses a compact connection form and completes credentials
 and certificate preflight before asking for reader approval. See the adjacent
 Tentacles repository's `remote/command.md` for the complete workflow and live
-acceptance procedure. This reader change must be present before installing
-Remote 0.1.1; the Tentacle cannot upgrade the reader or its helpers.
+acceptance procedure. Remote 0.1.1 and later need this reader support; the
+Tentacle cannot upgrade the reader or its helpers.
 
 The wire request adds optional_grants. These are role-checked and offered only
 within the session's installed grants. Required grants retain strict checking;

@@ -99,6 +99,33 @@ References inspected: Orca commit `cd58a88ed` (2026-10-14),
   routes or formula suffix. The explicit formula command uses the existing
   system-message flash path and its Braille preferences, as in Orca.
 
+## Table commands
+
+- Calc keeps its own Alt+Shift keys. Plain arrows move between cells, and the
+  explicit row and column edge commands say so.
+- `read-table-row` and `read-table-column` read outward from the active cell to
+  the first blank on each side: at most 64 cells in a row and 100 in a column.
+- `read-selected-text` reads the filled cells of a selection of up to 64 cells,
+  then gives its coordinates. Larger selections and whole rows, columns or
+  sheets give only their size. The active cell alone is not a selection.
+- Writer tables use the general table commands. A Writer cell's accessible name
+  is its address, so its text comes from its paragraphs. Writer numbers the
+  cells of a row with merged cells by their order, so column 3 can be B3.
+- Moving puts Writer's caret at the start of the cell.
+- After a reader key is grabbed, Writer claims focus again for the same
+  paragraph and then its root pane. `writerFocusRepeated` in
+  `internal/app/libreoffice.go` ignores both.
+
+See [table cells](docs/testing/table-cells.md) for the design and checks.
+
+## Menu updates
+
+LibreOffice reports a state change on every menu item when a window opens.
+The adapter drops these for menu items which never held focus, before asking
+LibreOffice for their details. Capturing each one held back cell focus by
+several seconds after opening a second workbook. `tests/native_libreoffice.py`
+covers it by moving between cells right after the window opens.
+
 ## Selection slice
 
 - Shift+Arrow selection growth and shrinkage announce selected/unselected

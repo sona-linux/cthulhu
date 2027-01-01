@@ -38,6 +38,14 @@ func TestNotificationProvidersAndHistoryMatchReferenceBehavior(t *testing.T) {
 			expectedHistory: "Notification Mail arrived New message",
 		},
 		{
+			name: "i38-tray notification popup",
+			event: notificationSnapshot("i38-tray", atspi.WindowCreateEvent, atspi.NewSnapshot(
+				"/notification", "Mail arrived: New message", "notification", "", "",
+			)),
+			expectedSpeech:  []string{"Notification Mail arrived: New message"},
+			expectedHistory: "Notification Mail arrived: New message",
+		},
+		{
 			name: "notify-osd name without value announces prefix and message",
 			event: notificationSnapshot("notify-osd", atspi.AccessibleNameEvent, atspi.NewSnapshot(
 				"/notification", "Volume", "notification", "at maximum", "",
@@ -142,5 +150,24 @@ func processNotificationEvent(t *testing.T, event atspi.Event, presenter *notifi
 			}
 			return messages, presenter.Entries()
 		}
+	}
+}
+
+func TestI38ShowingEventDoesNotDuplicateNotification(t *testing.T) {
+	event := notificationSnapshot("i38-tray", atspi.ShowingStateEvent,
+		atspi.NewSnapshot("/notification", "Mail", "notification", "", ""))
+	event.Detail1 = 1
+	speech, entries := processNotificationEvent(t, event, notification.NewPresenter())
+	if len(speech) != 0 || len(entries) != 0 {
+		t.Fatalf("redundant showing event: speech=%v history=%v", speech, entries)
+	}
+}
+
+func TestI38TrayWindowIsNotNotification(t *testing.T) {
+	event := notificationSnapshot("i38-tray", atspi.WindowCreateEvent,
+		atspi.NewSnapshot("/tray", "I38 Tray", "dialog", "", ""))
+	_, entries := processNotificationEvent(t, event, notification.NewPresenter())
+	if len(entries) != 0 {
+		t.Fatalf("ordinary tray window entered history: %v", entries)
 	}
 }

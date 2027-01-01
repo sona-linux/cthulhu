@@ -22,6 +22,7 @@ import (
 	"errors"
 	"log/slog"
 	"math/rand/v2"
+	"slices"
 	"time"
 
 	"git.stormux.org/storm/cthulhu/internal/atspi"
@@ -29,6 +30,7 @@ import (
 	"git.stormux.org/storm/cthulhu/internal/input"
 	"git.stormux.org/storm/cthulhu/internal/lifecycle"
 	"git.stormux.org/storm/cthulhu/internal/logging"
+	"git.stormux.org/storm/cthulhu/internal/notification"
 	"git.stormux.org/storm/cthulhu/internal/platform/session"
 	"git.stormux.org/storm/cthulhu/internal/platform/wayland"
 	"git.stormux.org/storm/cthulhu/internal/platform/xorg"
@@ -79,6 +81,10 @@ type soundGeometryCaptureConfigurer interface {
 
 type textAttributeCaptureConfigurer interface {
 	SetCaptureTextAttributes(bool)
+}
+
+type backgroundProgressConfigurer interface {
+	SetReportBackgroundProgress(bool)
 }
 
 func randomString(messages []string) string {
@@ -219,6 +225,9 @@ func Run(ctx context.Context, options Options) error {
 	if configurer, ok := adapter.(textAttributeCaptureConfigurer); ok {
 		configurer.SetCaptureTextAttributes(captureTextAttributes(settings))
 	}
+	if configurer, ok := adapter.(backgroundProgressConfigurer); ok {
+		configurer.SetReportBackgroundProgress(reportBackgroundProgress(settings))
+	}
 	backends, err := newRuntimeBackends(&options, settings, logger, adapter)
 	if err != nil {
 		return err
@@ -264,14 +273,39 @@ func Run(ctx context.Context, options Options) error {
 	}
 	// Touch gestures enter the same command dispatch as keyboard commands.
 	touchCommands := make(chan input.CommandEvent, 8)
+	mouseIntent := &pointerIntent{}
+	var mouseEnabled func() bool
 	if pointAdapter, ok := adapter.(pointReviewAdapter); ok {
 		touchInput := &touchActivity{}
+		if listener, ok := inputListener.(interface{ SetPointerObserver(func(input.Event)) }); ok {
+			mouseEnabled = func() bool { return live.Load().Reading.EnableMouseReview && !focusGate.Locked() }
+			listener.SetPointerObserver(func(event input.Event) {
+				current := live.Load()
+				if !current.Reading.EnableMouseReview || focusGate.Locked() {
+					mouseIntent.reset()
+					return
+				}
+				if !event.Motion || !touchInput.recent(touchQuietsMouseReview) {
+					if !event.Motion && slices.Contains(current.CthulhuModifierKeys, event.Name) {
+						event.Kind = input.KeyModifier
+					}
+					mouseIntent.observe(event)
+				}
+			})
+		}
 		services = append(services, mouseReviewService(logger, pointAdapter,
-			gatedSpeech{speech: speechOutput, gate: focusGate}, brailleOutput, live, focusGate, touchInput))
+			gatedSpeech{speech: speechOutput, gate: focusGate}, brailleOutput, live, focusGate, touchInput, mouseIntent))
 		services = append(services, touchService(logger, pointAdapter,
 			gatedSpeech{speech: speechOutput, gate: focusGate}, brailleOutput, live, focusGate, touchInput,
 			objectReview, touchCommands, browser.Browsing))
 	}
+	pointer := newPointerCommands(logger, commands, adapter, objectReview, focusGate, mouseIntent, func(text string) {
+		gatedSpeech{speech: speechOutput, gate: focusGate}.Enqueue(speechRequest{Text: text, Role: "system", Cause: "pointer-command"})
+		brailleOutput.EnqueueMessage(text)
+	})
+	pointer.mouseEnabled = mouseEnabled
+	pointer.wine = wineReview
+	services = append(services, pointer.service())
 	if speechMessages != nil {
 		speechMessages.capitalization = func() (bool, bool) {
 			settings := live.Load()
@@ -302,6 +336,7 @@ func Run(ctx context.Context, options Options) error {
 			tentacles.registry = &tentacle.Registry{Path: options.TentacleRegistry}
 			tentacles.requests = make(chan tentacleManagementCall, 16)
 			tentacles.snapshot.Message = "Loading tentacle configuration."
+			tentacles.updates = newTentacleUpdates(options.TentacleRegistry)
 		}
 		tentacles.application, _ = commands.(tentacleApplication)
 		tentacles.automation, _ = commands.(tentacleAutomation)
@@ -325,6 +360,12 @@ func Run(ctx context.Context, options Options) error {
 	// Publish the startup active/global profile's Wine values; later global
 	// applies republish them through the preferences worker.
 	live.StoreGlobalWine(savedSettings.Wine)
+	// Settings without a path came from no file, so no application is ignored.
+	if savedSettings.Path != "" {
+		if err := loadIgnoredApplications(live, savedSettings.Path); err != nil {
+			logger.Warn("load ignored applications", "error", err)
+		}
+	}
 	live.onApplication = preferences.SetApplication
 	preferences.bindings, _ = commands.(interface {
 		SetKeyBindings(context.Context, []input.BindingOverride) error
@@ -343,6 +384,9 @@ func Run(ctx context.Context, options Options) error {
 	}
 	if configurer, ok := adapter.(textAttributeCaptureConfigurer); ok {
 		preferences.textAttributes = configurer
+	}
+	if configurer, ok := adapter.(backgroundProgressConfigurer); ok {
+		preferences.backgroundProgress = configurer
 	}
 	preferences.socket = options.SpeechSocket
 	if options.onPreferences == nil {
@@ -366,7 +410,19 @@ func Run(ctx context.Context, options Options) error {
 	}
 	services = append(services, lifecycle.Service{Name: "preferences", Start: preferences.Start, Stop: preferences.Stop})
 
-	notifications, onNotificationList, notificationServices := newNotificationRuntime(logger, speechOutput, brailleOutput, live, options.onNotificationList)
+	notifications, announcer, onNotificationList, notificationServices := newNotificationRuntime(logger, speechOutput, brailleOutput, live, options.onNotificationList)
+	notifications.SetLocalActions(func(_ notification.Entry, action string) bool {
+		if action != openTentacleUpdatesAction || tentacles == nil {
+			return false
+		}
+		ocrSession.Retire()
+		return preferences.OpenTentacles()
+	})
+	if tentacles != nil && tentacles.registry != nil {
+		updateAnnouncer := tentacleUpdateAnnouncer{gate: focusGate, post: announcer.AnnounceInternal, poll: 5 * time.Second}
+		tentacles.updates.waitToAnnounce = updateAnnouncer.wait
+		tentacles.updates.announce = updateAnnouncer.announce
+	}
 	options.onNotificationList = onNotificationList
 	services = append(services, notificationServices...)
 	if history != nil && (options.onSpeechHistory == nil || options.onSpeechMonitor == nil) {
@@ -386,7 +442,8 @@ func Run(ctx context.Context, options Options) error {
 	if options.EnableRemote {
 		services = append(services, newRemoteRuntimeServices(remoteServiceDependencies{
 			logger: logger, stopRun: stopRun, adapter: adapter, inputListener: inputListener,
-			speech: speechMessages, sounds: sounds, braille: brailleOutput, live: live,
+			commands: commands,
+			speech:   speechMessages, sounds: sounds, braille: brailleOutput, live: live,
 			preferences: preferences, onPreferences: options.onPreferences,
 		})...)
 	}
@@ -421,8 +478,10 @@ func Run(ctx context.Context, options Options) error {
 		onPreferences: options.onPreferences, onSpeechHistory: options.onSpeechHistory,
 		onSpeechMonitor: options.onSpeechMonitor, onNotificationList: options.onNotificationList,
 		tentacles: tentacles, ocr: ocrSession, objectReview: objectReview, notifications: notifications, stopRun: stopRun,
-		touchCommands: touchCommands,
+		touchCommands: touchCommands, pointer: pointer, copyText: writeClipboardText,
 	}
+	commandWorker.liveRegions, _ = adapter.(liveRegionSource)
+	commandWorker.textSource, _ = adapter.(textCommandSource)
 	commandWorker.actionSource, _ = adapter.(accessibleActionSource)
 	workers := startRuntimeWorkers(ctx, commandWorker, inputListener, settings, backends.copyChanges, brailleOutput)
 	var eventInput any = inputListener

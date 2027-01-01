@@ -5,6 +5,7 @@ package app
 
 import (
 	"context"
+	"image"
 	"log/slog"
 	"strings"
 	"time"
@@ -80,7 +81,7 @@ func (state *mouseReviewState) presentation(point atspi.PointReview, settings co
 // enabled session. Only copied snapshots leave the AT-SPI owner thread.
 func mouseReviewService(logger *slog.Logger, adapter pointReviewAdapter, speech speechEnqueuer,
 	braille interface{ EnqueueMessage(string) bool }, live *liveSettings, gate *focusGate,
-	touchInput *touchActivity) lifecycle.Service {
+	touchInput *touchActivity, intent *pointerIntent) lifecycle.Service {
 	var cancel context.CancelFunc
 	var done chan struct{}
 	return lifecycle.Service{Name: "mouse review", Start: func(ctx context.Context) error {
@@ -106,11 +107,19 @@ func mouseReviewService(logger *slog.Logger, adapter pointReviewAdapter, speech 
 				settings := live.Load()
 				if !settings.Reading.EnableMouseReview || gate.Locked() {
 					state.reset()
+					intent.reset()
 					continue
 				}
 				position := pointer.Read()
 				if !position.Known {
 					state.reset()
+					intent.reset()
+					continue
+				}
+				mousePoint := image.Pt(position.X, position.Y)
+				if intent.routedTo(mousePoint) {
+					// A pointer command spoke the item it moved to.
+					state.clearItem(position)
 					continue
 				}
 				if position.PID <= 0 {
@@ -120,6 +129,7 @@ func mouseReviewService(logger *slog.Logger, adapter pointReviewAdapter, speech 
 				// The X server moves the pointer with the finger. Touch review
 				// speaks that object; follow the position here without speaking.
 				if touchInput.recent(touchQuietsMouseReview) {
+					intent.reset()
 					state.clearItem(position)
 					continue
 				}
@@ -141,6 +151,7 @@ func mouseReviewService(logger *slog.Logger, adapter pointReviewAdapter, speech 
 				settings = live.Load()
 				if !settings.Reading.EnableMouseReview || gate.Locked() {
 					state.reset()
+					intent.reset()
 					continue
 				}
 				if !point.Snapshot.ID().Valid() {
@@ -151,6 +162,7 @@ func mouseReviewService(logger *slog.Logger, adapter pointReviewAdapter, speech 
 					state.position = position
 					continue
 				}
+				intent.describe(mousePoint, pointerItemName(point.Snapshot.Name, point.Snapshot.Role))
 				spoken := state.presentation(point, settings)
 				message := spoken.Text
 				state.position = position

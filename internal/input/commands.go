@@ -1,6 +1,9 @@
 package input
 
-import "time"
+import (
+	"image"
+	"time"
+)
 
 // Command is a semantic request; native callbacks never execute application work.
 type Command string
@@ -20,6 +23,16 @@ const (
 	SpellCurrentLine                Command = "spell-current-line"
 	PhoneticCurrentLine             Command = "phonetic-current-line"
 	ShowSpeechHistory               Command = "show-speech-history"
+	RepeatSpeech                    Command = "repeat-speech"
+	CopyLastSpeech                  Command = "copy-last-speech"
+	ToggleLiveRegions               Command = "toggle-live-regions"
+	CycleLivePoliteness             Command = "cycle-live-region-politeness"
+	ToggleSingleLetters             Command = "toggle-single-letter-navigation"
+	ReadSelectedText                Command = "read-selected-text"
+	ReadWindow                      Command = "read-window"
+	ReadStatusBar                   Command = "read-status-bar"
+	ReadLinkAddress                 Command = "read-link-address"
+	ShowElementList                 Command = "show-element-list"
 	ToggleSpeechMonitor             Command = "toggle-speech-monitor"
 	CycleSpeechMode                 Command = "cycle-speech-mode"
 	CycleProgressBarOutput          Command = "cycle-progress-bar-output"
@@ -101,15 +114,24 @@ const (
 	DocumentCaretLineEnd            Command = "document-caret-line-end"
 	DocumentCaretDocumentStart      Command = "document-caret-document-start"
 	DocumentCaretDocumentEnd        Command = "document-caret-document-end"
+	DocumentContainerStart          Command = "document-container-start"
+	DocumentContainerEnd            Command = "document-container-end"
 	DocumentTableLeft               Command = "document-table-left"
 	DocumentTableRight              Command = "document-table-right"
 	DocumentTableUp                 Command = "document-table-up"
 	DocumentTableDown               Command = "document-table-down"
 	DocumentTableFirst              Command = "document-table-first"
 	DocumentTableLast               Command = "document-table-last"
+	TableRowStart                   Command = "table-row-start"
+	TableRowEnd                     Command = "table-row-end"
+	TableColumnTop                  Command = "table-column-top"
+	TableColumnBottom               Command = "table-column-bottom"
+	ReadTableRow                    Command = "read-table-row"
+	ReadTableColumn                 Command = "read-table-column"
 	DocumentActivate                Command = "document-activate"
 	ReadAll                         Command = "read-all"
 	DisableTentacles                Command = "disable-tentacles"
+	StopTentacleControl             Command = "stop-tentacle-control"
 	Quit                            Command = "quit"
 	Preferences                     Command = "preferences"
 	ApplicationPreferences          Command = "application-preferences"
@@ -134,6 +156,9 @@ const (
 	ObjectPreviousItem              Command = "object-previous-item"
 	ObjectActivate                  Command = "object-activate"
 	ToggleTouchScreen               Command = "toggle-touch-screen"
+	PointerLeftClick                Command = "pointer-left-click"
+	PointerRightClick               Command = "pointer-right-click"
+	PointerMoveToItem               Command = "pointer-move-to-item"
 	ReviewWindowStart               Command = "review-window-start"
 	ReviewWindowEnd                 Command = "review-window-end"
 	ReviewPreviousLine              Command = "review-previous-line"
@@ -165,6 +190,8 @@ const (
 const (
 	returnKeySymbol       uint32 = 0xff0d
 	keypadEnterKeySymbol  uint32 = 0xff8d
+	keypadMultiplySymbol  uint32 = 0xffaa
+	keypadDivideSymbol    uint32 = 0xffaf
 	leftKeySymbol         uint32 = 0xff51
 	upKeySymbol           uint32 = 0xff52
 	rightKeySymbol        uint32 = 0xff53
@@ -194,6 +221,9 @@ type CommandEvent struct {
 	LearnModeStarted bool
 	UISession        uint64
 	Text             string
+	Pointer          image.Point
+	PointerKnown     bool
+	Keycode          uint8
 }
 
 type LockState struct {
@@ -230,11 +260,21 @@ func DefaultCommandBindings(layout KeyboardLayout) CommandBindings {
 		{Symbol: 'a', CthulhuModifier: true}:                                        ToggleDocumentMode,
 		{Symbol: 'h', CthulhuModifier: true}:                                        ToggleLearnMode,
 		{Symbol: 'z', CthulhuModifier: true}:                                        ToggleCommandBypass,
+		{Symbol: 'z', Modifiers: 1, CthulhuModifier: true}:                          ToggleSingleLetters,
+		{Symbol: 'r', CthulhuModifier: true}:                                        RepeatSpeech,
+		{Symbol: 'l', Modifiers: 1, CthulhuModifier: true}:                          ToggleLiveRegions,
+		{Symbol: 's', Modifiers: 1, CthulhuModifier: true}:                          ReadSelectedText,
+		{Symbol: 'w', CthulhuModifier: true}:                                        ReadWindow,
+		{Symbol: 0xff57, CthulhuModifier: true}:                                     ReadStatusBar, // End
+		{Symbol: 'b', CthulhuModifier: true}:                                        ReadStatusBar,
+		{Symbol: 'k', Modifiers: 1, CthulhuModifier: true}:                          ReadLinkAddress,
+		{Symbol: 'e', CthulhuModifier: true}:                                        ShowElementList,
 		{Symbol: 'h', Modifiers: 1, CthulhuModifier: true}:                          DocumentPreviousHeading,
 		{Symbol: 'k', CthulhuModifier: true, Modifiers: controlModifier}:            DocumentNextLink,
 		{Symbol: 'k', Modifiers: controlModifier | 1, CthulhuModifier: true}:        DocumentPreviousLink,
 		{Symbol: 'q', CthulhuModifier: true}:                                        Quit,
 		{Symbol: 'q', Modifiers: 5, CthulhuModifier: true}:                          DisableTentacles,
+		{Symbol: 0xff1b, Modifiers: 1, CthulhuModifier: true}:                       StopTentacleControl,
 		{Symbol: 'n', CthulhuModifier: true}:                                        PresentLastNotification,
 		{Symbol: 'n', Modifiers: controlModifier, CthulhuModifier: true}:            ShowNotificationList,
 		{Symbol: ' ', CthulhuModifier: true}:                                        Preferences,
@@ -248,6 +288,12 @@ func DefaultCommandBindings(layout KeyboardLayout) CommandBindings {
 		{Symbol: rightKeySymbol, Modifiers: controlModifier, CthulhuModifier: true}: SelectNextSpeechCategory,
 		{Symbol: leftKeySymbol, Modifiers: altModifier, CthulhuModifier: true}:      ObjectPreviousSibling,
 		{Symbol: rightKeySymbol, Modifiers: altModifier, CthulhuModifier: true}:     ObjectNextSibling,
+		{Symbol: leftKeySymbol, Modifiers: altModifier | 1, CthulhuModifier: true}:  TableRowStart,
+		{Symbol: rightKeySymbol, Modifiers: altModifier | 1, CthulhuModifier: true}: TableRowEnd,
+		{Symbol: upKeySymbol, Modifiers: altModifier | 1, CthulhuModifier: true}:    TableColumnTop,
+		{Symbol: downKeySymbol, Modifiers: altModifier | 1, CthulhuModifier: true}:  TableColumnBottom,
+		{Symbol: 'r', Modifiers: altModifier, CthulhuModifier: true}:                ReadTableRow,
+		{Symbol: 'c', Modifiers: altModifier, CthulhuModifier: true}:                ReadTableColumn,
 	}
 	for index := 0; index < 12; index++ {
 		bindings[CommandChord{Symbol: 0xffbe + uint32(index), CthulhuModifier: true}] = MessageCommand(index, false)
@@ -257,6 +303,9 @@ func DefaultCommandBindings(layout KeyboardLayout) CommandBindings {
 		bindings[CommandChord{Symbol: 'o', CthulhuModifier: true}] = OCRWindow
 		bindings[CommandChord{Symbol: 0xffab}] = ReadAll // KP_Add
 		bindings[CommandChord{Symbol: keypadEnterKeySymbol}] = WhereAmI
+		bindings[CommandChord{Symbol: keypadDivideSymbol}] = PointerLeftClick
+		bindings[CommandChord{Symbol: keypadMultiplySymbol}] = PointerRightClick
+		bindings[CommandChord{Symbol: keypadDivideSymbol, CthulhuModifier: true}] = PointerMoveToItem
 		bindings[CommandChord{Symbol: keypadEnterKeySymbol, CthulhuModifier: true}] = PresentWindowTitle
 		bindings[CommandChord{Symbol: '=', CthulhuModifier: true}] = PresentCellFormula
 		bindings[CommandChord{Symbol: 0xff95, CthulhuModifier: true}] = ReviewWindowStart
@@ -268,6 +317,9 @@ func DefaultCommandBindings(layout KeyboardLayout) CommandBindings {
 		bindings[CommandChord{Symbol: 'o', Modifiers: 1, CthulhuModifier: true}] = OCRWindow
 		bindings[CommandChord{Symbol: 'u', Modifiers: 1, CthulhuModifier: true}] = CycleProgressBarOutput
 		bindings[CommandChord{Symbol: ';', CthulhuModifier: true}] = ReadAll
+		bindings[CommandChord{Symbol: '7', CthulhuModifier: true}] = PointerLeftClick
+		bindings[CommandChord{Symbol: '8', CthulhuModifier: true}] = PointerRightClick
+		bindings[CommandChord{Symbol: '9', CthulhuModifier: true}] = PointerMoveToItem
 		bindings[CommandChord{Symbol: returnKeySymbol, CthulhuModifier: true}] = WhereAmI
 		bindings[CommandChord{Symbol: '/', CthulhuModifier: true}] = PresentWindowTitle
 		bindings[CommandChord{Symbol: 'u', Modifiers: controlModifier, CthulhuModifier: true}] = ReviewWindowStart
@@ -292,6 +344,12 @@ func DefaultCommandBindings(layout KeyboardLayout) CommandBindings {
 		}
 	}
 	return bindings
+}
+
+// KeypadOperator reports keypad slash or star. With Num Lock on and no Cthulhu
+// modifier these type normally, so they must not be taken from applications.
+func KeypadOperator(symbol uint32) bool {
+	return symbol == keypadDivideSymbol || symbol == keypadMultiplySymbol
 }
 
 // CommandRouter owns the pressed state of screen-reader modifiers and consumed
@@ -345,7 +403,8 @@ func (router *CommandRouter) Handle(symbol uint32, code uint16, modifiers uint16
 			Modifiers:       modifiers &^ uint16(2|16),
 			CthulhuModifier: len(router.down) != 0,
 		}
-		if command := router.bindings[chord]; command != "" {
+		typing := KeypadOperator(symbol) && modifiers&16 != 0 && !chord.CthulhuModifier
+		if command := router.bindings[chord]; command != "" && !typing {
 			router.consumed[code] = true
 			command = router.reviewPress(command, chord)
 			if command == ToggleDocumentMode {
@@ -426,6 +485,9 @@ func BrowseCommandBindings(layout KeyboardLayout) CommandBindings {
 		{Symbol: 0xff50, Modifiers: controlModifier}:         DocumentCaretDocumentStart,
 		{Symbol: 0xff57, Modifiers: controlModifier}:         DocumentCaretDocumentEnd,
 		{Symbol: returnKeySymbol}:                            DocumentActivate,
+		{Symbol: '\\'}:                                       CycleLivePoliteness,
+		{Symbol: ','}:                                        DocumentContainerEnd,
+		{Symbol: ',', Modifiers: 1}:                          DocumentContainerStart,
 	}
 	for chord, command := range caretBindings {
 		bindings[chord] = command

@@ -4,7 +4,10 @@
 
 package atspi
 
-import "context"
+import (
+	"context"
+	"fmt"
+)
 
 // Owned by AccessibleTree under its mutex. Published data is immutable and can
 // outlive a replacement; ValidateDocumentRange rejects retired views. Dirty
@@ -87,7 +90,7 @@ func documentEntryErrorTolerating(entry treeEntry, tolerateText bool) error {
 	case entry.childrenInvalid && !tolerateText:
 		return ErrIncompleteTree
 	case entry.textInvalid && !tolerateText:
-		return ErrStaleText
+		return fmt.Errorf("%w: text of %s %s changed", ErrStaleText, entry.snapshot.Role, entry.snapshot.Path)
 	case entry.geometryInvalid && !tolerateText:
 		return ErrStaleGeometry
 	}
@@ -106,15 +109,29 @@ func (tree *AccessibleTree) ValidateDocumentRange(ctx context.Context, document 
 
 // ValidateDocumentCaretRange is ValidateDocumentRange for caret movement,
 // whose text and line bounds are read live from the provider during the
-// move. Text, geometry, and child-order staleness along the path therefore
-// does not force a recapture first; on constantly ticking pages some
-// traversed counter is always mid-update, and strict validation could
-// never commit a move no matter how often it recaptured. Endpoints remain
+// move. Text and geometry staleness along the path therefore does not force
+// a recapture first; on constantly ticking pages some traversed counter is
+// always mid-update. Child-order staleness is tolerated on endpoints with intact child lists and
+// on containers that hold the starting point, but not on an object the move
+// enters or steps over: its unknown children could hold text the move would
+// skip. ValidateDocumentCaretRangeLive tolerates order changes when the old
+// child list is still available. Endpoints remain
 // generation-checked, and structural navigation keeps strict validation.
 func (tree *AccessibleTree) ValidateDocumentCaretRange(ctx context.Context, document DocumentSnapshot, from, to int) error {
 	tree.mu.RLock()
 	defer tree.mu.RUnlock()
 	return tree.validateDocumentPathLocked(ctx, document, from, to, from != to, true)
+}
+
+// ValidateDocumentCaretRangeLive is the last resort after a fresh capture
+// is already marked changed again: a page rewriting text on every frame. It
+// keeps identity and semantic checks but no longer requires settled text or
+// hypertext offsets; the move reads every endpoint live from the provider.
+// Refusing to move at all would strand the reader on such a page.
+func (tree *AccessibleTree) ValidateDocumentCaretRangeLive(ctx context.Context, document DocumentSnapshot, from, to int) error {
+	tree.mu.RLock()
+	defer tree.mu.RUnlock()
+	return tree.validateDocumentPathLocked(ctx, document, from, to, false, true)
 }
 
 // ValidateDocumentOrder also checks ancestor child order when a structural
@@ -158,6 +175,17 @@ func (tree *AccessibleTree) validateDocumentPathLocked(ctx context.Context, docu
 		if err := documentEntryErrorTolerating(entry, tolerateText); err != nil {
 			return err
 		}
+		crossed := index != from && index != to
+		lostChildren := entry.childrenTrimmed && len(entry.children) == 0 && index < max(from, to)
+		if tolerateText && entry.childrenInvalid && (crossed && (requireOrder || len(entry.children) == 0) || lostChildren) {
+			// A caret move may step over text that changed, but never over
+			// a container whose children are unknown: a feed whose posts were
+			// all replaced has none in this view, and crossing it would skip
+			// every post. The live fallback, which runs only after a fresh
+			// capture is already changed again, tolerates unsettled order only
+			// when the captured child list still exists.
+			return fmt.Errorf("%w: children of %s %s changed", ErrIncompleteTree, entry.snapshot.Role, entry.snapshot.Path)
+		}
 		if err := tree.validateDocumentRowLocked(document, node.Reference.ID(), tolerateText); err != nil {
 			return err
 		}
@@ -184,7 +212,7 @@ func (tree *AccessibleTree) validateDocumentPathLocked(ctx context.Context, docu
 			// offsets decide which ranges exist, so tolerating a hypertext
 			// insertion would silently skip the inserted text.
 			if requireOrder && entry.textInvalid && len(entry.snapshot.TextChildren) != 0 {
-				return ErrStaleText
+				return fmt.Errorf("%w: hypertext of %s %s changed", ErrStaleText, entry.snapshot.Role, ancestorID.Path)
 			}
 			if err := tree.validateDocumentRowLocked(document, entry.snapshot.ID(), tolerateText); err != nil {
 				return err

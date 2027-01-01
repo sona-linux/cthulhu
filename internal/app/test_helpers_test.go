@@ -67,6 +67,7 @@ type fakeAdapter struct {
 	captureErr           error
 	capture              func(context.Context) (*atspi.AccessibleTree, error)
 	captureSoundGeometry bool
+	backgroundProgress   bool
 }
 
 type fakeSpeechQueue struct {
@@ -115,6 +116,10 @@ func (adapter *fakeAdapter) Overflow() uint64 { return 0 }
 
 func (adapter *fakeAdapter) SetCaptureSoundGeometry(enabled bool) {
 	adapter.captureSoundGeometry = enabled
+}
+
+func (adapter *fakeAdapter) SetReportBackgroundProgress(enabled bool) {
+	adapter.backgroundProgress = enabled
 }
 
 func (adapter *fakeAdapter) CaptureDesktop(ctx context.Context) (*atspi.AccessibleTree, error) {

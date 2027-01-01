@@ -111,7 +111,8 @@ func TestTypingEchoVoiceCombinations(t *testing.T) {
 							Utterance  string `json:"utterance"`
 							CustomEcho *bool  `json:"custom_echo"`
 						}
-						if err := json.Unmarshal(bytes.TrimSpace(output.Bytes()), &record); err != nil {
+						// The delivery record comes first; backend timing follows it.
+						if err := json.NewDecoder(bytes.NewReader(output.Bytes())).Decode(&record); err != nil {
 							t.Fatalf("delivery log: %v: %s", err, output.String())
 						}
 						if record.Utterance != want || record.CustomEcho == nil || *record.CustomEcho != wantCustom {

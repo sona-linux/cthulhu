@@ -1,6 +1,7 @@
 package input
 
 import (
+	"image"
 	"strconv"
 	"strings"
 )
@@ -24,6 +25,8 @@ type Event struct {
 	Name      string
 	Text      string
 	Kind      KeyKind
+	Pointer   image.Point
+	Motion    bool
 }
 
 type EchoSettings struct {

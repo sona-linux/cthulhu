@@ -22,6 +22,10 @@ func setReading(values Values) {
 			i18n.T("Announces the element type first, for example, link Home instead of Home link. Applies to focused elements, browser reading and Say All. Turn off pause breaks for smoother speech.")},
 		{"enable_pause_breaks", i18n.T("Break speech into chunks between pauses"),
 			i18n.T("Separates parts of an announcement with pauses, such as between a control's name, type and state. Turn off for smoother speech. Punctuation in the original text is preserved.")},
+		{"spell_misspelled_word", i18n.T("Spell the word in spelling dialogs"),
+			i18n.T("Spells the misspelled word letter by letter after saying it, each time a spelling dialog stops at a word.")},
+		{"speak_misspelled_sentence", i18n.T("Read the sentence in spelling dialogs"),
+			i18n.T("Reads the sentence containing the misspelled word, after the suggestion. Thunderbird does not make the sentence available.")},
 	} {
 		id, label, description := C.CString(item.id), C.CString(item.label), C.CString(item.description)
 		C.prefs_reading_set_text(id, label, description)
@@ -74,9 +78,12 @@ func readingChecks(values *Values) []struct {
 		{"messages_are_detailed", &values.Reading.MessagesAreDetailed},
 		{"use_color_names", &values.Reading.UseColorNames},
 		{"present_tooltips", &values.Reading.PresentTooltips},
+		{"present_live_regions", &values.Reading.PresentLiveRegions},
 		{"enable_mouse_review", &values.Reading.EnableMouseReview},
 		{"enable_touch_screen", &values.Reading.EnableTouchScreen},
 		{"speak_misspelled_indicator", &values.Reading.SpeakMisspelledIndicator},
+		{"spell_misspelled_word", &values.Reading.SpellMisspelledWord},
+		{"speak_misspelled_sentence", &values.Reading.SpeakMisspelledSentence},
 		{"speak_context_blockquote", &values.Reading.SpeakContextBlockquote},
 		{"speak_context_list", &values.Reading.SpeakContextList},
 		{"speak_context_table", &values.Reading.SpeakContextTable},

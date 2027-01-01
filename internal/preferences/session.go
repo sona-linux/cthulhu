@@ -27,6 +27,7 @@ type uiSession struct {
 	progressBar          config.ProgressBarSettings
 	wine                 config.WineSettings
 	wineEditable         bool
+	application          bool // Editing one application, not global preferences.
 	catalog              speech.Catalog
 	speechDefaults       speech.Settings
 	contractionTables    []braille.TableOption

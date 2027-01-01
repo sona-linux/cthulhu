@@ -48,27 +48,41 @@ func activateObjectOfInterest(ctx context.Context, logger *slog.Logger, worker *
 	lookup, cancel := context.WithTimeout(ctx, 2*time.Second)
 	defer cancel()
 	interest, err := worker.ObjectOfInterest(lookup)
-	var actions atspi.ActionSet
-	if err == nil {
-		actions, err = source.AccessibleActions(lookup, interest.Object)
-	}
-	name, ok := chooseDefaultAction(actions.Actions)
-	if err != nil || !ok {
+	if err != nil {
 		if ctx.Err() == nil {
 			logger.Debug("object activation unavailable", "error", err)
 			say(i18n.T("No action available."))
 		}
 		return
 	}
+	performDefaultAction(ctx, logger, interest.Object, source, say, gate)
+}
+
+// performDefaultAction reports whether the action was performed; it speaks
+// its own failures.
+func performDefaultAction(ctx context.Context, logger *slog.Logger, object atspi.ObjectID,
+	source accessibleActionSource, say func(string), gate *focusGate) bool {
+	lookup, cancel := context.WithTimeout(ctx, 2*time.Second)
+	defer cancel()
+	actions, err := source.AccessibleActions(lookup, object)
+	name, ok := chooseDefaultAction(actions.Actions)
+	if err != nil || !ok {
+		if ctx.Err() == nil {
+			logger.Debug("object activation unavailable", "error", err)
+			say(i18n.T("No action available."))
+		}
+		return false
+	}
 	if ctx.Err() != nil || (gate != nil && gate.Locked()) {
-		return
+		return false
 	}
 	if err := source.PerformAccessibleAction(lookup, actions.Target, name); err != nil {
 		if ctx.Err() == nil {
 			logger.Warn("object activation failed", "action", name, "error", err)
 			say(i18n.T("Could not activate."))
 		}
-		return
+		return false
 	}
 	logger.Debug("object activated", "action", name, "role", actions.Target.Role)
+	return true
 }

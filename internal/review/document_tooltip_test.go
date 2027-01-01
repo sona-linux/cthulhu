@@ -89,7 +89,7 @@ func TestReadAllSkipsPassiveTooltip(t *testing.T) {
 		t.Fatal(err)
 	}
 	worker.SyncFocus(webID("/before"))
-	result := worker.readAll(context.Background(), cursor)
+	result := worker.readEntireAll(context.Background(), cursor)
 	if result.Err != nil || len(result.ReadAllLines) != 2 {
 		t.Fatalf("Read All: %+v", result)
 	}

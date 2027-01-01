@@ -54,8 +54,8 @@ func TestNativeAudacious(t *testing.T) {
 			select {
 			case request := <-queue.requests:
 				t.Logf("speech %s: %q", request.Cause, request.Text)
-				if request.Cause == atspi.CaretEvent && strings.Contains(request.Text, "password text") {
-					t.Fatalf("unfocused proxy password initialization was spoken: %q", request.Text)
+				if request.Cause == atspi.CaretEvent || isTextChangeEvent(request.Cause) {
+					t.Fatalf("unfocused field initialization was spoken: %q", request.Text)
 				}
 				if strings.Contains(request.Text, ".wav") || strings.Contains(request.Text, "/tmp/") {
 					t.Fatalf("hidden playlist columns were spoken: %q", request.Text)

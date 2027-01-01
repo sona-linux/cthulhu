@@ -1,6 +1,9 @@
 package tentacle
 
-import "testing"
+import (
+	"runtime"
+	"testing"
+)
 
 func TestVersionPrecedence(t *testing.T) {
 	ordered := []string{"1.0.0-alpha", "1.0.0-alpha.1", "1.0.0-alpha.beta", "1.0.0-beta", "1.0.0-beta.2", "1.0.0-beta.11", "1.0.0-rc.1", "1.0.0", "1.1", "2.0"}
@@ -33,7 +36,7 @@ func TestVersionPrecedence(t *testing.T) {
 }
 
 func TestAvailableUpdatesRequiresExactSource(t *testing.T) {
-	repository := Repository{URL: "https://example.org/tentacles", ID: "example.source", Tentacles: []Manifest{{ID: "echo", Name: "Echo", Version: "1.0"}}}
+	repository := Repository{URL: "https://example.org/tentacles", ID: "example.source", Tentacles: []Manifest{{ID: "echo", Name: "Echo", Version: "1.0", Releases: []Release{{Platform: runtime.GOOS, Architecture: runtime.GOARCH}}}}}
 	entry := Entry{Repository: repository.URL, RepositoryID: repository.ID, LocalID: "echo", Version: "1.0-rc.1"}
 	entry.ID = PackageID(repository, entry.LocalID)
 	snapshot := Snapshot{Entries: []EntryStatus{{Entry: entry}}, Repositories: []Repository{repository}}
@@ -41,7 +44,7 @@ func TestAvailableUpdatesRequiresExactSource(t *testing.T) {
 	if len(updates) != 1 || updates[0].ID != entry.ID || updates[0].AvailableVersion != "1.0" {
 		t.Fatalf("missing release update: %+v", updates)
 	}
-	for _, changed := range []string{"url", "repository-id", "local-id", "version"} {
+	for _, changed := range []string{"url", "repository-id", "local-id", "version", "no-release", "wrong-architecture"} {
 		candidate := snapshot
 		candidate.Repositories = CloneRepositories(snapshot.Repositories)
 		switch changed {
@@ -53,6 +56,10 @@ func TestAvailableUpdatesRequiresExactSource(t *testing.T) {
 			candidate.Repositories[0].Tentacles[0].ID = "different"
 		case "version":
 			candidate.Repositories[0].Tentacles[0].Version = entry.Version
+		case "no-release":
+			candidate.Repositories[0].Tentacles[0].Releases = nil
+		case "wrong-architecture":
+			candidate.Repositories[0].Tentacles[0].Releases[0].Architecture = "other"
 		}
 		if updates := AvailableUpdates(candidate); len(updates) != 0 {
 			t.Errorf("%s offered unrelated or equal release: %+v", changed, updates)

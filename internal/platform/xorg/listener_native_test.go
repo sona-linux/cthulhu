@@ -3,6 +3,7 @@ package xorg
 import (
 	"bufio"
 	"context"
+	"encoding/json"
 	"fmt"
 	"os"
 	"os/exec"
@@ -478,6 +479,7 @@ func TestNativeBrowseKeyTransitions(t *testing.T) {
 	parent := strings.TrimSpace(string(parentOutput))
 	childFocus := exec.CommandContext(ctx, "python3", "tests/x11_focus_child.py", parent)
 	childFocus.Dir = "../../.."
+	childFocus.Stderr = os.Stderr
 	childInput, err := childFocus.StdinPipe()
 	if err != nil {
 		t.Fatal(err)
@@ -513,37 +515,29 @@ func TestNativeBrowseKeyTransitions(t *testing.T) {
 			t.Fatal("browse keyboard grab was not released")
 		}
 	}
-	events, err := os.CreateTemp(t.TempDir(), "child-keys-*.log")
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer events.Close()
-	xev := exec.CommandContext(ctx, "stdbuf", "-oL", "xev", "-id", childID.Text(), "-event", "keyboard")
-	xev.Stdout = events
-	if err := xev.Start(); err != nil {
-		t.Fatal(err)
-	}
-	defer xev.Process.Kill()
-	time.Sleep(50 * time.Millisecond)
+	childKeys := make(chan string, 2)
+	go func() {
+		defer close(childKeys)
+		for childID.Scan() {
+			select {
+			case childKeys <- childID.Text():
+			case <-ctx.Done():
+				return
+			}
+		}
+	}()
 	key("key", "Tab")
 	key("key", "Escape")
-	for {
-		contents, err := os.ReadFile(events.Name())
-		if err != nil {
-			t.Fatal(err)
-		}
-		if strings.Contains(string(contents), "keysym 0xff09, Tab") &&
-			strings.Contains(string(contents), "keysym 0xff1b, Escape") {
-			break
-		}
+	for _, want := range []string{"Tab", "Escape"} {
 		select {
-		case <-time.After(10 * time.Millisecond):
+		case got, ok := <-childKeys:
+			if !ok || got != want {
+				t.Fatalf("focused child received %q, want %q", got, want)
+			}
 		case <-ctx.Done():
-			t.Fatalf("Tab/Escape did not reach the focused child after browse arrows: %s", contents)
+			t.Fatalf("%s did not reach the focused child after browse arrows", want)
 		}
 	}
-	_ = xev.Process.Kill()
-	_ = xev.Wait()
 	if _, err := childInput.Write([]byte("\n")); err != nil {
 		t.Fatal(err)
 	}
@@ -648,7 +642,7 @@ func TestNativeActiveWindowIsXTerm(t *testing.T) {
 	}()
 	var window string
 	for window == "" {
-		output, err := exec.CommandContext(ctx, "xdotool", "search", "--name", "^Cthulhu XTerm Match$").Output()
+		output, err := exec.CommandContext(ctx, "xdotool", "search", "--onlyvisible", "--name", "^Cthulhu XTerm Match$").Output()
 		if err == nil {
 			window = strings.TrimSpace(string(output))
 		}
@@ -661,6 +655,13 @@ func TestNativeActiveWindowIsXTerm(t *testing.T) {
 	if err := exec.CommandContext(ctx, "xdotool", "windowfocus", window).Run(); err != nil {
 		t.Fatal(err)
 	}
+	// The private display has no window manager to publish the active window.
+	publish := "import sys; from Xlib import Xatom, display; d = display.Display(); " +
+		"d.screen().root.change_property(d.intern_atom('_NET_ACTIVE_WINDOW'), Xatom.WINDOW, 32, [int(sys.argv[1])]); d.sync()"
+	if output, err := exec.CommandContext(ctx, "/usr/bin/python3", "-c", publish, window).CombinedOutput(); err != nil {
+		t.Fatalf("publish active window: %v %s", err, output)
+	}
+	defer func() { _ = exec.Command("xprop", "-root", "-remove", "_NET_ACTIVE_WINDOW").Run() }()
 	for !ActiveWindowIsXTerm() {
 		select {
 		case <-ctx.Done():
@@ -727,6 +728,8 @@ func TestNativeDispatchBeforeRelease(t *testing.T) {
 				cases = append(cases, bindingCase{[]string{"KP_Add"}, input.ReadAll}, bindingCase{[]string{"Insert", "equal"}, input.PresentCellFormula})
 				cases = append(cases, bindingCase{[]string{"KP_Enter"}, input.WhereAmI}, bindingCase{[]string{"KP_Up"}, input.ReviewCurrentLine})
 				cases = append(cases, bindingCase{[]string{"Insert", "KP_Enter"}, input.PresentWindowTitle})
+				cases = append(cases, bindingCase{[]string{"KP_Divide"}, input.PointerLeftClick}, bindingCase{[]string{"KP_Multiply"}, input.PointerRightClick},
+					bindingCase{[]string{"Insert", "KP_Divide"}, input.PointerMoveToItem})
 				cases = append(cases,
 					bindingCase{[]string{"KP_Down"}, input.ReviewCurrentCharacter},
 					bindingCase{[]string{"KP_Down"}, input.ReviewPhoneticCharacter},
@@ -737,6 +740,8 @@ func TestNativeDispatchBeforeRelease(t *testing.T) {
 				cases = append(cases, bindingCase{[]string{"Insert", "semicolon"}, input.ReadAll})
 				cases = append(cases, bindingCase{[]string{"Insert", "Return"}, input.WhereAmI}, bindingCase{[]string{"Insert", "i"}, input.ReviewCurrentLine})
 				cases = append(cases, bindingCase{[]string{"Insert", "slash"}, input.PresentWindowTitle})
+				cases = append(cases, bindingCase{[]string{"Insert", "7"}, input.PointerLeftClick}, bindingCase{[]string{"Insert", "8"}, input.PointerRightClick},
+					bindingCase{[]string{"Insert", "9"}, input.PointerMoveToItem})
 				cases = append(cases,
 					bindingCase{[]string{"Insert", "comma"}, input.ReviewCurrentCharacter},
 					bindingCase{[]string{"Insert", "comma"}, input.ReviewPhoneticCharacter},
@@ -894,23 +899,30 @@ func TestNativeCustomBindingsUpdateAndRelease(t *testing.T) {
 	defer cancel()
 	// Own a foreground client; browse-only grabs deliberately replay when
 	// no client owns focus or the foreground window has changed.
-	probe := exec.CommandContext(ctx, "xev", "-name", "Cthulhu Custom Bindings", "-event", "keyboard")
+	probe := exec.CommandContext(ctx, "/usr/bin/python3", "-u", "../../../tests/x11_key_routing_fixture.py")
+	probeInput, err := probe.StdinPipe()
+	if err != nil {
+		t.Fatal(err)
+	}
+	probeOutput, err := probe.StdoutPipe()
+	if err != nil {
+		t.Fatal(err)
+	}
+	probe.Stderr = os.Stderr
 	if err := probe.Start(); err != nil {
 		t.Fatal(err)
 	}
-	defer func() { _ = probe.Process.Kill(); _ = probe.Wait() }()
-	window := ""
-	for window == "" {
-		output, err := exec.CommandContext(ctx, "xdotool", "search", "--onlyvisible", "--name", "^Cthulhu Custom Bindings$").Output()
-		if err == nil {
-			window = strings.TrimSpace(string(output))
-		}
-		select {
-		case <-ctx.Done():
-			t.Fatal(ctx.Err())
-		case <-time.After(time.Millisecond):
-		}
+	// End of input lets the fixture restore the active window property. Killing
+	// it would leave a dead window active for later tests on this display.
+	defer func() { _ = probeInput.Close(); _ = probe.Wait() }()
+	var ready routingReply
+	if err := json.NewDecoder(probeOutput).Decode(&ready); err != nil {
+		t.Fatal(err)
 	}
+	if ready.Windows["document"] == 0 {
+		t.Fatal("routing fixture did not create a client window")
+	}
+	window := fmt.Sprint(ready.Windows["document"])
 	if err := exec.CommandContext(ctx, "xdotool", "windowfocus", window).Run(); err != nil {
 		t.Fatal(err)
 	}
@@ -974,10 +986,14 @@ func TestNativeCustomBindingsUpdateAndRelease(t *testing.T) {
 		case <-time.After(time.Millisecond):
 		}
 	}
-	key("key", "F6")
+	key("keydown", "F6")
 	command(input.DocumentNextHeading)
 	listener.SetBrowseNavigation(false)
-	for listener.browseApplied.Load() {
+	if listener.BrowseNavigationReleased() {
+		t.Fatal("browse release was reported before the held navigation key was released")
+	}
+	key("keyup", "F6")
+	for !listener.BrowseNavigationReleased() {
 		select {
 		case <-ctx.Done():
 			t.Fatal(ctx.Err())

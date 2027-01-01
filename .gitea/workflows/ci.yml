@@ -1,0 +1,64 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+name: Cthulhu CI
+
+'on':
+  workflow_dispatch:
+  push:
+    branches: [testing, master]
+
+jobs:
+  native:
+    name: AMD64 build and tests
+    runs-on: amd64
+    timeout-minutes: 20
+    container:
+      options: --platform=linux/amd64
+    env:
+      HOME: /workspace/.ci/home
+      XDG_CONFIG_HOME: /workspace/.ci/home/.config
+      XDG_CACHE_HOME: /workspace/.ci/cache
+      XDG_RUNTIME_DIR: /tmp/ci-runtime
+      TMPDIR: /workspace/.ci/tmp
+      GOCACHE: /workspace/.ci/go-build
+      GOMODCACHE: /workspace/.ci/go-mod
+      # Go also puts testing.T.TempDir here; keep Unix socket paths short.
+      GOTMPDIR: /workspace/t
+      GOWORK: 'off'
+      GOENV: 'off'
+      GOTOOLCHAIN: local
+      GOTELEMETRY: 'off'
+      GOFLAGS: -mod=readonly
+      CGO_ENABLED: '1'
+      CGO_CFLAGS: -O2 -g -Wformat -Werror
+      CGO_CXXFLAGS: -O2 -g -Wformat -Werror
+      GIT_TERMINAL_PROMPT: '0'
+      GIT_CONFIG_NOSYSTEM: '1'
+    steps:
+      - name: Check out the requested commit
+        shell: bash
+        run: |
+          set -euo pipefail
+          [[ ${GITHUB_REPOSITORY:?} == storm/cthulhu ]]
+          [[ ${GITHUB_SHA:?} =~ ^[0-9a-f]{40}$ ]]
+          [[ $(go env GOARCH) == amd64 ]]
+          mkdir -p "$HOME" "$XDG_CONFIG_HOME" "$XDG_CACHE_HOME" "$XDG_RUNTIME_DIR" \
+            "$TMPDIR" "$GOCACHE" "$GOMODCACHE" "$GOTMPDIR" /workspace/.ci/bin
+          chmod 700 "$HOME" "$XDG_RUNTIME_DIR"
+          git -c init.defaultBranch=ci init .
+          git remote add origin https://git.stormux.org/storm/cthulhu.git
+          git fetch --no-tags --depth=1 origin "$GITHUB_SHA"
+          git -c advice.detachedHead=false checkout --detach FETCH_HEAD
+          [[ $(git rev-parse HEAD) == "$GITHUB_SHA" ]]
+          echo "Testing Cthulhu commit $GITHUB_SHA"
+          go mod download
+          go mod verify
+      - name: Build every command including Braille
+        run: go build -tags brlapi -o /workspace/.ci/bin/ ./cmd/...
+      - name: Run Go tests with a private D-Bus session
+        run: dbus-run-session -- go test -tags brlapi -count=1 -timeout=2m ./...
+      - name: Run required speech regressions with the race detector
+        run: python3 -B tests/check_speech.py
+      - name: Check Python regression tests
+        run: python3 -B -m unittest discover -s tests -p 'test_*.py'
+      - name: Lint
+        run: golangci-lint run --timeout=5m ./...

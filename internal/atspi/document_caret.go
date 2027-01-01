@@ -18,10 +18,13 @@ const (
 	// DocumentCaretCharacters returns a bounded block of raw characters for
 	// whitespace traversal. It does not normalize spaces or query line geometry.
 	DocumentCaretCharacters
+	// DocumentCaretObject returns only the bounds of the whole object, with or
+	// without text, and ignores the offset.
+	DocumentCaretObject
 )
 
 func (unit DocumentCaretUnit) Valid() bool {
-	return unit >= DocumentCaretCharacter && unit <= DocumentCaretCharacters
+	return unit >= DocumentCaretCharacter && unit <= DocumentCaretObject
 }
 
 type DocumentCaretText struct {

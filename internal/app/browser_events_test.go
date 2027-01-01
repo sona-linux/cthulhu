@@ -108,6 +108,45 @@ func TestBrowserNewTabsKeepAddressFocusAndSuppressURLRewrites(t *testing.T) {
 	expect("End, button") // Marker also catches unexpected queued announcements.
 }
 
+// Firefox can report the new page's focus before the tab selection which
+// brought it. The page must stay the current document.
+func TestLateBrowserTabKeepsItsFocusedPage(t *testing.T) {
+	for _, step := range []struct {
+		name string
+		late bool
+	}{{"same key press", true}, {"old page focused again", false}} {
+		t.Run(step.name, func(t *testing.T) {
+			page := ownerEvent(atspi.FocusEvent, ":1.7", "/window", "/page").Source
+			page.Role, page.Name = "document web", "Second page"
+			tab := ownerEvent(atspi.SelectedStateEvent, ":1.7", "/window", "/tab")
+			tab.Source.Role, tab.Source.Name, tab.Source.BrowserTab = "page tab", "Second tab", true
+			tab.Detail1 = 1
+			activity := input.Activity{Sequence: 5}
+			state := &eventLoopState{focusedID: page.ID(), loadedDocument: page.ID()}
+			// The page's focus always carries the last key press. Only the
+			// change to another page tells which tab it belongs to.
+			state.focusCaretID, state.focusCaretSequence = page.ID(), 5
+			state.focusedPage, state.pageSequence = page.ID(), 5
+			if !step.late {
+				state.pageSequence = 4
+			}
+			state.current = page
+			state.owner.window, state.owner.applicationBus = eventWindow(tab), ":1.7"
+			queue := &fakeSpeechQueue{requests: make(chan speechRequest, 2), spoken: make(chan string, 2)}
+			handler := &accessibilityEventHandler{state: state, speech: queue, logger: slog.New(slog.DiscardHandler)}
+			if !handler.handleBrowserTab(tab, activity) {
+				t.Fatal("tab event was not handled")
+			}
+			if request := <-queue.requests; request.Text != "Second tab, page tab" || request.Append != step.late {
+				t.Fatalf("tab request = %+v", request)
+			}
+			if kept := state.loadedDocument.Valid(); kept != step.late {
+				t.Fatalf("kept the page = %t, want %t", kept, step.late)
+			}
+		})
+	}
+}
+
 func (queue *autocompleteRequestQueue) Enqueue(request speechRequest) { queue.requests <- request }
 func (queue *autocompleteRequestQueue) Interrupt()                    {}
 

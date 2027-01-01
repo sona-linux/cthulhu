@@ -73,7 +73,7 @@ func TestInvalidForms(t *testing.T) {
 		"empty":           {},
 		"list of nothing": {Title: "Empty", Elements: []Element{{ID: "list", Label: "List", Kind: List}}},
 		"duplicate IDs":   {Title: "Duplicate", Elements: []Element{{ID: "same", Label: "First", Kind: Button}, {ID: "same", Label: "Second", Kind: Entry}}},
-		"unknown kind":    {Title: "Kind", Elements: []Element{{ID: "x", Label: "X", Kind: Button + 1}}},
+		"unknown kind":    {Title: "Kind", Elements: []Element{{ID: "x", Label: "X", Kind: File + 1}}},
 		"multiline text":  {Title: "Text", Elements: []Element{{ID: "x", Label: "X", Kind: Entry, Text: "a\nb"}}},
 		"text over limit": {Title: "Text", Elements: []Element{{ID: "x", Label: "X", Kind: Entry, Text: "toolong", MaxLength: 3}}},
 		"duplicate items": {Title: "Items", Elements: []Element{{ID: "x", Label: "X", Kind: List, Items: []FormItem{{ID: "a", Label: "A"}, {ID: "a", Label: "B"}}}}},
@@ -138,5 +138,69 @@ func TestSubmissionValuesFollowWireShape(t *testing.T) {
 	}
 	if SubmissionValues(nil) != nil {
 		t.Fatal("missing controls became an empty submission")
+	}
+}
+
+func TestEditorAndFileControls(t *testing.T) {
+	form := Form{Title: "Ask", Elements: []Element{
+		{ID: "prompt", Label: "Prompt", Kind: Editor, Text: "line one\n\tline two"},
+		{ID: "file1", Label: "Attach file 1", Kind: File, Filters: []FileFilter{{Label: "Images", Patterns: []string{"*.png", "*.jpg"}}}},
+		{ID: "send", Label: "Send", Kind: Button},
+	}}
+	session, err := NewSession(form)
+	if err != nil {
+		t.Fatal(err)
+	}
+	session.Handle(ui.Key{Name: "end", Ctrl: true})
+	if result := session.Handle(ui.Key{Name: "enter"}); result.Action != "" {
+		t.Fatalf("Enter in an editor submitted the form: %+v", result)
+	}
+	if result := session.Handle(ui.Key{Name: "enter", Ctrl: true}); result.Action != "prompt" {
+		t.Fatalf("Ctrl+Enter did not submit with the editor's ID: %+v", result)
+	}
+	values := SubmissionValues(session.Values())
+	if values["prompt"].Text != "line one\n\tline two\n" || values["file1"].Text != "" {
+		t.Fatalf("values = %+v", values)
+	}
+	if !strings.Contains(session.Handle(ui.Key{Name: "tab"}).Speech, "Attach file 1") {
+		t.Fatal("Tab did not leave the editor")
+	}
+}
+
+func TestEditorAndFileLimits(t *testing.T) {
+	long := strings.Repeat("a", maxEditorText+1)
+	bad := []Element{
+		{ID: "e", Label: "Editor", Kind: Editor, MaxLength: maxEditorText + 1},
+		{ID: "e", Label: "Editor", Kind: Editor, Text: long},
+		{ID: "e", Label: "Editor", Kind: Editor, Text: "bell\a"},
+		{ID: "e", Label: "Entry", Kind: Entry, Text: "two\nlines"},
+		{ID: "f", Label: "File", Kind: File, Text: "a\nb"},
+		{ID: "e", Label: "Editor", Kind: Editor, Secret: true},
+		{ID: "e", Label: "Entry", Kind: Entry, Filters: []FileFilter{{Label: "PDF", Patterns: []string{"*.pdf"}}}},
+		{ID: "f", Label: "File", Kind: File, Filters: []FileFilter{{Label: "PDF"}}},
+		{ID: "f", Label: "File", Kind: File, Filters: []FileFilter{{Label: "PDF", Patterns: []string{"docs/*.pdf"}}}},
+		{ID: "f", Label: "File", Kind: File, Filters: []FileFilter{{Label: "PDF", Patterns: []string{"[.pdf"}}}},
+		{ID: "f", Label: "File", Kind: File, Filters: make([]FileFilter, maxFilters+1)},
+		{ID: "x", Label: "Unknown", Kind: File + 1},
+	}
+	for _, element := range bad {
+		if _, err := NewSession(Form{Title: "Form", Elements: []Element{element}}); err == nil {
+			t.Fatalf("accepted %+v", element)
+		}
+	}
+	if _, err := NewSession(Form{Title: "Form", Elements: []Element{{ID: "e", Label: "Editor", Kind: Editor, Text: long[:maxEditorText]}}}); err != nil {
+		t.Fatal(err)
+	}
+	for _, kind := range []Kind{Editor, File} {
+		if err := ValidatePreferences(Form{Title: "Page", Elements: []Element{{ID: "e", Label: "Control", Kind: kind}}}); err == nil {
+			t.Fatalf("preferences accepted kind %d", kind)
+		}
+	}
+}
+
+func TestFileFiltersDecodeStrictly(t *testing.T) {
+	var element Element
+	if err := element.UnmarshalJSON([]byte(`{"id":"f","label":"File","kind":6,"filters":[{"label":"PDF","patterns":["*.pdf"]}]}`)); err != nil || len(element.Filters) != 1 || element.Filters[0].Patterns[0] != "*.pdf" {
+		t.Fatalf("decode: %+v %v", element, err)
 	}
 }

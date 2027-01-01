@@ -54,9 +54,11 @@ type windowTitleController struct {
 	lastTitle   string
 	recent      map[windowTitleRepeatKey]time.Time
 	application string
-	pending     *pendingWindowTitle
-	timer       *time.Timer
-	due         <-chan time.Time
+	// ignoredEpoch is the foreground whose ignored state was last decided.
+	ignoredEpoch uint64
+	pending      *pendingWindowTitle
+	timer        *time.Timer
+	due          <-chan time.Time
 }
 
 const (
@@ -87,9 +89,9 @@ func (titles *windowTitleController) reset() {
 
 func (titles *windowTitleController) activated(event atspi.Event) {
 	titles.lastTitle = titles.state.owner.title
-	// XTerm activation is consumed by the Fenrir handoff before presentation.
-	// Its native title still needs an introduction, even if AT-SPI named it.
-	if isXTermSnapshot(event.Source) {
+	// A handed off activation is consumed before presentation. Its native
+	// title still needs an introduction, even if AT-SPI named it.
+	if isXTermSnapshot(event.Source) || titles.gate.Ignored() {
 		titles.lastTitle = ""
 	}
 	titles.application = titles.applicationForEvent(event)
@@ -173,7 +175,13 @@ func (titles *windowTitleController) accessible(event atspi.Event) bool {
 	return true
 }
 
+// handedOff reports a window whose keys and content belong to something else.
+func (titles *windowTitleController) handedOff(title xorg.WindowTitle) bool {
+	return strings.EqualFold(title.Application, "xterm") || titles.gate.Ignored()
+}
+
 func (titles *windowTitleController) nativeChanged() {
+	titles.syncIgnoredApplication()
 	latest := titles.source.ForegroundTitle()
 	if latest == titles.lastNative {
 		return
@@ -206,7 +214,7 @@ func (titles *windowTitleController) nativeChanged() {
 		if wine.IsReviewID(titles.state.owner.window) {
 			titles.lastTitle = ""
 		}
-		if strings.EqualFold(latest.Title.Application, "xterm") {
+		if titles.handedOff(latest.Title) {
 			titles.lastTitle = ""
 		}
 	}
@@ -219,7 +227,7 @@ func (titles *windowTitleController) nativeChanged() {
 	// AT-SPI can introduce a window before its first X11 title sample. A
 	// later differing sample is still a title change, not a new activation.
 	if switched && accessibleActivation && titles.state.owner.title != "" &&
-		latest.Title.TitleWindow == latest.Title.Window && !strings.EqualFold(latest.Title.Application, "xterm") {
+		latest.Title.TitleWindow == latest.Title.Window && !titles.handedOff(latest.Title) {
 		changed = true
 	}
 	previousTitle := previous.Title.Title
@@ -364,11 +372,10 @@ func (titles *windowTitleController) flush() {
 	if pending == nil || titles.gate.Locked() {
 		return
 	}
-	// Only a native foreground introduction may cross the terminal handoff.
-	// Content and subsequent title changes remain Fenrir's responsibility.
-	xtermIntroduction := !pending.changed && pending.native.Window != 0 &&
-		strings.EqualFold(pending.native.Application, "xterm")
-	if titles.gate.Suspended() && !xtermIntroduction {
+	// Only a native foreground introduction may cross a handoff. Terminal
+	// content and later titles belong to Fenrir; ignored ones stay silent.
+	handoffIntroduction := !pending.changed && pending.native.Window != 0 && titles.handedOff(pending.native)
+	if titles.gate.Suspended() && !handoffIntroduction {
 		return
 	}
 	if titles.foreground != nil && pending.epoch != titles.foreground.Foreground().Epoch {
@@ -426,6 +433,6 @@ func (titles *windowTitleController) flush() {
 			"observed_to_queue_ms", time.Since(pending.observedAt).Milliseconds())
 	}
 	titles.speech.Enqueue(speechRequest{Text: pending.text, Role: "system", Cause: "window-title",
-		Window: pending.window, Append: true, BypassFocusGate: xtermIntroduction,
+		Window: pending.window, Append: true, BypassFocusGate: handoffIntroduction,
 		ExcludeFromHistory: titles.state.historyWindow.Valid() && pending.window == titles.state.historyWindow})
 }

@@ -208,10 +208,6 @@ void notification_list_present(void) {
     gtk_window_present(GTK_WINDOW(dialog));
 }
 
-void notification_list_iterate(void) {
-    while (gtk_events_pending()) gtk_main_iteration();
-}
-
 int notification_list_action(void) {
     int result = action_code;
     action_code = ACTION_NONE;

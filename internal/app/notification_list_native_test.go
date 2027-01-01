@@ -97,8 +97,10 @@ func TestNativeNotificationListOutput(t *testing.T) {
 		}
 		wait(step.want)
 	}
-	if output, err := exec.CommandContext(ctx, "xdotool", "key", "--clearmodifiers", "Escape").CombinedOutput(); err != nil {
-		t.Fatalf("Escape: %v: %s", err, output)
+	// A selection event and an immediately following Escape can already be
+	// queued when GTK wakes. The selection must not swallow the close action.
+	if output, err := exec.CommandContext(ctx, "xdotool", "key", "--clearmodifiers", "--delay", "0", "Up", "Escape").CombinedOutput(); err != nil {
+		t.Fatalf("Up and Escape: %v: %s", err, output)
 	}
 	if err := command.Wait(); err != nil {
 		t.Fatalf("closing notification list: %v", err)

@@ -105,6 +105,10 @@ func captureSoundGeometry(settings config.Settings) bool {
 		(settings.PlaySoundForRole || settings.PlaySoundForState || settings.PlaySoundForPositionInSet)
 }
 
+func reportBackgroundProgress(settings config.Settings) bool {
+	return settings.ProgressBar.ReportBackground && settings.ProgressBar.OutputMode != "off"
+}
+
 func captureTextAttributes(settings config.Settings) bool {
 	if !settings.EnableBraille || settings.TextAttributes.Indicator == 0 {
 		return false

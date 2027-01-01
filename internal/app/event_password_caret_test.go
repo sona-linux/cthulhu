@@ -49,3 +49,29 @@ func TestUnfocusedPasswordCaretDuringSettingsCreation(t *testing.T) {
 		}
 	}
 }
+
+func TestFieldSetupBeforeFocusIsSilent(t *testing.T) {
+	field := func(role string) atspi.Snapshot {
+		source := atspi.NewSnapshot("/field", "", role, "", "")
+		source.BusName, source.Editable, source.StatesKnown = ":1.42", true, true
+		return source
+	}
+	focused, unknown, paragraph := field("spin button"), field("text"), field("text")
+	focused.Focused, unknown.StatesKnown = true, false
+	paragraph.EditableRoot = atspi.NewObjectID(":1.42", "/editor")
+	ownRoot := field("text")
+	ownRoot.EditableRoot = ownRoot.ID()
+	for _, step := range []struct {
+		name   string
+		source atspi.Snapshot
+		want   bool
+	}{
+		{"spin button", field("spin button"), true}, {"text", field("text"), true}, {"password", field("password text"), true},
+		{"field is its own editor", ownRoot, true}, {"focused field", focused, false}, {"unknown states", unknown, false},
+		{"part of an editor", paragraph, false}, {"terminal", field("terminal"), false},
+	} {
+		if got := fillsUnfocusedField(step.source); got != step.want {
+			t.Errorf("%s: silent = %t, want %t", step.name, got, step.want)
+		}
+	}
+}

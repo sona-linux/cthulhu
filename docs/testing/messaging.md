@@ -80,7 +80,9 @@ Steam script nor this port provides F-key conversation review for Steam.
 
 Background chat never becomes focus or review ownership. Lock gates reject
 messages; lock transitions clear history. Destruction of a known transcript or
-window retires its messages. Ordinary edits, buddy-list activity, and unrelated
+window retires its messages. GTK 3 reports a closed conversation only as a child
+removed from its parent, so the reader then asks whether that transcript is
+defunct. One that only moved, such as a detached tab, keeps its messages. Ordinary edits, buddy-list activity, and unrelated
 providers keep their existing event-filtering behavior. History is never saved.
 
 Future application support should add its own verified native detector and

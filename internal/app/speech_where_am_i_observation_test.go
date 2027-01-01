@@ -54,7 +54,7 @@ func TestRemoteWhereAmIInvalidatesSource(t *testing.T) {
 			case "focus":
 				handler.objectReview.SyncFocus(atspi.NewObjectID(":1.42", "/other"))
 			case "epoch":
-				handler.objectReview.ResetDocument(handler.objectReview.Focus())
+				handler.objectReview.ResetDocument(handler.objectReview.Focus(), handler.objectReview.Focus())
 			case "foreground":
 				handler.syncForeground = func() { handler.state.setCurrent(handler.state.current) }
 			case "missing-owner":

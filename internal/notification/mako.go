@@ -146,7 +146,7 @@ func (monitor *MakoMonitor) Dismiss(notificationID int) bool {
 		"history": dbus.MakeVariant(true),
 		"all":     dbus.MakeVariant(false),
 	}
-	if err := monitor.object().Call("fr.emersion.Mako.DismissNotifications", 0, options).Err; err != nil {
+	if err := monitor.object().Call("fr.emersion.Mako.DismissNotifications", dbus.FlagNoAutoStart, options).Err; err != nil {
 		return false
 	}
 	monitor.Refresh(false)
@@ -154,7 +154,7 @@ func (monitor *MakoMonitor) Dismiss(notificationID int) bool {
 }
 
 func (monitor *MakoMonitor) InvokeAction(notificationID int, actionKey string) bool {
-	if err := monitor.object().Call("fr.emersion.Mako.InvokeAction", 0, uint32(notificationID), actionKey).Err; err != nil {
+	if err := monitor.object().Call("fr.emersion.Mako.InvokeAction", dbus.FlagNoAutoStart, uint32(notificationID), actionKey).Err; err != nil {
 		return false
 	}
 	monitor.Refresh(false)
@@ -278,7 +278,7 @@ func (monitor *MakoMonitor) sync(notifications []map[string]dbus.Variant, announ
 func (monitor *MakoMonitor) list() ([]map[string]dbus.Variant, error) {
 	var reply []map[string]dbus.Variant
 	object := monitor.object()
-	if err := object.Call(makoInterface+".ListNotifications", 0).Store(&reply); err != nil {
+	if err := object.Call(makoInterface+".ListNotifications", dbus.FlagNoAutoStart).Store(&reply); err != nil {
 		return nil, fmt.Errorf("list mako notifications: %w", err)
 	}
 	return reply, nil

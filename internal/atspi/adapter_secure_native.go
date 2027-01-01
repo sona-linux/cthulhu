@@ -11,6 +11,7 @@ import "C"
 
 import (
 	"context"
+	"time"
 )
 
 func (adapter *Adapter) SetSecureInputActive(active bool) {
@@ -57,13 +58,17 @@ func (adapter *Adapter) applySecureReset() {
 		C.g_object_unref(C.gpointer(focus.source))
 	}
 	adapter.nativeFocus = nil
+	adapter.resetSpelling()
 	for id := range adapter.documentWindows {
 		adapter.forgetDocumentWindow(id)
 	}
 	adapter.activeDocument, adapter.selectedTabWindow = ObjectID{}, ObjectID{}
+	clear(adapter.selectedBrowserTabs)
 	adapter.foregroundWindow, adapter.promptRefreshWindow = ObjectID{}, ObjectID{}
 	adapter.promptScannedWindow = ObjectID{}
-	clear(adapter.navigationEcho)
+	adapter.clearNavigationEcho()
+	adapter.tableEcho = tableEcho{}
+	adapter.clearNativeTable()
 }
 
 // Lock transitions cancel captures already in progress as well as later ones.
@@ -94,6 +99,7 @@ func (adapter *Adapter) enqueueSecureEvent(event Event, epoch uint64) {
 	if event.Type == "object:state-changed:editable" {
 		return
 	}
+	event.Captured = time.Now()
 	select {
 	case adapter.events <- event:
 	default:

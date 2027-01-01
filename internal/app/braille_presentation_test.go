@@ -580,3 +580,21 @@ func TestBrowseBrailleRepeatedParentKeepsNativeCursor(t *testing.T) {
 		t.Fatalf("text=%q cursor=%d; expected cursor=0", frame.Text, frame.Cursor)
 	}
 }
+
+func TestBrowseBrailleShowsImagesWithoutTextRoutes(t *testing.T) {
+	words := atspi.Snapshot{BusName: ":1.999", Path: "/words", Role: "static"}
+	image := atspi.Snapshot{BusName: ":1.999", Path: "/image", Role: "image", Name: "Deprecated"}
+	result := review.Result{DocumentPosition: review.DocumentPosition{Snapshot: words},
+		DocumentCaretLine: &atspi.DocumentLine{Contents: []atspi.DocumentContent{
+			{Snapshot: words, Start: 0, End: 5, RawText: "frame"}, {Snapshot: image, End: 1, RawText: "Deprecated", Separator: " "},
+		}}}
+	frame := brailleDocumentFrame(result, config.DefaultSettings().Braille)
+	if frame.Text != "frame Deprecated" || frame.Cursor != 0 {
+		t.Fatalf("image frame = %+v", frame)
+	}
+	for _, route := range frame.Routes {
+		if route.Path == image.Path {
+			t.Fatalf("image has a text route: %+v", route)
+		}
+	}
+}

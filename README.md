@@ -2,11 +2,14 @@
 
 Cthulhu is a Linux screen reader written in Go.
 
+- [Everyday commands](#everyday-commands): the main keys in both keyboard layouts.
+- [Documentation index](docs/README.md): every design and verification document.
 - [Repository Guidelines](AGENTS.md): layout, commands, and working safeguards.
 - [Contributing](CONTRIBUTING.md): development, accessibility verification, licensing, and the AI-assisted contribution policy.
 - [LibreOffice support](LIBREOFFICE_SUPPORT.md): integration boundaries, initial Calc behavior, remaining work, and verification.
 - [Progress reporting](PROGRESS_BARS.md): web progress bars, Steam shader processing, and verification.
 - [Steam keyboard focus](STEAM_FOCUS.md): Xorg workspace focus recovery, Big Picture overlays, notifications and verification.
+- [Ignored applications](docs/testing/ignored-applications.md): turning Cthulhu off for one application, and verification.
 - [XTerm handoff](docs/testing/xterm-handoff.md): terminal reader keys, lock state, speech interruption, and verification.
 - [Graphical terminals](docs/testing/graphical-terminals.md): repaint coalescing, editing feedback, title animation, and verification.
 - [Messaging support](docs/testing/messaging.md): Pidgin and Mumble message review/copy shortcuts, application boundaries, and verification.
@@ -21,6 +24,7 @@ Cthulhu is a Linux screen reader written in Go.
 - [Qt control states](docs/testing/qt-control-states.md): menu checkability, native regressions, and the Qt 5 provider limitation.
 - [Audacious GUI](docs/testing/audacious.md): isolated Qt/GTK menu and playlist checks, row-focus fixes, and live verification.
 - [Tentacle updates](docs/testing/tentacle-updates.md): package recovery, version comparison, and update verification.
+- [Tentacle file installation](docs/testing/tentacle-file-install.md): installing a package file without a repository.
 
 AI-assisted contributions are welcome. Contributors remain responsible for human review and testing before submission; see the [full policy](CONTRIBUTING.md#ai-assisted-contributions).
 
@@ -73,8 +77,42 @@ the script's options without checking dependencies or accessing the network.
 Keep all three executables together when installing or using a custom launch
 script. `cthulhu-input-helper` receives remote keyboard input on Xorg. Without
 it, Cthulhu can control another computer, but cannot accept its keyboard input.
-The October 2026 release predates this helper and incoming Remote keyboard
-support; packaging that release cannot enable the newer feature.
+
+## Everyday commands
+
+The Cthulhu key is Insert or keypad 0 in the desktop layout and Caps Lock in the
+laptop layout. Keypad keys work with Num Lock off. All keys can be changed in
+Preferences.
+
+| Action | Desktop | Laptop |
+| --- | --- | --- |
+| Previous / current / next line | Numpad 7 / 8 / 9 | Cthulhu+U / I / O |
+| Previous / current / next word | Numpad 4 / 5 / 6 | Cthulhu+J / K / L |
+| Previous / current / next character | Numpad 1 / 2 / 3 | Cthulhu+M / Comma / Period |
+| Top / bottom of the window | Cthulhu+Numpad 7 / 9 | Cthulhu+Control+U / O |
+| Read all | Numpad Plus | Cthulhu+Semicolon |
+| Where am I | Numpad Enter | Cthulhu+Enter |
+| Read the window's text by OCR | Cthulhu+O | Cthulhu+Shift+O |
+
+These are the same in both layouts:
+
+- **Cthulhu+H**: learn mode. Press any key to hear what it does.
+- **Cthulhu+Space**: Preferences. Add Shift or Control for the current
+  application's preferences.
+- **Cthulhu+A**: switch between browse and focus mode. Press it twice to stay in
+  focus mode, or three times to stay in browse mode.
+- **Cthulhu+Shift+A**: actions for the current item.
+- **Cthulhu+T**: the time. Press it twice for the date.
+- **Cthulhu+F**: font and formatting at the cursor.
+- **Cthulhu+N**: the last notification. **Cthulhu+Control+N** lists them.
+- **Cthulhu+Control+H**: speech history.
+- **Cthulhu+Shift+C**: read the clipboard.
+- **Cthulhu+S**: switch between speech, beeps and off.
+- **Cthulhu+Control+Arrows**: Up and Down move to the parent and first child
+  object. Left and Right belong to quick settings.
+- **Cthulhu+Q**: quit.
+
+The sections below describe the other commands.
 
 ## Start with the laptop keyboard layout
 
@@ -210,6 +248,77 @@ application choices override the global value. Sticky browse mode still keeps
 browse mode, and sticky focus mode still keeps focus mode. Use Cthulhu+A to
 switch back to browse mode when finished interacting.
 
+## Repeat speech, single letters and live regions
+
+**Cthulhu+R** repeats the last thing spoken. Press it twice quickly to copy
+that text to the clipboard. Passwords and key echo are never repeated.
+
+**Cthulhu+Shift+Z** turns single letter navigation off or on for the session.
+While it is off, letters, numbers and punctuation go to the web page, so sites
+with their own letter shortcuts work. Browse mode stays on: arrows, Enter and
+every Cthulhu command still work. Cthulhu+Z is different: it passes all command
+keys to the application.
+
+**Cthulhu+Shift+L** turns live region announcements on or off. Live regions are
+parts of a web page that update by themselves, such as chat messages. Save
+speech settings to keep the change, or use Announce live regions in preferences.
+In browse mode, **backslash** changes how the live region at the cursor
+interrupts: off, polite (waits for current speech) or assertive (interrupts).
+That choice lasts until the page closes or reloads.
+
+## Read selected text, the window, the status bar and link addresses
+
+These commands work in both keyboard layouts and can be changed in Preferences.
+Pressing Cthulhu+R twice afterwards copies what was read.
+
+- **Cthulhu+Shift+S** reads the selected text. Selected password text is never
+  read. In LibreOffice Calc it reads the selected cells, then says which cells
+  they are. More than 64 cells, and whole rows, columns or sheets, are only
+  described.
+- **Cthulhu+W** reads the window title and all the text shown in the window,
+  from top to bottom. The review position does not move.
+- **Cthulhu+End** or **Cthulhu+B** reads the status bar of the window. Status
+  messages inside a web page are not a status bar.
+- **Cthulhu+Shift+K** reads the address of the link at the cursor.
+
+## Tables
+
+These keys work in browse mode, and in any table that has focus: web tables in
+focus mode, tables in LibreOffice Writer, and lists with columns in ordinary
+programs.
+
+- **Alt+Shift+arrows** move one cell. **Alt+Shift+Home** and **Alt+Shift+End**
+  move to the first and last cell of the table.
+- **Cthulhu+Alt+Shift+Left** and **Right** move to the first and last cell of the
+  row. **Cthulhu+Alt+Shift+Up** and **Down** move to the top and bottom of the
+  column.
+- **Cthulhu+Alt+R** reads the row, and **Cthulhu+Alt+C** reads the column.
+
+In a document you can edit, the cursor moves with you, so you can type in the
+cell you reach. In other programs only the reading position moves: the selected
+row stays selected, and clicking uses the cell you reached.
+
+In LibreOffice Calc, use the plain arrow keys to move between cells. Cthulhu
+leaves Calc's Alt+Shift keys alone. Reading a row or column in Calc reads the
+filled cells around the cursor, up to the first blank on each side.
+
+Outside tables, Alt+Shift+arrows belong to the program. If your window manager
+already uses one of these keys, it keeps that key and the others still work. You
+can choose different keys in Preferences.
+
+## Element list and containers
+
+**Cthulhu+E** on a web page opens the element list. It shows links first. Use
+arrows to choose an item and Enter to move there. Tab goes to **Filter**: type
+any part of a name to shorten the list, then press Enter to move to the chosen
+match. Tab again goes to **Element type**, which changes between links, headings,
+form fields, buttons, landmarks and the other element types. The type is
+remembered until Cthulhu closes. Escape closes the list without moving.
+
+In browse mode, **comma** moves past the end of the list, table, form, landmark
+or other container at the cursor. **Shift+comma** moves to its start. Containers
+inside other containers are left one at a time.
+
 ## Pass command keys to an application
 
 **Cthulhu+Z** toggles command bypass in either keyboard layout, on Xorg
@@ -251,6 +360,14 @@ sound theme includes Fenrir's misspelling cue. With state sounds enabled,
 **Sound only** plays that cue without saying "misspelled"; missing or disabled
 cues retain speech. Grammar errors are spoken as "grammar error".
 See [spelling and grammar verification](docs/testing/text-errors.md).
+
+In the spelling dialogs of Pluma, gedit, LibreOffice and Thunderbird, Cthulhu
+says "Misspelled word" and the word, spells it, then says the first suggestion,
+each time the dialog stops at a word. It also says when the check has finished.
+Under Speech → Reading settings, **Spell the word in spelling dialogs** is on by
+default. **Read the sentence in spelling dialogs** is off by default and adds the
+sentence containing the word; Thunderbird does not make the sentence available.
+See [spelling dialogs](docs/testing/spelling-dialogs.md).
 
 ## Key echo
 
@@ -369,6 +486,52 @@ This follows NVDA's desktop NVDA+Up current-line command, rather than replaying
 the last spoken message. Numpad 8 (laptop: Cthulhu+I) continues to read the
 independent flat-review line.
 See [current-line verification](docs/testing/current-line.md) for checks.
+
+## Click with the mouse from the keyboard
+
+These commands work on the current item: the flat review or object review
+position if you are reviewing, otherwise the browse cursor or focus.
+
+- Left click: **Numpad Slash**, or **Cthulhu+7** in the laptop layout. Press it
+  twice quickly for a double click.
+- Right click: **Numpad Star**, or **Cthulhu+8** in the laptop layout.
+- Move the mouse pointer to the item without clicking: **Cthulhu+Numpad Slash**,
+  or **Cthulhu+9** in the laptop layout.
+
+Cthulhu announces the click, names the item when available, and leaves the
+pointer there. The click happens
+when you release the keys, because many menus cannot open while a shortcut is
+held. With Num Lock on, Numpad Slash and Numpad Star type normally.
+
+When mouse review is on and you moved the mouse after your last key press, the
+click commands click where the mouse is instead.
+
+If an item has no usable screen position, left click uses the item's own default
+action and says "Activated without the mouse". Mouse clicks need Xorg. On Wayland
+left click always uses the default action, and the other two are unavailable.
+On Xorg, Wine controls exposed by Wine Access can be clicked in ordinary
+windows and Wine virtual desktops. For Wine flat review through the helper's
+separate review protocol, text clicks use the bounds of the reviewed line.
+See [mouse command verification](docs/testing/mouse-commands.md) for checks.
+
+## Read text in a window by OCR
+
+Press **Cthulhu+O**, or **Cthulhu+Shift+O** in the laptop layout, to recognize
+the text shown in the current window. This helps with games, pictures and programs
+without accessibility support. It needs `tesseract` and data for your language.
+
+The result opens as text you can review:
+
+- Arrows, Control+arrows, Home, End, Page Up and Page Down move through it. Add
+  Shift to select. Control+A selects everything and Control+C copies the selection.
+- **Enter** or **Space** clicks the word at the cursor.
+- **Cthulhu+F5** scans again.
+- **Escape** closes the result. Tab closes it and goes to the program.
+
+Commands for one object, the whole desktop and an image on the clipboard have no
+keys by default; assign them in Preferences. The OCR page in Preferences sets the
+language, layout, image adjustments, automatic refresh, copying and reading.
+See [OCR verification](docs/testing/ocr.md).
 
 ## Read the current window title
 
@@ -512,19 +675,19 @@ Wine/application stderr is ignored. Capture does not log accessible control
 contents or change speech delivery; output already present in debug speech
 logs can still contain private text. Review debug logs before sharing them.
 
-The standalone helper currently installs under the compatible name
-`~/.local/libexec/cthulhu/wine/cthulhu-wine-access.exe`. Its complete installation
-contains the launcher, `cthulhu-wine-access.exe.so`, `wine-access-menu.dll`,
-`wine-access-menu32.dll`, and `wine-access-menu-host32.exe`. The 32-bit host
-supplies native menu and editor feedback for applications such as MUSHclient.
+The helper installs in `/usr/libexec/wine-access`, or in
+`~/.local/libexec/wine-access` when installed by an ordinary user. See the
+[Wine Access README](https://git.stormux.org/storm/wine-access) for the complete
+list of files. A copy in the home directory is used instead of the system one.
 
-Older Python Cthulhu builds can overwrite the helper launcher and sidecar in
-that same directory while leaving the standalone hook files behind. The old
-helper can still run and connect to Cthulhu without providing the standalone
-menu and editor hooks. If Wine reading disappears after installing an older
-Cthulhu build, rebuild and reinstall the separate `wine-access` project, then
-reload Cthulhu from the same desktop session. If a Wine application already
-loaded a previous hook DLL, save its work and restart it to load the replacement.
+Python Cthulhu installed an older helper as
+`~/.local/libexec/cthulhu/wine/cthulhu-wine-access.exe`. Cthulhu still uses that
+copy when it exists and `~/.local/libexec/wine-access` does not, even if a newer
+helper is installed in `/usr`. It can run and connect without supplying menu and
+editor feedback. If Wine reading is incomplete, check for that old directory,
+remove it, and reload Cthulhu from the same desktop session. If a Wine application
+already loaded a previous hook DLL, save its work and restart it to load the
+replacement.
 See [local installation and reload](CONTRIBUTING.md#local-installation-and-reload)
 for the Go reader commands.
 
@@ -561,6 +724,26 @@ arrows, selection and Backspace still report editing feedback. Re-enable it
 and check capital/lowercase voices and password exclusion. Automated tests
 cover queued speech and Braille; audible speech and a physical Braille display
 still require live verification.
+
+## Installing a Tentacle from a file
+
+Preferences, Tentacles, Install from file installs a Tentacle package from a
+`.tar.gz` or `.tgz` file on this computer, without a repository. Use it to test
+a release before publishing it, or to install a Tentacle someone sent you. The
+file must be a release archive like those `tools/package.py` in
+cthulhu-tentacles builds: `tentacle.toml` and the program, with no links.
+
+Cthulhu checks the package the same way it checks a download, then shows the
+same permission review as a repository install. The review also says the
+package comes from a file, and ends with its SHA-256. Cthulhu installs only
+the bytes you reviewed: if the file changes before installation finishes,
+nothing is installed. Installing from a file enables the Tentacle.
+
+The table shows "Installed from file" as the source. Such a Tentacle is never
+updated automatically. Install a newer package file to replace it; this keeps
+it enabled or disabled as it was, and shows old and new permissions first. A
+Tentacle can be installed from a file or from a repository, not both: remove
+one copy before installing the other.
 
 ## Tentacle process supervision
 
@@ -599,12 +782,56 @@ the browser reports delayed native caret events. Each reader command takes
 ownership before its result arrives. Native keyboard input, text selection,
 pointer presses, document loads and leaving the document release that ownership.
 An unsuccessful native caret placement does not undo a successful virtual move.
+When key press timestamps are available, Cthulhu uses them to order browse
+commands against native focus changes. A later Tab that moves native focus
+can retire an earlier command, even if focus has returned to the same control
+or another browse command has already been issued. Focus that moves
+into a dialog the page opens during navigation is presented, not treated as an
+echo of the reader's own caret placement.
+
+In an embedded chat, Up and Down can continue from the current message when
+the browser reports focus on the chat document itself. Tab and Shift+Tab
+still follow native focus into and out of the chat controls.
+
+If navigation destroys the old document's root before the browser reports
+focus on its replacement, a waiting browse command allows up to 500 ms for
+that focus. If it arrives, the command is dropped silently and the
+new page announces itself; an old key never acts on the new page. If nothing
+replaces the old document, "Could not find current location." is spoken once
+and the browse keys return to the browser until a new document is focused or
+its caret moves.
+
+After a page loads, Cthulhu prepares it in the background so the first key is
+fast. That preparation stops after three seconds unless a key is waiting for
+it, and it never marks a slow but working page as not responding.
+
+Returning to a browser tab or window resumes its browse position. Browser
+history can resume it when the rebuilt accessibility tree still identifies the
+saved content. Positions are kept in memory, separately for each tab.
+
+The native regression checks tab and window switches, Back, and character
+offsets in both browser engines. It uses a private browser profile and X11
+session with `xmessage` as the other window.
+
+```sh
+GOWORK=off CTHULHU_BROWSER=/usr/bin/chromium CTHULHU_NATIVE_BROWSER_TESTS=resume python3 tests/native_browser.py
+GOWORK=off CTHULHU_FIREFOX_RESUME=1 python3 tests/native_firefox.py
+```
+
+For live verification, move partway into a line with Right, switch tabs or
+windows, return, and check that Right reads the next character. Repeat after
+navigating to another page in the same tab and using Back. Open the same URL in
+two tabs at different headings, then switch between them. Verify that Tab still
+enters native controls and that the spoken line and Braille agree after the
+return.
 
 When a page replaces a plain text child in a paragraph, heading, section or
 ordinary link, navigation can retain its offset through the same surviving
 parent and document generation. With multiple children, the replacement must
 remain between the same generation-checked adjacent siblings (or the same
-start/end boundary).
+start/end boundary). Text placed directly in the page, outside any block, is
+recovered the same way, but only between surviving siblings: its index among
+the page's top-level children is never used.
 This prevents repeatedly restarting a paragraph when an inline text object is
 recreated. No text-label matching is used to guess a replacement.
 This includes CSS-generated link prefixes such as `::before`, which browsers
@@ -614,18 +841,48 @@ a replacement link.
 Read All uses navigation recovery too, and stops if the document generation
 changes. Text that disappears during a native read requires a refresh rather
 than silently losing that part of the line.
-When a larger subtree disappears, navigation can restart within its nearest
-surviving noninteractive container. Ambiguous children, editable controls and
-replaced parents do not inherit the old offset. Removing a native focus anchor
-does not reset a still-valid virtual reading position elsewhere in that document.
+When a larger subtree disappears, such as a post removed from a feed, reading
+continues from the gap it left between its last verified neighbors: Down and
+the next heading start at the following item, Up and the previous heading at
+the preceding one. Content inserted into the gap is read in order. A post that
+is rebuilt with the same structure and text stays the same reading position,
+even when another post is inserted above it, as long as it is the only item
+between the same neighbors. If the neighbors have been reordered, or none of
+them survives, navigation restarts within the nearest surviving
+noninteractive container. Ambiguous children, editable controls and replaced
+parents do not inherit the old offset, and none of this ever selects an
+activation target until the user navigates to it. At the end of the document,
+Down stops and Up reads the last surviving line. Removing a native focus anchor does not reset a still-valid
+virtual reading position elsewhere in that document.
+
+Caret navigation refreshes unknown child lists before crossing a container,
+for example a feed whose posts were all replaced. It also checks the live
+order around visited branches in ARIA feeds, since browsers can reorder
+posts without sending a structural event. On rapidly changing pages,
+movement reads live text and can use the surviving captured child order after
+a bounded refresh.
+
 Verify repeated native replacements, forward/reverse lines and subsequent
 Read All with
 `CTHULHU_NATIVE_BROWSER_TESTS=replacement,generatedlinks python3 tests/native_browser.py`.
+The discussion page proof
+(`CTHULHU_NATIVE_BROWSER_TESTS=discussion python3 tests/native_browser.py`)
+rebuilds, inserts, removes, reorders and replaces posts and Reply buttons
+while reading, checks the options dialog, and loads more posts. Run it in
+Firefox with `CTHULHU_FIREFOX_DISCUSSION=1 python3 tests/native_firefox.py`.
+Its page keys are listed at the top of `tests/browser-discussion.html`.
 
 Explicitly named links retain their complete accessible label when reading by
 line. Left/Right, Ctrl+Left/Right, and Home/End review that label by character,
 word, or boundary, including links with no native text or only a numeric badge.
 The label's review position remains separate from the browser's text caret.
+
+A clickable element with its own label that contains links or fields, such as
+a social media post, is one stop for that label, and its contents are then
+read as ordinary lines. A mention such as "@name" at the start of a sentence is
+read with the rest of its line, not as separate "@", name and sentence lines.
+The fragments proof checks this in Chromium
+(`CTHULHU_NATIVE_BROWSER_TESTS=fragments python3 tests/native_browser.py`).
 
 Browse arrows, word navigation and Read All skip non-focusable, non-editable
 tooltips and their contents. This avoids repeatedly entering a tooltip that
@@ -693,13 +950,14 @@ commands, then verify Tab, selection, editable fields and browser chrome.
 
 ## Localization
 
-Cthulhu selects its interface language from `LANGUAGE`, `LC_ALL`,
-`LC_MESSAGES` or `LANG`. Translations are bundled from
-[internal/i18n/locale](internal/i18n/locale); missing translations fall back
-to English. Translation support is new: so far the template holds the shared
-internal UI and quick-settings messages, and Cthulhu's own messages are being
-wrapped in stages. To add a language or update a catalog, see the
-[translation guide](https://git.stormux.org/storm/screenreader-common/src/branch/master/TRANSLATIONS.md), shared with Fenrir.
+Cthulhu selects its interface language from `LANGUAGE`, `LC_ALL`, `LC_MESSAGES`
+or `LANG`. Translations are bundled from
+[internal/i18n/locale](internal/i18n/locale); missing translations fall back to
+English. No translations are included yet. The template holds the shared menus
+and part of Cthulhu's own messages; the rest are being added in stages. To add a
+language or update a catalog, see the [translation
+guide](https://git.stormux.org/storm/screenreader-common/src/branch/master/TRANSLATIONS.md),
+shared with Fenrir.
 
 ## Primary voice profiles
 
@@ -736,7 +994,7 @@ drive the same synthesizer at the same time. DECtalk USB finds a single
 connected device itself and needs libusb 1.0 at runtime, which is loaded only
 when DECtalk USB is selected.
 
-Standalone builds pin `screenreader-common v0.10.0`, which supplies the shared
-profile model and editor. A sibling Go workspace can use local common-module
-changes during development.
-See [profile verification](docs/testing/voice-profiles.md).
+`screenreader-common` supplies the shared profile model and editor; `go.mod`
+pins the version used for standalone builds. A sibling Go workspace can use
+local common-module changes during development. See [profile
+verification](docs/testing/voice-profiles.md).

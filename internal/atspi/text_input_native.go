@@ -17,6 +17,9 @@ import (
 	"time"
 	"unicode/utf8"
 	"unsafe"
+
+	"git.stormux.org/storm/cthulhu/internal/platform/session"
+	"git.stormux.org/storm/cthulhu/internal/platform/xorg"
 )
 
 // TypeText sends a UTF-8 string to the current input focus. It does not require
@@ -25,6 +28,17 @@ import (
 func (adapter *Adapter) TypeText(ctx context.Context, text string) error {
 	if text == "" || utf8.RuneCountInString(text) > 32 || !utf8.ValidString(text) || strings.ContainsRune(text, 0) {
 		return errors.New("invalid typing text")
+	}
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	if adapter.secure.Load() {
+		return errors.New("screen lock active")
+	}
+	if !session.Wayland() {
+		if err := xorg.TypeText(text); !errors.Is(err, xorg.ErrTypingUnavailable) {
+			return err
+		}
 	}
 	_, err := adapter.documentOperation(ctx, treeCaptureRequest{typeText: true, insertionText: text})
 	return err

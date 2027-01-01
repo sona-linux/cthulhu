@@ -89,24 +89,49 @@ func remoteConsentForm(id, role string, grants []string) commonui.Form {
 		roleText = "allow a helper to access this computer"
 	}
 	title := "Remote access for " + id + ": " + roleText + ". The relay can read session contents. Select access for this session."
+	if role == "assistant" {
+		title = "Desktop access for " + id + ": let it see the screen and use the mouse and keyboard in the active window until the task ends. Access pauses while it waits for your answer and resumes when you answer. It may send screen images to its online service. Cthulhu+Shift+Escape stops it at any time. Select access for this task."
+	}
 	controls := []commonui.Control{{ID: "cancel", Label: "Cancel", Kind: commonui.Button, Action: "cancel", SkipValidation: true}}
 	labels := map[string]string{
-		"output-observe":   "Share speech with the helper",
-		"remote-present":   "Hear the other computer",
-		"keyboard-capture": "Keyboard control of the other computer. F11 returns here",
-		"keyboard-inject":  "Allow the helper to type here",
-		"braille-stream":   "Braille display and routing",
+		"output-observe":     "Share speech with the helper",
+		"remote-present":     "Hear the other computer",
+		"keyboard-capture":   "Keyboard control of the other computer. F11 returns here",
+		"keyboard-inject":    "Allow the helper to type here",
+		"clipboard-exchange": "Clipboard text, transferred on request",
+		"braille-stream":     "Braille display and routing",
+		"screen-capture":     "See the screen",
+		"pointer-inject":     "Use the mouse in the active window",
+	}
+	if role == "assistant" {
+		labels["keyboard-inject"] = "Type and press keys"
 	}
 	for _, grant := range grants {
 		controls = append(controls, commonui.Control{ID: grant, Label: labels[grant], Kind: commonui.CheckBox})
 	}
-	controls = append(controls, commonui.Control{ID: "approve", Label: "Allow selected access and connect", Kind: commonui.Button, Action: "approve"})
+	approve := "Allow selected access and connect"
+	if role == "assistant" {
+		approve = "Allow selected access"
+	}
+	controls = append(controls, commonui.Control{ID: "approve", Label: approve, Kind: commonui.Button, Action: "approve"})
 	return commonui.Form{Type: commonui.FlatForm, Title: title, Detailed: true, Tabs: []commonui.Tab{{ID: consentTab, Label: "Remote access", Controls: controls}}}
 }
 
 func (runtime *tentacleRuntime) authorizeRemoteRequest(ctx context.Context, target *tentacle.Session, request tentaclewire.RemoteRequest) (tentaclewire.SessionEvent, error) {
 	if target == nil || !tentaclewire.ValidRemoteRequest(request) {
 		return tentaclewire.SessionEvent{}, tentacle.ErrPermission
+	}
+	if request.Resume != nil {
+		if runtime == nil || runtime.remotePolicy == nil || ctx.Err() != nil {
+			return tentaclewire.SessionEvent{}, tentacle.ErrPermission
+		}
+		runtime.mutex.Lock()
+		current := !runtime.disabled && slices.Contains(runtime.sessions, target)
+		runtime.mutex.Unlock()
+		if !current {
+			return tentaclewire.SessionEvent{}, tentacle.ErrUnavailable
+		}
+		return target.ResumeAssistant(*request.Resume)
 	}
 	grants := slices.Clone(request.Grants)
 	installed := target.RemoteGrants()

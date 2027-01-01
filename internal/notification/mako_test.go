@@ -174,10 +174,19 @@ func (connection *fakeMakoConnection) RemoveMatchSignal(...dbus.MatchOption) err
 func (connection *fakeMakoConnection) Close() error                                { return nil }
 
 type fakeMakoObject struct {
-	err error
+	err   error
+	calls map[string]dbus.Flags
+	reply []map[string]dbus.Variant
 }
 
-func (object *fakeMakoObject) Call(string, dbus.Flags, ...interface{}) *dbus.Call {
+func (object *fakeMakoObject) Call(method string, flags dbus.Flags, _ ...interface{}) *dbus.Call {
+	if object.calls == nil {
+		object.calls = make(map[string]dbus.Flags)
+	}
+	object.calls[method] = flags
+	if method == makoInterface+".ListNotifications" && object.err == nil {
+		return &dbus.Call{Body: []interface{}{object.reply}}
+	}
 	return &dbus.Call{Err: object.err}
 }
 func (object *fakeMakoObject) CallWithContext(context.Context, string, dbus.Flags, ...interface{}) *dbus.Call {
@@ -225,4 +234,38 @@ func (controller *fakeMakoController) Dismiss(id int) bool {
 func (controller *fakeMakoController) InvokeAction(id int, key string) bool {
 	controller.invoked = append(controller.invoked, makoAction{id, key})
 	return true
+}
+
+// Asking the notification service must never make D-Bus start a daemon the
+// user did not run. A daemon that starts later is picked up by NameOwnerChanged.
+func TestMakoCallsNeverAutoStartADaemon(t *testing.T) {
+	object := &fakeMakoObject{err: errors.New("no owner")}
+	monitor := NewMakoMonitor(&fakeMakoConnection{object: object}, NewPresenter(), &fakeAnnouncer{})
+	if monitor.activate(false) {
+		t.Fatal("monitor activated without a notification daemon")
+	}
+	monitor.Dismiss(1)
+	monitor.InvokeAction(1, "default")
+	for _, method := range []string{makoInterface + ".ListNotifications", "fr.emersion.Mako.DismissNotifications", "fr.emersion.Mako.InvokeAction"} {
+		flags, called := object.calls[method]
+		if !called || flags&dbus.FlagNoAutoStart == 0 {
+			t.Errorf("%s: called=%v flags=%v; want no auto-start", method, called, flags)
+		}
+	}
+
+	// A daemon started independently of the reader must still be discovered,
+	// and ordinary refresh, dismissal and action requests must succeed.
+	object.err = nil
+	object.reply = []map[string]dbus.Variant{makoNotification(1)}
+	monitor.handleSignal(&dbus.Signal{
+		Name: "org.freedesktop.DBus.NameOwnerChanged",
+		Path: "/org/freedesktop/DBus",
+		Body: []interface{}{makoBusName, "", ":1.10"},
+	})
+	if !monitor.available || !monitor.knownID(1) {
+		t.Fatal("monitor did not discover daemon after owner change")
+	}
+	if !monitor.Refresh(true) || !monitor.Dismiss(1) || !monitor.InvokeAction(1, "default") {
+		t.Fatal("notification requests failed after daemon became available")
+	}
 }

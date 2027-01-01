@@ -36,6 +36,7 @@ type remoteServiceDependencies struct {
 	stopRun       context.CancelFunc
 	adapter       Adapter
 	inputListener InputListener
+	commands      commandListener
 	speech        *speechWorker
 	sounds        soundService
 	braille       *brailleWorker
@@ -72,6 +73,9 @@ func newRemoteRuntimeServices(deps remoteServiceDependencies) []lifecycle.Servic
 		snapshot := "CTHULHU RUNTIME STATE SNAPSHOT\n[event_manager]\noverflow: " + strconv.FormatUint(deps.adapter.Overflow(), 10)
 		if deps.inputListener != nil {
 			snapshot += "\n[input_event_manager]\noverflow: " + strconv.FormatUint(deps.inputListener.Overflow(), 10)
+		}
+		if keys, ok := deps.commands.(interface{ BrowseNavigationEnabled() bool }); ok {
+			snapshot += "\n[command_manager]\nbrowse-navigation-ready: " + strconv.FormatBool(keys.BrowseNavigationEnabled())
 		}
 		return snapshot
 	}

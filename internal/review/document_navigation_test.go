@@ -77,6 +77,70 @@ func TestDocumentCaretKeepsLocalTextThroughParentInsertion(t *testing.T) {
 	}
 }
 
+type listOrderReader struct {
+	caretTextReader
+	validate func(atspi.ObjectReference, atspi.ObjectReference) error
+}
+
+func (reader listOrderReader) ValidateDocumentBranchOrder(_ context.Context, parent, child atspi.ObjectReference) error {
+	return reader.validate(parent, child)
+}
+
+func TestDocumentCaretChecksListAtBoundary(t *testing.T) {
+	ctx := context.Background()
+	for _, role := range []string{"list", "tree"} {
+		for _, command := range []DocumentCaretCommand{
+			CaretNextLine, CaretPreviousLine, CaretNextWord, CaretPreviousWord, CaretNextCharacter, CaretPreviousCharacter,
+		} {
+			t.Run(role+"/"+command.String(), func(t *testing.T) {
+				nodes := []atspi.TreeNode{
+					{Snapshot: atspi.Snapshot{BusName: webID("/doc").BusName, Path: "/doc", Role: "document web"}, Children: []atspi.ObjectID{webID("/list")}},
+					{Snapshot: atspi.Snapshot{BusName: webID("/list").BusName, Path: "/list", Role: role}, Children: []atspi.ObjectID{webID("/item")}},
+					{Snapshot: atspi.Snapshot{BusName: webID("/item").BusName, Path: "/item", Role: "static", CharacterCount: 1}},
+				}
+				tree, err := atspi.NewAccessibleTree(webID("/doc"), nodes)
+				if err != nil {
+					t.Fatal(err)
+				}
+				cursor, err := NewDocumentCursor(tree)
+				if err != nil {
+					t.Fatal(err)
+				}
+				if _, err := cursor.SyncFocus(ctx, webID("/item")); err != nil {
+					t.Fatal(err)
+				}
+				checks := 0
+				var providerErr error
+				reader := listOrderReader{
+					caretTextReader: caretTextReader{webID("/item"): "A"},
+					validate: func(parent, child atspi.ObjectReference) error {
+						if parent.ID() != webID("/list") || child.ID() != webID("/item") {
+							t.Fatalf("unexpected branch probe: %v, %v", parent, child)
+						}
+						checks++
+						return providerErr
+					},
+				}
+				move, err := cursor.MoveCaret(ctx, reader, command)
+				if err != nil || move.Moved || checks != 1 {
+					t.Fatalf("unchanged boundary: moved=%t, probes=%d, err=%v", move.Moved, checks, err)
+				}
+				// The provider loaded another item silently since the capture.
+				// The same command must now request a refresh at the old boundary.
+				providerErr = atspi.ErrIncompleteTree
+				checks = 0
+				move, err = cursor.MoveCaret(ctx, reader, command)
+				if !errors.Is(err, atspi.ErrIncompleteTree) || move.Moved || checks != 1 {
+					t.Fatalf("changed boundary: moved=%t, probes=%d, err=%v", move.Moved, checks, err)
+				}
+				if place := cursor.places[0]; place.object.ID() != webID("/item") || place.offset != 0 {
+					t.Fatalf("failed move changed position: %+v", place)
+				}
+			})
+		}
+	}
+}
+
 func TestDocumentStructuralMoveDefersUnrelatedBranch(t *testing.T) {
 	nodes := []atspi.TreeNode{
 		{Snapshot: atspi.Snapshot{BusName: webID("/doc").BusName, Path: "/doc", Role: "document web"}, Children: []atspi.ObjectID{webID("/one"), webID("/two"), webID("/later")}},

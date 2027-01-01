@@ -40,6 +40,21 @@ func CloneBindingOverrides(overrides []BindingOverride) []BindingOverride {
 	return copy
 }
 
+// yieldsDefault reports commands added after users could assign their keys. An
+// explicit assignment takes such a default instead of conflicting with it.
+func yieldsDefault(command Command) bool {
+	switch command {
+	case PointerLeftClick, PointerRightClick, PointerMoveToItem,
+		RepeatSpeech, ToggleLiveRegions, CycleLivePoliteness, ToggleSingleLetters,
+		ReadSelectedText, ReadWindow, ReadStatusBar, ReadLinkAddress, ShowElementList,
+		DocumentContainerStart, DocumentContainerEnd,
+		TableRowStart, TableRowEnd, TableColumnTop, TableColumnBottom, ReadTableRow, ReadTableColumn:
+		return true
+	}
+	_, _, chat := MessageCommandIndex(command)
+	return chat
+}
+
 func bindingDefaults(layout KeyboardLayout, scope string) CommandBindings {
 	global := DefaultCommandBindings(layout)
 	if scope == "global" {
@@ -68,6 +83,54 @@ func CommandLabel(command Command) string {
 		return "Toggle passing command keys to the application"
 	case PresentCurrentLine:
 		return "Read the current line"
+	case RepeatSpeech:
+		return "Repeat the last thing spoken"
+	case CopyLastSpeech:
+		return "Copy the last thing spoken"
+	case ToggleLiveRegions:
+		return "Turn live region announcements on or off"
+	case CycleLivePoliteness:
+		return "Change how the current live region interrupts"
+	case ToggleSingleLetters:
+		return "Turn single letter navigation on or off"
+	case ReadSelectedText:
+		return "Read the selected text"
+	case ReadWindow:
+		return "Read the current window"
+	case ReadStatusBar:
+		return "Read the status bar"
+	case ReadLinkAddress:
+		return "Read the address of the current link"
+	case ShowElementList:
+		return "List links, headings and other page elements"
+	case DocumentTableLeft:
+		return "Move one table cell left"
+	case DocumentTableRight:
+		return "Move one table cell right"
+	case DocumentTableUp:
+		return "Move one table cell up"
+	case DocumentTableDown:
+		return "Move one table cell down"
+	case DocumentTableFirst:
+		return "Move to the first cell of the table"
+	case DocumentTableLast:
+		return "Move to the last cell of the table"
+	case TableRowStart:
+		return "Move to the first cell of the row"
+	case TableRowEnd:
+		return "Move to the last cell of the row"
+	case TableColumnTop:
+		return "Move to the top cell of the column"
+	case TableColumnBottom:
+		return "Move to the bottom cell of the column"
+	case ReadTableRow:
+		return "Read the current table row"
+	case ReadTableColumn:
+		return "Read the current table column"
+	case DocumentContainerStart:
+		return "Move to the start of the current container"
+	case DocumentContainerEnd:
+		return "Move past the end of the current container"
 	case PresentWindowTitle:
 		return "Read the current window title"
 	case PresentCellFormula:
@@ -80,6 +143,12 @@ func CommandLabel(command Command) string {
 		return "Use the current column as Calc row headers"
 	case ClearRowHeadersColumn:
 		return "Clear Calc row headers"
+	case PointerLeftClick:
+		return "Left click the current item"
+	case PointerRightClick:
+		return "Right click the current item"
+	case PointerMoveToItem:
+		return "Move the mouse pointer to the current item"
 	case OCRObject:
 		return "Recognize object of interest"
 	case OCRWindow:
@@ -108,17 +177,20 @@ func ResolveCommandBindings(layout KeyboardLayout, browse bool, overrides []Bind
 		if override.Layout != layout {
 			continue
 		}
-		// Chat defaults fill unassigned keys. An explicit assignment must
+		// Chat and mouse defaults fill unassigned keys. An explicit assignment must
 		// keep working when the reader gains a new default shortcut. Do
 		// this before inserting any overrides so two explicit assignments
-		// still conflict, including overrides of the chat commands.
+		// still conflict, including overrides of these commands.
 		for _, key := range override.Keys {
 			chord, err := ParseCommandChord(key)
 			if err != nil {
 				return nil, err
 			}
-			if _, _, chatDefault := MessageCommandIndex(global[chord]); chatDefault {
+			if yieldsDefault(global[chord]) {
 				delete(global, chord)
+			}
+			if yieldsDefault(document[chord]) {
+				delete(document, chord)
 			}
 		}
 		bindings := global
@@ -172,6 +244,11 @@ func ValidateBindingOverrides(overrides []BindingOverride) error {
 		return fmt.Errorf("too many key binding overrides")
 	}
 	seen := make(map[string]bool)
+	type scopedCommand struct {
+		scope   string
+		command Command
+	}
+	known := make(map[KeyboardLayout]map[scopedCommand]bool)
 	for _, override := range overrides {
 		if override.Layout != DesktopKeyboardLayout && override.Layout != LaptopKeyboardLayout {
 			return fmt.Errorf("invalid binding layout")
@@ -179,11 +256,13 @@ func ValidateBindingOverrides(overrides []BindingOverride) error {
 		if override.Scope != "global" && override.Scope != "browse" {
 			return fmt.Errorf("invalid binding scope")
 		}
-		known := false
-		for _, row := range BindingRows(override.Layout, nil) {
-			known = known || row.Scope == override.Scope && row.Command == override.Command
+		if known[override.Layout] == nil {
+			known[override.Layout] = make(map[scopedCommand]bool)
+			for _, row := range BindingRows(override.Layout, nil) {
+				known[override.Layout][scopedCommand{row.Scope, row.Command}] = true
+			}
 		}
-		if !known {
+		if !known[override.Layout][scopedCommand{override.Scope, override.Command}] {
 			return fmt.Errorf("unknown %s command %q", override.Scope, override.Command)
 		}
 		id := fmt.Sprintf("%d/%s/%s", override.Layout, override.Scope, override.Command)
@@ -219,7 +298,7 @@ func BindingRows(layout KeyboardLayout, overrides []BindingOverride) []BindingRo
 			}
 		}
 		if scope == "global" {
-			for _, command := range []Command{PresentCellFormula, SetColumnHeadersRow, ClearColumnHeadersRow, SetRowHeadersColumn, ClearRowHeadersColumn, PresentDate, StickyFocusMode, StickyBrowseMode, PresentPreviousNotification, PresentNextNotification, OCRObject, OCRWindow, OCRDesktop, OCRClipboard} {
+			for _, command := range []Command{PresentCellFormula, SetColumnHeadersRow, ClearColumnHeadersRow, SetRowHeadersColumn, ClearRowHeadersColumn, PresentDate, StickyFocusMode, StickyBrowseMode, PresentPreviousNotification, PresentNextNotification, OCRObject, OCRWindow, OCRDesktop, OCRClipboard, CopyLastSpeech} {
 				if _, exists := groups[command]; !exists {
 					groups[command] = nil
 				}
@@ -234,7 +313,7 @@ func BindingRows(layout KeyboardLayout, overrides []BindingOverride) []BindingRo
 					break
 				}
 			}
-			if _, _, chat := MessageCommandIndex(command); chat {
+			if yieldsDefault(command) {
 				keys = nil
 				for chord, bound := range effective {
 					if bound == command {

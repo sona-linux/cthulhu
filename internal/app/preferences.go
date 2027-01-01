@@ -52,30 +52,35 @@ type preferencesWorker struct {
 	savedVoice          *voiceprofiles.Profile // Global quick settings "Default"; nil when unknown.
 	// savedApplications holds each mapped application's saved settings for
 	// its quick settings "Default" voice.
-	savedApplications   map[string]savedApplicationSettings
-	laptopLayout        bool
-	activeApp           string
-	editApp             string
-	editing             config.Settings
-	editingActive       bool
-	choosingApplication bool
-	updater             any
-	open                chan string
-	applicationChanges  chan string
-	done                chan struct{}
-	cancel              context.CancelFunc
-	once                sync.Once
-	live                *liveSettings
-	history             *speechHistory
-	speechWorker        *speechWorker
-	refreshHistory      func()
-	sound               soundSettingsUpdater
-	geometry            soundGeometryCaptureConfigurer
-	preferencesProcess  interface{ SetPreferencesProcess(int) }
-	textAttributes      textAttributeCaptureConfigurer
-	bindings            interface {
+	savedApplications       map[string]savedApplicationSettings
+	laptopLayout            bool
+	activeApp               string
+	editApp                 string
+	editing                 config.Settings
+	editingActive           bool
+	choosingApplication     bool
+	openPage                string // Preferences page to show first, such as tentacles.
+	openTentaclesAfterClose bool   // Preserve an application draft until its window closes.
+	updater                 any
+	open                    chan string
+	applicationChanges      chan string
+	done                    chan struct{}
+	cancel                  context.CancelFunc
+	once                    sync.Once
+	live                    *liveSettings
+	history                 *speechHistory
+	speechWorker            *speechWorker
+	refreshHistory          func()
+	sound                   soundSettingsUpdater
+	geometry                soundGeometryCaptureConfigurer
+	preferencesProcess      interface{ SetPreferencesProcess(int) }
+	textAttributes          textAttributeCaptureConfigurer
+	backgroundProgress      backgroundProgressConfigurer
+	bindings                interface {
 		SetKeyBindings(context.Context, []input.BindingOverride) error
 	}
+	letterChange        *letterChange // Pending single letter bindings; nil when settled.
+	lettersOffApplied   bool          // What the input backend last accepted.
 	braille             brailleSettingsUpdater
 	documentReview      *review.Worker
 	socket              string
@@ -94,6 +99,7 @@ type preferencesWorker struct {
 // settings are cached separately and never pass through here, so focus
 // changes cannot change the governing Wine list.
 func (worker *preferencesWorker) setGlobalSettings(settings config.Settings) {
+	settings.IgnoreApplication = false
 	worker.globalSettings = settings
 	if worker.live != nil {
 		worker.live.StoreGlobalWine(settings.Wine)
@@ -116,6 +122,7 @@ func (worker *preferencesWorker) Start(ctx context.Context) error {
 	ctx, worker.cancel = context.WithCancel(ctx)
 	go func() {
 		defer close(worker.done)
+		defer worker.retireLetterChange()
 		for {
 			select {
 			case <-ctx.Done():
@@ -131,19 +138,30 @@ func (worker *preferencesWorker) Start(ctx context.Context) error {
 			case application := <-worker.applicationChanges:
 				worker.switchApplication(ctx, application)
 			case application := <-worker.open:
-				worker.choosingApplication = application == "\x01"
-				if application != "\x01" && !worker.beginEdit(ctx, application) {
-					continue
-				}
-				if err := worker.window(ctx); err != nil && ctx.Err() == nil {
-					worker.logger.Error("preferences window", "error", err)
-				}
-				worker.editingActive = false
-				worker.choosingApplication = false
-				select {
-				case application := <-worker.applicationChanges:
-					worker.switchApplication(ctx, application)
-				default:
+				for {
+					worker.openPage = ""
+					if application == openTentaclesPage {
+						application, worker.openPage = "", "tentacles"
+					}
+					worker.choosingApplication = application == "\x01"
+					if application != "\x01" && !worker.beginEdit(ctx, application) {
+						break
+					}
+					if err := worker.window(ctx); err != nil && ctx.Err() == nil {
+						worker.logger.Error("preferences window", "error", err)
+					}
+					worker.editingActive = false
+					worker.choosingApplication = false
+					select {
+					case application := <-worker.applicationChanges:
+						worker.switchApplication(ctx, application)
+					default:
+					}
+					if !worker.openTentaclesAfterClose || ctx.Err() != nil {
+						break
+					}
+					worker.openTentaclesAfterClose = false
+					application = openTentaclesPage
 				}
 			}
 		}
@@ -155,6 +173,20 @@ func (worker *preferencesWorker) Open() {
 	select {
 	case worker.open <- "":
 	default:
+	}
+}
+
+// openTentaclesPage asks for global preferences opened on the Tentacles page.
+const openTentaclesPage = "\x02"
+
+// OpenTentacles opens global preferences on the Tentacles page, or shows
+// that page in a window that is already open.
+func (worker *preferencesWorker) OpenTentacles() bool {
+	select {
+	case worker.open <- openTentaclesPage:
+		return true
+	default:
+		return false
 	}
 }
 

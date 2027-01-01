@@ -114,7 +114,11 @@ func TestNativeInternalUIActionsAndEntry(t *testing.T) {
 			break
 		}
 		if ctx.Err() != nil {
-			t.Fatal("accessible click not performed")
+			var spoken []string
+			for len(output.speech) != 0 {
+				spoken = append(spoken, (<-output.speech).Text)
+			}
+			t.Fatalf("accessible click not performed; spoken: %q", spoken)
 		}
 		time.Sleep(10 * time.Millisecond)
 	}
@@ -144,7 +148,7 @@ copied:
 			t.Fatal("entry copy did not complete")
 		}
 	}
-	clipboardText, err := readInternalClipboard(ctx)
+	clipboardText, err := readInternalClipboard(ctx, 32768)
 	if err != nil || clipboardText != "aB!" {
 		t.Fatalf("copied text = %q, %v", clipboardText, err)
 	}
@@ -194,7 +198,7 @@ secretOpened:
 	case <-ctx.Done():
 		t.Fatal("secret form did not submit")
 	}
-	if clipboard, err := readInternalClipboard(ctx); err != nil || clipboard != "aB!" {
+	if clipboard, err := readInternalClipboard(ctx, 32768); err != nil || clipboard != "aB!" {
 		t.Fatal("secret copy/cut changed the clipboard")
 	}
 	allowedSecretSpeech := map[string]bool{
@@ -241,15 +245,26 @@ secretOpened:
 			}
 		}
 	}
+	// The application handles typed text after the reader reports it sent.
+	waitText := func(what, want string) {
+		t.Helper()
+		for {
+			_, text = read()
+			if text == want {
+				return
+			}
+			if ctx.Err() != nil {
+				t.Fatalf("%s: %q, want %q", what, text, want)
+			}
+			time.Sleep(10 * time.Millisecond)
+		}
+	}
 	key("Insert+ctrl+e")
 	waitSpeech("Emoji Menu. All tab")
 	key("Tab", "g", "o", "a", "t", "Return")
 	waitSpeech("Inserted Goat")
-	_, text = read()
-	if text != "q🐐" {
-		t.Fatalf("emoji insertion: %q", text)
-	}
-	if clipboard, err := readInternalClipboard(ctx); err != nil || clipboard != "aB!" {
+	waitText("emoji insertion", "q🐐")
+	if clipboard, err := readInternalClipboard(ctx, 32768); err != nil || clipboard != "aB!" {
 		t.Fatalf("clipboard changed with copying off: %q %v", clipboard, err)
 	}
 	// The next invocation remembers copying off and replaces a selection with a
@@ -258,11 +273,8 @@ secretOpened:
 	waitSpeech("Emoji Menu. All tab")
 	key("Tab", "a", "s", "t", "r", "o", "n", "a", "u", "t", "Return")
 	waitSpeech("Inserted Astronaut")
-	_, text = read()
-	if text != "🧑‍🚀" {
-		t.Fatalf("emoji selection replacement: %q", text)
-	}
-	if clipboard, err := readInternalClipboard(ctx); err != nil || clipboard != "aB!" {
+	waitText("emoji selection replacement", "🧑‍🚀")
+	if clipboard, err := readInternalClipboard(ctx, 32768); err != nil || clipboard != "aB!" {
 		t.Fatalf("clipboard choice not remembered: %q %v", clipboard, err)
 	}
 	// A cancelled picker has no application or clipboard side effects.

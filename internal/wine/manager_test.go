@@ -48,7 +48,7 @@ func TestDiscoverWinePrefixesAndExcludeManagedHelper(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(procRoot, "104", "cmdline"), []byte("C:\\windows\\system32\\winedevice.exe\x00"), 0600); err != nil {
 		t.Fatal(err)
 	}
-	got := discover(procRoot, uint32(os.Getuid()))
+	got := discover(procRoot, uint32(os.Getuid()), "")
 	if len(got) != 1 {
 		t.Fatalf("prefixes = %+v, want one unmanaged Wine prefix", got)
 	}
@@ -95,7 +95,7 @@ func TestDiscoverDefaultWinePrefix(t *testing.T) {
 			if err := os.WriteFile(filepath.Join(proc, "environ"), []byte(environment), 0600); err != nil {
 				t.Fatal(err)
 			}
-			got := discover(root, uint32(os.Getuid()))
+			got := discover(root, uint32(os.Getuid()), "")
 			if test.want == "" {
 				if len(got) != 0 {
 					t.Fatalf("prefixes = %+v, want none", got)
@@ -196,6 +196,7 @@ func TestFindHelperPrecedenceAndExecutableFiltering(t *testing.T) {
 }
 
 func TestManagerLaunchesAndStopsHelperForActivePrefix(t *testing.T) {
+	t.Setenv("DISPLAY", ":7")
 	root := t.TempDir()
 	procRoot := filepath.Join(root, "proc")
 	if err := os.Mkdir(procRoot, 0700); err != nil {
@@ -275,7 +276,7 @@ func TestDiscoverSteamCompatPrefix(t *testing.T) {
 		"STEAM_COMPAT_DATA_PATH=" + root, "WINELOADER=" + loader, ""}, "\x00")), 0600); err != nil {
 		t.Fatal(err)
 	}
-	got := discover(root, uint32(os.Getuid()))
+	got := discover(root, uint32(os.Getuid()), "")
 	selected := got[filepath.Join(root, "pfx")]
 	if selected.loader != loader {
 		t.Fatalf("Steam loader = %q, want %q", selected.loader, loader)

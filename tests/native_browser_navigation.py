@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Changing-document navigation with a real reader, private X11/bus and SSIP."""
+import ast
 import json
 import os
 from pathlib import Path
@@ -69,18 +70,45 @@ enabled = false
                     pass  # A writer can still be completing the last record.
             return result
 
+        def browse_ready():
+            result = subprocess.run([
+                "gdbus", "call", "--session", "--dest", "org.stormux.Cthulhu1.Service",
+                "--object-path", "/org/stormux/Cthulhu1/Service", "--method",
+                "org.stormux.Cthulhu1.Service.GetRuntimeStateSnapshot"],
+                capture_output=True, text=True, timeout=2, check=True)
+            snapshot, = ast.literal_eval(result.stdout.strip())
+            return "browse-navigation-ready: true" in snapshot.splitlines()
+
         wait_for(lambda: subprocess.run([
             "xdotool", "search", "--onlyvisible", "--name", "Cthulhu Changing Document Probe"],
             capture_output=True).returncode == 0, "private browser did not open")
         subprocess.run(["xdotool", "mousemove", "0", "0"], check=True)
-        for _ in range(12):
-            offset = len(server.snapshot())
-            key("Tab")
-            time.sleep(0.2)
-            if any(record["text"] == "Changing document" for record in server.snapshot()[offset:]):
-                break
-        else:
-            raise AssertionError("first document heading did not receive focus")
+        # The fixture autofocuses its heading. Repeated Tab while speech and
+        # native focus are still arriving can advance into the first entry.
+        wait_for(lambda: any(record["text"] == "Changing document" for record in server.snapshot()),
+                 "first document heading did not receive focus")
+        wait_for(lambda: any(row.get("message") == "received accessibility event" and
+                 row.get("type") == "document:load-complete"
+                 for row in logs()), "initial document load did not complete")
+        # Load completion resets the reader's anchor to the document. Obtain
+        # a fresh native focus gain after that reset, even if DOM focus was
+        # already on the autofocus heading before loading finished.
+        logOffset = len(logs())
+        key("ctrl+l")
+        wait_for(lambda: any(row.get("message") == "received accessibility event" and
+                 row.get("type") == "object:state-changed:focused" and row.get("focused") and
+                 row.get("role") == "entry" for row in logs()[logOffset:]),
+                 "address bar did not acquire native focus")
+        logOffset, speechOffset = len(logs()), len(server.snapshot())
+        key("Escape")
+        key("Escape")
+        wait_for(lambda: any(row.get("message") == "received accessibility event" and
+                 row.get("type") == "object:state-changed:focused" and row.get("focused") and
+                 row.get("role") == "heading" for row in logs()[logOffset:]),
+                 "loaded heading did not acquire native focus")
+        wait_for(lambda: any(record["text"] == "Changing document" for record in server.snapshot()[speechOffset:]),
+                 "loaded heading was not announced")
+        wait_for(browse_ready, "native browse grabs did not become ready")
 
         def move(chord, expected, delay=0.2):
             logOffset, speechOffset = len(logs()), len(server.snapshot())
@@ -143,7 +171,9 @@ enabled = false
             speech = [record["text"] for record in server.snapshot()[speechOffset:]]
             assert speech == [f"Action count {count}"], ("activation added feedback", speech)
         logOffset = len(logs())
-        subprocess.run(["xdotool", "click", "1"], check=True)
+        # Click inside the browser client. The pointer was parked at 0,0 to
+        # avoid hover changes; that corner belongs to the window manager.
+        subprocess.run(["xdotool", "mousemove", "200", "200", "click", "1"], check=True)
         wait_for(lambda: any(row.get("message") == "released virtual caret for pointer input"
                              for row in logs()[logOffset:]), "shared pointer signal did not reach the reader")
         print(f"PASS: {len(report)} navigation commands with changing text", flush=True)

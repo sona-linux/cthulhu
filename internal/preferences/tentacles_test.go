@@ -38,3 +38,33 @@ func TestTentacleRepositoryViewsAndRemovedSource(t *testing.T) {
 		t.Fatal(rows)
 	}
 }
+
+func TestRepositoryLabelsMarkFailedChecks(t *testing.T) {
+	first, second := "https://example.org/team/first", "https://example.net/group/second"
+	snapshot := &tentacle.Snapshot{RepositoryErrors: map[string]string{second: "could not resolve host"}}
+	labels := repositoryLabels(snapshot, []string{first, second})
+	if labels[0] != tentacle.RepositoryLabel(first) {
+		t.Fatalf("first label = %q", labels[0])
+	}
+	if want := tentacle.RepositoryLabel(second) + " (update check failed)"; labels[1] != want {
+		t.Fatalf("second label = %q, want %q", labels[1], want)
+	}
+	// Identical short names fall back to the full origin.
+	same := repositoryLabels(nil, []string{"https://example.org/team/tentacles", "https://example.org/other/tentacles"})
+	if same[0] == same[1] {
+		t.Fatalf("duplicate labels: %v", same)
+	}
+}
+
+func TestQuietTentacleActionsKeepFocus(t *testing.T) {
+	for _, action := range []string{"automatic-checks-on", "automatic-checks-off"} {
+		if !quietTentacleAction(action) {
+			t.Fatalf("%s moves focus", action)
+		}
+	}
+	for _, action := range []string{"check-updates", "upgrade-all", "upgrade", "install"} {
+		if quietTentacleAction(action) {
+			t.Fatalf("%s keeps focus", action)
+		}
+	}
+}

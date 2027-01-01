@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><title>Cthulhu Browser Probe</title>
+<body>
+<h1 tabindex="0">Discussion start</h1>
+<p id="first">Start of page text with <a id="plain" href="https://example.org/plain?q=1">a plain link</a> inside.</p>
+<ul>
+<li>Item one</li>
+<li>Item two</li>
+</ul>
+<p id="after">After the list.</p>
+<h2 id="linked"><a href="https://example.org/heading">Linked heading</a></h2>
+<p><a id="named" href="mailto:user@example.org" aria-label="Write to us">Mail</a></p>
+<div role="status">Page status text</div>
+<nav aria-label="Site"><p>Navigation text</p></nav>
+<form><label>Notes <input id="notes" value="typed words here"></label>
+<label>Secret <input id="secret" type="password" value="hidden"></label></form>
+<script>
+const select = (start, startOffset, end, endOffset) =>
+  getSelection().setBaseAndExtent(start, startOffset, end, endOffset);
+addEventListener('keydown', event => {
+  const first = document.getElementById('first'), after = document.getElementById('after');
+  if (event.key === 'F6') select(first.firstChild, 9, after.firstChild, 9);
+  if (event.key === 'F8') getSelection().removeAllRanges();
+  if (event.key === 'F9') select(first.querySelector('a').firstChild, 2, first.querySelector('a').firstChild, 7);
+  if (event.key === 'F10') { const notes = document.getElementById('notes'); notes.focus(); notes.setSelectionRange(6, 11); }
+  if (event.key === 'F11') { const secret = document.getElementById('secret'); secret.focus(); secret.select(); }
+  if (event.key.startsWith('F')) event.preventDefault();
+});
+</script>
+</body></html>

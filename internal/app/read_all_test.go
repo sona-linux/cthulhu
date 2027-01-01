@@ -8,6 +8,7 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"fmt"
 	"log/slog"
 	"strings"
 	"testing"
@@ -17,6 +18,8 @@ import (
 	"git.stormux.org/storm/cthulhu/internal/config"
 	"git.stormux.org/storm/cthulhu/internal/input"
 	"git.stormux.org/storm/cthulhu/internal/logging"
+	"git.stormux.org/storm/cthulhu/internal/presentation"
+	"git.stormux.org/storm/cthulhu/internal/review"
 )
 
 type continuousSpeaker struct {
@@ -188,6 +191,81 @@ func TestReadAllQueuesPassiveFocusAndInterruptsOnNewInput(t *testing.T) {
 				}
 			}
 			waitText("New focus")
+		})
+	}
+}
+
+func TestReadAllBatchAsksForMoreWhenSpeechReachesIt(t *testing.T) {
+	queue := &fakeSpeechQueue{spoken: make(chan string, 1), requests: make(chan speechRequest, 1)}
+	more := 0
+	var progress []int
+	line := func(text string) atspi.DocumentLine {
+		return atspi.DocumentLine{Contents: []atspi.DocumentContent{{Text: text, Snapshot: atspi.Snapshot{Path: "/" + text, Role: "static"}}}}
+	}
+	result := review.Result{
+		ReadAllContext: context.Background(), ReadAllContinued: true,
+		// The first line has nothing to speak; the next spoken line carries the request.
+		ReadAllLines:    []atspi.DocumentLine{{}, line("Second"), line("Third")},
+		ReadAllProgress: func(index int) { progress = append(progress, index) },
+		ReadAllMore:     func() { more++ },
+	}
+	options := presentation.DefaultOptions()
+	options.SpeakBlankLines = false
+	presentReadAllResult(slog.New(slog.DiscardHandler), queue, result, options)
+	request := <-queue.requests
+	if len(request.ReadAll) != 2 || more != 0 {
+		t.Fatalf("batch parts = %+v; more requested %d times before speech", request.ReadAll, more)
+	}
+	request.ReadAll[0].Began()
+	request.ReadAll[1].Began()
+	if more != 1 || fmt.Sprint(progress) != "[1 2]" {
+		t.Fatalf("more = %d; progress = %v", more, progress)
+	}
+}
+
+func TestReadAllSilentBatchAsksForMoreAtOnce(t *testing.T) {
+	queue := &fakeSpeechQueue{spoken: make(chan string, 1), requests: make(chan speechRequest, 1)}
+	more := 0
+	result := review.Result{ReadAllContext: context.Background(), ReadAllContinued: true,
+		ReadAllLines: []atspi.DocumentLine{{}},
+		ReadAllMore:  func() { more++ }}
+	// Blank lines are silent when the user turns their announcement off.
+	options := presentation.DefaultOptions()
+	options.SpeakBlankLines = false
+	presentReadAllResult(slog.New(slog.DiscardHandler), queue, result, options)
+	if more != 1 || len(queue.requests) != 0 {
+		t.Fatalf("silent batch: more = %d, queued = %d", more, len(queue.requests))
+	}
+}
+
+func TestReadAllReportsOnlyFailureBeforeAnyLine(t *testing.T) {
+	failure := errors.New("provider failed")
+	line := atspi.DocumentLine{Contents: []atspi.DocumentContent{{Text: "Read before failure", Snapshot: atspi.Snapshot{Path: "/text", Role: "static"}}}}
+	for _, test := range []struct {
+		name      string
+		continued bool
+		lines     []atspi.DocumentLine
+		want      string
+	}{
+		{name: "first", want: "Could not read from current location."},
+		{name: "partial", lines: []atspi.DocumentLine{line}, want: "Read before failure"},
+		{name: "continued", continued: true},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			queue := &fakeSpeechQueue{spoken: make(chan string, 1), requests: make(chan speechRequest, 1)}
+			presentReadAllResult(slog.New(slog.DiscardHandler), queue, review.Result{ReadAllContext: context.Background(),
+				ReadAllContinued: test.continued, ReadAllLines: test.lines, Err: failure}, presentation.DefaultOptions())
+			got := ""
+			if len(queue.requests) != 0 {
+				request := <-queue.requests
+				got = request.Text
+				if len(request.ReadAll) != 0 {
+					got = request.ReadAll[0].Text
+				}
+			}
+			if got != test.want {
+				t.Fatalf("spoke %q, want %q", got, test.want)
+			}
 		})
 	}
 }

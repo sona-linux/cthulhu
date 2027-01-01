@@ -29,7 +29,7 @@ Keep each change to one complete behavior. Describe the reproduction, expected r
 
 State the Xorg impact. Regressions in Xorg input, focus, event ordering, browser handling, or lifecycle block the change. Wayland support is welcome: use capability checks and graceful degradation, and restrict only features that cannot work correctly. Missing Wayland support alone should not block startup or a contribution preserving Xorg behavior.
 
-Record changed behavior and remaining acceptance gaps in the contribution description; update `testdata/parity-ledger.csv` when relevant. The old Cthulhu-Go migration plan and documentation index are absent here; avoid references to those missing files. Keep durable guidance focused on working rules rather than dated progress reports.
+Record changed behavior and remaining acceptance gaps in the contribution description. List new documents in [the documentation index](docs/README.md). Keep durable guidance focused on working rules rather than dated progress reports.
 
 ## Development and Architecture
 
@@ -43,7 +43,6 @@ go test -tags brlapi ./... -count=1
 go vet ./...
 golangci-lint run ./...
 go build ./cmd/...
-go run ./cmd/parityledger validate testdata/parity-ledger.csv
 ```
 
 The build script selects or bootstraps Go without changing the system
@@ -90,9 +89,17 @@ hook file; copy it again after updating the hook. Preserve and integrate an
 existing hook rather than overwriting it. The old Python version hook and
 `.git/versionpath` are not used by this Go hook.
 
-### Speech regression push check
+### Native build and speech regression push check
 
-Run `python3 tests/check_speech.py` for speech queue, title, Wine review metadata,
+Run `python3 tests/check_speech.py` to build all commands, including the Braille
+helper, with `CGO_ENABLED=1`, the `brlapi` tag and native compiler warnings treated
+as errors (`-Werror`). It preserves existing C/C++ compiler flags and appends
+`-Wformat -Werror`, explicitly enabling format and variadic-sentinel diagnostics
+such as missing GTK terminators. `-Werror` alone does not enable those warnings.
+Fix warnings rather than suppressing them. This checks default builds; optional
+features such as DuckDB still need their separate build-tag checks.
+
+The same command checks speech queue, title, Wine review metadata,
 held-key repeat, fresh-key interruption, voice-profile persistence and defaults,
 preview restoration, and combo selection regressions. The check uses the pinned
 shared reader core with `GOWORK=off`, including when launched from a development
@@ -101,6 +108,16 @@ build dependencies above;
 it requires Python 3 and `dbus-run-session`. Required tests must pass: deleting
 or skipping a required test fails the check. It does not use the active reader,
 the desktop display, or audible speech.
+
+The separate ARM64 CI workflow runs the pinned ARM64 userspace under QEMU,
+builds every command including Braille, and runs ordinary Go, speech and Python
+tests. Its explicit `python3 tests/check_speech.py --emulated-arm64` mode requires
+an ARM64 Go toolchain and still requires every speech regression to pass. Race
+execution is unavailable in this QEMU environment because its 47-bit virtual
+address layout does not meet the pinned Go race runtime's 48-bit requirement.
+The AMD64 workflow and local push hook keep race detection enabled; lint also
+remains on AMD64. Emulated CI does not establish native ARM64 hardware, audio,
+keyboard or Braille acceptance.
 
 To enable this check for local pushes in a clone with no existing pre-push hook:
 
@@ -211,6 +228,22 @@ python3 tests/test_native_test_session.py -v
 The second command checks environment and cleanup boundaries and activates a
 real AT-SPI bus against disposable canary sockets, without contacting the
 desktop display or accessibility bus.
+
+Some checks need another project or program, so no harness runs them. Run them
+when changing the code they cover:
+
+```sh
+# Screen locker messages; needs an i38lock checkout
+dbus-run-session -- env CTHULHU_NATIVE_DBUS_TEST=1 CTHULHU_I38LOCK_SOURCE=/path/to/i38lock go test ./internal/app -run '^TestNativeI38lockFeedback$' -count=1 -v
+# Remote with its real program, built in cthulhu-tentacles
+CTHULHU_REMOTE_BINARY=/path/to/remote go test ./internal/app -run '^TestRemoteConnection' -count=1 -v
+# A packaged Tentacle through the real host; needs built cthulhu-tentacles packages
+CTHULHU_TENTACLE_RELEASE_ROOT=/path/to/cthulhu-tentacles go test ./internal/tentacle -run '^TestBuiltHelloWorldPackageThroughHost$' -count=1 -v
+# NVDA-compatible socket on a local port
+CTHULHU_LIVE_SOCKET_TEST=1 go test ./internal/nvda2cthulhu -count=1 -v
+```
+
+[OCR](docs/testing/ocr.md) lists its own commands.
 
 Automated and private native tests establish different facts from installed-binary behavior, physical keyboard input, audible speech, and physical Braille. Report which checks actually ran and which remain pending. Rebuild the tested binary before live checks, preserve fresh logs before restarting, and obtain authorization before replacing an active reader.
 

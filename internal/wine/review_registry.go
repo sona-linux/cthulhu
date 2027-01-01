@@ -203,10 +203,17 @@ func (r *ReviewRegistry) Focuses() []ReviewFocusNotice {
 	return notices
 }
 func (r *ReviewRegistry) Current(id atspi.ObjectID) bool {
+	_, current := r.FocusNotice(id)
+	return current
+}
+func (r *ReviewRegistry) FocusNotice(id atspi.ObjectID) (ReviewFocusNotice, bool) {
 	r.mutex.Lock()
 	defer r.mutex.Unlock()
 	p := r.providers[id.BusName]
-	return IsReviewID(id) && p != nil && p.ctx.Err() == nil && p.notice.ID() == id
+	if !IsReviewID(id) || p == nil || p.ctx.Err() != nil || p.notice.ID() != id {
+		return ReviewFocusNotice{}, false
+	}
+	return p.notice, true
 }
 func (r *ReviewRegistry) disappeared(sender string) {
 	r.mutex.Lock()

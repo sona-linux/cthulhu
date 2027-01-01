@@ -3,8 +3,8 @@
 Implementation increment: 2026-11-03. The reader now has a core consent path,
 device-aware sensitive forms, and lock/handoff cancellation. A subsequent
 2026-11-04 increment registers the external source-built Remote connection
-command and typed consent interactions. There is still no reader desktop service.
-This is not a usable Remote release, and physical-keyboard approval remains unverified.
+command and typed consent interactions. Remote 1.0 was released on 2026-11-07 as an experimental version for live testing.
+The checks below record what was verified when this was written.
 Base revisions: reader `testing` at `573d15d`, Tentacles `master` at `63e84e9`;
 both still matched their maintained remote tips when checked for this increment.
 
@@ -22,7 +22,7 @@ callback cannot revoke a newer epoch. An already-running open/heartbeat can race
 with a response, but it cannot restore the cancelled delivery context. Future
 desktop owners must still recheck context and their own policy at delivery.
 
-The core `tentacleRuntime.authorize_remote` procedure resolves an active installed
+The core `tentacleRuntime.authorizeRemoteSession` procedure resolves an active installed
 session and role, checks its install grants, reserves the interaction slot, and
 captures a session-bound `RemoteApproval` **before** opening the consent form.
 The form focuses Cancel initially and leaves every permission checkbox unchecked.
@@ -130,7 +130,7 @@ Then exercise certificate review and Remember key with physical input. During
 lock and XTerm handoff, verify immediate disconnect, no revival on return, and
 no stale trust/approval after a failed update. Recheck ordinary entries, secret
 masking/paste, learn mode, remapped commands and application key delivery.
-The [source-command procedure](../../cthulhu-tentacles/remote/command.md) supplies
+The [source-command procedure](https://git.stormux.org/storm/cthulhu-tentacles/src/branch/master/remote/command.md) supplies
 the development launch list and focused physical-input checks. There is still
 no Remote desktop session to launch.
 

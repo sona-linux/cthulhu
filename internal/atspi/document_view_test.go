@@ -126,7 +126,12 @@ func TestValidateDocumentCaretRangeToleratesTextAndGeometryStaleness(t *testing.
 		{"text", func(tree *AccessibleTree) { tree.InvalidateText(testID("/link")) }, nil, ErrStaleText},
 		{"geometry", func(tree *AccessibleTree) { tree.InvalidateGeometry(testID("/inner")) }, nil, ErrStaleGeometry},
 		{"semantics", func(tree *AccessibleTree) { tree.InvalidateSnapshot(testID("/link")) }, ErrStaleSnapshot, ErrStaleSnapshot},
-		{"children", func(tree *AccessibleTree) { tree.MarkChildrenChanged(testID("/inner")) }, nil, ErrIncompleteTree},
+		// The move from the heading enters /inner, whose children are
+		// unknown: new text there would be skipped without a recapture.
+		{"children", func(tree *AccessibleTree) { tree.MarkChildrenChanged(testID("/inner")) }, ErrIncompleteTree, ErrIncompleteTree},
+		// The containing document's child order matters only to strict moves.
+		{"container children", func(tree *AccessibleTree) { tree.MarkChildrenChanged(testID("/doc")) }, nil, ErrIncompleteTree},
+		{"endpoint children", func(tree *AccessibleTree) { tree.MarkChildrenChanged(testID("/heading")) }, nil, ErrIncompleteTree},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			tree, _ := NewAccessibleTree(testID("/root"), documentTestNodes())
@@ -143,7 +148,65 @@ func TestValidateDocumentCaretRangeToleratesTextAndGeometryStaleness(t *testing.
 			if err := tree.ValidateDocumentRange(context.Background(), view, heading, len(view.Nodes)-1); !errors.Is(err, test.wantStrict) {
 				t.Fatalf("strict validation changed: %v, want %v", err, test.wantStrict)
 			}
+			// The live fallback runs after a fresh capture already changed
+			// again. It keeps identity and semantic checks only.
+			wantLive := test.want
+			if errors.Is(wantLive, ErrIncompleteTree) {
+				wantLive = nil
+			}
+			if err := tree.ValidateDocumentCaretRangeLive(context.Background(), view, heading, len(view.Nodes)-1); !errors.Is(err, wantLive) {
+				t.Fatalf("live caret validation: %v, want %v", err, wantLive)
+			}
 		})
+	}
+}
+
+// A feed whose posts were all replaced keeps its own identity but has no
+// children in a view rebuilt before the next capture. A caret move past it
+// must recapture rather than skip every post.
+func TestValidateDocumentCaretRangeRefusesToCrossUnknownChildren(t *testing.T) {
+	node := func(path, role string, children ...ObjectID) TreeNode {
+		n := testNode(path, path, children...)
+		n.Snapshot.Role = role
+		return n
+	}
+	tree, err := NewAccessibleTree(testID("/doc"), []TreeNode{
+		node("/doc", "document web", testID("/start"), testID("/feed"), testID("/more")),
+		node("/start", "heading"),
+		node("/feed", "section", testID("/post")),
+		node("/post", "article"),
+		node("/more", "push button"),
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	tree.InvalidateChildren(testID("/feed"))
+	start, _ := tree.Reference(testID("/start"))
+	view, err := tree.NavigationDocument(context.Background(), start)
+	if err != nil {
+		t.Fatal(err)
+	}
+	from, _ := view.Index(testID("/start"))
+	to, found := view.Index(testID("/more"))
+	if !found || to != from+2 {
+		t.Fatalf("rebuilt view should hold start, empty feed and button: %+v", view.Nodes)
+	}
+	if err := tree.ValidateDocumentCaretRange(context.Background(), view, from, to); !errors.Is(err, ErrIncompleteTree) {
+		t.Fatalf("caret move over a feed with unknown children: %v, want %v", err, ErrIncompleteTree)
+	}
+	if err := tree.ValidateDocumentCaretRange(context.Background(), view, to, from); !errors.Is(err, ErrIncompleteTree) {
+		t.Fatalf("backward caret move over a feed with unknown children: %v, want %v", err, ErrIncompleteTree)
+	}
+	if err := tree.ValidateDocumentCaretRangeLive(context.Background(), view, from, to); !errors.Is(err, ErrIncompleteTree) {
+		t.Fatalf("live fallback over a feed with unknown children: %v, want %v", err, ErrIncompleteTree)
+	}
+	for _, validate := range []func(context.Context, DocumentSnapshot, int, int) error{tree.ValidateDocumentCaretRange, tree.ValidateDocumentCaretRangeLive} {
+		if err := validate(context.Background(), view, from+1, to); !errors.Is(err, ErrIncompleteTree) {
+			t.Fatalf("leaving a feed with an unknown child list: %v, want %v", err, ErrIncompleteTree)
+		}
+	}
+	if err := tree.ValidateDocumentCaretRange(context.Background(), view, to, to); err != nil {
+		t.Fatalf("staying on the button: %v", err)
 	}
 }
 

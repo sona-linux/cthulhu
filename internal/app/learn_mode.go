@@ -82,7 +82,11 @@ func (presenter *learnModePresenter) key(event input.CommandEvent) {
 	presenter.present(name, "learn-key")
 	settings := presenter.live.Load()
 	browse := presenter.browse != nil && presenter.browse.BrowseNavigationEnabled()
-	bindings, err := input.ResolveCommandBindings(input.KeyboardLayout(settings.KeyboardLayout), browse, settings.KeyBindings)
+	overrides := settings.KeyBindings
+	if presenter.live != nil && presenter.live.singleLettersOff.Load() {
+		overrides = input.WithoutSingleLetters(input.KeyboardLayout(settings.KeyboardLayout), overrides)
+	}
+	bindings, err := input.ResolveCommandBindings(input.KeyboardLayout(settings.KeyboardLayout), browse, overrides)
 	if err == nil {
 		if command := bindings[event.Chord]; command != "" {
 			presenter.present(learnCommandDescription(command), "learn-command")
@@ -168,6 +172,8 @@ func learnCommandDescription(command input.Command) string {
 		return "Enter or exit learn mode."
 	case input.ToggleCommandBypass:
 		return "Pass command keys to the application until pressed again or you switch applications."
+	case input.StopTentacleControl:
+		return "Stop any tentacle that is seeing the screen or using the mouse and keyboard."
 	case input.DisableTentacles:
 		return "Disable all tentacles until Cthulhu restarts."
 	case input.Quit:
@@ -186,6 +192,12 @@ func learnCommandDescription(command input.Command) string {
 		return "Speak details of the current item."
 	case input.PresentCurrentLine:
 		return "Read the current line. Press twice to spell it, or three times for phonetics."
+	case input.RepeatSpeech:
+		return "Repeat the last thing spoken. Press twice to copy it."
+	case input.DocumentContainerStart:
+		return "Move to the start of the current list, table, landmark or other container."
+	case input.DocumentContainerEnd:
+		return "Move past the end of the current list, table, landmark or other container."
 	case input.PresentWindowTitle:
 		return "Read the current window title."
 	case input.PresentCellFormula:

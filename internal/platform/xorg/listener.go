@@ -9,20 +9,27 @@ package xorg
 #include <X11/keysym.h>
 #include <X11/extensions/record.h>
 
-void cthulhuRecordKeyEvent(uintptr_t closure, int pressed, int keycode, uint32_t timestamp);
+void cthulhuRecordInput(uintptr_t closure, int type, int detail, uint32_t timestamp, int x, int y);
 
 static void cthulhuRecordCallback(XPointer closure, XRecordInterceptData *data) {
-	if (data->category != XRecordFromServer || data->data_len < 2) {
+	if (data->category != XRecordFromServer || data->data_len < 8) {
 		XRecordFreeData(data);
 		return;
 	}
 
 	const unsigned char *event = (const unsigned char *)data->data;
-	if (event[0] == KeyPress || event[0] == KeyRelease) {
+	if (event[0] == KeyPress || event[0] == KeyRelease || event[0] == MotionNotify) {
 		uint32_t timestamp;
+		uint16_t x, y;
 		memcpy(&timestamp, event + 4, sizeof(timestamp));
-		if (data->client_swapped) timestamp = __builtin_bswap32(timestamp);
-		cthulhuRecordKeyEvent((uintptr_t)closure, event[0] == KeyPress, event[1], timestamp);
+		memcpy(&x, event + 20, sizeof(x));
+		memcpy(&y, event + 22, sizeof(y));
+		if (data->client_swapped) {
+			timestamp = __builtin_bswap32(timestamp);
+			x = __builtin_bswap16(x);
+			y = __builtin_bswap16(y);
+		}
+		cthulhuRecordInput((uintptr_t)closure, event[0], event[1], timestamp, (int16_t)x, (int16_t)y);
 	}
 	XRecordFreeData(data);
 }
@@ -91,7 +98,7 @@ static XRecordRange *cthulhuAllocKeyRange(Display *display) {
 	XRecordRange *range = XRecordAllocRange();
 	if (range != NULL) {
 		range->device_events.first = KeyPress;
-		range->device_events.last = KeyRelease;
+		range->device_events.last = MotionNotify;
 	}
 	return range;
 }
@@ -126,25 +133,26 @@ import (
 const eventQueueCapacity = 32
 
 type Listener struct {
-	secureMutex    sync.Mutex
-	secure         atomic.Bool
-	intent         input.IntentTracker
-	keyRepeats     input.RepeatTracker // XRecord owner, under secureMutex.
-	controlDisplay *C.Display
-	recordDisplay  *C.Display
-	recordContext  C.XRecordContext
-	enableDone     chan int
-	stopDone       chan error
-	events         chan input.Event
-	modifierCodes  input.ModifierKeycodes
-	keyNames       [256]string
-	overflow       atomic.Uint64
-	started        bool
-	stopping       bool
-	stopped        bool
-	stopError      error
-	registryID     uint64
-	mutex          sync.Mutex
+	pointerObserver func(input.Event) // Set before Start, called in XRecord order.
+	secureMutex     sync.Mutex
+	secure          atomic.Bool
+	intent          input.IntentTracker
+	keyRepeats      input.RepeatTracker // XRecord owner, under secureMutex.
+	controlDisplay  *C.Display
+	recordDisplay   *C.Display
+	recordContext   C.XRecordContext
+	enableDone      chan int
+	stopDone        chan error
+	events          chan input.Event
+	modifierCodes   input.ModifierKeycodes
+	keyNames        [256]string
+	overflow        atomic.Uint64
+	started         bool
+	stopping        bool
+	stopped         bool
+	stopError       error
+	registryID      uint64
+	mutex           sync.Mutex
 }
 
 var listenerRegistry = struct {
@@ -344,6 +352,10 @@ func (listener *Listener) Events() <-chan input.Event {
 	return listener.events
 }
 
+func (listener *Listener) SetPointerObserver(observer func(input.Event)) {
+	listener.pointerObserver = observer
+}
+
 func (listener *Listener) ModifierKeycodes() input.ModifierKeycodes {
 	listener.mutex.Lock()
 	defer listener.mutex.Unlock()
@@ -354,8 +366,8 @@ func (listener *Listener) Overflow() uint64 {
 	return listener.overflow.Load()
 }
 
-//export cthulhuRecordKeyEvent
-func cthulhuRecordKeyEvent(closure uintptr, pressed C.int, keycode C.int, timestamp C.uint32_t) {
+//export cthulhuRecordInput
+func cthulhuRecordInput(closure uintptr, kind C.int, keycode C.int, timestamp C.uint32_t, x, y C.int) {
 	listenerRegistry.mutex.Lock()
 	listener := listenerRegistry.listeners[uint64(closure)]
 	listenerRegistry.mutex.Unlock()
@@ -368,11 +380,22 @@ func cthulhuRecordKeyEvent(closure uintptr, pressed C.int, keycode C.int, timest
 		return
 	}
 
+	if kind == C.MotionNotify {
+		if listener.pointerObserver != nil {
+			event := input.Event{Motion: true, Timestamp: uint32(timestamp)}
+			event.Pointer.X, event.Pointer.Y = int(x), int(y)
+			listener.pointerObserver(event)
+		}
+		return
+	}
 	eventKeycode := uint8(keycode)
-	event := input.NewKeyEvent(eventKeycode, pressed != 0, listener.keyNames[eventKeycode])
+	event := input.NewKeyEvent(eventKeycode, kind == C.KeyPress, listener.keyNames[eventKeycode])
 	event.Timestamp = uint32(timestamp)
 	event.Repeat = listener.keyRepeats.Observe(event)
 	listener.intent.Observe(event)
+	if listener.pointerObserver != nil {
+		listener.pointerObserver(event)
+	}
 	select {
 	case listener.events <- event:
 	default:

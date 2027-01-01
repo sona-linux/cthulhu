@@ -20,9 +20,27 @@ def run_inside():
     textErrors = os.environ.get("CTHULHU_NATIVE_TEXT_ERRORS") == "1"
     linked = os.environ.get("CTHULHU_FIREFOX_LINKED") == "1"
     find = os.environ.get("CTHULHU_FIREFOX_FIND") == "1"
+    resume = os.environ.get("CTHULHU_FIREFOX_RESUME") == "1"
+    discussion = os.environ.get("CTHULHU_FIREFOX_DISCUSSION") == "1"
+    embeddedChat = os.environ.get("CTHULHU_FIREFOX_EMBEDDED_CHAT") == "1"
+    listMarkers = os.environ.get("CTHULHU_FIREFOX_LIST_MARKERS") == "1"
     page = Path(__file__).with_name("browser-linked-headings.html") if linked else PAGE
+    lineBreaks = os.environ.get("CTHULHU_FIREFOX_LINE_BREAKS") == "1"
+    if lineBreaks:
+        page = Path(__file__).with_name("browser-line-breaks.html")
+    if listMarkers:
+        page = Path(__file__).with_name("browser-list-markers.html")
+    textFlow = os.environ.get("CTHULHU_FIREFOX_TEXT_FLOW") == "1"
+    if textFlow:
+        page = Path(__file__).with_name("browser-text-flow.html")
     if find:
         page = Path(__file__).with_name("browser-find.html")
+    if resume:
+        page = Path(__file__).with_name("browser-resume.html")
+    if discussion:
+        page = Path(__file__).with_name("browser-discussion.html")
+    if embeddedChat:
+        page = Path(__file__).with_name("browser-embedded-chat.html")
     if textErrors:
         page = Path(__file__).with_name("browser-text-errors.html")
     browser = os.environ.get("CTHULHU_FIREFOX") or shutil.which("firefox")
@@ -53,7 +71,7 @@ def run_inside():
                     windowName = "Cthulhu Firefox Baseline"
                     if textErrors:
                         windowName = "Cthulhu Browser Probe"
-                    elif find:
+                    elif find or resume or discussion or embeddedChat or listMarkers or lineBreaks or textFlow:
                         windowName = "Cthulhu Browser Probe"
                     elif linked:
                         windowName = "Cthulhu Linked Headings Probe"
@@ -77,11 +95,42 @@ def run_inside():
                         cwd=ROOT, env=environment, check=True, timeout=35,
                     )
                     return
+                if embeddedChat:
+                    subprocess.run(
+                        ["go", "test", "./internal/app", "-run", "^TestNativeBrowserEmbeddedChat$",
+                         "-count=1", "-v", "-timeout=30s"],
+                        cwd=ROOT, env=environment, check=True, timeout=35,
+                    )
+                    return
+                if listMarkers or lineBreaks or textFlow:
+                    test = "^TestNativeBrowserListMarkers$" if listMarkers else "^TestNativeBrowserLineBreaks$"
+                    if textFlow:
+                        test = "^TestNativeBrowserTextFlow$"
+                    subprocess.run(
+                        ["go", "test", "./internal/app", "-run", test,
+                         "-count=1", "-v", "-timeout=35s"],
+                        cwd=ROOT, env=environment, check=True, timeout=40,
+                    )
+                    return
                 if find:
                     subprocess.run(
                         ["go", "test", "./internal/app", "-run", "^TestNativeBrowserFind$",
                          "-count=1", "-v", "-timeout=35s"],
                         cwd=ROOT, env=environment, check=True, timeout=40,
+                    )
+                    return
+                if resume:
+                    subprocess.run(
+                        ["go", "test", "./internal/app", "-run", "^TestNativeBrowserResumePosition$",
+                         "-count=1", "-v", "-timeout=35s"],
+                        cwd=ROOT, env=environment, check=True, timeout=40,
+                    )
+                    return
+                if discussion:
+                    subprocess.run(
+                        ["go", "test", "./internal/app", "-run", "^TestNativeBrowserDiscussion$",
+                         "-count=1", "-v", "-timeout=70s"],
+                        cwd=ROOT, env=environment, check=True, timeout=75,
                     )
                     return
                 if linked:

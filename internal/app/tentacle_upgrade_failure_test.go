@@ -38,8 +38,9 @@ func TestUpgradePreparationFailurePreservesInstallation(t *testing.T) {
 
 	manage := func(action string) error {
 		return owner.Manage(context.Background(), tentacle.ManagementRequest{
-			Action: action,
-			URL:    repository.URL,
+			Action:           action,
+			URL:              repository.URL,
+			ReviewedRevision: repository.Revision,
 			ID: func() string {
 				if action == "install" || action == "upgrade" {
 					return "echo"

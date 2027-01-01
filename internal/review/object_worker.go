@@ -118,12 +118,7 @@ func (worker *Worker) ReviewObject(id atspi.ObjectID) error {
 	if !id.Valid() {
 		return errors.New("review object: invalid identity")
 	}
-	select {
-	case worker.requests <- request{reviewObject: id}:
-		return nil
-	default:
-		return ErrRequestQueueFull
-	}
+	return worker.enqueue(request{reviewObject: id})
 }
 
 // reviewObject places the cursor on id. A missing object recaptures the tree

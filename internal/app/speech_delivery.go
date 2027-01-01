@@ -23,6 +23,7 @@ import (
 	"fmt"
 	"log/slog"
 	"strings"
+	"time"
 	"unicode/utf8"
 )
 
@@ -49,8 +50,11 @@ func (worker *speechWorker) deliver(ctx context.Context, request speechRequest) 
 		request.Context = nil
 		parts := request.Spelling
 		voices := request.SpellingVoices
+		words := request.SpellingWords
+		character := request.Character
 		request.Spelling = nil
 		request.SpellingVoices = nil
+		request.SpellingWords = nil
 		request.Append = true
 		for index, part := range parts {
 			worker.mutex.Lock()
@@ -60,6 +64,8 @@ func (worker *speechWorker) deliver(ctx context.Context, request speechRequest) 
 				return context.Canceled
 			}
 			request.Text = part
+			request.continuesChunk = index > 0
+			request.Character = character && !(index < len(words) && words[index])
 			request.VoiceType = ""
 			if index < len(voices) {
 				request.VoiceType = voices[index]
@@ -100,15 +106,16 @@ func (worker *speechWorker) deliver(ctx context.Context, request speechRequest) 
 			worker.observeSpeech(ctx, delivery, text, false)
 			if worker.history != nil && !request.ExcludeFromHistory && request.Cause != "speech-history" {
 				worker.history.add(text, request.Role)
+				worker.history.spoke(text, request)
 			}
-			var err error
-			if voiced, ok := worker.speaker.(interface {
-				SpeakVoiceAndWait(context.Context, string, string, func()) error
-			}); ok {
-				err = voiced.SpeakVoiceAndWait(ctx, text, part.VoiceType, part.Began)
-			} else {
-				err = reader.SpeakAndWait(ctx, text, part.Began)
-			}
+			err := worker.timeSpeechBackend(ctx, delivery, true, func() error {
+				if voiced, ok := worker.speaker.(interface {
+					SpeakVoiceAndWait(context.Context, string, string, func()) error
+				}); ok {
+					return voiced.SpeakVoiceAndWait(ctx, text, part.VoiceType, part.Began)
+				}
+				return reader.SpeakAndWait(ctx, text, part.Began)
+			})
 			if err != nil {
 				return err
 			}
@@ -124,7 +131,9 @@ func (worker *speechWorker) deliver(ctx context.Context, request speechRequest) 
 		}
 		text := worker.transformText(worker.lineText(request.Text, request.Line))
 		worker.recordDelivery(ctx, request, text)
-		return reader.speakUninterruptible(ctx, text)
+		return worker.timeSpeechBackend(ctx, request, true, func() error {
+			return reader.speakUninterruptible(ctx, text)
+		})
 	}
 	if request.Confirmation {
 		text := worker.transformText(worker.lineText(request.Text, request.Line))
@@ -132,7 +141,9 @@ func (worker *speechWorker) deliver(ctx context.Context, request speechRequest) 
 		if voiced, ok := worker.speaker.(interface {
 			SpeakVoiceAndWait(context.Context, string, string, func()) error
 		}); ok {
-			return voiced.SpeakVoiceAndWait(ctx, text, "system", nil)
+			return worker.timeSpeechBackend(ctx, request, true, func() error {
+				return voiced.SpeakVoiceAndWait(ctx, text, "system", nil)
+			})
 		}
 		reader, ok := worker.speaker.(interface {
 			SpeakAndWait(context.Context, string, func()) error
@@ -140,7 +151,9 @@ func (worker *speechWorker) deliver(ctx context.Context, request speechRequest) 
 		if !ok {
 			return errors.New("speech backend does not support confirmation completion")
 		}
-		return reader.SpeakAndWait(ctx, text, nil)
+		return worker.timeSpeechBackend(ctx, request, true, func() error {
+			return reader.SpeakAndWait(ctx, text, nil)
+		})
 	}
 	if request.AwaitEnd {
 		text := worker.transformText(worker.lineText(request.Text, request.Line))
@@ -149,18 +162,25 @@ func (worker *speechWorker) deliver(ctx context.Context, request speechRequest) 
 		if voiced, ok := worker.speaker.(interface {
 			SpeakVoiceAndWait(context.Context, string, string, func()) error
 		}); ok {
-			return voiced.SpeakVoiceAndWait(ctx, text, "system", nil)
+			return worker.timeSpeechBackend(ctx, request, true, func() error {
+				return voiced.SpeakVoiceAndWait(ctx, text, "system", nil)
+			})
 		}
 		if reader, ok := worker.speaker.(interface {
 			SpeakAndWait(context.Context, string, func()) error
 		}); ok {
-			return reader.SpeakAndWait(ctx, text, nil)
+			return worker.timeSpeechBackend(ctx, request, true, func() error {
+				return reader.SpeakAndWait(ctx, text, nil)
+			})
 		}
 		// Without completion reports, speech counts only until acceptance.
-		return worker.speaker.Speak(ctx, text)
+		return worker.timeSpeechBackend(ctx, request, false, func() error {
+			return worker.speaker.Speak(ctx, text)
+		})
 	}
 	speak := worker.speaker.Speak
 	characters := false
+	waitsForEnd := false
 	kind := request.VoiceType
 	if kind == "" {
 		switch request.Role {
@@ -215,6 +235,7 @@ func (worker *speechWorker) deliver(ctx context.Context, request speechRequest) 
 				return voiced.SpeakVoiceAndWait(ctx, text, kind, nil)
 			}
 			characters = false // This path submits resolved text, not a CHAR command.
+			waitsForEnd = true
 		}
 	}
 	chunks := request.Chunks
@@ -249,9 +270,11 @@ func (worker *speechWorker) deliver(ctx context.Context, request speechRequest) 
 		}
 		part := request
 		part.Append = request.Append || index > 0
+		part.continuesChunk = request.continuesChunk || index > 0
 		worker.recordDelivery(ctx, part, text)
 		worker.observeSpeech(ctx, part, text, characters && utf8.RuneCountInString(text) == 1 && !strings.ContainsAny(text, "\r\n\x00"))
-		if err := speak(ctx, text); err != nil {
+		err := worker.timeSpeechBackend(ctx, part, waitsForEnd, func() error { return speak(ctx, text) })
+		if err != nil {
 			return fmt.Errorf("speak: %w", err)
 		}
 	}
@@ -262,6 +285,7 @@ func (worker *speechWorker) recordDelivery(ctx context.Context, request speechRe
 	worker.logDelivery(ctx, request, text, -1)
 	if worker.history != nil && !request.ExcludeFromHistory && request.Cause != "speech-history" {
 		worker.history.add(text, request.Role)
+		worker.history.spoke(text, request)
 	}
 }
 
@@ -284,9 +308,10 @@ func (worker *speechWorker) logDelivery(ctx context.Context, request speechReque
 	if request.Role == "password text" {
 		text = "[REDACTED]"
 	}
-	worker.logger.DebugContext(ctx, "delivering accessible presentation",
-		"role", request.Role, "cause", request.Cause, "utterance", text,
+	attributes := []any{"role", request.Role, "cause", request.Cause, "utterance", text,
 		"generation", request.deliveryGeneration,
 		"character", request.Character, "custom_echo", request.CustomEcho,
-		"read_all_index", readAllIndex)
+		"read_all_index", readAllIndex}
+	attributes = append(attributes, worker.speechTimingAttributes(request, time.Now())...)
+	worker.logger.DebugContext(ctx, "delivering accessible presentation", attributes...)
 }

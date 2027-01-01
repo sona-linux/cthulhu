@@ -72,6 +72,7 @@ func TestNativeProgressBars(t *testing.T) {
 	speech := &fakeSpeechQueue{spoken: make(chan string, 16), requests: make(chan speechRequest, 16)}
 	state := &eventLoopState{}
 	handler := &accessibilityEventHandler{state: state, live: live, speech: speech, logger: slog.New(slog.DiscardHandler)}
+	adapter.SetReportBackgroundProgress(true)
 	update := func(value float64, hidden ...bool) atspi.Event {
 		t.Helper()
 		command := fmt.Sprint(value)

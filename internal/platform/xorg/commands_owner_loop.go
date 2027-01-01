@@ -35,6 +35,9 @@ type commandOwner struct {
 	ocrReview, dismissOCR         bool
 	ocrPending                    bool
 	uiSession                     uint64
+	uiNested                      bool
+	uiOpening                     map[int]bool // Keys already held when the form opened.
+	uiPending                     *uiUpdate    // Taken from the queue, waiting for held keys.
 	remote                        *remoteCaptureOwner
 	uiWindow, uiFocus             C.Window
 	lastLocks, lastFocusMatch     C.int
@@ -152,64 +155,83 @@ func (owner *commandOwner) commandGrabsAllowed() bool {
 }
 
 func (owner *commandOwner) applyBindingUpdate() bool {
-	if len(owner.held) == 0 {
-		select {
-		case update := <-owner.listener.bindingUpdates:
-			nextLayout, nextModifiers := owner.layout, owner.modifiers
-			if update.replaceKeyboard {
-				nextLayout, nextModifiers = update.layout, update.modifiers
-			}
-			nextCore, nextTentacles := owner.core, owner.tentacles
-			if update.replaceTentacles {
-				nextTentacles = update.tentacles
-			} else if update.ocrReview == nil {
-				nextCore = update.overrides
-			}
-			nextOverrides, nextOCR := input.MergeTentacleBindings(nextCore, nextTentacles), owner.ocrReview
-			nextPending := owner.ocrPending
-			if update.ocrPending != nil {
-				nextPending = *update.ocrPending
-			}
-			if update.ocrReview != nil {
-				nextOverrides, nextOCR = owner.overrides, *update.ocrReview
-			}
-			err := update.ctx.Err()
-			if err == nil && nextOCR && (!owner.commandGrabsAllowed() || owner.learnMode || owner.listener.bypass.Load()) {
-				err = errors.New("OCR review input unavailable")
-			}
-			if err == nil && nextOCR {
-				foreground := C.read_foreground(owner.device.display)
-				if foreground.known == 0 || foreground.window == 0 || update.ocrForeground != 0 && uint64(foreground.window) != update.ocrForeground {
-					err = errors.New("OCR foreground unavailable")
-				}
-			}
-			if err == nil {
-				err = configureContextBindings(owner.device, nextLayout, nextModifiers, nextOverrides, owner.listener.browse.Load(), nextOCR, nextPending)
-			}
-			if err == nil {
-				owner.layout, owner.modifiers, owner.overrides = nextLayout, nextModifiers, nextOverrides
-				owner.core, owner.tentacles = nextCore, nextTentacles
-				owner.applicationCheck = time.Time{}
-				if update.ocrReview == nil {
-					owner.applicationSignature = "\x01"
-				}
-				owner.listener.publishTentacleBindings(nextOverrides)
-				owner.ocrReview, owner.ocrPending = nextOCR, nextPending
-				owner.listener.ocrPending.Store(nextPending)
-				owner.listener.ocrApplied.Store(nextOCR)
-				owner.listener.browseApplied.Store(owner.device.browse != 0 && !nextOCR)
-				owner.symbols, _ = commandModifierSymbols(owner.modifiers)
-				owner.globalBindings = resolvedBindings(owner.layout, false, owner.overrides)
-				owner.router = input.NewCommandRouter(owner.symbols, owner.contextBindings())
-			}
-
-			update.result <- err
-			if owner.device.commands == 0 && owner.listener.commandsApplied.Load() {
-				owner.listener.failures <- errors.New("X11 could not restore command grabs")
-				return false
-			}
-		default:
+	updates, entries := owner.listener.bindingUpdates, owner.listener.ocrEntries
+	if len(owner.held) != 0 {
+		updates = nil
+		if owner.uiSession != 0 || owner.remote != nil {
+			entries = nil
 		}
+	}
+	select {
+	case update := <-updates:
+		return owner.applyUpdate(update)
+	case update := <-entries:
+		return owner.applyUpdate(update)
+	default:
+		return true
+	}
+}
+
+// applyUpdate can run with keys held only for an OCR session entry. The
+// explicit grab outlives the new bindings, and the router keeps its held keys.
+func (owner *commandOwner) applyUpdate(update bindingUpdate) bool {
+	nextLayout, nextModifiers := owner.layout, owner.modifiers
+	if update.replaceKeyboard {
+		nextLayout, nextModifiers = update.layout, update.modifiers
+	}
+	nextCore, nextTentacles := owner.core, owner.tentacles
+	if update.replaceTentacles {
+		nextTentacles = update.tentacles
+	} else if update.ocrReview == nil {
+		nextCore = update.overrides
+	}
+	nextOverrides, nextOCR := input.MergeTentacleBindings(nextCore, nextTentacles), owner.ocrReview
+	nextPending := owner.ocrPending
+	if update.ocrPending != nil {
+		nextPending = *update.ocrPending
+	}
+	if update.ocrReview != nil {
+		nextOverrides, nextOCR = owner.overrides, *update.ocrReview
+	}
+	err := update.ctx.Err()
+	if err == nil && nextOCR && (!owner.commandGrabsAllowed() || owner.learnMode || owner.listener.bypass.Load()) {
+		err = errors.New("OCR review input unavailable")
+	}
+	if err == nil && nextOCR {
+		foreground := C.read_foreground(owner.device.display)
+		if foreground.known == 0 || foreground.window == 0 || update.ocrForeground != 0 && uint64(foreground.window) != update.ocrForeground {
+			err = errors.New("OCR foreground unavailable")
+		}
+	}
+	if err == nil {
+		err = configureContextBindings(owner.device, nextLayout, nextModifiers, nextOverrides, owner.listener.browse.Load(), nextOCR, nextPending)
+	}
+	if err == nil {
+		owner.layout, owner.modifiers, owner.overrides = nextLayout, nextModifiers, nextOverrides
+		owner.core, owner.tentacles = nextCore, nextTentacles
+		owner.applicationCheck = time.Time{}
+		if update.ocrReview == nil {
+			owner.applicationSignature = "\x01"
+		}
+		owner.listener.publishTentacleBindings(nextOverrides)
+		owner.ocrReview, owner.ocrPending = nextOCR, nextPending
+		owner.listener.ocrPending.Store(nextPending)
+		owner.listener.ocrApplied.Store(nextOCR)
+		owner.listener.browseApplied.Store(owner.device.browse != 0 && !nextOCR)
+		owner.symbols, _ = commandModifierSymbols(owner.modifiers)
+		owner.globalBindings = resolvedBindings(owner.layout, false, owner.overrides)
+		if len(owner.held) == 0 {
+			owner.router = input.NewCommandRouter(owner.symbols, owner.contextBindings())
+		} else {
+			owner.router.ReplaceBindings(owner.contextBindings())
+			owner.dismissOCR = false // A held Escape ended the previous session, not this one.
+		}
+	}
+
+	update.result <- err
+	if owner.device.commands == 0 && owner.listener.commandsApplied.Load() {
+		owner.listener.failures <- errors.New("X11 could not restore command grabs")
+		return false
 	}
 	return true
 }
@@ -311,6 +333,21 @@ func (owner *commandOwner) syncGrabs() bool {
 		}
 		owner.router.ReplaceBindings(owner.contextBindings())
 		owner.listener.browseApplied.Store(enabled)
+	}
+	if !owner.ocrReview && len(owner.held) == 0 && owner.device.commands != 0 {
+		requested := owner.listener.table.Load()
+		if requested != owner.listener.tableApplied.Load() {
+			value := C.int(0)
+			if requested != 0 {
+				value = 1
+			}
+			if err := C.set_table_keys(owner.device, value); err != 0 {
+				owner.listener.failures <- fmt.Errorf("change X11 table grabs: native error %d", int(err))
+				return false
+			}
+			owner.router.ReplaceBindings(owner.contextBindings())
+			owner.listener.tableApplied.Store(requested)
+		}
 	}
 	owner.device.nativeButtonFocus = 0
 	if owner.listener.nativeButtonFocus.Load() && !owner.ocrReview {

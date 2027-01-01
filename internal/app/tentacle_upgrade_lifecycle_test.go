@@ -51,7 +51,7 @@ func prepareUpgradeFixture(t *testing.T, mode string) (*tentacleRuntime, *tentac
 	}
 
 	if err := owner.Manage(context.Background(), tentacle.ManagementRequest{
-		Action: "install-enable", ID: "echo", URL: repository.URL,
+		Action: "install-enable", ID: "echo", URL: repository.URL, ReviewedRevision: repository.Revision,
 	}); err != nil {
 		t.Fatal(err)
 	}
@@ -141,7 +141,7 @@ func TestUpgradeReplacesRunningPackageAndCleansOldFiles(t *testing.T) {
 	id := before.ID
 
 	if err := owner.Manage(context.Background(), tentacle.ManagementRequest{
-		Action: "upgrade", ID: "echo", URL: repository.URL,
+		Action: "upgrade", ID: "echo", URL: repository.URL, ReviewedRevision: repository.Revision,
 	}); err != nil {
 		t.Fatal(err)
 	}
@@ -178,7 +178,7 @@ func TestUpgradeFailureAndCancellationRestorePreviousPackage(t *testing.T) {
 			defer cancel()
 			result := make(chan error, 1)
 			go func() {
-				result <- owner.Manage(ctx, tentacle.ManagementRequest{Action: "upgrade", ID: "echo", URL: repository.URL})
+				result <- owner.Manage(ctx, tentacle.ManagementRequest{Action: "upgrade", ID: "echo", URL: repository.URL, ReviewedRevision: repository.Revision})
 			}()
 			if operation != "fail" {
 				waitTentacle(t, func() bool {
@@ -266,7 +266,7 @@ func TestUpgradePreparationCancellationLeavesRunningPackage(t *testing.T) {
 	defer cancel()
 	result := make(chan error, 1)
 	go func() {
-		result <- owner.Manage(ctx, tentacle.ManagementRequest{Action: "upgrade", ID: "echo", URL: repository.URL})
+		result <- owner.Manage(ctx, tentacle.ManagementRequest{Action: "upgrade", ID: "echo", URL: repository.URL, ReviewedRevision: repository.Revision})
 	}()
 	select {
 	case <-preparing:
@@ -304,7 +304,7 @@ func TestUpgradeUsesEnablementAtCommit(t *testing.T) {
 	defer cancel()
 	result := make(chan error, 1)
 	go func() {
-		result <- owner.Manage(ctx, tentacle.ManagementRequest{Action: "upgrade", ID: "echo", URL: repository.URL})
+		result <- owner.Manage(ctx, tentacle.ManagementRequest{Action: "upgrade", ID: "echo", URL: repository.URL, ReviewedRevision: repository.Revision})
 	}()
 	select {
 	case <-preparing:

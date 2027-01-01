@@ -50,6 +50,8 @@ static const struct { const char *id; const char *label; const char *description
      "Uses color names when reporting text colors, instead of their numeric color values."},
     {"speak_misspelled_indicator", "Report spelling and grammar errors",
      "Reports spelling and grammar errors marked by the application. Misspellings use the selected sound and speech presentation."},
+    {"spell_misspelled_word", "", ""}, /* Translated labels are set from Go. */
+    {"speak_misspelled_sentence", "", ""},
     {"speak_context_blockquote", "Announce block quotes during navigation",
      "Announces when you enter or leave a block quote in browser browse mode."},
     {"speak_context_list", "Announce lists during navigation",
@@ -70,6 +72,8 @@ static const struct { const char *id; const char *label; const char *description
      "Reads the whole row when navigating rows in a spreadsheet. Moving between columns reads individual cells."},
     {"present_tooltips", "Present tooltips",
      "Reads tooltip text when the application displays it."},
+    {"present_live_regions", "Announce live regions",
+     "Reads parts of a web page that update by themselves, such as chat messages and status text. Cthulhu+Shift+L changes this for the session."},
     {"enable_mouse_review", "Speak object under mouse",
      "Reads the object under the mouse pointer as you move the mouse."},
     {"enable_touch_screen", "Use the touch screen with gestures",

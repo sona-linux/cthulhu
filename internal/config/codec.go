@@ -152,6 +152,8 @@ func effectiveSettings(document writableDocument) (Settings, error) {
 	}
 	settings := DefaultSettings()
 	applyProfile(&settings, profile)
+	// Ignoring every application would silence the reader with no way back.
+	settings.IgnoreApplication = false
 	settings.VoiceProfiles = document.VoiceProfiles.Clone()
 	settings.ActiveProfile = document.ActiveProfile
 	return settings, nil

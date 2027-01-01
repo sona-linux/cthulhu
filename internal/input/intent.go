@@ -28,15 +28,28 @@ type Activity struct {
 	// intent. Virtual navigation uses it to distinguish
 	// native input from delayed application events, even after a quiet period.
 	InputSequence uint64
+	// LastPress is the input server timestamp of the newest key press, or
+	// zero when none carried one. Like InputSequence it never expires. It
+	// shares a time base with command timestamps from the same server, so
+	// it orders native keys against reader commands delivered separately.
+	LastPress uint32
+	// LastTabPress retains the focus traversal key even when a later
+	// reader command has already reached the independent input listener.
+	LastTabPress uint32
 	// Unlike presentation intent, this counter never expires. Deferred titles
 	// may be waiting for application settings after ordinary input has aged out.
 	TitleInterruptionSequence uint64
 	PlainCharacterArrow       bool
 	PlainEnter                bool
-	Selecting                 bool
-	Intent                    Intent
-	Sequence                  uint64
-	Clipboard                 ClipboardAction
+	// RecentPlainEnter outlives presentation intent: a busy browser can
+	// report a submitted message's composer clear seconds after Enter, behind
+	// later keys. Editing keys (BackSpace, Delete, clipboard and Ctrl chords)
+	// retire it.
+	RecentPlainEnter bool
+	Selecting        bool
+	Intent           Intent
+	Sequence         uint64
+	Clipboard        ClipboardAction
 }
 
 type ClipboardAction uint8
@@ -51,21 +64,33 @@ const (
 type IntentTracker struct {
 	titleInterruptionSequence uint64
 	sequence                  uint64
+	lastPress                 uint32
+	lastTabPress              uint32
 	mutex                     sync.Mutex
 	held                      map[string]bool
 	intent                    Intent
 	clipboard                 ClipboardAction
 	plainCharacterArrow       bool
 	plainEnter                bool
+	plainEnterAt              time.Time
 	selecting                 bool
 	at                        time.Time
 }
+
+// recentPlainEnterWindow bounds how late a submission clear may arrive.
+const recentPlainEnterWindow = 3 * time.Second
 
 func (tracker *IntentTracker) Observe(event Event) {
 	tracker.mutex.Lock()
 	defer tracker.mutex.Unlock()
 	if event.Pressed {
 		tracker.sequence++
+		if event.Timestamp != 0 {
+			tracker.lastPress = event.Timestamp
+			if event.Name == "Tab" || event.Name == "ISO_Left_Tab" || event.Name == "KP_Tab" {
+				tracker.lastTabPress = event.Timestamp
+			}
+		}
 	}
 	if ShouldInterruptTitle(event) {
 		tracker.titleInterruptionSequence++
@@ -135,6 +160,11 @@ func (tracker *IntentTracker) Observe(event Event) {
 		!tracker.held["ISO_Level3_Shift"] && !tracker.held["ISO_Level5_Shift"]
 	tracker.selecting = shift && (intent == CharacterIntent || intent == WordIntent || intent == LineIntent)
 	tracker.intent, tracker.at = intent, time.Now()
+	if tracker.plainEnter {
+		tracker.plainEnterAt = tracker.at
+	} else if ctrl || intent == DeleteIntent || tracker.clipboard != NoClipboardAction {
+		tracker.plainEnterAt = time.Time{}
+	}
 }
 
 func (tracker *IntentTracker) RecentIntent() Intent { return tracker.RecentInput().Intent }
@@ -145,6 +175,7 @@ func (tracker *IntentTracker) Reset() {
 	defer tracker.mutex.Unlock()
 	clear(tracker.held)
 	tracker.intent, tracker.at = OtherIntent, time.Time{}
+	tracker.plainEnterAt = time.Time{}
 	tracker.clipboard, tracker.selecting = NoClipboardAction, false
 	tracker.plainCharacterArrow = false
 	tracker.plainEnter = false
@@ -153,9 +184,10 @@ func (tracker *IntentTracker) Reset() {
 func (tracker *IntentTracker) RecentInput() Activity {
 	tracker.mutex.Lock()
 	defer tracker.mutex.Unlock()
+	recentEnter := !tracker.plainEnterAt.IsZero() && time.Since(tracker.plainEnterAt) <= recentPlainEnterWindow
 	if time.Since(tracker.at) > time.Second {
-		return Activity{InputSequence: tracker.sequence, TitleInterruptionSequence: tracker.titleInterruptionSequence}
+		return Activity{InputSequence: tracker.sequence, LastPress: tracker.lastPress, LastTabPress: tracker.lastTabPress, TitleInterruptionSequence: tracker.titleInterruptionSequence, RecentPlainEnter: recentEnter}
 	}
-	return Activity{PlainCharacterArrow: tracker.plainCharacterArrow, PlainEnter: tracker.plainEnter, InputSequence: tracker.sequence, Intent: tracker.intent, Sequence: tracker.sequence, Clipboard: tracker.clipboard, Selecting: tracker.selecting,
-		TitleInterruptionSequence: tracker.titleInterruptionSequence}
+	return Activity{PlainCharacterArrow: tracker.plainCharacterArrow, PlainEnter: tracker.plainEnter, InputSequence: tracker.sequence, LastPress: tracker.lastPress, LastTabPress: tracker.lastTabPress, Intent: tracker.intent, Sequence: tracker.sequence, Clipboard: tracker.clipboard, Selecting: tracker.selecting,
+		TitleInterruptionSequence: tracker.titleInterruptionSequence, RecentPlainEnter: recentEnter}
 }

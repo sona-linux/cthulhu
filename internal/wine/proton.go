@@ -18,11 +18,14 @@ func programName(commandLine string) string {
 	return filepath.Base(strings.ReplaceAll(strings.ToLower(strings.TrimSpace(name)), "\\", "/"))
 }
 
-func wineLoader(exe, configured string) string {
+// wineLoader finds the loader to start a helper with. For a program in a
+// sandbox, files is its file tree and every path is one inside it.
+func wineLoader(files, exe, configured string) string {
+	executable := func(path string) bool { return executable(pathInSandbox(files, path)) }
 	if executable(configured) {
 		// Protontricks' proxy requires its own runtime environment. Join the
 		// existing server with the actual Proton loader instead.
-		file, err := os.Open(configured)
+		file, err := os.Open(pathInSandbox(files, configured))
 		if err == nil {
 			data := make([]byte, 8192)
 			count, _ := file.Read(data)

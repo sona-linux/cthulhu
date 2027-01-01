@@ -62,8 +62,8 @@ print(json.dumps(dict(runtime=str(runtime), mode=stat.S_IMODE(runtime.stat().st_
 
         def cleanup(runtime):
             attempts.append(runtime.name)
-            if len(attempts) <= 2:
-                errorCode = (errno.ENOTCONN, errno.EBUSY)[len(attempts) - 1]
+            if len(attempts) <= 3:
+                errorCode = (errno.ENOTCONN, errno.ECONNABORTED, errno.EBUSY)[len(attempts) - 1]
                 raise OSError(errorCode, "Document portal is shutting down")
             originalCleanup(runtime)
 
@@ -74,8 +74,8 @@ print(json.dumps(dict(runtime=str(runtime), mode=stat.S_IMODE(runtime.stat().st_
                     ["dbus-run-session", "--", sys.executable, "-c", "raise SystemExit(7)"],
                     env=os.environ, capture_output=True, check=True, timeout=15)
         self.assertEqual(caught.exception.returncode, 7)
-        self.assertEqual(len(attempts), 3)
-        self.assertEqual(pause.call_count, 2)
+        self.assertEqual(len(attempts), 4)
+        self.assertEqual(pause.call_count, 3)
         self.assertFalse(Path(attempts[0]).exists())
 
     def test_cleanup_does_not_hide_unrelated_errors(self):

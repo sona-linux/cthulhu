@@ -130,6 +130,7 @@ func (worker *preferencesWorker) initialResponse(childCtx context.Context) (pref
 	if worker.editApp == "" {
 		snapshot := worker.tentacles.Snapshot()
 		initial.Tentacles = &snapshot
+		initial.Page = worker.openPage
 	}
 	if !initial.CanSave {
 		initial.Message = "This file is read-only in the Go preview. Apply changes this session only; importing Python settings is not available yet."
@@ -214,10 +215,30 @@ func (worker *preferencesWorker) servePreferences(ctx, childCtx context.Context,
 			} else {
 				worker.announceSpeechSetting("Close preferences before using speech setting shortcuts.")
 			}
-		case <-worker.open:
+		case application := <-worker.open:
 			// A present response raises the existing window without resetting edits.
-			if err := encoder.Encode(struct{ Present bool }{true}); err != nil {
+			present := struct {
+				Present bool
+				Page    string `json:",omitempty"`
+			}{Present: true}
+			if application == openTentaclesPage {
+				if worker.editApp == "" && !worker.choosingApplication {
+					present.Page = "tentacles"
+				} else {
+					worker.openTentaclesAfterClose = true
+				}
+			}
+			if err := encoder.Encode(present); err != nil {
 				return err
+			}
+		case <-worker.tentacles.tentacleChanges():
+			// Status changes, such as a tentacle starting or a finished update
+			// check, appear without a refresh button.
+			if worker.editApp == "" && !worker.choosingApplication {
+				snapshot := worker.tentacles.Snapshot()
+				if err := encoder.Encode(preferences.Response{TentaclesOnly: true, Tentacles: &snapshot}); err != nil {
+					return err
+				}
 			}
 		case err := <-readDone:
 			if errors.Is(err, io.EOF) {
@@ -226,6 +247,14 @@ func (worker *preferencesWorker) servePreferences(ctx, childCtx context.Context,
 			return err
 		case request := <-requests:
 			if request.Tentacle != nil {
+				// Opening the Tentacles page requests a stale check without
+				// a management reply; any results arrive as a pushed snapshot.
+				if request.Tentacle.Action == "check-stale" {
+					if worker.editApp == "" && !worker.choosingApplication {
+						worker.tentacles.RequestStaleCheck()
+					}
+					continue
+				}
 				response := worker.manageTentacle(childCtx, request)
 				if err := encoder.Encode(response); err != nil {
 					return err

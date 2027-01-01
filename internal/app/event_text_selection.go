@@ -21,7 +21,7 @@ func (handler *accessibilityEventHandler) handleSelectionAndClipboard(event atsp
 		(event.Type == atspi.TextInsertedEvent || event.Type == atspi.TextDeletedEvent ||
 			event.Type == atspi.TextSelectionChangedEvent || event.Type == atspi.CaretEvent) {
 		if event.Type == atspi.CaretEvent {
-			state.suppressNextCaretPath = ""
+			state.textChangeCaret = textChangeCaret{}
 		} else if event.Type == atspi.TextSelectionChangedEvent {
 			state.selection.changed(event.Source)
 		}

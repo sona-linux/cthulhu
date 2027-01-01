@@ -12,9 +12,9 @@ static gchar *cthulhu_table_cell_label(AtspiAccessible *source, guint depth, gui
 // explicitly offering ancestor activation supplies evidence of a custom action.
 // Never turn every descendant of a delegated click handler into a clickable.
 static gboolean cthulhu_anchor_has_click_label(AtspiAccessible *source) {
-    gint count = atspi_accessible_get_child_count(source, NULL);
+    gint count = cthulhu_object_child_count(source, NULL);
     for (gint index = 0; index < MIN(count, 16); index++) {
-        AtspiAccessible *child = atspi_accessible_get_child_at_index(source, index, NULL);
+        AtspiAccessible *child = cthulhu_object_child(source, index, NULL);
         if (child == NULL) continue;
         AtspiRole role = atspi_accessible_get_role(child, NULL);
         gboolean label = role == ATSPI_ROLE_STATIC || role == ATSPI_ROLE_TEXT;
@@ -27,9 +27,9 @@ static gboolean cthulhu_anchor_has_click_label(AtspiAccessible *source) {
         if (passive && label) {
             AtspiAction *action = atspi_accessible_get_action_iface(child);
             if (action != NULL) {
-                gint actions = MIN(atspi_action_get_n_actions(action, NULL), 16);
+                gint actions = MIN(cthulhu_object_action_count(child, action, NULL), 16);
                 for (gint i = 0; i < actions && !found; i++) {
-                    gchar *name = atspi_action_get_name(action, i, NULL);
+                    gchar *name = cthulhu_object_action_name(child, action, i, NULL);
                     found = name != NULL && g_ascii_strcasecmp(name, "clickAncestor") == 0;
                     g_free(name);
                 }
@@ -408,9 +408,9 @@ static gchar *cthulhu_document_cell_label(AtspiAccessible *source, guint depth, 
     if (name && *g_strstrip(name)) return name;
     g_free(name);
     GString *text = g_string_new(NULL);
-    gint count = atspi_accessible_get_child_count(source, NULL);
+    gint count = cthulhu_object_child_count(source, NULL);
     for (gint i = 0; i < count && *remaining; i++) {
-        AtspiAccessible *child = atspi_accessible_get_child_at_index(source, i, NULL);
+        AtspiAccessible *child = cthulhu_object_child(source, i, NULL);
         if (!child) continue;
         gchar *label = cthulhu_document_cell_label(child, depth + 1, remaining);
         g_object_unref(child);
@@ -423,7 +423,7 @@ static gchar *cthulhu_document_cell_label(AtspiAccessible *source, guint depth, 
     return g_string_free(text, FALSE);
 }
 
-// Header arrays own their accessible references. Copy labels before release.
+// Header arrays release their accessible references. Copy labels first.
 static gchar *cthulhu_table_headers(GPtrArray *headers) {
     if (!headers) return NULL;
     GString *text = g_string_new(NULL);
@@ -516,7 +516,7 @@ cthulhu_snapshot cthulhu_capture_snapshot(AtspiAccessible *source, gboolean capt
     cthulhu_capture_menu_checkability(source, &snapshot);
     if (!snapshot.defunct && (g_strcmp0(snapshot.role, "list") == 0 ||
         g_strcmp0(snapshot.role, "list box") == 0)) {
-        snapshot.childCount = atspi_accessible_get_child_count(source, &error);
+        snapshot.childCount = cthulhu_object_child_count(source, &error);
         snapshot.childCountKnown = error == NULL && snapshot.childCount >= 0;
         g_clear_error(&error);
     }
@@ -567,7 +567,7 @@ cthulhu_snapshot cthulhu_capture_snapshot(AtspiAccessible *source, gboolean capt
     // Event presentation names otherwise unnamed Steam tabs by their ID.
     gboolean captureElementID = captureDocumentMetadata || g_strcmp0(snapshot.role, "page tab") == 0;
     if (captureTag || captureElementID || g_strcmp0(snapshot.role, "heading") == 0 || captureSetPosition) {
-        attributes = atspi_accessible_get_attributes(source, &error);
+        attributes = cthulhu_object_attributes(source, &error);
     }
     if (error != NULL) {
         g_clear_error(&error);
@@ -622,8 +622,7 @@ cthulhu_snapshot cthulhu_capture_snapshot(AtspiAccessible *source, gboolean capt
             g_object_unref(table);
         }
     }
-    if (captureDocumentMetadata && (g_strcmp0(snapshot.role, "table cell") == 0 ||
-        g_strcmp0(snapshot.role, "column header") == 0 || g_strcmp0(snapshot.role, "row header") == 0)) {
+    if (captureDocumentMetadata && cthulhu_is_document_cell(snapshot.role)) {
         if (!snapshot.name || !*snapshot.name) {
             guint remaining = 64;
             gchar *label = cthulhu_document_cell_label(source, 0, &remaining);
@@ -634,26 +633,26 @@ cthulhu_snapshot cthulhu_capture_snapshot(AtspiAccessible *source, gboolean capt
         if (cell) {
             error = NULL;
             snapshot.tableRowIndex = snapshot.tableColumnIndex = -1;
-            atspi_table_cell_get_row_column_span(cell, &snapshot.tableRowIndex, &snapshot.tableColumnIndex,
+            cthulhu_object_cell_span(source, cell, &snapshot.tableRowIndex, &snapshot.tableColumnIndex,
                 &snapshot.tableRowSpan, &snapshot.tableColumnSpan, &error);
             snapshot.tablePositionKnown = !error && snapshot.tableRowIndex >= 0 && snapshot.tableColumnIndex >= 0 &&
                 snapshot.tableRowSpan > 0 && snapshot.tableColumnSpan > 0;
             g_clear_error(&error);
-            snapshot.tableRowHeaders = cthulhu_table_headers(atspi_table_cell_get_row_header_cells(cell, NULL));
-            snapshot.tableColumnHeaders = cthulhu_table_headers(atspi_table_cell_get_column_header_cells(cell, NULL));
+            snapshot.tableRowHeaders = cthulhu_table_headers(cthulhu_object_cell_headers(source, cell, TRUE));
+            snapshot.tableColumnHeaders = cthulhu_table_headers(cthulhu_object_cell_headers(source, cell, FALSE));
             g_object_unref(cell);
         }
     }
     AtspiAction *action = captureDocumentMetadata ? atspi_accessible_get_action_iface(source) : NULL;
     if (action != NULL) {
         error = NULL;
-        gint actionCount = atspi_action_get_n_actions(action, &error);
+        gint actionCount = cthulhu_object_action_count(source, action, &error);
         if (error != NULL) {
             g_clear_error(&error);
         }
         for (gint index = 0; index < MIN(actionCount, 64); index++) {
             error = NULL;
-            gchar *actionName = atspi_action_get_name(action, index, &error);
+            gchar *actionName = cthulhu_object_action_name(source, action, index, &error);
             if (error != NULL) {
                 g_clear_error(&error);
             }
@@ -1000,61 +999,43 @@ gchar *cthulhu_capture_caret_unit(AtspiAccessible *source, AtspiTextGranularity 
     return content;
 }
 
+gboolean cthulhu_is_document_cell(const gchar *role) {
+    return g_strcmp0(role, "table cell") == 0 || g_strcmp0(role, "column header") == 0 ||
+        g_strcmp0(role, "row header") == 0;
+}
+
+/* Gecko can expose heading/link text directly without static children. */
+gboolean cthulhu_has_document_metrics(const gchar *role) {
+    static const gchar *roles[] = {
+        "paragraph", "heading", "link", "list item", "math", "static", "column header",
+        "row header", "table cell", "table row", "entry", "text", "section", "article",
+        "description term", "description value", "document email", "document frame",
+        "document presentation", "document spreadsheet", "document text", "document web",
+        "block quote", "description list", "form", "footer", "header", "landmark", "log", "list",
+        "marquee", "panel", "table", "tree", "tree table",
+    };
+    for (guint index = 0; index < G_N_ELEMENTS(roles); index++)
+        if (g_strcmp0(role, roles[index]) == 0) return TRUE;
+    return FALSE;
+}
+
 static void cthulhu_capture_document_metrics(AtspiAccessible *source, cthulhu_snapshot *snapshot) {
-    const gchar *role = snapshot->role;
-    /* Gecko can expose heading/link text directly without static children. */
-    if (g_strcmp0(role, "paragraph") != 0 &&
-        g_strcmp0(role, "heading") != 0 &&
-        g_strcmp0(role, "link") != 0 &&
-        g_strcmp0(role, "list item") != 0 &&
-        g_strcmp0(role, "math") != 0 &&
-        g_strcmp0(role, "static") != 0 &&
-        g_strcmp0(role, "column header") != 0 &&
-        g_strcmp0(role, "row header") != 0 &&
-        g_strcmp0(role, "table cell") != 0 &&
-        g_strcmp0(role, "table row") != 0 &&
-        g_strcmp0(role, "entry") != 0 &&
-        g_strcmp0(role, "text") != 0 &&
-        g_strcmp0(role, "section") != 0 &&
-        g_strcmp0(role, "article") != 0 &&
-        g_strcmp0(role, "description term") != 0 &&
-        g_strcmp0(role, "description value") != 0 &&
-        g_strcmp0(role, "document email") != 0 &&
-        g_strcmp0(role, "document frame") != 0 &&
-        g_strcmp0(role, "document presentation") != 0 &&
-        g_strcmp0(role, "document spreadsheet") != 0 &&
-        g_strcmp0(role, "document text") != 0 &&
-        g_strcmp0(role, "document web") != 0 &&
-        g_strcmp0(role, "block quote") != 0 &&
-        g_strcmp0(role, "description list") != 0 &&
-        g_strcmp0(role, "form") != 0 &&
-        g_strcmp0(role, "footer") != 0 &&
-        g_strcmp0(role, "header") != 0 &&
-        g_strcmp0(role, "landmark") != 0 &&
-        g_strcmp0(role, "log") != 0 &&
-        g_strcmp0(role, "list") != 0 &&
-        g_strcmp0(role, "marquee") != 0 &&
-        g_strcmp0(role, "panel") != 0 &&
-        g_strcmp0(role, "table") != 0 &&
-        g_strcmp0(role, "tree") != 0 &&
-        g_strcmp0(role, "tree table") != 0) {
-        return;
-    }
+    if (!cthulhu_has_document_metrics(snapshot->role)) return;
     AtspiText *text = atspi_accessible_get_text(source);
     if (text == NULL) {
         return;
     }
     GError *error = NULL;
-    gint characterCount = atspi_text_get_character_count(text, &error);
+    gint characterCount = cthulhu_object_character_count(source, text, &error);
     if (error != NULL) {
         g_clear_error(&error);
         g_object_unref(text);
         return;
     }
     snapshot->characterCount = characterCount;
-    if (characterCount > 75) {
+    if (characterCount > CTHULHU_EMBEDDED_COUNT_MINIMUM) {
         error = NULL;
-        gchar *contents = atspi_text_get_text(text, 0, characterCount, &error);
+        gchar *contents = cthulhu_object_contents(source, text, characterCount, &error);
         if (error != NULL) {
             g_clear_error(&error);
         } else if (contents != NULL) {

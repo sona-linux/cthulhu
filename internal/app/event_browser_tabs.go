@@ -35,6 +35,15 @@ func (handler *accessibilityEventHandler) handleBrowserTab(event atspi.Event, ac
 		}
 		state.selectedBrowserTab = event.Source.ID()
 		state.tabFocusWindow, state.tabFocusSequence = eventWindow(event), activity.Sequence
+		spoken := presentation.FocusSpeechWithOptions(event.Source, state.presentationOptions)
+		if state.focusedPageForTab(event, activity) {
+			// Firefox can report the new page's focus before its tab. The
+			// page is already being read, so only name the tab.
+			if spoken.Text != "" {
+				speech.Enqueue(speechRequest{Text: spoken.Text, Chunks: spoken.Chunks, Role: event.Source.Role, Cause: event.Type, Append: true})
+			}
+			return true
+		}
 		state.pending.caret.clear()
 		state.documentLineFocus, state.documentLineRequest, state.documentLineEvent = atspi.ObjectID{}, 0, atspi.Event{}
 		state.loadingDocument, state.loadedDocument = atspi.ObjectID{}, atspi.ObjectID{}
@@ -48,9 +57,7 @@ func (handler *accessibilityEventHandler) handleBrowserTab(event atspi.Event, ac
 				focus = state.current.ID()
 			}
 			objectReview.SuspendDocument(focus)
-			objectReview.WarmDocument()
 		}
-		spoken := presentation.FocusSpeechWithOptions(event.Source, state.presentationOptions)
 		text := spoken.Text
 		if text != "" {
 			speech.Enqueue(speechRequest{Text: text, Chunks: spoken.Chunks, Role: event.Source.Role, Cause: event.Type})
@@ -72,4 +79,13 @@ func (handler *accessibilityEventHandler) handleBrowserTab(event atspi.Event, ac
 		return true // Automatic address reset must not cut off the selected tab.
 	}
 	return false
+}
+
+// focusedPageForTab reports whether the page of a just selected tab already
+// took focus: the same key press brought a different page and its tab. The old
+// page can also report focus again first, which is no page change.
+func (state *eventLoopState) focusedPageForTab(event atspi.Event, activity input.Activity) bool {
+	return activity.Sequence != 0 && activity.Sequence == state.pageSequence &&
+		state.focusedID.Valid() && state.focusedID == state.focusedPage &&
+		state.focusedID.BusName == event.Source.BusName && state.owner.window == eventWindow(event)
 }

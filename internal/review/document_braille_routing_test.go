@@ -81,7 +81,7 @@ func TestDocumentBrailleRoutingUpdatesBrowseCursorAndRejectsStaleRequests(t *tes
 		t.Fatalf("other page route = %v", err)
 	}
 	waitResult(t, worker)
-	worker.ResetDocument(first.DocumentFocus)
+	worker.ResetDocument(first.DocumentFocus, first.DocumentFocus)
 	if err := route(first.DocumentEpoch, first.DocumentFocus, first.DocumentPosition.Document.ID()); !errors.Is(err, atspi.ErrStaleObject) {
 		t.Fatalf("retired epoch route = %v", err)
 	}

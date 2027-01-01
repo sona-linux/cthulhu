@@ -6,6 +6,7 @@ package wayland
 
 import (
 	"context"
+	"slices"
 	"testing"
 	"time"
 
@@ -98,6 +99,28 @@ func TestTypingIntentModifiersRepeatsAndHighKeycodes(t *testing.T) {
 	}
 }
 
+func TestTableKeysOutsideBrowseMode(t *testing.T) {
+	configuration := keyboardConfiguration{layout: input.DesktopKeyboardLayout, modifiers: []string{"Insert"}}
+	right := keyGrab{0xff53, 9}
+	for _, test := range []struct {
+		policy keyboardPolicy
+		want   bool
+	}{
+		{keyboardPolicy{enabled: true}, false},
+		{keyboardPolicy{enabled: true, table: true}, true},
+		{keyboardPolicy{enabled: true, table: true, secure: true}, false},
+		{keyboardPolicy{enabled: true, table: true, bypass: true}, false},
+	} {
+		_, grabs, bindings := makeGrabs(configuration, test.policy)
+		if slices.Contains(grabs, right) != test.want {
+			t.Errorf("%+v: table key taken %v", test.policy, !test.want)
+		}
+		if bindings[input.CommandChord{Symbol: 'h'}] != "" {
+			t.Errorf("%+v: takes a letter", test.policy)
+		}
+	}
+}
+
 func TestBrowseCaseLocksAndFocusedButton(t *testing.T) {
 	configuration := keyboardConfiguration{layout: input.DesktopKeyboardLayout, modifiers: []string{"Insert"}}
 	for _, mask := range []uint32{0, 2, 16, 18} {
@@ -138,6 +161,23 @@ func TestBrowseCaseLocksAndFocusedButton(t *testing.T) {
 
 // Compositors emit the shifted keysym for Shift+digit (US layout: Shift+3 is
 // numbersign), while bindings name the unshifted digit plus the Shift bit.
+func TestKeypadOperatorsTypeWithNumLock(t *testing.T) {
+	bindings := keyboardConfiguration{layout: input.DesktopKeyboardLayout}
+	_, grabs, _ := makeGrabs(bindings, keyboardPolicy{enabled: true})
+	plain := 0
+	for _, grab := range grabs {
+		if input.KeypadOperator(grab.Symbol) {
+			if grab.Modifiers&16 != 0 {
+				t.Fatalf("Num Lock grab: %+v", grab)
+			}
+			plain++
+		}
+	}
+	if plain == 0 {
+		t.Fatal("keypad operators are not grabbed without Num Lock")
+	}
+}
+
 func TestShiftPairsFromKeymapLayouts(t *testing.T) {
 	us := buildShiftPairs("us")
 	for shifted, base := range map[uint32]uint32{'!': '1', '@': '2', '#': '3', '$': '4', '%': '5', '^': '6', ':': ';', '?': '/'} {
@@ -394,5 +434,26 @@ func TestInternalUIKeyRoutingAndEscapeDismiss(t *testing.T) {
 	}
 	if owner.uiSession != 0 || owner.keyboard.InternalUIActive() {
 		t.Fatal("Escape did not dismiss the UI session")
+	}
+}
+
+func TestNestedUIEscapeRetainsCaptureAndIgnoresRepeat(t *testing.T) {
+	owner := testOwner(t, input.DesktopKeyboardLayout, "Insert")
+	owner.uiSession = 7
+	owner.uiNested = true
+	owner.keyboard.uiSession.Store(7)
+	sendKey(t, owner, 0xff1b, 9, 0, false)
+	event := nextCommand(t, owner.keyboard, input.InternalUIKey)
+	if event.UISession != 7 || event.Chord.Symbol != 0xff1b || owner.uiSession != 7 {
+		t.Fatalf("nested Escape: %+v", event)
+	}
+	sendKey(t, owner, 0xff1b, 9, 0, false)
+	if len(owner.keyboard.commands) != 0 {
+		t.Fatal("held Escape dismissed another level")
+	}
+	sendKey(t, owner, 0xff1b, 9, 0, true)
+	sendKey(t, owner, 'a', 38, 0, false)
+	if event := nextCommand(t, owner.keyboard, input.InternalUIKey); event.UISession != 7 || event.Text != "a" {
+		t.Fatalf("parent key after Escape: %+v", event)
 	}
 }

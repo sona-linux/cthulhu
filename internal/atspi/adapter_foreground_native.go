@@ -83,7 +83,7 @@ func (adapter *Adapter) matchForeground(source, window *C.AtspiAccessible, id Ob
 	if check != nil {
 		check.AccessiblePID = pid
 	}
-	pid = adapter.foregroundWindowProcessID(window, pid)
+	pid, nested := adapter.foregroundWindowCorrelation(window, pid)
 	// Desktop panel menus can grab the keyboard while X11 still names the
 	// previous application. Orca accepts their active, showing menu window.
 	// Keep the correlated X11 owner so dismissal can return to that client.
@@ -96,9 +96,11 @@ func (adapter *Adapter) matchForeground(source, window *C.AtspiAccessible, id Ob
 		}
 		return false
 	}
-	if adapter.foregroundWindow.Valid() {
+	if adapter.foregroundWindow.Valid() && !nested {
 		if adapter.foregroundWindow == id {
-			return true
+			// A Wine publisher must still identify the foreground client if
+			// its previously correlated frame loses its X11 attributes.
+			return pid == state.PID || !adapter.matchesWinePublisher("/proc", pid)
 		}
 		// Panel menus must pass the fresh popup/attached-menu checks above.
 		// A delayed focused-item signal from a closed menu must not borrow
@@ -143,7 +145,6 @@ func (adapter *Adapter) matchForeground(source, window *C.AtspiAccessible, id Ob
 	// by its launched PID; require X11 to confirm that process is foreground.
 	if preferencesForegroundMatches(state, pid, adapter.preferencesPID.Load()) {
 		adapter.foregroundWindow = id
-		adapter.foregroundRecovery = 0
 		return true
 	}
 	rectangle, ok := accessibleScreenExtents(window)
@@ -153,7 +154,7 @@ func (adapter *Adapter) matchForeground(source, window *C.AtspiAccessible, id Ob
 		}
 		return false
 	}
-	if !rectangle.Valid() {
+	if !rectangle.Valid() && !nested {
 		// The frame itself is unbounded; its root child may carry the
 		// window-local bounds foregroundBounds can correlate instead.
 		if child, childOK := rootChildScreenExtents(window); childOK {
@@ -163,7 +164,19 @@ func (adapter *Adapter) matchForeground(source, window *C.AtspiAccessible, id Ob
 	if check != nil {
 		check.Bounds = rectangle
 	}
-	if !foregroundWindowMatches(state, pid, rectangle) {
+	if nested {
+		// Wine marks one window in a virtual desktop as foreground; the
+		// active state above selected it. Its bounds lie within the desktop.
+		if !nestedWindowMatches(state, rectangle) {
+			if check != nil {
+				check.Reason = "window outside the Wine virtual desktop"
+			}
+			return false
+		}
+		if adapter.foregroundWindow == id {
+			return true
+		}
+	} else if !foregroundWindowMatches(state, pid, rectangle) {
 		if check != nil {
 			if state.PID > 0 && pid > 0 && state.PID != pid {
 				check.Reason = "process ID differs"
@@ -176,7 +189,10 @@ func (adapter *Adapter) matchForeground(source, window *C.AtspiAccessible, id Ob
 	// Mozilla can replace its GTK application root with a Gecko root without
 	// changing the X11 client. Only inspect its window list after fresh state
 	// and geometry match. Existing siblings cannot retire the previous owner.
-	if adapter.foregroundWindow.Valid() && !adapter.replacesForegroundWindow(window, id, state.PID, pid) {
+	// Windows inside one Wine virtual desktop share its X11 client: a dialog
+	// or another program there takes over by becoming Wine's foreground
+	// window, which the fresh active state above has confirmed.
+	if adapter.foregroundWindow.Valid() && !nested && !adapter.replacesForegroundWindow(window, id, state.PID, pid) {
 		if check != nil {
 			check.Reason = "different accessible window from correlated foreground"
 		}
@@ -187,7 +203,6 @@ func (adapter *Adapter) matchForeground(source, window *C.AtspiAccessible, id Ob
 		adapter.forgetWindowDocuments(adapter.foregroundWindow)
 	}
 	adapter.foregroundWindow = id
-	adapter.foregroundRecovery = 0
 	return true
 }
 
@@ -317,7 +332,9 @@ func (adapter *Adapter) replacesForegroundWindow(window *C.AtspiAccessible, id O
 
 // Recovery runs only at foreground transitions, off the event consumer. It
 // handles returning from an empty workspace when a toolkit retains focus and
-// emits no new focused-child event. Searches and retries are bounded.
+// emits no new focused-child event. Searches and retries are bounded. Only an
+// event which announces focus makes it unnecessary: a tab name changing in the
+// background can identify the window too, but says nothing about focus.
 func (adapter *Adapter) recoverForeground() {
 	secureEpoch := adapter.secureEpoch.Load()
 	state := adapter.Foreground()
@@ -341,7 +358,7 @@ func (adapter *Adapter) recoverForeground() {
 		pid := int(C.atspi_accessible_get_process_id(application, nil))
 		// Skip unrelated applications before fetching their frames over D-Bus.
 		// A Wine publisher passes here on process identity alone; each frame
-		// below must still carry the foreground X11 window ID.
+		// below must still identify the foreground X11 client.
 		if adapter.foregroundProcessID(pid) != state.Client.PID && !adapter.matchesWinePublisher("/proc", pid) {
 			C.g_object_unref(C.gpointer(application))
 			continue
@@ -352,11 +369,13 @@ func (adapter *Adapter) recoverForeground() {
 			if window == nil {
 				continue
 			}
-			if adapter.foregroundWindowProcessID(window, pid) != state.Client.PID {
+			mappedPID, _ := adapter.foregroundWindowCorrelation(window, pid)
+			if mappedPID != state.Client.PID {
 				C.g_object_unref(C.gpointer(window))
 				continue
 			}
 			if state.Epoch == adapter.Foreground().Epoch && adapter.matchesForeground(window, window, nativeObjectID(window)) {
+				adapter.foregroundRecovery = 0
 				target := adapter.libreOfficeFrameTarget(window)
 				officeFrame := target != nil
 				if target == nil {

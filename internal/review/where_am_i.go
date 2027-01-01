@@ -25,13 +25,8 @@ func (worker *Worker) ReadWhereAmI(revision uint64) error {
 	if _, ok := worker.nativeCapturerFor(focus).(focusedSnapshotReader); !ok {
 		return ErrNoCurrent
 	}
-	select {
-	case worker.requests <- request{whereAmI: true, whereAmIRevision: revision, readFocus: focus,
-		documentEpoch: worker.documentEpoch.Load(), queuedAt: time.Now()}:
-		return nil
-	default:
-		return ErrRequestQueueFull
-	}
+	return worker.enqueue(request{whereAmI: true, whereAmIRevision: revision, readFocus: focus,
+		documentEpoch: worker.documentEpoch.Load(), queuedAt: time.Now()})
 }
 
 func (worker *Worker) readWhereAmI(ctx context.Context, request request) Result {

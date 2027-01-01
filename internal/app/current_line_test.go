@@ -87,7 +87,7 @@ func TestCurrentLinePresentationAndStaleResults(t *testing.T) {
 			t.Fatalf("current line: %+v, want %q %v", got, probe.want, probe.spelling)
 		}
 	}
-	worker.ResetDocument(focus)
+	worker.ResetDocument(focus, focus)
 	handler.presentCurrentLine(review.Result{CurrentLine: true, DocumentFocus: focus})
 	if len(queue.requests) != 0 {
 		t.Fatal("stale report was spoken")

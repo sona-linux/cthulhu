@@ -44,12 +44,12 @@ func (handler *accessibilityEventHandler) acceptFocusedEvent(event atspi.Event, 
 	browser := handler.browser
 	brailleOutput := handler.brailleOutput
 	live := handler.live
-	// Native state-only captures omit mnemonic lookup. Preserve the owned
-	// value so GTK's following focus event compares against the same metadata
+	// Native state-only captures omit key binding lookup. Preserve the owned
+	// values so GTK's following focus event compares against the same metadata
 	// and does not replay the just-announced state sound and label.
 	if isStateChangeEvent(event.Type) && event.Source.ID() == state.current.ID() &&
-		event.Source.Role == state.current.Role && event.Source.Mnemonic == "" {
-		event.Source.Mnemonic = state.current.Mnemonic
+		event.Source.Role == state.current.Role && event.Source.Mnemonic == "" && event.Source.Accelerator == "" {
+		event.Source.Mnemonic, event.Source.Accelerator = state.current.Mnemonic, state.current.Accelerator
 	}
 	// Compare with the owned focus snapshot, not the last speech request:
 	// a state/value update can intervene between two toolkit focus events.
@@ -74,6 +74,9 @@ func (handler *accessibilityEventHandler) acceptFocusedEvent(event atspi.Event, 
 		if isFocusGainEvent(event) {
 			state.focusCaretID = focusID
 			state.focusCaretSequence = activity.Sequence
+			if atspi.IsWebDocumentRole(event.Source.Role) && focusID != state.focusedPage {
+				state.focusedPage, state.pageSequence = focusID, activity.Sequence
+			}
 		} else {
 			state.focusCaretID = atspi.ObjectID{}
 		}
@@ -94,7 +97,13 @@ func (handler *accessibilityEventHandler) acceptFocusedEvent(event atspi.Event, 
 		state.focusedID = focusID
 		state.selection.reset(event.Source)
 		if objectReview != nil {
-			objectReview.SyncFocus(event.Source.ID())
+			if isFocusGainEvent(event) {
+				// Echo filters already ran: this focus is presented as real, so
+				// document commands issued before the input behind it retire.
+				objectReview.HandOffFocus(event.Source.ID())
+			} else {
+				objectReview.SyncFocus(event.Source.ID())
+			}
 		}
 	} else if isManagedDescendantEvent(event.Type) {
 		containerID := atspi.NewObjectID(event.Source.BusName, event.OriginPath)
@@ -143,6 +152,7 @@ func (handler *accessibilityEventHandler) acceptFocusedEvent(event atspi.Event, 
 		(isTextChangeEvent(event.Type) || event.Type == atspi.CaretEvent || event.Type == atspi.TextSelectionChangedEvent) {
 		state.setCurrent(event.Source)
 	}
+	state.observeTableCaret(event)
 	if isFocusEvent(event.Type) || isManagedDescendantEvent(event.Type) ||
 		event.Type == atspi.AccessibleNameEvent && presentsReusedRow(event.Source) &&
 			event.Source.ID() == state.managedDescendantID ||
@@ -155,7 +165,7 @@ func (handler *accessibilityEventHandler) acceptFocusedEvent(event atspi.Event, 
 			return true
 		}
 		if !event.Source.LiveRegion {
-			state.suppressNextCaretPath = event.Source.Path
+			state.textChangeCaret = newTextChangeCaret(event.Source, activity)
 		}
 	}
 	if event.Type == atspi.CaretEvent && browser != nil && browser.ready && !event.Source.Editable {

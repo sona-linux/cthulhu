@@ -23,6 +23,8 @@ func DocumentLineSpeechWithOptions(line atspi.DocumentLine, options Options) Spe
 	reading := readingOptions(options)
 	var parts []string
 	seen := make(map[atspi.ObjectID]bool)
+	var previous atspi.ObjectID
+	var popup string
 	type rowKey struct {
 		bus, path string
 		row       int
@@ -48,6 +50,11 @@ func DocumentLineSpeechWithOptions(line atspi.DocumentLine, options Options) Spe
 			continue
 		}
 		id := content.Snapshot.ID()
+		if id != previous {
+			appendPart(&parts, popup)
+			popup = ""
+		}
+		previous = id
 		if seen[id] {
 			appendPart(&parts, text)
 			continue
@@ -80,8 +87,14 @@ func DocumentLineSpeechWithOptions(line atspi.DocumentLine, options Options) Spe
 		for _, indicator := range TextErrorIndicators(content.Snapshot, options) {
 			appendPart(&parts, indicator)
 		}
+		// A control can contribute several consecutive ranges to this line.
+		// Speak the optional hint once, after its final range.
+		if options.SpeechVerbosityLevel != 0 && presentsPopupState(content.Snapshot) {
+			popup = SpokenState("has popup")
+		}
 		seen[id] = true
 	}
+	appendPart(&parts, popup)
 	if len(parts) == 0 {
 		if !options.SpeakBlankLines {
 			return Speech{}

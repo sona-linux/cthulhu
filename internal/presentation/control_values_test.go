@@ -21,6 +21,7 @@ import (
 	"testing"
 
 	"git.stormux.org/storm/cthulhu/internal/atspi"
+	"git.stormux.org/storm/cthulhu/internal/config"
 )
 
 func TestFocusTextPresentsControlStates(t *testing.T) {
@@ -39,6 +40,8 @@ func TestFocusTextPresentsControlStates(t *testing.T) {
 		{name: "collapsed item", snapshot: atspi.Snapshot{Name: "Documents", Role: "tree item", Expandable: true}, want: "Documents, tree item, collapsed"},
 		{name: "expanded selected item", snapshot: atspi.Snapshot{Name: "Documents", Role: "tree item", Expandable: true, Expanded: true, Selected: true}, want: "Documents, tree item, expanded, selected"},
 		{name: "checked tree item", snapshot: atspi.Snapshot{Name: "Backups", Role: "tree item", Checkable: true, Checked: true}, want: "Backups, tree item, checked"},
+		{name: "checked table cell", snapshot: atspi.Snapshot{Name: "Music", Role: "table cell", Checkable: true, Checked: true}, want: "Music, checked"},
+		{name: "plain table cell", snapshot: atspi.Snapshot{Name: "Music", Role: "table cell"}, want: "Music"},
 		{name: "unchecked tree item", snapshot: atspi.Snapshot{Name: "Backups", Role: "tree item", Checkable: true}, want: "Backups, tree item, not checked"},
 		{name: "mixed tree item", snapshot: atspi.Snapshot{Name: "Backups", Role: "tree item", Checkable: true, Indeterminate: true}, want: "Backups, tree item, partially checked"},
 		{name: "plain tree item", snapshot: atspi.Snapshot{Name: "Backups", Role: "tree item"}, want: "Backups, tree item"},
@@ -72,6 +75,8 @@ func TestEventTextPresentsOnlyChangedState(t *testing.T) {
 		{name: "generic menu checked", event: atspi.NewEvent("object:state-changed:checked", atspi.Snapshot{Name: "Updates", Role: "menu item", Checkable: true, Checked: true}), want: "checked"},
 		{name: "generic menu unchecked without marker", event: atspi.NewEvent("object:state-changed:checked", atspi.Snapshot{Name: "Updates", Role: "menu item"}), want: "not checked"},
 		{name: "tree item checked", event: atspi.NewEvent("object:state-changed:checked", atspi.Snapshot{Name: "Backups", Role: "tree item", Checkable: true, Checked: true}), want: "checked"},
+		{name: "list item checked", event: atspi.NewEvent("object:state-changed:checked", atspi.Snapshot{Name: "Music", Role: "list item", Checkable: true, Checked: true}), want: "checked"},
+		{name: "table cell unchecked", event: atspi.NewEvent("object:state-changed:checked", atspi.Snapshot{Name: "Music", Role: "table cell", Checkable: true}), want: "not checked"},
 		{name: "tree item unchecked", event: atspi.NewEvent("object:state-changed:checked", atspi.Snapshot{Name: "Backups", Role: "tree item", Checkable: true}), want: "not checked"},
 		{name: "expanded", event: atspi.NewEvent("object:state-changed:expanded", atspi.Snapshot{Name: "Files", Role: "tree item", Expanded: true}), want: "expanded"},
 		{name: "menu selection omitted", event: atspi.NewEvent("object:state-changed:selected", atspi.Snapshot{Name: "Open", Role: "menu item", Selected: true}), want: ""},
@@ -217,17 +222,40 @@ func TestSliderFocusUsesCurrentValueInsteadOfStaleText(t *testing.T) {
 }
 
 func TestPopupControlPresentation(t *testing.T) {
-	for _, role := range []string{"button", "push button", "toggle button", "link", "combo box", "text"} {
+	for _, tc := range []struct {
+		role      string
+		announced bool
+	}{
+		{"button", true}, {"push button", true}, {"toggle button", true}, {"link", true},
+		{"list item", true}, {"tree item", true}, {"table cell", true}, {"icon", true},
+		{"combo box", false}, {"text", false}, {"entry", false}, {"password text", false},
+		{"menu", false}, {"popup menu", false}, {"menu bar", false}, {"menu item", false},
+		{"check menu item", false}, {"radio menu item", false}, {"push button menu", false},
+		{"autocomplete", false},
+	} {
+		role := tc.role
 		t.Run(role, func(t *testing.T) {
 			plain := atspi.Snapshot{Name: "Options", Role: role}
 			popup := plain
 			popup.HasPopup = true
 			want := FocusText(plain)
-			if role == "button" || role == "push button" || role == "toggle button" || role == "link" {
+			if tc.announced {
 				want += ", has popup"
 			}
 			if got := FocusText(popup); got != want {
 				t.Fatalf("popup focus = %q, want %q", got, want)
+			}
+			options := DefaultOptions()
+			options.SpeechVerbosityLevel = 0
+			if got, want := FocusTextWithOptions(popup, options), FocusTextWithOptions(plain, options); got != want {
+				t.Errorf("brief popup focus = %q, want %q", got, want)
+			}
+			reading := config.DefaultSettings().Reading
+			reading.OnlySpeakDisplayedText = true
+			options = DefaultOptions()
+			options.Reading = &reading
+			if got := FocusTextWithOptions(popup, options); got != plain.Name {
+				t.Errorf("displayed-only popup focus = %q", got)
 			}
 		})
 	}
