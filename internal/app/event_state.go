@@ -57,6 +57,8 @@ type eventFocusState struct {
 	focusedID            atspi.ObjectID
 	managedContainerID   atspi.ObjectID
 	managedDescendantID  atspi.ObjectID
+	shownRow             presentedRow
+	lostRow              presentedRow // set while its list may still replace it
 }
 
 type eventDocumentState struct {
@@ -176,6 +178,7 @@ func (state *eventLoopState) clearObjectFocus(brailleOutput brailleFrameEnqueuer
 	state.tabFocusWindow, state.tabFocusSequence = atspi.ObjectID{}, 0
 	state.managedContainerID = atspi.ObjectID{}
 	state.managedDescendantID = atspi.ObjectID{}
+	state.shownRow, state.lostRow = presentedRow{}, presentedRow{}
 	state.setCurrent(atspi.Snapshot{})
 	state.focusCaretID, state.focusCaretSequence = atspi.ObjectID{}, 0
 	state.lastSpokenPath, state.lastSpokenText, state.lastSound = "", "", ""

@@ -121,6 +121,15 @@ capture could restore a table row after focus had already left the table.
 `defunct` events never wait: libatspi also sends one when the last reference to
 an object is dropped, so a stored copy would produce the next one without end.
 
+The focused row also dies in such a rebuild, sometimes before the list selects
+its replacement and sometimes after. The event loop therefore remembers the list
+of a dead focused row. The next row that list selects takes over focus, if it
+claims to be focused; a list elsewhere in the window cannot. Any other loss of
+focus forgets the list. When no key was pressed since the last row and the new
+one reads the same apart from an English age such as "7 minutes ago", focus and
+Braille move to it without speech. `TestRebuiltListKeepsFocus` covers both event
+orders. The order differs between runs of the same program, so check several.
+
 ```sh
 python3 tests/native_test_session.py env XDG_SESSION_TYPE=x11 CTHULHU_NATIVE_TABLE_REFRESH=1 go test -race ./internal/atspi -run '^TestNativeGUITableRefresh$' -count=1 -v -timeout=40s
 python3 tests/native_atspi.py --table-only
