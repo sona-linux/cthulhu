@@ -104,6 +104,14 @@ type connection interface {
 
 type dbusConnection struct {
 	*dbus.Conn
+	order *callOrder
+}
+
+func (connection dbusConnection) Export(object any, path dbus.ObjectPath, iface string) error {
+	if object == nil {
+		return connection.Conn.Export(nil, path, iface)
+	}
+	return connection.ExportMethodTable(connection.order.methods(object), path, iface)
 }
 
 func (connection dbusConnection) UnixUser(ctx context.Context, sender string) (uint32, error) {
@@ -160,11 +168,13 @@ func NewOrca(logger *slog.Logger, handler Handler) *Service {
 
 func New(logger *slog.Logger, handler Handler) *Service {
 	return newService(logger, handler, func() (connection, error) {
-		connection, err := sessionbus.Connect(logger, "self-voice")
+		order := newCallOrder()
+		connection, err := sessionbus.Connect(logger, "self-voice",
+			dbus.WithIncomingInterceptor(order.arrived), dbus.WithOutgoingInterceptor(order.answered))
 		if err != nil {
 			return nil, err
 		}
-		return dbusConnection{Conn: connection}, nil
+		return dbusConnection{Conn: connection, order: order}, nil
 	})
 }
 

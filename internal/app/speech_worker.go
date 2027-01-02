@@ -148,6 +148,7 @@ type speechWorker struct {
 	lastInputTimestamp uint32
 	titleWindow        atspi.ObjectID
 	titleInput         titleInputPolicy
+	appMessage         appMessage
 	handoffSpeech      bool   // Armed by accepted desktop speech; cleared by cancellation, including after SPEAK returns.
 	confirmationID     uint64 // Owned under mutex; reset on completion or user interruption.
 	confirmationSerial uint64
@@ -224,6 +225,12 @@ func (worker *speechWorker) Enqueue(request speechRequest) {
 	if !worker.running {
 		worker.mutex.Unlock()
 		completeSpeechRequest(request, errors.New("speech worker is not running"))
+		return
+	}
+	if worker.repeatsAppMessageLocked(request) {
+		worker.mutex.Unlock()
+		worker.logger.Debug("skipped selection the application already announced", "cause", request.Cause, "role", request.Role)
+		completeSpeechRequest(request, nil)
 		return
 	}
 	request.observation = nil

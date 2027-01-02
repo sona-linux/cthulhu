@@ -41,7 +41,11 @@ func (handler *accessibilityEventHandler) handleLifecycle(event atspi.Event) boo
 	if event.Type == atspi.DefunctStateEvent {
 		windowEnded, focusEnded := state.owner.defunct(event)
 		if focusEnded {
-			clearOwnedFocus()
+			if windowEnded {
+				clearOwnedFocus()
+			} else {
+				state.retireRow(clearOwnedFocus)
+			}
 			logger.Debug("cleared defunct accessibility ownership", "window_ended", windowEnded, "application", event.Source.ApplicationName, "bus", event.Source.BusName, "source_path", event.Source.Path)
 		}
 		return true

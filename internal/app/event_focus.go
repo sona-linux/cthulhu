@@ -92,6 +92,7 @@ func (handler *accessibilityEventHandler) acceptFocusedEvent(event atspi.Event, 
 			if tableID.Valid() {
 				state.managedContainerID = tableID
 				state.managedDescendantID = focusID
+				state.showRow(tableID, event.Source, activity.InputSequence)
 			}
 		}
 		state.focusedID = focusID
@@ -112,6 +113,12 @@ func (handler *accessibilityEventHandler) acceptFocusedEvent(event atspi.Event, 
 			logger.Debug("skipped invalid managed descendant", "type", event.Type)
 			return true
 		}
+		if state.followRebuiltList(event, containerID) {
+			logger.Debug("followed rebuilt list", "type", event.Type, "role", event.Source.Role)
+			if objectReview != nil {
+				objectReview.SyncFocus(descendantID)
+			}
+		}
 		if state.focusedID.Path == "" ||
 			(containerID != state.focusedID && descendantID != state.focusedID && containerID != state.managedContainerID) {
 			logger.Debug("skipped managed descendant outside focused object", "type", event.Type, "role", event.Source.Role)
@@ -124,6 +131,8 @@ func (handler *accessibilityEventHandler) acceptFocusedEvent(event atspi.Event, 
 		}
 		state.managedContainerID = containerID
 		state.managedDescendantID = descendantID
+		// Focus and braille still move to the replacement below.
+		duplicateFocus = state.showRow(containerID, event.Source, activity.InputSequence)
 		if event.Type == atspi.SelectionChangedEvent && sameSelectionItem(event.Source, state.current) {
 			logger.Debug("skipped selection already presented by focus", "role", event.Source.Role)
 			return true

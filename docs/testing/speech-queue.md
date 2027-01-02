@@ -15,7 +15,15 @@ helper keeps a local copy instead of polling the bus; emission and
 `SpeakText` take turns under one lock, so a client never receives an older
 idle state after its text was accepted. Authorized senders are remembered per
 unique bus name, saving a `GetConnectionUnixUser` round trip on later calls.
-Check the real-bus signal with
+Each client's D-Bus calls run one at a time in the order they arrived, on both
+the native and the Orca service. FastSMRW sends `InterruptSpeech` and then
+`PresentMessage` without waiting for a reply; godbus runs calls concurrently,
+so the interruption often ran last and silenced the timeline name.
+FastSMRW then selects that timeline's row, which reads the same name. A focus
+or selection announcement is skipped when its words match a `PresentMessage`
+from the last second and no interruption or other speech came between them.
+Braille still shows the row. `TestSelectionDoesNotRepeatAppMessage` covers this.
+Check the call order and the real-bus signal with
 `CTHULHU_NATIVE_DBUS_TEST=1 go test ./internal/remote -run TestNative` inside
 a private session bus.
 
